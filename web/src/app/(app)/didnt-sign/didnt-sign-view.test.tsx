@@ -30,6 +30,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 /** Pending staged writes the server answers, and how often it was asked. */
 let pendingWrites: { id: string; state: string }[] = [];
 let pendingAsked = 0;
+/** The state the server answers for a single write's fate. */
+let fateState = "AWAITING_APPROVAL";
 startMswServer(
   gqlLink.query("ViewerStagedWritesPage", () => {
     pendingAsked += 1;
@@ -59,6 +61,23 @@ startMswServer(
       },
     });
   }),
+  // One write's fate, read after a Retry that ended with no answer (DidntSign.md:57).
+  gqlLink.query("StagedWrite", ({ variables }) =>
+    HttpResponse.json({
+      data: {
+        stagedWrite: {
+          __typename: "StagedWrite",
+          id: variables.id,
+          state: fateState,
+          carried: false,
+          family: "PUBLISH",
+          canonicalProposal: "AA==",
+          verifiedAct: null,
+          record: null,
+        },
+      },
+    }),
+  ),
 );
 
 const lawOf = (board: string) =>
@@ -115,6 +134,7 @@ const row = (key: string) => screen.getByTestId(byNode("didntSign.unsigned", key
 beforeEach(() => {
   router.push.mockClear();
   pendingWrites = [];
+  fateState = "AWAITING_APPROVAL";
   pendingAsked = 0;
 });
 afterEach(() => resetDidntSignRetryForTests());
@@ -362,6 +382,26 @@ describe("Retry on a staged act (DidntSign.md:33-39, :59)", () => {
     expect(await screen.findByText("That didn't sign.")).toHaveAttribute("role", "alert");
     expect(screen.getByTestId("didntSign.unsigned.retry")).toBeInTheDocument();
     expect((await listDidntSignRows("acct-1"))[0]!.state).toBe("failedAgain");
+    expect(screen.queryByTestId("carried-snackbar")?.textContent ?? "").toBe("");
+  });
+
+  // DidntSign.md:57 (seam 671): a Retry whose approval went out again and got
+  // no word back reads :57's sentence with its Retry, never :39's.
+  it("its approval sent again and unanswered: Can't reach the server …, Retry standing, the row staying", async () => {
+    fateState = "APPROVAL_UNCONFIRMED";
+    await addDidntSignRow("acct-1", POST_ROW);
+    mount({
+      writeSigner: fakeWriteSigner({
+        signAgain: vi.fn(async (ids: readonly string[]) =>
+          ids.map((id): WriteResult => ({ kind: "failed", id, cause: new Error("offline") })),
+        ),
+      }),
+    });
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    expect(await screen.findByText(NO_WORD_BACK_ROW)).toHaveAttribute("role", "alert");
+    expect(screen.queryByText("That didn't sign.")).toBeNull();
+    expect(screen.getByTestId("didntSign.unsigned.retry")).toBeInTheDocument();
+    expect((await listDidntSignRows("acct-1"))[0]!.state).toBe("noWordBack");
     expect(screen.queryByTestId("carried-snackbar")?.textContent ?? "").toBe("");
   });
 
