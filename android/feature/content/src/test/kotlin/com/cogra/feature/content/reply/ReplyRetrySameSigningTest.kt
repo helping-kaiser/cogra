@@ -133,6 +133,21 @@ class ReplyRetrySameSigningTest {
         settle()
     }
 
+    // Restore.md:39 (jakob 2026-12-16, point 20): back from Restore with the key, the
+    // reply's seal signs again, the reply intact; without it, the card stays.
+    @Test
+    fun backFromRestoreWithTheKeyTheSealSignsAgainTheReplyIntact() = runTest(dispatcher) {
+        identity.seed = null
+        val vm = signedOnce()
+        assertThat(vm.state.value.keyAbsent).isTrue()
+
+        vm.onBackFromRestore(keyOnDevice = false)
+        assertThat(vm.state.value.keyAbsent).isTrue()
+        vm.onBackFromRestore(keyOnDevice = true)
+        assertThat(vm.state.value.keyAbsent).isFalse()
+        assertThat(vm.state.value.body).isEqualTo("Well answered")
+    }
+
     /** The seal's Retry: Sign comment pressed again from the fault line. */
     private fun ReplyWizardViewModel.retry() {
         onSign()

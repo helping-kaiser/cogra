@@ -427,7 +427,7 @@ export function StanceControl({
   /**
    * WHERE AN APPLICANT IS TOLD (`You can give your opinion once you're in.`):
    * the shell's carried snackbar by default; the stream hands its own
-   * snackbar, the light bar over the clip in both themes (Reel.md:197, :181),
+   * snackbar, the light bar over the clip in both themes (Reel.md:201, :185),
    * since the shell's bar stands outside the stream's dark scope.
    */
   onLocked?: (message: string) => void;
@@ -465,7 +465,7 @@ export function StanceControl({
    */
   onLine?: (line: RowLineState | null) => void;
   /**
-   * THE HOST SAYS A KEPT PICK (the stream's caption, Reel.md:71-75; jakob
+   * THE HOST SAYS A KEPT PICK (the stream's caption, Reel.md:73-79; jakob
    * 2026-12-16, point 5g): given, the control draws no `Waiting for your key`
    * / `Waiting for your review` under its face and hands which one stands to
    * the host — `key`, `review`, or `null` when no pick is kept pending.

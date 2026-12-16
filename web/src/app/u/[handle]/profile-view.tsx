@@ -201,7 +201,7 @@ export function ProfileScreen({
   useFreshRootBell(reader, freshRoot);
   const bellIsLit = useBellLit(reader);
 
-  // THE WAY BACK LANDS WHERE THE READER LEFT (Reel.md:83; ProfilePosts.md:79;
+  // THE WAY BACK LANDS WHERE THE READER LEFT (Reel.md:87; ProfilePosts.md:79;
   // ProfileComments.md:83): a profile left from a tab view — through the
   // stream, a card's post or its trace, a comment's thread, a chronicle act's
   // post — comes back on that
@@ -603,7 +603,7 @@ export function ProfileScreen({
   // A PORTRAIT CLIP'S TAP OPENS THE STREAM OVER THE POSTS VIEW (Reel.md:3,
   // ProfilePosts.md:45-47), in its order, and past the page on screen through
   // the view's own next pages — never a ranking. Its back disc names this
-  // profile by the stream's noun table (Reel.md:85) and returns to its route,
+  // profile by the stream's noun table (Reel.md:89) and returns to its route,
   // handing the profile the origin it was opened with.
   // THE EVERYTHING TAB IS A LIST THE STREAM WALKS (Reel.md:7, :19; Profile.md,
   // ProfileOther.md, ProfileDeleted.md; jakob 2026-12-16, lane G): the clip of
@@ -651,7 +651,7 @@ export function ProfileScreen({
       origin:
         origin === "profile"
           ? { kind: "profile", handle: profile.handle, own: true }
-          : // Your own reached by its handle is still yours (Reel.md:85), in
+          : // Your own reached by its handle is still yours (Reel.md:89), in
             // the stack it was opened in.
             { kind: "profile", handle: handle ?? profile.handle, own, byHandle: own, from: openedFrom },
       rows: posts,

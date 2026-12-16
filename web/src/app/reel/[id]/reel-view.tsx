@@ -23,11 +23,11 @@
 //   down the right, the caption above the bar, the thin seek line on the bar
 //   (Reel.jsx:76-149), and the bottom bar itself, which stays (Reel.md:17).
 // - THE SWIPE: up brings the next clip, down the one before; nothing moves by
-//   itself (Reel.md:31-47) — the session decides, this file only hears the
+//   itself (Reel.md:33-49) — the session decides, this file only hears the
 //   gesture.
 // - THE SCORE DOOR: the rail's score opens the trace, Why this reached you,
 //   as the score does on every other host, and its way back returns the
-//   stream on the same clip at the frame it reached (Reel.md:103, :177, :179;
+//   stream on the same clip at the frame it reached (Reel.md:107, :181, :183;
 //   jakob 2026-12-16, point 5a) — the clip's memory carries the frame
 //   (`clip-memory.ts`). No page of the post opens from here: a post whose
 //   clip is at least as tall as it is wide has none (Reel.md:5).
@@ -182,7 +182,7 @@ const FAULT_WORDS: Record<StreamFault["kind"], string> = {
 /** The create's landing snackbar (Reel.md:13; ComposeLanded.md, the post page's `PublishedNotice`). */
 export const SIGNED_STILL_SETTLING = "Signed — it's in the thread now, still settling.";
 
-/** A kept pick's line above the caption's title (Reel.md:71, :73; PadPending.md's words). */
+/** A kept pick's line above the caption's title (Reel.md:73, :77; PadPending.md's words). */
 export const WAITING_FOR_KEY = "Waiting for your key";
 export const WAITING_FOR_REVIEW = "Waiting for your review";
 
@@ -383,7 +383,7 @@ function Stream({ session }: { session: StreamSession }) {
   );
   // A FAILURE'S SNACKBAR LEFT UNANSWERED — swiped, closed, Escape, or replaced
   // — simply goes. The law makes a hold's unanswered snackbar its row on
-  // `Didn't sign` (Reel.md:163, DidntSign.md), and that is not done here: the
+  // `Didn't sign` (Reel.md:167, DidntSign.md), and that is not done here: the
   // pad's feeder into the `Didn't sign` store (`didnt-sign/rows.ts`) is not
   // built yet, so the hold is neither kept nor signed. A refusal and a removal never become a row.
   const leaveFault = useCallback(() => {
@@ -412,7 +412,7 @@ function Stream({ session }: { session: StreamSession }) {
     () => opening?.comment != null || (clip !== undefined && hasHeldReply(reader, clip.id)),
   );
   const [menuOpen, setMenuOpen] = useState(false);
-  // The post's tags-and-references sheet over the stream (Reel.md:83).
+  // The post's tags-and-references sheet over the stream (Reel.md:87).
   const [refsOpen, setRefsOpen] = useState(false);
   // The clip the menu was last raised over, kept past the stream's last clip
   // (React's "storing information from previous renders" pattern).
@@ -505,8 +505,8 @@ function Stream({ session }: { session: StreamSession }) {
   // Whether the last press travelled: a drag is never also a tap on the clip.
   const travelled = useRef(false);
   const onPointerDown = (event: ReactPointerEvent) => {
-    // THE STREAM PAGES BY A SWIPE ON THE CLIP OUTSIDE THE CAPTION (jakob
-    // 2026-12-16, point 13): a drag that starts in the caption is its own —
+    // THE STREAM PAGES BY A SWIPE ON THE CLIP OUTSIDE THE CAPTION (Reel.md:75;
+    // jakob 2026-12-16, point 13): a drag that starts in the caption is its own —
     // the unfolded text scrolling, and past its end nothing at all.
     const inCaption = event.target instanceof Element && event.target.closest(CAPTION_SELECTOR) !== null;
     start.current = { x: event.clientX, y: event.clientY, inCaption };
@@ -524,7 +524,7 @@ function Stream({ session }: { session: StreamSession }) {
     if (dy < 0) next();
     else previous();
   };
-  // A TAP ON THE CLIP PAUSES IT, AND A TAP AGAIN PLAYS IT (Reel.md:39, :41;
+  // A TAP ON THE CLIP PAUSES IT, AND A TAP AGAIN PLAYS IT (Reel.md:41, :43;
   // jakob 2026-12-16, point 5f: "just click anywhere on the clip where there is
   // no other clickable element"). The tap is the stage's only where no control
   // stands: a control, the veil's reveal (which keeps its press to itself) and
@@ -547,7 +547,7 @@ function Stream({ session }: { session: StreamSession }) {
     else previous();
   };
 
-  // THE WAY BACK (Reel.md:107-111), the media disc's surface because it sits
+  // THE WAY BACK (Reel.md:111-115), the media disc's surface because it sits
   // on photography. Back closes onto the origin exactly — the origin keeps its
   // own place (`feed-memory.ts`), so the arrow does not scroll it. It is also
   // the way out of a stream with no clip left (round 73's `emptied`).
@@ -683,17 +683,17 @@ function Stream({ session }: { session: StreamSession }) {
         </div>
         {snackbar}
       </Ground>
-      {/* THE BOTTOM BAR STAYS (Reel.md:89), its origin's root lit
+      {/* THE BOTTOM BAR STAYS (Reel.md:93), its origin's root lit
           (`streamRoot`) — the ordinary bar in the APP'S theme, light or dark,
           below the stream's black and never over the clip (jakob 2026-11-30,
           question 29.3: "the bottom bar should have the apps theme color and
           not always black"). */}
       {bar}
       {menu}
-      {/* THE SAME COMMENTS SHEET, over the clip (Reel.md:219): its covering
+      {/* THE SAME COMMENTS SHEET, over the clip (Reel.md:223): its covering
           layer stops the clip — a sheet suspends the stage. */}
       {/* THE POST'S TAGS-AND-REFERENCES SHEET over the stream, raised by the
-          caption's tags line (Reel.md:83): the sheet drawn once, one path
+          caption's tags line (Reel.md:87): the sheet drawn once, one path
           wherever it is raised. A sheet suspends the stage, so the clip stops
           under it and plays on when it closes, if it was playing (:85). */}
       <StreamRefsSheet
@@ -704,7 +704,7 @@ function Stream({ session }: { session: StreamSession }) {
       />
       <CommentsSheet
         // The stream raises postDetail.threadSheet, the thread drawn once
-        // (Reel.md:221).
+        // (Reel.md:225).
         node={THREAD_SHEET}
         open={commentsOpen}
         onOpenChange={setCommentsOpen}
@@ -759,21 +759,21 @@ function Clip({
   onOpenComments: () => void;
   comments: number;
   onCopied: () => void;
-  /** An applicant's face, told on the stream's own snackbar (Reel.md:181). */
+  /** An applicant's face, told on the stream's own snackbar (Reel.md:185). */
   onLocked: (message: string) => void;
   onOpenMenu: () => void;
-  /** The caption's tags line raises the post's tags-and-references sheet (Reel.md:83). */
+  /** The caption's tags line raises the post's tags-and-references sheet (Reel.md:87). */
   onOpenRefs: () => void;
   onHoldLine: (clip: string, line: RowLineState | null) => void;
   onRemovalFailed: (entry: RemovalEntry, retry: () => void) => void;
   /**
    * The stream opened as the landing after the reader created or edited the
-   * post: its clip on the stage is no seeing (Reel.md:161, :163).
+   * post: its clip on the stage is no seeing (Reel.md:165, :167).
    */
   landing: boolean;
   /** The stage's tap on the clip, which the player fills (`VideoPlayer` `tapToggleRef`). */
   tapToggleRef: { current: (() => void) | null };
-  /** The reader left this clip stopped by a tap (Reel.md:169). */
+  /** The reader left this clip stopped by a tap (Reel.md:173). */
   still: boolean;
   onStill: (still: boolean) => void;
 }) {
@@ -797,10 +797,10 @@ function Clip({
     if (failedRemoval !== null) onRemovalFailed(failedRemoval, () => removals.retry(post.id));
   }, [failedRemoval, onRemovalFailed, removals, post.id]);
   // A CLIP STANDING ON THE STREAM'S STAGE COUNTS ITS POST SEEN, once (the
-  // packet's RL-G14 reading; Reel.md:161 — the top-layer content, whole), save
+  // packet's RL-G14 reading; Reel.md:165 — the top-layer content, whole), save
   // on the stream that opens as the landing after the reader created or
   // edited the post: then it never counts, joins no History and stands under
-  // no seen separator (Reel.md:163; History.md:7, the post page's own rule).
+  // no seen separator (Reel.md:167; History.md:7, the post page's own rule).
   useSeenOnOpen(landing ? null : post.id);
 
   const from = streamFrom(post.id, streamOriginToken(state.origin));
@@ -853,9 +853,9 @@ function Clip({
                     src={media.src}
                     // NO POSTER: "the stream never shows a clip's cover" while
                     // the clip can still load — black before the first picture
-                    // (jakob 2026-11-30, question 29.2; Reel.md:141). The cover
+                    // (jakob 2026-11-30, question 29.2; Reel.md:145). The cover
                     // is handed over only for the face of a clip that cannot
-                    // load (Reel.md:71).
+                    // load (Reel.md:73).
                     cover={media.poster}
                     altText={media.altText}
                     durationMs={media.durationMs}
@@ -952,7 +952,7 @@ function Clip({
         stance={
           // THE SYSTEM'S OWN CONTROL in its media dress: the same tap, hold,
           // pad over the paused clip, seal, guest gate and key notice
-          // (Reel.md:61-73; graph.json Reel via 4).
+          // (Reel.md:63-77; graph.json Reel via 4).
           <StanceControl
             overMedia
             target={{ id: post.id, kind: "post", label: "this post" }}
@@ -962,7 +962,7 @@ function Clip({
             // hold that did not sign or was refused (Reel.md).
             onLine={(line) => onHoldLine(post.id, line)}
             // A kept pick says so above the caption's title, never under the
-            // rail's face (Reel.md:71-75).
+            // rail's face (Reel.md:73-79).
             onKept={setKept}
             onLocked={onLocked}
           />
@@ -984,9 +984,9 @@ function Clip({
         }
         score={{
           // THE SAME FIGURE THE CARD WEARS, the one the latest fetch of the post
-          // found (Reel.md:101, :107, :109 — `standing.ts`, the score readout's
+          // found (Reel.md:105, :111, :113 — `standing.ts`, the score readout's
           // store), and every face is the door to the TRACE, Why this reached
-          // you, as the score is on every other host (Reel.md:103, :177; jakob
+          // you, as the score is on every other host (Reel.md:107, :181; jakob
           // 2026-12-16, point 5a): its back arrow reads `Back to the stream` and
           // returns the stream on this clip (:179). The tap hands the trace
           // what the stream holds, as a card's slot does (`ScoreSlot`).
@@ -1016,7 +1016,7 @@ function Clip({
         tagsLine={
           // THE CARD'S OWN TAGS-AND-REFERENCES LINE closes the caption, one
           // control opening the sheet, in the media dress; nowhere when the
-          // post carries no tag and no reference (Reel.md:77-81). Readable
+          // post carries no tag and no reference (Reel.md:81-85). Readable
           // over the veil, as the title is (ReelSensitive.md).
           removed || (post.topics.length === 0 && post.referenceCount === 0) ? undefined : (
             <TopicsLine
@@ -1035,7 +1035,7 @@ function Clip({
 }
 
 /**
- * The post's tags-and-references sheet over the stream (Reel.md:83-87): its
+ * The post's tags-and-references sheet over the stream (Reel.md:87-91): its
  * rows read by id as it rises (`useReferencesOnOpen`), and every door in it
  * carries the stream's origin, so a tag's page and a cited post read `Back to
  * the stream` (TagPage.md, PostDetail.md; jakob 2026-12-16, point 5c).

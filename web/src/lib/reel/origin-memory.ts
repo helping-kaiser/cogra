@@ -3,7 +3,7 @@
 //
 // "WHEN press reel.backDisc GIVEN the stream was opened from anywhere else ->
 // the stream closes onto where it was opened, the state the reader left
-// exactly" (Reel.md:243). The feed and the profile keep their place in an
+// exactly" (Reel.md:247). The feed and the profile keep their place in an
 // external store (`app/feed/feed-memory.ts` says why it is module scope rather
 // than Cache Components; `profile-memory.ts` is its profile twin): the pages
 // left, and the place held by `usePinnedPlace` (`scroll-pin.ts`). These three

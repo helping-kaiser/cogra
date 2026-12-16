@@ -14,7 +14,7 @@
 //   48px target meets the seek line's without overlapping (Reel.md:15;
 //   Reel.jsx:28-31).
 // - THE STREAM'S OWN LINE RIDES AT ITS HEAD (`notice`): the last clip's line
-//   and the load that did not come, on the stream's plate (Reel.md:41, :45).
+//   and the load that did not come, on the stream's plate (Reel.md:43, :47).
 // - A SENSITIVE POST'S CAPTION VEILS AS A CARD'S DOES (ReelSensitive.md:11):
 //   the description blurs in place behind the text veil with `Show`, the
 //   handle and the title stay readable, and `Show` belongs to the post's one
@@ -54,14 +54,14 @@ export function ReelCaption({
   /** `Show` on the text veil — the post's one reveal. */
   onReveal?: () => void;
   /**
-   * A KEPT PICK'S LINE, directly above the title (Reel.md:71-75; jakob
+   * A KEPT PICK'S LINE, directly above the title (Reel.md:73-79; jakob
    * 2026-12-16, point 5g): `Waiting for your key` or `Waiting for your review`,
    * in the marker's quiet type and the caption's white. Null stands nowhere.
    */
   pending?: string | null;
   /**
    * THE POST'S TAGS-AND-REFERENCES LINE, closing the caption under the words
-   * and `More` (Reel.md:77-81; point 5c) — the host's `TopicsLine`, which
+   * and `More` (Reel.md:81-85; point 5c) — the host's `TopicsLine`, which
    * stands nowhere when the post carries no tag and no reference.
    */
   tagsLine?: ReactNode;
@@ -74,7 +74,7 @@ export function ReelCaption({
   // master's static render draws it under every caption because it cannot
   // measure; a caption that fits carries none.
   const [holdClamp, folds] = useClampFold(!open, words);
-  // THE TITLE IS CUT TOO, on its one line while folded (Reel.md:57), and
+  // THE TITLE IS CUT TOO, on its one line while folded (Reel.md:59), and
   // `More` stands where the title OR the description is cut (:59; jakob
   // 2026-12-16, point 5b) — measured, as the clamp is.
   const heading = title !== null && title !== "" ? title : null;
@@ -98,7 +98,7 @@ export function ReelCaption({
     <div
       {...testAttributes(node, testId)}
       className="absolute flex flex-col"
-      // Unfolded it stands at most half as tall as the stage (Reel.md:63;
+      // Unfolded it stands at most half as tall as the stage (Reel.md:65;
       // ReelCaption.jsx `UNFOLDED.maxHeight`).
       style={{
         left: 16,
@@ -135,7 +135,8 @@ export function ReelCaption({
           in view. Folded, the column takes no box and the words stand as
           before. Its scroll is the reader's own drag (`pan-y`, the stage
           refusing every other touch), and a drag past its end goes nowhere,
-          never on to the stream (`overscroll-contain`; jakob 2026-12-16). */}
+          never on to the stream (`overscroll-contain`; Reel.md:75; jakob
+          2026-12-16, point 13). */}
       <div
         data-testid={`${testId}-words`}
         className={open ? "flex min-h-0 flex-[0_1_auto] flex-col overflow-y-auto overscroll-contain" : "contents"}
@@ -143,7 +144,7 @@ export function ReelCaption({
       >
       {heading !== null && (
         // FOLDED, ONE LINE CUT AT ITS END WITH "…"; UNFOLDED, WHOLE, wrapping in
-        // its place above the description (Reel.md:57, :61; ReelCaption.jsx
+        // its place above the description (Reel.md:59, :63; ReelCaption.jsx
         // `titleWrap`). It never shrinks: a long title at a large text scale
         // would otherwise squeeze the handle (seam-names C2).
         <span

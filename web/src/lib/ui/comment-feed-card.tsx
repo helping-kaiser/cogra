@@ -407,7 +407,10 @@ export function CommentFeedCard({
       : comment.target.__typename === "Comment"
         ? threadPost === null
           ? null
-          : `/posts/${threadPost}?comment=${comment.target.id}&from=${origin}`
+          : // `head=1`: on a clip post the head row opens the stream holding
+            // that clip WITHOUT the comments sheet (Reel.md:13; jakob
+            // 2026-12-16, point 15); a page still lands on the comment.
+            `/posts/${threadPost}?comment=${comment.target.id}&from=${origin}&head=1`
         : `/posts/${comment.target.id}?from=${origin}`;
 
   const redacted = payloadIsRedacted(comment);

@@ -132,7 +132,7 @@ export function BottomNav({
   node?: DataNode;
   /**
    * Where an applicant's locked New post answers: the shell's snackbar by
-   * default; over the stream, the stream's own light bar (Reel.md:197, seam
+   * default; over the stream, the stream's own light bar (Reel.md:201, seam
    * 659), so the line rides reel.snackbar inside its dark scope.
    */
   onLocked?: (message: string) => void;

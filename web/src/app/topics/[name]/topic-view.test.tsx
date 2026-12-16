@@ -1081,7 +1081,7 @@ describe("TopicView — a clip's tap opens the stream (TagPage.md:73-75)", () =>
     expect(atTheEnd(session.snapshot)).toBe(true);
   });
 
-  // Reel.md:243: "WHEN press reel.backDisc GIVEN the stream was opened from
+  // Reel.md:247: "WHEN press reel.backDisc GIVEN the stream was opened from
   // anywhere else -> the stream closes onto where it was opened, the state the
   // reader left exactly" — the page's list and the place, as the feed's memory.
   it("back_from_the_stream_lands_on_the_tag_page_as_the_reader_left_it_its_list_and_its_place", async () => {

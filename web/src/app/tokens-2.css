@@ -150,7 +150,7 @@ dialog.cg-sheet-out::backdrop {
   animation: cg-fade-out var(--duration-scrim) linear both;
 }
 
-/* THE STREAM'S PAGE (Reel.md:111: "the stream pages vertically, a swipe up
+/* THE STREAM'S PAGE (Reel.md:115: "the stream pages vertically, a swipe up
    bringing the next clip and a swipe down the one before"): the incoming clip
    arrives from the edge the swipe pulled it from, at the forward move's
    duration and easing. */
