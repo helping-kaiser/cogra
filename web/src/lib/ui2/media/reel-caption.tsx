@@ -139,7 +139,7 @@ export function ReelCaption({
           2026-12-16, point 13). */}
       <div
         data-testid={`${testId}-words`}
-        className={open ? "flex min-h-0 flex-[0_1_auto] flex-col overflow-y-auto overscroll-contain" : "contents"}
+        className={open ? "flex min-h-0 flex-[0_1_auto] flex-col overflow-y-auto overscroll-contain *:shrink-0" : "contents"}
         style={open ? { gap: 4, touchAction: "pan-y" } : undefined}
       >
       {heading !== null && (

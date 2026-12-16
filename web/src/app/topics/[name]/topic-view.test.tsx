@@ -797,7 +797,7 @@ describe("TopicView — the rows", () => {
     expect(target).toHaveAttribute("href", "/posts/p1?from=tag%3Arust");
     expect(screen.getByTestId(byNode("tagPage.commentCard.target", "c2"))).toHaveAttribute(
       "href",
-      "/posts/p1?comment=c0&from=tag%3Arust",
+      "/posts/p1?comment=c0&from=tag%3Arust&head=1",
     );
     expect(screen.getByTestId("topic-comment-c1-link")).toHaveAttribute("href", "/posts/p1?comment=c1&from=tag%3Arust");
     expect(screen.getByTestId(byNode("tagPage.commentCard.authorChip", "c1"))).toHaveAttribute(
