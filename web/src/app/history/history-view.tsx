@@ -371,15 +371,18 @@ export function HistoryScreen({
   const reading = kindsReading(kinds);
 
   // SECTIONS, ONLY UNDER A QUERY (HistorySearch.md:3-23, :35): the people
-  // first, then the tags, then the content, in the order served. A kind
-  // narrowed alone stands without its caption and its door.
-  const peopleAlone = narrowedByQuery && listAsk !== null && sameKinds(listAsk.kinds, ["profiles"]);
-  const tagsAlone = narrowedByQuery && listAsk !== null && sameKinds(listAsk.kinds, ["topics"]);
+  // first, then the tags, then the content, in the order served. WHAT STANDS
+  // DECIDES, never the filter (HistorySearch.md:3-21, :31; History.md:123,
+  // HistoryNone.md:15; jakob 2026-12-16, point f): a section's caption and
+  // door stand only where another kind stands beside it in the matches; a
+  // section standing alone has neither, whatever the filter named.
   const people = narrowedByQuery ? entries.filter((entry) => sectionOf(entry.node.__typename) === "people") : [];
   const tags = narrowedByQuery ? entries.filter((entry) => sectionOf(entry.node.__typename) === "tags") : [];
   const content = narrowedByQuery
     ? entries.filter((entry) => sectionOf(entry.node.__typename) === "content")
     : entries;
+  const peopleAlone = narrowedByQuery && people.length > 0 && tags.length === 0 && content.length === 0;
+  const tagsAlone = narrowedByQuery && tags.length > 0 && people.length === 0 && content.length === 0;
   // Whether a section's caption opens the list, standing right under the trigger.
   const captionLeads =
     (people.length > 0 && !peopleAlone) || (people.length === 0 && tags.length > 0 && !tagsAlone);

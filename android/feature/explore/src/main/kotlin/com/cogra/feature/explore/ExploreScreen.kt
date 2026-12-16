@@ -131,9 +131,6 @@ import java.time.Instant
 /** The registered prefix (nodes.json `explore`). */
 internal val EXPLORE = DataNode("explore")
 
-/** `See all tags`'s plain tag: `explore.tagsDoor` is not registered yet (round 88 A3), so no registry path is bound. */
-internal const val EXPLORE_TAGS_DOOR = "explore_tags_door"
-
 /** Where each result opens; the shell owns the routes. */
 data class ExploreDoors(
     val onOpenPost: (postId: String) -> Unit,
@@ -581,7 +578,6 @@ private fun rememberResultItems(state: ExploreUiState, now: Instant): List<Resul
         state.results?.let {
             layoutResults(
                 hits = it.hits,
-                kinds = it.filter.kinds,
                 doors = SectionDoors(morePeople = it.hasMorePeople, moreTags = it.hasMoreTags),
                 context = ResultsContext(
                     query = it.query,
@@ -661,7 +657,7 @@ private fun LazyListScope.resultItem(item: ResultItem, doors: ExploreDoors, acti
                     onClick = actions.onAllTags,
                     kind = ButtonKind.Text,
                     size = ButtonSize.Compact,
-                    testTag = EXPLORE_TAGS_DOOR,
+                    testTag = (EXPLORE / "tagsDoor").tag,
                 )
             }
         }

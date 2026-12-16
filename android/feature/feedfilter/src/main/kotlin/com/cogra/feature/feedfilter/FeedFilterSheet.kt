@@ -16,9 +16,10 @@
 // behind the sheet moves. The scrim, a swipe down and Back close it through
 // `onDismiss`, which the host reads as "drop what is staged".
 //
-// IT STANDS AT 88% WITH ITS FOOT PINNED (FeedSheet.md:3; SettingsReading.md):
-// four kinds and four sections outrun the sheet, so the sections scroll and
-// the one control that must always be reachable stays under them.
+// IT STANDS AS TALL AS ITS CONTENT, NEVER OVER 88%, ITS FOOT PINNED (FeedSheet.md:3;
+// SettingsReading.md:7; jakob 2026-12-16, point 1): where the sections outrun
+// that height they scroll, and the one control that must always be reachable
+// stays under them.
 
 package com.cogra.feature.feedfilter
 
@@ -30,7 +31,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -89,7 +90,7 @@ import com.cogra.domain.feed.PeopleScope
 import com.cogra.domain.feed.PeopleSign
 import com.cogra.domain.feed.label
 
-/** The sheet's height share of the screen (FeedSheet.md:3: "it stands at 88% of the screen's height"). */
+/** The sheet's tallest share of the screen (FeedSheet.md:3: "never taller than 88% of the screen's height"). */
 private const val SHEET_SHARE = 0.88f
 
 /** The people rows' dot (`FeedPeopleRows`: 18px, a 5px ring chosen, a hairline not). */
@@ -178,7 +179,7 @@ fun FeedFilterSheet(
         // "?" stands inside the sheet's box as the board draws it.
         Box(Modifier.dataNode(node)) {
             CograSheetSurface(
-                modifier = Modifier.height(sheetHeight()),
+                modifier = Modifier.heightIn(max = sheetHeight()),
                 handleTestTag = (node / "dragHandle").tag,
                 edgeToEdge = true,
                 gap = 0.dp,
@@ -188,7 +189,7 @@ fun FeedFilterSheet(
                 // the last section keeps its own gap above the hairline.
                 Column(
                     Modifier
-                        .weight(1f)
+                        .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = Space.x4),
                 ) {
@@ -225,10 +226,11 @@ fun FeedFilterSheet(
 }
 
 /**
- * TRUE 88% OF THE SCREEN (FeedSheet.md:3; design round 25: a sheet's height
- * class is its whole height — `BottomSheet` is border-box, its padding inside
- * the 88%). This surface's padding sits inside its height too, so the share is
- * the whole sheet; the sheet ceiling still caps it (readme §13).
+ * THE TALLEST THE SHEET STANDS, TRUE 88% OF THE SCREEN (FeedSheet.md:3; design
+ * round 25: a sheet's height class is its whole height — `BottomSheet` is
+ * border-box, its padding inside the 88%). This surface's padding sits inside
+ * its height too, so the share is the whole sheet; the sheet ceiling still
+ * caps it (readme §13). Below it the sheet is as tall as its content.
  */
 @Composable
 private fun sheetHeight(): Dp {

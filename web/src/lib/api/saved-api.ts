@@ -37,6 +37,8 @@ export type SavedPage = {
   readonly items: readonly SavedEntry[];
   readonly endCursor: string | null;
   readonly hasNextPage: boolean;
+  /** The See all profiles door: more saved people match than the section serves (SavedSearch.md:7). */
+  readonly hasMorePeople: boolean;
 };
 
 /**
@@ -51,13 +53,15 @@ export async function fetchSavedPage(
   client: ApolloClient,
   after: string | null,
   query: string = "",
+  /** The people-only narrowing `See all profiles` opens (SavedSearch.md:17): every matched person. */
+  peopleOnly: boolean = false,
 ): Promise<Outcome<SavedPage>> {
   const narrowed = query.trim();
   const fetched = await viewerField(
     () =>
       client.query({
         query: SavedPageDocument,
-        variables: { after, query: narrowed === "" ? null : narrowed },
+        variables: { after, query: narrowed === "" ? null : narrowed, kinds: peopleOnly ? ["USER"] : null },
         fetchPolicy: "network-only",
       }),
     (data) => data.me?.bookmarks,
@@ -68,6 +72,7 @@ export async function fetchSavedPage(
     items: page.edges.map((edge) => ({ node: edge.node, bookmarkedAt: edge.bookmarkedAt })),
     endCursor: page.pageInfo.endCursor ?? null,
     hasNextPage: page.pageInfo.hasNextPage,
+    hasMorePeople: page.hasMorePeople,
   });
 }
 

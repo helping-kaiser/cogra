@@ -33,6 +33,7 @@ import com.cogra.domain.testing.signedInSession
 import com.cogra.domain.testing.testGraphIds
 import com.cogra.domain.topics.TagClaim
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -67,6 +68,9 @@ class ComposeRetrySameSigningTest {
     private val content = object : ThrowingContentRepository() {
         var calls = 0
 
+        /** Holds the prepare until the test lets it through: a signing in flight. */
+        var gate: CompletableDeferred<Unit>? = null
+
         override suspend fun preparePost(
             title: String?,
             description: String?,
@@ -80,6 +84,7 @@ class ComposeRetrySameSigningTest {
             pDirected: Double,
         ): Outcome<PreparedContentView> {
             calls += 1
+            gate?.await()
             val sent = SentContent(title, description, content, attachments, sensitive, sensitiveReason)
             val ordered = postExpectation(
                 pDirected,
@@ -145,6 +150,32 @@ class ComposeRetrySameSigningTest {
     private fun ComposeWizardViewModel.retry() {
         onSign()
         settle()
+    }
+
+    // SigningAfterClose.md:9 (jakob 2026-12-16, point 8): the post's own card at the
+    // feed's head after a signing taken with its seal CLOSED never counts as a seeing.
+    // On this client that case cannot arise: Back holds the seal while its signing
+    // runs, and leaving is refused, so the post lands through the seal's own landing
+    // (ComposeLanded), which counts for nothing (PageLanding, PR 933).
+    @Test
+    fun whileThePostSignsTheSealCannotBeClosedSoItLandsOnlyThroughItsOwnLanding() = runTest(dispatcher) {
+        content.gate = CompletableDeferred()
+        val vm = viewModel().apply {
+            start()
+            settle()
+            onModeChange(BodyMode.Words)
+            onBodyChange("Salt maps of the coast road")
+            onNext()
+            onNext()
+            onSign()
+        }
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.onBack()).isTrue()
+        vm.onLeave()
+        assertThat(vm.state.value.outcome).isNull()
+        content.gate?.complete(Unit)
+        settle()
+        assertThat(vm.state.value.outcome).isEqualTo(WizardOutcome.Landed(TEST_NODE_ID))
     }
 
     /** (a) The pre-commitment was taken, its answer lost: Retry approves THAT write. */

@@ -211,8 +211,8 @@ private fun Glimpse(topic: TagCardTopic, card: DataNode) {
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            // `feed.tagCard.leftOut` is registered (FeedTagShapes); the empty
-            // tag's `nothing` and History's all-removed card are not (backlog 402).
+            // `feed.tagCard.leftOut` (FeedTagShapes) and `history.tagCard.leftOut`
+            // (HistorySearch.md:51, round 88) are registered; the empty tag's `nothing` is not.
             modifier = Modifier.dataNode(card / if (removed > 0) "leftOut" else "nothing"),
         )
         return
