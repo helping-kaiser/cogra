@@ -214,21 +214,19 @@ class ReelOriginsNavigationTest {
     }
 
     /**
-     * Reel.md:113 — the stream re-entered from its post's detail (the detail's
-     * clip tap) still names Saved and closes onto Saved, never onto the detail.
+     * Reel.md:249 — the stream back from the trace its score opened (`:177`)
+     * still names Saved and closes onto Saved, never onto the trace.
      */
     @Test
-    fun theOriginStaysSavedAfterTheDetailsClipTapReturns() {
+    fun theOriginStaysSavedAfterTheTraceComesBack() {
         keptInSaved(listOf(clip("s1")))
         openSaved()
         tapMediaOf("saved.card", "s1")
         waitForStream(StreamOrigin.Saved)
 
         scoreDoor().performSemanticsAction(SemanticsActions.OnClick)
-        waitUntil { onTop<PostDetail>() }
-        waitForTag("detail_clip_video")
-        compose.onNodeWithTag("detail_clip_video", useUnmergedTree = true)
-            .performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { onTop<ScoreTrace>() }
+        compose.runOnIdle { navController.navigateUp() }
         waitForStream(StreamOrigin.Saved)
 
         backDisc().assertContentDescriptionEquals("Back to Saved")

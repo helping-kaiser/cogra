@@ -82,6 +82,7 @@ import com.cogra.domain.history.SeenTracker
 import com.cogra.domain.removal.marked
 import com.cogra.domain.score.SCORE_DASH
 import com.cogra.domain.score.Standing
+import com.cogra.domain.score.TraceThingKind
 import com.cogra.domain.score.cardFigure
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -147,8 +148,11 @@ data class ReelDoors(
     val onBack: () -> Unit,
     /** `reel.rail.author`: the author's profile, its arrow `Back to the stream` (`:105`). */
     val onOpenProfile: (handle: String) -> Unit,
-    /** `reel.rail.score`: the post's detail, its arrow `Back to the stream` (`:33`). */
-    val onOpenPost: (postId: String) -> Unit,
+    /**
+     * `reel.rail.score`: the trace, `Why this reached you`, in the stream's
+     * stack, its arrow `Back to the stream` (`Reel.md:177`), never the post's page.
+     */
+    val onOpenTrace: (ScoreTap) -> Unit,
 )
 
 /**
@@ -186,6 +190,7 @@ fun ReelRoute(
         originBusy = source.loading || source.failed,
         originFailed = source.failed,
         standing = { post -> standings.of(viewerId, post.id, post.landing.isPending) },
+        traceViewer = standings.viewerFor(viewerId),
         revealed = { post -> reveals.isRevealed(post.id, post.sensitiveMark()) },
         onReveal = { post -> viewModel.onReveal(post.id, post.sensitiveMark()) },
         onWantMore = source.onLoadMore,
@@ -236,6 +241,8 @@ fun ReelScreen(
     originFailed: Boolean = false,
     onRetry: () -> Unit = onWantMore,
     playback: StreamPlayback = StreamPlayback(),
+    /** The view the rail's figures were computed in, handed to the trace (CD-SR1). */
+    traceViewer: String? = null,
     /** A sheet stands over the stream: the clip stops under it (`Reel.md:49`, `:83`). */
     covered: Boolean = false,
 ) {
@@ -281,6 +288,7 @@ fun ReelScreen(
                     veiled = post.isSensitive() && !revealed(post),
                     onReveal = { onReveal(post) },
                     doors = doors,
+                    traceViewer = traceViewer,
                     paused = playback.paused == post.id,
                     onPause = { playback.onPause(post.id) },
                     onPlay = { playback.onPlay(post.id) },
@@ -344,6 +352,7 @@ private fun StreamPage(
     veiled: Boolean,
     onReveal: () -> Unit,
     doors: ReelDoors,
+    traceViewer: String?,
     paused: Boolean,
     onPause: () -> Unit,
     onPlay: () -> Unit,
@@ -369,7 +378,7 @@ private fun StreamPage(
         )
         if (live) StreamCorner(showsPlay = play.showsPlay, onPlay = play::play)
         StageLoading(waiting = live && (!clipHasFrame(clip.url) || clipIsStalled(clip.url)))
-        StreamRail(post, standing, doors)
+        StreamRail(post, standing, traceViewer, doors)
         StreamCaption(
             post = post,
             veiled = veiled,
@@ -562,7 +571,7 @@ private fun BoxScope.Washes() {
  * the rail's acts (slice 3) — never drawn inert.
  */
 @Composable
-private fun BoxScope.StreamRail(post: PostView, standing: Standing, doors: ReelDoors) {
+private fun BoxScope.StreamRail(post: PostView, standing: Standing, traceViewer: String?, doors: ReelDoors) {
     val rail = REEL / "rail"
     ReelRail(
         node = rail,
@@ -578,9 +587,11 @@ private fun BoxScope.StreamRail(post: PostView, standing: Standing, doors: ReelD
                 node = rail / "author",
             )
         }
-        // THE SCORE IS THE DOOR TO THE POST, whichever face it wears
-        // (`Reel.md:31-39`): the card's figure, a dash where none was found,
-        // the bare glyph over `Still settling` while it settles.
+        // THE SCORE IS THE DOOR TO THE TRACE, whichever face it wears, as on
+        // every other host (`Reel.md:103`, `:105`, `:177`): the card's figure,
+        // a dash where none was found, the bare glyph over `Still settling`
+        // while it settles. The tap hands the trace what the stream holds — the
+        // post's cover and the view its figure came from (CD-SR1).
         val settling = standing == Standing.Settling
         ExplainableNumber(
             label = stringResource(R.string.content_feed_score),
@@ -590,7 +601,17 @@ private fun BoxScope.StreamRail(post: PostView, standing: Standing, doors: ReelD
                 Standing.Settling -> null
             },
             pending = if (settling) stringResource(DesignR.string.pending_settling) else null,
-            onOpen = { doors.onOpenPost(post.id) },
+            onOpen = {
+                doors.onOpenTrace(
+                    ScoreTap(
+                        targetId = post.id,
+                        kind = TraceThingKind.POST,
+                        settling = settling,
+                        viewer = traceViewer.takeUnless { settling },
+                        cover = postCover(post),
+                    ),
+                )
+            },
             overMedia = true,
             // ONE DOOR, KEYED BY THE FACE IT WEARS (`Reel.jsx:70-71`).
             node = (rail / "score").keyed(standing.face()),

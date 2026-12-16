@@ -18,9 +18,9 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
 import com.cogra.app.ui.theme.CograTheme
 import com.cogra.domain.TaggedNode
+import com.cogra.domain.score.TraceOrigin
 import com.cogra.feature.content.FeedViewModel
 import com.cogra.feature.content.HistoryViewModel
-import com.cogra.feature.content.POST_FROM_STREAM
 import com.cogra.feature.content.ReelDoors
 import com.cogra.feature.content.ReelRoute
 import com.cogra.feature.content.StreamOrigin
@@ -70,7 +70,8 @@ internal fun ShellScope.ReelDestination(entry: NavBackStackEntry) {
             doors = ReelDoors(
                 onBack = { navController.navigateUp() },
                 onOpenProfile = { handle -> navController.navigate(Profile(handle, from = STREAM_ORIGIN)) },
-                onOpenPost = { id -> navController.navigate(PostDetail(id, from = POST_FROM_STREAM)) },
+                // The score opens the trace in the stream's stack (Reel.md:177).
+                onOpenTrace = { tap -> navController.navigate(tap.route(TraceOrigin.Stream)) },
             ),
         )
     }
