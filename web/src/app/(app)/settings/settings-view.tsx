@@ -52,6 +52,7 @@ import { type KeyOnDevice, useKeyOnDeviceState } from "@/lib/identity/use-key-on
 import { useKeptBatch } from "@/lib/stance/kept-batch";
 import { forgetKeptPicks, keptOpinions, useKeptPicks } from "@/lib/stance/kept-picks";
 import { forgetDidntSignRows, useDidntSignRows } from "@/lib/didnt-sign/rows";
+import { forgetExpiredCards } from "@/lib/didnt-sign/expired-cards";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
 import { licenseName, PUBLIC_DOMAIN, type License } from "@/lib/license";
 import { forgetKeptWords } from "@/lib/report/report-problem";
@@ -496,6 +497,8 @@ export function SettingsView({
     // The profile change's watch and its did-not-land notice are the same
     // device-local tier (`profile/profile-change-fate.ts`).
     if (accountId !== null) profileChangeFates.forget(accountId);
+    // So do the other families' did-not-land cards (`didnt-sign/expired-cards.ts`).
+    if (accountId !== null) forgetExpiredCards(accountId);
     // So does its newest profile change press (`profile/profile-change.ts`).
     if (accountId !== null) forgetProfileChangePresses(accountId);
     // The report's kept words are this account's, as its draft is, and go

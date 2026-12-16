@@ -1048,6 +1048,7 @@ describe("signing out", () => {
     const { identity, drafts, seals, forgetSeenRecord, tokens } = renderSettings();
     window.localStorage.setItem("cogra.securityNotice.acct-1", "2026-08-10T09:30:00Z");
     window.localStorage.setItem("cogra.profileChangeFate.acct-1", PROFILE_FATE);
+    window.localStorage.setItem("cogra.didntLand.acct-1", '[{"id":"v1","kind":"vouch","name":"@rafa","at":1}]');
     window.localStorage.setItem("cogra.reportWords.acct-1", "a half-written report");
     window.localStorage.setItem("cogra.stanceInputMode.acct-1", "entry");
     window.localStorage.setItem("cogra.confirmMultiActionSubmits.acct-1", "false");
@@ -1072,6 +1073,8 @@ describe("signing out", () => {
     expect(window.localStorage.getItem("cogra.securityNotice.acct-1")).toBe("2026-08-10T09:30:00Z");
     // ...and the profile change's watch and notice (`profile-change-fate.ts`).
     expect(window.localStorage.getItem("cogra.profileChangeFate.acct-1")).toBe(PROFILE_FATE);
+    // ...and the other families' did-not-land cards (`expired-cards.ts`).
+    expect(window.localStorage.getItem("cogra.didntLand.acct-1")).toBe('[{"id":"v1","kind":"vouch","name":"@rafa","at":1}]');
   });
 
   it("sign_out_forgotten_with_a_backup_clears_without_asking", async () => {
@@ -1081,6 +1084,8 @@ describe("signing out", () => {
     window.localStorage.setItem("cogra.profileChangeFate.acct-1", PROFILE_FATE);
     window.localStorage.setItem("cogra.securityNotice.acct-2", "2026-08-11T00:00:00Z");
     window.localStorage.setItem("cogra.profileChangeFate.acct-2", PROFILE_FATE);
+    window.localStorage.setItem("cogra.didntLand.acct-1", '[{"id":"v1","kind":"vouch","name":"@rafa","at":1}]');
+    window.localStorage.setItem("cogra.didntLand.acct-2", '[{"id":"v1","kind":"vouch","name":"@rafa","at":1}]');
     window.localStorage.setItem("cogra.profileChangePressed.acct-1", "1000");
     window.localStorage.setItem("cogra.profileChangePressed.acct-2", "2000");
     window.localStorage.setItem("cogra.stanceInputMode.acct-1", "entry");
@@ -1107,6 +1112,9 @@ describe("signing out", () => {
     // The profile change's watch and notice go the same way, and no other account's.
     expect(window.localStorage.getItem("cogra.profileChangeFate.acct-1")).toBeNull();
     expect(window.localStorage.getItem("cogra.profileChangeFate.acct-2")).toBe(PROFILE_FATE);
+    // The other families' did-not-land cards too, and no other account's.
+    expect(window.localStorage.getItem("cogra.didntLand.acct-1")).toBeNull();
+    expect(window.localStorage.getItem("cogra.didntLand.acct-2")).toBe('[{"id":"v1","kind":"vouch","name":"@rafa","at":1}]');
     // ...and the newest profile change press (`profile-change.ts`).
     expect(window.localStorage.getItem("cogra.profileChangePressed.acct-1")).toBeNull();
     expect(window.localStorage.getItem("cogra.profileChangePressed.acct-2")).toBe("2000");

@@ -85,6 +85,15 @@ export function dismissExpiredCard(account: string, id: string): void {
   );
 }
 
+/**
+ * The account's cards go with its other device material at a don't-remember
+ * sign-out, as the profile change's notice does (`profile-change-fate.ts`;
+ * auth.md "Sign-out"); a remembered sign-out keeps them for its return.
+ */
+export function forgetExpiredCards(account: string): void {
+  write(account, EMPTY);
+}
+
 /** The account's cards as they stand. */
 export function expiredCardsOf(account: string): readonly ExpiredCard[] {
   return read(account);
