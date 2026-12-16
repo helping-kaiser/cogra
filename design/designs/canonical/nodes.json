@@ -8923,8 +8923,7 @@
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.filterSheet.people.everyone": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.filterSheet.people.sign": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
-        "feed.filterSheet.people.yourPeople": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
-        "feed.filterSheet.tags.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "feed.filterSheet.people.yourPeople": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "feed.band": [],
@@ -9106,16 +9105,6 @@
         "feed.filterSheet.people.yourPeople.label": [
           "everyone",
           "your-people"
-        ],
-        "feed.filterSheet.tags": [],
-        "feed.filterSheet.tags.allTags": [],
-        "feed.filterSheet.tags.hint": [],
-        "feed.filterSheet.tags.label": [],
-        "feed.filterSheet.tags.tag": [
-          "saltmaps",
-          "coastroad",
-          "fieldnotes",
-          "tidetables"
         ]
       }
     },
@@ -9124,8 +9113,7 @@
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
         "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
-        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
-        "feed.filterSheet.tags.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
         "feed.band": [],
@@ -9275,17 +9263,7 @@
         "feed.filterSheet.people.yourPeople": [],
         "feed.filterSheet.people.yourPeople.dot": [],
         "feed.filterSheet.people.yourPeople.hint": [],
-        "feed.filterSheet.people.yourPeople.label": [],
-        "feed.filterSheet.tags": [],
-        "feed.filterSheet.tags.allTags": [],
-        "feed.filterSheet.tags.hint": [],
-        "feed.filterSheet.tags.label": [],
-        "feed.filterSheet.tags.tag": [
-          "saltmaps",
-          "coastroad",
-          "fieldnotes",
-          "tidetables"
-        ]
+        "feed.filterSheet.people.yourPeople.label": []
       }
     },
     "FeedTagShapes": {
