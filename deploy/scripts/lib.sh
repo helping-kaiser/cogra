@@ -173,25 +173,22 @@ secret_value() {
 
 # One call to a store's admin API (Garage admin API v2), which listens on
 # the container's loopback only: curl runs in the container's network
-# namespace (nsenter(1)), and the bearer token and the request body travel
-# in a root-only curl config file (curl(1) --config), never as arguments.
+# namespace (nsenter(1)) and reads the bearer token and the request body
+# as its configuration from standard input (curl(1) --config -), so they
+# are never arguments and never touch a file.
 # Prints the response body, then the HTTP status on a line of its own.
 #   garage_admin <store container> <secret prefix> METHOD PATH [JSON]
 garage_admin() {
-  local store=$1 prefix=$2 method=$3 path=$4 body=${5:-} pid cfg rc=0
+  local store=$1 prefix=$2 method=$3 path=$4 body=${5:-} pid
   pid=$(podman container inspect --format '{{.State.Pid}}' "$store") || return 1
-  cfg=$(mktemp /run/cogra-garage-admin.XXXXXX)
   {
     printf 'header = "Authorization: Bearer %s"\n' "$(secret_value "$prefix-admin-token")"
     if [ -n "$body" ]; then
       printf 'header = "Content-Type: application/json"\n'
       printf 'data = "%s"\n' "${body//\"/\\\"}"
     fi
-  } >"$cfg"
-  nsenter --target "$pid" --net curl -sS -K "$cfg" -X "$method" -w '\n%{http_code}\n' \
-    "http://[::1]:3903$path" || rc=$?
-  rm -f "$cfg"
-  return "$rc"
+  } | nsenter --target "$pid" --net curl -sS -K - -X "$method" -w '\n%{http_code}\n' \
+    "http://[::1]:3903$path"
 }
 
 # The admin call's status, and its body without the status line.
@@ -225,28 +222,30 @@ garage_provision() {
   out=$(garage_admin "$store" "$prefix" GET /v2/GetClusterLayout) || return 1
   code=$(admin_status "$out")
   [ "$code" = 200 ] || { log "$store: GetClusterLayout answered $code"; return 1; }
+  # Every step returns its own failure: this function runs under `timed`
+  # (`"$@" || rc=$?`), where bash does not apply errexit inside it.
   if [ "$(admin_body "$out" | jq -r .version)" = 0 ]; then
-    id=$(garage "$store" node id -q)
+    id=$(garage "$store" node id -q) || return 1
     id=${id%%@*}
-    garage "$store" layout assign -z dc1 -c "$(df -BG --output=size "$DATA_ROOT" | tail -n 1 | tr -d ' ')" "$id" >/dev/null
-    garage "$store" layout apply --version 1 >/dev/null
+    garage "$store" layout assign -z dc1 -c "$(df -BG --output=size "$DATA_ROOT" | tail -n 1 | tr -d ' ')" "$id" >/dev/null || return 1
+    garage "$store" layout apply --version 1 >/dev/null || return 1
     log "$store: layout applied"
   fi
 
   for b in "$@"; do
     if ! garage "$store" bucket info "$b" >/dev/null 2>&1; then
-      garage "$store" bucket create "$b" >/dev/null
+      garage "$store" bucket create "$b" >/dev/null || { log "$store: bucket create $b failed"; return 1; }
       log "$store: bucket $b created"
     fi
     if [ "$b" = "$website" ]; then
-      garage "$store" bucket website --allow "$b" >/dev/null
+      garage "$store" bucket website --allow "$b" >/dev/null || { log "$store: website access on $b failed"; return 1; }
     else
-      garage "$store" bucket website --deny "$b" >/dev/null
+      garage "$store" bucket website --deny "$b" >/dev/null || { log "$store: website denial on $b failed"; return 1; }
     fi
   done
 
-  kid=$(secret_value "$prefix-api-key")
-  ksec=$(secret_value "$prefix-api-secret")
+  kid=$(secret_value "$prefix-api-key") || return 1
+  ksec=$(secret_value "$prefix-api-secret") || return 1
   out=$(garage_admin "$store" "$prefix" POST /v2/ImportKey \
     "{\"accessKeyId\":\"$kid\",\"secretAccessKey\":\"$ksec\",\"name\":\"cogra-api\"}") || return 1
   case $(admin_status "$out") in
