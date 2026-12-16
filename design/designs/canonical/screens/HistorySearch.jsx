@@ -9,8 +9,11 @@
 
    PEOPLE FIRST, CAPPED AT THREE (one law for every sectioned surface;
    jakob 2026-11-11). The people take a section under the house's quiet caption
-   (`SectionLabel`, `People`), at most three — the most recently first seen
+   (`SectionLabel`, `Profiles`), at most three — the most recently first seen
    among the matches — and `See all profiles` closes it when more match.
+   What stands decides, as on Explore (jakob 2026-12-16, point f): the
+   caption, the cap and the door stand only where another kind stands
+   beside the section; a kind standing alone has none and holds every match.
    History HAS a kind filter, so its door opens the narrowing that already
    exists: the history's filter at Profiles alone, the trigger reading
    `Profiles`, the query kept (law rule 4).

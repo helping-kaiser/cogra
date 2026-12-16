@@ -5106,7 +5106,10 @@ and Comments counting as two; a single kind standing alone takes none,
 and what stands decides, never what the filter names (jakob 2026-12-16,
 points 3 and 27). The people's and the tags' sections hold three and
 close with `See all profiles` and `See all tags` only beside another
-section; standing alone, each holds everything it matched.
+section; standing alone, each holds everything it matched. History's
+and Saved's searches follow the same rule for their `Profiles` and
+`Tags` sections, their content standing under no caption of its own
+(`HistorySearch`, `SavedSearch`; jakob 2026-12-16, point f).
 
 ## The search-scope line
 
