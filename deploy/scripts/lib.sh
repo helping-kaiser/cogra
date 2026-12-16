@@ -52,10 +52,11 @@ unit() { printf '%s-%s.service' "$P" "$1"; }
 ctr() { printf '%s-%s' "$P" "$1"; }
 deployed_image() { printf 'localhost/cogra-%s:deployed-%s' "$1" "$COGRA_INSTANCE"; }
 
-# The same id map as the units (SubUIDMap=/SubGIDMap=): every helper
-# container a script starts runs in the service account's subordinate
-# range too, so the account boundary has no script-shaped holes.
-USERNS=(--subuidname "$SERVICE_ACCOUNT" --subgidname "$SERVICE_ACCOUNT")
+# What every helper container a script starts shares with the units: the
+# service account's subordinate range (SubUIDMap=/SubGIDMap=) and the
+# instance's slice, so neither the account boundary nor the resource
+# ceiling has script-shaped holes.
+HELPER=(--subuidname "$SERVICE_ACCOUNT" --subgidname "$SERVICE_ACCOUNT" --cgroup-parent "$SLICE")
 # Container root's host ids: what a host-written file a container must read
 # or write is handed to (the backup staging).
 MAPPED_UID=$(awk -F: -v u="$SERVICE_ACCOUNT" '$1 == u { print $2 }' /etc/subuid)
@@ -113,7 +114,7 @@ restic_run() {
   case $RESTIC_REPOSITORY in
     /*) args+=(-v "$RESTIC_REPOSITORY:$RESTIC_REPOSITORY:z") ;;
   esac
-  podman run --rm --pull=never "${USERNS[@]}" --hostname "$P" "${args[@]}" \
+  podman run --rm --pull=never "${HELPER[@]}" --hostname "$P" "${args[@]}" \
     "$RESTIC_IMAGE" "$@"
 }
 
@@ -138,7 +139,7 @@ mirror_bucket() {
     cmd='mc mb --ignore-existing "s/$BUCKET" && mc mirror --overwrite --remove --quiet "/data/$BUCKET" "s/$BUCKET" >/dev/null'
   fi
   # shellcheck disable=SC2016
-  podman run --rm --pull=never "${USERNS[@]}" --network "$network" \
+  podman run --rm --pull=never "${HELPER[@]}" --network "$network" \
     --secret "$prefix-root-user,type=env,target=MC_ROOT_USER" \
     --secret "$prefix-root-password,type=env,target=MC_ROOT_PASSWORD" \
     -e "STORE=$alias:9000" -e "BUCKET=$bucket" \

@@ -80,7 +80,7 @@ fi
 pg_image=$(image_of "$(ctr postgres)")
 media_image=$(image_of "$(ctr media)")
 api_image=$(deployed_image api)
-run=(podman run --pull=never "${USERNS[@]}" --network "$P-drill")
+run=(podman run --pull=never "${HELPER[@]}" --network "$P-drill")
 
 podman network create --internal "$P-drill" >/dev/null
 printf '%s' "$(openssl rand -hex 24)" | podman secret create "$P-drill-pg" - >/dev/null

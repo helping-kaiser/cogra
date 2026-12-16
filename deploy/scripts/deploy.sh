@@ -69,7 +69,7 @@ previous=$(revision_of "$(deployed_image api)" || true)
 log "deploying $hash (previous: ${previous:-none}, rollback: $rollback, backup: $backup)"
 
 migrations_in() {
-  podman run --rm --pull=never "${USERNS[@]}" --network none --entrypoint /bin/sh "$1" \
+  podman run --rm --pull=never "${HELPER[@]}" --network none --entrypoint /bin/sh "$1" \
     -c 'ls /usr/share/cogra/migrations/*.sql | wc -l'
 }
 # 0 on a fresh database, before the first API start created the table

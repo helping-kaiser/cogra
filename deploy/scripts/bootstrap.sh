@@ -16,7 +16,7 @@ podman secret exists "$P-genesis-password" \
   || die "create the secret first: $COGRA_LIB/secret.sh genesis-password"
 systemctl is-active --quiet "$(unit api)" || die "$(unit api) must be running (it migrates the database)"
 
-podman run --rm -it --pull=never "${USERNS[@]}" --network "$P-internal" \
+podman run --rm -it --pull=never "${HELPER[@]}" --network "$P-internal" \
   --env-file "$COGRA_ETC/buckets.env" \
   --env-file "$COGRA_ETC/api.env" \
   --env-file "$COGRA_ETC/bootstrap.env" \
