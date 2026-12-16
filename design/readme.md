@@ -592,10 +592,12 @@ rule covers all three button variants:
   by email` stays live from an empty field, because what it enforces is
   the spec prefill, and the words can be written — or deleted — in the
   mail it opens.
-- **Selected** — colour only: the bottom bar's active slot moves from
-  `onSurfaceVariant` to `onSurface` and to the filled icon cut; the
-  chronicle filter swaps an outlined button for a filled one. No
-  underline, no indicator pill.
+- **Selected** — the bottom bar's lit slot stands in the CoGra colour
+  and a bold word: its icon and word move from `onSurfaceVariant` to
+  `primary`, its word from 500 to 700, and the profile slot to the
+  filled icon cut; the `+` and the unlit slots do not change (jakob
+  2026-12-16). The chronicle filter swaps an outlined button for a
+  filled one. No underline, no indicator pill.
 
 Every pressable component carries `class="cg-state cg-focus"`, and
 `cg-hit` wherever its ink is under 48px, so anything a consumer builds
