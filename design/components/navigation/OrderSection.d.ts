@@ -9,8 +9,10 @@ export interface OrderSectionProps {
   order?: string;
   onOrder?: (order: string) => void;
   /** The seen toggle, default false — what you've seen stays out until you ask
-   *  for it back. Seen = the content was fully in the viewport, the first
-   *  time only; the seen-list is the reader's History — the reader's own
+   *  for it back. Seen means the content was fully in the viewport, or a
+   *  post's own page opened, the first time only, never the page that opens
+   *  after the reader creates or edits the post and never a comment read in
+   *  a post's thread; the seen-list is the reader's History — the reader's own
    *  record, application state and never a graph record. The feed's cut
    *  happens on the reader's device; the list leaves the device only if the
    *  reader picks an outside ranker, which the device then hands it to. */

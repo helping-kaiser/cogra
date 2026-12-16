@@ -78,9 +78,7 @@ hurt" (`RankRecords`' caption).
 **Kept by jakob, the pass's last open lines** (2026-11-12, all as
 recommended; *blessed*): Feed score's `Every path here starts with an
 opinion you gave.` (`FeedEntry`, `FeedEntryKinds`); `YourKey`'s `Nothing here
-is sent anywhere — the key is read from this browser and shown.`;
-History's and Saved's `Search reads names and titles, never bodies — fewer
-words reach further.` (`HistoryNone`, `SavedNone`); the edits' `A post's
+is sent anywhere — the key is read from this browser and shown.`; the edits' `A post's
 body is words or media, never both.` and `A video is the whole post.`
 (`EditWords`, `EditComposeVideo`); the tag picker's `Letters, digits, dot,
 dash and underscore. Capitals become lowercase.`. Cut the same day: the
@@ -559,11 +557,30 @@ code*).
 - **Searching** (the Explore tab's results): Search reads names,
   handles and titles, never bodies. Start with @ to find people by
   their handle — what they made follows them. Start with # to find
-  tags and what carries them. /
+  tags and what carries them. You can put a word after a handle or a
+  tag. The search then stays with what that person made, or with what
+  carries that tag, and looks for the word in the titles. /
   Results put what's closest to you first — the numbers are your
   view, no one else's. Below the line, what's still beyond your
   reach, newest first. Your searches stay on this device.
-  *(Re-voiced for the unified sigil law, blessed jakob 2026-10-16.)*
+  *(Re-voiced for the unified sigil law, blessed jakob 2026-10-16; the
+  handle or tag sentence, jakob 2026-12-16, wording 1.)*
+- **Searching** (Saved's header): Search reads names, handles and
+  titles, never bodies. Start with @ to find people by their handle.
+  Start with # to find tags and what carries them. You can put a word
+  after a handle or a tag. The search then stays with what that person
+  made, or with what carries that tag, and looks for the word in the
+  titles. *(Blessed, jakob 2026-12-16, point 6 "all as rec" and the handle or
+  tag sentence, wording 1.)*
+- **History** (History's header): Search reads names, handles and
+  titles, never bodies. Start with @ to find people by their handle.
+  Start with # to find tags and what carries them. You can put a word
+  after a handle or a tag. The search then stays with what that person
+  made, or with what carries that tag, and looks for the word in the
+  titles. / A post or comment joins your history once you have seen it
+  whole on a list, a post also when you open its page. Comments read
+  inside a post's thread do not. *(Blessed, jakob 2026-12-16, point 6 "all as
+  rec" and the handle or tag sentence, wording 1.)*
 - **What is CGT?** (the wallet's balance headline): CGT is CoGra's
   own money. Advertisers fund campaigns with it, and it pays the
   people whose posts and stances carried real reach — the small coin
@@ -3650,10 +3667,9 @@ no hint, as search's do. (*new 2026-10-05, blessed (jakob 2026-10-05)*: `Search 
 
 **A history narrowed to nothing says what the narrowing found**
 (`HistoryNone`): a query nothing seen carries reads `Nothing you've seen
-carries that name.` before `Search reads names and titles, never bodies —
-fewer words reach further.` (the sentence `ExploreNone` no longer
-carries: its `How searching works` "?" holds it; here it stays, History
-having no "?" — kept by jakob 2026-11-12, question 13, backlog 192); kinds that hold
+carries that name.`, the line alone, as `ExploreNone`'s: what search
+reads stands in the header's `History` "?" (jakob 2026-12-16, point
+6c); kinds that hold
 nothing seen read `Nothing you've seen is of that kind.`; and both offer
 `Show everything`, which clears the query and the kinds at once (*new
 2026-10-05, blessed (jakob 2026-10-05)*: the two first sentences and
@@ -3663,9 +3679,9 @@ nothing seen read `Nothing you've seen is of that kind.`; and both offer
 redesign, jakob 2026-10-14). Its field reads and is named `Search what
 you saved` — the list it searches, in the reader's own act, since
 *your saved* is not a phrase — and it matches by Explore's one rule. It
-has no kinds trigger. A query nothing saved carries reads `Nothing
-you've saved carries that name.` before the same blessed second
-sentence, over `Show everything`, which clears the query (*blessed
+has no kinds trigger. Its header's "?" opens `Searching`. A query
+nothing saved carries reads `Nothing you've saved carries that name.`,
+the line alone, over `Show everything`, which clears the query (*blessed
 jakob 2026-10-14*: `Search what you saved`,
 `Nothing you've saved carries that name.`).
 

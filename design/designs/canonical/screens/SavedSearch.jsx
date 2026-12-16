@@ -29,7 +29,7 @@ export const FRAME = { width: 390, height: 1110 };
 export function Screen() {
   return (
     <>
-      <PageHeader title="Saved" backHref="#" backLabel="Back to your profile" node="header" />
+      <PageHeader title="Saved" backHref="#" backLabel="Back to your profile" action={<SavedHelp />} node="header" />
       <div style={{ flex: "none" }}>
         <SearchBar query="@m" ariaLabel="Search what you saved" node="searchField" />
       </div>

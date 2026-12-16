@@ -5908,6 +5908,8 @@ is on screen, so it starts on its own first frame.` Each is jakob's: move
 
 Closed by round 46 (jakob 2026-11-12, question 13, all as recommended): the clip's line is cut (`ComposeDetailsVideo`, `EditComposeVideo`, `ReplyVideoFailed`; `postEdit.cover.note` deleted); the Feed score note, YourKey's, History's and Saved's search line, the edits' two body lines and the tag picker's rule are kept and marked blessed in copy-voice; ChangeHandle's and ChangeEmail's lines are lane A's to cut.
 
+Amended by round 88 (jakob 2026-12-16, points 6a to 6c, reversing this item's History and Saved half): Saved and History each carry a "?" in the header (`saved.header.help`, `history.header.help`), and History's and Saved's search line leaves `HistoryNone` and `SavedNone`, which read their first sentence alone; the dialogs `Searching` and `History` say what search reads (copy-voice, *The "?" dialogs*). The other kept lines stand.
+
 ### 193 · Two cuts of one caption, and lines the pass left asymmetric · *design* · **filed 2026-11-12** · **closed 2026-11-12**
 
 Round 42 built each canvas's row as written, which leaves: (1) the ask link's
@@ -8217,6 +8219,13 @@ Ruled by jakob 2026-12-15: drawn in the next round, with backlog 398's six did-n
 suggestion for the place, `History · search`'s Tags section beside `#midsummer`, is a suggestion only;
 which tag and what count are jakob's. Waits for: the next round.
 
+Ruled by jakob 2026-12-16 (follow-up D, as recommended): `#oldpier`'s card, reading `2 removed things
+aren't shown.`, in `History · search`'s Tags section beside `#midsummer`. Round 88's lane B stopped the
+drawing: that section already holds three tags (`#moorings`, `#mudflats`, `#midsummer`) closed by
+`See all tags`, and its cap is three (`HistorySearch.md`), so a fourth card breaks the cap, while putting
+`#oldpier` in another card's place would drop that card's registered key. Waits for: jakob's pick of the
+way to stand it there (the options are in round 88's hand-off).
+
 ### 403 · A feed over several tags · *design* · **filed 2026-12-16**
 
 Round 88, item 1 (jakob 2026-12-16, his hand-test line 8). The feed filter's tag section let one tag
@@ -8225,3 +8234,20 @@ a feed over several tags the reader picks (chips or the full list), holding the 
 least one of them, its section then named `Tags`. `Your tags` stays, opened from Explore. The topic feed
 `docs/` describes (`hashtag.md`, `api-spec.md`'s `FeedRankFilter.topic`, `feed-ranking.md`) has no design
 surface until then. Waits for: after the MVP.
+
+### 404 · The "?" on the empty Saved and the empty History · *design* · **filed 2026-12-16**
+
+Round 88, item B3 (jakob 2026-12-16, point 6). Saved and History carry a "?" in the header on every
+board that draws their search field, 24 boards. `SavedEmpty` and `HistoryEmpty` draw no search field
+(`SavedEmpty.md`, `HistoryEmpty.md`), and the boards leave their header without the "?". Saved's dialog
+explains the search only; History's second paragraph says when a thing joins History, which an empty
+History could also use. Whether the empty pages carry the "?" is jakob's. Waits for: his word.
+
+### 405 · Two `Searching` dialogs with their own texts · *design* · **filed 2026-12-16**
+
+Round 88, item B3. jakob's ruled words for Saved's dialog (point 6, "all as rec") title it `Searching`
+and read Explore's first paragraph without `— what they made follows them`, and without Explore's
+second paragraph, which speaks of ranking. `HelpDot.prompt.md` says the "?" texts are reused verbatim,
+"never improvise a variant", and `check-help-notes.mjs` held one text per title; it now keys a title
+two hosts share by where it opens. Whether the two stay as ruled, Saved's is retitled, or the two
+share one text is jakob's. Waits for: his word.

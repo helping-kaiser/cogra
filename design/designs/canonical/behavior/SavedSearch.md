@@ -12,6 +12,8 @@ ALWAYS the content section stands after the people section, newest first by when
 
 ALWAYS every card in the sections is the same card Saved draws, fully live, and the first row of each one's ⋮ reads Unsave
 
+WHEN tap saved.card.authorChip or saved.commentCard.authorChip in the sections on a thing of the reader's own -> NEVER anything changes, as on Saved (jakob 2026-12-16, his hand-test line 30)
+
 WHEN tap saved.profilesDoor -> Saved narrows to the people the query matches alone, every one, newest save first AND the content section stands away AND saved.searchField keeps the query
 
 ALWAYS no saved.profilesLabel and no saved.profilesDoor stands GIVEN Saved stands narrowed to the people alone

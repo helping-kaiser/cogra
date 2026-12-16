@@ -12,9 +12,9 @@
 
    TWO WAYS TO ARRIVE, ONE BOARD (the `cause` chip). `search` — a query
    nothing seen carries, the trigger at `Everything` — reads `ExploreNone`'s
-   two sentences with the list named: what search reads is the one search
-   rule (readme §4, *Search*), so its blessed second sentence is reused
-   whole. `kinds` — the field empty, the trigger narrowed to a kind nothing
+   line with the list named, the line alone: what search reads stands behind
+   the header's "?" (jakob 2026-12-16, point 6c), as `ExploreNone`'s stands
+   behind its own. `kinds` — the field empty, the trigger narrowed to a kind nothing
    seen is — reads that no seen thing is of that kind.
 
    THE WAY BACK IS `Show everything`, the empty state's own action
@@ -39,7 +39,7 @@ export const VALS = `searchShown: this.props.cause === "kinds" ? "none" : "block
 export function Screen() {
   return (
     <>
-      <PageHeader title="History" backHref="#" backLabel="Back to your profile" node="header" />
+      <PageHeader title="History" backHref="#" backLabel="Back to your profile" action={<HistoryHelp />} node="header" />
       <div style={{ display: "{{searchShown}}" }} data-node-chip="cause" data-node-key="search">
         <div style={{ flex: "none" }}>
           <SearchBar query="brackish cartography" ariaLabel="Search your history" node="searchField" />
@@ -49,7 +49,7 @@ export function Screen() {
         </div>
         <div style={{ padding: "8px 24px" }}>
           <EmptyState
-            title="Nothing you've seen carries that name. Search reads names and titles, never bodies — fewer words reach further."
+            title="Nothing you've seen carries that name."
             actionLabel="Show everything"
             onAction={() => {}}
             node="empty"

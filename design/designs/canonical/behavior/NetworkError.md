@@ -48,7 +48,7 @@ WHEN press Retry -> the same signing is asked again AND past 200ms the commit's 
 
 ALWAYS Retry is the only re-send: the seal never asks again by itself, and its signing is never timed out
 
-WHEN press Retry GIVEN the signing goes through this time -> the post's own detail view opens wearing Still settling
+WHEN press Retry GIVEN the signing goes through this time -> the post's own detail view opens wearing Still settling AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a and 2b)
 
 WHEN press Retry GIVEN still no answer reaches the seal -> the fault stays in place
 
