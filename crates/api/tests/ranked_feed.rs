@@ -2777,7 +2777,8 @@ const SEARCH: &str = r#"query($q: String!, $order: ReadOrder, $viewer: UUID, $ki
          first: $first, after: $after, last: $last, before: $before) {
     totalCount
     hasMorePeople
-    edges { cursor score node { __typename ... on Post { id } ... on User { id } } }
+    hasMoreTags
+    edges { cursor score node { __typename ... on Post { id } ... on User { id } ... on Hashtag { id } } }
     pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
   }
 }"#;
@@ -3206,6 +3207,118 @@ async fn ranked_search_caps_the_people_section(pool: PgPool) {
     assert_eq!(scored(&page), whole);
     assert_eq!(page["totalCount"], json!(6));
     assert_eq!(page["hasMorePeople"], json!(true));
+
+    let mut walked = Vec::new();
+    let mut after = Value::Null;
+    loop {
+        let page = search(
+            &rig,
+            json!({ "q": "sal", "order": "RANKED", "viewer": f.viewer,
+                    "first": 1, "after": after }),
+        )
+        .await;
+        walked.extend(scored(&page));
+        if page["pageInfo"]["hasNextPage"] != json!(true) {
+            break;
+        }
+        after = page["pageInfo"]["endCursor"].clone();
+    }
+    assert_eq!(walked, whole, "forward");
+    let mut back = Vec::new();
+    let mut before = Value::Null;
+    loop {
+        let page = search(
+            &rig,
+            json!({ "q": "sal", "order": "RANKED", "viewer": f.viewer,
+                    "last": 1, "before": before }),
+        )
+        .await;
+        let mut chunk = scored(&page);
+        chunk.append(&mut back);
+        back = chunk;
+        if page["pageInfo"]["hasPreviousPage"] != json!(true) {
+            break;
+        }
+        before = page["pageInfo"]["startCursor"].clone();
+    }
+    assert_eq!(back, whole, "backward");
+}
+
+/// Under ranking the topics section is capped as the people section is:
+/// the ranked topics first, then the rest behind the seam, newest first —
+/// a topic past the seam still counting toward the three — before the
+/// content's own head and seam. A topic past the cap never reappears
+/// behind the seam; the count and the door follow what the pages serve,
+/// every walk keeps the cap, and topics alone stand uncapped.
+///
+/// Under ranked search the topics section serves its first three: ranked topics first, then the rest behind the seam.
+/// ´claim:search:ranked-search-caps-the-topics-section´
+#[sqlx::test(migrations = "../../migrations")]
+async fn ranked_search_caps_the_topics_section(pool: PgPool) {
+    let (rig, pod) = pod_rig(pool, Mode::Answer(Value::Null)).await;
+    let f = search_fixture(&rig.pool).await;
+    let reached = registered_topic(&rig.pool, "saltnear").await;
+    let maps = minted("a", 1, Family::Publish);
+    land(
+        &rig.pool,
+        vec![record(
+            "a",
+            3,
+            Family::Tag,
+            vec![
+                leg(LegRole::A, addr("a"), maps.clone(), (0.0, 1.0), 0.1),
+                leg(LegRole::T, maps, topic("saltnear"), (1.0, 1.0), 0.1),
+            ],
+        )],
+    )
+    .await;
+    for name in ["saltb", "saltc", "saltd", "salte"] {
+        registered_topic(&rig.pool, name).await;
+    }
+    pod.set(Mode::Answer(search_ranking(&[(reached, "HASHTAG", 0.7)])));
+
+    let topics = search(&rig, json!({ "q": "sal", "kinds": ["HASHTAG"] })).await;
+    let unreached: Vec<Uuid> = scored(&topics)
+        .into_iter()
+        .map(|(id, _)| id)
+        .filter(|id| *id != reached)
+        .collect();
+    assert_eq!(unreached.len(), 4);
+    assert_eq!(topics["hasMoreTags"], json!(false));
+
+    let alone = search(
+        &rig,
+        json!({ "q": "sal", "order": "RANKED", "viewer": f.viewer, "kinds": ["HASHTAG"] }),
+    )
+    .await;
+    let mut every = vec![(reached, Some(0.7))];
+    every.extend(unreached.iter().map(|id| (*id, None)));
+    assert_eq!(scored(&alone), every, "topics alone stand uncapped");
+    assert_eq!(alone["hasMoreTags"], json!(false));
+    assert!(sent_search_candidates(&pod).contains(&reached));
+
+    pod.set(Mode::Answer(search_ranking(&[
+        (reached, "HASHTAG", 0.7),
+        (f.near, "POST", 0.9),
+        (f.near_exact, "POST", 0.2),
+    ])));
+    let whole = vec![
+        (reached, Some(0.7)),
+        (unreached[0], None),
+        (unreached[1], None),
+        (f.near, Some(0.9)),
+        (f.near_exact, Some(0.2)),
+        (f.far, None),
+    ];
+    let page = search(
+        &rig,
+        json!({ "q": "sal", "order": "RANKED", "viewer": f.viewer }),
+    )
+    .await;
+    assert_eq!(scored(&page), whole);
+    assert_eq!(page["totalCount"], json!(6));
+    assert_eq!(page["hasMoreTags"], json!(true));
+    assert_eq!(page["hasMorePeople"], json!(false));
 
     let mut walked = Vec::new();
     let mut after = Value::Null;

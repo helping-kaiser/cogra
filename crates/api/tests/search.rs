@@ -47,6 +47,7 @@ const SEARCH: &str = r#"query($query: String!, $kinds: [NodeKind!],
     pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
     totalCount
     hasMorePeople
+    hasMoreTags
   }
 }"#;
 
@@ -576,6 +577,149 @@ async fn the_people_section_serves_its_first_three(pool: PgPool) {
     let one = search(&rig, None, json!({ "query": "saltw" })).await;
     assert_eq!(names(&one), vec!["User:saltwife"]);
     assert_eq!(one["hasMorePeople"], false);
+}
+
+/// While a result can stand topics beside another section, the topics
+/// section serves the first three topics by the search's own order — the
+/// exact name first, then newest — and `hasMoreTags` opens the door: the
+/// same query with topics alone as its kind serves every match, with no
+/// door of its own. The count follows what the pages serve, the cap holds
+/// page by page in both directions and on a page past the topics, and a
+/// bare topic cue is capped the same way. Three topics or fewer need no
+/// door.
+///
+/// The topics section serves the first three topics by the search's order, and the topics-only kind serves them all.
+/// ´claim:search:the-topics-section-serves-its-first-three´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_topics_section_serves_its_first_three(pool: PgPool) {
+    let rig = rig(pool);
+    for name in ["saltmaps", "salt", "saltmarsh", "rocksalt", "saltmarket"] {
+        tag(&rig.pool, name).await;
+    }
+    person(&rig.pool, "saltmaker", None).await;
+    let kel = person(&rig.pool, "kel", None).await;
+    post(&rig.pool, kel, 1, Some("Salt flats"), None, "x").await;
+    post(&rig.pool, kel, 2, Some("Salt roads"), None, "x").await;
+
+    let topics = search(&rig, None, json!({ "query": "salt", "kinds": ["HASHTAG"] })).await;
+    let all_topics = names(&topics);
+    assert_eq!(all_topics.len(), 5);
+    assert_eq!(all_topics[0], "Hashtag:salt", "the exact name leads");
+    assert_eq!(topics["hasMoreTags"], false);
+    assert_eq!(topics["totalCount"], 5);
+
+    let found = search(&rig, None, json!({ "query": "salt" })).await;
+    let mut expected = vec!["User:saltmaker".to_string()];
+    expected.extend(all_topics[..3].iter().cloned());
+    expected.extend(["Post:Salt roads".to_string(), "Post:Salt flats".to_string()]);
+    assert_eq!(names(&found), expected);
+    assert_eq!(found["hasMoreTags"], true);
+    assert_eq!(found["hasMorePeople"], false);
+    assert_eq!(found["totalCount"], 6);
+    let (forward, backward) = walk_both_ways(&rig, json!({ "query": "salt" })).await;
+    assert_eq!(forward, expected, "forward");
+    assert_eq!(backward, expected, "backward");
+
+    let past = search(
+        &rig,
+        None,
+        json!({ "query": "salt", "first": 1, "after": found["edges"][4]["cursor"] }),
+    )
+    .await;
+    assert_eq!(names(&past), vec!["Post:Salt flats"]);
+    assert_eq!(past["hasMoreTags"], true, "a page past the topics");
+    assert_eq!(past["totalCount"], 6);
+
+    let content = search(
+        &rig,
+        None,
+        json!({ "query": "salt", "kinds": ["HASHTAG", "POST"] }),
+    )
+    .await;
+    assert_eq!(names(&content), expected[1..].to_vec());
+    assert_eq!(content["hasMoreTags"], true);
+
+    let cue_topics = search(
+        &rig,
+        None,
+        json!({ "query": "#salt", "kinds": ["HASHTAG"] }),
+    )
+    .await;
+    let cue_all = names(&cue_topics);
+    assert_eq!(cue_all.len(), 4, "rocksalt does not start with the cue");
+    assert_eq!(cue_topics["hasMoreTags"], false);
+    let cue = search(&rig, None, json!({ "query": "#salt" })).await;
+    assert_eq!(names(&cue), cue_all[..3].to_vec());
+    assert_eq!(cue["hasMoreTags"], true);
+    assert_eq!(cue["totalCount"], 3);
+
+    let three = search(&rig, None, json!({ "query": "saltma" })).await;
+    let three_names = names(&three);
+    assert_eq!(three_names[0], "User:saltmaker");
+    let mut three_topics = three_names[1..].to_vec();
+    three_topics.sort();
+    assert_eq!(
+        three_topics,
+        vec![
+            "Hashtag:saltmaps",
+            "Hashtag:saltmarket",
+            "Hashtag:saltmarsh"
+        ]
+    );
+    assert_eq!(three["hasMoreTags"], false);
+    assert_eq!(three["totalCount"], 4);
+}
+
+/// The people and the topics sections are capped side by side, each at
+/// its own first three, each with its own door; the count leaves out
+/// both sections' rest, and every walk, forward and backward, keeps both
+/// caps.
+///
+/// The people and the topics sections are each capped at three in one result.
+/// ´claim:search:people-and-topics-are-capped-side-by-side´
+#[sqlx::test(migrations = "../../migrations")]
+async fn people_and_topics_are_capped_side_by_side(pool: PgPool) {
+    let rig = rig(pool);
+    for handle in ["salter", "salty", "saltwife", "saltmarsh"] {
+        person(&rig.pool, handle, None).await;
+    }
+    for name in ["saltmaps", "saltpans", "saltflats", "saltlick"] {
+        tag(&rig.pool, name).await;
+    }
+    let kel = person(&rig.pool, "kel", None).await;
+    post(&rig.pool, kel, 1, Some("Salt roads"), None, "x").await;
+
+    let people = names(&search(&rig, None, json!({ "query": "salt", "kinds": ["USER"] })).await);
+    let topics = names(&search(&rig, None, json!({ "query": "salt", "kinds": ["HASHTAG"] })).await);
+    assert_eq!((people.len(), topics.len()), (4, 4));
+
+    let found = search(&rig, None, json!({ "query": "salt" })).await;
+    let mut expected = people[..3].to_vec();
+    expected.extend(topics[..3].iter().cloned());
+    expected.push("Post:Salt roads".to_string());
+    assert_eq!(names(&found), expected);
+    assert_eq!(found["hasMorePeople"], true);
+    assert_eq!(found["hasMoreTags"], true);
+    assert_eq!(found["totalCount"], 7);
+    let (forward, backward) = walk_both_ways(&rig, json!({ "query": "salt" })).await;
+    assert_eq!(forward, expected, "forward");
+    assert_eq!(backward, expected, "backward");
+
+    let narrow = search(&rig, None, json!({ "query": "salt", "first": 4 })).await;
+    assert_eq!(names(&narrow), expected[..4].to_vec());
+    let rest = search(
+        &rig,
+        None,
+        json!({ "query": "salt", "first": 10, "after": narrow["pageInfo"]["endCursor"] }),
+    )
+    .await;
+    assert_eq!(
+        names(&rest),
+        expected[4..].to_vec(),
+        "a page inside the topics"
+    );
+    assert_eq!(rest["hasMorePeople"], true);
+    assert_eq!(rest["hasMoreTags"], true);
 }
 
 /// Walking every page forward, and every page backward from the end,

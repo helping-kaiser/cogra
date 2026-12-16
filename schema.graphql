@@ -1133,7 +1133,7 @@ input FeedRankFilter {
 	kinds: [NodeKind!]
 	"""
 	A topic (Hashtag id). Only content reaching the viewer over Tag
-	records toward it is a candidate (FeedTopic; hashtag.md §5).
+	records toward it is a candidate (the topic feed, hashtag.md §5).
 	"""
 	topic: UUID
 }
@@ -3584,7 +3584,9 @@ type Query {
 	(feed-ranking.md §11). `order: RANKED` needs `viewer`. While the
 	served kinds stand people beside another kind, the people section
 	serves its first three in that order, and `hasMorePeople` says
-	whether more match; `kinds: [USER]` serves them all. Served
+	whether more match; `kinds: [USER]` serves them all. The topics
+	section is capped the same way behind `hasMoreTags`;
+	`kinds: [HASHTAG]` serves them all. Served
 	kinds grow with the slices: USER, POST, HASHTAG for plain text;
 	COMMENT is always a valid kind but is served only under a cue —
 	for plain text it contributes no rows, never an error. A `kinds`
@@ -4450,8 +4452,8 @@ type SearchConnection {
 	edges: [SearchEdge!]!
 	"""
 	How many nodes the query serves in total, across every page,
-	independent of the cursor: every match, less the people a capped
-	people section leaves behind its door. Priced at zero like every
+	independent of the cursor: every match, less the people and topics
+	a capped section leaves behind its door. Priced at zero like every
 	connection count; saturates at [`i32::MAX`].
 	"""
 	totalCount: Int
@@ -4463,6 +4465,14 @@ type SearchConnection {
 	every match, uncapped. False when the section is not capped.
 	"""
 	hasMorePeople: Boolean!
+	"""
+	Whether more topics match than the topics section serves — the
+	"See all tags" door. Where the result can stand topics beside
+	another section, the topics section serves its first three by the
+	result's own order; the same query with `kinds: [HASHTAG]` serves
+	every match, uncapped. False when the section is not capped.
+	"""
+	hasMoreTags: Boolean!
 }
 
 """
