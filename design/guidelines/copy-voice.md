@@ -1288,7 +1288,12 @@ a quick answer never flashes a word.
   with its own `Retry`, which
   asks the same signing again, and a fresh one only when nothing of the
   first try is alive on the server (jakob 2026-12-11); its wait reads `Signing…` on the row, and a
-  second failure `That didn't sign.` with `Retry`. The kept picks' batch is
+  second failure known not to have gone through `That didn't sign.` with
+  `Retry`; a `Retry` whose approval left and got no word back, or whose
+  first question to the server cannot reach it, reads `Can't reach the
+  server — this may or may not have gone through.` with `Retry` (a reading,
+  jakob's to turn). A profile change's row leaves at the next profile
+  change (jakob 2026-12-15). The kept picks' batch is
   one row, `4 kept picks` (`1 kept pick`), its second line its age alone,
   `3h`, the name saying what it is. An opinion signed with no side reads
   `Opinion`, and the rest of a batch that landed in part reads the kind of
