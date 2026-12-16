@@ -154,9 +154,12 @@ export function PostView({
   // the reader left rises at once, as they left it — no landing, no read.
   const viewerId = useActiveAccountId();
   const [resumed] = useState(() => recallThread({ reader: viewerId, postId, landOn, from }));
+  // Spent by the thread this page raises; a post handed on to the stream
+  // leaves it for the stream's own thread to rise as it was left (Reel.md).
+  const handsOn = post !== null && isStreamClip(post);
   useEffect(() => {
-    if (resumed !== null) spendThread(resumed);
-  }, [resumed]);
+    if (resumed !== null && !handsOn) spendThread(resumed);
+  }, [resumed, handsOn]);
   const landTo = resumed === null ? landOn : null;
   const [landing, setLanding] = useState<"none" | "asking" | "resolves" | "missing" | "unread">(
     landTo === null ? "none" : "asking",
@@ -628,6 +631,8 @@ export function PostView({
       {/* THE POST'S MENU AND WHAT ITS ROWS RAISE, over this page
           (ReaderPostMenu, ReportConfirm), the removed post's among them. */}
       <PostMenuHost
+        // An edit begun here lands on this page with its own way back.
+        editFrom={from}
         post={post}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}

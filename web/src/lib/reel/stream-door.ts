@@ -79,5 +79,6 @@ export function openingOf(door: PostDoor): StreamOpening {
     comment: door.comment,
     reply: door.reply,
     landing: door.published ? "published" : door.edited ? "edited" : null,
+    from: door.from,
   };
 }

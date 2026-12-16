@@ -22,6 +22,7 @@
 // the edit with the picture unused; their X is the edit's own X, asking first
 // where the batch holds an act (ComposeCrop.md, CoverCrop.md).
 
+import { streamClipOf, streamHref } from "@/lib/reel/stream-origin";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
@@ -149,10 +150,20 @@ function pickedAsset(file: File): PickedAsset {
 
 export function PostEditRoute({
   postId,
+  from = null,
   store = identityStore,
   settlingPollMs = SETTLING_POLL_MS,
 }: {
   postId: string;
+  /**
+   * WHERE THE EDIT BEGAN (Reel.md, the back disc's origin line; jakob
+   * 2026-12-16, points 5d and 29): the origin token of the surface whose ⋮
+   * opened the edit. From the stream's menu the stream itself comes back;
+   * from anywhere else the landing's way back names it. A token, never a
+   * path: it is read only through the origin table (`backFor`) or as the
+   * stream's own clip (`streamClipOf`), which follow nothing they do not know.
+   */
+  from?: string | null;
   /** Test injection. */
   store?: IdentityStore;
   /** Test injection: how often a held edit asks whether the last change landed. */
@@ -563,7 +574,15 @@ export function PostEditRoute({
    */
   const openWithTheEdit = async () => {
     await fetchPostDetail(client, postId);
-    router.push(`/posts/${postId}?edited=1`);
+    // AN EDIT BEGUN FROM THE STREAM'S MENU returns to that stream as it was
+    // left, on that clip, the score settling: no second stream, never a
+    // seeing (Reel.md, ReelMenu.md; jakob 2026-12-16, point 29). The held
+    // stream re-enters at the clip (`streamFor`), the clip already seen.
+    if (streamClipOf(from) === postId) {
+      router.push(streamHref(postId));
+      return;
+    }
+    router.push(`/posts/${postId}?edited=1${from === null || from === "" ? "" : `&from=${encodeURIComponent(from)}`}`);
   };
 
   /** What one signing of the batch answered, read onto the edit. */

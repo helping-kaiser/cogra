@@ -178,6 +178,11 @@ export type StreamState = {
   /** The origin holds rows past what was read. */
   readonly hasMore: boolean;
   readonly loading: boolean;
+  /**
+   * Where the door stood (its `from`): a return through one of the thread's
+   * own doors names the thread's origin, and finds the thread as it was left.
+   */
+  readonly from: string | null;
   /** `Couldn't load more` stands at the caption's head (Reel.md:131). */
   readonly fault: boolean;
 };
@@ -510,6 +515,10 @@ export function streamFor(postId: string, cold: PostView | null): StreamSession 
 /**
  * A DOOR OPENS THE STREAM ON A CLIP (Reel.md:5, :7; jakob 2026-12-16, point
  * 5d): a door that stood in no list opens a stream holding that one clip —
+    // A RETURN TAKES THE CLIP AS THE LATEST READ HOLDS IT: after an edit begun
+    // from the stream's menu, the edit settling on the score (Reel.md, point
+    // 29). Nothing else moves.
+    if (cold !== null && cold.id === postId) current.replace(cold);
  * a swipe keeps it, as a list's last and first clip keep theirs (:9) — whose
  * way back names where the door stood. A door back INTO the stream on that
  * very clip (`from` is the stream's own token for it, as a page the stream

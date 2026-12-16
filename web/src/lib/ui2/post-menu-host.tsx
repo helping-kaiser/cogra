@@ -91,7 +91,10 @@ export function PostMenuHost({
   readings,
   narrowShare = true,
   counts,
+  editFrom = null,
 }: {
+  /** The host's origin token, which its Edit row carries (`postMenuItems` `editFrom`). */
+  editFrom?: string | null;
   /** The readings' counts the host holds, which its two rows then read (`postMenuItems`). */
   counts?: { readonly opinions: number | null; readonly citedBy: number | null };
   /** The post whose menu is up, or was last; null before any. */
@@ -238,6 +241,7 @@ export function PostMenuHost({
           onGuest: phase === "signedOut" ? () => setJoinOpen(true) : null,
           onApplicant: applicant ? () => notify(POST_LOCKED) : null,
           counts,
+          editFrom,
           testIdPrefix: testId,
           rowNode: open ? nodes.row : undefined,
         });
