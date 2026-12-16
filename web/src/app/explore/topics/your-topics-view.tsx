@@ -20,10 +20,8 @@
 // topic's page, where the one control stands — and the word "follow" nowhere.
 //
 // A SUBPAGE OF EXPLORE WITH NO BOTTOM BAR (TagPage's arrangement; the shell
-// draws none here). Two surfaces reach it — Explore's door and the feed
-// filter's `All your topics` — so the arrow names its origin by the table:
-// `Back to feed` from the feed, `Back to Explore` from Explore and from a cold
-// entry, the state the board draws.
+// draws none here). Explore's door is the one way in, so the arrow reads
+// `Back to Explore` and leads there, a cold entry included (YourTopics.md).
 //
 // REGISTERED (nodes.json `YourTopics`, prefix `yourTags`): each row is a
 // `yourTags.heldTag`, keyed by the tag's name without #.
@@ -33,7 +31,7 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { fetchHeldTopicsPage, type HeldTopic } from "@/lib/api/held-topics-api";
 import { appendDeduped } from "@/lib/api/pagination";
-import { topicHref, yourTopicsBack } from "@/lib/topics/your-topics";
+import { topicHref, YOUR_TOPICS_BACK } from "@/lib/topics/your-topics";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { Button } from "@/lib/ui/button";
 import { EmptyState } from "@/lib/ui/empty-state";
@@ -61,7 +59,7 @@ const NODE: DataNode = { path: "yourTags" };
 // name was — and opens nothing, since the name is the page's address
 // (hashtag.md §1). The board draws no such row; filed as a design gap.
 
-export function YourTopicsView({ from = null }: { from?: string | null }) {
+export function YourTopicsView() {
   const client = useApolloClient();
   const guard = useAuthGuard();
   const host = useScrollHost();
@@ -122,7 +120,7 @@ export function YourTopicsView({ from = null }: { from?: string | null }) {
   const tailRef = useApproachingTail({ root: host, onReach: loadMore, enabled: hasNextPage && !moreFailed });
   const tailIndex = tailIndexOf(rows.length);
 
-  const back = yourTopicsBack(from);
+  const back = YOUR_TOPICS_BACK;
   const empty = !loading && !failed && rows.length === 0 && !hasNextPage;
 
   return (

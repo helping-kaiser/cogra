@@ -2070,7 +2070,7 @@ describe("What your feed shows (SettingsReading.md)", () => {
     expect(within(dialog).getByTestId("settings.feedSheet.title.help")).toHaveAccessibleName("How the filter works");
     // Nothing stands under the title (SettingsReading.jsx; seam 314).
     expect(within(dialog).queryByTestId("settings.feedSheet.note")).toBeNull();
-    // The feed's sections; a default never holds a topic.
+    // The feed's sections; no topic section (round 88).
     for (const section of ["kinds", "forms", "order", "also", "people"]) {
       expect(within(dialog).getByTestId(`settings.feedSheet.${section}`)).toBeInTheDocument();
     }
@@ -2099,7 +2099,8 @@ describe("What your feed shows (SettingsReading.md)", () => {
     fireEvent.click(within(dialog).getByTestId("settings.feedSheet.foot.done"));
     await waitFor(() => expect(screen.queryByTestId("settings.feedSheet")).toBeNull());
     const saved = JSON.parse(window.localStorage.getItem("cogra.feed.default.acct-1")!);
-    expect(saved).toMatchObject({ order: "newest", people: "yourPeople", peopleSign: "for", topic: null });
+    expect(saved).toMatchObject({ order: "newest", people: "yourPeople", peopleSign: "for" });
+    expect(saved).not.toHaveProperty("topic");
     expect(screen.getByTestId("settings.reading.feed")).toHaveTextContent("Posts · 2 changes");
     expect(screen.getByTestId("settings.reading.feed")).toHaveFocus();
   });

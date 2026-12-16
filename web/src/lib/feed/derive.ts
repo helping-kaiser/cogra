@@ -52,7 +52,7 @@ export type HeldAnswer = {
   readonly settling: readonly HeldSettling[];
 };
 
-/** A row of a composed list. A settling row has no score (FeedSheet.md:49). */
+/** A row of a composed list. A settling row has no score (FeedSheet.md:41). */
 export type FeedRow = {
   readonly targetId: string;
   readonly kind: NodeKind;

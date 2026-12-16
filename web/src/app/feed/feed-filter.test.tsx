@@ -1,6 +1,6 @@
 // THE FEED FILTER, view-level: the band's trigger and the sheet it opens,
 // compiled line for line from the sidecars — FeedSheet.md, FeedNarrowed.md,
-// FeedTopic.md, FeedFar.md, FeedNothing.md, FeedKinds.md — plus the Removed
+// FeedFar.md, FeedNothing.md, FeedKinds.md — plus the Removed
 // and Sensitive cuts (CD-4) and the remembered pages' re-derive. Reads only:
 // every read is MSW's, and nothing here is a mutation.
 
@@ -49,7 +49,7 @@ function borrowedView(handle: string | null) {
 
 // The reader is signed in and reads their own view (no borrowed vantage), so the
 // sheet speaks in their own words; the borrowed-view test overrides it.
-const server = startMswServer(...stanceHandlers(), borrowedView(null), meHandler(), heldTopics());
+const server = startMswServer(...stanceHandlers(), borrowedView(null), meHandler());
 
 function moderated(value: string | null) {
   return { __typename: "ModeratedText", value, status: "NORMAL" };
@@ -144,7 +144,8 @@ function tag(id: string, name: string): Node {
 
 const KIND: Record<string, string> = { Post: "POST", Comment: "COMMENT", User: "USER", Hashtag: "HASHTAG" };
 
-type Reads = { ranks: { kinds: unknown; topic: unknown }[]; windows: string[][] };
+/** Each ranking's variables as sent, the viewer aside — a topic shows here only if one was sent. */
+type Reads = { ranks: Record<string, unknown>[]; windows: string[][] };
 
 /**
  * The ranked feed's reads over `nodes` (or a function of the kinds asked, for
@@ -165,7 +166,7 @@ function rankedFeed(nodes: readonly Node[] | ((kinds: string[]) => readonly Node
   return [
     gqlLink.query("FeedRanking", ({ variables }) => {
       const kinds = (variables.kinds as string[] | null) ?? ["POST"];
-      reads.ranks.push({ kinds: variables.kinds, topic: variables.topic });
+      reads.ranks.push(Object.fromEntries(Object.entries(variables).filter(([name]) => name !== "viewer")));
       current = typeof nodes === "function" ? nodes(kinds) : nodes.filter((node) => kinds.includes(KIND[node.__typename]!));
       return HttpResponse.json({
         data: {
@@ -213,34 +214,6 @@ function meHandler() {
           hasReciprocated: true,
           vouchBackDismissed: false,
           invitedBy: null,
-        },
-      },
-    }),
-  );
-}
-
-/** The reader's held topics: saltmaps and tidepools held for, harbour held against. */
-function heldTopics() {
-  const edge = (id: string, name: string, pDirected: number) => ({
-    __typename: "HeldTopicEdge",
-    cursor: id,
-    pDirected,
-    pInterest: 0.2,
-    pending: false,
-    node: { __typename: "Hashtag", id, name: moderated(name) },
-  });
-  return gqlLink.query("HeldTopics", () =>
-    HttpResponse.json({
-      data: {
-        me: {
-          __typename: "User",
-          id: "acct-1",
-          heldTopics: {
-            __typename: "HeldTopicConnection",
-            totalCount: 3,
-            edges: [edge("t-salt", "saltmaps", 0.6), edge("t-tide", "tidepools", 0.3), edge("t-harb", "harbour", -0.4)],
-            pageInfo: { __typename: "PageInfo", hasNextPage: false, endCursor: null },
-          },
         },
       },
     }),
@@ -362,7 +335,7 @@ describe("the feed filter", () => {
       expect(cardIds()).toEqual(["p1", "p2"]);
     });
 
-    it("lets the last kind chip go — it never refuses (FeedSheet.md:75)", async () => {
+    it("lets the last kind chip go — it never refuses (FeedSheet.md:79)", async () => {
       server.use(...rankedFeed([post("p1")], reads()));
       renderFeed();
       await openSheet();
@@ -394,29 +367,28 @@ describe("the feed filter", () => {
       ).toBeChecked();
     });
 
-    it("offers only the topics the reader holds for, one on at a time, last in the sheet (FeedSheet.md:29-35, :53)", async () => {
-      server.use(...rankedFeed([post("p1")], reads()), heldTopics(), meHandler());
+    // Round 88 (jakob 2026-12-16): `One tag` is retired. The sheet draws no
+    // topic section — no `feed.filterSheet.tags` path, no `All your tags` —
+    // its body ends with People, and opening it asks for no held topics.
+    it("round_88_the_sheet_draws_no_topic_section_and_reads_no_held_topics", async () => {
+      let heldAsks = 0;
+      server.use(
+        ...rankedFeed([post("p1")], reads()),
+        meHandler(),
+        gqlLink.query("HeldTopics", () => {
+          heldAsks += 1;
+          return HttpResponse.json({ data: { me: null } });
+        }),
+      );
       renderFeed();
       await openSheet();
-      const salt = await within(sheet()).findByTestId(byNode("feed.filterSheet.tags.tag", "saltmaps"));
-      const tide = within(sheet()).getByTestId(byNode("feed.filterSheet.tags.tag", "tidepools"));
-      expect(within(sheet()).queryByTestId(byNode("feed.filterSheet.tags.tag", "harbour"))).toBeNull();
-      expect(salt).toHaveTextContent("#saltmaps");
-      // The section is `feed.filterSheet.tags` (round 84); the old path stands nowhere.
-      expect(within(sheet()).getByTestId("feed.filterSheet.tags")).toContainElement(salt);
+      await act(() => settleFetches());
+      expect(within(sheet()).queryAllByTestId(/^feed\.filterSheet\.tags(\.|$)/)).toEqual([]);
       expect(within(sheet()).queryAllByTestId(/^feed\.filterSheet\.topic(\.|$)/)).toEqual([]);
-      // `Chip`'s `cut` (Chip.jsx:103-106, round 62): a tag too long for the
-      // sheet ends in "…" and the pill never runs past the row's edge.
-      expect(salt).toHaveAttribute("data-cut", "");
-      fireEvent.click(salt);
-      fireEvent.click(tide);
-      expect(salt).toHaveAttribute("aria-checked", "false");
-      expect(tide).toHaveAttribute("aria-checked", "true");
-      fireEvent.click(tide);
-      expect(tide).toHaveAttribute("aria-checked", "false");
-      expect(salt).toHaveAttribute("aria-checked", "false");
+      expect(sheet()).not.toHaveTextContent(/One tag|All your tags|Tags you hold/);
       const groups = within(sheet()).getAllByRole("group");
-      expect(groups.at(-1)).toHaveAccessibleName("One tag");
+      expect(groups.at(-1)).toHaveAccessibleName("People");
+      expect(heldAsks).toBe(0);
     });
 
     it("holds Reset in its foot's corner and Done at its end, with no reading of the staged filter", async () => {
@@ -428,10 +400,10 @@ describe("the feed filter", () => {
       expect(foot).toHaveTextContent(/^ResetDone$/);
     });
 
-    it("Reset stages the reader's default and never re-queries (FeedSheet.md:63)", async () => {
+    it("Reset stages the reader's default and never re-queries (FeedSheet.md:53)", async () => {
       const r = reads();
       writeReaderDefault("acct-1", { ...FEED_FILTER_DEFAULT, order: "newest" });
-      server.use(...rankedFeed([post("p1")], r), heldTopics(), meHandler());
+      server.use(...rankedFeed([post("p1")], r), meHandler());
       renderFeed();
       await screen.findByTestId(byNode("feed.card", "p1"));
       await openSheet();
@@ -443,7 +415,7 @@ describe("the feed filter", () => {
       expect(r.ranks).toHaveLength(1);
     });
 
-    it("says what Reset does in its \"?\" (FeedSheet.md:73-75)", async () => {
+    it("says what Reset does in its \"?\" (FeedSheet.md:73)", async () => {
       server.use(...rankedFeed([post("p1")], reads()));
       renderFeed();
       await openSheet();
@@ -486,7 +458,7 @@ describe("the feed filter", () => {
     });
   });
 
-  describe("Done (FeedSheet.md:81-87)", () => {
+  describe("Done (FeedSheet.md:95-107)", () => {
     it("with Kinds changed: closes, re-queries once, says the new name, returns focus", async () => {
       const r = reads();
       server.use(...rankedFeed([post("p1"), comment("k1")], r));
@@ -567,7 +539,7 @@ describe("the feed filter", () => {
     });
   });
 
-  describe("the reader's default (FeedSheet.md:59-69; SettingsReading.md)", () => {
+  describe("the reader's default (FeedSheet.md:49-67; SettingsReading.md)", () => {
     it("opens every feed with the reader's saved default and speaks only deviations from it", async () => {
       writeReaderDefault("acct-1", { ...FEED_FILTER_DEFAULT, order: "newest" });
       server.use(...rankedFeed([post("p1"), post("p2")], reads()), meHandler());
@@ -578,7 +550,7 @@ describe("the feed filter", () => {
 
     it("speaks a deviation back toward the app's default like any other", async () => {
       writeReaderDefault("acct-1", { ...FEED_FILTER_DEFAULT, order: "newest" });
-      server.use(...rankedFeed([post("p1"), post("p2")], reads()), meHandler(), heldTopics());
+      server.use(...rankedFeed([post("p1"), post("p2")], reads()), meHandler());
       renderFeed();
       await screen.findByTestId(byNode("feed.card", "p1"));
       await openSheet();
@@ -657,18 +629,22 @@ describe("the feed filter", () => {
     });
   });
 
-  describe("FeedTopic", () => {
-    it("narrows to one topic: the ranker is asked with it, and the trigger names it", async () => {
+  // Round 88: the filter has no topic, so the ranker is asked with Kinds alone
+  // (FeedSheet.md, "GIVEN the staged filter changes Kinds") and never with
+  // `FeedRankFilter.topic`.
+  describe("no topic (round 88)", () => {
+    it("round_88_a_kinds_done_asks_the_ranker_with_kinds_alone_and_never_a_topic", async () => {
       const r = reads();
-      server.use(...rankedFeed([post("p1")], r), heldTopics(), meHandler());
+      server.use(...rankedFeed([post("p1")], r), meHandler());
       renderFeed();
       await screen.findByTestId(byNode("feed.card", "p1"));
       await openSheet();
-      fireEvent.click(await within(sheet()).findByTestId(byNode("feed.filterSheet.tags.tag", "saltmaps")));
+      fireEvent.click(chip("kinds.commentsChip"));
       done();
       await waitFor(() => expect(r.ranks).toHaveLength(2));
-      expect(r.ranks[1]!.topic).toBe("t-salt");
-      expect(trigger()).toHaveTextContent(/^Posts · #saltmaps$/);
+      for (const rank of r.ranks) expect(rank).not.toHaveProperty("topic");
+      expect(r.ranks[1]!.kinds).toEqual(["POST", "COMMENT"]);
+      expect(trigger()).toHaveTextContent(/^2 kinds$/);
     });
   });
 
@@ -811,54 +787,6 @@ describe("the feed filter", () => {
     });
   });
 
-  // flows.json FeedSheet → YourTopics: "All your tags" opens everything
-  // held; back returns the feed with this sheet up, as it was left (design
-  // readme, *A sheet that launched a forward navigation comes back*).
-  describe("All your tags", () => {
-    it("opens Your tags, naming the feed as where the reader came from", async () => {
-      server.use(...rankedFeed([post("p1")], reads()), heldTopics(), meHandler());
-      renderFeed();
-      await openSheet();
-      fireEvent.click(await within(sheet()).findByTestId(byNode("feed.filterSheet.tags.allTags")));
-      expect(push).toHaveBeenCalledWith("/explore/topics?from=feed");
-    });
-
-    it("brings the sheet back up on return, with what it had staged", async () => {
-      server.use(...rankedFeed([post("p1")], reads()), heldTopics(), meHandler());
-      const first = renderFeed();
-      await openSheet();
-      // Staged, never applied: Newest, and the topic on.
-      fireEvent.click(within(sheet()).getByRole("button", { name: "Newest" }));
-      fireEvent.click(await within(sheet()).findByTestId(byNode("feed.filterSheet.tags.tag", "saltmaps")));
-      fireEvent.click(within(sheet()).getByTestId(byNode("feed.filterSheet.tags.allTags")));
-      first.unmount();
-      renderFeed();
-      await waitFor(() => expect(sheet().open).toBe(true));
-      expect(within(sheet()).getByRole("button", { name: "Newest" })).toHaveAttribute("aria-pressed", "true");
-      expect(
-        await within(sheet()).findByTestId(byNode("feed.filterSheet.tags.tag", "saltmaps")),
-      ).toHaveAttribute("aria-checked", "true");
-      // The feed behind it is what it was: the staged filter never applied.
-      expect(trigger()).toHaveTextContent(/^Posts$/);
-    });
-
-    it("comes back once: the next arrival is the feed at rest", async () => {
-      server.use(...rankedFeed([post("p1")], reads()), heldTopics(), meHandler());
-      const first = renderFeed();
-      await openSheet();
-      fireEvent.click(await within(sheet()).findByTestId(byNode("feed.filterSheet.tags.allTags")));
-      first.unmount();
-      const second = renderFeed();
-      await waitFor(() => expect(sheet().open).toBe(true));
-      second.unmount();
-      renderFeed();
-      await screen.findByTestId(byNode("feed.band.filterTrigger"));
-      // The arrival's reads delivered and acted on, so a return had its turn.
-      await act(() => settleFetches());
-      expect(sheet().open).toBe(false);
-    });
-  });
-
   describe("a borrowed view (FeedSheet.md, GIVEN the feed borrows a view)", () => {
     it("speaks the borrowed account's people and order, the reader's own words elsewhere", async () => {
       server.use(...rankedFeed([post("p1")], reads()), borrowedView("mira"));
@@ -881,14 +809,14 @@ describe("the feed filter", () => {
   });
 
   // Round 25's ruling: the committed filter lasts on the device.
-  describe("a committed filter lasts on this device (FeedSheet.md:65-67, SettingsReading.md:33)", () => {
+  describe("a committed filter lasts on this device (FeedSheet.md:55-57, SettingsReading.md:33)", () => {
     /** The page load ends: the feed's memory goes, the device's storage stays. */
     function reload(unmount: () => void) {
       unmount();
       forgetFeed();
     }
 
-    // FeedSheet.md:65 ALWAYS a filter committed with Done lasts on this device
+    // FeedSheet.md:55 ALWAYS a filter committed with Done lasts on this device
     // until the reader changes it, through a reload, a restart and a cold
     // launch alike, and the feed opens with it.
     it(":65 a Done's filter stands through a reload, and the feed opens ranked under it", async () => {
@@ -908,7 +836,7 @@ describe("the feed filter", () => {
       expect(trigger()).toHaveTextContent(/^2 kinds$/);
     });
 
-    // FeedSheet.md:67 ALWAYS a filter committed with Done never travels to
+    // FeedSheet.md:57 ALWAYS a filter committed with Done never travels to
     // another device and never changes the reader's saved default in Settings.
     it(":67 the commit never changes the saved default", async () => {
       server.use(...rankedFeed([post("p1"), comment("c1")], reads()));
@@ -965,7 +893,7 @@ describe("the feed filter", () => {
   });
 
   describe("the pull", () => {
-    it("never refreshes the feed from inside the sheet (FeedSheet.md:77)", async () => {
+    it("never refreshes the feed from inside the sheet (FeedSheet.md:81)", async () => {
       const r = reads();
       server.use(...rankedFeed([post("p1")], r));
       renderFeed();

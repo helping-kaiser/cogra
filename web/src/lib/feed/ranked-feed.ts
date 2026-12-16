@@ -3,8 +3,8 @@
 // both, and the rows already hydrated.
 //
 // WHEN THE SERVER IS ASKED (CD-1). One ranking per feed-open, per explicit
-// refresh, and per Done that changed the ranker's arguments (`kinds`,
-// `topic`). Everything else — order, people and sign, seen, Still settling —
+// refresh, and per Done that changed the ranker's argument (`kinds`).
+// Everything else — order, people and sign, seen, Still settling —
 // is a LOCAL RE-DERIVE from the answer already held: no ranking call, no new
 // pin, the same off-feed lookup source. The windows a derived list needs are
 // hydrated through `feed`, a read that ranks nothing, and a row hydrated once

@@ -43,7 +43,6 @@ import {
   useCommittedFeedFilter,
   writeCommittedFeedFilter,
 } from "@/lib/feed/committed-filter";
-import { fetchHeldTopicsFor } from "@/lib/api/held-topics-api";
 import { seenRecord } from "@/lib/history/seen-record";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
@@ -77,7 +76,6 @@ import { useReaderIsApplicant } from "@/lib/session/reader-state";
 import { FeedFilterSheet, WHAT_YOUR_FEED_SHOWS } from "@/lib/ui2/feed-filter-sheet";
 import { FilterTrigger, triggerName } from "@/lib/ui2/filter-sheet";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
-import type { FeedTopic } from "@/lib/feed/feed-filter";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
 import { scrollHostToTopAnimated, scrollOffsetOf, useScrollHost } from "@/lib/ui/scroll-host";
@@ -108,18 +106,10 @@ import { sweepDidntSignRows, useDidntSignRows, writeFateOf } from "@/lib/didnt-s
 import { fetchStagedWrite, fetchViewerStagedWrites } from "@/lib/api/writes-api";
 import { fateOf } from "@/lib/compose/sealed-draft";
 import { profileChangeFates, useProfileChangeExpired, useProfileChangeExpiredAt } from "@/lib/profile/profile-change-fate";
-import {
-  forgetFeedSheet,
-  recallFeed,
-  recallFeedSheet,
-  rememberFeed,
-  rememberFeedPlace,
-  rememberFeedSheet,
-} from "./feed-memory";
+import { recallFeed, rememberFeed, rememberFeedPlace } from "./feed-memory";
 import { FirstIntro } from "@/lib/intro/intro-gate";
 
 import { VouchCard } from "./vouch-card";
-import { FROM_FEED, YOUR_TOPICS_HREF } from "@/lib/topics/your-topics";
 import { TransportError, type TransportFault } from "@/lib/ui/transport-error";
 
 /**
@@ -484,7 +474,7 @@ export function FeedView({
   // on this device"): what the trigger speaks deviations from, and what the
   // sheet's Reset stages.
   const readerDefault = useReaderDefault(reader);
-  // THE FILTER COMMITTED HERE LASTS ON THIS DEVICE (FeedSheet.md:65-67): a
+  // THE FILTER COMMITTED HERE LASTS ON THIS DEVICE (FeedSheet.md:55-57): a
   // Done's filter stands through a reload and a cold launch, and the feed
   // opens with it; it never changes the saved default.
   const committed = useCommittedFeedFilter(reader);
@@ -510,8 +500,7 @@ export function FeedView({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [staged, setStaged] = useState<FeedFilterValue>(filter);
   const [filterHelp, setFilterHelp] = useState(false);
-  const [heldTopics, setHeldTopics] = useState<readonly FeedTopic[]>([]);
-  // THE APPLY IS SAID ONCE (FeedSheet.md:81; WCAG 4.1.3): one polite status
+  // THE APPLY IS SAID ONCE (FeedSheet.md:95; WCAG 4.1.3): one polite status
   // message, in a region mounted from the start, that draws nothing.
   const [said, setSaid] = useState("");
   const triggerRef = useRef<HTMLSpanElement | null>(null);
@@ -753,55 +742,13 @@ export function FeedView({
 
   // THE TRIGGER OPENS THE SHEET OVER THE FEED, staged from what the feed shows
   // (FeedFilter.jsx: "The sheet works on a staged copy taken when it opens").
-  // The topics held for are read at each opening, so one the reader took up
-  // elsewhere is there; a borrowed view's are the borrowed account's, which no
-  // read serves (`heldTopics` is the viewer's own), so that section stands
-  // only on the reader's own feed.
-  const openSheet = useCallback((from: FeedFilterValue = filter) => {
-    setStaged(from);
+  const openSheet = useCallback(() => {
+    setStaged(filter);
     setSheetOpen(true);
-    if (reader === null || borrowedHandle !== null) {
-      setHeldTopics([]);
-      return;
-    }
-    void guard.run(() => fetchHeldTopicsFor(client)).then((read) => {
-      if (alive.current) setHeldTopics(read.kind === "success" ? read.value : []);
-    });
-  }, [borrowedHandle, client, filter, guard, reader]);
+  }, [filter]);
 
-  // `ALL YOUR TOPICS` LEADS TO YOUR TOPICS, AND BACK RETURNS THE FEED WITH THIS
-  // SHEET UP, AS IT WAS LEFT (flows.json FeedSheet → YourTopics; design readme,
-  // *A sheet that launched a forward navigation comes back*): what it had
-  // staged and where its body stood go into the feed's memory as the door
-  // navigates, and the next mount for this reader raises the sheet from them —
-  // its held topics read afresh, so a topic walked back over there is gone.
-  const sheetBody = useRef<HTMLDivElement | null>(null);
-  const [sheetBack] = useState(() => recallFeedSheet(reader));
-  const sheetOffset = useRef<number | null>(sheetBack?.offset ?? null);
-  const openTopics = useCallback(() => {
-    rememberFeedSheet({ reader, staged, offset: sheetBody.current?.scrollTop ?? 0 });
-    router.push(`${YOUR_TOPICS_HREF}?from=${FROM_FEED}`);
-  }, [reader, router, staged]);
-  // Raised once, on the mount that found it.
-  const raised = useRef(false);
-  useEffect(() => {
-    if (sheetBack === null || raised.current) return;
-    raised.current = true;
-    forgetFeedSheet();
-    openSheet(sheetBack.staged);
-  }, [openSheet, sheetBack]);
-  // The offset waits for the sheet's body and its topic section — the read
-  // the opening asked for — so it lands where the reader left it.
-  useEffect(() => {
-    const offset = sheetOffset.current;
-    if (offset === null || !sheetOpen || sheetBody.current === null) return;
-    if (heldTopics.length === 0 && offset > 0) return;
-    sheetBody.current.scrollTop = offset;
-    sheetOffset.current = null;
-  }, [heldTopics, sheetOpen]);
-
-  // DONE (FeedSheet.md:81-85): the sheet closes; with changes, the feed takes
-  // them — one ranking where Kinds or the topic changed, a local re-derive
+  // DONE (FeedSheet.md): the sheet closes; with changes, the feed takes
+  // them — one ranking where Kinds changed, a local re-derive
   // otherwise (`feed-done.ts` → `RankedFeed.done`) — and one polite status
   // message says the trigger's new name; unchanged, nothing is asked and
   // nothing is said. Focus returns to the trigger either way.
@@ -810,7 +757,7 @@ export function FeedView({
     if (!sameFilter(staged, filter)) {
       setSaid(triggerName(feedFilterSummary(staged, readerDefault, borrowedHandle), WHAT_YOUR_FEED_SHOWS));
       setApplied(staged);
-      // Kept on this device until the reader changes it (FeedSheet.md:65),
+      // Kept on this device until the reader changes it (FeedSheet.md:55),
       // never as the saved default (:67).
       writeCommittedFeedFilter(reader, staged);
       announceFeedDone(staged);
@@ -854,7 +801,7 @@ export function FeedView({
     setLoading(true);
     refresh(true);
   }, [releasePin, refresh]);
-  // A pull inside the filter sheet never refreshes the feed (FeedSheet.md:77).
+  // A pull inside the filter sheet never refreshes the feed (FeedSheet.md:81).
   usePullToRefresh({ host, onPull, enabled: !commentsOpen && !sheetOpen });
 
   // THE WAY BACK UP (FeedScrolled.md:11-13): the list goes to the top,
@@ -1320,7 +1267,7 @@ export function FeedView({
           rises over the feed too — the license terms (:21) and the report's
           confirm (:23), registered as `feed.licenseSheet` and
           `feed.reportSheet` (FC-G10). */}
-      {/* THE APPLY IS SAID ONCE (FeedSheet.md:81; WCAG 4.1.3): mounted from
+      {/* THE APPLY IS SAID ONCE (FeedSheet.md:95; WCAG 4.1.3): mounted from
           the start, since assistive technology announces only a region it was
           already watching, and it draws nothing. */}
       <p role="status" aria-live="polite" className="sr-only" data-testid="feed-filter-status">
@@ -1341,9 +1288,6 @@ export function FeedView({
         onDone={onDone}
         onClose={() => setSheetOpen(false)}
         onHelp={() => setFilterHelp(true)}
-        topics={heldTopics}
-        onOpenTopics={openTopics}
-        bodyRef={sheetBody}
         borrowedHandle={borrowedHandle}
         node={FILTER_SHEET}
         testId="feed-filter-sheet"
