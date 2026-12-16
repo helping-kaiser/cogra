@@ -14471,6 +14471,41 @@ G wrote them:
 - **Registry (lane G):** no path, key or rule entry added or lost; 265
   boards, 10605 board-paths, 2545 distinct paths, 676 rule entries.
 
+jakob answered two more the same day (17:06 and 17:09), and the
+implementation loop's seams 688, 689 and 691 left small points. Lane H
+wrote them:
+
+- **A reply's restore returns over the post** (point 30, his (a)): the
+  reply's seal with the reply intact, over the thread up over the post's
+  own page, or over the stream holding its clip for a clip at least as
+  tall as it is wide, whatever page the thread was raised over
+  (`ReplySealKeyAbsent.md`, `Restore.md`, the reply seal's graph case).
+- **The tap on the clip is named** for assistive technology: `Pause`
+  while the clip plays, `Play` while it stands paused ("pause and play
+  sound good"); none while no clip has come or it cannot load. The play
+  disc keeps `Play this video`.
+- **The did-not-land cards follow the rows** (seam 688, a reading put to
+  him): sealed with the rows on `Didn't sign` at `Sign out, keep them
+  locked` and standing again from that account's next sign-in, erased or
+  cleared with them, never under another account. No word on screen
+  changes.
+- **The did-not-land card is keyed by its place** among the cards, newest
+  first, counted from 1, as `Didn't sign`'s rows: two cards can share a
+  kind, so a kind cannot tell them apart.
+- **The held profile's chronicle** opens as its siblings': the comment,
+  edit and removed cards' doors and the stream's two lines, in
+  `ProfileOther.md`'s words. Its `Everything` tab is drawn on
+  `ProfileOther`, so no edge is added.
+- **The composer's seal gate** reads the short limit line, as every
+  other seal's gate (point 25, its short form). **History's own list**
+  keeps the all-removed tag card's line, as its search (point 6). The
+  footed sheets measure 16px from the last content to the foot's
+  hairline on every board, as `BottomSheet` states.
+- **Registry (lane H):** the key `1` on `feed.didntLand` and its
+  `.title`, `.body`, `.dismiss` and `.openDraft` on `ComposeExpired`, with
+  one rule entry; no path or key lost, no rule entry's text changed; 265
+  boards, 10605 board-paths, 2545 distinct paths, 677 rule entries.
+
 
 ## 14. The canvases
 

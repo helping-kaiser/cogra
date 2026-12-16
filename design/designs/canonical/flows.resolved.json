@@ -3596,7 +3596,7 @@
       "status": "resolved",
       "steps": [
         "start · ReplySeal · 9 «Sign comment» → ReplySealKeyAbsent — key elsewhere — the key left while the reply was written; the reply-scale fallback, restore or discard",
-        "ReplySealKeyAbsent · 2 «Restore the key» → Restore — restored — back to this seal, the reply intact",
+        "ReplySealKeyAbsent · 2 «Restore the key» → Restore — restored — back to this seal, the reply intact, over the thread up over the post's page or its clip's stream, whatever page the thread was raised over (round 88, jakob 2026-12-16, point 30)",
         "end · Restore · 4 «Restore the key» → back — key restored — returns where restore began"
       ],
       "boards": [

@@ -114,6 +114,7 @@ import { rememberReveal, sensitiveSignature, useRevealed } from "@/lib/ui2/media
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { VideoPlayer } from "@/lib/ui2/media/video-player";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
+import { recallThread, spendThread } from "@/app/comments/thread-memory";
 import { fetchHeldOpinions } from "@/lib/api/opinions-api";
 import { fetchCitingArtifacts } from "@/lib/api/references-api";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
@@ -396,6 +397,17 @@ function Stream({ session }: { session: StreamSession }) {
   // page, the clip stopped under it (Reel.md:11).
   // A reply back from the restore begun at its seal stands the thread up over
   // its clip, the wizard at its seal (Restore.md:39; jakob 2026-12-16).
+  // BACK THROUGH ONE OF THE THREAD'S OWN DOORS, the thread over the stream
+  // stands as it was left: its offset, every branch the reader expanded
+  // (Reel.md, as ReplyEntry.md:43 has it over the post; `thread-memory.ts`).
+  const [resumedThread] = useState(() =>
+    opening?.comment == null || clip === undefined
+      ? null
+      : recallThread({ reader, postId: clip.id, landOn: opening.comment, from: opening.from }),
+  );
+  useEffect(() => {
+    if (resumedThread !== null) spendThread(resumedThread);
+  }, [resumedThread]);
   const [commentsOpen, setCommentsOpen] = useState(
     () => opening?.comment != null || (clip !== undefined && hasHeldReply(reader, clip.id)),
   );
@@ -601,6 +613,8 @@ function Stream({ session }: { session: StreamSession }) {
       notify={notifyOver}
       narrowShare={false}
       counts={counts}
+      // An edit begun here returns here (Reel.md, ReelMenu.md; point 29).
+      editFrom={lastClip === null ? null : streamFrom(lastClip.id, streamOriginToken(state.origin))}
       // THE STREAM STAYS ON IT, its mark in the clip's place (ReelMenu.md:
       // "the reader's own clip's removal is taken -> the stream stays on it").
       onRemoved={(removed) => session.replace(removed)}
@@ -695,7 +709,8 @@ function Stream({ session }: { session: StreamSession }) {
         open={commentsOpen}
         onOpenChange={setCommentsOpen}
         post={clip}
-        landOn={opening?.comment ?? null}
+        landOn={resumedThread === null ? (opening?.comment ?? null) : null}
+        resume={resumedThread}
         aimReply={opening?.reply === true}
         onCount={(total) => setLiveComments({ id: clip.id, total })}
         // Its doors come back to the post, opened from the stream at this clip.

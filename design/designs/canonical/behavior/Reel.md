@@ -263,3 +263,7 @@ ALWAYS reel.backDisc reads Back to feed from the feed it narrowed, Back to Saved
 ALWAYS reel.backDisc names where the door stood by the post detail's origin table, Back to Notifications, Back to the search, Back to the post or Back to the comments among them, Back to feed on the landing after the reader created the post and where the edit began on the landing after an edit begun elsewhere than reel.menuSheet, GIVEN the stream holds one clip (jakob 2026-12-16, point 5d)
 
 ALWAYS reel.backDisc names where the stream was opened GIVEN the reader came back into the stream from a page it opened, that page never being where the stream was opened
+
+ALWAYS reel.stage carries one action for assistive technology, named Pause while the clip plays and Play while it stands paused on its own frame, by the reader's tap or under suppressed autoplay, its press pausing or playing the clip as a tap on reel.stage does (jakob 2026-12-16)
+
+ALWAYS reel.stage carries no such action GIVEN the clip's first picture has not come or the clip cannot load, a tap on reel.stage changing nothing then and reel.stage.retry answering for itself

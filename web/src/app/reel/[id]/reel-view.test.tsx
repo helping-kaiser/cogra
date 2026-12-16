@@ -13,6 +13,9 @@
 //   suspending, the pad pausing, a hidden page, ruling 96): `stage.ts`'s
 //   suites; here, each is pinned once on the stream itself.
 
+import { forgetThread, holdThread, recallThread } from "@/app/comments/thread-memory";
+import { InMemoryCache } from "@apollo/client";
+import { streamFor } from "@/lib/reel/stream-session";
 import { forgetHeldReply, holdReplyForRestore } from "@/lib/compose/reply-hold";
 import { emptyReply } from "@/lib/compose/reply-wizard";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -1891,11 +1894,11 @@ describe("the stream's menu (ReelMenu.md)", () => {
     openMenu();
     await waitFor(() => expect(sheet().open).toBe(true));
     fireEvent.click(within(sheet()).getByTestId("reel.menuSheet.edit"));
-    expect(push).toHaveBeenLastCalledWith("/compose?post=p1");
+    expect(push).toHaveBeenLastCalledWith("/compose?post=p1&from=stream%3Ap1");
     openMenu();
     await waitFor(() => expect(sheet().open).toBe(true));
     fireEvent.click(within(sheet()).getByTestId("reel.menuSheet.markSensitive"));
-    expect(push).toHaveBeenLastCalledWith("/compose?post=p1");
+    expect(push).toHaveBeenLastCalledWith("/compose?post=p1&from=stream%3Ap1");
   });
 
   it("cited_by_and_opinions_rise_their_sheets_over_the_stream (ReelMenu.md:21-23)", async () => {
@@ -2229,6 +2232,37 @@ describe("the caption's tags line and kept pick (Reel.md:71-87; jakob 2026-12-16
   });
 });
 
+describe("an edit begun from the stream's menu (Reel.md, ReelMenu.md; jakob 2026-12-16, point 29)", () => {
+  const OWN = { __typename: "User", id: "u1", handle: "me", displayName: { __typename: "ModeratedText", value: "Me" }, avatar: null };
+  it("reel_menu_md_the_edit_row_carries_the_stream_so_the_edit_returns_to_it", async () => {
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p1", "9:16", { author: OWN }), reelPost("p2")], startId: "p1" });
+    renderWithProviders(<ReelView postId="p1" />, { store: signedInStore(), stanceData: createStubStanceData() });
+    fireEvent.click(screen.getByTestId(byNode("reel.rail.menu")));
+    const open = () =>
+      screen.getAllByTestId("reel.menuSheet").find((dialog) => (dialog as HTMLDialogElement).open) as HTMLDialogElement;
+    await waitFor(() => expect(open()).toBeDefined());
+    fireEvent.click(within(open()).getByTestId(byNode("reel.menuSheet.edit")));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/compose?post=p1&from=stream%3Ap1%2Fsaved"));
+  });
+
+  it("reel_md_point_29_the_return_stands_the_same_stream_on_the_clip_the_score_settling", async () => {
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p0"), reelPost("p1"), reelPost("p2")], startId: "p1" });
+    // The edit's read left the clip settling in the cache.
+    const cache = new InMemoryCache();
+    const { unmount } = renderWithProviders(<ReelView postId="p1" />, { cache, stanceData: createStubStanceData() });
+    unmount();
+    const held = heldStream();
+    const pending = reelPost("p1", "9:16", { landing: { __typename: "Landing", state: "PENDING" } });
+    expect(streamFor("p1", pending)).toBe(held);
+    renderWithProviders(<ReelView postId="p1" />, { stanceData: createStubStanceData() });
+    // The same stream, the same list, on the clip: no second stream.
+    expect(heldStream()).toBe(held);
+    expect(held?.snapshot.clips.map((clip) => clip.id)).toEqual(["p0", "p1", "p2"]);
+    expect(screen.getByTestId(byNode("reel.backDisc"))).toHaveAccessibleName("Back to Saved");
+    expect(screen.getByTestId(byNode("reel.rail.score.settling"))).toBeInTheDocument();
+  });
+});
+
 describe("the stream menu's counts (ReelMenu.md; jakob 2026-12-16, point 5e)", () => {
   const openSheet = () =>
     screen.getAllByTestId("reel.menuSheet").find((dialog) => (dialog as HTMLDialogElement).open) as HTMLDialogElement;
@@ -2439,5 +2473,45 @@ describe("a reply back from the restore begun at its seal, on the stream", () =>
     expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("reply-back"));
     expect(await screen.findByTestId("reply-words")).toHaveValue("Kept across the restore.");
+  });
+});
+
+// Reel.md (lane F; jakob 2026-12-16): back through one of the thread's own doors,
+// postDetail.threadSheet over the stream stands as it was left, its offset and
+// every expanded branch, as ReplyEntry.md:43 has it over the post.
+describe("the thread over the stream comes back as it was left", () => {
+  afterEach(() => forgetThread());
+
+  it("reel_md_back_through_a_thread_door_raises_the_thread_as_it_was_left_never_relanded", async () => {
+    let resolves = 0;
+    server.use(
+      gqlLink.query("CommentParent", () => {
+        resolves += 1;
+        return HttpResponse.json({ data: { comment: { __typename: "Comment", id: "c1" } } });
+      }),
+    );
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p1"), reelPost("p2")], startId: "p1" });
+    holdThread({
+      reader: "u1",
+      postId: "p1",
+      anchor: "c1",
+      via: "stream:p1/saved",
+      overDetail: false,
+      comments: [],
+      endCursor: null,
+      hasMore: false,
+      branches: {},
+      place: { offset: 240, anchorId: null, anchorTop: 0 },
+    });
+    renderWithProviders(
+      <ReelView postId="p1" door={{ from: "stream:p1/saved", comment: "c1", reply: false, published: false, edited: false }} />,
+      { store: signedInStore(), stanceData: createStubStanceData() },
+    );
+    expect(await screen.findByTestId(byNode("postDetail.threadSheet"))).toBeInTheDocument();
+    // The held thread is the one that rose: spent, and no landing asked for.
+    await waitFor(() => expect(recallThread({ reader: "u1", postId: "p1", landOn: "c1", from: "stream:p1/saved" })).toBeNull());
+    expect(resolves).toBe(0);
+    // The same stream it was raised over.
+    expect(heldStream()?.snapshot.clips.map((clip) => clip.id)).toEqual(["p1", "p2"]);
   });
 });

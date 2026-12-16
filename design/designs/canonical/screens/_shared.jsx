@@ -634,12 +634,13 @@ const NOTICE_INKS = {
   "--text-secondary": "var(--on-tertiary-container)",
   "--text-failure": "var(--on-tertiary-container)",
 };
-function TaskCard({ title, body, bodyDisplay, tone, children, node }) {
+function TaskCard({ title, body, bodyDisplay, tone, children, node, nodeKey }) {
   const notice = tone === "notice";
   const ground = notice ? "var(--tertiary-container)" : "var(--surface-card)";
   return (
     <Card
       node={node}
+      nodeKey={nodeKey}
       style={{
         flex: "none",
         boxSizing: "border-box",
