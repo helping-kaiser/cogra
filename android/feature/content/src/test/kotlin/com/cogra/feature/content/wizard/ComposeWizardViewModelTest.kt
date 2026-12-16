@@ -1163,6 +1163,30 @@ class ComposeWizardViewModelTest {
         assertThat(drafts.held?.body).isEqualTo("Salt maps")
     }
 
+    // Restore.md:39 (jakob 2026-12-16, point 20): back from Restore with the key, the
+    // seal's Sign stands again, the draft intact; without it, the card stays.
+    @Test
+    fun backFromRestoreWithTheKeyTheSealSignsAgainTheDraftIntact() = runTest(dispatcher) {
+        identity.seed = null
+        val vm = viewModel()
+        vm.start()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onModeChange(BodyMode.Words)
+        vm.onBodyChange("Salt maps")
+        vm.onNext()
+        vm.onNext()
+        vm.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.keyAbsent).isTrue()
+
+        vm.onBackFromRestore(keyOnDevice = false)
+        assertThat(vm.state.value.keyAbsent).isTrue()
+        vm.onBackFromRestore(keyOnDevice = true)
+        assertThat(vm.state.value.keyAbsent).isFalse()
+        assertThat(vm.state.value.body).isEqualTo("Salt maps")
+        assertThat(vm.state.value.outcome).isNull()
+    }
+
     // -- The draft offer --
 
     @Test
