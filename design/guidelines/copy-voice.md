@@ -917,8 +917,9 @@ recorded so the registry is whole.
   spent.`; `Your walk-back didn't land` over `Your walk-back on "The long
   way home" couldn't finish settling. Nothing was spent.`; `Your picks
   didn't land` over `Your 4 kept picks couldn't finish settling. Nothing
+  was spent.`, one pick `Your kept pick couldn't finish settling. Nothing
   was spent.` (the vouch's body the family's own words; the walk-back's
-  and the picks' bodies *a proposal, jakob's at review*). A `Didn't sign`
+  and the picks' bodies and the picks' singular jakob 2026-12-16). A `Didn't sign`
   row of any of these kinds that expires turns into its card
   (`ComposeExpired`'s `kind` chip draws each).
 - **The reply** — the composer's note `Words first — pictures can join

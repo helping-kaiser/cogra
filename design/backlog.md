@@ -8160,7 +8160,7 @@ each of its 12 drawn rows (unchanged since before the round); lane F counted one
 `TagPage` and lane P one on `Profile` (`data-flow="9"` twice). The house rule is one number per element.
 Nothing changed. For the orchestrator.
 
-### 398 · What an expired `Didn't sign` row of a kind with no did-not-land card becomes · *design* · **filed 2026-12-11** · **ruled 2026-12-11** · **drawn 2026-12-16**
+### 398 · What an expired `Didn't sign` row of a kind with no did-not-land card becomes · *design* · **filed 2026-12-11** · **ruled 2026-12-11** · **drawn 2026-12-16** · **closed 2026-12-16**
 
 Round 87, item 16 (G3). A post's or a profile change's `Didn't sign` row stands about an hour from the
 press of its act and then turns into its act's did-not-land card (`DidntSign.md`, jakob 2026-12-11
@@ -8184,6 +8184,9 @@ say that every expired row turns into its card. Done, save two bodies that are a
 `Your walk-back on "The long way home" couldn't finish settling. Nothing was spent.` and `Your 4 kept picks
 couldn't finish settling. Nothing was spent.` (copy-voice, *A post that didn't land*). Waits for: his word on
 the two bodies.
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 19, as recommended): both bodies as
+proposed, and the picks' singular `Your kept pick couldn't finish settling. Nothing was spent.`
+(copy-voice, *A post that didn't land*; round 88, lane E).
 
 ### 399 · The records and steps of the families the trace does not name · *design* · **filed 2026-12-11**
 
