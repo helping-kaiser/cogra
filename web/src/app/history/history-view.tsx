@@ -483,10 +483,10 @@ export function HistoryScreen({
             backTestId="history-back"
             node={{ path: "history.header" }}
             // THE PAGE'S ONE "?" (History.md:119, :121): at the header's trailing
-            // edge wherever the search field stands, never on HistoryEmpty, which
-            // draws no field.
+            // edge wherever the search field stands, and on the empty History too
+            // (HistoryEmpty.md:15, :17, jakob 2026-12-16, point 4).
             action={
-              fielded ? (
+              fielded || empty ? (
                 <HelpDot ariaLabel={HISTORY_HELP} onOpen={() => setHelp(true)} node={{ path: "history.header.help" }} />
               ) : undefined
             }

@@ -204,12 +204,12 @@ export function TagFeedCard({
     .filter((thing): thing is Glimpsed => thing !== null)
     .slice(0, TAG_GLIMPSE_LIMIT);
   // The named thing: the newest that still stands (FeedTagShapes.md:21).
-  // With every thing removed the feed's card reads `feed.tagCard.leftOut`
-  // (:29); no History board draws that card yet (`history.tagCard.leftOut` is
-  // unregistered, with jakob), so there the glimpse stays as it was, the
-  // newest thing standing as its removal mark.
+  // With every thing removed the card reads its leftOut line in the glimpse's
+  // place: `feed.tagCard.leftOut` (FeedTagShapes.md:29) and, the same words,
+  // `history.tagCard.leftOut` (HistorySearch.md:51, jakob 2026-12-16, point 6).
+  // Any other host keeps the glimpse, the newest thing as its removal mark.
   const standing = things.find((thing) => !thing.removed);
-  const leftOut = things.length > 0 && standing === undefined && node?.path === "feed.tagCard";
+  const leftOut = things.length > 0 && standing === undefined && (node?.path === "feed.tagCard" || node?.path === "history.tagCard");
   const newest = leftOut ? undefined : (standing ?? things[0]);
   const stamp = newest === undefined ? "" : shortTimestamp(newest.createdAt);
 
