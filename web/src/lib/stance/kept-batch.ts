@@ -336,12 +336,14 @@ export function signKeptBatch(commit: KeptBatchCommit, entries: readonly KeptEnt
     );
     // Answered: what it came to is settling from here (tests await it).
     if (batch.inFlight !== null) answeredRuns.add(batch.inFlight);
+    // ANSWERED, THE RINGS GO AT ONCE (KeptPicksSeal.md:65: "each ring goes, the
+    // faces as they were"), before the row or the landing is written.
+    batch.state = null;
+    notify();
     const answer = outcome.kind === "success" ? "taken" : batch.closed ? await closedAnswer(batch, outcome) : null;
     if (answer === "taken") {
-      // Taken: the rings go at once, and the picks leave their slot. A
-      // kept-batch row of the account signed these same picks: it goes too.
-      batch.state = null;
-      notify();
+      // Taken: the picks leave their slot. A kept-batch row of the account
+      // signed these same picks: it goes too.
       await landKeptBatch(by, outcome.kind === "success" ? (outcome.value.landed ?? entries) : entries);
       await onEntry(batch, (entry) => entry.taken());
       await dropDidntSignEntriesBefore(by, "keptBatch", Number.MAX_SAFE_INTEGER).catch(() => {});
