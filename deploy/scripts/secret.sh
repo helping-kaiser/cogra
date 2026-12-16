@@ -55,7 +55,7 @@ fi
 if [ "${2:-}" = --random ]; then
   value=$(openssl rand -hex "${3:?--random needs a byte count}")
 else
-  read -rsp "value for $P-$name: " value
+  IFS= read -rsp "value for $P-$name: " value
   echo >&2
 fi
 create "$name" "$value"
