@@ -93,7 +93,7 @@ export function DeletionBand({ days = 7, content = false, line, actionLabel = "C
       </InlineAction>
       {fault !== false && (
         <div style={{ display: faultDisplay, flexBasis: "100%" }} data-node={node && "fault"}>
-          <SigningPending row message="That didn't go through." onRetry={onRetry ?? (() => {})} />
+          <SigningPending row message="That didn't go through." onRetry={onRetry ?? (() => {})} retryNode={node && "retry"} />
         </div>
       )}
     </div>

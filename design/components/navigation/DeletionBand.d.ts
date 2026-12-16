@@ -16,7 +16,7 @@ export interface DeletionBandProps {
   cancel?: string;
   /** The fault line's `Retry`, which asks the cancel again. */
   onRetry?: () => void;
-  /** The data-node name its placer gives this band (design ⇄ impl seam 002; renders as attributes only). Given one, it also names its parts: `line`, `cancel`, and `fault` where it stands. */
+  /** The data-node name its placer gives this band (design ⇄ impl seam 002; renders as attributes only). Given one, it also names its parts: `line`, `cancel`, and `fault` with its `retry` where it stands. */
   node?: string;
 }
 

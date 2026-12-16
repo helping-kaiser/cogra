@@ -2845,7 +2845,12 @@ Object.assign(FLOW_MARKERS, {
 FLOW_MARKERS.ApplicantFeed.push({ n: 21, find: ">Wrong address?</button>", tag: "button" });
 // Round 66: the `keyCard` chip's failed attach — `Retry` in `Create my key`'s
 // place, the next free number.
-FLOW_MARKERS.ApplicantFeed.push({ n: 22, find: ">Retry</button>", tag: "button" });
+// Round 88 (lane E): the verify card's failed resend draws its own Retry
+// first in the page, so the attach's is the second.
+FLOW_MARKERS.ApplicantFeed.push({ n: 22, find: ">Retry</button>", tag: "button", skip: 1 });
+// Round 88 (lane E): the `verify` chip's failed resend — `Retry` in the
+// button's place, the next free number.
+FLOW_MARKERS.ApplicantFeed.push({ n: 27, find: 'data-node="feed.verifyCard.resendLine.retry"', tag: "button" });
 // Round 70: the `vouchCard` chip's failed `Got it` — `Retry` in `Got it`'s
 // place, the next free number.
 FLOW_MARKERS.VouchBack.push({ n: 21, find: ">Retry</button>", tag: "button" });
@@ -2939,7 +2944,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Cancel</button>", tag: "button" },
     { n: 2, find: ">Delete account</span>", tag: "button" },
     // The band's refused Cancel (round 88, lane E; the cancel chip's failed): its Retry.
-    { n: 3, find: ">Retry</button>", tag: "button" },
+    { n: 3, find: 'data-node="settings.deletionBand.fault.retry"', tag: "button" },
   ],
   DeleteAccountPending: [
     { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
@@ -3435,7 +3440,7 @@ Object.assign(FLOW_MARKERS, {
     ...nav(11),
     { n: 19, find: ">Cancel</button>", tag: "button" },
     // The band's refused Cancel (round 88, lane E; the cancel chip's failed): its Retry.
-    { n: 20, find: ">Retry</button>", tag: "button" },
+    { n: 20, find: 'data-node="feed.deletionBand.fault.retry"', tag: "button" },
   ],
   DeleteAccountCanceled: [
     { n: 1, find: 'what your feed shows"', tag: "button" },

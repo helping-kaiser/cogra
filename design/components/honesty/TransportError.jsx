@@ -56,7 +56,7 @@ export function TransportError({ message }) {
    a card blessed 2026-12-04, question 4): the house's no-word-back sentence
    is longer than one line, so the line wraps in the slot under the
    affordance row and the card grows beneath the row. */
-export function SigningPending({ needsKey = false, restoreHref = "/restore", row = false, quiet = false, wrap = false, message, onRetry }) {
+export function SigningPending({ needsKey = false, restoreHref = "/restore", row = false, quiet = false, wrap = false, message, onRetry, retryNode }) {
   if (row) {
     return (
       <p
@@ -74,7 +74,7 @@ export function SigningPending({ needsKey = false, restoreHref = "/restore", row
         {onRetry && !quiet && (
           <>
             {" "}
-            <InlineAction size="sm" onClick={onRetry}>
+            <InlineAction size="sm" onClick={onRetry} node={retryNode}>
               Retry
             </InlineAction>
           </>
