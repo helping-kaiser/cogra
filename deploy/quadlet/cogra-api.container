@@ -71,6 +71,9 @@ Slice=@SLICE@
 Restart=always
 RestartSec=5
 TimeoutStartSec=900
+# /tmp is on the instance's filesystem, not in the container's layer, so it
+# outlives a start: what a stopped or crashed API left there goes first.
+ExecStartPre=/usr/bin/find @DATA@/tmp -mindepth 1 -delete
 
 [Install]
 WantedBy=multi-user.target
