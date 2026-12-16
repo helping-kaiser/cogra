@@ -8245,13 +8245,16 @@ least one of them, its section then named `Tags`. `Your tags` stays, opened from
 `docs/` describes (`hashtag.md`, `api-spec.md`'s `FeedRankFilter.topic`, `feed-ranking.md`) has no design
 surface until then. Waits for: after the MVP.
 
-### 404 · The "?" on the empty Saved and the empty History · *design* · **filed 2026-12-16**
+### 404 · The "?" on the empty Saved and the empty History · *design* · **filed 2026-12-16** · **closed 2026-12-16**
 
 Round 88, item B3 (jakob 2026-12-16, point 6). Saved and History carry a "?" in the header on every
 board that draws their search field, 24 boards. `SavedEmpty` and `HistoryEmpty` draw no search field
 (`SavedEmpty.md`, `HistoryEmpty.md`), and the boards leave their header without the "?". Saved's dialog
 explains the search only; History's second paragraph says when a thing joins History, which an empty
 History could also use. Whether the empty pages carry the "?" is jakob's. Waits for: his word.
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 4, as recommended): the empty History
+carries `history.header.help` and opens the same dialog `History` (`HistoryEmpty.md`); the empty Saved
+carries none (round 88, lane E).
 
 ### 405 · Two `Searching` dialogs with their own texts · *design* · **filed 2026-12-16** · **closed 2026-12-16**
 

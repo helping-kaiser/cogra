@@ -11,3 +11,7 @@ WHEN a content is seen for the first time, fully in the viewport or, for a post,
 WHEN tap the back arrow -> the reader's own profile comes back, in the state it was left
 
 ALWAYS the back arrow reads Back to your profile
+
+ALWAYS history.header.help, a "?" named History, stands at the header's trailing edge, the page's one "?", as on History (jakob 2026-12-16, point 4)
+
+WHEN tap history.header.help -> the dialog History opens over the empty History with the two paragraphs and Close it carries on History

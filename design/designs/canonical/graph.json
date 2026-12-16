@@ -2201,6 +2201,7 @@
     { "from": "HistoryEmpty", "via": 4, "kind": "nav", "label": "nav · New post", "to": [{ "board": "ComposePick" }] },
     { "from": "HistoryEmpty", "via": 5, "kind": "nav", "label": "nav · Wallet", "to": [{ "board": "WalletComingSoon" }] },
     { "from": "HistoryEmpty", "via": 6, "kind": "nav", "label": "nav · Profile", "to": [{ "board": "Profile" }] },
+    { "from": "HistoryEmpty", "via": 7, "kind": "detour", "label": "? — History", "to": [{ "board": "HelpDialog", "case": "the History text (round 88; drawn open on History, its help chip)" }] },
 
     { "from": "HistoryNone", "via": 1, "kind": "back", "label": "back arrow", "to": [{ "board": "Profile", "case": "back where the menu was" }, { "board": "ProfileApplicant", "case": "applicant days" }] },
     { "from": "HistoryNone", "via": 2, "kind": "advance", "label": "search field", "to": [{ "board": "History", "case": "a query something seen carries — the matches, by the time the reader first saw each thing, newest first" }, { "board": "HistorySearch", "case": "a query that reaches people seen — the people section first, at most three, then the content" }, { "terminal": "self", "case": "typing on, and still nothing seen matches" }] },

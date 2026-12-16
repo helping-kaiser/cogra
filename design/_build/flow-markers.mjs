@@ -2477,7 +2477,12 @@ Object.assign(FLOW_MARKERS, {
     // The header's "?" (round 88): the next free number.
     { n: 22, find: 'aria-label="History"', tag: "button" },
   ],
-  HistoryEmpty: [{ n: 1, find: 'aria-label="Back to your profile"', tag: "a" }, ...nav(2)],
+  HistoryEmpty: [
+    { n: 1, find: 'aria-label="Back to your profile"', tag: "a" },
+    ...nav(2),
+    // The header's "?" (round 88, lane E): the next free number.
+    { n: 7, find: 'aria-label="History"', tag: "button" },
+  ],
   /* History narrowed to nothing (the final brief, 2026-10-05). The `cause`
      chip draws the field, the trigger and the empty state twice, one shown
      at a time — the same control in each, so one number each. */
