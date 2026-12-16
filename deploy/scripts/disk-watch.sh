@@ -24,6 +24,8 @@ if [ "$free" -lt "$DISK_MIN_FREE_PERCENT" ]; then
     "$DATA_ROOT has $free% free (alarm below $DISK_MIN_FREE_PERCENT%). Check: df -h $DATA_ROOT; du -sh $COGRA_DATA/*."
 fi
 
+# The live store's whole directory: its data blocks (the objects, split
+# into blocks) plus its metadata and the metadata's snapshots.
 bytes=$(du -sb "$COGRA_DATA/media" | cut -f1)
 log "live media: $bytes bytes"
 if [ "$bytes" -gt "$MEDIA_ALERT_BYTES" ]; then

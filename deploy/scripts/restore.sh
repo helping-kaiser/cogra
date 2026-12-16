@@ -39,7 +39,7 @@ total_start=$SECONDS
 work=$(mktemp -d "$COGRA_DATA/restore.XXXXXX")
 to_mapped_root "$work"
 drill_names=("$P-drill-api" "$P-drill-media" "$P-drill-postgres")
-drill_secrets=("$P-drill-pg" "$P-drill-root-user" "$P-drill-root-password" "$P-drill-seed")
+drill_secrets=("$P-drill-pg" "$P-drill-rpc-secret" "$P-drill-admin-token" "$P-drill-api-key" "$P-drill-api-secret" "$P-drill-seed")
 cleanup() {
   if [ "$mode" = drill ]; then
     podman rm -f -i "${drill_names[@]}" >/dev/null 2>&1 || true
@@ -81,9 +81,9 @@ if [ "$mode" = production ]; then
   # --remove: objects newer than the snapshot are referenced by no
   # restored row, so the stores end exactly as the pair had them.
   net=$P-internal
-  timed "live bucket restore" mirror_bucket "$(ctr media)" "$P-media" "$MEDIA_BUCKET" "$restored/media" push "$net" cogra-media
-  timed "carried bucket restore" mirror_bucket "$(ctr media)" "$P-media" "$MEDIA_CARRIED_BUCKET" "$restored/media" push "$net" cogra-media
-  timed "held bucket restore" mirror_bucket "$(ctr media-held)" "$P-held" "$MEDIA_HELD_BUCKET" "$restored/held" push "$net" cogra-media-held
+  timed "live bucket restore" mirror_bucket "$P-media" "$MEDIA_BUCKET" "$restored/media" push "$net" cogra-media
+  timed "carried bucket restore" mirror_bucket "$P-media" "$MEDIA_CARRIED_BUCKET" "$restored/media" push "$net" cogra-media
+  timed "held bucket restore" mirror_bucket "$P-held" "$MEDIA_HELD_BUCKET" "$restored/held" push "$net" cogra-media-held
   log "$COGRA_INSTANCE restored from $snapshot in $((SECONDS - total_start)) s; its api, web and ranker are stopped"
   exit 0
 fi
@@ -96,8 +96,11 @@ run=(podman run --pull=never "${HELPER[@]}" --network "$P-drill")
 
 podman network create --internal "$P-drill" >/dev/null
 printf '%s' "$(openssl rand -hex 24)" | podman secret create "$P-drill-pg" - >/dev/null
-printf 'drill' | podman secret create "$P-drill-root-user" - >/dev/null
-printf '%s' "$(openssl rand -hex 24)" | podman secret create "$P-drill-root-password" - >/dev/null
+# The scratch store's secrets, in the live store's forms (secret.sh).
+printf '%s' "$(openssl rand -hex 32)" | podman secret create "$P-drill-rpc-secret" - >/dev/null
+printf '%s' "$(openssl rand -hex 32)" | podman secret create "$P-drill-admin-token" - >/dev/null
+printf 'GK%s' "$(openssl rand -hex 12)" | podman secret create "$P-drill-api-key" - >/dev/null
+printf '%s' "$(openssl rand -hex 32)" | podman secret create "$P-drill-api-secret" - >/dev/null
 # A release image refuses to start without a session key, so the scratch
 # API gets a throwaway one no session ever outlives.
 printf '%s' "$(openssl rand -hex 32)" | podman secret create "$P-drill-seed" - >/dev/null
@@ -105,10 +108,15 @@ printf '%s' "$(openssl rand -hex 32)" | podman secret create "$P-drill-seed" - >
 "${run[@]}" -d --name "$P-drill-postgres" \
   --secret "$P-drill-pg,type=env,target=POSTGRES_PASSWORD" \
   -e POSTGRES_USER=cogra -e POSTGRES_DB=cogra "$pg_image" >/dev/null
+# The scratch store: the live store's image and configuration, its data in
+# the work directory; all three buckets on it, no website access.
+mkdir -p "$work/store"
+to_mapped_root "$work/store"
 "${run[@]}" -d --name "$P-drill-media" \
-  --secret "$P-drill-root-user,type=env,target=MINIO_ROOT_USER" \
-  --secret "$P-drill-root-password,type=env,target=MINIO_ROOT_PASSWORD" \
-  -e MINIO_BROWSER=off "$media_image" server /data >/dev/null
+  --secret "$P-drill-rpc-secret,type=mount,target=/run/secrets/rpc-secret,mode=0600" \
+  --secret "$P-drill-admin-token,type=mount,target=/run/secrets/admin-token,mode=0600" \
+  -v "$COGRA_ETC/garage-media.toml:/etc/garage.toml:ro,z" -v "$work/store:/var/lib/garage:z" \
+  "$media_image" >/dev/null
 
 wait_for() {
   local what=$1
@@ -120,27 +128,28 @@ wait_for() {
   die "$what did not become ready"
 }
 wait_for "scratch postgres" podman exec "$P-drill-postgres" pg_isready -h 127.0.0.1 -U cogra
-wait_for "scratch media store" podman exec "$P-drill-media" mc ready local
+timed "scratch store provisioning" garage_provision "$P-drill-media" "$P-drill" - \
+  "$MEDIA_BUCKET" "$MEDIA_CARRIED_BUCKET" "$MEDIA_HELD_BUCKET" || die "the scratch media store did not come up"
 
 restore_drill_db() {
   podman exec -i "$P-drill-postgres" pg_restore --no-owner --exit-on-error -U cogra -d cogra \
     <"$restored/db/cogra.dump"
 }
 timed "database restore" restore_drill_db
-timed "live bucket restore" mirror_bucket "$P-drill-media" "$P-drill" "$MEDIA_BUCKET" "$restored/media" push "$P-drill" "$P-drill-media"
-timed "carried bucket restore" mirror_bucket "$P-drill-media" "$P-drill" "$MEDIA_CARRIED_BUCKET" "$restored/media" push "$P-drill" "$P-drill-media"
-timed "held bucket restore" mirror_bucket "$P-drill-media" "$P-drill" "$MEDIA_HELD_BUCKET" "$restored/held" push "$P-drill" "$P-drill-media"
+timed "live bucket restore" mirror_bucket "$P-drill" "$MEDIA_BUCKET" "$restored/media" push "$P-drill" "$P-drill-media"
+timed "carried bucket restore" mirror_bucket "$P-drill" "$MEDIA_CARRIED_BUCKET" "$restored/media" push "$P-drill" "$P-drill-media"
+timed "held bucket restore" mirror_bucket "$P-drill" "$MEDIA_HELD_BUCKET" "$restored/held" push "$P-drill" "$P-drill-media"
 
 # A scratch API on the restored pair: no route from the proxy, no mail, no
 # epoch clock, no breach lookups: it only has to come up and answer.
 "${run[@]}" -d --name "$P-drill-api" \
   --env-file "$COGRA_ETC/buckets.env" \
   --secret "$P-drill-pg,type=env,target=PGPASSWORD" \
-  --secret "$P-drill-root-user,type=env,target=MEDIA_ACCESS_KEY_ID" \
-  --secret "$P-drill-root-password,type=env,target=MEDIA_SECRET_ACCESS_KEY" \
+  --secret "$P-drill-api-key,type=env,target=MEDIA_ACCESS_KEY_ID" \
+  --secret "$P-drill-api-secret,type=env,target=MEDIA_SECRET_ACCESS_KEY" \
   --secret "$P-drill-seed,type=env,target=SESSION_SIGNING_SEED" \
   -e "DATABASE_URL=postgres://cogra@$P-drill-postgres:5432/cogra" \
-  -e "MEDIA_S3_ENDPOINT=http://$P-drill-media:9000" \
+  -e "MEDIA_S3_ENDPOINT=http://$P-drill-media:3900" \
   -e MAILER=dev -e BREACH_CHECK=off -e CLIENT_IP_SOURCE=ConnectInfo -e RUST_LOG=info \
   "$api_image" >/dev/null
 wait_for "scratch api" podman exec "$P-drill-api" /usr/local/bin/http-health 8080 /health
@@ -157,30 +166,28 @@ case $health in
 esac
 
 # Check 2: the rows' media is in the restored store: a sample of live
-# objects and every held one, looked up by the key the row names.
+# objects and every other one, looked up by the key the row names, in one
+# listing per bucket (rclone lsf over the keys, --files-from).
 missing=0
 checked=0
-while IFS='|' read -r area key; do
-  [ -n "$key" ] || continue
+for area in live carried held; do
   case $area in
-    live) bucket=$MEDIA_BUCKET ;;
-    carried) bucket=$MEDIA_CARRIED_BUCKET ;;
-    held) bucket=$MEDIA_HELD_BUCKET ;;
-    *) continue ;;
+    live) bucket=$MEDIA_BUCKET; sample="ORDER BY random() LIMIT 20" ;;
+    carried) bucket=$MEDIA_CARRIED_BUCKET; sample= ;;
+    held) bucket=$MEDIA_HELD_BUCKET; sample= ;;
   esac
-  checked=$((checked + 1))
-  # shellcheck disable=SC2016
-  if ! "${run[@]}" --rm \
-    --secret "$P-drill-root-user,type=env,target=U" \
-    --secret "$P-drill-root-password,type=env,target=P" \
-    -e "OBJ=$bucket/$key" -e "STORE=$P-drill-media:9000" --entrypoint /bin/sh "$media_image" -euc \
-    'export MC_HOST_s="http://$U:$P@$STORE"; mc stat "s/$OBJ" >/dev/null'; then
+  podman exec "$P-drill-postgres" psql -U cogra -d cogra -tA -c \
+    "SELECT storage_key FROM media_attachments WHERE area = '$area' $sample" | sed '/^$/d' >"$work/want-$area"
+  [ -s "$work/want-$area" ] || continue
+  rclone_run "$P-drill" "$P-drill" "$P-drill-media" -v "$work:/work:z" -- \
+    lsf --files-only --files-from-raw "/work/want-$area" "s:$bucket" | sort >"$work/have-$area"
+  n=$(wc -l <"$work/want-$area")
+  checked=$((checked + n))
+  while read -r key; do
     missing=$((missing + 1))
     log "missing object: $bucket/$key"
-  fi
-done < <(podman exec "$P-drill-postgres" psql -U cogra -d cogra -tA -c \
-  "(SELECT area, storage_key FROM media_attachments WHERE area = 'live' ORDER BY random() LIMIT 20)
-   UNION ALL (SELECT area, storage_key FROM media_attachments WHERE area <> 'live')")
+  done < <(sort "$work/want-$area" | comm -23 - "$work/have-$area")
+done
 log "drill media: $checked objects checked, $missing missing"
 [ "$missing" -eq 0 ] || die "the restored store is missing objects its rows name"
 

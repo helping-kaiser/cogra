@@ -59,11 +59,13 @@ dump_db() {
 }
 timed "database dump" dump_db
 
-# 2. The media, after: an S3-level mirror, restorable into any S3 store.
+# 2. The media, after: an S3-level mirror, restorable into any S3 store,
+#    each object's Content-Type and Cache-Control kept in its file's
+#    extended attributes (lib.sh mirror_bucket), which restic stores.
 net=$P-internal
-timed "live bucket mirror" mirror_bucket "$(ctr media)" "$P-media" "$MEDIA_BUCKET" "$BACKUP_STAGING/media" pull "$net" cogra-media
-timed "carried bucket mirror" mirror_bucket "$(ctr media)" "$P-media" "$MEDIA_CARRIED_BUCKET" "$BACKUP_STAGING/media" pull "$net" cogra-media
-timed "held bucket mirror" mirror_bucket "$(ctr media-held)" "$P-held" "$MEDIA_HELD_BUCKET" "$BACKUP_STAGING/held" pull "$net" cogra-media-held
+timed "live bucket mirror" mirror_bucket "$P-media" "$MEDIA_BUCKET" "$BACKUP_STAGING/media" pull "$net" cogra-media
+timed "carried bucket mirror" mirror_bucket "$P-media" "$MEDIA_CARRIED_BUCKET" "$BACKUP_STAGING/media" pull "$net" cogra-media
+timed "held bucket mirror" mirror_bucket "$P-held" "$MEDIA_HELD_BUCKET" "$BACKUP_STAGING/held" pull "$net" cogra-media-held
 
 # 3. Off the box, encrypted, tagged with the deployed revision: the pair's
 #    stamp, as the dev ritual stamps a dump with its commit. The staging
