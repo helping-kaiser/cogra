@@ -5,7 +5,10 @@ import { emptyWizard } from "@/lib/compose/wizard";
 import type { ComposeDraftStore } from "@/lib/compose/draft-store";
 import { settleReaderState } from "@/lib/session/reader-state";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
-import { ComposeNotice, composeNoticeAt, postNoticeLeads, ProfileChangeNotice } from "./compose-notice";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { ActNotLandedNotice, ComposeNotice, composeNoticeAt, notLandedWords, postNoticeLeads, ProfileChangeNotice } from "./compose-notice";
 
 const drafts = {
   load: () => Promise.resolve({ ...emptyWizard(), title: "Salt maps of the coast road" }),
@@ -92,5 +95,45 @@ describe("the did-not-land cards' order", () => {
     expect(postNoticeLeads(3, 2)).toBe(true);
     expect(postNoticeLeads(null, 2)).toBe(true);
     expect(postNoticeLeads(1, null)).toBe(true);
+  });
+});
+
+// ComposeExpired.md:13, :15, :17 (round 88 lane D; ComposeExpired.jsx's `kind`
+// chip): every other family's card, titled for its family, naming what the act
+// was about, Dismiss alone.
+describe("ActNotLandedNotice", () => {
+  it.each([
+    ["comment", "The long way home", "Your comment didn't land", 'Your comment on "The long way home" couldn\'t finish settling. Nothing was spent.'],
+    ["edit", "Salt maps of the coast road", "Your edit didn't land", 'Your edit of "Salt maps of the coast road" couldn\'t finish settling. Nothing was spent.'],
+    ["opinion", "@ada", "Your opinion didn't land", "Your opinion of @ada couldn't finish settling. Nothing was spent."],
+    ["vouch", "@rafa", "Your vouch didn't land", "Your vouch for @rafa couldn't finish settling. Nothing was spent."],
+  ] as const)("compose_expired_md_13_the_%s_card_reads_its_familys_words_with_dismiss_alone", (kind, name, title, body) => {
+    const onDismiss = vi.fn();
+    render(<ActNotLandedNotice card={{ id: "c1", kind, name, at: 1 }} onDismiss={onDismiss} />);
+    const card = screen.getByTestId(`compose-expired-${kind}`);
+    expect(card.className).toContain("cg-task-ring");
+    expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
+    expect(card).toHaveTextContent(body);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.queryByRole("link")).toBeNull();
+    fireEvent.click(screen.getByTestId(`compose-expired-${kind}-dismiss`));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("the words are the board's own (ComposeExpired.jsx kind chip)", () => {
+    const board = readFileSync(
+      join(process.cwd(), "..", "design", "designs", "canonical", "screens", "ComposeExpired.jsx"),
+      "utf8",
+    );
+    for (const [kind, name] of [
+      ["comment", "The long way home"],
+      ["edit", "Salt maps of the coast road"],
+      ["opinion", "@ada"],
+      ["vouch", "@rafa"],
+    ] as const) {
+      const words = notLandedWords(kind, name)!;
+      expect(board).toContain(words.title);
+      expect(board).toContain(words.body.replace(/"/g, '\\\\"'));
+    }
   });
 });

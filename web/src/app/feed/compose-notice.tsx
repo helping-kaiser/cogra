@@ -23,6 +23,7 @@ import { carrySnackbar } from "@/lib/ui/carried-snackbar";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
 import { composeDraftStore, draftSummary, type ComposeDraftStore } from "@/lib/compose/draft-store";
+import type { ExpiredCard, ExpiredCardKind } from "@/lib/didnt-sign/expired-cards";
 
 export type ComposeOutcome = "expired";
 
@@ -112,6 +113,45 @@ export function ProfileChangeNotice({ onDismiss }: { onDismiss: () => void }) {
       body="Your profile change couldn't finish settling. Nothing was spent."
     >
       <Button testId="compose-expired-profile-dismiss" variant="text" size="sm" onClick={onDismiss}>
+        Dismiss
+      </Button>
+    </DidntLandCard>
+  );
+}
+
+/**
+ * THE OTHER FAMILIES' WORDS (ComposeExpired.md:13; ComposeExpired.jsx's
+ * `kind` chip, round 88): the title names the family, the body what the act
+ * was about — the row's own name (DidntSign.md:7) — then `couldn't finish
+ * settling. Nothing was spent.` Null for a kind whose words are not yet ruled.
+ */
+export function notLandedWords(kind: ExpiredCardKind, name: string): { title: string; body: string } | null {
+  const tail = "couldn't finish settling. Nothing was spent.";
+  switch (kind) {
+    case "comment":
+      return { title: "Your comment didn't land", body: `Your comment on "${name}" ${tail}` };
+    case "edit":
+      return { title: "Your edit didn't land", body: `Your edit of "${name}" ${tail}` };
+    case "opinion":
+      return { title: "Your opinion didn't land", body: `Your opinion of ${name} ${tail}` };
+    case "vouch":
+      return { title: "Your vouch didn't land", body: `Your vouch for ${name} ${tail}` };
+    default:
+      return null;
+  }
+}
+
+/**
+ * A comment's, an edit's, an opinion's, a vouch's, a walk-back's or the kept
+ * picks' batch's card (ComposeExpired.md:13, :17): the post's shape named for
+ * its family, Dismiss alone (:15).
+ */
+export function ActNotLandedNotice({ card, onDismiss }: { card: ExpiredCard; onDismiss: () => void }) {
+  const words = notLandedWords(card.kind, card.name);
+  if (words === null) return null;
+  return (
+    <DidntLandCard testId={`compose-expired-${card.kind}`} title={words.title} body={words.body}>
+      <Button testId={`compose-expired-${card.kind}-dismiss`} variant="text" size="sm" onClick={onDismiss}>
         Dismiss
       </Button>
     </DidntLandCard>
