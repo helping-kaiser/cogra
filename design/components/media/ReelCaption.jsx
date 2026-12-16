@@ -122,7 +122,7 @@ export function ReelCaption({ handle, title, description, topics = [], reference
       {handle && (
         /* The handle is a caption's one-line place (the long-names law, case
            2; round 48): it never wraps and clips at its end with "…". */
-        <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, fontSize: "var(--text-label-large)", lineHeight: "var(--text-label-large--line-height)", letterSpacing: "var(--text-label-large--letter-spacing)", fontWeight: "var(--text-label-large--font-weight)" }} data-node={node && "handle"}>{nameInLine("@" + handle)}</span>
+        <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, flex: "none", fontSize: "var(--text-label-large)", lineHeight: "var(--text-label-large--line-height)", letterSpacing: "var(--text-label-large--letter-spacing)", fontWeight: "var(--text-label-large--font-weight)" }} data-node={node && "handle"}>{nameInLine("@" + handle)}</span>
       )}
       {kept && (
         <p style={{ ...PENDING_INK, display: kept.display }} data-node={node && "pending"}>
