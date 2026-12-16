@@ -8217,3 +8217,12 @@ registered (both clients draw the line on History; Android's `TagFeedCardTest.kt
 Ruled by jakob 2026-12-15: drawn in the next round, with backlog 398's six did-not-land cards. Lane G's
 suggestion for the place, `History · search`'s Tags section beside `#midsummer`, is a suggestion only;
 which tag and what count are jakob's. Waits for: the next round.
+
+### 403 · A feed over several tags · *design* · **filed 2026-12-16**
+
+Round 88, item 1 (jakob 2026-12-16, his hand-test line 8). The feed filter's tag section let one tag
+narrow the feed, which only repeats that tag's own page, so it is retired with its board. It returns as
+a feed over several tags the reader picks (chips or the full list), holding the things that carry at
+least one of them, its section then named `Tags`. `Your tags` stays, opened from Explore. The topic feed
+`docs/` describes (`hashtag.md`, `api-spec.md`'s `FeedRankFilter.topic`, `feed-ranking.md`) has no design
+surface until then. Waits for: after the MVP.
