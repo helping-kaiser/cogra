@@ -33,12 +33,14 @@ etc=/etc/cogra/$inst
 lib=/usr/local/libexec/cogra/$inst
 units=/etc/containers/systemd/cogra-$inst
 
-# 1. The instance file: the host's copy is the truth once it exists.
+# 1. The instance file: the host's copy is the truth once it exists. The
+#    repository holds only a template with documentation values; the real
+#    file, with the server's address, is the administrator's to place.
 install -d -m 0755 /etc/cogra "$etc"
 if [ ! -e "$etc/instance.env" ]; then
-  [ -f "$src/instances/$inst.env" ] || die "no $etc/instance.env and no deploy/instances/$inst.env to start from"
-  install -m 0600 "$src/instances/$inst.env" "$etc/instance.env"
-  log "wrote $etc/instance.env from deploy/instances/$inst.env: check it before the first start"
+  [ -f "$src/instances/$inst.env.example" ] || die "no $etc/instance.env and no deploy/instances/$inst.env.example to start from"
+  install -m 0600 "$src/instances/$inst.env.example" "$etc/instance.env"
+  log "wrote $etc/instance.env from deploy/instances/$inst.env.example"
 fi
 set -a
 # shellcheck disable=SC1091
@@ -48,6 +50,16 @@ set +a
 for v in COGRA_DOMAIN ACME_EMAIL LISTEN_ADDR TLS DATA_ROOT SERVICE_ACCOUNT SLICE EDGE_SUBNET INTERNAL_SUBNET; do
   [ -n "${!v:-}" ] || die "$etc/instance.env lacks $v"
 done
+# An instance never starts on the template's documentation values: an
+# address in 2001:db8::/32 (RFC 3849) or the example domain (RFC 2606).
+case $LISTEN_ADDR in
+  2001:db8:*|2001:0db8:*) template=yes ;;
+  *) template=no ;;
+esac
+case $COGRA_DOMAIN@$ACME_EMAIL in
+  example.org@*|*.example.org@*|*@*example.org) template=yes ;;
+esac
+[ "$template" = no ] || die "$etc/instance.env still holds the template's documentation values (LISTEN_ADDR=$LISTEN_ADDR, COGRA_DOMAIN=$COGRA_DOMAIN, ACME_EMAIL=$ACME_EMAIL): put the instance's real address, domain and contact there (or place the real file), then run install.sh again"
 case $TLS in
   acme) caddy_extra= ;;
   internal) caddy_extra=local_certs ;;
