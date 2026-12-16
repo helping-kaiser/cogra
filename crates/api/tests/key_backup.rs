@@ -245,8 +245,7 @@ async fn a_replacement_past_the_mail_rate_limit_is_refused(pool: PgPool) {
     assert_eq!(second["data"]["uploadKeyBackup"]["ok"], true, "{second}");
     let third = rig.upload(&account, b"ciphertext three").await;
     assert_eq!(
-        third["errors"][0]["extensions"]["code"],
-        "RATE_LIMITED",
+        third["errors"][0]["extensions"]["code"], "RATE_LIMITED",
         "{third}"
     );
 
