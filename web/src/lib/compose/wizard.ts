@@ -155,8 +155,14 @@ export type AssetUpload =
       readonly limited?: boolean;
     };
 
-/** The limit sentence a rate-limited upload's row reads (copy-voice, *Faults by code*). */
-export const UPLOAD_LIMITED = "Limit reached for now. Try again in a little while.";
+/**
+ * The limit line a rate-limited upload reads, in its SHORT form on the eleven
+ * upload hosts (jakob 2026-12-16, point 25, in its short form; round 88 lane G):
+ * the row's Retry and Remove it stay, and a seal's gate adds `Signing waits
+ * for it.` itself. The long `NOT_A_RETRY_LIMIT_LINE` stays on the not-a-retry
+ * hosts, the key-backup limit and Cancel the change.
+ */
+export const UPLOAD_LIMITED = "Limit reached for now.";
 
 /** Whether every failed upload among `uploads` was refused by the rate limit. */
 export function allLimited(uploads: readonly AssetUpload[]): boolean {

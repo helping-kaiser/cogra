@@ -29,7 +29,7 @@ class SearchResultsTest {
     @Test
     fun `a ranked row carries its rank to two places and no age`() {
         val items =
-            layoutResults(listOf(SearchHit(post("p1", "Salt maps"), 9.1)), emptySet(), SectionDoors(), context())
+            layoutResults(listOf(SearchHit(post("p1", "Salt maps"), 9.1)), SectionDoors(), context())
         val row = rows(items).single()
         assertThat(row.rank).isEqualTo("9.10")
         assertThat(row.value).isNull()
@@ -44,12 +44,11 @@ class SearchResultsTest {
                 SearchHit(post("p2", "First try", agoHours = 50), null),
                 SearchHit(post("p3", "Older", agoHours = 24 * 40), null),
             ),
-            emptySet(),
             SectionDoors(),
             context(),
         )
         assertThat(items.map { it::class.simpleName })
-            .containsExactly("ContentLabel", "Row", "Seam", "Row", "Row").inOrder()
+            .containsExactly("Row", "Seam", "Row", "Row").inOrder()
         assertThat(rows(items).map { it.value }).containsExactly(null, "2d", "18.09.2026").inOrder()
     }
 
@@ -57,7 +56,6 @@ class SearchResultsTest {
     fun `a tag or a person past the seam carries nothing on its right edge`() {
         val items = layoutResults(
             listOf(SearchHit(person("u1", "sal"), null), SearchHit(tag("t1", "saltmaps"), null)),
-            emptySet(),
             SectionDoors(),
             context(),
         )
@@ -74,7 +72,6 @@ class SearchResultsTest {
                 SearchHit(post("p1", "Salt maps"), null),
                 SearchHit(tag("t1", "saltmaps"), null),
             ),
-            emptySet(),
             SectionDoors(),
             context(order = SearchOrder.NEWEST),
         )
@@ -92,7 +89,6 @@ class SearchResultsTest {
                 SearchHit(person("u3", "salome", "Salome Ward"), 2.6),
                 SearchHit(post("p1", "Salt maps"), 9.1),
             ),
-            emptySet(),
             doors = SectionDoors(morePeople = true),
             context = context(),
         )
@@ -106,24 +102,25 @@ class SearchResultsTest {
 
     @Test
     fun `no door stands when three people or fewer match`() {
-        val items = layoutResults(listOf(SearchHit(person("u1", "sal"), 1.0)), emptySet(), SectionDoors(), context())
+        val hits = listOf(SearchHit(person("u1", "sal"), 1.0), SearchHit(post("p1", "Salt"), 1.0))
+        val items = layoutResults(hits, SectionDoors(), context())
         assertThat(items).doesNotContain(ResultItem.ProfilesDoor)
         assertThat(items).contains(ResultItem.ProfilesLabel)
     }
 
     @Test
-    fun `Profiles alone stands only the people with no caption and no door`() {
+    fun `the people standing alone stand with no caption and no door`() {
+        // ExplorePerson.md:21: what stands decides, whatever the filter names.
         val items = layoutResults(
             listOf(SearchHit(person("u1", "sal"), 1.0), SearchHit(person("u2", "sally"), 1.0)),
-            setOf(FeedKind.PROFILE),
             doors = SectionDoors(morePeople = true),
             context = context(),
         )
         assertThat(items.all { it is ResultItem.Row }).isTrue()
     }
 
-    // ExploreSearch.md:13, ExplorePerson.md:11, :13 — every section under its
-    // caption: Profiles, Tags, Posts and comments, under either order.
+    // ExploreSearch.md:13, ExplorePerson.md:3, :13 — with more than one kind standing
+    // every section stands under its caption, under either order.
     @Test
     fun `each section stands under its caption, under either order`() {
         for (order in SearchOrder.entries) {
@@ -134,7 +131,6 @@ class SearchResultsTest {
                     SearchHit(post("p1", "Salt maps"), 9.1),
                     SearchHit(SearchNode.Comment("c1", "salt", now, "p1", "Salt maps"), null),
                 ),
-                emptySet(),
                 doors = SectionDoors(),
                 context = context(order = order),
             )
@@ -145,29 +141,41 @@ class SearchResultsTest {
         }
     }
 
-    // A section alone still wears its caption; only Profiles alone drops its own
-    // (ExplorePerson.md:21). The round-88 caption rule is held for design's lane E.
+    // ExploreSearch.md:13, :27, :29 (jakob 2026-12-16, points 3 and 27): one kind standing
+    // alone has no caption; posts and comments standing together are two kinds.
     @Test
-    fun `a lone tags or content section keeps its caption`() {
-        val tags =
-            layoutResults(listOf(SearchHit(tag("t1", "saltmaps"), 2.0)), setOf(FeedKind.TAG), SectionDoors(), context())
-        assertThat(tags.first()::class.simpleName).isEqualTo("TagsLabel")
-        val content =
-            layoutResults(listOf(SearchHit(post("p1", "Salt"), 1.0)), setOf(FeedKind.POST), SectionDoors(), context())
-        assertThat(content.first()::class.simpleName).isEqualTo("ContentLabel")
+    fun `one kind standing alone has no caption and posts with comments keep theirs`() {
+        val tags = layoutResults(listOf(SearchHit(tag("t1", "saltmaps"), 2.0)), SectionDoors(), context())
+        assertThat(tags.none { it == ResultItem.TagsLabel }).isTrue()
+        val posts = layoutResults(
+            listOf(SearchHit(post("p1", "Salt"), 1.0), SearchHit(post("p2", "Salt flats"), 1.0)),
+            SectionDoors(),
+            context(),
+        )
+        assertThat(posts.none { it == ResultItem.ContentLabel }).isTrue()
+        val both = layoutResults(
+            listOf(
+                SearchHit(post("p1", "Salt"), 1.0),
+                SearchHit(SearchNode.Comment("c1", "salt", now, "p1", "Salt"), 1.0),
+            ),
+            SectionDoors(),
+            context(),
+        )
+        assertThat(both.first()).isEqualTo(ResultItem.ContentLabel)
     }
 
     // ExploreSearch.md:17-27 (jakob 2026-12-16): See all tags closes the tags section
-    // when more than three match, after the tags' seam; never with Tags alone (:27).
+    // when more than three match and another section stands beside, after the tags' seam;
+    // never with the tags standing alone (:27).
     @Test
-    fun `the tags door closes the tags section after its seam, never with Tags alone`() {
+    fun `the tags door closes the tags section after its seam, never with the tags alone`() {
         val hits = listOf(
             SearchHit(tag("t1", "saltmaps"), 2.0),
             SearchHit(tag("t2", "salt"), 1.0),
             SearchHit(tag("t3", "saltflats"), null),
             SearchHit(post("p1", "Salt maps"), 9.1),
         )
-        val items = layoutResults(hits, emptySet(), SectionDoors(moreTags = true), context())
+        val items = layoutResults(hits, SectionDoors(moreTags = true), context())
         assertThat(items.map { it::class.simpleName }).containsExactly(
             "TagsLabel",
             "Row",
@@ -178,11 +186,16 @@ class SearchResultsTest {
             "ContentLabel",
             "Row",
         ).inOrder()
-        assertThat(layoutResults(hits, emptySet(), SectionDoors(), context())).doesNotContain(ResultItem.TagsDoor)
-        val alone = layoutResults(hits.take(3), setOf(FeedKind.TAG), SectionDoors(moreTags = true), context())
+        assertThat(layoutResults(hits, SectionDoors(), context())).doesNotContain(ResultItem.TagsDoor)
+        val alone = layoutResults(hits.take(3), SectionDoors(moreTags = true), context())
         assertThat(alone).doesNotContain(ResultItem.TagsDoor)
-        // The tags close the results: the door still stands last.
-        val last = layoutResults(hits.take(3), emptySet(), SectionDoors(moreTags = true), context())
+        assertThat(alone).doesNotContain(ResultItem.TagsLabel)
+        // The tags close the results beside the people: the door still stands last.
+        val last = layoutResults(
+            listOf(SearchHit(person("u1", "sal"), 1.0)) + hits.take(3),
+            SectionDoors(moreTags = true),
+            context(),
+        )
         assertThat(last.last()).isEqualTo(ResultItem.TagsDoor)
     }
 
@@ -190,7 +203,6 @@ class SearchResultsTest {
     fun `a person's row opens their profile, the reader's own row included`() {
         val items = layoutResults(
             listOf(SearchHit(person("me", "jakob"), 1.0), SearchHit(person("u2", "sal"), 1.0)),
-            emptySet(),
             SectionDoors(),
             context(),
         )
@@ -209,7 +221,7 @@ class SearchResultsTest {
             threadPostId = "p9",
             threadPostTitle = "Salt flats",
         )
-        val row = rows(layoutResults(listOf(SearchHit(comment, null)), emptySet(), SectionDoors(), context())).single()
+        val row = rows(layoutResults(listOf(SearchHit(comment, null)), SectionDoors(), context())).single()
         assertThat(row.sub).isEqualTo(ResultSub.On("Salt flats"))
         assertThat(row.door).isEqualTo(ResultDoor.Comment("p9", "c1"))
     }
@@ -217,7 +229,7 @@ class SearchResultsTest {
     @Test
     fun `a tag reached through a person cue reads tagged by that handle`() {
         val hits = listOf(SearchHit(tag("t1", "saltmaps"), 3.4))
-        val row = rows(layoutResults(hits, emptySet(), SectionDoors(), context(query = "@sol salt"))).single()
+        val row = rows(layoutResults(hits, SectionDoors(), context(query = "@sol salt"))).single()
         assertThat(row.sub).isEqualTo(ResultSub.TaggedBy("sol"))
         assertThat(row.door).isEqualTo(ResultDoor.Topic("saltmaps"))
     }
@@ -226,7 +238,6 @@ class SearchResultsTest {
     fun `each section stands its own seam under Ranked`() {
         val items = layoutResults(
             listOf(SearchHit(person("u1", "sal"), null), SearchHit(post("p1", "Salt"), null)),
-            emptySet(),
             SectionDoors(),
             context(),
         )

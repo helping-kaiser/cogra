@@ -559,11 +559,12 @@ describe("the compose wizard", () => {
     fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
     fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
 
-    // ComposeUploading.md: the board's own line on the details screen, with
-    // the retry beside it — a failure that can be tried again is said the
-    // same way whatever the network answered.
+    // ComposeUploading.md: the details screen's line, with the retry beside
+    // it. The server's RATE_LIMITED reads the limit sentence in the fact's
+    // place (round 88 lane E, jakob 2026-12-16, point 25), never the server's
+    // own words; the seal's gate, not among that rule's hosts, keeps its fact.
     expect(await screen.findByTestId("wizard-upload-error")).toHaveTextContent(
-      "One picture didn't upload.",
+      "Limit reached for now.",
     );
     expect(screen.queryByText(/Too many attempts/)).toBeNull();
     fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));

@@ -19,12 +19,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.height
 import com.cogra.core.designsystem.DataNode
 import com.cogra.domain.feed.FeedFilter
 import com.cogra.domain.feed.FeedForm
@@ -84,6 +86,27 @@ class FeedFilterSheetTest {
     private fun on(path: String) = tag(path).assert(toggled(ToggleableState.On))
 
     private fun off(path: String) = tag(path).assert(toggled(ToggleableState.Off))
+
+    // FeedSheet.md:3 (jakob 2026-12-16, point 1): the sheet stands as tall as its content
+    // where the screen has room, never taller than 88% of it, the foot pinned under it.
+    @Test
+    fun onATallScreenTheSheetIsAsTallAsItsContentWithTheFootUnderIt() {
+        show()
+        val sheet = tag("feed.filterSheet").getUnclippedBoundsInRoot()
+        val foot = tag("feed.filterSheet.foot").getUnclippedBoundsInRoot()
+        assertThat(sheet.height.value).isLessThan(TALL_SCREEN_DP * SHEET_SHARE)
+        assertThat(foot.bottom.value).isAtMost(sheet.bottom.value + 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h480dp")
+    fun onAShortScreenTheSheetStopsAt88PercentAndItsFootStaysInView() {
+        show()
+        val sheet = tag("feed.filterSheet").getUnclippedBoundsInRoot()
+        assertThat(sheet.height.value).isAtMost(SHORT_SCREEN_DP * SHEET_SHARE + 1f)
+        assertThat(sheet.height.value).isAtLeast(SHORT_SCREEN_DP * SHEET_SHARE - 48f)
+        tag("feed.filterSheet.foot").assertIsDisplayed()
+    }
 
     // FeedSheet.md:3 — "ALWAYS the filter's kinds are the kinds V1.0 serves".
     @Test
@@ -242,3 +265,9 @@ class FeedFilterSheetTest {
         compose.onNodeWithText("Show what you've already seen").assertIsDisplayed()
     }
 }
+
+private const val TALL_SCREEN_DP = 4000f
+private const val SHORT_SCREEN_DP = 480f
+
+/** FeedSheet.md:3: never taller than 88% of the screen's height. */
+private const val SHEET_SHARE = 0.88f

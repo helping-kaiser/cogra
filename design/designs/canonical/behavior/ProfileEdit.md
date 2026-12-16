@@ -108,4 +108,4 @@ WHEN the last change never lands, its did-not-land card arriving, GIVEN the edit
 
 WHEN a change that was taken never lands -> the did-not-land card Your profile change didn't land arrives in the feed, ComposeExpired's family
 
-ALWAYS the line under the picture's row reads Limit reached for now. Try again in a little while. in the place of One picture didn't upload., its Retry and Remove it staying, GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25)
+ALWAYS the line under the picture's row reads Limit reached for now. in the place of One picture didn't upload., its Retry and Remove it staying, GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)

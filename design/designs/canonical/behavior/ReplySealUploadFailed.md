@@ -26,4 +26,4 @@ WHEN the reader goes one stage back GIVEN the failed reading stands -> the faile
 
 WHEN press Remove it on the failed picture one stage back -> the picture leaves the reply AND the reply's seal has nothing left to wait for on it
 
-ALWAYS the gate line reads Limit reached for now. Try again in a little while. Signing waits for it. followed by Retry, in the place of One picture didn't upload. or The video didn't upload., GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25)
+ALWAYS the gate line reads Limit reached for now. Signing waits for it. followed by Retry, in the place of One picture didn't upload. or The video didn't upload., GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)

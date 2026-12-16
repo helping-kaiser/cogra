@@ -73,6 +73,7 @@ import {
   type StreamState,
 } from "@/lib/reel/stream-session";
 import { streamFit } from "@/lib/reel/stream-clip";
+import { hasHeldReply } from "@/lib/compose/reply-hold";
 import { openingOf, postDoorHref, type PostDoor } from "@/lib/reel/stream-door";
 import { streamFrom } from "@/lib/reel/stream-origin";
 import { reportHoldLine, type HoldOwner } from "@/lib/reel/hold-fault";
@@ -113,6 +114,7 @@ import { rememberReveal, sensitiveSignature, useRevealed } from "@/lib/ui2/media
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { VideoPlayer } from "@/lib/ui2/media/video-player";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
+import { recallThread, spendThread } from "@/app/comments/thread-memory";
 import { fetchHeldOpinions } from "@/lib/api/opinions-api";
 import { fetchCitingArtifacts } from "@/lib/api/references-api";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
@@ -206,6 +208,9 @@ const WASH_BOTTOM = { height: 195, background: "linear-gradient(to top, rgba(0,0
 
 /** How far a drag travels before it is a swipe rather than a tap. */
 const SWIPE_PX = 48;
+
+/** The caption, whose drags are never the stream's swipe. */
+const CAPTION_SELECTOR = '[data-testid="reel.caption"]';
 
 /** How far a press may wander and still be a tap on the clip. */
 const TAP_SLOP_PX = 10;
@@ -390,7 +395,22 @@ function Stream({ session }: { session: StreamSession }) {
   // A door that opens a post with its comments sheet up opens the one-clip
   // stream with postDetail.threadSheet up, landed on that comment as on the
   // page, the clip stopped under it (Reel.md:11).
-  const [commentsOpen, setCommentsOpen] = useState(opening?.comment != null);
+  // A reply back from the restore begun at its seal stands the thread up over
+  // its clip, the wizard at its seal (Restore.md:39; jakob 2026-12-16).
+  // BACK THROUGH ONE OF THE THREAD'S OWN DOORS, the thread over the stream
+  // stands as it was left: its offset, every branch the reader expanded
+  // (Reel.md, as ReplyEntry.md:43 has it over the post; `thread-memory.ts`).
+  const [resumedThread] = useState(() =>
+    opening?.comment == null || clip === undefined
+      ? null
+      : recallThread({ reader, postId: clip.id, landOn: opening.comment, from: opening.from }),
+  );
+  useEffect(() => {
+    if (resumedThread !== null) spendThread(resumedThread);
+  }, [resumedThread]);
+  const [commentsOpen, setCommentsOpen] = useState(
+    () => opening?.comment != null || (clip !== undefined && hasHeldReply(reader, clip.id)),
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   // The post's tags-and-references sheet over the stream (Reel.md:83).
   const [refsOpen, setRefsOpen] = useState(false);
@@ -481,11 +501,15 @@ function Stream({ session }: { session: StreamSession }) {
   // THE SWIPE: a vertical drag past `SWIPE_PX` that travelled more than it
   // strayed. Controls that own their own drag — the seek line, the opinion's
   // hold — stop the pointer before it reaches here.
-  const start = useRef<{ x: number; y: number } | null>(null);
+  const start = useRef<{ x: number; y: number; inCaption: boolean } | null>(null);
   // Whether the last press travelled: a drag is never also a tap on the clip.
   const travelled = useRef(false);
   const onPointerDown = (event: ReactPointerEvent) => {
-    start.current = { x: event.clientX, y: event.clientY };
+    // THE STREAM PAGES BY A SWIPE ON THE CLIP OUTSIDE THE CAPTION (jakob
+    // 2026-12-16, point 13): a drag that starts in the caption is its own —
+    // the unfolded text scrolling, and past its end nothing at all.
+    const inCaption = event.target instanceof Element && event.target.closest(CAPTION_SELECTOR) !== null;
+    start.current = { x: event.clientX, y: event.clientY, inCaption };
     travelled.current = false;
   };
   const onPointerUp = (event: ReactPointerEvent) => {
@@ -495,6 +519,7 @@ function Stream({ session }: { session: StreamSession }) {
     const dy = event.clientY - from.y;
     const dx = event.clientX - from.x;
     travelled.current = Math.hypot(dx, dy) >= TAP_SLOP_PX;
+    if (from.inCaption) return;
     if (Math.abs(dy) < SWIPE_PX || Math.abs(dy) < Math.abs(dx)) return;
     if (dy < 0) next();
     else previous();
@@ -588,6 +613,8 @@ function Stream({ session }: { session: StreamSession }) {
       notify={notifyOver}
       narrowShare={false}
       counts={counts}
+      // An edit begun here returns here (Reel.md, ReelMenu.md; point 29).
+      editFrom={lastClip === null ? null : streamFrom(lastClip.id, streamOriginToken(state.origin))}
       // THE STREAM STAYS ON IT, its mark in the clip's place (ReelMenu.md:
       // "the reader's own clip's removal is taken -> the stream stays on it").
       onRemoved={(removed) => session.replace(removed)}
@@ -682,7 +709,8 @@ function Stream({ session }: { session: StreamSession }) {
         open={commentsOpen}
         onOpenChange={setCommentsOpen}
         post={clip}
-        landOn={opening?.comment ?? null}
+        landOn={resumedThread === null ? (opening?.comment ?? null) : null}
+        resume={resumedThread}
         aimReply={opening?.reply === true}
         onCount={(total) => setLiveComments({ id: clip.id, total })}
         // Its doors come back to the post, opened from the stream at this clip.

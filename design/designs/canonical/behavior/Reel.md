@@ -4,17 +4,19 @@ ALWAYS the stream carries every clip at least as tall as it is wide, portrait or
 
 ALWAYS the stream opened from Explore's search results carries the clips of the post results the search shows, under its filter and in its order, the rows past explore.seam included, and never a clip a comment result stands for (jakob 2026-12-16, point 9)
 
-ALWAYS the stream opened from a profile's Everything tab carries the clips of the posts its cards open as posts, a published post, an edit of a post and a tag or a citation of a post, each post once at its first such card, in the chronicle's order, and a card that opens a comment in its thread adds no clip (jakob 2026-12-16, point 9)
+ALWAYS the stream opened from a profile's Everything tab carries the clip of every post any of its cards touches, whatever the act and whoever's the post: a post published, edited, tagged or cited, the post itself; a comment made, edited, tagged or cited, the post whose thread it stands in; an opinion, a walk-back, an un-tag or a citation withdrawn on a post or a comment, that post or the comment's post; each post once at its first such card, in the chronicle's order, and a card that touches no post, a vouch, an opinion on a person or a tag, a mention or a profile change, adds no clip (jakob 2026-12-16, point 9; every post a card touches, for now, jakob 2026-12-16)
 
 ALWAYS a post whose clip is at least as tall as it is wide has no page of its own, every door that would open its page opening the stream on that clip instead, and a clip wider than tall keeps its page (jakob 2026-12-16, point 5d)
 
 ALWAYS a post of a list the stream walks opens that list's stream on its clip from every door its card or its result row carries to the post, a card's words as its media, and never the stream holding one clip (jakob 2026-12-16, point 9)
 
-ALWAYS the stream a door opens on a clip holds that one clip alone GIVEN the door is not a post of a list the stream walks, as a notification, a reference or citing row, a comment's head row or card, a comment result on Explore, a chronicle card that opens a comment, a comment's target or the landing after the reader created the post or edited it from elsewhere than reel.menuSheet (jakob 2026-12-16, points 5d, 9 and 29)
+ALWAYS the stream a door opens on a clip holds that one clip alone GIVEN the door is not a post of a list the stream walks, as a notification, a reference or citing row, a comment's head row or card, a comment result on Explore, a comment's target or the landing after the reader created the post or edited it from elsewhere than reel.menuSheet (jakob 2026-12-16, points 5d, 9 and 29; a chronicle card that opens a comment opening the Everything tab's stream, jakob 2026-12-16)
 
 ALWAYS the stream holding one clip pages nowhere, a swipe up or down keeping the clip on reel.stage as the list's last and first clip keep theirs
 
-WHEN a door that opens a post with its comments sheet up opens it GIVEN the post's clip is at least as tall as it is wide -> the stream holding that one clip opens with postDetail.threadSheet up over it, landed on that comment as on the page AND the clip stands stopped under it, as under reel.rail.comments (jakob 2026-12-16, point 5d)
+WHEN a door that opens a post with its comments sheet up opens it GIVEN the post's clip is at least as tall as it is wide and the door is not a card of a profile's Everything tab -> the stream holding that one clip opens with postDetail.threadSheet up over it, landed on that comment as on the page AND the clip stands stopped under it, as under reel.rail.comments (jakob 2026-12-16, point 5d)
+
+WHEN tap a card of a profile's Everything tab that opens a comment, a comment made, edited, tagged or cited, GIVEN the post the comment stands under has a clip at least as tall as it is wide -> the stream opened from the Everything tab opens on that clip, as from a post's card, with postDetail.threadSheet up over it, landed on that comment as on the page AND the clip stands stopped under it AND NEVER the stream holding one clip opens (jakob 2026-12-16)
 
 WHEN the reader's signing of a post is taken GIVEN its clip is at least as tall as it is wide -> the stream opens holding that one clip, reel.rail.score in its settling face AND reel.snackbar reads Signed — it's in the thread now, still settling. AND NEVER the post's page opens AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a, 2b and 5d)
 
@@ -69,6 +71,8 @@ ALWAYS reel.caption.more stands where reel.caption.title or reel.caption.descrip
 WHEN tap reel.caption.more -> reel.caption unfolds upward in its own column, clear of reel.rail on the right and of reel.seekLine's target below, AND reel.caption.title stands whole in its place, wrapping onto as many lines as it needs AND reel.caption.description stands in full below it AND reel.caption.more reads Less AND the clip plays on AND NEVER the stream pauses (jakob 2026-12-16, point 5b)
 
 ALWAYS reel.caption stands at most half as tall as reel.stage, reel.caption.title and reel.caption.description scrolling together inside it past that, reel.caption.handle above them and reel.caption.more and reel.caption.tagsLine below them staying in view, GIVEN reel.caption is unfolded (jakob 2026-12-16, point 13)
+
+WHEN drag inside reel.caption past the end of its text GIVEN reel.caption is unfolded -> the text stays at its end AND NEVER the stream pages, the stream paging by a swipe on reel.stage outside reel.caption, which folds reel.caption (jakob 2026-12-16, point 13)
 
 WHEN tap reel.caption.more GIVEN reel.caption is unfolded -> reel.caption folds back, reel.caption.title to its one line and reel.caption.description to its two AND reel.caption.more reads More
 
@@ -259,3 +263,7 @@ ALWAYS reel.backDisc reads Back to feed from the feed it narrowed, Back to Saved
 ALWAYS reel.backDisc names where the door stood by the post detail's origin table, Back to Notifications, Back to the search, Back to the post or Back to the comments among them, Back to feed on the landing after the reader created the post and where the edit began on the landing after an edit begun elsewhere than reel.menuSheet, GIVEN the stream holds one clip (jakob 2026-12-16, point 5d)
 
 ALWAYS reel.backDisc names where the stream was opened GIVEN the reader came back into the stream from a page it opened, that page never being where the stream was opened
+
+ALWAYS reel.stage carries one action for assistive technology, named Pause while the clip plays and Play while it stands paused on its own frame, by the reader's tap or under suppressed autoplay, its press pausing or playing the clip as a tap on reel.stage does (jakob 2026-12-16)
+
+ALWAYS reel.stage carries no such action GIVEN the clip's first picture has not come or the clip cannot load, a tap on reel.stage changing nothing then and reel.stage.retry answering for itself

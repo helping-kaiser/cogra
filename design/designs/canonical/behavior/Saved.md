@@ -108,7 +108,7 @@ ALWAYS saved.header.help, a "?" named How searching works, stands at the header'
 
 WHEN tap saved.header.help -> the dialog Searching opens over Saved with Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles. and Close
 
-WHEN the reader types in saved.searchField -> Saved narrows to what matches AND the matches stand in sections, the people first and then the content, each section newest first by when the reader saved each thing
+WHEN the reader types in saved.searchField -> Saved narrows to what matches AND the matches stand in sections, the people first and then the content, each section newest first by when the reader saved each thing, a caption, a cap and a door standing only where another kind stands beside the people, as SavedSearch has it (jakob 2026-12-16, point f)
 
 ALWAYS saved.searchField matches by the one search rule Explore uses: names and titles, and never a body, a description or a bio
 

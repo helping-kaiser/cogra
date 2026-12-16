@@ -35,6 +35,8 @@
     <!-- ApplicantFeed.jsx:95, :98 (copy-voice, *The verify card prints the address and says the reap once*). -->
     <string name="home_verify_note">An account left unverified for seven days is removed — joining again then starts over.</string>
     <string name="home_verify_resend">Resend the link</string>
+    <!-- The line's Retry unanswered past 200ms (ApplicantFeed.md:89). -->
+    <string name="home_verify_resending">Resending the link…</string>
     <string name="home_verify_resent">If an application holds that address, a fresh token is on its way.</string>
     <string name="home_verify_email">Email</string>
     <!-- The applicant's own application card (ApplicantWaiting, ApplicantRejected,
