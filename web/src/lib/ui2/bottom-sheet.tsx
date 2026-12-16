@@ -267,10 +267,10 @@ export function BottomSheet({
    */
   tallest?: boolean;
   /**
-   * A HEIGHT OF ITS OWN, held under the ceiling like every class: the filter
-   * sheets' `88%` (FeedSheet.md:3, SettingsReading.md: "it stands at 88% of
-   * the screen's height") — `FeedFilterSheet` takes `height: "88%"` when it
-   * is given a foot, so the foot is pinned and the sections scroll above it.
+   * A HEIGHT OF ITS OWN, held under the ceiling like every class. The filter
+   * sheets take `maxHeight` instead: as tall as their content, never over 88%
+   * (FeedSheet.md:3, SettingsReading.md:7), the foot pinned and the sections
+   * scrolling above it where they outrun that height.
    */
   height?: string;
   /**

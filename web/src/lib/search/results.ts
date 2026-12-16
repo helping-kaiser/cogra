@@ -10,23 +10,26 @@
 //
 // - each section's caption, `Profiles`, `Tags` and `Posts and comments`
 //   (ExplorePerson.md:3, :11, :13; ExploreSearch.md:13, under either order),
-//   only while the filter's kinds reach more than one section: a filter that
-//   leaves one section alone draws its rows with no caption (ExplorePerson.md:21;
-//   ExploreSearch.md:27, :29);
+//   only while more than one KIND stands in the results, posts and comments
+//   counting as two: a single kind standing alone has none (ExplorePerson.md:21;
+//   ExploreSearch.md:27, :29). WHAT STANDS DECIDES, never the filter (jakob
+//   2026-12-16, points 3 and 27): Tags and Comments chosen for plain text show
+//   the tags alone, uncaptioned;
 // - under RANKED, the seam before the first row the ranker could not score,
 //   in each section — the sections stand under ranking too, each its ranked
 //   head and then its own rest behind the seam (ExploreSearch.md:15);
 // - each row's right edge: the viewer-relative rank beside the graph glyph
 //   while scored (ExploreSearch.md:39), else its age in the one ladder for a
 //   post or a comment (:35, :101), and nothing for a tag or a person (:37, :103);
-// - each capped section's door, the twin pair: `See all profiles` closes the
-//   people (ExplorePerson.md:5-9, :15) and `See all tags` the tags
-//   (ExploreSearch.md:17-25), each where more match and never when its kind
-//   alone is the filter's (ExplorePerson.md:21; ExploreSearch.md:27), the
-//   section's seam standing before it. THE CAP IS THE SERVER'S: it serves at
-//   most three people and three tags beside another section and says whether
-//   more match (`SearchConnection.hasMorePeople` / `hasMoreTags`); the client
-//   only closes the section with the door.
+// - each capped section's door, the twin pair: explore.profilesDoor closes the
+//   people (ExplorePerson.md:5-9, :15) and explore.tagsDoor the tags
+//   (ExploreSearch.md:17-25), each where more match AND another section stands
+//   beside it, never for a section standing alone (ExplorePerson.md:21;
+//   ExploreSearch.md:27), the section's seam standing before it. THE CAP IS
+//   THE SERVER'S: it serves at most three people and three tags beside another
+//   section and says whether more match (`SearchConnection.hasMorePeople` /
+//   `hasMoreTags`); the client only closes the section with the door, and only
+//   where another section stands on screen.
 
 import type { FeedKindValue } from "@/lib/feed/feed-filter";
 import type { SearchHit, SearchNode } from "@/lib/api/search-api";
@@ -221,7 +224,6 @@ function rowOf(hit: SearchHit, position: number, context: RowContext): ResultRow
 export type ResultsLayout = {
   readonly query: string;
   readonly hits: readonly SearchHit[];
-  readonly kinds: readonly FeedKindValue[];
   readonly order: SearchOrder;
   readonly hasMorePeople: boolean;
   /** The tags section is capped and more match (ExploreSearch.md:19); absent, false. */
@@ -229,28 +231,33 @@ export type ResultsLayout = {
   readonly now?: number;
 };
 
-/** The section each of the filter's kinds reaches; posts and comments share one. */
-const SECTION_OF_KIND: Record<FeedKindValue, Section> = {
-  profiles: "people",
-  topics: "tags",
-  posts: "content",
-  comments: "content",
-};
-
-/**
- * Whether the filter's kinds reach more than one section (ExploreSearch.md:13).
- * No kind on is the default, every kind, so all three.
- */
-export function captionsStand(kinds: readonly FeedKindValue[]): boolean {
-  if (kinds.length === 0) return true;
-  return new Set(kinds.map((kind) => SECTION_OF_KIND[kind])).size > 1;
+/** The kind a row is (ExploreSearch.md:13): posts and comments are two kinds. */
+function kindOfNode(node: SearchNode): ResultKind {
+  switch (node.__typename) {
+    case "Post":
+      return "post";
+    case "Comment":
+      return "comment";
+    case "User":
+      return "person";
+    case "Hashtag":
+      return "topic";
+  }
 }
 
 /**
- * The caption a section opens under, while the filter's kinds reach more than
- * one section (ExploreSearch.md:13); one section alone stands with none —
- * Profiles alone (ExplorePerson.md:21), Tags alone (ExploreSearch.md:27), and
- * Posts, Comments or the two together (:29).
+ * Whether more than one KIND stands in the results (ExploreSearch.md:13;
+ * ExplorePerson.md:3, :21), posts and comments counting as two: WHAT STANDS
+ * decides, never the filter (jakob 2026-12-16, points 3 and 27).
+ */
+export function captionsStand(hits: readonly SearchHit[]): boolean {
+  return new Set(hits.map((hit) => kindOfNode(hit.node))).size > 1;
+}
+
+/**
+ * The caption a section opens under, while more than one kind stands
+ * (ExploreSearch.md:13); a single kind standing alone has none — people
+ * (ExplorePerson.md:21), tags (ExploreSearch.md:27), posts or comments (:29).
  */
 function captionOf(section: Section, captioned: boolean): ResultItem | null {
   if (!captioned) return null;
@@ -268,24 +275,27 @@ function captionOf(section: Section, captioned: boolean): ResultItem | null {
 export function layoutResults({
   query,
   hits,
-  kinds,
   order,
   hasMorePeople,
   hasMoreTags = false,
   now = Date.now(),
 }: ResultsLayout): ResultItem[] {
   const context: RowContext = { query, order, now };
-  const alone = (kind: FeedKindValue) => kinds.length === 1 && kinds[0] === kind;
-  const captioned = captionsStand(kinds);
+  const captioned = captionsStand(hits);
+  // Whether another section stands beside a capped one: the cap and its door
+  // stand only there, a section standing alone holding everything it matched
+  // (ExplorePerson.md:5-9; ExploreSearch.md:17-21, :27).
+  const beside = new Set(hits.map((hit) => sectionOf(hit.node))).size > 1;
   const items: ResultItem[] = [];
-  // A capped section closes with its door, where more match — the people's
-  // (ExplorePerson.md:7) and the tags' (ExploreSearch.md:19) — after its last
-  // row, so a section's seam stands before it (ExplorePerson.md:15;
-  // ExploreSearch.md:23); never for the kind alone (ExplorePerson.md:21;
-  // ExploreSearch.md:27).
+  // A capped section closes with its door, where more match and another
+  // section stands beside it — the people's explore.profilesDoor
+  // (ExplorePerson.md:7) and the tags' explore.tagsDoor (ExploreSearch.md:19)
+  // — after its last row, so a section's seam stands before it
+  // (ExplorePerson.md:15; ExploreSearch.md:23).
   const close = (section: Section | null) => {
-    if (section === "people" && hasMorePeople && !alone("profiles")) items.push({ type: "profilesDoor" });
-    if (section === "tags" && hasMoreTags && !alone("topics")) items.push({ type: "tagsDoor" });
+    if (!beside) return;
+    if (section === "people" && hasMorePeople) items.push({ type: "profilesDoor" });
+    if (section === "tags" && hasMoreTags) items.push({ type: "tagsDoor" });
   };
   let position = 0;
   let previous: Section | null = null;

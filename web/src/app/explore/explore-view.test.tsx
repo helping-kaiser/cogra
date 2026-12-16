@@ -986,25 +986,44 @@ describe("people in the results", () => {
     },
   );
 
-  // ExploreSearch.md:13, :27, :29 (round 88, jakob 2026-12-16): a caption
-  // stands only while the filter's kinds reach more than one section.
+  // ExploreSearch.md:13, :27, :29 (round 88, jakob 2026-12-16, points 3 and
+  // 27): a caption stands where more than one KIND stands in the results,
+  // posts and comments counting as two; WHAT STANDS decides, never the filter
+  // (the combinations table, `r88/E/for-jakob.md`).
   it.each([
-    { kinds: ["topics"], hits: [{ node: tag("saltmaps") }, { node: tag("saltcrust") }], absent: "explore.tagsLabel" },
+    // Plain text, Tags + Comments chosen: comments come only under a cue, so the
+    // tags stand alone: no caption, no door, even if the answer says more.
+    {
+      kinds: ["topics", "comments"],
+      query: "sal",
+      hits: [{ node: tag("saltmaps") }, { node: tag("saltcrust") }],
+      captions: [] as string[],
+    },
+    // `@sol`-style cue, Posts + Comments: both kinds stand and keep the caption.
     {
       kinds: ["posts", "comments"],
+      query: "#sal",
       hits: [{ node: post("p1", "Salt maps") }, { node: comment("c1", "The wax-stick ones", "Salt flats") }],
-      absent: "explore.contentLabel",
+      captions: ["explore.contentLabel"],
     },
-  ])("explore_search_md_27_29_one_section_alone_stands_with_no_caption ($kinds)", async ({ kinds, hits, absent }) => {
+    // Plain text, Posts + Comments: the posts alone stand, uncaptioned.
+    {
+      kinds: ["posts", "comments"],
+      query: "sal",
+      hits: [{ node: post("p1", "Salt maps") }, { node: post("p2", "Salt flats") }],
+      captions: [] as string[],
+    },
+  ])("explore_search_md_13_27_29_what_stands_decides_the_captions ($kinds, $query)", async ({ kinds, query, hits, captions }) => {
     window.localStorage.setItem("cogra.explore.filter.me", JSON.stringify({ kinds, order: "newest" }));
-    serveSearch(() => answer(hits));
+    serveSearch(() => answer(hits, { hasMoreTags: true }));
     renderExplore();
-    type("#sal");
+    type(query);
     await waitFor(() => expect(rowNames()).toHaveLength(2));
-    expect(screen.queryByTestId(byNode(absent))).toBeNull();
     for (const label of ["explore.profilesLabel", "explore.tagsLabel", "explore.contentLabel"]) {
-      expect(screen.queryByTestId(byNode(label)), label).toBeNull();
+      if (captions.includes(label)) expect(screen.getByTestId(byNode(label)), label).toBeInTheDocument();
+      else expect(screen.queryByTestId(byNode(label)), label).toBeNull();
     }
+    expect(screen.queryByTestId(byNode("explore.tagsDoor"))).toBeNull();
   });
 
   it("explore_person_md_9_no_door_when_three_or_fewer_match", async () => {
@@ -1031,21 +1050,19 @@ describe("people in the results", () => {
     renderExplore();
     type("sal");
     await waitFor(() => expect(rowNames()).toHaveLength(4));
-    const door = screen.getByTestId("explore-tags-door");
+    const door = screen.getByTestId(byNode("explore.tagsDoor"));
     expect(door).toHaveTextContent(/^See all tags$/);
     // After the last tag, before the content's caption.
     const third = screen.getByTestId(byNode("explore.result", "3"));
     expect(third.compareDocumentPosition(door) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(door.compareDocumentPosition(screen.getByTestId(byNode("explore.contentLabel"))) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // No registry path is bound: `explore.tagsDoor` is not registered yet.
-    expect(door).not.toHaveAttribute("data-testid-key");
     fireEvent.click(door);
     await waitFor(() => expect(asks).toHaveLength(2));
     expect(asks[1]).toMatchObject({ kinds: ["HASHTAG"], query: "sal" });
     await waitFor(() => expect(rowNames()).toHaveLength(5));
     expect(screen.getByTestId(byNode("explore.filterTrigger"))).toHaveTextContent("Tags");
     expect(screen.queryByTestId(byNode("explore.tagsLabel"))).toBeNull();
-    expect(screen.queryByTestId("explore-tags-door")).toBeNull();
+    expect(screen.queryByTestId(byNode("explore.tagsDoor"))).toBeNull();
     // One re-query, never a second.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(asks).toHaveLength(2);
@@ -1056,7 +1073,7 @@ describe("people in the results", () => {
     renderExplore();
     type("sal");
     await waitFor(() => expect(rowNames()).toHaveLength(2));
-    expect(screen.queryByTestId("explore-tags-door")).toBeNull();
+    expect(screen.queryByTestId(byNode("explore.tagsDoor"))).toBeNull();
   });
 
   it("explore_person_md_13_15_the_door_narrows_to_profiles_alone_once", async () => {

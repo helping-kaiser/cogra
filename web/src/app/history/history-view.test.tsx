@@ -1358,8 +1358,24 @@ describe("History — nothing seen yet (HistoryEmpty.md)", () => {
     expect(screen.queryByTestId("history.searchField")).toBeNull();
     expect(screen.queryByTestId("history.filterTrigger")).toBeNull();
     expect(screen.getByTestId("history.header.back")).toHaveAttribute("aria-label", "Back to your profile");
-    // No "?" on HistoryEmpty: it draws no search field (seam-names B3; backlog 404).
-    expect(screen.queryByTestId("history.header.help")).toBeNull();
+  });
+
+  // HistoryEmpty.md:15, :17 (round 88 lane E, jakob 2026-12-16, point 4): the
+  // empty History carries the header's one "?", named History, and its tap
+  // opens the dialog History with its two paragraphs and Close.
+  it("history_empty_md_15_17_the_empty_history_carries_the_header_help_and_its_dialog", async () => {
+    serveHistory(() => page([]));
+    render();
+    await screen.findByTestId("history.empty.title");
+    const help = screen.getByTestId("history.header.help");
+    expect(help).toHaveAccessibleName("History");
+    expect(within(screen.getByTestId("history.header")).getByTestId("history.header.help")).toBe(help);
+    expect(screen.getAllByRole("button", { name: /^History$/ })).toHaveLength(1);
+    fireEvent.click(help);
+    const dialog = await screen.findByTestId("history-help-dialog");
+    expect(within(dialog).getByRole("heading")).toHaveTextContent(/^History$/);
+    expect(dialog.querySelectorAll("p")).toHaveLength(2);
+    expect(within(dialog).getByRole("button", { name: "Close" })).toBeInTheDocument();
   });
 });
 
