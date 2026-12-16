@@ -65,6 +65,24 @@ sub_start=$(awk -F: -v u="$SERVICE_ACCOUNT" '$1 == u { print $2 }' /etc/subuid)
 gsub_start=$(awk -F: -v u="$SERVICE_ACCOUNT" '$1 == u { print $2 }' /etc/subgid)
 systemctl cat "$SLICE" >/dev/null 2>&1 || die "the slice $SLICE does not exist"
 mountpoint -q "$DATA_ROOT" || die "$DATA_ROOT is not a mounted filesystem: the instance's data must not land on the root filesystem"
+owner=$(stat -c %U "$DATA_ROOT")
+[ "$owner" = "$SERVICE_ACCOUNT" ] || die "$DATA_ROOT belongs to $owner, not $SERVICE_ACCOUNT: an instance's data root is its own account's"
+
+# Nothing an instance owns may be another instance's: a copied instance
+# file would otherwise run two databases on one data directory.
+owned() {
+  (
+    # shellcheck disable=SC1090
+    . "$1"
+    printf '%s\n' "domain $COGRA_DOMAIN" "address $LISTEN_ADDR" "data root $DATA_ROOT" \
+      "account $SERVICE_ACCOUNT" "slice $SLICE" "subnet $EDGE_SUBNET" "subnet $INTERNAL_SUBNET"
+  ) | sort -u
+}
+for other in /etc/cogra/*/instance.env; do
+  [ "$other" = "$etc/instance.env" ] || [ ! -r "$other" ] && continue
+  clash=$(comm -12 <(owned "$etc/instance.env") <(owned "$other"))
+  [ -z "$clash" ] || die "$etc/instance.env shares with $other: $(echo "$clash" | paste -sd, -)"
+done
 
 render() {
   sed -e "s|@INST@|$inst|g" \
