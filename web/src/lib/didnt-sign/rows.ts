@@ -132,10 +132,19 @@ export type UnstagedPayload = {
 
 /** What the row's Retry signs again (ds-plan Part 4). */
 export type DidntSignRetry =
-  /** The staged writes, asked first and signed from the state they are in (`signAgain`). */
-  | { readonly kind: "staged"; readonly writeIds: readonly string[]; readonly expectation: Expectation }
-  /** The kept picks' whole batch, its staged writes where any were staged. */
-  | { readonly kind: "kept"; readonly writeIds: readonly string[] }
+  /**
+   * The staged writes, asked first and signed from the state they are in
+   * (`signAgain`); `payload`, where a feeder keeps one, is what its landing
+   * reads (the kept batch: the picks it signs).
+   */
+  | {
+      readonly kind: "staged";
+      readonly writeIds: readonly string[];
+      readonly expectation: Expectation;
+      readonly payload?: UnstagedPayload;
+    }
+  /** The kept picks' whole batch, nothing of it staged yet: the picks in `payload`. */
+  | { readonly kind: "kept"; readonly writeIds: readonly string[]; readonly payload?: UnstagedPayload }
   /** Nothing staged: a fresh signing from the kept content. */
   | { readonly kind: "unstaged"; readonly payload: UnstagedPayload }
   /** No Retry (DidntSign.md:43, :51: a refused citation or tag, the refused picture). */
@@ -258,23 +267,29 @@ export function didntSignRange(account: string): IDBKeyRange {
 const isIds = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((id) => typeof id === "string");
 
+const isPayload = (value: unknown): boolean => {
+  const payload = value as Record<string, unknown> | null | undefined;
+  return (
+    payload !== null &&
+    typeof payload === "object" &&
+    typeof payload.feeder === "string" &&
+    typeof payload.version === "number"
+  );
+};
+
 function retryOk(value: unknown): value is DidntSignRetry {
   if (value === null || typeof value !== "object") return false;
   const retry = value as Record<string, unknown>;
+  const payloadOk = retry.payload === undefined || isPayload(retry.payload);
   switch (retry.kind) {
     case "staged":
-      return isIds(retry.writeIds) && retry.expectation !== null && typeof retry.expectation === "object";
-    case "kept":
-      return isIds(retry.writeIds);
-    case "unstaged": {
-      const payload = retry.payload as Record<string, unknown> | null | undefined;
       return (
-        payload !== null &&
-        typeof payload === "object" &&
-        typeof payload.feeder === "string" &&
-        typeof payload.version === "number"
+        isIds(retry.writeIds) && retry.expectation !== null && typeof retry.expectation === "object" && payloadOk
       );
-    }
+    case "kept":
+      return isIds(retry.writeIds) && payloadOk;
+    case "unstaged":
+      return isPayload(retry.payload);
     case "none":
       return true;
     default:
