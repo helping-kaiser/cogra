@@ -7,7 +7,8 @@
 //! per-account signing rate limit spent at prepare (api-spec.md
 //! "Conventions") with the voucher's admission funding rate limit priced
 //! beside it, the device-lock issue rate limit, the seen-list's `markSeen`
-//! rate limit, and the content report's mail rate limit.
+//! rate limit, the content report's mail rate limit, and the key backup's
+//! replacement mail rate limit.
 //!
 //! Every limit here is CoGra's own bound on how often something may be
 //! done — never the budget, which is what an act costs to land on Layer 1
@@ -53,6 +54,7 @@ pub mod scope {
     pub const UPLOAD_ACCOUNT: &str = "upload_account";
     pub const MARK_SEEN_ACCOUNT: &str = "mark_seen_account";
     pub const REPORT_ACCOUNT: &str = "report_account";
+    pub const KEY_BACKUP_REPLACE_ACCOUNT: &str = "key_backup_replace_account";
     pub const SIGN_POST: &str = "sign_post";
     pub const SIGN_COMMENT: &str = "sign_comment";
     pub const SIGN_EDIT: &str = "sign_edit";
@@ -307,6 +309,13 @@ pub struct RateLimitConfig {
     /// would let through 24 times over. The caller is authenticated, so
     /// it answers visibly.
     pub report_account: Window,
+    /// Key-backup replacements (`uploadKeyBackup` over an existing blob)
+    /// per account — a mail rate limit: each replacement mails the
+    /// account's address a security notice, so a holder of the session and
+    /// the actor key could otherwise mail that inbox as fast as it can
+    /// upload. The first upload replaces nothing and mails nothing, so it
+    /// spends none. The caller is authenticated, so it answers visibly.
+    pub key_backup_replace_account: Window,
     /// The per-account signing rate limit, spent at prepare.
     pub signing: SigningRateLimit,
 }
@@ -378,6 +387,10 @@ impl Default for RateLimitConfig {
                 limit: 10,
                 window_secs: 86_400.0,
             },
+            key_backup_replace_account: Window {
+                limit: 5,
+                window_secs: 3600.0,
+            },
             signing: SigningRateLimit::default(),
         }
     }
@@ -433,6 +446,10 @@ impl RateLimitConfig {
                 "RATE_LIMIT_REPORT_PER_ACCOUNT",
                 &mut cfg.report_account.limit,
             ),
+            (
+                "RATE_LIMIT_KEY_BACKUP_REPLACE_PER_ACCOUNT",
+                &mut cfg.key_backup_replace_account.limit,
+            ),
             ("RATE_LIMIT_SIGN_POST", &mut cfg.signing.post.limit),
             ("RATE_LIMIT_SIGN_COMMENT", &mut cfg.signing.comment.limit),
             ("RATE_LIMIT_SIGN_EDIT", &mut cfg.signing.edit.limit),
@@ -483,6 +500,7 @@ impl RateLimitConfig {
             upload_account: generous,
             mark_seen_account: generous,
             report_account: generous,
+            key_backup_replace_account: generous,
             signing: SigningRateLimit::UNLIMITED,
         }
     }
@@ -621,6 +639,23 @@ pub async fn spend_report(
     account: Uuid,
 ) -> Result<bool, sqlx::Error> {
     spend_account_window(pool, scope::REPORT_ACCOUNT, account, cfg.report_account).await
+}
+
+/// Spends one unit of the account's key-backup replacement rate limit,
+/// answering whether it fit. A refusal spends nothing: a refused upload
+/// stores, mails and consumes nothing.
+pub async fn spend_key_backup_replace(
+    pool: &PgPool,
+    cfg: &RateLimitConfig,
+    account: Uuid,
+) -> Result<bool, sqlx::Error> {
+    spend_account_window(
+        pool,
+        scope::KEY_BACKUP_REPLACE_ACCOUNT,
+        account,
+        cfg.key_backup_replace_account,
+    )
+    .await
 }
 
 /// Counts the attempt and answers whether it is within the window's

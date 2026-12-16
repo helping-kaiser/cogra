@@ -39,9 +39,13 @@ struct Account {
 
 impl Rig {
     fn new(pool: PgPool) -> Self {
+        Self::with_limits(pool, RateLimitConfig::unlimited())
+    }
+
+    fn with_limits(pool: PgPool, limits: RateLimitConfig) -> Self {
         let mailer = Arc::new(rig::TestMailer::default());
         Self {
-            app: rig::connect_info_app(pool.clone(), mailer.clone(), RateLimitConfig::unlimited()),
+            app: rig::connect_info_app(pool.clone(), mailer.clone(), limits),
             pool,
             mailer,
         }
@@ -214,6 +218,45 @@ async fn only_replacement_mails_the_notice(pool: PgPool) {
         rig.mailer.subjects_for(EMAIL),
         vec![NOTICE_SUBJECT.to_string(), NOTICE_SUBJECT.to_string()],
         "every replacement, not just the first"
+    );
+}
+
+/// Each replacement mails the notice, so replacements spend the
+/// account's mail rate limit. With room for one, the first upload (no
+/// notice) spends nothing, the first replacement mails, and the next is
+/// refused visibly as `RATE_LIMITED` — the stored blob stays the one
+/// before it and no second notice goes out.
+///
+/// A key-backup replacement past the account's mail rate limit is refused as RATE_LIMITED, storing and mailing nothing.
+/// ´claim:keys:replacements-spend-the-mail-rate-limit´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_replacement_past_the_mail_rate_limit_is_refused(pool: PgPool) {
+    let mut limits = RateLimitConfig::unlimited();
+    limits.key_backup_replace_account = api::ratelimit::Window {
+        limit: 1,
+        window_secs: 3600.0,
+    };
+    let rig = Rig::with_limits(pool, limits);
+    let account = rig.logged_in_user().await;
+
+    let first = rig.upload(&account, b"ciphertext one").await;
+    assert_eq!(first["data"]["uploadKeyBackup"]["ok"], true, "{first}");
+    let second = rig.upload(&account, b"ciphertext two").await;
+    assert_eq!(second["data"]["uploadKeyBackup"]["ok"], true, "{second}");
+    let third = rig.upload(&account, b"ciphertext three").await;
+    assert_eq!(
+        third["errors"][0]["extensions"]["code"],
+        "RATE_LIMITED",
+        "{third}"
+    );
+
+    assert_eq!(
+        rig.stored_backup(&account.token).await.as_str(),
+        Some(B64.encode(b"ciphertext two").as_str())
+    );
+    assert_eq!(
+        rig.mailer.subjects_for(EMAIL),
+        vec![NOTICE_SUBJECT.to_string()]
     );
 }
 

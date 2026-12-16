@@ -317,6 +317,7 @@ label.
 | `test:integration:a-repair-run-with-changed-input-is-refused`                                                  | a_repair_run_with_changed_input_is_refused                                                  |
 | `test:integration:a-repeated-application-is-charged-once`                                                      | a_repeated_application_is_charged_once                                                      |
 | `test:integration:a-repinned-ranking-reproduces-entries-and-reads-settling-live`                               | a_repinned_ranking_reproduces_entries_and_reads_settling_live                               |
+| `test:integration:a-replacement-past-the-mail-rate-limit-is-refused`                                           | a_replacement_past_the_mail_rate_limit_is_refused                                           |
 | `test:integration:a-reply-appears-as-a-comment`                                                                | a_reply_appears_as_a_comment                                                                |
 | `test:integration:a-reply-lands-only-after-its-pending-parent`                                                 | a_reply_lands_only_after_its_pending_parent                                                 |
 | `test:integration:a-reply-never-notifies-the-post-author-as-a-comment`                                         | a_reply_never_notifies_the_post_author_as_a_comment                                         |
