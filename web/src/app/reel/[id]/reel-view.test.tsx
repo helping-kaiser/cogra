@@ -328,6 +328,64 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
     }
   });
 
+  describe("More unfolds the title too (Reel.md:57-69; jakob 2026-12-16, point 5b)", () => {
+    const LONG = "A very long title about the light over the lake at dawn";
+    const longTitled = () => [reelPost("p1", "9:16", { title: { __typename: "ModeratedText", value: LONG, status: "NORMAL" } })];
+    const title = () => screen.getByTestId(byNode("reel.caption.title"));
+
+    it("reel_md_57_folded_the_title_stands_on_one_line_cut_at_its_end", () => {
+      const layout = fakeClampLayout(40);
+      onTestFinished(() => layout.restore());
+      mountStream({ rows: longTitled() });
+      expect(title().className).toMatch(/whitespace-nowrap/);
+      expect(title().className).toMatch(/text-ellipsis/);
+      expect(title().className).toMatch(/overflow-hidden/);
+    });
+
+    it("reel_md_59_more_stands_where_the_title_is_cut_though_the_description_stands_whole", () => {
+      const layout = fakeClampLayout(40);
+      onTestFinished(() => layout.restore());
+      mountStream({ rows: longTitled() });
+      expect(screen.getByTestId(byNode("reel.caption.more"))).toHaveTextContent("More");
+    });
+
+    it("reel_md_61_63_more_unfolds_the_title_whole_and_wrapping_the_caption_capped_at_half_the_stage", () => {
+      const layout = fakeClampLayout(40);
+      onTestFinished(() => layout.restore());
+      mountStream({ rows: longTitled() });
+      fireEvent.click(screen.getByTestId(byNode("reel.caption.more")));
+      expect(title().className).toMatch(/whitespace-normal/);
+      expect(title()).toHaveTextContent(LONG);
+      expect(caption().style.maxHeight).toBe("50%");
+      expect(screen.getByTestId(byNode("reel.caption.description")).className).toMatch(/overflow-y-auto/);
+      // The handle, the title and Less never shrink away (:63).
+      for (const kept of ["handle", "title", "more"]) {
+        expect(screen.getByTestId(byNode(`reel.caption.${kept}`)).className).toMatch(/flex-none/);
+      }
+      expect(screen.getByTestId(byNode("reel.caption.more"))).toHaveTextContent("Less");
+    });
+
+    it("reel_md_65_less_folds_the_title_back_to_its_one_line", () => {
+      const layout = fakeClampLayout(40);
+      onTestFinished(() => layout.restore());
+      mountStream({ rows: longTitled() });
+      fireEvent.click(screen.getByTestId(byNode("reel.caption.more")));
+      fireEvent.click(screen.getByTestId(byNode("reel.caption.more")));
+      expect(title().className).toMatch(/whitespace-nowrap/);
+      expect(caption().style.maxHeight).toBe("");
+    });
+
+    it("reel_md_67_a_swipe_folds_the_caption_back", () => {
+      const layout = fakeClampLayout(40);
+      onTestFinished(() => layout.restore());
+      mountStream({ rows: [...longTitled(), reelPost("p2")] });
+      fireEvent.click(screen.getByTestId(byNode("reel.caption.more")));
+      swipe(-200);
+      swipe(200);
+      expect(title().className).toMatch(/whitespace-nowrap/);
+    });
+  });
+
   it("a caption that fits its two lines carries no More (ReelCaption)", () => {
     const layout = fakeClampLayout(40);
     try {
