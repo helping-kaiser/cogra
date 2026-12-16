@@ -53,11 +53,11 @@ const TAKEN =
 
 /** The Resend snackbar, by which sides were owed before the press. */
 /**
- * `Cancel the change` refused by the server for anything but a limit
- * (ChangeEmailConfirm.md:58; jakob 2026-12-16, point 8). Whether it gains the
- * house form's `Try again.` is with jakob; built as written.
+ * `Cancel the change` refused by the server for anything but a limit: the
+ * house form, `Try again.` included (ChangeEmailConfirm.md:58; jakob 2026-12-16,
+ * points 8 and 22).
  */
-export const CANCEL_REFUSED = "That didn't go through.";
+export const CANCEL_REFUSED = NOT_THROUGH;
 
 export function resendMessage(email: string, pending: PendingEmailChange): string {
   const codeOwed = pending.requiresCode && !pending.codeConfirmed;
@@ -206,7 +206,7 @@ export function ChangeEmailConfirmView() {
     // still stands; never the snackbar (ChangeEmailConfirm.md:54, :56, :58;
     // jakob 2026-12-15 and 2026-12-16, point 8): offline, Resend's offline
     // line; the server's RATE_LIMITED, the limit sentence where Resend's limit
-    // line stands; any other refusal, `That didn't go through.`.
+    // line stands; any other refusal, `That didn't go through. Try again.`.
     if (outcome.kind === "failed") {
       setFault(NO_ANSWER);
     } else if (hasCode(outcome, "RATE_LIMITED")) {
