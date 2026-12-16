@@ -25,10 +25,9 @@
 
    THE CAPTION IS THE HOUSE'S QUIET ONE. `SectionLabel` — label-small,
    secondary, the caption Explore's own `Recent` already wears — reads
-   `People`; the door is the text button on its own line (`Button`'s rule:
+   `Profiles`; the door is the text button on its own line (`Button`'s rule:
    an action that owns its line). The content after the section keeps the
-   search's own order, its full matches first and its seam where ranked, and
-   takes no caption: the door is the people section's end.
+   search's own order, its full matches first and its seam where ranked.
 
    A PLAIN WORD, MATCHED BY WORD PREFIX (the law's rule 3, with jakob's
    2026-10-16 extension to handles, seam 226). `sal` reaches Sal Torres and

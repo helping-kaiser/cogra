@@ -62,7 +62,7 @@
    and the post and the comment follow as the content; each section stands
    its own ranked head and then its own rest, so the seam is the CONTENT
    section's, keyed `content`, and a topic past its own section's head would
-   stand behind a `topics` seam of its own (`ExplorePerson` draws all three).
+   stand behind a `tags` seam of its own (`ExplorePerson` draws all three).
    Each section is captioned, under either order, as `ExplorePerson`'s are
    (jakob 2026-11-11): `Tags` (`tagsLabel`) and `Posts and comments`
    (`contentLabel`).
