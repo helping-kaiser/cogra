@@ -174,12 +174,18 @@ function serve(data: ReturnType<typeof editablePost>, { backing = 0.1 as number 
 }
 
 function draw(
-  options: { keyOnDevice?: boolean; signer?: ReturnType<typeof fakeWriteSigner>; settlingPollMs?: number } = {},
+  options: {
+    keyOnDevice?: boolean;
+    signer?: ReturnType<typeof fakeWriteSigner>;
+    settlingPollMs?: number;
+    from?: string;
+  } = {},
 ) {
   const signer = options.signer ?? fakeWriteSigner();
   renderWithProviders(
     <PostEditRoute
       postId="p1"
+      from={options.from ?? null}
       store={fakeIdentityStore({ keyOnDevice: options.keyOnDevice ?? true })}
       settlingPollMs={options.settlingPollMs}
     />,
@@ -229,6 +235,22 @@ describe("PostEditRoute — the guard is the acts batch (EditComposeUnchanged)",
     fireEvent.click(sign());
     expect(prepared).toBe(false);
     expect(signer.signStaged).not.toHaveBeenCalled();
+  });
+
+  // Reel.md, ReelMenu.md (jakob 2026-12-16, point 29): an edit begun from the
+  // stream's menu returns to that stream on that clip, no second stream; one
+  // begun elsewhere lands with its way back naming where it began.
+  it.each([
+    ["stream:p1/saved", "/reel/p1"],
+    ["tag:coast", "/posts/p1?edited=1&from=tag%3Acoast"],
+  ])("reel_md_point_29_an_edit_begun_at_%s_lands_at_%s", async (from, landing) => {
+    serve(editablePost());
+    server.use(gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })));
+    draw({ from });
+    const title = await screen.findByTestId("postEdit.title.input");
+    fireEvent.change(title, { target: { value: "Old title, edited" } });
+    fireEvent.click(sign());
+    await waitFor(() => expect(push).toHaveBeenCalledWith(landing));
   });
 
   it("a_typed_then_reverted_title_still_signs", async () => {

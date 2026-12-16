@@ -8,12 +8,15 @@
 // (api-spec.md "Search", *Order*); this only decides how each row reads and
 // what stands between rows:
 //
-// - each section's caption — `Profiles`, `Tags`, `Posts and comments` — the
-//   people's none when Profiles alone is the filter's kind (ExplorePerson.md:21;
-//   the round-88 caption rule is held for design's lane E, seam 684 points 3, 27);
-// - the people's `See all profiles` door (ExplorePerson.md:5-9) and the tags'
-//   `See all tags` door (ExploreSearch.md:17-23), each closing its section where
-//   the server says more match, neither when its kind alone is the filter's;
+// WHAT STANDS DECIDES, NEVER THE FILTER (ExploreSearch.md:13, :17-29;
+// ExplorePerson.md:3-21; jakob 2026-12-16, points 3 and 27):
+// - each section's caption — `Profiles`, `Tags`, `Posts and comments` — only
+//   where more than one KIND stands in the results, posts and comments counting
+//   as two; one kind standing alone has none;
+// - the people's `See all profiles` door and the tags' `See all tags` door
+//   (`explore.tagsDoor`), each closing its section where the server says more
+//   match AND another section stands beside it; a section standing alone holds
+//   everything it matched (the server caps by what it serves, seam 682);
 // - under RANKED, the seam before the first row the ranker could not score,
 //   in each section — each section its ranked head, then its own rest;
 // - each row's right edge: the viewer-relative rank while scored
@@ -197,12 +200,9 @@ private fun SearchHit.row(position: Int, context: ResultsContext): ResultItem.Ro
 data class SectionDoors(val morePeople: Boolean = false, val moreTags: Boolean = false)
 
 /** The results region, top to bottom: the hits as served, with the captions, doors and seams between. */
-fun layoutResults(
-    hits: List<SearchHit>,
-    kinds: Set<FeedKind>,
-    doors: SectionDoors,
-    context: ResultsContext,
-): List<ResultItem> {
+fun layoutResults(hits: List<SearchHit>, doors: SectionDoors, context: ResultsContext): List<ResultItem> {
+    val captions = hits.mapTo(HashSet()) { it.node::class }.size > 1
+    val beside = hits.mapTo(HashSet()) { it.node.section() }.size > 1
     val items = mutableListOf<ResultItem>()
     var previous: SearchSection? = null
     var seamed = false
@@ -211,8 +211,8 @@ fun layoutResults(
         if (section != previous) {
             // A section closes with its door, where more match (ExplorePerson.md:7;
             // ExploreSearch.md:19), after its seam (ExploreSearch.md:23).
-            doorAfter(previous, kinds, doors)?.let { items += it }
-            captionOf(section, kinds == setOf(FeedKind.PROFILE))?.let { items += it }
+            if (beside) doorAfter(previous, doors)?.let { items += it }
+            if (captions) items += captionOf(section)
             previous = section
             seamed = false
         }
@@ -222,24 +222,19 @@ fun layoutResults(
         }
         items += hit.row(index + 1, context)
     }
-    doorAfter(previous, kinds, doors)?.let { items += it }
+    if (beside) doorAfter(previous, doors)?.let { items += it }
     return items
 }
 
-/**
- * Every section stands under its caption; Profiles alone stands its people
- * with none (ExplorePerson.md:21). Held as built: the round-88 caption rule
- * (what stands decides, seam 684) waits for design's lane E.
- */
-private fun captionOf(section: SearchSection, profilesAlone: Boolean): ResultItem? = when (section) {
-    SearchSection.PEOPLE -> ResultItem.ProfilesLabel.takeUnless { profilesAlone }
+private fun captionOf(section: SearchSection): ResultItem = when (section) {
+    SearchSection.PEOPLE -> ResultItem.ProfilesLabel
     SearchSection.TAGS -> ResultItem.TagsLabel
     SearchSection.CONTENT -> ResultItem.ContentLabel
 }
 
-/** The door that closes [section] where more match, never when its kind alone is the filter's. */
-private fun doorAfter(section: SearchSection?, kinds: Set<FeedKind>, doors: SectionDoors): ResultItem? = when {
-    section == SearchSection.PEOPLE && doors.morePeople && kinds != setOf(FeedKind.PROFILE) -> ResultItem.ProfilesDoor
-    section == SearchSection.TAGS && doors.moreTags && kinds != setOf(FeedKind.TAG) -> ResultItem.TagsDoor
+/** The door that closes [section] where more match; the caller asks only where another section stands. */
+private fun doorAfter(section: SearchSection?, doors: SectionDoors): ResultItem? = when {
+    section == SearchSection.PEOPLE && doors.morePeople -> ResultItem.ProfilesDoor
+    section == SearchSection.TAGS && doors.moreTags -> ResultItem.TagsDoor
     else -> null
 }

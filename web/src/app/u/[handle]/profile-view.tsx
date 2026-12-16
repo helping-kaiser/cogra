@@ -58,7 +58,11 @@ import {
   rememberProfileView,
   type HeldProfileList,
 } from "@/lib/profile/profile-memory";
-import { profileOrigin } from "@/lib/reel/origins";
+import { chronicleOrigin, chroniclePostIds, profileOrigin } from "@/lib/reel/origins";
+import { readPostCards } from "@/lib/reel/search-stream";
+import { isStreamClip } from "@/lib/reel/stream-clip";
+import { streamHref } from "@/lib/reel/stream-origin";
+import type { PostView as StreamCard } from "@/lib/api/content-api";
 import { openStream } from "@/lib/reel/stream-session";
 import type { TraceOrigin } from "@/lib/score/trace-session";
 import { usePinnedPlace, type ScrollPlace } from "@/lib/ui/scroll-pin";
@@ -601,6 +605,46 @@ export function ProfileScreen({
   // the view's own next pages — never a ranking. Its back disc names this
   // profile by the stream's noun table (Reel.md:85) and returns to its route,
   // handing the profile the origin it was opened with.
+  // THE EVERYTHING TAB IS A LIST THE STREAM WALKS (Reel.md:7, :19; Profile.md,
+  // ProfileOther.md, ProfileDeleted.md; jakob 2026-12-16, lane G): the clip of
+  // every post its cards touch, each once at its first card, in the
+  // chronicle's order. The touched posts' cards are read as the rows arrive,
+  // so a card's tap opens the tab's stream at once; a card that opens a
+  // comment opens it with the thread up, landed on that comment. Before the
+  // cards answer, or for no stream clip, the card goes its own way.
+  const streamCards = useRef(new Map<string, StreamCard>());
+  useEffect(() => {
+    const missing = chroniclePostIds(rows).filter((id) => !streamCards.current.has(id));
+    if (missing.length === 0) return;
+    let cancelled = false;
+    void readPostCards(client, missing).then((read) => {
+      if (cancelled || read.kind !== "success") return;
+      for (const card of read.value) streamCards.current.set(card.id, card);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, rows]);
+  const openChronicleStream = (row: ChronicleRow): boolean => {
+    const tapped = row.postId === null ? undefined : streamCards.current.get(row.postId);
+    if (profile === null || tapped === undefined || !isStreamClip(tapped)) return false;
+    const session = openStream({
+      origin:
+        origin === "profile"
+          ? { kind: "profile", handle: profile.handle, own: true }
+          : { kind: "profile", handle: handle ?? profile.handle, own, byHandle: own, from: openedFrom },
+      rows: chroniclePostIds(rows)
+        .map((id) => streamCards.current.get(id))
+        .filter((card): card is StreamCard => card !== undefined),
+      startId: tapped.id,
+      more: endCursor === null ? null : chronicleOrigin({ client, authorId: profile.id, after: endCursor, own }),
+      hasMore,
+    });
+    if (row.commentId !== null) session.open({ comment: row.commentId, reply: false, landing: null, from: null });
+    router.push(streamHref(tapped.id));
+    return true;
+  };
+
   const openPostsStream = (startId: string) => {
     if (profile === null) return;
     openStream({
@@ -972,7 +1016,14 @@ export function ProfileScreen({
               {filter === "everything" && rows.length > 0 && (
                 <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="profile-chronicle">
                   {rows.map((row, index) => (
-                    <li key={row.id} ref={index === tailIndex ? tailRef : undefined}>
+                    <li
+                      key={row.id}
+                      ref={index === tailIndex ? tailRef : undefined}
+                      // The tab's stream, taken before the card's own link (Reel.md:7, :19).
+                      onClickCapture={(event) => {
+                        if (openChronicleStream(row)) event.preventDefault();
+                      }}
+                    >
                       <ChronicleAct row={row} position={index + 1} origin={origin} />
                     </li>
                   ))}

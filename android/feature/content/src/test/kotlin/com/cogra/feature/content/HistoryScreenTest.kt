@@ -328,8 +328,10 @@ class HistoryScreenTest {
         compose.onAllNodesWithTag("history.searchField", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("history.filterTrigger", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("history.empty.action", useUnmergedTree = true).assertCountEquals(0)
-        // No "?" where no search field stands (backlog 404).
-        compose.onAllNodesWithTag("history.header.help", useUnmergedTree = true).assertCountEquals(0)
+        // HistoryEmpty.md:15, :17 (jakob 2026-12-16, point 4): the page's one "?" stands
+        // and opens `History` with its two paragraphs.
+        compose.onNodeWithTag("history.header.help").assertContentDescriptionEquals("History").performClick()
+        compose.onNodeWithTag("history_help_dialog", useUnmergedTree = true).assertExists()
     }
 
     // History.md:119-121 (jakob 2026-12-16, point 6): the page's one "?", named History,

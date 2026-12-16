@@ -410,8 +410,8 @@ class ExploreScreenTest {
     }
 
     // ExploreSearch.md:17-27 (jakob 2026-12-16): See all tags closes the tags section
-    // where more match, the profiles door's twin; its tap makes Tags alone the kind.
-    // `explore.tagsDoor` is not registered: the door wears a plain tag.
+    // where more match and another section stands beside, the profiles door's twin;
+    // its tap makes Tags alone the kind. The door is `explore.tagsDoor` (round 88 lane E).
     @Test
     fun `See all tags closes the tags section and asks for Tags alone`() {
         var all = 0
@@ -431,16 +431,16 @@ class ExploreScreenTest {
             ),
             ExploreActions(onAllTags = { all += 1 }),
         )
-        assertThat(top("explore.result:3")).isLessThan(top(EXPLORE_TAGS_DOOR))
-        assertThat(top(EXPLORE_TAGS_DOOR)).isLessThan(top("explore.contentLabel"))
-        compose.onNodeWithTag(EXPLORE_TAGS_DOOR).assertTextEquals("See all tags").performClick()
+        assertThat(top("explore.result:3")).isLessThan(top(TAGS_DOOR))
+        assertThat(top(TAGS_DOOR)).isLessThan(top("explore.contentLabel"))
+        compose.onNodeWithTag(TAGS_DOOR).assertTextEquals("See all tags").performClick()
         assertThat(all).isEqualTo(1)
     }
 
-    // ExploreSearch.md:27: Tags alone stands every tag with no door (its caption is held
-    // for design's lane E, seam 684).
+    // ExploreSearch.md:27 (jakob 2026-12-16, points 3 and 27): tags standing alone stand
+    // with no caption and no door, whatever the filter names.
     @Test
-    fun `Tags alone stands its tags with no door`() {
+    fun `tags standing alone stand with no caption and no door`() {
         val filter = SearchFilter(kinds = setOf(FeedKind.TAG))
         render(
             member.copy(
@@ -450,7 +450,8 @@ class ExploreScreenTest {
             ),
         )
         compose.onNodeWithTag("explore.result:1", useUnmergedTree = true).assertExists()
-        compose.onAllNodesWithTag(EXPLORE_TAGS_DOOR, useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag(TAGS_DOOR, useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("explore.tagsLabel", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test
@@ -533,3 +534,6 @@ class ExploreScreenTest {
         ).assertExists()
     }
 }
+
+/** `See all tags` (ExploreSearch.md:19; `explore.tagsDoor`, round 88 lane E). */
+private const val TAGS_DOOR = "explore.tagsDoor"

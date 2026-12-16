@@ -491,23 +491,19 @@ private fun HistoryTopBar(
 ) {
     CollapsingTopBand(collapsingTop) {
         Column {
-            // THE PAGE'S ONE "?" (History.md:119-121, jakob 2026-12-16): where the
-            // search field stands, never on HistoryEmpty; it opens `History`.
+            // THE PAGE'S ONE "?" (History.md:119-121; HistoryEmpty.md:15, :17; jakob
+            // 2026-12-16, point 4): on every History, the empty one included; it opens `History`.
             var helpOpen by rememberSaveable { mutableStateOf(false) }
             PageHeader(
                 title = stringResource(R.string.content_history_title),
                 onBack = callbacks.onBack,
                 backContentDescription = stringResource(R.string.content_history_back),
-                action = if (fielded) {
-                    {
-                        HelpDot(
-                            onHelp = { helpOpen = true },
-                            contentDescription = stringResource(R.string.content_history_help),
-                            testTag = (HISTORY / "header" / "help").tag,
-                        )
-                    }
-                } else {
-                    null
+                action = {
+                    HelpDot(
+                        onHelp = { helpOpen = true },
+                        contentDescription = stringResource(R.string.content_history_help),
+                        testTag = (HISTORY / "header" / "help").tag,
+                    )
                 },
                 node = HISTORY / "header",
             )

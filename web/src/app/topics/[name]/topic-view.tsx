@@ -511,6 +511,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
           filters nobody at the tap, so no row moves. A removal taken from the
           author's own menu stands the card as its mark in place (RM-G9). */}
       <PostMenuHost
+        editFrom={doorFrom}
         post={menuPost}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}

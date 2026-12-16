@@ -88,7 +88,9 @@
    to a clip wider than tall, on its post's page. The one play is the card's
    own: where the device suppresses autoplay the clip stands paused on its own
    frame and the play disc takes the sound disc's corner until the tap starts
-   it (RL-G3).
+   it (RL-G3). For assistive technology the tap is the stage's one named
+   action, `Pause` while the clip plays and `Play` while it stands paused
+   (jakob 2026-12-16); the play disc keeps its own name, `Play this video`.
 
    THE STREAM NEVER SHOWS A COVER (jakob 2026-11-13, N7: "in the reel scroller
    covers should not be shown at all"). A cover is the card's face, a tall

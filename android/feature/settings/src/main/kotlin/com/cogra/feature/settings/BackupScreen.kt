@@ -80,6 +80,8 @@ data class BackupUiState(
     val notSent: Boolean = false,
     /** The server refused the press's upload; the code stays (RecoveryCode.md:41). */
     val notThrough: Boolean = false,
+    /** The rate limit refused it, the hour's replacements spent: the not-a-retry line (RecoveryCode.md:67). */
+    val limited: Boolean = false,
     /** The new backup landed: Settings opens with its snackbar (RecoveryCode.md:35). */
     val backedUp: Boolean = false,
     /** One-shot snackbar fault; consumed after display. */
@@ -141,14 +143,19 @@ class BackupViewModel @Inject constructor(
     fun onBackupCodeSaved() {
         val code = unconfirmed ?: return
         if (_state.value.confirming) return
-        _state.update { it.copy(confirming = true, notSent = false, notThrough = false) }
+        _state.update { it.copy(confirming = true, notSent = false, notThrough = false, limited = false) }
         viewModelScope.launch {
-            when (backup.upload(code)) {
+            when (val outcome = backup.upload(code)) {
                 is Outcome.Success -> {
                     unconfirmed = null
                     _state.update { it.copy(confirming = false, backedUp = true) }
                 }
-                is Outcome.Refused -> _state.update { it.copy(confirming = false, notThrough = true) }
+                // RATE_LIMITED is the hour's replacements spent: the limit line, never
+                // `That didn't go through. Try again.` (RecoveryCode.md:67; SettingsBackup.md:47).
+                is Outcome.Refused -> _state.update {
+                    val limited = outcome.errors.any { e -> e.code == ErrorCode.RATE_LIMITED }
+                    it.copy(confirming = false, notThrough = !limited, limited = limited)
+                }
                 is Outcome.Failed -> _state.update { it.copy(confirming = false, notSent = true) }
             }
         }
@@ -269,6 +276,7 @@ private fun CodeOrOfferPage(
                     confirming = state.confirming,
                     notSent = state.notSent,
                     notThrough = state.notThrough,
+                    limited = state.limited,
                 )
             }
         }
