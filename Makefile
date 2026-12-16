@@ -219,7 +219,7 @@ DEPLOY_TAG  = $(shell git rev-parse --short=12 HEAD)
 deploy-images: ## Build the production images: cogra-api, cogra-web, cogra-ranker, tagged with the commit (needs podman)
 	@test -z "$$(git status --porcelain)" || { echo "Error: commit or stash first — an image is tagged with the commit it was built from"; exit 1; }
 	$(CONTAINER) build -f deploy/Containerfile.api --build-arg GIT_SHA=$(DEPLOY_REV) -t cogra-api:$(DEPLOY_TAG) .
-	$(CONTAINER) build -f deploy/Containerfile.web --ignorefile deploy/web.containerignore --build-arg GIT_SHA=$(DEPLOY_REV) -t cogra-web:$(DEPLOY_TAG) .
+	$(CONTAINER) build --ulimit nofile=65536:65536 -f deploy/Containerfile.web --ignorefile deploy/web.containerignore --build-arg GIT_SHA=$(DEPLOY_REV) -t cogra-web:$(DEPLOY_TAG) .
 	$(CONTAINER) build -f crates/ranker-server/Containerfile --label org.opencontainers.image.revision=$(DEPLOY_REV) -t cogra-ranker:$(DEPLOY_TAG) .
 	@echo "Built cogra-{api,web,ranker}:$(DEPLOY_TAG). Ship them: $(CONTAINER) save -m cogra-api:$(DEPLOY_TAG) cogra-web:$(DEPLOY_TAG) cogra-ranker:$(DEPLOY_TAG) | ssh <host> podman load"
 
