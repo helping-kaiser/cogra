@@ -81,3 +81,5 @@ WHEN the server refuses the picture GIVEN the seal was closed while it uploaded 
 ALWAYS a change refused because the last one is still in flight never reads as the bug notice: one profile or picture change is in flight at a time
 
 ALWAYS the key notice says the standing card's own title and sentences, This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., as ComposeKeyAbsent's key gone draws them, with no ? and no Restore the key, and never Keep the draft, restore later, GIVEN the account can never sign again
+
+ALWAYS the gate line reads Limit reached for now. Try again in a little while. Signing waits for it. followed by Retry, in the place of One picture didn't upload. Signing waits for it., GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25)

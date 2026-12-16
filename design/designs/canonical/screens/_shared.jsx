@@ -3054,7 +3054,7 @@ function EditGate({ holes, faultHoles, done, total }) {
         <UploadStatusLine done={done} total={total} node="gate" />
       </div>
       <div style={{ display: "{{gateFailedShown}}" }} {...chipCopy("upload", "failed")}>
-        <UploadStatusLine failed onRetry={() => {}} node="gate" />
+        <UploadStatusLine failed message="{{editGateFaultMessage}}" onRetry={() => {}} node="gate" />
       </div>
       <div style={{ display: "{{gateRefusedShown}}" }} {...chipCopy("upload", "refused")}>
         <UploadStatusLine refused node="gate" />
@@ -3079,7 +3079,7 @@ function EditPickedRow({ faultHoles }) {
       <div style={{ display: "{{rowUploadingShown}}" }} {...chipCopy("upload", "uploading")}>{row([EDIT_PICTURES[0], { ...EDIT_PICTURES[1], progress: 0.55 }])}</div>
       <div style={{ display: "{{rowFailedShown}}" }} {...chipCopy("upload", "failed")}>{row([EDIT_PICTURES[0], { ...EDIT_PICTURES[1], failed: true }])}</div>
       <div style={{ display: "{{errorShown}}" }}>
-        <UploadErrorLine onRetry={() => {}} onRemove={() => {}} node="uploadError" />
+        <UploadErrorLine message="{{editRowFaultMessage}}" onRetry={() => {}} onRemove={() => {}} node="uploadError" />
       </div>
       {/* `refused` (round 51 act 2, jakob 2026-11-17, B3): the server refused
           the picture — the tile marked as at `failed`, the row's line with

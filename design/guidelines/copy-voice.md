@@ -763,9 +763,16 @@ Retry (`UploadErrorLine` with both ways out):
   the line is drawn short because Retry stands beside it and the pair
   would say "try again" twice.
 
-  An upload answered `RATE_LIMITED` is this fault, never the refusal
-  below: a limit passes, so a later try can land, and the row keeps its
-  line with `Retry` (jakob 2026-11-19, told, "all fine").
+  An upload answered `RATE_LIMITED`, past the client's bounded re-sends,
+  keeps this fault's ways out, never the refusal below: a limit passes, so
+  a later try can land, and the row keeps `Retry` and `Remove it` (or
+  `Undo`). Its words say it is a limit, since an immediate retry changes
+  nothing and waiting does: `Limit reached for now. Try again in a little
+  while.` in the fact's place, and on a seal's gate before `Signing waits
+  for it.` with `Retry` (jakob 2026-12-16, point 25). **Drawn** as the
+  `limited` value of `ReplyPictures`', `EditCompose`'s and
+  `CommentEditVideo`'s chips and the `upload-limited` value of
+  `ProfileEdit`'s, `AvatarSeal`'s and `ProfileEditSeal`'s.
 
 **A picture the server refuses at upload** — a refusal, not a fault
 (jakob 2026-11-17, impl 348-3): the server answered no, so retrying
@@ -1935,9 +1942,11 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   says it in its dialog (`SignOutConfirm`). The eleventh report of a day
   reads it in the report's sheet, `Report` keeping its word and no
   `Retry` (question 37; **drawn** on `ReportConfirm`'s and
-  `FeedReportConfirm`'s `limited`). An upload's is on the row, the
-  upload's own fault: `One picture didn't upload.` or a clip's `That
-  video didn't upload.`, with `Retry` (*A clip that didn't upload*).
+  `FeedReportConfirm`'s `limited`). An upload's is on the row, in the
+  upload's own fault's place: `Limit reached for now. Try again in a
+  little while.` where `One picture didn't upload.` or a clip's `That
+  video didn't upload.` stands, the row keeping `Retry` and `Remove it`
+  (jakob 2026-12-16, point 25; *A clip that didn't upload*).
 - `NOT_FOUND` — the surface. For a profile: `This profile doesn't
   exist.` **Drawn** on `ProfileNotFound`. Posts and comments take the
   same construction: `This post doesn't exist.` and `This comment

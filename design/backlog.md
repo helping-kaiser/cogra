@@ -8292,7 +8292,7 @@ the line, the caption 17px taller; (c) the opener at the description's line end.
 line in view under its half-stage cap (384px) and leaves the description an 18px window, less
 than one of its lines. Waits for: his word.
 
-### 408 · An upload part refused by the rate limit · *design* · **filed 2026-12-16**
+### 408 · An upload part refused by the rate limit · *design* · **filed 2026-12-16** · **closed 2026-12-16**
 
 Round 88, item D7 (impl seam 675, its web PR 932). An upload part answered `RATE_LIMITED` is sent
 again a bounded number of times (six sends, about 15 to 31 s on the web); past the bound the reader
@@ -8302,6 +8302,12 @@ copy-voice already says so ("An upload answered `RATE_LIMITED` is this fault", j
 told). No board draws a limit line for an upload. Options: (a) as built, the ordinary failed
 reading; (b) the not-a-retry limit's sentence, `Limit reached for now. Try again in a little while.`,
 in that line's place. Nothing changes until he says. Waits for: his word.
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 25, NOT as recommended): the reader is told
+it is a limit, since an immediate retry changes nothing and waiting does. The failed-upload line reads
+`Limit reached for now. Try again in a little while.` in the fact's place, the row keeping `Retry` and
+`Remove it`, and a seal's gate reads it before `Signing waits for it.` with `Retry` (copy-voice, *A clip
+that didn't upload*; every upload host's sidecar; the `limited` / `upload-limited` chip values; round 88,
+lane E).
 
 ### 409 · When a profile change's row leaves, and whether it leaves a card · *design* · **filed 2026-12-16**
 
