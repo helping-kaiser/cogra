@@ -1,6 +1,6 @@
 # FeedSheet · `spec:design:behavior-feed-sheet`
 
-WHEN feed.filterSheet opens -> it stands at 88% of the screen's height
+WHEN feed.filterSheet opens -> it stands as tall as its content, never taller than 88% of the screen's height, its foot pinned under the sections and the sections scrolling above it where they outrun that height (jakob 2026-12-16, point 1, as the settings sheet does)
 
 ALWAYS the filter's kinds are the kinds V1.0 serves: Posts, Comments, Profiles and Tags
 

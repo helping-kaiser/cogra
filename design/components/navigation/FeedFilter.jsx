@@ -413,12 +413,15 @@ export function FeedPeopleRows({ people = "everyone", sign = "either", onPeople,
    `FilterFoot` draws it. `Reset` lives there and nowhere in the sections
    (jakob 2026-10-02): it stages the reader's default, and only `Done` commits.
 
-   A SHEET WITH A FOOT OWNS ITS HEIGHT. Four kinds and four sections already
-   outrun 88% of the screen, so a commitment appended after them would sit
-   below the fold — the one control that must always be reachable, reachable
-   only by scrolling. So the sections scroll inside the sheet and the foot is
-   pinned under them, which is the anatomy `BottomSheet`'s own `height` exists
-   for. A sheet with no foot is sized by its content.
+   A SHEET WITH A FOOT PINS IT. A commitment appended after the sections
+   would sit below the fold wherever they outrun the sheet — the one control
+   that must always be reachable, reachable only by scrolling. So the sections
+   scroll inside the sheet and the foot is pinned under them. Without `fit`
+   the sheet stands at 88% (`BottomSheet`'s `height`); with `fit`, which
+   every filter sheet with a foot passes today (the settings sheet, jakob
+   2026-11-17, C5; the feed's, jakob 2026-12-16, point 1), it sizes to its
+   content up to that 88% cap, so no empty sheet stands above the foot. A
+   sheet with no foot is sized by its content.
 
    `node` NAMES THE SHEET AND ITS PARTS where a registered placer gives it one
    (design ⇄ impl seam 002): the sections as the search and history sheets
@@ -474,8 +477,8 @@ export function FeedFilterSheet({ value = FEED_FILTER_DEFAULT, onChange, onHelp,
        on shorter screens. The sheet carries its own "?" (like the pads):
        the dialog explains the filter and names the settings default. */
     /* `fit` sizes the sheet to its content even with a foot (jakob 2026-11-17,
-       C5): the settings sheet holds less than the feed's, and a pinned 88%
-       left empty sheet above its foot, against the foot's 16px rule. */
+       C5, the settings sheet; jakob 2026-12-16, point 1, the feed's): a pinned
+       88% left empty sheet above the foot, against the foot's 16px rule. */
     <BottomSheet open={open} onClose={onClose} ariaLabel={ariaLabel} {...(foot && !fit ? { height: "88%" } : { maxHeight: "88%" })} foot={foot} node={node}>
       {lead ?? (
         <div style={{ position: "absolute", top: "var(--space-1)", right: "var(--space-2)" }}>
