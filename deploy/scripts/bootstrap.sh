@@ -1,5 +1,5 @@
 #!/bin/bash
-# bootstrap.sh HASH: the one-time genesis bootstrap of this instance (B-12;
+# bootstrap.sh HASH: the one-time genesis bootstrap of this instance (B-9;
 # architecture.md "Genesis bootstrap"), run by hand in a terminal, never by
 # a unit, BEFORE the API's first start: the order `make bootstrap` keeps in
 # development, where the bootstrap needs only the database and migrates it
