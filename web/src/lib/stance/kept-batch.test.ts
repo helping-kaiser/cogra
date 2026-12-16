@@ -172,7 +172,7 @@ describe("the kept batch after its seal closed", () => {
     expect(await listDidntSignRows("u1")).toEqual([]);
   });
 
-  it("taken: no row, and a kept-batch row of the account leaves with it (DidntSign.md:61)", async () => {
+  it("taken: no row, and a kept-batch row of the account leaves with it (DidntSign.md:67)", async () => {
     await addDidntSignRow("u1", {
       kind: "keptBatch",
       name: "2 kept picks",
@@ -218,7 +218,7 @@ describe("the kept batch after its seal closed", () => {
   });
 });
 
-// DidntSign.md:57 (jakob 2026-12-11) and seam 673: a closed batch with no
+// DidntSign.md:61 (jakob 2026-12-11) and seam 673: a closed batch with no
 // answer is asked after once by its writes' fates.
 describe("a closed batch that ends with no answer", () => {
   async function closedOffline(fates: Record<string, WriteFate | Error>) {

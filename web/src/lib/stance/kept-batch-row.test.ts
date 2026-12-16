@@ -1,4 +1,4 @@
-// The kept batch's row on Didn't sign (DidntSign.md:13, :37, :57;
+// The kept batch's row on Didn't sign (DidntSign.md:13, :37, :61;
 // KeptPicksSeal.md:33, :67): its Retry signs the whole batch again, its
 // landing counts the batch and drops its picks, its wait rings the targets.
 
@@ -67,7 +67,7 @@ describe("the kept batch's fresh signing from its row", () => {
     expect(staged).toHaveBeenCalledWith(["w-fresh"], EXPECTED);
   });
 
-  it("no answer is unanswered, so the page asks the fates (DidntSign.md:57); a refusal is not through", async () => {
+  it("no answer is unanswered, so the page asks the fates (DidntSign.md:61); a refusal is not through", async () => {
     const lost = feederWith({ kind: "failed", cause: new Error("offline") });
     expect(await lost.feeder.signAfresh(row(), { account: "u1", staged: async () => {} })).toBe("unanswered");
     const refused = feederWith({ kind: "refused", errors: [{ code: "WRITE_RULE_FAILED", message: "limit", field: null }] });

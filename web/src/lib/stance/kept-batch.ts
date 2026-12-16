@@ -24,13 +24,13 @@
 // bite) — and when the signing ends the entry goes (taken, or expired: the
 // kept batch has no did-not-land card drawn, seam 656 choice 1) or becomes
 // the row. An answer that never came is asked after once by the writes'
-// fates (DidntSign.md:57), as the profile change does.
+// fates (DidntSign.md:61), as the profile change does.
 //
 // A BATCH TAKEN is the picks' landing wherever it answers (KeptPicksSeal.md:33):
 // they are kept no longer, each target settles, and the snackbar counts the
 // batch — the open seal then leaves on its own. The act of a kept-batch row
 // is the signing of those picks, so a batch taken from the seal takes such a
-// row with it (DidntSign.md:61, "a row leaves when its act is taken"): the
+// row with it (DidntSign.md:67, "a row leaves when its act is taken"): the
 // row's Retry never signs picks already signed.
 //
 // ONE BATCH PER ACCOUNT. Several accounts share a tab (auth.md "Multi-account
@@ -279,7 +279,7 @@ function writeDown(owner: string, batch: Batch): void {
 const EXPIRED = "STAGED_WRITE_EXPIRED";
 
 /**
- * What a closed batch that did not go through becomes (DidntSign.md:29, :57):
+ * What a closed batch that did not go through becomes (DidntSign.md:29, :61):
  * expired, it leaves with no card (none is drawn for the kept batch, seam 656
  * choice 1); an answer that never came, asked after once by its writes'
  * fates — taken after all, it lands; an approval sent and unanswered reads no
