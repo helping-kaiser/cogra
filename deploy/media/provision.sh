@@ -112,7 +112,11 @@ cat >"$work/api-policy.json" <<EOF
 }
 EOF
 mc admin policy create store cogra-api "$work/api-policy.json"
-# The secret key on stdin: mc asks for it when the argument is left out.
+# The secret key on stdin: mc prompts for it when the argument is left out
+# and reads the answer from a pipe (behaviour of this pinned mc, not a
+# documented interface; a change shows as the API's key being refused).
+# The access key id is an identifier, like a user name: it is on mc's
+# command line here and below, which every host account can list.
 printf '%s\n' "$API_SECRET_KEY" | mc admin user add store "$API_ACCESS_KEY" >/dev/null
 # Attaching an attached policy is an error, so a re-run checks first. A
 # shell match, not grep: the store's image (UBI micro) has no grep.

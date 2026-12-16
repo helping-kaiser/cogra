@@ -8,6 +8,8 @@
 # through sudo). The scripts read their configuration from
 # /etc/cogra/<instance> and never print a secret: credentials reach
 # containers as podman secrets or env files, never as program arguments.
+# The stores' API access key ids are podman secrets too, but they are
+# identifiers, not credentials, and media-provision.sh names them to mc.
 
 COGRA_LIB=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 COGRA_INSTANCE=${COGRA_LIB##*/}
