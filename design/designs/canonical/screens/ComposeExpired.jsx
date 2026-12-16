@@ -18,7 +18,8 @@
    the act was about and then `couldn't finish settling. Nothing was spent.`
    (`ComposeExpired.md`), with `Dismiss` alone, no draft being promised. The
    bodies are copy-voice's (*A post that didn't land*); the walk-back's and
-   the kept picks' are a PROPOSAL, still jakob's. One card, its words swapped
+   the kept picks' (and the picks' singular, `Your kept pick couldn't …`)
+   jakob 2026-12-16. One card, its words swapped
    through holes, so the paths stay the post's; `Open the draft` stands on the
    post's card only. */
 export const NODE = "feed";

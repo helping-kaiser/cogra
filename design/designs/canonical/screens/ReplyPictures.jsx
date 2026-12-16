@@ -22,9 +22,14 @@
    A PICTURE THE SERVER REFUSES KEEPS THE WORDS AND LOSES RETRY (round 52,
    jakob 2026-11-17, decision 8): the `upload` chip's `refused` draws the
    same tile and line, `One picture didn't upload.`, with `Remove it` alone —
-   retrying cannot change an answer. */
-export const PROPS = { upload: { editor: "enum", options: ["uploading", "failed", "refused"], default: "uploading" } };
-export const VALS = `runningShown: this.props.upload === "uploading" ? "flex" : "none", failedShown: this.props.upload === "uploading" ? "none" : "flex", errorShown: this.props.upload === "failed" ? "block" : "none", refusedShown: this.props.upload === "refused" ? "block" : "none", noteShown: this.props.upload === "uploading" ? "block" : "none", nextShown: this.props.upload === "uploading" ? "block" : "none", nextFailedShown: this.props.upload === "uploading" ? "none" : "block"`;
+   retrying cannot change an answer.
+
+   THE `limited` VALUE (jakob 2026-12-16, point 25): the upload refused by
+   the rate limit, past the client's bounded re-sends, reads `Limit reached
+   for now. Try again in a little while.` in the fault's place, `Retry` and
+   `Remove it` staying: waiting helps where an immediate retry does not. */
+export const PROPS = { upload: { editor: "enum", options: ["uploading", "failed", "limited", "refused"], default: "uploading" } };
+export const VALS = `runningShown: this.props.upload === "uploading" ? "flex" : "none", failedShown: this.props.upload === "uploading" ? "none" : "flex", errorShown: this.props.upload === "failed" || this.props.upload === "limited" ? "block" : "none", uploadFaultMessage: this.props.upload === "limited" ? "Limit reached for now. Try again in a little while." : "One picture didn't upload.", refusedShown: this.props.upload === "refused" ? "block" : "none", noteShown: this.props.upload === "uploading" ? "block" : "none", nextShown: this.props.upload === "uploading" ? "block" : "none", nextFailedShown: this.props.upload === "uploading" ? "none" : "block"`;
 
 export function Screen() {
   return (
@@ -49,7 +54,7 @@ export function Screen() {
           <MediaThumb src="gallery-market.jpg" alt="" size={88} failed />
         </div>
         <div style={{ display: "{{errorShown}}" }}>
-          <UploadErrorLine onRetry={() => {}} onRemove={() => {}} />
+          <UploadErrorLine message="{{uploadFaultMessage}}" onRetry={() => {}} onRemove={() => {}} />
         </div>
         <div style={{ display: "{{refusedShown}}" }}>
           <UploadErrorLine onRemove={() => {}} />

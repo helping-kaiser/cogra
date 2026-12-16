@@ -4,7 +4,7 @@ WHEN tap What your feed shows -> the filter sheet opens over settings, titled Wh
 
 ALWAYS the sheet is the feed's own filter sheet, its sections and hints the feed's
 
-ALWAYS the sheet stands at 88% of the screen's height, its foot pinned and its sections scrolling above it
+ALWAYS the sheet stands as tall as its content, never taller than 88% of the screen's height, its foot pinned and its sections scrolling above it where they outrun that height (jakob 2026-11-17, C5)
 
 ALWAYS the sheet's foot holds Reset in its corner and Done at its end, and carries no reading of the staged filter
 

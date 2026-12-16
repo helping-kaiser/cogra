@@ -14335,7 +14335,7 @@ by name: the feed filter's `One tag` section.
   the edit's, the opinion's, the vouch's, the walk-back's, the kept
   picks' and the profile change's (398; the titles follow-up D).
 - **The records line:** a step, not a path, follows one act whole.
-- **Proposals still with jakob:** the filter sheet's empty room; where
+- **Proposals put to jakob** (answered 15:36, below): the filter sheet's empty room; where
   `See all tags` is drawn; Posts and Comments together without a caption;
   the "?" on the empty pages (404); two `Searching` texts (405); History's
   tag card's place (402); History's "?" name; a just-signed own card at
@@ -14356,6 +14356,52 @@ by name: the feed filter's `One tag` section.
   `reel.caption.tagsLine` and `.tagsLine.tag` (`Reel`, `ReelSensitive`,
   `ReelMenu`) with three rule entries. No other path or key lost, no
   rule entry's text changed.
+
+jakob answered the 29 review points at 15:36 the same day. Lane E wrote
+every answer but the stream's (lane F writes those):
+
+- **The feed filter sheet sizes to its content** (point 1), up to 88%,
+  as the settings sheet does (2026-11-17, C5); `SettingsReading.md`'s
+  88%-pinned line is brought to that ruling.
+- **Explore** (points 2, 3, 27): a caption stands where more than one
+  kind stands in the answer, Posts and Comments counting as two, and a
+  single kind standing alone has none; the cap of three and its door
+  stand only beside another section, a section standing alone holding
+  everything it matched; what stands decides, never what the filter
+  names. `See all tags` is drawn on `ExplorePerson` (`explore.tagsDoor`)
+  with a third tag, `saltmarsh`, the board 853px tall; its `tags` chip's
+  `two` keeps the two-tag answer with no door.
+- **History** (points 4, 6, 8): the empty History carries its "?"
+  (404), the empty Saved none; `History · search`'s `leftOut` chip
+  stands `#oldpier`'s all-removed card in `#mudflats`' place
+  (`history.tagCard.leftOut`, 402); the reader's own just-signed post's
+  card at the feed's head counts for nothing, as the landing does.
+- **The deletion band after a refused `Cancel`** (point 17, layout B)
+  and **the verify card while its `Retry` runs** (point 18, R1) are drawn:
+  `FeedDeleting`'s and `SettingsDeleting`'s `cancel` = `failed`
+  (`deletionBand.fault` and its `retry`), `ApplicantFeed`'s `verify` =
+  `failed` and `retrying` (`verifyCard.resendLine` and its `retry`,
+  `Resending the link…` in the quiet voice).
+- **Limits** (points 25, 28): an upload refused by the rate limit reads
+  `Limit reached for now. Try again in a little while.` in its fault's
+  place, `Retry` and `Remove it` staying (408; six boards' `limited`
+  values); a key backup replaced past the hour's limit reads the same on
+  the code screen (`RecoveryCode`'s `limited`).
+- **Words and readings confirmed:** the walk-back's and the picks' card
+  bodies and the picks' singular (19, 398 closed); `Cancel the change`'s
+  other refusal `That didn't go through. Try again.` (22); the failed
+  lookup (23); the profile-change rows as built, the press and no card
+  (24, open to a tester's word, 409); the picks' review beside the
+  batch's row (26); a restore begun at a wizard's seal returns to it
+  intact (20, `Restore.md:39`); two `Searching` texts (7, 405 closed).
+- **Registry (lane E):** additions only, 10596 → 10605 board-paths,
+  2537 → 2545 distinct paths, 675 → 676 rule entries:
+  `explore.tagsDoor`, `history.header.help` on `HistoryEmpty`,
+  `history.tagCard.leftOut`, `feed.deletionBand.fault` and `.fault.retry`,
+  `settings.deletionBand.fault` and `.fault.retry`,
+  `feed.verifyCard.resendLine` (keyed by the `verify` chip, its one new
+  rule entry) and `.resendLine.retry`. No path or key lost, no rule
+  entry's text changed.
 
 
 ## 14. The canvases

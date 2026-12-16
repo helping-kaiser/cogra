@@ -47,3 +47,5 @@ ALWAYS the back arrow reads Back to your profile
 ALWAYS history.bottomBar keeps lit the slot of the root History was opened from, history.bottomBar.profileSlot
 
 ALWAYS a seen tag that nothing carries keeps its card and its why-line, history.tagCard.nothing reading Nothing carries this tag right now. in the glimpse's place, with no age
+
+ALWAYS a seen tag whose every tagged thing was removed keeps its card and its why-line, history.tagCard.leftOut reading {n} removed things aren't shown., in the singular 1 removed thing isn't shown., in the glimpse's place in the quiet register, its number the count, names no removed thing, and shows no age, as feed.tagCard.leftOut reads (jakob 2026-12-16, point 6)

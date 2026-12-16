@@ -763,9 +763,16 @@ Retry (`UploadErrorLine` with both ways out):
   the line is drawn short because Retry stands beside it and the pair
   would say "try again" twice.
 
-  An upload answered `RATE_LIMITED` is this fault, never the refusal
-  below: a limit passes, so a later try can land, and the row keeps its
-  line with `Retry` (jakob 2026-11-19, told, "all fine").
+  An upload answered `RATE_LIMITED`, past the client's bounded re-sends,
+  keeps this fault's ways out, never the refusal below: a limit passes, so
+  a later try can land, and the row keeps `Retry` and `Remove it` (or
+  `Undo`). Its words say it is a limit, since an immediate retry changes
+  nothing and waiting does: `Limit reached for now. Try again in a little
+  while.` in the fact's place, and on a seal's gate before `Signing waits
+  for it.` with `Retry` (jakob 2026-12-16, point 25). **Drawn** as the
+  `limited` value of `ReplyPictures`', `EditCompose`'s and
+  `CommentEditVideo`'s chips and the `upload-limited` value of
+  `ProfileEdit`'s, `AvatarSeal`'s and `ProfileEditSeal`'s.
 
 **A picture the server refuses at upload** — a refusal, not a fault
 (jakob 2026-11-17, impl 348-3): the server answered no, so retrying
@@ -917,8 +924,9 @@ recorded so the registry is whole.
   spent.`; `Your walk-back didn't land` over `Your walk-back on "The long
   way home" couldn't finish settling. Nothing was spent.`; `Your picks
   didn't land` over `Your 4 kept picks couldn't finish settling. Nothing
+  was spent.`, one pick `Your kept pick couldn't finish settling. Nothing
   was spent.` (the vouch's body the family's own words; the walk-back's
-  and the picks' bodies *a proposal, jakob's at review*). A `Didn't sign`
+  and the picks' bodies and the picks' singular jakob 2026-12-16). A `Didn't sign`
   row of any of these kinds that expires turns into its card
   (`ComposeExpired`'s `kind` chip draws each).
 - **The reply** — the composer's note `Words first — pictures can join
@@ -1291,9 +1299,10 @@ a quick answer never flashes a word.
   second failure known not to have gone through `That didn't sign.` with
   `Retry`; a `Retry` whose approval left and got no word back, or whose
   first question to the server cannot reach it, reads `Can't reach the
-  server — this may or may not have gone through.` with `Retry` (a reading,
-  jakob's to turn). A profile change's row leaves at the next profile
-  change (jakob 2026-12-15). The kept picks' batch is
+  server — this may or may not have gone through.` with `Retry` (jakob
+  2026-12-16, point 23). A profile change's row leaves at the next profile
+  change (jakob 2026-12-15), at the press of its signing, and turns into no
+  card that way (jakob 2026-12-16, point 24, as built for now). The kept picks' batch is
   one row, `4 kept picks` (`1 kept pick`), its second line its age alone,
   `3h`, the name saying what it is. An opinion signed with no side reads
   `Opinion`, and the rest of a batch that landed in part reads the kind of
@@ -1743,7 +1752,14 @@ as rec"; impl 351). The WORDS follow the answer, the SHAPE follows the host.
   `SettingsDeleting`) read `That didn't go through.` with `Retry` at its
   end in the place of the pressed control, as the olive cards' failed
   attach and `Got it` and the failed session row read (jakob 2026-12-11;
-  jakob 2026-12-15; *copy-only*).
+  jakob 2026-12-15; *copy-only*). On the deletion band the sentence keeps
+  its line, the deadline whole, and the line with `Retry` stands on a line
+  of its own under it, `Cancel` gone (jakob 2026-12-16, point 17;
+  **drawn** on `FeedDeleting`'s and `SettingsDeleting`'s `cancel` =
+  `failed`); the verify card's `Retry`, while it runs, reads `Resending the
+  link…` in the line's place in the quiet voice, `Retry` gone, as a
+  `Didn't sign` row's does (jakob 2026-12-16, point 18; **drawn** on
+  `ApplicantFeed`'s `verify`).
 - The card is the one host where both answers read alike: no answer and an
   answered refusal both say `That didn't go through.` with `Retry` (jakob
   2026-11-17, round 51 act 2). The line is the row line's short form — `Retry` stands at its end, so
@@ -1909,7 +1925,10 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   again in a little while.` (jakob 2026-12-11; the words jakob
   2026-12-15): the email change's request and resend once the account's
   mail limit is reached, its `Cancel the change` refused by a limit
-  (jakob 2026-12-16, point 8), the deletion's mail and its resend, a device
+  (jakob 2026-12-16, point 8), the deletion's mail and its resend, a key
+  backup replaced from settings past the hour's limit, on the code screen
+  above `I've written it down`, the old backup standing (jakob 2026-12-16,
+  point 28; **drawn** on `RecoveryCode`'s `limited`), a device
   lock, a report, the registration, refused by its limit per IP or per
   invite link (`Join`'s `answer` = `limited`; jakob 2026-12-11, backlog
   400), and, *copy-only*, the display name's check at Save and
@@ -1926,9 +1945,11 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   says it in its dialog (`SignOutConfirm`). The eleventh report of a day
   reads it in the report's sheet, `Report` keeping its word and no
   `Retry` (question 37; **drawn** on `ReportConfirm`'s and
-  `FeedReportConfirm`'s `limited`). An upload's is on the row, the
-  upload's own fault: `One picture didn't upload.` or a clip's `That
-  video didn't upload.`, with `Retry` (*A clip that didn't upload*).
+  `FeedReportConfirm`'s `limited`). An upload's is on the row, in the
+  upload's own fault's place: `Limit reached for now. Try again in a
+  little while.` where `One picture didn't upload.` or a clip's `That
+  video didn't upload.` stands, the row keeping `Retry` and `Remove it`
+  (jakob 2026-12-16, point 25; *A clip that didn't upload*).
 - `NOT_FOUND` — the surface. For a profile: `This profile doesn't
   exist.` **Drawn** on `ProfileNotFound`. Posts and comments take the
   same construction: `This post doesn't exist.` and `This comment
@@ -2688,8 +2709,8 @@ your account keeps the address it has, and a reset still goes there.`
 - `Cancel the change` answers in the same place, above the commitment,
   never by snackbar, and the change still stands: offline `That didn't
   send. Try again.` (jakob 2026-12-15); refused by the limit, `RATE_LIMITED`'s
-  line; refused with any other answer, `That didn't go through.` (jakob
-  2026-12-16, point 8; *copy-only*).
+  line; refused with any other answer, `That didn't go through. Try
+  again.`, the house form (jakob 2026-12-16, points 8 and 22; *copy-only*).
 - With the code confirmed and the link still owed, one quiet line under
   the pair says where the errand went: `Done on this side — now open the
   link at sol@ferreira.studio.` (*new 2026-10-12, ruled (jakob
@@ -5072,11 +5093,16 @@ carries, `Nothing carries that name.`, the line alone (`ExploreNone`;
 jakob 2026-11-12); and the results' "?", named `How searching works`, over
 the *Searching* dialog.
 
-**The result sections' captions** (jakob 2026-11-11, *blessed*): every
+**The result sections' captions** (jakob 2026-11-11, *blessed*): a
 section of an answer stands under its own quiet caption, `SectionLabel`'s,
 the one `Profiles` already wore — `Profiles` · `Tags` · `Posts and
 comments`, in the answer's order (`ExplorePerson`, `ExploreSearch`,
-`ExploreFilter`).
+`ExploreFilter`) — where more than one kind stands in the answer, Posts
+and Comments counting as two; a single kind standing alone takes none,
+and what stands decides, never what the filter names (jakob 2026-12-16,
+points 3 and 27). The people's and the tags' sections hold three and
+close with `See all profiles` and `See all tags` only beside another
+section; standing alone, each holds everything it matched.
 
 ## The search-scope line
 

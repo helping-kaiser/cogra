@@ -55,7 +55,7 @@ WHEN tap Cancel the change GIVEN the reader is offline -> the line That didn't s
 
 WHEN tap Cancel the change GIVEN the server answers RATE_LIMITED -> the line Limit reached for now. Try again in a little while. stands above Confirm the code, where Resend's limit line stands, AND the change still stands AND NEVER the snackbar answers (jakob 2026-12-16, point 8)
 
-WHEN tap Cancel the change GIVEN the server refuses it with any other answer -> the line That didn't go through. stands above Confirm the code, where Resend's offline line stands, AND the change still stands AND NEVER the snackbar answers (jakob 2026-12-16, point 8)
+WHEN tap Cancel the change GIVEN the server refuses it with any other answer -> the line That didn't go through. Try again. stands above Confirm the code, where Resend's offline line stands, AND the change still stands AND NEVER the snackbar answers (jakob 2026-12-16, points 8 and 22)
 
 ALWAYS Cancel the change refuses a press, undimmed and unchanged in face, from the press of Confirm the code until its answer comes — submit is submit (jakob 2026-11-12)
 

@@ -120,6 +120,10 @@ export function UploadStatusLine({ done, total, progress, media = "pictures", fa
    picture standing as it was. Never both: there is nothing published to fall
    back to for a picture added in the edit, and removing a published picture
    because its new framing failed is not what the reader asked. */
+/* An upload the server refused with its rate limit, past the client's
+   bounded re-sends, keeps the fault's ways out and says it is a limit: its
+   `message` is `Limit reached for now. Try again in a little while.`, here
+   and in `UploadStatusLine`'s `failed` gate (jakob 2026-12-16, point 25). */
 export function UploadErrorLine({ message = "One picture didn't upload.", onRetry, onRemove, onUndo, node }) {
   return (
     <p style={{ margin: 0, fontSize: "var(--text-label-small)", fontWeight: "var(--text-label-small--font-weight)", lineHeight: "var(--text-label-small--line-height)", letterSpacing: "var(--text-label-small--letter-spacing)" }} data-node={node}>

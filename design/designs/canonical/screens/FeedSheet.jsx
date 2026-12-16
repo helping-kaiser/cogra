@@ -4,7 +4,9 @@
    foot — `Reset` in its corner, `Done` at its end. It stages: the feed behind
    the sheet is visual only and does not move until Done commits, when it
    re-queries once; the scrim, a swipe down, system Back and Escape discard
-   (the sheet law, readme §4, *Sheets*).
+   (the sheet law, readme §4, *Sheets*). The sheet sizes to its sections, up
+   to 88% (`fit`), so its foot stands 16px under the last of them, as the
+   settings sheet's does (jakob 2026-12-16, point 1).
 
    `Reset` STAGES THE READER'S DEFAULT (jakob 2026-10-02, pass C 10): the
    app's until they set their own in Settings, theirs after — and the pill
@@ -58,6 +60,7 @@ export function Screen() {
         open
         peopleRows={<PeopleCopies node="filterSheet" />}
         foot={<FilterFoot node="foot" />}
+        fit
         node="filterSheet"
       />
     </>

@@ -3054,7 +3054,7 @@ function EditGate({ holes, faultHoles, done, total }) {
         <UploadStatusLine done={done} total={total} node="gate" />
       </div>
       <div style={{ display: "{{gateFailedShown}}" }} {...chipCopy("upload", "failed")}>
-        <UploadStatusLine failed onRetry={() => {}} node="gate" />
+        <UploadStatusLine failed message="{{editGateFaultMessage}}" onRetry={() => {}} node="gate" />
       </div>
       <div style={{ display: "{{gateRefusedShown}}" }} {...chipCopy("upload", "refused")}>
         <UploadStatusLine refused node="gate" />
@@ -3079,7 +3079,7 @@ function EditPickedRow({ faultHoles }) {
       <div style={{ display: "{{rowUploadingShown}}" }} {...chipCopy("upload", "uploading")}>{row([EDIT_PICTURES[0], { ...EDIT_PICTURES[1], progress: 0.55 }])}</div>
       <div style={{ display: "{{rowFailedShown}}" }} {...chipCopy("upload", "failed")}>{row([EDIT_PICTURES[0], { ...EDIT_PICTURES[1], failed: true }])}</div>
       <div style={{ display: "{{errorShown}}" }}>
-        <UploadErrorLine onRetry={() => {}} onRemove={() => {}} node="uploadError" />
+        <UploadErrorLine message="{{editRowFaultMessage}}" onRetry={() => {}} onRemove={() => {}} node="uploadError" />
       </div>
       {/* `refused` (round 51 act 2, jakob 2026-11-17, B3): the server refused
           the picture — the tile marked as at `failed`, the row's line with
@@ -4643,11 +4643,19 @@ function ReportProblemBody({ words, copied }) {
 const GIVING_AN_OPINION_HELP = "Three ways to give an opinion: the pad opens on a tap, and you drift to where it feels right; sliders give each side of the opinion its own slider; typed values take both numbers exactly.";
 const READING_HELP = "Every feed starts from what it shows, and a change made inside a feed lasts until you change it back. Both choices stay on this device.";
 
+/* THE DELETION BAND'S REFUSED `Cancel` (jakob 2026-12-16, point 17, B), drawn
+   on `FeedDeleting` and `SettingsDeleting` by their `cancel` chip: `failed`
+   keeps the sentence on its line and stands `That didn't go through.` with
+   `Retry` under it, `Cancel` gone (`DeletionBand`'s `fault`). */
+const DELETION_CANCEL_CHIP = { cancel: { editor: "enum", options: ["rest", "failed"], default: "rest" } };
+const DELETION_CANCEL_VALS = `bandFaultShown: this.props.cancel === "failed" ? "block" : "none", bandCancelShown: this.props.cancel === "failed" ? "none" : "inline-block"`;
+const DELETION_BAND_HOLES = { fault: "{{bandFaultShown}}", cancel: "{{bandCancelShown}}" };
+
 function SettingsBody({ handleChip = false, formsChip = false, helpChip = false, answersChip = false, backup = "made", forget = false, keptPicks = 0, emailPending = false, deleting = false, hidden = "3", recoveryStatus, backupFootnote, clearingFootnote, install } = {}) {
   return (
     <>
       <PageHeader title="Settings" backHref="/profile" backLabel="Back to your profile" node="header" />
-      {deleting && <DeletionBand days={6} node="deletionBand" />}
+      {deleting && <DeletionBand days={6} {...(deleting === "chip" ? DELETION_BAND_HOLES : {})} node="deletionBand" />}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "var(--space-6)", padding: "24px 24px 32px" }}>
         <SettingsGroup
           bare

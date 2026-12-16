@@ -3152,7 +3152,7 @@
       "status": "resolved",
       "steps": [
         "start · ComposeSeal · 7 «Sign and publish» → ComposeKeyAbsent — key elsewhere",
-        "ComposeKeyAbsent · 5 «Restore the key» → Restore",
+        "ComposeKeyAbsent · 5 «Restore the key» → Restore — restored — back to this seal, the draft intact",
         "end · Restore · 4 «Restore the key» → back — key restored — returns where restore began"
       ],
       "boards": [

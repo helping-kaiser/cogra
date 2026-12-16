@@ -328,9 +328,9 @@ Object.assign(FLOW_MARKERS, {
      row taking the comment row's 5 — the one row each board has that the
      other has not. */
   ExplorePerson: [
-    { n: 11, find: ">saltmaps<", tag: "button" },
+    { n: 11, find: ">saltmaps<", tag: "button", all: true },
     ...searchShell(">sal<", 6),
-    { n: 4, find: "Salt maps of the coast road", tag: "button" },
+    { n: 4, find: "Salt maps of the coast road", tag: "button", all: true },
     { n: 5, find: ">Sal Torres<", tag: "button" },
     { n: 5, find: ">Ines Salas<", tag: "button" },
     { n: 5, find: ">Salome Ward<", tag: "button" },
@@ -339,8 +339,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 12, find: ">See all profiles</button>", tag: "button" },
     // Seam 248: the topics' and the content's rests, numbered as their kinds
     // are, and the field's clear ×, the next free number.
-    { n: 11, find: ">saltcrust<", tag: "button" },
-    { n: 4, find: "Two hives moved inland", tag: "button" },
+    { n: 11, find: ">saltcrust<", tag: "button", all: true },
+    // The tags' third (round 88, lane E) and their door, the next free number.
+    { n: 11, find: ">saltmarsh<", tag: "button" },
+    { n: 14, find: ">See all tags</button>", tag: "button" },
+    { n: 4, find: "Two hives moved inland", tag: "button", all: true },
     { n: 13, find: 'aria-label="Clear search"', tag: "button" },
   ],
   ExploreFilter: [
@@ -2467,6 +2470,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 11, find: ">Low tide at six tomorrow", tag: "a", all: true },
     // #midsummer's empty face (seam 248): the card's door is its one line.
     { n: 11, find: ">Nothing carries this tag right now.", tag: "a" },
+    // #oldpier's all-removed face (round 88, the `leftOut` chip's `card`): its one line.
+    { n: 11, find: ">2 removed things aren", tag: "a" },
     { n: 12, find: 'aria-label="Give your opinion on #', tag: "button", all: true },
     { n: 12, find: ">Choose your opinion on #", tag: "button", all: true },
     { n: 13, find: 'aria-label="Tag a new post with it"', tag: "button", all: true },
@@ -2477,7 +2482,12 @@ Object.assign(FLOW_MARKERS, {
     // The header's "?" (round 88): the next free number.
     { n: 22, find: 'aria-label="History"', tag: "button" },
   ],
-  HistoryEmpty: [{ n: 1, find: 'aria-label="Back to your profile"', tag: "a" }, ...nav(2)],
+  HistoryEmpty: [
+    { n: 1, find: 'aria-label="Back to your profile"', tag: "a" },
+    ...nav(2),
+    // The header's "?" (round 88, lane E): the next free number.
+    { n: 7, find: 'aria-label="History"', tag: "button" },
+  ],
   /* History narrowed to nothing (the final brief, 2026-10-05). The `cause`
      chip draws the field, the trigger and the empty state twice, one shown
      at a time — the same control in each, so one number each. */
@@ -2835,7 +2845,12 @@ Object.assign(FLOW_MARKERS, {
 FLOW_MARKERS.ApplicantFeed.push({ n: 21, find: ">Wrong address?</button>", tag: "button" });
 // Round 66: the `keyCard` chip's failed attach — `Retry` in `Create my key`'s
 // place, the next free number.
-FLOW_MARKERS.ApplicantFeed.push({ n: 22, find: ">Retry</button>", tag: "button" });
+// Round 88 (lane E): the verify card's failed resend draws its own Retry
+// first in the page, so the attach's is the second.
+FLOW_MARKERS.ApplicantFeed.push({ n: 22, find: ">Retry</button>", tag: "button", skip: 1 });
+// Round 88 (lane E): the `verify` chip's failed resend — `Retry` in the
+// button's place, the next free number.
+FLOW_MARKERS.ApplicantFeed.push({ n: 27, find: 'data-node="feed.verifyCard.resendLine.retry"', tag: "button" });
 // Round 70: the `vouchCard` chip's failed `Got it` — `Retry` in `Got it`'s
 // place, the next free number.
 FLOW_MARKERS.VouchBack.push({ n: 21, find: ">Retry</button>", tag: "button" });
@@ -2928,6 +2943,8 @@ Object.assign(FLOW_MARKERS, {
   SettingsDeleting: [
     { n: 1, find: ">Cancel</button>", tag: "button" },
     { n: 2, find: ">Delete account</span>", tag: "button" },
+    // The band's refused Cancel (round 88, lane E; the cancel chip's failed): its Retry.
+    { n: 3, find: 'data-node="settings.deletionBand.fault.retry"', tag: "button" },
   ],
   DeleteAccountPending: [
     { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
@@ -3422,6 +3439,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 10, find: 'aria-label="1 comment"', tag: "button" },
     ...nav(11),
     { n: 19, find: ">Cancel</button>", tag: "button" },
+    // The band's refused Cancel (round 88, lane E; the cancel chip's failed): its Retry.
+    { n: 20, find: 'data-node="feed.deletionBand.fault.retry"', tag: "button" },
   ],
   DeleteAccountCanceled: [
     { n: 1, find: 'what your feed shows"', tag: "button" },

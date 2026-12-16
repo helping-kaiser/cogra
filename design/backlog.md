@@ -8160,7 +8160,7 @@ each of its 12 drawn rows (unchanged since before the round); lane F counted one
 `TagPage` and lane P one on `Profile` (`data-flow="9"` twice). The house rule is one number per element.
 Nothing changed. For the orchestrator.
 
-### 398 · What an expired `Didn't sign` row of a kind with no did-not-land card becomes · *design* · **filed 2026-12-11** · **ruled 2026-12-11** · **drawn 2026-12-16**
+### 398 · What an expired `Didn't sign` row of a kind with no did-not-land card becomes · *design* · **filed 2026-12-11** · **ruled 2026-12-11** · **drawn 2026-12-16** · **closed 2026-12-16**
 
 Round 87, item 16 (G3). A post's or a profile change's `Didn't sign` row stands about an hour from the
 press of its act and then turns into its act's did-not-land card (`DidntSign.md`, jakob 2026-12-11
@@ -8184,6 +8184,9 @@ say that every expired row turns into its card. Done, save two bodies that are a
 `Your walk-back on "The long way home" couldn't finish settling. Nothing was spent.` and `Your 4 kept picks
 couldn't finish settling. Nothing was spent.` (copy-voice, *A post that didn't land*). Waits for: his word on
 the two bodies.
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 19, as recommended): both bodies as
+proposed, and the picks' singular `Your kept pick couldn't finish settling. Nothing was spent.`
+(copy-voice, *A post that didn't land*; round 88, lane E).
 
 ### 399 · The records and steps of the families the trace does not name · *design* · **filed 2026-12-11**
 
@@ -8217,7 +8220,7 @@ reply's field rows. Whether the not-a-retry line (`Limit reached for now. Try ag
 or the signing limit's notice belongs there is a ruling. Nothing changed. For jakob, once the server can
 send it there.
 
-### 402 · The all-removed tag card on a History board · *design* · **filed 2026-12-15** · **ruled 2026-12-15**
+### 402 · The all-removed tag card on a History board · *design* · **filed 2026-12-15** · **ruled 2026-12-15** · **closed 2026-12-16**
 
 Round 87, lane G (seam 655). `feed.tagCard.leftOut` is registered on `FeedTagShapes`' `#oldpier`, but
 no History board draws a tag card whose every thing was removed, so `history.tagCard.leftOut` cannot be
@@ -8232,6 +8235,9 @@ drawing: that section already holds three tags (`#moorings`, `#mudflats`, `#mids
 `See all tags`, and its cap is three (`HistorySearch.md`), so a fourth card breaks the cap, while putting
 `#oldpier` in another card's place would drop that card's registered key. Waits for: jakob's pick of the
 way to stand it there (the options are in round 88's hand-off).
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 6, as recommended): `History · search`'s
+`leftOut` chip, at `card`, stands `#oldpier`'s all-removed card in `#mudflats`' place, both drawn, one shown at a
+time; `history.tagCard.leftOut` is registered (`HistorySearch.md`; round 88, lane E).
 
 ### 403 · A feed over several tags · *design* · **filed 2026-12-16**
 
@@ -8242,15 +8248,18 @@ least one of them, its section then named `Tags`. `Your tags` stays, opened from
 `docs/` describes (`hashtag.md`, `api-spec.md`'s `FeedRankFilter.topic`, `feed-ranking.md`) has no design
 surface until then. Waits for: after the MVP.
 
-### 404 · The "?" on the empty Saved and the empty History · *design* · **filed 2026-12-16**
+### 404 · The "?" on the empty Saved and the empty History · *design* · **filed 2026-12-16** · **closed 2026-12-16**
 
 Round 88, item B3 (jakob 2026-12-16, point 6). Saved and History carry a "?" in the header on every
 board that draws their search field, 24 boards. `SavedEmpty` and `HistoryEmpty` draw no search field
 (`SavedEmpty.md`, `HistoryEmpty.md`), and the boards leave their header without the "?". Saved's dialog
 explains the search only; History's second paragraph says when a thing joins History, which an empty
 History could also use. Whether the empty pages carry the "?" is jakob's. Waits for: his word.
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 4, as recommended): the empty History
+carries `history.header.help` and opens the same dialog `History` (`HistoryEmpty.md`); the empty Saved
+carries none (round 88, lane E).
 
-### 405 · Two `Searching` dialogs with their own texts · *design* · **filed 2026-12-16**
+### 405 · Two `Searching` dialogs with their own texts · *design* · **filed 2026-12-16** · **closed 2026-12-16**
 
 Round 88, item B3. jakob's ruled words for Saved's dialog (point 6, "all as rec") title it `Searching`
 and read Explore's first paragraph without `— what they made follows them`, and without Explore's
@@ -8258,6 +8267,8 @@ second paragraph, which speaks of ranking. `HelpDot.prompt.md` says the "?" text
 "never improvise a variant", and `check-help-notes.mjs` held one text per title; it now keys a title
 two hosts share by where it opens. Whether the two stay as ruled, Saved's is retitled, or the two
 share one text is jakob's. Waits for: his word.
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 7, as recommended): two texts under
+the one title `Searching`, Explore's and Saved's, each keyed by where it opens.
 
 ### 406 · What the stream menu's opinions and `Cited by` rows read at zero · *design* · **filed 2026-12-16**
 
@@ -8281,7 +8292,7 @@ the line, the caption 17px taller; (c) the opener at the description's line end.
 line in view under its half-stage cap (384px) and leaves the description an 18px window, less
 than one of its lines. Waits for: his word.
 
-### 408 · An upload part refused by the rate limit · *design* · **filed 2026-12-16**
+### 408 · An upload part refused by the rate limit · *design* · **filed 2026-12-16** · **closed 2026-12-16**
 
 Round 88, item D7 (impl seam 675, its web PR 932). An upload part answered `RATE_LIMITED` is sent
 again a bounded number of times (six sends, about 15 to 31 s on the web); past the bound the reader
@@ -8291,3 +8302,17 @@ copy-voice already says so ("An upload answered `RATE_LIMITED` is this fault", j
 told). No board draws a limit line for an upload. Options: (a) as built, the ordinary failed
 reading; (b) the not-a-retry limit's sentence, `Limit reached for now. Try again in a little while.`,
 in that line's place. Nothing changes until he says. Waits for: his word.
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 25, NOT as recommended): the reader is told
+it is a limit, since an immediate retry changes nothing and waiting does. The failed-upload line reads
+`Limit reached for now. Try again in a little while.` in the fact's place, the row keeping `Retry` and
+`Remove it`, and a seal's gate reads it before `Signing waits for it.` with `Retry` (copy-voice, *A clip
+that didn't upload*; every upload host's sidecar; the `limited` / `upload-limited` chip values; round 88,
+lane E).
+
+### 409 · When a profile change's row leaves, and whether it leaves a card · *design* · **filed 2026-12-16**
+
+Round 88, lane E (jakob 2026-12-16, point 24). A profile change's `Didn't sign` row leaves at the press
+that signs the next profile change, never at its landing, and a row that leaves that way turns into no
+did-not-land card (`DidntSign.md:57`, as both clients build it). Ruled as built for now, in his words
+"if me or any other tester dislikes it we can change it": the other readings are the next change's
+landing as the moment, and a card for a row that leaves that way. Waits for: a tester's word.

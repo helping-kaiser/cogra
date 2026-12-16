@@ -21,9 +21,15 @@ export const NODE = "avatarSeal";
    2026-11-17, B3) is that upload refused by the server: the gate's refused
    reading, `One picture didn't upload.` alone — no `Signing waits for it.`,
    which would wait for ever, and no `Retry` — with `Sign the change`
-   disabled and `Back` the way out. */
-export const PROPS = { state: { editor: "enum", options: ["rest", "signing", "uploading", "upload-failed", "upload-refused"], default: "rest" } };
-export const VALS = `restFootShown: this.props.state === "rest" ? "flex" : "none", signFootShown: this.props.state === "signing" ? "flex" : "none", failedFootShown: this.props.state === "upload-failed" ? "flex" : "none", refusedFootShown: this.props.state === "upload-refused" ? "flex" : "none", uploadingFootShown: this.props.state === "uploading" ? "flex" : "none"`;
+   disabled and `Back` the way out.
+
+   THE `upload-limited` VALUE (jakob 2026-12-16, point 25): the upload the
+   server refused with its rate limit, past the client's bounded re-sends,
+   reads `Limit reached for now. Try again in a little while.` in the gate
+   fact's place, `Signing waits for it.` and `Retry` staying, as on
+   `upload-failed`: waiting helps where an immediate retry does not. */
+export const PROPS = { state: { editor: "enum", options: ["rest", "signing", "uploading", "upload-failed", "upload-limited", "upload-refused"], default: "rest" } };
+export const VALS = `restFootShown: this.props.state === "rest" ? "flex" : "none", signFootShown: this.props.state === "signing" ? "flex" : "none", failedFootShown: this.props.state === "upload-failed" || this.props.state === "upload-limited" ? "flex" : "none", gateFaultMessage: this.props.state === "upload-limited" ? "Limit reached for now. Try again in a little while." : "One picture didn't upload.", refusedFootShown: this.props.state === "upload-refused" ? "flex" : "none", uploadingFootShown: this.props.state === "uploading" ? "flex" : "none"`;
 
 export function Screen() {
   return (
@@ -56,7 +62,7 @@ export function Screen() {
           <SealFooter signLabel="Sign the change" busyLabel="Signing the change…" node="foot" />
         </div>
         <div style={{ display: "{{failedFootShown}}", flexDirection: "column", gap: 16 }} data-node-chip="state" data-node-key="upload-failed">
-          <UploadStatusLine failed onRetry={() => {}} node="gate" />
+          <UploadStatusLine failed message="{{gateFaultMessage}}" onRetry={() => {}} node="gate" />
           <SealFooter signLabel="Sign the change" busyLabel="Signing the change…" disabled node="foot" />
         </div>
         <div style={{ display: "{{refusedFootShown}}", flexDirection: "column", gap: 16 }} data-node-chip="state" data-node-key="upload-refused">
