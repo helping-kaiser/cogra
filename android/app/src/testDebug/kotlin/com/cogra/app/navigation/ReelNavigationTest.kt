@@ -135,7 +135,7 @@ class ReelNavigationTest {
         compose.onAllNodesWithTag("reel.caption.title", useUnmergedTree = true).fetchSemanticsNodes()
             .map { node -> node.config[SemanticsProperties.Text].joinToString { it.text } }
 
-    /** Reel.md:3, :19, :21 — a portrait clip's tap opens the stream on it, the bar staying with Feed lit. */
+    /** Reel.md:3, :89, :91 — a portrait clip's tap opens the stream on it, the bar staying with Feed lit. */
     @Test
     fun aPortraitClipsTapOpensTheStreamWithTheBarOnIt() {
         onTheFeed()
@@ -162,7 +162,7 @@ class ReelNavigationTest {
         assertThat(navController.currentBackStackEntry?.toRoute<PostDetail>()?.postId).isEqualTo("p2")
     }
 
-    /** Reel.md:107 — Back closes the stream onto the feed it narrowed, where it was. */
+    /** Reel.md:241 — Back closes the stream onto the feed it narrowed, where it was. */
     @Test
     fun backClosesTheStreamOntoTheFeed() {
         onTheFeed()
@@ -177,7 +177,7 @@ class ReelNavigationTest {
         waitForTag("feed.card:p1")
     }
 
-    /** Reel.md:105 — the author's avatar opens their profile, its arrow reading Back to the stream. */
+    /** Reel.md:235 — the author's avatar opens their profile, its arrow reading Back to the stream. */
     @Test
     fun theAuthorOpensTheProfileBackToTheStream() {
         onTheFeed()

@@ -42,7 +42,7 @@ import androidx.compose.ui.graphics.shadow.Shadow as DropShadow
  * no row to stand on over a clip, so it stands on a pill of the wash's own
  * black at 60 %, the one surface a word can be read on over any frame. It is a
  * line, not a snackbar: it stands until it is answered and never fades on a
- * timer (`Reel.md:93`). The words keep their own ink; the plate only gives
+ * timer (`Reel.md:217`). The words keep their own ink; the plate only gives
  * them ground. [action] is the line's own answer standing after its words on
  * the same plate, 8 apart (`gap: var(--space-2)`, `:72`) — the load that did
  * not come and its `Retry` (`Reel.jsx:186-193`).
@@ -91,7 +91,7 @@ fun ReelPlate(
 /**
  * THE STREAM'S CAPTION (`design/components/media/ReelCaption.jsx`): the post's
  * words along the bottom of the clip in the card's own budget — the handle on
- * one line (`:69-73`), the title on one line cut with "…" (`Reel.md:17`), and
+ * one line (`:69-73`), the title on one line cut with "…" (`Reel.md:57`), and
  * the description clamped to two lines with `More` standing only where the
  * clamp cuts (`:30-35`), unfolding the words in place (`graph.json` "the
  * caption unfolds"; seam 511 G13). White under a text shadow and no plate
@@ -109,6 +109,16 @@ fun ReelCaption(
     notice: (@Composable () -> Unit)? = null,
     descriptionVeil: @Composable (content: @Composable () -> Unit) -> Unit = { it() },
     node: DataNode? = null,
+    /**
+     * `reel.caption.pending`, on its own line directly above the title
+     * (`Reel.md:71-75`): what a pick kept on the post waits on.
+     */
+    pending: (@Composable () -> Unit)? = null,
+    /**
+     * `reel.caption.tagsLine`, closing the caption under its words and `More`
+     * (`Reel.md:77`): the post card's own tags-and-references line.
+     */
+    tagsLine: (@Composable () -> Unit)? = null,
 ) {
     var unfolded by remember(description) { mutableStateOf(false) }
     var clamped by remember(description) { mutableStateOf(false) }
@@ -128,6 +138,7 @@ fun ReelCaption(
                 modifier = Modifier.fillMaxWidth().dataNode(node?.div("handle")),
             )
         }
+        pending?.invoke()
         if (!title.isNullOrBlank()) {
             Text(
                 text = title,
@@ -169,13 +180,30 @@ fun ReelCaption(
                 }
             }
         }
+        tagsLine?.invoke()
     }
+}
+
+/**
+ * `reel.caption.pending` (`Reel.md:71`, `:73`): one line of label-small in the
+ * caption's white under its shadow, standing directly above the title.
+ */
+@Composable
+fun ReelCaptionPending(text: String, node: DataNode?, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall.onStream(),
+        color = StreamOverlay.Ink,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.fillMaxWidth().dataNode(node),
+    )
 }
 
 /**
  * THE STREAM'S RAIL (`design/components/media/ReelRail.jsx:149-218`): the
  * card's acts on their side over the clip, in the ruled order top to bottom —
- * author, opinion, comments, share, score, ⋮ (`Reel.md:25`). It reads over any
+ * author, opinion, comments, share, score, ⋮ (`Reel.md:95`). It reads over any
  * frame: white, 16dp apart, the column growing upward from the placer's
  * bottom. The caller hands only the items it draws.
  */

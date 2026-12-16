@@ -232,7 +232,7 @@ fun PostDetailRoute(
             saved = rememberSavedWrites(),
             hidden = rememberHiddenSet(),
             onRequireAccount = onRequireAccount,
-            backDescription = originBack(from),
+            backDescription = postOriginBack(from),
             landOn = landOn,
             // THE READER'S OWN LANDING COUNTS FOR NOTHING (jakob 2026-12-16, PageLanding.kt).
             seen = rememberPageSeenReports(viewModel, ownEditReturned = refreshSignal),
@@ -246,6 +246,12 @@ fun PostDetailRoute(
  */
 const val POST_FROM_STREAM = "stream"
 
+/**
+ * The `from` a post opened from a post's own `postDetail.refsSheet` or
+ * `postDetail.citedBySheet` carries (`Back to the post`; Reel.md:247).
+ */
+const val POST_FROM_POST = "post"
+
 /** The `from` a post opened inside the comments sheet carries (`Back to the comments`, PostDetail.md:75). */
 const val POST_FROM_COMMENTS = "comments"
 
@@ -258,9 +264,13 @@ const val POST_FROM_OWN_PROFILE = "profile"
 /** The `from` another's profile opens a post with (`Back to the profile`, ProfilePosts.md:47): web's `u:<handle>`. */
 fun postFromProfile(handle: String): String = "u:$handle"
 
-/** The origin-naming table (`Back to Saved`, `Back to Notifications`); null for the plain arrow. */
+/**
+ * The origin-naming table (`Back to Saved`, `Back to Notifications`); null for
+ * the plain arrow. The stream holding one clip names where its door stood by
+ * the same table (Reel.md:247).
+ */
 @Composable
-private fun originBack(from: String?): String? = when {
+internal fun postOriginBack(from: String?): String? = when {
     from == "saved" -> stringResource(R.string.content_back_saved)
     from == "history" -> stringResource(R.string.content_back_history)
     from == "notifications" -> stringResource(R.string.content_back_notifications)
@@ -269,6 +279,7 @@ private fun originBack(from: String?): String? = when {
     from == POST_FROM_OWN_PROFILE -> stringResource(R.string.content_back_own_profile)
     from == POST_FROM_STREAM -> stringResource(R.string.content_back_stream)
     from == POST_FROM_COMMENTS -> stringResource(R.string.content_back_comments)
+    from == POST_FROM_POST -> stringResource(R.string.content_trace_back_post)
     from != null && from.startsWith("u:") -> stringResource(R.string.content_back_profile)
     else -> null
 }
@@ -279,7 +290,7 @@ private fun backLabel(named: String?): String = named ?: stringResource(R.string
 
 /** The thread the detail raises over the post: the same sheet the feed raises. */
 @Composable
-private fun DetailThread(
+internal fun DetailThread(
     postId: String,
     post: PostView?,
     viewerId: String?,
@@ -1342,7 +1353,7 @@ private fun rememberPageSeenReports(
  * saved, so a return to this page down the back stack never says it twice.
  */
 @Composable
-private fun LandedSnackbar(published: Boolean, notify: (String) -> Unit) {
+internal fun LandedSnackbar(published: Boolean, notify: (String) -> Unit) {
     var said by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(published) {
         if (published && !said) {

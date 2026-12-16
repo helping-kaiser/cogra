@@ -1628,7 +1628,7 @@ internal fun PostCard(
         shape = cardShape(placement.attach),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(onClick = wordsDoor(shown, onOpenStream, onClick))
             .dataNode(card.keyed(shown.id)),
     ) {
         Column(

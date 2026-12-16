@@ -44,11 +44,17 @@ import { Snackbar } from "@/lib/ui/snackbar";
 import { pillClassName } from "@/lib/ui2/pill-button";
 import { TaskCard } from "@/lib/ui2/task-card";
 import { InlineAction } from "@/lib/ui2/inline-action";
+import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
 import { useOptionalStanceData } from "@/lib/stance/provider";
 
 const VERIFY: DataNode = { path: "feed.verifyCard" };
+/** The resend's line, keyed by the board's `verify` chip (nodes.json ApplicantFeed). */
+const RESEND_FAILED: DataNode = { path: "feed.verifyCard.resendLine", key: "failed" };
+const RESEND_RETRYING: DataNode = { path: "feed.verifyCard.resendLine", key: "retrying" };
+/** The resend's wait while its Retry runs (ApplicantFeed.md:89). */
+export const RESENDING_THE_LINK = "Resending the link…";
 const KEY: DataNode = { path: "feed.keyCard" };
 /** The fault line of the key that did not attach, drawn only at the chip's `attach`. */
 const ATTACH_FAULT: DataNode = { path: "feed.keyCard.attachFault", key: "attach" };
@@ -171,6 +177,8 @@ function VerifyCard() {
   const [resending, setResending] = useState(false);
   const [resendFailed, setResendFailed] = useState(false);
   const [snack, setSnack] = useState<{ message: string; token: number } | null>(null);
+  // A Retry still out past 200ms reads its wait (ApplicantFeed.md:89).
+  const retrying = useSlowAnswer(resending && resendFailed);
 
   useEffect(() => {
     let live = true;
@@ -221,10 +229,24 @@ function VerifyCard() {
       <p className="m-0 text-body-small text-on-surface-variant" {...testAttributes(part(VERIFY, "note"))}>
         An account left unverified for seven days is removed — joining again then starts over.
       </p>
-      {resendFailed ? (
-        <p role="alert" className="m-0 text-label-small" data-testid="verify_resend_failed">
+      {resendFailed && retrying ? (
+        // WHILE RETRY RUNS, past 200ms (ApplicantFeed.md:89; jakob 2026-12-16,
+        // point 18): `Resending the link…` in the quiet voice, as a Didn't
+        // sign row's Retry waits, and Retry gone until it answers; no spinner.
+        <p
+          role="status"
+          className="m-0 text-label-small text-on-surface-variant"
+          {...testAttributes(RESEND_RETRYING, "verify_resend_retrying")}
+        >
+          {RESENDING_THE_LINK}
+        </p>
+      ) : resendFailed ? (
+        // FAILED (ApplicantFeed.md:63): `That didn't go through.` last on the
+        // card in its own ink, Retry at its end in Resend the link's place;
+        // Retry asks again and answers as Resend the link does (:91).
+        <p role="alert" className="m-0 text-label-small" {...testAttributes(RESEND_FAILED, "verify_resend_failed")}>
           {DIDNT_GO_THROUGH_ROW}{" "}
-          <InlineAction size="sm" onClick={() => void onResend()} testId="verify_resend_retry">
+          <InlineAction size="sm" onClick={() => void onResend()} node={part(RESEND_FAILED, "retry")} testId="verify_resend_retry">
             Retry
           </InlineAction>
         </p>
