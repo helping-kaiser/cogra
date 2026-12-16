@@ -1976,9 +1976,9 @@ impl Mutation {
     }
 
     /// Always succeeds, to avoid revealing whether an application
-    /// exists. The per-account resend rate limit (auth.md "Rate limiting")
-    /// trips silently for the same reason: a visible refusal would leak
-    /// exactly what the verb is built to hide.
+    /// exists. The resend rate limit, per submitted address (auth.md "Rate
+    /// limiting"), trips silently for the same reason: a visible refusal
+    /// would leak exactly what the verb is built to hide.
     async fn resend_verification_email(
         &self,
         ctx: &Context<'_>,
