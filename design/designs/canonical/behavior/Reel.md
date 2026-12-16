@@ -10,7 +10,7 @@ ALWAYS a post whose clip is at least as tall as it is wide has no page of its ow
 
 ALWAYS a post of a list the stream walks opens that list's stream on its clip from every door its card or its result row carries to the post, a card's words as its media, and never the stream holding one clip (jakob 2026-12-16, point 9)
 
-ALWAYS the stream a door opens on a clip holds that one clip alone GIVEN the door is not a post of a list the stream walks, as a notification, a reference or citing row, a comment's head row or card, a comment result on Explore, a chronicle card that opens a comment, a comment's target or the landing after the reader created or edited the post (jakob 2026-12-16, points 5d and 9)
+ALWAYS the stream a door opens on a clip holds that one clip alone GIVEN the door is not a post of a list the stream walks, as a notification, a reference or citing row, a comment's head row or card, a comment result on Explore, a chronicle card that opens a comment, a comment's target or the landing after the reader created the post or edited it from elsewhere than reel.menuSheet (jakob 2026-12-16, points 5d, 9 and 29)
 
 ALWAYS the stream holding one clip pages nowhere, a swipe up or down keeping the clip on reel.stage as the list's last and first clip keep theirs
 
@@ -18,7 +18,9 @@ WHEN a door that opens a post with its comments sheet up opens it GIVEN the post
 
 WHEN the reader's signing of a post is taken GIVEN its clip is at least as tall as it is wide -> the stream opens holding that one clip, reel.rail.score in its settling face AND reel.snackbar reads Signed — it's in the thread now, still settling. AND NEVER the post's page opens AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a, 2b and 5d)
 
-WHEN the reader's signed edit of a post is taken GIVEN its clip is at least as tall as it is wide -> the stream opens holding that one clip, the edit settling AND NEVER the post's page opens AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a, 2b and 5d)
+WHEN the reader's signed edit of a post is taken GIVEN its clip is at least as tall as it is wide and the edit began elsewhere than reel.menuSheet -> the stream opens holding that one clip, the edit settling AND NEVER the post's page opens AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a, 2b, 5d and 29)
+
+WHEN the reader's signed edit of a post is taken GIVEN the edit began from reel.menuSheet, at reel.menuSheet.edit or Mark as sensitive -> the stream the edit began in comes back as it was left, on that clip, reel.rail.score in its settling face AND NEVER a second stream opens AND NEVER the post's page opens AND NEVER the coming back counts as a seeing, as the feed comes back after a comment's edit begun from its menu (jakob 2026-12-16, point 29)
 
 ALWAYS no header labels the stream
 
@@ -250,6 +252,6 @@ WHEN press reel.backDisc GIVEN the stream was opened from anywhere else -> the s
 
 ALWAYS reel.backDisc reads Back to feed from the feed it narrowed, Back to Saved from Saved, Back to History from History, Back to the profile from a card on another's profile, Back to your profile from a card on the reader's own, Back to #<thattag> from a tag's page and Back to the search from Explore's search results (jakob 2026-12-16, point 9)
 
-ALWAYS reel.backDisc names where the door stood by the post detail's origin table, Back to Notifications, Back to the search, Back to the post or Back to the comments among them, Back to feed on the landing after the reader created the post and where the edit began on the landing after an edit, GIVEN the stream holds one clip (jakob 2026-12-16, point 5d)
+ALWAYS reel.backDisc names where the door stood by the post detail's origin table, Back to Notifications, Back to the search, Back to the post or Back to the comments among them, Back to feed on the landing after the reader created the post and where the edit began on the landing after an edit begun elsewhere than reel.menuSheet, GIVEN the stream holds one clip (jakob 2026-12-16, point 5d)
 
 ALWAYS reel.backDisc names where the stream was opened GIVEN the reader came back into the stream from a page it opened, that page never being where the stream was opened

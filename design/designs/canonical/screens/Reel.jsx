@@ -14,9 +14,12 @@
    to such a post that is not a post of one of those lists — a notification,
    a reference row, a comment's head row or card, a comment result, an
    `Everything` card that opens a comment, the landing after the reader
-   created or edited it — opens the stream holding that one clip, with its
-   comments sheet up where the door landed on a comment, its way back naming
-   where the door stood.
+   created it or edited it from elsewhere — opens the stream holding that one
+   clip, with its comments sheet up where the door landed on a comment, its
+   way back naming where the door stood. An edit begun from the stream's own
+   ⋮ menu comes back to the stream it began in, on that clip, the score
+   settling, never a second stream over the first (round 88; jakob
+   2026-12-16, point 29).
    Same graph, same order, a mechanical filter —
    there is no second algorithm here, and no header says otherwise, because a
    label announcing "your feed" is the kind of reassurance only a product that
