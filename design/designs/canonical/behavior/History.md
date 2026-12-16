@@ -165,3 +165,5 @@ ALWAYS history.card.actionRow.stance.pending and history.commentCard.actionRow.s
 ALWAYS history.card.actionRow.stance.pending and history.commentCard.actionRow.stance.pending read Waiting for your review, in the row-line slots under history.card.actionRow and history.commentCard.actionRow GIVEN the key is on this device and the kept picks' review was left unsigned
 
 ALWAYS history.searchField.input fills its row, whatever the query's length, and a board's width for it is its sample text's
+
+ALWAYS a seen tag whose every tagged thing was removed keeps its card and its why-line on History's list as on its search, history.tagCard.leftOut reading {n} removed things aren't shown., in the singular 1 removed thing isn't shown., in the glimpse's place in the quiet register, its number the count, names no removed thing, and shows no age, as feed.tagCard.leftOut reads (jakob 2026-12-16, point 6; FeedTagShapes.md:29)
