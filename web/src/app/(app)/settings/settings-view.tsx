@@ -498,7 +498,13 @@ export function SettingsView({
     // device-local tier (`profile/profile-change-fate.ts`).
     if (accountId !== null) profileChangeFates.forget(accountId);
     // So do the other families' did-not-land cards (`didnt-sign/expired-cards.ts`).
-    if (accountId !== null) forgetExpiredCards(accountId);
+    if (accountId !== null) {
+      try {
+        await forgetExpiredCards(accountId);
+      } catch {
+        // sign-out proceeds regardless
+      }
+    }
     // So does its newest profile change press (`profile/profile-change.ts`).
     if (accountId !== null) forgetProfileChangePresses(accountId);
     // The report's kept words are this account's, as its draft is, and go
