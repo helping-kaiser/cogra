@@ -13,6 +13,8 @@
 //   suspending, the pad pausing, a hidden page, ruling 96): `stage.ts`'s
 //   suites; here, each is pinned once on the stream itself.
 
+import { forgetHeldReply, holdReplyForRestore } from "@/lib/compose/reply-hold";
+import { emptyReply } from "@/lib/compose/reply-wizard";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { useState } from "react";
@@ -362,12 +364,44 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
       expect(title().className).toMatch(/whitespace-normal/);
       expect(title()).toHaveTextContent(LONG);
       expect(caption().style.maxHeight).toBe("50%");
-      expect(screen.getByTestId(byNode("reel.caption.description")).className).toMatch(/overflow-y-auto/);
+      // Lane F (jakob 2026-12-16, point 13): the title and the description
+      // scroll together in one column; the description never on its own.
+      const words = screen.getByTestId("reel-caption-words");
+      expect(words.className).toMatch(/overflow-y-auto/);
+      expect(words.className).toMatch(/overscroll-contain/);
+      expect(words.style.touchAction).toBe("pan-y");
+      expect(words).toContainElement(title());
+      expect(words).toContainElement(screen.getByTestId(byNode("reel.caption.description")));
+      expect(screen.getByTestId(byNode("reel.caption.description")).className).not.toMatch(/overflow-y-auto/);
+      // Above it the handle, below it Less: both stay in view, outside the scroll.
+      expect(words).not.toContainElement(screen.getByTestId(byNode("reel.caption.handle")));
+      expect(words).not.toContainElement(screen.getByTestId(byNode("reel.caption.more")));
       // The handle, the title and Less never shrink away (:63).
       for (const kept of ["handle", "title", "more"]) {
         expect(screen.getByTestId(byNode(`reel.caption.${kept}`)).className).toMatch(/flex-none/);
       }
       expect(screen.getByTestId(byNode("reel.caption.more"))).toHaveTextContent("Less");
+    });
+
+    it("reel_md_cap_folded_the_words_column_takes_no_box", () => {
+      const layout = fakeClampLayout(40);
+      onTestFinished(() => layout.restore());
+      mountStream({ rows: longTitled() });
+      expect(screen.getByTestId("reel-caption-words").className).toBe("contents");
+    });
+
+    it("jakob_2026_12_16_point_13_a_drag_in_the_caption_never_pages_the_stream", () => {
+      const layout = fakeClampLayout(40);
+      onTestFinished(() => layout.restore());
+      mountStream({ rows: [...longTitled(), reelPost("p2")] });
+      fireEvent.click(screen.getByTestId(byNode("reel.caption.more")));
+      const words = screen.getByTestId("reel-caption-words");
+      fireEvent.pointerDown(words, { clientX: 100, clientY: 600 });
+      fireEvent.pointerUp(words, { clientX: 100, clientY: 300 });
+      expect(title()).toHaveTextContent(LONG);
+      // Outside the caption, the same drag pages.
+      swipe(-200);
+      expect(title()).toHaveTextContent("Clip p2");
     });
 
     it("reel_md_65_less_folds_the_title_back_to_its_one_line", () => {
@@ -2175,7 +2209,9 @@ describe("the caption's tags line and kept pick (Reel.md:71-87; jakob 2026-12-16
     mountStream({ signedIn: true, stance: createStubStanceData({ keyAbsent: true }) });
     const pending = await screen.findByTestId(byNode("reel.caption.pending"));
     expect(pending).toHaveTextContent("Waiting for your key");
-    expect(pending.nextElementSibling).toBe(screen.getByTestId(byNode("reel.caption.title")));
+    // Directly above the title: the words column follows it, the title its first line.
+    expect(pending.nextElementSibling).toBe(screen.getByTestId("reel-caption-words"));
+    expect(screen.getByTestId("reel-caption-words").firstElementChild).toBe(screen.getByTestId(byNode("reel.caption.title")));
     // Never under the rail's face as well (one line for one kept pick).
     expect(within(rail()).queryByText("Waiting for your key")).toBeNull();
   });
@@ -2383,5 +2419,25 @@ describe("the stream menu's count over more than one page", () => {
     await waitFor(() =>
       expect(within(open()).getByTestId(byNode("reel.menuSheet.opinions"))).toHaveTextContent("7 opinions on this post"),
     );
+  });
+});
+
+// Restore.md:39 (jakob 2026-12-16): a reply back from the restore begun at its
+// seal, for a clip at least as tall as it is wide: the stream holding that clip
+// with the thread up and the reply's wizard at its seal.
+describe("a reply back from the restore begun at its seal, on the stream", () => {
+  afterEach(() => forgetHeldReply());
+
+  it("restore_md_39_the_stream_stands_the_thread_up_with_the_wizard_at_its_seal", async () => {
+    holdReplyForRestore("u1", "p1", {
+      ...emptyReply({ id: "p1", kind: "post", label: "Clip p1", authorHandle: "mira", authorName: "Mira Voss", avatarUrl: null, snippet: "" }),
+      step: "seal",
+      words: "Kept across the restore.",
+    });
+    mountStream({ signedIn: true });
+    expect(await screen.findByTestId("reply-seal")).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("reply-back"));
+    expect(await screen.findByTestId("reply-words")).toHaveValue("Kept across the restore.");
   });
 });

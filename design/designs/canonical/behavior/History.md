@@ -120,7 +120,7 @@ ALWAYS history.header.help, a "?" named History, stands at the header's trailing
 
 WHEN tap history.header.help -> the dialog History opens over History with Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles. then A post or comment joins your history once you have seen it whole on a list, a post also when you open its page. Comments read inside a post's thread do not. and Close
 
-WHEN the reader types in history.searchField -> History narrows to what matches AND the matches stand in sections, the people first, then the tags, and then the content, each section ordered by the time the reader first saw each thing, newest first
+WHEN the reader types in history.searchField -> History narrows to what matches AND the matches stand in sections, the people first, then the tags, and then the content, each section ordered by the time the reader first saw each thing, newest first, a caption, a cap and a door standing only where another kind stands beside the section, as HistorySearch has it (jakob 2026-12-16, point f)
 
 ALWAYS history.searchField matches by the one search rule Explore uses: names and titles, and never a body, a description or a bio
 

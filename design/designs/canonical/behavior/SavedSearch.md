@@ -1,12 +1,12 @@
 # SavedSearch · `spec:design:behavior-saved-search`
 
-ALWAYS the matches stand in sections, the people first under saved.profilesLabel reading Profiles and then the content, GIVEN the query reaches a saved person
+ALWAYS the matches stand in sections, the people first under saved.profilesLabel reading Profiles and then the content, GIVEN the query reaches a saved person and another kind stands beside the people (jakob 2026-12-16, point f)
 
-ALWAYS the people section holds at most three people, the newest saves among the people the query matches
+ALWAYS the people section holds at most three people, the newest saves among the people the query matches, GIVEN another section stands beside it (jakob 2026-12-16, point f)
 
-ALWAYS saved.profilesDoor reads See all profiles and closes the people section GIVEN more than three saved people match
+ALWAYS saved.profilesDoor reads See all profiles and closes the people section GIVEN more than three saved people match and another section stands beside it
 
-ALWAYS no saved.profilesDoor stands GIVEN three saved people or fewer match
+ALWAYS no saved.profilesDoor stands GIVEN three saved people or fewer match, or the people stand alone
 
 ALWAYS the content section stands after the people section, newest first by when the reader saved each thing, and never under a caption of its own
 
@@ -16,7 +16,7 @@ WHEN tap saved.card.authorChip or saved.commentCard.authorChip in the sections o
 
 WHEN tap saved.profilesDoor -> Saved narrows to the people the query matches alone, every one, newest save first AND the content section stands away AND saved.searchField keeps the query
 
-ALWAYS no saved.profilesLabel and no saved.profilesDoor stands GIVEN Saved stands narrowed to the people alone
+ALWAYS the people stand alone, every one the query matches, with no saved.profilesLabel and no saved.profilesDoor, GIVEN no other kind stands in the matches, Saved narrowed to the people or no saved thing matching beside them (jakob 2026-12-16, point f)
 
 WHEN the reader empties saved.searchField -> Saved stands whole, newest first, by when the reader saved each thing, with no section caption
 

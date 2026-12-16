@@ -38,7 +38,7 @@
 // A HIDDEN ACCOUNT'S THINGS STAY: the hidden list is the feed's, not this
 // one's (ruling 49d), so nothing here reads the hidden set.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import { CommentsSheet } from "@/app/comments/comments-sheet";
@@ -71,6 +71,7 @@ import { StageHost } from "@/lib/ui2/media/stage-host";
 import { menuSheetNodes } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { SearchBar } from "@/lib/ui2/search-bar";
+import { SectionLabel } from "@/lib/ui2/section-label";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
 import { HelpDot } from "@/lib/ui2/help-dot";
 
@@ -82,6 +83,10 @@ export const SAVED_NONE = "Nothing you've saved carries that name.";
 
 /** Saved.md:107: the header's "?" is named by the subject it explains. */
 export const HOW_SEARCHING_WORKS = "How searching works";
+
+/** SavedSearch.md:3, :7 — the people section's caption and its door. */
+export const PROFILES = "Profiles";
+export const SEE_ALL_PROFILES = "See all profiles";
 
 /** SavedNone.md:7 — the empty state's one action. */
 export const SHOW_EVERYTHING = "Show everything";
@@ -151,6 +156,12 @@ export function SavedScreen({
   // the narrowed read is on its way.
   const [query, setQuery] = useState(returned?.query ?? "");
   const [listQuery, setListQuery] = useState<string | null>(returned?.listQuery ?? null);
+  // SEE ALL PROFILES NARROWS TO THE PEOPLE ALONE (SavedSearch.md:17): every
+  // matched person, the query kept, until the field is emptied (:21).
+  const [peopleOnly, setPeopleOnly] = useState(false);
+  const peopleOnlyRef = useRef(false);
+  // More saved people match than the capped section serves (SavedSearch.md:7).
+  const [hasMorePeople, setHasMorePeople] = useState(false);
   // The feed's own two hosted sheets: a post card's menu, and the thread its
   // comment count raises — over this page, as over the feed.
   const [menuPost, setMenuPost] = useState<PostView | null>(null);
@@ -168,10 +179,10 @@ export function SavedScreen({
 
   /** The first page of Saved narrowed by `asked` (blank: the whole list). */
   const read = useCallback(
-    (asked: string) => {
+    (asked: string, people: boolean = false) => {
       const mine = (request.current += 1);
       void (async () => {
-        const outcome = await guard.run(() => fetchSavedPage(client, null, asked));
+        const outcome = await guard.run(() => fetchSavedPage(client, null, asked, people));
         if (mine !== request.current) return;
         setLoading(false);
         if (outcome.kind !== "success") {
@@ -197,6 +208,8 @@ export function SavedScreen({
         setEntries(entriesOf(outcome.value.items));
         setEndCursor(outcome.value.endCursor);
         setHasNextPage(outcome.value.hasNextPage);
+        peopleOnlyRef.current = people;
+        setHasMorePeople(outcome.value.hasMorePeople);
       })();
     },
     [client, guard, writes],
@@ -216,14 +229,16 @@ export function SavedScreen({
       return;
     }
     restoredAsk.current = null;
-    const wait = !arrived.current || asked === "" ? 0 : searchDebounceMs;
+    // The door's narrowing asks at once, as a filter's Done does.
+    const people = peopleOnly && asked !== "";
+    const wait = !arrived.current || asked === "" || people !== peopleOnlyRef.current ? 0 : searchDebounceMs;
     arrived.current = true;
-    const timer = setTimeout(() => read(asked), wait);
+    const timer = setTimeout(() => read(asked, people), wait);
     return () => {
       clearTimeout(timer);
       request.current += 1;
     };
-  }, [asked, read, searchDebounceMs]);
+  }, [asked, peopleOnly, read, searchDebounceMs]);
 
   // Saved pull-down on (Saved.md): the platform's own refresh, through the
   // same read the first arrival takes, of the list the field asks for.
@@ -231,8 +246,8 @@ export function SavedScreen({
   const onPull = useCallback(() => {
     release();
     setLoading(true);
-    read(asked);
-  }, [release, read, asked]);
+    read(asked, peopleOnly && asked !== "");
+  }, [release, read, asked, peopleOnly]);
   usePullToRefresh({ host, onPull });
 
   // THE NEXT PAGE OF THE SAME LIST: a narrowed list pages on cursors of its
@@ -242,7 +257,7 @@ export function SavedScreen({
     const mine = request.current;
     setLoadingMore(true);
     setMoreFailed(false);
-    const outcome = await guard.run(() => fetchSavedPage(client, endCursor, listQueryRef.current ?? ""));
+    const outcome = await guard.run(() => fetchSavedPage(client, endCursor, listQueryRef.current ?? "", peopleOnlyRef.current));
     setLoadingMore(false);
     // A new read replaced the list this page continued.
     if (mine !== request.current) return;
@@ -255,6 +270,12 @@ export function SavedScreen({
     setEndCursor(outcome.value.endCursor);
     setHasNextPage(outcome.value.hasNextPage);
   }, [client, guard, loadingMore, hasNextPage, endCursor]);
+
+  /** The field: emptied, Saved stands whole again, the people narrowing gone (SavedSearch.md:21). */
+  const changeQuery = (next: string) => {
+    setQuery(next);
+    if (next.trim() === "") setPeopleOnly(false);
+  };
 
   const searching = asked !== "";
   const narrowed = listQuery !== null && listQuery !== "";
@@ -274,6 +295,15 @@ export function SavedScreen({
     enabled: hasNextPage && !moreFailed,
   });
   const tailIndex = tailIndexOf(shown.length);
+
+  // THE SECTIONS UNDER A QUERY (SavedSearch.md:3-11, :19; Saved.md:111): the
+  // people first, then the content, in the order served. WHAT STANDS DECIDES
+  // (jakob 2026-12-16, point f): `Profiles` and its door stand only where
+  // another kind stands beside the people; the people standing alone hold
+  // every match with neither; the content never takes a caption of its own.
+  const people = narrowed ? shown.filter((entry) => entry.node.__typename === "User") : [];
+  const sectioned = people.length > 0 && people.length < shown.length;
+  const lastPerson = sectioned ? shown.findIndex((entry) => entry.node.__typename !== "User") - 1 : -1;
 
   // FOCUS AFTER A CARD'S UNSAVE LANDS (Saved.md; the K13 focus law): the next
   // card, else the previous, else the empty state.
@@ -355,7 +385,7 @@ export function SavedScreen({
           {fielded && (
             <SearchBar
               query={query}
-              onChange={setQuery}
+              onChange={changeQuery}
               placeholder={SEARCH_WHAT_YOU_SAVED}
               ariaLabel={SEARCH_WHAT_YOU_SAVED}
               node={{ path: "saved.searchField" }}
@@ -422,7 +452,7 @@ export function SavedScreen({
               variant="outline"
               size="sm"
               selfStart
-              onClick={() => setQuery("")}
+              onClick={() => changeQuery("")}
             >
               {SHOW_EVERYTHING}
             </Button>
@@ -435,8 +465,13 @@ export function SavedScreen({
         <StageHost>
           <ul data-testid="saved-list" className="m-0 flex list-none flex-col gap-2 p-0 pt-2">
             {shown.map((entry, index) => (
+              <Fragment key={entry.id}>
+              {sectioned && index === 0 && (
+                <li role="none">
+                  <SectionLabel node={{ path: "saved.profilesLabel" }}>{PROFILES}</SectionLabel>
+                </li>
+              )}
               <li
-                key={entry.id}
                 data-saved-id={entry.id}
                 {...{ [ANCHOR_ATTRIBUTE]: entry.id }}
                 ref={index === tailIndex ? tailRef : undefined}
@@ -466,6 +501,22 @@ export function SavedScreen({
                 />
                 </div>
               </li>
+              {/* The people section closes with its door, where more match
+                  beside another kind (SavedSearch.md:7, :9). */}
+              {index === lastPerson && hasMorePeople && (
+                <li role="none" className="flex px-2">
+                  <Button
+                    testId="saved-profiles-door"
+                    node={{ path: "saved.profilesDoor" }}
+                    variant="text"
+                    size="sm"
+                    onClick={() => setPeopleOnly(true)}
+                  >
+                    {SEE_ALL_PROFILES}
+                  </Button>
+                </li>
+              )}
+              </Fragment>
             ))}
           </ul>
         </StageHost>

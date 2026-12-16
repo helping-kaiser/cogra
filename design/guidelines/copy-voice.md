@@ -767,9 +767,13 @@ Retry (`UploadErrorLine` with both ways out):
   keeps this fault's ways out, never the refusal below: a limit passes, so
   a later try can land, and the row keeps `Retry` and `Remove it` (or
   `Undo`). Its words say it is a limit, since an immediate retry changes
-  nothing and waiting does: `Limit reached for now. Try again in a little
-  while.` in the fact's place, and on a seal's gate before `Signing waits
-  for it.` with `Retry` (jakob 2026-12-16, point 25). **Drawn** as the
+  nothing and waiting does (jakob 2026-12-16, point 25), in the short
+  form: `Limit reached for now.` in the fact's place, and on a seal's
+  gate `Limit reached for now. Signing waits for it.` with `Retry`. The
+  form is short for the reason the fact's own line is: `Retry` stands
+  beside it, and the not-a-retry sentence's second half would say "try
+  again" beside it (jakob 2026-12-16, the short form on the upload
+  hosts). **Drawn** as the
   `limited` value of `ReplyPictures`', `EditCompose`'s and
   `CommentEditVideo`'s chips and the `upload-limited` value of
   `ProfileEdit`'s, `AvatarSeal`'s and `ProfileEditSeal`'s.
@@ -1946,10 +1950,10 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   reads it in the report's sheet, `Report` keeping its word and no
   `Retry` (question 37; **drawn** on `ReportConfirm`'s and
   `FeedReportConfirm`'s `limited`). An upload's is on the row, in the
-  upload's own fault's place: `Limit reached for now. Try again in a
-  little while.` where `One picture didn't upload.` or a clip's `That
-  video didn't upload.` stands, the row keeping `Retry` and `Remove it`
-  (jakob 2026-12-16, point 25; *A clip that didn't upload*).
+  upload's own fault's place, in the short form `Limit reached for now.`
+  where `One picture didn't upload.` or a clip's `That video didn't
+  upload.` stands, the row keeping `Retry` and `Remove it` (jakob
+  2026-12-16, point 25 and the short form; *A clip that didn't upload*).
 - `NOT_FOUND` — the surface. For a profile: `This profile doesn't
   exist.` **Drawn** on `ProfileNotFound`. Posts and comments take the
   same construction: `This post doesn't exist.` and `This comment
@@ -5102,7 +5106,10 @@ and Comments counting as two; a single kind standing alone takes none,
 and what stands decides, never what the filter names (jakob 2026-12-16,
 points 3 and 27). The people's and the tags' sections hold three and
 close with `See all profiles` and `See all tags` only beside another
-section; standing alone, each holds everything it matched.
+section; standing alone, each holds everything it matched. History's
+and Saved's searches follow the same rule for their `Profiles` and
+`Tags` sections, their content standing under no caption of its own
+(`HistorySearch`, `SavedSearch`; jakob 2026-12-16, point f).
 
 ## The search-scope line
 
