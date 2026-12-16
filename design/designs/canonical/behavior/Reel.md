@@ -68,7 +68,7 @@ ALWAYS reel.caption.more stands where reel.caption.title or reel.caption.descrip
 
 WHEN tap reel.caption.more -> reel.caption unfolds upward in its own column, clear of reel.rail on the right and of reel.seekLine's target below, AND reel.caption.title stands whole in its place, wrapping onto as many lines as it needs AND reel.caption.description stands in full below it AND reel.caption.more reads Less AND the clip plays on AND NEVER the stream pauses (jakob 2026-12-16, point 5b)
 
-ALWAYS reel.caption stands at most half as tall as reel.stage, reel.caption.description scrolling inside it past that, reel.caption.handle, reel.caption.title and reel.caption.more staying in view, GIVEN reel.caption is unfolded
+ALWAYS reel.caption stands at most half as tall as reel.stage, reel.caption.title and reel.caption.description scrolling together inside it past that, reel.caption.handle above them and reel.caption.more and reel.caption.tagsLine below them staying in view, GIVEN reel.caption is unfolded (jakob 2026-12-16, point 13)
 
 WHEN tap reel.caption.more GIVEN reel.caption is unfolded -> reel.caption folds back, reel.caption.title to its one line and reel.caption.description to its two AND reel.caption.more reads More
 
@@ -77,6 +77,8 @@ WHEN swipe to another clip GIVEN reel.caption is unfolded -> reel.caption folds 
 ALWAYS the stream honours text scale and never caps it, every width on it scaling with the type, reel.caption.description keeping its two lines and reel.caption.title its one while reel.caption is folded
 
 ALWAYS reel.caption.pending reads Waiting for your key on its own line directly above reel.caption.title, in the caption's white, GIVEN a pick is kept pending on the post and the key is not on this device (jakob 2026-12-16, point 5g)
+
+ALWAYS reel.caption.pending stands with reel.caption.handle above the scrolling text and stays in view, GIVEN reel.caption is unfolded and its text scrolls
 
 ALWAYS reel.caption.pending reads Waiting for your review directly above reel.caption.title GIVEN the key is on this device and the kept picks' review was left unsigned (jakob 2026-12-16, point 5g)
 
