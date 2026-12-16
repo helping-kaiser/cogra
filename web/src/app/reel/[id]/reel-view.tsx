@@ -207,6 +207,9 @@ const WASH_BOTTOM = { height: 195, background: "linear-gradient(to top, rgba(0,0
 /** How far a drag travels before it is a swipe rather than a tap. */
 const SWIPE_PX = 48;
 
+/** The caption, whose drags are never the stream's swipe. */
+const CAPTION_SELECTOR = '[data-testid="reel.caption"]';
+
 /** How far a press may wander and still be a tap on the clip. */
 const TAP_SLOP_PX = 10;
 
@@ -481,11 +484,15 @@ function Stream({ session }: { session: StreamSession }) {
   // THE SWIPE: a vertical drag past `SWIPE_PX` that travelled more than it
   // strayed. Controls that own their own drag — the seek line, the opinion's
   // hold — stop the pointer before it reaches here.
-  const start = useRef<{ x: number; y: number } | null>(null);
+  const start = useRef<{ x: number; y: number; inCaption: boolean } | null>(null);
   // Whether the last press travelled: a drag is never also a tap on the clip.
   const travelled = useRef(false);
   const onPointerDown = (event: ReactPointerEvent) => {
-    start.current = { x: event.clientX, y: event.clientY };
+    // THE STREAM PAGES BY A SWIPE ON THE CLIP OUTSIDE THE CAPTION (jakob
+    // 2026-12-16, point 13): a drag that starts in the caption is its own —
+    // the unfolded text scrolling, and past its end nothing at all.
+    const inCaption = event.target instanceof Element && event.target.closest(CAPTION_SELECTOR) !== null;
+    start.current = { x: event.clientX, y: event.clientY, inCaption };
     travelled.current = false;
   };
   const onPointerUp = (event: ReactPointerEvent) => {
@@ -495,6 +502,7 @@ function Stream({ session }: { session: StreamSession }) {
     const dy = event.clientY - from.y;
     const dx = event.clientX - from.x;
     travelled.current = Math.hypot(dx, dy) >= TAP_SLOP_PX;
+    if (from.inCaption) return;
     if (Math.abs(dy) < SWIPE_PX || Math.abs(dy) < Math.abs(dx)) return;
     if (dy < 0) next();
     else previous();

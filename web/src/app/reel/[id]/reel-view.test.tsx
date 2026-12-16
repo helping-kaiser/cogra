@@ -362,12 +362,44 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
       expect(title().className).toMatch(/whitespace-normal/);
       expect(title()).toHaveTextContent(LONG);
       expect(caption().style.maxHeight).toBe("50%");
-      expect(screen.getByTestId(byNode("reel.caption.description")).className).toMatch(/overflow-y-auto/);
+      // Lane F (jakob 2026-12-16, point 13): the title and the description
+      // scroll together in one column; the description never on its own.
+      const words = screen.getByTestId("reel-caption-words");
+      expect(words.className).toMatch(/overflow-y-auto/);
+      expect(words.className).toMatch(/overscroll-contain/);
+      expect(words.style.touchAction).toBe("pan-y");
+      expect(words).toContainElement(title());
+      expect(words).toContainElement(screen.getByTestId(byNode("reel.caption.description")));
+      expect(screen.getByTestId(byNode("reel.caption.description")).className).not.toMatch(/overflow-y-auto/);
+      // Above it the handle, below it Less: both stay in view, outside the scroll.
+      expect(words).not.toContainElement(screen.getByTestId(byNode("reel.caption.handle")));
+      expect(words).not.toContainElement(screen.getByTestId(byNode("reel.caption.more")));
       // The handle, the title and Less never shrink away (:63).
       for (const kept of ["handle", "title", "more"]) {
         expect(screen.getByTestId(byNode(`reel.caption.${kept}`)).className).toMatch(/flex-none/);
       }
       expect(screen.getByTestId(byNode("reel.caption.more"))).toHaveTextContent("Less");
+    });
+
+    it("reel_md_cap_folded_the_words_column_takes_no_box", () => {
+      const layout = fakeClampLayout(40);
+      onTestFinished(() => layout.restore());
+      mountStream({ rows: longTitled() });
+      expect(screen.getByTestId("reel-caption-words").className).toBe("contents");
+    });
+
+    it("jakob_2026_12_16_point_13_a_drag_in_the_caption_never_pages_the_stream", () => {
+      const layout = fakeClampLayout(40);
+      onTestFinished(() => layout.restore());
+      mountStream({ rows: [...longTitled(), reelPost("p2")] });
+      fireEvent.click(screen.getByTestId(byNode("reel.caption.more")));
+      const words = screen.getByTestId("reel-caption-words");
+      fireEvent.pointerDown(words, { clientX: 100, clientY: 600 });
+      fireEvent.pointerUp(words, { clientX: 100, clientY: 300 });
+      expect(title()).toHaveTextContent(LONG);
+      // Outside the caption, the same drag pages.
+      swipe(-200);
+      expect(title()).toHaveTextContent("Clip p2");
     });
 
     it("reel_md_65_less_folds_the_title_back_to_its_one_line", () => {
@@ -2175,7 +2207,9 @@ describe("the caption's tags line and kept pick (Reel.md:71-87; jakob 2026-12-16
     mountStream({ signedIn: true, stance: createStubStanceData({ keyAbsent: true }) });
     const pending = await screen.findByTestId(byNode("reel.caption.pending"));
     expect(pending).toHaveTextContent("Waiting for your key");
-    expect(pending.nextElementSibling).toBe(screen.getByTestId(byNode("reel.caption.title")));
+    // Directly above the title: the words column follows it, the title its first line.
+    expect(pending.nextElementSibling).toBe(screen.getByTestId("reel-caption-words"));
+    expect(screen.getByTestId("reel-caption-words").firstElementChild).toBe(screen.getByTestId(byNode("reel.caption.title")));
     // Never under the rail's face as well (one line for one kept pick).
     expect(within(rail()).queryByText("Waiting for your key")).toBeNull();
   });
