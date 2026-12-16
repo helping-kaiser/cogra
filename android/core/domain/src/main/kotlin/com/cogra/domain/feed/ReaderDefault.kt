@@ -1,4 +1,4 @@
-// THE READER'S DEFAULT (SettingsReading.md; FeedSheet.md:59-61; FeedFilter.jsx
+// THE READER'S DEFAULT (SettingsReading.md; FeedSheet.md:49-51; FeedFilter.jsx
 // "THE DEFAULT IS THE READER'S"): the filter every feed opens with, set in
 // Settings' What your feed shows sheet — CoGra's own ([FeedFilter.DEFAULT])
 // until the reader sets theirs. web's twin is `web/src/lib/feed/reader-default.ts`.
@@ -7,8 +7,7 @@
 // default stays on this device"; ranked-feed packet CD-6: "The default lives
 // on the device, so it is never sent"): the sealed device store, per account,
 // beside Explore's recents — never a `setPreferences` field, and Settings'
-// erase takes it with the rest. A default never holds a topic: the settings
-// sheet draws no topic section.
+// erase takes it with the rest.
 
 package com.cogra.domain.feed
 
@@ -55,6 +54,6 @@ class ReaderDefaults @Inject constructor(
     /** Saves [filter] as the signed-in reader's default; no one signed in keeps nothing. */
     suspend fun save(filter: FeedFilter) {
         val account = tokens.current()?.accountId ?: return
-        store.save(account, filter.copy(topic = null))
+        store.save(account, filter)
     }
 }

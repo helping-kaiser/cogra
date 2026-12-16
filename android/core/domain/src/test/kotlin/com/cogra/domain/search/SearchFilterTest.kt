@@ -1,5 +1,5 @@
 // The search filter's reading and the recents' list law (ExploreFilter.md,
-// ExploreSearch.md:15-17, ExploreUnscoped.md:9; Explore.md:27; nodes.json's
+// ExploreSearch.md:43-45, ExploreUnscoped.md:9; Explore.md:27; nodes.json's
 // `explore.recent` key rule).
 
 package com.cogra.domain.search

@@ -8,14 +8,17 @@
 // (api-spec.md "Search", *Order*); this only decides how each row reads and
 // what stands between rows:
 //
-// - each section's caption — `Profiles`, `Tags`, `Posts and comments`
-//   (ExploreSearch.md:11) — and the people's `See all profiles` door
-//   (ExplorePerson.md:3-9), neither when Profiles alone is the filter's kind (:21);
+// - each section's caption — `Profiles`, `Tags`, `Posts and comments` — only
+//   where the filter's kinds reach more than one section (ExploreSearch.md:13,
+//   :27, :29; ExplorePerson.md:21; jakob 2026-12-16);
+// - the people's `See all profiles` door (ExplorePerson.md:5-9) and the tags'
+//   `See all tags` door (ExploreSearch.md:17-23), each closing its section where
+//   the server says more match, neither when its kind alone is the filter's;
 // - under RANKED, the seam before the first row the ranker could not score,
 //   in each section — each section its ranked head, then its own rest;
 // - each row's right edge: the viewer-relative rank while scored
-//   (ExploreSearch.md:13), else the age in the one ladder for a post or a
-//   comment (:9, :75), and nothing for a tag or a person (:11, :77).
+//   (ExploreSearch.md:39), else the age in the one ladder for a post or a
+//   comment (:35), and nothing for a tag or a person (:37).
 
 package com.cogra.domain.search
 
@@ -82,13 +85,16 @@ sealed interface ResultItem {
 
     data object ProfilesLabel : ResultItem
 
-    /** `Tags` over the topics (ExploreSearch.md:11). */
+    /** `Tags` over the topics (ExploreSearch.md:13). */
     data object TagsLabel : ResultItem
 
-    /** `Posts and comments` over the content (ExploreSearch.md:11). */
+    /** `Posts and comments` over the content (ExploreSearch.md:13). */
     data object ContentLabel : ResultItem
 
     data object ProfilesDoor : ResultItem
+
+    /** `See all tags`, closing the tags section (ExploreSearch.md:19); unregistered (`explore.tagsDoor` not yet drawn). */
+    data object TagsDoor : ResultItem
 
     data class Seam(val section: SearchSection) : ResultItem
 }
@@ -107,7 +113,7 @@ fun cueOf(query: String): Cue? {
 private val WHITESPACE = Regex("\\s+")
 
 /**
- * Comments are served only under a cue (ExploreSearch.md:29), so with
+ * Comments are served only under a cue (ExploreSearch.md:53), so with
  * Comments on and no `@handle` or `#tag` the search-scope line stands
  * (ExploreUnscoped.md:3-7).
  */
@@ -179,7 +185,7 @@ private fun SearchHit.row(position: Int, context: ResultsContext): ResultItem.Ro
             base.copy(
                 kind = ResultKind.TOPIC,
                 name = name,
-                // Reached through a person cue, a tag says by whom (ExploreSearch.md:43).
+                // Reached through a person cue, a tag says by whom (ExploreSearch.md:67).
                 sub = cue?.takeIf { it.sigil == '@' && it.name.isNotEmpty() }?.let { ResultSub.TaggedBy(it.name) },
                 door = name.takeIf { it.isNotEmpty() }?.let(ResultDoor::Topic),
             )
@@ -187,23 +193,27 @@ private fun SearchHit.row(position: Int, context: ResultsContext): ResultItem.Ro
     }
 }
 
+/** What closes a section: the server's `hasMorePeople` and `hasMoreTags`. */
+data class SectionDoors(val morePeople: Boolean = false, val moreTags: Boolean = false)
+
 /** The results region, top to bottom: the hits as served, with the captions, doors and seams between. */
 fun layoutResults(
     hits: List<SearchHit>,
     kinds: Set<FeedKind>,
-    hasMorePeople: Boolean,
+    doors: SectionDoors,
     context: ResultsContext,
 ): List<ResultItem> {
-    val profilesAlone = kinds == setOf(FeedKind.PROFILE)
+    val captions = captionsStand(kinds)
     val items = mutableListOf<ResultItem>()
     var previous: SearchSection? = null
     var seamed = false
     hits.forEachIndexed { index, hit ->
         val section = hit.node.section()
         if (section != previous) {
-            // The people section closes with its door, where more match (:7).
-            if (previous == SearchSection.PEOPLE && hasMorePeople && !profilesAlone) items += ResultItem.ProfilesDoor
-            captionOf(section, profilesAlone)?.let { items += it }
+            // A section closes with its door, where more match (ExplorePerson.md:7;
+            // ExploreSearch.md:19), after its seam (ExploreSearch.md:23).
+            doorAfter(previous, kinds, doors)?.let { items += it }
+            if (captions) items += captionOf(section)
             previous = section
             seamed = false
         }
@@ -213,16 +223,41 @@ fun layoutResults(
         }
         items += hit.row(index + 1, context)
     }
-    if (previous == SearchSection.PEOPLE && hasMorePeople && !profilesAlone) items += ResultItem.ProfilesDoor
+    doorAfter(previous, kinds, doors)?.let { items += it }
     return items
 }
 
 /**
- * Every section stands under its caption (ExploreSearch.md:11); Profiles
- * alone stands its people with none (ExplorePerson.md:21).
+ * The sections the filter's kinds reach; no kind on reaches every section,
+ * as the search serves it.
  */
-private fun captionOf(section: SearchSection, profilesAlone: Boolean): ResultItem? = when (section) {
-    SearchSection.PEOPLE -> ResultItem.ProfilesLabel.takeUnless { profilesAlone }
+fun sectionsReached(kinds: Set<FeedKind>): Set<SearchSection> =
+    if (kinds.isEmpty()) SearchSection.entries.toSet() else kinds.map(::sectionOf).toSet()
+
+private fun sectionOf(kind: FeedKind): SearchSection = when (kind) {
+    FeedKind.PROFILE -> SearchSection.PEOPLE
+    FeedKind.TAG -> SearchSection.TAGS
+    FeedKind.POST, FeedKind.COMMENT -> SearchSection.CONTENT
+}
+
+/**
+ * Whether the sections stand under their captions: only where the filter's
+ * kinds reach more than one section (ExploreSearch.md:13, jakob 2026-12-16).
+ * Profiles alone (ExplorePerson.md:21), Tags alone (ExploreSearch.md:27), and
+ * Posts, Comments or the two together (:29) stand with no caption. It reads
+ * the filter, never the rows that came back.
+ */
+fun captionsStand(kinds: Set<FeedKind>): Boolean = sectionsReached(kinds).size > 1
+
+private fun captionOf(section: SearchSection): ResultItem = when (section) {
+    SearchSection.PEOPLE -> ResultItem.ProfilesLabel
     SearchSection.TAGS -> ResultItem.TagsLabel
     SearchSection.CONTENT -> ResultItem.ContentLabel
+}
+
+/** The door that closes [section] where more match, never when its kind alone is the filter's. */
+private fun doorAfter(section: SearchSection?, kinds: Set<FeedKind>, doors: SectionDoors): ResultItem? = when {
+    section == SearchSection.PEOPLE && doors.morePeople && kinds != setOf(FeedKind.PROFILE) -> ResultItem.ProfilesDoor
+    section == SearchSection.TAGS && doors.moreTags && kinds != setOf(FeedKind.TAG) -> ResultItem.TagsDoor
+    else -> null
 }

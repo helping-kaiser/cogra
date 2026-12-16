@@ -3,8 +3,7 @@
 // (SettingsReading.md), the default stays current for the trigger, FeedNothing's
 // way back (FeedNothing.md:7), the post-rank predicates on the hydrated card and
 // on the pages the feed comes back to (CD-4), the other kinds through
-// `FeedCards`, the held-for topics read at each opening (FeedSheet.md:29-35) and
-// a borrowed view's name. Nothing here is sent: the default is the device's.
+// `FeedCards` and a borrowed view's name. Nothing here is sent: the default is the device's.
 
 package com.cogra.feature.content
 
@@ -27,7 +26,6 @@ import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.feed.FeedOrder
 import com.cogra.domain.feed.FeedRankArgs
 import com.cogra.domain.feed.FeedRanking
-import com.cogra.domain.feed.FeedTopic
 import com.cogra.domain.feed.FeedViewer
 import com.cogra.domain.feed.MAX_CARDS_WINDOW
 import com.cogra.domain.feed.ReaderDefaults
@@ -45,7 +43,6 @@ import com.cogra.domain.testing.InMemoryReaderDefaultStore
 import com.cogra.domain.testing.RecordingHiddenRepository
 import com.cogra.domain.testing.RecordingViewHistoryRepository
 import com.cogra.domain.testing.ScriptedFeedRepository
-import com.cogra.domain.testing.ScriptedHeldTopicsRepository
 import com.cogra.domain.testing.ScriptedSeenHistory
 import com.cogra.domain.testing.ThrowingAccountRepository
 import com.cogra.domain.testing.entry
@@ -54,7 +51,6 @@ import com.cogra.domain.testing.testComment
 import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
-import com.cogra.domain.topics.HeldTopic
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -86,7 +82,6 @@ class FeedFilterViewModelTest {
 
     private val feed = ScriptedFeedRepository()
     private val defaults = InMemoryReaderDefaultStore()
-    private val heldTopics = ScriptedHeldTopicsRepository()
     private val removedMarks = RemovedMarks()
     private val committedFilters = InMemoryCommittedFilterStore()
     private val standings = FeedStandings()
@@ -105,7 +100,6 @@ class FeedFilterViewModelTest {
         seenTracker,
         hidden,
         ReaderDefaults(defaults, session),
-        heldTopics,
         removedMarks,
         CommittedFeedFilter(committedFilters, session),
         standings,
@@ -192,7 +186,7 @@ class FeedFilterViewModelTest {
         feed.answer = Outcome.Success(rankingOf("p1", "p2"))
         val first = viewModel()
         settle()
-        val done = FeedFilter.DEFAULT.copy(order = FeedOrder.NEWEST, topic = FeedTopic("t1", "saltmaps"))
+        val done = FeedFilter.DEFAULT.copy(kinds = setOf(FeedKind.POST, FeedKind.COMMENT), order = FeedOrder.NEWEST)
         first.applyFilter(done)
         settle()
         assertThat(committedFilters.stored).containsExactly("u1", done)
@@ -201,7 +195,7 @@ class FeedFilterViewModelTest {
         val relaunched = viewModel()
         settle()
         assertThat(relaunched.state.value.filter).isEqualTo(done)
-        assertThat(feed.rankings.last().second).isEqualTo(FeedRankArgs(setOf(FeedKind.POST), "t1"))
+        assertThat(feed.rankings.last().second).isEqualTo(FeedRankArgs(setOf(FeedKind.POST, FeedKind.COMMENT)))
     }
 
     @Test
@@ -402,42 +396,16 @@ class FeedFilterViewModelTest {
         assertThat(vm.ids()).containsExactly("u-mira")
     }
 
-    // ── THE SHEET'S TOPICS AND THE BORROWED VIEW (FeedSheet.md) ──────────
+    // ── THE BORROWED VIEW (FeedSheet.md) ─────────────────────────────────
 
     @Test
-    fun theHeldForTopicsAreReadAtEachOpening() = runTest(dispatcher) {
-        feed.answer = Outcome.Success(rankingOf("p1"))
-        val vm = viewModel()
-        settle()
-        heldTopics.topics = listOf(
-            HeldTopic("saltmaps", 0.6, 0.2, pending = false, id = "t1"),
-            HeldTopic("spam", -0.3, 0.1, pending = false, id = "t9"),
-        )
-
-        vm.onSheetOpened()
-        settle()
-        assertThat(vm.state.value.heldTopics).containsExactly(FeedTopic("t1", "saltmaps"))
-
-        heldTopics.topics = emptyList()
-        vm.onSheetOpened()
-        settle()
-        assertThat(vm.state.value.heldTopics).isEmpty()
-        assertThat(heldTopics.pageReads).hasSize(2)
-    }
-
-    @Test
-    fun aBorrowedViewNamesItsAccountAndReadsNoTopics() = runTest(dispatcher) {
+    fun aBorrowedViewNamesItsAccount() = runTest(dispatcher) {
         account.lender = Outcome.Success(ActorRef("u-mira", "mira"))
         feed.answer = Outcome.Success(rankingOf("p1"))
         val vm = viewModel()
         settle()
         assertThat(vm.state.value.borrowedHandle).isEqualTo("mira")
         assertThat(feed.rankings.single().first).isEqualTo("u-mira")
-
-        vm.onSheetOpened()
-        settle()
-        assertThat(heldTopics.pageReads).isEmpty()
-        assertThat(vm.state.value.heldTopics).isEmpty()
     }
 
     @Test

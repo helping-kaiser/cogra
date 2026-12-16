@@ -83,8 +83,11 @@ import com.cogra.core.designsystem.collapsingTop
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.rememberCollapsingTop
+import com.cogra.core.designsystem.v2.atom.HelpDialog
+import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.SearchBar
+import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.media.CoveringLayers
 import com.cogra.core.designsystem.v2.media.LocalCoveringLayers
 import com.cogra.core.designsystem.v2.media.ScrollStageHost
@@ -382,12 +385,34 @@ private fun SavedTopBar(
 ) {
     CollapsingTopBand(collapsingTop) {
         Column {
+            // THE PAGE'S ONE "?" (Saved.md:107-109, jakob 2026-12-16): where the
+            // search field stands, never on SavedEmpty; it opens `Searching`.
+            var helpOpen by rememberSaveable { mutableStateOf(false) }
             PageHeader(
                 title = stringResource(SavedR.string.saved_title),
                 onBack = onBack,
                 backContentDescription = stringResource(SavedR.string.saved_back),
+                action = if (fielded) {
+                    {
+                        HelpDot(
+                            onHelp = { helpOpen = true },
+                            contentDescription = stringResource(R.string.content_saved_help),
+                            testTag = (SAVED / "header" / "help").tag,
+                        )
+                    }
+                } else {
+                    null
+                },
                 node = SAVED / "header",
             )
+            if (helpOpen) {
+                HelpDialog(
+                    title = HelpTopic.SearchingSaved.title,
+                    paragraphs = HelpTopic.SearchingSaved.paragraphs,
+                    onClose = { helpOpen = false },
+                    testTag = "saved_help_dialog",
+                )
+            }
             if (fielded) {
                 SearchBar(
                     query = query,

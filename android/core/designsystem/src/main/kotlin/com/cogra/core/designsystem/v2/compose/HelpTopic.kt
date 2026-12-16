@@ -227,14 +227,35 @@ enum class HelpTopic(val title: String, val paragraphs: List<String>) {
         ),
     ),
 
-    /** Explore's results (copy-voice *Searching*, re-voiced for the unified sigil law 2026-10-16). */
+    /**
+     * Explore's results (copy-voice *Searching*, re-voiced for the unified sigil
+     * law 2026-10-16), titled `Searching` and given the word-after-a-cue sentence
+     * (jakob 2026-12-16, round 88 point 6); its "?" keeps its name.
+     */
     Searching(
-        title = "How searching works",
+        title = "Searching",
         paragraphs = listOf(
             "Search reads names, handles and titles, never bodies. Start with @ to find people by their " +
-                "handle — what they made follows them. Start with # to find tags and what carries them.",
+                "handle — what they made follows them. Start with # to find tags and what carries them. " +
+                WORD_AFTER_A_CUE,
             "Results put what's closest to you first — the numbers are your view, no one else's. Below " +
                 "the line, what's still beyond your reach, newest first. Your searches stay on this device.",
+        ),
+    ),
+
+    /** Saved's "?" (Saved.md:107-109, jakob 2026-12-16 point 6): `Searching`, one paragraph. */
+    SearchingSaved(
+        title = "Searching",
+        paragraphs = listOf(SEARCH_READS + WORD_AFTER_A_CUE),
+    ),
+
+    /** History's "?" (History.md:119-121, jakob 2026-12-16 point 6): `History`, two paragraphs. */
+    History(
+        title = "History",
+        paragraphs = listOf(
+            SEARCH_READS + WORD_AFTER_A_CUE,
+            "A post or comment joins your history once you have seen it whole on a list, a post also when " +
+                "you open its page. Comments read inside a post's thread do not.",
         ),
     ),
 
@@ -250,6 +271,14 @@ enum class HelpTopic(val title: String, val paragraphs: List<String>) {
         ),
     ),
 }
+
+/** Saved's and History's search sentences (Saved.md:109, History.md:121), the words before the cue sentence. */
+private const val SEARCH_READS = "Search reads names, handles and titles, never bodies. Start with @ to find people by " +
+    "their handle. Start with # to find tags and what carries them. "
+
+/** The word after a handle or a tag (jakob 2026-12-16, the help sentence, wording 1). */
+private const val WORD_AFTER_A_CUE = "You can put a word after a handle or a tag. The search then stays with what " +
+    "that person made, or with what carries that tag, and looks for the word in the titles."
 
 /** Opens a `cg-exact` span inside a [HelpTopic] paragraph. */
 const val EXACT_OPEN = "⁣["

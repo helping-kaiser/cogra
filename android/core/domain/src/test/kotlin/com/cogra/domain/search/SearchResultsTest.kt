@@ -1,5 +1,5 @@
 // The results' layout, compiled from the sidecars: ExploreSearch.md (rank,
-// seam, ages, Newest), ExplorePerson.md (sections, the cap's door, Profiles
+// seam, ages, Newest, the captions and the tags door), ExplorePerson.md (sections, the cap's door, Profiles
 // alone, the own row), ExploreUnscoped.md (the scope line's two cases).
 
 package com.cogra.domain.search
@@ -28,7 +28,8 @@ class SearchResultsTest {
 
     @Test
     fun `a ranked row carries its rank to two places and no age`() {
-        val items = layoutResults(listOf(SearchHit(post("p1", "Salt maps"), 9.1)), emptySet(), false, context())
+        val items =
+            layoutResults(listOf(SearchHit(post("p1", "Salt maps"), 9.1)), emptySet(), SectionDoors(), context())
         val row = rows(items).single()
         assertThat(row.rank).isEqualTo("9.10")
         assertThat(row.value).isNull()
@@ -44,7 +45,7 @@ class SearchResultsTest {
                 SearchHit(post("p3", "Older", agoHours = 24 * 40), null),
             ),
             emptySet(),
-            false,
+            SectionDoors(),
             context(),
         )
         assertThat(items.map { it::class.simpleName })
@@ -57,7 +58,7 @@ class SearchResultsTest {
         val items = layoutResults(
             listOf(SearchHit(person("u1", "sal"), null), SearchHit(tag("t1", "saltmaps"), null)),
             emptySet(),
-            false,
+            SectionDoors(),
             context(),
         )
         rows(items).forEach {
@@ -74,7 +75,7 @@ class SearchResultsTest {
                 SearchHit(tag("t1", "saltmaps"), null),
             ),
             emptySet(),
-            false,
+            SectionDoors(),
             context(order = SearchOrder.NEWEST),
         )
         assertThat(items.none { it is ResultItem.Seam }).isTrue()
@@ -92,7 +93,7 @@ class SearchResultsTest {
                 SearchHit(post("p1", "Salt maps"), 9.1),
             ),
             emptySet(),
-            hasMorePeople = true,
+            doors = SectionDoors(morePeople = true),
             context = context(),
         )
         assertThat(items[0]).isEqualTo(ResultItem.ProfilesLabel)
@@ -105,7 +106,7 @@ class SearchResultsTest {
 
     @Test
     fun `no door stands when three people or fewer match`() {
-        val items = layoutResults(listOf(SearchHit(person("u1", "sal"), 1.0)), emptySet(), false, context())
+        val items = layoutResults(listOf(SearchHit(person("u1", "sal"), 1.0)), emptySet(), SectionDoors(), context())
         assertThat(items).doesNotContain(ResultItem.ProfilesDoor)
         assertThat(items).contains(ResultItem.ProfilesLabel)
     }
@@ -115,14 +116,15 @@ class SearchResultsTest {
         val items = layoutResults(
             listOf(SearchHit(person("u1", "sal"), 1.0), SearchHit(person("u2", "sally"), 1.0)),
             setOf(FeedKind.PROFILE),
-            hasMorePeople = true,
+            doors = SectionDoors(morePeople = true),
             context = context(),
         )
         assertThat(items.all { it is ResultItem.Row }).isTrue()
     }
 
-    // ExploreSearch.md:11, ExplorePerson.md:11, :13 — every section under its
-    // caption: Profiles, Tags, Posts and comments, under either order.
+    // ExploreSearch.md:13, ExplorePerson.md:11, :13 — every section under its
+    // caption: Profiles, Tags, Posts and comments, under either order, where the
+    // filter's kinds reach more than one section (here none on: every section).
     @Test
     fun `each section stands under its caption, under either order`() {
         for (order in SearchOrder.entries) {
@@ -134,7 +136,7 @@ class SearchResultsTest {
                     SearchHit(SearchNode.Comment("c1", "salt", now, "p1", "Salt maps"), null),
                 ),
                 emptySet(),
-                hasMorePeople = false,
+                doors = SectionDoors(),
                 context = context(order = order),
             )
             val drawn = items.map { it::class.simpleName }.filterNot { it == "Seam" }
@@ -144,14 +146,51 @@ class SearchResultsTest {
         }
     }
 
-    // A section alone still wears its caption (ExploreSearch.md:11); only
-    // Profiles alone drops its own (ExplorePerson.md:21).
+    // ExploreSearch.md:13, :27, :29 (jakob 2026-12-16): a caption stands only where the
+    // filter's kinds reach more than one section; Tags alone, and Posts, Comments or
+    // the two together, stand with none. It reads the filter, never what came back.
     @Test
-    fun `a lone tags or content section keeps its caption`() {
-        val tags = layoutResults(listOf(SearchHit(tag("t1", "saltmaps"), 2.0)), setOf(FeedKind.TAG), false, context())
-        assertThat(tags.first()::class.simpleName).isEqualTo("TagsLabel")
-        val content = layoutResults(listOf(SearchHit(post("p1", "Salt"), 1.0)), setOf(FeedKind.POST), false, context())
-        assertThat(content.first()::class.simpleName).isEqualTo("ContentLabel")
+    fun `one section alone stands with no caption, two reached keep theirs`() {
+        val tags =
+            layoutResults(listOf(SearchHit(tag("t1", "saltmaps"), 2.0)), setOf(FeedKind.TAG), SectionDoors(), context())
+        assertThat(tags.all { it is ResultItem.Row }).isTrue()
+        for (kinds in listOf(setOf(FeedKind.POST), setOf(FeedKind.COMMENT), setOf(FeedKind.POST, FeedKind.COMMENT))) {
+            val content = layoutResults(listOf(SearchHit(post("p1", "Salt"), 1.0)), kinds, SectionDoors(), context())
+            assertThat(content.all { it is ResultItem.Row }).isTrue()
+        }
+        // Profiles and Posts on, only a post came back: the content keeps its caption.
+        val two = layoutResults(
+            listOf(SearchHit(post("p1", "Salt"), 1.0)),
+            setOf(FeedKind.PROFILE, FeedKind.POST),
+            SectionDoors(),
+            context(),
+        )
+        assertThat(two.first()).isEqualTo(ResultItem.ContentLabel)
+        assertThat(captionsStand(emptySet())).isTrue()
+        assertThat(captionsStand(setOf(FeedKind.TAG, FeedKind.COMMENT))).isTrue()
+    }
+
+    // ExploreSearch.md:17-27 (jakob 2026-12-16): See all tags closes the tags section
+    // when more than three match, after the tags' seam; never with Tags alone.
+    @Test
+    fun `the tags door closes the tags section after its seam, never with Tags alone`() {
+        val hits = listOf(
+            SearchHit(tag("t1", "saltmaps"), 2.0),
+            SearchHit(tag("t2", "salt"), 1.0),
+            SearchHit(tag("t3", "saltflats"), null),
+            SearchHit(post("p1", "Salt maps"), 9.1),
+        )
+        val items = layoutResults(hits, emptySet(), SectionDoors(moreTags = true), context())
+        assertThat(items.map { it::class.simpleName }).containsExactly(
+            "TagsLabel", "Row", "Row", "Seam", "Row", "TagsDoor", "ContentLabel", "Row",
+        ).inOrder()
+        assertThat(layoutResults(hits, emptySet(), SectionDoors(), context())).doesNotContain(ResultItem.TagsDoor)
+        val alone = layoutResults(hits.take(3), setOf(FeedKind.TAG), SectionDoors(moreTags = true), context())
+        assertThat(alone).doesNotContain(ResultItem.TagsDoor)
+        assertThat(alone).doesNotContain(ResultItem.TagsLabel)
+        // The tags close the results: the door still stands last.
+        val last = layoutResults(hits.take(3), emptySet(), SectionDoors(moreTags = true), context())
+        assertThat(last.last()).isEqualTo(ResultItem.TagsDoor)
     }
 
     @Test
@@ -159,7 +198,7 @@ class SearchResultsTest {
         val items = layoutResults(
             listOf(SearchHit(person("me", "jakob"), 1.0), SearchHit(person("u2", "sal"), 1.0)),
             emptySet(),
-            false,
+            SectionDoors(),
             context(),
         )
         assertThat(rows(items).map { it.door }).containsExactly(
@@ -177,7 +216,7 @@ class SearchResultsTest {
             threadPostId = "p9",
             threadPostTitle = "Salt flats",
         )
-        val row = rows(layoutResults(listOf(SearchHit(comment, null)), emptySet(), false, context())).single()
+        val row = rows(layoutResults(listOf(SearchHit(comment, null)), emptySet(), SectionDoors(), context())).single()
         assertThat(row.sub).isEqualTo(ResultSub.On("Salt flats"))
         assertThat(row.door).isEqualTo(ResultDoor.Comment("p9", "c1"))
     }
@@ -185,7 +224,7 @@ class SearchResultsTest {
     @Test
     fun `a tag reached through a person cue reads tagged by that handle`() {
         val hits = listOf(SearchHit(tag("t1", "saltmaps"), 3.4))
-        val row = rows(layoutResults(hits, emptySet(), false, context(query = "@sol salt"))).single()
+        val row = rows(layoutResults(hits, emptySet(), SectionDoors(), context(query = "@sol salt"))).single()
         assertThat(row.sub).isEqualTo(ResultSub.TaggedBy("sol"))
         assertThat(row.door).isEqualTo(ResultDoor.Topic("saltmaps"))
     }
@@ -195,7 +234,7 @@ class SearchResultsTest {
         val items = layoutResults(
             listOf(SearchHit(person("u1", "sal"), null), SearchHit(post("p1", "Salt"), null)),
             emptySet(),
-            false,
+            SectionDoors(),
             context(),
         )
         assertThat(items.filterIsInstance<ResultItem.Seam>().map { it.section })

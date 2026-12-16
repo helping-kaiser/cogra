@@ -258,18 +258,17 @@ private fun ShellScope.FeedDestination(entry: NavBackStackEntry) {
 }
 
 /**
- * The doors the feed's other kinds and its filter sheet open (FeedKinds.md,
- * FeedSheet.md): a comment card lands on its comment in the post's thread, the
- * comment glyph with the composer aimed at it; `Tag a new post with it` opens
- * the composer with the tag staged; `All your topics` opens the reader's own
- * Your topics, never a borrowed view's account's list.
+ * The doors the feed's other kinds open (FeedKinds.md): a comment card lands
+ * on its comment in the post's thread, the comment glyph with the composer
+ * aimed at it; `Tag a new post with it` opens the composer with the tag
+ * staged. (The filter sheet's `All your tags` left with `One tag`, round 88:
+ * Explore is the one way into Your tags.)
  */
 private fun ShellScope.feedKindDoors() = FeedKindDoors(
     onOpenComment = { postId, commentId, aimReply ->
         navController.navigate(PostDetail(postId, commentId = commentId, aimReply = aimReply))
     },
     onComposeWithTag = { name -> openComposer(ComposePost(tag = name)) },
-    onOpenTopics = { navController.navigate(YourTopics) },
     // A stream clip's tap opens the stream on it (Reel.md:3).
     onOpenStream = navController.openStream(StreamOrigin.Feed),
 )

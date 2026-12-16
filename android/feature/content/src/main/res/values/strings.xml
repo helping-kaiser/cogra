@@ -229,7 +229,9 @@
     <string name="content_deleted_account">Deleted account</string>
     <!-- Saved as a feed (Saved.md, SavedNone.md; round 12). -->
     <string name="content_saved_search">Search what you saved</string>
-    <string name="content_saved_none">Nothing you\'ve saved carries that name. Search reads names and titles, never bodies — fewer words reach further.</string>
+    <string name="content_saved_none">Nothing you\'ve saved carries that name.</string>
+    <!-- Saved's "?" (Saved.md:107): Explore's own name for the same subject. -->
+    <string name="content_saved_help">How searching works</string>
     <string name="content_saved_show_everything">Show everything</string>
     <!-- Back to top (BackToTop.jsx; FeedScrolled.md): plain words, no glyph. -->
     <string name="content_back_to_top">Back to top</string>
@@ -416,7 +418,9 @@
     <string name="content_history_reset">Reset</string>
     <string name="content_history_done">Done</string>
     <string name="content_history_empty">Nothing here yet. Everything you see shows up here on its own, newest first.</string>
-    <string name="content_history_none_search">Nothing you\'ve seen carries that name. Search reads names and titles, never bodies — fewer words reach further.</string>
+    <string name="content_history_none_search">Nothing you\'ve seen carries that name.</string>
+    <!-- History's "?" (History.md:119). -->
+    <string name="content_history_help">History</string>
     <string name="content_history_none_kinds">Nothing you\'ve seen is of that kind.</string>
     <string name="content_history_see_all_profiles">See all profiles</string>
     <string name="content_history_see_all_tags">See all tags</string>

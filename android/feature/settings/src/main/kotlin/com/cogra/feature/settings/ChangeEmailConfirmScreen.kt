@@ -244,9 +244,11 @@ class ChangeEmailConfirmViewModel @Inject constructor(
     }
 
     /**
-     * No dialog. Offline the change still stands and the line stands above
-     * Confirm the code, where Resend's offline line stands — never a snackbar
-     * (ChangeEmailConfirm.md:54).
+     * No dialog. EVERY REFUSAL STANDS AS THE LINE ABOVE Confirm the code and the
+     * change still stands, never a snackbar: offline, Resend's offline line
+     * (ChangeEmailConfirm.md:54); the server's RATE_LIMITED, the limit sentence
+     * where Resend's limit line stands (:56); any other refusal, `That didn't go
+     * through.` (:58; jakob 2026-12-16, point 8).
      */
     fun onCancel() {
         if (_state.value.canceling) return
@@ -259,9 +261,13 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                     exit(ConfirmEmailExit.Canceled(email))
                 }
                 is Outcome.Failed -> _state.update { it.copy(canceling = false, fault = R.string.network_error) }
-                is Outcome.Refused -> {
-                    _state.update { it.copy(canceling = false) }
-                    reread()
+                is Outcome.Refused -> _state.update {
+                    val line = if (outcome.refusedWith(ErrorCode.RATE_LIMITED)) {
+                        DesignR.string.limit_reached_for_now
+                    } else {
+                        R.string.settings_save_failed
+                    }
+                    it.copy(canceling = false, fault = line)
                 }
             }
         }

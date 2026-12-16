@@ -122,6 +122,7 @@ import com.cogra.domain.search.SEARCH_KINDS
 import com.cogra.domain.search.SearchFilter
 import com.cogra.domain.search.SearchFilterReading
 import com.cogra.domain.search.SearchOrder
+import com.cogra.domain.search.SectionDoors
 import com.cogra.domain.search.layoutResults
 import com.cogra.domain.search.reading
 import com.cogra.domain.search.recentNodeKey
@@ -129,6 +130,9 @@ import java.time.Instant
 
 /** The registered prefix (nodes.json `explore`). */
 internal val EXPLORE = DataNode("explore")
+
+/** `See all tags`'s plain tag: `explore.tagsDoor` is not registered yet (round 88 A3), so no registry path is bound. */
+internal const val EXPLORE_TAGS_DOOR = "explore_tags_door"
 
 /** Where each result opens; the shell owns the routes. */
 data class ExploreDoors(
@@ -148,6 +152,8 @@ data class ExploreActions(
     val onOpenResult: () -> Unit = {},
     val onCommit: (SearchFilter) -> Unit = {},
     val onAllProfiles: () -> Unit = {},
+    /** `See all tags`: Tags alone, one re-query (ExploreSearch.md:25). */
+    val onAllTags: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onPull: () -> Unit = {},
     val onLoadMore: () -> Unit = {},
@@ -185,6 +191,7 @@ fun ExploreRoute(
             onOpenResult = viewModel::onOpenResult,
             onCommit = viewModel::commit,
             onAllProfiles = viewModel::allProfiles,
+            onAllTags = viewModel::allTags,
             onRetry = viewModel::retry,
             onPull = viewModel::pull,
             onLoadMore = viewModel::loadMore,
@@ -575,7 +582,7 @@ private fun rememberResultItems(state: ExploreUiState, now: Instant): List<Resul
             layoutResults(
                 hits = it.hits,
                 kinds = it.filter.kinds,
-                hasMorePeople = it.hasMorePeople,
+                doors = SectionDoors(morePeople = it.hasMorePeople, moreTags = it.hasMoreTags),
                 context = ResultsContext(
                     query = it.query,
                     order = if (state.guest) SearchOrder.NEWEST else it.filter.order,
@@ -585,7 +592,7 @@ private fun rememberResultItems(state: ExploreUiState, now: Instant): List<Resul
         }.orEmpty()
     }
 
-/** Over the rows: Loading… past the ladder, and a failed ask's line (ExploreSearch.md:55-63). */
+/** Over the rows: Loading… past the ladder, and a failed ask's line (ExploreSearch.md:79-89). */
 private fun LazyListScope.resultsHead(state: ExploreUiState, rowCount: Int, actions: ExploreActions) {
     if (state.slow && state.pending) {
         item(key = "loading") {
@@ -642,6 +649,19 @@ private fun LazyListScope.resultItem(item: ResultItem, doors: ExploreDoors, acti
                     kind = ButtonKind.Text,
                     size = ButtonSize.Compact,
                     testTag = (EXPLORE / "profilesDoor").tag,
+                )
+            }
+        }
+        ResultItem.TagsDoor -> item(key = "tagsDoor") {
+            // The profiles door's twin (ExploreSearch.md:17-27). `explore.tagsDoor` is
+            // not registered yet (not drawn), so it wears a plain tag, no registry path.
+            Row(Modifier.padding(start = Space.x2, end = Space.x2, bottom = Space.x2)) {
+                CograButton(
+                    text = stringResource(R.string.explore_see_all_tags),
+                    onClick = actions.onAllTags,
+                    kind = ButtonKind.Text,
+                    size = ButtonSize.Compact,
+                    testTag = EXPLORE_TAGS_DOOR,
                 )
             }
         }
@@ -727,7 +747,7 @@ private fun FaultLine(text: String, testTag: String, onRetry: () -> Unit) {
     }
 }
 
-/** A read with nothing loaded: the house line with Retry in the results' place (ExploreSearch.md:61). */
+/** A read with nothing loaded: the house line with Retry in the results' place (ExploreSearch.md:87). */
 @Composable
 private fun HouseFault(onRetry: () -> Unit) {
     EmptyState(
