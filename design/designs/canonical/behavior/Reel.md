@@ -30,17 +30,19 @@ ALWAYS reel.seekLine rides directly above reel.bottomBar, never on the screen's 
 
 ALWAYS reel.seekLine's ink stays a 3px line and its touch target is 48dp, rising from the track, with reel.caption standing clear above that target
 
-ALWAYS reel.caption.title stands on one line, cut at its end with …, reel.caption.handle above it and reel.caption.description below it in their places, GIVEN it is longer than the caption's line
+ALWAYS reel.caption.title stands on one line, cut at its end with …, reel.caption.handle above it and reel.caption.description below it in their places, GIVEN it is longer than the caption's line and reel.caption is folded
 
-WHEN tap reel.caption.more -> reel.caption unfolds upward in its own column, clear of reel.rail on the right and of reel.seekLine's target below, AND reel.caption.more reads Less AND the clip plays on AND NEVER the stream pauses
+ALWAYS reel.caption.more stands GIVEN reel.caption.title or reel.caption.description is cut, and nowhere GIVEN both stand whole (jakob 2026-12-16, point 5b)
 
-ALWAYS reel.caption stands at most half as tall as reel.stage, reel.caption.description scrolling inside it past that, GIVEN reel.caption is unfolded
+WHEN tap reel.caption.more -> reel.caption unfolds upward in its own column, clear of reel.rail on the right and of reel.seekLine's target below, AND reel.caption.title stands whole in its place, wrapping onto as many lines as it needs AND reel.caption.description stands in full below it AND reel.caption.more reads Less AND the clip plays on AND NEVER the stream pauses (jakob 2026-12-16, point 5b)
 
-WHEN tap reel.caption.more GIVEN reel.caption is unfolded -> reel.caption folds back to its two lines AND reel.caption.more reads More
+ALWAYS reel.caption stands at most half as tall as reel.stage, reel.caption.description scrolling inside it past that, reel.caption.handle, reel.caption.title and reel.caption.more staying in view, GIVEN reel.caption is unfolded
 
-WHEN swipe to another clip GIVEN reel.caption is unfolded -> reel.caption folds back to its two lines
+WHEN tap reel.caption.more GIVEN reel.caption is unfolded -> reel.caption folds back, reel.caption.title to its one line and reel.caption.description to its two AND reel.caption.more reads More
 
-ALWAYS the stream honours text scale and never caps it, every width on it scaling with the type, reel.caption.description keeping its two lines and reel.caption.title its one
+WHEN swipe to another clip GIVEN reel.caption is unfolded -> reel.caption folds back, reel.caption.title to its one line and reel.caption.description to its two
+
+ALWAYS the stream honours text scale and never caps it, every width on it scaling with the type, reel.caption.description keeping its two lines and reel.caption.title its one while reel.caption is folded
 
 ALWAYS reel.bottomBar stays on the stream
 

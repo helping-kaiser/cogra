@@ -27,14 +27,18 @@ import { nameInLine } from "../people/ActorChip.jsx";
    around the word, which keeps its ink. There is no real option; the floor is
    ruled.
 
-   `More` STANDS ONLY WHERE THE WORDS ARE CLAMPED (jakob's finding, seam 276
-   item 2): a description that fits its two lines whole carries no opener. A
-   static render cannot measure, so the board offers it on `PostCard`'s
-   estimate from the same tokens — at `--text-body-small` (0.75rem = 12px)
-   about half an em to the glyph, across the caption's 298px (the 390 frame
-   less its 16 and 76 insets), 298 / 6 ≈ 49 characters to the line. */
+   `More` STANDS ONLY WHERE THE WORDS ARE CUT (jakob's finding, seam 276
+   item 2; the title too since round 88, jakob 2026-12-16, point 5b): a
+   description that fits its two lines whole and a title that fits its one
+   carry no opener. A static render cannot measure, so the board offers it on
+   `PostCard`'s estimate from the same tokens — at `--text-body-small`
+   (0.75rem = 12px) about half an em to the glyph, across the caption's 298px
+   (the 390 frame less its 16 and 76 insets), 298 / 6 ≈ 49 characters to the
+   line; the title at `--text-title-small` (14px, 500) about 7.5px to the
+   glyph, `TopicsLine`'s measured chip text, 298 / 7.5 ≈ 39. */
 const DESCRIPTION_CLAMP_LINES = 2;
 const CHARS_PER_LINE = 49;
+const TITLE_CHARS_PER_LINE = 39;
 
 /* `More` UNFOLDS THE WORDS UPWARD, IN THE CAPTION'S OWN COLUMN (jakob
    2026-11-30, 29.6). The column keeps its insets — clear of the rail on the
@@ -45,10 +49,16 @@ const CHARS_PER_LINE = 49;
    opener then reads `Less`, the card's own fold word (`PostCard`), and a tap
    on it folds the words back; so does a swipe to another clip.
 
+   THE TITLE UNFOLDS WITH THEM (round 88; jakob 2026-12-16, point 5b): the
+   post has no page of its own for a clip at least as tall as it is wide, so
+   the caption is where a long title is read whole. Folded, it is one line,
+   cut; unfolded, it wraps in its place above the description, whole, and
+   never scrolls away.
+
    `unfolded` takes a boolean. A board whose chip draws both faces passes the
    chip's holes instead, one per value below (`Reel`'s `caption` chip). */
-const FOLDED = { display: "-webkit-box", clamp: DESCRIPTION_CLAMP_LINES, overflow: "hidden", maxHeight: "none", label: "More", expanded: "false" };
-const UNFOLDED = { display: "block", clamp: "none", overflow: "auto", maxHeight: "50%", label: "Less", expanded: "true" };
+const FOLDED = { display: "-webkit-box", clamp: DESCRIPTION_CLAMP_LINES, overflow: "hidden", maxHeight: "none", label: "More", expanded: "false", titleWrap: "nowrap" };
+const UNFOLDED = { display: "block", clamp: "none", overflow: "auto", maxHeight: "50%", label: "Less", expanded: "true", titleWrap: "normal" };
 
 /* THE STREAM'S OWN LINE RIDES AT THE CAPTION'S HEAD (`notice`, jakob
    2026-10-12, the slice-3 round): the last clip's line and the load that did
@@ -88,16 +98,18 @@ export function ReelCaption({ handle, title, description, bottom = 86, onMore, u
         <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, fontSize: "var(--text-label-large)", lineHeight: "var(--text-label-large--line-height)", letterSpacing: "var(--text-label-large--letter-spacing)", fontWeight: "var(--text-label-large--font-weight)" }} data-node={node && "handle"}>{nameInLine("@" + handle)}</span>
       )}
       {title && (
-        /* The title is one line, cut at its end with "…" (round 62; jakob
-           2026-11-23, E9 (a)): a caption's one-line place, as the handle is,
-           and as a feed card's title clamps to one line. */
+        /* Folded, the title is one line, cut at its end with "…" (round 62;
+           jakob 2026-11-23, E9 (a)): a caption's one-line place, as the handle
+           is, and as a feed card's title clamps to one line. Unfolded, it
+           stands whole (round 88; jakob 2026-12-16, point 5b). */
         <span
           data-node={node && "title"}
           style={{
-            whiteSpace: "nowrap",
+            whiteSpace: face.titleWrap,
             overflow: "hidden",
             textOverflow: "ellipsis",
             minWidth: 0,
+            flex: "none",
             fontSize: "var(--text-title-small)",
             letterSpacing: "var(--text-title-small--letter-spacing)",
             lineHeight: "var(--text-title-small--line-height)",
@@ -125,7 +137,7 @@ export function ReelCaption({ handle, title, description, bottom = 86, onMore, u
           {description}
         </span>
       )}
-      {description && description.length > DESCRIPTION_CLAMP_LINES * CHARS_PER_LINE && (
+      {((description && description.length > DESCRIPTION_CLAMP_LINES * CHARS_PER_LINE) || (title && title.length > TITLE_CHARS_PER_LINE)) && (
         <button
           type="button"
           aria-expanded={face.expanded}

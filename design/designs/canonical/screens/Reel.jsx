@@ -124,10 +124,12 @@
    `action` and `close`, beside the unkeyed `Link copied` instance. `ReelSensitive` is the same surface in
    its veiled state and registers under the same prefix.
 
-   THE CAPTION'S TITLE IS ONE LINE (round 62; jakob 2026-11-23, E9 (a)): the
-   `title` chip's `long` draws a title too long for the caption — @tobias's
-   canoe crossing's, longer than the caption's line — cut at its end with "…",
-   the handle and the words below it in place. */
+   THE CAPTION'S TITLE IS ONE LINE WHILE FOLDED (round 62; jakob 2026-11-23,
+   E9 (a)): the `title` chip's `long` draws a title too long for the caption —
+   @tobias's canoe crossing's, longer than the caption's line — cut at its end
+   with "…", the handle and the words below it in place. `More` UNFOLDS IT
+   TOO (round 88; jakob 2026-12-16, point 5b): with the `caption` chip's
+   `unfolded` the title stands whole in its place above the description. */
 export const NODE = "reel";
 export const PROPS = {
   state: {
@@ -140,12 +142,12 @@ export const PROPS = {
   title: { editor: "enum", options: ["as-written", "long"], default: "as-written" },
   device: { editor: "enum", options: ["phone", "desktop"], default: "phone" },
 };
-export const VALS = `soundDisc: this.props.state === "suppressed" ? "none" : "contents", playDisc: this.props.state === "suppressed" ? "contents" : "none", railFigure: this.props.state === "settling" || this.props.state === "moved" ? "none" : "contents", railSettling: this.props.state === "settling" ? "contents" : "none", railDash: this.props.state === "moved" ? "contents" : "none", errorUnsigned: this.props.state === "unsigned" ? "contents" : "none", errorRefused: this.props.state === "refused" ? "contents" : "none", errorNoWordBack: this.props.state === "no-word-back" ? "contents" : "none", closeShown: this.props.device === "desktop" ? "inline-grid" : "none", lineEnd: this.props.state === "end" ? "block" : "none", lineFault: this.props.state === "fault" ? "block" : "none", snackbarShown: this.props.state === "copied" ? "contents" : "none", portraitShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) || this.props.shape !== "portrait" ? "none" : "block", squareShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "square" ? "block" : "none", fourFiveShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "four-five" ? "block" : "none", coverShown: this.props.state === "unloaded" ? "flex" : "none", bareShown: this.props.state === "unloaded-bare" ? "flex" : "none", loadingShown: this.props.state === "loading" ? "flex" : "none", seekShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) ? "none" : "block", descDisplay: this.props.caption === "unfolded" ? "block" : "-webkit-box", descClamp: this.props.caption === "unfolded" ? "none" : "2", descOverflow: this.props.caption === "unfolded" ? "auto" : "hidden", captionMax: this.props.caption === "unfolded" ? "50%" : "none", moreLabel: this.props.caption === "unfolded" ? "Less" : "More", moreExpanded: this.props.caption === "unfolded" ? "true" : "false", captionTitle: this.props.title === "long" ? ${JSON.stringify(TOBIAS_CANOE_POST.title)} : ${JSON.stringify(MIRA_CLIP_POST.title)}`;
+export const VALS = `soundDisc: this.props.state === "suppressed" ? "none" : "contents", playDisc: this.props.state === "suppressed" ? "contents" : "none", railFigure: this.props.state === "settling" || this.props.state === "moved" ? "none" : "contents", railSettling: this.props.state === "settling" ? "contents" : "none", railDash: this.props.state === "moved" ? "contents" : "none", errorUnsigned: this.props.state === "unsigned" ? "contents" : "none", errorRefused: this.props.state === "refused" ? "contents" : "none", errorNoWordBack: this.props.state === "no-word-back" ? "contents" : "none", closeShown: this.props.device === "desktop" ? "inline-grid" : "none", lineEnd: this.props.state === "end" ? "block" : "none", lineFault: this.props.state === "fault" ? "block" : "none", snackbarShown: this.props.state === "copied" ? "contents" : "none", portraitShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) || this.props.shape !== "portrait" ? "none" : "block", squareShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "square" ? "block" : "none", fourFiveShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "four-five" ? "block" : "none", coverShown: this.props.state === "unloaded" ? "flex" : "none", bareShown: this.props.state === "unloaded-bare" ? "flex" : "none", loadingShown: this.props.state === "loading" ? "flex" : "none", seekShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) ? "none" : "block", descDisplay: this.props.caption === "unfolded" ? "block" : "-webkit-box", descClamp: this.props.caption === "unfolded" ? "none" : "2", descOverflow: this.props.caption === "unfolded" ? "auto" : "hidden", captionMax: this.props.caption === "unfolded" ? "50%" : "none", moreLabel: this.props.caption === "unfolded" ? "Less" : "More", moreExpanded: this.props.caption === "unfolded" ? "true" : "false", titleWrap: this.props.caption === "unfolded" ? "normal" : "nowrap", captionTitle: this.props.title === "long" ? ${JSON.stringify(TOBIAS_CANOE_POST.title)} : ${JSON.stringify(MIRA_CLIP_POST.title)}`;
 
 const stateCopy = (value) => ({ "data-node-chip": "state", "data-node-key": value });
 
 /* The `caption` chip's holes, one per face `ReelCaption` draws. */
-const CAPTION_FACE = { display: "{{descDisplay}}", clamp: "{{descClamp}}", overflow: "{{descOverflow}}", maxHeight: "{{captionMax}}", label: "{{moreLabel}}", expanded: "{{moreExpanded}}" };
+const CAPTION_FACE = { display: "{{descDisplay}}", clamp: "{{descClamp}}", overflow: "{{descOverflow}}", maxHeight: "{{captionMax}}", label: "{{moreLabel}}", expanded: "{{moreExpanded}}", titleWrap: "{{titleWrap}}" };
 
 export function Screen() {
   return (

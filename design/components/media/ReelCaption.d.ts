@@ -10,21 +10,22 @@
  */
 export interface ReelCaptionProps {
   handle?: string;
+  /** One line, cut, while folded; whole, wrapping in its place, once `More` unfolds the words (round 88). */
   title?: string;
-  /** Clamped to two lines; `More` appears only where there is body text to open. */
+  /** Clamped to two lines; `More` appears only where the title or the description is cut. */
   description?: string;
   /** Distance from the surface's bottom edge, clearing the bottom bar and the seek line. */
   bottom?: number;
   onMore?: () => void;
   /**
-   * `More` has opened the words: the description unclamped, rising from the
-   * caption's foot in its own column, at most half the stage tall and
-   * scrolling inside past that, the opener reading `Less` (the card's fold
-   * word). A board whose chip draws both faces passes its chip's holes, an
-   * object of `display`, `clamp`, `overflow`, `maxHeight`, `label` and
-   * `expanded` strings.
+   * `More` has opened the words: the title whole and the description
+   * unclamped, rising from the caption's foot in its own column, at most half
+   * the stage tall and the description scrolling inside past that, the opener
+   * reading `Less` (the card's fold word). A board whose chip draws both faces
+   * passes its chip's holes, an object of `display`, `clamp`, `overflow`,
+   * `maxHeight`, `label`, `expanded` and `titleWrap` strings.
    */
-  unfolded?: boolean | Record<"display" | "clamp" | "overflow" | "maxHeight" | "label" | "expanded", string>;
+  unfolded?: boolean | Record<"display" | "clamp" | "overflow" | "maxHeight" | "label" | "expanded" | "titleWrap", string>;
   /**
    * The post is sensitive and unrevealed: the description blurs in place behind
    * the `text` veil while the handle and title stay readable. The reveal is the
