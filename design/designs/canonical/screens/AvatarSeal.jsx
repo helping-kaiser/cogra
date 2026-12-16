@@ -23,13 +23,13 @@ export const NODE = "avatarSeal";
    which would wait for ever, and no `Retry` — with `Sign the change`
    disabled and `Back` the way out.
 
-   THE `upload-limited` VALUE (jakob 2026-12-16, point 25): the upload the
+   THE `upload-limited` VALUE (jakob 2026-12-16, point 25, in its short form): the upload the
    server refused with its rate limit, past the client's bounded re-sends,
-   reads `Limit reached for now. Try again in a little while.` in the gate
+   reads `Limit reached for now.` in the gate
    fact's place, `Signing waits for it.` and `Retry` staying, as on
    `upload-failed`: waiting helps where an immediate retry does not. */
 export const PROPS = { state: { editor: "enum", options: ["rest", "signing", "uploading", "upload-failed", "upload-limited", "upload-refused"], default: "rest" } };
-export const VALS = `restFootShown: this.props.state === "rest" ? "flex" : "none", signFootShown: this.props.state === "signing" ? "flex" : "none", failedFootShown: this.props.state === "upload-failed" || this.props.state === "upload-limited" ? "flex" : "none", gateFaultMessage: this.props.state === "upload-limited" ? "Limit reached for now. Try again in a little while." : "One picture didn't upload.", refusedFootShown: this.props.state === "upload-refused" ? "flex" : "none", uploadingFootShown: this.props.state === "uploading" ? "flex" : "none"`;
+export const VALS = `restFootShown: this.props.state === "rest" ? "flex" : "none", signFootShown: this.props.state === "signing" ? "flex" : "none", failedFootShown: this.props.state === "upload-failed" || this.props.state === "upload-limited" ? "flex" : "none", gateFaultMessage: this.props.state === "upload-limited" ? "Limit reached for now." : "One picture didn't upload.", refusedFootShown: this.props.state === "upload-refused" ? "flex" : "none", uploadingFootShown: this.props.state === "uploading" ? "flex" : "none"`;
 
 export function Screen() {
   return (

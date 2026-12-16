@@ -8311,7 +8311,9 @@ it is a limit, since an immediate retry changes nothing and waiting does. The fa
 `Limit reached for now. Try again in a little while.` in the fact's place, the row keeping `Retry` and
 `Remove it`, and a seal's gate reads it before `Signing waits for it.` with `Retry` (copy-voice, *A clip
 that didn't upload*; every upload host's sidecar; the `limited` / `upload-limited` chip values; round 88,
-lane E).
+lane E). Amended on jakob's answer of 2026-12-16 16:53 ("short form"): on the upload hosts the line reads
+`Limit reached for now.` and a seal's gate `Limit reached for now. Signing waits for it.`, `Retry` standing
+beside it; the long sentence stays on the not-a-retry hosts (round 88, lane G).
 
 ### 409 · When a profile change's row leaves, and whether it leaves a card · *design* · **filed 2026-12-16**
 
