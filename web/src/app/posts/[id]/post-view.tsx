@@ -82,6 +82,7 @@ export function PostView({
   store = identityStore,
   from = null,
   landOn = null,
+  headRow = false,
   aimReply = false,
   published = null,
   edited = null,
@@ -96,6 +97,12 @@ export function PostView({
    * (jakob 2026-10-01; Saved.md "tap a comment's row").
    */
   landOn?: string | null;
+  /**
+   * The door is a comment's head row: on a clip at least as tall as it is
+   * wide the stream holding it opens WITHOUT the comments sheet (Reel.md:13;
+   * jakob 2026-12-16, point 15). The page itself still lands on the comment.
+   */
+  headRow?: boolean;
   /** The landing opens the reply composer aimed at that comment (a card's comment glyph). */
   aimReply?: boolean;
   /** The wizard's `published` query value: the landing right after publishing. */
@@ -335,13 +342,13 @@ export function PostView({
     router.replace(
       streamDoorHref(postId, {
         from,
-        comment: landOn,
-        reply: aimReply,
+        comment: headRow ? null : landOn,
+        reply: headRow ? false : aimReply,
         published: landedAs === "published",
         edited: landedAs === "edited",
       }),
     );
-  }, [toStream, router, postId, from, landOn, aimReply, landedAs]);
+  }, [toStream, router, postId, from, landOn, aimReply, landedAs, headRow]);
 
   // The header rides every branch — a dead end (not found, transport
   // fault) is exactly where the back arrow matters most.
