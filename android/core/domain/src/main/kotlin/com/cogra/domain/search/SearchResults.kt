@@ -93,7 +93,7 @@ sealed interface ResultItem {
 
     data object ProfilesDoor : ResultItem
 
-    /** `See all tags`, closing the tags section (ExploreSearch.md:19); unregistered (`explore.tagsDoor` not yet drawn). */
+    /** `See all tags`, closing the tags section (ExploreSearch.md:19); `explore.tagsDoor` is unregistered. */
     data object TagsDoor : ResultItem
 
     data class Seam(val section: SearchSection) : ResultItem
@@ -231,13 +231,15 @@ fun layoutResults(
  * The sections the filter's kinds reach; no kind on reaches every section,
  * as the search serves it.
  */
-fun sectionsReached(kinds: Set<FeedKind>): Set<SearchSection> =
-    if (kinds.isEmpty()) SearchSection.entries.toSet() else kinds.map(::sectionOf).toSet()
-
-private fun sectionOf(kind: FeedKind): SearchSection = when (kind) {
-    FeedKind.PROFILE -> SearchSection.PEOPLE
-    FeedKind.TAG -> SearchSection.TAGS
-    FeedKind.POST, FeedKind.COMMENT -> SearchSection.CONTENT
+fun sectionsReached(kinds: Set<FeedKind>): Set<SearchSection> {
+    if (kinds.isEmpty()) return SearchSection.entries.toSet()
+    return kinds.mapTo(HashSet()) { kind ->
+        when (kind) {
+            FeedKind.PROFILE -> SearchSection.PEOPLE
+            FeedKind.TAG -> SearchSection.TAGS
+            FeedKind.POST, FeedKind.COMMENT -> SearchSection.CONTENT
+        }
+    }
 }
 
 /**

@@ -2,11 +2,12 @@
 // `FeedFilterSheet`, `FeedPeopleRows`; OrderSection.jsx; FeedSheet.md,
 // SettingsReading.md): the whole filter — four kinds that combine, forms of
 // post, the one order with the seen toggle, what else is admitted, whose
-// people — with `Reset` and `Done` in its foot (`One tag` is retired, round 88). web's twin is `web/src/lib/ui2/feed-filter-sheet.tsx`.
+// people — with `Reset` and `Done` in its foot (`One tag` is retired, round
+// 88). web's twin is `web/src/lib/ui2/feed-filter-sheet.tsx`.
 //
 // ONE SHEET, TWO HOSTS. The feed opens it from the band's trigger; Settings'
-// What your feed shows row opens it to set the reader's default, titled. The sections, hints and foot
-// are the same on both (SettingsReading.md: "the sheet is the feed's own
+// What your feed shows row opens it to set the reader's default, titled. The
+// sections, hints and foot are the same on both (SettingsReading.md: "the sheet is the feed's own
 // filter sheet, its sections and hints the feed's"); only the host decides
 // what `Reset` stages and what `Done` does.
 //

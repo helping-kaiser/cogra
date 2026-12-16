@@ -142,7 +142,7 @@ class FeedViewModelTest {
         val vm = viewModel()
         settle()
 
-        assertThat(feed.rankings).containsExactly("u1" to FeedRankArgs(setOf(FeedKind.POST), null))
+        assertThat(feed.rankings).containsExactly("u1" to FeedRankArgs(setOf(FeedKind.POST)))
         assertThat(vm.state.value.loading).isFalse()
         assertThat(vm.ids()).containsExactly("p1", "p2").inOrder()
     }

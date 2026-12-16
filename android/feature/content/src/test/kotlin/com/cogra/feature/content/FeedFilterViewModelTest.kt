@@ -151,7 +151,7 @@ class FeedFilterViewModelTest {
         assertThat(vm.state.value.readerDefault).isEqualTo(own)
         // The first ranking already asks the default's kinds — never CoGra's first.
         assertThat(feed.rankings.map { it.second })
-            .containsExactly(FeedRankArgs(setOf(FeedKind.POST, FeedKind.COMMENT), null))
+            .containsExactly(FeedRankArgs(setOf(FeedKind.POST, FeedKind.COMMENT)))
         // …and the list stands in its order: rankingOf's NEWEST is the reverse.
         assertThat(vm.ids()).containsExactly("p2", "p1").inOrder()
     }

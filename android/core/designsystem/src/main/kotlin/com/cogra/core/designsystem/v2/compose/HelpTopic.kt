@@ -273,12 +273,14 @@ enum class HelpTopic(val title: String, val paragraphs: List<String>) {
 }
 
 /** Saved's and History's search sentences (Saved.md:109, History.md:121), the words before the cue sentence. */
-private const val SEARCH_READS = "Search reads names, handles and titles, never bodies. Start with @ to find people by " +
-    "their handle. Start with # to find tags and what carries them. "
+private const val SEARCH_READS =
+    "Search reads names, handles and titles, never bodies. Start with @ to find people by " +
+        "their handle. Start with # to find tags and what carries them. "
 
 /** The word after a handle or a tag (jakob 2026-12-16, the help sentence, wording 1). */
-private const val WORD_AFTER_A_CUE = "You can put a word after a handle or a tag. The search then stays with what " +
-    "that person made, or with what carries that tag, and looks for the word in the titles."
+private const val WORD_AFTER_A_CUE =
+    "You can put a word after a handle or a tag. The search then stays with what " +
+        "that person made, or with what carries that tag, and looks for the word in the titles."
 
 /** Opens a `cg-exact` span inside a [HelpTopic] paragraph. */
 const val EXACT_OPEN = "⁣["

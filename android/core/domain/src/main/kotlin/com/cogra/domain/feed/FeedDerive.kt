@@ -37,7 +37,8 @@ enum class FeedForm {
 /**
  * The feed filter's axes this client applies (FeedSheet.md:5-43; defaults
  * `FEED_FILTER_DEFAULT`, FeedFilter.jsx:96). [kinds] is the ranker's one
- * argument (the filter holds no topic: `One tag` is retired, round 88); every other axis is a device cut over the held answer.
+ * argument (the filter holds no topic: `One tag` is retired, round 88);
+ * every other axis is a device cut over the held answer.
  * The default constructor IS CoGra's own default.
  */
 data class FeedFilter(

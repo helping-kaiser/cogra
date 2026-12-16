@@ -182,7 +182,14 @@ class SearchResultsTest {
         )
         val items = layoutResults(hits, emptySet(), SectionDoors(moreTags = true), context())
         assertThat(items.map { it::class.simpleName }).containsExactly(
-            "TagsLabel", "Row", "Row", "Seam", "Row", "TagsDoor", "ContentLabel", "Row",
+            "TagsLabel",
+            "Row",
+            "Row",
+            "Seam",
+            "Row",
+            "TagsDoor",
+            "ContentLabel",
+            "Row",
         ).inOrder()
         assertThat(layoutResults(hits, emptySet(), SectionDoors(), context())).doesNotContain(ResultItem.TagsDoor)
         val alone = layoutResults(hits.take(3), setOf(FeedKind.TAG), SectionDoors(moreTags = true), context())
