@@ -64,7 +64,7 @@ WHEN tap didntSign.unsigned.retry GIVEN the row's approval got no word back -> t
 
 WHEN the server cannot be reached to ask what became of the attempt GIVEN the row's approval left the device and got no word back, the question asked at the close or as the first step of didntSign.unsigned.retry -> didntSign.unsigned.state reads Can't reach the server — this may or may not have gone through. AND didntSign.unsigned.retry stands at the row's end AND NEVER anything is signed AND NEVER didntSign.unsigned.state reads That didn't sign. (jakob 2026-12-16, point 23)
 
-ALWAYS no control gives a row up; a row leaves when its act is taken, when it turns into its act's did-not-land card (jakob 2026-12-11), when a profile change's row meets the next profile change (jakob 2026-12-15), or when its key is erased or cleared from this device, and it is sealed with the key under Sign out, keep them locked (jakob 2026-12-09)
+ALWAYS no control gives a row up; a row leaves when its act is taken, when it turns into its act's did-not-land card (jakob 2026-12-11), when a profile change's row meets the next profile change (jakob 2026-12-15), or when its key is erased or cleared from this device, and it is sealed with the key under Sign out, keep them locked (jakob 2026-12-09), as the did-not-land card a row has turned into is
 
 WHEN the last row leaves -> didntSign.empty reads Nothing here yet. AND the header's back arrow is the way out
 
