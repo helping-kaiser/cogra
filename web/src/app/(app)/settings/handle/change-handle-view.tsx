@@ -95,7 +95,7 @@ export function ChangeHandleView() {
     const outcome = await guard.run(() => changeHandle(client, asking));
     setBusy(false);
     if (outcome.kind === "success") {
-      // A changed handle shows on the profile's return (Profile.md:97): the
+      // A changed handle shows on the profile's return (Profile.md:101): the
       // head wears what the server took until a read asked after it answers —
       // laid only while the tab is still the account that pressed.
       if (by !== null && tokenStore.activeAccountId() === by) {

@@ -59,7 +59,7 @@ internal fun TraceStep.family(): TraceFamily? =
  * they feel about #saltmaps`; the reader's own steps keep `Your` / `you` in
  * their own view, and under a borrowed view every step takes the other
  * person's form. A record says what it is in these same words
- * (RankRecords.md:15).
+ * (RankRecords.md:21).
  */
 fun stepTitle(path: TracePath, step: TraceStep, context: TraceContext): String =
     familyTitle(step, own = context.isOwn(giverOf(step, path)), who = null, path, context)

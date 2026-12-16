@@ -14,6 +14,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -29,12 +31,17 @@ import com.cogra.core.designsystem.v2.atom.InlineSize
  * snackbar — the Snackbar charter keeps that for confirmations — and it
  * stands until Retry, another act on the same anchor, or the surface's next
  * fresh load, never on a timer.
+ *
+ * On an olive notice card the failure and its `Retry` read in the card's own
+ * [ink], never the error colour (`TaskCard`'s `NOTICE_INKS`; ApplicantFeed.md:55,
+ * :63); elsewhere [ink] is left unspecified and the failure voice stands.
  */
 @Composable
 fun RowLine(
     state: RowLineState,
     testTag: String,
     modifier: Modifier = Modifier,
+    ink: Color = Color.Unspecified,
 ) {
     when (state) {
         RowLineState.Signing -> QuietLine(stringResource(R.string.row_line_signing), testTag, modifier)
@@ -42,10 +49,10 @@ fun RowLine(
         RowLineState.Removing -> QuietLine(stringResource(R.string.row_line_removing), testTag, modifier)
 
         is RowLineState.DidntSign ->
-            FailureLine(stringResource(R.string.row_line_didnt_sign), state.onRetry, testTag, modifier)
+            FailureLine(stringResource(R.string.row_line_didnt_sign), state.onRetry, testTag, modifier, ink)
 
         is RowLineState.DidntGoThrough ->
-            FailureLine(stringResource(R.string.row_line_didnt_go_through), state.onRetry, testTag, modifier)
+            FailureLine(stringResource(R.string.row_line_didnt_go_through), state.onRetry, testTag, modifier, ink)
     }
 }
 
@@ -64,7 +71,7 @@ private fun QuietLine(words: String, testTag: String, modifier: Modifier) {
 }
 
 @Composable
-private fun FailureLine(words: String, onRetry: () -> Unit, testTag: String, modifier: Modifier) {
+private fun FailureLine(words: String, onRetry: () -> Unit, testTag: String, modifier: Modifier, ink: Color) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -75,7 +82,7 @@ private fun FailureLine(words: String, onRetry: () -> Unit, testTag: String, mod
         Text(
             text = words,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.error,
+            color = ink.takeOrElse { MaterialTheme.colorScheme.error },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -86,6 +93,7 @@ private fun FailureLine(words: String, onRetry: () -> Unit, testTag: String, mod
             onClick = onRetry,
             size = InlineSize.Small,
             testTag = "${testTag}_retry",
+            color = ink,
         )
     }
 }

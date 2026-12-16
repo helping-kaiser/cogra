@@ -94,7 +94,7 @@ export type PadHelpLine = string | typeof PRESS_AND_HOLD;
 /** The press-and-hold line of `Your vouch back` (_shared.jsx `YOUR_VOUCH_BACK_HELP`). */
 export function PressAndHoldLine() {
   return (
-    <p className="m-0 text-body-small text-on-surface-variant">
+    <p className="cg-selectable m-0 text-body-small text-on-surface-variant">
       Later, tap the small face under a post to open this — press and hold it instead and a gentle{" "}
       <span aria-hidden="true">🙂</span>
       <span aria-hidden="true" className="cg-exact">

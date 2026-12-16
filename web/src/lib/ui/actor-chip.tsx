@@ -59,7 +59,7 @@ export function ActorChip({
   /**
    * The chip stands on the actor's own profile, where its door would open the
    * page it is on: "WHEN tap the author chip on one of the person's own cards
-   * -> NEVER anything changes" (ProfilePosts.md:25). It is then the same chip,
+   * -> NEVER anything changes" (ProfilePosts.md:27). It is then the same chip,
    * inert — no link, no state layer, nothing to focus.
    */
   here?: boolean;
@@ -92,7 +92,7 @@ export function ActorChip({
       <span
         {...testAttributes(node, testId)}
         // Inert, and it stays inert inside a card that is a door
-        // (ProfileComments.md:41: on the person's own page a tap on it changes
+        // (ProfileComments.md:43: on the person's own page a tap on it changes
         // nothing) — `Card`'s bare-ground door passes it by.
         data-own-press=""
         className="inline-flex min-h-6 min-w-0 items-center gap-2 rounded-full text-on-surface"

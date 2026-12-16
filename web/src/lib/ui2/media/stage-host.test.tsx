@@ -310,8 +310,8 @@ const SURFACES: Surface[] = [
   // same host (`topic-view.tsx`; the profile's posts view and History are not
   // drawn on the web yet and inherit it — the packet's §1 rows G and H).
   { name: "the tag page (T02 TagPage.md:25, T03 TagPage.md:27)", mount: onList, scroller: listScroller },
-  { name: "the profile's posts (P02 ProfilePosts.md:7, P03 ProfilePosts.md:9)", mount: onList, scroller: listScroller },
-  { name: "History (H03 History.md:99, H04 History.md:101)", mount: onList, scroller: listScroller },
+  { name: "the profile's posts (P02 ProfilePosts.md:9, P03 ProfilePosts.md:11)", mount: onList, scroller: listScroller },
+  { name: "History (H03 History.md:101, H04 History.md:103)", mount: onList, scroller: listScroller },
 ];
 
 describe.each(SURFACES)("the hard top of $name", ({ mount, scroller }) => {

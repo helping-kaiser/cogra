@@ -2049,7 +2049,7 @@
       "x": -4190,
       "y": 0,
       "w": 3770,
-      "h": 5793,
+      "h": 5819,
       "page": "compose",
       "title": "Compose · flow map"
     },
@@ -2058,7 +2058,7 @@
       "x": -5930,
       "y": 0,
       "w": 5510,
-      "h": 4646,
+      "h": 4659,
       "page": "comments",
       "title": "Comments · flow map"
     },
@@ -2094,7 +2094,7 @@
       "x": -3030,
       "y": 0,
       "w": 2610,
-      "h": 2343,
+      "h": 2356,
       "page": "patterns",
       "title": "Patterns & reference · flow map"
     },
@@ -2130,7 +2130,7 @@
       "x": -6510,
       "y": 0,
       "w": 6090,
-      "h": 10522,
+      "h": 10535,
       "page": "profile",
       "title": "Profile · flow map"
     },
@@ -2550,7 +2550,7 @@
     },
     {
       "file": "WriteRuleFailed.dc.html",
-      "title": "Seal · you can't sign right now",
+      "title": "Seal · you've reached the signing limit",
       "x": 1440,
       "y": 964,
       "w": 390,

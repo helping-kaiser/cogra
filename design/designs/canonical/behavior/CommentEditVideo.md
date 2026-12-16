@@ -90,6 +90,8 @@ WHEN the write rule refuses the edit -> nothing is staged or spent AND the notic
 
 WHEN press Not now on the write rule's notice -> the notice goes AND the comment edit stands again with the changes as they were
 
+WHEN press Sign the edit GIVEN the signing key is not on this device -> the key-absent seal stands, its way out reading Not now, back to the edit with the changes as they were AND nothing is staged or signed AND NEVER Keep the draft, restore later stands
+
 WHEN press Sign the edit -> the header X is named Close from the press itself AND NEVER the dialog Discard the changes? opens while it signs
 
 WHEN press the header back arrow, the header X or the system's Back GIVEN Sign the edit was pressed and has not answered -> the edit closes AND the edit goes on, its wait and its answer on the edited card as SigningAfterClose draws them AND NEVER the edit is cancelled

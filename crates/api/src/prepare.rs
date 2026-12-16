@@ -214,8 +214,9 @@ impl Staging {
 /// The rate limit is asked the way solvency is: of the whole batch, up front,
 /// so a batch the rate limit would cut is refused entire and the author never
 /// holds half a gesture. Callers run this last, after the gesture's own
-/// validation, so a gesture refused for anything else spends nothing — and
-/// a batch the rate limit refuses spends nothing either.
+/// validation, so a gesture refused for anything else spends nothing of it —
+/// and a batch the rate limit refuses spends nothing either. The attempt
+/// rate limit is the one charged before the gesture ([`crate::attempts`]).
 ///
 /// `acts` lists the gesture's staged acts per signing class; their sum is
 /// the count solvency prices.

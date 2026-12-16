@@ -2,6 +2,8 @@
 
 ALWAYS the posts view lists the person's posts as post cards, never as chronicle entries
 
+ALWAYS the tags-and-references sheet profile.posts.card raises is postDetail.refsSheet, the sheet drawn once, one path wherever it is raised
+
 ALWAYS the posts view is where another's profile lands, from any door, its states — empty, settling, loading, failed — the landing's own
 
 ALWAYS the posts view lists a post the person signed that is still settling at the head of the list, above every landed one, the settling posts newest signed first among themselves, its card wearing Still settling and carrying no score, its score slot bare, as the feed's card does, and it takes its place in the list's order when it lands

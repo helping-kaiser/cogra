@@ -3,10 +3,10 @@
 //!
 //! It shares nothing with the production walk but the folded hops: no
 //! composite edges, no shared tree, no ancestor pruning. Its Dijkstra runs
-//! over states `(node, the hop that arrived)`, checks every channel gate per
-//! hop — a gated T-leg crosses from the carrier only when the walk arrived
-//! over the same bundle's A-leg, unless its author created what the gate
-//! protects — and runs from scratch for every candidate and every round.
+//! over states `(node, the hop that arrived)` and checks feed-ranking.md
+//! §4's path rule hop by hop, restated here from the document rather than
+//! read from the production wiring, and runs from scratch for every
+//! candidate and every round.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,42 +17,66 @@ use crate::graph::{Graph, HopKey, creator, is_type};
 use crate::output::FeedEntry;
 use crate::rank::{Calibration, compare, path_of};
 
-/// For each hop: `None` when it is ungated or opened by the
-/// content-intrinsic channel, else the hop of the same bundle's A-leg it
-/// must continue (`Some(None)` when that A-leg is not live).
-fn gates(g: &Graph) -> Vec<Option<Option<usize>>> {
+/// How the path rule lets one hop be crossed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Step {
+    /// Crossed after any arrival that may continue.
+    Open,
+    /// The A-leg of an act whose author created its middle node (one act,
+    /// whole): an arrival over it continues only along the act's own T-leg,
+    /// named here when live, and never ends a walk.
+    OwnFirst(Option<usize>),
+    /// A T-leg crossed only right after the act's own A-leg, named here when
+    /// live: a stranger's citation or tag, a stranger's comment edit, every
+    /// message and every bid.
+    SecondWhole(Option<usize>),
+}
+
+/// The step of every hop.
+fn steps(g: &Graph) -> Vec<Step> {
     let by_key: BTreeMap<&HopKey, usize> = g
         .hops
         .iter()
         .enumerate()
         .map(|(i, h)| (&h.key, i))
         .collect();
+    let partner = |key: &HopKey, role: LegRole| {
+        let other = HopKey {
+            bundle: key.bundle.clone(),
+            role: role.wire_name().to_string(),
+        };
+        by_key.get(&other).copied()
+    };
     g.hops
         .iter()
         .map(|hop| {
-            if hop.role != LegRole::T {
-                return None;
-            }
             let bundle = &hop.key.bundle;
-            let intrinsic = match hop.family {
-                Family::Reference | Family::Tag => {
-                    creator(&bundle.middle).as_deref() == Some(bundle.author.as_str())
+            let author = Some(bundle.author.as_str());
+            let made_middle = creator(&bundle.middle).as_deref() == author;
+            match hop.role {
+                LegRole::Binary => Step::Open,
+                LegRole::A if made_middle => Step::OwnFirst(partner(&hop.key, LegRole::T)),
+                LegRole::A => Step::Open,
+                LegRole::T => {
+                    let open = match hop.family {
+                        Family::Reference | Family::Tag => made_middle,
+                        Family::Review => creator(&bundle.target).as_deref() == author,
+                        _ => false,
+                    };
+                    if open {
+                        Step::Open
+                    } else {
+                        Step::SecondWhole(partner(&hop.key, LegRole::A))
+                    }
                 }
-                Family::Review => {
-                    creator(&bundle.target).as_deref() == Some(bundle.author.as_str())
-                }
-                _ => return None,
-            };
-            if intrinsic {
-                return None;
             }
-            let a = HopKey {
-                bundle: bundle.clone(),
-                role: LegRole::A.wire_name().to_string(),
-            };
-            Some(by_key.get(&a).copied())
         })
         .collect()
+}
+
+/// Whether an arrival over `last` may end a walk at its node.
+fn may_end(steps: &[Step], last: Option<usize>) -> bool {
+    !last.is_some_and(|h| matches!(steps[h], Step::OwnFirst(_)))
 }
 
 #[derive(Debug, Clone)]
@@ -74,7 +98,7 @@ type State = (usize, Option<usize>);
 /// The best walk to `target` over the residual graph, by per-hop states.
 fn best_walk(
     g: &Graph,
-    gates: &[Option<Option<usize>>],
+    steps: &[Step],
     target: usize,
     blocked: &[bool],
     direct_spent: bool,
@@ -102,12 +126,19 @@ fn best_walk(
         let Some(here) = labels.get(&state).cloned() else {
             continue;
         };
+        let only = match last.map(|l| steps[l]) {
+            Some(Step::OwnFirst(second)) => Some(second),
+            _ => None,
+        };
         for (h, hop) in g.hops.iter().enumerate() {
             if hop.source != node || hop.target == g.root || blocked[hop.target] {
                 continue;
             }
-            if let Some(required) = gates[h]
-                && (required.is_none() || last != required)
+            if only.is_some_and(|second| second != Some(h)) {
+                continue;
+            }
+            if let Step::SecondWhole(first) = steps[h]
+                && (first.is_none() || last != first)
             {
                 continue;
             }
@@ -130,7 +161,7 @@ fn best_walk(
     }
     let best = labels
         .iter()
-        .filter(|((node, _), _)| *node == target)
+        .filter(|((node, last), _)| *node == target && may_end(steps, *last))
         .map(|(_, l)| l)
         .min_by(|a, b| a.cost.total_cmp(&b.cost).then_with(|| a.hops.cmp(&b.hops)))?;
     let mut nodes = vec![g.root];
@@ -162,14 +193,14 @@ impl Ord for OrderedCost {
 
 /// The reference ranking of the given candidates.
 pub(crate) fn rank_reference(g: &Graph, candidates: &[usize], cal: &Calibration) -> Vec<FeedEntry> {
-    let gates = gates(g);
+    let steps = steps(g);
     let mut entries = Vec::new();
     for &c in candidates {
         let mut blocked = vec![false; g.nodes.len()];
         let mut direct_spent = false;
         let mut walks = Vec::new();
         while (walks.len() as u64) < u64::from(cal.k) {
-            let Some(walk) = best_walk(g, &gates, c, &blocked, direct_spent) else {
+            let Some(walk) = best_walk(g, &steps, c, &blocked, direct_spent) else {
                 break;
             };
             let m = walk.magnitude(g);

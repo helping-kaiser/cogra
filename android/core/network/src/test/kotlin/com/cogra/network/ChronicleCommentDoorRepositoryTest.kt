@@ -2,7 +2,8 @@
 // (Profile.md:85, ProfileOther.md:93; web #875): the row's door names the
 // comment and the post whose thread holds it — the tagged comment is the
 // record's target, the cited one its terminal. A removed one lands the same
-// way, standing as its mark (:87). Every other act keeps its post's door, and a
+// way, standing as its mark (:87). Commented and Edited a comment land on their
+// comment too (:91, :95); every other act keeps its post's door, and a
 // comment answering a comment — whose post this read does not carry — stays
 // inert (Profile.md:37).
 
@@ -105,17 +106,32 @@ class ChronicleCommentDoorRepositoryTest {
         assertThat(row.link).isEqualTo(RecordLink.ToComment("p1", "c3"))
     }
 
-    // Ruled by no line, so they keep the doors they had: a landed comment opens
-    // its post, a tag of a post its post, an opinion on a comment its post.
+    // Profile.md:91, :95 (jakob 2026-12-09, 2026-12-11): Commented, and Edited a
+    // comment, open the post's detail with its comments sheet landed on that comment.
     @Test
-    fun everyOtherActKeepsItsPostsDoor() = runTest {
-        val (commented, taggedPost, opinion) = rows(
+    fun aCommentAndItsEditLandOnTheComment() = runTest {
+        val (commented, edited) = rows(
             record("r1", "REVIEW", "GENESIS", target = post("p1"), terminal = comment("c4", onPost = "p1")),
-            record("r2", "TAG", "ORDINARY", target = post("p1")),
-            record("r3", "OPINION", "ORDINARY", target = comment("c5", onPost = "p1")),
+            record("r2", "REVIEW", "ORDINARY", target = post("p1"), terminal = comment("c4", onPost = "p1")),
         )
 
-        assertThat(commented.link).isEqualTo(RecordLink.ToPost("p1"))
+        assertThat(commented.link).isEqualTo(RecordLink.ToComment("p1", "c4"))
+        assertThat(edited.link).isEqualTo(RecordLink.ToComment("p1", "c4"))
+    }
+
+    // Profile.md:85, :93: a published post and its edit open the post; a tag of
+    // a post its post, an opinion on a comment its post (ruled by no line).
+    @Test
+    fun everyOtherActKeepsItsPostsDoor() = runTest {
+        val (published, edited, taggedPost, opinion) = rows(
+            record("r1", "PUBLISH", "GENESIS", target = post("p1")),
+            record("r2", "PUBLISH", "ORDINARY", target = post("p1")),
+            record("r3", "TAG", "ORDINARY", target = post("p1")),
+            record("r4", "OPINION", "ORDINARY", target = comment("c5", onPost = "p1")),
+        )
+
+        assertThat(published.link).isEqualTo(RecordLink.ToPost("p1"))
+        assertThat(edited.link).isEqualTo(RecordLink.ToPost("p1"))
         assertThat(taggedPost.link).isEqualTo(RecordLink.ToPost("p1"))
         assertThat(opinion.link).isEqualTo(RecordLink.ToPost("p1"))
     }

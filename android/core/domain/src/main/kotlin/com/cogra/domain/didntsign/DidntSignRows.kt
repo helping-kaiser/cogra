@@ -70,6 +70,17 @@ class DidntSignRows @Inject constructor(
     suspend fun remove(account: String, id: String) = store.remove(account, listOf(DidntSignRemoval(id)))
 
     /**
+     * A newer act of [kind] was pressed at [at] (the profile change, jakob
+     * 2026-12-15): every older entry of the kind leaves, and from now on none
+     * of them can become a row or sign ([superseded]).
+     */
+    suspend fun supersede(account: String, kind: DidntSignKind, at: Long) = store.supersede(account, kind, at)
+
+    /** Whether a newer act of [kind] was pressed after [pressedAt] (a row's own press). */
+    suspend fun superseded(account: String, kind: DidntSignKind, pressedAt: Long): Boolean =
+        store.superseded(account, kind, pressedAt)
+
+    /**
      * Writes an act down at its Close (seam 650 point 1): an in-flight entry,
      * no row, marked with this process so no reader of it takes it for one
      * an earlier process left behind.
@@ -95,12 +106,14 @@ class DidntSignRows @Inject constructor(
      * their did-not-land cards.
      */
     suspend fun resolveInFlight(account: String, now: Long = System.currentTimeMillis()): List<ExpiredDidntSignRow> {
-        val left = store.entries(account)
-            .filter { it.row.state == DidntSignState.IN_FLIGHT && it.process != process }
+        // Superseded by a newer act of its kind: it never becomes a row, and no card.
+        val (left, gone) = store.splitSuperseded(
+            account,
+            store.entries(account).filter { it.row.state == DidntSignState.IN_FLIGHT && it.process != process },
+        )
         val expired = mutableListOf<ExpiredDidntSignRow>()
-        val gone = mutableListOf<DidntSignRemoval>()
         for (entry in left) {
-            when (val verdict = inFlightVerdict(fatesOf(entry.row))) {
+            when (val verdict = inFlightVerdict(writes.fatesOf(entry.row))) {
                 InFlightVerdict.TAKEN -> gone += DidntSignRemoval(entry.row.id, entry.rev)
                 InFlightVerdict.EXPIRED -> {
                     gone += DidntSignRemoval(entry.row.id, entry.rev)
@@ -125,8 +138,9 @@ class DidntSignRows @Inject constructor(
     }
 
     /**
-     * The sweep on feed open (DidntSign.md:47, seam 650 point 3): every row is
-     * asked after — one read per staged write, none for a row with nothing
+     * The sweep on feed open (DidntSign.md:61, seam 650 point 3): a row a newer
+     * act of its kind superseded leaves first, with no read and no card; every
+     * other row is asked after — one read per staged write, none for a row with nothing
      * staged — and a taken row leaves, an expired one leaves and is answered
      * for its did-not-land card. A read that did not answer decides nothing,
      * and a row changed while the sweep read stays for the next one.
@@ -137,12 +151,17 @@ class DidntSignRows @Inject constructor(
         now: Long = System.currentTimeMillis(),
         reads: SweepReads? = null,
     ): List<ExpiredDidntSignRow> {
+        // SUPERSEDED BY A NEWER ACT OF ITS KIND (jakob 2026-12-15): it leaves
+        // with no read and no card — it did not expire, a newer change took its
+        // place — decided before the hour rule could turn it into its card.
+        val (live, gone) = store.splitSuperseded(
+            account,
+            store.entries(account).filter { it.row.state != DidntSignState.IN_FLIGHT },
+        )
         val expired = mutableListOf<ExpiredDidntSignRow>()
-        val gone = mutableListOf<DidntSignRemoval>()
         val pending = reads?.let { OnceRead(it.pending) }
-        for (entry in store.entries(account)) {
-            if (entry.row.state == DidntSignState.IN_FLIGHT) continue
-            val clock = sweepVerdict(entry.row, fatesOf(entry.row), now)
+        for (entry in live) {
+            val clock = sweepVerdict(entry.row, writes.fatesOf(entry.row), now)
             val due = clock == SweepVerdict.EXPIRED && entry.row.retry.writeIds.isEmpty()
             val verdict = if (due && reads != null && pending != null) {
                 firstTryVerdict(account, entry.row, reads.feeders, pending)
@@ -198,7 +217,19 @@ class DidntSignRows @Inject constructor(
 
         suspend fun get(): Outcome<List<StagedWriteView>> = answer ?: read().also { answer = it }
     }
+}
 
-    private suspend fun fatesOf(row: DidntSignRow): List<WriteFate> =
-        row.retry.writeIds.map { writeFateOf(writes.stagedWrite(it)) }
+private suspend fun WriteRepository.fatesOf(row: DidntSignRow): List<WriteFate> =
+    row.retry.writeIds.map { writeFateOf(stagedWrite(it)) }
+
+private suspend fun DidntSignStore.superseded(account: String, kind: DidntSignKind, pressedAt: Long): Boolean =
+    newestPress(account, kind)?.let { pressedAt < it } == true
+
+/** Splits [entries] into those that live on and the removals, by revision, of those a newer press superseded. */
+private suspend fun DidntSignStore.splitSuperseded(
+    account: String,
+    entries: List<DidntSignEntry>,
+): Pair<List<DidntSignEntry>, MutableList<DidntSignRemoval>> {
+    val (gone, live) = entries.partition { superseded(account, it.row.kind, it.row.pressedAt) }
+    return live to gone.mapTo(mutableListOf()) { DidntSignRemoval(it.row.id, it.rev) }
 }

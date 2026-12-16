@@ -12,7 +12,7 @@
 //   pressed it: its wait, its row on DidntSign … stand under that account
 //   alone, hidden under another account and there again when it returns").
 //   Every key names its account, and every read names the account it reads.
-// - THE DRAFT'S CUSTODY TIER (DidntSign.md:45: a row "is sealed with the key
+// - THE DRAFT'S CUSTODY TIER (DidntSign.md:61: a row "is sealed with the key
 //   under Sign out, keep them locked"; auth.md "Sign-out", "Device lock"):
 //   the rows ride the compose draft's own IndexedDB store under their own
 //   `didntSign:<account>:` keys, beside the kept picks and the carried
@@ -21,8 +21,10 @@
 //   sign-out keeps them. The don't-remember purge is how a backed key's
 //   sign-out drops them with the key (jakob 2026-12-11, seam 650 point 5);
 //   `Sign out, keep them locked` seals them, never erases (SignOutConfirm.md:19).
-// - NO CONTROL GIVES A ROW UP (DidntSign.md:45): a row leaves when its act is
-//   taken, when the server expires it, or with its key. A row with nothing
+// - NO CONTROL GIVES A ROW UP (DidntSign.md:61): a row leaves when its act is
+//   taken, when the server expires it, or with its key — and a profile
+//   change's row when a newer profile change of its account is pressed
+//   (jakob 2026-12-15: its Retry would sign the old over the new). A row with nothing
 //   staged on the server leaves about an hour after its press, the window of
 //   a prepared act (`STAGED_WRITE_GC_EPOCHS`, development.md: "about one hour
 //   at a 3-second epoch clock"; jakob 2026-12-11, seam 650 point 3).
@@ -36,7 +38,7 @@
 //   lands. When the app opens again with such an entry left by an earlier
 //   load, the device asks the server ONCE what became of it
 //   (`resolveDidntSignInFlight`): taken → the entry goes and nothing shows;
-//   expired → the did-not-land card's (DidntSign.md:21); otherwise it stands
+//   expired → the did-not-land card's (DidntSign.md:29); otherwise it stands
 //   as a row. Nothing here ever signs or sends: only the row's Retry does.
 //
 // Every mounted reader re-renders when a row is written or leaves, through
@@ -49,22 +51,31 @@ import type { StagedWriteView } from "@/lib/api/writes-api";
 import { open, STORE } from "@/lib/compose/draft-store";
 import type { Expectation } from "@/lib/signing/intent";
 
-import { feederOf, readFirstTry } from "./retry";
+import { didntSignKindHooks, feederOf, readFirstTry } from "./retry";
 
-/** What the act was (DidntSign.md:7; the kept batch is its own, KeptPicksSeal.md:63). */
-export type DidntSignKind = "post" | "comment" | "edit" | "opinion" | "vouch" | "profileChange" | "keptBatch";
+/** What the act was (DidntSign.md:7; the kept batch is its own, KeptPicksSeal.md:65). */
+export type DidntSignKind =
+  | "post"
+  | "comment"
+  | "edit"
+  | "opinion"
+  | "walkBack"
+  | "vouch"
+  | "profileChange"
+  | "keptBatch";
 
 /**
  * The kind's word in `didntSign.unsigned.kind` (DidntSign.md:7: "the kind one
- * of Post, Comment, Edit, Opinion, Vouch or Profile change"). The kept batch
- * has no word in the law: its row reads its age alone on the board
- * (`DidntSign.jsx`), which design has not ruled (ds-plan G5).
+ * of Post, Comment, Edit, Opinion, Walk-back, Vouch or Profile change"; a
+ * walk-back is its own kind, :15). The kept batch has no word: its row reads
+ * its age alone (:7, :13; jakob 2026-12-11).
  */
 export const KIND_WORDS: Readonly<Record<Exclude<DidntSignKind, "keptBatch">, string>> = {
   post: "Post",
   comment: "Comment",
   edit: "Edit",
   opinion: "Opinion",
+  walkBack: "Walk-back",
   vouch: "Vouch",
   profileChange: "Profile change",
 };
@@ -83,9 +94,18 @@ export type DidntSignMark =
  * Where the row stands. `inFlight` is no row yet — an act closed while it
  * signs, written down at Close — and is never listed on the page or counted
  * by the door card. The rest are `didntSign.unsigned.state`'s causes
- * (DidntSign.md:29, :35, :41); `Signing…` is the page's own wait, never stored.
+ * (DidntSign.md:39, :43, :51, :57); `Signing…` is the page's own wait, never
+ * stored. `citationRefused` is a post refused for a staged citation or tag
+ * after its seal was closed (:43, jakob 2026-12-11): no Retry, its body opens
+ * the draft at its seal.
  */
-export type DidntSignState = "inFlight" | "failed" | "failedAgain" | "noWordBack" | "pictureRefused";
+export type DidntSignState =
+  | "inFlight"
+  | "failed"
+  | "failedAgain"
+  | "noWordBack"
+  | "pictureRefused"
+  | "citationRefused";
 
 /** A value the custody codec carries through a lock (`identity/custody-codec.ts`). */
 export type CustodyValue =
@@ -118,7 +138,7 @@ export type DidntSignRetry =
   | { readonly kind: "kept"; readonly writeIds: readonly string[] }
   /** Nothing staged: a fresh signing from the kept content. */
   | { readonly kind: "unstaged"; readonly payload: UnstagedPayload }
-  /** No Retry (DidntSign.md:35, the refused picture). */
+  /** No Retry (DidntSign.md:43, :51: a refused citation or tag, the refused picture). */
   | { readonly kind: "none" };
 
 export type DidntSignRow = {
@@ -146,7 +166,7 @@ export type DidntSignPatch = {
 
 /**
  * What the server says of one staged write, read for a row:
- * `taken` once approved and relaying or landed (DidntSign.md:27), `expired`
+ * `taken` once approved and relaying or landed (DidntSign.md:37), `expired`
  * once collected — a write this account wrote that the server no longer
  * knows was collected unlanded (`compose/sealed-draft.ts` `fateOf`) —
  * `unconfirmed` while its approval got no word back, `open` while it waits
@@ -211,11 +231,19 @@ const KINDS: ReadonlySet<string> = new Set([
   "comment",
   "edit",
   "opinion",
+  "walkBack",
   "vouch",
   "profileChange",
   "keptBatch",
 ]);
-const STATES: ReadonlySet<string> = new Set(["inFlight", "failed", "failedAgain", "noWordBack", "pictureRefused"]);
+const STATES: ReadonlySet<string> = new Set([
+  "inFlight",
+  "failed",
+  "failedAgain",
+  "noWordBack",
+  "pictureRefused",
+  "citationRefused",
+]);
 const MARKS: ReadonlySet<string> = new Set(["cover", "person", "comment", "keptBatch"]);
 
 function rowKey(account: string, id: string): string {
@@ -442,13 +470,22 @@ export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () =
 }
 
 /**
- * The sweep's verdict on one row (DidntSign.md:45, seam 650 point 3): `taken`
+ * The kinds whose row turns into its did-not-land card about an hour from the
+ * press, whether or not anything of it reached the server (DidntSign.md:31).
+ */
+const HOURLY_KINDS: ReadonlySet<DidntSignKind> = new Set(["post", "profileChange"]);
+
+/**
+ * The sweep's verdict on one row (DidntSign.md:31, seam 650 point 3): `taken`
  * and `expired` leave, anything else stays. A row with staged writes is the
  * server's to decide — taken once every write is, expired once any is; one
- * with nothing staged leaves after the prepared act's window.
+ * with nothing staged leaves after the prepared act's window. A post's or a
+ * profile change's staged row past that window expires too while every write
+ * still waits, open or with its approval unconfirmed (jakob 2026-12-11); a
+ * write the server took, or a read that did not answer, keeps it.
  */
 export function sweepVerdict(
-  row: Pick<DidntSignRow, "pressedAt" | "retry">,
+  row: Pick<DidntSignRow, "kind" | "pressedAt" | "retry">,
   fates: readonly WriteFate[],
   now: number,
 ): "taken" | "expired" | "stay" {
@@ -457,15 +494,23 @@ export function sweepVerdict(
   }
   if (fates.some((fate) => fate === "expired")) return "expired";
   if (fates.length > 0 && fates.every((fate) => fate === "taken")) return "taken";
+  if (
+    HOURLY_KINDS.has(row.kind) &&
+    now - row.pressedAt >= UNSTAGED_ROW_WINDOW_MS &&
+    fates.length > 0 &&
+    fates.every((fate) => fate === "open" || fate === "unconfirmed")
+  ) {
+    return "expired";
+  }
   return "stay";
 }
 
 /**
  * What an in-flight entry left by an earlier load becomes, from its writes'
  * fates (seam 650 point 1): every write taken → it goes; any expired → the
- * did-not-land card's (DidntSign.md:21); an approval with no word back, or a
+ * did-not-land card's (DidntSign.md:29); an approval with no word back, or a
  * read that did not answer → the row reads `Can't reach the server — this may
- * or may not have gone through.` (DidntSign.md:41); else a plain row.
+ * or may not have gone through.` (DidntSign.md:57); else a plain row.
  */
 export function inFlightVerdict(fates: readonly WriteFate[]): "taken" | "expired" | "noWordBack" | "failed" {
   if (fates.some((fate) => fate === "expired")) return "expired";
@@ -564,6 +609,22 @@ export async function forgetDidntSignRows(account: string): Promise<void> {
   await changed(account);
 }
 
+/**
+ * Removes every entry of `kind` pressed before `before`, rows and in-flight
+ * entries alike, whatever their state or Retry: what a newer act of the kind
+ * supersedes (the profile change, jakob 2026-12-15). A runner whose entry
+ * went writes into nothing from then on, so it never becomes a row.
+ */
+export async function dropDidntSignEntriesBefore(account: string, kind: DidntSignKind, before: number): Promise<void> {
+  const older = (await store.records(account)).filter((record) => record.kind === kind && record.pressedAt < before);
+  if (older.length === 0) return;
+  await store.remove(
+    account,
+    older.map((record) => ({ id: record.id })),
+  );
+  await changed(account);
+}
+
 /** An act closed while it signs, written down at Close: what its runner holds until it answers. */
 export type InFlightDidntSign = {
   readonly id: string;
@@ -652,7 +713,7 @@ export async function resolveDidntSignInFlight(
 }
 
 /**
- * The sweep on feed open (DidntSign.md:45, seam 650 point 3): every row is
+ * The sweep on feed open (DidntSign.md:31, seam 650 point 3): every row is
  * asked after — one read per staged write, none for a row with nothing
  * staged — and a taken row leaves, an expired one leaves and is answered for
  * its did-not-land card. A read that did not answer decides nothing.
@@ -682,6 +743,13 @@ export async function sweepDidntSignRows(
     (read ??= ask().catch((cause: unknown): Outcome<readonly StagedWriteView[]> => ({ kind: "failed", cause })));
   let adopted = false;
   for (const record of rows) {
+    // SUPERSEDED BY A NEWER ACT OF ITS KIND (the profile change, jakob
+    // 2026-12-15): it leaves with no read and no card — it did not expire,
+    // a newer change took its place.
+    if (didntSignKindHooks(record.kind)?.superseded?.(account, rowOf(record)) === true) {
+      gone.push({ id: record.id, rev: record.rev });
+      continue;
+    }
     const fates: WriteFate[] = [];
     for (const id of writesOf(record.retry)) fates.push(await fate(id));
     let verdict = sweepVerdict(record, fates, now);

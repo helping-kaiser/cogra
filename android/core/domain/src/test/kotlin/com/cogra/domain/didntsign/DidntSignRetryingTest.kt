@@ -1,4 +1,4 @@
-// A `Didn't sign` row's Retry (DidntSign.md:25-31, :37, :43-45; seam 650
+// A `Didn't sign` row's Retry (DidntSign.md:33-39, :51, :57-59; seam 650
 // point 2): the same signing asked again, a fresh one only when nothing of
 // the first try is alive, a first try still alive adopted and never answered
 // as failed, and one Retry at a time. Proven with a test feeder: this build
@@ -133,7 +133,7 @@ class DidntSignRetryingTest {
 
     @Test
     fun aNoWordBackRowIsAskedFirstThroughTheSameSigningAndNeverSignedAfresh() = runTest {
-        // DidntSign.md:45: `signAgain` reads every id before it signs; a write
+        // DidntSign.md:59: `signAgain` reads every id before it signs; a write
         // found relaying or landed answers done, so the row leaves as taken.
         val id = add(DidntSignRetry.Staged(listOf("w1"), content), DidntSignState.NO_WORD_BACK)
         assertThat(retries(this).retry(A, id)).isEqualTo(RetryOutcome.Taken(PROFILE_SNACKBAR))
@@ -324,6 +324,44 @@ class DidntSignRetryingTest {
         val mine = add(DidntSignRetry.Staged(listOf("w1"), content), account = B)
         assertThat(retries(this).retry(A, mine)).isEqualTo(RetryOutcome.Gone)
         assertThat(rows.rows(B).map { it.id }).containsExactly(mine)
+    }
+
+    /** jakob 2026-12-15: a newer act of its kind pressed since the row's: nothing is signed, and the row leaves. */
+    @Test
+    fun aRowANewerPressSupersededSignsNothingAndLeaves() = runTest {
+        rows.supersede(A, DidntSignKind.PROFILE_CHANGE, at = 20)
+        val staged = add(DidntSignRetry.Staged(listOf("w1"), content))
+        val unstaged = add(DidntSignRetry.Unstaged(content))
+
+        assertThat(retries(this).retry(A, staged)).isEqualTo(RetryOutcome.Gone)
+        assertThat(retries(this).retry(A, unstaged)).isEqualTo(RetryOutcome.Gone)
+
+        assertThat(asked).isEmpty()
+        assertThat(server.reads).isEqualTo(0)
+        assertThat(feeder.freshRows).isEmpty()
+        assertThat(rows.rows(A)).isEmpty()
+    }
+
+    /** Superseded while it ran: the row leaves, never `That didn't sign.` on a row that is gone. */
+    @Test
+    fun aRowSupersededWhileItsRetryRanLeavesAndIsNeverFailedAgain() = runTest {
+        val gate = CompletableDeferred<Unit>().also { signAgainGate = it }
+        signAgainAnswer = { ids -> ids.map { WriteResult.Failed(it, IOException("offline")) } }
+        val id = add(DidntSignRetry.Staged(listOf("w1"), content))
+        val running = async { retries(this@runTest).retry(A, id) }
+        advanceUntilIdle()
+        rows.supersede(A, DidntSignKind.PROFILE_CHANGE, at = 20)
+        gate.complete(Unit)
+
+        assertThat(running.await()).isEqualTo(RetryOutcome.Gone)
+        assertThat(rows.rows(A)).isEmpty()
+    }
+
+    @Test
+    fun aTakenRowLandsUnderTheAccountItsRetryWasPressedAs() = runTest {
+        val id = add(DidntSignRetry.Staged(listOf("w1"), content))
+        retries(this).retry(A, id)
+        assertThat(profileKind.landedAs).containsExactly(A)
     }
 
     private fun done(id: String) = WriteResult.Done(id, WriteState.RELAYING)

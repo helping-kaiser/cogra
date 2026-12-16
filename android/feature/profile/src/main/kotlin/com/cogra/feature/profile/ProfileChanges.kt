@@ -9,12 +9,12 @@
 // cannot run in its scope: it runs HERE, on the application scope, and the seal
 // and the profile are only two readers of it. While the seal is open it owns the
 // answer — its own fault states, its own landing — and nothing is written down
-// (DidntSign.md:13); once the seal has closed, the head carries the wait
-// (Profile.md:117) and a change taken confirms on the profile's snackbar.
+// (DidntSign.md:19); once the seal has closed, the head carries the wait
+// (Profile.md:121) and a change taken confirms on the profile's snackbar.
 //
 // A CLOSED CHANGE THAT DOES NOT GO THROUGH IS A `Didn't sign` ROW, never a line
-// on the head (ProfileEditSeal.md:81-83; AvatarSeal.md:73-77; Profile.md:127;
-// SigningAfterClose.md:43-47). So at Close the change is written down at once
+// on the head (ProfileEditSeal.md:81-83; AvatarSeal.md:73-77; Profile.md:131;
+// SigningAfterClose.md:51-55). So at Close the change is written down at once
 // as an in-flight entry (`DidntSignRows.markInFlight`, seam 650 point 1) — its
 // write ids and what rebuilds their expectation once the prepare answered,
 // else what a fresh signing needs — and when the signing ends the entry goes
@@ -23,8 +23,23 @@
 // no Retry where the picture was refused (AvatarSeal.md:77), the change with
 // its Retry otherwise. A process that dies while it signs leaves the entry for
 // the next start to ask after once (`DidntSignReopen`); nothing re-sends by
-// itself. The refused picture's row leaves at the next profile change
-// (DidntSign.md:39).
+// itself.
+//
+// A NEWER CHANGE TAKES THE OLDER ROWS WITH IT (jakob 2026-12-15; DidntSign.md
+// drew it for the refused picture): a profile change row's Retry signs the
+// change it kept, so one standing past a newer change would sign the old
+// picture or text over the new one. At the PRESS of a change every older
+// profile change of its account leaves — rows of every state and Retry, and
+// entries still in flight — and from that press on none of them can sign: the
+// newest press is kept with the rows (`DidntSignRows.supersede`) and, for this
+// process, at once in memory; a row's Retry stops before it starts and before
+// its prepare and its signature (`ProfileChangeFeeder`), an older change
+// still signing never becomes a row, and the feed's sweep takes a straggler
+// with no card. The press is the moment, not the landing: from the press on
+// the newer change is in flight, and an older fresh prepare would supersede
+// it on the server (api-spec.md `PrepareProfileUpdateInput`: one update per
+// author in flight) and land in its place. web's twin is
+// `profileChangeSuperseded`.
 //
 // ONE CHANGE AT A TIME: a profile is one record, and the seal's commit refuses a
 // second press while one signs (ProfileEditSeal.md:33). A later signing takes
@@ -87,7 +102,7 @@ enum class ProfileChangeOutcome {
      */
     NotThrough,
 
-    /** `You can't sign right now` — the write rule's refusal. */
+    /** `You've reached the signing limit` — the write rule's refusal. */
     WriteRule,
 
     /** `This shouldn't have happened` — any other refusal. */
@@ -138,7 +153,7 @@ fun interface StillPressing {
 
 /** What the profile's head reads under itself; null where nothing stands. */
 sealed interface ProfileChangeLine {
-    /** `Signing…`: a change closed on while it signs (Profile.md:117). */
+    /** `Signing…`: a change closed on while it signs (Profile.md:121). */
     data object Signing : ProfileChangeLine
 }
 
@@ -189,6 +204,12 @@ class ProfileChanges @Inject constructor(
     private val lock = Any()
     private var signings = 0L
     private var latest: Signing? = null
+
+    /** This process's last press: every press is strictly later, so two in one millisecond still order. */
+    private var lastPressAt = 0L
+
+    /** Each account's newest press in this process, known before its persisted mark is written. */
+    private val newestPress = mutableMapOf<String, Long>()
     private val held = MutableStateFlow<Held?>(null)
     private val _landed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -229,14 +250,17 @@ class ProfileChanges @Inject constructor(
         seed: suspend () -> ProfileChangeSeed,
         act: suspend (StillPressing, ProfileChangeProgress) -> ProfileChangeOutcome,
     ): Deferred<ProfileChangeOutcome> {
-        val signing = Signing(owner, System.currentTimeMillis(), seed)
-        val mine = synchronized(lock) {
+        val (mine, signing) = synchronized(lock) {
+            val at = maxOf(System.currentTimeMillis(), lastPressAt + 1).also { lastPressAt = it }
+            val signing = Signing(owner, at, seed)
+            // EVERY OLDER PROFILE CHANGE OF THE ACCOUNT IS SUPERSEDED AT THIS
+            // PRESS: known at once in this process, kept with the rows below.
+            if (owner != null) newestPress[owner] = at
             latest = signing
             held.value = Held(owner, ProfileChangeLine.Signing)
-            ++signings
+            ++signings to signing
         }
-        // The next profile change: the refused picture's row leaves (DidntSign.md:39).
-        if (owner != null) scope.launch { dropRefusedPictureRows(owner) }
+        if (owner != null) scope.launch { supersedeOlder(owner, signing.pressedAt) }
         // UNDISPATCHED (kotlinx.coroutines `CoroutineStart`): the act starts at the
         // press itself, so its owner check sees the account that pressed with no
         // dispatch between; it continues on the application scope from its first
@@ -259,8 +283,34 @@ class ProfileChanges @Inject constructor(
             signing.closed && outcome == ProfileChangeOutcome.Taken && stillOwners
         }
         if (land) _landed.tryEmit(Unit)
+        // TAKEN, the older rows go once more: one written after the press (an
+        // older change's runner settling late) leaves with the rest.
+        if (outcome == ProfileChangeOutcome.Taken && owner != null) supersedeOlder(owner, signing.pressedAt)
         // THE CLOSED CHANGE'S ENTRY, whichever change holds the head's slot now.
         signing.settle(outcome)
+    }
+
+    /**
+     * Whether a newer profile change of [account] was pressed after [pressedAt]
+     * — in this process, or an earlier one: the older change can no longer
+     * sign, and its row leaves. A store that does not answer supersedes nothing.
+     */
+    suspend fun superseded(account: String, pressedAt: Long): Boolean {
+        val known = synchronized(lock) { newestPress[account] }
+        if (known != null && pressedAt < known) return true
+        return try {
+            rows.superseded(account, DidntSignKind.PROFILE_CHANGE, pressedAt)
+        } catch (_: IOException) {
+            false
+        }
+    }
+
+    private suspend fun supersedeOlder(account: String, at: Long) {
+        try {
+            rows.supersede(account, DidntSignKind.PROFILE_CHANGE, at)
+        } catch (_: IOException) {
+            // The device's own store did not answer: this process still knows the press.
+        }
     }
 
     /**
@@ -274,17 +324,6 @@ class ProfileChanges @Inject constructor(
         } ?: return
         signing.closed = true
         scope.launch { signing.writeDown() }
-    }
-
-    private suspend fun dropRefusedPictureRows(account: String) {
-        val refused = try {
-            rows.rows(account).filter {
-                it.kind == DidntSignKind.PROFILE_CHANGE && it.state == DidntSignState.PICTURE_REFUSED
-            }
-        } catch (_: IOException) {
-            return
-        }
-        for (row in refused) rows.remove(account, row.id)
     }
 
     /** One signing of a change, and what is known of it for its row. */
@@ -351,13 +390,23 @@ class ProfileChanges @Inject constructor(
                         entry.taken()
                         owner?.let { notLanded.raise(it) }
                     }
-                    ProfileChangeOutcome.PictureRefused ->
-                        entry.failed(DidntSignState.PICTURE_REFUSED, DidntSignRetry.None)
-                    else -> entry.failed(DidntSignState.FAILED, retry)
+                    else -> becomeRow(outcome, entry)
                 }
             } catch (_: IOException) {
                 // Left as an in-flight entry: the next start asks after it once.
             }
+        }
+
+        /**
+         * Not through: the change's row — unless a newer change was pressed
+         * while this one signed; then it never becomes a row, whose Retry
+         * would sign it over the newer one.
+         */
+        private suspend fun becomeRow(outcome: ProfileChangeOutcome, entry: InFlightDidntSign) = when {
+            owner != null && superseded(owner, pressedAt) -> entry.taken()
+            outcome == ProfileChangeOutcome.PictureRefused ->
+                entry.failed(DidntSignState.PICTURE_REFUSED, DidntSignRetry.None)
+            else -> entry.failed(DidntSignState.FAILED, retry)
         }
     }
 }

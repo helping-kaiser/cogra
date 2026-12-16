@@ -94,7 +94,7 @@ describe("a media tap's route", () => {
   });
 
   // Every list the stream narrows hands the card its door — the feed, Saved,
-  // History, a profile's posts and a tag page (Reel.md:3; TagPage.md:71); a
+  // History, a profile's posts and a tag page (Reel.md:3; TagPage.md:73); a
   // card handed none keeps its one door to the post.
   it("a card handed no stream door opens the post for a portrait clip too", () => {
     renderWithProviders(

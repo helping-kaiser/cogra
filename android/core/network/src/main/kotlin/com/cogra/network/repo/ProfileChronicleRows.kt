@@ -73,14 +73,15 @@ private fun ChronicleSettlingPostFields.toRow(): RecordRow = RecordRow(
 
 /**
  * A STILL-SETTLING COMMENT as its act's row (`Commented`): its own words,
- * and its thread's post as the door the Comments tab's card opens.
+ * opening its thread over its post, landed on it, as every `Commented` row
+ * opens (Profile.md:91).
  */
 private fun ChronicleSettlingCommentFields.toRow(): RecordRow = RecordRow(
     id = genesisRecordId,
     family = Family.REVIEW,
     genesis = true,
     snippet = removalMark(removal?.by?.toDomain()) ?: content.value,
-    link = post?.id?.let { RecordLink.ToPost(it) },
+    link = post?.id?.let { RecordLink.ToComment(it, commentId) },
     act = RecordAct.GENESIS,
     pending = landing.state == LandingState.PENDING,
     signedAt = createdAt,
@@ -191,8 +192,9 @@ private fun ChronicleRecordFields.touchedReading(tag: Boolean): RowReading {
 }
 
 /**
- * Where a touched row opens. A Review's thread opens at its parent post, when
- * the parent is a post CoGra carries. A tag of a comment opens the comment in
+ * Where a touched row opens. A Review's comment, first or edited, opens in its
+ * thread over its parent post, landed on, when the parent is a post CoGra
+ * carries. A tag of a comment opens the comment in
  * that thread, landed on ([tag]); any other act on a comment opens its post.
  * A comment answering a comment carries no post id in this read, so its row
  * stays inert.
@@ -203,7 +205,9 @@ private fun ChronicleRecordFields.touchedLink(tag: Boolean): RecordLink? {
     val comment = target?.onComment
     val onPost = comment?.target?.onPost?.id
     return when {
-        minted != null -> minted.target?.onPost?.id?.let { RecordLink.ToPost(it) }
+        // Commented, and Edited a comment, land on the comment in its thread
+        // (Profile.md:91, :95; ProfileOther.md:97, :101; ProfileDeleted.md:75, :79).
+        minted != null -> minted.target?.onPost?.id?.let { RecordLink.ToComment(it, minted.id) }
         post != null -> RecordLink.ToPost(post.id)
         comment == null || onPost == null -> null
         tag -> RecordLink.ToComment(onPost, comment.id)

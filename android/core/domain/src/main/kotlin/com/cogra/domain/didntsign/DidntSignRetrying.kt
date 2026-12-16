@@ -1,4 +1,4 @@
-// WHAT A `Didn't sign` ROW'S RETRY DOES (DidntSign.md:25-31, :43-45; seam
+// WHAT A `Didn't sign` ROW'S RETRY DOES (DidntSign.md:33-39, :57-59; seam
 // 650 point 2, jakob 2026-12-11). The page presses; this decides what is
 // signed, and it signs nothing else. web's twin is
 // `web/src/lib/didnt-sign/retry.ts`.
@@ -9,7 +9,7 @@
 //   signs and signs each write from the state it is in now. A write already
 //   relaying or landed answers done (the row leaves as taken); an approval
 //   that got no word back is re-sent, the same approval, never a second act
-//   (DidntSign.md:45). Android keeps no expectation at rest: the row's
+//   (DidntSign.md:59). Android keeps no expectation at rest: the row's
 //   feeder rebuilds it from the bytes it kept (`FeederContent`).
 // - `Unstaged` and `Kept` — a fresh signing only when nothing of the first
 //   try is alive on the server; when something is, that SAME signing is
@@ -19,7 +19,7 @@
 //   asked again; a feeder that cannot rebuild them leaves the row as it was,
 //   nothing signed. Only with nothing alive does the feeder sign afresh. A
 //   read that does not answer decides nothing and signs nothing.
-// - `None` — no Retry (DidntSign.md:37).
+// - `None` — no Retry (DidntSign.md:51).
 //
 // THE FEEDERS PLUG IN by Hilt multibinding: a later lane contributes its
 // [DidntSignFeeder] and its kind's [DidntSignKindHooks] `@IntoSet`; this
@@ -105,18 +105,18 @@ interface DidntSignFeeder {
     suspend fun signAfresh(row: DidntSignRow, signing: FreshSigning): RetryAnswer
 }
 
-/** What a kind's landing shows, the act's own (DidntSign.md:29). Contributed with `@Binds @IntoSet`. */
+/** What a kind's landing shows, the act's own (DidntSign.md:37). Contributed with `@Binds @IntoSet`. */
 interface DidntSignKindHooks {
     val kind: DidntSignKind
 
     /** The snackbar the act's own landing shows (`Signed — …`); never one of the page's own. */
     val snackbar: String
 
-    /** The act wears its ordinary wait where it lands. */
-    suspend fun landed(row: DidntSignRow) = Unit
+    /** The act wears its ordinary wait where it lands, under [account], the one the Retry was pressed as. */
+    suspend fun landed(row: DidntSignRow, account: String) = Unit
 }
 
-/** The feeder name a `Kept` row's Retry goes to: the kept batch's (KeptPicksSeal.md:63). */
+/** The feeder name a `Kept` row's Retry goes to: the kept batch's (KeptPicksSeal.md:65). */
 const val KEPT_BATCH_FEEDER = "keptBatch"
 
 /**
@@ -304,6 +304,12 @@ class DidntSignRetries(
             // The row as custody holds it NOW: an earlier answer may have
             // taken it, or a fresh signing staged it to be asked again.
             val row = rows.rows(account).firstOrNull { it.id == rowId } ?: return@async RetryOutcome.Gone
+            // A NEWER ACT OF ITS KIND TOOK ITS PLACE (the profile change, jakob
+            // 2026-12-15): nothing is signed, and the row leaves.
+            if (rows.superseded(account, row.kind, row.pressedAt)) {
+                rows.remove(account, row.id)
+                return@async RetryOutcome.Gone
+            }
             answerRow(account, row)
         } finally {
             runningRetry.value = null
@@ -318,11 +324,18 @@ class DidntSignRetries(
             pending = { staged.viewerStagedWrites() },
             restage = { ids, content -> rows.update(account, row.id, retry = DidntSignRetry.Staged(ids, content)) },
         )
-        return when (retryDidntSignRow(row, feeders, deps)) {
+        val answer = retryDidntSignRow(row, feeders, deps)
+        // Superseded while it ran: its feeder stopped before preparing or
+        // signing over the newer act, and the newer press took the row.
+        if (answer != RetryAnswer.TAKEN && rows.superseded(account, row.kind, row.pressedAt)) {
+            rows.remove(account, row.id)
+            return RetryOutcome.Gone
+        }
+        return when (answer) {
             RetryAnswer.TAKEN -> {
                 rows.remove(account, row.id)
                 val hooks = kinds.firstOrNull { it.kind == row.kind }
-                hooks?.landed(row)
+                hooks?.landed(row, account)
                 RetryOutcome.Taken(hooks?.snackbar)
             }
             RetryAnswer.FAILED_AGAIN -> {

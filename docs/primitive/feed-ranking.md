@@ -172,9 +172,9 @@ orders each bundle for the fold and anchors epoch age.
 | Family | Feed traversal |
 |---|---|
 | Opinion, Publish, Affinity, Owner, Join Request, Accept, Ratify | Traversable at the folded `w̃` (handshake edges per-record). |
-| Hyper-edges: Review, Send, Bid, Invitation, Participant | Traversable as their two legs — one hop each, each with its own leg parameters (``thm:graph:hyper-edge-reduction``). An **ordinary-role** Review's T-leg — a comment edit — is channel-gated (**Edit legs**, below), and so is a Participant's movement T-leg (**Chat lineages**, below); an Invitation's T-leg is inert while its author's A-leg bundle is (§3.2); genesis legs are ordinary hops. |
-| Reference | A-leg an ordinary hop; the citation T-leg is channel-gated (**References**, below) — not a free out-edge of the carrier. |
-| Tag | A-leg an ordinary hop; the topic T-leg is channel-gated exactly like a citation (**Tags**, below). |
+| Hyper-edges: Review, Send, Bid, Invitation, Participant | Traversable leg by leg, each leg with its own parameters (``thm:graph:hyper-edge-reduction``), under the **one-act rule** (below). A genesis Review's T-leg is a free out-edge of the parent; an **ordinary-role** Review's T-leg — a comment edit — is channel-gated (**Edit legs**, below), and so is a Participant's movement T-leg (**Chat lineages**, below); a Send's and a Bid's T-leg cross only whole (**Messages and bids**, below); an Invitation's T-leg is inert while its author's A-leg bundle is (§3.2). |
+| Reference | A-leg a hop of its own unless the carrier's author wrote the citation (**one-act rule**); the citation T-leg is channel-gated (**References**, below) — not a free out-edge of the carrier. |
+| Tag | As Reference: the topic T-leg is channel-gated exactly like a citation (**Tags**, below). |
 | Control records: Withdraw, Rescind, Leave, De-invite | **Never traversed.** They carry procedure, not stance (type-fixed parameters); routing feed signal along a De-invite would surface an expellee *because* they were expelled. Mirrors ``rem:epoch:control-acts-resolve-to-self``. |
 | Derived Self-edge bond | **Never traversed** (person fold, above). |
 
@@ -196,13 +196,35 @@ Reference legs like any passive node
 them. Topic-scoped browsing is a named feed (§10), with
 **Affinity** (Actor → Type) as the follow gesture.
 
+**Invariant: one act, whole.** A hyper-edge is one act whose two
+legs meet at a middle node: a citation runs author → citing
+artifact → cited thing, a comment commenter → parent → comment.
+When the act's author created the middle node, its A-leg never
+stands alone: the act is crossed whole, A-leg then its own T-leg,
+or not at all. It never ends a path at the middle node and never
+continues along another act's T-leg — an author's own citation,
+tag or comment surfaces neither the node it hangs on nor that
+node's other acts; their authoring does. Every other arrival at a
+node continues along what the node's author built into it (their
+own citations and tags) and to its comments: an arrival over a
+binary record (authoring, an opinion), over another person's
+A-leg (their comment, citation or tag on the node), or over a
+T-leg (a whole comment, any other crossed act). Who created a
+node is read off its identifier — a profile's own person, the
+author of a minted node's genesis act; a Chat or a Type has no
+creator. The rule is CoGra's narrowing of the raw path rule,
+which consumes legs (``thm:graph:hyper-edge-reduction``); feed
+and attribution read it alike (§6.4).
+
 **References.** A quote, embed, or mention is an L1 Reference: an
 authorship **A-leg** (Marginal) from the author into the citing
 artifact, and a **Full-tier citation T-leg** from that artifact to
 the target
 ([substrate-map.md §3](substrate-map.md#3-stances-and-revision)).
-The A-leg is an ordinary hop — reaching a reference's author
-surfaces the artifact it cites. The **citation T-leg is not a free
+A stranger's A-leg is an ordinary hop — reaching a reference's
+author surfaces the artifact they cited from; the carrier author's
+own A-leg crosses only whole (one act, whole). The **citation
+T-leg is not a free
 out-edge of the artifact.** Both its endpoints are pre-existing
 passive nodes, so anyone can hang a citation off anyone's content;
 a passive node must never become a switchboard that carries a
@@ -210,9 +232,10 @@ stranger's reference onward to every viewer who reaches it.
 **Invariant:** exactly two channels cross the T-leg:
 
 - **Content-intrinsic** — the reference author *is* the carrier's
-  author. The citation is part of the content, so any path reaching
-  the carrier continues along the T-leg: endorsing a post endorses
-  the references its author built into it.
+  author. The citation is part of the content, so every arrival at
+  the carrier that one act, whole leaves open continues along the
+  T-leg: endorsing a post endorses the references its author built
+  into it.
 - **Initiator-owned** — otherwise, the T-leg is traversable only as
   the continuation of *this* reference's own A-leg. The target is
   reached only *through* the reference's **author**, at the
@@ -240,8 +263,9 @@ the campaign sum (§6.4).
 
 **Tags.** Tag authorship is census-unconstrained — anyone may tag
 anyone's content — so the topic T-leg gets the citation's
-discipline. The A-leg is an ordinary hop: reaching a tagger
-surfaces what they tagged, at the tag's real parameters. The
+discipline. A stranger's A-leg is an ordinary hop: reaching a
+tagger surfaces what they tagged, at the tag's real parameters;
+the content author's own tag crosses only whole. The
 **topic T-leg crosses by the same two channels**:
 content-intrinsic when the tag's author is the content's author
 (the topic declaration is part of the content), initiator-owned
@@ -286,11 +310,20 @@ The A-leg is an ordinary hop; a join's or founding's self-loop
 T-leg is routing-inert, and a system-actor succession is authored
 entirely at zero — `w̃ = 0`, crossing nothing.
 
+**Messages and bids.** A Send's T-leg and a Bid's T-leg cross only
+as the continuation of their own A-leg: a message is reached only
+through its sender, an offer only through its bidder, at the
+viewer's forward weight to them. Reaching a chat or an item opens
+none of its messages or offers
+([open-questions.md Q76](../open-questions.md)).
+
 **Simple by construction.** Every hop factor is below one
-(`γ ≤ 1`, `w̃ < 1`), so a strongest path never revisits a node — a
-detour only multiplies in more sub-unit factors. No separate
-simple-path invariant is needed, and nothing in this spec
-enumerates or samples walks (§6.1).
+(`γ ≤ 1`, `w̃ < 1`), so a strongest path takes no detour by choice
+— a detour only multiplies in more sub-unit factors. It passes a
+node twice only where a whole act re-enters a carrier the path
+already crossed, and it ends where it first reaches its candidate.
+No separate simple-path invariant is needed, and nothing in this
+spec enumerates or samples walks (§6.1).
 
 ---
 

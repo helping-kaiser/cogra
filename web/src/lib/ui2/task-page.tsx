@@ -89,5 +89,15 @@ export function TaskPage({
 
 /** The whole-act lines a credential form can say above its commit (copy-voice *Faults by code*). */
 export const NO_ANSWER = "That didn't send. Try again.";
+/** A real retry spent: sign-in, codes, links, password and the reset (copy-voice *Faults by code*). */
 export const RATE_LIMITED_LINE = "Too many tries. Wait a little, then try again.";
+/**
+ * A limit on something that is not a retry: reports, the device lock, the mails
+ * of email change and of deletion, and the registration (round 87, jakob
+ * 2026-12-11 and 2026-12-15; ReportConfirm.md:15, SignOutConfirm.md:31,
+ * ChangeEmail.md:27, ChangeEmailConfirm.md:48, DeleteAccount.md:25,
+ * DeleteAccountMail.md:15, Join.md:87). The one place the wording lives;
+ * task-page.test pins it to those law lines.
+ */
+export const NOT_A_RETRY_LIMIT_LINE = "Limit reached for now. Try again in a little while.";
 export const NOT_THROUGH = NOT_THROUGH_LINE;

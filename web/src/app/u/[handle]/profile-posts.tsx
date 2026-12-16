@@ -9,7 +9,7 @@
 //
 // What the card's doors open, from here (graph.json `ProfilePosts`):
 // - a portrait clip opens the stream over this list (Reel.md:3), its back
-//   disc naming the profile (ProfilePosts.md:43-45);
+//   disc naming the profile (ProfilePosts.md:45-47);
 // - any other media, and the words, open the post, its back arrow naming the
 //   profile (:47-49);
 // - the Feed score opens its trace, the same name on its back arrow (:39-41),
@@ -19,7 +19,7 @@
 // - the ⋮ and the comment count raise the feed's two hosted sheets over the
 //   profile, as History does.
 //
-// THE STAGE LAW (ProfilePosts.md:7-11): the list is one scroll surface with
+// THE STAGE LAW (ProfilePosts.md:9-13): the list is one scroll surface with
 // one stage (`StageHost`), which re-elects at the hard top.
 
 import { useMemo, useRef, useState } from "react";

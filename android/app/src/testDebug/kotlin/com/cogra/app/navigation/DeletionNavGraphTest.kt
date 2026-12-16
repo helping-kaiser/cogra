@@ -191,7 +191,7 @@ class DeletionNavGraphTest {
         deletions.standing = Outcome.Success(DeletionStanding(AccountDeletionPath.BY_LINK, null))
         compose.onNodeWithTag("feed.deletionBand.cancel", useUnmergedTree = true).performClick()
         compose.waitUntilAtLeastOneExists(
-            hasText("Canceled — your account stays, and nothing was deleted."),
+            hasText("Canceled — your account stays."),
             timeoutMillis = 30_000,
         )
         compose.waitUntil(timeoutMillis = 30_000) {
@@ -278,7 +278,7 @@ class DeletionNavGraphTest {
         compose.onNodeWithTag("deleteAccount.cancel", useUnmergedTree = true).performClick()
         waitForRoute<Settings>()
         compose.waitUntilAtLeastOneExists(
-            hasText("Canceled — your account stays, and nothing was deleted."),
+            hasText("Canceled — your account stays."),
             timeoutMillis = 30_000,
         )
         compose.waitUntil(timeoutMillis = 30_000) {

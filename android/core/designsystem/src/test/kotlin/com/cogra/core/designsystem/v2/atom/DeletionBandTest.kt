@@ -2,13 +2,19 @@ package com.cogra.core.designsystem.v2.atom
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.laidOutStyle
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -23,14 +29,25 @@ class DeletionBandTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun band(count: Int, inHours: Boolean, content: Boolean, onCancel: () -> Unit = {}) {
+    /** The theme's failure voice, read in composition — never transcribed. */
+    private var errorInk = Color.Unspecified
+
+    private fun band(
+        count: Int,
+        inHours: Boolean,
+        content: Boolean,
+        cancelFailed: Boolean = false,
+        onCancel: () -> Unit = {},
+    ) {
         compose.setContent {
             Cogra2PreviewTheme {
+                errorInk = MaterialTheme.colorScheme.error
                 Column(Modifier.width(390.dp)) {
                     DeletionBand(
                         count = forwardCount(count, inHours),
                         content = content,
                         onCancel = onCancel,
+                        cancelFailed = cancelFailed,
                         node = DataNode("feed") / "deletionBand",
                     )
                 }
@@ -63,5 +80,27 @@ class DeletionBandTest {
         band(6, inHours = false, content = false) { canceled = true }
         compose.onNodeWithTag("feed.deletionBand.cancel").assertTextEquals("Cancel").performClick()
         assertThat(canceled).isTrue()
+    }
+
+    // FeedDeleting.md:21 (jakob 2026-12-15): offline, the line stands last on the band in
+    // the failure voice, Retry in the place of Cancel, asking the Cancel again.
+    @Test
+    fun aCancelWithNoAnswerStandsTheLineLastWithRetryInCancelsPlace() {
+        var canceled = 0
+        band(6, inHours = false, content = false, cancelFailed = true) { canceled++ }
+        compose.onNodeWithTag("feed.deletionBand.cancel").assertDoesNotExist()
+        val line = compose.onNode(
+            hasText("That didn't go through.") and hasAnyAncestor(hasTestTag("feed.deletionBand_fault")),
+            useUnmergedTree = true,
+        )
+        assertThat(line.laidOutStyle().color).isEqualTo(errorInk)
+        val top = { tag: String ->
+            compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+        }
+        assertThat(top("feed.deletionBand.line")).isLessThan(top("feed.deletionBand_fault"))
+        compose.onNodeWithTag("feed.deletionBand_fault_retry", useUnmergedTree = true)
+            .assertTextEquals("Retry")
+            .performClick()
+        assertThat(canceled).isEqualTo(1)
     }
 }

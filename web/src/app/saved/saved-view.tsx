@@ -93,7 +93,7 @@ export const SAVED_SEARCH_DEBOUNCE_MS = 250;
 
 /** Where a card's doors say the reader came from: `Back to Saved`. */
 const FROM = "saved";
-/** A card's score opens its trace, whose back arrow reads `Back to Saved` (Saved.md:47). */
+/** A card's score opens its trace, whose back arrow reads `Back to Saved` (Saved.md:49). */
 const SAVED_ORIGIN: TraceOrigin = { kind: "saved" };
 
 type Entry = SavedEntry & { readonly id: string };
@@ -540,8 +540,14 @@ function SavedCard({
   /** A portrait clip's tap: the stream over Saved's cards, opened on this one. */
   onOpenStream: (startId: string) => void;
 }) {
+  const viewerId = useActiveAccountId();
   const node = entry.node;
   const copied = () => notify(LINK_COPIED);
+  // THE READER'S OWN NAME AND PICTURE ARE INERT HERE (jakob's hand test
+  // 2026-12-10, 1.12.4): their profile is no layer over Saved, so the chip's door
+  // would lead away from the list and Back past it. Other authors stay doors.
+  const ownAuthor = (author: { readonly id: string } | null | undefined) =>
+    viewerId !== null && author?.id === viewerId;
   switch (node.__typename) {
     case "Post":
       return (
@@ -556,6 +562,7 @@ function SavedCard({
           stream={{ href: streamHref(node.id), onOpen: () => onOpenStream(node.id) }}
           testId={`saved-post-${node.id}`}
           authorTestId={`saved-author-${node.id}`}
+          authorHere={ownAuthor(node.author)}
           doorFrom={FROM}
           stanceTestId={`saved-stance-${node.id}`}
           comments={comments(node)}
@@ -571,6 +578,7 @@ function SavedCard({
           comment={node}
           from={FROM}
           node={{ path: "saved.commentCard", key: node.id }}
+          authorHere={ownAuthor(node.author)}
           scoreOrigin={SAVED_ORIGIN}
           testId={`saved-comment-${node.id}`}
           onNotify={notify}

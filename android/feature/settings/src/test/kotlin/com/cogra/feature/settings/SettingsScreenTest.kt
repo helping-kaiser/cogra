@@ -210,7 +210,7 @@ class SettingsScreenTest {
     @Test
     fun `a_subpages_notice_outlives_its_own_consumption`() {
         // Consuming the notice flips it to null; the snackbar must still stand.
-        val said = "Canceled — your account stays, and nothing was deleted."
+        val said = "Canceled — your account stays."
         // The clock is driven by hand: half a second is many frames past the
         // consumption, and well inside the snackbar's own duration.
         compose.mainClock.autoAdvance = false

@@ -2,7 +2,7 @@
 
 // A profile change that is still signing after its seal was closed, and what
 // became of it — the one place the profile's own head reads its wait from
-// (Profile.md:117: "a line under the head reads Signing… in the pending
+// (Profile.md:121: "a line under the head reads Signing… in the pending
 // marker's quiet register GIVEN a profile or picture change was closed on
 // while it signs"; Profile.jsx's `change` chip, `none` / `signing`).
 //
@@ -15,7 +15,7 @@
 // landing's snackbar confirms a change that is taken.
 //
 // A CLOSED CHANGE THAT DOES NOT GO THROUGH IS A `Didn't sign` ROW, never a
-// line on the head (SigningAfterClose.md:43-47; ProfileEditSeal.md:81-83;
+// line on the head (SigningAfterClose.md:51-55; ProfileEditSeal.md:81-83;
 // AvatarSeal.md:73-77): "the line under the head goes AND the profile's head
 // stands as it was AND the change stands as a row on DidntSign". So at Close
 // the change is written down at once as an in-flight entry
@@ -26,8 +26,22 @@
 // becomes the row. A reload while it signs leaves the entry for the next
 // load to ask after once (`didnt-sign-sync.tsx`); nothing re-sends by itself.
 // A picture the server refused makes the row `One picture didn't upload.`
-// with no Retry (DidntSign.md:37), and that row leaves at the next profile
-// change (:39).
+// with no Retry (DidntSign.md:51).
+//
+// A NEWER CHANGE TAKES THE OLDER ROWS WITH IT (jakob 2026-12-15, "as rec" on
+// w-ds3 point 1 option (a); DidntSign.md:53 drew it for the refused picture):
+// a profile change row's Retry signs the change it kept, so one standing
+// past a newer change would sign the old picture or text over the new one.
+// At the press of a change every older profile change of its account leaves —
+// rows of every state and Retry, and entries still in flight — and from that
+// press on none of them can sign (`profileChangeSuperseded`): a Retry already
+// running stops before its prepare and before its signature, an older change
+// still signing never becomes a row, and the feed's sweep takes a straggler
+// with no card. The press is the moment, not the landing: from the press on
+// the newer change is in flight, and an older fresh prepare would supersede
+// it on the server (api-spec.md `PrepareProfileUpdateInput`: "one update per
+// author is in flight") and then land in its place. The moment is kept in
+// this browser's storage, so other tabs and the next load read it at once.
 //
 // One change at a time: a profile is one record, and the seal's commit refuses
 // a second press while one signs.
@@ -47,14 +61,14 @@ import { useSyncExternalStore } from "react";
 import { expiredWhole, faultReading } from "@/lib/compose/same-signing";
 import { sealFaultOf, sealFaultOfResults } from "@/lib/compose/seal-fault";
 import {
-  listDidntSignRows,
+  dropDidntSignEntriesBefore,
   markDidntSignInFlight,
-  removeDidntSignRow,
   type DidntSignMark,
   type DidntSignRetry,
   type DidntSignRow,
   type InFlightDidntSign,
 } from "@/lib/didnt-sign/rows";
+import { safeStorage } from "@/lib/safe-storage";
 import { tokenStore } from "@/lib/session/token-store";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
@@ -282,12 +296,38 @@ function writeDown(signing: Signing): void {
   signing.ops = signing.ops.then(() => written).then(() => undefined);
 }
 
-/** The refused picture's row leaves at the next profile change (DidntSign.md:39). */
-async function dropRefusedPictureRows(account: string): Promise<void> {
-  const rows = await listDidntSignRows(account);
-  for (const row of rows) {
-    if (row.kind === "profileChange" && row.state === "pictureRefused") await removeDidntSignRow(account, row.id);
-  }
+/** Where the account's newest profile change press is kept (the `cogra.` prefix Settings' erase clears). */
+const PRESSED_PREFIX = "cogra.profileChangePressed.";
+
+function newestPressOf(account: string): number | null {
+  const stored = Number(safeStorage().getItem(`${PRESSED_PREFIX}${account}`) ?? Number.NaN);
+  return Number.isFinite(stored) ? stored : null;
+}
+
+/**
+ * Whether a newer profile change of `account` was pressed after `pressedAt`,
+ * in this tab, another, or an earlier load: the older change can no longer
+ * sign and its row leaves (jakob 2026-12-15).
+ */
+export function profileChangeSuperseded(account: string, pressedAt: number): boolean {
+  const newest = newestPressOf(account);
+  return newest !== null && pressedAt < newest;
+}
+
+/**
+ * A profile change of `account` pressed at `at` (or signed from its row and
+ * taken): every older one is superseded from now on, and its rows and
+ * in-flight entries leave.
+ */
+function supersedeOlder(account: string, at: number): Promise<void> {
+  const newest = newestPressOf(account);
+  if (newest === null || newest < at) safeStorage().setItem(`${PRESSED_PREFIX}${account}`, String(at));
+  return dropDidntSignEntriesBefore(account, "profileChange", at).catch(() => {});
+}
+
+/** Forgets the account's newest press with its other device material. */
+export function forgetProfileChangePresses(account: string): void {
+  safeStorage().removeItem(`${PRESSED_PREFIX}${account}`);
 }
 
 /**
@@ -315,7 +355,9 @@ export async function signProfileChange(
   owner = by;
   const mine = ++signings;
   publish({ kind: "signing" });
-  if (by !== null) void dropRefusedPictureRows(by).catch(() => {});
+  // EVERY OLDER PROFILE CHANGE OF THE ACCOUNT IS SUPERSEDED AT THIS PRESS
+  // (jakob 2026-12-15): marked at once, before anything of this one runs.
+  if (by !== null) void supersedeOlder(by, signing.pressedAt);
   const progress: SigningProgress = {
     uploaded(asset) {
       signing.asset = asset;
@@ -337,7 +379,7 @@ export async function signProfileChange(
   // head wears what was signed until a read asked after it answers — laid
   // only while the tab is still the signing account's, whichever seal or
   // head is listening, and in the order the changes were signed.
-  // TAKEN IS NOT LANDED (ProfileEdit.md:101): the writes still relaying are
+  // TAKEN IS NOT LANDED (ProfileEdit.md:103): the writes still relaying are
   // kept for the signing account, whichever seal or head answers, so the feed
   // can say the change did not land if they expire.
   if (outcome.kind === "taken" && outcome.unlanded !== undefined && by !== null) {
@@ -363,8 +405,14 @@ export async function signProfileChange(
   // taken or expired, it goes and nothing shows (the expiry is the feed's
   // card, raised above); anything else, it becomes the change's row. A tab
   // closed before this write leaves the entry to the next load's one ask.
+  // TAKEN, the older rows go once more: one written after the press — an
+  // older change's runner in another tab — leaves with the rest.
+  if (outcome.kind === "taken" && by !== null) void supersedeOlder(by, signing.pressedAt);
   if (signing.closed) {
     if (outcome.kind === "taken" || outcome.kind === "expired") await onEntry(signing, (entry) => entry.taken());
+    // A newer change was pressed while this one signed: it never becomes a
+    // row, whose Retry would sign it over the newer one.
+    else if (by !== null && profileChangeSuperseded(by, signing.pressedAt)) await onEntry(signing, (entry) => entry.taken());
     else if (outcome.kind === "dropped" && outcome.refused === true) {
       await onEntry(signing, (entry) => entry.failed("pictureRefused", { kind: "none" }));
     } else await onEntry(signing, async (entry) => entry.failed("failed", await retryOf(signing)));
@@ -383,13 +431,15 @@ export function closeProfileChangeSeal(): void {
 }
 
 /**
- * A profile change taken from its `Didn't sign` row (DidntSign.md:29): the
+ * A profile change taken from its `Didn't sign` row (DidntSign.md:37): the
  * act wears its ordinary wait where it lands — the profile reads itself
  * again, the change showing — and its writes still relaying are kept for the
  * feed's did-not-land card, as a change taken under its seal is.
  */
 export function noteProfileChangeTakenFromRow(account: string, row: DidntSignRow): void {
   if (row.retry.kind === "staged") profileChangeFates.watch(account, row.retry.writeIds);
+  // The rows of changes pressed before this one leave with its landing.
+  void supersedeOlder(account, row.pressedAt);
   if (tokenStore.activeAccountId() !== account) return;
   landed += 1;
   for (const listener of listeners) listener();

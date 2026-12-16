@@ -28,6 +28,7 @@
 import { bundleReadout, EMPTY_PICK_LABEL } from "@/lib/stance/anchors";
 import type { StancePair } from "@/lib/stance/model";
 import { buttonClassName } from "@/lib/ui/button";
+import { NoticeBand } from "@/lib/ui/notice-band";
 import {
   formatStancePair,
   formatStanceWords,
@@ -143,9 +144,9 @@ export function SeveranceConfirm({
           : []),
         ...(writeRule
           ? [
-              <p key="writeRule" role="status" data-testid="severance-write-rule" className="m-0 text-on-surface-variant">
+              <NoticeBand key="writeRule" testId="severance-write-rule">
                 {WRITE_RULE_WORDS.dialog}
-              </p>,
+              </NoticeBand>,
             ]
           : []),
       ]}

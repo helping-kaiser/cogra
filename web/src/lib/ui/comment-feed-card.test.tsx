@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeClampLayout } from "@/test/fake-clamp-layout";
@@ -50,6 +50,33 @@ describe("CommentFeedCard's Still settling", () => {
     const row = screen.getByTestId("card-affordances");
     expect(row).not.toContainElement(marker);
     expect(marker.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // PadPendingReview.md:23 (round 87): one Still settling per card, its own.
+  it("wears one Still settling, the card's own, while the comment itself is still settling", async () => {
+    markSettling([{ kind: "comment", id: "c1" }]);
+    const store = createTokenStore();
+    store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "u1" });
+    const comment = profileComment("c1", {
+      content: moderated("Just signed"),
+      landing: { __typename: "Landing", state: "PENDING" },
+    }) as unknown as CommentFeedView;
+    renderWithProviders(
+      <CommentFeedCard comment={comment} shape="thread" from="feed" testId="card" onNotify={() => {}} onLinkCopied={() => {}} />,
+      {
+        store,
+        stanceData: createStubStanceData({
+          seed: { c1: { records: [{ pDirected: 0.55, pInterest: 0.2 }] } },
+          unorderedRecords: 1,
+        }),
+      },
+    );
+    expect(await screen.findByTestId("card-pending")).toHaveTextContent(/^Still settling$/);
+    await act(async () => {
+      for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.getAllByText(/^Still settling$/)).toHaveLength(1);
+    expect(screen.queryByTestId("card-stance-settling")).toBeNull();
   });
 });
 
@@ -160,7 +187,7 @@ describe("CommentFeedCard's media", () => {
 // THE POINTER DOOR (jakob 2026-11-23, seams 405 and 417: "the one line "On
 // <post name>..:" should just open the corresponding post not the comment
 // section of it"; "a reply's pointer opens the thread at the comment it
-// names"). FeedKinds.md:27, History.md:51, Saved.md:29, ProfileComments.md:45,
+// names"). FeedKinds.md:27, History.md:51, Saved.md:29, ProfileComments.md:47,
 // ProfileCommentsOwn.md:15, TagPage.md:23 — in both shapes, under the host's
 // registered `target` name, as a link of its own a keyboard and a screen
 // reader meet by its `On …` name.
@@ -219,10 +246,10 @@ describe("CommentFeedCard's pointer door", () => {
 
 // THE CARD IS THE DOOR TO THE COMMENT'S PLACE (jakob, 2026-11-19: "the whole
 // comment card (besides the other elements (actions and user)) should open").
-// FeedKinds.md:27, History.md:53, Saved.md:31, ProfileComments.md:49,
+// FeedKinds.md:27, History.md:53, Saved.md:31, ProfileComments.md:51,
 // ProfileCommentsOwn.md:17 — "WHEN …commentCard is tapped outside
 // …commentCard.target and its own controls -> the post's comment section
-// opens scrolled to that comment"; ProfileComments.md:41 — the inert author
+// opens scrolled to that comment"; ProfileComments.md:43 — the inert author
 // chip on the person's own page changes nothing.
 describe("CommentFeedCard's body door", () => {
   const PLACE = "/posts/p1?comment=c1&from=u%3Asol";
@@ -275,7 +302,7 @@ describe("CommentFeedCard's body door", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("leaves the inert author chip inert on the person's own page (ProfileComments.md:41)", () => {
+  it("leaves the inert author chip inert on the person's own page (ProfileComments.md:43)", () => {
     card("line", { content: moderated("A plain answer") }, true);
     fireEvent.click(screen.getByTestId("profile.comments.commentCard.authorChip"));
     expect(router.push).not.toHaveBeenCalled();

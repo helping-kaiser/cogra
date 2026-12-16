@@ -6,7 +6,7 @@
 // dismiss, and goes with the last row.
 //
 // THE SWEEP rides the door: each time the feed's head is built for an
-// account, its rows are asked after once (DidntSign.md:47, seam 650 point 3)
+// account, its rows are asked after once (DidntSign.md:61, seam 650 point 3)
 // — a taken row leaves, an expired one leaves and hands its did-not-land card
 // to the feed where Android draws one (the post's, `ComposeExpired`).
 

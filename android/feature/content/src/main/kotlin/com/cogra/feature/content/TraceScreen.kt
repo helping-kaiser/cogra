@@ -78,6 +78,7 @@ import com.cogra.domain.score.pathNewest
 import com.cogra.domain.score.pathPeople
 import com.cogra.domain.score.pathValue
 import com.cogra.domain.score.recordAge
+import com.cogra.domain.score.recordTitles
 import com.cogra.domain.score.recordsLineStands
 import com.cogra.domain.score.recordsNote
 import com.cogra.domain.score.spokenPeople
@@ -385,21 +386,21 @@ private fun StepLevel(
 /** Level four, the floor: the signed records behind one step, inert, each with its key. */
 @Composable
 private fun RecordsLevel(path: TracePath, step: TraceStep, context: TraceContext) {
-    val title = stepTitle(path, step, context)
+    val titles = recordTitles(path, step, context)
     val pairs = memberPairs(path, step)
     val sum = memberSum(path, step)
     // An opinion's records open under a line naming the step; a publish, comment,
-    // citation or tag step's one record has none (RankRecords.md:3-5).
+    // citation or tag step's records have none (RankRecords.md:3-5).
     if (recordsLineStands(step)) {
         val line = recordsNote(stepNoteTitle(path, step, context), pairs.size)
         QuietNote(line, Modifier.fillMaxWidth().dataNode(FEED_ENTRY / "note"))
     }
     Column(verticalArrangement = Arrangement.spacedBy(Space.x2)) {
-        pairs.forEach { member ->
+        pairs.forEachIndexed { index, member ->
             RecordRow(
                 key = member.record.id,
-                // A RECORD SAYS WHAT IT IS IN ITS STEP'S OWN TITLE (RankRecords.md:11).
-                what = title,
+                // EACH RECORD NAMES THE ACT IT WAS, the only one its step's title (RankRecords.md:21-25).
+                what = titles[index],
                 age = recordAge(member.record, context.now),
                 pair = StancePoint(member.pDirected, member.pInterest),
             )
@@ -436,7 +437,7 @@ private fun TraceFault(offline: Boolean, onRetry: () -> Unit) {
     }
 }
 
-/** The unclipped sum beside the step's pair, in exact values only (RankRecords.md:9). */
+/** The unclipped sum beside the step's pair, in exact values only (RankRecords.md:17). */
 @Composable
 private fun UnclippedSum(sum: StancePoint, carried: StancePoint) {
     if (!LocalShowExactValues.current) return

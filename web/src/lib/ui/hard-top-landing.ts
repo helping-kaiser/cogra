@@ -7,7 +7,7 @@
 // (Feed.md:19), and "WHEN an overscroll bounce settles back at the feed's hard
 // top" likewise (Feed.md:21) — the thread, the topic page and the profile's
 // posts each at their own hard top (ReplyEntry.md:3/5, TagPage.md:25/27,
-// ProfilePosts.md:7/9).
+// ProfilePosts.md:9/11).
 //
 // IT IS AN EDGE, NOT A STATE. Android's rule, which the web shares: the
 // election fires on the edge into "at rest at the top", never while resting

@@ -59,6 +59,7 @@ import { useHostSnack } from "@/lib/saved/save-row";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
 import { securityNotices } from "@/lib/session/security-notices";
+import { forgetProfileChangePresses } from "@/lib/profile/profile-change";
 import { profileChangeFates } from "@/lib/profile/profile-change-fate";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
 import { eraseEverything } from "@/lib/settings/erase-everything";
@@ -147,10 +148,6 @@ const THEME_OPTIONS = [
 const DELETE_FOOTNOTE_MEMBER =
   "Nothing is deleted here. The next screen says what goes and what stays, and the deletion is confirmed by a link we email you.";
 const DELETE_FOOTNOTE_APPLICANT = "Nothing is deleted here. The next screen says what goes and what stays.";
-
-/** What a row-level act that got no answer says (copy-voice *Faults by code*). */
-const NO_ANSWER = "That didn't send. Try again.";
-
 
 /**
  * The Clearing data group's footnote, by backup state (Settings.md:139, :141):
@@ -252,6 +249,9 @@ export function SettingsView({
   /** The sessions whose revoke did not go through: each row keeps its line until Retry. */
   const [revokeFailed, setRevokeFailed] = useState<ReadonlySet<string>>(() => new Set());
   const [elsewhereBusy, setElsewhereBusy] = useState(false);
+  // Offline, `That didn't go through.` stands last on the row with Retry
+  // (Settings.md:113, round 87 lane G), never the snackbar.
+  const [elsewhereFailed, setElsewhereFailed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   /** Why the dialog's last `Sign out, keep them locked` left the reader here. */
@@ -360,9 +360,10 @@ export function SettingsView({
     const outcome = await guard.run(() => revokeOtherSessions(client));
     setElsewhereBusy(false);
     if (outcome.kind !== "success") {
-      setSnackbar(NO_ANSWER);
+      setElsewhereFailed(true);
       return;
     }
+    setElsewhereFailed(false);
     setAccount((current) =>
       current === null
         ? current
@@ -466,7 +467,7 @@ export function SettingsView({
       }
     }
     // The `Didn't sign` rows are the draft's tier too, and go with the key
-    // (DidntSign.md:45; `didnt-sign/rows.ts`).
+    // (DidntSign.md:61; `didnt-sign/rows.ts`).
     if (accountId !== null) {
       try {
         await forgetDidntSign(accountId);
@@ -490,6 +491,8 @@ export function SettingsView({
     // The profile change's watch and its did-not-land notice are the same
     // device-local tier (`profile/profile-change-fate.ts`).
     if (accountId !== null) profileChangeFates.forget(accountId);
+    // So does its newest profile change press (`profile/profile-change.ts`).
+    if (accountId !== null) forgetProfileChangePresses(accountId);
     // The report's kept words are this account's, as its draft is, and go
     // with it (`report/report-problem.ts`; seam 504 D2).
     if (accountId !== null) forgetKeptWords(accountId);
@@ -913,13 +916,30 @@ export function SettingsView({
               }}
             />
           ))}
-          <SettingsRow
-            action
-            label="Sign out everywhere else"
-            busy={elsewhereBusy}
-            onOpen={() => void onRevokeElsewhere()}
-            node={node("sessions.elsewhere")}
-          />
+          {elsewhereFailed ? (
+            // While the line stands its Retry is the row's one act, as a
+            // session's failed Revoke reads (Settings.md:113).
+            <SettingsRow
+              label="Sign out everywhere else"
+              status={DIDNT_GO_THROUGH_ROW}
+              statusTone="error"
+              inert
+              trailing={
+                <InlineAction size="sm" busy={elsewhereBusy} onClick={() => void onRevokeElsewhere()} testId="settings-elsewhere-retry">
+                  Retry
+                </InlineAction>
+              }
+              node={node("sessions.elsewhere")}
+            />
+          ) : (
+            <SettingsRow
+              action
+              label="Sign out everywhere else"
+              busy={elsewhereBusy}
+              onOpen={() => void onRevokeElsewhere()}
+              node={node("sessions.elsewhere")}
+            />
+          )}
         </SettingsGroup>
 
         <SettingsGroup

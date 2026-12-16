@@ -1,4 +1,4 @@
-// The `Didn't sign` rows at rest (DidntSign.md:5, :47; SignOutConfirm.md:19,
+// The `Didn't sign` rows at rest (DidntSign.md:5, :61; SignOutConfirm.md:19,
 // :23, :37, :41; SignOutClear.md:15; EraseConfirm.md:21): per account, sealed,
 // newest first, surviving a restart — and kept in the draft's custody tier:
 // sealed by the device lock and back after the next sign-in, cleared by the
@@ -138,7 +138,103 @@ class DidntSignStoreTest {
         assertThat(w.rows().entries(A)).isEmpty()
     }
 
+    // ------------------------- the newest press of a kind (jakob 2026-12-15)
+
+    private fun change(name: String, pressedAt: Long) = NewDidntSignRow(
+        DidntSignKind.PROFILE_CHANGE,
+        name,
+        DidntSignMark.Person("sol", null),
+        pressedAt,
+        DidntSignRetry.None,
+    )
+
+    @Test
+    fun aPressTakesEveryOlderEntryOfItsKindAndItsMarkOutlivesTheLastRowAndARestart() = runTest {
+        val w = world()
+        val store = w.rows()
+        store.add(A, change("failed", 10), DidntSignState.FAILED, null)
+        store.add(A, change("closed", 11), DidntSignState.IN_FLIGHT, "p")
+        store.add(A, change("newer", 30), DidntSignState.FAILED, null)
+        store.add(A, row("reply", 10), DidntSignState.FAILED, null)
+        store.add(B, change("theirs", 10), DidntSignState.FAILED, null)
+
+        store.supersede(A, DidntSignKind.PROFILE_CHANGE, 20)
+        assertThat(store.names(A)).containsExactly("newer", "reply").inOrder()
+        assertThat(store.names(B)).containsExactly("theirs")
+
+        // The mark stays when no row is left, and a restart reads it.
+        store.supersede(A, DidntSignKind.PROFILE_CHANGE, 40)
+        store.remove(A, store.entries(A).map { DidntSignRemoval(it.row.id) })
+        assertThat(w.encrypted.names("didnt_sign:$A")).isNotEmpty()
+        assertThat(w.rows().newestPress(A, DidntSignKind.PROFILE_CHANGE)).isEqualTo(40)
+        // An older press never moves it back; another kind and account have none.
+        store.supersede(A, DidntSignKind.PROFILE_CHANGE, 35)
+        assertThat(store.newestPress(A, DidntSignKind.PROFILE_CHANGE)).isEqualTo(40)
+        assertThat(store.newestPress(A, DidntSignKind.COMMENT)).isNull()
+        assertThat(store.newestPress(B, DidntSignKind.PROFILE_CHANGE)).isNull()
+    }
+
+    @Test
+    fun theRowsOfTheShapeBeforeTheMarkStillReadAndKeepTheirPlaceUnderIt() = runTest {
+        val w = world()
+        val bare = """[{"id":"x","kind":"PROFILE_CHANGE","name":"old","mark":{"kind":"comment"},"pressedAt":50,""" +
+            """"order":1,"state":"FAILED","retry":{"kind":"none"},"rev":0}]"""
+        w.encrypted.put("didnt_sign:$A", bare.encodeToByteArray())
+        val store = w.rows()
+        assertThat(store.names(A)).containsExactly("old")
+        store.supersede(A, DidntSignKind.PROFILE_CHANGE, 20)
+        assertThat(store.names(A)).containsExactly("old")
+        assertThat(store.newestPress(A, DidntSignKind.PROFILE_CHANGE)).isEqualTo(20)
+    }
+
     // ---------------------------------------------- custody (SignOutConfirm.md)
+
+    @Test
+    fun theNewestPressIsSealedByTheLockAndBackAfterTheNextSignIn() = runTest {
+        val w = world()
+        w.forgetAccount(A)
+        val store = w.rows()
+        store.supersede(A, DidntSignKind.PROFILE_CHANGE, 20)
+
+        assertThat(w.engine.lock(A)).isTrue()
+        assertThat(w.encrypted.names("didnt_sign:")).isEmpty()
+        assertThat(store.newestPress(A, DidntSignKind.PROFILE_CHANGE)).isNull()
+
+        assertThat(w.signInAgain(A, forget = true).ready).isTrue()
+        assertThat(store.newestPress(A, DidntSignKind.PROFILE_CHANGE)).isEqualTo(20)
+    }
+
+    /** A change taken after the lock supersedes nothing there: no mark stands unsealed beside the set. */
+    @Test
+    fun aSupersedeAfterTheLockWritesNoMarkBesideTheLockedSet() = runTest {
+        val w = world()
+        w.forgetAccount(A)
+        val store = w.rows()
+        store.add(A, change("older", 10), DidntSignState.FAILED, null)
+        assertThat(w.engine.lock(A)).isTrue()
+
+        store.supersede(A, DidntSignKind.PROFILE_CHANGE, 20)
+
+        assertThat(w.encrypted.names("didnt_sign:")).isEmpty()
+        assertThat(w.signInAgain(A, forget = true).ready).isTrue()
+        assertThat(store.names(A)).containsExactly("older")
+        assertThat(store.newestPress(A, DidntSignKind.PROFILE_CHANGE)).isNull()
+    }
+
+    @Test
+    fun theNewestPressIsForgottenWhereTheRowsAreThePurgeAndTheErase() = runTest {
+        val w = world()
+        val store = w.rows()
+        store.supersede(B, DidntSignKind.PROFILE_CHANGE, 20)
+        w.forgetAccount(A, backed = true)
+        store.supersede(A, DidntSignKind.PROFILE_CHANGE, 20)
+        w.identity.purgeCustodySet()
+        assertThat(store.newestPress(A, DidntSignKind.PROFILE_CHANGE)).isNull()
+        assertThat(store.newestPress(B, DidntSignKind.PROFILE_CHANGE)).isEqualTo(20)
+
+        DeviceDataImpl(w.encrypted).eraseEverything()
+        assertThat(store.newestPress(B, DidntSignKind.PROFILE_CHANGE)).isNull()
+    }
 
     @Test
     fun signOutKeepThemLockedSealsTheRowsAndTheNextSignInPutsTheSameRowsBack() = runTest {
@@ -162,6 +258,59 @@ class DidntSignStoreTest {
         assertThat(w.signInAgain(A, forget = true).ready).isTrue()
         assertThat(store.entries(A)).isEqualTo(before)
         assertThat(store.watch().first().map(DidntSignRow::name)).containsExactly("edit", "reply").inOrder()
+    }
+
+    /**
+     * jakob 2026-12-15: a failure that answers after the account was locked
+     * writes NO row, and no entry turns into one — nothing stands unsealed
+     * beside the locked set, and the next sign-in finds the set as it was sealed.
+     */
+    @Test
+    fun aFailureArrivingAfterTheLockWritesNoRowAndLeavesNothingUnsealed() = runTest {
+        val w = world()
+        w.forgetAccount(A)
+        val store = w.rows()
+        val closed = store.add(A, row("closed", 10), DidntSignState.IN_FLIGHT, "p")
+        assertThat(w.engine.lock(A)).isTrue()
+
+        store.add(A, row("late", 20), DidntSignState.FAILED, null)
+        store.update(A, closed, state = DidntSignState.FAILED, settled = true)
+
+        assertThat(w.encrypted.names("didnt_sign:")).isEmpty()
+        assertThat(w.signInAgain(A, forget = true).ready).isTrue()
+        val back = store.entries(A).single()
+        assertThat(back.row.name).isEqualTo("closed")
+        assertThat(back.row.state).isEqualTo(DidntSignState.IN_FLIGHT)
+        // Unlocked, the rows are written as before.
+        store.add(A, row("after", 30), DidntSignState.FAILED, null)
+        store.update(A, closed, state = DidntSignState.FAILED, settled = true)
+        assertThat(store.watch().first().map(DidntSignRow::name)).containsExactly("after", "closed").inOrder()
+    }
+
+    @Test
+    fun whileTheLockIsPendingNothingIsWrittenAndNoEntryTurnsIntoARow() = runTest {
+        val w = world()
+        w.signIn(A)
+        val store = w.rows()
+        val closed = store.add(A, row("closed", 10), DidntSignState.IN_FLIGHT, "p")
+        w.custody.setLockPending(A, true)
+        // B's pending lock stops B's rows alone.
+        w.custody.setLockPending(B, true)
+        store.add(B, row("theirs", 10), DidntSignState.FAILED, null)
+
+        store.add(A, row("late", 20), DidntSignState.FAILED, null)
+        store.update(A, closed, state = DidntSignState.FAILED, settled = true)
+        assertThat(store.entries(A).map { it.row.name to it.row.state })
+            .containsExactly("closed" to DidntSignState.IN_FLIGHT)
+
+        w.custody.setLockPending(A, false)
+        store.add(A, row("after", 20), DidntSignState.FAILED, null)
+        store.update(A, closed, state = DidntSignState.FAILED, settled = true)
+        assertThat(store.entries(A).map { it.row.name to it.row.state }).containsExactly(
+            "after" to DidntSignState.FAILED,
+            "closed" to DidntSignState.FAILED,
+        ).inOrder()
+        assertThat(store.names(B)).isEmpty()
     }
 
     @Test

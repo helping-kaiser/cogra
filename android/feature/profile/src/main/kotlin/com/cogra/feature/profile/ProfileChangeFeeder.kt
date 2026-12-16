@@ -18,6 +18,9 @@
 
 package com.cogra.feature.profile
 
+import com.cogra.domain.MediaFieldUpdate
+import com.cogra.domain.Outcome
+import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.StagedWriteView
 import com.cogra.domain.didntsign.DidntSignFeeder
 import com.cogra.domain.didntsign.DidntSignKind
@@ -42,6 +45,7 @@ import com.cogra.feature.profile.avatar.AvatarChangeSigning
 import com.cogra.feature.profile.avatar.AvatarSigningDeps
 import com.cogra.feature.profile.avatar.AvatarUpload
 import com.cogra.feature.profile.avatar.sentUp
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -64,6 +68,7 @@ class ProfileChangeFeeder @Inject constructor(
     private val identity: IdentityStore,
     private val tokens: TokenStore,
     private val rows: DidntSignRows,
+    private val changes: ProfileChanges,
 ) : DidntSignFeeder {
     override val feeder: String = PROFILE_CHANGE_FEEDER
     override val version: Int = PROFILE_CHANGE_KEPT_VERSION
@@ -92,17 +97,25 @@ class ProfileChangeFeeder @Inject constructor(
         val account = signing.account
         // The row's own account only, the one active now (SignOutConfirm.md:43).
         if (tokens.current()?.accountId != account) return RetryAnswer.FAILED_AGAIN
-        val pressing = StillPressing { tokens.current()?.accountId == account }
+        // A NEWER CHANGE WAS PRESSED (jakob 2026-12-15): its press took this
+        // row away. Asked here, right before the prepare (which would
+        // supersede the newer change on the server) and right before the
+        // signature: stopped, nothing is prepared or signed.
+        val superseded = suspend { changes.superseded(account, row.pressedAt) }
+        if (superseded()) return RetryAnswer.WAITING
+        val pressing = StillPressing { tokens.current()?.accountId == account && !superseded() }
+        val gated = BeforeThePrepare(profiles) { !superseded() }
         val progress = RowProgress(account, row.id, kept, signing)
         val outcome = if (kept.pictureOnly) {
-            signPicture(kept, pressing, progress)
+            signPicture(kept, gated, pressing, progress)
         } else {
-            signEdit(kept, account, pressing, progress)
+            signEdit(kept, account, gated, pressing, progress)
         }
+        if (outcome != ProfileChangeOutcome.Taken && superseded()) return RetryAnswer.WAITING
         return when (outcome) {
             ProfileChangeOutcome.Taken -> RetryAnswer.TAKEN
             // THE SERVER REFUSED THE PICTURE: the row reads `One picture didn't
-            // upload.` with no Retry (DidntSign.md:37), and nothing is signed.
+            // upload.` with no Retry (DidntSign.md:51), and nothing is signed.
             ProfileChangeOutcome.PictureRefused -> {
                 rows.update(account, row.id, state = DidntSignState.PICTURE_REFUSED, retry = DidntSignRetry.None)
                 RetryAnswer.WAITING
@@ -113,6 +126,7 @@ class ProfileChangeFeeder @Inject constructor(
 
     private suspend fun signPicture(
         kept: ProfileChangeKept,
+        repository: ProfileRepository,
         pressing: StillPressing,
         progress: ProfileChangeProgress,
     ): ProfileChangeOutcome {
@@ -124,13 +138,14 @@ class ProfileChangeFeeder @Inject constructor(
             picture != null -> { -> sentUp(picture, media) }
             else -> return ProfileChangeOutcome.UploadFailed
         }
-        val act = AvatarChangeSigning(upload, { picture }, AvatarSigningDeps(profiles, signer, head, identity))
+        val act = AvatarChangeSigning(upload, { picture }, AvatarSigningDeps(repository, signer, head, identity))
         return act.sign(pressing, progress)
     }
 
     private suspend fun signEdit(
         kept: ProfileChangeKept,
         account: String,
+        repository: ProfileRepository,
         pressing: StillPressing,
         progress: ProfileChangeProgress,
     ): ProfileChangeOutcome {
@@ -145,7 +160,7 @@ class ProfileChangeFeeder @Inject constructor(
             preparedFor = account,
             asset = kept.asset,
         )
-        val deps = ProfileChangeDeps(profiles, signer, head, identity) { tokens.current()?.accountId }
+        val deps = ProfileChangeDeps(repository, signer, head, identity) { tokens.current()?.accountId }
         return change.sign(pressing, deps, progress)
     }
 
@@ -174,6 +189,28 @@ class ProfileChangeFeeder @Inject constructor(
     }
 }
 
+/**
+ * The profiles a fresh signing prepares through, asking [mayPrepare] right
+ * before the prepare: refused there, nothing reaches the server and the
+ * signing reads it as a prepare with no answer. The seals' signing path and
+ * its order stay as they are; only what it prepares through is gated.
+ */
+private class BeforeThePrepare(
+    private val profiles: ProfileRepository,
+    private val mayPrepare: suspend () -> Boolean,
+) : ProfileRepository by profiles {
+    override suspend fun prepareProfileUpdate(
+        displayName: String,
+        bio: String?,
+        websiteUrl: String?,
+        avatar: MediaFieldUpdate,
+    ): Outcome<List<PreparedWriteView>> = if (mayPrepare()) {
+        profiles.prepareProfileUpdate(displayName, bio, websiteUrl, avatar)
+    } else {
+        Outcome.Failed(IOException("a newer profile change was pressed"))
+    }
+}
+
 /** These parts over [earlier]'s: what this run has not learned yet keeps the earlier value. */
 private fun ProfileChangeKept.over(earlier: ProfileChangeKept) = copy(
     profileId = profileId ?: earlier.profileId,
@@ -183,17 +220,26 @@ private fun ProfileChangeKept.over(earlier: ProfileChangeKept) = copy(
 )
 
 /**
- * The profile change's landing from its row (DidntSign.md:29): the snackbar
+ * The profile change's landing from its row (DidntSign.md:37): the snackbar
  * the seals' own landing shows, and the act wearing its ordinary wait — the
  * head wears what the change set from the first frame, until the profile's
  * next read asked after it answers (`SignedProfile`).
  */
 @Singleton
-class ProfileChangeKindHooks @Inject constructor(private val head: SignedProfile) : DidntSignKindHooks {
+class ProfileChangeKindHooks @Inject constructor(
+    private val head: SignedProfile,
+    private val rows: DidntSignRows,
+) : DidntSignKindHooks {
     override val kind: DidntSignKind = DidntSignKind.PROFILE_CHANGE
     override val snackbar: String = PROFILE_SIGNED
 
-    override suspend fun landed(row: DidntSignRow) {
+    override suspend fun landed(row: DidntSignRow, account: String) {
+        // The rows of changes pressed before this one leave with its landing (jakob 2026-12-15).
+        try {
+            rows.supersede(account, DidntSignKind.PROFILE_CHANGE, row.pressedAt)
+        } catch (_: IOException) {
+            // The device's own store did not answer: the older rows stay for the next press.
+        }
         val kept = keptOf(row) ?: return
         val profileId = kept.profileId ?: return
         val fields = kept.signedFields() ?: return

@@ -24,6 +24,7 @@ within a phase, order is flexible.
 | Phase | # | Question | Why here |
 |:---:|:---:|:---:|---|
 | 0. Now — blocks the empty-sign client follow-up | 1 | **Q60** | A walk-back of an empty sign — whether a `(0, 0)` record landing over a standing that already says nothing reads as severed. The API reads it as saying nothing; the clients' readout words and the walk-back's cost follow the answer. |
+| 0a. With the deployment's proxy work | 1 | **Q75** | Switching on the attempt rate limit for anonymous callers. The rule is decided: they are keyed by address once the production proxy passes on each caller's real address; until then they spend no attempt. |
 | 1. L1-author discussion | 1 | **Q30** | L1 key model — the L1 team's design signs BIP-340 and changes an Actor's keys by moving its author token. Key change is CoGra's own rule and its direction is ruled (jakob, 2026-12-04); open are where the recovery secret sits, the freeze, a Collective's keys and the change's form. |
 | 2. When multi-device onboarding pain is real | 1 | **Q33** | Cross-device handshake continuation — whether a second device holding the restored actor key may complete a handshake the first device started, instead of waiting out the expiry re-stage. Interim-crypto-scoped (Q30): may dissolve at the substrate swap. |
 | 2a. Profile surface (with slice 2.2) | 2 | **Q36, Q41** | The owner-chosen default filter for the profile chronicle (worth carrying? witnessed payload field or L2 preference?), and whether the chronicle's targets grow a settled-content serving mode. Slice 2.1 ships without both. |
@@ -38,6 +39,8 @@ within a phase, order is flexible.
 | 9. When a second party writes to Layer 1 | 1 | **Q63** | The payload mark of an act CoGra does not carry — a CoGra actor writing through a third-party Layer 2. It reads unmarked until then. |
 | 10. At the next specification read | 1 | **Q67** | How long the GC keeps the row of an act that may still be ordered — for good, until Layer 1 names when the act can no longer be ordered, a window of CoGra's own, or until its author ends it. The L1 team confirmed that no such moment exists (2026-11-23, 2026-12-03). It stays for good until decided. |
 | 11. When the budget, not the reader, sizes a page | 1 | **Q73** | Pricing a mixed row at its dearest kind — CoGra's own complexity calculator in place of the library's, so a mixed list can carry whole cards and the pages of ten return to twenty. Deferred: a mixed list carries its rows light and cards are read by id. |
+| 12. When chats and the marketplace are worked | 1 | **Q76** | Whether reaching a chat or an item opens its messages and offers the way reaching a post opens its comments. Deferred: a Send's and a Bid's T-leg cross only whole. |
+| 13. When the feed's path rule is next worked | 1 | **Q77** | The five path shapes the one-act rule leaves open — an arrival over a second leg, a comment re-wired by its author, whose item it is, a message's or bid's first leg alone, an Invitation's second leg. Each keeps the ranker's behaviour from before the rule. |
 | — Parked | 4 | **Q62, Q64, Q65, Q66** | An authenticated carriage receipt beside the seal — none is issued now; whether ingestion checks that the carried pair opens the witness — it checks nothing until a second carrier exists; four races in the seal leg, accepted as known gaps; and how a deferral's verdict reaches its author — answered by the L1 team (2026-11-23) as a courtesy standard the network's host may or may not claim, nothing built until the specification settles the duty's scope. |
 
 As questions resolve, their blocks disappear from below and their
@@ -1525,3 +1528,109 @@ is not a full rebuild.
 
 Q61 (which claims CoGra ingests); Q72 (epoch-counted values at the
 network's cadence).
+
+## Q75 — Switching on the attempt rate limit for anonymous callers
+
+**Where it shows up:**
+[auth.md "The attempt rate limit"](implementation/auth.md#the-attempt-rate-limit)
+(`RATE_LIMIT_ATTEMPT_ANONYMOUS`)
+**Status:** open (only the switch-on, with the deployment's proxy work;
+the rule is decided — jakob, 2026-12-15)
+
+### Context
+
+Every operation a signed-in caller sends spends an attempt, keyed by
+the account. A caller without a live session is keyed by its network
+address, and only once the address is the caller's own. The
+server-side renders and the ranker container sign in as no one, so
+under the account key they spend nothing.
+
+The decision: `RATE_LIMIT_ATTEMPT_ANONYMOUS` stays `off`. The
+deployment work switches it to `address` once the production proxy
+passes on each caller's real address. An anonymous refusal takes the
+same in-band `RATE_LIMITED` form as every other. Until then the auth
+operations' own per-IP rate limits, the query complexity budget and
+the HTTP stack's bounds are what limit anonymous callers.
+
+### The question
+
+When the deployment's proxy passes on the real address, the switch is
+set to `address` and its first provoking test lands with it.
+
+### Related
+
+Q58 (rate limits and the budget are two things).
+
+## Q76 — Whether reaching a chat or an item opens its messages and offers
+
+**Where it shows up:**
+[feed-ranking.md §4](primitive/feed-ranking.md#4-the-path-set)
+("Messages and bids")
+**Status:** open (deferred — revisited when chats and the
+marketplace are worked; jakob, 2026-12-11)
+
+### Context
+
+A post opens its comments: every arrival at a post the one-act rule
+leaves open continues along its comments' T-legs. A Send (Actor →
+Chat → Message) and a Bid (Actor → Item → Offer) have the same
+shape, but their T-legs cross only whole, so a message is reached
+only through its sender and an offer only through its bidder. A
+path that reaches the chat over one member's message, or the item
+over one buyer's bid, goes no further into the others.
+
+### The question
+
+When chats and the marketplace are worked, does reaching a chat or
+an item open its messages or offers the way reaching a post opens
+its comments, or do they keep crossing only whole?
+
+### Related
+
+Q28 (the Invitation T-leg twin, also on a Chat).
+
+## Q77 — The path shapes the one-act rule leaves open
+
+**Where it shows up:**
+[feed-ranking.md §4](primitive/feed-ranking.md#4-the-path-set)
+("One act, whole"; "Edit legs"; "Messages and bids")
+**Status:** open (the rule was ruled by jakob, 2026-12-11; these five
+shapes were not part of it, and the ranker keeps the behaviour it had
+before the rule for each)
+
+### Context
+
+One act, whole settles what an author's own act on their own node may
+do, and what other arrivals at a node continue along. Five shapes fall
+outside its four points.
+
+### The questions
+
+1. **An arrival over a second leg other than a whole comment.** Y cites
+   Q in post P; a path runs to Q over Y's authoring and the citation;
+   Q's author cited R in Q. Does the path go on to R and to Q's
+   comments — and likewise from a message or an offer reached whole?
+   Options: yes, like an arrival over a whole comment; or no, a reached
+   cited thing ends the path. Today: yes.
+2. **A comment's own author wiring it under another post.** X authors
+   an ordinary-role Review placing X's comment C beneath Y's post P2.
+   Options: C counts as one of P2's comments, so every arrival at P2
+   reaches it; or only under its genesis parent, which needs the
+   genesis parent in the slice. Today: the edit gate leaves the leg
+   free from P2.
+3. **Whose item it is.** "Created the middle node" reads the node's
+   genesis author, so an Item that changed hands stays its first
+   owner's. Options: the genesis author; or the current titleholder,
+   which needs the title in the slice. Today: the genesis author.
+4. **A message's or a bid's first leg alone.** A's Send ends at the
+   chat, and a buyer's Bid at the item, so the chat or item is reached
+   over it. Options: keep; or cross only whole, like the second leg.
+   Today: kept.
+5. **An Invitation's second leg**, once the ranker walks the family
+   (refused today). Options: free, as the traversal table reads; or
+   only whole, like a Send's. A Chat has no creator, so one act, whole
+   never applies there.
+
+### Related
+
+Q76 (messages and bids), Q28 (the Invitation T-leg twin).

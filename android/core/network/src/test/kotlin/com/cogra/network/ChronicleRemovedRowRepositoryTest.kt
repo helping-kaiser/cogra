@@ -100,8 +100,8 @@ class ChronicleRemovedRowRepositoryTest {
 
         assertThat(row.snippet).isEqualTo(REMOVED_BY_AUTHOR)
         assertThat(row.snippet).isNotEqualTo("Post p1")
-        // The door is unchanged: the thread's post.
-        assertThat(row.link).isEqualTo(RecordLink.ToPost("p1"))
+        // The door is the comment's, landed on, its mark standing there (Profile.md:91, :97).
+        assertThat(row.link).isEqualTo(RecordLink.ToComment("p1", "c1"))
     }
 
     // A reply whose parent comment's words stand, but whose own comment is
@@ -192,7 +192,7 @@ class ChronicleRemovedRowRepositoryTest {
 
         assertThat(read.map { it.snippet }).containsExactly(REMOVED_BY_AUTHOR, REMOVED_BY_AUTHOR, "body").inOrder()
         assertThat(read[0].link).isEqualTo(RecordLink.ToPost("p5"))
-        assertThat(read[1].link).isEqualTo(RecordLink.ToPost("p9"))
+        assertThat(read[1].link).isEqualTo(RecordLink.ToComment("p9", "c5"))
         assertThat(read.all { it.pending }).isTrue()
     }
 }

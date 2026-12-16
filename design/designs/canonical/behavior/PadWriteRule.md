@@ -1,6 +1,6 @@
 # PadWriteRule · `spec:design:behavior-pad-write-rule`
 
-WHEN the write rule refuses the pad's signing -> the pad stays open at the pick AND the field and the standing line stay where they were AND the notice You can't sign right now stands where the landing line and the commit row were, over Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent. AND feed.card.actionRow.stance.pad.notNow stands under the notice
+WHEN the write rule refuses the pad's signing -> the pad stays open at the pick AND the field and the standing line stay where they were AND the notice You've reached the signing limit stands where the landing line and the commit row were, over Only so much can be signed in a short time. Nothing was signed or spent. AND feed.card.actionRow.stance.pad.notNow stands under the notice
 
 ALWAYS nothing is staged, signed or spent GIVEN the notice stands
 

@@ -13,6 +13,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -173,6 +177,7 @@ class SavedScreenTest {
         hasNextPage: Boolean = false,
         typed: String = "",
         narrowedBy: String? = null,
+        hooks: CardHooks = CardHooks(),
     ) {
         val host = SnackbarHostState()
         compose.setContent {
@@ -196,6 +201,7 @@ class SavedScreenTest {
                     },
                     onBack = {},
                     doors = doors,
+                    hooks = hooks,
                 )
                 CograSnackbarHost(host)
             }
@@ -339,6 +345,42 @@ class SavedScreenTest {
         compose.onNodeWithText("Deleted account").assertIsDisplayed()
         assertThat(shown("saved.profileCard.handle")).isFalse()
         assertThat(shown("saved.profileCard.bio")).isFalse()
+    }
+
+    /**
+     * jakob's hand test 2026-12-10, line 30: on a Saved card a tap on the
+     * reader's OWN name or picture does nothing — no click, no ripple, no
+     * role, and not even the card opens; another author's stays a door.
+     */
+    @Test
+    fun `the reader's own name and picture are inert on its cards and another's stay doors`() {
+        val me = ActorRef("u-me", "me", "Me")
+        val ownPost = SavedEntry(
+            SavedCard.Post((post.card as SavedCard.Post).post.copy(id = "p71", author = me)),
+            daysAgo(1),
+        )
+        val theirComment = comment.card as SavedCard.Comment
+        val ownComment = SavedEntry(
+            theirComment.copy(comment = theirComment.comment.copy(id = "c71", author = me)),
+            daysAgo(1),
+        )
+        render(listOf(ownPost, ownComment, post), hooks = CardHooks(viewerId = me.id))
+
+        assertOwnChipInert("saved.card:p71", "saved.card.authorChip")
+        assertOwnChipInert("saved.commentCard:c71", "saved.commentCard.authorChip")
+        assertThat(opened).isEmpty()
+
+        compose.onNodeIn("saved.card:p1", "saved.card.authorChip", useUnmergedTree = true).performClick()
+        assertThat(opened).containsExactly("actor:ada")
+    }
+
+    private fun assertOwnChipInert(card: String, chip: String) {
+        compose.onNodeIn(card, chip, useUnmergedTree = true)
+            .assertHasNoClickAction()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Role))
+        for (part in listOf(chip, "$chip.avatar", "$chip.name", "$chip.handle")) {
+            compose.onNodeIn(card, part, useUnmergedTree = true).performClick()
+        }
     }
 
     @Test

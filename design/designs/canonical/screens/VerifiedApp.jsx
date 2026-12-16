@@ -26,7 +26,7 @@
 /* THE `link` CHIP IS THE LINK'S CHECK (jakob 2026-12-03, question 59 (a)),
    in `ResetNew`'s link-check shape: the line over an OUTLINED `Retry`, sized
    to its word and leading the column, no mark and no heading, the email not
-   verified. `limited` is the check refused by its budget, `Too many tries.
+   verified. `limited` is the check refused by its rate limit, `Too many tries.
    Wait a little, then try again.`; `fault` the check with no answer, the
    reset link's own `Can't reach the server — this link can't be checked
    right now.` (the words blessed by jakob 2026-12-03, backlog 366). Named `fault`

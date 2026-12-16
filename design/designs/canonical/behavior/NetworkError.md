@@ -52,7 +52,7 @@ WHEN press Retry GIVEN the signing goes through this time -> the post's own deta
 
 WHEN press Retry GIVEN still no answer reaches the seal -> the fault stays in place
 
-WHEN press Retry GIVEN the write rule refuses -> the notice You can't sign right now takes the commit's place AND nothing is staged or spent AND the draft is kept
+WHEN press Retry GIVEN the write rule refuses -> the notice You've reached the signing limit takes the commit's place AND nothing is staged or spent AND the draft is kept
 
 WHEN press Retry GIVEN a cited post never landed -> that citation's row reads This post didn't land, so it can't be cited. followed by Remove it
 

@@ -1,4 +1,4 @@
-// The rows' life (DidntSign.md:5, :47; seam 650 points 1-3): newest first, per
+// The rows' life (DidntSign.md:5, :61; seam 650 points 1-3): newest first, per
 // account, the sweep that lets the server retire a row, the hour of a row
 // with nothing staged, and an act closed while it signed asked after once.
 
@@ -103,6 +103,81 @@ class DidntSignRowsTest {
         val expired = rows.sweep(A, now = UNSTAGED_ROW_WINDOW_MS)
         assertThat(expired.map { it.name }).containsExactly("due")
         assertThat(rows.rows(A).map { it.name }).containsExactly("young")
+        assertThat(writes.reads).isEmpty()
+    }
+
+    // DidntSign.md:31 (jakob 2026-12-11): a post's or a profile change's row turns into
+    // its did-not-land card about an hour from its press, whether or not anything of it
+    // reached the server; a write the server took, or one it could not be asked about,
+    // keeps the row; other kinds keep waiting on the server.
+    @Test
+    fun aPostOrProfileChangeRowStillWaitingPastTheHourTurnsIntoItsCard() = runTest {
+        rows.add(A, row("change", pressedAt = 0))
+        rows.add(A, row("post", pressedAt = 0, kind = DidntSignKind.POST))
+        rows.add(A, row("comment", pressedAt = 0, kind = DidntSignKind.COMMENT))
+        rows.add(A, row("landing", pressedAt = 0))
+        rows.add(A, row("silent", pressedAt = 0))
+        rows.add(A, row("young", pressedAt = 1_000))
+        writes.states["w-change"] = WriteState.APPROVAL_UNCONFIRMED
+        writes.states["w-post"] = WriteState.AWAITING_APPROVAL
+        writes.states["w-comment"] = WriteState.AWAITING_APPROVAL
+        writes.states["w-landing"] = WriteState.RELAYING
+        writes.states["w-young"] = WriteState.AWAITING_APPROVAL
+        val expired = rows.sweep(A, now = UNSTAGED_ROW_WINDOW_MS)
+        assertThat(expired.map { it.name }).containsExactly("change", "post")
+        assertThat(rows.rows(A).map { it.name }).containsExactly("young", "silent", "comment")
+    }
+
+    /** jakob 2026-12-15: a newer profile change's press takes every older one's entries, of every state. */
+    @Test
+    fun supersedeTakesEveryOlderEntryOfTheKindAloneAndKeepsTheNewestPress() = runTest {
+        rows.add(A, row("failed", 10))
+        rows.add(A, row("again", 11), DidntSignState.FAILED_AGAIN)
+        rows.add(A, row("refused", 12, DidntSignRetry.None), DidntSignState.PICTURE_REFUSED)
+        rows.markInFlight(A, row("closed", 13))
+        rows.add(A, row("newer", 30))
+        rows.add(A, row("post", 10, kind = DidntSignKind.POST))
+        rows.add(B, row("theirs", 10))
+
+        rows.supersede(A, DidntSignKind.PROFILE_CHANGE, 20)
+        // An older press never moves the mark back.
+        rows.supersede(A, DidntSignKind.PROFILE_CHANGE, 15)
+
+        assertThat(store.entries(A).map { it.row.name }).containsExactly("newer", "post")
+        assertThat(rows.rows(B).map { it.name }).containsExactly("theirs")
+        assertThat(store.newestPress(A, DidntSignKind.PROFILE_CHANGE)).isEqualTo(20)
+        assertThat(store.newestPress(B, DidntSignKind.PROFILE_CHANGE)).isNull()
+    }
+
+    /**
+     * A straggler written after a newer press leaves at the sweep with no read
+     * and NO card — decided before the hour rule could turn it into one.
+     */
+    @Test
+    fun theSweepTakesASupersededStragglerWithNoReadAndNoCardBeforeTheHourRule() = runTest {
+        rows.supersede(A, DidntSignKind.PROFILE_CHANGE, at = 5)
+        rows.add(A, row("straggler", pressedAt = 0))
+        rows.add(A, row("unstaged", pressedAt = 0, DidntSignRetry.Unstaged(content)))
+        rows.add(A, row("post", pressedAt = 0, DidntSignRetry.Unstaged(content), kind = DidntSignKind.POST))
+        writes.states["w-straggler"] = WriteState.AWAITING_APPROVAL
+
+        val expired = rows.sweep(A, now = UNSTAGED_ROW_WINDOW_MS)
+
+        assertThat(expired.map { it.name }).containsExactly("post")
+        assertThat(rows.rows(A)).isEmpty()
+        assertThat(writes.reads).isEmpty()
+    }
+
+    /** An entry left in flight by an earlier process, superseded since: it never becomes a row, and no card. */
+    @Test
+    fun aSupersededEntryLeftInFlightIsNeverARowAndNoCard() = runTest {
+        rows.supersede(A, DidntSignKind.PROFILE_CHANGE, at = 5)
+        rows.markInFlight(A, row("left", pressedAt = 0))
+        rows.process = "a later process"
+        writes.states["w-left"] = WriteState.EXPIRED
+
+        assertThat(rows.resolveInFlight(A, now = 20)).isEmpty()
+        assertThat(store.entries(A)).isEmpty()
         assertThat(writes.reads).isEmpty()
     }
 

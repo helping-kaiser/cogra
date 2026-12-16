@@ -12,7 +12,7 @@
 //
 // WHERE THE TRACE WAS OPENED FROM names its first back arrow
 // (graph.json's origin table; readme.md:8446-8450; History.md:61;
-// Saved.md:37; ProfilePosts.md:39-41; SR-G13's build reading for the landed
+// Saved.md:37; ProfilePosts.md:41-43; SR-G13's build reading for the landed
 // detail), and returns the reader there.
 
 import type { TraceNodes } from "@/lib/api/trace-api";

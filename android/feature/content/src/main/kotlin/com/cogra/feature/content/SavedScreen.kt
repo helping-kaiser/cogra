@@ -470,7 +470,9 @@ private fun SavedCardFor(entry: SavedEntry, actions: CardActions) {
             revealed = actions.reveals.isRevealed(card.post.id, card.post.sensitiveMark()),
             onReveal = { actions.onReveal(card.post.id, card.post.sensitiveMark()) },
             stanceControl = actions.stanceControl,
-            placement = SAVED_PLACEMENT,
+            // THE READER'S OWN NAME AND PICTURE ARE INERT on a Saved card (jakob
+            // 2026-12-10, hand test line 30): other people's stay doors.
+            placement = SAVED_PLACEMENT.copy(authorHere = actions.isReader(card.post.author?.id)),
             onOpenStream = doors.onOpenStream,
         )
 
@@ -481,6 +483,7 @@ private fun SavedCardFor(entry: SavedEntry, actions: CardActions) {
             node = SAVED / "commentCard",
             testTagPrefix = "saved_comment_${card.comment.id}",
             actions = actions,
+            authorHere = actions.isReader(card.comment.author?.id),
             menu = SAVED_COMMENT_MENU,
         )
 

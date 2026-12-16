@@ -1,7 +1,7 @@
 A file the surface turned away, answered where it was offered.
 
 ```jsx
-<RefusedFile src="clip.jpg" video message="That video is too big — a post's video can be up to 100 MB."/>
+<RefusedFile src="clip.jpg" video message="That video is too big — a post's video can be up to 100&nbsp;MB."/>
 <RefusedFile message="That file isn't a picture or a video CoGra can read."/>
 ```
 

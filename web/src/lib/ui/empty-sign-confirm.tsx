@@ -24,6 +24,7 @@
 // dialog up with the fault line, and the act's slot reads `Retry`.
 
 import { buttonClassName } from "@/lib/ui/button";
+import { NoticeBand } from "@/lib/ui/notice-band";
 import { WRITE_RULE_WORDS } from "@/lib/ui/stance-readout";
 import { DialogSurface } from "@/lib/ui2/dialog-surface";
 
@@ -98,9 +99,9 @@ export function EmptySignConfirm({
           : []),
         ...(writeRule
           ? [
-              <p key="writeRule" role="status" data-testid="empty-sign-write-rule" className="m-0 text-on-surface-variant">
+              <NoticeBand key="writeRule" testId="empty-sign-write-rule">
                 {WRITE_RULE_WORDS.dialog}
-              </p>,
+              </NoticeBand>,
             ]
           : []),
       ]}
