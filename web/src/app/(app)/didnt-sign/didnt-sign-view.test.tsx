@@ -13,7 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { registerDidntSignFeeder, registerDidntSignKind, resetDidntSignRetryForTests } from "@/lib/didnt-sign/retry";
 import { addDidntSignRow, listDidntSignRows, type NewDidntSignRow } from "@/lib/didnt-sign/rows";
-import { createTokenStore } from "@/lib/session/token-store";
+import { createTokenStore, tokenStore } from "@/lib/session/token-store";
+import { keptBatchPayload, keptBatchSigning } from "@/lib/stance/kept-batch";
+import { keptBatchKindHooks } from "@/lib/stance/kept-batch-row";
+import { keepPick, listKeptPicks } from "@/lib/stance/kept-picks";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
@@ -336,6 +339,49 @@ describe("Retry on a staged act (DidntSign.md:33-39, :59)", () => {
     expect(signer.signStaged).not.toHaveBeenCalled();
     expect(signer.resume).not.toHaveBeenCalled();
     expect(pendingAsked).toBe(0);
+  });
+
+  // DidntSign.md:13, KeptPicksSeal.md:33, :67: the kept batch's row asks the
+  // whole staged batch again, each target's ring stands while it signs, and
+  // its landing counts the batch and drops its picks.
+  it("the kept batch's row: the whole batch asked again under the rings, its landing counting the batch", async () => {
+    const off = registerDidntSignKind("keptBatch", keptBatchKindHooks);
+    // The rings read the tab's account.
+    tokenStore.save({ accessToken: "a", refreshToken: "r", accountId: "acct-1" });
+    try {
+      const entries = [
+        { target: { kind: "post" as const, id: "post-ada" }, pick: { pDirected: 0.1, pInterest: 0.1 } },
+        { target: { kind: "post" as const, id: "post-sol" }, pick: { pDirected: 0.2, pInterest: 0.3 } },
+      ];
+      for (const { target, pick } of entries) await keepPick("acct-1", target, pick);
+      await addDidntSignRow("acct-1", {
+        kind: "keptBatch",
+        name: "2 kept picks",
+        mark: { kind: "keptBatch" },
+        pressedAt: Date.now(),
+        retry: { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTATION, payload: keptBatchPayload(entries) },
+      });
+      let ringed = false;
+      const signer = mount({
+        writeSigner: fakeWriteSigner({
+          signAgain: vi.fn(async (ids: readonly string[]) => {
+            ringed = keptBatchSigning(entries[0]!.target) && keptBatchSigning(entries[1]!.target);
+            return ids.map(done);
+          }),
+        }),
+      });
+      expect(await screen.findByTestId("didntSign.unsigned.kind")).toHaveTextContent(/^now$/);
+      fireEvent.click(screen.getByTestId("didntSign.unsigned.retry"));
+      await screen.findByTestId("didntSign.empty");
+      expect(signer.signAgain).toHaveBeenCalledWith(["w-1", "w-2"], EXPECTATION);
+      expect(ringed).toBe(true);
+      expect(keptBatchSigning(entries[0]!.target)).toBe(false);
+      expect(screen.getByTestId("carried-snackbar")).toHaveTextContent("Signed 2 things, still settling.");
+      await waitFor(async () => expect(await listKeptPicks("acct-1")).toEqual([]));
+    } finally {
+      off();
+      tokenStore.clear();
+    }
   });
 
   it("taken: the row leaves, the kind's own landing snackbar shows, and the last row leaves the empty page", async () => {

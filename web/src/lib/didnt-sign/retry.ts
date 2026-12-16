@@ -108,8 +108,17 @@ export const KEPT_BATCH_FEEDER = "keptBatch";
 
 /** What a kind's landing shows, the act's own (DidntSign.md:37, :41). */
 export type DidntSignKindHooks = {
-  /** The snackbar the act's own landing shows (`Signed — …`). */
-  readonly snackbar: string;
+  /**
+   * The snackbar the act's own landing shows (`Signed — …`), or what it reads
+   * for a row (the kept batch counts its picks, KeptPicksSeal.md:33).
+   */
+  readonly snackbar: string | ((row: DidntSignRow) => string);
+  /**
+   * The act's wait where it lands while the row's Retry signs (the kept batch:
+   * the closed ring around each target's face, KeptPicksSeal.md:67), under
+   * `account`; answers its end, called once the Retry answers.
+   */
+  signing?(row: DidntSignRow, account: string): () => void;
   /** The act wears its ordinary wait where it lands, under `account`, the one the Retry was pressed as. */
   landed?(row: DidntSignRow, account: string): void;
   /**

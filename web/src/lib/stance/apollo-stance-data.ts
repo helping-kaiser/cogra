@@ -716,7 +716,7 @@ export function createApolloStanceData(deps: {
       );
     },
 
-    commitBatch(entries): Promise<Outcome<StanceCommit>> {
+    commitBatch(entries, progress): Promise<Outcome<StanceCommit>> {
       // THE SEAL'S RETRY IS THE SAME BATCH (KeptPicksSeal.md:33, :65): each
       // pick is a record of its own in a bundle that sums, so a batch
       // prepared afresh beside one the server took sums every pick twice.
@@ -726,6 +726,11 @@ export function createApolloStanceData(deps: {
       // account is checked before every leg too, not only before the signing.
       const pressed = pressedAs();
       const { still } = pressed;
+      // A BATCH ASKED AGAIN IS THE SAME SIGNING: its remembered writes are
+      // reported as it is asked, as a fresh batch's are once staged. Not
+      // awaited, so the slot is still claimed before anything is awaited.
+      const remembered = pressed.attempts.answered(KEPT_BATCH);
+      if (remembered !== null) void progress?.staged(remembered.writes, remembered.expected);
       return slotted(
         KEPT_BATCH,
         keptBatchIntent(entries),
@@ -751,8 +756,14 @@ export function createApolloStanceData(deps: {
             expected.push(expectation([stanceRecord(node.value, pick.pDirected, pick.pInterest)]));
           }
           // One pass over the whole set, checked whole against the picks the
-          // seal read back (write-signer.ts `sign`).
-          return success({ node: nodes.join(" "), writes: staged, expected: joinExpectations(expected), entries });
+          // seal read back (write-signer.ts `sign`). Reported before the first
+          // signature, so a closed batch is written down as this signing.
+          const joined = joinExpectations(expected);
+          await progress?.staged(
+            staged.map((write) => write.id),
+            joined,
+          );
+          return success({ node: nodes.join(" "), writes: staged, expected: joined, entries });
         },
         pressed,
       );
