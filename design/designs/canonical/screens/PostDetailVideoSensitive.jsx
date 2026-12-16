@@ -12,9 +12,13 @@
    ONE `SensitiveScope` spans the clip and the card: the reveal is per post, so
    the one tap that answers for the card's own body is meant to answer for the
    clip above it too. The unveil tap reveals the clip and the card together,
-   and the screen becomes `PostDetailVideo`. */
+   and the screen becomes `PostDetailVideo`.
 
-const SENSITIVE_MIRA_CLIP = { reason: "One rubbing includes a dead seabird." };
+   THE AUTHOR'S REASON FITS THE CLIP IT VEILS (round 88; jakob 2026-12-16,
+   point 16, "any line is fine"): @tobias's canoe crossing on open water,
+   so his warning names what a viewer may not want to watch on it. */
+
+const SENSITIVE_CANOE_CLIP = { reason: "A near capsize halfway across." };
 
 const CANOE_DETAIL_POST = { ...TOBIAS_CANOE_POST, media: [CLIP_CANOE], opinions: MIRA_CLIP_POST.opinions };
 
@@ -25,8 +29,8 @@ export function Screen() {
       <DetailHeader items={READER_POST_MENU} />
       <DetailColumn>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <DetailClip item={media[0]} elapsed="0:26" duration="1:12" progress={0.36} sensitive={SENSITIVE_MIRA_CLIP} />
-          <PostCard {...post} variant="detail" sensitive={SENSITIVE_MIRA_CLIP} onOpenOpinions={() => {}} />
+          <DetailClip item={media[0]} elapsed="0:26" duration="1:12" progress={0.36} sensitive={SENSITIVE_CANOE_CLIP} />
+          <PostCard {...post} variant="detail" sensitive={SENSITIVE_CANOE_CLIP} onOpenOpinions={() => {}} />
         </div>
       </DetailColumn>
       <BottomNav active="feed" slots={ALL_SLOTS} inline />
