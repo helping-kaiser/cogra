@@ -8,8 +8,6 @@
 # through sudo). The scripts read their configuration from
 # /etc/cogra/<instance> and never print a secret: credentials reach
 # containers as podman secrets or env files, never as program arguments.
-# The stores' API access key ids are podman secrets too, but they are
-# identifiers, not credentials, and media-provision.sh names them to mc.
 
 COGRA_LIB=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 COGRA_INSTANCE=${COGRA_LIB##*/}
@@ -156,32 +154,159 @@ restic_run() {
     "$RESTIC_IMAGE" "$@"
 }
 
-# Mirrors one bucket between a store and a host directory, in a throwaway
-# container of the store's own image. The store's root credentials come
-# from its podman secrets and become mc's MC_HOST_<alias> inside the
-# container's shell (MinIO client settings, "MC_HOST_<ALIAS>"), never an
-# argument.
-#   mirror_bucket <store container> <secret prefix> <bucket> <host dir> pull|push <network> <store alias>
+# ---- The media stores: Garage (deployment.md "Media stores") ----
+#
+# The store's image is one static binary with no shell, so every
+# administrative step runs that binary through `podman exec` from the host.
+# RUST_LOG=warn keeps the CLI's connection chatter out of the journal.
+garage() {
+  local store=$1
+  shift
+  podman exec -e RUST_LOG=warn "$store" /garage "$@" </dev/null
+}
+
+# A podman secret's value on stdout (root only). Captured into a variable
+# and handed on through bash builtins, it never becomes an argument.
+secret_value() {
+  podman secret inspect --showsecret --format '{{.SecretData}}' "$1"
+}
+
+# One call to a store's admin API (Garage admin API v2), which listens on
+# the container's loopback only: curl runs in the container's network
+# namespace (nsenter(1)), and the bearer token and the request body travel
+# in a root-only curl config file (curl(1) --config), never as arguments.
+# Prints the response body, then the HTTP status on a line of its own.
+#   garage_admin <store container> <secret prefix> METHOD PATH [JSON]
+garage_admin() {
+  local store=$1 prefix=$2 method=$3 path=$4 body=${5:-} pid cfg rc=0
+  pid=$(podman container inspect --format '{{.State.Pid}}' "$store") || return 1
+  cfg=$(mktemp /run/cogra-garage-admin.XXXXXX)
+  {
+    printf 'header = "Authorization: Bearer %s"\n' "$(secret_value "$prefix-admin-token")"
+    if [ -n "$body" ]; then
+      printf 'header = "Content-Type: application/json"\n'
+      printf 'data = "%s"\n' "${body//\"/\\\"}"
+    fi
+  } >"$cfg"
+  nsenter --target "$pid" --net curl -sS -K "$cfg" -X "$method" -w '\n%{http_code}\n' \
+    "http://[::1]:3903$path" || rc=$?
+  rm -f "$cfg"
+  return "$rc"
+}
+
+# The admin call's status, and its body without the status line.
+admin_status() { printf '%s\n' "$1" | tail -n 1; }
+admin_body() { printf '%s\n' "$1" | sed '$d'; }
+
+# Provisions one store. Idempotent; run at every boot by
+# media-provision.sh, and by the restore drill for its scratch store.
+#   garage_provision <store container> <secret prefix> <website bucket|-> <bucket>...
+# - The layout, on a store that has none: one node, zone dc1, its capacity
+#   the data filesystem's size (a share between nodes, not a quota).
+# - The buckets, created when missing; website access (anonymous GET and
+#   HEAD on the web endpoint) on the named bucket and denied on the others.
+# - The API's key, imported with the id and secret of the podman secrets
+#   <prefix>-api-key and <prefix>-api-secret: read and write on these
+#   buckets, owner denied (an owner could turn website access off). A key id
+#   once used can never be imported again on the same store (Garage answers
+#   409 KeyAlreadyExists, even after a delete), so 409 means "imported
+#   before"; a store whose metadata was wiped has forgotten the id, and the
+#   same secrets import again.
+garage_provision() {
+  local store=$1 prefix=$2 website=$3
+  shift 3
+  local attempt=0 out code id b bid kid ksec perms
+  until garage "$store" node id -q >/dev/null 2>&1; do
+    attempt=$((attempt + 1))
+    [ "$attempt" -lt 120 ] || { log "$store did not answer its CLI in 120 s"; return 1; }
+    sleep 1
+  done
+
+  out=$(garage_admin "$store" "$prefix" GET /v2/GetClusterLayout) || return 1
+  code=$(admin_status "$out")
+  [ "$code" = 200 ] || { log "$store: GetClusterLayout answered $code"; return 1; }
+  if [ "$(admin_body "$out" | jq -r .version)" = 0 ]; then
+    id=$(garage "$store" node id -q)
+    id=${id%%@*}
+    garage "$store" layout assign -z dc1 -c "$(df -BG --output=size "$DATA_ROOT" | tail -n 1 | tr -d ' ')" "$id" >/dev/null
+    garage "$store" layout apply --version 1 >/dev/null
+    log "$store: layout applied"
+  fi
+
+  for b in "$@"; do
+    if ! garage "$store" bucket info "$b" >/dev/null 2>&1; then
+      garage "$store" bucket create "$b" >/dev/null
+      log "$store: bucket $b created"
+    fi
+    if [ "$b" = "$website" ]; then
+      garage "$store" bucket website --allow "$b" >/dev/null
+    else
+      garage "$store" bucket website --deny "$b" >/dev/null
+    fi
+  done
+
+  kid=$(secret_value "$prefix-api-key")
+  ksec=$(secret_value "$prefix-api-secret")
+  out=$(garage_admin "$store" "$prefix" POST /v2/ImportKey \
+    "{\"accessKeyId\":\"$kid\",\"secretAccessKey\":\"$ksec\",\"name\":\"cogra-api\"}") || return 1
+  case $(admin_status "$out") in
+    200) log "$store: the API's key imported" ;;
+    409) ;;
+    *) log "$store: ImportKey answered $(admin_status "$out")"; return 1 ;;
+  esac
+  for b in "$@"; do
+    out=$(garage_admin "$store" "$prefix" GET "/v2/GetBucketInfo?globalAlias=$b") || return 1
+    [ "$(admin_status "$out")" = 200 ] || { log "$store: GetBucketInfo $b answered $(admin_status "$out")"; return 1; }
+    bid=$(admin_body "$out" | jq -r .id)
+    for perms in '"read":true,"write":true' '"owner":true'; do
+      out=$(garage_admin "$store" "$prefix" POST \
+        "/v2/$([ "$perms" = '"owner":true' ] && echo Deny || echo Allow)BucketKey" \
+        "{\"bucketId\":\"$bid\",\"accessKeyId\":\"$kid\",\"permissions\":{$perms}}") || return 1
+      [ "$(admin_status "$out")" = 200 ] || { log "$store: bucket key grant on $b answered $(admin_status "$out")"; return 1; }
+    done
+  done
+
+  garage "$store" health >/dev/null || { log "$store: not healthy after provisioning"; return 1; }
+  log "$store: ready ($*)"
+}
+
+# The pinned rclone image (backup.env), the client of every bucket copy.
+# One remote, `s`, from the environment (rclone's RCLONE_CONFIG_<REMOTE>_
+# variables), its key from the store's own API key secrets: read and
+# write on exactly the store's buckets, nothing more.
+#   rclone_run <secret prefix> <network> <store alias> [podman args...] -- <rclone args...>
+rclone_run() {
+  local prefix=$1 network=$2 alias=$3
+  shift 3
+  local args=()
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do args+=("$1"); shift; done
+  shift
+  load_env backup.env
+  : "${RCLONE_IMAGE:?}"
+  podman run --rm --pull=never "${HELPER[@]}" --network "$network" \
+    --secret "$prefix-api-key,type=env,target=RCLONE_CONFIG_S_ACCESS_KEY_ID" \
+    --secret "$prefix-api-secret,type=env,target=RCLONE_CONFIG_S_SECRET_ACCESS_KEY" \
+    -e RCLONE_CONFIG_S_TYPE=s3 -e RCLONE_CONFIG_S_PROVIDER=Other \
+    -e "RCLONE_CONFIG_S_ENDPOINT=http://$alias:3900" -e RCLONE_CONFIG_S_REGION=us-east-1 \
+    -e RCLONE_CONFIG_S_FORCE_PATH_STYLE=true -e RCLONE_CONFIG=/dev/null \
+    "${args[@]}" "$RCLONE_IMAGE" "$@"
+}
+
+# Mirrors one bucket between a store and a host directory (rclone sync:
+# the destination ends equal to the source, extra files removed).
+# --metadata carries each object's Content-Type and Cache-Control both
+# ways: into the files' extended attributes on the way out (restic keeps
+# them), back onto the objects on the way in; without it a restored
+# object loses its Cache-Control (rclone docs, "Metadata").
+# --s3-no-check-bucket: the bucket exists (provisioning made it), and the
+# API's key may not create one.
+#   mirror_bucket <secret prefix> <bucket> <host dir> pull|push <network> <store alias>
 mirror_bucket() {
-  local store=$1 prefix=$2 bucket=$3 dir=$4 direction=$5 network=$6 alias=$7
-  local image
-  image=$(image_of "$store")
+  local prefix=$1 bucket=$2 dir=$3 direction=$4 network=$5 alias=$6
   mkdir -p "$dir/$bucket"
   to_mapped_root "$dir"
-  local cmd
-  # The commands are expanded by the container's shell, not this one.
-  # shellcheck disable=SC2016
-  if [ "$direction" = pull ]; then
-    cmd='mc mirror --overwrite --remove --quiet "s/$BUCKET" "/data/$BUCKET" >/dev/null'
-  else
-    cmd='mc mb --ignore-existing "s/$BUCKET" && mc mirror --overwrite --remove --quiet "/data/$BUCKET" "s/$BUCKET" >/dev/null'
-  fi
-  # shellcheck disable=SC2016
-  podman run --rm --pull=never "${HELPER[@]}" --network "$network" \
-    --secret "$prefix-root-user,type=env,target=MC_ROOT_USER" \
-    --secret "$prefix-root-password,type=env,target=MC_ROOT_PASSWORD" \
-    -e "STORE=$alias:9000" -e "BUCKET=$bucket" \
-    -v "$dir:/data:z" \
-    --entrypoint /bin/sh "$image" -euc \
-    'export MC_HOST_s="http://$MC_ROOT_USER:$MC_ROOT_PASSWORD@$STORE"; '"$cmd"
+  local from="s:$bucket" to="/data/$bucket"
+  if [ "$direction" = push ]; then from="/data/$bucket"; to="s:$bucket"; fi
+  rclone_run "$prefix" "$network" "$alias" -v "$dir:/data:z" -- \
+    sync --metadata --s3-no-check-bucket --quiet "$from" "$to"
 }
