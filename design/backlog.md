@@ -8253,7 +8253,7 @@ board that draws their search field, 24 boards. `SavedEmpty` and `HistoryEmpty` 
 explains the search only; History's second paragraph says when a thing joins History, which an empty
 History could also use. Whether the empty pages carry the "?" is jakob's. Waits for: his word.
 
-### 405 · Two `Searching` dialogs with their own texts · *design* · **filed 2026-12-16**
+### 405 · Two `Searching` dialogs with their own texts · *design* · **filed 2026-12-16** · **closed 2026-12-16**
 
 Round 88, item B3. jakob's ruled words for Saved's dialog (point 6, "all as rec") title it `Searching`
 and read Explore's first paragraph without `— what they made follows them`, and without Explore's
@@ -8261,6 +8261,8 @@ second paragraph, which speaks of ranking. `HelpDot.prompt.md` says the "?" text
 "never improvise a variant", and `check-help-notes.mjs` held one text per title; it now keys a title
 two hosts share by where it opens. Whether the two stay as ruled, Saved's is retitled, or the two
 share one text is jakob's. Waits for: his word.
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 7, as recommended): two texts under
+the one title `Searching`, Explore's and Saved's, each keyed by where it opens.
 
 ### 406 · What the stream menu's opinions and `Cited by` rows read at zero · *design* · **filed 2026-12-16**
 
