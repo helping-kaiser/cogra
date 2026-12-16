@@ -18,7 +18,8 @@
 #
 # `order` is the filter's Ranked or Newest; RANKED names the reader as
 # `viewer`, and each ranked edge carries its `score` — null past a
-# section's seam. `hasMorePeople` is the See all profiles door.
+# section's seam. `hasMorePeople` is the See all profiles door, `hasMoreTags`
+# the See all tags door (ExploreSearch.md:19).
 query Search(
   $query: String!
   $kinds: [NodeKind!]
@@ -112,5 +113,6 @@ query Search(
       endCursor
     }
     hasMorePeople
+    hasMoreTags
   }
 }

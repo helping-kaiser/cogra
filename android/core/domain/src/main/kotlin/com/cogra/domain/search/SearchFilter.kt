@@ -50,7 +50,7 @@ fun FeedFilter.searchDefault(): SearchFilter = SearchFilter(
 )
 
 /**
- * A GUEST'S SEARCH (ExploreSearch.md:65; ExploreFilter.md:41): newest first,
+ * A GUEST'S SEARCH (ExploreSearch.md:91; ExploreFilter.md:41): newest first,
  * no rank — no viewpoint to rank from. Only the kinds are the guest's to
  * choose.
  */
@@ -71,7 +71,7 @@ sealed interface KindsHead {
 }
 
 /**
- * The trigger's reading (ExploreFilter.md:17; ExploreSearch.md:17;
+ * The trigger's reading (ExploreFilter.md:17; ExploreSearch.md:43-45;
  * ExploreUnscoped.md:9): the kinds' head, then only the deviations from the
  * reader's default — [order] when the order differs (a deviation back toward
  * the app's default included).

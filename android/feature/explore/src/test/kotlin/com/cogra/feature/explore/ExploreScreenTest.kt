@@ -15,6 +15,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -70,8 +71,15 @@ class ExploreScreenTest {
         }
     }
 
-    private fun results(query: String, filter: SearchFilter, vararg hits: SearchHit, hasMorePeople: Boolean = false) =
-        ExploreResults(hits.toList(), null, false, hasMorePeople, query, filter)
+    private fun results(
+        query: String,
+        filter: SearchFilter,
+        vararg hits: SearchHit,
+        hasMorePeople: Boolean = false,
+        hasMoreTags: Boolean = false,
+    ) = ExploreResults(hits.toList(), null, false, hasMorePeople, query, filter, hasMoreTags)
+
+    private fun tag(id: String, name: String, score: Double? = null) = SearchHit(SearchNode.Tag(id, name), score)
 
     private fun post(id: String, title: String, score: Double? = null) =
         SearchHit(SearchNode.Post(id, title, now.minusSeconds(2 * 3600), null), score)
@@ -262,7 +270,7 @@ class ExploreScreenTest {
 
     @Test
     fun `a failed read with nothing loaded says the house line with Retry`() {
-        // ExploreSearch.md:69 — the noun form, and NEVER the line says try again.
+        // ExploreSearch.md:87 — the noun form, and NEVER the line says try again.
         render(member.copy(query = "salt", failed = true))
         compose.onNodeWithText("Can't reach the server — results can't load right now.", useUnmergedTree = true)
             .assertExists()
@@ -396,13 +404,57 @@ class ExploreScreenTest {
         )
         assertThat(top("explore.profilesLabel")).isLessThan(top("explore.result:1"))
         assertThat(top("explore.profilesDoor")).isLessThan(top("explore.result:4"))
-        // ExploreSearch.md:11 — the content stands under its own caption.
+        // ExploreSearch.md:13 — the content stands under its own caption.
         assertThat(top("explore.profilesDoor")).isLessThan(top("explore.contentLabel"))
         assertThat(top("explore.contentLabel")).isLessThan(top("explore.result:4"))
         compose.onNodeWithTag("explore.contentLabel").assertTextEquals("Posts and comments")
         compose.onNodeWithText("@saltorres", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("explore.profilesDoor").performClick()
         assertThat(all).isEqualTo(1)
+    }
+
+    // ExploreSearch.md:17-27 (jakob 2026-12-16): See all tags closes the tags section
+    // where more match, the profiles door's twin; its tap makes Tags alone the kind.
+    // `explore.tagsDoor` is not registered: the door wears a plain tag.
+    @Test
+    fun `See all tags closes the tags section and asks for Tags alone`() {
+        var all = 0
+        val filter = SearchFilter()
+        render(
+            member.copy(
+                query = "sal",
+                results = results(
+                    "sal",
+                    filter,
+                    tag("t1", "saltmaps", 3.0),
+                    tag("t2", "salt", 2.0),
+                    tag("t3", "saltflats", 1.0),
+                    post("p1", "Salt maps", 9.1),
+                    hasMoreTags = true,
+                ),
+            ),
+            ExploreActions(onAllTags = { all += 1 }),
+        )
+        assertThat(top("explore.result:3")).isLessThan(top(EXPLORE_TAGS_DOOR))
+        assertThat(top(EXPLORE_TAGS_DOOR)).isLessThan(top("explore.contentLabel"))
+        compose.onNodeWithTag(EXPLORE_TAGS_DOOR).assertTextEquals("See all tags").performClick()
+        assertThat(all).isEqualTo(1)
+    }
+
+    // ExploreSearch.md:27: Tags alone stands every tag with no caption and no door.
+    @Test
+    fun `Tags alone stands its tags with no caption and no door`() {
+        val filter = SearchFilter(kinds = setOf(FeedKind.TAG))
+        render(
+            member.copy(
+                query = "sal",
+                filter = filter,
+                results = results("sal", filter, tag("t1", "saltmaps", 3.0), hasMoreTags = true),
+            ),
+        )
+        compose.onNodeWithTag("explore.result:1", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithTag("explore.tagsLabel", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag(EXPLORE_TAGS_DOOR, useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test
