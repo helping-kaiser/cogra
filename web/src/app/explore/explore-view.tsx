@@ -53,6 +53,7 @@ import {
   CONTENT_LABEL,
   PROFILES_LABEL,
   SEE_ALL_PROFILES,
+  SEE_ALL_TAGS,
   TAGS_LABEL,
   BEYOND_YOUR_REACH,
   type ResultItem,
@@ -137,6 +138,8 @@ type Results = {
   readonly endCursor: string | null;
   readonly hasNextPage: boolean;
   readonly hasMorePeople: boolean;
+  /** Read off the first page and kept while more pages land (ExploreSearch.md:19). */
+  readonly hasMoreTags: boolean;
   /** The query and filter these rows answer. */
   readonly query: string;
   readonly filter: SearchFilterValue;
@@ -147,6 +150,7 @@ const NO_RESULTS: Results = {
   endCursor: null,
   hasNextPage: false,
   hasMorePeople: false,
+  hasMoreTags: false,
   query: "",
   filter: readerSearchDefault(),
 };
@@ -320,6 +324,7 @@ export function ExploreView({
           endCursor: outcome.value.endCursor,
           hasNextPage: outcome.value.hasNextPage,
           hasMorePeople: outcome.value.hasMorePeople,
+          hasMoreTags: outcome.value.hasMoreTags,
           query: text,
           filter: value,
         });
@@ -489,6 +494,7 @@ export function ExploreView({
             kinds: results.filter.kinds,
             order: guest ? "newest" : results.filter.order,
             hasMorePeople: results.hasMorePeople,
+            hasMoreTags: results.hasMoreTags,
             now,
           }),
     [results, guest, now],
@@ -614,6 +620,9 @@ export function ExploreView({
               tailRef={tailRef}
               onOpen={onOpen}
               onAllProfiles={() => commit({ ...filter, kinds: ["profiles"] })}
+              // ExploreSearch.md:25: Tags alone becomes the filter's kind and the
+              // search re-queries once; the trigger then reads Tags.
+              onAllTags={() => commit({ ...filter, kinds: ["topics"] })}
             />
           )}
           {shownRows && unscopedLine && (
@@ -784,12 +793,14 @@ function ResultList({
   tailRef,
   onOpen,
   onAllProfiles,
+  onAllTags,
 }: {
   items: readonly ResultItem[];
   tailIndex: number;
   tailRef: (element: Element | null) => void;
   onOpen: () => void;
   onAllProfiles: () => void;
+  onAllTags: () => void;
 }) {
   return (
     <div className="flex flex-col" data-testid="explore-results">
@@ -818,6 +829,17 @@ function ResultList({
               <div key="profilesDoor" className="flex px-2 pb-2">
                 <Button testId="explore-profiles-door" node={node("profilesDoor")} variant="text" size="sm" onClick={onAllProfiles}>
                   {SEE_ALL_PROFILES}
+                </Button>
+              </div>
+            );
+          case "tagsDoor":
+            // The profiles door's twin, drawn from the law (ExploreSearch.md:19,
+            // :25): no board draws it yet, so no registry path is bound —
+            // `explore.tagsDoor` waits on design (seam-names A3).
+            return (
+              <div key="tagsDoor" className="flex px-2 pb-2">
+                <Button testId="explore-tags-door" variant="text" size="sm" onClick={onAllTags}>
+                  {SEE_ALL_TAGS}
                 </Button>
               </div>
             );

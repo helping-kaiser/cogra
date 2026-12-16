@@ -28,6 +28,8 @@ export type SearchPage = {
   readonly hasNextPage: boolean;
   /** The See all profiles door (api-spec "The people section"). */
   readonly hasMorePeople: boolean;
+  /** The See all tags door (api-spec "The tags section"; ExploreSearch.md:17-27). */
+  readonly hasMoreTags: boolean;
 };
 
 export type SearchAsk = {
@@ -68,5 +70,6 @@ export async function fetchSearchPage(
     endCursor: page.pageInfo.endCursor ?? null,
     hasNextPage: page.pageInfo.hasNextPage,
     hasMorePeople: page.hasMorePeople,
+    hasMoreTags: page.hasMoreTags,
   });
 }

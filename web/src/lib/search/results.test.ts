@@ -129,3 +129,55 @@ describe("the search's sections", () => {
     ]);
   });
 });
+
+// THE TAGS' DOOR, the profiles door's twin (ExploreSearch.md:17-27, round 88,
+// jakob 2026-12-16). The cap of three and "more match" are the server's
+// (`SearchConnection.hasMoreTags`); the layout closes the section with the door.
+describe("the tags section's door (See all tags)", () => {
+  const tags = (hasMoreTags: boolean, kinds: Parameters<typeof layoutResults>[0]["kinds"] = [], order: "newest" | "ranked" = "newest", hits: SearchHit[] = [tag("a"), tag("b"), tag("c"), post("p1")]) =>
+    shape(layoutResults({ query: "s", hits, kinds, order, hasMorePeople: false, hasMoreTags, now: 0 }));
+
+  it("explore_search_md_19_see_all_tags_closes_the_tags_section_when_more_match", () => {
+    expect(tags(true)).toEqual(["tagsLabel", "t-a", "t-b", "t-c", "tagsDoor", "contentLabel", "p1"]);
+  });
+
+  it("explore_search_md_21_no_see_all_tags_when_three_or_fewer_match", () => {
+    expect(tags(false)).toEqual(["tagsLabel", "t-a", "t-b", "t-c", "contentLabel", "p1"]);
+  });
+
+  it("explore_search_md_19_the_door_closes_the_section_also_when_it_is_the_last", () => {
+    expect(tags(true, [], "newest", [tag("a"), tag("b"), tag("c")])).toEqual(["tagsLabel", "t-a", "t-b", "t-c", "tagsDoor"]);
+  });
+
+  it("explore_search_md_23_under_ranked_the_tags_seam_stands_before_the_door_and_a_tag_past_it_still_counts", () => {
+    const hits: SearchHit[] = [{ ...tag("a"), score: 3.4 }, tag("b"), tag("c"), { ...post("p1"), score: 9.1 }];
+    expect(tags(true, [], "ranked", hits)).toEqual([
+      "tagsLabel",
+      "t-a",
+      "seam:tags",
+      "t-b",
+      "t-c",
+      "tagsDoor",
+      "contentLabel",
+      "p1",
+    ]);
+  });
+
+  it("explore_search_md_27_tags_alone_stand_with_no_caption_and_no_door", () => {
+    expect(tags(true, ["topics"], "newest", [tag("a"), tag("b"), tag("c"), tag("d")])).toEqual(["t-a", "t-b", "t-c", "t-d"]);
+  });
+
+  it("the_two_doors_are_twins_each_closing_its_own_section", () => {
+    const hits = [person("u1"), tag("a"), post("p1")];
+    expect(shape(layoutResults({ query: "s", hits, kinds: [], order: "newest", hasMorePeople: true, hasMoreTags: true, now: 0 }))).toEqual([
+      "profilesLabel",
+      "u1",
+      "profilesDoor",
+      "tagsLabel",
+      "t-a",
+      "tagsDoor",
+      "contentLabel",
+      "p1",
+    ]);
+  });
+});

@@ -12,20 +12,21 @@
 //   (ExplorePerson.md:3, :11, :13; ExploreSearch.md:13, under either order),
 //   only while the filter's kinds reach more than one section: a filter that
 //   leaves one section alone draws its rows with no caption (ExplorePerson.md:21;
-//   ExploreSearch.md:27, :29); the people's `See all profiles` door
-//   (ExplorePerson.md:5-9) never stands for Profiles alone;
+//   ExploreSearch.md:27, :29);
 // - under RANKED, the seam before the first row the ranker could not score,
 //   in each section — the sections stand under ranking too, each its ranked
 //   head and then its own rest behind the seam (ExploreSearch.md:15);
 // - each row's right edge: the viewer-relative rank beside the graph glyph
 //   while scored (ExploreSearch.md:39), else its age in the one ladder for a
-//   post or a comment (:35, :101), and nothing for a tag or a person (:37, :103).
-//
-// THE TAGS' CAP IS NOT BUILT HERE. The law caps the tags section at three
-// behind `See all tags` (ExploreSearch.md:17-27), the twin of the people's
-// door; the people's cap and its "more match" come from the server
-// (`SearchConnection.hasMorePeople`), and the search serves no tags' twin yet,
-// so the tags stand as served until it does.
+//   post or a comment (:35, :101), and nothing for a tag or a person (:37, :103);
+// - each capped section's door, the twin pair: `See all profiles` closes the
+//   people (ExplorePerson.md:5-9, :15) and `See all tags` the tags
+//   (ExploreSearch.md:17-25), each where more match and never when its kind
+//   alone is the filter's (ExplorePerson.md:21; ExploreSearch.md:27), the
+//   section's seam standing before it. THE CAP IS THE SERVER'S: it serves at
+//   most three people and three tags beside another section and says whether
+//   more match (`SearchConnection.hasMorePeople` / `hasMoreTags`); the client
+//   only closes the section with the door.
 
 import type { FeedKindValue } from "@/lib/feed/feed-filter";
 import type { SearchHit, SearchNode } from "@/lib/api/search-api";
@@ -49,6 +50,9 @@ export const CONTENT_LABEL = "Posts and comments";
 
 /** ExplorePerson.md:7. */
 export const SEE_ALL_PROFILES = "See all profiles";
+
+/** ExploreSearch.md:19 — History's own words for its tags door (HistorySearch.md:15). */
+export const SEE_ALL_TAGS = "See all tags";
 
 /** The seam's words (copy-voice.md, Explore's carried-over words). */
 export const BEYOND_YOUR_REACH = "Beyond your reach — newest first";
@@ -85,6 +89,7 @@ export type ResultItem =
   | { readonly type: "tagsLabel" }
   | { readonly type: "contentLabel" }
   | { readonly type: "profilesDoor" }
+  | { readonly type: "tagsDoor" }
   | { readonly type: "seam"; readonly section: Section };
 
 /** A leading `@` or `#` and the word it names (api-spec "Cues"); elsewhere they are text. */
@@ -219,6 +224,8 @@ export type ResultsLayout = {
   readonly kinds: readonly FeedKindValue[];
   readonly order: SearchOrder;
   readonly hasMorePeople: boolean;
+  /** The tags section is capped and more match (ExploreSearch.md:19); absent, false. */
+  readonly hasMoreTags?: boolean;
   readonly now?: number;
 };
 
@@ -264,20 +271,29 @@ export function layoutResults({
   kinds,
   order,
   hasMorePeople,
+  hasMoreTags = false,
   now = Date.now(),
 }: ResultsLayout): ResultItem[] {
   const context: RowContext = { query, order, now };
-  const profilesAlone = kinds.length === 1 && kinds[0] === "profiles";
+  const alone = (kind: FeedKindValue) => kinds.length === 1 && kinds[0] === kind;
   const captioned = captionsStand(kinds);
   const items: ResultItem[] = [];
+  // A capped section closes with its door, where more match — the people's
+  // (ExplorePerson.md:7) and the tags' (ExploreSearch.md:19) — after its last
+  // row, so a section's seam stands before it (ExplorePerson.md:15;
+  // ExploreSearch.md:23); never for the kind alone (ExplorePerson.md:21;
+  // ExploreSearch.md:27).
+  const close = (section: Section | null) => {
+    if (section === "people" && hasMorePeople && !alone("profiles")) items.push({ type: "profilesDoor" });
+    if (section === "tags" && hasMoreTags && !alone("topics")) items.push({ type: "tagsDoor" });
+  };
   let position = 0;
   let previous: Section | null = null;
   let seamed = false;
   for (const hit of hits) {
     const section = sectionOf(hit.node);
     if (section !== previous) {
-      // The people section closes with its door, where more match (:7).
-      if (previous === "people" && hasMorePeople && !profilesAlone) items.push({ type: "profilesDoor" });
+      close(previous);
       const caption = captionOf(section, captioned);
       if (caption !== null) items.push(caption);
       previous = section;
@@ -290,6 +306,6 @@ export function layoutResults({
     position += 1;
     items.push(rowOf(hit, position, context));
   }
-  if (previous === "people" && hasMorePeople && !profilesAlone) items.push({ type: "profilesDoor" });
+  close(previous);
   return items;
 }

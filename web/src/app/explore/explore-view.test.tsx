@@ -92,7 +92,10 @@ function tag(name: string) {
 
 type Hit = { node: Record<string, unknown>; score?: number | null };
 
-function answer(hits: readonly Hit[], { hasNextPage = false, hasMorePeople = false } = {}) {
+function answer(
+  hits: readonly Hit[],
+  { hasNextPage = false, hasMorePeople = false, hasMoreTags = false } = {},
+) {
   return {
     search: {
       __typename: "SearchConnection",
@@ -104,6 +107,7 @@ function answer(hits: readonly Hit[], { hasNextPage = false, hasMorePeople = fal
       })),
       pageInfo: { __typename: "PageInfo", hasNextPage, endCursor: hasNextPage ? "next" : null },
       hasMorePeople,
+      hasMoreTags,
     },
   };
 }
@@ -1009,6 +1013,50 @@ describe("people in the results", () => {
     type("sal");
     await waitFor(() => expect(rowNames()).toHaveLength(4));
     expect(screen.queryByTestId(byNode("explore.profilesDoor"))).toBeNull();
+  });
+
+  // ExploreSearch.md:17-27 (round 88, jakob 2026-12-16): the tags section's
+  // door, the profiles door's twin. The server caps the tags at three beside
+  // another section and says more match (`hasMoreTags`); the door closes the
+  // section, and its tap narrows to Tags alone with one re-query, the trigger
+  // reading Tags and every tag standing with no caption and no door.
+  it("explore_search_md_19_25_27_see_all_tags_narrows_to_tags_alone_once", async () => {
+    const THREE_TAGS = [{ node: tag("saltmaps") }, { node: tag("saltcrust") }, { node: tag("saltflats") }];
+    const ALL_TAGS = [...THREE_TAGS, { node: tag("saltmarsh") }, { node: tag("saltpans") }];
+    const asks = serveSearch((ask) =>
+      ask.kinds?.join() === "HASHTAG"
+        ? answer(ALL_TAGS)
+        : answer([...THREE_TAGS, { node: post("p1", "Salt maps") }], { hasMoreTags: true }),
+    );
+    renderExplore();
+    type("sal");
+    await waitFor(() => expect(rowNames()).toHaveLength(4));
+    const door = screen.getByTestId("explore-tags-door");
+    expect(door).toHaveTextContent(/^See all tags$/);
+    // After the last tag, before the content's caption.
+    const third = screen.getByTestId(byNode("explore.result", "3"));
+    expect(third.compareDocumentPosition(door) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(door.compareDocumentPosition(screen.getByTestId(byNode("explore.contentLabel"))) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // No registry path is bound: `explore.tagsDoor` is not registered yet.
+    expect(door).not.toHaveAttribute("data-testid-key");
+    fireEvent.click(door);
+    await waitFor(() => expect(asks).toHaveLength(2));
+    expect(asks[1]).toMatchObject({ kinds: ["HASHTAG"], query: "sal" });
+    await waitFor(() => expect(rowNames()).toHaveLength(5));
+    expect(screen.getByTestId(byNode("explore.filterTrigger"))).toHaveTextContent("Tags");
+    expect(screen.queryByTestId(byNode("explore.tagsLabel"))).toBeNull();
+    expect(screen.queryByTestId("explore-tags-door")).toBeNull();
+    // One re-query, never a second.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(asks).toHaveLength(2);
+  });
+
+  it("explore_search_md_21_no_see_all_tags_when_three_or_fewer_match", async () => {
+    serveSearch(() => answer([{ node: tag("saltmaps") }, { node: post("p1", "Salt maps") }]));
+    renderExplore();
+    type("sal");
+    await waitFor(() => expect(rowNames()).toHaveLength(2));
+    expect(screen.queryByTestId("explore-tags-door")).toBeNull();
   });
 
   it("explore_person_md_13_15_the_door_narrows_to_profiles_alone_once", async () => {
