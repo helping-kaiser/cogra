@@ -32,5 +32,5 @@ export function ComposeRoute() {
   // `?reference=` prefills a citation on a NEW post, so it stays with the
   // wizard; only `?post=` names an existing post to edit.
   const post = params.get("post");
-  return post === null ? <ComposeWizard /> : <PostEditRoute postId={post} />;
+  return post === null ? <ComposeWizard /> : <PostEditRoute postId={post} resume={params.get("resume") === "1"} />;
 }

@@ -52,6 +52,7 @@ import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { RestoreCard } from "@/app/applicant-status";
+import { editHoldKey, holdEditForRestore, RESUME_EDIT, takeHeldEdit } from "@/lib/compose/edit-restore-hold";
 import { TransportError } from "@/lib/ui/transport-error";
 import { HeaderBar } from "@/lib/ui2/header-bar";
 import { useWaitedPast, SLOW_NETWORK_MS } from "@/lib/ui2/waiting-commit";
@@ -149,10 +150,17 @@ function pickedAsset(file: File): PickedAsset {
 
 export function PostEditRoute({
   postId,
+  resume = false,
   store = identityStore,
   settlingPollMs = SETTLING_POLL_MS,
 }: {
   postId: string;
+  /**
+   * The return from a restore begun at this edit's key-absent seal
+   * (`resume=1`): the edit takes back the state it held (Restore.md:39;
+   * EditCompose.md, the last line; jakob 2026-12-16, point e).
+   */
+  resume?: boolean;
   /** Test injection. */
   store?: IdentityStore;
   /** Test injection: how often a held edit asks whether the last change landed. */
@@ -230,7 +238,19 @@ export function PostEditRoute({
         setBackingRawSum(
           backing.kind === "success" && backing.value !== null ? backing.value.rawSum : null,
         );
-        dispatch({ type: "load", state: postEditOf(outcome.value.post) });
+        // A RESTORE BEGUN AT THE KEY-ABSENT SEAL RETURNS TO IT WITH THE EDIT
+        // INTACT (Restore.md:39): the state held at the door stands again, the
+        // batch as it was. Any other opening drops a hold left behind.
+        const held = takeHeldEdit<PostEditState>(editHoldKey(postId));
+        dispatch({ type: "load", state: resume && held !== null ? held : postEditOf(outcome.value.post) });
+        // An upload that was on its way when the page left has no one to finish
+        // it: it starts again from its held bytes.
+        if (resume && held !== null) {
+          for (const asset of editUploads(held.gallery)) {
+            const moving = asset.upload.kind === "encoding" || asset.upload.kind === "uploading";
+            if (moving) dispatch({ type: "upload", id: asset.id, upload: { kind: "waiting" } });
+          }
+        }
         // The edit's own read says whether the last change landed: an
         // unlanded edit, or a post not landed itself, leaves it PENDING.
         if (isPending(outcome.value.post)) holdSettling();
@@ -240,7 +260,7 @@ export function PostEditRoute({
     return () => {
       cancelled = true;
     };
-  }, [client, guard, postId, holdSettling]);
+  }, [client, guard, postId, holdSettling, resume]);
 
   const rows = useMemo(
     () =>
@@ -838,7 +858,12 @@ export function PostEditRoute({
           onWriteRuleNotNow={() => setWriteRuleRefused(false)}
           onSign={() => void press()}
           onLeave={leave}
-          keyCard={<RestoreCard />}
+          keyCard={
+            <RestoreCard
+              from={`/compose?post=${encodeURIComponent(postId)}&${RESUME_EDIT}=1`}
+              onRestore={() => holdEditForRestore(editHoldKey(postId), state)}
+            />
+          }
         />
       )}
       {/* Discard keeps nothing: the edit's state lives in this route alone, and
