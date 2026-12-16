@@ -8283,17 +8283,18 @@ Closed on jakob's answer of 2026-12-16 (round 88's review, point 11, as recommen
 read as they do, `Opinions on this` and `Cited by`, at zero; the menu row stays the post's door to the
 empty sheet while the page's line stands nowhere (`ReelMenu.md:15`, `PostDetail.md:35`).
 
-### 407 · The stream caption's More and tags line share 17px of target · *design* · **filed 2026-12-16**
+### 407 · The stream caption's More and tags line share 17px of target · *design* · **filed 2026-12-16** · **accepted for now 2026-12-16**
 
 Round 88, item C3. Measured at 360 wide, folded and unfolded: `reel.caption.more`'s 48px target
 (y 642 to 690) and `reel.caption.tagsLine`'s (673 to 721) overlap by 17px at 1x, by 9px at 2x;
 the tags line clears `reel.seekLine`'s target by 7px and the rail by 16px at 1x. The post page's
 two count lines overlap the same way and were accepted under WCAG 2.5.8's spacing exception
-(jakob 2026-10-05). Options: (a) accept on that precedent; (b) 17px more between the opener and
-the line, the caption 17px taller; (c) the opener at the description's line end. At 2x text with a
-100-character title the unfolded caption keeps the handle, the six-line title, `Less` and the tags
-line in view under its half-stage cap (384px) and leaves the description an 18px window, less
-than one of its lines. Waits for: his word.
+(jakob 2026-10-05). Accepted for now (jakob 2026-12-16, round 88's review, point 12), to be looked at
+again if it feels bad on the phone when a tester actually taps one of the two. Still open: that look; the options
+then are 17px more between the opener and the line (the caption 17px taller) or the opener at the
+description's line end. The description's 18px window under a long title at 2x is gone: the
+unfolded caption scrolls its whole text, title and description together (point 13; round 88,
+lane F). Waits for: a tester's word.
 
 ### 408 · An upload part refused by the rate limit · *design* · **filed 2026-12-16** · **closed 2026-12-16**
 
