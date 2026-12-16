@@ -12,6 +12,7 @@
 package com.cogra.feature.content
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -117,6 +119,24 @@ class ReelViewModel @Inject constructor(
     internal fun offer(origin: List<PostView>, hasMore: Boolean, postId: String) {
         _session.update { held -> held?.offered(origin, hasMore) ?: StreamSession.open(origin, postId, hasMore) }
     }
+
+    private val _paused = MutableStateFlow<String?>(null)
+
+    /**
+     * THE CLIP THE READER PAUSED BY A TAP (`Reel.md:39`, `:41`), held with the
+     * stream rather than the screen, so it stands paused when the stream comes
+     * back from a page it opened or a sheet over it closes (`:169`).
+     */
+    val paused: StateFlow<String?> = _paused.asStateFlow()
+
+    fun onPause(postId: String) {
+        _paused.value = postId
+    }
+
+    fun onPlay(postId: String) = _paused.update { pausedAfterPlay(it, postId) }
+
+    /** A clip took the stage: a pause never carries over to another clip (`Reel.md:47`). */
+    fun onStageClip(postId: String) = _paused.update { pausedAfterStage(it, postId) }
 }
 
 /** What the stream's doors and lines do, routed by the shell. */
@@ -151,6 +171,7 @@ fun ReelRoute(
     val session by viewModel.session.collectAsStateWithLifecycle()
     val standings by scores.standings.collectAsStateWithLifecycle()
     val reveals by viewModel.revealed.collectAsStateWithLifecycle()
+    val paused by viewModel.paused.collectAsStateWithLifecycle()
     val held = session ?: return
     // A clip gone between the tap and the open leaves no stream to stand.
     if (held.start < 0) {
@@ -170,8 +191,26 @@ fun ReelRoute(
         onSeen = source.onSeen ?: viewModel::onSeen,
         onSeenCheckpoint = source.onSeenCheckpoint ?: viewModel::onSeenCheckpoint,
         doors = doors,
+        playback = StreamPlayback(
+            paused = paused,
+            onPause = viewModel::onPause,
+            onPlay = viewModel::onPlay,
+            onStageClip = viewModel::onStageClip,
+        ),
     )
 }
+
+/**
+ * THE READER'S OWN PAUSE (`Reel.md:37-47`, `:169`): [paused] the clip they
+ * stopped by a tap on the stage, null while none is; [onStageClip] tells the
+ * holder which clip stands, so a swipe forgets the pause.
+ */
+data class StreamPlayback(
+    val paused: String? = null,
+    val onPause: (postId: String) -> Unit = {},
+    val onPlay: (postId: String) -> Unit = {},
+    val onStageClip: (postId: String) -> Unit = {},
+)
 
 /**
  * The stream, stateless: [session] the held clips, [origin] the list it was
@@ -194,13 +233,16 @@ fun ReelScreen(
     origin: StreamOrigin = StreamOrigin.Feed,
     originFailed: Boolean = false,
     onRetry: () -> Unit = onWantMore,
+    playback: StreamPlayback = StreamPlayback(),
+    /** A sheet stands over the stream: the clip stops under it (`Reel.md:49`, `:83`). */
+    covered: Boolean = false,
 ) {
     // THE STATUS STRIP SHOWS THE STREAM'S DARK GROUND with light icons while
     // the stream is up (seam 169, `SystemBars.kt`); the clip itself stops
-    // below the strip (`Reel.md:7`).
+    // below the strip (`Reel.md:29`).
     DeclareBarGround(BarGround.ForcedDark)
     val pager = rememberPagerState(initialPage = session.start) { session.clips.size }
-    StreamEffects(pager, session, originBusy, onWantMore, onSeen, onSeenCheckpoint)
+    StreamEffects(pager, session, originBusy, onWantMore, onSeen, onSeenCheckpoint, playback.onStageClip)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -237,6 +279,10 @@ fun ReelScreen(
                     veiled = post.isSensitive() && !revealed(post),
                     onReveal = { onReveal(post) },
                     doors = doors,
+                    paused = playback.paused == post.id,
+                    onPause = { playback.onPause(post.id) },
+                    onPlay = { playback.onPlay(post.id) },
+                    covered = covered,
                 )
             }
         }
@@ -266,11 +312,18 @@ private fun StreamEffects(
     onWantMore: () -> Unit,
     onSeen: (String) -> Unit,
     onSeenCheckpoint: () -> Unit,
+    onStageClip: (String) -> Unit,
 ) {
     val clips by rememberUpdatedState(session.clips)
     val seen by rememberUpdatedState(onSeen)
+    val staged by rememberUpdatedState(onStageClip)
     LaunchedEffect(pager) {
-        snapshotFlow { pager.settledPage }.collect { page -> clips.getOrNull(page)?.let { seen(it.id) } }
+        snapshotFlow { pager.settledPage }.collect { page ->
+            clips.getOrNull(page)?.let {
+                staged(it.id)
+                seen(it.id)
+            }
+        }
     }
     val wantsMore = session.wantsMore(pager.settledPage) && !originBusy
     LaunchedEffect(wantsMore, session.clips.size) { if (wantsMore) onWantMore() }
@@ -289,16 +342,32 @@ private fun StreamPage(
     veiled: Boolean,
     onReveal: () -> Unit,
     doors: ReelDoors,
+    paused: Boolean,
+    onPause: () -> Unit,
+    onPlay: () -> Unit,
+    covered: Boolean,
 ) {
     val clip = post.attachments.single()
     val context = LocalContext.current
     val suppression = LocalAutoplaySuppression.current
-    // THE ARRIVAL READS SUPPRESSION (`Reel.md:65`, `:67`): the tapped clip and
+    // THE ARRIVAL READS SUPPRESSION (`Reel.md:135`, `:137`): the tapped clip and
     // every clip a swipe brings stand paused on their own frame with the play
     // disc until its tap — read each time a clip takes the stage, never followed.
     val suppressed = remember(post.id, onStage) { onStage && suppression.suppressed(context) }
     var started by remember(post.id, onStage) { mutableStateOf(false) }
-    val showsPlay = suppressed && !started
+    // THE PAUSED LOOK IS SUPPRESSION'S (`Reel.md:39`): the reader's own pause
+    // wears the same play disc in the sound disc's corner.
+    val showsPlay = (suppressed && !started) || paused
+    val play = {
+        started = true
+        onPlay()
+    }
+    // A TAP ON THE CLIP PAUSES IT, A TAP AGAIN PLAYS IT (`Reel.md:39`, `:41`):
+    // only once its first picture has come, so a clip still loading — or one
+    // that cannot load — answers nothing (`:45`). A sheet over the stream
+    // takes its own taps (`:49`), so none reaches the stage under it.
+    val tappable = onStage && !veiled && !covered && clipHasFrame(clip.url)
+    val onStageTap by rememberUpdatedState(if (showsPlay) play else onPause)
     Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
         SensitiveVeil(
             veiled = veiled,
@@ -307,14 +376,21 @@ private fun StreamPage(
             veilText = stringResource(DesignR.string.sensitive_veil_label),
             testTag = (REEL / "stage" / "veil").tag,
         ) {
-            Box(Modifier.fillMaxSize().dataNode(REEL / "stage")) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .dataNode(REEL / "stage")
+                    .stageTap(enabled = tappable) { onStageTap() },
+            ) {
                 // A VEILED CLIP NEVER PLAYS (ReelSensitive.md:5): no player is
                 // composed under the veil, so nothing claims the stage.
                 if (onStage && !veiled) {
                     VideoPlayer(
                         url = clip.url,
                         posterUrl = null,
-                        autoplay = !showsPlay,
+                        // Stopped under a sheet; played on when it closes only if
+                        // the reader had not paused it (`Reel.md:85`, `:169`).
+                        autoplay = !showsPlay && !covered,
                         durationMs = clip.durationMs,
                         controls = VideoControls.Stream,
                         contentScale = streamScale(clip.aspectRatio),
@@ -334,7 +410,7 @@ private fun StreamPage(
                 MediaDisc(
                     label = stringResource(R.string.content_reel_play),
                     glyph = Icons.Filled.PlayArrow,
-                    onClick = { started = true },
+                    onClick = play,
                     node = REEL / "playDisc",
                     modifier = corner,
                 )
@@ -351,6 +427,24 @@ private fun StreamPage(
             notice = line,
             onRetry = onRetry,
         )
+    }
+}
+
+/**
+ * THE STAGE'S TAP "where no other control stands" (`Reel.md:39`): the rail,
+ * the caption's controls and the discs stand above the stage and take their
+ * own taps first. The seek line is the one control drawn INSIDE the stage
+ * (the player's own chrome), and it seeks on its press without consuming it,
+ * so its 48dp target over the bar — [SEEK_BOTTOM] plus the target (`:55`) —
+ * is left to it here. A drag is the pager's: past the touch slop the tap is
+ * cancelled (`detectTapGestures`).
+ */
+private fun Modifier.stageTap(enabled: Boolean, onTap: () -> Unit): Modifier = if (!enabled) {
+    this
+} else {
+    pointerInput(Unit) {
+        val seekReach = (SEEK_BOTTOM + SEEK_TARGET).toPx()
+        detectTapGestures { at -> if (at.y < size.height - seekReach) onTap() }
     }
 }
 
@@ -536,6 +630,9 @@ private val REEL = DataNode("reel")
 
 /** The board's distances over the bar (`Reel.jsx:141,178,198`): the stage now ends at the bar's top (seam 513 G14). */
 private val SEEK_BOTTOM = 4.dp
+
+/** `reel.seekLine`'s touch target, 48dp rising from its track (`Reel.md:55`). */
+private val SEEK_TARGET = 48.dp
 private val CAPTION_BOTTOM = 66.dp
 private val RAIL_BOTTOM = 96.dp
 
@@ -550,3 +647,9 @@ private val WASH_BOTTOM = 260.dp
 
 /** G5's wait before `Loading…` (seam 513 item 29). */
 private const val LOADING_AFTER_MS = 200L
+
+/** The paused clip once [postId] is played: no pause left on it. */
+internal fun pausedAfterPlay(paused: String?, postId: String): String? = paused.takeUnless { it == postId }
+
+/** The paused clip once [postId] takes the stage: only its own pause stands (`Reel.md:47`). */
+internal fun pausedAfterStage(paused: String?, postId: String): String? = paused.takeIf { it == postId }

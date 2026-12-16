@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -11,6 +12,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -429,6 +431,131 @@ class ReelScreenTest {
         compose.onNodeWithTag("reel.seekLine", useUnmergedTree = true).assertDoesNotExist()
     }
 
+    /** Reel.md:39 — a tap on the clip pauses it on its frame, the play disc in the sound disc's corner. */
+    @Test
+    fun aTapOnTheClipPausesItWithThePlayDisc() {
+        render(start = "a")
+        firstFrame("a")
+
+        tapStage()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("reel.soundDisc", useUnmergedTree = true).assertDoesNotExist()
+        assertTitle("Clip a")
+        assertThat(calls.back).isEqualTo(0)
+    }
+
+    /** Reel.md:41, :171 — a tap again, or the play disc, plays it on and the sound disc comes back. */
+    @Test
+    fun aTapAgainOrThePlayDiscPlaysOn() {
+        render(start = "a")
+        firstFrame("a")
+        tapStage()
+
+        tapStage()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+        compose.onNodeWithTag("reel.soundDisc", useUnmergedTree = true).assertExists()
+
+        tapStage()
+        tap("reel.playDisc")
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    /** Reel.md:41 — under suppressed autoplay the stage's tap plays the clip, as the disc does. */
+    @Test
+    fun underSuppressionTheStagesTapPlaysTheClip() {
+        render(start = "a", suppressed = true)
+        firstFrame("a")
+
+        tapStage()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+        compose.onNodeWithTag("reel.soundDisc", useUnmergedTree = true).assertExists()
+    }
+
+    /** Reel.md:45 — before the first picture a tap changes nothing. */
+    @Test
+    fun aTapBeforeTheFirstPictureChangesNothing() {
+        render(start = "a")
+
+        tapStage()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** Reel.md:47 — a swipe starts the next clip as any clip, and the pause never carries over, back included. */
+    @Test
+    fun aSwipeForgetsThePause() {
+        render(start = "a")
+        firstFrame("a")
+        tapStage()
+
+        swipe(up = true)
+        assertThat(VideoStage.holding?.url).isEqualTo(clipUrl("b"))
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+
+        swipe(up = false)
+        assertThat(VideoStage.holding?.url).isEqualTo(clipUrl("a"))
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+        assertThat(paused).isNull()
+    }
+
+    /** Reel.md:49, :85 — a playing clip stops under a sheet and plays on when it closes. */
+    @Test
+    fun aPlayingClipStopsUnderASheetAndPlaysOnAfter() {
+        render(start = "a")
+        firstFrame("a")
+
+        covered = true
+        compose.waitForIdle()
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+
+        covered = false
+        compose.waitForIdle()
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    /** Reel.md:169 — a clip the reader paused stays paused when a sheet over it closes. */
+    @Test
+    fun aPausedClipStaysPausedWhenASheetCloses() {
+        render(start = "a")
+        firstFrame("a")
+        tapStage()
+
+        covered = true
+        compose.waitForIdle()
+        covered = false
+        compose.waitForIdle()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertExists()
+    }
+
+    /** Reel.md:55 — a tap on the seek line's target seeks and never pauses. */
+    @Test
+    fun aTapOnTheSeekLinesTargetNeverPauses() {
+        render(start = "a")
+        firstFrame("a")
+
+        compose.onNodeWithTag("reel.stage", useUnmergedTree = true).performTouchInput {
+            click(Offset(centerX, bottom - 10f))
+        }
+        compose.waitForIdle()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    private var paused by mutableStateOf<String?>(null)
+    private var covered by mutableStateOf(false)
+
+    private fun tapStage() {
+        compose.onNodeWithTag("reel.stage", useUnmergedTree = true).performTouchInput { click(center) }
+        compose.waitForIdle()
+    }
+
     private class Calls {
         var back = 0
         var wantMore = 0
@@ -451,6 +578,12 @@ class ReelScreenTest {
         val clips = listOf("a", "b", "c").map { clip(it, sensitive) }
         val session = StreamSession.open(clips, start, hasMore)
         compose.setContent {
+            val playback = StreamPlayback(
+                paused = paused,
+                onPause = { paused = it },
+                onPlay = { paused = pausedAfterPlay(paused, it) },
+                onStageClip = { paused = pausedAfterStage(paused, it) },
+            )
             CompositionLocalProvider(LocalAutoplaySuppression provides AutoplaySuppression { suppressed }) {
                 ReelScreen(
                     session = session,
@@ -464,6 +597,8 @@ class ReelScreenTest {
                     onWantMore = { calls.wantMore++ },
                     onSeen = { calls.seen += it },
                     onSeenCheckpoint = {},
+                    playback = playback,
+                    covered = covered,
                     doors = ReelDoors(
                         onBack = { calls.back++ },
                         onOpenProfile = { calls.profiles += it },
