@@ -1894,7 +1894,8 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   before a change. What is not a retry reads `Limit reached for now. Try
   again in a little while.` (jakob 2026-12-11; the words jakob
   2026-12-15): the email change's request and resend once the account's
-  mail limit is reached, the deletion's mail and its resend, a device
+  mail limit is reached, its `Cancel the change` refused by a limit
+  (jakob 2026-12-16, point 8), the deletion's mail and its resend, a device
   lock, a report, the registration, refused by its limit per IP or per
   invite link (`Join`'s `answer` = `limited`; jakob 2026-12-11, backlog
   400), and, *copy-only*, the display name's check at Save and
@@ -2670,6 +2671,11 @@ your account keeps the address it has, and a reset still goes there.`
 - A reached mail limit answers the request and `Resend` with
   `RATE_LIMITED`'s line in place (*Faults by code*), above the
   commitment; nothing is sent (jakob 2026-10-06).
+- `Cancel the change` answers in the same place, above the commitment,
+  never by snackbar, and the change still stands: offline `That didn't
+  send. Try again.` (jakob 2026-12-15); refused by the limit, `RATE_LIMITED`'s
+  line; refused with any other answer, `That didn't go through.` (jakob
+  2026-12-16, point 8; *copy-only*).
 - With the code confirmed and the link still owed, one quiet line under
   the pair says where the errand went: `Done on this side — now open the
   link at sol@ferreira.studio.` (*new 2026-10-12, ruled (jakob
