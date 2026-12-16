@@ -75,15 +75,18 @@ MAPPED_GID=$(awk -F: -v u="$SERVICE_ACCOUNT" '$1 == u { print $2 }' /etc/subgid)
 to_mapped_root() { chown -R "$MAPPED_UID:$MAPPED_GID" "$@"; }
 
 # One deploy, backup, restore or bootstrap per instance at a time. A script
-# another one starts (deploy.sh runs backup.sh) runs under its caller's
-# lock.
+# another one starts (deploy.sh runs backup.sh) inherits its caller's open
+# lock file on descriptor 9, whose lock it then already holds (flock(2):
+# the lock belongs to the open file description, shared across fork).
 lock_instance() {
   require_data_root
-  [ "${COGRA_LOCK_HELD:-}" = "$COGRA_INSTANCE" ] && return 0
+  local lock=$COGRA_STATE/operator.lock
+  if [ "$(readlink /proc/self/fd/9 2>/dev/null)" = "$lock" ] && flock -n 9; then
+    return 0
+  fi
   mkdir -p "$COGRA_STATE"
-  exec 9>"$COGRA_STATE/operator.lock"
+  exec 9>"$lock"
   flock -n 9 || die "another deploy, backup, restore or bootstrap of $COGRA_INSTANCE is running"
-  export COGRA_LOCK_HELD=$COGRA_INSTANCE
 }
 
 # Runs a step and logs its wall time: every action reports its duration
