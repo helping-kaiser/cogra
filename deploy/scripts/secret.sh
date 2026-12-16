@@ -7,8 +7,8 @@
 # The value is read from a silent prompt, or generated, and stored WITHOUT
 # a trailing newline. That matters: `echo x | podman secret create` stores
 # "x\n", and a credential that differs by a newline between its two
-# consumers fails: a media store and its provisioning one-shot then
-# disagree about the root password and every request is refused. Nothing
+# consumers fails: the API and the store its key was imported into then
+# disagree about the key and every request is refused. Nothing
 # is echoed, the value never reaches the shell history, and it reaches
 # podman on stdin, never as an argument.
 #

@@ -1,8 +1,11 @@
 # Abandoned multipart uploads, aborted on all three buckets once they are a
 # day old (`garage bucket cleanup-incomplete-uploads`), the store-side
-# backstop for uploads a crash orphans before the API's session row exists;
-# the day matches the API's MEDIA_UPLOAD_SESSION_TTL_SECS (development.md
-# "Environment Variables"). A timer rather than an S3 lifecycle rule:
+# backstop for uploads a crash orphans before the API's session row exists.
+# INVARIANT: the age here is never shorter than the API's upload session
+# lifetime, MEDIA_UPLOAD_SESSION_TTL_SECS (default 86400 s,
+# crates/api/src/media/mod.rs:294; unset in api.env), or a live upload is
+# aborted under its client. Raising that setting means raising this age.
+# A timer rather than an S3 lifecycle rule:
 # setting a rule takes a key that owns the bucket, and an owner key can also
 # turn the live bucket's website access off; this needs no key at all.
 # Rendered per instance by install.sh; its timer is enabled.
