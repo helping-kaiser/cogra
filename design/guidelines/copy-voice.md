@@ -911,7 +911,16 @@ recorded so the registry is whole.
   finish settling. Nothing was spent.` (the title jakob 2026-11-30, 21;
   the body the family's own words) — each with `Dismiss` alone, no draft
   being promised (*new 2026-10-12, drafted — their wording jakob's at
-  review*).
+  review*). A vouch, a walk-back and the kept picks' batch take the same
+  shape (the titles jakob 2026-12-16; backlog 398): `Your vouch didn't
+  land` over `Your vouch for @rafa couldn't finish settling. Nothing was
+  spent.`; `Your walk-back didn't land` over `Your walk-back on "The long
+  way home" couldn't finish settling. Nothing was spent.`; `Your picks
+  didn't land` over `Your 4 kept picks couldn't finish settling. Nothing
+  was spent.` (the vouch's body the family's own words; the walk-back's
+  and the picks' bodies *a proposal, jakob's at review*). A `Didn't sign`
+  row of any of these kinds that expires turns into its card
+  (`ComposeExpired`'s `kind` chip draws each).
 - **The reply** — the composer's note `Words first — pictures can join
   them.`, once a picture is staged `Words first — pictures can join them,
   and they upload while you write.`, on a clip `Words first — a video can

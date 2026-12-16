@@ -28,7 +28,7 @@ WHEN tap didntSign.unsigned.retry GIVEN the row is a hold on the stream that got
 
 ALWAYS a signed act that expired unlanded keeps its did-not-land card on the feed and never becomes a row here
 
-ALWAYS a post's or a profile change's row stands about an hour from the press of its act, as a prepared act lives, whether or not anything of it reached the server, and then turns into its act's did-not-land card on the feed (ComposeExpired) (jakob 2026-12-11)
+ALWAYS a row stands about an hour from the press of its act, as a prepared act lives, whether or not anything of it reached the server, and then turns into its act's did-not-land card on the feed (ComposeExpired), a post's and a profile change's (jakob 2026-12-11) as a comment's, an edit's, an opinion's, a vouch's, a walk-back's and the kept picks' batch's (jakob 2026-12-11, backlog 398)
 
 WHEN tap didntSign.unsigned.retry GIVEN the act did not work, an answered refusal or no answer before its approval left, so nothing of it can have been taken -> the act is signed again by the same signing, and by a fresh one only when nothing of the first try is alive on the server (jakob 2026-12-11) AND NEVER anything else is signed
 
@@ -64,7 +64,7 @@ WHEN tap didntSign.unsigned.retry GIVEN the row's approval got no word back -> t
 
 WHEN the server cannot be reached to ask what became of the attempt GIVEN the row's approval left the device and got no word back, the question asked at the close or as the first step of didntSign.unsigned.retry -> didntSign.unsigned.state reads Can't reach the server — this may or may not have gone through. AND didntSign.unsigned.retry stands at the row's end AND NEVER anything is signed AND NEVER didntSign.unsigned.state reads That didn't sign.
 
-ALWAYS no control gives a row up; a row leaves when its act is taken, when a post's or a profile change's row turns into its did-not-land card (jakob 2026-12-11), when a profile change's row meets the next profile change (jakob 2026-12-15), or when its key is erased or cleared from this device, and it is sealed with the key under Sign out, keep them locked (jakob 2026-12-09)
+ALWAYS no control gives a row up; a row leaves when its act is taken, when it turns into its act's did-not-land card (jakob 2026-12-11), when a profile change's row meets the next profile change (jakob 2026-12-15), or when its key is erased or cleared from this device, and it is sealed with the key under Sign out, keep them locked (jakob 2026-12-09)
 
 WHEN the last row leaves -> didntSign.empty reads Nothing here yet. AND the header's back arrow is the way out
 
