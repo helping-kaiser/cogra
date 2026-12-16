@@ -267,7 +267,7 @@ export function KeptPicksView() {
     // The batch runner owns the signing (`kept-batch.ts`): closing the seal
     // never cancels it. TAKEN, the runner lands it — the picks kept no longer,
     // each target settling, the batch snackbar — and the open seal leaves.
-    const outcome = await signKeptBatch((entries) => data.commitBatch(entries), batch);
+    const outcome = await signKeptBatch((entries, progress) => data.commitBatch(entries, progress), batch);
     if (closedRef.current) return;
     if (outcome.kind !== "success") {
       setSigning(false);

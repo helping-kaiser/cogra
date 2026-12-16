@@ -41,6 +41,7 @@ import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import type { RegistrationFlow } from "@/lib/signing/registration-flow";
 import type { RegistrationProgress } from "@/lib/signing/registration-signer";
 import { byNode } from "@/test/data-node";
+import { resetExpiredCardsForTests } from "@/lib/didnt-sign/expired-cards";
 import { announceStanceSigned } from "@/lib/stance/signed-events";
 
 /** A behavior sidecar, read whole, so a test pins its words to the law's own bytes. */
@@ -2807,5 +2808,27 @@ describe("the Didn't sign door card (Feed.md:3)", () => {
     expect(screen.getByTestId("feed-applicant-cards")).toContainElement(verify);
     expect(verify.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(card).toHaveTextContent("1 thing didn't sign.");
+  });
+});
+
+// ComposeExpired.md:13, :17, :19 (round 88 lane D): another family's card on
+// the feed, newest first beside the profile change's, until its Dismiss.
+describe("another family's did-not-land card", () => {
+  it("compose_expired_md_19_a_vouch_card_newer_than_the_profile_change_stands_above_it", async () => {
+    resetExpiredCardsForTests();
+    server.use(...rankedFeed([post("p1", "First")]), meHandler());
+    window.localStorage.setItem("cogra.profileChangeFate.acct-1", JSON.stringify({ watching: [], expiredAt: 2000 }));
+    window.localStorage.setItem(
+      "cogra.didntLand.acct-1",
+      JSON.stringify([{ id: "v1", kind: "vouch", name: "@rafa", at: 3000 }]),
+    );
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    const vouch = await screen.findByTestId("compose-expired-vouch");
+    expect(vouch).toHaveTextContent("Your vouch didn't land");
+    const profile = screen.getByTestId("compose-expired-profile");
+    expect(vouch.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByTestId("compose-expired-vouch-dismiss"));
+    await waitFor(() => expect(screen.queryByTestId("compose-expired-vouch")).toBeNull());
+    expect(window.localStorage.getItem("cogra.didntLand.acct-1")).toBeNull();
   });
 });

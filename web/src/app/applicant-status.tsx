@@ -44,6 +44,7 @@ import { Snackbar } from "@/lib/ui/snackbar";
 import { pillClassName } from "@/lib/ui2/pill-button";
 import { TaskCard } from "@/lib/ui2/task-card";
 import { InlineAction } from "@/lib/ui2/inline-action";
+import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
 import { useOptionalStanceData } from "@/lib/stance/provider";
 
@@ -391,7 +392,7 @@ export function RestoreCard({ node }: { node?: DataNode } = {}) {
           <Link
             // The applicant's feed stands again once the key is here
             // (ApplicantKeyElsewhere.md:21; jakob 2026-12-16, point 9).
-            href={`/restore${restoreQuery("/feed")}`}
+            href={`${RESTORE_ROUTE}${restoreQuery("/feed")}`}
             {...testAttributes(part(node, "restore"), "home_restore")}
             className={pillClassName({ variant: "inverse", size: "sm" })}
           >

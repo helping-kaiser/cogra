@@ -6,7 +6,8 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Outcome } from "@/lib/api/outcome";
-import { keptBatchSigning, readKeptBatch, resetKeptBatchForTests } from "@/lib/stance/kept-batch";
+import { listDidntSignRows } from "@/lib/didnt-sign/rows";
+import { keptBatchRowsSettledForTests, keptBatchSigning, readKeptBatch, resetKeptBatchForTests } from "@/lib/stance/kept-batch";
 import type { KeptTargetPreview } from "@/lib/stance/kept-preview";
 import type { StanceCommit } from "@/lib/stance/stance-data";
 import { keepPick, listKeptPicks } from "@/lib/stance/kept-picks";
@@ -548,8 +549,11 @@ describe("the seal closed while its batch signs", () => {
     expect(readKeptBatch()).toMatchObject({ kind: "signing", closed: true });
     expect(keptBatchSigning(ADA)).toBe(true);
     await held.answer({ kind: "failed", cause: new Error("offline") });
-    // Not through after Close: the failed line, never the seal's fault (:61).
-    expect(readKeptBatch()).toMatchObject({ kind: "failed" });
+    // Not through after Close: one row on Didn't sign, never the seal's fault
+    // (KeptPicksSeal.md:65; DidntSign.md:13).
+    await keptBatchRowsSettledForTests();
+    expect(readKeptBatch()).toBeNull();
+    expect(await listDidntSignRows("u1")).toEqual([expect.objectContaining({ kind: "keptBatch", name: "3 kept picks" })]);
     expect(screen.queryByTestId("keptPicksSeal.fault")).toBeNull();
     expect(await listKeptPicks("u1")).toHaveLength(3);
     expect(held.commit).toHaveBeenCalledTimes(1);

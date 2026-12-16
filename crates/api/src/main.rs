@@ -254,11 +254,13 @@ async fn main() -> anyhow::Result<()> {
         "attempt-cell sweep",
         api::attempts::gc_loop(attempts.clone(), 60),
     );
+    let rate_limits = RateLimitConfig::from_env()?;
     let uploads = api::UploadRouting {
         pool: pool.clone(),
         blobs,
         media: media.clone(),
         attempts: attempts.clone(),
+        upload_rate_limit: rate_limits.upload_account,
     };
     let schema = api::schema::build(ApiContext {
         pool,
@@ -270,7 +272,7 @@ async fn main() -> anyhow::Result<()> {
             admission_burn_micro,
             gc_after_epochs,
         },
-        rate_limits: RateLimitConfig::from_env()?,
+        rate_limits,
         breach,
         media: media.clone(),
         areas,

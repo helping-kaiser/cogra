@@ -543,7 +543,11 @@ impl Extension for AttemptCharge {
                     AttemptClass::Write
                 });
                 let units = entry_units(ctx, &info);
-                if !self.0.charge(&key, class, units) {
+                let prepaid = info.name == "uploadMedia"
+                    && ctx
+                        .data_opt::<crate::UploadDoorCharges>()
+                        .is_some_and(crate::UploadDoorCharges::take_attempt);
+                if !prepaid && !self.0.charge(&key, class, units) {
                     return Err(refusal(info.alias.unwrap_or(info.name)));
                 }
             }
