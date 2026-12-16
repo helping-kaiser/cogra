@@ -373,11 +373,10 @@ Object.assign(FLOW_MARKERS, {
     // The door to DidntSign (round 71, the `didntSign` chip).
     { n: 19, find: ">Review</button>", tag: "button" },
   ],
-  /* The sheet's chips all share via 2, the topic chips included (the topic
-     round): every chip in here stages in place, which is one act whatever it
-     narrows, and WHICH feed the reader lands on is what via 8 — `Done`, the
-     commit (the sheet law) — enumerates. The door to the full list and the
-     commit each take the next free number. */
+  /* The sheet's chips all share via 2: every chip in here stages in place,
+     which is one act whatever it narrows, and WHICH feed the reader lands on
+     is what via 7 — `Done`, the commit (the sheet law) — enumerates. The
+     commit takes the next free number. */
   FeedSheet: [
     { n: 1, find: 'aria-label="How the filter works"', tag: "button" },
     { n: 2, find: 'role="switch"', tag: "button", all: true },
@@ -385,15 +384,14 @@ Object.assign(FLOW_MARKERS, {
     { n: 4, find: "already seen", tag: "label" },
     { n: 5, find: ">Reset</button>", tag: "button" },
     { n: 6, find: 'class="cg-scrim-in"', tag: "div" },
-    { n: 7, find: ">All your tags</button>", tag: "button" },
-    { n: 8, find: ">Done</button>", tag: "button" },
+    { n: 7, find: ">Done</button>", tag: "button" },
     // The People rows (ruling 77): one choice, two rows, one number — on
     // both of the `people` chip's copies.
-    { n: 9, find: 'data-people="everyone"', tag: "label", all: true },
-    { n: 9, find: 'data-people="yourPeople"', tag: "label", all: true },
+    { n: 8, find: 'data-people="everyone"', tag: "label", all: true },
+    { n: 8, find: 'data-people="yourPeople"', tag: "label", all: true },
     // The sign row under Your people (item 7): one choice, three words, the
     // next free number. Drawn on the chip's `your-people` copy.
-    { n: 10, find: 'data-sign="', tag: "label", all: true },
+    { n: 9, find: 'data-sign="', tag: "label", all: true },
   ],
   // Round 48 (seam 323-2): `FeedSheet` with no kind that has forms — the same
   // numbers, the sign row not drawn.
@@ -404,19 +402,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 4, find: "already seen", tag: "label" },
     { n: 5, find: ">Reset</button>", tag: "button" },
     { n: 6, find: 'class="cg-scrim-in"', tag: "div" },
-    { n: 7, find: ">All your tags</button>", tag: "button" },
-    { n: 8, find: ">Done</button>", tag: "button" },
-    { n: 9, find: 'data-people="', tag: "label", all: true },
-  ],
-  /* The feed narrowed to one topic. Neither card carries a reference, so the
-     numbering closes over the slot `FeedNarrowed` keeps for one. */
-  FeedTopic: [
-    { n: 1, find: 'what your feed shows"', tag: "button" },
-    ...signedPost({ author: 2, menu: 3, more: 5, topic: 6, stance: 7, score: 8 }),
-    { n: 4, find: "scroll-snap-type:x mandatory", tag: "div" },
-    { n: 9, find: 'aria-label="2 comments"', tag: "button" },
-    { n: 9, find: 'aria-label="1 comment"', tag: "button" },
-    ...nav(10),
+    { n: 7, find: ">Done</button>", tag: "button" },
+    { n: 8, find: 'data-people="', tag: "label", all: true },
   ],
   FeedNarrowed: [
     { n: 1, find: 'what your feed shows"', tag: "button" },
@@ -3515,7 +3502,7 @@ const BAND_CHATS = {
   ApplicantRejected: 15, ApplicantLanding: 15, ApplicantFellThrough: 15,
   VouchBack: 18, KeyElsewhere: 17, ComposeExpired: 18, Explore: 8,
   Feed: 16, FeedUnread: 16, FeedScrolled: 16, FeedDeleting: 16, DeleteAccountCanceled: 16,
-  FeedNarrowed: 16, FeedNothing: 8, FeedFar: 16, FeedHidden: 15, FeedTopic: 15,
+  FeedNarrowed: 16, FeedNothing: 8, FeedFar: 16, FeedHidden: 15,
   FeedGallery: 15, FeedCover: 17, FeedWordsSensitive: 16,
   WalletComingSoon: 6,
 };
@@ -3534,7 +3521,7 @@ const BAND_BELL = {
   ApplicantRejected: 18, ApplicantLanding: 18, ApplicantFellThrough: 18,
   ComposeExpired: 20, Explore: 9,
   Feed: 18, FeedScrolled: 18, FeedDeleting: 18, DeleteAccountCanceled: 18,
-  FeedNarrowed: 18, FeedNothing: 9, FeedFar: 18, FeedGallery: 17, FeedHidden: 17, FeedTopic: 17,
+  FeedNarrowed: 18, FeedNothing: 9, FeedFar: 18, FeedGallery: 17, FeedHidden: 17,
   FeedCover: 19, FeedWordsSensitive: 18,
   WalletComingSoon: 7,
   Profile: 15, ProfileApplicant: 15,
@@ -3551,7 +3538,7 @@ const CARD_SHARE = {
   Main: 19, FeedBare: 19, ApplicantFeed: 19, ApplicantWaiting: 16, VouchBack: 19,
   ApplicantRejected: 16, ApplicantLanding: 16, ApplicantFellThrough: 16,
   KeyElsewhere: 18, Feed: 17, FeedUnread: 17, FeedDeleting: 17, DeleteAccountCanceled: 17,
-  FeedNarrowed: 17, FeedScrolled: 17, FeedFar: 17, FeedGallery: 16, FeedHidden: 16, FeedTopic: 16,
+  FeedNarrowed: 17, FeedScrolled: 17, FeedFar: 17, FeedGallery: 16, FeedHidden: 16,
   FeedCover: 18, ComposeExpired: 19, ComposeLanded: 14, Removed: 11, ProfilePosts: 21, FeedWordsSensitive: 17,
 };
 for (const [board, n] of Object.entries(CARD_SHARE)) {

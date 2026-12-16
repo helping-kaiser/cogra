@@ -26,15 +26,7 @@ WHEN tap feed.filterSheet.people.sign.for, feed.filterSheet.people.sign.against 
 
 WHEN tap feed.filterSheet.people.everyone GIVEN feed.filterSheet.people.yourPeople is on -> feed.filterSheet.people.sign goes AND its chosen word is kept for feed.filterSheet.people.yourPeople's return
 
-ALWAYS the filter's topic chips are the topics the reader holds an opinion for, a tag whose feeling the reader signed and that has not yet landed among them
-
-ALWAYS at most one topic chip is on
-
-WHEN tap a topic chip GIVEN it is off -> it turns on AND every other topic chip turns off
-
-WHEN tap a topic chip GIVEN it is on -> it turns off AND NEVER another topic chip turns on
-
-WHEN tap a kind, form, topic or also-show chip -> the chip's change is staged AND NEVER the feed behind the sheet moves before Done
+WHEN tap a kind, form or also-show chip -> the chip's change is staged AND NEVER the feed behind the sheet moves before Done
 
 WHEN tap Ranked or Newest -> that order is staged AND NEVER the feed behind the sheet moves before Done
 
@@ -49,8 +41,6 @@ ALWAYS content not yet landed is woven in among the landed rows, ranked by the r
 ALWAYS a row not yet landed wears Still settling and carries no score, its score slot bare
 
 ALWAYS the feed admits only what has landed GIVEN the feed's filter has Still settling off
-
-ALWAYS the topic section is the last section of the sheet's body
 
 ALWAYS the sheet's foot holds Reset in its corner and Done at its end, and no section holds Reset
 
@@ -100,21 +90,15 @@ ALWAYS the sign row's spoken name is Which of @mira's people GIVEN the feed borr
 
 ALWAYS the trigger reads the people extra by the borrowed view's account's name, as @mira's people, @mira's people, for or @mira's people, against, and past the pill's budget collapses to the count like any extra GIVEN the feed borrows a view and @mira's people is on
 
-ALWAYS the topic chips are the topics the borrowed view's account holds and is for, under Tags @mira holds and is for. GIVEN the feed borrows a view
-
 ALWAYS Show what you've already seen, the kinds, the kinds of post, Also show, Reset and the "?" keep the reader's own first person GIVEN the feed borrows a view
 
-ALWAYS All your tags keeps its words and opens the reader's own Your tags, never the borrowed view's account's list GIVEN the feed borrows a view
+WHEN tap Done GIVEN the staged filter changes Kinds -> the sheet closes AND the feed re-queries once AND one polite status message says the trigger's new name AND focus returns to the trigger AND NEVER the message draws anything
 
-ALWAYS the topic section does not stand GIVEN the feed borrows a view and the borrowed view's account holds no topic it is for
-
-WHEN tap Done GIVEN the staged filter changes Kinds or the topic -> the sheet closes AND the feed re-queries once AND one polite status message says the trigger's new name AND focus returns to the trigger AND NEVER the message draws anything
-
-WHEN tap Done GIVEN the staged filter changes Kinds or the topic and the re-query fails -> the sheet closes AND the filter that was set stays committed AND the feed shows the failure with Retry AND NEVER the filter rolls back to the one before
+WHEN tap Done GIVEN the staged filter changes Kinds and the re-query fails -> the sheet closes AND the filter that was set stays committed AND the feed shows the failure with Retry AND NEVER the filter rolls back to the one before
 
 WHEN tap Done GIVEN every staged change is the device's own — the people row and its sign, the order, Show what you've already seen, the kinds of post, Sensitive, Removed or Still settling -> the sheet closes AND the feed re-derives on the device from what it already holds AND one polite status message says the trigger's new name AND focus returns to the trigger AND NEVER the feed re-queries AND NEVER the message draws anything
 
-ALWAYS Done carries the Already seen separator and the seen rows under it to the new filter by the same rule as the rows above it, re-derived on the device where every staged change is the device's own and re-queried where Kinds or the topic changed
+ALWAYS Done carries the Already seen separator and the seen rows under it to the new filter by the same rule as the rows above it, re-derived on the device where every staged change is the device's own and re-queried where Kinds changed
 
 WHEN tap Done GIVEN the staged filter is the feed's own, nothing changed -> the sheet closes AND the feed is what it was AND focus returns to the trigger AND NEVER the feed re-queries, since a re-query runs the whole personalized ranking
 

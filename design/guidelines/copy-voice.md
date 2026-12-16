@@ -216,8 +216,8 @@ screen says no other: every label, count, page title, filter section,
 placeholder, accessible name and "?" text reads *tag*. *Topic* is the
 L1 author's word for the node, and it belongs to the contract, the docs
 and the graph. So the reader is shown `Tags`, `+ Add a tag`, `23 tags`,
-`Tags & references`, `#tag` in a search hint, `Your tags`, `One tag`,
-`All your tags`, and a kept feeling's kind `Tag`.
+`Tags & references`, `#tag` in a search hint, `Your tags`, and a kept
+feeling's kind `Tag`.
 
 The law stops at the code's own names. `TopicChip`, `TopicsLine`,
 `TopicRemovable`, the `topics` prop, `FEED_KINDS`' `topics` value,
@@ -374,8 +374,7 @@ vantage account's handle, the band's way. The row `@mira's people` over
 name `Which of @mira's people`; the trigger's extra `@mira's people`,
 `@mira's people, for`, `@mira's people, against`, which past the
 pill's 154px collapses to the count like any extra — so for most
-handles it reads `Posts · 1 change`; and `One tag` over `Tags @mira
-holds and is for.` The reader's own axes keep the first person:
+handles it reads `Posts · 1 change`. The reader's own axes keep the first person:
 `Show what you've already seen`, `Also show`, `Reset` and the "?".
 (*new 2026-10-13, drafted — jakob's at review*, save `@mira's people`, the ruling's own example.)
 
@@ -4476,8 +4475,7 @@ lines*), recorded so the registry is whole:
 ## Topics
 
 Every line the topic round drew: the tag page's stance row, *Your
-topics*, the feed filter's one-topic narrowing, *Cited by*, and the
-acts footer's zero. Ruled by jakob 2026-09-14.
+topics*, *Cited by*, and the acts footer's zero. Ruled by jakob 2026-09-14.
 
 **The word "follow" never reaches the screen, on any surface.** The ban
 above (*Naming*, the notifications section: "*followed* would name a
@@ -4488,8 +4486,7 @@ other stance, and a word borrowed from a product where it is free would
 promise exactly the thing this one refuses. *Docs and code keep the
 word*; boards and this file do not.
 
-**The list is `Your tags`** — the page title, Explore's door, and the
-button that reaches it from the feed filter (`All your tags`). Second
+**The list is `Your tags`** — the page title and Explore's door. Second
 person, because the set is the reader's own acts; no count in the title,
 because the door beside it already carries one (`5 held`). *Held* is the
 word for having a position on a topic, and it is the predicate said
@@ -4515,17 +4512,6 @@ carry. The field draws the four ends; the two questions ride the
 sliders, the typed fields and every spoken readout, so the accessible
 route asks what the drawn one asks. Ruled 2026-09-15; drawn on
 `TagPageHeldPad`.
-
-**The feed filter's section**: label `One tag`, hint `Tags you hold
-and are for.` The label says the cardinality, because it is the one
-section here that does not combine. The hint names the predicate, so a
-topic held against is missing by the rule the section states.
-
-**The trigger spells the tag itself**, hash and all, leading the
-deviations: `Posts · #saltmaps`. It is an extra rather than the head for
-two reasons that agree: the head spells kinds and a topic is not one,
-and the head is the half the collapse cannot take away — a name the pill
-cannot hold has to be able to leave it.
 
 **`Cited by N`** — the inbound count line on a post's detail, whose
 accessible name is its own words, `Cited by 4`; and `Cited by` as the

@@ -36,7 +36,7 @@
       "name": "narrow-the-feed",
       "description": "The band's filter trigger opens the filter sheet; the chips stage, and Done commits — the feed re-queries once and the reader lands on the narrowed feed.",
       "start": { "board": "Feed", "via": 1 },
-      "end": { "board": "FeedSheet", "via": 8, "case": "narrowed — the feed re-queries once" }
+      "end": { "board": "FeedSheet", "via": 7, "case": "narrowed — the feed re-queries once" }
     },
     {
       "name": "sign-in",
@@ -187,13 +187,13 @@
       "name": "filter-the-feed-to-nothing",
       "description": "Every kind switched off leaves a feed with nothing left to show — the empty state carrying its own way back.",
       "start": { "board": "Feed", "via": 1 },
-      "end": { "board": "FeedSheet", "via": 8, "case": "everything off — the feed re-queries once" }
+      "end": { "board": "FeedSheet", "via": 7, "case": "everything off — the feed re-queries once" }
     },
     {
       "name": "filter-the-feed-far-from-the-default",
       "description": "A filter pushed far enough from the default that the trigger counts the changes instead of naming them.",
       "start": { "board": "Feed", "via": 1 },
-      "end": { "board": "FeedSheet", "via": 8, "case": "far from the default — the feed re-queries once" }
+      "end": { "board": "FeedSheet", "via": 7, "case": "far from the default — the feed re-queries once" }
     },
     {
       "name": "undo-the-narrowing",
@@ -1279,16 +1279,10 @@
       "end": { "board": "RefPairEdit", "via": 3, "case": "the sheet closes — the pick is staged as one record added to the citation (Citations revised), the row reads the Resulting pair" }
     },
     {
-      "name": "narrow-the-feed-to-one-topic",
-      "description": "The filter narrowed to a single topic re-queries the feed once, and the trigger spells the topic out.",
-      "start": { "board": "Feed", "via": 1 },
-      "end": { "board": "FeedSheet", "via": 8, "to": "FeedTopic" }
-    },
-    {
       "name": "let-every-kind-into-the-feed",
       "description": "All four kinds switched on bring comments, profiles and tags among the posts — the feed re-queries once.",
       "start": { "board": "Feed", "via": 1 },
-      "end": { "board": "FeedSheet", "via": 8, "to": "FeedKinds" }
+      "end": { "board": "FeedSheet", "via": 7, "to": "FeedKinds" }
     },
     {
       "name": "open-what-is-waiting",

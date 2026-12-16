@@ -678,10 +678,10 @@ A funnel arrow carries no origin noun: `Join` reads a plain `Back`, and
 About opened from the join form keeps that plain `Back`.
 
 **A sheet that launched a forward navigation comes back.** A chip in the
-comments sheet, a holder in an opinions sheet, `All your tags` in the
-filter, `Cite in a new post` in a comment's menu: back from wherever it
-led returns the screen with its sheet up, at the sheet's offset, its
-expanded branches still expanded. The cite's wizard X returns the thread
+comments sheet, a holder in an opinions sheet, `Cite in a new post`
+in a comment's menu: back from wherever it led returns the screen with
+its sheet up, at the sheet's offset, its expanded branches still
+expanded. The cite's wizard X returns the thread
 as it was; publishing lands on the new post, as it does everywhere.
 **A process the OS ended in the background restores** by the platform's
 convention — Android's saved state, the browser's history entry — the
@@ -727,8 +727,8 @@ every refetch runs the whole personalized ranking with the current
 arguments and hands back the reordered list of ids — potentially
 thousands or millions, not twenty. Five taps must never mean five
 rankings, so the filter's chips stage, `Done` commits, and the feed
-re-queries at most once per visit — only when Kinds or the topic
-changed, the ranker's two arguments; every other axis is the device's
+re-queries at most once per visit — only when Kinds changed, the
+ranker's argument; every other axis is the device's
 own, re-derived from what the feed already holds (jakob 2026-10-13).
 It stands until readers show otherwise: if
 feedback says people expect collapsing the sheet to submit, the law is
@@ -1029,7 +1029,7 @@ paper over:
   kind or counts them, and once the exceptions stop fitting the band's
   154px they collapse to a count ("3 kinds · 4 changes"), because a pill
   that overflows has told the reader nothing
-  and "far from the default" is the fact that matters there. It stages, and `Done` commits — at most one re-query per visit, and only for Kinds or the topic (§4, *Sheets*) — and
+  and "far from the default" is the fact that matters there. It stages, and `Done` commits — at most one re-query per visit, and only for Kinds (§4, *Sheets*) — and
   switching every kind off is allowed: the feed says what is off rather
   than the chip refusing the tap. No glyph on the trigger: there is no
   filter icon in the inlined set, and an icon could not say "newest".

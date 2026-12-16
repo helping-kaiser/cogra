@@ -12,14 +12,6 @@ export interface FeedFilterValue {
    *  `["settling"]` — still-settling content is in until switched off; a value
    *  that omits the field reads as the default. */
   also?: readonly string[];
-  /**
-   * The one topic the feed is narrowed to — its name, hash and all — or null.
-   * A topic feed is another feed setting (jakob, 2026-09-14): content reaching
-   * the viewer over Tag records toward that Type. Only a topic the viewer holds
-   * with POSITIVE association can sit here; one at a time, because two topics
-   * would widen the read rather than narrow it.
-   */
-  topic?: string | null;
   /** Whose things reach the feed: "everyone" (default) or "yourPeople" — the
    *  people the viewer holds an opinion of, a scope over the same rank. */
   people?: string;
@@ -50,14 +42,6 @@ export interface FeedFilterProps {
   /** Render with the sheet already open — for static boards. */
   defaultOpen?: boolean;
   ariaLabel?: string;
-  /**
-   * The topics the viewer may narrow to — held, and held FOR. Names, hash and
-   * all. Empty (the default) and the section is absent: a section offering
-   * nothing is a row spent on nothing.
-   */
-  topics?: readonly string[];
-  /** Opens the full "Your tags" list — everything held, including against. */
-  onOpenTopics?: () => void;
   /** Passed through to the sheet — see `FeedFilterSheetProps.peopleRows`. */
   peopleRows?: JSX.Element;
   /** The data-node name its placer gives the filter's trigger (design ⇄ impl seam 002; renders as attributes only). */
@@ -81,13 +65,8 @@ export interface FeedFilterSheetProps {
   lead?: JSX.Element;
   /** The Done row — `FilterFoot`, `Reset` in the corner and the commit. Every
    *  filter sheet takes one (the sheet law). Given one, the sheet owns its
-   *  height, the sections scroll inside it and this stays pinned under them.
-   *  The topic section, the one that grows, closes the body. */
+   *  height, the sections scroll inside it and this stays pinned under them. */
   foot?: JSX.Element;
-  /** The topics the viewer may narrow to — see `FeedFilterProps.topics`. */
-  topics?: readonly string[];
-  /** Opens the full "Your tags" list. */
-  onOpenTopics?: () => void;
   /** What the People section holds, for a static board that draws it once
    *  per state under its own chip (`FeedPeopleRows` per copy). Omitted, the
    *  section draws the staged value. */

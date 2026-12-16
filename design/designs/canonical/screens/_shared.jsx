@@ -6746,9 +6746,8 @@ function TagFeedCard({ id, name, through, tagged, score, bundle, composeOpacity,
 }
 
 /* ── THE TOPICS THE READER HOLDS (the topic round, 2026-09-14) ─────────────
-   The set behind Explore's door and behind the feed filter's topic narrowing,
-   so both read one fixture and the door's count cannot drift from the list it
-   counts. Held means the netted Affinity is not (0, 0) — `#wellness` is held
+   The set behind Explore's door and the list it opens, so both read one
+   fixture and the door's count cannot drift from the list it counts. Held means the netted Affinity is not (0, 0) — `#wellness` is held
    against, which is exactly as held, and exactly as public.
 
    THE ORDER IS THE BOARD'S CLAIM: strongest association first, down past
@@ -6760,12 +6759,6 @@ const HELD_TOPICS = [
   { name: "#tidetables", pair: { pDirected: 0.15, pInterest: 0.5 } },
   { name: "#wellness", pair: { pDirected: -0.65, pInterest: -0.3 } },
 ];
-
-/* WHAT THE FEED FILTER MAY NARROW TO — derived, never listed twice. The topic
-   feed admits POSITIVE association only (jakob's predicate), so the section's
-   chips are the held set minus the ones held against; deriving it here means
-   the filter and Your tags can never disagree about who is missing and why. */
-const FEED_TOPICS = HELD_TOPICS.filter((topic) => topic.pair.pDirected > 0).map((topic) => topic.name);
 
 /* THE PEOPLE SECTION IN BOTH ITS STATES, for the two boards that host the
    filter sheet (`FeedSheet`, `SettingsReading`). The sign row stands only

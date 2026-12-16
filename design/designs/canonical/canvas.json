@@ -1487,15 +1487,6 @@
       "page": "feed"
     },
     {
-      "file": "FeedTopic.dc.html",
-      "title": "The feed, narrowed to one topic",
-      "x": 5280,
-      "y": 1060,
-      "w": 390,
-      "h": 844,
-      "page": "feed"
-    },
-    {
       "file": "FeedKinds.dc.html",
       "title": "Feed · all four kinds",
       "x": 5760,

@@ -42,7 +42,7 @@ import { HelpDot } from "../core/HelpDot.jsx";
    2026-10-01). Chips, the order, the seen toggle and the foot's `Reset` change
    the sheet and nothing else: the feed behind it is visual only and does not
    move.
-   `Done` commits the staged filter: a change to Kinds or the topic re-queries
+   `Done` commits the staged filter: a change to Kinds re-queries
    the feed ONCE, and every other axis is the device's own, re-derived from
    what the feed already holds (jakob 2026-10-13); the scrim, a
    swipe down, system Back and Escape discard it, and the feed is what it was. The reason is
@@ -95,7 +95,7 @@ export const FEED_ALSO = [
   { value: "settling", label: "Still settling" },
 ];
 
-export const FEED_FILTER_DEFAULT = { kinds: ["posts"], forms: ["text", "photos", "video"], order: "ranked", seen: false, also: ["settling"], topic: null, people: "everyone", peopleSign: "either" };
+export const FEED_FILTER_DEFAULT = { kinds: ["posts"], forms: ["text", "photos", "video"], order: "ranked", seen: false, also: ["settling"], people: "everyone", peopleSign: "either" };
 
 /* WHO THE FEED READS FROM (jakob 2026-10-09, ruling 77): `Everyone`, the
    whole feed, or `Your people` — a scope filter over the neutral rank
@@ -213,32 +213,17 @@ export function measureTriggerText(text) {
      admits it, `hiding sensitive`, `hiding removed`; `Still settling` off,
      `settled only`;
    - people: `your people`; with `For` or `Against` chosen under it,
-     `your people, for`, `your people, against`;
-   - topic: the tag's own name. A default never holds one — the settings
-     sheet draws no topic section — so it has no back word. */
+     `your people, for`, `your people, against`. */
 export function feedFilterSummary(value = FEED_FILTER_DEFAULT, budgetPx = BAND_CEILING_PX) {
   const kinds = value.kinds || [];
   const forms = value.forms || [];
   const also = value.also ?? FEED_FILTER_DEFAULT.also;
   const head = kinds.length === 0 ? "Nothing" : kinds.length === 1 ? labelOf(FEED_KINDS, kinds[0]) : kinds.length === FEED_KINDS.length ? "All kinds" : kinds.length + " kinds";
   const extras = [];
-  /* THE TOPIC LEADS THE EXTRAS, AND IT IS AN EXTRA (the topic round,
-     2026-09-14). It leads because it is the loudest narrowing on the list — a
-     reader who has one on wants to read it first — and it is an extra rather
-     than the head because the head is the KINDS axis, spelling at most one kind
-     by the collapse rule, and a topic is not a kind ("Tags" already is one, and
-     means the Type as ranked content rather than a narrowing to it).
-
-     THE HEAD IS ALSO THE HALF THAT CANNOT COLLAPSE, which is the load-bearing
-     reason. A tag's name is the reader's, bounded only by the contract's 128
-     ASCII bytes (hashtag.md §2), so a name the pill cannot hold has to be able
-     to leave the pill — and the only thing that leaves is an extra. In the
-     head, one long name would draw a summary nothing could shorten. */
-  if (value.topic) extras.push(value.topic);
-  /* The people scope rides beside the topic: the other loud narrowing, an
-     extra for the topic's reasons. Everyone is the default and has no word;
-     under Your people, a chosen `For` or `Against` joins the same extra and
-     `Either`, the default, adds nothing. */
+  /* The people scope is the first extra, and an extra rather than the head
+     because the head is the KINDS axis and a scope is not a kind. Everyone is the default and has no word; under Your
+     people, a chosen `For` or `Against` joins the same extra and `Either`, the
+     default, adds nothing. */
   if (value.people === "yourPeople") {
     const sign = value.peopleSign ?? FEED_FILTER_DEFAULT.peopleSign;
     extras.push(sign === "either" ? "your people" : "your people, " + labelOf(FEED_PEOPLE_SIGN, sign).toLowerCase());
@@ -428,11 +413,6 @@ export function FeedPeopleRows({ people = "everyone", sign = "either", onPeople,
    `FilterFoot` draws it. `Reset` lives there and nowhere in the sections
    (jakob 2026-10-02): it stages the reader's default, and only `Done` commits.
 
-   THE FIXED SECTIONS COME FIRST, THE TOPICS LAST (jakob 2026-10-02). The topic
-   chips are the one section that grows — one per topic the reader holds for —
-   so it closes the body, and a long list of them never pushes the kinds, the
-   order or what else is admitted below the fold.
-
    A SHEET WITH A FOOT OWNS ITS HEIGHT. Four kinds and four sections already
    outrun 88% of the screen, so a commitment appended after them would sit
    below the fold — the one control that must always be reachable, reachable
@@ -444,11 +424,10 @@ export function FeedPeopleRows({ people = "everyone", sign = "either", onPeople,
    (design ⇄ impl seam 002): the sections as the search and history sheets
    name theirs — `kinds`, `forms`, `order`, `also` — each chip `<value>Chip`,
    the corner "?" `help`, and `people` with its rows (`everyone`,
-   `yourPeople`) and its sign row (`sign`: `for`, `against`, `either`), and
-   `tags` with a `tag` chip per tag, keyed by its name, and `allTags`.
+   `yourPeople`) and its sign row (`sign`: `for`, `against`, `either`).
    The feed's own `FeedFilter` passes none: `FeedSheet` draws this sheet
    beside the band, as `HistoryFilter` draws its own, and names it there. */
-export function FeedFilterSheet({ value = FEED_FILTER_DEFAULT, onChange, onHelp, open = false, onClose, ariaLabel = "What your feed shows", lead, foot, fit = false, topics = [], onOpenTopics, peopleRows, node }) {
+export function FeedFilterSheet({ value = FEED_FILTER_DEFAULT, onChange, onHelp, open = false, onClose, ariaLabel = "What your feed shows", lead, foot, fit = false, peopleRows, node }) {
   const set = (patch) => onChange && onChange({ ...value, ...patch });
   const toggle = (key, entry) => {
     const list = value[key] || [];
@@ -478,59 +457,14 @@ export function FeedFilterSheet({ value = FEED_FILTER_DEFAULT, onChange, onHelp,
         ))}
       </FilterSection>
       {/* WHO THE FEED READS FROM (jakob 2026-10-09, ruling 77; the sign row,
-          2026-10-12, item 7). It stands with the scope narrowers at the
-          body's tail, the topic section staying last (the one that grows).
-          `peopleRows` is a static board's: the section drawn once per state,
+          2026-10-12, item 7). It closes the body, the scope narrower after
+          what the feed admits. `peopleRows` is a static board's: the section drawn once per state,
           under the board's own chip. */}
       <FilterSection label="People" node={node && "people"}>
         {peopleRows ?? (
           <FeedPeopleRows people={value.people} sign={value.peopleSign} onPeople={(people) => set({ people })} onSign={(peopleSign) => set({ peopleSign })} node={node} />
         )}
       </FilterSection>
-      {/* THE TOPIC FEED IS JUST ANOTHER FEED SETTING (jakob, 2026-09-14), so it
-          is a section of this sheet and not a surface of its own. What it
-          narrows to is one topic's feed: content reaching the viewer over Tag
-          records toward that Type (hashtag.md §5), ranked by the same primitive
-          as everything else.
-
-          ONE AT A TIME, unlike the kinds. Every other axis here combines because
-          combining is what those axes mean — three kinds admit three kinds. Two
-          topics do not make a narrower feed, they make a wider one, which is the
-          opposite of what a reader reaching for this wants; and the read itself
-          is one Type's. So a second pick replaces the first, and tapping the
-          held one clears it.
-
-          ONLY THE ONES HELD *FOR* (jakob's predicate). Held is a netted bundle
-          that is not (0, 0), and that includes a topic held AGAINST — a public
-          record like any other, and listed as such on Your tags. It is absent
-          here because an association below nothing is not something to read
-          more of, and the hint names the predicate — held and for.
-
-          AND THE DOOR OUT IS THE FULL LIST. This section holds what can narrow
-          the feed; Your tags holds everything held, and the page a row opens
-          is where a topic is walked back.
-
-          LAST IN THE BODY, because it is the section that grows. A name too
-          long for the row ends in "…" (`Chip`'s `cut`, round 62): a tag in
-          a list never wraps and never runs past the sheet. */}
-      {topics.length > 0 && (
-        <FilterSection label="One tag" hint="Tags you hold and are for." node={node && "tags"}>
-          {topics.map((topic) => (
-            <Chip
-              key={topic}
-              label={topic}
-              cut
-              selected={value.topic === topic}
-              onToggle={() => set({ topic: value.topic === topic ? null : topic })}
-              node={node && "tag"}
-              nodeKey={node && topic.replace(/^#/, "")}
-            />
-          ))}
-          <div style={{ flexBasis: "100%" }}>
-            <Button variant="text" size="sm" selfStart onClick={onOpenTopics} node={node && "allTags"}>All your tags</Button>
-          </div>
-        </FilterSection>
-      )}
     </>
   );
 
@@ -611,7 +545,7 @@ const SPOKEN_ONLY = {
   border: 0,
 };
 
-export function FeedFilter({ value = FEED_FILTER_DEFAULT, readerDefault = FEED_FILTER_DEFAULT, onChange, onHelp, defaultOpen = false, ariaLabel = "What your feed shows", topics = [], onOpenTopics, peopleRows, node }) {
+export function FeedFilter({ value = FEED_FILTER_DEFAULT, readerDefault = FEED_FILTER_DEFAULT, onChange, onHelp, defaultOpen = false, ariaLabel = "What your feed shows", peopleRows, node }) {
   const [open, setOpen] = React.useState(defaultOpen);
   const [staged, setStaged] = React.useState(value);
   const [said, setSaid] = React.useState("");
@@ -638,8 +572,6 @@ export function FeedFilter({ value = FEED_FILTER_DEFAULT, readerDefault = FEED_F
         open={open}
         onClose={() => setOpen(false)}
         ariaLabel={ariaLabel}
-        topics={topics}
-        onOpenTopics={onOpenTopics}
         peopleRows={peopleRows}
         foot={<FilterFoot onReset={() => setStaged(readerDefault)} onDone={commit} />}
       />
