@@ -10,7 +10,11 @@
 [Unit]
 Description=CoGra API (@INST@)
 OnFailure=cogra-@INST@-alert@%n.service
-Requires=cogra-@INST@-postgres.service cogra-@INST@-media-init.service cogra-@INST@-media-held-init.service
+# Wants, not Requires: a dependency whose first start fails (a slow crash
+# recovery at boot) would end this unit's start for good, since Restart=
+# covers the unit's own process only. Started anyway, the API fails while
+# its database is away and Restart=always retries until it answers.
+Wants=cogra-@INST@-postgres.service cogra-@INST@-media-init.service cogra-@INST@-media-held-init.service
 After=cogra-@INST@-postgres.service cogra-@INST@-media-init.service cogra-@INST@-media-held-init.service
 
 [Container]

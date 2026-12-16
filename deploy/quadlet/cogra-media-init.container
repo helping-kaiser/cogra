@@ -5,7 +5,7 @@
 [Unit]
 Description=CoGra media store provisioning, live (@INST@)
 OnFailure=cogra-@INST@-alert@%n.service
-Requires=cogra-@INST@-media.service
+Wants=cogra-@INST@-media.service
 After=cogra-@INST@-media.service
 
 [Container]
@@ -29,6 +29,8 @@ NoNewPrivileges=true
 [Service]
 Slice=@SLICE@
 Type=oneshot
+Restart=on-failure
+RestartSec=10
 RemainAfterExit=yes
 TimeoutStartSec=300
 
