@@ -136,6 +136,9 @@ export function notLandedWords(kind: ExpiredCardKind, name: string): { title: st
       return { title: "Your opinion didn't land", body: `Your opinion of ${name} ${tail}` };
     case "vouch":
       return { title: "Your vouch didn't land", body: `Your vouch for ${name} ${tail}` };
+    // The walk-back's body is a PROPOSAL still with jakob (round 88 lane D, for-jakob).
+    case "walkBack":
+      return { title: "Your walk-back didn't land", body: `Your walk-back on "${name}" ${tail}` };
     default:
       return null;
   }

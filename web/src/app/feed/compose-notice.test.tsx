@@ -107,6 +107,7 @@ describe("ActNotLandedNotice", () => {
     ["edit", "Salt maps of the coast road", "Your edit didn't land", 'Your edit of "Salt maps of the coast road" couldn\'t finish settling. Nothing was spent.'],
     ["opinion", "@ada", "Your opinion didn't land", "Your opinion of @ada couldn't finish settling. Nothing was spent."],
     ["vouch", "@rafa", "Your vouch didn't land", "Your vouch for @rafa couldn't finish settling. Nothing was spent."],
+    ["walkBack", "The long way home", "Your walk-back didn't land", 'Your walk-back on "The long way home" couldn\'t finish settling. Nothing was spent.'],
   ] as const)("compose_expired_md_13_the_%s_card_reads_its_familys_words_with_dismiss_alone", (kind, name, title, body) => {
     const onDismiss = vi.fn();
     render(<ActNotLandedNotice card={{ id: "c1", kind, name, at: 1 }} onDismiss={onDismiss} />);
@@ -130,6 +131,7 @@ describe("ActNotLandedNotice", () => {
       ["edit", "Salt maps of the coast road"],
       ["opinion", "@ada"],
       ["vouch", "@rafa"],
+      ["walkBack", "The long way home"],
     ] as const) {
       const words = notLandedWords(kind, name)!;
       expect(board).toContain(words.title);
