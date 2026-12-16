@@ -27,7 +27,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -72,7 +71,7 @@
         "WalletComingSoon"
       ],
       "steps": [
-        "start · «nav · New post» — to ComposePick on 64 boards → ComposePick",
+        "start · «nav · New post» — to ComposePick on 63 boards → ComposePick",
         "ComposePick · 3 «Next» → ComposeCrop — pictures — the crop",
         "ComposeCrop · 3 «Next» → ComposeDetails — pictures — details next",
         "ComposeDetails · 10 «Next» → ComposeSeal",
@@ -104,7 +103,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -188,7 +186,7 @@
       "status": "resolved",
       "steps": [
         "start · Feed · 1 «Posts (filter chip)» → FeedSheet",
-        "end · FeedSheet · 8 «Done» → FeedNarrowed — narrowed — the feed re-queries once"
+        "end · FeedSheet · 7 «Done» → FeedNarrowed — narrowed — the feed re-queries once"
       ],
       "boards": [
         "Feed",
@@ -227,7 +225,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -258,7 +255,7 @@
         "VouchBack"
       ],
       "steps": [
-        "start · «comment count» on 42 boards → ReplyEntry",
+        "start · «comment count» on 41 boards → ReplyEntry",
         "ReplyEntry · 7 «Add a comment» → ReplyCompose — the full-focus composer, parent pinned",
         "ReplyCompose · 3 «Next» → ReplySeal",
         "end · ReplySeal · 9 «Sign comment» → ReplySettled — signed — the thread reopened where it was left, the reply settling on its parent"
@@ -281,7 +278,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -577,7 +573,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "PostDetail",
@@ -601,7 +596,7 @@
         "VouchBack"
       ],
       "steps": [
-        "start · «stance face» — to VouchBackPad on 34 boards → VouchBackPad",
+        "start · «stance face» — to VouchBackPad on 33 boards → VouchBackPad",
         "end · VouchBackPad · 4 «Set» → back — signed — the stance lands, back where the pad bloomed"
       ],
       "boards": [
@@ -618,7 +613,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "PostDetail",
@@ -661,7 +655,7 @@
       "status": "resolved",
       "steps": [
         "start · Feed · 1 «Posts (filter chip)» → FeedSheet",
-        "end · FeedSheet · 8 «Done» → FeedNothing — everything off — the feed re-queries once"
+        "end · FeedSheet · 7 «Done» → FeedNothing — everything off — the feed re-queries once"
       ],
       "boards": [
         "Feed",
@@ -675,7 +669,7 @@
       "status": "resolved",
       "steps": [
         "start · Feed · 1 «Posts (filter chip)» → FeedSheet",
-        "end · FeedSheet · 8 «Done» → FeedFar — far from the default — the feed re-queries once"
+        "end · FeedSheet · 7 «Done» → FeedFar — far from the default — the feed re-queries once"
       ],
       "boards": [
         "Feed",
@@ -831,7 +825,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -876,7 +869,7 @@
         "WalletComingSoon"
       ],
       "steps": [
-        "start · «nav · New post» — to ComposePick on 64 boards → ComposePick",
+        "start · «nav · New post» — to ComposePick on 63 boards → ComposePick",
         "ComposePick · 4 «Write words instead» → ComposeWords — the body empty — the words stage, no ask",
         "ComposeWords · 3 «Next» → ComposeDetailsWords — the words path skips crop and cover — details without the media row or a description",
         "ComposeDetailsWords · 8 «Next» → ComposeSeal — the words path never waits on uploads",
@@ -908,7 +901,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -979,7 +971,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -1024,7 +1015,7 @@
         "WalletComingSoon"
       ],
       "steps": [
-        "start · «nav · New post» — to ComposePick on 64 boards → ComposePick",
+        "start · «nav · New post» — to ComposePick on 63 boards → ComposePick",
         "ComposePick · 3 «Next» → ComposeCover — a horizontal or square video — its face",
         "ComposeCover · 6 «Next» → ComposeDetailsVideo — details — the chosen cover beside the clip as its own tile, the door back here",
         "ComposeDetailsVideo · 9 «Next» → ComposeSeal",
@@ -1056,7 +1047,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -1127,7 +1117,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -1172,7 +1161,7 @@
         "WalletComingSoon"
       ],
       "steps": [
-        "start · «nav · New post» — to ComposePick on 64 boards → ComposePick",
+        "start · «nav · New post» — to ComposePick on 63 boards → ComposePick",
         "ComposePick · 3 «Next» → ComposeDetailsVideo — a vertical video — no cover step, the door waits on details",
         "ComposeDetailsVideo · 9 «Next» → ComposeSeal",
         "end · ComposeSeal · 7 «Sign and publish» → ComposeLanded — signed — the detail view, still settling"
@@ -1202,7 +1191,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -1648,7 +1636,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -1673,7 +1660,7 @@
         "VouchBack"
       ],
       "steps": [
-        "start · «author chip» — to ProfileOther on 42 boards → ProfileOther",
+        "start · «author chip» — to ProfileOther on 41 boards → ProfileOther",
         "end · arrival at ProfileOther"
       ],
       "boards": [
@@ -1697,7 +1684,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -2146,7 +2132,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -2176,7 +2161,7 @@
         "VouchBack"
       ],
       "steps": [
-        "start · «Feed score» — to FeedEntry on 47 boards → FeedEntry",
+        "start · «Feed score» — to FeedEntry on 46 boards → FeedEntry",
         "FeedEntry · 2 «a path row» → RankPath — the path, its steps and what it adds",
         "RankPath · 2 «a step row» → RankHop — the step, what carries it, and the records behind it",
         "RankHop · 2 «Show them» → RankRecords — the signed records the step folds",
@@ -2206,7 +2191,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -3818,26 +3802,12 @@
       ]
     },
     {
-      "name": "narrow-the-feed-to-one-topic",
-      "description": "The filter narrowed to a single topic re-queries the feed once, and the trigger spells the topic out.",
-      "status": "resolved",
-      "steps": [
-        "start · Feed · 1 «Posts (filter chip)» → FeedSheet",
-        "end · FeedSheet · 8 «Done» → FeedTopic — narrowed to one topic — the feed re-queries once"
-      ],
-      "boards": [
-        "Feed",
-        "FeedSheet",
-        "FeedTopic"
-      ]
-    },
-    {
       "name": "let-every-kind-into-the-feed",
       "description": "All four kinds switched on bring comments, profiles and tags among the posts — the feed re-queries once.",
       "status": "resolved",
       "steps": [
         "start · Feed · 1 «Posts (filter chip)» → FeedSheet",
-        "end · FeedSheet · 8 «Done» → FeedKinds — all four kinds on — comments, profiles and tags among the posts; the feed re-queries once"
+        "end · FeedSheet · 7 «Done» → FeedKinds — all four kinds on — comments, profiles and tags among the posts; the feed re-queries once"
       ],
       "boards": [
         "Feed",
@@ -5478,7 +5448,6 @@
         "let-every-kind-into-the-feed",
         "meet-the-write-rule-on-the-pad",
         "narrow-the-feed",
-        "narrow-the-feed-to-one-topic",
         "open-a-posts-pictures",
         "open-a-topic",
         "open-the-wallet",
@@ -5511,7 +5480,6 @@
         "let-every-kind-into-the-feed",
         "meet-the-write-rule-on-the-pad",
         "narrow-the-feed",
-        "narrow-the-feed-to-one-topic",
         "open-a-topic",
         "open-the-wallet",
         "read-a-posts-license",
@@ -5804,27 +5772,10 @@
         "filter-the-feed-far-from-the-default",
         "filter-the-feed-to-nothing",
         "let-every-kind-into-the-feed",
-        "narrow-the-feed",
-        "narrow-the-feed-to-one-topic"
+        "narrow-the-feed"
       ],
       "endpoint": [
         "close-the-filter-unchanged"
-      ]
-    },
-    "FeedTopic": {
-      "flows": [
-        "narrow-the-feed-to-one-topic",
-        "publish-a-post",
-        "publish-a-vertical-video",
-        "publish-a-video",
-        "publish-words",
-        "reply-to-a-post",
-        "take-a-stance-on-a-post",
-        "trace-a-score-to-its-records",
-        "visit-an-author"
-      ],
-      "endpoint": [
-        "narrow-the-feed-to-one-topic"
       ]
     },
     "FeedUnread": {
