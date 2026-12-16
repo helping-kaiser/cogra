@@ -28,9 +28,13 @@ image=localhost/cogra-api:$hash
 podman image exists "$image" || die "$image is not loaded (podman load it first)"
 podman secret exists "$P-genesis-password" \
   || die "create the secret first: $COGRA_LIB/secret.sh genesis-password"
-if systemctl is-active --quiet "$(unit api)"; then
-  die "$(unit api) is running: the bootstrap runs before the API's first start (see the head of this script)"
-fi
+# Not only "not active": an API that is activating or waiting to restart
+# would come up during the bootstrap and start its epoch clock.
+api_state=$(systemctl show -p ActiveState --value "$(unit api)")
+case $api_state in
+  inactive|failed) ;;
+  *) die "$(unit api) is $api_state: the bootstrap runs before the API's first start (see the head of this script); stop it first: systemctl stop $(unit api)" ;;
+esac
 
 timed "postgres up" systemctl start "$(unit postgres)"
 # shellcheck disable=SC2016
