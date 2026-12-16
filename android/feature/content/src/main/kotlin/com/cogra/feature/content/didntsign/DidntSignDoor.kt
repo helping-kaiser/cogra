@@ -70,7 +70,7 @@ class DidntSignDoorViewModel @Inject constructor(
     /** The post a swept row found expired: its `Your post didn't land` card's label, until dismissed. */
     val expiredPost: StateFlow<String?> = expired.asStateFlow()
 
-    /** When that card arrived (ms since the epoch): the did-not-land cards stand newest first (ComposeExpired.md:17). */
+    /** When that card arrived (ms since the epoch): did-not-land cards stand newest first (ComposeExpired.md:17). */
     val expiredPostAt: StateFlow<Long?> = expiredAt.asStateFlow()
 
     /** Whether the active account's `Your profile change didn't land` stands (ComposeExpired.md:13). */
