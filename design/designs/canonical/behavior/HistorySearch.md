@@ -24,6 +24,8 @@ ALWAYS the content section stands after the people and the tags, ordered by the 
 
 ALWAYS every card in the sections is the same card History draws, fully live
 
+WHEN tap history.card.authorChip or history.commentCard.authorChip in the sections on a thing of the reader's own -> NEVER anything changes, as on History (jakob 2026-12-16, his hand-test line 30)
+
 WHEN tap history.profilesDoor -> Profiles alone becomes the history's filter kind AND History re-reads once AND history.filterTrigger reads Profiles AND history.searchField keeps the query
 
 ALWAYS only the people stand, every one the query matches, with no history.profilesLabel and no history.profilesDoor, GIVEN Profiles alone is the history's filter kind

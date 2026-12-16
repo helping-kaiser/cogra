@@ -24,7 +24,7 @@ ALWAYS profile.tabRow reads Posts, Comments and Everything, by glyph, each named
 
 WHEN the reader's own profile opens, from any door -> it lands with profile.tabRow.postsTab lit and profile.posts below it as post cards AND NEVER it lands on Everything or Comments
 
-WHEN the reader's own profile is tapped from anywhere, the stream's rail, a card's author, a thread's author, a mention, a search result or a list of people included -> the Profile tab opens at its root, profile.bottomBar.profileSlot lit, profile.band with its gear, chats and bell, profile.identity.handle under profile.identity.name AND NEVER it opens as a drill-in in another tab's stack AND NEVER a back arrow stands over it (jakob 2026-12-04, question 6)
+WHEN the reader's own profile is tapped from anywhere, the stream's rail, a card's author, a thread's author, a mention, a search result or a list of people included, save a card's author on Saved and on History, which does nothing there (jakob 2026-12-16) -> the Profile tab opens at its root, profile.bottomBar.profileSlot lit, profile.band with its gear, chats and bell, profile.identity.handle under profile.identity.name AND NEVER it opens as a drill-in in another tab's stack AND NEVER a back arrow stands over it (jakob 2026-12-04, question 6)
 
 WHEN the link to the reader's own profile is opened cold, a shared link or a typed address -> the Profile tab opens at its root at once, profile.bottomBar.profileSlot lit, the profile's own Loading… standing while it reads AND NEVER a back arrow or a drill-in bar stands over it (jakob 2026-12-09)
 

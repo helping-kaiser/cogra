@@ -76,6 +76,10 @@ WHEN tap history.card.media GIVEN it is not a portrait or square clip -> the pos
 
 WHEN history.profileCard is tapped -> that person's profile opens AND its back arrow reads Back to History
 
+WHEN tap history.card.authorChip on one of the reader's own posts -> NEVER anything changes AND NEVER a ripple answers the tap AND NEVER the card opens (jakob 2026-12-16, his hand-test line 30)
+
+WHEN tap history.commentCard.authorChip on one of the reader's own comments -> NEVER anything changes AND NEVER a ripple answers the tap AND NEVER the card opens (jakob 2026-12-16, his hand-test line 30)
+
 WHEN history.tagCard is tapped -> the tag's page opens AND its back arrow reads Back to History
 
 ALWAYS no history.tagCard.through stands GIVEN the tag reaches the reader through no one

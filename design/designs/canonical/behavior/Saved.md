@@ -46,6 +46,10 @@ WHEN tap saved.card.media GIVEN it is not a portrait or square clip -> the post 
 
 WHEN saved.profileCard is tapped -> that person's profile opens AND its back arrow reads Back to Saved
 
+WHEN tap saved.card.authorChip on one of the reader's own posts -> NEVER anything changes AND NEVER a ripple answers the tap AND NEVER the card opens (jakob 2026-12-16, his hand-test line 30)
+
+WHEN tap saved.commentCard.authorChip on one of the reader's own comments -> NEVER anything changes AND NEVER a ripple answers the tap AND NEVER the card opens (jakob 2026-12-16, his hand-test line 30)
+
 WHEN a card's Feed score is tapped -> the score's trace opens AND its back arrow reads Back to Saved
 
 WHEN tap Unsave on a card's ⋮ -> the sheet closes AND the card leaves the list AND the cards behind it move up AND saved.snackbar reads Removed from Saved. with Undo on saved.snackbar.action AND NEVER a dialog asks AND NEVER anything marks the space the card was in
