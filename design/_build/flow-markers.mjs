@@ -328,9 +328,9 @@ Object.assign(FLOW_MARKERS, {
      row taking the comment row's 5 — the one row each board has that the
      other has not. */
   ExplorePerson: [
-    { n: 11, find: ">saltmaps<", tag: "button" },
+    { n: 11, find: ">saltmaps<", tag: "button", all: true },
     ...searchShell(">sal<", 6),
-    { n: 4, find: "Salt maps of the coast road", tag: "button" },
+    { n: 4, find: "Salt maps of the coast road", tag: "button", all: true },
     { n: 5, find: ">Sal Torres<", tag: "button" },
     { n: 5, find: ">Ines Salas<", tag: "button" },
     { n: 5, find: ">Salome Ward<", tag: "button" },
@@ -339,11 +339,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 12, find: ">See all profiles</button>", tag: "button" },
     // Seam 248: the topics' and the content's rests, numbered as their kinds
     // are, and the field's clear ×, the next free number.
-    { n: 11, find: ">saltcrust<", tag: "button" },
+    { n: 11, find: ">saltcrust<", tag: "button", all: true },
     // The tags' third (round 88, lane E) and their door, the next free number.
     { n: 11, find: ">saltmarsh<", tag: "button" },
     { n: 14, find: ">See all tags</button>", tag: "button" },
-    { n: 4, find: "Two hives moved inland", tag: "button" },
+    { n: 4, find: "Two hives moved inland", tag: "button", all: true },
     { n: 13, find: 'aria-label="Clear search"', tag: "button" },
   ],
   ExploreFilter: [
