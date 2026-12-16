@@ -28,7 +28,7 @@ import com.cogra.feature.saved.viewState
  * posts in the list's own order, every kind but posts left out (the stream
  * narrows them further to its clips); [hasMore] the origin holds rows past
  * what it read; [loading] a further page is on its way; [failed] the last
- * further page did not come (`Reel.md:61`); [onRetry] asks it again (`:63`).
+ * further page did not come (`Reel.md:131`); [onRetry] asks it again (`:133`).
  * A clip standing on the stage is seen whatever the origin (seam 511 G9);
  * [onSeen] and [onSeenCheckpoint] are only for an origin whose list cuts what
  * it reports — the feed's tail — and null leaves the report to the stream's
@@ -50,7 +50,7 @@ class StreamSource(
 
 /**
  * Where a stream was opened from: the list it narrows, and so the way back's
- * name (`Reel.md:111`). Carried on the route as [token].
+ * name (`Reel.md:245`). Carried on the route as [token].
  */
 sealed interface StreamOrigin {
     val token: String
@@ -101,7 +101,7 @@ sealed interface StreamOrigin {
 
         /**
          * The origin a route's token names; one no origin carries names the
-         * feed, the stream's home root (`Reel.md:23`).
+         * feed, the stream's home root (`Reel.md:93`).
          */
         fun of(token: String): StreamOrigin = when {
             token == DOOR -> Door(null)

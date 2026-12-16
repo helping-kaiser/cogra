@@ -110,7 +110,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.cogra.core.designsystem.R as DesignR
 
-/** The stream as held across the reader's visits to the detail and the profile it opens. */
+/** The stream as held across the reader's visits to the pages it opens: the trace, a profile, a tag. */
 @HiltViewModel
 class ReelViewModel @Inject constructor(
     private val reveals: SensitiveReveals,
@@ -189,7 +189,7 @@ class ReelViewModel @Inject constructor(
 
 /** What the stream's doors and lines do, routed by the shell. */
 data class ReelDoors(
-    /** `reel.backDisc`: the stream closes onto where it was opened, as left (`Reel.md:107`, `:109`). */
+    /** `reel.backDisc`: the stream closes onto where it was opened, as left (`Reel.md:241`, `:243`). */
     val onBack: () -> Unit,
     /** `reel.rail.author`: the author's profile, its arrow `Back to the stream` (`:105`). */
     val onOpenProfile: (handle: String) -> Unit,
@@ -449,7 +449,7 @@ fun ReelScreen(
                     onStage = page == pager.settledPage,
                     line = when {
                         session.isEnd(page) -> StreamLine.End
-                        // THE LOAD THAT DID NOT COME (`Reel.md:61`): the last
+                        // THE LOAD THAT DID NOT COME (`Reel.md:131`): the last
                         // held clip stays and plays on, the line at its head.
                         originFailed && session.wantsMore(page) -> StreamLine.Fault
                         else -> null
@@ -503,7 +503,7 @@ private fun StreamSnackbar(published: Boolean, modifier: Modifier) {
  * seen, once, where its origin keeps a seen record (seam 511 G9: History.md:5,
  * `feed-ranking.md:765-767`); it asks the origin for its next page while the
  * last held clip stands and the origin has more — again after a page that
- * brought no clip (`Reel.md:61`); and it tells History the reading paused when
+ * brought no clip (`Reel.md:131`); and it tells History the reading paused when
  * it leaves.
  */
 @Composable
@@ -717,7 +717,7 @@ private enum class StreamLine {
  * frame the stage is black, in a stall the frozen frame stands, and once
  * [LOADING_AFTER_MS] of either wait pass `Loading…` stands on the stream's
  * plate, centred on the stage — never in the caption's place, so the last
- * clip's line (`Reel.md:57`) stands beside it (seam 525). The seek line stays
+ * clip's line (`Reel.md:127`) stands beside it (seam 525). The seek line stays
  * in a stall.
  */
 @Composable
@@ -731,7 +731,7 @@ private fun BoxScope.StageLoading(waiting: Boolean) {
     }
     if (waiting && overdue) {
         // Its own line beside any the caption's head carries: a plate line
-        // stands until the clip leaves (`Reel.md:93`).
+        // stands until the clip leaves (`Reel.md:217`).
         ReelPlate(
             text = stringResource(R.string.content_reel_loading),
             node = REEL / "stage" / "loading",
@@ -894,7 +894,7 @@ private fun StreamRefsSheet(post: PostView, doors: ReelDoors, onDismiss: () -> U
  * The caption's head line on the stream's plate, keyed by its value
  * (`Reel.jsx:181-193`): `end` and `fault` as drawn. The load that did not
  * come carries its `Retry`, named `Retry loading more`, asking the origin's
- * next page again (`Reel.md:61`, `:63`).
+ * next page again (`Reel.md:131`, `:133`).
  */
 @Composable
 private fun StreamNoticePlate(line: StreamLine, notice: DataNode, onRetry: () -> Unit) {

@@ -131,7 +131,7 @@ data class PostDetail(
  * through the list it was opened from, which stands directly below it in the
  * same tab's stack. [from] names that list, a [StreamOrigin.token]: the feed,
  * Saved, History, a profile's posts (the reader's own or another's) or a tag's
- * page (`Reel.md:3`, `:111`).
+ * page (`Reel.md:3`, `:245`).
  *
  * A DOOR IN NO SUCH LIST opens the stream holding that one clip
  * ([StreamOrigin.Door], `Reel.md:5`, `:7`), carrying what the post's page was

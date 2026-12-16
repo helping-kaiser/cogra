@@ -1,7 +1,7 @@
-// THE STREAM OVER THE LIST IT WAS OPENED FROM (Reel.md:3, :107-113): the
+// THE STREAM OVER THE LIST IT WAS OPENED FROM (Reel.md:3, :241-247): the
 // stream stands directly above its origin in the same tab's stack, so Back
 // closes it onto that list exactly as it was left, and the bar lights the
-// root that stack began in (Reel.md:21) — read off the graph like every
+// root that stack began in (Reel.md:91) — read off the graph like every
 // drill-in's.
 
 package com.cogra.app.navigation

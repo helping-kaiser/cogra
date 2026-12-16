@@ -5,8 +5,8 @@ import org.junit.Test
 
 /**
  * The route carries where the stream was opened from as a token, and the
- * token names the list again (`Reel.md:111`); one no origin carries names the
- * feed, the stream's home root (`Reel.md:23`).
+ * token names the list again (`Reel.md:245`); one no origin carries names the
+ * feed, the stream's home root (`Reel.md:93`).
  */
 class StreamOriginTest {
 

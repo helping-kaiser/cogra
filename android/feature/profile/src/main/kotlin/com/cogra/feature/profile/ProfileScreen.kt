@@ -323,7 +323,7 @@ const val INVITES_ORIGIN = "invites"
 /** The `from` a search result opens a profile with (`Back to the search`, ProfileOther.md:73). */
 const val SEARCH_ORIGIN = "search"
 
-/** The `from` the stream's rail opens its author's profile with (`Back to the stream`, Reel.md:105). */
+/** The `from` the stream's rail opens its author's profile with (`Back to the stream`, Reel.md:235). */
 const val STREAM_ORIGIN = "stream"
 
 /** The `from` a tag's page opens a profile with (`Back to #coastroad`). */
