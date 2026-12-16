@@ -18,9 +18,10 @@
 // behind the sheet moves. The scrim, a swipe down, Back and Escape close it
 // through `onClose`, which the host reads as "drop what is staged".
 //
-// IT STANDS AT 88% WITH ITS FOOT PINNED (FeedSheet.md:3; SettingsReading.md):
-// four kinds and four sections outrun the sheet, so the sections scroll and
-// the one control that must always be reachable stays under them.
+// IT STANDS AS TALL AS ITS CONTENT, NEVER TALLER THAN 88%, ITS FOOT PINNED
+// (FeedSheet.md:3, SettingsReading.md:7; jakob 2026-12-16, point 1): where the
+// sections outrun that height they scroll, and the one control that must
+// always be reachable stays under them.
 
 import { Fragment, type RefObject } from "react";
 
@@ -255,10 +256,9 @@ export function FeedFilterSheet({
       titleHidden={!titled}
       titleTrailing={titled ? help : undefined}
       focusTitle={titled}
-      // 88% OF THE SCREEN, WHOLE (FeedSheet.md:3; BottomSheet.jsx: a height
-      // class is the surface's whole height, the grip strip and the bottom
-      // inset inside it — 805 of 915 at the harness's viewport).
-      height={SHEET_RAISED}
+      // AS TALL AS ITS CONTENT, NEVER OVER 88% (FeedSheet.md:3; BottomSheet.jsx
+      // `fit`: the 88% class as the ceiling, not the height).
+      maxHeight={SHEET_RAISED}
       rows
       bodyRef={bodyRef}
       node={node}
