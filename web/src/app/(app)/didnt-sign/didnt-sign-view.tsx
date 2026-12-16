@@ -253,9 +253,9 @@ export function DidntSignView() {
         }
         // The act's own wait where it lands, for as long as this Retry signs.
         const release = didntSignKindHooks(current.kind)?.signing?.(current, pressedAs);
-        // What the feeder keeps beside the writes stays with them when they
-        // are restaged (the kept batch's picks, read at its landing).
-        const kept = current.retry.kind === "none" ? undefined : current.retry.payload;
+        // The kept batch's picks stay with its writes when they are restaged:
+        // its landing reads them (`kept-batch.ts`).
+        const kept = current.retry.kind === "kept" ? current.retry.payload : undefined;
         try {
           return await retryDidntSignRow(current, {
             account: pressedAs,
