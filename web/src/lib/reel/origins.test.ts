@@ -34,6 +34,7 @@ function serve(endCursor: string | null, hasNextPage = true) {
               __typename: "BookmarkConnection",
               edges: [],
               pageInfo: { __typename: "PageInfo", hasNextPage, endCursor },
+              hasMorePeople: false,
             },
           },
         },

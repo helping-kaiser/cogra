@@ -3,6 +3,8 @@
 // promises: two stages, a pinned target, a seal that names every act with its
 // price, a pad that stages nothing until Set, and a leave that discards.
 
+import { forgetHeldReply, hasHeldReply, heldReplyState, holdReplyForRestore } from "@/lib/compose/reply-hold";
+import { newTagDraft } from "@/lib/topics/draft";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,7 +18,7 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { byNode } from "@/test/data-node";
 import { echoedMedia } from "@/test/media-echo";
-import type { ReplyTarget } from "@/lib/compose/reply-wizard";
+import { emptyReply, type ReplyTarget } from "@/lib/compose/reply-wizard";
 import { raisedLayersForTests } from "@/lib/ui2/covering-layer";
 import { ReplyWizard } from "./reply-wizard-view";
 
@@ -122,7 +124,9 @@ function draw({
   keyed = true,
   onLeave = vi.fn(),
   onSigned = vi.fn(),
+  postId,
 }: {
+  postId?: string;
   target?: ReplyTarget;
   keyed?: boolean;
   onLeave?: () => void;
@@ -131,6 +135,7 @@ function draw({
   renderWithProviders(
     <ReplyWizard
       target={target}
+      postId={postId}
       store={fakeIdentityStore({ keyOnDevice: keyed })}
       onLeave={onLeave}
       onSigned={onSigned}
@@ -1001,6 +1006,46 @@ describe("the reply wizard", () => {
       expect(screen.queryByTestId("reply-sign")).not.toBeInTheDocument();
       fireEvent.click(screen.getByTestId("reply-restore-key"));
       expect(push).toHaveBeenCalledWith("/restore");
+    });
+
+    // Restore.md:39, ReplySealKeyAbsent.md:7 (jakob 2026-12-16, a reply's
+    // restore): the reply waits in memory for the trip, never on the device,
+    // and the restore returns to the post's own page.
+    it("restore_md_39_the_seal_holds_the_reply_in_memory_alone_and_returns_to_the_posts_page", async () => {
+      const databases = async () => (await indexedDB.databases()).map((db) => db.name).sort();
+      const stored = () => [Object.keys(localStorage).sort(), Object.keys(sessionStorage).sort()];
+      draw({ keyed: false, postId: "p1" });
+      await toSeal("The third headland light is real.");
+      await waitFor(() => expect(screen.getByTestId("reply-key-absent")).toBeInTheDocument());
+      const before = { kept: stored(), databases: await databases() };
+      fireEvent.click(screen.getByTestId("reply-restore-key"));
+      expect(push).toHaveBeenCalledWith("/restore?from=%2Fposts%2Fp1");
+      expect(hasHeldReply("acct-1", "p1")).toBe(true);
+      expect(heldReplyState("acct-1", "p1")?.words).toBe("The third headland light is real.");
+      expect(heldReplyState("acct-1", "p1")?.target).toEqual(POST_TARGET);
+      // Nothing of it lies on the device: no key, no database, nothing new.
+      expect(stored()).toEqual(before.kept);
+      expect(await databases()).toEqual(before.databases);
+      expect(JSON.stringify(Object.values(localStorage))).not.toContain("headland");
+      expect(JSON.stringify(Object.values(sessionStorage))).not.toContain("headland");
+      forgetHeldReply();
+    });
+
+    it("restore_md_39_the_wizard_back_from_the_restore_stands_at_its_seal_with_the_reply_intact", async () => {
+      holdReplyForRestore("acct-1", "p1", {
+        ...emptyReply(POST_TARGET),
+        step: "seal",
+        words: "Kept across the restore.",
+        tags: [newTagDraft("coastroad")],
+      });
+      draw({ keyed: true, postId: "p1" });
+      expect(await screen.findByTestId("reply-seal")).toBeInTheDocument();
+      expect(screen.getByTestId("reply-seal-tags")).toHaveTextContent("coastroad");
+      // Its words: back a step, the composer holds them.
+      fireEvent.click(screen.getByTestId("reply-back"));
+      expect(await screen.findByTestId("reply-words")).toHaveValue("Kept across the restore.");
+      // Spent: a later opening starts empty.
+      await waitFor(() => expect(hasHeldReply("acct-1", "p1")).toBe(false));
     });
 
     // W-HUSK-COMPARE-ATTACHED, ReplySealKeyAbsent.md: a slot key the account has

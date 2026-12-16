@@ -28,7 +28,8 @@ export interface ReelCaptionProps {
    * unclamped, rising from the caption's foot in its own column, at most half
    * the stage tall and the title and the description scrolling together
    * inside past that, the handle above them and the opener and the tags line
-   * below them in view (round 88, point 13), the opener reading `Less` (the
+   * below them in view (round 88, point 13), a drag at the text's end doing
+   * nothing more and the stream not paging by it (point 13), the opener reading `Less` (the
    * card's fold word). A board whose chip draws both faces passes its chip's
    * holes, an object of `display`, `clamp`, `overflow`, `maxHeight`, `label`,
    * `expanded`, `titleWrap` and `wordsOverflow` strings.

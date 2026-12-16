@@ -504,7 +504,7 @@ describe("the picture's seal waits on its upload", () => {
     const { upload } = await toGate();
     upload.answer("limit");
     const gate = await screen.findByTestId("avatarSeal.gate.message");
-    expect(gate).toHaveTextContent(/^Limit reached for now\. Try again in a little while\.$/);
+    expect(gate).toHaveTextContent(/^Limit reached for now\.$/);
     expect(screen.getByTestId("avatarSeal.gate.wait")).toHaveTextContent("Signing waits for it.");
     expect(screen.getByTestId("avatarSeal.gate")).toHaveAttribute("data-testid-key", "upload-failed");
     expect(screen.getByTestId("avatarSeal.gate.retry")).toHaveTextContent("Retry");

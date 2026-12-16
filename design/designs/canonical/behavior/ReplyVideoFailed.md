@@ -28,4 +28,4 @@ WHEN tap the dashed Add a cover tile GIVEN the clip's upload failed -> the cover
 
 WHEN tap the dashed Add a cover tile GIVEN the cover row stands -> the platform's own picker opens AND the picture comes back through the cover's crop, locked to the comment's square, as ReplyVideo's cover tile
 
-ALWAYS the line beside the failed clip reads Limit reached for now. Try again in a little while. in the place of That video didn't upload., its Retry and Remove it staying, GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25)
+ALWAYS the line beside the failed clip reads Limit reached for now. in the place of That video didn't upload., its Retry and Remove it staying, GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)

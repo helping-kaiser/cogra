@@ -24,12 +24,12 @@
    same tile and line, `One picture didn't upload.`, with `Remove it` alone —
    retrying cannot change an answer.
 
-   THE `limited` VALUE (jakob 2026-12-16, point 25): the upload refused by
+   THE `limited` VALUE (jakob 2026-12-16, point 25, in its short form): the upload refused by
    the rate limit, past the client's bounded re-sends, reads `Limit reached
-   for now. Try again in a little while.` in the fault's place, `Retry` and
+   for now.` in the fault's place, `Retry` and
    `Remove it` staying: waiting helps where an immediate retry does not. */
 export const PROPS = { upload: { editor: "enum", options: ["uploading", "failed", "limited", "refused"], default: "uploading" } };
-export const VALS = `runningShown: this.props.upload === "uploading" ? "flex" : "none", failedShown: this.props.upload === "uploading" ? "none" : "flex", errorShown: this.props.upload === "failed" || this.props.upload === "limited" ? "block" : "none", uploadFaultMessage: this.props.upload === "limited" ? "Limit reached for now. Try again in a little while." : "One picture didn't upload.", refusedShown: this.props.upload === "refused" ? "block" : "none", noteShown: this.props.upload === "uploading" ? "block" : "none", nextShown: this.props.upload === "uploading" ? "block" : "none", nextFailedShown: this.props.upload === "uploading" ? "none" : "block"`;
+export const VALS = `runningShown: this.props.upload === "uploading" ? "flex" : "none", failedShown: this.props.upload === "uploading" ? "none" : "flex", errorShown: this.props.upload === "failed" || this.props.upload === "limited" ? "block" : "none", uploadFaultMessage: this.props.upload === "limited" ? "Limit reached for now." : "One picture didn't upload.", refusedShown: this.props.upload === "refused" ? "block" : "none", noteShown: this.props.upload === "uploading" ? "block" : "none", nextShown: this.props.upload === "uploading" ? "block" : "none", nextFailedShown: this.props.upload === "uploading" ? "none" : "block"`;
 
 export function Screen() {
   return (
