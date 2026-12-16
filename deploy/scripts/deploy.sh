@@ -1,16 +1,22 @@
 #!/bin/bash
-# deploy.sh HASH                       — deploy the images built at HASH
+# deploy.sh [--no-backup] HASH                 deploy the images built at HASH
 # deploy.sh --rollback-to HASH [--restore SNAPSHOT]
 #
-# (deployment.md "Deploy", "Rollback".) The images must already be loaded
-# on the box as localhost/cogra-{api,web,ranker}:HASH. A deploy is:
+# (deployment.md "Deploy", "Rollback".) For the instance this copy belongs
+# to (/usr/local/lib/cogra/<instance>/). The images must already be loaded
+# on the host as localhost/cogra-{api,web,ranker}:HASH. A deploy is:
 #
-#   1. stop web, ranker and API — the window starts;
-#   2. take the pre-deploy backup pair with the API stopped;
-#   3. retag HASH as :deployed — the units name only that tag;
-#   4. start the API, which applies pending migrations before it listens,
-#      and check _sqlx_migrations against the migrations the image carries;
-#   5. start ranker and web, then smoke through the proxy (S-3, S-4).
+#   1. refuse if the database is ahead of HASH's migrations;
+#   2. stop web, ranker and API: the window starts;
+#   3. take the pre-deploy backup pair with the API stopped; with no backup
+#      target this stops loudly, unless --no-backup says to go on without a
+#      restore point (logged in deploys.log);
+#   4. retag HASH as :deployed-<instance>: the units name only that tag,
+#      and no other instance's tag moves;
+#   5. start the API, which applies pending migrations before it is
+#      healthy, and check _sqlx_migrations against the image's migrations;
+#   6. start ranker, web and proxy, then smoke through the proxy on the
+#      instance's own address (S-3, S-4).
 #
 # Migrations are forward-only: rolling back across one is a restore of the
 # pre-deploy pair (--restore), never a down-migration. The release-registry
@@ -20,21 +26,22 @@ set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
 
-usage() { die "usage: deploy.sh HASH | deploy.sh --rollback-to HASH [--restore SNAPSHOT]"; }
+usage() { die "usage: deploy.sh [--no-backup] HASH | deploy.sh --rollback-to HASH [--restore SNAPSHOT]"; }
 rollback=no
+no_backup=no
 restore_snapshot=
-case ${1:-} in
-  --rollback-to)
-    rollback=yes
-    hash=${2:-}
-    if [ "${3:-}" = --restore ]; then restore_snapshot=${4:?--restore needs a snapshot id}; fi
-    ;;
-  -*|"") usage ;;
-  *) hash=$1 ;;
-esac
+hash=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --no-backup) no_backup=yes; shift ;;
+    --rollback-to) rollback=yes; hash=${2:-}; shift 2 || usage ;;
+    --restore) restore_snapshot=${2:?--restore needs a snapshot id}; shift 2 ;;
+    -*) usage ;;
+    *) [ -z "$hash" ] || usage; hash=$1; shift ;;
+  esac
+done
 [ -n "$hash" ] || usage
-load_env proxy.env
-: "${COGRA_DOMAIN:?}"
+if [ -n "$restore_snapshot" ] && [ "$rollback" = no ]; then usage; fi
 mkdir -p "$COGRA_STATE"
 total_start=$SECONDS
 
@@ -43,17 +50,35 @@ for c in "${components[@]}"; do
   podman image exists "localhost/cogra-$c:$hash" \
     || die "localhost/cogra-$c:$hash is not loaded (podman load it first)"
 done
-previous=$(revision_of localhost/cogra-api:deployed || true)
-log "deploying $hash (previous: ${previous:-none}, rollback: $rollback)"
+
+backup=yes
+if [ "$rollback" = no ] && ! backup_configured; then
+  if [ "$no_backup" = yes ]; then
+    backup=no
+    log "WARNING: NO BACKUP TARGET IS CONFIGURED for $COGRA_INSTANCE ($COGRA_ETC/backup.env, secret $P-restic-password)."
+    log "WARNING: deploying WITHOUT a pre-deploy restore point, as --no-backup says. A migration in $hash cannot be rolled back."
+  else
+    die "no backup target is configured for $COGRA_INSTANCE ($COGRA_ETC/backup.env, secret $P-restic-password): this deploy would have no restore point. Configure one, or say so: deploy.sh --no-backup $hash"
+  fi
+elif [ "$no_backup" = yes ]; then
+  backup=no
+  log "WARNING: a backup target exists, and --no-backup skips the pre-deploy pair anyway."
+fi
+
+previous=$(revision_of "$(deployed_image api)" || true)
+log "deploying $hash (previous: ${previous:-none}, rollback: $rollback, backup: $backup)"
 
 migrations_in() {
-  podman run --rm --pull=never --entrypoint /bin/sh "$1" -c 'ls /usr/share/cogra/migrations/*.sql | wc -l'
+  podman run --rm --pull=never "${USERNS[@]}" --network none --entrypoint /bin/sh "$1" \
+    -c 'ls /usr/share/cogra/migrations/*.sql | wc -l'
 }
+# 0 on a fresh database, before the first API start created the table.
 migrations_applied() {
-  podman exec cogra-postgres sh -c \
-    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT count(*) FROM _sqlx_migrations WHERE success"'
+  podman exec "$(ctr postgres)" sh -c \
+    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT CASE WHEN to_regclass('"'"'_sqlx_migrations'"'"') IS NULL THEN 0 ELSE (SELECT count(*) FROM _sqlx_migrations WHERE success) END"'
 }
 
+timed "postgres up" systemctl start "$(unit postgres)"
 expected=$(migrations_in "localhost/cogra-api:$hash")
 # A database ahead of the image refuses the binary at start (sqlx finds an
 # applied migration it does not carry), so that case stops here, before
@@ -65,51 +90,64 @@ if [ -z "$restore_snapshot" ]; then
   fi
 fi
 
-timed "stop" systemctl stop cogra-web.service cogra-ranker.service cogra-api.service
+timed "stop" systemctl stop "$(unit web)" "$(unit ranker)" "$(unit api)"
 
-if [ "$rollback" = no ]; then
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+if [ "$rollback" = no ] && [ "$backup" = yes ]; then
   snapshot=$(timed "pre-deploy backup pair" "$COGRA_LIB/backup.sh" --tag pre-deploy)
-  printf '%s deploy %s previous=%s snapshot=%s\n' \
-    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$hash" "${previous:-none}" "$snapshot" >>"$COGRA_STATE/deploys.log"
-  log "pre-deploy pair: $snapshot — the restore point if this deploy migrates and must roll back"
+  printf '%s deploy %s previous=%s snapshot=%s\n' "$(now)" "$hash" "${previous:-none}" "$snapshot" >>"$COGRA_STATE/deploys.log"
+  log "pre-deploy pair: $snapshot, the restore point if this deploy migrates and must roll back"
+elif [ "$rollback" = no ]; then
+  printf '%s deploy %s previous=%s snapshot=NONE(--no-backup)\n' "$(now)" "$hash" "${previous:-none}" >>"$COGRA_STATE/deploys.log"
 elif [ -n "$restore_snapshot" ]; then
   timed "restore of $restore_snapshot" "$COGRA_LIB/restore.sh" production "$restore_snapshot" --overwrite-production
-  printf '%s rollback %s restored=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$hash" "$restore_snapshot" \
-    >>"$COGRA_STATE/deploys.log"
+  printf '%s rollback %s restored=%s\n' "$(now)" "$hash" "$restore_snapshot" >>"$COGRA_STATE/deploys.log"
 else
-  printf '%s rollback %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$hash" >>"$COGRA_STATE/deploys.log"
+  printf '%s rollback %s\n' "$(now)" "$hash" >>"$COGRA_STATE/deploys.log"
 fi
 
 for c in "${components[@]}"; do
-  podman tag "localhost/cogra-$c:$hash" "localhost/cogra-$c:deployed"
+  podman tag "localhost/cogra-$c:$hash" "$(deployed_image "$c")"
 done
 
-# The unit's ExecStartPost waits for the healthy API, migrations included.
-timed "api start (migrations)" systemctl start cogra-api.service
+# Notify=healthy: the start returns once the API is healthy, migrations
+# included.
+timed "api start (migrations)" systemctl start "$(unit api)"
 applied=$(migrations_applied)
 log "migrations: image carries $expected, database has $applied applied"
 [ "$applied" -eq "$expected" ] || die "the database has $applied migrations applied, the image carries $expected"
-timed "ranker and web start" systemctl start cogra-ranker.service cogra-web.service
+timed "ranker, web and proxy start" systemctl start "$(unit ranker)" "$(unit web)" "$(unit proxy)"
 
-# S-3: end to end through the proxy.
-health=$(curl -fsS --max-time 20 "https://$COGRA_DOMAIN/graphql" \
-  -H 'Content-Type: application/json' \
-  --data '{"query":"{ health { backendVersion postgresConnected mirrorEpoch } }"}')
+# The smoke goes to the instance's own address whatever DNS says, so it
+# tests this instance's proxy. Under TLS=internal it trusts Caddy's own CA.
+curl_args=(-sS --max-time 20 --resolve "$COGRA_DOMAIN:443:[$LISTEN_ADDR]")
+if [ "$TLS" = internal ]; then
+  curl_args+=(--cacert "$COGRA_DATA/caddy-data/caddy/pki/authorities/local/root.crt")
+fi
+gql() {
+  curl "${curl_args[@]}" "https://$COGRA_DOMAIN/graphql" -H 'Content-Type: application/json' --data "$1"
+}
+# S-3: end to end through the proxy. The proxy may still be getting its
+# certificate: a minute of retries.
+health=
+for _ in $(seq 1 30); do
+  health=$(gql '{"query":"{ health { backendVersion postgresConnected mirrorEpoch } }"}' 2>/dev/null) && break
+  sleep 2
+done
 log "S-3 health: $health"
 case $health in
   *'"postgresConnected":true'*) ;;
   *) die "S-3 failed: the API does not report its database through the proxy" ;;
 esac
 # S-4: release posture.
-status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://$COGRA_DOMAIN/playground")
+status=$(curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' "https://$COGRA_DOMAIN/playground")
 [ "$status" = 404 ] || die "S-4 failed: /playground answered $status, not 404"
-intro=$(curl -sS --max-time 20 "https://$COGRA_DOMAIN/graphql" \
-  -H 'Content-Type: application/json' --data '{"query":"{ __schema { queryType { name } } }"}')
+intro=$(gql '{"query":"{ __schema { queryType { name } } }"}')
 case $intro in
   *'"queryType":{"name"'*) die "S-4 failed: introspection answered" ;;
 esac
 
 log "deployed $hash in $((SECONDS - total_start)) s"
 if [ "$rollback" = no ]; then
-  log "next, once the web build serves: podman exec -i cogra-api release publish --component web --version <v> --notes-file /dev/stdin < notes.txt"
+  log "next, once the web build serves: podman exec -i $(ctr api) release publish --component web --version <v> --notes-file /dev/stdin < notes.txt"
 fi

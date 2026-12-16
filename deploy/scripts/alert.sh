@@ -1,11 +1,11 @@
 #!/bin/bash
-# alert.sh [--once KEY HOURS] TITLE MESSAGE — post an alert to the
+# alert.sh [--once KEY HOURS] TITLE MESSAGE: post an alert to the
 # operator's ntfy topic (deployment.md "Monitoring").
 #
 # --once suppresses a repeat of the same KEY for HOURS, so a condition a
 # timer sees every few minutes alerts once rather than every run.
 # The message names a condition and where to look; it never carries log
-# content or user data — the topic is a URL, not a vault.
+# content or user data: the topic is a URL, not a vault.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
@@ -25,9 +25,12 @@ message=${2:?usage: alert.sh [--once KEY HOURS] TITLE MESSAGE}
 
 load_env alert.env
 : "${NTFY_URL:?}"
-log "alert: $title — $message"
-curl -fsS --max-time 20 -H "Title: $title" -H "Priority: high" -H "Tags: warning" \
-  --data "$message" "$NTFY_URL" >/dev/null
+log "alert: $title: $message"
+# The topic URL is secret-grade: curl reads it from a config on stdin
+# (curl(1), --config), so it never appears in the process's arguments.
+printf 'url = "%s"\n' "$NTFY_URL" \
+  | curl -fsS --max-time 20 -K - -H "Title: $title" -H "Priority: high" -H "Tags: warning" \
+    --data "$message" >/dev/null
 # Stamped only once the post went through: a failed post is retried on the
 # next run rather than silenced for the window.
 if [ -n "${stamp:-}" ]; then touch "$stamp"; fi
