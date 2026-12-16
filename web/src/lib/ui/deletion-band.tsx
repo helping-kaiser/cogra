@@ -15,7 +15,7 @@
 
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { InlineAction } from "@/lib/ui2/inline-action";
-import { DIDNT_GO_THROUGH_ROW } from "./row-line";
+import { RowLine } from "./row-line";
 
 export function DeletionBand({
   line,
@@ -30,13 +30,15 @@ export function DeletionBand({
   onCancel: () => void;
   busy?: boolean;
   /**
-   * The last Cancel got no answer: `That didn't go through.` stands last on
-   * the band, in the failure voice, with Retry at its end in the place of
-   * Cancel (FeedDeleting.md:21, SettingsDeleting.md:17; jakob 2026-12-11,
-   * 2026-12-15), never the snackbar.
+   * The last Cancel did not go through — LAYOUT B (FeedDeleting.md:21, :25;
+   * SettingsDeleting.md:17, :19; jakob 2026-12-16, point 17): the sentence
+   * keeps its line whole, and under it, on a line of its own, `That didn't go
+   * through.` in the failure voice with Retry at its end (`.fault`,
+   * `.fault.retry`), the key card's `attachFault` row; Cancel is gone while
+   * it stands. Never the snackbar.
    */
   failed?: boolean;
-  /** The registered band (`feed.deletionBand`, `settings.deletionBand`); its parts are `line` and `cancel`. */
+  /** The registered band (`feed.deletionBand`, `settings.deletionBand`); its parts are `line`, `cancel`, `fault` and `fault.retry`. */
   node?: DataNode;
   testId?: string;
   /** Placement only — the bleed through a padded host's gutter. */
@@ -45,7 +47,9 @@ export function DeletionBand({
   return (
     <div
       {...testAttributes(node, testId)}
-      className={`flex items-center gap-2 border-b border-outline-variant bg-surface-container px-6 py-2${className === undefined ? "" : ` ${className}`}`}
+      // The row wraps (DeletionBand.jsx `flexWrap`): at rest the line and
+      // Cancel share it; failed, the fault takes a line of its own beneath.
+      className={`flex flex-wrap items-center gap-2 border-b border-outline-variant bg-surface-container px-6 py-2${className === undefined ? "" : ` ${className}`}`}
     >
       <span
         {...testAttributes(part(node, "line"), `${testId}-line`)}
@@ -54,12 +58,13 @@ export function DeletionBand({
         {line}
       </span>
       {failed ? (
-        <p role="alert" className="m-0 flex flex-none items-center text-body-small" data-testid={`${testId}-failed`}>
-          <span className="text-error">{DIDNT_GO_THROUGH_ROW}</span>{" "}
-          <InlineAction size="sm" onClick={onCancel} busy={busy} testId={`${testId}-retry`}>
-            Retry
-          </InlineAction>
-        </p>
+        <div className="basis-full">
+          <RowLine
+            state={{ kind: "didntGoThrough", onRetry: () => (busy ? undefined : onCancel()) }}
+            node={part(node, "fault")}
+            testId={`${testId}-failed`}
+          />
+        </div>
       ) : (
         <span className="flex flex-none items-center">
           <InlineAction size="sm" onClick={onCancel} busy={busy} node={part(node, "cancel")} testId={`${testId}-cancel`}>
