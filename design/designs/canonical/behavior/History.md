@@ -2,7 +2,7 @@
 
 ALWAYS History is the reader's seen-list, the list slice-3 ranking filters the feed by, and holds nothing else
 
-ALWAYS a content joins History the first time it was fully in the viewport, and a post also the first time its own page opens, for every post, the reader's own and others' alike (jakob 2026-12-09)
+ALWAYS a content joins History the first time it was fully in the viewport, and a post also the first time its own page opens, for every post, the reader's own and others' alike (jakob 2026-12-09), save a comment read in postDetail.threadSheet
 
 ALWAYS the reader's own posts and comments join History as anything else does, and their cards' ⋮ opens the own menus
 
@@ -11,6 +11,8 @@ ALWAYS the menu of the reader's own post or comment holds Edit, and no card carr
 ALWAYS only the top-layer content joins History: a post as itself, and never its author's avatar or handle, its citations or its tags
 
 ALWAYS reading a post's comments never adds the commenters' profiles to History
+
+ALWAYS a comment joins History only as a card standing whole on a list, and a comment read in postDetail.threadSheet, the post's comment section, never joins it (jakob 2026-12-16, point 7)
 
 WHEN a profile opens -> the profile joins History AND its posts join only once the reader scrolls each fully into the viewport
 
