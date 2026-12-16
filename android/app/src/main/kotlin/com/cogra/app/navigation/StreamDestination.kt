@@ -24,6 +24,7 @@ import com.cogra.feature.content.HistoryViewModel
 import com.cogra.feature.content.POST_FROM_STREAM
 import com.cogra.feature.content.ReelDoors
 import com.cogra.feature.content.ReelRoute
+import com.cogra.feature.content.StreamActDoors
 import com.cogra.feature.content.StreamOrigin
 import com.cogra.feature.content.StreamSource
 import com.cogra.feature.content.rememberFeedStream
@@ -68,6 +69,8 @@ internal fun ShellScope.ReelDestination(entry: NavBackStackEntry) {
     }
     val accountId by authState.accountId.collectAsStateWithLifecycle()
     val source = streamSource(origin, originEntry)
+    val thread = entry.threadReturn(navController)
+    val (edited, consumeEdited) = entry.navResult(streamEditedKey)
     CograTheme(darkTheme = true) {
         ReelRoute(
             postId = route.postId,
@@ -75,6 +78,10 @@ internal fun ShellScope.ReelDestination(entry: NavBackStackEntry) {
             source = source,
             viewerId = accountId,
             doors = reelDoors(),
+            thread = streamThread(thread),
+            actDoors = streamActDoors(),
+            edited = edited,
+            onEditedConsumed = consumeEdited,
         )
     }
 }
@@ -92,6 +99,21 @@ internal fun ShellScope.reelDoors() = ReelDoors(
     onOpenTopic = { name -> navController.navigate(Topic(name, from = TOPIC_FROM_STREAM)) },
     onOpenRefActor = { handle -> navController.navigate(Profile(handle, from = STREAM_ORIGIN)) },
     onOpenRefPost = { id -> navController.navigate(PostDetail(id, from = POST_FROM_STREAM)) },
+)
+
+/**
+ * THE RAIL'S ACTS' DOORS (Reel.md:105-109; ReelMenu.md): the post's edit and
+ * its sensitive mark (the edit returns to this stream, `openPostAfterOwnEdit`),
+ * the citing wizard (every door to it answers a guest and an applicant, as
+ * New post does), the guest gate, and a reading's rows, named back to the
+ * stream.
+ */
+internal fun ShellScope.streamActDoors() = StreamActDoors(
+    onEdit = { id -> navController.navigate(ComposePost(id)) },
+    onCite = { id -> openComposer(ComposePost(referenceTargetId = id)) },
+    onRequireAccount = { requireJoin() }.takeIf { signedIn == false },
+    onOpenCitingPost = { id -> navController.navigate(PostDetail(id, from = POST_FROM_STREAM)) },
+    onOpenPerson = { handle -> navController.navigate(Profile(handle, from = STREAM_ORIGIN)) },
 )
 
 /** A stream clip's tap on a card of [origin]'s list: the stream opened on it, above the list. */

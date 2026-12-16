@@ -44,7 +44,14 @@ internal val settingsNoticeKey = NavResultKey<String?>("settings_notice", null)
 /** The manage-space door's ask: settings opens with Clearing data in view (Settings.md). */
 internal val settingsClearingKey = NavResultKey("settings_clearing", false)
 
-/** The Compose→(Feed|PostDetail) result key: a write signed, re-read. */
+/** The Compose→(Feed
+/**
+ * The PostEdit→Reel result key: the post the reader edited from the stream's
+ * menu, its edit taken — the stream comes back as it was left on that clip,
+ * its score settling, no second stream (ReelMenu.md:41; Reel.md:23).
+ */
+internal val streamEditedKey = NavResultKey<String?>("stream_edited", null)
+|PostDetail) result key: a write signed, re-read. */
 internal val contentSignedKey = NavResultKey("content_signed", false)
 
 /**

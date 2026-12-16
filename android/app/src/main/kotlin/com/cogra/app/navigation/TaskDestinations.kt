@@ -121,6 +121,14 @@ internal fun NavController.closeOntoPostPage(postId: String) {
  * list re-reads as before, and back from that post reaches it.
  */
 internal fun NavController.openPostAfterOwnEdit(postId: String) {
+    // AN EDIT BEGUN FROM THE STREAM'S MENU RETURNS TO THAT STREAM (ReelMenu.md:41;
+    // Reel.md:23): as it was left, on that clip, its score settling — never a
+    // second stream over it, never the post's page, and no seeing.
+    if (previousBackStackEntry?.destination?.hasRoute<Reel>() == true) {
+        report(streamEditedKey, postId)
+        popBackStack()
+        return
+    }
     val fromThePostsPage = openedFromPostPage(postId)
     report(contentSignedKey, true)
     popBackStack()
