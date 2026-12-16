@@ -2349,3 +2349,39 @@ describe("a door opens the stream on that one clip (Reel.md:5-15, :161-163, :247
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/posts/w1?from=notifications&comment=c1"));
   });
 });
+
+// Follow-up 4: the menu's count reads EVERY page of the opinions, as the post
+// page's count line does (`fetchHeldOpinions` reads all pages, up to its cap).
+describe("the stream menu's count over more than one page", () => {
+  it("counts the holders across the pages, never the first page's alone", async () => {
+    const records = Array.from({ length: 7 }, (_, at) => opinionRecord(`h${at}`, 0.2, 0.2));
+    server.use(
+      gqlLink.query("NodeOpinions", ({ variables }) => {
+        const second = variables.after === "page-2";
+        return HttpResponse.json({
+          data: {
+            node: {
+              __typename: "Post",
+              id: variables.id,
+              incomingRecords: {
+                __typename: "RecordConnection",
+                edges: (second ? records.slice(3) : records.slice(0, 3)).map((node) => ({ __typename: "RecordEdge", node })),
+                pageInfo: { __typename: "PageInfo", hasNextPage: !second, endCursor: second ? null : "page-2" },
+              },
+            },
+          },
+        });
+      }),
+      citingRecords([]),
+    );
+    mountStream({ signedIn: true });
+    await act(async () => {});
+    fireEvent.click(screen.getByTestId(byNode("reel.rail.menu")));
+    const open = () =>
+      screen.getAllByTestId("reel.menuSheet").find((dialog) => (dialog as HTMLDialogElement).open) as HTMLDialogElement;
+    await waitFor(() => expect(open()).toBeDefined());
+    await waitFor(() =>
+      expect(within(open()).getByTestId(byNode("reel.menuSheet.opinions"))).toHaveTextContent("7 opinions on this post"),
+    );
+  });
+});
