@@ -521,8 +521,12 @@ export function PostCard({
             /* A PORTRAIT CLIP'S TAP OPENS THE STREAM; any other media's tap
                opens the post (graph.json «post media»: "a portrait clip — the
                stream opens"; readme §13, the reel round). So the clip is its
-               own door, to the stream, and the words below it keep the
-               card's door to the post — two destinations, two tab stops. */
+               own door, to the stream. The words below it open the stream
+               too: a post whose clip is at least as tall as it is wide has no
+               page of its own, and this card stands in a list whose media
+               opens the stream, so its words open that list's stream on the
+               clip (Reel.md:5, :7's GIVEN not holding; jakob 2026-12-16,
+               point 5d) — the clip and the words, two tab stops. */
             <div className="flex flex-col gap-3">
               <Link
                 href={stream.href}
@@ -537,7 +541,12 @@ export function PostCard({
                 {veiledMedia(<PostMedia node={post} testId={`${testId}-media`} dataNode={part(node, "media")} />)}
               </Link>
               {textBlock !== null && (
-                <Link href={href} data-testid={`${testId}-link`} className="cg-focus cg-door flex flex-col gap-3">
+                <Link
+                  href={stream.href}
+                  onClick={stream.onOpen}
+                  data-testid={`${testId}-link`}
+                  className="cg-focus cg-door flex flex-col gap-3"
+                >
                   {textBlock}
                 </Link>
               )}
