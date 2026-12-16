@@ -205,7 +205,7 @@
       "name": "search-into-a-thread",
       "description": "Typing in Explore brings results as they are typed; a comment result opens the thread that comment sits in.",
       "start": { "board": "Explore", "via": 1, "case": "typing — results as you type" },
-      "end": { "board": "ExploreSearch", "via": 5 }
+      "end": { "board": "ExploreSearch", "via": 5, "case": "the comment in its thread, landed on — scrolled to the sheet's top, its branch expanded, a brief tonal highlight (readme §4, Navigation)" }
     },
     {
       "name": "narrow-a-search",
@@ -384,7 +384,7 @@
       "name": "find-the-thread-a-comment-answers",
       "description": "A chronicle's Comments tab draws each comment with what it answers; the target pointer opens that post, its thread already open.",
       "start": { "board": "ProfileOther", "via": 6, "case": "Comments — the cards (master)" },
-      "end": { "board": "ProfileComments", "via": 17 }
+      "end": { "board": "ProfileComments", "via": 17, "case": "what the comment answers — the post, its thread open" }
     },
     {
       "name": "edit-your-profile",
@@ -457,7 +457,7 @@
       "name": "search-and-open-a-post",
       "description": "Typing in Explore brings results as they are typed; a post result opens that post's own detail view.",
       "start": { "board": "Explore", "via": 1, "case": "typing — results as you type" },
-      "end": { "board": "ExploreSearch", "via": 4 }
+      "end": { "board": "ExploreSearch", "via": 4, "to": "PostDetail" }
     },
     {
       "name": "add-a-topic",
@@ -1620,7 +1620,7 @@
       "name": "follow-the-already-published-marker",
       "description": "Media that already stands in one of the author's own published posts puts the marker on the details stage; its door opens the post the line names, with no dialog and no gate.",
       "start": { "board": "ComposeDetailsReused" },
-      "end": { "board": "ComposeDetailsReused", "via": 14 }
+      "end": { "board": "ComposeDetailsReused", "via": 14, "to": "PostDetail" }
     },
     {
       "name": "reveal-a-sensitive-words-post",
