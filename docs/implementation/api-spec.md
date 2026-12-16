@@ -1388,9 +1388,9 @@ type User implements Node & Actor {
    so a match is found wherever it stands in the list. Narrowed, the
    list is sectioned as search is — people, then content — newest save
    first inside a section, and paged on its own cursors; a blank or null
-   `query` narrows nothing. While the narrowed list can stand content
-   beside its people, the people section serves only its three newest
-   saves, and `hasMorePeople` says whether more match — the See all
+   `query` narrows nothing. While saved content matching the query
+   stands beside its people, the people section serves only its three
+   newest saves, and `hasMorePeople` says whether more match — the See all
    profiles door, which is the same query with only USER in `kinds`.
    `kinds` narrows the list to those kinds, with or without a query
    (null or empty = every kind Saved holds: USER, POST, COMMENT; another
@@ -1408,9 +1408,10 @@ type User implements Node & Actor {
    so a match is found wherever it stands in the list. Narrowed, the
    list is sectioned as search is — people, then topics, then content
    — newest first seeing first inside a section, and paged on its own
-   cursors; a blank or null `query` narrows nothing. While the
-   narrowed list can stand another kind beside its people, the people
-   section serves only the three people first seen most recently, and
+   cursors; a blank or null `query` narrows nothing. While a seen
+   thing of another kind matching the query stands beside its people,
+   the people section serves only the three people first seen most
+   recently, and
    `hasMorePeople` says whether more match — the See all profiles
    door, which is the same query with only USER in `kinds`. The
    topics section is capped the same way, to the three topics first
@@ -3465,9 +3466,9 @@ Topics standing alone are served whole, with `hasMoreTags` false.
 
 **Saved.** `User.bookmarks(query:)` narrows the reader's Saved list
 by the same law over the saved set: people, then content, newest
-save first inside a section; the people section is capped at its
-three newest saves while the kinds served stand people beside another
-kind, whatever else matches, and `kinds` narrows as search's does. A
+save first inside a section; the people section is capped as above,
+at its three newest saves, while saved content matching the query
+stands beside it, and `kinds` narrows as search's does. A
 topic is never saved, so a topic cue narrows Saved to the saved
 content carrying a matched topic. A narrowed list pages on cursors of
 its own, and its `totalCount` counts the narrowed list. The matcher's
@@ -3478,16 +3479,12 @@ statement bounded by the reader's own saves.
 **History.** `User.viewHistory(query:)` narrows the reader's
 seen-list by the same law over the seen set: people, then topics,
 then content, newest first seeing first inside a section; the people
-section is capped at the three people first seen most recently while
-the kinds served stand people beside another kind, whatever else
-matches, and `kinds` narrows as search's does. While the narrowed
-list can stand another kind beside its topics, the topics section is
-capped the same way, to the three topics first seen most recently;
-the connection's `hasMoreTags` says whether more match — the See all
-tags door, which re-queries with only `HASHTAG` in `kinds`, where
-every match is served, uncapped. Saved has no topics section. The
-seen-list's own
-narrowing holds: a hidden actor's posts and comments match nothing
+and topics sections are capped as above, at the three first seen most
+recently, while a seen thing of another kind matching the query
+stands beside them, and `kinds` narrows as search's does. The
+connection's `hasMoreTags` says whether more topics match — the See
+all tags door, which re-queries with only `HASHTAG` in `kinds`.
+Saved has no topics section. The seen-list's own narrowing holds: a hidden actor's posts and comments match nothing
 while the actor is hidden, and their profile still does. A narrowed
 list pages on cursors of its own, its `totalCount` counts the
 narrowed list, and every narrowed page costs one statement bounded by

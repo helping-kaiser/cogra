@@ -1788,8 +1788,8 @@ impl User {
     /// the server, so a match is found wherever it stands in the list.
     /// Narrowed, the list is sectioned as search is — people, then
     /// content — newest save first inside a section, and paged on its own
-    /// cursors; a blank or null `query` narrows nothing. While the
-    /// narrowed list can stand content beside its people, the people
+    /// cursors; a blank or null `query` narrows nothing. While saved
+    /// content matching the query stands beside its people, the people
     /// section serves only its three newest saves, and
     /// `hasMorePeople` says whether more match — the "See all profiles"
     /// door, which is the same query with `kinds: [USER]`. `kinds`
@@ -2073,9 +2073,10 @@ impl User {
     /// so a match is found wherever it stands in the list. Narrowed, the
     /// list is sectioned as search is — people, then topics, then content
     /// — newest first seeing first inside a section, and paged on its
-    /// own cursors; a blank or null `query` narrows nothing. While the
-    /// narrowed list can stand another kind beside its people, the people
-    /// section serves only the three people first seen most recently, and
+    /// own cursors; a blank or null `query` narrows nothing. While a seen
+    /// thing of another kind matching the query stands beside its people,
+    /// the people section serves only the three people first seen most
+    /// recently, and
     /// `hasMorePeople` says whether more match — the "See all profiles"
     /// door, which is the same query with `kinds: [USER]`. The topics
     /// section is capped the same way, to the three topics first seen
@@ -4995,10 +4996,10 @@ impl ViewHistoryConnectionFields {
     }
 
     /// Whether more seen people match than the people section serves —
-    /// the "See all profiles" door. While a narrowed list can stand
-    /// another kind beside its people, the people section serves the
-    /// three people first seen most recently; the same query with
-    /// `kinds: [USER]` serves every match, uncapped. False when the
+    /// the "See all profiles" door. While a seen thing of another kind
+    /// matching the query stands beside its people, the people section
+    /// serves the three people first seen most recently; people standing
+    /// alone, as under `kinds: [USER]`, are served whole. False when the
     /// section is not capped, and on a list no query narrows.
     async fn has_more_people(&self, ctx: &Context<'_>) -> async_graphql::Result<bool> {
         if let Some(more) = self.more_people {
@@ -5018,11 +5019,11 @@ impl ViewHistoryConnectionFields {
     }
 
     /// Whether more seen topics match than the topics section serves —
-    /// the "See all tags" door. While a narrowed list can stand another
-    /// kind beside its topics, the topics section serves the three topics
-    /// first seen most recently; the same query with `kinds: [HASHTAG]`
-    /// serves every match, uncapped. False when the section is not
-    /// capped, and on a list no query narrows.
+    /// the "See all tags" door. While a seen thing of another kind
+    /// matching the query stands beside its topics, the topics section
+    /// serves the three topics first seen most recently; topics standing
+    /// alone, as under `kinds: [HASHTAG]`, are served whole. False when
+    /// the section is not capped, and on a list no query narrows.
     async fn has_more_tags(&self, ctx: &Context<'_>) -> async_graphql::Result<bool> {
         if let Some(more) = self.more_topics {
             return Ok(more);
@@ -5345,11 +5346,11 @@ impl BookmarkConnectionFields {
     }
 
     /// Whether more saved people match than the people section serves —
-    /// the "See all profiles" door. While a narrowed list can stand
-    /// content beside its people, the people section serves its three
-    /// newest saves; the same query with `kinds: [USER]` serves every
-    /// match, uncapped. False when the section is not capped, and on a
-    /// list no query narrows.
+    /// the "See all profiles" door. While saved content matching the
+    /// query stands beside its people, the people section serves its
+    /// three newest saves; people standing alone, as under
+    /// `kinds: [USER]`, are served whole. False when the section is not
+    /// capped, and on a list no query narrows.
     async fn has_more_people(&self, ctx: &Context<'_>) -> async_graphql::Result<bool> {
         if let Some(more) = self.more_people {
             return Ok(more);
