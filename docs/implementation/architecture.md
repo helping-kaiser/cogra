@@ -541,8 +541,9 @@ environment); CI pins the same engine version, so dev and CI test
 against the same store. The L1 substrate sits behind the §5
 boundary in every environment.
 
-Production is one host running each service as its own container
-under systemd (Quadlet units), with Caddy as the sole ingress: it
+Production is one host running two instances, prod and staging, each
+service of each as its own container under systemd (Quadlet units),
+with the instance's Caddy as its sole ingress: it
 terminates TLS, routes `/graphql` and uploads to the API, serves
 `/media` from the live bucket for reads only, and hands everything
 else to the web server. Postgres and the media stores sit on an
