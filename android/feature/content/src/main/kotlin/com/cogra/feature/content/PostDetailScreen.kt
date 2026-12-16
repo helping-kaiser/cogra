@@ -1,6 +1,7 @@
 package com.cogra.feature.content
 
 import android.content.res.Configuration
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -174,7 +176,7 @@ fun PostDetailRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(postId) { viewModel.start(postId, landOn, afterOwnEdit = edited) }
+    LaunchedEffect(postId) { viewModel.start(postId, landOn, edited, opensAsLanding = published || edited) }
     DetailSignals(refreshSignal, onRefreshSignalConsumed, commentsReturn.landed, viewModel)
     // THE PULL REACHES BOTH OWNERS. The thread is the sheet's and the count
     // on the affordance row is this screen's, so one re-pull has to say so
@@ -236,7 +238,8 @@ fun PostDetailRoute(
             // reader left (PostDetailVideo.md:33): the stream is the entry under
             // this one, its place held.
             onClipTap = onBack.takeIf { from == POST_FROM_STREAM },
-            seen = viewModel.seenReports,
+            // THE READER'S OWN LANDING COUNTS FOR NOTHING (jakob 2026-12-16, PageLanding.kt).
+            seen = rememberPageSeenReports(viewModel, ownEditReturned = refreshSignal),
         )
     }
 }
@@ -1304,8 +1307,16 @@ private fun DetailSignals(
 ) {
     // In an effect, not the composition body: a recomposition that never
     // commits would otherwise consume the signal and fire the refetch
-    // anyway.
-    OnSignal(refresh, onRefreshConsumed, viewModel::refresh)
+    // anyway. The signal is the reader's own edit of this post, taken and
+    // returned here (`openPostAfterOwnEdit`): the return is a landing, marked
+    // before the signal is consumed, so no frame between counts it as a seeing.
+    LaunchedEffect(refresh) {
+        if (refresh) {
+            viewModel.landAfterOwnEdit()
+            onRefreshConsumed()
+            viewModel.refresh()
+        }
+    }
     // A reply landing changes the POST's own comment count, which is read
     // with the post rather than with the thread. The reader asked for a
     // reply, not for the post's newest version: the count read holds another
@@ -1314,18 +1325,23 @@ private fun DetailSignals(
 }
 
 /**
- * A one-shot signal from the back stack, consumed in an effect rather than
- * the composition body: a recomposition that never commits would otherwise
- * consume it and act anyway.
+ * Where this frame reports the post block: nowhere while the page is the
+ * reader's own landing after creating or editing it (PageLanding.kt). The
+ * landing ends when the reader leaves the page for another: the page's
+ * composition goes. A configuration change also disposes it, and is no leaving.
  */
 @Composable
-private fun OnSignal(signal: Boolean, onConsumed: () -> Unit, act: () -> Unit) {
-    LaunchedEffect(signal) {
-        if (signal) {
-            onConsumed()
-            act()
-        }
+private fun rememberPageSeenReports(
+    viewModel: PostDetailViewModel,
+    ownEditReturned: Boolean,
+): PageSeenReports {
+    val state by viewModel.landing.collectAsStateWithLifecycle()
+    val activity = LocalActivity.current
+    DisposableEffect(viewModel) {
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.leftPage() }
     }
+    val landing = pageCountsForNothing(state, ownEditReturned)
+    return if (landing) PageSeenReports() else viewModel.seenReports
 }
 
 /**

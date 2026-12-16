@@ -557,10 +557,13 @@ export function PostEditRoute({
    * read again before the page opens. Best effort: a read that fails opens the
    * page all the same, whose own read then answers. Busy stays up until the
    * page replaces the edit, so nothing signs twice meanwhile.
+   *
+   * The landing says it is one (`edited`): the page an edit lands on is no
+   * seeing (jakob 2026-12-16; `post-view.tsx`).
    */
   const openWithTheEdit = async () => {
     await fetchPostDetail(client, postId);
-    router.push(`/posts/${postId}`);
+    router.push(`/posts/${postId}?edited=1`);
   };
 
   /** What one signing of the batch answered, read onto the edit. */

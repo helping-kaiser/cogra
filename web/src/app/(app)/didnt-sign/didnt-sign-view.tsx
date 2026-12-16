@@ -27,7 +27,7 @@ import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { fetchViewerStagedWrites } from "@/lib/api/writes-api";
+import { fetchStagedWrite, fetchViewerStagedWrites } from "@/lib/api/writes-api";
 import {
   exclusively,
   didntSignKindHooks,
@@ -40,6 +40,7 @@ import {
   removeDidntSignRow,
   updateDidntSignRow,
   useDidntSignRows,
+  writeFateOf,
   type DidntSignMark,
   type DidntSignRow,
 } from "@/lib/didnt-sign/rows";
@@ -256,6 +257,7 @@ export function DidntSignView() {
           pending: () => fetchViewerStagedWrites(client),
           restage: (writeIds, expectation) =>
             updateDidntSignRow(pressedAs, row.id, { retry: { kind: "staged", writeIds, expectation } }),
+          fate: async (id) => writeFateOf(await fetchStagedWrite(client, id)),
         });
       });
       // Another tab runs this row's Retry, or the row is gone: nothing here to write.
@@ -269,6 +271,10 @@ export function DidntSignView() {
         if (hooks !== undefined) carrySnackbar(hooks.snackbar);
       } else if (answer === "failedAgain") {
         await updateDidntSignRow(pressedAs, row.id, { state: "failedAgain" });
+      } else if (answer === "noWordBack") {
+        // The approval went out again and got no word back: the row stays
+        // with :57's sentence and its Retry, never :39's (seam 671).
+        await updateDidntSignRow(pressedAs, row.id, { state: "noWordBack" });
       }
       // `waiting`: its first try is alive and could not be continued; nothing
       // was signed, and the row stands as it was, with no failure line.
