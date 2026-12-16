@@ -35,6 +35,9 @@ enum class DidntSignKind {
     COMMENT,
     EDIT,
     OPINION,
+
+    /** A walk-back (DidntSign.md:15, round 87): no feeder writes one on Android yet. */
+    WALK_BACK,
     VOUCH,
     PROFILE_CHANGE,
     KEPT_BATCH,
@@ -42,7 +45,7 @@ enum class DidntSignKind {
 
 /**
  * The kind's word in `didntSign.unsigned.kind` (DidntSign.md:7: "the kind one
- * of Post, Comment, Edit, Opinion, Vouch or Profile change"). The kept batch
+ * of Post, Comment, Edit, Opinion, Walk-back, Vouch or Profile change"). The kept batch
  * has none in the law: its row reads its age alone on the board (ds-plan G5).
  */
 val DidntSignKind.word: String?
@@ -51,6 +54,7 @@ val DidntSignKind.word: String?
         DidntSignKind.COMMENT -> "Comment"
         DidntSignKind.EDIT -> "Edit"
         DidntSignKind.OPINION -> "Opinion"
+        DidntSignKind.WALK_BACK -> "Walk-back"
         DidntSignKind.VOUCH -> "Vouch"
         DidntSignKind.PROFILE_CHANGE -> "Profile change"
         DidntSignKind.KEPT_BATCH -> null

@@ -326,6 +326,9 @@
     <string name="content_opinion_didnt_land_body">Your opinion of %1$s couldn\'t finish settling. Nothing was spent.</string>
     <string name="content_vouch_didnt_land_title">Your vouch didn\'t land</string>
     <string name="content_vouch_didnt_land_body">Your vouch for %1$s couldn\'t finish settling. Nothing was spent.</string>
+    <!-- The walk-back's body is a PROPOSAL still with jakob (round 88, seam 680). -->
+    <string name="content_walk_back_didnt_land_title">Your walk-back didn\'t land</string>
+    <string name="content_walk_back_didnt_land_body">Your walk-back on \"%1$s\" couldn\'t finish settling. Nothing was spent.</string>
     <!-- The door to Didn't sign (Feed.md:3; `_shared.jsx` `DidntSignCard`). -->
     <plurals name="content_didnt_sign_title">
         <item quantity="one">%d thing didn\'t sign.</item>

@@ -167,6 +167,8 @@ class DidntSignDoorTest {
             Words(DidntSignKind.EDIT, "Salt maps", "Your edit didn't land", "Your edit of \"Salt maps\""),
             Words(DidntSignKind.OPINION, "@ada", "Your opinion didn't land", "Your opinion of @ada"),
             Words(DidntSignKind.VOUCH, "@rafa", "Your vouch didn't land", "Your vouch for @rafa"),
+            // The walk-back's body is a proposal still with jakob (seam 680).
+            Words(DidntSignKind.WALK_BACK, "Long way", "Your walk-back didn't land", "Your walk-back on \"Long way\""),
         )
         var shown by mutableStateOf(words.first())
         var dismissed = 0

@@ -222,6 +222,8 @@ class DidntSignViewModelTest {
         assertThat(kindLine(at(Duration.ofMinutes(2), DidntSignKind.COMMENT), now)).isEqualTo("Comment · 2m")
         assertThat(kindLine(at(Duration.ofMinutes(5), DidntSignKind.EDIT), now)).isEqualTo("Edit · 5m")
         assertThat(kindLine(at(Duration.ofMinutes(12), DidntSignKind.OPINION), now)).isEqualTo("Opinion · 12m")
+        // DidntSign.md:7, :15 (round 87): a walk-back's row reads its own kind.
+        assertThat(kindLine(at(Duration.ofMinutes(5), DidntSignKind.WALK_BACK), now)).isEqualTo("Walk-back · 5m")
         assertThat(kindLine(at(Duration.ofMinutes(35), DidntSignKind.PROFILE_CHANGE), now))
             .isEqualTo("Profile change · 35m")
         assertThat(kindLine(at(Duration.ZERO, DidntSignKind.VOUCH), now)).isEqualTo("Vouch · now")
