@@ -250,7 +250,7 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
     expect(classes).toContain("size-full");
   });
 
-  it("wears the sound control and a thin seek line, never a pause or the full transport (Reel.md:11)", async () => {
+  it("wears the sound control and a thin seek line, never a pause or the full transport (Reel.md:37)", async () => {
     mountStream();
     await onScreen();
     expect(screen.getByTestId(byNode("reel.soundDisc"))).toHaveAccessibleName("Turn sound on");
@@ -263,7 +263,7 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
   // which no test document defines — so their COMPUTED value is `auto`, as in
   // a browser without the stylesheet. What the surface owes is the
   // declaration itself, so these read the element's own style.
-  it("the seek line rides directly above the bottom bar (Reel.md:13)", () => {
+  it("the seek line rides directly above the bottom bar (Reel.md:53)", () => {
     mountStream();
     // 3px above the stage's foot, which is the bar's top edge.
     expect(screen.getByTestId(byNode("reel.seekLine")).style.bottom).toBe("3px");
@@ -407,7 +407,7 @@ describe("the rail's score (Reel.md:21-29)", () => {
   const value = () => screen.getByTestId(byNode("reel.rail.score.value"));
   const door = () => screen.getByTestId(byNode("reel.rail.score"));
 
-  it("the_rail_score_is_the_snapshot_score — the same figure the card wears (Reel.md:21)", () => {
+  it("the_rail_score_is_the_snapshot_score — the same figure the card wears (Reel.md:101)", () => {
     holdRanking(null, answerOf({ p1: 7.4 }), "viewer");
     mountStream();
     expect(value()).toHaveTextContent("7.40");
@@ -436,7 +436,7 @@ describe("the rail's score (Reel.md:21-29)", () => {
     expect(value()).toHaveTextContent("8.20");
   });
 
-  it("a_settling_clips_rail_score_is_the_bare_glyph_over_still_settling, inside the door (Reel.md:25; round 26)", () => {
+  it("a_settling_clips_rail_score_is_the_bare_glyph_over_still_settling, inside the door (Reel.md:105; round 26)", () => {
     holdRanking(null, answerOf({}, ["p1"]), "viewer");
     mountStream();
     expect(screen.queryByTestId(byNode("reel.rail.score.value"))).toBeNull();
@@ -515,7 +515,7 @@ describe("the swipe (Reel.md:31-47)", () => {
     expect(screen.getByTestId(byNode("reel.caption.title"))).toHaveTextContent("Clip p1");
   });
 
-  it("the_last_clip_carries_thats_the_last_clip_here_at_the_captions_head (Reel.md:41)", () => {
+  it("the_last_clip_carries_thats_the_last_clip_here_at_the_captions_head (Reel.md:127)", () => {
     mountStream({ startId: "p3" });
     const notice = screen.getByTestId(byNode("reel.caption.notice"));
     expect(notice).toHaveTextContent(LAST_CLIP_HERE);
@@ -609,7 +609,7 @@ describe("the stage (Reel.md:49-57; the stage law)", () => {
     expect(clip().paused).toBe(false);
   });
 
-  it("a_suppressed_stream_opens_paused_with_the_play_disc (Reel.md:49), in the sound control's corner", async () => {
+  it("a_suppressed_stream_opens_paused_with_the_play_disc (Reel.md:135), in the sound control's corner", async () => {
     suppressesAutoplay({ reducedMotion: true });
     mountStream();
     await onScreen();
@@ -868,7 +868,7 @@ describe("the pad, the sheet and the gates (Reel.md:61-73)", () => {
     expect(clip().paused).toBe(true);
   });
 
-  it("a_guests_stance_tap_opens_the_join_prompt_over_the_paused_clip (Reel.md:73)", async () => {
+  it("a_guests_stance_tap_opens_the_join_prompt_over_the_paused_clip (Reel.md:227)", async () => {
     mountStream({ signedIn: false });
     await onScreen();
     await act(async () => tap());
@@ -1761,11 +1761,11 @@ describe("the stream's menu (ReelMenu.md)", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  // Reel.md:181, :147 (round 87, jakob 2026-12-11): an applicant's tap on the
+  // Reel.md:231, :197 (round 87, jakob 2026-12-11): an applicant's tap on the
   // face is told on reel.snackbar — the light bar inside the stream's dark
   // scope in both themes — never on the shell's carried snackbar, whose bar
   // stands outside that scope and so wore the light theme's dark ground.
-  it("an_applicants_face_is_told_on_the_streams_own_snackbar_inside_its_dark_scope (Reel.md:181)", async () => {
+  it("an_applicants_face_is_told_on_the_streams_own_snackbar_inside_its_dark_scope (Reel.md:231)", async () => {
     resetCarriedSnackbarForTests();
     openStream({ origin: { kind: "feed" }, rows: [reelPost("p1")], startId: "p1" });
     renderWithProviders(
@@ -1783,7 +1783,7 @@ describe("the stream's menu (ReelMenu.md)", () => {
     expect(screen.queryByTestId("carried-snackbar")).toBeNull();
   });
 
-  // Reel.md:147 (seam 659): any line standing over the stream is the stream's
+  // Reel.md:197 (seam 659): any line standing over the stream is the stream's
   // bar, so an applicant's New post in the bottom bar is told on reel.snackbar
   // inside the dark scope too, never on the shell's carried snackbar.
   it("an_applicants_new_post_in_the_bar_is_told_on_the_streams_own_snackbar (Reel.md:147)", async () => {

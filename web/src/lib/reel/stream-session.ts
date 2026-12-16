@@ -88,7 +88,7 @@ export type StreamOrigin =
       readonly from?: string | null;
     };
 
-/** The way back, by the stream's noun table (Reel.md:79, :85; readme §13, the nav-noun sweep). */
+/** The way back, by the stream's noun table (Reel.md:245; readme §13, the nav-noun sweep). */
 export function streamBack(origin: StreamOrigin): { readonly href: string; readonly label: string } {
   switch (origin.kind) {
     case "feed":
@@ -148,7 +148,7 @@ export type OriginPage = { readonly rows: readonly PostView[]; readonly hasMore:
 /**
  * The origin's next page. Each call continues where the last answered one
  * ended; a failed call leaves its place, so asking again asks for the same
- * page (Reel.md:47).
+ * page (Reel.md:133).
  */
 export type LoadOrigin = () => Promise<Outcome<OriginPage>>;
 
@@ -178,7 +178,7 @@ export type StreamState = {
   /** The origin holds rows past what was read. */
   readonly hasMore: boolean;
   readonly loading: boolean;
-  /** `Couldn't load more` stands at the caption's head (Reel.md:45). */
+  /** `Couldn't load more` stands at the caption's head (Reel.md:131). */
   readonly fault: boolean;
 };
 
@@ -187,7 +187,7 @@ export function onScreen(state: StreamState): PostView | undefined {
   return state.clips[state.index];
 }
 
-/** "That's the last clip here." — the list holds no clip after the one on screen (Reel.md:41). */
+/** "That's the last clip here." — the list holds no clip after the one on screen (Reel.md:127). */
 export function atTheEnd(state: StreamState): boolean {
   return state.index === state.clips.length - 1 && !state.hasMore;
 }
@@ -382,7 +382,7 @@ export class StreamSession {
   }
 
   /**
-   * A swipe up (Reel.md:33, :43, :45). Moves to the next loaded clip; past
+   * A swipe up (Reel.md:113, :129, :131). Moves to the next loaded clip; past
    * them, asks the origin for more and stays. Returns whether it moved.
    */
   next(): boolean {

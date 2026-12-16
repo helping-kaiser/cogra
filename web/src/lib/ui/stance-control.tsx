@@ -427,7 +427,7 @@ export function StanceControl({
   /**
    * WHERE AN APPLICANT IS TOLD (`You can give your opinion once you're in.`):
    * the shell's carried snackbar by default; the stream hands its own
-   * snackbar, the light bar over the clip in both themes (Reel.md:147, :181),
+   * snackbar, the light bar over the clip in both themes (Reel.md:197, :181),
    * since the shell's bar stands outside the stream's dark scope.
    */
   onLocked?: (message: string) => void;

@@ -199,7 +199,7 @@ export function HistoryScreen({
   const host = useScrollHost();
   const hidden = useHiddenSet();
   const { snack, notify, dismiss } = useHostSnack();
-  // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:109): the list as
+  // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:243): the list as
   // it stood when its clip opened the stream, and the place (`origin-memory.ts`).
   // An author hidden inside the stream leaves it, as a fresh read would cut them.
   const phase = useAuthPhase();

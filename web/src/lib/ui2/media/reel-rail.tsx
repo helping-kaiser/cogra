@@ -5,9 +5,9 @@
 // the clip.
 //
 // THE ORDER IS RULED, top to bottom: author · opinion · comments · share ·
-// score · ⋮ (Reel.md:25; ReelRail.jsx:10-21). People lead; then the acts in the
+// score · ⋮ (Reel.md:95; ReelRail.jsx:10-21). People lead; then the acts in the
 // card's own order, then the score, the door to the post. THE ⋮ IS THE POST'S
-// MENU AND STANDS LOWEST, "as the dots end every such list" (Reel.md:27), named
+// MENU AND STANDS LOWEST, "as the dots end every such list" (Reel.md:97), named
 // as the card's is, `More on this post`. Topics and the reference count stay
 // absent: they belong to the detail the score opens.
 //
@@ -32,7 +32,7 @@ import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 /** The rail's one shadow (ReelRail.jsx:47 — `RAIL_SHADOW`). */
 export const RAIL_SHADOW = "drop-shadow(0 1px 6px rgba(0,0,0,0.75))";
 
-/** `Still settling` — the pending mark under the bare score glyph (Reel.md:25). */
+/** `Still settling` — the pending mark under the bare score glyph (Reel.md:105). */
 export const STILL_SETTLING = "Still settling";
 
 /** One rail control: a 28px glyph, its count beneath (ReelRail.jsx `ReelRailItem`). */

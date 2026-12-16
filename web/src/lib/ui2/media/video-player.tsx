@@ -750,7 +750,7 @@ function Player({
     };
   }, [tapToggleRef]);
 
-  /** The stream's `Retry`: the clip is asked for again, and plays once it loads (Reel.md:75). */
+  /** The stream's `Retry`: the clip is asked for again, and plays once it loads (Reel.md:159). */
   const reload = () => {
     const video = ref.current;
     if (!video) return;
@@ -1128,7 +1128,7 @@ const STREAM_DISC_STYLE: CSSProperties = {
 };
 
 /**
- * The stream's seek line rides DIRECTLY ABOVE THE BOTTOM BAR (Reel.md:13):
+ * The stream's seek line rides DIRECTLY ABOVE THE BOTTOM BAR (Reel.md:53):
  * the stream's stage ends at the bar's top edge (jakob 2026-11-30, question
  * 29.3), so the line stands 3px above the stage's foot (round 73's
  * `REEL_SEEK_FOOT`), never on the screen's edge where the gesture zone is.
