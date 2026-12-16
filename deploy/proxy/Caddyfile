@@ -46,9 +46,12 @@
 	#
 	# One rewrite, from the matcher's capture: Caddy orders `rewrite` before
 	# `uri` inside a block, so a strip_prefix beside it would never apply.
+	# A `..` segment (also as %2e%2e or before an encoded slash) is no
+	# object key: it answers the 404 below.
 	@media_read {
 		method GET HEAD
 		path_regexp media ^/media/([^/].*)$
+		not path_regexp (^|/)\.\.(/|$)
 		expression `{query} == ""`
 	}
 	handle @media_read {
@@ -58,6 +61,10 @@
 		header {
 			X-Content-Type-Options nosniff
 			Content-Security-Policy "default-src 'none'; sandbox"
+			# The store's own and user metadata (x-amz-meta-*, the backup
+			# tool's mtime among them) stays inside: readers get the body,
+			# its type, its caching and its validators.
+			-x-amz-*
 			defer
 		}
 		reverse_proxy cogra-media:3902 {
