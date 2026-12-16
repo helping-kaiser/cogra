@@ -99,7 +99,33 @@ migrations_applied() {
   echo "$count"
 }
 
+# The three system actors the genesis bootstrap creates (the same test the
+# bootstrap's own gate makes, crates/postgres-store/src/genesis.rs).
+genesis_actors() {
+  local table
+  # shellcheck disable=SC2016
+  table=$(podman exec "$(ctr postgres)" sh -c \
+    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT to_regclass('"'"'actors'"'"') IS NOT NULL"') \
+    || return 1
+  case $table in
+    f) echo 0; return 0 ;;
+    t) ;;
+    *) return 1 ;;
+  esac
+  # shellcheck disable=SC2016
+  podman exec "$(ctr postgres)" sh -c \
+    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT count(*) FROM actors WHERE kind = '"'"'system'"'"' AND handle IN ('"'"'publisher'"'"', '"'"'moderator'"'"', '"'"'treasury'"'"')"'
+}
+
 timed "postgres up" systemctl start "$(unit postgres)"
+# The API's first start on a database without genesis makes it one the
+# bootstrap can no longer use (its epoch clock runs at once), so the
+# bootstrap comes first. A restore brings its own genesis.
+if [ -z "$restore_snapshot" ]; then
+  actors=$(genesis_actors) || die "cannot read the actors table from $(ctr postgres)"
+  [ "$actors" -eq 3 ] \
+    || die "$COGRA_INSTANCE is not bootstrapped ($actors of 3 system actors): run $COGRA_LIB/bootstrap.sh $hash first (over ssh -t), then this deploy. Starting the API before the bootstrap would leave a database the bootstrap can no longer use."
+fi
 expected=$(migrations_in "localhost/cogra-api:$hash") || die "cannot count the migrations localhost/cogra-api:$hash carries"
 # A database ahead of the image refuses the binary at start (sqlx finds an
 # applied migration it does not carry), so that case stops here, before
