@@ -2467,6 +2467,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 11, find: ">Low tide at six tomorrow", tag: "a", all: true },
     // #midsummer's empty face (seam 248): the card's door is its one line.
     { n: 11, find: ">Nothing carries this tag right now.", tag: "a" },
+    // #oldpier's all-removed face (round 88, the `leftOut` chip's `card`): its one line.
+    { n: 11, find: ">2 removed things aren", tag: "a" },
     { n: 12, find: 'aria-label="Give your opinion on #', tag: "button", all: true },
     { n: 12, find: ">Choose your opinion on #", tag: "button", all: true },
     { n: 13, find: 'aria-label="Tag a new post with it"', tag: "button", all: true },

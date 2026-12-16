@@ -8220,7 +8220,7 @@ reply's field rows. Whether the not-a-retry line (`Limit reached for now. Try ag
 or the signing limit's notice belongs there is a ruling. Nothing changed. For jakob, once the server can
 send it there.
 
-### 402 · The all-removed tag card on a History board · *design* · **filed 2026-12-15** · **ruled 2026-12-15**
+### 402 · The all-removed tag card on a History board · *design* · **filed 2026-12-15** · **ruled 2026-12-15** · **closed 2026-12-16**
 
 Round 87, lane G (seam 655). `feed.tagCard.leftOut` is registered on `FeedTagShapes`' `#oldpier`, but
 no History board draws a tag card whose every thing was removed, so `history.tagCard.leftOut` cannot be
@@ -8235,6 +8235,9 @@ drawing: that section already holds three tags (`#moorings`, `#mudflats`, `#mids
 `See all tags`, and its cap is three (`HistorySearch.md`), so a fourth card breaks the cap, while putting
 `#oldpier` in another card's place would drop that card's registered key. Waits for: jakob's pick of the
 way to stand it there (the options are in round 88's hand-off).
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 6, as recommended): `History · search`'s
+`leftOut` chip, at `card`, stands `#oldpier`'s all-removed card in `#mudflats`' place, both drawn, one shown at a
+time; `history.tagCard.leftOut` is registered (`HistorySearch.md`; round 88, lane E).
 
 ### 403 · A feed over several tags · *design* · **filed 2026-12-16**
 

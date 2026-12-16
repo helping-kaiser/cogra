@@ -35,9 +35,18 @@
    REGISTERED under the `history` prefix (design ⇄ impl seam 062/063), every
    node named as `History` names it; the caption is `profilesLabel` and the
    door `profilesDoor`, as `ExplorePerson` names them; the tags' are `tagsLabel`
-   and `tagsDoor`. */
+   and `tagsDoor`.
+
+   THE `leftOut` CHIP (jakob 2026-12-16, point 6; backlog 402): `card` stands
+   `#oldpier`, a tag whose every tagged thing was removed, in `#mudflats`'
+   place, its glimpse reading `2 removed things aren't shown.` (`TagFeedCard`'s
+   `leftOut`, the feed's `FeedTagShapes` card), so the section keeps its
+   three and its door. Both cards stay drawn, one shown at a time, each keyed
+   by its own tag's id, so the line registers as `tagCard.leftOut`. */
 export const NODE = "history";
 export const FRAME = { width: 390, height: 1740 };
+export const PROPS = { leftOut: { editor: "enum", options: ["none", "card"], default: "none" } };
+export const VALS = `mudflatsShown: this.props.leftOut === "card" ? "none" : "contents", oldpierShown: this.props.leftOut === "card" ? "contents" : "none"`;
 
 export function Screen() {
   return (
@@ -67,7 +76,15 @@ export function Screen() {
         </div>
         <SectionLabel node="tagsLabel">Tags</SectionLabel>
         <TagFeedCard id="a8805dc4-c9d2-42fd-857d-e327f62371cf" name="#moorings" through={["ada", "tobias"]} tagged={SALTMAPS_TAGGED} score="7.40" node="tagCard" />
-        <TagFeedCard id="04853246-a072-47ad-b106-9899a119a09b" name="#mudflats" through={["mira"]} tagged={[SALTMAPS_TAGGED[0]]} score="5.20" node="tagCard" />
+        {/* The `leftOut` chip's `card` stands #oldpier, a tag whose every
+            tagged thing was removed, in #mudflats' place: the all-removed
+            tag's face, `2 removed things aren't shown.` as `leftOut`. */}
+        <div style={{ display: "{{mudflatsShown}}" }}>
+          <TagFeedCard id="04853246-a072-47ad-b106-9899a119a09b" name="#mudflats" through={["mira"]} tagged={[SALTMAPS_TAGGED[0]]} score="5.20" node="tagCard" />
+        </div>
+        <div style={{ display: "{{oldpierShown}}" }}>
+          <TagFeedCard id="87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd" name="#oldpier" through={["tobias", "sol"]} tagged={[]} leftOut={2} score="1.40" node="tagCard" />
+        </div>
         {/* #midsummer is a tag nothing carries right now (seam 248): the card
             keeps its why-line, and `Nothing carries this tag right now.` stands
             in the glimpse's place as `nothing` — the empty tag's face. */}
