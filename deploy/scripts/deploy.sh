@@ -69,30 +69,44 @@ fi
 previous=$(revision_of "$(deployed_image api)" || true)
 log "deploying $hash (previous: ${previous:-none}, rollback: $rollback, backup: $backup)"
 
+# Both counts fail rather than answer 0: an unreadable count must stop the
+# deploy, never make a database that is ahead look empty.
 migrations_in() {
+  # shellcheck disable=SC2016
   podman run --rm --pull=never "${HELPER[@]}" --network none --entrypoint /bin/sh "$1" \
-    -c 'ls /usr/share/cogra/migrations/*.sql | wc -l'
+    -c 'set -- /usr/share/cogra/migrations/*.sql; [ -e "$1" ] && echo "$#"'
 }
 # 0 on a fresh database, before the first API start created the table
 # (a query naming a missing table fails at parse time, so it is asked first).
 migrations_applied() {
-  local table
+  local table count
   # shellcheck disable=SC2016
   table=$(podman exec "$(ctr postgres)" sh -c \
-    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT to_regclass('"'"'_sqlx_migrations'"'"') IS NOT NULL"')
-  if [ "$table" != t ]; then echo 0; return; fi
+    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT to_regclass('"'"'_sqlx_migrations'"'"') IS NOT NULL"') \
+    || return 1
+  case $table in
+    f) echo 0; return 0 ;;
+    t) ;;
+    *) return 1 ;;
+  esac
   # shellcheck disable=SC2016
-  podman exec "$(ctr postgres)" sh -c \
-    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT count(*) FROM _sqlx_migrations WHERE success"'
+  count=$(podman exec "$(ctr postgres)" sh -c \
+    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT count(*) FROM _sqlx_migrations WHERE success"') \
+    || return 1
+  case $count in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+  echo "$count"
 }
 
 timed "postgres up" systemctl start "$(unit postgres)"
-expected=$(migrations_in "localhost/cogra-api:$hash")
+expected=$(migrations_in "localhost/cogra-api:$hash") || die "cannot count the migrations localhost/cogra-api:$hash carries"
 # A database ahead of the image refuses the binary at start (sqlx finds an
 # applied migration it does not carry), so that case stops here, before
 # anything is touched, unless the rollback restores the matching pair.
 if [ -z "$restore_snapshot" ]; then
-  applied=$(migrations_applied)
+  applied=$(migrations_applied) \
+    || die "cannot read _sqlx_migrations from $(ctr postgres): without it the check for a database ahead of $hash cannot run, so nothing is touched"
   if [ "$applied" -gt "$expected" ]; then
     die "the database has $applied migrations applied and $hash carries $expected: rolling back across a migration needs --restore <pre-deploy snapshot> (see $COGRA_STATE/deploys.log)"
   fi
@@ -121,7 +135,7 @@ done
 # Notify=healthy: the start returns once the API is healthy, migrations
 # included.
 timed "api start (migrations)" systemctl start "$(unit api)"
-applied=$(migrations_applied)
+applied=$(migrations_applied) || die "cannot read _sqlx_migrations after the API's start"
 log "migrations: image carries $expected, database has $applied applied"
 [ "$applied" -eq "$expected" ] || die "the database has $applied migrations applied, the image carries $expected"
 timed "ranker, web and proxy start" systemctl start "$(unit ranker)" "$(unit web)" "$(unit proxy)"
