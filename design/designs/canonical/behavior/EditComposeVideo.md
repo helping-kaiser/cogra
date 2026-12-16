@@ -50,7 +50,7 @@ WHEN tap the × of a tag picked in this same edit -> the pick is unstaged AND th
 
 WHEN tap Undo on a Withdrawn: line -> the withdrawal is unstaged AND the chip returns as it stood AND the line goes AND the footer counts the withdrawal's record off
 
-WHEN press Sign the edit GIVEN the signing is taken -> the post opens with the edit settling AND the clip points at the cover the edit set, if it set one
+WHEN press Sign the edit GIVEN the signing is taken -> the post opens with the edit settling AND the clip points at the cover the edit set, if it set one AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a and 2b)
 
 ALWAYS the line Uploading N of M — signing waits for the cover. stands above the acts footer GIVEN the cover the edit set is uploading
 

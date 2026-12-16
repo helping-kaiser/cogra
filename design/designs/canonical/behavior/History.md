@@ -2,9 +2,11 @@
 
 ALWAYS History is the reader's seen-list, the list slice-3 ranking filters the feed by, and holds nothing else
 
-ALWAYS a content joins History the first time it was fully in the viewport, and a post also the first time its own page opens, for every post, the reader's own and others' alike (jakob 2026-12-09), save a comment read in postDetail.threadSheet
+ALWAYS a content joins History the first time it was fully in the viewport, and a post also the first time its own page opens, for every post, the reader's own and others' alike (jakob 2026-12-09), save a comment read in postDetail.threadSheet and the page that opens after the reader created or edited the post
 
-ALWAYS the reader's own posts and comments join History as anything else does, and their cards' ⋮ opens the own menus
+WHEN a post's own page opens as the landing after the reader created the post or signed an edit of it -> NEVER the opening counts as a seeing AND NEVER the post joins History by it AND NEVER the post stands under feed.seenSeparator by it (jakob 2026-12-16, points 2a and 2b)
+
+ALWAYS the reader's own posts and comments join History as anything else does, save the landing after the reader's own act, and their cards' ⋮ opens the own menus
 
 ALWAYS the menu of the reader's own post or comment holds Edit, and no card carries an Edit button
 

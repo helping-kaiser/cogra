@@ -5,9 +5,11 @@
 
    THE HISTORY IS THE SEEN-LIST. It is the list slice-3 ranking filters the
    feed by, so that seeing a thing twice in the feed is a deliberate choice —
-   and nothing else: the page surfaces exactly that list. A content is SEEN
-   when it was fully in the viewport (a post also when its own page opens,
-   jakob 2026-12-09), and only the FIRST seeing counts (jakob
+   and nothing else: the page surfaces exactly that list. Seen means the
+   content was fully in the viewport, or a post's own page opened, the first
+   time only, never the page that opens after the reader creates or edits the
+   post and never a comment read in a post's thread (jakob 2026-12-09,
+   2026-12-16): only the FIRST seeing counts (jakob
    2026-10-05: "re-seeing must never be counted.. once a content is in the
    list it is in the list"). The seen-list is the app's own state: seeing
    never reaches the graph, where only the reader's manual gestures become

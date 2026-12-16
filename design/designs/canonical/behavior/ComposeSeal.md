@@ -26,7 +26,7 @@ WHEN the signing is refused by the write rule -> the notice You've reached the s
 
 WHEN Sign and publish is pressed GIVEN the signing key is not on this device -> the notice Your key isn't on this browser and Restore the key take the place of Sign and publish AND Keep the draft, restore later stands under it AND nothing is staged or signed AND NEVER the notice takes the error colour
 
-WHEN the signing is taken -> the post's own detail view opens wearing Still settling AND the snackbar reads Signed — it's in the thread now, still settling.
+WHEN the signing is taken -> the post's own detail view opens wearing Still settling AND the snackbar reads Signed — it's in the thread now, still settling. AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a and 2b)
 
 ALWAYS the acts on the seal land together or none of them lands
 

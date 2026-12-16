@@ -130,7 +130,7 @@ WHEN press Remove it under the picked row GIVEN nothing else the edit took is up
 
 WHEN the last upload lands GIVEN Sign the edit was not pressed -> the upload line goes AND Sign the edit stays as it was
 
-WHEN press Sign the edit GIVEN the signing is taken -> the post opens with the edit settling
+WHEN press Sign the edit GIVEN the signing is taken -> the post opens with the edit settling AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a and 2b)
 
 WHEN press Sign the edit GIVEN the signing key is not on this device -> the key-absent seal stands, its way out reading Not now, back to the edit with the batch as it was AND nothing is staged or signed AND NEVER Keep the draft, restore later stands
 
