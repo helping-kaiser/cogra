@@ -1,5 +1,7 @@
 # PostDetailVideo · `spec:design:behavior-post-detail-video`
 
+ALWAYS the detail holds a clip wider than tall, a square or vertical clip's post having no page of its own and opening the stream instead (Reel.md; jakob 2026-12-16, point 5h)
+
 ALWAYS the clip stands at the top of the detail above the card and the author chip leads the card
 
 ALWAYS the clip scrolls with the page, never held on screen while the page moves
@@ -30,9 +32,7 @@ WHEN tap the clip GIVEN the web's transport chrome has auto-hidden -> the chrome
 
 ALWAYS the transport chrome stays up on Android
 
-WHEN tap the clip GIVEN the reader came from the stream, on Android or with the web's transport chrome up -> the clip expands back into the stream AND the reader's place there is held
-
-WHEN tap the clip GIVEN the reader came from anywhere else, on Android or with the web's transport chrome up -> the fullscreen viewer opens on the clip
+WHEN tap the clip GIVEN the reader is on Android or the web's transport chrome is up -> the fullscreen viewer opens on the clip
 
 WHEN tap the fullscreen toggle -> the fullscreen viewer opens on the clip
 

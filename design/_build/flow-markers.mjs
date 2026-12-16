@@ -1756,7 +1756,8 @@ Object.assign(FLOW_MARKERS, {
   PostDetailVideo: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
     { n: 2, find: 'aria-label="More on this post"', tag: "button" },
-    { n: 3, find: "aspect-ratio:4 / 5", tag: "div" },
+    // The landscape clip's 16:9 frame (round 88, point 5h).
+    { n: 3, find: "aspect-ratio:16 / 9", tag: "div" },
     { n: 4, find: 'aria-label="Pause"', tag: "button" },
     { n: 5, find: 'aria-label="Seek"', tag: "div" },
     { n: 6, find: 'aria-label="Turn sound on"', tag: "button" },
@@ -1765,7 +1766,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 9, find: 'aria-label="Give your opinion on this post"', tag: "button" },
     { n: 9, find: ">Choose your opinion on this post</button>", tag: "button" },
     { n: 10, find: ">Feed score</span>", tag: "button" },
-    { n: 11, find: 'aria-label="2 comments"', tag: "button" },
+    { n: 11, find: 'aria-label="1 comment"', tag: "button" },
     { n: 12, find: 'aria-label="Share this post"', tag: "button" },
     ...nav(13),
     { n: 18, find: 'aria-label="Back ten seconds"', tag: "button" },
@@ -1784,7 +1785,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 8, find: 'aria-label="Give your opinion on this post"', tag: "button" },
     { n: 8, find: ">Choose your opinion on this post</button>", tag: "button" },
     { n: 9, find: ">Feed score</span>", tag: "button" },
-    { n: 10, find: 'aria-label="2 comments"', tag: "button" },
+    { n: 10, find: 'aria-label="1 comment"', tag: "button" },
     { n: 11, find: 'aria-label="Share this post"', tag: "button" },
     ...nav(12),
   ],
