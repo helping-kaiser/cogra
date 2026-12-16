@@ -649,6 +649,23 @@ class ReelScreenTest {
         assertThat(stageActionLabel()).isEqualTo("Play")
     }
 
+    /** Reel.md:267 — under suppressed autoplay the paused clip's action reads Play. */
+    @Test
+    fun underSuppressionTheClipsActionReadsPlay() {
+        render(start = "a", suppressed = true)
+        firstFrame("a")
+
+        assertThat(stageActionLabel()).isEqualTo("Play")
+    }
+
+    /** Reel.md:269 — before the clip's first picture the stage carries no such action. */
+    @Test
+    fun beforeTheFirstPictureTheStageCarriesNoAction() {
+        render(start = "a")
+
+        assertThat(stageActionLabel()).isNull()
+    }
+
     private fun stageActionLabel(): String? =
         compose.onNodeWithTag("reel.stage", useUnmergedTree = true).fetchSemanticsNode()
             .config.getOrNull(SemanticsActions.OnClick)?.label

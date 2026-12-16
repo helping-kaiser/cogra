@@ -899,7 +899,7 @@ private fun BoxScope.StreamClip(
         // loading — or one that cannot load — answers nothing (`:45`). A
         // sheet over the stream takes its own taps (`:49`).
         onTap = (if (play.showsPlay) play::play else onPause).takeIf { live && !covered && clipHasFrame(clip.url) },
-        // THE PAUSE HAS A NAME (jakob 2026-12-16, "pause and play sound good"): the
+        // THE PAUSE HAS A NAME (Reel.md:267, :269; jakob 2026-12-16): the
         // clip's own action reads `Pause` while it plays and `Play` while it
         // stands paused, so a reader who cannot tap the frame reaches it too.
         tapLabel = stringResource(
