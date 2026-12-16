@@ -96,9 +96,14 @@ backup_configured() {
   podman secret exists "$P-restic-password"
 }
 
-# restic, from its pinned image, under the instance's id map. The password
-# is the podman secret, mounted as a file; backend credentials arrive as an
-# env file. Extra podman arguments come before `--`, restic's after it:
+# restic, from its pinned image, under the instance's id map and slice. The
+# repository arrives in backup.env as an env file (a REST or S3 URL may
+# carry credentials), the password as the podman secret mounted as a file,
+# backend credentials as their own env file. A local repository is
+# bind-mounted and the container gets no network; a remote one is reached
+# from the instance's edge network, the one with a way out (the engine's
+# default network is IPv4 only, and the host has no IPv4).
+# Extra podman arguments come before `--`, restic's after it:
 #   restic_run [podman args...] -- <restic args...>
 restic_run() {
   local args=()
@@ -106,13 +111,14 @@ restic_run() {
   shift
   load_env backup.env
   : "${RESTIC_REPOSITORY:?}" "${RESTIC_IMAGE:?}"
-  args+=(--secret "$P-restic-password,type=mount,target=/run/secrets/restic-password"
-         -e "RESTIC_REPOSITORY=$RESTIC_REPOSITORY"
+  args+=(--env-file "$COGRA_ETC/backup.env"
+         --secret "$P-restic-password,type=mount,target=/run/secrets/restic-password"
          -e RESTIC_PASSWORD_FILE=/run/secrets/restic-password)
   if [ -n "${BACKUP_CREDENTIALS_FILE:-}" ]; then args+=(--env-file "$BACKUP_CREDENTIALS_FILE"); fi
   if [ -n "${RESTIC_SSH_DIR:-}" ]; then args+=(-v "$RESTIC_SSH_DIR:/root/.ssh:ro,z"); fi
   case $RESTIC_REPOSITORY in
-    /*) args+=(-v "$RESTIC_REPOSITORY:$RESTIC_REPOSITORY:z") ;;
+    /*) args+=(--network none -v "$RESTIC_REPOSITORY:$RESTIC_REPOSITORY:z") ;;
+    *) args+=(--network "$P-edge") ;;
   esac
   podman run --rm --pull=never "${HELPER[@]}" --hostname "$P" "${args[@]}" \
     "$RESTIC_IMAGE" "$@"
