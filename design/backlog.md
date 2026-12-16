@@ -8270,7 +8270,7 @@ share one text is jakob's. Waits for: his word.
 Closed on jakob's answer of 2026-12-16 (round 88's review, point 7, as recommended): two texts under
 the one title `Searching`, Explore's and Saved's, each keyed by where it opens.
 
-### 406 · What the stream menu's opinions and `Cited by` rows read at zero · *design* · **filed 2026-12-16**
+### 406 · What the stream menu's opinions and `Cited by` rows read at zero · *design* · **filed 2026-12-16** · **closed 2026-12-16**
 
 Round 88, item C5 (point 5e). The two rows carry their counts in the post page's words
 (`6 opinions on this post`, `Cited by 4`). At zero the page's line stands nowhere
@@ -8279,6 +8279,9 @@ Round 88, item C5 (point 5e). The two rows carry their counts in the post page's
 rows read as before, `Opinions on this` and `Cited by`. Options: (a) keep the bare words at zero;
 (b) `0 opinions on this post` and `Cited by 0`; (c) the rows go at zero, which drops the stream's
 only door to the empty sheets. Waits for: his word.
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 11, as recommended): (a), the rows
+read as they do, `Opinions on this` and `Cited by`, at zero; the menu row stays the post's door to the
+empty sheet while the page's line stands nowhere (`ReelMenu.md:15`, `PostDetail.md:35`).
 
 ### 407 · The stream caption's More and tags line share 17px of target · *design* · **filed 2026-12-16**
 
