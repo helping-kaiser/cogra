@@ -8322,3 +8322,13 @@ that signs the next profile change, never at its landing, and a row that leaves 
 did-not-land card (`DidntSign.md:57`, as both clients build it). Ruled as built for now, in his words
 "if me or any other tester dislikes it we can change it": the other readings are the next change's
 landing as the moment, and a card for a row that leaves that way. Waits for: a tester's word.
+
+### 410 · The `Everything` tab's stream takes every post a card touches, for now · *design* · **filed 2026-12-16**
+
+Round 88, lane G (jakob 2026-12-16: "i guess for now everything? it is the everything stream so
+everything that interacted with a reel should be taken. and yes every reel just once please."). The
+stream opened from a profile's `Everything` tab carries the clip of every post any of its cards touches,
+whatever the act, each clip once at its first card (`Reel.md`), and a card that opens a comment opens
+that stream with the comments sheet up. "For now" is his word: the list may narrow once the phone has
+been tried (to the posts the cards open as posts, or to the owner's own acts on them). Waits for: a
+tester's word.
