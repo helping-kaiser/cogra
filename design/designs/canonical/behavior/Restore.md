@@ -36,7 +36,7 @@ WHEN press Restore the key GIVEN the server answers INTERNAL -> the field keeps 
 
 WHEN the device lock is refused GIVEN Don't remember this account on this device is ticked -> the field keeps what was typed AND the line Limit reached for now. Try again in a little while. stands above Restore the key AND NEVER the restore completes without its lock AND NEVER Retry appears
 
-WHEN the key is restored -> the reader returns where restore began, a profile seal's restore to the profile the change was begun from (jakob 2026-12-16, point 9), AND the snackbar reads Your key is on this browser now. on the web and Your key is in this app now. in the app
+WHEN the key is restored -> the reader returns where restore began, a profile seal's restore to the profile the change was begun from (jakob 2026-12-16, point 9), a restore begun at the composer's seal or the reply's seal to that seal with the draft or the reply intact (jakob 2026-12-16, point 20), AND the snackbar reads Your key is on this browser now. on the web and Your key is in this app now. in the app
 
 WHEN the key is restored -> the key-absent state that sent the reader is gone AND the settings row that opened restore shows its key-present board AND the feed's key card leaves AND a draft that waited on the key goes on to be signed
 
