@@ -1699,7 +1699,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">Cite in a new post</button>", tag: "button", all: true },
     { n: 3, find: ">Hide @mira</button>", tag: "button" },
     { n: 4, find: ">Cited by</button>", tag: "button", all: true },
-    { n: 5, find: ">Opinions on this</button>", tag: "button", all: true },
+    // The row carries the page's count words (round 88, point 5e).
+    { n: 5, find: ">6 opinions on this post</button>", tag: "button", all: true },
     { n: 6, find: ">License terms</button>", tag: "button", all: true },
     { n: 7, find: ">Report</button>", tag: "button" },
     { n: 8, find: 'class="cg-scrim-in"', tag: "div" },

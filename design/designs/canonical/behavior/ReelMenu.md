@@ -14,6 +14,10 @@ ALWAYS reel.menuSheet carries no Share row at any width, reel.rail.share keeping
 
 ALWAYS Opinions on this and reel.menuSheet.citedBy stand in reel.menuSheet whatever their counts
 
+ALWAYS reel.menuSheet.opinions reads its count in postDetail.card.opinions's words, 1 opinion on this post or N opinions on this post, GIVEN an opinion is held on the post (jakob 2026-12-16, point 5e)
+
+ALWAYS reel.menuSheet.citedBy reads its count in postDetail.card.citedBy's words, Cited by N, GIVEN something cites the post (jakob 2026-12-16, point 5e)
+
 WHEN tap reel.menuSheet.save GIVEN the post is not kept -> the post is kept AND the sheet closes AND the snackbar reads Saved.
 
 WHEN tap reel.menuSheet.save GIVEN the post is kept -> the sheet closes AND the snackbar reads Removed from Saved. with Undo

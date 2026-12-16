@@ -76,6 +76,23 @@ export const PROPS = {
 export const VALS = `readerShown: this.props.whose === "reader" ? "contents" : "none", ownShown: this.props.whose === "own" ? "contents" : "none", sheetShown: this.props.whose === "reader" || this.props.whose === "own" ? "contents" : "none", removingShown: this.props.whose === "own-removing" ? "contents" : "none", removeFailedShown: this.props.whose === "own-remove-failed" ? "contents" : "none", removedShown: this.props.whose === "own-removed" ? "contents" : "none", emptiedShown: this.props.whose === "emptied" ? "contents" : "none", clipShown: this.props.whose === "own-removed" || this.props.whose === "emptied" ? "none" : "contents", backLabel: this.props.whose === "emptied" ? "Back to the profile" : "Back to feed", closeShown: this.props.device === "desktop" ? "inline-grid" : "none"`;
 
 const OWN_CLIP_POST = { ...MIRA_CLIP_POST, author: SOL };
+
+/* THE TWO READING ROWS CARRY THEIR COUNTS (round 88; jakob 2026-12-16, point
+   5e). A square or vertical clip's post has no page of its own, so the
+   page's two count lines live here: each row reads its count in the page's
+   own words (`PostCard`'s detail lines), `6 opinions on this post` and
+   `Cited by 4`. At zero the row stands as it stood, `Opinions on this` or
+   `Cited by`, the door to the empty sheet (`ReelMenu.md`); what it reads
+   there is open, for jakob. @mira's clip holds six opinions and nothing
+   cites it, so the board draws one of each. */
+const withCounts = (items, post) =>
+  items.map((item) =>
+    item.node === "opinions" && post.opinions > 0
+      ? { ...item, label: post.opinions === 1 ? "1 opinion on this post" : `${post.opinions} opinions on this post` }
+      : item.node === "citedBy" && post.citedBy > 0
+        ? { ...item, label: `Cited by ${post.citedBy}` }
+        : item,
+  );
 const whoseCopy = (value) => ({ "data-node-chip": "whose", "data-node-key": value });
 
 function StreamChrome({ post, avatar, removed = false }) {
@@ -163,12 +180,12 @@ export function Screen() {
       <div style={{ display: "{{sheetShown}}" }}>
       <BottomSheet open ariaLabel="Post actions" node="menuSheet">
         <div style={{ display: "{{readerShown}}", flexDirection: "column" }} {...whoseCopy("reader")}>
-          {readerPostMenu("mira").map((item) => (
+          {withCounts(readerPostMenu("mira"), MIRA_CLIP_POST).map((item) => (
             <SheetItem key={item.label} label={item.label} node={item.node} />
           ))}
         </div>
         <div style={{ display: "{{ownShown}}", flexDirection: "column" }} {...whoseCopy("own")}>
-          {OWN_POST_MENU.map((item) => (
+          {withCounts(OWN_POST_MENU, OWN_CLIP_POST).map((item) => (
             <SheetItem key={item.label} label={item.label} node={item.node} />
           ))}
         </div>
