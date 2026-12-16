@@ -810,7 +810,9 @@ async fn an_upload_the_member_door_refuses_is_not_parsed(pool: PgPool) {
     };
     let rig = rig::WireRig::new(pool.clone(), limits);
     let (verified, _) = rig.seed_member("verified", "verified@example.com").await;
-    let (unverified, _) = rig.seed_member("unverified", "unverified@example.com").await;
+    let (unverified, _) = rig
+        .seed_member("unverified", "unverified@example.com")
+        .await;
     rig.seed_member("spent", "spent@example.com").await;
     let verified_token = rig.log_in("verified@example.com").await;
     let unverified_token = rig.log_in("unverified@example.com").await;
@@ -838,7 +840,11 @@ async fn an_upload_the_member_door_refuses_is_not_parsed(pool: PgPool) {
             &unverified_token,
             "EMAIL_NOT_VERIFIED",
         ),
-        ("a member past the upload rate limit", &spent_token, "RATE_LIMITED"),
+        (
+            "a member past the upload rate limit",
+            &spent_token,
+            "RATE_LIMITED",
+        ),
     ] {
         let before = pulled.load(std::sync::atomic::Ordering::Relaxed);
         let answer = post_whole_then_read(address, Some(token), &body)

@@ -589,7 +589,10 @@ async fn upload_door_refusal(
     viewer: Viewer,
 ) -> Option<axum::response::Response> {
     let key = attempts::AttemptKey::Account(viewer.user_id);
-    if !uploads.attempts.charge(&key, attempts::AttemptClass::Write, 1) {
+    if !uploads
+        .attempts
+        .charge(&key, attempts::AttemptClass::Write, 1)
+    {
         return Some(graphql_refusal("RATE_LIMITED", attempts::REFUSAL_MESSAGE));
     }
     match postgres_store::auth::credentials_by_actor(&uploads.pool, viewer.user_id).await {
