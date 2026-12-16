@@ -87,8 +87,9 @@ class DidntSignDoorViewModel @Inject constructor(
 
     /**
      * The other families' cards a sweep found expired (ComposeExpired.md:13, :17):
-     * a comment's, an edit's, an opinion's, a vouch's or a walk-back's, newest first,
-     * each until dismissed. Android writes no row of these kinds yet; the cards stand ready.
+     * a comment's, an edit's, an opinion's, a vouch's, a walk-back's or the kept
+     * picks' batch's, newest first, each until dismissed. Android writes no row
+     * of these kinds yet; the cards stand ready.
      */
     val actsNotLanded: StateFlow<List<ActNotLanded>> = acts.asStateFlow()
 
@@ -146,6 +147,7 @@ internal val ACT_CARD_KINDS = setOf(
     DidntSignKind.OPINION,
     DidntSignKind.VOUCH,
     DidntSignKind.WALK_BACK,
+    DidntSignKind.KEPT_BATCH,
 )
 
 /** `feed.didntLand`, registered on `ComposeExpired` (nodes.json). */
@@ -219,6 +221,8 @@ private fun actWords(kind: DidntSignKind): Pair<Int, Int>? = when (kind) {
     DidntSignKind.VOUCH -> R.string.content_vouch_didnt_land_title to R.string.content_vouch_didnt_land_body
     // The body is a PROPOSAL still with jakob (seam 680 point 1).
     DidntSignKind.WALK_BACK -> R.string.content_walk_back_didnt_land_title to R.string.content_walk_back_didnt_land_body
+    // The body is a PROPOSAL still with jakob (seam 680 point 1); the row's name is `4 kept picks`.
+    DidntSignKind.KEPT_BATCH -> R.string.content_picks_didnt_land_title to R.string.content_picks_didnt_land_body
     else -> null
 }
 
