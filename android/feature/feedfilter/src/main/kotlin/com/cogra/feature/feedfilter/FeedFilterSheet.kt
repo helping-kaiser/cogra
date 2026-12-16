@@ -536,4 +536,3 @@ private fun SignRow(sign: PeopleSign, onSign: (PeopleSign) -> Unit, name: String
         }
     }
 }
-

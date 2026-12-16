@@ -310,9 +310,11 @@ class DidntSignRowsTest {
 
     @Test
     fun theKindsWordsAreTheBoards() {
-        // DidntSign.md:7: "the kind one of Post, Comment, Edit, Opinion, Vouch or Profile change".
+        // DidntSign.md:7: "the kind one of Post, Comment, Edit, Opinion, Walk-back, Vouch or Profile change".
         val words = DidntSignKind.entries.mapNotNull { it.word }
-        assertThat(words).containsExactly("Post", "Comment", "Edit", "Opinion", "Vouch", "Profile change").inOrder()
+        assertThat(words)
+            .containsExactly("Post", "Comment", "Edit", "Opinion", "Walk-back", "Vouch", "Profile change")
+            .inOrder()
         assertThat(DidntSignKind.KEPT_BATCH.word).isNull()
     }
 

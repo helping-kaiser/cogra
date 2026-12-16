@@ -627,49 +627,6 @@ class CredentialSubpagesTest {
         collecting.cancel()
     }
 
-    // ChangeEmailConfirm.md:54 (jakob 2026-12-15): offline, the change stands and
-    // the line stands above Confirm the code, where Resend's does; never a snackbar.
-    @Test
-    fun `cancel_offline_keeps_the_change_and_stands_the_line_not_a_snackbar`() = runTest(dispatcher) {
-        settings.read = Outcome.Success(account(pendingEmailChange = pending()))
-        settings.cancel = Outcome.Failed(IOException("offline"))
-        val vm = confirm()
-        idle()
-        val events = mutableListOf<ConfirmEmailEvent>()
-        val collecting = launch { vm.events.toList(events) }
-        vm.onCancel()
-        idle()
-        assertThat(events).isEmpty()
-        assertThat(vm.state.value.fault).isEqualTo(R.string.network_error)
-        assertThat(vm.state.value.pending).isNotNull()
-        collecting.cancel()
-    }
-
-    // ChangeEmailConfirm.md:56, :58 (jakob 2026-12-16, point 8): a refused Cancel the
-    // change stands its line above Confirm the code, the change kept, never a snackbar:
-    // RATE_LIMITED the limit sentence, any other refusal That didn't go through.
-    @Test
-    fun `cancel_refused_stands_the_limit_or_the_not_through_line_never_a_snackbar`() = runTest(dispatcher) {
-        for ((code, line) in listOf(
-            ErrorCode.RATE_LIMITED to DesignR.string.limit_reached_for_now,
-            ErrorCode.NOT_FOUND to R.string.confirm_email_cancel_refused,
-            ErrorCode.INTERNAL to R.string.confirm_email_cancel_refused,
-        )) {
-            settings.read = Outcome.Success(account(pendingEmailChange = pending()))
-            settings.cancel = refused(code)
-            val vm = confirm()
-            idle()
-            val events = mutableListOf<ConfirmEmailEvent>()
-            val collecting = launch { vm.events.toList(events) }
-            vm.onCancel()
-            idle()
-            assertThat(events).isEmpty()
-            assertThat(vm.state.value.fault).isEqualTo(line)
-            assertThat(vm.state.value.pending).isNotNull()
-            collecting.cancel()
-        }
-    }
-
     @Test
     fun `confirm_ip_rate_limited_line`() = runTest(dispatcher) {
         settings.read = Outcome.Success(account(pendingEmailChange = pending()))

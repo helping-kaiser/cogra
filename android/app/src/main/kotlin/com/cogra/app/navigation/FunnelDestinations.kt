@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -81,7 +82,9 @@ internal fun NavGraphBuilder.funnel(shell: ShellScope) = with(shell) {
 /**
  * The key's restore. PICKS KEPT PENDING WAIT: their review opens over the
  * surface the restore returns to, under the same snackbar, and nothing signs
- * on its own (Restore.md:39).
+ * on its own (Restore.md:39). A PROFILE SEAL'S RESTORE RETURNS TO THE PROFILE
+ * the change was begun from, never the seal (Restore.md:3, :39; AvatarSeal.md:61;
+ * ProfileEditSeal.md:69; jakob 2026-12-16, point 9): the seal leaves with it.
  */
 @Composable
 private fun ShellScope.RestoreDestination() {
@@ -92,12 +95,26 @@ private fun ShellScope.RestoreDestination() {
             navController.report(actorRestoredKey, true)
             scope.launch {
                 val waiting = keptPicks.picksWaiting()
-                navController.popBackStack()
+                navController.leaveRestore()
                 if (waiting) navController.navigate(KeptPicks)
             }
         },
         onBack = { navController.popBackStack() },
     )
+}
+
+/**
+ * Back from a restore that brought the key: to where it began, save a profile
+ * seal, which leaves with it so the profile the change was begun from stands
+ * again and hears the restore (AvatarSeal.md:61, ProfileEditSeal.md:69).
+ */
+internal fun NavController.leaveRestore() {
+    popBackStack()
+    val seal = currentBackStackEntry?.destination ?: return
+    if (seal.hasRoute<ProfileEdit>() || seal.hasRoute<AvatarFlow>()) {
+        popBackStack()
+        reportToCurrent(actorRestoredKey, true)
+    }
 }
 
 /** The mailed links' landings, each an App Link on the web origin. */
