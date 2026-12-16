@@ -90,7 +90,10 @@ export function PostMenuHost({
   onRemoved,
   readings,
   narrowShare = true,
+  counts,
 }: {
+  /** The readings' counts the host holds, which its two rows then read (`postMenuItems`). */
+  counts?: { readonly opinions: number | null; readonly citedBy: number | null };
   /** The post whose menu is up, or was last; null before any. */
   post: PostView | null;
   open: boolean;
@@ -234,6 +237,7 @@ export function PostMenuHost({
                 }),
           onGuest: phase === "signedOut" ? () => setJoinOpen(true) : null,
           onApplicant: applicant ? () => notify(POST_LOCKED) : null,
+          counts,
           testIdPrefix: testId,
           rowNode: open ? nodes.row : undefined,
         });

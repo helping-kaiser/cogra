@@ -97,6 +97,14 @@ export type PostMenuContext = {
    * same door with a post behind it; `reader-state.ts`).
    */
   onApplicant?: (() => void) | null;
+  /**
+   * THE READINGS' COUNTS, where the host holds them (the stream's menu,
+   * ReelMenu.md; jakob 2026-12-16, point 5e): the opinions row reads
+   * `1 opinion on this post` / `N opinions on this post` and the citing row
+   * `Cited by N`, the detail's own count lines' words. At zero, or unknown,
+   * the rows read as every menu's.
+   */
+  counts?: { readonly opinions: number | null; readonly citedBy: number | null };
   /** Row test ids derive from this — `post-menu` gives `post-menu-save`. */
   testIdPrefix: string;
   /**
@@ -123,6 +131,17 @@ export type PostMenuContext = {
  * 2026-09-14, the introduced-but-inert law): a menu that grew a row per slice
  * would be a different menu every release, and the row order is ruled.
  */
+/** The citing row's words: its count after the word above zero (`postDetail.card.citedBy`'s form). */
+export function citedByLabel(count: number | null): string {
+  return count !== null && count > 0 ? `Cited by ${count}` : "Cited by";
+}
+
+/** The opinions row's words: `postDetail.card.opinions`'s above zero. */
+export function opinionsLabel(count: number | null): string {
+  if (count === null || count <= 0) return "Opinions on this";
+  return count === 1 ? "1 opinion on this post" : `${count} opinions on this post`;
+}
+
 export function postMenuItems({
   postId,
   own,
@@ -140,6 +159,7 @@ export function postMenuItems({
   hide,
   onGuest = null,
   onApplicant = null,
+  counts,
   testIdPrefix,
   rowNode = () => undefined,
 }: PostMenuContext): MenuItem[] {
@@ -198,8 +218,8 @@ export function postMenuItems({
   // are the one door that always stands. Inbound first, as the comment's menu
   // has it (`comment-menu.ts`).
   rows.push(
-    row("citedBy", "cited-by", "Cited by", openCitedBy),
-    row("opinions", "opinions", "Opinions on this", openOpinions),
+    row("citedBy", "cited-by", citedByLabel(counts?.citedBy ?? null), openCitedBy),
+    row("opinions", "opinions", opinionsLabel(counts?.opinions ?? null), openOpinions),
   );
   if (license !== null) {
     rows.push(row("license", "license", "License terms", () => openLicense(license)));
