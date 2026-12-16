@@ -12,6 +12,11 @@
 // copy-voice dialog lives in exactly one note, so a dialog blessed without its
 // note fails as surely as a note that drifted.
 //
+// A title two hosts share with their own texts (`Searching`: Explore's
+// results and Saved's header, round 88) names its dialog by the title and
+// where it opens together, so the note's `(where it opens)` must read as
+// copy-voice's does for such a title.
+//
 // Copy-voice's markup is not copy: a trailing italic annotation — `*(Payer-
 // neutral …)*`, a capital after the parenthesis — ends the dialog's text, and
 // the note renders the rest as plain text: emphasis stars dropped, so the
@@ -45,21 +50,25 @@ if (start === -1) {
   console.log(`FAIL ${voicePath}: no '## The "?" dialogs' section — the check reads the blessed texts from it`);
   process.exit(1);
 }
-const dialogs = new Map(); // title -> { text, line }
+const entries = []; // { title, where, text, line }
 for (let i = start + 1; i < voice.length && !voice[i].startsWith("## "); i += 1) {
   if (!voice[i].startsWith("- **")) continue;
   const at = i + 1;
   let entry = voice[i];
   while (i + 1 < voice.length && /^ {2}\S/.test(voice[i + 1])) entry += ` ${voice[(i += 1)].trim()}`;
-  const m = /^- \*\*(.+?)\*\*(?: \([^)]*\))?: (.*)$/.exec(entry);
+  const m = /^- \*\*(.+?)\*\*( \([^)]*\))?: (.*)$/.exec(entry);
   if (!m) {
     fails.push(`${voicePath}:${at}: a dialog entry reads "- **Title** (where it opens): text" — this one does not parse`);
     continue;
   }
-  const annotation = m[2].search(/\*\([A-Z]/);
-  const body = annotation === -1 ? m[2] : m[2].slice(0, annotation);
-  dialogs.set(m[1], { text: plain(body), line: at });
+  const annotation = m[3].search(/\*\([A-Z]/);
+  const body = annotation === -1 ? m[3] : m[3].slice(0, annotation);
+  entries.push({ title: m[1], where: (m[2] ?? "").trim(), text: plain(body), line: at });
 }
+const shared = new Set(entries.map((e) => e.title).filter((t, i, all) => all.indexOf(t) !== i));
+const keyOf = (title, where) => (shared.has(title) ? `${title} ${where.trim()}` : title);
+const dialogs = new Map(); // key -> { text, line }
+for (const e of entries) dialogs.set(keyOf(e.title, e.where), { text: e.text, line: e.line });
 
 function plain(markdown) {
   return markdown.replace(/\*/g, "").replace(/"/g, "'").replace(/\s+/g, " ").trim();
@@ -87,14 +96,15 @@ for (const note of NOTES) {
       continue;
     }
     const [, label, title, opens, body] = m;
-    const dialog = dialogs.get(title);
+    const key = keyOf(title, opens);
+    const dialog = dialogs.get(key);
     if (!dialog) {
-      fails.push(`${where}: '${title}' names no dialog in copy-voice's "?" section`);
+      fails.push(`${where}: '${key}' names no dialog in copy-voice's "?" section`);
       rebuilt.push(section);
       continue;
     }
-    if (placed.has(title)) fails.push(`${where}: '${title}' is already carried by ${placed.get(title)} — one dialog, one note`);
-    placed.set(title, where);
+    if (placed.has(key)) fails.push(`${where}: '${key}' is already carried by ${placed.get(key)} — one dialog, one note`);
+    placed.set(key, where);
     if (body !== dialog.text) {
       let at = 0;
       while (at < body.length && body[at] === dialog.text[at]) at += 1;

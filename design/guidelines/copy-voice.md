@@ -570,7 +570,7 @@ code*).
   Start with # to find tags and what carries them. You can put a word
   after a handle or a tag. The search then stays with what that person
   made, or with what carries that tag, and looks for the word in the
-  titles. *(jakob 2026-12-16, point 6 "all as rec" and the handle or
+  titles. *(Blessed, jakob 2026-12-16, point 6 "all as rec" and the handle or
   tag sentence, wording 1.)*
 - **History** (History's header): Search reads names, handles and
   titles, never bodies. Start with @ to find people by their handle.
@@ -579,7 +579,7 @@ code*).
   made, or with what carries that tag, and looks for the word in the
   titles. / A post or comment joins your history once you have seen it
   whole on a list, a post also when you open its page. Comments read
-  inside a post's thread do not. *(jakob 2026-12-16, point 6 "all as
+  inside a post's thread do not. *(Blessed, jakob 2026-12-16, point 6 "all as
   rec" and the handle or tag sentence, wording 1.)*
 - **What is CGT?** (the wallet's balance headline): CGT is CoGra's
   own money. Advertisers fund campaigns with it, and it pays the
