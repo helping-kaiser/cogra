@@ -130,7 +130,7 @@ WHEN press Remove it under the picked row GIVEN nothing else the edit took is up
 
 WHEN the last upload lands GIVEN Sign the edit was not pressed -> the upload line goes AND Sign the edit stays as it was
 
-WHEN press Sign the edit GIVEN the signing is taken -> the post opens with the edit settling, or the stream holding its one clip for a clip at least as tall as it is wide (Reel.md), AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a and 2b)
+WHEN press Sign the edit GIVEN the signing is taken -> the post opens with the edit settling, or the stream holding its one clip for a clip at least as tall as it is wide (Reel.md), or the stream the edit began in on that clip for an edit begun from reel.menuSheet (Reel.md), AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a, 2b and 29)
 
 WHEN press Sign the edit GIVEN the signing key is not on this device -> the key-absent seal stands, its way out reading Not now, back to the edit with the batch as it was AND nothing is staged or signed AND NEVER Keep the draft, restore later stands
 

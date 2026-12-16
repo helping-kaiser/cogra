@@ -76,6 +76,8 @@ ALWAYS a removed thing never matches
 
 ALWAYS still-settling content is searchable, and its row shows nothing extra
 
+WHEN tap a post result whose clip is at least as tall as it is wide -> the stream opens on that clip, the search's post results narrowed to their portrait and square clips in the results' order, as Reel.md carries them, AND reel.backDisc reads Back to the search (jakob 2026-12-16, point 9)
+
 WHEN a keystroke refines the query -> the rows on screen stay readable until the answer AND NEVER Loading… shows within 200ms
 
 WHEN the refine has not answered 200ms after the keystroke -> Loading… shows, by the loading ladder
