@@ -138,18 +138,21 @@ if [ -z "$restore_snapshot" ]; then
   fi
 fi
 
-timed "stop" systemctl stop "$(unit web)" "$(unit ranker)" "$(unit api)"
-
-# From here a failure leaves the instance stopped. Before the switch of
+# From the stop on (armed before it, so a stop that fails part way is
+# covered) a failure leaves the instance stopped. Before the switch of
 # tags nothing has changed, so the instance starts again on what it ran;
-# after it, the way back is a rollback, printed in full.
+# after a restore it stays stopped on the restored data; after the switch,
+# the way back is a rollback, printed in full.
 switched=no
+restored=no
 snapshot=
 on_exit() {
   local rc=$?
   [ "$rc" -eq 0 ] && return
-  if [ -n "$restore_snapshot" ] && [ "$switched" = no ]; then
+  if [ -n "$restore_snapshot" ] && [ "$restored" = no ] && [ "$switched" = no ]; then
     log "the restore of $restore_snapshot failed; $COGRA_INSTANCE stays stopped, its data possibly half restored: run the same command again"
+  elif [ "$restored" = yes ] && [ "$switched" = no ]; then
+    log "the data is restored from $restore_snapshot, but the switch to $hash did not happen; $COGRA_INSTANCE stays stopped: finish with $COGRA_LIB/deploy.sh --rollback-to $hash (without --restore)"
   elif [ "$switched" = no ]; then
     log "the deploy failed before the switch to $hash: starting $COGRA_INSTANCE again on its previous images"
     systemctl start "$(unit api)" "$(unit ranker)" "$(unit web)" "$(unit proxy)" \
@@ -165,6 +168,7 @@ on_exit() {
   fi
 }
 trap on_exit EXIT
+timed "stop" systemctl stop "$(unit web)" "$(unit ranker)" "$(unit api)"
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 if [ "$rollback" = no ] && [ "$backup" = yes ]; then
@@ -177,6 +181,7 @@ elif [ "$rollback" = no ]; then
   printf '%s deploy %s previous=%s snapshot=NONE(--no-backup)\n' "$(now)" "$hash" "${previous:-none}" >>"$COGRA_STATE/deploys.log"
 elif [ -n "$restore_snapshot" ]; then
   timed "restore of $restore_snapshot" "$COGRA_LIB/restore.sh" production "$restore_snapshot" --overwrite-production
+  restored=yes
   printf '%s rollback %s restored=%s\n' "$(now)" "$hash" "$restore_snapshot" >>"$COGRA_STATE/deploys.log"
 else
   printf '%s rollback %s\n' "$(now)" "$hash" >>"$COGRA_STATE/deploys.log"
