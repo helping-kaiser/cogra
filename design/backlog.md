@@ -5006,12 +5006,11 @@ make alone:
   handle ellipsized before `'s opinion`, or the face alone with no
   words, as the card anchor rests. The tag page leaves about 254px and
   fits handles to roughly twenty characters.
-- **The filter's topic door under a borrowed view.** The topic chips
-  become the vantage's topics, but `All your tags` opens the reader's
-  own list, and no page lists another account's topics. Keep, drop
-  under a borrowed view, or re-voice to a page still owed. Until ruled
-  the door stands as drawn. Note too that a guest now sees the
-  vantage's topic chips, where before a guest held none.
+- ~~**The filter's topic door under a borrowed view.**~~ Moot 2026-12-16:
+  the feed filter's tag section is retired with its `All your tags`
+  door (round 88, jakob 2026-12-16; its return is item 403). The topic
+  chips became the vantage's topics, but `All your tags` opened the
+  reader's own list, and no page lists another account's topics.
 - **Search and History under an applicant's borrowed view.** An
   applicant searches "as a member" (readme *Search, settled*); whether
   that rank is the vantage's is unwritten. If it is, `ExploreFilter`'s
