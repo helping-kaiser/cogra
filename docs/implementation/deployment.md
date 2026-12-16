@@ -378,7 +378,9 @@ the `Host` header the proxy sets, never lists, and answers ranges
 writes and sub-resources, is not on the public network. Responses
 carry `X-Content-Type-Options: nosniff` and a sandboxing
 `Content-Security-Policy`, because media shares the app's origin and
-an uploaded file must never execute there as a document.
+an uploaded file must never execute there as a document. The store's
+`x-amz-*` headers (object metadata such as a copy tool's `mtime`)
+stay inside, and a path with a `..` segment answers 404.
 `MEDIA_BASE_URL` is `https://<domain>/media`: one origin, one
 certificate, the shape both clients are built on.
 
@@ -431,7 +433,11 @@ one, so it cannot turn website access on or off. The image is a single
 binary with no shell, so the provisioning is a host service that runs
 the store's binary through `podman exec` and calls its admin API with
 curl inside the store's network namespace; the admin token and the
-key travel in a root-only file, never as an argument. What any host
+key reach curl on its standard input, never as an argument. Any step
+that fails fails the unit, which alerts and retries; the API's unit
+waits for the init's first run, not for its success, so after a failed
+first run the API starts and its media calls fail until a retry
+succeeds. What any host
 account can see on a command line: bucket names, container names and
 the CLI's subcommands. A key id once imported is never accepted again
 by the same store; a store whose data directory was emptied has
@@ -442,16 +448,17 @@ runs `sudo podman exec <store> /garage …` over ssh (`bucket list`,
 `cogra-<i>-media-cleanup.timer` aborts multipart uploads older than a
 day on all three buckets every six hours
 (`garage bucket cleanup-incomplete-uploads`): the store-side backstop
-for an upload a crash orphans before its session row exists, matching
-the API's `MEDIA_UPLOAD_SESSION_TTL_SECS`. An S3 lifecycle rule would
+for an upload a crash orphans before its session row exists. The age
+is never shorter than the API's `MEDIA_UPLOAD_SESSION_TTL_SECS` (a day
+by default), or a live upload would be aborted. An S3 lifecycle rule would
 do the same from inside the store but needs a key that owns the
 bucket to set it, and an owner key can also switch the live bucket's
 website access off.
 
 **One copy.** Each store keeps one copy of every object
 (`replication_factor = 1`, which Garage describes as "no
-redundancy"). The redundancy is the mirrored disks under the data root
-and the off-box backup. The settings follow Garage's configuration
+redundancy"). The redundancy is the mirrored disks under the data root,
+and the off-box backup once D-5 names a target. The settings follow Garage's configuration
 reference for a node with no peer to rebuild from: metadata in
 sqlite (LMDB can corrupt after an unclean shutdown), `fsync` for the
 metadata and the data blocks, and a metadata snapshot every six hours.
@@ -752,7 +759,7 @@ are made; D-5 to D-8 are open.
 | D-1 | The host: one rented server running Fedora CoreOS, carrying both instances, each on a data filesystem of its own | B-1 onward |
 | D-2 | The domain: one name per instance, with its DNS | B-4: TLS, mail authentication, App Links, the APK's baked origin |
 | D-3 | Outbound mail: an SMTP submission service | B-13, `smtp-url` |
-| D-4 | The media store: Garage, one node per store, one copy of each object; the redundancy is the mirrored disks and the off-box backup | the store units as written |
+| D-4 | The media store: Garage, one node per store, one copy of each object; the redundancy is the mirrored disks, and the off-box backup once D-5 is made | the store units as written |
 | D-5 | The off-box backup target, at a different provider or data centre; one repository for both instances, or one each | B-15, `backup.env` |
 | D-6 | The backup retention window | `BACKUP_KEEP_*`, the privacy policy's figure |
 | D-7 | Where the off-box probe runs | B-17 |
