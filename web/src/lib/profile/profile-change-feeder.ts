@@ -1,6 +1,6 @@
 // THE PROFILE CHANGE AS A `Didn't sign` FEEDER (`didnt-sign/retry.ts`): what
 // its rows' Retry does when nothing of the first try is staged on the server
-// — the picture's own change (AvatarSeal.md:73-77), closed while its picture
+// — the picture's own change (AvatarSeal.md:75-79), closed while its picture
 // went up, or refused before anything was staged — and how a first try that
 // IS staged is recognised and adopted, so a Retry never signs it twice
 // (jakob 2026-12-11, seam 650 point 2: a fresh signing only when nothing of
@@ -29,7 +29,7 @@ import type { StagedWriteView } from "@/lib/api/writes-api";
 import { avatarExpectation } from "@/lib/compose/payload-expectation";
 import { fromBase64 } from "@/lib/crypto/bytes";
 import { decodeProposal } from "@/lib/crypto/wire";
-import type { DidntSignFeeder, RetryAnswer } from "@/lib/didnt-sign/retry";
+import type { DidntSignFeeder, FreshSigningAnswer } from "@/lib/didnt-sign/retry";
 import type { DidntSignRetry, DidntSignRow } from "@/lib/didnt-sign/rows";
 import { checkIntent, expectation, profileUpdate, type Expectation } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
@@ -147,7 +147,7 @@ export function profileChangeFeeder(deps: ProfileChangeFeederDeps): DidntSignFee
         : null;
     },
 
-    async signAfresh(row, { account, staged }): Promise<RetryAnswer> {
+    async signAfresh(row, { account, staged }): Promise<FreshSigningAnswer> {
       const kept = keptOf(row);
       // The row's own account only, the one active in this tab (SignOutConfirm.md:43).
       if (kept === null || deps.activeAccount() !== account) return "failedAgain";
@@ -160,7 +160,7 @@ export function profileChangeFeeder(deps: ProfileChangeFeederDeps): DidntSignFee
         if (up.kind !== "uploaded") {
           if (!up.refused) return "failedAgain";
           // THE SERVER REFUSED THE PICTURE: the row reads `One picture didn't
-          // upload.` with no Retry (DidntSign.md:51), and nothing is signed.
+          // upload.` with no Retry (DidntSign.md:53), and nothing is signed.
           await deps.keep(account, row.id, { state: "pictureRefused", retry: { kind: "none" } });
           return "waiting";
         }
@@ -191,6 +191,9 @@ export function profileChangeFeeder(deps: ProfileChangeFeederDeps): DidntSignFee
       if (deps.activeAccount() !== account) return "failedAgain";
       if (deps.superseded(account, row)) return "waiting";
       const outcome = outcomeOf(await deps.sign(prepared.value, expected));
+      // No answer: the page asks the staged writes' fates before it says
+      // whether the approval left (DidntSign.md:61, seam 671).
+      if (outcome.kind === "offline") return "unanswered";
       if (outcome.kind !== "taken") return "failedAgain";
       deps.taken(account, ready, outcome.unlanded ?? []);
       return "taken";

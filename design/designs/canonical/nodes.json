@@ -17906,6 +17906,7 @@
       "prefix": "reel",
       "keys": {
         "reel.caption.notice": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "reel.caption.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "reel.rail.score": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.snackbar": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.stage.loading": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
@@ -17929,6 +17930,12 @@
         ],
         "reel.caption.notice.retry": [
           "fault"
+        ],
+        "reel.caption.pending": [],
+        "reel.caption.tagsLine": [],
+        "reel.caption.tagsLine.tag": [
+          "stillwater",
+          "coastroad"
         ],
         "reel.caption.title": [],
         "reel.playDisc": [],
@@ -17994,6 +18001,7 @@
       "prefix": "reel",
       "keys": {
         "reel.caption": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "reel.caption.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "reel.menuSheet.cite": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.menuSheet.citedBy": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.menuSheet.edit": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
@@ -18042,6 +18050,22 @@
           "own",
           "own-removing",
           "own-remove-failed"
+        ],
+        "reel.caption.tagsLine": [
+          "reader",
+          "own",
+          "own-removing",
+          "own-remove-failed"
+        ],
+        "reel.caption.tagsLine.tag": [
+          "reader/stillwater",
+          "reader/coastroad",
+          "own/stillwater",
+          "own/coastroad",
+          "own-removing/stillwater",
+          "own-removing/coastroad",
+          "own-remove-failed/stillwater",
+          "own-remove-failed/coastroad"
         ],
         "reel.caption.title": [
           "reader",
@@ -18198,7 +18222,9 @@
     },
     "ReelSensitive": {
       "prefix": "reel",
-      "keys": {},
+      "keys": {
+        "reel.caption.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+      },
       "nodes": {
         "reel.backDisc": [],
         "reel.bottomBar": [],
@@ -18212,6 +18238,11 @@
         "reel.caption.handle": [],
         "reel.caption.more": [],
         "reel.caption.show": [],
+        "reel.caption.tagsLine": [],
+        "reel.caption.tagsLine.tag": [
+          "stillwater",
+          "coastroad"
+        ],
         "reel.caption.title": [],
         "reel.rail": [],
         "reel.rail.author": [],

@@ -165,8 +165,26 @@ function Player({
   carry = false,
   handedOver = false,
   openOnLandscape = false,
-  onClipTap,
+  tapToggleRef,
+  still = false,
+  onStill,
 }: {
+  /**
+   * THE STREAM'S TAP ON ITS CLIP (Reel.md:39-45; jakob 2026-12-16, point 5f):
+   * the player fills this with the act a tap on the stage where no other
+   * control stands performs — a playing clip pauses on its own frame and keeps
+   * the stage (`Stage.holdStill`), a clip standing still plays on from there.
+   * The act does nothing before the clip's first picture or on a clip that
+   * cannot load (:45), or under the veil, whose tap is the reveal.
+   */
+  tapToggleRef?: { current: (() => void) | null };
+  /**
+   * The clip opens standing still, as the reader left it by a tap — the
+   * stream come back from a page it opened (Reel.md:169).
+   */
+  still?: boolean;
+  /** Whether the reader's tap holds the clip still now, told on every change. */
+  onStill?: (still: boolean) => void;
   src: string;
   /**
    * The clip's identity in the session's clip memory — the attachment's media
@@ -266,13 +284,6 @@ function Player({
    */
   openOnLandscape?: boolean;
   /**
-   * Where the CLIP'S OWN TAP goes, where it is not the viewer: "WHEN tap the
-   * clip GIVEN the reader came from the stream … with the web's transport
-   * chrome up -> the clip expands back into the stream" (PostDetailVideo.md
-   * :33). The fullscreen toggle still opens the viewer (:37).
-   */
-  onClipTap?: () => void;
-  /**
    * Whether this player reaches the edges of the SCREEN rather than sitting in
    * a frame on the page.
    *
@@ -350,6 +361,15 @@ function Player({
   const [pictured, setPictured] = useState(false);
   const [failed, setFailed] = useState(false);
   const [cover, setCover] = useState<"loading" | "loaded" | "gone">("loading");
+  // THE READER'S TAP HOLDS THE CLIP STILL (`tapToggleRef`): it then wears the
+  // play disc in the sound disc's corner, the look suppressed autoplay wears
+  // (Reel.md:39), until the reader starts it again.
+  const [stilled, setStilled] = useState(still);
+  const stillAtOpen = useRef(still);
+  const tellStill = useEffectEvent((next: boolean) => onStill?.(next));
+  useEffect(() => {
+    tellStill(stilled);
+  }, [stilled]);
 
   // THE CLIP'S ELEMENT, taken into the slot as the slot attaches and released
   // as it detaches. A ref callback rather than an effect because of WHEN it
@@ -450,6 +470,7 @@ function Player({
         // refused shows as paused rather than as a lying pause glyph.
         case "play":
           playedHere.current = true;
+          setStilled(false);
           // Having played, said at once: a presentation of this clip that
           // renders before this one's goodbye already knows its still is gone
           // (FeedCover.md:7).
@@ -510,8 +531,7 @@ function Player({
         // that owns it, and reaching the controls must not depend on it.
         case "click":
           if (!transport) return;
-          if (chromeShown && onClipTap) onClipTap();
-          else if (chromeShown && openViewer) openViewer();
+          if (chromeShown && openViewer) openViewer();
           else setChromeShown((shown) => !shown);
           return;
       }
@@ -643,6 +663,13 @@ function Player({
     const video = ref.current;
     if (!video) return;
     stage.register(stageToken, video, veiledNow.current);
+    // A clip the reader had stopped by a tap opens standing still on the
+    // frame it reached (Reel.md:169), its own start the only one that plays it.
+    if (stillAtOpen.current && !veiledNow.current) {
+      stillAtOpen.current = false;
+      stage.holdStill(stageToken);
+      return () => stage.unregister(stageToken);
+    }
     let decided = false;
     if ((carry || dueBack.current) && mediaId) {
       dueBack.current = false;
@@ -698,7 +725,32 @@ function Player({
     startPlayback(video);
   };
 
-  /** The stream's `Retry`: the clip is asked for again, and plays once it loads (Reel.md:75). */
+  // THE STREAM'S TAP (`tapToggleRef`): pause on its own frame keeping the stage,
+  // or play on from it. Nothing before the first picture, on a clip that
+  // cannot load (Reel.md:45) or under the veil (ReelSensitive.md).
+  // Handed over after every render, as the element's listeners are (`hear`),
+  // so the act always reads the clip as it stands now.
+  useLayoutEffect(() => {
+    if (tapToggleRef === undefined) return;
+    tapToggleRef.current = () => {
+      const video = ref.current;
+      if (!video || !pictured || failed || veiled || stage === null || !autoplay) return;
+      if (video.paused) {
+        startByHand();
+        return;
+      }
+      stage.holdStill(stageToken);
+      setStilled(true);
+    };
+  });
+  useEffect(() => {
+    if (tapToggleRef === undefined) return;
+    return () => {
+      tapToggleRef.current = null;
+    };
+  }, [tapToggleRef]);
+
+  /** The stream's `Retry`: the clip is asked for again, and plays once it loads (Reel.md:159). */
   const reload = () => {
     const video = ref.current;
     if (!video) return;
@@ -816,7 +868,7 @@ function Player({
           nothing (Feed.md:43–45, backlog item 103). Both are the master's
           `MediaDisc`, which keeps the tap to itself: a disc inside a card's
           open-the-post link must never open the post (FeedCover.md:27). */}
-      {!transport && !veiled && suppressed && !playing && (
+      {!transport && !veiled && (suppressed || stilled) && !playing && (
         <button
           type="button"
           {...testAttributes(playNode, `${testId}-play`)}
@@ -838,7 +890,7 @@ function Player({
       {/* The sound disc carries the sticky decision every video shares, so
           pressing it here changes the sound for the whole session — which
           is why it reads the shared store rather than the element. */}
-      {!transport && !veiled && !(suppressed && !playing) && (
+      {!transport && !veiled && !((suppressed || stilled) && !playing) && (
         <button
           type="button"
           {...testAttributes(soundNode, `${testId}-sound`)}
@@ -1076,7 +1128,7 @@ const STREAM_DISC_STYLE: CSSProperties = {
 };
 
 /**
- * The stream's seek line rides DIRECTLY ABOVE THE BOTTOM BAR (Reel.md:13):
+ * The stream's seek line rides DIRECTLY ABOVE THE BOTTOM BAR (Reel.md:53):
  * the stream's stage ends at the bar's top edge (jakob 2026-11-30, question
  * 29.3), so the line stands 3px above the stage's foot (round 73's
  * `REEL_SEEK_FOOT`), never on the screen's edge where the gesture zone is.

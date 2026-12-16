@@ -15,8 +15,8 @@
 // landing's snackbar confirms a change that is taken.
 //
 // A CLOSED CHANGE THAT DOES NOT GO THROUGH IS A `Didn't sign` ROW, never a
-// line on the head (SigningAfterClose.md:51-55; ProfileEditSeal.md:81-83;
-// AvatarSeal.md:73-77): "the line under the head goes AND the profile's head
+// line on the head (SigningAfterClose.md:51-55; ProfileEditSeal.md:83-85;
+// AvatarSeal.md:75-79): "the line under the head goes AND the profile's head
 // stands as it was AND the change stands as a row on DidntSign". So at Close
 // the change is written down at once as an in-flight entry
 // (`markDidntSignInFlight`, seam 650 point 1) — its write ids and prepare-time
@@ -26,10 +26,10 @@
 // becomes the row. A reload while it signs leaves the entry for the next
 // load to ask after once (`didnt-sign-sync.tsx`); nothing re-sends by itself.
 // A picture the server refused makes the row `One picture didn't upload.`
-// with no Retry (DidntSign.md:51).
+// with no Retry (DidntSign.md:53).
 //
 // A NEWER CHANGE TAKES THE OLDER ROWS WITH IT (jakob 2026-12-15, "as rec" on
-// w-ds3 point 1 option (a); DidntSign.md:53 drew it for the refused picture):
+// w-ds3 point 1 option (a); DidntSign.md:55 drew it for the refused picture):
 // a profile change row's Retry signs the change it kept, so one standing
 // past a newer change would sign the old picture or text over the new one.
 // At the press of a change every older profile change of its account leaves —
@@ -61,12 +61,14 @@ import { useSyncExternalStore } from "react";
 import { expiredWhole, faultReading } from "@/lib/compose/same-signing";
 import { sealFaultOf, sealFaultOfResults } from "@/lib/compose/seal-fault";
 import {
+  closedOfflineVerdict,
   dropDidntSignEntriesBefore,
   markDidntSignInFlight,
   type DidntSignMark,
   type DidntSignRetry,
   type DidntSignRow,
   type InFlightDidntSign,
+  type WriteFate,
 } from "@/lib/didnt-sign/rows";
 import { safeStorage } from "@/lib/safe-storage";
 import { tokenStore } from "@/lib/session/token-store";
@@ -103,7 +105,7 @@ export type ProfileChangeOutcome =
    * back at rest under the gate's fault; on a closed one it is the change's
    * row on `Didn't sign`, as any change that did not go through — reading
    * `One picture didn't upload.` with no Retry where the server `refused`
-   * the picture (AvatarSeal.md:77).
+   * the picture (AvatarSeal.md:79).
    */
   | { readonly kind: "dropped"; readonly refused?: boolean };
 
@@ -231,6 +233,37 @@ let latest: Signing | null = null;
 let landed = 0;
 /** Counts signings begun, so only the latest one answers into the slot. */
 let signings = 0;
+/**
+ * Reads one staged write's fate on the server (`writeFateOf` over
+ * `stagedWrite`), registered by the app's `DidntSignSync`, which holds the
+ * client. Absent (tests, or before it mounts), a closed change that ends with
+ * no answer is a plain row, as it was before the read existed.
+ */
+let readFate: ((writeId: string) => Promise<WriteFate>) | null = null;
+
+/** Hands the store its fate read; answers the unregister. */
+export function registerProfileChangeFateReader(read: (writeId: string) => Promise<WriteFate>): () => void {
+  readFate = read;
+  return () => {
+    if (readFate === read) readFate = null;
+  };
+}
+
+/**
+ * A CLOSED CHANGE THAT ENDED WITH NO ANSWER is asked after once, as the
+ * reopen path asks (DidntSign.md:61, jakob 2026-12-11): its staged writes'
+ * fates decide whether its approval left with no word back. Nothing is
+ * signed or sent; a change never staged was never sent, and is a plain row.
+ */
+async function closedOfflineAnswer(
+  writeIds: readonly string[] | null,
+): Promise<"taken" | "expired" | "noWordBack" | "failed"> {
+  const read = readFate;
+  if (writeIds === null || writeIds.length === 0 || read === null) return "failed";
+  const fates: WriteFate[] = [];
+  for (const id of writeIds) fates.push(await read(id).catch((): WriteFate => "unknown"));
+  return closedOfflineVerdict(fates);
+}
 const listeners = new Set<() => void>();
 
 const isOwners = () => tokenStore.activeAccountId() === owner;
@@ -375,6 +408,21 @@ export async function signProfileChange(
     tokenStore.activeAccountId() === by
       ? await run(progress).catch((): ProfileChangeOutcome => ({ kind: "offline" }))
       : ({ kind: "offline" } as const);
+  // A CLOSED CHANGE THAT ENDED WITH NO ANSWER is asked after once before
+  // anything below reads it (DidntSign.md:61): taken after all, it lands as
+  // a closed change's landing does; expired, it is the feed's card; an
+  // approval with no word back is that row; else the plain row. The seal's
+  // own answer stays what the signing said (it is closed and reads nothing).
+  const asked =
+    outcome.kind === "offline" && signing.closed && by !== null
+      ? await closedOfflineAnswer(signing.staged?.writeIds ?? null)
+      : null;
+  const answered: ProfileChangeOutcome =
+    asked === "taken"
+      ? { kind: "taken", unlanded: [...(signing.staged?.writeIds ?? [])] }
+      : asked === "expired"
+        ? { kind: "expired" }
+        : outcome;
   // A change taken is the profile's from now on (ProfileEditSeal.md:45): the
   // head wears what was signed until a read asked after it answers — laid
   // only while the tab is still the signing account's, whichever seal or
@@ -382,21 +430,21 @@ export async function signProfileChange(
   // TAKEN IS NOT LANDED (ProfileEdit.md:103): the writes still relaying are
   // kept for the signing account, whichever seal or head answers, so the feed
   // can say the change did not land if they expire.
-  if (outcome.kind === "taken" && outcome.unlanded !== undefined && by !== null) {
-    profileChangeFates.watch(by, outcome.unlanded);
+  if (answered.kind === "taken" && answered.unlanded !== undefined && by !== null) {
+    profileChangeFates.watch(by, answered.unlanded);
   }
   // AN EXPIRY BEFORE THE SIGNING WAS TAKEN is the feed's card for the signing
   // account, whichever seal or head answers (ProfileEditSeal.md, question 14).
-  if (outcome.kind === "expired" && by !== null) profileChangeFates.raise(by);
+  if (answered.kind === "expired" && by !== null) profileChangeFates.raise(by);
   const worn = typeof signed === "function" ? signed() : signed;
-  if (outcome.kind === "taken" && worn !== undefined && by !== null && tokenStore.activeAccountId() === by) {
+  if (answered.kind === "taken" && worn !== undefined && by !== null && tokenStore.activeAccountId() === by) {
     laySignedProfile(by, worn, mine);
   }
   // A later change was pressed meanwhile — another account's, it may be:
   // the slot is that change's now.
   if (mine === signings) {
     publish(null);
-    if (signing.closed && outcome.kind === "taken") {
+    if (signing.closed && answered.kind === "taken") {
       landed += 1;
       if (isOwners()) carrySnackbar(PROFILE_SIGNED);
     }
@@ -407,15 +455,18 @@ export async function signProfileChange(
   // closed before this write leaves the entry to the next load's one ask.
   // TAKEN, the older rows go once more: one written after the press — an
   // older change's runner in another tab — leaves with the rest.
-  if (outcome.kind === "taken" && by !== null) void supersedeOlder(by, signing.pressedAt);
+  if (answered.kind === "taken" && by !== null) void supersedeOlder(by, signing.pressedAt);
   if (signing.closed) {
-    if (outcome.kind === "taken" || outcome.kind === "expired") await onEntry(signing, (entry) => entry.taken());
+    if (answered.kind === "taken" || answered.kind === "expired") await onEntry(signing, (entry) => entry.taken());
     // A newer change was pressed while this one signed: it never becomes a
     // row, whose Retry would sign it over the newer one.
     else if (by !== null && profileChangeSuperseded(by, signing.pressedAt)) await onEntry(signing, (entry) => entry.taken());
-    else if (outcome.kind === "dropped" && outcome.refused === true) {
+    else if (answered.kind === "dropped" && answered.refused === true) {
       await onEntry(signing, (entry) => entry.failed("pictureRefused", { kind: "none" }));
-    } else await onEntry(signing, async (entry) => entry.failed("failed", await retryOf(signing)));
+    } else {
+      const state = asked === "noWordBack" ? "noWordBack" : "failed";
+      await onEntry(signing, async (entry) => entry.failed(state, await retryOf(signing)));
+    }
   }
   return outcome;
 }
@@ -487,6 +538,7 @@ export function useProfileChangesLanded(): number {
 
 export function resetProfileChangeForTests(): void {
   state = null;
+  readFate = null;
   owner = null;
   latest = null;
   landed = 0;

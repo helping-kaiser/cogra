@@ -240,6 +240,27 @@ describe("a fresh signing from the row", () => {
     expect(d.sign).not.toHaveBeenCalled();
   });
 
+  // DidntSign.md:61 (seam 671): a fresh signing that ends with no answer is
+  // `unanswered`, so the page asks its staged writes' fates; a refusal is not.
+  it("a signing with no answer is unanswered; a refused one is not through", async () => {
+    const lost = deps({
+      sign: vi.fn(async (writes: readonly StagedWriteView[]): Promise<WriteResult[]> =>
+        writes.map((w) => ({ kind: "failed", id: w.id, cause: new Error("offline") })),
+      ),
+    });
+    expect(await signAfresh(profileChangeFeeder(lost.deps), rowOf(kept(ASSET)))).toBe("unanswered");
+    const refused = deps({
+      sign: vi.fn(async (writes: readonly StagedWriteView[]): Promise<WriteResult[]> =>
+        writes.map((w) => ({
+          kind: "refused",
+          id: w.id,
+          errors: [{ code: "WRITE_RULE_FAILED", message: "limit", field: null }],
+        })),
+      ),
+    });
+    expect(await signAfresh(profileChangeFeeder(refused.deps), rowOf(kept(ASSET)))).toBe("failedAgain");
+  });
+
   // A NEWER PROFILE CHANGE PRESSED WHILE THIS RETRY RUNS (jakob 2026-12-15):
   // from its press the old row can sign nothing over it.
   it("a newer change pressed while the picture goes up: nothing prepared, nothing signed", async () => {

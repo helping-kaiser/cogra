@@ -1,4 +1,4 @@
-// What a `Didn't sign` row's Retry signs (DidntSign.md:33-39, :57-59; seam
+// What a `Didn't sign` row's Retry signs (DidntSign.md:33-39, :61-63; seam
 // 650 point 2): the same signing through `signAgain` and nothing else, or a
 // feeder's fresh signing only when nothing of the first try is alive.
 
@@ -70,7 +70,7 @@ const UNSTAGED: DidntSignRetry = { kind: "unstaged", payload: { feeder: "fake", 
 
 afterEach(() => resetDidntSignRetryForTests());
 
-describe("a staged row's Retry (DidntSign.md:33, :59)", () => {
+describe("a staged row's Retry (DidntSign.md:33, :63)", () => {
   const staged: DidntSignRetry = { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTATION };
 
   it("asks signAgain with the stored ids and expectation and nothing else", async () => {
@@ -106,6 +106,143 @@ describe("a staged row's Retry (DidntSign.md:33, :59)", () => {
       await retryDidntSignRow(rowWith({ kind: "staged", writeIds: [], expectation: EXPECTATION }), none.value),
     ).toBe("failedAgain");
     expect(none.signAgain).not.toHaveBeenCalled();
+  });
+});
+
+// DidntSign.md:61 and :39, as design reads them (seam 671): a Retry is the
+// approval sent again, so one that gets no word back reads :57's sentence;
+// :39's That didn't sign. is for a failure that is known. A signing that ended
+// with no answer is asked after once by its writes' fates.
+describe("a Retry that ends with no answer (DidntSign.md:61, seam 671)", () => {
+  const staged: DidntSignRetry = { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTATION };
+  const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new Error("offline") });
+  const fates = (table: Record<string, "taken" | "unconfirmed" | "open" | "unknown" | "expired">) => {
+    const asked: string[] = [];
+    return {
+      asked,
+      fate: async (id: string) => {
+        asked.push(id);
+        return table[id] ?? "open";
+      },
+    };
+  };
+
+  it("its approval sent and unanswered: no word back, nothing signed beside it", async () => {
+    const f = fates({ "w-1": "unconfirmed", "w-2": "unconfirmed" });
+    const d = deps({ fate: f.fate });
+    d.signAgain.mockResolvedValueOnce([lost("w-1"), lost("w-2")]);
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("noWordBack");
+    expect(f.asked).toEqual(["w-1", "w-2"]);
+    expect(d.signAgain).toHaveBeenCalledTimes(1);
+  });
+
+  it("never sent, its writes still awaiting their approval: That didn't sign.", async () => {
+    const d = deps({ fate: fates({ "w-1": "open", "w-2": "open" }).fate });
+    d.signAgain.mockResolvedValueOnce([lost("w-1"), lost("w-2")]);
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("failedAgain");
+  });
+
+  it("the fates unreadable: That didn't sign., no sentence the law gives for an unknown", async () => {
+    const d = deps({
+      fate: async () => {
+        throw new Error("offline");
+      },
+    });
+    d.signAgain.mockResolvedValueOnce([lost("w-1"), lost("w-2")]);
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("failedAgain");
+  });
+
+  it("taken after all: taken", async () => {
+    const d = deps({ fate: fates({ "w-1": "taken", "w-2": "taken" }).fate });
+    d.signAgain.mockResolvedValueOnce([done("w-1"), lost("w-2")]);
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("taken");
+  });
+
+  it("a refusal beside the lost answer is a known failure: never asked after", async () => {
+    const f = fates({ "w-1": "unconfirmed", "w-2": "unconfirmed" });
+    const d = deps({ fate: f.fate });
+    d.signAgain.mockResolvedValueOnce([
+      lost("w-1"),
+      { kind: "refused", id: "w-2", errors: [{ code: "WRITE_RULE_FAILED", message: "limit", field: null }] },
+    ]);
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("failedAgain");
+    expect(f.asked).toEqual([]);
+  });
+
+  it("a feeder's fresh signing with no answer is asked after by the writes it staged", async () => {
+    const f = fates({ "fresh-1": "unconfirmed" });
+    const { feeder, signAfresh } = fakeFeeder();
+    signAfresh.mockImplementationOnce(async (_row, { staged: stage }) => {
+      await stage(["fresh-1"], EXPECTATION);
+      return "unanswered";
+    });
+    registerDidntSignFeeder(feeder);
+    const d = deps({ fate: f.fate });
+    expect(await retryDidntSignRow(rowWith(UNSTAGED), d.value)).toBe("noWordBack");
+    expect(f.asked).toEqual(["fresh-1"]);
+    expect(d.restage).toHaveBeenCalledWith(["fresh-1"], EXPECTATION);
+  });
+
+  it("with no fate read lent, no answer reads as not through", async () => {
+    const d = deps();
+    d.signAgain.mockResolvedValueOnce([lost("w-1"), lost("w-2")]);
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("failedAgain");
+  });
+});
+
+// The lookup itself cannot reach the server (design's reading, seam 673): a
+// row that already reads no word back holds an approval KNOWN to have left
+// with no answer, and a failed lookup changes nothing known, so it keeps
+// DidntSign.md:61's sentence. Where the approval is not known to have left,
+// :39 stands, as before: the signer's result does not say which leg failed.
+describe("a Retry whose lookup of the fates fails too (seam 673)", () => {
+  const staged: DidntSignRetry = { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTATION };
+  const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new Error("offline") });
+  const unanswered = (): DidntSignRow => ({ ...rowWith(staged), state: "noWordBack" });
+  const fatesOf = (table: Record<string, "taken" | "open" | "expired" | Error>) => async (id: string) => {
+    const fate = table[id] ?? new Error("offline");
+    if (fate instanceof Error) throw fate;
+    return fate;
+  };
+
+  it("an approval known to have left, the lookup unreachable: no word back still", async () => {
+    const d = deps({ fate: fatesOf({}) });
+    d.signAgain.mockResolvedValueOnce([lost("w-1"), lost("w-2")]);
+    expect(await retryDidntSignRow(unanswered(), d.value)).toBe("noWordBack");
+  });
+
+  it("one write read taken, the other unreachable: nothing new is known, no word back still", async () => {
+    const d = deps({ fate: fatesOf({ "w-1": "taken" }) });
+    d.signAgain.mockResolvedValueOnce([done("w-1"), lost("w-2")]);
+    expect(await retryDidntSignRow(unanswered(), d.value)).toBe("noWordBack");
+  });
+
+  it("the server reads a write still awaiting its approval: known not through, That didn't sign.", async () => {
+    const d = deps({ fate: fatesOf({ "w-1": "open" }) });
+    d.signAgain.mockResolvedValueOnce([lost("w-1"), lost("w-2")]);
+    expect(await retryDidntSignRow(unanswered(), d.value)).toBe("failedAgain");
+  });
+
+  it("a write read expired: known not through", async () => {
+    const d = deps({ fate: fatesOf({ "w-2": "expired" }) });
+    d.signAgain.mockResolvedValueOnce([lost("w-1"), lost("w-2")]);
+    expect(await retryDidntSignRow(unanswered(), d.value)).toBe("failedAgain");
+  });
+
+  it("a refusal beside the lost answer: known not through", async () => {
+    const d = deps({ fate: fatesOf({}) });
+    d.signAgain.mockResolvedValueOnce([
+      lost("w-1"),
+      { kind: "refused", id: "w-2", errors: [{ code: "WRITE_RULE_FAILED", message: "limit", field: null }] },
+    ]);
+    expect(await retryDidntSignRow(unanswered(), d.value)).toBe("failedAgain");
+  });
+
+  it("an approval NOT known to have left (a plain row), the lookup unreachable: unknowable, :39 as before", async () => {
+    const d = deps({ fate: fatesOf({}) });
+    d.signAgain.mockResolvedValue([lost("w-1"), lost("w-2")]);
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("failedAgain");
+    expect(await retryDidntSignRow({ ...rowWith(staged), state: "failedAgain" }, d.value)).toBe("failedAgain");
   });
 });
 
@@ -236,7 +373,7 @@ describe("a row with nothing staged: the fresh-signing guard (seam 650 point 2)"
     expect(f.signAfresh).toHaveBeenCalledTimes(2);
   });
 
-  it("the refused picture's row has no Retry at all (DidntSign.md:51)", async () => {
+  it("the refused picture's row has no Retry at all (DidntSign.md:53)", async () => {
     const d = deps();
     expect(hasRetry(rowWith({ kind: "none" }))).toBe(false);
     expect(await retryDidntSignRow(rowWith({ kind: "none" }), d.value)).toBe("failedAgain");

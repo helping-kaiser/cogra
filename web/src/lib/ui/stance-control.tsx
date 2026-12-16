@@ -418,6 +418,7 @@ export function StanceControl({
   wide = false,
   overMedia = false,
   onLine,
+  onKept,
   onLocked = carrySnackbar,
   rowSlot,
   settlingSlot,
@@ -426,7 +427,7 @@ export function StanceControl({
   /**
    * WHERE AN APPLICANT IS TOLD (`You can give your opinion once you're in.`):
    * the shell's carried snackbar by default; the stream hands its own
-   * snackbar, the light bar over the clip in both themes (Reel.md:147, :181),
+   * snackbar, the light bar over the clip in both themes (Reel.md:197, :181),
    * since the shell's bar stands outside the stream's dark scope.
    */
   onLocked?: (message: string) => void;
@@ -463,6 +464,13 @@ export function StanceControl({
    * gone).
    */
   onLine?: (line: RowLineState | null) => void;
+  /**
+   * THE HOST SAYS A KEPT PICK (the stream's caption, Reel.md:71-75; jakob
+   * 2026-12-16, point 5g): given, the control draws no `Waiting for your key`
+   * / `Waiting for your review` under its face and hands which one stands to
+   * the host — `key`, `review`, or `null` when no pick is kept pending.
+   */
+  onKept?: (kept: "key" | "review" | null) => void;
   /**
    * THE MEDIA DRESS (`StanceControl.jsx` `overMedia`; the stream's rail): the
    * anchor is the rail's white 56 × 44 slot and the unset state a line face.
@@ -1535,6 +1543,12 @@ export function StanceControl({
   // The resting anchor stands unless a pad-only host is the opening itself.
   const anchored = padOnly === undefined || padOnly.keepAnchor === true;
   const keptShown = waitingForKey || waitingForReview;
+  const keptState = waitingForReview ? "review" : waitingForKey ? "key" : null;
+  const reportKept = useEffectEvent((kept: "key" | "review" | null) => onKept?.(kept));
+  useEffect(() => {
+    reportKept(keptState);
+  }, [keptState]);
+  useEffect(() => () => reportKept(null), []);
   // A guest rests on the borrowed view's stance, read through the same
   // readout as a member's own (the master's `restingOf`).
   const restingPair: StancePair | null = keptShown
@@ -1615,7 +1629,7 @@ export function StanceControl({
     <>
       {/* A PICK KEPT PENDING says what it waits on — never `Still settling`,
           which is a signed record's (PadPending.md). */}
-      {keptShown && (
+      {keptShown && onKept === undefined && (
         <PendingMarker
           testId={`${testIdPrefix}-kept`}
           node={part(node, "pending")}

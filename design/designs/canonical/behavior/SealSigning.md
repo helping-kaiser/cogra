@@ -56,7 +56,7 @@ WHEN an upload fails GIVEN the press is held -> the held press drops AND the com
 
 ALWAYS the commit is disabled only while a failed upload stands, and the gate line above it says why
 
-WHEN the signing is taken GIVEN the seal is the post's -> the post's own detail view opens wearing Still settling AND the snackbar reads Signed — it's in the thread now, still settling. AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a and 2b)
+WHEN the signing is taken GIVEN the seal is the post's -> the post's own detail view opens wearing Still settling, or the stream holding its one clip for a clip at least as tall as it is wide (Reel.md) AND the snackbar reads Signed — it's in the thread now, still settling. AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a and 2b)
 
 WHEN the signing does not go through GIVEN no answer reached the seal -> the fault line and Retry take the commit's place AND everything above the foot stays as it was
 

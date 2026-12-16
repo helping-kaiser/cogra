@@ -165,6 +165,29 @@ class DidntSignDoorViewModelTest {
         assertThat(door.profileChangeExpired.value).isFalse()
     }
 
+    /** ComposeExpired.md:17: each did-not-land card carries when it arrived, so the feed stands them newest first. */
+    @Test
+    fun eachDidNotLandCardCarriesItsArrivalUntilDismissed() = runTest(dispatcher) {
+        signIn(A)
+        rows.add(A, staged("Salt maps of the coast road"))
+        writes.states["w-Salt maps of the coast road"] = WriteState.EXPIRED
+        val before = System.currentTimeMillis()
+        val door = door()
+        backgroundScope.launch { door.profileChangeExpiredAt.collect {} }
+        advanceUntilIdle()
+        assertThat(door.expiredPostAt.value).isAtLeast(before)
+
+        notLanded.raise(A, at = 5_000)
+        advanceUntilIdle()
+        assertThat(door.profileChangeExpiredAt.value).isEqualTo(5_000)
+
+        door.dismissExpired()
+        assertThat(door.expiredPostAt.value).isNull()
+        door.dismissProfileChange()
+        advanceUntilIdle()
+        assertThat(door.profileChangeExpiredAt.value).isNull()
+    }
+
     /** Seam 650 point 2: the sweep asks the server and the feeder before an unstaged row's hour ends it. */
     @Test
     fun theSweepAsksTheServerAndTheFeederBeforeAnUnstagedRowExpires() = runTest(dispatcher) {

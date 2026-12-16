@@ -1,7 +1,7 @@
 /* THE SENSITIVE VARIANT OF THE VIDEO POST'S DETAIL VIEW (jakob 2026-09-24,
-   the detail clip's veil face). Reached the same two ways as `PostDetailVideo`
-   — the stream's score element, or an ordinary tap on a clip wider than
-   tall — but the post itself is sensitive and unrevealed.
+   the detail clip's veil face). Reached as `PostDetailVideo` is, for a clip
+   wider than tall only (round 88; jakob 2026-12-16, point 5h), and drawn on
+   the same landscape post, but the post itself is sensitive and unrevealed.
 
    THE VEIL COVERS THE BODY AS ONE. Title and topics stay readable — that is
    `SensitiveVeil`'s own law, not something this board re-decides — while the
@@ -16,14 +16,16 @@
 
 const SENSITIVE_MIRA_CLIP = { reason: "One rubbing includes a dead seabird." };
 
+const CANOE_DETAIL_POST = { ...TOBIAS_CANOE_POST, media: [CLIP_CANOE], opinions: MIRA_CLIP_POST.opinions };
+
 export function Screen() {
-  const { media, ...post } = MIRA_CLIP_POST;
+  const { media, ...post } = CANOE_DETAIL_POST;
   return (
     <SensitiveScope>
       <DetailHeader items={READER_POST_MENU} />
       <DetailColumn>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <DetailClip item={media[0]} elapsed="0:14" duration="0:41" progress={0.34} sensitive={SENSITIVE_MIRA_CLIP} />
+          <DetailClip item={media[0]} elapsed="0:26" duration="1:12" progress={0.36} sensitive={SENSITIVE_MIRA_CLIP} />
           <PostCard {...post} variant="detail" sensitive={SENSITIVE_MIRA_CLIP} onOpenOpinions={() => {}} />
         </div>
       </DetailColumn>

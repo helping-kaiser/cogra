@@ -6,6 +6,10 @@
 // tall at most. Whether the browser's own clamp cuts the same paragraph at the
 // same place is a layout claim only a browser confirms.
 //
+// A ONE-LINE CUT (`whitespace-nowrap`, as the stream caption's folded title)
+// is faked across: its text runs `charsPerLine` characters to the box's width
+// at 10px a character, and every other element keeps jsdom's 0 widths.
+//
 // `resize` changes the line width and fires every observed ResizeObserver, as
 // a rotation or a wider window does.
 
@@ -33,6 +37,20 @@ export function fakeClampLayout(initialCharsPerLine: number) {
     get(this: HTMLElement) {
       const clamp = clampOf(this);
       return Math.min(lines(this), clamp ?? Infinity) * LINE;
+    },
+  });
+
+  const nowrap = (element: Element) => /(?:^|\s)whitespace-nowrap(?:\s|$)/.test(element.className);
+  Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
+    configurable: true,
+    get(this: HTMLElement) {
+      return nowrap(this) ? (this.textContent ?? "").length * 10 : 0;
+    },
+  });
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+    configurable: true,
+    get(this: HTMLElement) {
+      return nowrap(this) ? Math.min((this.textContent ?? "").length, charsPerLine) * 10 : 0;
     },
   });
 
@@ -64,6 +82,8 @@ export function fakeClampLayout(initialCharsPerLine: number) {
       // them on `HTMLElement.prototype`, so dropping the shadows restores them.
       delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
       delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight;
+      delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
+      delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
       globalThis.ResizeObserver = NativeResizeObserver;
     },
   };

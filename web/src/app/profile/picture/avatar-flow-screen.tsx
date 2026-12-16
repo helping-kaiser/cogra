@@ -241,7 +241,7 @@ export function AvatarFlowScreen({
       const answer = await current.answer;
       // AvatarSeal.md:21: an upload failing under a held press drops it; a
       // refusal by the server is the closed change's `One picture didn't
-      // upload.` row (AvatarSeal.md:77).
+      // upload.` row (AvatarSeal.md:79).
       if (answer.kind !== "uploaded") return { kind: "dropped", refused: answer.refused };
       const known = answer.ledger.get(answer.selection.mediaId);
       if (known !== undefined) {

@@ -77,7 +77,7 @@ describe("ProfileChangeNotice", () => {
   });
 });
 
-// ComposeExpired.md:17 (jakob 2026-12-04, question 13): newest first.
+// ComposeExpired.md:19 (jakob 2026-12-04, question 13): newest first.
 describe("the did-not-land cards' order", () => {
   it("reads the wizard's arrival off the URL, and nothing that is not a time", () => {
     expect(composeNoticeAt("1733650000000")).toBe(1733650000000);

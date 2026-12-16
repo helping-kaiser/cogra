@@ -2,6 +2,18 @@
 
 ALWAYS the stream carries every clip at least as tall as it is wide, portrait or square, of the list it was opened from and only those, that list narrowed to them in its order, a clip wider than tall staying out of the stream and opening its post — the feed it narrowed, Saved's cards, History's rows, the profile's posts or a tag page's list, whose clips are the ones tagged with that tag — and by no ranking of its own
 
+ALWAYS a post whose clip is at least as tall as it is wide has no page of its own, every door that would open its page opening the stream on that clip instead, and a clip wider than tall keeps its page (jakob 2026-12-16, point 5d)
+
+ALWAYS the stream a door opens on a clip holds that one clip alone GIVEN the door stands in no list whose media opens the stream, as a notification, a search result row, a reference or citing row, a comment's head row or card, a chronicle row, a comment's target or the landing after the reader created or edited the post (jakob 2026-12-16, point 5d)
+
+ALWAYS the stream holding one clip pages nowhere, a swipe up or down keeping the clip on reel.stage as the list's last and first clip keep theirs
+
+WHEN a door that opens a post with its comments sheet up opens it GIVEN the post's clip is at least as tall as it is wide -> the stream holding that one clip opens with postDetail.threadSheet up over it, landed on that comment as on the page AND the clip stands stopped under it, as under reel.rail.comments (jakob 2026-12-16, point 5d)
+
+WHEN the reader's signing of a post is taken GIVEN its clip is at least as tall as it is wide -> the stream opens holding that one clip, reel.rail.score in its settling face AND reel.snackbar reads Signed — it's in the thread now, still settling. AND NEVER the post's page opens AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a, 2b and 5d)
+
+WHEN the reader's signed edit of a post is taken GIVEN its clip is at least as tall as it is wide -> the stream opens holding that one clip, the edit settling AND NEVER the post's page opens AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a, 2b and 5d)
+
 ALWAYS no header labels the stream
 
 ALWAYS reel.stage shows the clip whole at its own shape, as large as the stage allows, centred on the stream's black, and never crops it
@@ -22,7 +34,19 @@ ALWAYS reel.bottomBar wears the app's theme, light or dark, exactly the bar ever
 
 ALWAYS reel.stage and the stream's black end at reel.bottomBar's top edge, the bar's own hairline meeting the black
 
-ALWAYS the stream wears reel.soundDisc, and reel.seekLine once there is a clip to seek, and never a pause or the full transport
+ALWAYS the stream wears reel.soundDisc, and reel.seekLine once there is a clip to seek, and never the full transport, its one pause a tap on the clip (jakob 2026-12-16, point 5f and follow-up B)
+
+WHEN tap reel.stage where no other control stands GIVEN the clip is playing -> the clip pauses on its own frame AND reel.playDisc stands in reel.soundDisc's corner, the look suppressed autoplay wears AND NEVER the stream closes AND NEVER another clip takes the screen (jakob 2026-12-16, point 5f and follow-up B)
+
+WHEN tap reel.stage where no other control stands GIVEN the clip stands paused on its own frame, by the reader's tap or under suppressed autoplay -> the clip plays on from that frame AND reel.soundDisc takes the disc's corner back (jakob 2026-12-16, point 5f and follow-up B)
+
+WHEN tap reel.stage GIVEN reel.caption is unfolded -> the clip pauses or plays as on a folded caption AND reel.caption stays unfolded
+
+WHEN tap reel.stage GIVEN the clip's first picture has not come or the clip cannot load -> NEVER anything changes, there being no clip to pause yet, reel.stage.retry answering for itself
+
+WHEN swipe to another clip GIVEN the reader paused the clip on screen -> the clip that takes the screen starts as any clip does AND NEVER the pause carries over to it
+
+ALWAYS a tap while postDetail.refsSheet, the comments sheet, reel.menuSheet or the opinion pad stands over the stream lands on that surface or its scrim, by its own rules, and never pauses or plays the clip beneath
 
 ALWAYS reel.seekLine stands nowhere while the first picture loads or while a clip cannot load, its cover or the black standing alone, there being nothing to seek yet
 
@@ -30,17 +54,37 @@ ALWAYS reel.seekLine rides directly above reel.bottomBar, never on the screen's 
 
 ALWAYS reel.seekLine's ink stays a 3px line and its touch target is 48dp, rising from the track, with reel.caption standing clear above that target
 
-ALWAYS reel.caption.title stands on one line, cut at its end with …, reel.caption.handle above it and reel.caption.description below it in their places, GIVEN it is longer than the caption's line
+ALWAYS reel.caption.title stands on one line, cut at its end with …, reel.caption.handle above it and reel.caption.description below it in their places, GIVEN it is longer than the caption's line and reel.caption is folded
 
-WHEN tap reel.caption.more -> reel.caption unfolds upward in its own column, clear of reel.rail on the right and of reel.seekLine's target below, AND reel.caption.more reads Less AND the clip plays on AND NEVER the stream pauses
+ALWAYS reel.caption.more stands where reel.caption.title or reel.caption.description is cut, and nowhere where both stand whole (jakob 2026-12-16, point 5b)
 
-ALWAYS reel.caption stands at most half as tall as reel.stage, reel.caption.description scrolling inside it past that, GIVEN reel.caption is unfolded
+WHEN tap reel.caption.more -> reel.caption unfolds upward in its own column, clear of reel.rail on the right and of reel.seekLine's target below, AND reel.caption.title stands whole in its place, wrapping onto as many lines as it needs AND reel.caption.description stands in full below it AND reel.caption.more reads Less AND the clip plays on AND NEVER the stream pauses (jakob 2026-12-16, point 5b)
 
-WHEN tap reel.caption.more GIVEN reel.caption is unfolded -> reel.caption folds back to its two lines AND reel.caption.more reads More
+ALWAYS reel.caption stands at most half as tall as reel.stage, reel.caption.description scrolling inside it past that, reel.caption.handle, reel.caption.title and reel.caption.more staying in view, GIVEN reel.caption is unfolded
 
-WHEN swipe to another clip GIVEN reel.caption is unfolded -> reel.caption folds back to its two lines
+WHEN tap reel.caption.more GIVEN reel.caption is unfolded -> reel.caption folds back, reel.caption.title to its one line and reel.caption.description to its two AND reel.caption.more reads More
 
-ALWAYS the stream honours text scale and never caps it, every width on it scaling with the type, reel.caption.description keeping its two lines and reel.caption.title its one
+WHEN swipe to another clip GIVEN reel.caption is unfolded -> reel.caption folds back, reel.caption.title to its one line and reel.caption.description to its two
+
+ALWAYS the stream honours text scale and never caps it, every width on it scaling with the type, reel.caption.description keeping its two lines and reel.caption.title its one while reel.caption is folded
+
+ALWAYS reel.caption.pending reads Waiting for your key on its own line directly above reel.caption.title, in the caption's white, GIVEN a pick is kept pending on the post and the key is not on this device (jakob 2026-12-16, point 5g)
+
+ALWAYS reel.caption.pending reads Waiting for your review directly above reel.caption.title GIVEN the key is on this device and the kept picks' review was left unsigned (jakob 2026-12-16, point 5g)
+
+ALWAYS reel.caption.pending stands nowhere GIVEN no pick is kept pending on the post
+
+ALWAYS reel.caption.tagsLine stands under reel.caption's words and reel.caption.more, the post card's own tags-and-references line, its tags then its count, GIVEN the post carries a tag or a reference (jakob 2026-12-16, point 5c)
+
+ALWAYS reel.caption.tagsLine stands nowhere GIVEN the post carries no tag and no reference, as on the cards
+
+ALWAYS reel.caption.tagsLine draws at 34dp and answers through an invisible 48dp touch target centred on it, clear of reel.seekLine's target below and of reel.rail on the right, reel.caption folded or unfolded
+
+WHEN tap reel.caption.tagsLine -> the post's tags-and-references sheet, postDetail.refsSheet, rises over the stream, the sheet drawn once, one path wherever it is raised AND the clip pauses, as under the opinion pad AND NEVER the stream closes (jakob 2026-12-16, point 5c)
+
+WHEN postDetail.refsSheet over the stream closes GIVEN no row left the stream and the clip was playing when it rose -> the clip plays on from where it paused
+
+WHEN tap a tag row or a reference row in postDetail.refsSheet over the stream -> it opens as from any other host AND its back arrow reads Back to the stream (jakob 2026-12-16, point 5c)
 
 ALWAYS reel.bottomBar stays on the stream
 
@@ -56,7 +100,7 @@ WHEN tap reel.rail.menu -> reel.menuSheet rises over the stream with the post's 
 
 ALWAYS reel.rail.score is the same figure the card wears, the one the latest fetch of the post found
 
-ALWAYS reel.rail.score is the door to the post, whichever face it wears
+ALWAYS reel.rail.score is the door to the trace, Why this reached you, whichever face it wears, as the score is on every other host (jakob 2026-12-16, point 5a)
 
 ALWAYS reel.rail.score stands as the bare graph glyph with reel.rail.score.settling, Still settling, under it inside the door, never a 0, a dash or a placeholder, GIVEN the clip is still settling, under Ranked and Newest alike
 
@@ -114,11 +158,15 @@ WHEN the clip itself cannot load GIVEN its cover has not loaded either -> reel.s
 
 WHEN press reel.stage.retry -> the clip is asked for again AND it plays in the place of its cover or of the black once it loads
 
-ALWAYS the post of a clip standing whole on reel.stage is seen once, veiled or not, however briefly it stands, and a clip only partly on screen during a swipe is not
+ALWAYS the post of a clip standing whole on reel.stage is seen once, veiled or not, however briefly it stands, and a clip only partly on screen during a swipe is not, save on the stream that opens as the landing after the reader created or edited the post
+
+WHEN the stream opens as the landing after the reader created the post or signed an edit of it -> NEVER its clip standing whole on reel.stage counts as a seeing AND NEVER the post joins History by it AND NEVER the post stands under feed.seenSeparator by it (jakob 2026-12-16, points 2a and 2b)
 
 ALWAYS a clip keeps its position between a card and the stream, both ways, standing at the frame the other reached and never starting over
 
-WHEN the stream comes back from a post's page GIVEN the device suppresses autoplay and the reader had started the clip themself -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself
+WHEN the stream comes back from a page it opened GIVEN the device suppresses autoplay and the reader had started the clip themself -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself
+
+WHEN the stream comes back from a page it opened, or a sheet or the pad over it closes, GIVEN the reader had paused the clip by a tap -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself (jakob 2026-12-16, point 5f)
 
 WHEN tap reel.playDisc -> the clip plays AND reel.soundDisc takes the disc's corner
 
@@ -126,7 +174,9 @@ WHEN drag reel.seekLine -> the clip moves under the finger
 
 WHEN tap reel.soundDisc -> sound turns on or off as the one sticky decision every video shares
 
-WHEN tap reel.rail.score -> the clip squishes to the head of the post's detail still playing AND the post rises beneath it AND NEVER a page slides in over the stream
+WHEN tap reel.rail.score -> the trace, Why this reached you, opens in the stream's stack, as the score opens it from every other host, the dash and the settling face included AND its back arrow reads Back to the stream AND NEVER the post's page opens (jakob 2026-12-16, point 5a)
+
+WHEN the stream comes back from the trace GIVEN the clip was playing when the trace opened -> the same clip stands on reel.stage and plays on from the frame it had reached AND NEVER it starts over AND NEVER another clip takes the screen (jakob 2026-12-16, point 5a)
 
 WHEN tap reel.rail.stance.anchor -> the same pad opens over the clip AND the clip pauses
 
@@ -180,13 +230,13 @@ ALWAYS reel.rail.stance.anchor.face stands hollow in the locked look, GIVEN the 
 
 WHEN tap or press and hold reel.rail.stance.anchor GIVEN the reader is an applicant -> reel.snackbar reads You can give your opinion once you're in., as on the applicant's feed AND NEVER the pad opens AND NEVER a line stands beside the face
 
-ALWAYS reel.rail.score stays the door to the post, GIVEN the reader is an applicant
+ALWAYS reel.rail.score stays the door to the trace, GIVEN the reader is an applicant
 
 WHEN tap reel.rail.author GIVEN the clip is someone else's -> the author's profile opens in the stream's stack AND its back arrow reads Back to the stream
 
 WHEN tap reel.rail.author GIVEN the clip is the reader's own -> the Profile tab opens at its root, on its posts tab, as Profile.md's doors rule AND NEVER the reader's own profile opens in the stream's stack AND NEVER a back arrow reads Back to the stream
 
-WHEN a fresh read finds the post on reel.stage edited -> the stream says nothing of it AND the post's own page carries Edited since you opened it
+WHEN a fresh read finds the post on reel.stage edited -> the stream says nothing of it AND NEVER Edited since you opened it stands for it, the post of a clip at least as tall as it is wide having no page of its own (jakob 2026-12-16, point 5f)
 
 WHEN press reel.backDisc GIVEN the stream was opened from the feed it narrowed -> the stream closes on the feed it narrowed
 
@@ -194,4 +244,6 @@ WHEN press reel.backDisc GIVEN the stream was opened from anywhere else -> the s
 
 ALWAYS reel.backDisc reads Back to feed from the feed it narrowed, Back to Saved from Saved, Back to History from History, Back to the profile from a card on another's profile, Back to your profile from a card on the reader's own and Back to #<thattag> from a tag's page
 
-ALWAYS reel.backDisc names the list the stream was opened from GIVEN the reader came back into the stream from a post's clip detail, the post never being where the stream was opened
+ALWAYS reel.backDisc names where the door stood by the post detail's origin table, Back to Notifications, Back to the search, Back to the post or Back to the comments among them, Back to feed on the landing after the reader created the post and where the edit began on the landing after an edit, GIVEN the stream holds one clip (jakob 2026-12-16, point 5d)
+
+ALWAYS reel.backDisc names where the stream was opened GIVEN the reader came back into the stream from a page it opened, that page never being where the stream was opened

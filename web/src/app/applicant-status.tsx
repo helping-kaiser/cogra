@@ -44,6 +44,7 @@ import { Snackbar } from "@/lib/ui/snackbar";
 import { pillClassName } from "@/lib/ui2/pill-button";
 import { TaskCard } from "@/lib/ui2/task-card";
 import { InlineAction } from "@/lib/ui2/inline-action";
+import { restoreQuery } from "@/lib/ui/restore-origin";
 import { useOptionalStanceData } from "@/lib/stance/provider";
 
 const VERIFY: DataNode = { path: "feed.verifyCard" };
@@ -388,7 +389,9 @@ export function RestoreCard({ node }: { node?: DataNode } = {}) {
       {!noBackup && (
         <div className="flex">
           <Link
-            href="/restore"
+            // The applicant's feed stands again once the key is here
+            // (ApplicantKeyElsewhere.md:21; jakob 2026-12-16, point 9).
+            href={`/restore${restoreQuery("/feed")}`}
             {...testAttributes(part(node, "restore"), "home_restore")}
             className={pillClassName({ variant: "inverse", size: "sm" })}
           >

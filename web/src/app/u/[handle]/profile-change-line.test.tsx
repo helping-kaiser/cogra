@@ -33,7 +33,7 @@ afterEach(() => {
 // Profile.md:121; Profile.jsx's `change` chip (`none` / `signing`): the line
 // under one's own head for a change whose seal closed while it signs. A
 // change that does not go through leaves no line: it is a row on
-// `Didn't sign` (SigningAfterClose.md:51-53; ProfileEditSeal.md:81-83).
+// `Didn't sign` (SigningAfterClose.md:51-53; ProfileEditSeal.md:83-85).
 describe("the line under the profile's head", () => {
   it("stands empty while nothing is signing", () => {
     render(<ProfileChangeLine />);

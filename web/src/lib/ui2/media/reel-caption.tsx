@@ -37,6 +37,8 @@ export function ReelCaption({
   notice,
   veiled = false,
   onReveal,
+  pending = null,
+  tagsLine,
   node,
   testId = "reel-caption",
 }: {
@@ -51,6 +53,18 @@ export function ReelCaption({
   veiled?: boolean;
   /** `Show` on the text veil — the post's one reveal. */
   onReveal?: () => void;
+  /**
+   * A KEPT PICK'S LINE, directly above the title (Reel.md:71-75; jakob
+   * 2026-12-16, point 5g): `Waiting for your key` or `Waiting for your review`,
+   * in the marker's quiet type and the caption's white. Null stands nowhere.
+   */
+  pending?: string | null;
+  /**
+   * THE POST'S TAGS-AND-REFERENCES LINE, closing the caption under the words
+   * and `More` (Reel.md:77-81; point 5c) — the host's `TopicsLine`, which
+   * stands nowhere when the post carries no tag and no reference.
+   */
+  tagsLine?: ReactNode;
   node?: DataNode;
   testId?: string;
 }) {
@@ -60,13 +74,21 @@ export function ReelCaption({
   // master's static render draws it under every caption because it cannot
   // measure; a caption that fits carries none.
   const [holdClamp, folds] = useClampFold(!open, words);
+  // THE TITLE IS CUT TOO, on its one line while folded (Reel.md:57), and
+  // `More` stands where the title OR the description is cut (:59; jakob
+  // 2026-12-16, point 5b) — measured, as the clamp is.
+  const heading = title !== null && title !== "" ? title : null;
+  const [holdTitle, titleCut] = useClampFold(!open, heading, "line");
+  const opens = (words !== null && folds) || (heading !== null && titleCut);
   const clamp = (
     <span
       ref={holdClamp}
       {...testAttributes(part(node, "description"), `${testId}-description`)}
       // body-small whole (ReelCaption.jsx, round 28); `line-clamp-2` is the
       // drawn clamp's own four declarations, read by `clamp-fold.ts`.
-      className={`text-body-small ${WRITTEN} ${open ? "" : "line-clamp-2"}`}
+      // Unfolded, it scrolls inside the caption past half the stage, the
+      // handle, the title and `Less` staying in view (Reel.md:63).
+      className={`text-body-small ${WRITTEN} ${open ? "block min-h-0 overflow-y-auto" : "line-clamp-2"}`}
     >
       {words}
     </span>
@@ -75,7 +97,18 @@ export function ReelCaption({
     <div
       {...testAttributes(node, testId)}
       className="absolute flex flex-col"
-      style={{ left: 16, right: 76, bottom, gap: 4, zIndex: 3, color: "#fff", textShadow: "0 1px 4px rgba(0,0,0,0.6)" }}
+      // Unfolded it stands at most half as tall as the stage (Reel.md:63;
+      // ReelCaption.jsx `UNFOLDED.maxHeight`).
+      style={{
+        left: 16,
+        right: 76,
+        bottom,
+        gap: 4,
+        zIndex: 3,
+        color: "#fff",
+        textShadow: "0 1px 4px rgba(0,0,0,0.6)",
+        maxHeight: open ? "50%" : undefined,
+      }}
     >
       {notice}
       {handle !== null && (
@@ -84,14 +117,27 @@ export function ReelCaption({
         // (NamesLong.md:5, :9).
         <span
           {...testAttributes(part(node, "handle"), `${testId}-handle`)}
-          className="min-w-0 truncate text-label-large"
+          className="min-w-0 flex-none truncate text-label-large"
         >
           @{handle}
         </span>
       )}
-      {title !== null && title !== "" && (
-        <span {...testAttributes(part(node, "title"), `${testId}-title`)} className="text-title-small">
-          {title}
+      {pending !== null && (
+        <p {...testAttributes(part(node, "pending"), `${testId}-pending`)} className="m-0 flex-none text-label-small">
+          {pending}
+        </p>
+      )}
+      {heading !== null && (
+        // FOLDED, ONE LINE CUT AT ITS END WITH "…"; UNFOLDED, WHOLE, wrapping in
+        // its place above the description (Reel.md:57, :61; ReelCaption.jsx
+        // `titleWrap`). It never shrinks: a long title at a large text scale
+        // would otherwise squeeze the handle (seam-names C2).
+        <span
+          ref={holdTitle}
+          {...testAttributes(part(node, "title"), `${testId}-title`)}
+          className={`min-w-0 flex-none overflow-hidden text-ellipsis text-title-small ${open ? "whitespace-normal" : "whitespace-nowrap"}`}
+        >
+          {heading}
         </span>
       )}
       {words !== null &&
@@ -117,18 +163,19 @@ export function ReelCaption({
         ) : (
           clamp
         ))}
-      {words !== null && folds && (
+      {opens && (
         <button
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((shown) => !shown)}
           {...testAttributes(part(node, "more"), `${testId}-more`)}
-          className="cg-state cg-focus cg-hit cursor-pointer self-start border-0 bg-transparent font-sans text-label-medium"
+          className="cg-state cg-focus cg-hit flex-none cursor-pointer self-start border-0 bg-transparent font-sans text-label-medium"
           style={{ padding: "2px 0", color: "#fff" }}
         >
           {open ? "Less" : "More"}
         </button>
       )}
+      {tagsLine !== undefined && tagsLine !== null && <div className="flex-none">{tagsLine}</div>}
     </div>
   );
 }

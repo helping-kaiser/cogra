@@ -51,7 +51,7 @@ export type ProfileChangeFates = {
   expired(): boolean;
   /**
    * When the active account's notice arrived (ms since the epoch), so the
-   * did-not-land cards stand newest first (ComposeExpired.md:17); null with none.
+   * did-not-land cards stand newest first (ComposeExpired.md:19); null with none.
    */
   expiredAt(): number | null;
   /** `Dismiss`: the notice leaves the feed. */

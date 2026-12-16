@@ -508,7 +508,6 @@ inventing one:
 | The pad's bloom | the dialog's entrance at the pad's parked spot — 200ms fade and 8px rise — with the wash at the scrim's 200ms; closing is the reverse |
 | The scrim | 200ms linear, with the surface it belongs to |
 | The media handover, feed to detail and back | a shared element: the media frame persists in place while the chrome fades around it (M3's container transform), 300ms. A post with no media takes the forward motion |
-| The reel's squish, through the score's door | the clip, still playing, moves to the head of the post's detail and the post rises beneath it — a shared element, 300ms, never a page sliding in |
 | The collapsing top | a 200ms `translateY(-110%)` exit — it hides only once half its own slot has scrolled past, and returns after about a third of a screen of accumulated upward scroll, or at once when the surface reaches its hard top |
 | In place — `More`, `View n replies`, a row leaving and the rows closing up, the veil's reveal, the face after `Set`, the snackbar coming and going | height and opacity at `--duration-short-4`, `--ease-standard`; nothing travels in from elsewhere |
 | `Back to top` | the platform's smooth scroll to the top |
@@ -516,8 +515,8 @@ inventing one:
 
 **A dismissal exits the edge it entered from**, never sideways.
 **Nothing inside an arriving screen animates** — no list entrance, no
-stagger — and one transition is on screen at a time. **The handover and
-the squish are the arrival exceptions**, and they are the transition
+stagger — and one transition is on screen at a time. **The handover is the
+arrival exception**, and it is the transition
 itself: the one frame the reader is following carries over while the
 screen around it arrives whole. Under `prefers-reduced-motion` every row
 above still swaps; it just does not travel or fade. **The hold's ring is
@@ -14276,6 +14275,87 @@ Two lanes wrote on the round's branch: G on jakob's review answers of
 - **Registry:** 264 → 265 boards (`FeedTagShapes`), 10562 → 10575
   board-paths, 2536 → 2537 distinct paths, 673 → 674 rule entries;
   nothing removed, no rule entry's text changed.
+
+### Round 88, jakob's answers of 2026-12-16 — 2026-12-16
+
+The round writes jakob's hand test of 2026-12-15 as he ruled it on
+2026-12-16 (11:46, the points 1 to 9; 11:59, the follow-up points A to
+D; 12:12, the help sentence's wording 1), with the profile-change rows
+ruled through the implementation loop (2026-12-15, 13:24). Four lanes
+wrote in series: A the bottom bar, the feed filter and Explore; B seen,
+History and the "?" on Saved and History; C the stream; D the small
+points and the did-not-land cards. It carries one registry break, ruled
+by name: the feed filter's `One tag` section.
+
+- **The bottom bar's lit slot** (point 4, variant 7): its icon and word
+  stand in `--primary`, the word bold; the unlit slots, the `+`, the
+  bar's height and "no indicator pill" stay.
+- **The feed filter's `One tag` section is retired** (point 1) until a
+  feed over several tags exists (403): the section, its trigger summary,
+  the board of the feed narrowed to one tag and its graph go. `Your
+  tags` stays, Explore its only door, `Back to Explore`.
+- **Explore's sections** (3a to 3d): `Posts and comments` stays one
+  section; one kind alone as the filter shows no caption; the tags
+  section caps at three, closed by `See all tags`, which re-reads with
+  Tags alone (law only, not drawn); the content loads more as one
+  continuous scroll under its caption.
+- **Seen** (2a, 2b): the landing on a post's page, or the stream, after
+  the reader created or edited the post counts for nothing, in the
+  feed's split and in History alike (`History.md:7`, nine landing
+  lines). A comment read in a post's thread never joins History (7).
+- **A "?" on Saved and on History** (6a to 6c; follow-up C; 12:12):
+  `Searching` on Saved, `History` on History; History's empty-search
+  sentence moves into it; the help sentence, wording 1, stands in Saved's,
+  History's and Explore's search paragraph. The reader's own name and
+  picture are inert on Saved's and History's cards (`Profile.md:27`
+  names the exception).
+- **The stream takes over from the post's page for a clip at least as
+  tall as it is wide** (point 5; follow-up A and B): the score opens
+  `Why this reached you`, back `Back to the stream`; `More` unfolds the
+  title too; the card's tags-and-references line closes the caption;
+  every other door opens the stream on that clip, a door in no list on
+  that one clip alone; the menu's two rows carry their counts; a kept
+  pick's wait stands above the title; a tap pauses the clip and a tap
+  again plays it; the seek line is the timeline. A clip wider than tall
+  keeps `PostDetailVideo`.
+- **`Cancel the change` refused by the server** (point 8) answers above
+  `Confirm the code`, never by snackbar: `Limit reached for now. Try
+  again in a little while.` for the limit, `That didn't go through.`
+  otherwise.
+- **After a key restore** (point 9) the reader returns where the restore
+  began, a profile seal's restore to the profile. The wizards' half
+  ("home, their half-done state not kept") is held: the law keeps their
+  draft and reply and returns to the seal; back to jakob.
+- **`Didn't sign`.** Every profile-change row leaves at the next profile
+  change (jakob 2026-12-15); a row's own `Retry` with no word back reads
+  the no-word-back sentence, and so does a lookup of the attempt's fate
+  that cannot reach the server, given the approval left the device (a
+  reading he can turn). Every expired row turns into its act's
+  did-not-land card: `ComposeExpired`'s `kind` chip draws the comment's,
+  the edit's, the opinion's, the vouch's, the walk-back's, the kept
+  picks' and the profile change's (398; the titles follow-up D).
+- **The records line:** a step, not a path, follows one act whole.
+- **Proposals still with jakob:** the filter sheet's empty room; where
+  `See all tags` is drawn; Posts and Comments together without a caption;
+  the "?" on the empty pages (404); two `Searching` texts (405); History's
+  tag card's place (402); History's "?" name; a just-signed own card at
+  the feed's head as a seeing; the one-clip stream from Explore's and the
+  chronicle's rows; the waiting line's place; the menu rows at zero (406);
+  the caption's shared target (407); the tap-to-pause readings; the
+  landscape boards' content; the restore's wizards; the walk-back's and
+  the picks' card bodies; the deletion band's failed layout and the
+  verify card while `Retry` runs (mock pictures, no board).
+- **Backlog:** filed 403 to 408; 398 drawn (two bodies a proposal); 139
+  point moot; 192 and 402 amended.
+- **Registry:** 265 boards, 10575 → 10596 board-paths, 2537 distinct
+  paths, 674 → 675 rule entries. Removed, the ruled break:
+  `feed.filterSheet.tags`, `.allTags`, `.hint`, `.label` and `.tag` on
+  `FeedSheet` and `FeedSheetFormsOff` (ten board-paths) with their two
+  rule entries. Added: `saved.header.help` (11 boards),
+  `history.header.help` (13), `reel.caption.pending` (`Reel`),
+  `reel.caption.tagsLine` and `.tagsLine.tag` (`Reel`, `ReelSensitive`,
+  `ReelMenu`) with three rule entries. No other path or key lost, no
+  rule entry's text changed.
 
 
 ## 14. The canvases

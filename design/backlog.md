@@ -8160,7 +8160,7 @@ each of its 12 drawn rows (unchanged since before the round); lane F counted one
 `TagPage` and lane P one on `Profile` (`data-flow="9"` twice). The house rule is one number per element.
 Nothing changed. For the orchestrator.
 
-### 398 · What an expired `Didn't sign` row of a kind with no did-not-land card becomes · *design* · **filed 2026-12-11** · **ruled 2026-12-11**
+### 398 · What an expired `Didn't sign` row of a kind with no did-not-land card becomes · *design* · **filed 2026-12-11** · **ruled 2026-12-11** · **drawn 2026-12-16**
 
 Round 87, item 16 (G3). A post's or a profile change's `Didn't sign` row stands about an hour from the
 press of its act and then turns into its act's did-not-land card (`DidntSign.md`, jakob 2026-12-11
@@ -8177,6 +8177,13 @@ kept picks' batch) drawn and written into `DidntSign.md` and `ComposeExpired.md`
 vouch's, the walk-back's and the batch's card, which `ComposeExpired.md:13` words none for, are jakob's
 words to pick and are open. Until the drawing, no law line or board changes: the expired row of those
 kinds leaves, as built. Waits for: the next round, and jakob's three titles.
+Drawn in round 88 (lane D) on jakob's titles of 2026-12-16 (follow-up D): `ComposeExpired`'s `kind` chip
+draws the card of a comment, an edit, an opinion, a vouch, a walk-back and the kept picks' batch (and the
+profile change's, drawn nowhere before), each with `Dismiss` alone; `ComposeExpired.md` and `DidntSign.md`
+say that every expired row turns into its card. Done, save two bodies that are a PROPOSAL still jakob's:
+`Your walk-back on "The long way home" couldn't finish settling. Nothing was spent.` and `Your 4 kept picks
+couldn't finish settling. Nothing was spent.` (copy-voice, *A post that didn't land*). Waits for: his word on
+the two bodies.
 
 ### 399 · The records and steps of the families the trace does not name · *design* · **filed 2026-12-11**
 
@@ -8251,3 +8258,36 @@ second paragraph, which speaks of ranking. `HelpDot.prompt.md` says the "?" text
 "never improvise a variant", and `check-help-notes.mjs` held one text per title; it now keys a title
 two hosts share by where it opens. Whether the two stay as ruled, Saved's is retitled, or the two
 share one text is jakob's. Waits for: his word.
+
+### 406 · What the stream menu's opinions and `Cited by` rows read at zero · *design* · **filed 2026-12-16**
+
+Round 88, item C5 (point 5e). The two rows carry their counts in the post page's words
+(`6 opinions on this post`, `Cited by 4`). At zero the page's line stands nowhere
+(`PostDetail.md:35`, `:37`), while the menu row stays, the post's other door to the empty sheet
+(`ReelMenu.md:15`, `PostCard`'s prose). The two rules conflict, so the zero case is not written: the
+rows read as before, `Opinions on this` and `Cited by`. Options: (a) keep the bare words at zero;
+(b) `0 opinions on this post` and `Cited by 0`; (c) the rows go at zero, which drops the stream's
+only door to the empty sheets. Waits for: his word.
+
+### 407 · The stream caption's More and tags line share 17px of target · *design* · **filed 2026-12-16**
+
+Round 88, item C3. Measured at 360 wide, folded and unfolded: `reel.caption.more`'s 48px target
+(y 642 to 690) and `reel.caption.tagsLine`'s (673 to 721) overlap by 17px at 1x, by 9px at 2x;
+the tags line clears `reel.seekLine`'s target by 7px and the rail by 16px at 1x. The post page's
+two count lines overlap the same way and were accepted under WCAG 2.5.8's spacing exception
+(jakob 2026-10-05). Options: (a) accept on that precedent; (b) 17px more between the opener and
+the line, the caption 17px taller; (c) the opener at the description's line end. At 2x text with a
+100-character title the unfolded caption keeps the handle, the six-line title, `Less` and the tags
+line in view under its half-stage cap (384px) and leaves the description an 18px window, less
+than one of its lines. Waits for: his word.
+
+### 408 · An upload part refused by the rate limit · *design* · **filed 2026-12-16**
+
+Round 88, item D7 (impl seam 675, its web PR 932). An upload part answered `RATE_LIMITED` is sent
+again a bounded number of times (six sends, about 15 to 31 s on the web); past the bound the reader
+sees the ordinary failed-upload reading, `That video didn't upload.` with `Retry` (and `Remove it`),
+the law's reading for a failure a retry can change (`CommentEditVideo.md:19`, `CommentEdit.md:109`).
+copy-voice already says so ("An upload answered `RATE_LIMITED` is this fault", jakob 2026-11-19,
+told). No board draws a limit line for an upload. Options: (a) as built, the ordinary failed
+reading; (b) the not-a-retry limit's sentence, `Limit reached for now. Try again in a little while.`,
+in that line's place. Nothing changes until he says. Waits for: his word.

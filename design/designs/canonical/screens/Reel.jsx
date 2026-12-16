@@ -3,9 +3,14 @@
    ranked feed, the one the board draws, or Saved's cards, or History's rows, or
    a profile's posts — narrowed to clips at least as tall as they are wide, in
    that list's order (jakob 2026-10-12; Saved, History's sibling, since round
-   26; squares since round 35). A post's
-   clip detail is no list, so it opens no stream: its clip tap only returns
-   into a stream the reader came from, whose way back keeps its list's noun.
+   26; squares since round 35). Such a clip's post has no page of its own
+   (round 88, jakob 2026-12-16, point 5): the score on the rail opens the
+   trace, `Why this reached you`, as every other host's score does, its way
+   back reading `Back to the stream`. Every other door to such a post — a
+   notification, a search or reference row, a comment's head row or card, a
+   chronicle row, the landing after the reader created or edited it — opens
+   the stream holding that one clip, with its comments sheet up where the
+   door landed on a comment, its way back naming where the door stood.
    Same graph, same order, a mechanical filter —
    there is no second algorithm here, and no header says otherwise, because a
    label announcing "your feed" is the kind of reassurance only a product that
@@ -61,10 +66,18 @@
    white and shadowed so it survives a bright frame, its ⋮ raising the post's
    own menu over the stream (jakob 2026-11-13, M2; `ReelMenu` draws it open);
    the caption above the bar.
-   No pause: a clip in a stream plays, and stopping it is what the detail view is
-   for. The one play is the card's own: where the device suppresses autoplay the
-   clip stands paused on its own frame and the play disc takes the sound disc's
-   corner until the tap starts it (RL-G3).
+   ONE PAUSE, A TAP ON THE CLIP (round 88; jakob 2026-12-16, point 5f: "we
+   should for sure have stop the clip (just click anywhere on the clip where
+   there is no other clickable element)"). A tap on the stage where no other
+   control stands pauses the clip on its own frame, the play disc in the sound
+   disc's corner, the look suppressed autoplay already wears (the `state`
+   chip's `paused` draws it, as `suppressed` does); a tap again, or the disc,
+   plays it on. Never the full transport: the seek line is the stream's
+   timeline (follow-up A), and skips, times and the fullscreen viewer belong
+   to a clip wider than tall, on its post's page. The one play is the card's
+   own: where the device suppresses autoplay the clip stands paused on its own
+   frame and the play disc takes the sound disc's corner until the tap starts
+   it (RL-G3).
 
    THE STREAM NEVER SHOWS A COVER (jakob 2026-11-13, N7: "in the reel scroller
    covers should not be shown at all"). A cover is the card's face, a tall
@@ -113,6 +126,20 @@
    is at most 500 characters, so at 1× the unfolded caption stays inside its
    half of the stage; its scroll is law for larger text.
 
+   THE TAGS LINE CLOSES THE CAPTION (round 88; jakob 2026-12-16, point 5c):
+   the card's own line, @mira's two tags, under the words and their opener,
+   the detail's one control opening the post's tags-and-references sheet over
+   the stream, the clip pausing under it as under the menu. A post with no
+   tag and no reference carries none.
+
+   A KEPT PICK SAYS SO ABOVE THE TITLE (round 88; jakob 2026-12-16, point
+   5g; the `pick` chip). Where the reader's pick on the post waits for their
+   key, or for the review once the key is back, the caption carries the
+   card's own line, `Waiting for your key` (`key`) or `Waiting for your
+   review` (`review`), on its own line directly above the title, in the
+   marker's quiet type and the caption's white. The rail's face is drawn as
+   it stands; `none` is the stream without a kept pick.
+
    REGISTERED AS `reel` (round 26, seam 250 — the ids the web minted, kept):
    `stage` holds the clip, the two washes are `washTop` and `washBottom`, the
    discs `backDisc`, `soundDisc` and `playDisc`, the line `seekLine`; the rail
@@ -123,28 +150,31 @@
    `action` and `close`, beside the unkeyed `Link copied` instance. `ReelSensitive` is the same surface in
    its veiled state and registers under the same prefix.
 
-   THE CAPTION'S TITLE IS ONE LINE (round 62; jakob 2026-11-23, E9 (a)): the
-   `title` chip's `long` draws a title too long for the caption — @tobias's
-   canoe crossing's, longer than the caption's line — cut at its end with "…",
-   the handle and the words below it in place. */
+   THE CAPTION'S TITLE IS ONE LINE WHILE FOLDED (round 62; jakob 2026-11-23,
+   E9 (a)): the `title` chip's `long` draws a title too long for the caption —
+   @tobias's canoe crossing's, longer than the caption's line — cut at its end
+   with "…", the handle and the words below it in place. `More` UNFOLDS IT
+   TOO (round 88; jakob 2026-12-16, point 5b): with the `caption` chip's
+   `unfolded` the title stands whole in its place above the description. */
 export const NODE = "reel";
 export const PROPS = {
   state: {
     editor: "enum",
-    options: ["playing", "suppressed", "settling", "moved", "end", "fault", "unsigned", "refused", "no-word-back", "copied", "unloaded", "unloaded-bare", "loading"],
+    options: ["playing", "suppressed", "paused", "settling", "moved", "end", "fault", "unsigned", "refused", "no-word-back", "copied", "unloaded", "unloaded-bare", "loading"],
     default: "playing",
   },
   shape: { editor: "enum", options: ["portrait", "square", "four-five"], default: "portrait" },
   caption: { editor: "enum", options: ["folded", "unfolded"], default: "folded" },
   title: { editor: "enum", options: ["as-written", "long"], default: "as-written" },
   device: { editor: "enum", options: ["phone", "desktop"], default: "phone" },
+  pick: { editor: "enum", options: ["none", "key", "review"], default: "none" },
 };
-export const VALS = `soundDisc: this.props.state === "suppressed" ? "none" : "contents", playDisc: this.props.state === "suppressed" ? "contents" : "none", railFigure: this.props.state === "settling" || this.props.state === "moved" ? "none" : "contents", railSettling: this.props.state === "settling" ? "contents" : "none", railDash: this.props.state === "moved" ? "contents" : "none", errorUnsigned: this.props.state === "unsigned" ? "contents" : "none", errorRefused: this.props.state === "refused" ? "contents" : "none", errorNoWordBack: this.props.state === "no-word-back" ? "contents" : "none", closeShown: this.props.device === "desktop" ? "inline-grid" : "none", lineEnd: this.props.state === "end" ? "block" : "none", lineFault: this.props.state === "fault" ? "block" : "none", snackbarShown: this.props.state === "copied" ? "contents" : "none", portraitShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) || this.props.shape !== "portrait" ? "none" : "block", squareShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "square" ? "block" : "none", fourFiveShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "four-five" ? "block" : "none", coverShown: this.props.state === "unloaded" ? "flex" : "none", bareShown: this.props.state === "unloaded-bare" ? "flex" : "none", loadingShown: this.props.state === "loading" ? "flex" : "none", seekShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) ? "none" : "block", descDisplay: this.props.caption === "unfolded" ? "block" : "-webkit-box", descClamp: this.props.caption === "unfolded" ? "none" : "2", descOverflow: this.props.caption === "unfolded" ? "auto" : "hidden", captionMax: this.props.caption === "unfolded" ? "50%" : "none", moreLabel: this.props.caption === "unfolded" ? "Less" : "More", moreExpanded: this.props.caption === "unfolded" ? "true" : "false", captionTitle: this.props.title === "long" ? ${JSON.stringify(TOBIAS_CANOE_POST.title)} : ${JSON.stringify(MIRA_CLIP_POST.title)}`;
+export const VALS = `soundDisc: ["suppressed", "paused"].includes(this.props.state) ? "none" : "contents", playDisc: ["suppressed", "paused"].includes(this.props.state) ? "contents" : "none", railFigure: this.props.state === "settling" || this.props.state === "moved" ? "none" : "contents", railSettling: this.props.state === "settling" ? "contents" : "none", railDash: this.props.state === "moved" ? "contents" : "none", errorUnsigned: this.props.state === "unsigned" ? "contents" : "none", errorRefused: this.props.state === "refused" ? "contents" : "none", errorNoWordBack: this.props.state === "no-word-back" ? "contents" : "none", closeShown: this.props.device === "desktop" ? "inline-grid" : "none", lineEnd: this.props.state === "end" ? "block" : "none", lineFault: this.props.state === "fault" ? "block" : "none", snackbarShown: this.props.state === "copied" ? "contents" : "none", portraitShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) || this.props.shape !== "portrait" ? "none" : "block", squareShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "square" ? "block" : "none", fourFiveShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "four-five" ? "block" : "none", coverShown: this.props.state === "unloaded" ? "flex" : "none", bareShown: this.props.state === "unloaded-bare" ? "flex" : "none", loadingShown: this.props.state === "loading" ? "flex" : "none", seekShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) ? "none" : "block", descDisplay: this.props.caption === "unfolded" ? "block" : "-webkit-box", descClamp: this.props.caption === "unfolded" ? "none" : "2", descOverflow: this.props.caption === "unfolded" ? "auto" : "hidden", captionMax: this.props.caption === "unfolded" ? "50%" : "none", moreLabel: this.props.caption === "unfolded" ? "Less" : "More", moreExpanded: this.props.caption === "unfolded" ? "true" : "false", titleWrap: this.props.caption === "unfolded" ? "normal" : "nowrap", pendingShown: this.props.pick === "none" ? "none" : "block", pendingLabel: this.props.pick === "review" ? "Waiting for your review" : "Waiting for your key", captionTitle: this.props.title === "long" ? ${JSON.stringify(TOBIAS_CANOE_POST.title)} : ${JSON.stringify(MIRA_CLIP_POST.title)}`;
 
 const stateCopy = (value) => ({ "data-node-chip": "state", "data-node-key": value });
 
 /* The `caption` chip's holes, one per face `ReelCaption` draws. */
-const CAPTION_FACE = { display: "{{descDisplay}}", clamp: "{{descClamp}}", overflow: "{{descOverflow}}", maxHeight: "{{captionMax}}", label: "{{moreLabel}}", expanded: "{{moreExpanded}}" };
+const CAPTION_FACE = { display: "{{descDisplay}}", clamp: "{{descClamp}}", overflow: "{{descOverflow}}", maxHeight: "{{captionMax}}", label: "{{moreLabel}}", expanded: "{{moreExpanded}}", titleWrap: "{{titleWrap}}" };
 
 export function Screen() {
   return (
@@ -241,6 +271,8 @@ export function Screen() {
         handle={MIRA.handle}
         title="{{captionTitle}}"
         description={MIRA_CLIP_POST.description}
+        topics={MIRA_CLIP_POST.topics}
+        pending={{ label: "{{pendingLabel}}", display: "{{pendingShown}}" }}
         bottom={REEL_CAPTION_FOOT}
         unfolded={CAPTION_FACE}
         notice={

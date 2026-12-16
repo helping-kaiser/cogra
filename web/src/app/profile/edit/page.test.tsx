@@ -1100,7 +1100,7 @@ describe("ProfileEditPage", () => {
 
 // BN-EDIT-SETTLING: one profile or picture change is in flight at a time, so
 // while the last one has not landed the edit holds (ProfileEdit.md:101-107,
-// ProfileEditSeal.md:85).
+// ProfileEditSeal.md:87).
 describe("the profile edit holds while the last change settles (ProfileEdit.md:101-107)", () => {
   function standing(state: () => "LANDED" | "PENDING") {
     return gqlLink.query("MyProfileStanding", () =>

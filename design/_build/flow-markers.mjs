@@ -1672,6 +1672,9 @@ Object.assign(FLOW_MARKERS, {
     // The error snackbar's close control, drawn in each of its three copies
     // (the `device` chip's desktop shows it): one control, one number.
     { n: 22, find: 'aria-label="Close"', tag: "button", all: true },
+    // The caption's tags line (round 88, point 5c): the detail's one control,
+    // opening the post's tags-and-references sheet over the stream.
+    { n: 23, find: 'aria-label="Tags and references"', tag: "button" },
   ],
   ReelSensitive: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "button" },
@@ -1686,6 +1689,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 9, find: 'aria-label="Sensitive — tap to view.', tag: "button" },
     ...nav(10),
     { n: 15, find: 'aria-label="More on this post"', tag: "button" },
+    // The caption's tags line (round 88, point 5c), readable over the veil.
+    { n: 16, find: 'aria-label="Tags and references"', tag: "button" },
   ],
   // The stream's ⋮ open (round 49, M2): scanExempt like every menu board, the
   // `whose` chip's two copies of the sheet sharing one number per row.
@@ -1694,7 +1699,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">Cite in a new post</button>", tag: "button", all: true },
     { n: 3, find: ">Hide @mira</button>", tag: "button" },
     { n: 4, find: ">Cited by</button>", tag: "button", all: true },
-    { n: 5, find: ">Opinions on this</button>", tag: "button", all: true },
+    // The row carries the page's count words (round 88, point 5e).
+    { n: 5, find: ">6 opinions on this post</button>", tag: "button", all: true },
     { n: 6, find: ">License terms</button>", tag: "button", all: true },
     { n: 7, find: ">Report</button>", tag: "button" },
     { n: 8, find: 'class="cg-scrim-in"', tag: "div" },
@@ -1750,7 +1756,8 @@ Object.assign(FLOW_MARKERS, {
   PostDetailVideo: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
     { n: 2, find: 'aria-label="More on this post"', tag: "button" },
-    { n: 3, find: "aspect-ratio:4 / 5", tag: "div" },
+    // The landscape clip's 16:9 frame (round 88, point 5h).
+    { n: 3, find: "aspect-ratio:16 / 9", tag: "div" },
     { n: 4, find: 'aria-label="Pause"', tag: "button" },
     { n: 5, find: 'aria-label="Seek"', tag: "div" },
     { n: 6, find: 'aria-label="Turn sound on"', tag: "button" },
@@ -1759,7 +1766,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 9, find: 'aria-label="Give your opinion on this post"', tag: "button" },
     { n: 9, find: ">Choose your opinion on this post</button>", tag: "button" },
     { n: 10, find: ">Feed score</span>", tag: "button" },
-    { n: 11, find: 'aria-label="2 comments"', tag: "button" },
+    { n: 11, find: 'aria-label="1 comment"', tag: "button" },
     { n: 12, find: 'aria-label="Share this post"', tag: "button" },
     ...nav(13),
     { n: 18, find: 'aria-label="Back ten seconds"', tag: "button" },
@@ -1778,7 +1785,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 8, find: 'aria-label="Give your opinion on this post"', tag: "button" },
     { n: 8, find: ">Choose your opinion on this post</button>", tag: "button" },
     { n: 9, find: ">Feed score</span>", tag: "button" },
-    { n: 10, find: 'aria-label="2 comments"', tag: "button" },
+    { n: 10, find: 'aria-label="1 comment"', tag: "button" },
     { n: 11, find: 'aria-label="Share this post"', tag: "button" },
     ...nav(12),
   ],
@@ -3319,7 +3326,8 @@ Object.assign(FLOW_MARKERS, {
      row IS its content — a label naming it "a path" would say less than the
      trace already does. */
   FeedEntry: [
-    { n: 1, find: `aria-label="Back to feed"`, tag: "a" },
+    // The way back is the `from` chip's hole (round 88), as ProfileOther's is.
+    { n: 1, find: 'aria-label="{{backLabel}}"', tag: "a" },
     { n: 2, find: ">Through ", tag: "button", all: true },
     ...nav(4),
   ],

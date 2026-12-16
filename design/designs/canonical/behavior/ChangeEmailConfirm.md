@@ -53,6 +53,10 @@ WHEN tap Cancel the change -> the change is called off AND settings returns AND 
 
 WHEN tap Cancel the change GIVEN the reader is offline -> the line That didn't send. Try again. stands above Confirm the code, where Resend's offline line stands, AND the change still stands AND NEVER the snackbar answers (jakob 2026-12-15)
 
+WHEN tap Cancel the change GIVEN the server answers RATE_LIMITED -> the line Limit reached for now. Try again in a little while. stands above Confirm the code, where Resend's limit line stands, AND the change still stands AND NEVER the snackbar answers (jakob 2026-12-16, point 8)
+
+WHEN tap Cancel the change GIVEN the server refuses it with any other answer -> the line That didn't go through. stands above Confirm the code, where Resend's offline line stands, AND the change still stands AND NEVER the snackbar answers (jakob 2026-12-16, point 8)
+
 ALWAYS Cancel the change refuses a press, undimmed and unchanged in face, from the press of Confirm the code until its answer comes — submit is submit (jakob 2026-11-12)
 
 WHEN press the header back arrow GIVEN Confirm the code has not been pressed -> settings returns AND the change stays live for its window AND the Email row reads Change pending

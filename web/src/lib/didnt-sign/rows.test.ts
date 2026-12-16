@@ -1,4 +1,4 @@
-// The `Didn't sign` rows' custody (DidntSign.md:5, :61; SignOutConfirm.md:41;
+// The `Didn't sign` rows' custody (DidntSign.md:5, :67; SignOutConfirm.md:41;
 // jakob's answers of 2026-12-11, seam 650): per account, newest first,
 // surviving a reload, locked and restored with the draft, purged with it,
 // swept on feed open, and an act closed while it signed asked after once.
@@ -10,6 +10,7 @@ import { readDraftCustody, removeDraftCustody, restoreDraftCustody } from "@/lib
 import type { Expectation } from "@/lib/signing/intent";
 import {
   addDidntSignRow,
+  closedOfflineVerdict,
   createDidntSignStore,
   forgetDidntSignRows,
   inFlightVerdict,
@@ -120,7 +121,7 @@ describe("a Didn't sign row", () => {
 });
 
 describe("custody: the rows are the draft's tier", () => {
-  it("are read, removed and restored by the device lock's custody calls (DidntSign.md:61)", async () => {
+  it("are read, removed and restored by the device lock's custody calls (DidntSign.md:67)", async () => {
     await addDidntSignRow(A, row({ name: "kept" }));
     await addDidntSignRow(B, row({ name: "other" }));
     const custody = await readDraftCustody(idb, A);
@@ -298,5 +299,18 @@ describe("an act closed while it signed (seam 650 point 1)", () => {
     expect(inFlightVerdict(["unconfirmed"])).toBe("noWordBack");
     expect(inFlightVerdict(["open", "unknown"])).toBe("noWordBack");
     expect(inFlightVerdict(["open"])).toBe("failed");
+  });
+
+  // DidntSign.md:61: at the close, only an approval sent and unanswered is
+  // no word back; a read with no answer proves nothing and stays the plain row.
+  it("at the close, reads no word back only for an approval sent and unanswered", () => {
+    expect(closedOfflineVerdict([])).toBe("failed");
+    expect(closedOfflineVerdict(["taken", "taken"])).toBe("taken");
+    expect(closedOfflineVerdict(["unconfirmed", "expired"])).toBe("expired");
+    expect(closedOfflineVerdict(["taken", "unconfirmed"])).toBe("noWordBack");
+    expect(closedOfflineVerdict(["open", "unconfirmed"])).toBe("noWordBack");
+    expect(closedOfflineVerdict(["open", "open"])).toBe("failed");
+    expect(closedOfflineVerdict(["unknown", "unknown"])).toBe("failed");
+    expect(closedOfflineVerdict(["taken", "open"])).toBe("failed");
   });
 });

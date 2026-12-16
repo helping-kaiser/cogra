@@ -20,6 +20,8 @@ ALWAYS the trace carries a cover of the thing its score was tapped on
 
 ALWAYS the back arrow reads Back to the profile GIVEN the score was tapped on a card on another's profile, and Back to your profile on a card on the reader's own
 
+ALWAYS the back arrow reads Back to the stream GIVEN the score was tapped on reel.rail.score, and back returns the stream on the same clip at the frame it had reached (jakob 2026-12-16, point 5a)
+
 ALWAYS every figure on the trace — the held thing's flag and each path's figure — prints two decimals, a positive taking +, a negative −
 
 ALWAYS a figure on the trace prints its magnitude in two significant digits, as +0.0031 or −0.00042, and never past six decimals, GIVEN it is not zero and under 0.005 either way

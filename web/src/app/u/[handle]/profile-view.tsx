@@ -1147,8 +1147,8 @@ function ChronicleAct({
  * `signing`): `Signing…` in the pending marker's quiet register once 200ms
  * pass without an answer, standing until the change answers. A change that
  * does not go through leaves no line here: the line goes, the head stands as
- * it was, and the change is a row on `Didn't sign` (ProfileEditSeal.md:81,
- * AvatarSeal.md:73, `profile-change.ts`). The board's head line pads 8 / 16 / 12.
+ * it was, and the change is a row on `Didn't sign` (ProfileEditSeal.md:83,
+ * AvatarSeal.md:75, `profile-change.ts`). The board's head line pads 8 / 16 / 12.
  */
 export function ProfileChangeLine() {
   const change = useProfileChange();

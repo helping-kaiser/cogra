@@ -111,7 +111,7 @@ describe("profileChangeFates", () => {
   });
 });
 
-// ComposeExpired.md:17 (question 13) and ProfileEditSeal.md (question 14): the
+// ComposeExpired.md:19 (question 13) and ProfileEditSeal.md (question 14): the
 // notice keeps when it arrived, so the did-not-land cards stand newest first.
 describe("the notice's arrival", () => {
   function clocked(start: number) {

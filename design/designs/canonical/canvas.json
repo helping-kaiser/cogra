@@ -2040,7 +2040,7 @@
       "x": -4190,
       "y": 0,
       "w": 3770,
-      "h": 5819,
+      "h": 6222,
       "page": "compose",
       "title": "Compose · flow map"
     },
@@ -2058,7 +2058,7 @@
       "x": -9700,
       "y": 0,
       "w": 9280,
-      "h": 6491,
+      "h": 6985,
       "page": "feed",
       "title": "Feed & Search · flow map"
     },
@@ -2076,7 +2076,7 @@
       "x": -2450,
       "y": 0,
       "w": 2030,
-      "h": 5997,
+      "h": 6603,
       "page": "media",
       "title": "Media · flow map"
     },
@@ -2085,7 +2085,7 @@
       "x": -3030,
       "y": 0,
       "w": 2610,
-      "h": 2356,
+      "h": 2512,
       "page": "patterns",
       "title": "Patterns & reference · flow map"
     },
@@ -2121,7 +2121,7 @@
       "x": -6510,
       "y": 0,
       "w": 6090,
-      "h": 10664,
+      "h": 11427,
       "page": "profile",
       "title": "Profile · flow map"
     },

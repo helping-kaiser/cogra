@@ -3,8 +3,8 @@
 // THE `Didn't sign` PAGE (DidntSign.md; DidntSign.jsx; nodes.json
 // `DidntSign`). Every signed act whose surface was closed while it signed,
 // and that did not go through, stands here as one row, and nowhere else.
-// Its only door is the feed head's card (DidntSign.md:67), so its back arrow
-// returns to the feed (DidntSign.md:65).
+// Its only door is the feed head's card (DidntSign.md:73), so its back arrow
+// returns to the feed (DidntSign.md:71).
 //
 // - THE TWIN OF `KeptPicksReview`: its header, its row's anatomy and its
 //   spacing (DidntSign.jsx). A row is the staged row's shape: the mark of what
@@ -13,21 +13,21 @@
 // - NEWEST FIRST, PER ACCOUNT (DidntSign.md:5; SignOutConfirm.md:41, :43):
 //   the rows are the signed-in account's alone (`useDidntSignRows`), and
 //   another account never presses the first account's Retry.
-// - RETRY (DidntSign.md:33-39, :59; `retry.ts`): the same signing asked
+// - RETRY (DidntSign.md:33-39, :63; `retry.ts`): the same signing asked
 //   again, or a fresh one only when nothing of the first try is alive on the
 //   server. Past 200ms with no answer the row reads `Signing…` and its Retry
 //   goes until it answers. Taken, the row leaves and the act's own landing
 //   snackbar shows; not through again, `That didn't sign.` and Retry stands
 //   again, never a snackbar. ONE RETRY AT A TIME: a press while one runs is
 //   refused, on this page and, through a Web Lock, in another tab.
-// - NO CONTROL GIVES A ROW UP (DidntSign.md:61): Back signs nothing and drops
-//   nothing; the last row leaving leaves `Nothing here yet.` (DidntSign.md:63).
+// - NO CONTROL GIVES A ROW UP (DidntSign.md:67): Back signs nothing and drops
+//   nothing; the last row leaving leaves `Nothing here yet.` (DidntSign.md:69).
 
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { fetchViewerStagedWrites } from "@/lib/api/writes-api";
+import { fetchStagedWrite, fetchViewerStagedWrites } from "@/lib/api/writes-api";
 import {
   exclusively,
   didntSignKindHooks,
@@ -40,6 +40,7 @@ import {
   removeDidntSignRow,
   updateDidntSignRow,
   useDidntSignRows,
+  writeFateOf,
   type DidntSignMark,
   type DidntSignRow,
 } from "@/lib/didnt-sign/rows";
@@ -60,17 +61,17 @@ import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 const PAGE: DataNode = { path: "didntSign" };
 
 export const DIDNT_SIGN_TITLE = "Didn't sign";
-/** DidntSign.md:63. */
+/** DidntSign.md:69. */
 export const DIDNT_SIGN_EMPTY = "Nothing here yet.";
-/** DidntSign.md:57, the act closed on after its approval got no word back. */
+/** DidntSign.md:61, the act closed on after its approval got no word back. */
 export const NO_WORD_BACK_ROW = "Can't reach the server — this may or may not have gone through.";
-/** DidntSign.md:51, the profile change whose picture the server refused. */
+/** DidntSign.md:53, the profile change whose picture the server refused. */
 export const PICTURE_REFUSED_ROW = "One picture didn't upload.";
-/** DidntSign.md:43, a post refused for a staged citation or tag after its seal was closed. */
+/** DidntSign.md:45, a post refused for a staged citation or tag after its seal was closed. */
 export const CITATION_REFUSED_ROW = "A citation or tag was refused. Open it to see.";
-/** DidntSign.md:53: the refused picture's row opens Edit profile. */
+/** DidntSign.md:55: the refused picture's row opens Edit profile. */
 export const EDIT_PROFILE_ROUTE = "/profile/edit";
-/** The page's one door is the feed head's card (DidntSign.md:67); Back returns there (:65). */
+/** The page's one door is the feed head's card (DidntSign.md:73); Back returns there (:71). */
 const BACK_HREF = "/feed";
 
 /** `{Kind} · {age}` in the house's ladder (DidntSign.md:7; copy-voice *Ages*). */
@@ -100,7 +101,7 @@ function stateLineOf(row: DidntSignRow, waiting: boolean): StateLine | null {
   }
 }
 
-/** Where a tap on the row's body leads, or null when the body opens nothing (DidntSign.md:41-53). */
+/** Where a tap on the row's body leads, or null when the body opens nothing (DidntSign.md:43-55). */
 function doorOf(row: DidntSignRow): string | null {
   if (row.state === "pictureRefused") return EDIT_PROFILE_ROUTE;
   return didntSignKindHooks(row.kind)?.opens?.(row) ?? null;
@@ -256,6 +257,7 @@ export function DidntSignView() {
           pending: () => fetchViewerStagedWrites(client),
           restage: (writeIds, expectation) =>
             updateDidntSignRow(pressedAs, row.id, { retry: { kind: "staged", writeIds, expectation } }),
+          fate: async (id) => writeFateOf(await fetchStagedWrite(client, id)),
         });
       });
       // Another tab runs this row's Retry, or the row is gone: nothing here to write.
@@ -269,6 +271,10 @@ export function DidntSignView() {
         if (hooks !== undefined) carrySnackbar(hooks.snackbar);
       } else if (answer === "failedAgain") {
         await updateDidntSignRow(pressedAs, row.id, { state: "failedAgain" });
+      } else if (answer === "noWordBack") {
+        // The approval went out again and got no word back: the row stays
+        // with :57's sentence and its Retry, never :39's (seam 671).
+        await updateDidntSignRow(pressedAs, row.id, { state: "noWordBack" });
       }
       // `waiting`: its first try is alive and could not be continued; nothing
       // was signed, and the row stands as it was, with no failure line.

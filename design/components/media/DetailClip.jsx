@@ -3,9 +3,9 @@ import { MediaAttachment } from "./MediaAttachment.jsx";
 import { SensitiveVeil } from "../honesty/SensitiveVeil.jsx";
 
 /* THE DETAIL CLIP (readme §13, the reel round; the clip detail rulings) — the
-   top of a video post's detail view, and what the stream's squish morph leaves
-   behind: the clip shrinks out of the stream to the head of the post's detail,
-   still playing, and the post rises beneath it.
+   top of a video post's detail view, a clip wider than tall: a square or
+   vertical clip's post has no page of its own and opens the stream instead
+   (round 88, jakob 2026-12-16).
 
    IT SITS ABOVE THE CARD, not inside it, which is why the author chip leads the
    CARD on that surface rather than the screen. On every other surface the chip
@@ -25,8 +25,7 @@ import { SensitiveVeil } from "../honesty/SensitiveVeil.jsx";
    black, so a clip that does not fill the frame's width sits on the same ground
    the viewer would give it.
 
-   The tap on it is the surface's to wire: back into the stream where the reader
-   came from it, and into the fullscreen viewer everywhere else.
+   The tap on it is the surface's to wire: into the fullscreen viewer.
 
    THE DETAIL CLIP'S VEIL FACE (jakob 2026-09-24): the body veils as one and
    revealing moves nothing, so a sensitive video post's clip veils IN PLACE

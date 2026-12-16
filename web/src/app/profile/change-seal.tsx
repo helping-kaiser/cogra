@@ -55,6 +55,7 @@ import { TransportError } from "@/lib/ui/transport-error";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import type { DataNode } from "@/lib/ui/data-node";
 import { KEY_ABSENT_TITLE } from "@/lib/ui/key-absent-notice";
+import { restoreQuery } from "@/lib/ui/restore-origin";
 import {
   closeProfileChangeSeal,
   signProfileChange,
@@ -63,6 +64,9 @@ import {
   type SignedChange,
   type SigningProgress,
 } from "@/lib/profile/profile-change";
+
+/** The reader's own profile, where every profile change is begun. */
+const PROFILE_HOME = "/profile";
 
 export const SEAL_TITLE = "What you sign";
 export const SEAL_LEAVE = "Leave";
@@ -222,7 +226,14 @@ export function ChangeSeal({
               help={{ label: "Your key", onOpen: () => setHelp("key"), testId: `${id}-key-help` }}
               testId={`${id}-key-absent`}
             >
-              <Link href="/restore" data-testid={`${id}-restore`} className={pillClassName({ variant: "inverse", full: true })}>
+              {/* THE RESTORE RETURNS TO THE PROFILE the change was begun from,
+                  never to this seal (AvatarSeal.md:61, ProfileEditSeal.md:69,
+                  Restore.md:39; jakob 2026-12-16, point 9). */}
+              <Link
+                href={`/restore${restoreQuery(PROFILE_HOME)}`}
+                data-testid={`${id}-restore`}
+                className={pillClassName({ variant: "inverse", full: true })}
+              >
                 Restore the key
               </Link>
             </NoticePanel>
