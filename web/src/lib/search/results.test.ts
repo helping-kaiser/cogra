@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { SearchHit, SearchNode } from "@/lib/api/search-api";
-import { layoutResults, type ResultItem } from "./results";
+import { captionsStand, layoutResults, type ResultItem } from "./results";
 
-// The search's sections as Explore draws them (ExploreSearch.md:11, :13;
+// The search's sections as Explore draws them (ExploreSearch.md:11, :13, :27, :29;
 // ExplorePerson.md:3, :11, :13, :21): people under Profiles, then the topics
 // under Tags, then the content under Posts and comments, each caption once,
 // in the order served.
@@ -75,6 +75,34 @@ describe("the search's sections", () => {
 
   it("explore_person_md_21_profiles_alone_drops_only_the_peoples_caption_and_door", () => {
     expect(lay([person("u1"), person("u2")], ["profiles"], true)).toEqual(["u1", "u2"]);
+  });
+
+  // ExploreSearch.md:13 (round 88, jakob 2026-12-16): a caption stands only
+  // while the filter's kinds reach more than one section.
+  it("explore_search_md_27_tags_alone_stand_with_no_caption", () => {
+    expect(lay([tag("a"), tag("b"), tag("c"), tag("d")], ["topics"])).toEqual(["t-a", "t-b", "t-c", "t-d"]);
+  });
+
+  it("explore_search_md_29_posts_comments_or_the_two_together_stand_with_no_caption", () => {
+    for (const kinds of [["posts"], ["comments"], ["posts", "comments"]] as const) {
+      expect(lay([post("p1"), comment("c1")], kinds), kinds.join()).toEqual(["p1", "c1"]);
+    }
+  });
+
+  it("explore_search_md_13_two_sections_reached_stand_under_their_captions", () => {
+    expect(lay([person("u1"), tag("a")], ["profiles", "topics"])).toEqual(["profilesLabel", "u1", "tagsLabel", "t-a"]);
+    expect(lay([tag("a"), post("p1")], ["topics", "posts"])).toEqual(["tagsLabel", "t-a", "contentLabel", "p1"]);
+    // Reached by the filter, not by what came back: one section served under
+    // a filter that reaches two keeps its caption.
+    expect(lay([post("p1")], ["profiles", "posts"])).toEqual(["contentLabel", "p1"]);
+  });
+
+  it("explore_search_md_13_captions_stand_reads_the_filter_not_the_rows", () => {
+    expect(captionsStand([])).toBe(true);
+    expect(captionsStand(["posts", "comments"])).toBe(false);
+    expect(captionsStand(["topics"])).toBe(false);
+    expect(captionsStand(["profiles"])).toBe(false);
+    expect(captionsStand(["comments", "topics"])).toBe(true);
   });
 
   // The search pages on one cursor across its sections (api-spec "Search"):

@@ -974,6 +974,27 @@ describe("people in the results", () => {
     },
   );
 
+  // ExploreSearch.md:13, :27, :29 (round 88, jakob 2026-12-16): a caption
+  // stands only while the filter's kinds reach more than one section.
+  it.each([
+    { kinds: ["topics"], hits: [{ node: tag("saltmaps") }, { node: tag("saltcrust") }], absent: "explore.tagsLabel" },
+    {
+      kinds: ["posts", "comments"],
+      hits: [{ node: post("p1", "Salt maps") }, { node: comment("c1", "The wax-stick ones", "Salt flats") }],
+      absent: "explore.contentLabel",
+    },
+  ])("explore_search_md_27_29_one_section_alone_stands_with_no_caption ($kinds)", async ({ kinds, hits, absent }) => {
+    window.localStorage.setItem("cogra.explore.filter.me", JSON.stringify({ kinds, order: "newest" }));
+    serveSearch(() => answer(hits));
+    renderExplore();
+    type("#sal");
+    await waitFor(() => expect(rowNames()).toHaveLength(2));
+    expect(screen.queryByTestId(byNode(absent))).toBeNull();
+    for (const label of ["explore.profilesLabel", "explore.tagsLabel", "explore.contentLabel"]) {
+      expect(screen.queryByTestId(byNode(label)), label).toBeNull();
+    }
+  });
+
   it("explore_person_md_9_no_door_when_three_or_fewer_match", async () => {
     serveSearch(() => answer(PEOPLE, { hasMorePeople: false }));
     renderExplore();

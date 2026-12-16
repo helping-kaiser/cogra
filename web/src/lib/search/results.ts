@@ -10,14 +10,22 @@
 //
 // - each section's caption, `Profiles`, `Tags` and `Posts and comments`
 //   (ExplorePerson.md:3, :11, :13; ExploreSearch.md:13, under either order),
-//   the people's caption and its `See all profiles` door (ExplorePerson.md:5-9)
-//   left out when Profiles alone is the filter's kind (:21);
+//   only while the filter's kinds reach more than one section: a filter that
+//   leaves one section alone draws its rows with no caption (ExplorePerson.md:21;
+//   ExploreSearch.md:27, :29); the people's `See all profiles` door
+//   (ExplorePerson.md:5-9) never stands for Profiles alone;
 // - under RANKED, the seam before the first row the ranker could not score,
 //   in each section — the sections stand under ranking too, each its ranked
-//   head and then its own rest behind the seam (api-spec "Order");
+//   head and then its own rest behind the seam (ExploreSearch.md:15);
 // - each row's right edge: the viewer-relative rank beside the graph glyph
-//   while scored (ExploreSearch.md:13), else its age in the one ladder for a
-//   post or a comment (:9, :75), and nothing for a tag or a person (:11, :77).
+//   while scored (ExploreSearch.md:39), else its age in the one ladder for a
+//   post or a comment (:35, :101), and nothing for a tag or a person (:37, :103).
+//
+// THE TAGS' CAP IS NOT BUILT HERE. The law caps the tags section at three
+// behind `See all tags` (ExploreSearch.md:17-27), the twin of the people's
+// door; the people's cap and its "more match" come from the server
+// (`SearchConnection.hasMorePeople`), and the search serves no tags' twin yet,
+// so the tags stand as served until it does.
 
 import type { FeedKindValue } from "@/lib/feed/feed-filter";
 import type { SearchHit, SearchNode } from "@/lib/api/search-api";
@@ -91,7 +99,7 @@ export function cueOf(query: string): Cue | null {
 }
 
 /**
- * Comments are served only under a cue (ExploreSearch.md:29), so with
+ * Comments are served only under a cue (ExploreSearch.md:53), so with
  * Comments on and no `@handle` or `#tag`, the search-scope line stands
  * (ExploreUnscoped.md:3-7).
  */
@@ -119,7 +127,7 @@ function withFrom(path: string, query: string | null = null): string {
   return `${path}?${query === null ? "" : `${query}&`}from=${SEARCH_ORIGIN}`;
 }
 
-/** A post's cover, unless its media is classified: then the text tile (ExploreSearch.md:49). */
+/** A post's cover, unless its media is classified: then the text tile (ExploreSearch.md:73). */
 function coverOf(node: Extract<SearchNode, { __typename: "Post" }>): string | null {
   if (node.attachmentsStatus !== "NORMAL") return null;
   const first = node.attachments[0];
@@ -195,7 +203,7 @@ function rowOf(hit: SearchHit, position: number, context: RowContext): ResultRow
         ...base,
         kind: "topic",
         name,
-        // Reached through a person cue, a tag says by whom (ExploreSearch.md:43).
+        // Reached through a person cue, a tag says by whom (ExploreSearch.md:67).
         sub: cue?.sigil === "@" && cue.name !== "" ? `tagged by @${cue.name}` : null,
         src: null,
         value: null,
@@ -214,15 +222,34 @@ export type ResultsLayout = {
   readonly now?: number;
 };
 
+/** The section each of the filter's kinds reaches; posts and comments share one. */
+const SECTION_OF_KIND: Record<FeedKindValue, Section> = {
+  profiles: "people",
+  topics: "tags",
+  posts: "content",
+  comments: "content",
+};
+
 /**
- * The caption a section opens under. Every section stands under its own
- * (ExploreSearch.md:13), the people's alone falling away where Profiles alone
- * is the filter's kind, the list then being only people (ExplorePerson.md:21).
+ * Whether the filter's kinds reach more than one section (ExploreSearch.md:13).
+ * No kind on is the default, every kind, so all three.
  */
-function captionOf(section: Section, profilesAlone: boolean): ResultItem | null {
+export function captionsStand(kinds: readonly FeedKindValue[]): boolean {
+  if (kinds.length === 0) return true;
+  return new Set(kinds.map((kind) => SECTION_OF_KIND[kind])).size > 1;
+}
+
+/**
+ * The caption a section opens under, while the filter's kinds reach more than
+ * one section (ExploreSearch.md:13); one section alone stands with none —
+ * Profiles alone (ExplorePerson.md:21), Tags alone (ExploreSearch.md:27), and
+ * Posts, Comments or the two together (:29).
+ */
+function captionOf(section: Section, captioned: boolean): ResultItem | null {
+  if (!captioned) return null;
   switch (section) {
     case "people":
-      return profilesAlone ? null : { type: "profilesLabel" };
+      return { type: "profilesLabel" };
     case "tags":
       return { type: "tagsLabel" };
     case "content":
@@ -241,6 +268,7 @@ export function layoutResults({
 }: ResultsLayout): ResultItem[] {
   const context: RowContext = { query, order, now };
   const profilesAlone = kinds.length === 1 && kinds[0] === "profiles";
+  const captioned = captionsStand(kinds);
   const items: ResultItem[] = [];
   let position = 0;
   let previous: Section | null = null;
@@ -250,7 +278,7 @@ export function layoutResults({
     if (section !== previous) {
       // The people section closes with its door, where more match (:7).
       if (previous === "people" && hasMorePeople && !profilesAlone) items.push({ type: "profilesDoor" });
-      const caption = captionOf(section, profilesAlone);
+      const caption = captionOf(section, captioned);
       if (caption !== null) items.push(caption);
       previous = section;
       seamed = false;
