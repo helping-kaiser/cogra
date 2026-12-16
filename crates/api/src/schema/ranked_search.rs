@@ -50,12 +50,12 @@ use postgres_store::{PgPool, auth as store, mirror, slice};
 use uuid::Uuid;
 
 use super::query::bad_input;
-use crate::search::{PEOPLE_SECTION_CAP, TOPICS_SECTION_CAP};
 use super::types::{SearchConnection, SearchConnectionFields, SearchEdgeFields};
 use crate::ranker_pod::{
     PodError, PodSearchRanking, RankSearchVariables, RankerClient,
     SearchFriendAuthorReorder as FriendAuthorReorder, SearchRankParams as RankParams,
 };
+use crate::search::{PEOPLE_SECTION_CAP, TOPICS_SECTION_CAP};
 
 /// How a read orders what it serves: by the viewer's ranker, or by time.
 #[derive(Enum, Copy, Clone, Debug, PartialEq, Eq, Default)]
