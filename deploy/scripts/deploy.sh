@@ -142,7 +142,9 @@ trap on_exit EXIT
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 if [ "$rollback" = no ] && [ "$backup" = yes ]; then
-  snapshot=$(timed "pre-deploy backup pair" "$COGRA_LIB/backup.sh" --tag pre-deploy)
+  snapshot=$(timed "pre-deploy backup pair" "$COGRA_LIB/backup.sh" --tag pre-deploy) \
+    || die "the pre-deploy backup pair failed: no restore point, so no switch"
+  [ -n "$snapshot" ] || die "the pre-deploy backup pair named no snapshot: no restore point, so no switch"
   printf '%s deploy %s previous=%s snapshot=%s\n' "$(now)" "$hash" "${previous:-none}" "$snapshot" >>"$COGRA_STATE/deploys.log"
   log "pre-deploy pair: $snapshot, the restore point if this deploy migrates and must roll back"
 elif [ "$rollback" = no ]; then

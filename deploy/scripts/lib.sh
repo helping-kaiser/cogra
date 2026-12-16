@@ -77,12 +77,19 @@ lock_instance() {
 
 # Runs a step and logs its wall time: every action reports its duration
 # (deployment.md "Budgets").
+# It returns the step's own status: inside $(...) bash does not apply -e,
+# so a failure must travel back as the status, not as an exit.
 timed() {
   local label=$1
   shift
-  local start=$SECONDS
-  "$@"
-  log "$label took $((SECONDS - start)) s"
+  local start=$SECONDS rc=0
+  "$@" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    log "$label took $((SECONDS - start)) s"
+  else
+    log "$label FAILED (exit $rc) after $((SECONDS - start)) s"
+  fi
+  return "$rc"
 }
 
 # The image id a running unit's container was started from, so a helper
