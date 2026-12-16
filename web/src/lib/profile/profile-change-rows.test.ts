@@ -30,6 +30,7 @@ import {
   profileChangeSuperseded,
   profileChangeRowsSettledForTests,
   readProfileChange,
+  registerProfileChangeFateReader,
   resetProfileChangeForTests,
   signProfileChange,
   type KeptAsset,
@@ -192,6 +193,116 @@ describe("at Close while the change signs", () => {
     expect(row.retry).toEqual({ kind: "none" });
   });
 
+});
+
+// DidntSign.md:57 (jakob 2026-12-11): the row reads `Can't reach the server —
+// this may or may not have gone through.` GIVEN the act's approval got no word
+// back, before or after its surface closed. A closed change that ends with no
+// answer is asked after ONCE, its staged writes' fates read; nothing is signed
+// or sent by the ask (SigningAfterClose.md:39).
+describe("a closed change that ends with no answer", () => {
+  let asked: string[];
+  let unregister: () => void;
+  const lend = (fates: Record<string, WriteFate | Error>) => {
+    asked = [];
+    unregister = registerProfileChangeFateReader(async (id) => {
+      asked.push(id);
+      const fate = fates[id] ?? "open";
+      if (fate instanceof Error) throw fate;
+      return fate;
+    });
+  };
+  afterEach(() => unregister?.());
+
+  /** A closed picture change whose prepare staged `writeIds`, then answered `outcome`. */
+  async function closedWith(outcome: ProfileChangeOutcome, writeIds: string[] | null = ["w-1", "w-2"]) {
+    const change = driven(PICTURE_ROW);
+    closeProfileChangeSeal();
+    change.progress().uploaded(ASSET);
+    if (writeIds !== null) change.progress().staged(writeIds, EXPECTED);
+    await change.answer(outcome);
+    return change;
+  }
+
+  it("its approval left with no answer: the row reads no word back, its Retry the same signing", async () => {
+    lend({ "w-1": "unconfirmed", "w-2": "unconfirmed" });
+    await closedWith({ kind: "offline" });
+    expect(asked).toEqual(["w-1", "w-2"]);
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row).toMatchObject({
+      state: "noWordBack",
+      retry: { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTED },
+    });
+  });
+
+  it("never sent, its writes still awaiting their approval: the plain row", async () => {
+    lend({ "w-1": "open", "w-2": "open" });
+    await closedWith({ kind: "offline" });
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row.state).toBe("failed");
+    expect(row.retry.kind).toBe("staged");
+  });
+
+  it("never staged, so never sent: the plain row, and nothing is asked", async () => {
+    lend({});
+    await closedWith({ kind: "offline" }, null);
+    expect(asked).toEqual([]);
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row.state).toBe("failed");
+    expect(row.retry.kind).toBe("unstaged");
+  });
+
+  it("the fates unreadable, still offline: the plain row, as before (the law names no sentence for it)", async () => {
+    lend({ "w-1": new Error("offline"), "w-2": "unknown" });
+    await closedWith({ kind: "offline" });
+    expect(asked).toEqual(["w-1", "w-2"]);
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row.state).toBe("failed");
+  });
+
+  it("taken after all: no row, and its writes kept for the feed's card", async () => {
+    lend({ "w-1": "taken", "w-2": "taken" });
+    await closedWith({ kind: "offline" });
+    expect(await listDidntSignRows("acct-a")).toEqual([]);
+    reloadDidntSignForTests();
+    expect(await resolveDidntSignInFlight("acct-a", async () => "open")).toEqual([]);
+    expect(JSON.parse(window.localStorage.getItem("cogra.profileChangeFate.acct-a") ?? "{}").watching).toEqual([
+      ["w-1", "w-2"],
+    ]);
+  });
+
+  it("expired meanwhile: no row, the feed's card (ProfileEditSeal.md:87)", async () => {
+    lend({ "w-1": "expired", "w-2": "unconfirmed" });
+    await closedWith({ kind: "offline" });
+    expect(await listDidntSignRows("acct-a")).toEqual([]);
+    expect(JSON.parse(window.localStorage.getItem("cogra.profileChangeFate.acct-a") ?? "{}").expiredAt).toEqual(
+      expect.any(Number),
+    );
+  });
+
+  it("an answered refusal is never asked after: the plain row", async () => {
+    lend({ "w-1": "unconfirmed", "w-2": "unconfirmed" });
+    await closedWith({ kind: "writeRule" });
+    expect(asked).toEqual([]);
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row.state).toBe("failed");
+  });
+
+  it("taken by the signing itself is never asked after", async () => {
+    lend({});
+    await closedWith({ kind: "taken" });
+    expect(asked).toEqual([]);
+    expect(await listDidntSignRows("acct-a")).toEqual([]);
+  });
+
+  it("while the seal stands open, no answer is the seal's own: nothing is asked, no row", async () => {
+    lend({ "w-1": "unconfirmed" });
+    const change = driven(PICTURE_ROW);
+    change.progress().staged(["w-1"], EXPECTED);
+    await change.answer({ kind: "offline" });
+    expect(asked).toEqual([]);
+    expect(await listDidntSignRows("acct-a")).toEqual([]);
+  });
 });
 
 /** An older profile change's row of `account`, pressed at `pressedAt`. */
