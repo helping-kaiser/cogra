@@ -461,11 +461,14 @@ private fun ShellScope.ProfileDestination(entry: NavBackStackEntry) {
         onEdit = { navController.navigate(ProfileEdit) },
         onOpenSettings = { navController.navigate(Settings) },
         onOpenInvites = { navController.navigate(Invites()) },
-        onOpenPost = { id -> navController.navigate(PostDetail(id, from = postFrom)) },
+        // THE EVERYTHING TAB'S CHRONICLE ROWS, HELD AS THEY STOOD (seam 684
+        // point 9): jakob turned the tab into a list the stream walks; until
+        // design's lane F names it, a row keeps opening the post's page.
+        onOpenPost = { id -> navController.navigate(PostDetail(id, from = postFrom, heldPage = true)) },
         // A chronicle card for a tag or a citation of a comment lands on the
         // comment in its thread (Profile.md:85, ProfileOther.md:93).
         onOpenComment = { postId, commentId ->
-            navController.navigate(PostDetail(postId, from = postFrom, commentId = commentId))
+            navController.navigate(PostDetail(postId, from = postFrom, commentId = commentId, heldPage = true))
         },
         // The own-profile tab has no back arrow; another
         // actor's profile is a drill-in.

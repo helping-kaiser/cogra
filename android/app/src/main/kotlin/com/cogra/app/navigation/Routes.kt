@@ -117,6 +117,13 @@ data class PostDetail(
      * the first read is the reader's ask, so it lands over a held copy.
      */
     val edited: Boolean = false,
+    /**
+     * The door keeps the page even for a clip at least as tall as it is wide:
+     * Explore's results and a profile's `Everything` tab, which jakob turned
+     * into lists the stream walks (seam 684 point 9) — held as they stood until
+     * design's lane F names those lists.
+     */
+    val heldPage: Boolean = false,
 )
 
 /**
