@@ -1,0 +1,20 @@
+# Abandoned multipart uploads, aborted on all three buckets once they are a
+# day old (`garage bucket cleanup-incomplete-uploads`), the store-side
+# backstop for uploads a crash orphans before the API's session row exists;
+# the day matches the API's MEDIA_UPLOAD_SESSION_TTL_SECS (development.md
+# "Environment Variables"). A timer rather than an S3 lifecycle rule:
+# setting a rule takes a key that owns the bucket, and an owner key can also
+# turn the live bucket's website access off; this needs no key at all.
+# Rendered per instance by install.sh; its timer is enabled.
+[Unit]
+Description=CoGra media stores, abandoned uploads (@INST@)
+OnFailure=cogra-@INST@-alert@%n.service
+After=cogra-@INST@-media-init.service cogra-@INST@-media-held-init.service
+
+[Service]
+Type=oneshot
+Slice=@SLICE@
+EnvironmentFile=@ETC@/buckets.env
+Environment=RUST_LOG=warn
+ExecStart=/usr/bin/podman exec -e RUST_LOG cogra-@INST@-media /garage bucket cleanup-incomplete-uploads --older-than 1d ${MEDIA_BUCKET} ${MEDIA_CARRIED_BUCKET}
+ExecStart=/usr/bin/podman exec -e RUST_LOG cogra-@INST@-media-held /garage bucket cleanup-incomplete-uploads --older-than 1d ${MEDIA_HELD_BUCKET}

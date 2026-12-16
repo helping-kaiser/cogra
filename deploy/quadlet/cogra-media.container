@@ -1,8 +1,8 @@
-# The live media store (deployment.md "Topology"): the world-readable live
-# bucket and the carried bucket, behind the API's S3 BlobStore. Internal
-# only: readers reach live objects through the proxy's GET-only /media
-# route. The image is dev's pin (docker/docker-compose.yml); its upstream
-# is archived (deployment.md "The media store", D-4).
+# The live media store (deployment.md "Topology"): Garage, one node, with
+# the world-readable live bucket and the carried bucket, behind the API's
+# S3 BlobStore. Internal only: readers reach live objects through the
+# proxy's GET-only /media route to the store's web endpoint.
+# Its buckets and the API's key come from cogra-@INST@-media-init.service.
 # Rendered per instance by install.sh.
 [Unit]
 Description=CoGra media store, live (@INST@)
@@ -13,24 +13,30 @@ RequiresMountsFor=@DATA_ROOT@
 
 [Container]
 ContainerName=cogra-@INST@-media
-Image=docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+Image=docker.io/dxflrs/garage:v2.6.0
 Pull=never
-Exec=server /data
-EnvironmentFile=@ETC@/media.env
-Secret=cogra-@INST@-media-root-user,type=env,target=MINIO_ROOT_USER
-Secret=cogra-@INST@-media-root-password,type=env,target=MINIO_ROOT_PASSWORD
-Volume=@DATA@/media:/data:z
+Volume=@ETC@/garage-media.toml:/etc/garage.toml:ro,z
+Volume=@DATA@/media:/var/lib/garage:z
+# Files, 0600, owned by the container's root: Garage refuses a secret file
+# anyone else can read.
+Secret=cogra-@INST@-media-rpc-secret,type=mount,target=/run/secrets/rpc-secret,mode=0600
+Secret=cogra-@INST@-media-admin-token,type=mount,target=/run/secrets/admin-token,mode=0600
 Network=cogra-@INST@-internal.network
 NetworkAlias=cogra-media
 SubUIDMap=@ACCOUNT@
 SubGIDMap=@ACCOUNT@
-HealthCmd=mc ready local
+# The image has no shell: the health check is the binary itself, in exec
+# form. `garage health` exits 0 once the node holds a layout and every
+# partition has quorum, 1 before; on a new store the layout comes from the
+# provisioning unit, which therefore does not wait for this one.
+HealthCmd=["/garage","health"]
 HealthInterval=10s
 HealthTimeout=5s
 HealthRetries=5
 HealthStartPeriod=30s
 Notify=healthy
 NoNewPrivileges=true
+DropCapability=ALL
 PidsLimit=4096
 Memory=2g
 StopTimeout=30

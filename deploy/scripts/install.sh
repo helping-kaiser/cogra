@@ -173,6 +173,7 @@ place "$src/scripts/lib.sh" "$lib/lib.sh" 0644
 for script in alert backup bootstrap deploy disk-watch log-alert restore secret; do
   place "$src/scripts/$script.sh" "$lib/$script.sh" 0755
 done
+# The stores' provisioning runs on the host beside lib.sh, which it sources.
 place "$src/media/provision.sh" "$lib/media-provision.sh" 0755
 place "$src/health/http-health.sh" "$lib/http-health" 0755
 
@@ -181,6 +182,10 @@ place "$src/health/http-health.sh" "$lib/http-health" 0755
 install -d -m 0755 "$etc/well-known"
 place "$src/proxy/Caddyfile" "$etc/Caddyfile" 0644
 place "$src/env/proxy.env.example" "$etc/proxy.env" 0600
+# The stores' configuration: no secret in it (those are podman secrets),
+# mounted read-only into each store.
+place "$src/media/garage-media.toml" "$etc/garage-media.toml" 0644
+place "$src/media/garage-held.toml" "$etc/garage-held.toml" 0644
 for template in "$src"/env/*.env.example; do
   name=$(basename "$template" .example)
   [ "$name" = proxy.env ] && continue
@@ -217,8 +222,14 @@ case " $(systemctl show -p Requires --value local-fs.target) " in
 esac
 
 systemctl daemon-reload
-# The boot-time check of the data filesystem, the one unit install.sh
-# enables: it is what tells the owner when the data is missing.
+# The boot-time check of the data filesystem: it is what tells the owner
+# when the data is missing.
 systemctl enable --now "cogra-$inst-data-check.service"
+# The stores' provisioning (host services, so not enabled by the Quadlet
+# generator), enabled, not started: the stores start with the instance
+# (deploy.sh, or the next boot). The abandoned-upload cleanup's timer runs
+# from now on.
+systemctl enable "cogra-$inst-media-init.service" "cogra-$inst-media-held-init.service"
+systemctl enable --now "cogra-$inst-media-cleanup.timer"
 systemctl try-restart systemd-journald
 log "installed in $((SECONDS - start)) s; the generated units: /usr/lib/systemd/system-generators/podman-system-generator --dryrun"

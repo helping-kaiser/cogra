@@ -1,9 +1,10 @@
-# The held media store (deployment.md "The held store"): a second store
-# instance of its own, where a deleted asset's bytes leave the live store
-# for. No published port, no proxy route, the internal network only, its
-# own data directory and its own credentials: reached by the API and, from
-# the host, by the operator with the store's own root (deployment.md "The
-# held store" has the command).
+# The held media store (deployment.md "The held store"): a second Garage
+# node of its own, where a deleted asset's bytes leave the live store for.
+# No published port, no proxy route, no website access, the internal
+# network only, its own data directory and its own secrets: reached by the
+# API with its own key and, from the host, by the operator through
+# `podman exec` (deployment.md "The held store" has the command).
+# Its bucket and the API's key come from cogra-@INST@-media-held-init.service.
 # Rendered per instance by install.sh.
 [Unit]
 Description=CoGra media store, held (@INST@)
@@ -14,24 +15,25 @@ RequiresMountsFor=@DATA_ROOT@
 
 [Container]
 ContainerName=cogra-@INST@-media-held
-Image=docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+Image=docker.io/dxflrs/garage:v2.6.0
 Pull=never
-Exec=server /data
-EnvironmentFile=@ETC@/media.env
-Secret=cogra-@INST@-held-root-user,type=env,target=MINIO_ROOT_USER
-Secret=cogra-@INST@-held-root-password,type=env,target=MINIO_ROOT_PASSWORD
-Volume=@DATA@/media-held:/data:z
+Volume=@ETC@/garage-held.toml:/etc/garage.toml:ro,z
+Volume=@DATA@/media-held:/var/lib/garage:z
+Secret=cogra-@INST@-held-rpc-secret,type=mount,target=/run/secrets/rpc-secret,mode=0600
+Secret=cogra-@INST@-held-admin-token,type=mount,target=/run/secrets/admin-token,mode=0600
 Network=cogra-@INST@-internal.network
 NetworkAlias=cogra-media-held
 SubUIDMap=@ACCOUNT@
 SubGIDMap=@ACCOUNT@
-HealthCmd=mc ready local
+# As cogra-media.container: the binary itself, exec form.
+HealthCmd=["/garage","health"]
 HealthInterval=10s
 HealthTimeout=5s
 HealthRetries=5
 HealthStartPeriod=30s
 Notify=healthy
 NoNewPrivileges=true
+DropCapability=ALL
 PidsLimit=2048
 Memory=512m
 StopTimeout=30
