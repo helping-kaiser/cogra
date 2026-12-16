@@ -35,6 +35,15 @@
 		reverse_proxy cogra-api:8080
 	}
 
+	# A media path with a `..` in it, as sent (also %2e%2e, or before an
+	# encoded slash), is no object key. Caddy matches on the cleaned path,
+	# where `/media/..%2fx` is no longer under /media and would reach the
+	# web server; the original path is what this reads.
+	@media_dotdot expression `{http.request.orig_uri.path}.startsWith("/media/") && {http.request.orig_uri.path}.contains("..")`
+	handle @media_dotdot {
+		respond 404
+	}
+
 	# Media reads, straight from the live bucket through the store's web
 	# endpoint, which serves only a bucket with website access (the live
 	# one), reads only, never a listing, and picks the bucket by the Host
@@ -46,12 +55,9 @@
 	#
 	# One rewrite, from the matcher's capture: Caddy orders `rewrite` before
 	# `uri` inside a block, so a strip_prefix beside it would never apply.
-	# A `..` segment (also as %2e%2e or before an encoded slash) is no
-	# object key: it answers the 404 below.
 	@media_read {
 		method GET HEAD
 		path_regexp media ^/media/([^/].*)$
-		not path_regexp (^|/)\.\.(/|$)
 		expression `{query} == ""`
 	}
 	handle @media_read {
