@@ -37,6 +37,7 @@ import com.cogra.domain.score.Standing
 import com.cogra.domain.score.TraceThingKind
 import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
+import com.cogra.domain.testing.testTopicClaim
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Rule
@@ -565,6 +566,75 @@ class ReelScreenTest {
         assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
     }
 
+    /** :77, :81 — the card's tags-and-references line closes the caption, its tags keyed by name. */
+    @Test
+    fun theTagsLineClosesTheCaption() {
+        render(start = "a", topics = listOf("stillwater", "coastroad"))
+
+        compose.onNodeWithTag("reel.caption.tagsLine", useUnmergedTree = true)
+            .assertContentDescriptionEquals("Tags and references")
+        compose.onNodeWithTag("reel.caption.tagsLine.tag:stillwater", useUnmergedTree = true).assertExists()
+        val line = compose.onNodeWithTag("reel.caption.tagsLine", useUnmergedTree = true).fetchSemanticsNode()
+        val words = compose.onNodeWithTag("reel.caption.description", useUnmergedTree = true).fetchSemanticsNode()
+        // Its 48dp target reaches above its 34dp of ink; the line itself stands below the words.
+        assertThat(line.boundsInRoot.center.y).isGreaterThan(words.boundsInRoot.bottom)
+    }
+
+    /** :79 — no tag and no reference: no line, as on the cards. */
+    @Test
+    fun noTagAndNoReferenceStandsNoLine() {
+        render(start = "a")
+
+        compose.onNodeWithTag("reel.caption.tagsLine", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** :83, :87 — the line raises postDetail.refsSheet over the stream, the clip stopped; a tag row leaves. */
+    @Test
+    fun theTagsLineRaisesTheSheetAndTheClipStops() {
+        render(start = "a", topics = listOf("stillwater"))
+        firstFrame("a")
+
+        tap("reel.caption.tagsLine")
+
+        compose.onNodeWithTag("postDetail.refsSheet").assertExists()
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+        assertTitle("Clip a")
+
+        compose.onNodeWithTag("postDetail.refsSheet.tag:stillwater", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        assertThat(calls.topics).containsExactly("stillwater")
+        compose.onNodeWithTag("postDetail.refsSheet").assertDoesNotExist()
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    /** :71 — a pick kept with the key elsewhere: `Waiting for your key`, directly above the title. */
+    @Test
+    fun aKeptPickWaitingForTheKeyStandsAboveTheTitle() {
+        render(start = "a", pending = StreamPending.KEY)
+
+        val line = compose.onNodeWithTag("reel.caption.pending", useUnmergedTree = true)
+        line.assertTextEquals("Waiting for your key")
+        val title = compose.onNodeWithTag("reel.caption.title", useUnmergedTree = true).fetchSemanticsNode()
+        val handle = compose.onNodeWithTag("reel.caption.handle", useUnmergedTree = true).fetchSemanticsNode()
+        assertThat(line.fetchSemanticsNode().boundsInRoot.bottom).isAtMost(title.boundsInRoot.top)
+        assertThat(line.fetchSemanticsNode().boundsInRoot.top).isAtLeast(handle.boundsInRoot.bottom)
+    }
+
+    /** :73, :75 — with the key here it waits for the review; with nothing kept no line stands. */
+    @Test
+    fun theWaitingLineReadsTheReviewOrNothing() {
+        render(start = "a", pending = StreamPending.REVIEW)
+        compose.onNodeWithTag("reel.caption.pending", useUnmergedTree = true)
+            .assertTextEquals("Waiting for your review")
+    }
+
+    @Test
+    fun nothingKeptStandsNoWaitingLine() {
+        render(start = "a")
+        compose.onNodeWithTag("reel.caption.pending", useUnmergedTree = true).assertDoesNotExist()
+    }
+
     private var paused by mutableStateOf<String?>(null)
     private var covered by mutableStateOf(false)
 
@@ -580,6 +650,7 @@ class ReelScreenTest {
         val seen = mutableListOf<String>()
         val profiles = mutableListOf<String>()
         val traces = mutableListOf<ScoreTap>()
+        val topics = mutableListOf<String>()
     }
 
     private fun render(
@@ -590,10 +661,12 @@ class ReelScreenTest {
         sensitive: Boolean = false,
         standing: Standing = Standing.Dash,
         traceViewer: String? = null,
+        topics: List<String> = emptyList(),
+        pending: StreamPending? = null,
         failed: Boolean = false,
         origin: () -> StreamOrigin = { StreamOrigin.Feed },
     ) {
-        val clips = listOf("a", "b", "c").map { clip(it, sensitive) }
+        val clips = listOf("a", "b", "c").map { clip(it, sensitive).copy(topics = topics.map(::testTopicClaim)) }
         val session = StreamSession.open(clips, start, hasMore)
         compose.setContent {
             val playback = StreamPlayback(
@@ -611,6 +684,7 @@ class ReelScreenTest {
                     onRetry = { calls.retries++ },
                     standing = { standing },
                     traceViewer = traceViewer,
+                    pending = { pending },
                     revealed = { false },
                     onReveal = {},
                     onWantMore = { calls.wantMore++ },
@@ -622,6 +696,7 @@ class ReelScreenTest {
                         onBack = { calls.back++ },
                         onOpenProfile = { calls.profiles += it },
                         onOpenTrace = { calls.traces += it },
+                        onOpenTopic = { calls.topics += it },
                     ),
                 )
             }

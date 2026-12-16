@@ -12,6 +12,7 @@
     <string name="topics_back_profile">Back to the profile</string>
     <string name="topics_back_own_profile">Back to your profile</string>
     <string name="topics_back_saved">Back to Saved</string>
+    <string name="topics_back_stream">Back to the stream</string>
     <!-- From another tag's page, the way back names that tag (TagPage.md:49). -->
     <string name="topics_back_topic">Back to #%1$s</string>
     <!-- The stance row's share (`TagPage` board). -->

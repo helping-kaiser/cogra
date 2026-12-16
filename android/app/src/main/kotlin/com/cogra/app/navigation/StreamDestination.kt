@@ -21,6 +21,7 @@ import com.cogra.domain.TaggedNode
 import com.cogra.domain.score.TraceOrigin
 import com.cogra.feature.content.FeedViewModel
 import com.cogra.feature.content.HistoryViewModel
+import com.cogra.feature.content.POST_FROM_STREAM
 import com.cogra.feature.content.ReelDoors
 import com.cogra.feature.content.ReelRoute
 import com.cogra.feature.content.StreamOrigin
@@ -32,6 +33,7 @@ import com.cogra.feature.profile.ProfileTab
 import com.cogra.feature.profile.ProfileViewModel
 import com.cogra.feature.profile.STREAM_ORIGIN
 import com.cogra.feature.saved.SavedViewModel
+import com.cogra.feature.topics.TOPIC_FROM_STREAM
 import com.cogra.feature.topics.TopicViewModel
 
 /**
@@ -67,12 +69,7 @@ internal fun ShellScope.ReelDestination(entry: NavBackStackEntry) {
             origin = origin,
             source = source,
             viewerId = accountId,
-            doors = ReelDoors(
-                onBack = { navController.navigateUp() },
-                onOpenProfile = { handle -> navController.navigate(Profile(handle, from = STREAM_ORIGIN)) },
-                // The score opens the trace in the stream's stack (Reel.md:177).
-                onOpenTrace = { tap -> navController.navigate(tap.route(TraceOrigin.Stream)) },
-            ),
+            doors = reelDoors(),
         )
     }
 }
@@ -82,6 +79,21 @@ internal fun NavController.openStream(origin: StreamOrigin): (String) -> Unit =
     { postId -> navigate(Reel(postId, from = origin.token)) }
 
 /** The entry directly below [entry] on the back stack, the graph's own root entry aside. */
+/**
+ * The stream's doors, the same over a list and over one clip: every page it
+ * opens stands in its stack, its arrow reading `Back to the stream`.
+ */
+internal fun ShellScope.reelDoors() = ReelDoors(
+    onBack = { navController.navigateUp() },
+    onOpenProfile = { handle -> navController.navigate(Profile(handle, from = STREAM_ORIGIN)) },
+    // The score opens the trace in the stream's stack (Reel.md:177).
+    onOpenTrace = { tap -> navController.navigate(tap.route(TraceOrigin.Stream)) },
+    // `postDetail.refsSheet` raised over the stream: its rows (Reel.md:87).
+    onOpenTopic = { name -> navController.navigate(Topic(name, from = TOPIC_FROM_STREAM)) },
+    onOpenRefActor = { handle -> navController.navigate(Profile(handle, from = STREAM_ORIGIN)) },
+    onOpenRefPost = { id -> navController.navigate(PostDetail(id, from = POST_FROM_STREAM)) },
+)
+
 private fun NavController.entryBelow(entry: NavBackStackEntry): NavBackStackEntry? {
     val stack = currentBackStack.value
     val at = stack.indexOfFirst { it.id == entry.id }

@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -48,8 +49,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.BarGround
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.DeclareBarGround
@@ -62,6 +66,7 @@ import com.cogra.core.designsystem.v2.media.LocalVideoSurfaceType
 import com.cogra.core.designsystem.v2.media.MEDIA_DISC_CORNER
 import com.cogra.core.designsystem.v2.media.MediaDisc
 import com.cogra.core.designsystem.v2.media.ReelCaption
+import com.cogra.core.designsystem.v2.media.ReelCaptionPending
 import com.cogra.core.designsystem.v2.media.ReelPlate
 import com.cogra.core.designsystem.v2.media.ReelRail
 import com.cogra.core.designsystem.v2.media.ReelRailAuthor
@@ -84,12 +89,18 @@ import com.cogra.domain.score.SCORE_DASH
 import com.cogra.domain.score.Standing
 import com.cogra.domain.score.TraceThingKind
 import com.cogra.domain.score.cardFigure
+import com.cogra.domain.stance.KeptPick
+import com.cogra.domain.stance.KeptPickStore
+import com.cogra.domain.store.IdentityStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.cogra.core.designsystem.R as DesignR
 
@@ -98,6 +109,8 @@ import com.cogra.core.designsystem.R as DesignR
 class ReelViewModel @Inject constructor(
     private val reveals: SensitiveReveals,
     private val seen: SeenTracker,
+    keptPicks: KeptPickStore,
+    private val identity: IdentityStore,
 ) : ViewModel() {
     private val _session = MutableStateFlow<StreamSession?>(null)
     val session: StateFlow<StreamSession?> = _session.asStateFlow()
@@ -140,6 +153,24 @@ class ReelViewModel @Inject constructor(
 
     /** A clip took the stage: a pause never carries over to another clip (`Reel.md:47`). */
     fun onStageClip(postId: String) = _paused.update { pausedAfterStage(it, postId) }
+
+    /** The account's kept picks, live: what `reel.caption.pending` reads (Reel.md:71-75). */
+    val kept: StateFlow<List<KeptPick>> =
+        keptPicks.watch().stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIBED_MS), emptyList())
+
+    private val _keyHere = MutableStateFlow(true)
+
+    /** Whether the key is on this device, which turns `Waiting for your key` into `Waiting for your review`. */
+    val keyHere: StateFlow<Boolean> = _keyHere.asStateFlow()
+
+    /**
+     * The stream came back (ON_RESUME): whether the key is here is read again,
+     * so a restore taken on its own screen turns the line (PadPending.md:15).
+     */
+    fun readKey() {
+        viewModelScope.launch { _keyHere.value = identity.actorSeed() != null }
+    }
+
 }
 
 /** What the stream's doors and lines do, routed by the shell. */
@@ -153,6 +184,15 @@ data class ReelDoors(
      * stack, its arrow `Back to the stream` (`Reel.md:177`), never the post's page.
      */
     val onOpenTrace: (ScoreTap) -> Unit,
+    /**
+     * A tag row of `postDetail.refsSheet` raised over the stream: the tag's
+     * page, its arrow `Back to the stream` (Reel.md:87).
+     */
+    val onOpenTopic: (name: String) -> Unit = {},
+    /** A person row of that sheet, its arrow `Back to the stream` (Reel.md:87). */
+    val onOpenRefActor: (handle: String) -> Unit = {},
+    /** A post row of that sheet, its arrow `Back to the stream` (Reel.md:87, PostDetail.md:75). */
+    val onOpenRefPost: (postId: String) -> Unit = {},
 )
 
 /**
@@ -178,6 +218,9 @@ fun ReelRoute(
     val standings by scores.standings.collectAsStateWithLifecycle()
     val reveals by viewModel.revealed.collectAsStateWithLifecycle()
     val paused by viewModel.paused.collectAsStateWithLifecycle()
+    val kept by viewModel.kept.collectAsStateWithLifecycle()
+    val keyHere by viewModel.keyHere.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.readKey() }
     val held = session ?: return
     // A clip gone between the tap and the open leaves no stream to stand.
     if (held.start < 0) {
@@ -198,6 +241,7 @@ fun ReelRoute(
         onSeen = source.onSeen ?: viewModel::onSeen,
         onSeenCheckpoint = source.onSeenCheckpoint ?: viewModel::onSeenCheckpoint,
         doors = doors,
+        pending = { post -> streamPending(kept, post.id, keyHere) },
         playback = StreamPlayback(
             paused = paused,
             onPause = viewModel::onPause,
@@ -245,7 +289,13 @@ fun ReelScreen(
     traceViewer: String? = null,
     /** A sheet stands over the stream: the clip stops under it (`Reel.md:49`, `:83`). */
     covered: Boolean = false,
+    /** What a pick kept on each clip's post waits on, `reel.caption.pending` (`Reel.md:71-75`). */
+    pending: (PostView) -> StreamPending? = { null },
 ) {
+    // THE TAGS-AND-REFERENCES SHEET OVER THE STREAM (`Reel.md:83`): raised by a
+    // clip's `reel.caption.tagsLine`, the one sheet every host raises.
+    var refsFor by rememberSaveable { mutableStateOf<String?>(null) }
+    val sheetUp = covered || refsFor != null
     // THE STATUS STRIP SHOWS THE STREAM'S DARK GROUND with light icons while
     // the stream is up (seam 169, `SystemBars.kt`); the clip itself stops
     // below the strip (`Reel.md:29`).
@@ -292,7 +342,9 @@ fun ReelScreen(
                     paused = playback.paused == post.id,
                     onPause = { playback.onPause(post.id) },
                     onPlay = { playback.onPlay(post.id) },
-                    covered = covered,
+                    covered = sheetUp,
+                    pending = pending(post),
+                    onOpenRefs = { refsFor = post.id },
                 )
             }
         }
@@ -303,6 +355,9 @@ fun ReelScreen(
             node = REEL / "backDisc",
             modifier = Modifier.align(Alignment.TopStart).padding(MEDIA_DISC_CORNER),
         )
+    }
+    session.clips.firstOrNull { it.id == refsFor }?.let { post ->
+        StreamRefsSheet(post, doors) { refsFor = null }
     }
 }
 
@@ -357,6 +412,8 @@ private fun StreamPage(
     onPause: () -> Unit,
     onPlay: () -> Unit,
     covered: Boolean,
+    pending: StreamPending?,
+    onOpenRefs: () -> Unit,
 ) {
     val clip = post.attachments.single()
     val play = rememberClipPlay(post.id, onStage, paused, onPlay)
@@ -385,6 +442,8 @@ private fun StreamPage(
             onReveal = onReveal,
             notice = line,
             onRetry = onRetry,
+            pending = pending,
+            onOpenRefs = onOpenRefs,
         )
     }
 }
@@ -626,8 +685,18 @@ private fun BoxScope.StreamCaption(
     onReveal: () -> Unit,
     notice: StreamLine?,
     onRetry: () -> Unit,
+    pending: StreamPending?,
+    onOpenRefs: () -> Unit,
 ) {
     val caption = REEL / "caption"
+    val pendingText = pending?.let {
+        stringResource(
+            when (it) {
+                StreamPending.KEY -> DesignR.string.stance_kept_waiting_key
+                StreamPending.REVIEW -> DesignR.string.stance_kept_waiting_review
+            },
+        )
+    }
     ReelCaption(
         handle = post.author?.handle,
         title = post.title.value,
@@ -643,6 +712,44 @@ private fun BoxScope.StreamCaption(
             // existing veil until the stream's own dress (slice 4).
             SensitiveVeil(veiled = veiled, onReveal = onReveal, testTag = (caption / "show").tag, content = content)
         },
+        pending = pendingText?.let { text -> { ReelCaptionPending(text, node = caption / "pending") } },
+        // THE POST CARD'S OWN TAGS-AND-REFERENCES LINE, closing the caption
+        // (`Reel.md:77-83`): ONE control — the whole line opens the sheet, its
+        // chips inert inside it — drawn at 34 and answering at 48, absent with
+        // no tag and no reference. Outside the description's veil, so it stays
+        // readable over a veiled clip (ReelSensitive.md).
+        tagsLine = {
+            TopicsLine(
+                topics = post.topics,
+                referenceCount = post.citationCount,
+                onOpenTopic = {},
+                testTagPrefix = "reel",
+                onOpen = onOpenRefs,
+                node = caption / "tagsLine",
+                overMedia = true,
+            )
+        },
+    )
+}
+
+/**
+ * `postDetail.refsSheet` over the stream (`Reel.md:83-87`): the sheet drawn
+ * once, one path wherever it is raised — its rows reading the cited things
+ * as it rises — and every row leaving for its page reading `Back to the stream`.
+ */
+@Composable
+private fun StreamRefsSheet(post: PostView, doors: ReelDoors, onDismiss: () -> Unit) {
+    RefsSheet(
+        topics = post.topics,
+        node = post.citingNode,
+        referenceCount = post.citationCount,
+        held = post.references,
+        onDismiss = onDismiss,
+        onOpenTopic = doors.onOpenTopic,
+        onOpenActor = doors.onOpenRefActor,
+        onOpenPost = doors.onOpenRefPost,
+        testTagPrefix = "reel",
+        registered = POST_DETAIL / "refsSheet",
     )
 }
 
@@ -712,6 +819,9 @@ private val WASH_BOTTOM = 260.dp
 
 /** G5's wait before `Loading…` (seam 513 item 29). */
 private const val LOADING_AFTER_MS = 200L
+
+/** How long the kept picks stay watched once the stream stops collecting them (a configuration change). */
+private const val SUBSCRIBED_MS = 5_000L
 
 /** The paused clip once [postId] is played: no pause left on it. */
 internal fun pausedAfterPlay(paused: String?, postId: String): String? = paused.takeUnless { it == postId }
