@@ -29,3 +29,5 @@ ALWAYS a person's result row carries nothing on its right edge, never an age or 
 WHEN tap a person's result row GIVEN the person is not the reader -> that person's profile opens AND its back arrow reads Back to the search
 
 WHEN tap a person's result row GIVEN the person is the reader -> the reader's own profile opens
+
+WHEN tap a post result whose clip is at least as tall as it is wide -> the stream opens on that clip, the search's post results narrowed to their portrait and square clips in the results' order, as ExploreSearch has it, AND reel.backDisc reads Back to the search (jakob 2026-12-16, point 9)

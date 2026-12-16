@@ -102,6 +102,8 @@ WHEN tap a chronicle card for an edit of a comment, Edited a comment -> it opens
 
 WHEN tap a chronicle card whose post or comment was removed -> it opens where the card opens for the act, the removed thing standing there as its mark
 
+WHEN tap a chronicle card for a published post, an edit of a post or a tag or a citation of a post GIVEN the post's clip is at least as tall as it is wide -> the stream opens on that clip, the chronicle narrowed to the portrait and square clips of the posts such cards open, each post once at its first such card, in the chronicle's order, as Reel.md carries them, AND reel.backDisc reads Back to the profile (jakob 2026-12-16, point 9)
+
 WHEN the chronicle is scrolled toward its end GIVEN more acts exist -> the next page arrives in place as the reader keeps going
 
 WHEN the next page does not arrive -> Couldn't load more with Retry stands where the next page would have AND NEVER the line takes the error colour

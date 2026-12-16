@@ -1,10 +1,16 @@
 # Reel · `spec:design:behavior-reel`
 
-ALWAYS the stream carries every clip at least as tall as it is wide, portrait or square, of the list it was opened from and only those, that list narrowed to them in its order, a clip wider than tall staying out of the stream and opening its post — the feed it narrowed, Saved's cards, History's rows, the profile's posts or a tag page's list, whose clips are the ones tagged with that tag — and by no ranking of its own
+ALWAYS the stream carries every clip at least as tall as it is wide, portrait or square, of the list it was opened from and only those, that list narrowed to them in its order, a clip wider than tall staying out of the stream and opening its post — the feed it narrowed, Saved's cards, History's rows, the profile's posts, a tag page's list, whose clips are the ones tagged with that tag, Explore's search results or a profile's Everything tab — and by no ranking of its own (jakob 2026-12-16, point 9)
+
+ALWAYS the stream opened from Explore's search results carries the clips of the post results the search shows, under its filter and in its order, the rows past explore.seam included, and never a clip a comment result stands for (jakob 2026-12-16, point 9)
+
+ALWAYS the stream opened from a profile's Everything tab carries the clips of the posts its cards open as posts, a published post, an edit of a post and a tag or a citation of a post, each post once at its first such card, in the chronicle's order, and a card that opens a comment in its thread adds no clip (jakob 2026-12-16, point 9)
 
 ALWAYS a post whose clip is at least as tall as it is wide has no page of its own, every door that would open its page opening the stream on that clip instead, and a clip wider than tall keeps its page (jakob 2026-12-16, point 5d)
 
-ALWAYS the stream a door opens on a clip holds that one clip alone GIVEN the door stands in no list whose media opens the stream, as a notification, a search result row, a reference or citing row, a comment's head row or card, a chronicle row, a comment's target or the landing after the reader created or edited the post (jakob 2026-12-16, point 5d)
+ALWAYS a post of a list the stream walks opens that list's stream on its clip from every door its card or its result row carries to the post, a card's words as its media, and never the stream holding one clip (jakob 2026-12-16, point 9)
+
+ALWAYS the stream a door opens on a clip holds that one clip alone GIVEN the door is not a post of a list the stream walks, as a notification, a reference or citing row, a comment's head row or card, a comment result on Explore, a chronicle card that opens a comment, a comment's target or the landing after the reader created or edited the post (jakob 2026-12-16, points 5d and 9)
 
 ALWAYS the stream holding one clip pages nowhere, a swipe up or down keeping the clip on reel.stage as the list's last and first clip keep theirs
 
@@ -242,7 +248,7 @@ WHEN press reel.backDisc GIVEN the stream was opened from the feed it narrowed -
 
 WHEN press reel.backDisc GIVEN the stream was opened from anywhere else -> the stream closes onto where it was opened, the state the reader left exactly
 
-ALWAYS reel.backDisc reads Back to feed from the feed it narrowed, Back to Saved from Saved, Back to History from History, Back to the profile from a card on another's profile, Back to your profile from a card on the reader's own and Back to #<thattag> from a tag's page
+ALWAYS reel.backDisc reads Back to feed from the feed it narrowed, Back to Saved from Saved, Back to History from History, Back to the profile from a card on another's profile, Back to your profile from a card on the reader's own, Back to #<thattag> from a tag's page and Back to the search from Explore's search results (jakob 2026-12-16, point 9)
 
 ALWAYS reel.backDisc names where the door stood by the post detail's origin table, Back to Notifications, Back to the search, Back to the post or Back to the comments among them, Back to feed on the landing after the reader created the post and where the edit began on the landing after an edit, GIVEN the stream holds one clip (jakob 2026-12-16, point 5d)
 

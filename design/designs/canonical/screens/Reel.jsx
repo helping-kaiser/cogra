@@ -1,16 +1,22 @@
 /* THE STREAM (readme §13, the reel round, jakob 2026-09-03). A portrait or
    square clip's tap opens this: the list it was tapped in — the reader's OWN
    ranked feed, the one the board draws, or Saved's cards, or History's rows, or
-   a profile's posts — narrowed to clips at least as tall as they are wide, in
-   that list's order (jakob 2026-10-12; Saved, History's sibling, since round
-   26; squares since round 35). Such a clip's post has no page of its own
-   (round 88, jakob 2026-12-16, point 5): the score on the rail opens the
-   trace, `Why this reached you`, as every other host's score does, its way
-   back reading `Back to the stream`. Every other door to such a post — a
-   notification, a search or reference row, a comment's head row or card, a
-   chronicle row, the landing after the reader created or edited it — opens
-   the stream holding that one clip, with its comments sheet up where the
-   door landed on a comment, its way back naming where the door stood.
+   a profile's posts, or a tag page's list, or Explore's search results, or a
+   profile's `Everything` tab (round 88; jakob 2026-12-16, point 9: "the
+   stream should not only hold this one video but all videos with "cat"") —
+   narrowed to clips at least as tall as they are wide, in that list's order
+   (jakob 2026-10-12; Saved, History's sibling, since round 26; squares since
+   round 35). A search's list is its post results; the `Everything` tab's is
+   the posts its cards open as posts, each once at its first card. Such a
+   clip's post has no page of its own (round 88, jakob 2026-12-16, point 5):
+   the score on the rail opens the trace, `Why this reached you`, as every
+   other host's score does, its way back reading `Back to the stream`. A door
+   to such a post that is not a post of one of those lists — a notification,
+   a reference row, a comment's head row or card, a comment result, an
+   `Everything` card that opens a comment, the landing after the reader
+   created or edited it — opens the stream holding that one clip, with its
+   comments sheet up where the door landed on a comment, its way back naming
+   where the door stood.
    Same graph, same order, a mechanical filter —
    there is no second algorithm here, and no header says otherwise, because a
    label announcing "your feed" is the kind of reassurance only a product that
