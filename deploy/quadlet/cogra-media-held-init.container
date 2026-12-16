@@ -1,29 +1,33 @@
 # One-shot provisioning of the held store (deploy/media/provision.sh held):
 # the held bucket with no anonymous policy, and the API's own key, scoped
-# to it. Idempotent; it runs on every boot before the API.
+# to it. Idempotent; it runs on every boot before the API. Rendered per
+# instance by install.sh.
 [Unit]
-Description=CoGra media store provisioning (held)
-OnFailure=cogra-alert@%n.service
-Requires=cogra-media-held.service
-After=cogra-media-held.service
+Description=CoGra media store provisioning, held (@INST@)
+OnFailure=cogra-@INST@-alert@%n.service
+Requires=cogra-@INST@-media-held.service
+After=cogra-@INST@-media-held.service
 
 [Container]
-ContainerName=cogra-media-held-init
+ContainerName=cogra-@INST@-media-held-init
 Image=docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
 Pull=never
-PodmanArgs=--entrypoint=/bin/sh
+Entrypoint=/bin/sh
 Exec=/provision.sh held
-Volume=/usr/local/lib/cogra/media-provision.sh:/provision.sh:ro
-EnvironmentFile=/etc/cogra/buckets.env
+Volume=@LIB@/media-provision.sh:/provision.sh:ro,z
+EnvironmentFile=@ETC@/buckets.env
 Environment=STORE_URL=http://cogra-media-held:9000
-Secret=cogra-held-root-user,type=env,target=MINIO_ROOT_USER
-Secret=cogra-held-root-password,type=env,target=MINIO_ROOT_PASSWORD
-Secret=cogra-held-api-key,type=env,target=API_ACCESS_KEY
-Secret=cogra-held-api-secret,type=env,target=API_SECRET_KEY
-Network=cogra-internal.network
+Secret=cogra-@INST@-held-root-user,type=env,target=MINIO_ROOT_USER
+Secret=cogra-@INST@-held-root-password,type=env,target=MINIO_ROOT_PASSWORD
+Secret=cogra-@INST@-held-api-key,type=env,target=API_ACCESS_KEY
+Secret=cogra-@INST@-held-api-secret,type=env,target=API_SECRET_KEY
+Network=cogra-@INST@-internal.network
+SubUIDMap=@ACCOUNT@
+SubGIDMap=@ACCOUNT@
 NoNewPrivileges=true
 
 [Service]
+Slice=@SLICE@
 Type=oneshot
 RemainAfterExit=yes
 TimeoutStartSec=300

@@ -1,6 +1,9 @@
 # The internal network (deployment.md "Topology"): Postgres, both media
 # stores, the ranker, and the API and the proxy that reach them. Internal:
 # no route off the host, so the data services cannot dial out at all.
+# Rendered per instance by install.sh.
 [Network]
-NetworkName=cogra-internal
+NetworkName=cogra-@INST@-internal
 Internal=true
+IPv6=true
+Subnet=@INTERNAL_SUBNET@
