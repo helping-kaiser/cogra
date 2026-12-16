@@ -1,18 +1,38 @@
 // The did-not-land cards of the families that are neither a post nor a profile
-// change (ComposeExpired.md:13, :17; DidntSign.md:31, :67).
+// change (ComposeExpired.md:13, :17; DidntSign.md:31, :67), kept in the rows'
+// custody tier: the compose draft's IndexedDB store (`draft-custody.ts`).
 
-import { act, renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { dismissExpiredCard, keepExpiredCards, resetExpiredCardsForTests, useExpiredCards } from "./expired-cards";
+import { readDraftCustody, removeDraftCustody, restoreDraftCustody } from "@/lib/compose/draft-custody";
 
-afterEach(() => {
-  localStorage.clear();
-  resetExpiredCardsForTests();
+import {
+  DIDNT_LAND_PREFIX,
+  didntLandRange,
+  dismissExpiredCard,
+  expiredCardsOf,
+  forgetExpiredCards,
+  keepExpiredCards,
+  readExpiredCards,
+  resetExpiredCardsForTests,
+  useExpiredCards,
+} from "./expired-cards";
+
+// One custody per test, handed to the store and to draft-custody alike.
+let custody: IDBFactory;
+beforeEach(() => {
+  custody = new IDBFactory();
+  resetExpiredCardsForTests(() => custody);
 });
 
+/** The store holds `count` cards of the account, once its writes land. */
+async function written(account: string, count: number) {
+  await waitFor(async () => expect(await readExpiredCards(account)).toHaveLength(count));
+}
+
 describe("the expired rows' cards", () => {
-  it("compose_expired_md_17_an_expired_row_of_another_family_turns_into_its_card", () => {
+  it("compose_expired_md_17_an_expired_row_of_another_family_turns_into_its_card", async () => {
     const { result } = renderHook(() => useExpiredCards("acct-1"));
     act(() =>
       keepExpiredCards("acct-1", [
@@ -24,29 +44,81 @@ describe("the expired rows' cards", () => {
       ["comment", "The long way home", 10],
       ["vouch", "@rafa", 20],
     ]);
+    await written("acct-1", 2);
   });
 
-  it("the post's and the profile change's rows keep their own cards, never one here", () => {
+  it("the post's and the profile change's rows keep their own cards, never one here", async () => {
     keepExpiredCards("acct-1", [
       { kind: "post", name: "A", at: 1 },
       { kind: "profileChange", name: "B", at: 2 },
     ]);
-    const { result } = renderHook(() => useExpiredCards("acct-1"));
-    expect(result.current).toEqual([]);
+    expect(expiredCardsOf("acct-1")).toEqual([]);
+    expect(await readExpiredCards("acct-1")).toEqual([]);
   });
 
-  it("a card stands through a reload until its Dismiss (ComposeExpired.md:11), the account's own", () => {
+  it("a card stands through a reload until its Dismiss (ComposeExpired.md:11), the account's own", async () => {
     keepExpiredCards("acct-1", [{ kind: "edit", name: "Salt maps", at: 5 }]);
+    await written("acct-1", 1);
+    // A reload: nothing held in memory, the store read again.
     resetExpiredCardsForTests();
     const { result } = renderHook(() => useExpiredCards("acct-1"));
-    expect(result.current).toHaveLength(1);
+    await waitFor(() => expect(result.current).toHaveLength(1));
     expect(renderHook(() => useExpiredCards("acct-2")).result.current).toEqual([]);
     act(() => dismissExpiredCard("acct-1", result.current[0].id));
     expect(result.current).toEqual([]);
+    await written("acct-1", 0);
   });
 
   it("a guest holds none", () => {
     keepExpiredCards("acct-1", [{ kind: "edit", name: "Salt maps", at: 5 }]);
     expect(renderHook(() => useExpiredCards(null)).result.current).toEqual([]);
+  });
+
+  it("a don't-remember sign-out removes the account's cards and no other account's", async () => {
+    keepExpiredCards("acct-1", [{ kind: "edit", name: "Salt maps", at: 5 }]);
+    keepExpiredCards("acct-2", [{ kind: "vouch", name: "@rafa", at: 6 }]);
+    await written("acct-1", 1);
+    await written("acct-2", 1);
+    await forgetExpiredCards("acct-1");
+    expect(await readExpiredCards("acct-1")).toEqual([]);
+    expect(await readExpiredCards("acct-2")).toHaveLength(1);
+  });
+});
+
+// DidntSign.md:67 ("sealed with the key under Sign out, keep them locked"),
+// the rows' rule, the nearest drawn one for the cards: the device lock reads
+// the custody out, seals it and removes the plaintext; the unlock puts it back.
+describe("the cards ride the draft's custody", () => {
+  it("draft-custody's range is the store's own", () => {
+    const range = didntLandRange("acct-1");
+    expect(range.includes(`${DIDNT_LAND_PREFIX}acct-1:x`)).toBe(true);
+    expect(range.includes(`${DIDNT_LAND_PREFIX}acct-10:x`)).toBe(false);
+  });
+
+  it("keep_them_locked_takes_the_cards_unreadable_and_the_return_stands_them_again", async () => {
+    keepExpiredCards("acct-1", [{ kind: "edit", name: "Salt maps", at: 5 }]);
+    keepExpiredCards("acct-2", [{ kind: "vouch", name: "@rafa", at: 6 }]);
+    await written("acct-1", 1);
+    await written("acct-2", 1);
+    // The lock reads the account's custody (cards included) and removes the plaintext.
+    const sealed = await readDraftCustody(custody, "acct-1");
+    expect(sealed.some((row) => row.key.startsWith(`${DIDNT_LAND_PREFIX}acct-1:`))).toBe(true);
+    await removeDraftCustody(custody, "acct-1");
+    resetExpiredCardsForTests();
+    expect(await readExpiredCards("acct-1")).toEqual([]);
+    // Another account's cards are untouched.
+    expect(await readExpiredCards("acct-2")).toHaveLength(1);
+    // The account's return unlocks and puts them back: the card stands again.
+    await restoreDraftCustody(custody, "acct-1", sealed);
+    const { result } = renderHook(() => useExpiredCards("acct-1"));
+    await waitFor(() => expect(result.current.map((card) => card.name)).toEqual(["Salt maps"]));
+  });
+
+  it("a card kept in localStorage by this store's first build moves into the custody once", async () => {
+    localStorage.setItem("cogra.didntLand.acct-1", JSON.stringify([{ id: "v1", kind: "vouch", name: "@rafa", at: 3 }]));
+    const { result } = renderHook(() => useExpiredCards("acct-1"));
+    await waitFor(() => expect(result.current.map((card) => card.id)).toEqual(["v1"]));
+    expect(localStorage.getItem("cogra.didntLand.acct-1")).toBeNull();
+    expect(await readExpiredCards("acct-1")).toHaveLength(1);
   });
 });

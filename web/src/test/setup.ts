@@ -11,6 +11,7 @@ import { safeStorage } from "@/lib/safe-storage";
 import { resetSeenSyncForTests } from "@/lib/history/seen-sync";
 import { resetKeptPicksForTests } from "@/lib/stance/kept-picks";
 import { resetDidntSignForTests } from "@/lib/didnt-sign/rows";
+import { resetExpiredCardsForTests } from "@/lib/didnt-sign/expired-cards";
 import { resetSettlingForTests } from "@/lib/stance/settling";
 import { resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { resetProfileChangeForTests } from "@/lib/profile/profile-change";
@@ -60,6 +61,8 @@ beforeEach(() => {
   // The `Didn't sign` rows ride the same tier: a row one test wrote must not
   // stand behind the next test's feed card.
   resetDidntSignForTests(() => custody);
+  // So do the did-not-land cards a row turned into (`expired-cards.ts`).
+  resetExpiredCardsForTests(() => custody);
   resetSettlingForTests();
   resetCarriedSnackbarForTests();
   // A profile change one test left signing must not stand under the next head.
