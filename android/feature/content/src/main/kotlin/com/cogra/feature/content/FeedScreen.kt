@@ -359,8 +359,6 @@ data class FeedKindDoors(
     val onOpenComment: ((postId: String, commentId: String, aimReply: Boolean) -> Unit)? = null,
     /** A tag card's `Tag a new post with it` (FeedKinds.md): the composer at its first stage, the tag staged. */
     val onComposeWithTag: (String) -> Unit = {},
-    /** The filter sheet's `All your topics`: the reader's own Your topics. */
-    val onOpenTopics: (() -> Unit)? = null,
     /** A stream clip's media tap (`Reel.md:3`): the stream opened on that post; null opens the post. */
     val onOpenStream: ((postId: String) -> Unit)? = null,
 )
@@ -368,8 +366,6 @@ data class FeedKindDoors(
 private fun filterCallbacks(viewModel: FeedViewModel, doors: FeedKindDoors) = FeedFilterCallbacks(
     onApply = viewModel::applyFilter,
     onShowPostsAgain = viewModel::showPostsAgain,
-    onSheetOpened = viewModel::onSheetOpened,
-    onOpenTopics = doors.onOpenTopics,
 )
 
 private fun kindHooks(
@@ -388,15 +384,12 @@ private fun kindHooks(
 )
 
 /**
- * The band's filter and its sheet, hoisted ([FeedViewModel]): Done's commit,
- * FeedNothing's way back, the sheet's opening (its topics are read then), and
- * `All your topics`.
+ * The band's filter and its sheet, hoisted ([FeedViewModel]): Done's commit
+ * and FeedNothing's way back.
  */
 data class FeedFilterCallbacks(
     val onApply: (FeedFilter) -> Unit = {},
     val onShowPostsAgain: () -> Unit = {},
-    val onSheetOpened: () -> Unit = {},
-    val onOpenTopics: (() -> Unit)? = null,
 )
 
 /** What the other kinds' cards are handed beyond the feed's doors: their shares, the tag's composer and stance. */
@@ -703,7 +696,7 @@ fun FeedScreen(
                                 FilterTrigger(
                                     reading = readingOf(state.filter),
                                     purpose = purpose,
-                                    onOpen = { sheet.open(state.filter, filter.onSheetOpened) },
+                                    onOpen = { sheet.open(state.filter) },
                                     expanded = sheet.isOpen,
                                     node = band / "filterTrigger",
                                     modifier = Modifier.focusRequester(sheet.trigger),
@@ -730,7 +723,7 @@ fun FeedScreen(
             val pull = rememberPullAnswer(state.loading)
             PullToRefreshBox(
                 isRefreshing = pull.refreshing,
-                // A PULL INSIDE THE FILTER SHEET NEVER REFRESHES THE FEED (FeedSheet.md:77).
+                // A PULL INSIDE THE FILTER SHEET NEVER REFRESHES THE FEED (FeedSheet.md:81).
                 onRefresh = sheet.gated(pull.asked(onRefresh)),
                 modifier = Modifier
                     .padding(padding)
@@ -923,16 +916,15 @@ internal class FeedFilterHost {
     val trigger = FocusRequester()
 
     /** The trigger's tap: the sheet stands over the feed, staged from what it shows. */
-    fun open(shown: FeedFilter, onOpened: () -> Unit) {
+    fun open(shown: FeedFilter) {
         staged = shown
         isOpen = true
-        onOpened()
     }
 
     /**
-     * DONE (FeedSheet.md:81-85; CD-1) with [done], or a discard with null: the
+     * DONE (FeedSheet.md:95-103; CD-1) with [done], or a discard with null: the
      * sheet closes; with changes the feed takes them — one ranking where Kinds
-     * or the topic changed, a local re-derive otherwise — and one polite status
+     * changed, a local re-derive otherwise — and one polite status
      * says the trigger's new [name]; unchanged, nothing is asked and nothing is
      * said. Focus returns to the trigger either way.
      */
@@ -948,7 +940,7 @@ internal class FeedFilterHost {
     /** Whether a layer covers the feed: the raised thread or this sheet. */
     fun covers(commentsFor: String?): Boolean = commentsFor != null || isOpen
 
-    /** A PULL INSIDE THE FILTER SHEET NEVER REFRESHES THE FEED (FeedSheet.md:77). */
+    /** A PULL INSIDE THE FILTER SHEET NEVER REFRESHES THE FEED (FeedSheet.md:81). */
     fun gated(refresh: () -> Unit): () -> Unit = { if (!isOpen) refresh() }
 }
 
@@ -972,14 +964,12 @@ private fun FeedFilterLayer(
         FeedFilterSheet(
             staged = sheet.staged,
             onStage = { sheet.staged = it },
-            // Reset stages the READER'S default (FeedSheet.md:63), never CoGra's.
+            // Reset stages the READER'S default (FeedSheet.md:53), never CoGra's.
             onReset = { sheet.staged = state.readerDefault },
             onDone = { close(sheet.staged) },
             // The scrim, a swipe down and Back drop what is staged (:85-87).
             onDismiss = { close(null) },
             node = FILTER_SHEET,
-            topics = state.heldTopics,
-            onOpenTopics = filter.onOpenTopics,
             borrowedHandle = state.borrowedHandle,
         )
     }
@@ -994,7 +984,7 @@ private fun FeedFilterLayer(
     )
 }
 
-/** The polite status a Done with changes leaves (FeedSheet.md:81). */
+/** The polite status a Done with changes leaves (FeedSheet.md:95). */
 internal const val FEED_FILTER_STATUS = "feed_filter_status"
 
 /** The feed's filter sheet (`feed.filterSheet`, registered by design round 25). */

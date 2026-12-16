@@ -2,12 +2,10 @@
 // `FeedFilterSheet`, `FeedPeopleRows`; OrderSection.jsx; FeedSheet.md,
 // SettingsReading.md): the whole filter — four kinds that combine, forms of
 // post, the one order with the seen toggle, what else is admitted, whose
-// people, and the one topic that does not combine — with `Reset` and `Done`
-// in its foot. web's twin is `web/src/lib/ui2/feed-filter-sheet.tsx`.
+// people — with `Reset` and `Done` in its foot (`One tag` is retired, round 88). web's twin is `web/src/lib/ui2/feed-filter-sheet.tsx`.
 //
 // ONE SHEET, TWO HOSTS. The feed opens it from the band's trigger; Settings'
-// What your feed shows row opens it to set the reader's default, titled, with
-// no topic section (a default never holds one). The sections, hints and foot
+// What your feed shows row opens it to set the reader's default, titled. The sections, hints and foot
 // are the same on both (SettingsReading.md: "the sheet is the feed's own
 // filter sheet, its sections and hints the feed's"); only the host decides
 // what `Reset` stages and what `Done` does.
@@ -65,9 +63,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
-import com.cogra.core.designsystem.v2.atom.ButtonKind
-import com.cogra.core.designsystem.v2.atom.ButtonSize
-import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograChip
 import com.cogra.core.designsystem.v2.atom.CograSheetHost
 import com.cogra.core.designsystem.v2.atom.CograSheetSurface
@@ -89,7 +84,6 @@ import com.cogra.domain.feed.FeedFilter
 import com.cogra.domain.feed.FeedForm
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.feed.FeedOrder
-import com.cogra.domain.feed.FeedTopic
 import com.cogra.domain.feed.PeopleScope
 import com.cogra.domain.feed.PeopleSign
 import com.cogra.domain.feed.label
@@ -122,7 +116,7 @@ fun FeedKind.chipValue(): String = when (this) {
 private fun FeedForm.chipValue(): String = name.lowercase()
 
 /**
- * Whose words the people rows, the order hint and the topic hint speak in:
+ * Whose words the people rows and the order hint speak in:
  * the reader's own, or — on a feed that borrows a view — the borrowed
  * account's (FeedSheet.md, "GIVEN the feed borrows a view"). Show what
  * you've already seen, the kinds, the forms, Also show, Reset and the "?"
@@ -134,7 +128,6 @@ private data class ViewWords(
     val yourPeopleHint: String,
     val signName: String,
     val orderHint: String,
-    val topicHint: String,
 )
 
 @Composable
@@ -145,7 +138,6 @@ private fun viewWords(borrowedHandle: String?): ViewWords = if (borrowedHandle =
         yourPeopleHint = stringResource(R.string.feedfilter_your_people_hint),
         signName = stringResource(R.string.feedfilter_sign_name),
         orderHint = stringResource(R.string.feedfilter_order_hint),
-        topicHint = stringResource(R.string.feedfilter_topic_hint),
     )
 } else {
     ViewWords(
@@ -154,7 +146,6 @@ private fun viewWords(borrowedHandle: String?): ViewWords = if (borrowedHandle =
         yourPeopleHint = stringResource(R.string.feedfilter_your_people_hint_borrowed, borrowedHandle),
         signName = stringResource(R.string.feedfilter_sign_name_borrowed, borrowedHandle),
         orderHint = stringResource(R.string.feedfilter_order_hint_borrowed, borrowedHandle),
-        topicHint = stringResource(R.string.feedfilter_topic_hint_borrowed, borrowedHandle),
     )
 }
 
@@ -165,10 +156,7 @@ private fun viewWords(borrowedHandle: String?): ViewWords = if (borrowedHandle =
  * settings host's reading: titled `What your feed shows` with its "?" on the
  * title's row and the note under it, focus on the title at opening
  * (SettingsReading.md). The feed's sheet is untitled — its trigger is a thumb
- * away, still on screen — and wears its "?" in the corner. [topics] are the
- * topics the reader holds and is for; none draws no topic section.
- * [onOpenTopics] is `All your topics`, the door to everything held; null
- * stands it inert.
+ * away, still on screen — and wears its "?" in the corner.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -180,8 +168,6 @@ fun FeedFilterSheet(
     onDismiss: () -> Unit,
     node: DataNode,
     titled: Boolean = false,
-    topics: List<FeedTopic> = emptyList(),
-    onOpenTopics: (() -> Unit)? = null,
     borrowedHandle: String? = null,
 ) {
     var helpOpen by remember { mutableStateOf(false) }
@@ -205,7 +191,7 @@ fun FeedFilterSheet(
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = Space.x4),
                 ) {
-                    Sections(staged, onStage, node, words, topics.takeUnless { titled }.orEmpty(), onOpenTopics)
+                    Sections(staged, onStage, node, words)
                 }
                 FilterFoot(
                     resetLabel = stringResource(R.string.feedfilter_reset),
@@ -285,8 +271,6 @@ private fun Sections(
     onStage: (FeedFilter) -> Unit,
     node: DataNode,
     words: ViewWords,
-    topics: List<FeedTopic>,
-    onOpenTopics: (() -> Unit)?,
 ) {
     val kinds = node / "kinds"
     FilterSection(
@@ -295,7 +279,7 @@ private fun Sections(
         node = kinds,
     ) {
         FEED_KINDS.forEach { kind ->
-            // The last kind chip never refuses (FeedSheet.md:75): nothing is
+            // The last kind chip never refuses (FeedSheet.md:79): nothing is
             // what a feed with every kind off shows, and it says so.
             CograChip(
                 label = kind.label,
@@ -325,8 +309,8 @@ private fun Sections(
     }
     OrderSection(staged, onStage, node / "order", words.orderHint)
     AlsoSection(staged, onStage, node / "also")
-    // WHO THE FEED READS FROM (ruling 77; the sign row, item 7): with the
-    // scope narrowers at the body's tail, the topic section staying last.
+    // WHO THE FEED READS FROM (ruling 77; the sign row, item 7): the scope
+    // narrowers close the body (`One tag` is retired, round 88).
     val people = node / "people"
     FilterSection(
         label = stringResource(R.string.feedfilter_people),
@@ -335,10 +319,6 @@ private fun Sections(
     ) {
         PeopleRows(staged, onStage, people, words)
     }
-    // ONE TOPIC, LAST (FeedSheet.md:29-35, :53): only the topics held FOR, at
-    // most one on — a second pick replaces the first, the held one's tap
-    // clears it — and the door out to everything held under them.
-    if (topics.isNotEmpty()) TopicSection(staged, onStage, node / "tags", words.topicHint, topics, onOpenTopics)
 }
 
 private fun <T> Set<T>.toggled(value: T): Set<T> = if (value in this) this - value else this + value
@@ -556,38 +536,3 @@ private fun SignRow(sign: PeopleSign, onSign: (PeopleSign) -> Unit, name: String
     }
 }
 
-@Composable
-private fun TopicSection(
-    staged: FeedFilter,
-    onStage: (FeedFilter) -> Unit,
-    node: DataNode,
-    hint: String,
-    topics: List<FeedTopic>,
-    onOpenTopics: (() -> Unit)?,
-) {
-    FilterSection(label = stringResource(R.string.feedfilter_topic), hint = hint, node = node) {
-        topics.forEach { topic ->
-            val on = staged.topic?.id == topic.id
-            CograChip(
-                label = "#${topic.name}",
-                selected = on,
-                onClick = { onStage(staged.copy(topic = if (on) null else topic)) },
-                testTag = (node / "tag").keyed(topic.name).tag,
-                // A tag too long for the sheet ends in "…" and the chip stays
-                // inside it (`Chip.jsx` `cut`, round 62).
-                cut = true,
-            )
-        }
-        Box(Modifier.fillMaxWidth()) {
-            // `All your topics` opens the reader's own Your topics — everything
-            // held, the topics held against included (FeedSheet.md).
-            CograButton(
-                text = stringResource(R.string.feedfilter_all_topics),
-                onClick = onOpenTopics ?: {},
-                kind = ButtonKind.Text,
-                size = ButtonSize.Compact,
-                testTag = (node / "allTags").tag,
-            )
-        }
-    }
-}

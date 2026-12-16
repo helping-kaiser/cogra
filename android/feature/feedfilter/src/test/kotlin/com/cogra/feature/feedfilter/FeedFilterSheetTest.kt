@@ -1,6 +1,6 @@
 // The filter sheet itself, compiled from its sidecars' lines (FeedSheet.md,
 // SettingsReading.md): the sections and their chips, the people rows and the
-// sign row, the one topic, staging, Reset and Done, the corner "?" against
+// sign row, staging, Reset and Done, the corner "?" against
 // the titled one. What a Done DOES is the host's (the feed's and Settings'
 // tests); here the sheet only hands its staged value over. web's twin is
 // `web/src/lib/ui2/feed-filter-sheet.test.tsx` and the feed's filter tests.
@@ -25,13 +25,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.cogra.core.designsystem.DataNode
 import com.cogra.domain.feed.FeedFilter
 import com.cogra.domain.feed.FeedForm
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.feed.FeedOrder
-import com.cogra.domain.feed.FeedTopic
 import com.cogra.domain.feed.PeopleScope
 import com.cogra.domain.feed.PeopleSign
 import com.google.common.truth.Truth.assertThat
@@ -50,8 +48,6 @@ class FeedFilterSheetTest {
 
     private val feedSheet = DataNode("feed.filterSheet")
     private val settingsSheet = DataNode("settings.feedSheet")
-    private val maps = FeedTopic("t1", "saltmaps")
-    private val rust = FeedTopic("t2", "rust")
 
     /** What the host saw: the staged value, Reset, Done and the dismissal. */
     private var staged by mutableStateOf(FeedFilter.DEFAULT)
@@ -63,7 +59,6 @@ class FeedFilterSheetTest {
         start: FeedFilter = FeedFilter.DEFAULT,
         node: DataNode = feedSheet,
         titled: Boolean = false,
-        topics: List<FeedTopic> = emptyList(),
         borrowedHandle: String? = null,
     ) {
         staged = start
@@ -76,7 +71,6 @@ class FeedFilterSheetTest {
                 onDismiss = { dismissals += 1 },
                 node = node,
                 titled = titled,
-                topics = topics,
                 borrowedHandle = borrowedHandle,
             )
         }
@@ -101,7 +95,7 @@ class FeedFilterSheetTest {
         compose.onNodeWithText("Tags").assertIsDisplayed()
     }
 
-    // FeedSheet.md:43 — the default: Posts, Ranked, Everyone, Either, seen off,
+    // FeedSheet.md:35 — the default: Posts, Ranked, Everyone, Either, seen off,
     // Still settling on, Sensitive and Removed off.
     @Test
     fun theDefaultDrawsAsTheBoardDrawsIt() {
@@ -119,7 +113,7 @@ class FeedFilterSheetTest {
             .assertCountEquals(0)
     }
 
-    // FeedSheet.md:5-7, :37 — kinds and forms combine; a tap only stages.
+    // FeedSheet.md:5-9, :29 — kinds and forms combine; a tap only stages.
     @Test
     fun kindAndFormChipsCombineAndOnlyStage() {
         show()
@@ -130,7 +124,7 @@ class FeedFilterSheetTest {
         assertThat(dones).isEqualTo(0)
     }
 
-    // FeedSheet.md:75 — "WHEN the last kind chip is switched off -> NEVER the chip refuses the tap".
+    // FeedSheet.md:79 — "WHEN the last kind chip is switched off -> NEVER the chip refuses the tap".
     @Test
     fun theLastKindChipNeverRefuses() {
         show()
@@ -146,7 +140,7 @@ class FeedFilterSheetTest {
         compose.onNodeWithText("Applies once posts or comments are in.").assertIsDisplayed()
     }
 
-    // FeedSheet.md:11, :39-41 — one order; the seen toggle flips, staged.
+    // FeedSheet.md:11, :31-33 — one order; the seen toggle flips, staged.
     @Test
     fun theOrderIsOneAndTheSeenToggleFlipsStaged() {
         show()
@@ -184,28 +178,24 @@ class FeedFilterSheetTest {
             .assertCountEquals(0)
     }
 
-    // FeedSheet.md:29-35, :53 — only the held-for topics, at most one on, last.
+    // `One tag` is retired (jakob 2026-12-16, round 88 point 1): no tag section,
+    // no `All your tags`, no hint; People closes the body.
     @Test
-    fun aTopicChipTurnsOnAloneAndItsTapClearsIt() {
-        show(topics = listOf(maps, rust))
-        // The section wears the registry's `tags` name, so the absences below are not vacuous.
-        tag("feed.filterSheet.tags").assertExists()
-        tag("feed.filterSheet.tags.tag:saltmaps").performScrollTo().performClick()
-        assertThat(staged.topic).isEqualTo(maps)
-        tag("feed.filterSheet.tags.tag:rust").performClick()
-        assertThat(staged.topic).isEqualTo(rust)
-        tag("feed.filterSheet.tags.tag:rust").performClick()
-        assertThat(staged.topic).isNull()
-        tag("feed.filterSheet.tags.allTags").assertIsDisplayed()
-    }
-
-    @Test
-    fun noHeldTopicDrawsNoTopicSection() {
+    fun theSheetDrawsNoTagSectionAndPeopleClosesTheBody() {
         show()
-        compose.onAllNodesWithTag("feed.filterSheet.tags", useUnmergedTree = true).assertCountEquals(0)
+        listOf("tags", "tags.label", "tags.hint", "tags.tag", "tags.allTags").forEach {
+            compose.onAllNodesWithTag("feed.filterSheet.$it", useUnmergedTree = true).assertCountEquals(0)
+        }
+        listOf("One tag", "All your tags", "Tags you hold and are for.").forEach {
+            compose.onAllNodesWithText(it, substring = true, useUnmergedTree = true).assertCountEquals(0)
+        }
+        val people = tag("feed.filterSheet.people").fetchSemanticsNode().boundsInRoot.top
+        listOf("kinds", "forms", "order", "also").forEach {
+            assertThat(tag("feed.filterSheet.$it").fetchSemanticsNode().boundsInRoot.top).isLessThan(people)
+        }
     }
 
-    // FeedSheet.md:55-63 — the foot: Reset and Done hand over, nothing else.
+    // FeedSheet.md:45-53 — the foot: Reset and Done hand over, nothing else.
     @Test
     fun theFootsResetAndDoneHandOverToTheHost() {
         show()
@@ -215,7 +205,7 @@ class FeedFilterSheetTest {
         assertThat(dones).isEqualTo(1)
     }
 
-    // FeedSheet.md:73 — the feed sheet's "?" sits in its corner and opens the filter's dialog.
+    // FeedSheet.md:73-77 — the feed sheet's "?" sits in its corner and opens the filter's dialog.
     @Test
     fun theFeedSheetsHelpRidesTheCornerAndSaysWhatResetDoes() {
         show()
@@ -228,17 +218,15 @@ class FeedFilterSheetTest {
     }
 
     // SettingsReading.md:1-11 — titled, its "?" on the title's row, the note,
-    // focus on the title, and no topic section (a default never holds one).
+    // focus on the title, and no tag section.
     @Test
     fun theSettingsSheetIsTitledWithItsHelpOnTheTitlesRowAndNoTopics() {
-        show(node = settingsSheet, titled = true, topics = listOf(maps))
+        show(node = settingsSheet, titled = true)
         tag("settings.feedSheet.title").assertIsDisplayed().assertIsFocused()
         tag("settings.feedSheet.title.help").assertIsDisplayed()
         tag("settings.feedSheet.note").assertIsDisplayed()
         compose.onAllNodesWithTag("settings.feedSheet.help", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("settings.feedSheet.tags", useUnmergedTree = true).assertCountEquals(0)
-        // Whatever the section is named, no held tag's chip stands on the settings sheet.
-        compose.onAllNodesWithText("#saltmaps", useUnmergedTree = true).assertCountEquals(0)
         tag("settings.feedSheet.kinds.postsChip").assertIsDisplayed()
     }
 

@@ -9,8 +9,7 @@
 // So it is the device's, per account, in the same sealed store the reader's
 // default and Explore's recents ride — a slot of its own beside the default,
 // never the default itself. A guest's sits under the guest's own name and is
-// never carried into an account. Unlike a default, it holds the topic: a feed
-// narrowed to one stays narrowed.
+// never carried into an account.
 
 package com.cogra.domain.feed
 

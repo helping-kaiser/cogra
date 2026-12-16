@@ -619,7 +619,7 @@ class CograNavGraphTest {
             comments = com.cogra.domain.Page(emptyList(), null, hasNextPage = false),
         )
         // A sensitive body reaches the feed only with Also show's Sensitive on
-        // (FeedSheet.md:43: off by default) — so this reader set it in Settings.
+        // (FeedSheet.md:35: off by default) — so this reader set it in Settings.
         runBlocking {
             readerDefaults.save("u1", com.cogra.domain.feed.FeedFilter.DEFAULT.copy(showSensitive = true))
         }
