@@ -16,7 +16,7 @@ ALWAYS Opinions on this and reel.menuSheet.citedBy stand in reel.menuSheet whate
 
 ALWAYS reel.menuSheet.opinions reads its count in postDetail.card.opinions's words, 1 opinion on this post or N opinions on this post, GIVEN an opinion is held on the post (jakob 2026-12-16, point 5e)
 
-ALWAYS reel.menuSheet.citedBy reads its count in postDetail.card.citedBy's words, Cited by N, GIVEN something cites the post (jakob 2026-12-16, point 5e)
+ALWAYS reel.menuSheet.citedBy carries its count after its word, in postDetail.card.citedBy's form, GIVEN something cites the post (jakob 2026-12-16, point 5e)
 
 WHEN tap reel.menuSheet.save GIVEN the post is not kept -> the post is kept AND the sheet closes AND the snackbar reads Saved.
 

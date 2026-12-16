@@ -44,7 +44,7 @@ ALWAYS reel.seekLine's ink stays a 3px line and its touch target is 48dp, rising
 
 ALWAYS reel.caption.title stands on one line, cut at its end with …, reel.caption.handle above it and reel.caption.description below it in their places, GIVEN it is longer than the caption's line and reel.caption is folded
 
-ALWAYS reel.caption.more stands GIVEN reel.caption.title or reel.caption.description is cut, and nowhere GIVEN both stand whole (jakob 2026-12-16, point 5b)
+ALWAYS reel.caption.more stands where reel.caption.title or reel.caption.description is cut, and nowhere where both stand whole (jakob 2026-12-16, point 5b)
 
 WHEN tap reel.caption.more -> reel.caption unfolds upward in its own column, clear of reel.rail on the right and of reel.seekLine's target below, AND reel.caption.title stands whole in its place, wrapping onto as many lines as it needs AND reel.caption.description stands in full below it AND reel.caption.more reads Less AND the clip plays on AND NEVER the stream pauses (jakob 2026-12-16, point 5b)
 
