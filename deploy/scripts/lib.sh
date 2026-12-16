@@ -85,10 +85,10 @@ timed() {
   log "$label took $((SECONDS - start)) s"
 }
 
-# The image a running unit's container was started from, so a helper
-# container uses exactly the pin the unit does.
+# The image id a running unit's container was started from, so a helper
+# container runs exactly what the unit runs, whatever a tag says now.
 image_of() {
-  podman container inspect "$1" --format '{{.ImageName}}'
+  podman container inspect "$1" --format '{{.Image}}'
 }
 
 # The git revision an image was built from (its OCI revision label).
