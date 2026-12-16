@@ -45,6 +45,12 @@ export type StreamOrigin =
   | { readonly kind: "feed" }
   | { readonly kind: "saved" }
   | { readonly kind: "history" }
+  /**
+   * Explore's search results (Reel.md:3, :5; jakob 2026-12-16, point 9): the
+   * clips of the post results the search shows, in its order
+   * (`search-stream.ts`); its way back is Explore as it was left.
+   */
+  | { readonly kind: "search" }
   | {
       readonly kind: "profile";
       readonly handle: string;
@@ -97,6 +103,9 @@ export function streamBack(origin: StreamOrigin): { readonly href: string; reado
       return { href: "/saved", label: "Back to Saved" };
     case "history":
       return { href: "/history", label: "Back to History" };
+    case "search":
+      // "Back to the search from Explore's search results" (Reel.md, the back disc line).
+      return backFor("search");
     case "profile":
       // "Back to the profile from another's posts and Back to your profile
       // from the reader's own" (Reel.md:85) — wherever your own was reached.
@@ -129,6 +138,7 @@ export function streamOriginToken(origin: StreamOrigin): string | null {
       return null;
     case "saved":
     case "history":
+    case "search":
       return origin.kind;
     case "profile":
       return origin.own && origin.byHandle !== true ? "profile" : personOrigin(origin.handle, origin.from ?? null);
@@ -168,6 +178,11 @@ export type StreamOpening = {
    * snackbar (:13).
    */
   readonly landing: "published" | "edited" | null;
+  /**
+   * Where the door stood (its `from`): a return through one of the thread's
+   * own doors names the thread's origin, and finds the thread as it was left.
+   */
+  readonly from: string | null;
 };
 
 /** What the stream screen reads. A new object on every change. */
@@ -178,11 +193,6 @@ export type StreamState = {
   /** The origin holds rows past what was read. */
   readonly hasMore: boolean;
   readonly loading: boolean;
-  /**
-   * Where the door stood (its `from`): a return through one of the thread's
-   * own doors names the thread's origin, and finds the thread as it was left.
-   */
-  readonly from: string | null;
   /** `Couldn't load more` stands at the caption's head (Reel.md:131). */
   readonly fault: boolean;
 };
@@ -505,6 +515,10 @@ export function openStream({
 export function streamFor(postId: string, cold: PostView | null): StreamSession | null {
   if (current !== null && current.holds(postId)) {
     current.stand(postId);
+    // A RETURN TAKES THE CLIP AS THE LATEST READ HOLDS IT: after an edit begun
+    // from the stream's menu, the edit settling on the score (Reel.md, point
+    // 29). Nothing else moves.
+    if (cold !== null && cold.id === postId) current.replace(cold);
     return current;
   }
   if (cold === null || !isStreamClip(cold)) return null;
@@ -515,10 +529,6 @@ export function streamFor(postId: string, cold: PostView | null): StreamSession 
 /**
  * A DOOR OPENS THE STREAM ON A CLIP (Reel.md:5, :7; jakob 2026-12-16, point
  * 5d): a door that stood in no list opens a stream holding that one clip —
-    // A RETURN TAKES THE CLIP AS THE LATEST READ HOLDS IT: after an edit begun
-    // from the stream's menu, the edit settling on the score (Reel.md, point
-    // 29). Nothing else moves.
-    if (cold !== null && cold.id === postId) current.replace(cold);
  * a swipe keeps it, as a list's last and first clip keep theirs (:9) — whose
  * way back names where the door stood. A door back INTO the stream on that
  * very clip (`from` is the stream's own token for it, as a page the stream
