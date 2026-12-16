@@ -9,7 +9,7 @@
 #   /etc/cogra/INSTANCE/                 instance.env, the env files, Caddyfile, well-known/
 #   /etc/containers/systemd/cogra-INSTANCE/   the Quadlet units (cogra-INSTANCE-*.service)
 #   /etc/systemd/system/cogra-INSTANCE-*      the timers and the alert hook
-#   /usr/local/lib/cogra/INSTANCE/       the operator scripts and the mounted helpers
+#   /usr/local/libexec/cogra/INSTANCE/       the operator scripts and the mounted helpers
 #   DATA_ROOT/cogra/                     the data directories, owned by the account's ids
 # Nothing outside paths that carry INSTANCE is written, except the shared
 # journald cap, so installing staging never changes a file prod runs from.
@@ -30,7 +30,7 @@ log() { printf '%s install.sh[%s]: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$inst
 die() { log "ERROR: $*"; exit 1; }
 
 etc=/etc/cogra/$inst
-lib=/usr/local/lib/cogra/$inst
+lib=/usr/local/libexec/cogra/$inst
 units=/etc/containers/systemd/cogra-$inst
 
 # 1. The instance file: the host's copy is the truth once it exists.
@@ -117,8 +117,12 @@ for f in "$src"/systemd/*.service "$src"/systemd/*.timer; do
   place "$f" "/etc/systemd/system/cogra-$inst-${name#cogra-}" 0644
 done
 
-# 6. Operator scripts and what the units mount from the host.
-install -d -m 0755 /usr/local/lib/cogra "$lib"
+# 6. Operator scripts and what the units mount from the host. libexec, not
+#    lib: a timer's service that executes a file labelled lib_t keeps
+#    systemd's own domain (init_t), which may not write the instance's
+#    state; libexec's usr_t enters unconfined_service_t, the domain of a
+#    service without a policy of its own (measured on FCOS 45).
+install -d -m 0755 /usr/local/libexec/cogra "$lib"
 place "$src/scripts/lib.sh" "$lib/lib.sh" 0644
 for script in alert backup bootstrap deploy disk-watch log-alert restore secret; do
   place "$src/scripts/$script.sh" "$lib/$script.sh" 0755

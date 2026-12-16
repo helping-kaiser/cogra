@@ -2,7 +2,7 @@
 # Sourced, never run.
 #
 # install.sh puts one copy of the scripts per instance in
-# /usr/local/lib/cogra/<instance>/; the directory a script runs from names
+# /usr/local/libexec/cogra/<instance>/; the directory a script runs from names
 # its instance, so a prod script cannot act on staging. Bash, run as root
 # (the administrator through sudo). The scripts read their configuration
 # from /etc/cogra/<instance> and never print a secret: credentials reach

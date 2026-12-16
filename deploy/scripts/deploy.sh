@@ -3,7 +3,7 @@
 # deploy.sh --rollback-to HASH [--restore SNAPSHOT]
 #
 # (deployment.md "Deploy", "Rollback".) For the instance this copy belongs
-# to (/usr/local/lib/cogra/<instance>/). The images must already be loaded
+# to (/usr/local/libexec/cogra/<instance>/). The images must already be loaded
 # on the host as localhost/cogra-{api,web,ranker}:HASH. A deploy is:
 #
 #   1. refuse if the database is ahead of HASH's migrations;
