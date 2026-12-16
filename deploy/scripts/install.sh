@@ -55,11 +55,14 @@ case $TLS in
 esac
 
 # 2. The account's subordinate range: the containers' ids map into it.
+for f in /etc/subuid /etc/subgid; do
+  n=$(awk -F: -v u="$SERVICE_ACCOUNT" '$1 == u' "$f" | wc -l)
+  [ "$n" -eq 1 ] || die "$SERVICE_ACCOUNT has $n ranges in $f; exactly one is needed"
+  len=$(awk -F: -v u="$SERVICE_ACCOUNT" '$1 == u { print $3 }' "$f")
+  [ "$len" -ge 65536 ] || die "$SERVICE_ACCOUNT's range in $f is $len ids; the images use ids up to 10001, 65536 is the floor"
+done
 sub_start=$(awk -F: -v u="$SERVICE_ACCOUNT" '$1 == u { print $2 }' /etc/subuid)
-sub_len=$(awk -F: -v u="$SERVICE_ACCOUNT" '$1 == u { print $3 }' /etc/subuid)
 gsub_start=$(awk -F: -v u="$SERVICE_ACCOUNT" '$1 == u { print $2 }' /etc/subgid)
-[ -n "$sub_start" ] && [ -n "$gsub_start" ] || die "$SERVICE_ACCOUNT has no range in /etc/subuid and /etc/subgid"
-[ "$sub_len" -ge 65536 ] || die "$SERVICE_ACCOUNT's range is $sub_len ids; the images use ids up to 10001, 65536 is the floor"
 systemctl cat "$SLICE" >/dev/null 2>&1 || die "the slice $SLICE does not exist"
 mountpoint -q "$DATA_ROOT" || die "$DATA_ROOT is not a mounted filesystem: the instance's data must not land on the root filesystem"
 
