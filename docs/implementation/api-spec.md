@@ -3129,7 +3129,8 @@ read-side compositions the ranker and frontend build over the same
 slice surface — a named feed is presented as what it is and never as
 the neutral rank
 ([feed-ranking.md §10](../primitive/feed-ranking.md#10-the-default-feed-and-named-feeds));
-the topic feed narrows the candidates through `FeedRankFilter.topic`.
+the topic feed narrows the candidates through `FeedRankFilter.topic`,
+which no client sends: the clients' feed filter has no topic.
 
 ```graphql
 "The viewer's relevant subgraph for ranking: the slice's node set and
