@@ -519,6 +519,26 @@ export function inFlightVerdict(fates: readonly WriteFate[]): "taken" | "expired
   return "failed";
 }
 
+/**
+ * What a closed act whose signing ended with no answer (`offline`) becomes,
+ * from its staged writes' fates, read once as it ends (DidntSign.md:57: the
+ * no-word-back sentence "GIVEN the act's approval got no word back, before or
+ * after its surface closed"): every write taken → it was taken after all; any
+ * expired → the did-not-land card's (DidntSign.md:29); an approval sent and
+ * unanswered → `noWordBack`; anything else, an act that never reached its
+ * approval included, a plain row (SigningAfterClose.md:51). A read that did
+ * not answer proves no approval left, and the law names no sentence for that
+ * case at the close, so it stays the plain row as before (an open question to
+ * design; the reopen path, SigningAfterClose.md:43, is another case).
+ */
+export function closedOfflineVerdict(fates: readonly WriteFate[]): "taken" | "expired" | "noWordBack" | "failed" {
+  if (fates.length === 0) return "failed";
+  if (fates.some((fate) => fate === "expired")) return "expired";
+  if (fates.every((fate) => fate === "taken")) return "taken";
+  if (fates.some((fate) => fate === "unconfirmed")) return "noWordBack";
+  return "failed";
+}
+
 // ---- the live layer ----------------------------------------------------------
 
 /** This page load: an in-flight entry it wrote is its own runner's, never an earlier load's. */
