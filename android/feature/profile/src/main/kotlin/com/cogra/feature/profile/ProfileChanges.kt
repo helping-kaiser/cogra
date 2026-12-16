@@ -65,8 +65,10 @@ import com.cogra.domain.didntsign.DidntSignRetry
 import com.cogra.domain.didntsign.DidntSignRows
 import com.cogra.domain.didntsign.DidntSignState
 import com.cogra.domain.didntsign.InFlightDidntSign
+import com.cogra.domain.didntsign.InFlightVerdict
 import com.cogra.domain.didntsign.NewDidntSignRow
 import com.cogra.domain.didntsign.ProfileChangeNotLanded
+import com.cogra.domain.didntsign.closedOfflineVerdict
 import com.cogra.domain.repo.ProfileRepository
 import com.cogra.domain.store.TokenStore
 import kotlinx.coroutines.CoroutineScope
@@ -267,8 +269,34 @@ class ProfileChanges @Inject constructor(
         // suspension and outlives the seal.
         return scope.async(start = CoroutineStart.UNDISPATCHED) {
             val outcome = act(Owner(owner), signing.progress)
-            settle(mine, signing, outcome)
+            settle(mine, signing, afterNoAnswer(signing, outcome))
             outcome
+        }
+    }
+
+    /**
+     * A CLOSED CHANGE WHOSE SIGNING ENDED WITH NO ANSWER (DidntSign.md:39, :57,
+     * :65; round 88, jakob 2026-12-11): its staged writes are asked after once
+     * ([closedOfflineVerdict]). Every write taken is the change landing; any
+     * expired, its card; an approval with no word back, the row reading so;
+     * anything else, a read that did not answer included, the plain row. With
+     * nothing staged no approval left, so it stays a plain failure unasked.
+     * Nothing is signed or sent here.
+     */
+    private suspend fun afterNoAnswer(signing: Signing, outcome: ProfileChangeOutcome): ProfileChangeOutcome {
+        if (outcome != ProfileChangeOutcome.Offline || !signing.closed) return outcome
+        val ids = signing.stagedIds()
+        if (ids.isEmpty()) return outcome
+        val fates = try {
+            rows.fates(ids)
+        } catch (_: IOException) {
+            return outcome
+        }
+        return when (closedOfflineVerdict(fates)) {
+            InFlightVerdict.TAKEN -> ProfileChangeOutcome.Taken
+            InFlightVerdict.EXPIRED -> ProfileChangeOutcome.Expired
+            InFlightVerdict.NO_WORD_BACK -> outcome.also { signing.noWordBack = true }
+            InFlightVerdict.FAILED -> outcome
         }
     }
 
@@ -334,6 +362,9 @@ class ProfileChanges @Inject constructor(
     ) {
         @Volatile var closed = false
 
+        /** The approval left and got no word back ([afterNoAnswer]): the row reads so. */
+        @Volatile var noWordBack = false
+
         /** The entry's writes, one at a time, in the order they were asked for. */
         private val ops = Mutex()
         private var retry: DidntSignRetry = DidntSignRetry.None
@@ -355,6 +386,9 @@ class ProfileChanges @Inject constructor(
             retry = next
             entry?.update(next)
         }
+
+        /** The writes the change staged, none before its prepare answered. */
+        suspend fun stagedIds(): List<String> = ops.withLock { (retry as? DidntSignRetry.Staged)?.writeIds.orEmpty() }
 
         /** Writes the closed change down at once, as far as it has come. */
         suspend fun writeDown() {
@@ -406,6 +440,7 @@ class ProfileChanges @Inject constructor(
             owner != null && superseded(owner, pressedAt) -> entry.taken()
             outcome == ProfileChangeOutcome.PictureRefused ->
                 entry.failed(DidntSignState.PICTURE_REFUSED, DidntSignRetry.None)
+            noWordBack -> entry.failed(DidntSignState.NO_WORD_BACK, retry)
             else -> entry.failed(DidntSignState.FAILED, retry)
         }
     }

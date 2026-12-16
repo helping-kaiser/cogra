@@ -6,6 +6,8 @@
 
 package com.cogra.domain.didntsign
 
+import com.cogra.domain.ErrorCode
+import com.cogra.domain.UserError
 import com.cogra.domain.WriteState
 import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.WriteResult
@@ -30,7 +32,9 @@ import java.io.IOException
 class DidntSignRetryingTest {
 
     private val store = InMemoryDidntSignStore()
-    private val rows = DidntSignRows(store, ScriptedStagedWrites())
+    /** What the server says of each write when a Retry with no answer asks after it. */
+    private val writeFates = ScriptedStagedWrites()
+    private val rows = DidntSignRows(store, writeFates)
     private val server = ScriptedViewerStagedWrites()
     private val feeder = TestDidntSignFeeder()
     private val kept = TestDidntSignFeeder(feeder = KEPT_BATCH_FEEDER)
@@ -115,6 +119,83 @@ class DidntSignRetryingTest {
         assertThat(outcome).isEqualTo(RetryOutcome.FailedAgain)
         assertThat(row(id).state).isEqualTo(DidntSignState.FAILED_AGAIN)
         assertThat(row(id).retry).isEqualTo(DidntSignRetry.Staged(listOf("w1"), content))
+    }
+
+    // DidntSign.md:39-41, :65 (round 88; seam 671, 673): a Retry that ended on transport
+    // faults alone asks after its writes once; an approval with no word back reads so.
+    @Test
+    fun aRetryWithNoAnswerWhoseApprovalGotNoWordBackReadsSo() = runTest {
+        signAgainAnswer = { ids -> ids.map { WriteResult.Failed(it, IOException("offline")) } }
+        writeFates.states["w1"] = WriteState.APPROVAL_UNCONFIRMED
+        val id = add(DidntSignRetry.Staged(listOf("w1"), content))
+        assertThat(retries(this).retry(A, id)).isEqualTo(RetryOutcome.NoWordBack)
+        assertThat(row(id).state).isEqualTo(DidntSignState.NO_WORD_BACK)
+        assertThat(writeFates.reads).containsExactly("w1")
+    }
+
+    @Test
+    fun aRetryWithNoAnswerWhoseWritesAreKnownNotThroughReadsThatDidntSign() = runTest {
+        signAgainAnswer = { ids -> ids.map { WriteResult.Failed(it, IOException("offline")) } }
+        writeFates.states["w1"] = WriteState.AWAITING_APPROVAL
+        val id = add(DidntSignRetry.Staged(listOf("w1"), content))
+        assertThat(retries(this).retry(A, id)).isEqualTo(RetryOutcome.FailedAgain)
+        assertThat(row(id).state).isEqualTo(DidntSignState.FAILED_AGAIN)
+    }
+
+    @Test
+    fun aRefusalBesideTheLostAnswerIsKnownNotThroughAndNothingIsAskedAfter() = runTest {
+        signAgainAnswer = { ids ->
+            listOf(
+                WriteResult.Failed(ids[0], IOException("offline")),
+                WriteResult.Refused(ids[1], listOf(UserError(ErrorCode.BAD_INPUT, "no"))),
+            )
+        }
+        writeFates.states["w1"] = WriteState.APPROVAL_UNCONFIRMED
+        val id = add(DidntSignRetry.Staged(listOf("w1", "w2"), content))
+        assertThat(retries(this).retry(A, id)).isEqualTo(RetryOutcome.FailedAgain)
+        assertThat(writeFates.reads).isEmpty()
+    }
+
+    // DidntSign.md:65 (seam 673): a row already reading no word back keeps it when the
+    // lookup cannot reach the server either; a plain row in the same case reads :39.
+    @Test
+    fun aNoWordBackRowWhoseLookupCannotReachTheServerKeepsItsSentence() = runTest {
+        signAgainAnswer = { ids -> ids.map { WriteResult.Failed(it, IOException("offline")) } }
+        val known = add(DidntSignRetry.Staged(listOf("w1"), content), state = DidntSignState.NO_WORD_BACK)
+        assertThat(retries(this).retry(A, known)).isEqualTo(RetryOutcome.NoWordBack)
+        assertThat(row(known).state).isEqualTo(DidntSignState.NO_WORD_BACK)
+        val plain = add(DidntSignRetry.Staged(listOf("w2"), content))
+        assertThat(retries(this).retry(A, plain)).isEqualTo(RetryOutcome.FailedAgain)
+    }
+
+    @Test
+    fun aRetryWithNoAnswerWhoseWritesAllProveTakenIsTaken() = runTest {
+        signAgainAnswer = { ids -> ids.map { WriteResult.Failed(it, IOException("offline")) } }
+        writeFates.states["w1"] = WriteState.LANDED
+        val id = add(DidntSignRetry.Staged(listOf("w1"), content))
+        assertThat(retries(this).retry(A, id)).isEqualTo(RetryOutcome.Taken(PROFILE_SNACKBAR))
+    }
+
+    // A fresh signing with no answer: the writes it staged, and only those, are asked after.
+    @Test
+    fun aFreshSigningWithNoAnswerAsksAfterTheWritesItStaged() = runTest {
+        server.answer = emptyList()
+        feeder.freshIds = listOf("fresh-1")
+        feeder.afresh = RetryAnswer.UNANSWERED
+        writeFates.states["fresh-1"] = WriteState.APPROVAL_UNCONFIRMED
+        val id = add(DidntSignRetry.Unstaged(content))
+        assertThat(retries(this).retry(A, id)).isEqualTo(RetryOutcome.NoWordBack)
+        assertThat(writeFates.reads).containsExactly("fresh-1")
+        assertThat(row(id).state).isEqualTo(DidntSignState.NO_WORD_BACK)
+    }
+
+    @Test
+    fun aFreshSigningWithNoAnswerThatStagedNothingIsAPlainFailure() = runTest {
+        server.answer = emptyList()
+        feeder.afresh = RetryAnswer.UNANSWERED
+        val id = add(DidntSignRetry.Unstaged(content))
+        assertThat(retries(this).retry(A, id)).isEqualTo(RetryOutcome.FailedAgain)
+        assertThat(writeFates.reads).isEmpty()
     }
 
     @Test

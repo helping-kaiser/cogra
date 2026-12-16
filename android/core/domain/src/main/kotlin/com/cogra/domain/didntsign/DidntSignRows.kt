@@ -42,6 +42,12 @@ class DidntSignRows @Inject constructor(
     private val store: DidntSignStore,
     private val writes: WriteRepository,
 ) {
+    /**
+     * What the server says of each of [writeIds] now, one read each, in order: the
+     * close-time and Retry lookups of DidntSign.md:39-41, :57, :65 (round 88).
+     */
+    suspend fun fates(writeIds: List<String>): List<WriteFate> = writeIds.map { writeFateOf(writes.stagedWrite(it)) }
+
     /** The process an in-flight entry is marked with; a test plays a restart by changing it. */
     internal var process: String = PROCESS
 

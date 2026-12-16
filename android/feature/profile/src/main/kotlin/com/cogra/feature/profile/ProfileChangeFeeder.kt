@@ -120,6 +120,8 @@ class ProfileChangeFeeder @Inject constructor(
                 rows.update(account, row.id, state = DidntSignState.PICTURE_REFUSED, retry = DidntSignRetry.None)
                 RetryAnswer.WAITING
             }
+            // NO ANSWER: the writes it staged are asked after (DidntSign.md:41, :65; round 88).
+            ProfileChangeOutcome.Offline -> RetryAnswer.UNANSWERED
             else -> RetryAnswer.FAILED_AGAIN
         }
     }

@@ -256,6 +256,23 @@ private fun waitedPastTheHour(row: DidntSignRow, fates: List<WriteFate>, now: Lo
     return fates.isNotEmpty() && fates.all { it == WriteFate.OPEN || it == WriteFate.UNCONFIRMED }
 }
 
+/**
+ * What a change closed while it signed becomes when its signing ended with no
+ * answer (DidntSign.md:39, :57, :65; round 88): its staged writes asked after
+ * once. Every write taken is the act landing; any expired is the card; any
+ * approval with no word back is the no-word-back row; anything else, a write
+ * still awaiting approval or a read that did not answer, stays a plain
+ * failure — never the reopen's [inFlightVerdict], which reads an unanswered
+ * read as no word back. web's twin is `closedOfflineVerdict`.
+ */
+fun closedOfflineVerdict(fates: List<WriteFate>): InFlightVerdict = when {
+    fates.isEmpty() -> InFlightVerdict.FAILED
+    fates.all { it == WriteFate.TAKEN } -> InFlightVerdict.TAKEN
+    fates.any { it == WriteFate.EXPIRED } -> InFlightVerdict.EXPIRED
+    fates.any { it == WriteFate.UNCONFIRMED } -> InFlightVerdict.NO_WORD_BACK
+    else -> InFlightVerdict.FAILED
+}
+
 /** What an in-flight entry left by an earlier process becomes. */
 enum class InFlightVerdict { TAKEN, EXPIRED, NO_WORD_BACK, FAILED }
 

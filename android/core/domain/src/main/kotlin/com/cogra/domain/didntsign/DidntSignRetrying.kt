@@ -45,12 +45,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * How one Retry ended: the act was [TAKEN]; it did not go through again
- * ([FAILED_AGAIN]); or [WAITING] — its first try is alive on the server and
- * could be neither continued nor replaced, so nothing was signed and the row
- * stands as it was.
+ * How one Retry ended: the act was [TAKEN]; it is known not to have gone
+ * through again ([FAILED_AGAIN]); its approval got no word back
+ * ([NO_WORD_BACK], DidntSign.md:41, :65; round 88); or [WAITING] — its first
+ * try is alive on the server and could be neither continued nor replaced, so
+ * nothing was signed and the row stands as it was. A feeder's fresh signing
+ * that ended with no answer says [UNANSWERED]: the writes it staged are then
+ * asked after; the page never sees it.
  */
-enum class RetryAnswer { TAKEN, FAILED_AGAIN, WAITING }
+enum class RetryAnswer { TAKEN, FAILED_AGAIN, NO_WORD_BACK, WAITING, UNANSWERED }
 
 /** What a feeder's fresh signing is handed. */
 interface FreshSigning {
@@ -169,6 +172,10 @@ class RetryDeps(
     val signAgain: suspend (List<String>, Expectation) -> List<WriteResult>,
     val pending: suspend () -> Outcome<List<StagedWriteView>>,
     val restage: suspend (List<String>, FeederContent) -> Unit,
+    /** What the server says of each write now; a read that does not answer is `UNKNOWN`. */
+    val fates: suspend (List<String>) -> List<WriteFate> = { ids -> ids.map { WriteFate.UNKNOWN } },
+    /** The row already reads that its approval got no word back (DidntSign.md:65). */
+    val knownUnanswered: Boolean = false,
 )
 
 /**
@@ -204,24 +211,59 @@ suspend fun retryDidntSignRow(
     }
 }
 
-/** The same signing asked again: taken only when every write is done. */
+/**
+ * The same signing asked again: taken only when every write is done. A signing
+ * that ended on transport faults alone, no refusal beside them, is asked after
+ * ([unanswered]): its approval may have left with no word back.
+ */
 private suspend fun askAgain(writeIds: List<String>, expected: Expectation, deps: RetryDeps): RetryAnswer {
     if (writeIds.isEmpty()) return RetryAnswer.FAILED_AGAIN
     val results = answerOrNull { deps.signAgain(writeIds, expected) } ?: return RetryAnswer.FAILED_AGAIN
-    return if (results.size == writeIds.size && WriteResult.allDone(results)) {
-        RetryAnswer.TAKEN
-    } else {
-        RetryAnswer.FAILED_AGAIN
+    return when {
+        results.size == writeIds.size && WriteResult.allDone(results) -> RetryAnswer.TAKEN
+        transportAlone(results) -> unanswered(writeIds, deps)
+        else -> RetryAnswer.FAILED_AGAIN
+    }
+}
+
+/** Some write failed on the way, and none was refused by the server or by this device. */
+private fun transportAlone(results: List<WriteResult>): Boolean =
+    results.any { it is WriteResult.Failed } &&
+        results.none { it is WriteResult.Refused || it is WriteResult.RejectedByDevice }
+
+/**
+ * A signing that got no answer, its writes asked after once (DidntSign.md:39,
+ * :41, :65; seam 671, 673): every write taken is the act taken; an approval
+ * with no word back reads so; a row that already read so keeps it when the
+ * lookup cannot reach the server either (nothing new is known); anything
+ * else is known not to have gone through. web's twin is `unansweredRetry`.
+ */
+private suspend fun unanswered(writeIds: List<String>, deps: RetryDeps): RetryAnswer {
+    val fates = answerOrNull { deps.fates(writeIds) } ?: writeIds.map { WriteFate.UNKNOWN }
+    return when {
+        fates.isNotEmpty() && fates.all { it == WriteFate.TAKEN } -> RetryAnswer.TAKEN
+        fates.any { it == WriteFate.UNCONFIRMED } -> RetryAnswer.NO_WORD_BACK
+        deps.knownUnanswered && fates.all { it == WriteFate.UNKNOWN || it == WriteFate.TAKEN } ->
+            RetryAnswer.NO_WORD_BACK
+        else -> RetryAnswer.FAILED_AGAIN
     }
 }
 
 private suspend fun signAfresh(row: DidntSignRow, feeder: DidntSignFeeder, deps: RetryDeps): RetryAnswer {
+    var stagedIds = emptyList<String>()
     val signing = object : FreshSigning {
         override val account: String = deps.account
 
-        override suspend fun staged(writeIds: List<String>, content: FeederContent) = deps.restage(writeIds, content)
+        override suspend fun staged(writeIds: List<String>, content: FeederContent) {
+            stagedIds = writeIds
+            deps.restage(writeIds, content)
+        }
     }
-    return answerOrNull { feeder.signAfresh(row, signing) } ?: RetryAnswer.FAILED_AGAIN
+    val answer = answerOrNull { feeder.signAfresh(row, signing) } ?: return RetryAnswer.FAILED_AGAIN
+    // A fresh signing with no answer: the writes it staged, and only those, are
+    // asked after; with none staged no approval left.
+    if (answer != RetryAnswer.UNANSWERED) return answer
+    return if (stagedIds.isEmpty()) RetryAnswer.FAILED_AGAIN else unanswered(stagedIds, deps)
 }
 
 /**
@@ -250,6 +292,9 @@ sealed interface RetryOutcome {
 
     /** The row reads `That didn't sign.` with its Retry again. */
     data object FailedAgain : RetryOutcome
+
+    /** The row reads `Can't reach the server — this may or may not have gone through.` with its Retry. */
+    data object NoWordBack : RetryOutcome
 
     /** The first try is alive and could not be continued: nothing signed, the row as it was. */
     data object Waiting : RetryOutcome
@@ -323,6 +368,8 @@ class DidntSignRetries(
             signAgain = signAgain,
             pending = { staged.viewerStagedWrites() },
             restage = { ids, content -> rows.update(account, row.id, retry = DidntSignRetry.Staged(ids, content)) },
+            fates = rows::fates,
+            knownUnanswered = row.state == DidntSignState.NO_WORD_BACK,
         )
         val answer = retryDidntSignRow(row, feeders, deps)
         // Superseded while it ran: its feeder stopped before preparing or
@@ -338,9 +385,14 @@ class DidntSignRetries(
                 hooks?.landed(row, account)
                 RetryOutcome.Taken(hooks?.snackbar)
             }
-            RetryAnswer.FAILED_AGAIN -> {
+            RetryAnswer.FAILED_AGAIN, RetryAnswer.UNANSWERED -> {
                 rows.update(account, row.id, state = DidntSignState.FAILED_AGAIN)
                 RetryOutcome.FailedAgain
+            }
+            // DidntSign.md:41, :65 (round 88): the row reads its approval got no word back.
+            RetryAnswer.NO_WORD_BACK -> {
+                rows.update(account, row.id, state = DidntSignState.NO_WORD_BACK)
+                RetryOutcome.NoWordBack
             }
             RetryAnswer.WAITING -> RetryOutcome.Waiting
         }

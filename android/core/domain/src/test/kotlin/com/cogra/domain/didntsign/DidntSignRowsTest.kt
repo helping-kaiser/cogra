@@ -181,6 +181,20 @@ class DidntSignRowsTest {
         assertThat(writes.reads).isEmpty()
     }
 
+    // DidntSign.md:39, :57, :65 (round 88): the close-time verdict of a signing with no
+    // answer — never the reopen's, which reads an unanswered read as no word back.
+    @Test
+    fun theCloseTimeVerdictReadsAnUnansweredReadAsAPlainFailure() {
+        assertThat(closedOfflineVerdict(listOf(WriteFate.TAKEN, WriteFate.TAKEN))).isEqualTo(InFlightVerdict.TAKEN)
+        assertThat(closedOfflineVerdict(listOf(WriteFate.EXPIRED, WriteFate.OPEN))).isEqualTo(InFlightVerdict.EXPIRED)
+        assertThat(closedOfflineVerdict(listOf(WriteFate.UNCONFIRMED))).isEqualTo(InFlightVerdict.NO_WORD_BACK)
+        assertThat(closedOfflineVerdict(listOf(WriteFate.OPEN))).isEqualTo(InFlightVerdict.FAILED)
+        assertThat(closedOfflineVerdict(listOf(WriteFate.UNKNOWN))).isEqualTo(InFlightVerdict.FAILED)
+        assertThat(closedOfflineVerdict(emptyList())).isEqualTo(InFlightVerdict.FAILED)
+        // The reopen's verdict is the other reading of an unanswered read.
+        assertThat(inFlightVerdict(listOf(WriteFate.UNKNOWN))).isEqualTo(InFlightVerdict.NO_WORD_BACK)
+    }
+
     @Test
     fun theUnstagedWindowIsThePreparedActsHour() {
         // STAGED_WRITE_GC_EPOCHS = 1200 at a 3-second epoch clock (development.md).
