@@ -1279,6 +1279,7 @@ label.
 | `test:integration:withdrawal-stages-the-counter-records-that-net-the-bundle`                                   | withdrawal_stages_the_counter_records_that_net_the_bundle                                   |
 | `test:integration:withdrawing-a-citation-quotes-its-counter-record-count`                                      | withdrawing_a_citation_quotes_its_counter_record_count                                      |
 | `test:integration:withdrawing-an-absent-citation-is-refused`                                                   | withdrawing_an_absent_citation_is_refused                                                   |
+| `test:integration:without-content-an-approval-in-doubt-lands-its-post-whole`                                   | without_content_an_approval_in_doubt_lands_its_post_whole                                   |
 | `test:integration:wrong-release-passwords-spend-the-reauth-rate-limit`                                         | wrong_release_passwords_spend_the_reauth_rate_limit                                         |
 | `test:unit:a-bare-cue-leads-with-its-matches`                                                                  | a_bare_cue_leads_with_its_matches                                                           |
 | `test:unit:a-batch-entry-refusal-carries-its-index`                                                            | a_batch_entry_refusal_carries_its_index                                                     |
