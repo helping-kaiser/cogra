@@ -39,14 +39,23 @@ import type { StagedWriteView } from "@/lib/api/writes-api";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteSigner } from "@/lib/signing/write-signer";
 
-import type { DidntSignKind, DidntSignRow } from "./rows";
+import { closedOfflineVerdict, type DidntSignKind, type DidntSignRow, type WriteFate } from "./rows";
 
 /**
- * How one Retry ended: the act was taken; it did not go through again; or
- * `waiting` — its first try is alive on the server and could be neither
- * continued nor replaced, so nothing was signed and the row stands as it was.
+ * How one Retry ended: the act was taken; it did not go through again; its
+ * approval went out again and got no word back (`noWordBack`, DidntSign.md:57;
+ * design, seam 671: a Retry is that approval sent again); or `waiting` — its
+ * first try is alive on the server and could be neither continued nor
+ * replaced, so nothing was signed and the row stands as it was.
  */
-export type RetryAnswer = "taken" | "failedAgain" | "waiting";
+export type RetryAnswer = "taken" | "failedAgain" | "noWordBack" | "waiting";
+
+/**
+ * How a feeder's fresh signing ended: a Retry's answer, or `unanswered` — its
+ * signing, staged on the row, ended with no answer, so the page asks its
+ * writes' fates before it says which.
+ */
+export type FreshSigningAnswer = RetryAnswer | "unanswered";
 
 /** What a feeder's fresh signing is handed. */
 export type FreshSigningContext = {
@@ -91,7 +100,7 @@ export type DidntSignFeeder = {
    * picture refused on its way up, DidntSign.md:51): the page then leaves
    * the row as the feeder wrote it.
    */
-  signAfresh(row: DidntSignRow, context: FreshSigningContext): Promise<RetryAnswer>;
+  signAfresh(row: DidntSignRow, context: FreshSigningContext): Promise<FreshSigningAnswer>;
 };
 
 /** The feeder name a `kept` row's Retry goes to: the kept batch's (KeptPicksSeal.md:65). */
@@ -167,6 +176,12 @@ export type RetryDeps = {
   readonly pending: () => Promise<Outcome<readonly StagedWriteView[]>>;
   /** Writes a fresh signing's staged writes to the row (`updateDidntSignRow`). */
   readonly restage: (writeIds: readonly string[], expectation: Expectation) => Promise<void>;
+  /**
+   * One staged write's fate on the server (`writeFateOf` over `stagedWrite`),
+   * asked once after a signing that ended with no answer. Absent, such a
+   * Retry reads as one that did not go through.
+   */
+  readonly fate?: (writeId: string) => Promise<WriteFate>;
 };
 
 /** A write the server collected is no first try that could still land. */
@@ -175,21 +190,57 @@ const alive = (write: StagedWriteView) => write.state !== "EXPIRED";
 /** States in which the act was taken (`rows.ts` `writeFateOf`; DidntSign.md:37). */
 const TAKEN: ReadonlySet<StagedWriteView["state"]> = new Set(["RELAYING", "LANDED"]);
 
-/** The same signing asked again: taken only when every write is done. */
+/**
+ * A Retry's signing that ended with no answer, asked after once by its
+ * writes' fates (DidntSign.md:57, seam 671): every write taken → taken; an
+ * approval sent and unanswered → no word back; anything else did not go
+ * through (DidntSign.md:39). Nothing is signed.
+ *
+ * A LOOKUP THAT CANNOT REACH THE SERVER CHANGES NOTHING ABOUT WHAT IS KNOWN
+ * (design's reading of :57, :59 and SigningAfterClose.md:43, seam 673): a row
+ * that already reads no word back holds an approval known to have left with
+ * no answer, so while no write is read as anything but unanswered or taken it
+ * keeps that sentence. A row whose approval is not known to have left keeps
+ * :39's, because the signer's result does not say which leg failed.
+ */
+async function unansweredRetry(
+  writeIds: readonly string[],
+  deps: RetryDeps,
+  knownUnanswered: boolean,
+): Promise<RetryAnswer> {
+  const read = deps.fate;
+  if (read === undefined || writeIds.length === 0) return "failedAgain";
+  const fates: WriteFate[] = [];
+  for (const id of writeIds) fates.push(await read(id).catch((): WriteFate => "unknown"));
+  const verdict = closedOfflineVerdict(fates);
+  if (verdict === "taken" || verdict === "noWordBack") return verdict;
+  const nothingNewKnown = fates.every((fate) => fate === "unknown" || fate === "taken");
+  return knownUnanswered && nothingNewKnown ? "noWordBack" : "failedAgain";
+}
+
+/**
+ * The same signing asked again: taken only when every write is done. A
+ * transport fault with no refusal beside it ended with no answer, so the
+ * writes' fates say whether the approval left (`unansweredRetry`).
+ */
 async function askAgain(
   writeIds: readonly string[],
   expectation: Expectation,
   deps: RetryDeps,
+  knownUnanswered: boolean,
 ): Promise<RetryAnswer> {
   if (deps.signer.signAgain === undefined || writeIds.length === 0) return "failedAgain";
+  let results;
   try {
-    const results = await deps.signer.signAgain(writeIds, expectation);
-    return results.length === writeIds.length && results.every((result) => result.kind === "done")
-      ? "taken"
-      : "failedAgain";
+    results = await deps.signer.signAgain(writeIds, expectation);
   } catch {
     return "failedAgain";
   }
+  if (results.length === writeIds.length && results.every((result) => result.kind === "done")) return "taken";
+  const unanswered =
+    results.some((result) => result.kind === "failed") &&
+    results.every((result) => result.kind === "done" || result.kind === "failed");
+  return unanswered ? unansweredRetry(writeIds, deps, knownUnanswered) : "failedAgain";
 }
 
 /**
@@ -239,7 +290,7 @@ export function readFirstTry(
 export async function retryDidntSignRow(row: DidntSignRow, deps: RetryDeps): Promise<RetryAnswer> {
   const retry = row.retry;
   if (retry.kind === "none") return "failedAgain";
-  if (retry.kind === "staged") return askAgain(retry.writeIds, retry.expectation, deps);
+  if (retry.kind === "staged") return askAgain(retry.writeIds, retry.expectation, deps, row.state === "noWordBack");
 
   const feeder = feederOf(row);
   if (feeder === undefined) return "failedAgain";
@@ -257,13 +308,21 @@ export async function retryDidntSignRow(row: DidntSignRow, deps: RetryDeps): Pro
     // Otherwise the row adopts it: its writes and their prepare-time
     // expectation become the row's Retry, then they are asked again.
     await deps.restage(firstTry.writeIds, firstTry.expectation);
-    return askAgain(firstTry.writeIds, firstTry.expectation, deps);
+    return askAgain(firstTry.writeIds, firstTry.expectation, deps, row.state === "noWordBack");
   }
+  // What the fresh signing staged, so an answer that never came is asked after.
+  let fresh: readonly string[] = [];
+  const staged = async (writeIds: readonly string[], expectation: Expectation) => {
+    fresh = [...writeIds];
+    await deps.restage(writeIds, expectation);
+  };
+  let answer: FreshSigningAnswer;
   try {
-    return await feeder.signAfresh(row, { account: deps.account, staged: deps.restage });
+    answer = await feeder.signAfresh(row, { account: deps.account, staged });
   } catch {
     return "failedAgain";
   }
+  return answer === "unanswered" ? unansweredRetry(fresh, deps, row.state === "noWordBack") : answer;
 }
 
 /**

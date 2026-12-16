@@ -34,10 +34,12 @@ export default async function PostPage({
         // ...AND A COMMENT CARD'S COMMENT GLYPH AIMS THE REPLY COMPOSER AT IT
         // (FeedKinds.md; Saved.md).
         aimReply={one(query.reply) === "1"}
-        // THE AUTHOR'S OWN LANDINGS, handed on to the stream for a post whose
-        // clip is at least as tall as it is wide (Reel.md:13, :15).
-        published={one(query.published) === "1"}
-        edited={one(query.edited) === "1"}
+        // THE AUTHOR'S OWN LANDINGS are no seeing (jakob 2026-12-10, 2026-12-16):
+        // the wizard's `published` and the post edit's `edited` — handed on to
+        // the stream for a post whose clip is at least as tall as it is wide
+        // (Reel.md:13, :15).
+        published={one(query.published)}
+        edited={one(query.edited)}
       />
       {/* `useSearchParams` opts its subtree into client rendering, so it is
           bounded to the notice rather than allowed to reach the post itself.

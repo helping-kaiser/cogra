@@ -20,7 +20,8 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeIdentityStore } from "@/test/identity";
 import { fakeWriteSigner } from "@/test/registration";
-import { intersectEach, whenObserved } from "@/test/media-env";
+import { useState } from "react";
+import { intersectEach, isObserved, whenObserved } from "@/test/media-env";
 import { resetSeenQueueForTests, seenQueue } from "@/lib/history/seen-queue";
 import { seenRecord } from "@/lib/history/seen-record";
 import { stanceBundle, stanceHandlers } from "@/test/stance";
@@ -5634,7 +5635,9 @@ describe("PostView — a link that names nothing", () => {
 // A POST'S OWN PAGE IS A SEEING, for every post (jakob 2026-12-09, RULINGS.md
 // "a post's own page is a seeing…"; History.md:5, :7): the post block, wholly in
 // view, is queued and sent by the lists' own tracker — so a post met only on
-// its page (the landing after publishing, an edit or a removal) joins History.
+// its page (a removal) joins History. The author's own landings, right after
+// publishing and right after a signed edit, are no seeing (jakob 2026-12-10,
+// 2026-12-16).
 describe("PostView — the post's own page is a seeing", () => {
   beforeEach(() => {
     resetSeenQueueForTests();
@@ -5663,7 +5666,7 @@ describe("PostView — the post's own page is a seeing", () => {
     return block;
   }
 
-  it("the reader's own post, met only on its page as after publishing, joins the seen record and is sent", async () => {
+  it("the reader's own post, met only on its page, joins the seen record and is sent", async () => {
     const marked = marking();
     server.use(...thread("acct-1", []));
     const { unmount } = renderWithProviders(<PostView postId="p1" />, {
@@ -5676,6 +5679,126 @@ describe("PostView — the post's own page is a seeing", () => {
     expect(seenRecord.has("p1")).toBe(true);
     unmount();
     await waitFor(() => expect(marked).toEqual([["p1"]]));
+  });
+
+  // THE LANDING AFTER PUBLISHING IS NOT A SEEING (jakob 2026-12-10): the new
+  // post must stand in the feed's New section for its first go-around.
+  it("the landing right after publishing records nothing, even once the notice drops its query value", async () => {
+    const marked = marking();
+    server.use(...thread("acct-1", []));
+    // The snackbar's dismissal replaces the URL without the value: the same
+    // visit, the same mounted page, a new prop.
+    function Landing() {
+      const [published, setPublished] = useState<string | null>("1");
+      return (
+        <>
+          <button type="button" onClick={() => setPublished(null)}>
+            drop the query value
+          </button>
+          <PostView postId="p1" published={published} />
+        </>
+      );
+    }
+    const { unmount } = renderWithProviders(<Landing />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    const card = await screen.findByTestId(byNode("postDetail.card"));
+    expect(document.querySelector("[data-seen-id]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "drop the query value" }));
+    await act(async () => {});
+    expect(screen.getByTestId(byNode("postDetail.card"))).toBe(card);
+    expect(document.querySelector("[data-seen-id]")).toBeNull();
+    expect(isObserved(card.parentElement as HTMLElement)).toBe(false);
+    expect(seenQueue.hasSeen("p1")).toBe(false);
+    await seenRecord.use("acct-1");
+    expect(seenRecord.has("p1")).toBe(false);
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(marked).toEqual([]);
+  });
+
+  it("meeting the post's page again after the landing is a seeing", async () => {
+    server.use(...thread("acct-1", []));
+    const first = renderWithProviders(<PostView postId="p1" published="1" />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    await screen.findByTestId(byNode("postDetail.card"));
+    expect(seenQueue.hasSeen("p1")).toBe(false);
+    first.unmount();
+    renderWithProviders(<PostView postId="p1" />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    await seeThePost();
+    expect(seenQueue.hasSeen("p1")).toBe(true);
+    await seenRecord.use("acct-1");
+    expect(seenRecord.has("p1")).toBe(true);
+  });
+
+  // THE LANDING AFTER A SIGNED EDIT IS NO SEEING (jakob 2026-12-16): the value
+  // leaves the address at once, and the visit stays the landing.
+  it("the landing right after an edit records nothing, and drops its query value at once", async () => {
+    const marked = marking();
+    routerReplace.mockClear();
+    server.use(...thread("acct-1", []));
+    function Landing() {
+      const [edited, setEdited] = useState<string | null>("1");
+      return (
+        <>
+          <button type="button" onClick={() => setEdited(null)}>
+            drop the query value
+          </button>
+          <PostView postId="p1" edited={edited} />
+        </>
+      );
+    }
+    const { unmount } = renderWithProviders(<Landing />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    const card = await screen.findByTestId(byNode("postDetail.card"));
+    expect(routerReplace).toHaveBeenCalledWith("/posts/p1", { scroll: false });
+    expect(document.querySelector("[data-seen-id]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "drop the query value" }));
+    await act(async () => {});
+    expect(screen.getByTestId(byNode("postDetail.card"))).toBe(card);
+    expect(document.querySelector("[data-seen-id]")).toBeNull();
+    expect(isObserved(card.parentElement as HTMLElement)).toBe(false);
+    expect(seenQueue.hasSeen("p1")).toBe(false);
+    await seenRecord.use("acct-1");
+    expect(seenRecord.has("p1")).toBe(false);
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(marked).toEqual([]);
+  });
+
+  it("meeting the post's page again after an edit's landing is a seeing", async () => {
+    server.use(...thread("acct-1", []));
+    const first = renderWithProviders(<PostView postId="p1" edited="1" />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    await screen.findByTestId(byNode("postDetail.card"));
+    expect(seenQueue.hasSeen("p1")).toBe(false);
+    first.unmount();
+    renderWithProviders(<PostView postId="p1" />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    await seeThePost();
+    expect(seenQueue.hasSeen("p1")).toBe(true);
+    await seenRecord.use("acct-1");
+    expect(seenRecord.has("p1")).toBe(true);
+  });
+
+  it("an ordinary visit never touches the address", async () => {
+    routerReplace.mockClear();
+    server.use(...thread("acct-1", []));
+    renderWithProviders(<PostView postId="p1" />, { store: storeFor("acct-1"), writeSigner: fakeWriteSigner() });
+    await seeThePost();
+    expect(routerReplace).not.toHaveBeenCalled();
   });
 
   it("someone else's post counts the same way", async () => {
@@ -5791,8 +5914,14 @@ describe("a square or vertical clip's post opens the stream instead (Reel.md:5-1
 
   it("reel_md_13_15_the_landings_ride_on_to_the_stream", async () => {
     server.use(...clipPost("9:16"));
-    renderWithProviders(<PostView postId="p1" published />, { writeSigner: fakeWriteSigner() });
+    renderWithProviders(<PostView postId="p1" published="1" />, { writeSigner: fakeWriteSigner() });
     await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/reel/p1?door=1&published=1"));
+  });
+
+  it("reel_md_15_the_edit_landing_reaches_the_stream_though_its_query_value_drops_at_once (PR 931)", async () => {
+    server.use(...clipPost("9:16"));
+    renderWithProviders(<PostView postId="p1" edited="1" />, { writeSigner: fakeWriteSigner() });
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/reel/p1?door=1&edited=1"));
   });
 
   it("post_detail_video_md_a_clip_wider_than_tall_keeps_its_page", async () => {

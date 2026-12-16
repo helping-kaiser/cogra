@@ -60,10 +60,13 @@ import { streamDoorHref } from "@/lib/reel/stream-door";
 
 import { freezeReducer, type Freeze } from "./detail-freeze";
 import { NewerVersionLine } from "./newer-version-line";
+import { justPublished } from "./published-notice";
 
 /** The post's first read that reached no server (PostUnreachable.md:3): the house line's noun form. */
 export const POST_UNREACHABLE = "Can't reach the server — this post can't load right now.";
 const REFRESH_FAULT: DataNode = { path: "postDetail.refreshFault" };
+/** The `edited` query value the post edit lands with (`post-edit-route.tsx`). */
+export const EDITED = "1";
 
 /**
  * The post the page holds: the card's shape, painted off the feed's cache, or
@@ -79,13 +82,9 @@ export function PostView({
   from = null,
   landOn = null,
   aimReply = false,
-  published = false,
-  edited = false,
+  published = null,
+  edited = null,
 }: {
-  /** The landing after the reader created the post (`?published=1`). */
-  published?: boolean;
-  /** The landing after the reader signed an edit of the post (`?edited=1`). */
-  edited?: boolean;
   postId: string;
   /** Test injection. */
   store?: IdentityStore;
@@ -98,11 +97,16 @@ export function PostView({
   landOn?: string | null;
   /** The landing opens the reply composer aimed at that comment (a card's comment glyph). */
   aimReply?: boolean;
+  /** The wizard's `published` query value: the landing right after publishing. */
+  published?: string | null;
+  /** The post edit's `edited` query value: the landing right after an edit is signed. */
+  edited?: string | null;
 }) {
   // THE BACK ARROW NAMES WHERE THE READER CAME FROM (the origin-naming table):
   // a Saved row's destination reads `Back to Saved`, a notification's `Back to
   // Notifications`.
   const back = backFor(from);
+  const router = useRouter();
   const client = useApolloClient();
   const host = useScrollHost();
 
@@ -281,11 +285,28 @@ export function PostView({
   // signed-in reader only, once per session. A removed post counts as its card
   // does in a list. While a sheet or the viewer covers the page, nothing under
   // it is on screen.
+  //
+  // EXCEPT THE AUTHOR'S OWN LANDINGS (jakob 2026-12-10 and 2026-12-16): the page
+  // the wizard lands on after publishing, and the page an edit lands on once it
+  // is signed, are no seeing — the post stays in the feed's New section and out
+  // of History until the reader meets it again. Latched at mount: the visit stays
+  // the landing after its query value is dropped (the snackbar's dismissal for
+  // `published`; at once for `edited`, below).
+  const [landedAs] = useState<"published" | "edited" | null>(() =>
+    justPublished(published) ? "published" : edited === EDITED ? "edited" : null,
+  );
+  const ownLanding = landedAs !== null;
+  const tracked = post !== null && !ownLanding;
+  // The edit's value is dropped from the address at once, so a Back to this
+  // entry, or a reload, is a meeting like any other.
+  useEffect(() => {
+    if (edited === EDITED) router.replace(`/posts/${postId}`, { scroll: false });
+  }, [edited, postId, router]);
   const pageRef = useRef<HTMLElement>(null);
   useSeenTracker({
     root: host,
     list: pageRef,
-    ids: post === null ? [] : [post.id],
+    ids: tracked ? [post.id] : [],
     suspended: commentsOpen || menuOpen || opinionsOpen || citedByOpen || viewerAt !== null,
   });
 
@@ -299,12 +320,21 @@ export function PostView({
   // and words keep the page (PostDetailVideo.md). A comment the door named
   // answers first, so a comment that resolves to nothing stays this page's
   // whole screen (CommentNotFound.md:3).
-  const router = useRouter();
   const toStream = post !== null && isStreamClip(post) && landing !== "asking" && landing !== "missing";
   useEffect(() => {
     if (!toStream) return;
-    router.replace(streamDoorHref(postId, { from, comment: landOn, reply: aimReply, published, edited }));
-  }, [toStream, router, postId, from, landOn, aimReply, published, edited]);
+    // The landing as latched at mount: the edit's query value is dropped from
+    // the address at once (above), and the stream must still know it.
+    router.replace(
+      streamDoorHref(postId, {
+        from,
+        comment: landOn,
+        reply: aimReply,
+        published: landedAs === "published",
+        edited: landedAs === "edited",
+      }),
+    );
+  }, [toStream, router, postId, from, landOn, aimReply, landedAs]);
 
   // The header rides every branch — a dead end (not found, transport
   // fault) is exactly where the back arrow matters most.
@@ -463,7 +493,7 @@ export function PostView({
           and never between its halves. Edge to edge like the card's own
           media, and in the page's flow — it scrolls with the page
           (PostDetailVideo.md:5). */}
-      <div className="flex flex-col" {...{ [SEEN_ATTRIBUTE]: post.id }}>
+      <div className="flex flex-col" {...(ownLanding ? {} : { [SEEN_ATTRIBUTE]: post.id })}>
         {/* BETWEEN THE HEADER AND THE POST (PostDetail.md:7; PostDetailVideo.md
             :65 — "under the header", so above a video post's clip too): the
             line that says a fresh read found another version, and whose tap
