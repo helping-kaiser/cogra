@@ -1,3 +1,4 @@
+| `RATE_LIMIT_KEY_BACKUP_REPLACE_PER_ACCOUNT` | `5` | Key-backup replacements (`uploadKeyBackup` over a stored blob) per account per hour — each one mails the account's address a security notice; refused as `RATE_LIMITED`, nothing stored or mailed ([auth.md "Rate limiting"](auth.md#rate-limiting)) |
 # Development Guide · `guide:implementation:development`
 
 ## Prerequisites

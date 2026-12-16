@@ -115,6 +115,7 @@ impl Rig {
             blobs: ctx.areas.live.clone(),
             media: ctx.media.clone(),
             attempts: ctx.attempts.clone(),
+            upload_rate_limit: ctx.rate_limits.upload_account,
         };
         let schema = api::schema::build(ctx);
         Self {
