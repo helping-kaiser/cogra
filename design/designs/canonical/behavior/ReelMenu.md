@@ -20,7 +20,7 @@ ALWAYS reel.menuSheet.citedBy carries its count after its word, in postDetail.ca
 
 ALWAYS reel.menuSheet.opinions reads Opinions on this, with no count, GIVEN no opinion is held on the post (jakob 2026-12-16, point 11)
 
-ALWAYS reel.menuSheet.citedBy reads Cited by, with no count, GIVEN nothing cites the post (jakob 2026-12-16, point 11)
+ALWAYS reel.menuSheet.citedBy carries its word alone, with no count, GIVEN nothing cites the post (jakob 2026-12-16, point 11)
 
 WHEN tap reel.menuSheet.save GIVEN the post is not kept -> the post is kept AND the sheet closes AND the snackbar reads Saved.
 
