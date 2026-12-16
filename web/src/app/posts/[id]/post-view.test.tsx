@@ -5925,6 +5925,25 @@ describe("a square or vertical clip's post opens the stream instead (Reel.md:5-1
     await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/reel/p1?door=1&edited=1"));
   });
 
+  // Reel.md:13 (jakob 2026-12-16, point 15): a comment's head row on a clip
+  // post opens the one-clip stream WITHOUT the comments sheet; any other door
+  // naming the comment opens it with the sheet up, landed on it.
+  it.each([
+    [true, "/reel/p1?door=1&from=saved"],
+    [false, "/reel/p1?door=1&from=saved&comment=c1"],
+  ])("reel_md_13_point_15_a_head_row_%s_opens_the_stream_at_%s", async (headRow, landing) => {
+    server.use(
+      ...clipPost("9:16"),
+      gqlLink.query("CommentParent", ({ variables }) =>
+        HttpResponse.json({
+          data: { comment: { __typename: "Comment", id: variables.id, target: { __typename: "Post", id: "p1" } } },
+        }),
+      ),
+    );
+    renderWithProviders(<PostView postId="p1" from="saved" landOn="c1" headRow={headRow} />, { writeSigner: fakeWriteSigner() });
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith(landing));
+  });
+
   it("post_detail_video_md_a_clip_wider_than_tall_keeps_its_page", async () => {
     server.use(...clipPost("16:9"));
     renderWithProviders(<PostView postId="p1" from="notifications" />, { writeSigner: fakeWriteSigner() });

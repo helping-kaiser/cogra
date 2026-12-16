@@ -48,6 +48,13 @@ internal val settingsClearingKey = NavResultKey("settings_clearing", false)
 internal val contentSignedKey = NavResultKey("content_signed", false)
 
 /**
+ * The PostEdit→Reel result key: the post the reader edited from the stream's
+ * menu, its edit taken — the stream comes back as it was left on that clip,
+ * its score settling, no second stream (ReelMenu.md:41; Reel.md:23).
+ */
+internal val streamEditedKey = NavResultKey<String?>("stream_edited", null)
+
+/**
  * The (ReplyWizard|CommentEdit)→thread result key: a comment or an edit
  * signed, so the thread re-reads and says so once.
  *
