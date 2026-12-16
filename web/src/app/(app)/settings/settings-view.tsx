@@ -51,7 +51,7 @@ import { useReaderDefault, writeReaderDefault } from "@/lib/feed/reader-default"
 import { type KeyOnDevice, useKeyOnDeviceState } from "@/lib/identity/use-key-on-device";
 import { useKeptBatch } from "@/lib/stance/kept-batch";
 import { forgetKeptPicks, keptOpinions, useKeptPicks } from "@/lib/stance/kept-picks";
-import { forgetDidntSignRows } from "@/lib/didnt-sign/rows";
+import { forgetDidntSignRows, useDidntSignRows } from "@/lib/didnt-sign/rows";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
 import { licenseName, PUBLIC_DOMAIN, type License } from "@/lib/license";
 import { forgetKeptWords } from "@/lib/report/report-problem";
@@ -86,7 +86,7 @@ import {
   type StanceInputMode,
 } from "@/lib/stance/input-mode";
 import { instance, part, type DataNode } from "@/lib/ui/data-node";
-import { DIDNT_GO_THROUGH_ROW, DIDNT_SIGN_ROW } from "@/lib/ui/row-line";
+import { DIDNT_GO_THROUGH_ROW } from "@/lib/ui/row-line";
 import { PageHeader } from "@/lib/ui/page-header";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { dateline, ladderAge } from "@/lib/ui/timestamp";
@@ -219,8 +219,13 @@ export function SettingsView({
   const notice = settingsNoticeOf(useSearchParams().get("done"));
   const keyOnDevice = useKeyOnDeviceState(store);
   const keptPicks = useKeptPicks(useActiveAccountId());
-  // The kept batch a closed seal left not through, for its owner only (`kept-batch.ts`).
+  // SETTINGS' KEPT-PICKS ROW IS GONE while a closed seal's batch still signs,
+  // or stands as its row on `Didn't sign` (Settings.md:217).
   const keptBatch = useKeptBatch();
+  const keptBatchRows = useDidntSignRows(useActiveAccountId());
+  const keptBatchElsewhere =
+    (keptBatch?.kind === "signing" && keptBatch.closed) ||
+    (keptBatchRows ?? []).some((row) => row.kind === "keptBatch");
   const deletionStatus = useAccountDeletion();
   const refreshDeletion = deletionStatus.refresh;
 
@@ -851,33 +856,16 @@ export function SettingsView({
             node={node("backup.key")}
           />
           {/* THE KEPT PICKS WAITING FOR THEIR REVIEW, last in the group, only
-              while the key is here (Settings.md:73-81): no status line, no
-              badge, no colour, and nothing elsewhere reminds of it. */}
-          {keyOnDevice === "present" && keptWaiting > 0 &&
-            (keptBatch?.kind === "failed" ? (
-              // The kept picks' batch was closed on while it signed and did
-              // not go through (Settings.md:205-207): the failure voice in the
-              // second line, Retry in the trailing slot, the row inert apart
-              // from its Retry, which asks the whole batch again.
-              <SettingsRow
-                label={`${keptWaiting} kept ${keptWaiting === 1 ? "pick" : "picks"} waiting`}
-                status={DIDNT_SIGN_ROW}
-                statusTone="error"
-                inert
-                trailing={
-                  <InlineAction onClick={keptBatch.retry} testId="settings-kept-retry">
-                    Retry
-                  </InlineAction>
-                }
-                node={node("backup.kept")}
-              />
-            ) : (
-              <SettingsRow
-                label={`${keptWaiting} kept ${keptWaiting === 1 ? "pick" : "picks"} waiting`}
-                onOpen={() => router.push(keptPicksHref("/settings"))}
-                node={node("backup.kept")}
-              />
-            ))}
+              while the key is here (Settings.md:87-89): no status line, no
+              badge, no colour, and nothing elsewhere reminds of it; gone while
+              the closed batch signs or stands as its row (Settings.md:217). */}
+          {keyOnDevice === "present" && keptWaiting > 0 && !keptBatchElsewhere && (
+            <SettingsRow
+              label={`${keptWaiting} kept ${keptWaiting === 1 ? "pick" : "picks"} waiting`}
+              onOpen={() => router.push(keptPicksHref("/settings"))}
+              node={node("backup.kept")}
+            />
+          )}
         </SettingsGroup>
 
         {/* After Key backup, because the loss it warns of is the key's

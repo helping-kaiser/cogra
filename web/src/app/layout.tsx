@@ -17,6 +17,7 @@ import { HiddenProvider } from "@/lib/hidden/provider";
 import { RemovalProvider } from "@/lib/removal/provider";
 import { SavedProvider } from "@/lib/saved/provider";
 import { StanceDataProvider } from "@/lib/stance/provider";
+import { KeptBatchRowSync } from "@/lib/stance/kept-batch-row";
 import { KeyboardInsetSync } from "@/lib/ui2/keyboard-inset-sync";
 
 import { AppShell } from "./shell";
@@ -79,6 +80,8 @@ export default function RootLayout({
                   {/* The `Didn't sign` feeders and the once-per-load ask (needs the signer). */}
                   <DidntSignSync />
                   <StanceDataProvider>
+                    {/* The kept batch's `Didn't sign` feeder (needs the stance commit). */}
+                    <KeptBatchRowSync />
                     <SavedProvider>
                       <HiddenProvider>
                         {/* An author's removal outlives its dialog (FeedRemoveConfirm.md:23). */}
