@@ -14438,6 +14438,39 @@ Lane F wrote the stream's answers:
 - **Registry (lane F):** no path, key or rule entry added or lost; 265
   boards, 10605 board-paths, 2545 distinct paths, 676 rule entries.
 
+jakob answered the last open points the same day (16:53 and 17:00). Lane
+G wrote them:
+
+- **The caption's end** (point 13, as recommended): a drag inside the
+  unfolded caption that reaches the end of its text does nothing more;
+  the stream pages by a swipe on the clip outside the caption, which
+  folds it. A comment's head row (15) opens the one-clip stream without
+  the comments sheet, as written.
+- **The short limit form on the upload hosts** (point c): `Limit reached
+  for now.` in the failed-upload line's place, `Retry` and `Remove it`
+  staying, and on a seal's gate `Limit reached for now. Signing waits for
+  it.` with `Retry`; the short form for the reason the fact's own line is
+  short, `Retry` beside it. The long sentence stays where no `Retry`
+  stands. The words are the example put to him.
+- **History's sample tag** (point d): the all-removed card on `History ·
+  search` is `#millpond`, an m-word under the query `m`; its id and path
+  stay.
+- **An edit's restore** (point e): a restore begun at a post edit's or a
+  comment edit's key-absent seal returns to that seal, the edit intact
+  (`Restore.md`, the edit sidecars, the edits' graph cases).
+- **History's and Saved's searches follow what stands** (point f): the
+  `Profiles` and `Tags` captions, the cap of three and the doors stand
+  only beside another section; a kind standing alone has none and holds
+  every match; the content keeps no caption of its own. Saved's search
+  follows as the same list form, a reading put to him.
+- **The `Everything` tab's stream takes every post a card touches**, for
+  now (410), each clip once at its first card; a card of the tab that
+  opens a comment opens that stream on its post's clip with the comments
+  sheet up. A kept pick's waiting line stays with the handle, and the
+  veiled board's reason stands.
+- **Registry (lane G):** no path, key or rule entry added or lost; 265
+  boards, 10605 board-paths, 2545 distinct paths, 676 rule entries.
+
 
 ## 14. The canvases
 

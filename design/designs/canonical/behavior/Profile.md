@@ -96,7 +96,9 @@ WHEN tap a chronicle card for an edit of a comment, Edited a comment -> it opens
 
 WHEN tap a chronicle card whose post or comment was removed -> it opens where the card opens for the act, the removed thing standing there as its mark
 
-WHEN tap a chronicle card for a published post, an edit of a post or a tag or a citation of a post GIVEN the post's clip is at least as tall as it is wide -> the stream opens on that clip, the chronicle narrowed to the portrait and square clips of the posts such cards open, each post once at its first such card, in the chronicle's order, as Reel.md carries them, AND reel.backDisc reads Back to your profile (jakob 2026-12-16, point 9)
+WHEN tap a chronicle card for a published post, an edit of a post or a tag or a citation of a post GIVEN the post's clip is at least as tall as it is wide -> the stream opens on that clip, the chronicle narrowed to the portrait and square clips of every post its cards touch, each post once at its first such card, in the chronicle's order, as Reel.md carries them, AND reel.backDisc reads Back to your profile (jakob 2026-12-16, point 9; every post a card touches, jakob 2026-12-16)
+
+WHEN tap a chronicle card for a comment, an edit of a comment or a tag or a citation of a comment GIVEN the post the comment stands under has a clip at least as tall as it is wide -> the stream opens on that clip, the chronicle narrowed as a post's card opens it, with postDetail.threadSheet up over it, landed on that comment as Reel.md has it, AND reel.backDisc reads Back to your profile (jakob 2026-12-16)
 
 WHEN tap profile.bottomBar.profileSlot GIVEN the profile is scrolled -> the profile travels back to its top AND NEVER the profile reloads
 

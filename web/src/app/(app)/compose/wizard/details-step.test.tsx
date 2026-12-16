@@ -291,7 +291,7 @@ describe("DetailsStep", () => {
         onRetry,
       });
       const line = screen.getByTestId("wizard-upload-error");
-      expect(line).toHaveTextContent(/^Limit reached for now\. Try again in a little while\. Retry · Remove it$/);
+      expect(line).toHaveTextContent(/^Limit reached for now\. Retry · Remove it$/);
       fireEvent.click(within(line).getByTestId("wizard-upload-error-retry"));
       expect(onRetry).toHaveBeenCalledWith("p0");
     });

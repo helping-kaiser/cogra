@@ -964,14 +964,17 @@ describe("the shape-keyed video steps", () => {
   });
 });
 
-// Round 88 lane E (jakob 2026-12-16, point 25): a rate-limited upload reads the
-// not-a-retry limit sentence, the one the other limits read.
+// Round 88 lanes E and G (jakob 2026-12-16, point 25): a rate-limited upload
+// reads the short limit form in the failed fact's place.
 describe("a rate-limited upload", () => {
   const failed = (limited?: boolean) =>
     ({ kind: "failed", message: "x", retryable: true, ...(limited === undefined ? {} : { limited }) }) as const;
 
-  it("reads the house limit sentence", () => {
-    expect(UPLOAD_LIMITED).toBe(NOT_A_RETRY_LIMIT_LINE);
+  // Round 88 lane G (jakob 2026-12-16, point 25, in its short form): the upload
+  // hosts read the short form; the long not-a-retry line stays where it was.
+  it("reads the short limit form, the long not-a-retry line unchanged", () => {
+    expect(UPLOAD_LIMITED).toBe("Limit reached for now.");
+    expect(NOT_A_RETRY_LIMIT_LINE).toBe("Limit reached for now. Try again in a little while.");
   });
 
   it("counts as limited only where every failed upload met the limit", () => {

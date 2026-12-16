@@ -50,7 +50,10 @@ const TITLE_CHARS_PER_LINE = 39;
    to make the full title and description accesible if both of them are
    looong"), the handle above them and the opener and the tags line below
    them staying in view, as a sheet's rows scroll under its fixed head and
-   its pinned row stays in reach. A kept pick's line stands with the handle,
+   its pinned row stays in reach. A drag that reaches the text's end does
+   nothing more: the text stays at its end and the stream does not page; the
+   stream pages by a swipe on the clip outside the caption, which folds it
+   (round 88, jakob 2026-12-16, point 13). A kept pick's line stands with the handle,
    above the scrolling text: it is the reader's state, not the post's words.
    The clip plays on. The
    opener then reads `Less`, the card's own fold word (`PostCard`), and a tap

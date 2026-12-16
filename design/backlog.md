@@ -8311,7 +8311,9 @@ it is a limit, since an immediate retry changes nothing and waiting does. The fa
 `Limit reached for now. Try again in a little while.` in the fact's place, the row keeping `Retry` and
 `Remove it`, and a seal's gate reads it before `Signing waits for it.` with `Retry` (copy-voice, *A clip
 that didn't upload*; every upload host's sidecar; the `limited` / `upload-limited` chip values; round 88,
-lane E).
+lane E). Amended on jakob's answer of 2026-12-16 16:53 ("short form"): on the upload hosts the line reads
+`Limit reached for now.` and a seal's gate `Limit reached for now. Signing waits for it.`, `Retry` standing
+beside it; the long sentence stays on the not-a-retry hosts (round 88, lane G).
 
 ### 409 · When a profile change's row leaves, and whether it leaves a card · *design* · **filed 2026-12-16**
 
@@ -8320,3 +8322,13 @@ that signs the next profile change, never at its landing, and a row that leaves 
 did-not-land card (`DidntSign.md:57`, as both clients build it). Ruled as built for now, in his words
 "if me or any other tester dislikes it we can change it": the other readings are the next change's
 landing as the moment, and a card for a row that leaves that way. Waits for: a tester's word.
+
+### 410 · The `Everything` tab's stream takes every post a card touches, for now · *design* · **filed 2026-12-16**
+
+Round 88, lane G (jakob 2026-12-16: "i guess for now everything? it is the everything stream so
+everything that interacted with a reel should be taken. and yes every reel just once please."). The
+stream opened from a profile's `Everything` tab carries the clip of every post any of its cards touches,
+whatever the act, each clip once at its first card (`Reel.md`), and a card that opens a comment opens
+that stream with the comments sheet up. "For now" is his word: the list may narrow once the phone has
+been tried (to the posts the cards open as posts, or to the owner's own acts on them). Waits for: a
+tester's word.

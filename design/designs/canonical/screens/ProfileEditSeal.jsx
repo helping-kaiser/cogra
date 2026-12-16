@@ -26,16 +26,16 @@ export const NODE = "profileEditSeal";
    the row's second line (jakob 2026-11-17, C4: the row wraps, never cut
    off). Only the value's words follow the chip; no path moves.
 
-   THE `upload-limited` VALUE (jakob 2026-12-16, point 25): the upload the
+   THE `upload-limited` VALUE (jakob 2026-12-16, point 25, in its short form): the upload the
    server refused with its rate limit, past the client's bounded re-sends,
-   reads `Limit reached for now. Try again in a little while.` in the gate
+   reads `Limit reached for now.` in the gate
    fact's place, `Signing waits for it.` and `Retry` staying, as on
    `upload-failed`: waiting helps where an immediate retry does not. */
 export const PROPS = {
   state: { editor: "enum", options: ["rest", "signing", "uploading", "upload-failed", "upload-limited", "upload-refused"], default: "rest" },
   holds: { editor: "enum", options: ["new", "removed", "all"], default: "new" },
 };
-export const VALS = `restFootShown: this.props.state === "rest" ? "flex" : "none", signFootShown: this.props.state === "signing" ? "flex" : "none", uploadingFootShown: this.props.state === "uploading" ? "flex" : "none", failedFootShown: this.props.state === "upload-failed" || this.props.state === "upload-limited" ? "flex" : "none", gateFaultMessage: this.props.state === "upload-limited" ? "Limit reached for now. Try again in a little while." : "One picture didn't upload.", refusedFootShown: this.props.state === "upload-refused" ? "flex" : "none", newShown: this.props.holds === "new" ? "inline" : "none", removedShown: this.props.holds === "removed" ? "inline" : "none", allShown: this.props.holds === "all" ? "inline" : "none", photoShown: this.props.holds === "removed" ? "none" : "flex", monoShown: this.props.holds === "removed" ? "flex" : "none"`;
+export const VALS = `restFootShown: this.props.state === "rest" ? "flex" : "none", signFootShown: this.props.state === "signing" ? "flex" : "none", uploadingFootShown: this.props.state === "uploading" ? "flex" : "none", failedFootShown: this.props.state === "upload-failed" || this.props.state === "upload-limited" ? "flex" : "none", gateFaultMessage: this.props.state === "upload-limited" ? "Limit reached for now." : "One picture didn't upload.", refusedFootShown: this.props.state === "upload-refused" ? "flex" : "none", newShown: this.props.holds === "new" ? "inline" : "none", removedShown: this.props.holds === "removed" ? "inline" : "none", allShown: this.props.holds === "all" ? "inline" : "none", photoShown: this.props.holds === "removed" ? "none" : "flex", monoShown: this.props.holds === "removed" ? "flex" : "none"`;
 
 export function Screen() {
   return (

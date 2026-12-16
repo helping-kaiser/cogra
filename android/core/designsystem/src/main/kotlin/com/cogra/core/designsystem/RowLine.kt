@@ -42,17 +42,23 @@ fun RowLine(
     testTag: String,
     modifier: Modifier = Modifier,
     ink: Color = Color.Unspecified,
+    /** The tag `Retry` wears; a registered surface passes its own path. */
+    retryTag: String = "${testTag}_retry",
 ) {
     when (state) {
         RowLineState.Signing -> QuietLine(stringResource(R.string.row_line_signing), testTag, modifier)
 
         RowLineState.Removing -> QuietLine(stringResource(R.string.row_line_removing), testTag, modifier)
 
-        is RowLineState.DidntSign ->
-            FailureLine(stringResource(R.string.row_line_didnt_sign), state.onRetry, testTag, modifier, ink)
+        is RowLineState.Waiting -> QuietLine(state.words, testTag, modifier)
 
-        is RowLineState.DidntGoThrough ->
-            FailureLine(stringResource(R.string.row_line_didnt_go_through), state.onRetry, testTag, modifier, ink)
+        is RowLineState.DidntSign ->
+            FailureLine(stringResource(R.string.row_line_didnt_sign), state.onRetry, testTag, retryTag, modifier, ink)
+
+        is RowLineState.DidntGoThrough -> {
+            val words = stringResource(R.string.row_line_didnt_go_through)
+            FailureLine(words, state.onRetry, testTag, retryTag, modifier, ink)
+        }
     }
 }
 
@@ -71,7 +77,14 @@ private fun QuietLine(words: String, testTag: String, modifier: Modifier) {
 }
 
 @Composable
-private fun FailureLine(words: String, onRetry: () -> Unit, testTag: String, modifier: Modifier, ink: Color) {
+private fun FailureLine(
+    words: String,
+    onRetry: () -> Unit,
+    testTag: String,
+    retryTag: String,
+    modifier: Modifier,
+    ink: Color,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -92,7 +105,7 @@ private fun FailureLine(words: String, onRetry: () -> Unit, testTag: String, mod
             text = stringResource(R.string.row_line_retry),
             onClick = onRetry,
             size = InlineSize.Small,
-            testTag = "${testTag}_retry",
+            testTag = retryTag,
             color = ink,
         )
     }

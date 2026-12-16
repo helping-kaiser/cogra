@@ -12,6 +12,8 @@ package com.cogra.core.designsystem
  * - [DidntGoThrough] — a read-side comfort (save, unsave, hide, undo,
  *   unhide) reverted: `That didn't go through.` and `Retry`, which asks the
  *   comfort again and signs nothing.
+ * - [Waiting] — a Retry past 200ms that signs nothing, in its own words
+ *   (`Resending the link…`, ApplicantFeed.md:89): the quiet register.
  */
 sealed interface RowLineState {
     data object Signing : RowLineState
@@ -21,4 +23,6 @@ sealed interface RowLineState {
     data class DidntSign(val onRetry: () -> Unit) : RowLineState
 
     data class DidntGoThrough(val onRetry: () -> Unit) : RowLineState
+
+    data class Waiting(val words: String) : RowLineState
 }

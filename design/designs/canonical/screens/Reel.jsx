@@ -7,13 +7,15 @@
    narrowed to clips at least as tall as they are wide, in that list's order
    (jakob 2026-10-12; Saved, History's sibling, since round 26; squares since
    round 35). A search's list is its post results; the `Everything` tab's is
-   the posts its cards open as posts, each once at its first card. Such a
+   every post its cards touch, whatever the act, each once at its first card
+   (jakob 2026-12-16, "for now"); a card that opens a comment opens that
+   stream on its post's clip, the comments sheet up on the comment. Such a
    clip's post has no page of its own (round 88, jakob 2026-12-16, point 5):
    the score on the rail opens the trace, `Why this reached you`, as every
    other host's score does, its way back reading `Back to the stream`. A door
    to such a post that is not a post of one of those lists — a notification,
-   a reference row, a comment's head row or card, a comment result, an
-   `Everything` card that opens a comment, the landing after the reader
+   a reference row, a comment's head row or card, a comment result, the
+   landing after the reader
    created it or edited it from elsewhere — opens the stream holding that one
    clip, with its comments sheet up where the door landed on a comment, its
    way back naming where the door stood. An edit begun from the stream's own
