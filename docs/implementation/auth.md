@@ -1246,7 +1246,9 @@ checked against `schema.graphql` by a test):
   `confirmAccountDeletion`) or a link (`inviteLinkCheck`,
   `askLinkCheck`, `emailChangeLinkCheck`, `passwordResetLink`,
   `passwordResetLinkCheck`).
-- **Write** — every other mutation, and the upload part route.
+- **Write** — every other mutation, and the upload part route. A
+  multipart `uploadMedia` is charged at the `/graphql` door, before
+  its body is read, and not again.
 
 The handshake legs (`submitProposals`, `approveActs`) and
 `approveApplicants` spend one attempt per entry, because each entry is
@@ -1324,6 +1326,11 @@ limits survive restarts and hold across instances.
 - Email-change requests and resends (`requestEmailChange`,
   `resendEmailChange`) — one mail rate limit each, per account; visible
   for the same reason.
+- Key-backup replacements (`uploadKeyBackup` over a stored blob) — a
+  mail rate limit per account: every replacement mails the account's
+  address a security notice, so the notice is never dropped and the
+  upload is refused instead, storing and mailing nothing. The first
+  upload replaces nothing and spends none. Visible for the same reason.
 - Device-lock issues (`issueDeviceLock`) — limited per account,
   with a cap on the locks one account holds at once: issuing
   writes a row, so a stolen session could otherwise grow storage

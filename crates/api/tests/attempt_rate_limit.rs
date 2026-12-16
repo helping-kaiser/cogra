@@ -291,6 +291,59 @@ async fn an_anonymous_caller_is_charged_only_under_the_address_key(pool: PgPool)
     assert!(is_rate_limited(&second), "{second}");
 }
 
+/// A whole upload is one write attempt, charged at the `/graphql` door
+/// before its body is read and not again by `uploadMedia`: with room for
+/// two writes, two uploads land and the third is refused at the door.
+///
+/// A multipart upload spends one write attempt, at the door, and its uploadMedia field spends no second one.
+/// ´claim:attempts:an-upload-is-one-attempt-charged-at-the-door´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_upload_spends_one_attempt_at_the_door(pool: PgPool) {
+    let rig = rig_with(
+        pool,
+        RateLimitConfig::unlimited(),
+        attempts(|a| a.write = class(2)),
+    );
+    let token = signed_in(&rig, "uploader").await;
+    for n in 0..2 {
+        let answer = rig
+            .upload_media_raw(&token, &rig::photo_with_location())
+            .await;
+        assert!(answer.get("errors").is_none(), "upload {n}: {answer}");
+    }
+    let third = rig
+        .upload_media_raw(&token, &rig::photo_with_location())
+        .await;
+    assert_eq!(codes(&third), ["RATE_LIMITED"], "{third}");
+}
+
+/// The upload rate limit is counted once per upload, at the door: with
+/// room for two uploads, two land and the third is refused before its
+/// body is read.
+///
+/// The upload rate limit is counted at the /graphql door before the body is read, once per upload.
+/// ´claim:attempts:an-upload-counts-its-rate-limit-once-at-the-door´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_upload_counts_its_rate_limit_once_at_the_door(pool: PgPool) {
+    let mut limits = RateLimitConfig::unlimited();
+    limits.upload_account = api::ratelimit::Window {
+        limit: 2,
+        window_secs: 3600.0,
+    };
+    let rig = rig_with(pool, limits, AttemptLimits::GENEROUS);
+    let token = signed_in(&rig, "counted").await;
+    for n in 0..2 {
+        let answer = rig
+            .upload_media_raw(&token, &rig::photo_with_location())
+            .await;
+        assert!(answer.get("errors").is_none(), "upload {n}: {answer}");
+    }
+    let third = rig
+        .upload_media_raw(&token, &rig::photo_with_location())
+        .await;
+    assert_eq!(codes(&third), ["RATE_LIMITED"], "{third}");
+}
+
 /// A part of a resumable upload is one write: past the limit the part
 /// route answers `429` with `RATE_LIMITED` before it reads the upload
 /// session, which here does not even exist.

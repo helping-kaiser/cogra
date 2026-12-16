@@ -10,6 +10,7 @@ import { readDraftCustody, removeDraftCustody, restoreDraftCustody } from "@/lib
 import type { Expectation } from "@/lib/signing/intent";
 import {
   addDidntSignRow,
+  closedOfflineVerdict,
   createDidntSignStore,
   forgetDidntSignRows,
   inFlightVerdict,
@@ -298,5 +299,18 @@ describe("an act closed while it signed (seam 650 point 1)", () => {
     expect(inFlightVerdict(["unconfirmed"])).toBe("noWordBack");
     expect(inFlightVerdict(["open", "unknown"])).toBe("noWordBack");
     expect(inFlightVerdict(["open"])).toBe("failed");
+  });
+
+  // DidntSign.md:57: at the close, only an approval sent and unanswered is
+  // no word back; a read with no answer proves nothing and stays the plain row.
+  it("at the close, reads no word back only for an approval sent and unanswered", () => {
+    expect(closedOfflineVerdict([])).toBe("failed");
+    expect(closedOfflineVerdict(["taken", "taken"])).toBe("taken");
+    expect(closedOfflineVerdict(["unconfirmed", "expired"])).toBe("expired");
+    expect(closedOfflineVerdict(["taken", "unconfirmed"])).toBe("noWordBack");
+    expect(closedOfflineVerdict(["open", "unconfirmed"])).toBe("noWordBack");
+    expect(closedOfflineVerdict(["open", "open"])).toBe("failed");
+    expect(closedOfflineVerdict(["unknown", "unknown"])).toBe("failed");
+    expect(closedOfflineVerdict(["taken", "open"])).toBe("failed");
   });
 });
