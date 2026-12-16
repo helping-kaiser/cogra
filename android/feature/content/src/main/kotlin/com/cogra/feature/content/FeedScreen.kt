@@ -254,7 +254,12 @@ fun FeedRoute(
     // A post the sweep found expired wears the wizard's own card (`ComposeExpired`)
     // when the wizard has not handed one over itself.
     val sweptPost by didntSign.expiredPost.collectAsStateWithLifecycle()
+    val sweptPostAt by didntSign.expiredPostAt.collectAsStateWithLifecycle()
     val profileChangeExpired by didntSign.profileChangeExpired.collectAsStateWithLifecycle()
+    val profileChangeExpiredAt by didntSign.profileChangeExpiredAt.collectAsStateWithLifecycle()
+    // The wizard's card arrives with this page: its arrival, kept through a
+    // configuration change, orders it among the did-not-land cards (ComposeExpired.md:17).
+    val handedAt = rememberSaveable(expiredLabel) { expiredLabel?.let { System.currentTimeMillis() } }
     val context = LocalContext.current
     val returns = HostReturn(commentsReturn, onCommentsReturnConsumed, rememberCommentReread())
     FeedRouteEffects(viewModel, refreshSignal, onRefreshSignalConsumed)
@@ -293,6 +298,8 @@ fun FeedRoute(
             onShare = { postId -> context.sharePost(viewModel.shares.post(postId)) },
             state = state,
             expiredLabel = expiredLabel ?: sweptPost,
+            expiredAt = if (expiredLabel != null) handedAt else sweptPostAt,
+            didntLandAt = profileChangeExpiredAt,
             onExpiredDismissed = then(onExpiredDismissed, didntSign::dismissExpired),
             onOpenDraft = then(didntSign::dismissExpired, onOpenDraft),
             didntLandCard = {
@@ -514,6 +521,13 @@ fun FeedScreen(
     onOpenDraft: () -> Unit = {},
     /** The did-not-land cards of the acts that are not posts (ComposeExpired.md:13). */
     didntLandCard: @Composable () -> Unit = {},
+    /**
+     * When each did-not-land card arrived (ms since the epoch): the post's
+     * and the profile change's. They stand newest first (ComposeExpired.md:17);
+     * an arrival not known is the newest.
+     */
+    expiredAt: Long? = null,
+    didntLandAt: Long? = null,
     /** The door to Didn't sign, the last of the head cards (Feed.md:5). */
     didntSignCard: @Composable () -> Unit = {},
     /** The reader is an applicant, who cannot post: the empty line never asks for one (Feed.md:31). */
@@ -746,6 +760,7 @@ fun FeedScreen(
                             onOpenDraft,
                             didntLandCard,
                             didntSignCard,
+                            postCardLeads = postDidNotLandLeads(expiredAt, didntLandAt),
                         )
                     }
                     when {
@@ -996,8 +1011,8 @@ private val EMPTY = FEED / "empty"
 /**
  * THE FEED'S HEAD CARDS, the list's first row in every branch (Feed.md:13;
  * `Feed.jsx`, `ApplicantFeed.jsx`): the status banners — the security notice
- * and the applicant's cards — then the vouch card, then the did-not-land card,
- * then the door to Didn't sign, the last of them (Feed.md:5).
+ * and the applicant's cards — then the vouch card, then the did-not-land cards,
+ * newest first, then the door to Didn't sign, the last of them (Feed.md:5).
  * Each is a card of the list, full width, its 8dp seam spent only when it
  * draws something (`_shared.jsx` `FeedList`).
  */
@@ -1010,26 +1025,43 @@ private fun FeedHead(
     onOpenDraft: () -> Unit,
     didntLandCard: @Composable () -> Unit,
     didntSignCard: @Composable () -> Unit,
+    /** The post's did-not-land card is the newer one and stands first ([postDidNotLandLeads]). */
+    postCardLeads: Boolean = true,
 ) {
+    // "Your post didn't land." The canonical `ComposeExpired` board puts
+    // this at the top of the feed the author returns to, rather than in
+    // the composer they have already left: a `TaskCard` in the FeedList,
+    // full width, as the vouch card stands.
+    val postCard: @Composable () -> Unit = {
+        expiredLabel?.let { label ->
+            SeamedSlot {
+                ExpiredCard(label = label, onDismiss = onExpiredDismissed, onOpenDraft = onOpenDraft)
+            }
+        }
+    }
     Column {
         // The applicant's task cards are cards of the list, full width
         // (`ApplicantFeed.jsx`): the stack keeps the gutter for its other rows.
         SeamedSlot { banners() }
         // The vouch card is a feed card, full-width, above the posts (`VouchBack.jsx`).
         SeamedSlot { vouchCard() }
-        // "Your post didn't land." The canonical `ComposeExpired` board puts
-        // this at the top of the feed the author returns to, rather than in
-        // the composer they have already left: a `TaskCard` in the FeedList,
-        // full width, as the vouch card stands.
-        expiredLabel?.let { label ->
-            SeamedSlot {
-                ExpiredCard(label = label, onDismiss = onExpiredDismissed, onOpenDraft = onOpenDraft)
-            }
-        }
+        // THE DID-NOT-LAND CARDS STAND NEWEST FIRST, whichever kind
+        // (ComposeExpired.md:17, jakob 2026-12-04 question 13).
+        if (postCardLeads) postCard()
         SeamedSlot { didntLandCard() }
+        if (!postCardLeads) postCard()
         SeamedSlot { didntSignCard() }
     }
 }
+
+/**
+ * Whether the post's did-not-land card stands above the profile change's:
+ * newest first, as the rows on DidntSign stand (ComposeExpired.md:17). An
+ * arrival not known is the newest, and with one card alone it leads; two that
+ * arrived together keep the post first. web's twin is `postNoticeLeads`.
+ */
+internal fun postDidNotLandLeads(postAt: Long?, profileChangeAt: Long?): Boolean =
+    postAt == null || profileChangeAt == null || postAt >= profileChangeAt
 
 /**
  * A feed with no cards to stand: its [head] cards, then the feed's own [line]
