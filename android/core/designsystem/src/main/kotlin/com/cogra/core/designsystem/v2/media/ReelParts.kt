@@ -109,6 +109,16 @@ fun ReelCaption(
     notice: (@Composable () -> Unit)? = null,
     descriptionVeil: @Composable (content: @Composable () -> Unit) -> Unit = { it() },
     node: DataNode? = null,
+    /**
+     * `reel.caption.pending`, on its own line directly above the title
+     * (`Reel.md:71-75`): what a pick kept on the post waits on.
+     */
+    pending: (@Composable () -> Unit)? = null,
+    /**
+     * `reel.caption.tagsLine`, closing the caption under its words and `More`
+     * (`Reel.md:77`): the post card's own tags-and-references line.
+     */
+    tagsLine: (@Composable () -> Unit)? = null,
 ) {
     var unfolded by remember(description) { mutableStateOf(false) }
     var clamped by remember(description) { mutableStateOf(false) }
@@ -128,6 +138,7 @@ fun ReelCaption(
                 modifier = Modifier.fillMaxWidth().dataNode(node?.div("handle")),
             )
         }
+        pending?.invoke()
         if (!title.isNullOrBlank()) {
             Text(
                 text = title,
@@ -169,7 +180,24 @@ fun ReelCaption(
                 }
             }
         }
+        tagsLine?.invoke()
     }
+}
+
+/**
+ * `reel.caption.pending` (`Reel.md:71`, `:73`): one line of label-small in the
+ * caption's white under its shadow, standing directly above the title.
+ */
+@Composable
+fun ReelCaptionPending(text: String, node: DataNode?, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall.onStream(),
+        color = StreamOverlay.Ink,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.fillMaxWidth().dataNode(node),
+    )
 }
 
 /**
