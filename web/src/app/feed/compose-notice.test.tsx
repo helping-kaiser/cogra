@@ -109,6 +109,8 @@ describe("ActNotLandedNotice", () => {
     ["opinion", "@ada", "Your opinion didn't land", "Your opinion of @ada couldn't finish settling. Nothing was spent."],
     ["vouch", "@rafa", "Your vouch didn't land", "Your vouch for @rafa couldn't finish settling. Nothing was spent."],
     ["keptBatch", "4 kept picks", "Your picks didn't land", "Your 4 kept picks couldn't finish settling. Nothing was spent."],
+    // One pick reads the ruled singular (copy-voice; round 88 lane E, jakob 2026-12-16, point 19).
+    ["keptBatch", "1 kept pick", "Your picks didn't land", "Your kept pick couldn't finish settling. Nothing was spent."],
     ["walkBack", "The long way home", "Your walk-back didn't land", 'Your walk-back on "The long way home" couldn\'t finish settling. Nothing was spent.'],
   ] as const)("compose_expired_md_13_the_%s_card_reads_its_familys_words_with_dismiss_alone", (kind, name, title, body) => {
     const onDismiss = vi.fn();
