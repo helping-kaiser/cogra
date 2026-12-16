@@ -114,6 +114,12 @@
    is at most 500 characters, so at 1× the unfolded caption stays inside its
    half of the stage; its scroll is law for larger text.
 
+   THE TAGS LINE CLOSES THE CAPTION (round 88; jakob 2026-12-16, point 5c):
+   the card's own line, @mira's two tags, under the words and their opener,
+   the detail's one control opening the post's tags-and-references sheet over
+   the stream, the clip pausing under it as under the menu. A post with no
+   tag and no reference carries none.
+
    REGISTERED AS `reel` (round 26, seam 250 — the ids the web minted, kept):
    `stage` holds the clip, the two washes are `washTop` and `washBottom`, the
    discs `backDisc`, `soundDisc` and `playDisc`, the line `seekLine`; the rail
@@ -244,6 +250,7 @@ export function Screen() {
         handle={MIRA.handle}
         title="{{captionTitle}}"
         description={MIRA_CLIP_POST.description}
+        topics={MIRA_CLIP_POST.topics}
         bottom={REEL_CAPTION_FOOT}
         unfolded={CAPTION_FACE}
         notice={

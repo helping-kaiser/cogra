@@ -44,6 +44,18 @@ WHEN swipe to another clip GIVEN reel.caption is unfolded -> reel.caption folds 
 
 ALWAYS the stream honours text scale and never caps it, every width on it scaling with the type, reel.caption.description keeping its two lines and reel.caption.title its one while reel.caption is folded
 
+ALWAYS reel.caption.tagsLine stands under reel.caption's words and reel.caption.more, the post card's own tags-and-references line, its tags then its count, GIVEN the post carries a tag or a reference (jakob 2026-12-16, point 5c)
+
+ALWAYS reel.caption.tagsLine stands nowhere GIVEN the post carries no tag and no reference, as on the cards
+
+ALWAYS reel.caption.tagsLine draws at 34dp and answers through an invisible 48dp touch target centred on it, clear of reel.seekLine's target below and of reel.rail on the right, reel.caption folded or unfolded
+
+WHEN tap reel.caption.tagsLine -> the post's tags-and-references sheet, postDetail.refsSheet, rises over the stream, the sheet drawn once, one path wherever it is raised AND the clip pauses, as under the opinion pad AND NEVER the stream closes (jakob 2026-12-16, point 5c)
+
+WHEN postDetail.refsSheet over the stream closes GIVEN no row left the stream -> the clip plays on from where it paused
+
+WHEN tap a tag row or a reference row in postDetail.refsSheet over the stream -> it opens as from any other host AND its back arrow reads Back to the stream (jakob 2026-12-16, point 5c)
+
 ALWAYS reel.bottomBar stays on the stream
 
 ALWAYS reel.bottomBar lights the root of the stack the stream was opened from, the root its list stands in

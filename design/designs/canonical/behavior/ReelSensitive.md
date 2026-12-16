@@ -24,6 +24,10 @@ ALWAYS reel.stage.veil reads Sensitive — tap to view over the source line nami
 
 ALWAYS reel.caption.handle and reel.caption.title stay readable and reel.caption.description veils, reel.caption.show beside it
 
+ALWAYS reel.caption.tagsLine stays readable while reel.caption.description veils, as reel.caption.title does (jakob 2026-12-16, point 5c)
+
+WHEN tap reel.caption.tagsLine -> postDetail.refsSheet rises over the veiled clip, as on the unveiled stream (Reel.md) AND NEVER the clip unveils
+
 ALWAYS reel.rail's acts stay live over the veil
 
 ALWAYS reel.rail.score wears the faces it wears on an unveiled clip — the figure, the bare glyph over Still settling, the dash — and stays the door to the trace, Why this reached you (jakob 2026-12-16, point 5a)

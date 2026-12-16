@@ -88,7 +88,7 @@ function StreamChrome({ post, avatar, removed = false }) {
         comments={post.comments}
         bottom={REEL_RAIL_FOOT}
       />
-      <ReelCaption node="caption" handle={post.author.handle} title={removed ? undefined : post.title} description={removed ? undefined : post.description} bottom={REEL_CAPTION_FOOT} />
+      <ReelCaption node="caption" handle={post.author.handle} title={removed ? undefined : post.title} description={removed ? undefined : post.description} topics={removed ? undefined : post.topics} references={removed ? 0 : post.references} bottom={REEL_CAPTION_FOOT} />
     </>
   );
 }

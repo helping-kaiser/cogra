@@ -1,6 +1,7 @@
 import React from "react";
 import { SensitiveVeil } from "../honesty/SensitiveVeil.jsx";
 import { nameInLine } from "../people/ActorChip.jsx";
+import { TopicsLine } from "../content/TopicsLine.jsx";
 
 /* THE STREAM'S CAPTION (readme §13, the reel round) — the post's words along the
    bottom of the clip, in the card's own budget: the handle, the title, and the
@@ -64,12 +65,21 @@ const UNFOLDED = { display: "block", clamp: "none", overflow: "auto", maxHeight:
    2026-10-12, the slice-3 round): the last clip's line and the load that did
    not come stand on a `ReelPlate` above the handle, so the caption keeps its
    place and the line reads first. */
+/* THE TAGS AND REFERENCES CLOSE THE CAPTION (round 88; jakob 2026-12-16,
+   point 5c): the card's own `TopicsLine`, one line under the words and their
+   opener, in the order a card carries them. It is the detail's one control,
+   opening the post's tags-and-references sheet over the stream, and it
+   stands nowhere when the post carries no tag and no reference. It stays
+   readable on a veiled caption, as the title does: the tags are what lets
+   a reader choose to look. Its budget is the caption's column, 298px. */
+const CAPTION_LINE_BUDGET_PX = 298;
+
 /* NAMED ONLY WHEN PLACED NAMED (the data-node join): the caption names its
-   `handle`, `title`, `description`, the veil's `show` and `More`'s `more`; the
-   line at its head is the placer's (`notice`, on its plate). The veil names
-   only its control, a leaf beside the words it blurs, so the description's
-   path holds in both states. */
-export function ReelCaption({ handle, title, description, bottom = 86, onMore, unfolded = false, sensitive = false, notice, node }) {
+   `handle`, `title`, `description`, the veil's `show`, `More`'s `more` and
+   the tags line's `tagsLine`; the line at its head is the placer's
+   (`notice`, on its plate). The veil names only its control, a leaf beside
+   the words it blurs, so the description's path holds in both states. */
+export function ReelCaption({ handle, title, description, topics = [], references = 0, onOpenReferences, bottom = 86, onMore, unfolded = false, sensitive = false, notice, node }) {
   const face = unfolded === true ? UNFOLDED : unfolded === false ? FOLDED : unfolded;
   // The veil wraps the clamped line, never the text inside it — the clamp clips
   // first, so the blur's halo stays soft on every side (PostCard's reason).
@@ -161,6 +171,7 @@ export function ReelCaption({ handle, title, description, bottom = 86, onMore, u
           {face.label}
         </button>
       )}
+      <TopicsLine topics={topics} references={references} onOpen={onOpenReferences ?? (() => {})} overMedia budget={CAPTION_LINE_BUDGET_PX} node={node && "tagsLine"} />
     </div>
   );
 }

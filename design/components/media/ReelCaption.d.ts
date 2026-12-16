@@ -14,6 +14,10 @@ export interface ReelCaptionProps {
   title?: string;
   /** Clamped to two lines; `More` appears only where the title or the description is cut. */
   description?: string;
+  /** The post's tags and its references count: the card's tags line closes the caption, one control opening the tags-and-references sheet, nowhere when both are empty (round 88). */
+  topics?: string[];
+  references?: number;
+  onOpenReferences?: () => void;
   /** Distance from the surface's bottom edge, clearing the bottom bar and the seek line. */
   bottom?: number;
   onMore?: () => void;
@@ -34,7 +38,7 @@ export interface ReelCaptionProps {
   sensitive?: boolean;
   /** The stream's own line — the last clip's, or the load that did not come — on a `ReelPlate` at the caption's head. */
   notice?: React.ReactNode;
-  /** The data-node name its placer gives the caption (design ⇄ impl seam 002; renders as attributes only). Given one, it also names its parts: `handle`, `title`, `description`, `show` (the veil's control) and `more`. */
+  /** The data-node name its placer gives the caption (design ⇄ impl seam 002; renders as attributes only). Given one, it also names its parts: `handle`, `title`, `description`, `show` (the veil's control), `more` and `tagsLine`. */
   node?: string;
 }
 

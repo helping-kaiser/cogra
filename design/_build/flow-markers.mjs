@@ -1672,6 +1672,9 @@ Object.assign(FLOW_MARKERS, {
     // The error snackbar's close control, drawn in each of its three copies
     // (the `device` chip's desktop shows it): one control, one number.
     { n: 22, find: 'aria-label="Close"', tag: "button", all: true },
+    // The caption's tags line (round 88, point 5c): the detail's one control,
+    // opening the post's tags-and-references sheet over the stream.
+    { n: 23, find: 'aria-label="Tags and references"', tag: "button" },
   ],
   ReelSensitive: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "button" },
@@ -1686,6 +1689,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 9, find: 'aria-label="Sensitive — tap to view.', tag: "button" },
     ...nav(10),
     { n: 15, find: 'aria-label="More on this post"', tag: "button" },
+    // The caption's tags line (round 88, point 5c), readable over the veil.
+    { n: 16, find: 'aria-label="Tags and references"', tag: "button" },
   ],
   // The stream's ⋮ open (round 49, M2): scanExempt like every menu board, the
   // `whose` chip's two copies of the sheet sharing one number per row.

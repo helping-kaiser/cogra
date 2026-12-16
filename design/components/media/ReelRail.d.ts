@@ -5,9 +5,9 @@
  * The order is ruled — author · opinion · comments · share · score · ⋮. People
  * lead; then the acts in the card's own order; the score, the door to the
  * trace, `Why this reached you`; the ⋮, the post's menu, lowest, as the dots end every such list
- * (jakob 2026-11-17). Topics and the
- * reference count are absent by rule: they belong to the detail view the score
- * opens.
+ * (jakob 2026-11-17). Tags and the
+ * reference count are not on the rail: they close the caption (`ReelCaption`,
+ * round 88).
  *
  * Every glyph is white at 28px with a soft shadow — a token colour on
  * photography is invisible, and a plate behind each of five controls is a wall

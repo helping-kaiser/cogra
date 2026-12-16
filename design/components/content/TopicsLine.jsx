@@ -137,21 +137,30 @@ const LINE = {
   minWidth: 0,
 };
 
-function visibleChips(topics, references) {
+function visibleChips(topics, references, budget = LINE_BUDGET_PX) {
   const cap = Math.min(VISIBLE_CHIPS, topics.length);
   for (let n = cap; n > 0; n--) {
     const shown = topics.slice(0, n);
-    if (estimateLineWidth(shown, topics.length - n, references) <= LINE_BUDGET_PX) return shown;
+    if (estimateLineWidth(shown, topics.length - n, references) <= budget) return shown;
   }
   return [];
 }
 
-export function TopicsLine({ topics = [], references = 0, onOpen, onOpenReferences, node }) {
+/* OVER A CLIP (round 88; jakob 2026-12-16, point 5c): the stream's caption
+   carries the same line, the detail's one control opening the sheet, its
+   budget the caption's column (`budget`, 298px at the 390 frame) rather than
+   the card's 358. `overMedia` is the rail's and the score's media dress
+   (`ExplainableNumber`): the count takes the caption's white and its shadow,
+   since a token colour on photography is an invisible one; the chips keep
+   their own pills, which are their own ground. */
+export function TopicsLine({ topics = [], references = 0, onOpen, onOpenReferences, overMedia = false, budget, node }) {
   if (topics.length === 0 && references === 0) return null;
-  const visible = visibleChips(topics, references);
+  const visible = visibleChips(topics, references, budget);
   const counts = countsText(topics.length - visible.length, references);
   const tag = node && "tag";
   const countsNode = node && "counts";
+  const countStyle = overMedia ? { ...COUNT_STYLE, color: "#fff" } : COUNT_STYLE;
+  const chipStyle = overMedia ? { ...CHIP_STYLE, textShadow: "none" } : CHIP_STYLE;
 
   /* THE DETAIL'S LINE ANSWERS AT 48 (jakob 2026-10-07, readme §10): drawn at
      34dp, it grows its target, never its ink, through `cg-hit`. */
@@ -177,12 +186,12 @@ export function TopicsLine({ topics = [], references = 0, onOpen, onOpenReferenc
         {visible.length > 0 && (
           <span style={CHIPS_RUN}>
             {visible.map((topic) => (
-              <TopicChip key={topic} topic={topic} inert style={CHIP_STYLE} node={tag} nodeKey={tag && topic.replace(/^#/, "")} />
+              <TopicChip key={topic} topic={topic} inert style={chipStyle} node={tag} nodeKey={tag && topic.replace(/^#/, "")} />
             ))}
           </span>
         )}
         {counts && (
-          <span style={COUNT_STYLE} data-node={countsNode}>
+          <span style={countStyle} data-node={countsNode}>
             {counts}
           </span>
         )}
