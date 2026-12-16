@@ -183,7 +183,7 @@ fun ProfileChangeDidntLandCard(onDismiss: () -> Unit) {
 }
 
 /**
- * A comment's, an edit's, an opinion's or a vouch's did-not-land card
+ * A comment's, an edit's, an opinion's, a vouch's, a walk-back's or the kept picks' did-not-land card
  * (ComposeExpired.md:13, :15; `ComposeExpired.jsx` `kind`, round 88): the
  * post's card titled for its family, its body naming what the act was about —
  * the row's own name (DidntSign.md:7) — with `Dismiss` alone. The same
@@ -191,7 +191,13 @@ fun ProfileChangeDidntLandCard(onDismiss: () -> Unit) {
  */
 @Composable
 fun ActDidntLandCard(card: ActNotLanded, onDismiss: () -> Unit) {
-    val (title, body) = actWords(card.kind) ?: return
+    val (title, plural) = actWords(card.kind) ?: return
+    // One kept pick reads the ruled singular (ComposeExpired.md:13; jakob 2026-12-16, point 19).
+    val body = if (card.kind == DidntSignKind.KEPT_BATCH && card.name == ONE_KEPT_PICK) {
+        R.string.content_picks_didnt_land_body_one
+    } else {
+        plural
+    }
     TaskCard(
         title = stringResource(title),
         body = stringResource(body, card.name),
@@ -213,15 +219,18 @@ fun ActDidntLandCard(card: ActNotLanded, onDismiss: () -> Unit) {
     }
 }
 
+/** The kept batch's name for one pick (web `keptPicksName(1)`). */
+private const val ONE_KEPT_PICK = "1 kept pick"
+
 /** A family's title and body (ComposeExpired.md:13; copy-voice *A post that didn't land*). */
 private fun actWords(kind: DidntSignKind): Pair<Int, Int>? = when (kind) {
     DidntSignKind.COMMENT -> R.string.content_comment_didnt_land_title to R.string.content_comment_didnt_land_body
     DidntSignKind.EDIT -> R.string.content_edit_didnt_land_title to R.string.content_edit_didnt_land_body
     DidntSignKind.OPINION -> R.string.content_opinion_didnt_land_title to R.string.content_opinion_didnt_land_body
     DidntSignKind.VOUCH -> R.string.content_vouch_didnt_land_title to R.string.content_vouch_didnt_land_body
-    // The body is a PROPOSAL still with jakob (seam 680 point 1).
+    // The walk-back's and the picks' bodies are ruled (jakob 2026-12-16, point 19).
     DidntSignKind.WALK_BACK -> R.string.content_walk_back_didnt_land_title to R.string.content_walk_back_didnt_land_body
-    // The body is a PROPOSAL still with jakob (seam 680 point 1); the row's name is `4 kept picks`.
+    // The row's name is the batch's, `4 kept picks` (DidntSign.md:13; web `keptPicksName`).
     DidntSignKind.KEPT_BATCH -> R.string.content_picks_didnt_land_title to R.string.content_picks_didnt_land_body
     else -> null
 }
