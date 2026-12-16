@@ -635,7 +635,7 @@ class ReelScreenTest {
         compose.onNodeWithTag("reel.caption.pending", useUnmergedTree = true).assertDoesNotExist()
     }
 
-    /** The pause's name (jakob 2026-12-16): the clip's action reads Pause while it plays, Play while it stands paused. */
+    /** Reel.md:267 — the clip's one action reads Pause while it plays, Play while it stands paused. */
     @Test
     fun theClipsActionIsNamedPauseThenPlay() {
         render(start = "a")

@@ -95,8 +95,7 @@ internal fun postMenuRows(
     fun tag(row: PostMenuRow, legacy: String): String = rowNode(row)?.tag ?: "${testTagPrefix}_$legacy"
     val save = stringResource(R.string.content_menu_save)
     val cite = stringResource(R.string.content_menu_cite)
-    val citedBy = citedByLabel ?: stringResource(R.string.content_menu_cited_by)
-    val opinions = opinionsLabel ?: stringResource(R.string.content_menu_opinions)
+    val (citedBy, opinions) = readingRowWords(citedByLabel, opinionsLabel)
     val licenseLabel = stringResource(R.string.content_menu_license)
     val report = stringResource(R.string.content_menu_report)
     val share = stringResource(R.string.content_menu_share)
@@ -133,6 +132,12 @@ internal fun postMenuRows(
         }
     }
 }
+
+/** The reading rows' words: a host's counted words where it states them, the plain words otherwise. */
+@Composable
+private fun readingRowWords(citedBy: String?, opinions: String?): Pair<String, String> =
+    (citedBy ?: stringResource(R.string.content_menu_cited_by)) to
+        (opinions ?: stringResource(R.string.content_menu_opinions))
 
 /**
  * THE HIDE ROW NAMES ITS PERSON (`ActorChip.jsx:67`): the handle is what a

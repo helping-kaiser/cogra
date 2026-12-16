@@ -920,7 +920,7 @@ private fun BoxScope.StreamRemovalMark(post: PostView) {
         reason = removalReason(post.removal, post.moderation),
         modifier = Modifier.align(Alignment.Center).padding(start = CAPTION_START, end = CAPTION_END),
         timestamp = post.removal?.let { ageLadder(it.at, Instant.now()) },
-        node = REEL / "stage",
+        node = REEL / "stage" / "removalMark",
     )
 }
 

@@ -30,6 +30,7 @@ import com.cogra.domain.ProfileFigures
 import com.cogra.domain.ProfileView
 import com.cogra.domain.RecordRow
 import com.cogra.domain.ReferenceCandidateView
+import com.cogra.domain.SelfMarkView
 import com.cogra.domain.SessionInfo
 import com.cogra.domain.TaggedContentView
 import com.cogra.domain.UserProfile
@@ -263,6 +264,9 @@ class ScriptedContentRepository : ThrowingContentRepository() {
 
     override suspend fun commentAnswers(commentId: String): Outcome<String?> =
         if (commentId in missingComments) Outcome.Success(null) else super.commentAnswers(commentId)
+
+    /** The post's own sensitive mark, as the post edit reads it on open: none, unless a test scripts one. */
+    override suspend fun postSelfMark(id: String): Outcome<SelfMarkView?> = Outcome.Success(null)
 
     /**
      * The thread, read on its own — what the comments sheet asks for on

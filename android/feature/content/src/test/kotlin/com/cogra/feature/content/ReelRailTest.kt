@@ -104,9 +104,9 @@ class ReelRailTest {
             .performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
 
-        assertThat(rows()).containsExactly(
-            "save", "cite", "hide", "citedBy", "opinions", "license", "report",
-        ).inOrder()
+        assertThat(rows())
+            .containsExactly("save", "cite", "hide", "citedBy", "opinions", "license", "report")
+            .inOrder()
         assertThat(VideoStage.holding?.player?.playWhenReady ?: false).isFalse()
     }
 
@@ -117,9 +117,9 @@ class ReelRailTest {
 
         openMenu()
 
-        assertThat(rows()).containsExactly(
-            "save", "cite", "edit", "markSensitive", "remove", "citedBy", "opinions", "license",
-        ).inOrder()
+        assertThat(rows())
+            .containsExactly("save", "cite", "edit", "markSensitive", "remove", "citedBy", "opinions", "license")
+            .inOrder()
     }
 
     /** ReelMenu.md:17, :19 — the reading rows carry their totals in the post page's words. */
@@ -268,13 +268,13 @@ class ReelRailTest {
         removed: Boolean = false,
         clips: List<PostView>? = null,
     ) {
-        val held = clips ?: listOf("a", "b").map { id ->
-            clip(id).let { if (removed) it.marked(mapOf(id to Removal(Instant.EPOCH, RemovalAgent.AUTHOR))) else it }
-        }
+        val held = clips ?: listOf("a", "b").map { clip(it) }
+        // A removal taken while the stream stands: the held clip takes its mark after the stream opened on it.
+        val marks = if (removed) held.associate { it.id to Removal(Instant.EPOCH, RemovalAgent.AUTHOR) } else emptyMap()
         val session = if (held.isEmpty()) {
             StreamSession(emptyList(), start = 0, originHasMore = false)
         } else {
-            StreamSession.open(held, "a", false)
+            StreamSession.open(held, "a", false).let { it.copy(clips = it.clips.map { clip -> clip.marked(marks) }) }
         }
         val acts = StreamActs(
             viewerId = viewerId,
