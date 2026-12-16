@@ -313,7 +313,7 @@ own backups.
 | `held-rpc-secret`, `held-admin-token` | cogra-media-held (files), its init | The held store's own |
 | `held-api-key`, `held-api-secret` | api (`MEDIA_HELD_ACCESS_KEY_ID`, `MEDIA_HELD_SECRET_ACCESS_KEY`), the backup | Imported into the held store: read and write on the held bucket |
 | `session-signing-seed` | api (`SESSION_SIGNING_SEED`) | 32 bytes of hex. Rotating it signs every session out ([auth.md](auth.md#tokens)) |
-| `smtp-url` | api (`SMTP_URL`) | The mail provider's credential; it names the server by host name, not by an IPv6 literal |
+| `smtp-url` | api (`SMTP_URL`) | The mail provider's credential; it names the server by host name, not by an IPv6 literal. Where the hosting provider blocks outgoing ports 25 and 465, it submits on 587 with STARTTLS required: `smtp://<user>:<password>@<host>:587?tls=required` |
 | `genesis-password` | bootstrap, once | Afterwards an ordinary account password |
 | `restic-password` | the backup pair, the restore | Mounted as a file in the restic container; without it every backup is unreadable |
 
@@ -797,15 +797,15 @@ budget, written into [Budgets](#budgets).
 
 ## Budgets
 
-The figures come from two places. The image builds ran on the dev
-toolbox (podman
-4.9.3, a shared VM, cargo at four jobs). Everything on the host ran
-on a Fedora CoreOS 45 virtual machine laid out as the host — podman
-6.2.0, SELinux enforcing, 4 CPUs, 6 GiB — with both instances
-installed, made-up data and 20 MB of test media; one production restore ran on
-a scratch stack on the dev toolbox. The budget is the
-slower measurement plus half again, rounded; the host's first figures
-replace both at bring-up.
+The figures come from three places. The image builds ran on the dev
+toolbox (podman 4.9.3, a shared VM, cargo at four jobs). Figures
+marked "on the host" are the host's own, from staging's first
+install. The rest ran on a Fedora CoreOS 45 virtual machine laid out
+as the host — podman 6.2.0, SELinux enforcing, 4 CPUs, 6 GiB — with
+both instances installed, made-up data and 20 MB of test media; one
+production restore ran on a scratch stack on the dev toolbox. The
+budget is the slowest measurement plus half again, rounded; the
+host's figures replace the others as each step first runs there.
 
 | Action | Measured | Budget |
 |---|---|---|
@@ -814,13 +814,14 @@ replace both at bring-up.
 | `cogra-web` image build, cold | 116 s, 186 s | 5 min |
 | `cogra-ranker` image build, cold | 193 s, 194 s | 5 min |
 | Image sizes: api / web / ranker | 593 / 665 / 87 MB | — |
-| `install.sh`, one instance | 1–3 s | 5 s |
+| `install.sh`, one instance | 2 s on the host; 1–3 s | 5 s |
 | First start of postgres, both stores and their inits | 19 s | 30 s |
 | Store provisioning, new store or at boot | 4–6 s | 15 s |
-| `bootstrap.sh` | 15–16 s | 25 s |
-| API start to healthy (82 migrations on an empty database) | 11 s | 20 s |
+| `bootstrap.sh` | about 12 s on the host, Postgres up in 10 of them; 15–16 s | 25 s |
+| API start to healthy (82 migrations on an empty database) | 28 s on the host; 11–17 s | 45 s |
+| Start of ranker, web and proxy | 11 s on the host and the VM | 20 s |
 | Stop of web, ranker and API | under 1 s | 10 s |
-| `deploy.sh --no-backup` | 25–32 s | 45 s |
+| `deploy.sh --no-backup` | 48 s on the host; 25–32 s | 75 s |
 | `deploy.sh`, pre-deploy pair included | 29 s | 45 s; grows with media |
 | Backup pair | 4–5 s; 5 s with 20 MB | grows with media; re-measured at B-15 |
 | Restore drill | 17–20 s | grows with media; re-measured at B-16 |
