@@ -126,13 +126,24 @@ install -d -m 0755 -o "$sub_start" -g "$gsub_start" "$DATA_ROOT/cogra/postgres"
 install -d -m 1777 -o "$sub_start" -g "$gsub_start" "$DATA_ROOT/cogra/tmp"
 install -d -m 0700 "$DATA_ROOT/cogra/state"
 
-# 4. The Quadlet units, rendered; a unit dropped from the tree disappears.
-install -d -m 0755 /etc/containers/systemd "$units"
-rm -f "$units"/cogra-"$inst"-*.container "$units"/cogra-"$inst"-*.network
+# 4. The Quadlet units, rendered into a directory the generator does not
+#    read and then swapped in whole, so a daemon-reload at any moment sees
+#    the old set or the new one; a unit dropped from the tree disappears.
+install -d -m 0755 /etc/containers/systemd
+next=/etc/containers/.cogra-$inst.next
+rm -rf "$next"
+install -d -m 0755 "$next"
 for f in "$src"/quadlet/*.container "$src"/quadlet/*.network; do
   name=$(basename "$f")
-  place "$f" "$units/cogra-$inst-${name#cogra-}" 0644
+  place "$f" "$next/cogra-$inst-${name#cogra-}" 0644
 done
+# mv --exchange swaps the two directories in one step (renameat2).
+if [ -d "$units" ]; then
+  mv -T --exchange "$next" "$units"
+  rm -rf "$next"
+else
+  mv -T "$next" "$units"
+fi
 
 # 5. The timers and the alert hook.
 for f in "$src"/systemd/*.service "$src"/systemd/*.timer; do
