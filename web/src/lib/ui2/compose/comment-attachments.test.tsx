@@ -232,14 +232,14 @@ describe("a rate-limited upload", () => {
   it("reply_pictures_md_reads_the_limit_sentence_with_retry_and_remove_it", () => {
     show({ media: withUpload(media(1), "c0", LIMITED), previews: previews(1) });
     expect(screen.getByTestId("comment-media-error-c0")).toHaveTextContent(
-      /^Limit reached for now\. Try again in a little while\.RetryRemove it$/,
+      /^Limit reached for now\.RetryRemove it$/,
     );
   });
 
   it("reply_video_failed_md_reads_the_limit_sentence_beside_the_clip_with_retry", () => {
     show({ media: withUpload(videoMedia(), "v0", LIMITED), clipFace: "blob:frame-zero" });
     expect(screen.getByTestId("comment-media-error-v0")).toHaveTextContent(
-      /^Limit reached for now\. Try again in a little while\.Retry/,
+      /^Limit reached for now\.Retry/,
     );
     expect(screen.getByTestId("comment-media-retry-v0")).toBeInTheDocument();
   });

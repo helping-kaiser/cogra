@@ -564,7 +564,7 @@ describe("the compose wizard", () => {
     // place (round 88 lane E, jakob 2026-12-16, point 25), never the server's
     // own words; the seal's gate, not among that rule's hosts, keeps its fact.
     expect(await screen.findByTestId("wizard-upload-error")).toHaveTextContent(
-      "Limit reached for now. Try again in a little while.",
+      "Limit reached for now.",
     );
     expect(screen.queryByText(/Too many attempts/)).toBeNull();
     fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
