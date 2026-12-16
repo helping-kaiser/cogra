@@ -132,7 +132,7 @@ class DidntSignStoreTest {
         val w = world()
         w.encrypted.put("didnt_sign:$A", "not json".encodeToByteArray())
         assertThat(w.rows().entries(A)).isEmpty()
-        val shapeless = """[{"id":"x","kind":"WALK_BACK","name":"n","mark":{"kind":"comment"},"pressedAt":1,""" +
+        val shapeless = """[{"id":"x","kind":"NO_SUCH_KIND","name":"n","mark":{"kind":"comment"},"pressedAt":1,""" +
             """"order":1,"state":"FAILED","retry":{"kind":"none"},"rev":0}]"""
         w.encrypted.put("didnt_sign:$A", shapeless.encodeToByteArray())
         assertThat(w.rows().entries(A)).isEmpty()
