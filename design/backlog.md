@@ -8273,3 +8273,14 @@ the line, the caption 17px taller; (c) the opener at the description's line end.
 100-character title the unfolded caption keeps the handle, the six-line title, `Less` and the tags
 line in view under its half-stage cap (384px) and leaves the description an 18px window, less
 than one of its lines. Waits for: his word.
+
+### 408 · An upload part refused by the rate limit · *design* · **filed 2026-12-16**
+
+Round 88, item D7 (impl seam 675, its web PR 932). An upload part answered `RATE_LIMITED` is sent
+again a bounded number of times (six sends, about 15 to 31 s on the web); past the bound the reader
+sees the ordinary failed-upload reading, `That video didn't upload.` with `Retry` (and `Remove it`),
+the law's reading for a failure a retry can change (`CommentEditVideo.md:19`, `CommentEdit.md:109`).
+copy-voice already says so ("An upload answered `RATE_LIMITED` is this fault", jakob 2026-11-19,
+told). No board draws a limit line for an upload. Options: (a) as built, the ordinary failed
+reading; (b) the not-a-retry limit's sentence, `Limit reached for now. Try again in a little while.`,
+in that line's place. Nothing changes until he says. Waits for: his word.
