@@ -55,7 +55,7 @@ class PostPageSeenTest {
     private val me = ActorRef("u1", "me")
 
     @Composable
-    private fun Page(post: PostView, landOn: String? = null, landing: Boolean = false) {
+    private fun Page(post: PostView, landOn: String? = null) {
         PostDetailScreen(
             state = PostDetailUiState(loading = false, post = post),
             viewerId = me.id,
@@ -74,7 +74,6 @@ class PostPageSeenTest {
             },
             landOn = landOn,
             seen = reports,
-            landing = landing,
         )
     }
 
@@ -125,15 +124,6 @@ class PostPageSeenTest {
         compose.onNodeWithTag(DROP_THE_THREAD).performClick()
         compose.waitForIdle()
         assertThat(seen.flatten()).containsExactly("p1")
-    }
-
-    /** jakob 2026-12-16 (seam 669 point 2): the landing after creating or editing the post reports nothing. */
-    @Test
-    fun theReadersOwnLandingReportsNothing() {
-        compose.setContent { Page(testPost("p1", author = me, landing = Landing.Pending), landing = true) }
-        compose.waitForIdle()
-        assertThat(seen).isEmpty()
-        assertThat(edges).isEmpty()
     }
 
     @Test

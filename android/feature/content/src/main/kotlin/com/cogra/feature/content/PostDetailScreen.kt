@@ -178,8 +178,6 @@ fun PostDetailRoute(
     val context = LocalContext.current
     LaunchedEffect(postId) { viewModel.start(postId, landOn, edited, opensAsLanding = published || edited) }
     DetailSignals(refreshSignal, onRefreshSignalConsumed, commentsReturn.landed, viewModel)
-    // THE READER'S OWN LANDING COUNTS FOR NOTHING (jakob 2026-12-16, PageLanding.kt).
-    val landing = rememberOwnLanding(viewModel, opensAsLanding = published || edited, ownEditReturned = refreshSignal)
     // THE PULL REACHES BOTH OWNERS. The thread is the sheet's and the count
     // on the affordance row is this screen's, so one re-pull has to say so
     // twice — otherwise the reader pulls, opens the thread, and reads the
@@ -240,8 +238,8 @@ fun PostDetailRoute(
             // reader left (PostDetailVideo.md:33): the stream is the entry under
             // this one, its place held.
             onClipTap = onBack.takeIf { from == POST_FROM_STREAM },
-            seen = viewModel.seenReports,
-            landing = landing,
+            // THE READER'S OWN LANDING COUNTS FOR NOTHING (jakob 2026-12-16, PageLanding.kt).
+            seen = rememberPageSeenReports(viewModel, opensAsLanding = published || edited, refreshSignal),
         )
     }
 }
@@ -429,11 +427,6 @@ fun PostDetailScreen(
     onClipTap: (() -> Unit)? = null,
     /** Where the post block, once seen on this page, is reported (History.md:5). */
     seen: PageSeenReports = PageSeenReports(),
-    /**
-     * The reader's own landing after creating or editing this post: the page
-     * reports nothing seen (jakob 2026-12-16, PageLanding.kt).
-     */
-    landing: Boolean = false,
 ) {
     // THE POST AS THIS DEVICE KNOWS IT NOW: a removal taken here — or on any
     // surface since this page was read — stands as its mark in place.
@@ -620,7 +613,7 @@ fun PostDetailScreen(
                                 stanceControl = stanceControl,
                                 saved = savedHost,
                                 onClipTap = onClipTap,
-                                seen = if (landing) PageSeenReports() else seen,
+                                seen = seen,
                             )
                         }
                     }
@@ -1332,22 +1325,23 @@ private fun DetailSignals(
 }
 
 /**
- * Whether the page is the reader's own landing this frame (PageLanding.kt). The
+ * Where this frame reports the post block: nowhere while the page is the
+ * reader's own landing after creating or editing it (PageLanding.kt). The
  * landing ends when the reader leaves the page for another: the page's
  * composition goes. A configuration change also disposes it, and is no leaving.
  */
 @Composable
-private fun rememberOwnLanding(
+private fun rememberPageSeenReports(
     viewModel: PostDetailViewModel,
     opensAsLanding: Boolean,
     ownEditReturned: Boolean,
-): Boolean {
+): PageSeenReports {
     val state by viewModel.landing.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
     DisposableEffect(viewModel) {
         onDispose { if (activity?.isChangingConfigurations != true) viewModel.leftPage() }
     }
-    return pageCountsForNothing(state, opensAsLanding, ownEditReturned)
+    return if (pageCountsForNothing(state, opensAsLanding, ownEditReturned)) PageSeenReports() else viewModel.seenReports
 }
 
 /**

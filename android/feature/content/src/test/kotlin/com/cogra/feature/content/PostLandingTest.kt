@@ -1,7 +1,7 @@
 // THE LANDING AFTER CREATING A POST, AND AFTER EDITING ONE, COUNTS FOR NOTHING
 // (jakob 2026-12-16, seam 669 point 2): when the post's page is a landing, and
-// when it is met again. The screen's half is `PostPageSeenTest`; the whole
-// graph's, `OwnLandingSeenNavigationTest` in :app.
+// when it is met again. The whole path through the route and the back stack is
+// `OwnLandingSeenNavigationTest` in :app.
 
 package com.cogra.feature.content
 
