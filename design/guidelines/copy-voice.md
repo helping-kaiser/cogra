@@ -1925,7 +1925,10 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   again in a little while.` (jakob 2026-12-11; the words jakob
   2026-12-15): the email change's request and resend once the account's
   mail limit is reached, its `Cancel the change` refused by a limit
-  (jakob 2026-12-16, point 8), the deletion's mail and its resend, a device
+  (jakob 2026-12-16, point 8), the deletion's mail and its resend, a key
+  backup replaced from settings past the hour's limit, on the code screen
+  above `I've written it down`, the old backup standing (jakob 2026-12-16,
+  point 28; **drawn** on `RecoveryCode`'s `limited`), a device
   lock, a report, the registration, refused by its limit per IP or per
   invite link (`Join`'s `answer` = `limited`; jakob 2026-12-11, backlog
   400), and, *copy-only*, the display name's check at Save and
