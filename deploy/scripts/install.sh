@@ -94,9 +94,13 @@ place() {
 #    ownership below that (Postgres steps down to its user). State and the
 #    backup staging are written by the scripts as root.
 install -d -m 0700 -o "$sub_start" -g "$gsub_start" "$DATA_ROOT/cogra"
-for d in postgres media media-held caddy-data caddy-config backup; do
+for d in media media-held caddy-data caddy-config backup; do
   install -d -m 0700 -o "$sub_start" -g "$gsub_start" "$DATA_ROOT/cogra/$d"
 done
+# Postgres's entrypoint creates PGDATA below this as container root, then
+# re-runs as its own user, which must pass through. The host side stays
+# closed: DATA_ROOT itself is the service account's, mode 0700.
+install -d -m 0755 -o "$sub_start" -g "$gsub_start" "$DATA_ROOT/cogra/postgres"
 install -d -m 0700 "$DATA_ROOT/cogra/state"
 
 # 4. The Quadlet units, rendered; a unit dropped from the tree disappears.
@@ -144,8 +148,11 @@ install -m 0644 "$src/host/journald-cogra.conf" /etc/systemd/journald.conf.d/cog
 restorecon -R "$etc" "$lib" "$units" /etc/systemd/journald.conf.d
 restorecon /etc/systemd/system/cogra-"$inst"-*
 
-if grep -q '^[[:space:]]*flush ruleset' /etc/sysconfig/nftables.conf 2>/dev/null; then
-  log "WARNING: /etc/sysconfig/nftables.conf flushes the whole ruleset: a reload or restart of nftables.service removes podman's tables and cuts every container off (deploy/host/nftables.md)"
+# The host firewall is the administrator's, shared by everything on the
+# host: this only checks it is the form that lives beside podman.
+if ! cmp -s "$src/host/nftables.conf" /etc/sysconfig/nftables.conf \
+  || ! cmp -s "$src/host/nftables-own-table.conf" /etc/systemd/system/nftables.service.d/10-own-table.conf; then
+  log "WARNING: the host firewall is not deploy/host's: containers cannot resolve names under its input policy, and a reload or restart of nftables.service deletes podman's tables. Install deploy/host/nftables.conf and deploy/host/nftables-own-table.conf (the administrator's steps)."
 fi
 
 systemctl daemon-reload

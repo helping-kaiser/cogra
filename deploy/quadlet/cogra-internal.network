@@ -5,5 +5,5 @@
 [Network]
 NetworkName=cogra-@INST@-internal
 Internal=true
-IPv6=true
+# IPv6 only: one IPv6 subnet, no IPv6=true (see cogra-edge.network).
 Subnet=@INTERNAL_SUBNET@

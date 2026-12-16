@@ -6,5 +6,7 @@
 # Rendered per instance by install.sh.
 [Network]
 NetworkName=cogra-@INST@-edge
-IPv6=true
+# One IPv6 subnet and no IPv6=true: `--ipv6` means dual stack and adds an
+# IPv4 subnet beside the one given (podman-network-create(1); seen on
+# podman 6.2 in the rehearsal).
 Subnet=@EDGE_SUBNET@
