@@ -114,7 +114,9 @@ WHEN the clip itself cannot load GIVEN its cover has not loaded either -> reel.s
 
 WHEN press reel.stage.retry -> the clip is asked for again AND it plays in the place of its cover or of the black once it loads
 
-ALWAYS the post of a clip standing whole on reel.stage is seen once, veiled or not, however briefly it stands, and a clip only partly on screen during a swipe is not
+ALWAYS the post of a clip standing whole on reel.stage is seen once, veiled or not, however briefly it stands, and a clip only partly on screen during a swipe is not, save on the stream that opens as the landing after the reader created or edited the post
+
+WHEN the stream opens as the landing after the reader created the post or signed an edit of it -> NEVER its clip standing whole on reel.stage counts as a seeing AND NEVER the post joins History by it AND NEVER the post stands under feed.seenSeparator by it (jakob 2026-12-16, points 2a and 2b)
 
 ALWAYS a clip keeps its position between a card and the stream, both ways, standing at the frame the other reached and never starting over
 
