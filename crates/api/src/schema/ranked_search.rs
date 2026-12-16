@@ -183,12 +183,32 @@ pub async fn page(
     let mut head = ranked_head(pool, ranker, &request, viewer, pin).await?;
     let head_ids: Vec<Uuid> = head.iter().map(|(hit, _)| hit.node_id).collect();
     let people = if request.serves_people_beside_others() {
-        Some(section_cap(pool, &request, &mut head, &head_ids, SECTION_PEOPLE, PEOPLE_SECTION_CAP).await?)
+        Some(
+            section_cap(
+                pool,
+                &request,
+                &mut head,
+                &head_ids,
+                SECTION_PEOPLE,
+                PEOPLE_SECTION_CAP,
+            )
+            .await?,
+        )
     } else {
         None
     };
     let topics = if request.serves_topics_beside_others() {
-        Some(section_cap(pool, &request, &mut head, &head_ids, SECTION_TOPICS, TOPICS_SECTION_CAP).await?)
+        Some(
+            section_cap(
+                pool,
+                &request,
+                &mut head,
+                &head_ids,
+                SECTION_TOPICS,
+                TOPICS_SECTION_CAP,
+            )
+            .await?,
+        )
     } else {
         None
     };

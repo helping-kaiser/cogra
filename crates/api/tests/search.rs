@@ -639,7 +639,12 @@ async fn the_topics_section_serves_its_first_three(pool: PgPool) {
     assert_eq!(names(&content), expected[1..].to_vec());
     assert_eq!(content["hasMoreTags"], true);
 
-    let cue_topics = search(&rig, None, json!({ "query": "#salt", "kinds": ["HASHTAG"] })).await;
+    let cue_topics = search(
+        &rig,
+        None,
+        json!({ "query": "#salt", "kinds": ["HASHTAG"] }),
+    )
+    .await;
     let cue_all = names(&cue_topics);
     assert_eq!(cue_all.len(), 4, "rocksalt does not start with the cue");
     assert_eq!(cue_topics["hasMoreTags"], false);
@@ -655,7 +660,11 @@ async fn the_topics_section_serves_its_first_three(pool: PgPool) {
     three_topics.sort();
     assert_eq!(
         three_topics,
-        vec!["Hashtag:saltmaps", "Hashtag:saltmarket", "Hashtag:saltmarsh"]
+        vec![
+            "Hashtag:saltmaps",
+            "Hashtag:saltmarket",
+            "Hashtag:saltmarsh"
+        ]
     );
     assert_eq!(three["hasMoreTags"], false);
     assert_eq!(three["totalCount"], 4);
@@ -696,12 +705,7 @@ async fn people_and_topics_are_capped_side_by_side(pool: PgPool) {
     assert_eq!(forward, expected, "forward");
     assert_eq!(backward, expected, "backward");
 
-    let narrow = search(
-        &rig,
-        None,
-        json!({ "query": "salt", "first": 4 }),
-    )
-    .await;
+    let narrow = search(&rig, None, json!({ "query": "salt", "first": 4 })).await;
     assert_eq!(names(&narrow), expected[..4].to_vec());
     let rest = search(
         &rig,
@@ -709,7 +713,11 @@ async fn people_and_topics_are_capped_side_by_side(pool: PgPool) {
         json!({ "query": "salt", "first": 10, "after": narrow["pageInfo"]["endCursor"] }),
     )
     .await;
-    assert_eq!(names(&rest), expected[4..].to_vec(), "a page inside the topics");
+    assert_eq!(
+        names(&rest),
+        expected[4..].to_vec(),
+        "a page inside the topics"
+    );
     assert_eq!(rest["hasMorePeople"], true);
     assert_eq!(rest["hasMoreTags"], true);
 }
