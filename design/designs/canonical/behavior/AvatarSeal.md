@@ -58,6 +58,8 @@ WHEN Sign the change is pressed GIVEN the signing key is not on this device -> t
 
 WHEN tap the key-absent notice's Not now -> the seal comes back as it stood before the press AND nothing is kept or signed
 
+WHEN the key is restored GIVEN the restore began at this seal's key-absent notice -> the profile the change was begun from stands again AND NEVER the seal stands again (jakob 2026-12-16, point 9)
+
 WHEN press the header back arrow GIVEN Sign the change was not pressed -> the picture's crop comes back, one stage behind
 
 WHEN press Back GIVEN Sign the change was not pressed -> the picture's crop comes back, one stage behind
