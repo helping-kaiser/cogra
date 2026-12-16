@@ -5732,4 +5732,30 @@ describe("PostView — the post's own page is a seeing", () => {
     intersectEach([{ target: block, ratio: 1 }]);
     expect(seenQueue.hasSeen("p1")).toBe(false);
   });
+
+  // History.md:17 (round 88, jakob 2026-12-16, point 7): a comment joins
+  // History only as a card standing whole on a list; a comment read in
+  // postDetail.threadSheet never joins it. The thread's rows carry no seen
+  // mark, so nothing in the thread can be queued or sent.
+  it("history_md_17_a_comment_read_in_the_thread_never_joins_history", async () => {
+    const marked = marking();
+    server.use(...thread("acct-1", [{ id: "c1", body: "First!" }]));
+    const { unmount } = renderWithProviders(<PostView postId="p1" />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    // The post seen first, on its page: that seeing is the page's, and stands.
+    await seeThePost();
+    await openComments();
+    const row = await screen.findByTestId("post-comment-c1");
+    const sheet = screen.getByTestId("postDetail.threadSheet");
+    expect(sheet).toContainElement(row);
+    expect(sheet.querySelectorAll("[data-seen-id]")).toHaveLength(0);
+    // Every seen-marked block on the page in full view: still nothing from the thread.
+    intersectEach([...document.querySelectorAll("[data-seen-id]")].map((target) => ({ target, ratio: 1 })));
+    expect(seenQueue.hasSeen("c1")).toBe(false);
+    unmount();
+    await waitFor(() => expect(marked).toEqual([["p1"]]));
+    expect(marked.flat()).not.toContain("c1");
+  });
 });
