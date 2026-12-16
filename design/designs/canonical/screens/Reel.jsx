@@ -120,6 +120,14 @@
    the stream, the clip pausing under it as under the menu. A post with no
    tag and no reference carries none.
 
+   A KEPT PICK SAYS SO ABOVE THE TITLE (round 88; jakob 2026-12-16, point
+   5g; the `pick` chip). Where the reader's pick on the post waits for their
+   key, or for the review once the key is back, the caption carries the
+   card's own line, `Waiting for your key` (`key`) or `Waiting for your
+   review` (`review`), on its own line directly above the title, in the
+   marker's quiet type and the caption's white. The rail's face is drawn as
+   it stands; `none` is the stream without a kept pick.
+
    REGISTERED AS `reel` (round 26, seam 250 — the ids the web minted, kept):
    `stage` holds the clip, the two washes are `washTop` and `washBottom`, the
    discs `backDisc`, `soundDisc` and `playDisc`, the line `seekLine`; the rail
@@ -147,8 +155,9 @@ export const PROPS = {
   caption: { editor: "enum", options: ["folded", "unfolded"], default: "folded" },
   title: { editor: "enum", options: ["as-written", "long"], default: "as-written" },
   device: { editor: "enum", options: ["phone", "desktop"], default: "phone" },
+  pick: { editor: "enum", options: ["none", "key", "review"], default: "none" },
 };
-export const VALS = `soundDisc: this.props.state === "suppressed" ? "none" : "contents", playDisc: this.props.state === "suppressed" ? "contents" : "none", railFigure: this.props.state === "settling" || this.props.state === "moved" ? "none" : "contents", railSettling: this.props.state === "settling" ? "contents" : "none", railDash: this.props.state === "moved" ? "contents" : "none", errorUnsigned: this.props.state === "unsigned" ? "contents" : "none", errorRefused: this.props.state === "refused" ? "contents" : "none", errorNoWordBack: this.props.state === "no-word-back" ? "contents" : "none", closeShown: this.props.device === "desktop" ? "inline-grid" : "none", lineEnd: this.props.state === "end" ? "block" : "none", lineFault: this.props.state === "fault" ? "block" : "none", snackbarShown: this.props.state === "copied" ? "contents" : "none", portraitShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) || this.props.shape !== "portrait" ? "none" : "block", squareShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "square" ? "block" : "none", fourFiveShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "four-five" ? "block" : "none", coverShown: this.props.state === "unloaded" ? "flex" : "none", bareShown: this.props.state === "unloaded-bare" ? "flex" : "none", loadingShown: this.props.state === "loading" ? "flex" : "none", seekShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) ? "none" : "block", descDisplay: this.props.caption === "unfolded" ? "block" : "-webkit-box", descClamp: this.props.caption === "unfolded" ? "none" : "2", descOverflow: this.props.caption === "unfolded" ? "auto" : "hidden", captionMax: this.props.caption === "unfolded" ? "50%" : "none", moreLabel: this.props.caption === "unfolded" ? "Less" : "More", moreExpanded: this.props.caption === "unfolded" ? "true" : "false", titleWrap: this.props.caption === "unfolded" ? "normal" : "nowrap", captionTitle: this.props.title === "long" ? ${JSON.stringify(TOBIAS_CANOE_POST.title)} : ${JSON.stringify(MIRA_CLIP_POST.title)}`;
+export const VALS = `soundDisc: this.props.state === "suppressed" ? "none" : "contents", playDisc: this.props.state === "suppressed" ? "contents" : "none", railFigure: this.props.state === "settling" || this.props.state === "moved" ? "none" : "contents", railSettling: this.props.state === "settling" ? "contents" : "none", railDash: this.props.state === "moved" ? "contents" : "none", errorUnsigned: this.props.state === "unsigned" ? "contents" : "none", errorRefused: this.props.state === "refused" ? "contents" : "none", errorNoWordBack: this.props.state === "no-word-back" ? "contents" : "none", closeShown: this.props.device === "desktop" ? "inline-grid" : "none", lineEnd: this.props.state === "end" ? "block" : "none", lineFault: this.props.state === "fault" ? "block" : "none", snackbarShown: this.props.state === "copied" ? "contents" : "none", portraitShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) || this.props.shape !== "portrait" ? "none" : "block", squareShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "square" ? "block" : "none", fourFiveShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "four-five" ? "block" : "none", coverShown: this.props.state === "unloaded" ? "flex" : "none", bareShown: this.props.state === "unloaded-bare" ? "flex" : "none", loadingShown: this.props.state === "loading" ? "flex" : "none", seekShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) ? "none" : "block", descDisplay: this.props.caption === "unfolded" ? "block" : "-webkit-box", descClamp: this.props.caption === "unfolded" ? "none" : "2", descOverflow: this.props.caption === "unfolded" ? "auto" : "hidden", captionMax: this.props.caption === "unfolded" ? "50%" : "none", moreLabel: this.props.caption === "unfolded" ? "Less" : "More", moreExpanded: this.props.caption === "unfolded" ? "true" : "false", titleWrap: this.props.caption === "unfolded" ? "normal" : "nowrap", pendingShown: this.props.pick === "none" ? "none" : "block", pendingLabel: this.props.pick === "review" ? "Waiting for your review" : "Waiting for your key", captionTitle: this.props.title === "long" ? ${JSON.stringify(TOBIAS_CANOE_POST.title)} : ${JSON.stringify(MIRA_CLIP_POST.title)}`;
 
 const stateCopy = (value) => ({ "data-node-chip": "state", "data-node-key": value });
 
@@ -251,6 +260,7 @@ export function Screen() {
         title="{{captionTitle}}"
         description={MIRA_CLIP_POST.description}
         topics={MIRA_CLIP_POST.topics}
+        pending={{ label: "{{pendingLabel}}", display: "{{pendingShown}}" }}
         bottom={REEL_CAPTION_FOOT}
         unfolded={CAPTION_FACE}
         notice={

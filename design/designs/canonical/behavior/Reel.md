@@ -44,6 +44,12 @@ WHEN swipe to another clip GIVEN reel.caption is unfolded -> reel.caption folds 
 
 ALWAYS the stream honours text scale and never caps it, every width on it scaling with the type, reel.caption.description keeping its two lines and reel.caption.title its one while reel.caption is folded
 
+ALWAYS reel.caption.pending reads Waiting for your key on its own line directly above reel.caption.title, in the caption's white, GIVEN a pick is kept pending on the post and the key is not on this device (jakob 2026-12-16, point 5g)
+
+ALWAYS reel.caption.pending reads Waiting for your review directly above reel.caption.title GIVEN the key is on this device and the kept picks' review was left unsigned (jakob 2026-12-16, point 5g)
+
+ALWAYS reel.caption.pending stands nowhere GIVEN no pick is kept pending on the post
+
 ALWAYS reel.caption.tagsLine stands under reel.caption's words and reel.caption.more, the post card's own tags-and-references line, its tags then its count, GIVEN the post carries a tag or a reference (jakob 2026-12-16, point 5c)
 
 ALWAYS reel.caption.tagsLine stands nowhere GIVEN the post carries no tag and no reference, as on the cards

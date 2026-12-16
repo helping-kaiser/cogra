@@ -74,12 +74,29 @@ const UNFOLDED = { display: "block", clamp: "none", overflow: "auto", maxHeight:
    a reader choose to look. Its budget is the caption's column, 298px. */
 const CAPTION_LINE_BUDGET_PX = 298;
 
+/* A KEPT PICK SAYS SO ABOVE THE TITLE (round 88; jakob 2026-12-16, point 5g):
+   where a card and the post's page carry `Waiting for your key` or `Waiting
+   for your review` under their action row, the stream's caption carries it
+   on its own line directly above the title, in the marker's own quiet type
+   (`PendingMarker`, label-small) and the caption's white and shadow, since a
+   token colour on photography is an invisible one. `pending` takes the line's
+   words; a board whose chip draws it passes `{ label, display }` holes. */
+const PENDING_INK = {
+  margin: 0,
+  fontSize: "var(--text-label-small)",
+  lineHeight: "var(--text-label-small--line-height)",
+  letterSpacing: "var(--text-label-small--letter-spacing)",
+  fontWeight: "var(--text-label-small--font-weight)",
+  flex: "none",
+};
+
 /* NAMED ONLY WHEN PLACED NAMED (the data-node join): the caption names its
    `handle`, `title`, `description`, the veil's `show`, `More`'s `more` and
-   the tags line's `tagsLine`; the line at its head is the placer's
+   the tags line's `tagsLine` and a kept pick's `pending`; the line at its head is the placer's
    (`notice`, on its plate). The veil names only its control, a leaf beside
    the words it blurs, so the description's path holds in both states. */
-export function ReelCaption({ handle, title, description, topics = [], references = 0, onOpenReferences, bottom = 86, onMore, unfolded = false, sensitive = false, notice, node }) {
+export function ReelCaption({ handle, title, description, topics = [], references = 0, onOpenReferences, pending, bottom = 86, onMore, unfolded = false, sensitive = false, notice, node }) {
+  const kept = typeof pending === "string" ? { label: pending, display: "block" } : pending;
   const face = unfolded === true ? UNFOLDED : unfolded === false ? FOLDED : unfolded;
   // The veil wraps the clamped line, never the text inside it — the clamp clips
   // first, so the blur's halo stays soft on every side (PostCard's reason).
@@ -106,6 +123,11 @@ export function ReelCaption({ handle, title, description, topics = [], reference
         /* The handle is a caption's one-line place (the long-names law, case
            2; round 48): it never wraps and clips at its end with "…". */
         <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, fontSize: "var(--text-label-large)", lineHeight: "var(--text-label-large--line-height)", letterSpacing: "var(--text-label-large--letter-spacing)", fontWeight: "var(--text-label-large--font-weight)" }} data-node={node && "handle"}>{nameInLine("@" + handle)}</span>
+      )}
+      {kept && (
+        <p style={{ ...PENDING_INK, display: kept.display }} data-node={node && "pending"}>
+          {kept.label}
+        </p>
       )}
       {title && (
         /* Folded, the title is one line, cut at its end with "…" (round 62;

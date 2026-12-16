@@ -18,6 +18,8 @@ export interface ReelCaptionProps {
   topics?: string[];
   references?: number;
   onOpenReferences?: () => void;
+  /** A kept pick's line, `Waiting for your key` or `Waiting for your review`, on its own line above the title (round 88); a board's chip passes `{ label, display }` holes. */
+  pending?: string | Record<"label" | "display", string>;
   /** Distance from the surface's bottom edge, clearing the bottom bar and the seek line. */
   bottom?: number;
   onMore?: () => void;
@@ -38,7 +40,7 @@ export interface ReelCaptionProps {
   sensitive?: boolean;
   /** The stream's own line — the last clip's, or the load that did not come — on a `ReelPlate` at the caption's head. */
   notice?: React.ReactNode;
-  /** The data-node name its placer gives the caption (design ⇄ impl seam 002; renders as attributes only). Given one, it also names its parts: `handle`, `title`, `description`, `show` (the veil's control), `more` and `tagsLine`. */
+  /** The data-node name its placer gives the caption (design ⇄ impl seam 002; renders as attributes only). Given one, it also names its parts: `handle`, `title`, `description`, `show` (the veil's control), `more`, `tagsLine` and `pending`. */
   node?: string;
 }
 
