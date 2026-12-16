@@ -40,7 +40,7 @@ within a phase, order is flexible.
 | 10. At the next specification read | 1 | **Q67** | How long the GC keeps the row of an act that may still be ordered — for good, until Layer 1 names when the act can no longer be ordered, a window of CoGra's own, or until its author ends it. The L1 team confirmed that no such moment exists (2026-11-23, 2026-12-03). It stays for good until decided. |
 | 11. When the budget, not the reader, sizes a page | 1 | **Q73** | Pricing a mixed row at its dearest kind — CoGra's own complexity calculator in place of the library's, so a mixed list can carry whole cards and the pages of ten return to twenty. Deferred: a mixed list carries its rows light and cards are read by id. |
 | 12. When chats and the marketplace are worked | 1 | **Q76** | Whether reaching a chat or an item opens its messages and offers the way reaching a post opens its comments. Deferred: a Send's and a Bid's T-leg cross only whole. |
-| 13. When the feed's path rule is next worked | 1 | **Q77** | The five path shapes the one-act rule leaves open — an arrival over a second leg, a comment re-wired by its author, whose item it is, a message's or bid's first leg alone, an Invitation's second leg. Each keeps the ranker's behaviour from before the rule. |
+| 13. When the feed's path rule is next worked | 1 | **Q77** | The five path shapes the one-act rule leaves open — an arrival over a second leg other than a whole comment or a citation of a post, a comment re-wired by its author, whose item it is, a message's or bid's first leg alone, an Invitation's second leg. Each keeps the ranker's behaviour from before the rule. |
 | — Parked | 4 | **Q62, Q64, Q65, Q66** | An authenticated carriage receipt beside the seal — none is issued now; whether ingestion checks that the carried pair opens the witness — it checks nothing until a second carrier exists; four races in the seal leg, accepted as known gaps; and how a deferral's verdict reaches its author — answered by the L1 team (2026-11-23) as a courtesy standard the network's host may or may not claim, nothing built until the specification settles the duty's scope. |
 
 As questions resolve, their blocks disappear from below and their
@@ -1594,24 +1594,24 @@ Q28 (the Invitation T-leg twin, also on a Chat).
 **Where it shows up:**
 [feed-ranking.md §4](primitive/feed-ranking.md#4-the-path-set)
 ("One act, whole"; "Edit legs"; "Messages and bids")
-**Status:** open (the rule was ruled by jakob, 2026-12-11; these five
-shapes were not part of it, and the ranker keeps the behaviour it had
-before the rule for each)
+**Status:** open (the rule was ruled by jakob, 2026-12-11, and the
+cited post on 2026-12-16; these five shapes are not part of it, and
+the ranker keeps the behaviour it had before the rule for each)
 
 ### Context
 
 One act, whole settles what an author's own act on their own node may
-do, and what other arrivals at a node continue along. Five shapes fall
-outside its four points.
+do, and what other arrivals at a node continue along — over a whole
+comment or a citation of a post, among others. Five shapes fall
+outside it.
 
 ### The questions
 
-1. **An arrival over a second leg other than a whole comment.** Y cites
-   Q in post P; a path runs to Q over Y's authoring and the citation;
-   Q's author cited R in Q. Does the path go on to R and to Q's
-   comments — and likewise from a message or an offer reached whole?
-   Options: yes, like an arrival over a whole comment; or no, a reached
-   cited thing ends the path. Today: yes.
+1. **An arrival over a second leg other than a whole comment or a
+   citation of a post.** A message or an offer reached whole, or a
+   cited comment, item or chat: does the path go on to its own
+   citations and its comments, as it does from a cited post? Options:
+   yes, like a cited post; or no, the path ends there. Today: yes.
 2. **A comment's own author wiring it under another post.** X authors
    an ordinary-role Review placing X's comment C beneath Y's post P2.
    Options: C counts as one of P2's comments, so every arrival at P2
