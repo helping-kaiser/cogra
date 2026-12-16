@@ -44,11 +44,14 @@
 //!   behind the "See all profiles" door — the same query with people
 //!   alone as its kind, which serves every match. A cue that names many
 //!   handles would otherwise put an endless people list before any
-//!   content (seam 220, ruled (a) in seam 223).
+//!   content (seam 220, ruled (a) in seam 223). In search the cap stands
+//!   only where another section's rows actually match beside the people;
+//!   people standing alone are served whole (ExplorePerson.md).
 //! - **The topics section is capped** ([`TOPICS_SECTION_CAP`]) the same
 //!   way, in search and History: its first three, and the rest behind the
 //!   "See all tags" door — the same query with topics alone as its kind
-//!   (HistorySearch.md, seam 239; ExploreSearch.md).
+//!   (HistorySearch.md, seam 239; ExploreSearch.md). In search, as for
+//!   people, only where another section stands beside the topics.
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;

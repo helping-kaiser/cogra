@@ -5917,10 +5917,11 @@ impl SearchConnectionFields {
     }
 
     /// Whether more people match than the people section serves — the
-    /// "See all profiles" door. Where the result can stand people beside
-    /// another section, the people section serves its first three by the
-    /// result's own order; the same query with `kinds: [USER]` serves
-    /// every match, uncapped. False when the section is not capped.
+    /// "See all profiles" door. Where another section stands beside the
+    /// people — one of its rows matches — the people section serves its
+    /// first three by the result's own order; people standing alone, as
+    /// under `kinds: [USER]`, are served whole. False when the section is
+    /// not capped.
     async fn has_more_people(&self, ctx: &Context<'_>) -> async_graphql::Result<bool> {
         if let Some(more) = self.more_people {
             return Ok(more);
@@ -5935,10 +5936,11 @@ impl SearchConnectionFields {
     }
 
     /// Whether more topics match than the topics section serves — the
-    /// "See all tags" door. Where the result can stand topics beside
-    /// another section, the topics section serves its first three by the
-    /// result's own order; the same query with `kinds: [HASHTAG]` serves
-    /// every match, uncapped. False when the section is not capped.
+    /// "See all tags" door. Where another section stands beside the
+    /// topics — one of its rows matches — the topics section serves its
+    /// first three by the result's own order; topics standing alone, as
+    /// under `kinds: [HASHTAG]`, are served whole. False when the section
+    /// is not capped.
     async fn has_more_tags(&self, ctx: &Context<'_>) -> async_graphql::Result<bool> {
         if let Some(more) = self.more_topics {
             return Ok(more);

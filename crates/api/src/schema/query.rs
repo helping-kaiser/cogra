@@ -650,12 +650,12 @@ impl Query {
     /// ranker container orders each section's matches inside `viewer`'s
     /// slice, exact matches first, and the section's rest follow behind
     /// the seam, newest first; ranking never runs in the backend process
-    /// (feed-ranking.md §11). `order: RANKED` needs `viewer`. While the
-    /// served kinds stand people beside another kind, the people section
-    /// serves its first three in that order, and `hasMorePeople` says
-    /// whether more match; `kinds: [USER]` serves them all. The topics
-    /// section is capped the same way behind `hasMoreTags`;
-    /// `kinds: [HASHTAG]` serves them all. Served
+    /// (feed-ranking.md §11). `order: RANKED` needs `viewer`. While
+    /// another section stands beside the people — one of its rows
+    /// matches — the people section serves its first three in that
+    /// order, and `hasMorePeople` says whether more match; people
+    /// standing alone are served whole. The topics section is capped the
+    /// same way behind `hasMoreTags`. Served
     /// kinds grow with the slices: USER, POST, HASHTAG for plain text;
     /// COMMENT is always a valid kind but is served only under a cue —
     /// for plain text it contributes no rows, never an error. A `kinds`
@@ -1066,7 +1066,9 @@ pub(super) struct PeopleCap {
 /// with `list`, that reader's list's (newest save, or newest first
 /// seeing): its first [`search::PEOPLE_SECTION_CAP`] people, and whether
 /// more match. None when the cap does not apply: the request serves no
-/// people, or nothing beside them.
+/// people, or nothing beside them — and, in search (no `list`), when more
+/// than three match but no other section stands beside them
+/// ([`others_stand`]).
 pub(super) async fn people_cap(
     pool: &PgPool,
     request: &search_store::SearchRequest,
@@ -1091,8 +1093,12 @@ pub(super) async fn people_cap(
             search::PEOPLE_SECTION_CAP as i64 + 1,
         )
         .await?;
+    let more = hits.len() > search::PEOPLE_SECTION_CAP;
+    if more && list.is_none() && !others_stand(pool, request.without_people()).await? {
+        return Ok(None);
+    }
     Ok(Some(PeopleCap {
-        more: hits.len() > search::PEOPLE_SECTION_CAP,
+        more,
         served: hits
             .into_iter()
             .take(search::PEOPLE_SECTION_CAP)
@@ -1113,7 +1119,8 @@ pub(super) struct TopicsCap {
 /// with `list`, History's (newest first seeing): its first
 /// [`search::TOPICS_SECTION_CAP`] topics, and whether more match. None
 /// when the cap does not apply: the request serves no topics, or nothing
-/// beside them.
+/// beside them — and, in search (no `list`), when more than three match
+/// but no other section stands beside them ([`others_stand`]).
 pub(super) async fn topics_cap(
     pool: &PgPool,
     request: &search_store::SearchRequest,
@@ -1138,8 +1145,12 @@ pub(super) async fn topics_cap(
             search::TOPICS_SECTION_CAP as i64 + 1,
         )
         .await?;
+    let more = hits.len() > search::TOPICS_SECTION_CAP;
+    if more && list.is_none() && !others_stand(pool, request.without_topics()).await? {
+        return Ok(None);
+    }
     Ok(Some(TopicsCap {
-        more: hits.len() > search::TOPICS_SECTION_CAP,
+        more,
         served: hits
             .into_iter()
             .take(search::TOPICS_SECTION_CAP)
@@ -1148,10 +1159,31 @@ pub(super) async fn topics_cap(
     }))
 }
 
+/// Whether search's result stands another section beside the capped one:
+/// `others` — the request without that section — matches at least one
+/// row. An existence read (`LIMIT 1`), never a count; the answer is the
+/// query's, not the page's, so it holds on every page of one query and
+/// under either order, a ranked result holding every match too.
+/// Explore's law: the cap and its door stand only where another section
+/// stands beside them (ExploreSearch.md, ExplorePerson.md).
+pub(super) async fn others_stand(
+    pool: &PgPool,
+    others: Option<search_store::SearchRequest>,
+) -> Result<bool, sqlx::Error> {
+    let Some(others) = others else {
+        return Ok(false);
+    };
+    Ok(!others
+        .find_in(pool, search_store::Window::default(), None, false, 1)
+        .await?
+        .is_empty())
+}
+
 /// How many nodes `request` serves across every page: every match, less
 /// the people a capped people section leaves behind its door and, off
 /// Saved, the topics a capped topics section does — the count under
-/// exactly the predicate the pages ran.
+/// exactly the predicate the pages ran. In search (no `list`) a section
+/// is capped only where another stands beside it ([`others_stand`]).
 pub(super) async fn served_count(
     pool: &PgPool,
     request: &search_store::SearchRequest,
@@ -1162,16 +1194,22 @@ pub(super) async fn served_count(
         .people_only()
         .filter(|_| request.serves_people_beside_others())
     {
-        let matched = people.count(pool, list).await?;
-        served -= (matched - search::PEOPLE_SECTION_CAP as i64).max(0);
+        let behind = (people.count(pool, list).await? - search::PEOPLE_SECTION_CAP as i64).max(0);
+        if behind > 0 && (list.is_some() || others_stand(pool, request.without_people()).await?)
+        {
+            served -= behind;
+        }
     }
     if !matches!(list, Some(search_store::ReaderList::Saved(_)))
         && let Some(topics) = request
             .topics_only()
             .filter(|_| request.serves_topics_beside_others())
     {
-        let matched = topics.count(pool, list).await?;
-        served -= (matched - search::TOPICS_SECTION_CAP as i64).max(0);
+        let behind = (topics.count(pool, list).await? - search::TOPICS_SECTION_CAP as i64).max(0);
+        if behind > 0 && (list.is_some() || others_stand(pool, request.without_topics()).await?)
+        {
+            served -= behind;
+        }
     }
     Ok(served)
 }

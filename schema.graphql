@@ -3581,12 +3581,12 @@ type Query {
 	ranker container orders each section's matches inside `viewer`'s
 	slice, exact matches first, and the section's rest follow behind
 	the seam, newest first; ranking never runs in the backend process
-	(feed-ranking.md §11). `order: RANKED` needs `viewer`. While the
-	served kinds stand people beside another kind, the people section
-	serves its first three in that order, and `hasMorePeople` says
-	whether more match; `kinds: [USER]` serves them all. The topics
-	section is capped the same way behind `hasMoreTags`;
-	`kinds: [HASHTAG]` serves them all. Served
+	(feed-ranking.md §11). `order: RANKED` needs `viewer`. While
+	another section stands beside the people — one of its rows
+	matches — the people section serves its first three in that
+	order, and `hasMorePeople` says whether more match; people
+	standing alone are served whole. The topics section is capped the
+	same way behind `hasMoreTags`. Served
 	kinds grow with the slices: USER, POST, HASHTAG for plain text;
 	COMMENT is always a valid kind but is served only under a cue —
 	for plain text it contributes no rows, never an error. A `kinds`
@@ -4459,18 +4459,20 @@ type SearchConnection {
 	totalCount: Int
 	"""
 	Whether more people match than the people section serves — the
-	"See all profiles" door. Where the result can stand people beside
-	another section, the people section serves its first three by the
-	result's own order; the same query with `kinds: [USER]` serves
-	every match, uncapped. False when the section is not capped.
+	"See all profiles" door. Where another section stands beside the
+	people — one of its rows matches — the people section serves its
+	first three by the result's own order; people standing alone, as
+	under `kinds: [USER]`, are served whole. False when the section is
+	not capped.
 	"""
 	hasMorePeople: Boolean!
 	"""
 	Whether more topics match than the topics section serves — the
-	"See all tags" door. Where the result can stand topics beside
-	another section, the topics section serves its first three by the
-	result's own order; the same query with `kinds: [HASHTAG]` serves
-	every match, uncapped. False when the section is not capped.
+	"See all tags" door. Where another section stands beside the
+	topics — one of its rows matches — the topics section serves its
+	first three by the result's own order; topics standing alone, as
+	under `kinds: [HASHTAG]`, are served whole. False when the section
+	is not capped.
 	"""
 	hasMoreTags: Boolean!
 }

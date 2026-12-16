@@ -3054,12 +3054,12 @@ type Query {
    section's matches inside `viewer`'s slice, exact matches first, and
    the section's rest follow behind the seam, newest first; ranking
    never runs in the backend process (feed-ranking.md §11).
-   `order: RANKED` needs `viewer`. While the served kinds stand people
-   beside another kind, the people section serves its first three in
-   that order, and `hasMorePeople` says whether more match;
-   `kinds: [USER]` serves them all. The topics section is capped the
-   same way behind `hasMoreTags`; `kinds: [HASHTAG]` serves them all.
-   Served kinds grow with the slices:
+   `order: RANKED` needs `viewer`. While another section stands beside
+   the people — one of its rows matches — the people section serves
+   its first three in that order, and `hasMorePeople` says whether
+   more match; people standing alone are served whole. The topics
+   section is capped the same way behind `hasMoreTags`. Served kinds
+   grow with the slices:
    USER, POST, HASHTAG for plain text; COMMENT is always a valid kind
    but is served only under a cue — for plain text it contributes no
    rows, never an error. A `kinds` filter drops sections and keeps the
@@ -3442,28 +3442,32 @@ pinned epoch, carried inside the opaque cursor, so the order never
 reshuffles across pages. The no-AI rule applies to search ranking as
 much as to feeds. `chatSearch` is always newest first.
 
-**The people section.** While the served kinds stand people beside
-another kind, the people section serves at most three people — the
-first three by the result's own order: exact match first, then newest
-under `NEWEST`; the ranked people first, then the rest behind the seam
-under `RANKED`. The connection's `hasMorePeople` says whether more
-match: the See all profiles door, which re-queries with only `USER`
-in `kinds`, where every match is served, uncapped. `totalCount`
-counts what the pages serve, so a capped section counts three. A cue
-naming many handles would otherwise stand an endless people list
-before any content.
+**The people section.** While another section stands beside the
+people — at least one of its rows matches the query — the people
+section serves at most three people — the first three by the result's
+own order: exact match first, then newest under `NEWEST`; the ranked
+people first, then the rest behind the seam under `RANKED`. The
+connection's `hasMorePeople` says whether more match: the See all
+profiles door, which re-queries with only `USER` in `kinds`. People
+standing alone — `USER` alone, or the other kinds matching nothing —
+are served whole, with `hasMorePeople` false. What stands decides,
+not the `kinds` named: plain text with `USER` and `POST` where no post
+matches serves every person. `totalCount` counts what the pages serve,
+so a capped section counts three. A cue naming many handles would
+otherwise stand an endless people list before any content.
 
-**The topics section.** While the served kinds stand topics beside
-another kind, the topics section is capped the same way, at the first
-three by the result's own order, a topic behind the seam counting
-toward the three. The connection's `hasMoreTags` says whether more
-match: the See all tags door, which re-queries with only `HASHTAG` in
-`kinds`, where every match is served, uncapped.
+**The topics section.** The topics section is capped the same way,
+while another section stands beside it, at the first three by the
+result's own order, a topic behind the seam counting toward the
+three. The connection's `hasMoreTags` says whether more match: the
+See all tags door, which re-queries with only `HASHTAG` in `kinds`.
+Topics standing alone are served whole, with `hasMoreTags` false.
 
 **Saved.** `User.bookmarks(query:)` narrows the reader's Saved list
 by the same law over the saved set: people, then content, newest
-save first inside a section; the people section is capped as above,
-to its three newest saves, and `kinds` narrows as search's does. A
+save first inside a section; the people section is capped at its
+three newest saves while the kinds served stand people beside another
+kind, whatever else matches, and `kinds` narrows as search's does. A
 topic is never saved, so a topic cue narrows Saved to the saved
 content carrying a matched topic. A narrowed list pages on cursors of
 its own, and its `totalCount` counts the narrowed list. The matcher's
@@ -3474,8 +3478,9 @@ statement bounded by the reader's own saves.
 **History.** `User.viewHistory(query:)` narrows the reader's
 seen-list by the same law over the seen set: people, then topics,
 then content, newest first seeing first inside a section; the people
-section is capped as above, to the three people first seen most
-recently, and `kinds` narrows as search's does. While the narrowed
+section is capped at the three people first seen most recently while
+the kinds served stand people beside another kind, whatever else
+matches, and `kinds` narrows as search's does. While the narrowed
 list can stand another kind beside its topics, the topics section is
 capped the same way, to the three topics first seen most recently;
 the connection's `hasMoreTags` says whether more match — the See all
