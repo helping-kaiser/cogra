@@ -259,7 +259,7 @@ fun FeedRoute(
     val profileChangeExpiredAt by didntSign.profileChangeExpiredAt.collectAsStateWithLifecycle()
     // The wizard's card arrives with this page: its arrival, kept through a
     // configuration change, orders it among the did-not-land cards (ComposeExpired.md:17).
-    val handedAt = rememberSaveable(expiredLabel) { expiredLabel?.let { System.currentTimeMillis() } }
+    val handedAt = rememberSaveable(expiredLabel) { System.currentTimeMillis() }
     val context = LocalContext.current
     val returns = HostReturn(commentsReturn, onCommentsReturnConsumed, rememberCommentReread())
     FeedRouteEffects(viewModel, refreshSignal, onRefreshSignalConsumed)
