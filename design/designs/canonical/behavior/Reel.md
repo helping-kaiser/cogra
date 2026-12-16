@@ -70,6 +70,8 @@ WHEN tap reel.caption.more -> reel.caption unfolds upward in its own column, cle
 
 ALWAYS reel.caption stands at most half as tall as reel.stage, reel.caption.title and reel.caption.description scrolling together inside it past that, reel.caption.handle above them and reel.caption.more and reel.caption.tagsLine below them staying in view, GIVEN reel.caption is unfolded (jakob 2026-12-16, point 13)
 
+WHEN drag inside reel.caption past the end of its text GIVEN reel.caption is unfolded -> the text stays at its end AND NEVER the stream pages, the stream paging by a swipe on reel.stage outside reel.caption, which folds reel.caption (jakob 2026-12-16, point 13)
+
 WHEN tap reel.caption.more GIVEN reel.caption is unfolded -> reel.caption folds back, reel.caption.title to its one line and reel.caption.description to its two AND reel.caption.more reads More
 
 WHEN swipe to another clip GIVEN reel.caption is unfolded -> reel.caption folds back, reel.caption.title to its one line and reel.caption.description to its two
