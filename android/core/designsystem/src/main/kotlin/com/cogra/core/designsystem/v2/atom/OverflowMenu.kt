@@ -105,6 +105,11 @@ fun CograOverflowMenu(
      * trigger's [contentDescription], as the master's own sheet does.
      */
     sheetLabel: String? = null,
+    /**
+     * A trigger the host draws itself (the stream's rail glyph, `ReelRail.jsx`
+     * `menu`), handed the way to open the sheet; null draws the house ⋮.
+     */
+    trigger: (@Composable (open: () -> Unit) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
     var open by remember { mutableStateOf(false) }
@@ -115,7 +120,11 @@ fun CograOverflowMenu(
         pulled -> PULLED_INK
         else -> null
     }
-    OverflowTrigger(ink, contentDescription, testTag, modifier) { open = true }
+    if (trigger != null) {
+        trigger { open = true }
+    } else {
+        OverflowTrigger(ink, contentDescription, testTag, modifier) { open = true }
+    }
 
     if (open) {
         val state = rememberModalBottomSheetState()

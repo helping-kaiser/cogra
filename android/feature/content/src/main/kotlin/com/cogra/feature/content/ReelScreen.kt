@@ -27,7 +27,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -50,6 +52,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -61,12 +65,15 @@ import com.cogra.core.designsystem.BarGround
 import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.DeclareBarGround
+import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.ExplainableNumber
 import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.InlineSize
+import com.cogra.core.designsystem.v2.media.CoveringLayers
 import com.cogra.core.designsystem.v2.media.LocalAutoplaySuppression
+import com.cogra.core.designsystem.v2.media.LocalCoveringLayers
 import com.cogra.core.designsystem.v2.media.LocalVideoSurfaceType
 import com.cogra.core.designsystem.v2.media.MEDIA_DISC_CORNER
 import com.cogra.core.designsystem.v2.media.MediaDisc
@@ -75,6 +82,7 @@ import com.cogra.core.designsystem.v2.media.ReelCaptionPending
 import com.cogra.core.designsystem.v2.media.ReelPlate
 import com.cogra.core.designsystem.v2.media.ReelRail
 import com.cogra.core.designsystem.v2.media.ReelRailAuthor
+import com.cogra.core.designsystem.v2.media.RemovedPlaceholder
 import com.cogra.core.designsystem.v2.media.SensitiveVeil
 import com.cogra.core.designsystem.v2.media.SoundDisc
 import com.cogra.core.designsystem.v2.media.VideoControls
@@ -85,19 +93,27 @@ import com.cogra.core.designsystem.v2.media.clipIsStalled
 import com.cogra.core.designsystem.v2.token.StreamOverlay
 import com.cogra.domain.MediaAssetView
 import com.cogra.domain.PostView
+import com.cogra.domain.Removal
+import com.cogra.domain.ageLadder
 import com.cogra.domain.content.SensitiveMark
 import com.cogra.domain.content.SensitiveReveals
 import com.cogra.domain.content.isRevealed
+import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.history.SeenTracker
 import com.cogra.domain.removal.marked
 import com.cogra.domain.score.SCORE_DASH
 import com.cogra.domain.score.Standing
+import com.cogra.domain.score.Standings
 import com.cogra.domain.score.TraceThingKind
 import com.cogra.domain.score.cardFigure
 import com.cogra.domain.stance.KeptPick
 import com.cogra.domain.stance.KeptPickStore
 import com.cogra.domain.store.IdentityStore
 import com.cogra.feature.content.reply.ReplyTarget
+import com.cogra.feature.saved.rememberHiddenSet
+import com.cogra.feature.saved.rememberSavedHost
+import com.cogra.feature.saved.rememberSavedWrites
+import com.cogra.feature.saved.viewState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -107,6 +123,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
 import javax.inject.Inject
 import com.cogra.core.designsystem.R as DesignR
 
@@ -226,59 +243,173 @@ fun ReelRoute(
     scores: ScoreDoorViewModel = hiltViewModel(),
     asks: StreamDoorAsks = StreamDoorAsks(),
     thread: StreamThread? = null,
+    /** The rail's acts' doors; null draws the author and the score alone (a host outside the graph). */
+    actDoors: StreamActDoors? = null,
+    /** A post whose edit, begun from this stream's menu, was just taken (ReelMenu.md:41); null when none. */
+    edited: String? = null,
+    onEditedConsumed: () -> Unit = {},
+    acts: StreamActsViewModel = hiltViewModel(),
 ) {
     // EVERY CARD AS THIS DEVICE KNOWS IT NOW: a removal taken since the list
     // was read stands as its mark, so the stream no longer carries it.
     val marks = rememberRemovedMarks()
-    val posts = remember(source.posts, marks) { source.posts.map { it.marked(marks) } }
-    LaunchedEffect(posts, source.hasMore, source.waiting) {
-        if (!source.waiting) viewModel.offer(posts, source.hasMore, postId)
-    }
+    OfferTheSource(viewModel, source, marks, postId)
+    EditedFromTheMenu(edited, acts, onEditedConsumed)
     val session by viewModel.session.collectAsStateWithLifecycle()
-    val standings by scores.standings.collectAsStateWithLifecycle()
-    val reveals by viewModel.revealed.collectAsStateWithLifecycle()
-    val paused by viewModel.paused.collectAsStateWithLifecycle()
-    val kept by viewModel.kept.collectAsStateWithLifecycle()
-    val keyHere by viewModel.keyHere.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.readKey() }
+    val reads = rememberStreamReads(viewModel, scores, acts)
     val seen = rememberStreamSeen(viewModel, source, landing = asks.landing)
-    // THE THREAD A DOOR LANDED ON (`Reel.md:11`): raised over the clip from the
-    // first frame, saved so it stands again when the stream comes back from a
-    // page the thread opened.
-    var threadUp by rememberSaveable { mutableStateOf(thread != null && asks.landOn != null) }
+    val snackbar = remember { SnackbarHostState() }
+    val hidden = rememberHiddenSet()
+    // THE THREAD OVER THE CLIP (Reel.md:17, :229): the clip it stands over, saved
+    // so it stands again when the stream comes back from a page it opened.
+    var threadFor by rememberSaveable { mutableStateOf(postId.takeIf { thread != null && asks.landOn != null }) }
     val held = session ?: return
     // A clip gone between the tap and the open leaves no stream to stand.
     if (held.start < 0) {
         LaunchedEffect(Unit) { doors.onBack() }
         return
     }
+    val shown = held.shown(reads.edited, marks, hidden.viewState()::hides)
     ReelScreen(
-        session = held,
+        session = shown,
         origin = origin,
         originBusy = source.loading || source.failed,
         originFailed = source.failed,
-        standing = { post -> standings.of(viewerId, post.id, post.landing.isPending) },
-        traceViewer = standings.viewerFor(viewerId),
-        revealed = { post -> reveals.isRevealed(post.id, post.sensitiveMark()) },
+        standing = { post -> reads.standings.of(viewerId, post.id, post.settlesIn(reads.edited)) },
+        traceViewer = reads.standings.viewerFor(viewerId),
+        revealed = { post -> reads.reveals.isRevealed(post.id, post.sensitiveMark()) },
         onReveal = { post -> viewModel.onReveal(post.id, post.sensitiveMark()) },
         onWantMore = source.onLoadMore,
         onRetry = source.onRetry,
         onSeen = seen.onSeen,
         onSeenCheckpoint = seen.onCheckpoint,
         doors = doors,
-        pending = { post -> streamPending(kept, post.id, keyHere) },
-        playback = StreamPlayback(
-            paused = paused,
-            onPause = viewModel::onPause,
-            onPlay = viewModel::onPlay,
-            onStageClip = viewModel::onStageClip,
-        ),
-        covered = threadUp,
+        pending = { post -> streamPending(reads.kept, post.id, reads.keyHere) },
+        playback = viewModel.playback(reads.paused),
+        covered = threadFor != null,
         published = asks.published,
+        acts = rememberStreamActs(actDoors, viewerId, acts, snackbar, hidden) { id ->
+            if (thread != null) threadFor = id
+        },
+        snackbar = snackbar,
     )
-    if (threadUp && thread != null) {
-        StreamThreadSheet(held.clips[held.start], viewerId, asks, thread) { threadUp = false }
+    val over = threadFor?.let { id -> shown.clips.firstOrNull { it.id == id } }
+    if (over != null && thread != null) {
+        val landing = asks.takeIf { over.id == postId } ?: StreamDoorAsks()
+        StreamThreadSheet(over, viewerId, landing, thread) { threadFor = null }
     }
+}
+
+/** The source's list offered to the held stream, as this device marks it, once the one clip a door names is known. */
+@Composable
+private fun OfferTheSource(
+    viewModel: ReelViewModel,
+    source: StreamSource,
+    marks: Map<String, Removal>,
+    postId: String,
+) {
+    val posts = remember(source.posts, marks) { source.posts.map { it.marked(marks) } }
+    LaunchedEffect(posts, source.hasMore, source.waiting) {
+        if (!source.waiting) viewModel.offer(posts, source.hasMore, postId)
+    }
+}
+
+/** What the route reads off its holders, as it stands now. */
+private class StreamReads(
+    val standings: Standings,
+    val reveals: Map<String, SensitiveMark>,
+    val paused: String?,
+    val kept: List<KeptPick>,
+    val keyHere: Boolean,
+    val edited: Map<String, PostView?>,
+)
+
+@Composable
+private fun rememberStreamReads(
+    viewModel: ReelViewModel,
+    scores: ScoreDoorViewModel,
+    acts: StreamActsViewModel,
+): StreamReads {
+    val standings by scores.standings.collectAsStateWithLifecycle()
+    val reveals by viewModel.revealed.collectAsStateWithLifecycle()
+    val paused by viewModel.paused.collectAsStateWithLifecycle()
+    val kept by viewModel.kept.collectAsStateWithLifecycle()
+    val keyHere by viewModel.keyHere.collectAsStateWithLifecycle()
+    val edited by acts.edited.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.readKey() }
+    return StreamReads(standings, reveals, paused, kept, keyHere, edited)
+}
+
+/** The reader's pause as the screen takes it ([StreamPlayback]). */
+private fun ReelViewModel.playback(paused: String?) = StreamPlayback(
+    paused = paused,
+    onPause = ::onPause,
+    onPlay = ::onPlay,
+    onStageClip = ::onStageClip,
+)
+
+/** An edit begun from the stream's menu was taken (ReelMenu.md:41): the clip settles and reads afresh, once. */
+@Composable
+private fun EditedFromTheMenu(edited: String?, holder: StreamActsViewModel, onConsumed: () -> Unit) {
+    LaunchedEffect(edited) {
+        if (edited != null) {
+            holder.onEdited(edited)
+            onConsumed()
+        }
+    }
+}
+
+/** AN EDIT BEGUN FROM THE MENU SETTLES (Reel.md:23) until its fresh read lands; a post still landing settles too. */
+private fun PostView.settlesIn(edited: Map<String, PostView?>): Boolean =
+    landing.isPending || (id in edited && edited[id] == null)
+
+/**
+ * The rail's acts as the route hands them to the screen: the shell's doors,
+ * the counts and the share link the stream's own holder keeps, and the one
+ * Saved overlay with the hidden set, its aftermath on `reel.snackbar`. Null
+ * without [doors]: the author and the score alone.
+ */
+@Composable
+private fun rememberStreamActs(
+    doors: StreamActDoors?,
+    viewerId: String?,
+    holder: StreamActsViewModel,
+    snackbar: SnackbarHostState,
+    hidden: HiddenSet?,
+    onOpenComments: (postId: String) -> Unit,
+): StreamActs? {
+    val counts by holder.counts.collectAsStateWithLifecycle()
+    val saved = rememberSavedHost(rememberSavedWrites(), snackbar, REEL_SNACKBAR, doors?.onRequireAccount, hidden)
+    doors ?: return null
+    return StreamActs(
+        viewerId = viewerId,
+        onOpenComments = onOpenComments,
+        onEdit = doors.onEdit,
+        onCite = doors.onCite,
+        onRequireAccount = doors.onRequireAccount,
+        onOpenCitingPost = doors.onOpenCitingPost,
+        onOpenPerson = doors.onOpenPerson,
+        counts = { id -> counts[id] },
+        readCounts = holder::readCounts,
+        shareUrl = holder::shareUrl,
+        saved = saved,
+    )
+}
+
+/**
+ * The held clips as they stand now: an edit begun from the menu wears its
+ * fresh read (ReelMenu.md:41), a removal taken since stands as its mark
+ * (:69-73), and a hidden person's clips leave the stream at once, whatever list
+ * it was opened from (:43-53) — the tapped place kept on the clip that stands.
+ */
+internal fun StreamSession.shown(
+    edited: Map<String, PostView?>,
+    marks: Map<String, Removal>,
+    hides: (author: String?, origin: String) -> Boolean,
+): StreamSession {
+    val standing = clips.map { (edited[it.id] ?: it).marked(marks) }.filterNot { hides(it.author?.id, it.id) }
+    val tapped = clips.getOrNull(start)?.id
+    return copy(clips = standing, start = standing.indexOfFirst { it.id == tapped }.coerceAtLeast(0))
 }
 
 /** Where the stream reports its clips seen, and its reading paused. */
@@ -318,6 +449,11 @@ private fun StreamThreadSheet(
     thread: StreamThread,
     onDismiss: () -> Unit,
 ) {
+    // THE SHEET COMES BACK AS IT WAS LEFT (Reel.md:233; lane F point 4): the
+    // door's landing holds only until the reader first leaves the thread for a
+    // page; from then on the place it hands up on the way out is what returns,
+    // at its offset and with every branch the reader unfolded.
+    var left by rememberSaveable(post.id) { mutableStateOf(false) }
     DetailThread(
         postId = post.id,
         post = post,
@@ -331,12 +467,15 @@ private fun StreamThreadSheet(
         onOpenTopic = thread.onOpenTopic,
         onReference = thread.onReference,
         onSignInOrJoin = thread.onSignInOrJoin,
-        onDepart = thread.onDepart,
+        onDepart = { place ->
+            left = true
+            thread.onDepart(place)
+        },
         commentsReturn = thread.commentsReturn,
         onReturnConsumed = thread.onReturnConsumed,
         refreshToken = 0,
-        landOn = asks.landOn,
-        aimReply = asks.aimReply,
+        landOn = asks.landOn.takeUnless { left },
+        aimReply = asks.aimReply && !left,
         onRequireAccount = thread.onRequireAccount,
     )
 }
@@ -389,8 +528,9 @@ data class StreamPlayback(
  * come, [standing] each clip's score face, [revealed] whether the reader has
  * looked under a clip's veil.
  */
+@Suppress("LongMethod") // the stream's screen: one forwarded slot per line for each page, plus its layers and sheets
 @Composable
-fun ReelScreen(
+internal fun ReelScreen(
     session: StreamSession,
     originBusy: Boolean,
     standing: (PostView) -> Standing,
@@ -412,90 +552,138 @@ fun ReelScreen(
     pending: (PostView) -> StreamPending? = { null },
     /** The landing after the reader created the post: `reel.snackbar` says so, once (`Reel.md:13`). */
     published: Boolean = false,
+    /** The rail's acts and the menu's doors; null draws the author and the score alone. */
+    acts: StreamActs? = null,
+    /** `reel.snackbar`'s host: the route's, which the post's acts answer on too. */
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     // THE TAGS-AND-REFERENCES SHEET OVER THE STREAM (`Reel.md:83`): raised by a
     // clip's `reel.caption.tagsLine`, the one sheet every host raises.
     var refsFor by rememberSaveable { mutableStateOf<String?>(null) }
-    val sheetUp = covered || refsFor != null
+    // EVERY LAYER OVER THE STREAM SAYS IT IS UP (Reel.md:57; ReelMenu.md:3): the
+    // menu sheet, the opinion pad, a reading, the terms, the report, the
+    // think-twice dialog — each a window of its own — announce themselves here,
+    // and the clip stops under any of them ([CoveringLayers]).
+    val layers = remember { CoveringLayers() }
+    val sheetUp = covered || refsFor != null || layers.cover != null
+    val menu = rememberStreamMenuSheets()
     // THE STATUS STRIP SHOWS THE STREAM'S DARK GROUND with light icons while
     // the stream is up (seam 169, `SystemBars.kt`); the clip itself stops
     // below the strip (`Reel.md:29`).
     DeclareBarGround(BarGround.ForcedDark)
-    val pager = rememberPagerState(initialPage = session.start) { session.clips.size }
+    val pager = rememberPagerState(initialPage = session.start.coerceAtLeast(0)) { session.clips.size }
     StreamEffects(pager, session, originBusy, onWantMore, onSeen, onSeenCheckpoint, playback.onStageClip)
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(StreamOverlay.Ground)
-            .dataNode(REEL),
-    ) {
-        // A clip draws inside the view hierarchy here, so the page that leaves
-        // mid-swipe is clipped by its own bounds and never paints over the
-        // status strip: the one case Media3's surface page names TextureView
-        // for, where `SurfaceView` "does not meet your needs"
-        // (developer.android.com/media/media3/ui/surface).
-        CompositionLocalProvider(LocalVideoSurfaceType provides VideoSurfaceType.TextureView) {
-            VerticalPager(
-                state = pager,
-                key = { page -> session.clips[page].id },
-                modifier = Modifier.fillMaxSize(),
-            ) { page ->
-                val post = session.clips[page]
-                StreamPage(
-                    post = post,
-                    // ON THE STAGE IS SETTLED THERE: a clip only partly on
-                    // screen mid-swipe neither plays nor counts as seen
-                    // (seam 511 G9).
-                    onStage = page == pager.settledPage,
-                    line = when {
-                        session.isEnd(page) -> StreamLine.End
-                        // THE LOAD THAT DID NOT COME (`Reel.md:131`): the last
-                        // held clip stays and plays on, the line at its head.
-                        originFailed && session.wantsMore(page) -> StreamLine.Fault
-                        else -> null
-                    },
-                    onRetry = onRetry,
-                    standing = standing(post),
-                    veiled = post.isSensitive() && !revealed(post),
-                    onReveal = { onReveal(post) },
-                    doors = doors,
-                    traceViewer = traceViewer,
-                    paused = playback.paused == post.id,
-                    onPause = { playback.onPause(post.id) },
-                    onPlay = { playback.onPlay(post.id) },
-                    covered = sheetUp,
-                    pending = pending(post),
-                    onOpenRefs = { refsFor = post.id },
-                )
-            }
+    CompositionLocalProvider(LocalCoveringLayers provides layers, LocalSnackbarHostState provides snackbar) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(StreamOverlay.Ground)
+                .dataNode(REEL),
+        ) {
+            StreamPages(
+                pager = pager,
+                session = session,
+                page = { post, onStage, line ->
+                    StreamPage(
+                        post = post,
+                        onStage = onStage,
+                        line = line,
+                        onRetry = onRetry,
+                        standing = standing(post),
+                        veiled = post.isSensitive() && !revealed(post),
+                        onReveal = { onReveal(post) },
+                        doors = doors,
+                        traceViewer = traceViewer,
+                        paused = playback.paused == post.id,
+                        onPause = { playback.onPause(post.id) },
+                        onPlay = { playback.onPlay(post.id) },
+                        covered = sheetUp,
+                        pending = pending(post),
+                        onOpenRefs = { refsFor = post.id },
+                        rail = acts?.let { StreamRailActs(it, menu.sheets, snackbar) },
+                    )
+                },
+                originFailed = originFailed,
+            )
+            // A HIDE THAT TOOK EVERY CLIP (ReelMenu.md:47, :49): the stream stays,
+            // its back disc the one way out.
+            if (session.clips.isEmpty()) StreamEmpty()
+            MediaDisc(
+                label = origin.backLabel(),
+                glyph = Icons.AutoMirrored.Filled.ArrowBack,
+                onClick = doors.onBack,
+                node = REEL / "backDisc",
+                modifier = Modifier.align(Alignment.TopStart).padding(MEDIA_DISC_CORNER),
+            )
+            StreamSnackbar(published, snackbar, Modifier.align(Alignment.BottomCenter))
         }
-        MediaDisc(
-            label = origin.backLabel(),
-            glyph = Icons.AutoMirrored.Filled.ArrowBack,
-            onClick = doors.onBack,
-            node = REEL / "backDisc",
-            modifier = Modifier.align(Alignment.TopStart).padding(MEDIA_DISC_CORNER),
-        )
-        StreamSnackbar(published, Modifier.align(Alignment.BottomCenter))
-    }
-    session.clips.firstOrNull { it.id == refsFor }?.let { post ->
-        StreamRefsSheet(post, doors) { refsFor = null }
+        session.clips.firstOrNull { it.id == refsFor }?.let { post ->
+            StreamRefsSheet(post, doors) { refsFor = null }
+        }
+        if (acts != null) StreamMenuSheets(menu, session.clips, acts, snackbar)
     }
 }
 
 /**
- * `reel.snackbar` (`Reel.md:13`, `:197`): the house snackbar at its place above
- * the bar, the light bar over the stream — the dark theme's inverse ground the
- * stream wears. Today it says one thing, the create landing's line, once.
+ * The clips, paged vertically (`Reel.md:121`). A clip draws inside the view
+ * hierarchy here, so the page that leaves mid-swipe is clipped by its own
+ * bounds and never paints over the status strip: the one case Media3's surface
+ * page names TextureView for, where `SurfaceView` "does not meet your needs"
+ * (developer.android.com/media/media3/ui/surface). ON THE STAGE IS SETTLED
+ * THERE: a clip only partly on screen mid-swipe neither plays nor counts as
+ * seen (seam 511 G9). THE LOAD THAT DID NOT COME (`Reel.md:131`): the last held
+ * clip stays and plays on, the line at its head.
  */
 @Composable
-private fun StreamSnackbar(published: Boolean, modifier: Modifier) {
-    val host = remember { SnackbarHostState() }
+private fun StreamPages(
+    pager: PagerState,
+    session: StreamSession,
+    page: @Composable (post: PostView, onStage: Boolean, line: StreamLine?) -> Unit,
+    originFailed: Boolean,
+) {
+    CompositionLocalProvider(LocalVideoSurfaceType provides VideoSurfaceType.TextureView) {
+        VerticalPager(
+            state = pager,
+            key = { at -> session.clips[at].id },
+            modifier = Modifier.fillMaxSize(),
+        ) { at ->
+            val line = when {
+                session.isEnd(at) -> StreamLine.End
+                originFailed && session.wantsMore(at) -> StreamLine.Fault
+                else -> null
+            }
+            page(session.clips[at], at == pager.settledPage, line)
+        }
+    }
+}
+
+/**
+ * `reel.snackbar` (`Reel.md:13`, `:205-207`): the house snackbar at its place
+ * above the bar, the light bar over the stream — the dark theme's inverse
+ * ground the stream wears. The create landing's line once, the post's acts'
+ * aftermath (Saved, the hide's Undo, a report), the opinion's signed line and
+ * the hold's faults all say themselves here.
+ */
+@Composable
+private fun StreamSnackbar(published: Boolean, host: SnackbarHostState, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     LandedSnackbar(published) { text ->
         scope.launch { host.showSnackbar(NodeSnackbarVisuals(text, REEL / "snackbar")) }
     }
-    CograSnackbarHost(host, modifier = modifier)
+    CograSnackbarHost(host, modifier = modifier, testTag = (REEL / "snackbar").tag)
+}
+
+/** `reel.stage.empty` (ReelMenu.md:47): `Nothing here yet.` centred on the stream's black. */
+@Composable
+private fun BoxScope.StreamEmpty() {
+    Box(Modifier.align(Alignment.Center).dataNode(REEL / "stage" / "empty")) {
+        Text(
+            text = stringResource(R.string.content_reel_empty),
+            style = MaterialTheme.typography.titleMedium,
+            color = StreamOverlay.Ink,
+            modifier = Modifier.dataNode(REEL / "stage" / "empty" / "title"),
+        )
+    }
 }
 
 /**
@@ -551,28 +739,19 @@ private fun StreamPage(
     covered: Boolean,
     pending: StreamPending?,
     onOpenRefs: () -> Unit,
+    rail: StreamRailActs? = null,
 ) {
-    val clip = post.attachments.single()
-    val play = rememberClipPlay(post.id, onStage, paused, onPlay)
-    val live = onStage && !veiled
+    if (rail != null) ReadCountsOnStage(post.id, onStage, rail.acts.readCounts)
     Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
-        StreamStage(
-            clip = clip,
-            live = live,
-            veiled = veiled,
-            onReveal = onReveal,
-            // Stopped under a sheet; played on when it closes only if the
-            // reader had not paused it (`Reel.md:85`, `:169`).
-            playing = !play.showsPlay && !covered,
-            // A TAP ON THE CLIP PAUSES IT, A TAP AGAIN PLAYS IT (`Reel.md:39`,
-            // `:41`): only once its first picture has come, so a clip still
-            // loading — or one that cannot load — answers nothing (`:45`). A
-            // sheet over the stream takes its own taps (`:49`).
-            onTap = (if (play.showsPlay) play::play else onPause).takeIf { live && !covered && clipHasFrame(clip.url) },
-        )
-        if (live) StreamCorner(showsPlay = play.showsPlay, onPlay = play::play)
-        StageLoading(waiting = live && (!clipHasFrame(clip.url) || clipIsStalled(clip.url)))
-        StreamRail(post, standing, traceViewer, doors)
+        // A REMOVAL TAKEN WHILE THE STREAM STANDS ON IT (ReelMenu.md:69-73): its
+        // mark in the clip's place, the rail and the handle staying, the discs
+        // and the seek line gone, and never the next clip by itself.
+        if (post.removed) {
+            StreamRemovalMark(post)
+        } else {
+            StreamClip(post, onStage, veiled, onReveal, paused, onPause, onPlay, covered)
+        }
+        StreamRail(post, standing, traceViewer, doors, rail)
         StreamCaption(
             post = post,
             veiled = veiled,
@@ -625,6 +804,7 @@ private fun StreamStage(
     onReveal: () -> Unit,
     playing: Boolean,
     onTap: (() -> Unit)?,
+    tapLabel: String,
 ) {
     val tap by rememberUpdatedState(onTap)
     SensitiveVeil(
@@ -638,7 +818,19 @@ private fun StreamStage(
             Modifier
                 .fillMaxSize()
                 .dataNode(REEL / "stage")
-                .stageTap(enabled = onTap != null) { tap?.invoke() },
+                .stageTap(enabled = onTap != null) { tap?.invoke() }
+                .then(
+                    if (onTap == null) {
+                        Modifier
+                    } else {
+                        Modifier.semantics {
+                            onClick(label = tapLabel) {
+                                tap?.invoke()
+                                true
+                            }
+                        }
+                    },
+                ),
         ) {
             // A VEILED CLIP NEVER PLAYS (ReelSensitive.md:5): no player is
             // composed under the veil, so nothing claims the stage.
@@ -677,6 +869,59 @@ private fun BoxScope.StreamCorner(showsPlay: Boolean, onPlay: () -> Unit) {
     } else {
         SoundDisc(node = REEL / "soundDisc", modifier = corner)
     }
+}
+
+/** The clip on its stage, its corner disc and its wait: a clip that stands, never a removed one. */
+@Composable
+private fun BoxScope.StreamClip(
+    post: PostView,
+    onStage: Boolean,
+    veiled: Boolean,
+    onReveal: () -> Unit,
+    paused: Boolean,
+    onPause: () -> Unit,
+    onPlay: () -> Unit,
+    covered: Boolean,
+) {
+    val clip = post.attachments.single()
+    val play = rememberClipPlay(post.id, onStage, paused, onPlay)
+    val live = onStage && !veiled
+    StreamStage(
+        clip = clip,
+        live = live,
+        veiled = veiled,
+        onReveal = onReveal,
+        // Stopped under a sheet; played on when it closes only if the
+        // reader had not paused it (`Reel.md:85`, `:169`).
+        playing = !play.showsPlay && !covered,
+        // A TAP ON THE CLIP PAUSES IT, A TAP AGAIN PLAYS IT (`Reel.md:39`,
+        // `:41`): only once its first picture has come, so a clip still
+        // loading — or one that cannot load — answers nothing (`:45`). A
+        // sheet over the stream takes its own taps (`:49`).
+        onTap = (if (play.showsPlay) play::play else onPause).takeIf { live && !covered && clipHasFrame(clip.url) },
+        // THE PAUSE HAS A NAME (Reel.md:267, :269; jakob 2026-12-16): the
+        // clip's own action reads `Pause` while it plays and `Play` while it
+        // stands paused, so a reader who cannot tap the frame reaches it too.
+        tapLabel = stringResource(
+            if (play.showsPlay) R.string.content_reel_play_action else R.string.content_reel_pause_action,
+        ),
+    )
+    if (live) StreamCorner(showsPlay = play.showsPlay, onPlay = play::play)
+    StageLoading(waiting = live && (!clipHasFrame(clip.url) || clipIsStalled(clip.url)))
+}
+
+/**
+ * `reel.stage.removalMark` (ReelMenu.md:69-73): the removal's mark, its line
+ * and when, centred on the stage clear of the rail, in the clip's place.
+ */
+@Composable
+private fun BoxScope.StreamRemovalMark(post: PostView) {
+    RemovedPlaceholder(
+        reason = removalReason(post.removal, post.moderation),
+        modifier = Modifier.align(Alignment.Center).padding(start = CAPTION_START, end = CAPTION_END),
+        timestamp = post.removal?.let { ageLadder(it.at, Instant.now()) },
+        node = REEL / "stage" / "removalMark",
+    )
 }
 
 /**
@@ -762,15 +1007,21 @@ private fun BoxScope.Washes() {
 }
 
 /**
- * The rail as this slice draws it (`ReelRail.jsx`): the author and the score
- * door, in their ruled places. The stance, comments, share and ⋮ come with
- * the rail's acts (slice 3) — never drawn inert.
+ * The rail (`ReelRail.jsx`), in its ruled order top to bottom (Reel.md:105):
+ * the author, the opinion, the comments, the share, the score, the ⋮. With no
+ * [rail] — a host outside the app's graph — the author and the score alone.
  */
 @Composable
-private fun BoxScope.StreamRail(post: PostView, standing: Standing, traceViewer: String?, doors: ReelDoors) {
-    val rail = REEL / "rail"
+private fun BoxScope.StreamRail(
+    post: PostView,
+    standing: Standing,
+    traceViewer: String?,
+    doors: ReelDoors,
+    rail: StreamRailActs?,
+) {
+    val node = REEL / "rail"
     ReelRail(
-        node = rail,
+        node = node,
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .padding(end = RAIL_END, bottom = RAIL_BOTTOM),
@@ -780,11 +1031,16 @@ private fun BoxScope.StreamRail(post: PostView, standing: Standing, traceViewer:
                 name = author.displayName ?: author.handle,
                 avatarUrl = author.avatar?.url,
                 onOpenProfile = { doors.onOpenProfile(author.handle) },
-                node = rail / "author",
+                node = node / "author",
             )
         }
+        if (rail != null) {
+            rail.acts.stance(post, node / "stance", rememberFaultSaying(rail.snackbar))
+            RailComments(post, node / "comments") { rail.acts.onOpenComments(post.id) }
+            RailShare(post, node / "share", rail.acts.shareUrl)
+        }
         // THE SCORE IS THE DOOR TO THE TRACE, whichever face it wears, as on
-        // every other host (`Reel.md:103`, `:105`, `:177`): the card's figure,
+        // every other host (`Reel.md:113`, `:115`, `:187`): the card's figure,
         // a dash where none was found, the bare glyph over `Still settling`
         // while it settles. The tap hands the trace what the stream holds — the
         // post's cover and the view its figure came from (CD-SR1).
@@ -810,8 +1066,9 @@ private fun BoxScope.StreamRail(post: PostView, standing: Standing, traceViewer:
             },
             overMedia = true,
             // ONE DOOR, KEYED BY THE FACE IT WEARS (`Reel.jsx:70-71`).
-            node = (rail / "score").keyed(standing.face()),
+            node = (node / "score").keyed(standing.face()),
         )
+        if (rail != null) RailMenu(post, rail.acts, rail.sheets, node / "menu")
     }
 }
 

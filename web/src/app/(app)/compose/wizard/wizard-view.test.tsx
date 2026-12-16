@@ -562,14 +562,14 @@ describe("the compose wizard", () => {
     // ComposeUploading.md: the details screen's line, with the retry beside
     // it. The server's RATE_LIMITED reads the limit sentence in the fact's
     // place (round 88 lane E, jakob 2026-12-16, point 25), never the server's
-    // own words; the seal's gate, not among that rule's hosts, keeps its fact.
+    // own words; the seal's gate reads it too (ComposeSealUploading.md, lane G).
     expect(await screen.findByTestId("wizard-upload-error")).toHaveTextContent(
       "Limit reached for now.",
     );
     expect(screen.queryByText(/Too many attempts/)).toBeNull();
     fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
     expect(await screen.findByTestId("wizard-seal-blocked")).toHaveTextContent(
-      "One picture didn't upload",
+      "Limit reached for now. Signing waits for it.",
     );
     expect(screen.getByTestId("wizard-sign")).toBeDisabled();
 

@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,7 +25,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -248,6 +252,51 @@ fun ReelRailAuthor(
     )
 }
 
+/**
+ * One glyph control of the rail (`ReelRail.jsx` `ReelRailItem`): the 28dp
+ * white glyph under the rail's shadow, its [count] beneath it in label-small,
+ * 56 wide, named by [label] — the count is heard in the name, never twice.
+ */
+@Composable
+fun ReelRailItem(
+    label: String,
+    glyph: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    count: String? = null,
+    node: DataNode? = null,
+) {
+    Column(
+        modifier = modifier
+            .width(RAIL_WIDTH)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .padding(vertical = RAIL_ITEM_PAD)
+            .dataNode(node),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(RAIL_ITEM_GAP),
+    ) {
+        Icon(
+            imageVector = glyph,
+            contentDescription = null,
+            tint = StreamOverlay.Ink,
+            // The glyph wears no shadow, as the score's graph glyph does not: a
+            // shape shadow would draw a disc, not the glyph's outline.
+            modifier = Modifier.size(RAIL_GLYPH),
+        )
+        if (count != null) {
+            Text(
+                text = count,
+                style = MaterialTheme.typography.labelSmall.onStream(),
+                color = StreamOverlay.Ink,
+                maxLines = 1,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+        }
+    }
+}
+
 /** The caption's shadow (`ReelCaption.jsx:65`, `0 1px 4px rgba(0,0,0,0.6)`). */
 private fun TextStyle.onStream(): TextStyle =
     copy(shadow = Shadow(color = StreamOverlay.CaptionShadow, offset = Offset(0f, 1f), blurRadius = 4f))
@@ -261,6 +310,11 @@ private val CAPTION_GAP = 4.dp
 /** `More`'s `padding: "2px 0"` around its 16dp line: 20dp of ink (`ReelCaption.jsx:121`). */
 private val MORE_PAD = 2.dp
 private val MORE_HEIGHT = 20.dp
+
+/** `ReelRailItem`: a 28px glyph, `padding: "6px 0"`, `gap: 2` (`ReelRail.jsx:113-131`). */
+private val RAIL_GLYPH = 28.dp
+private val RAIL_ITEM_PAD = 6.dp
+private val RAIL_ITEM_GAP = 2.dp
 
 /** The rail's column: each item is 56 wide (`ReelRail.jsx:129`). */
 private val RAIL_WIDTH = 56.dp

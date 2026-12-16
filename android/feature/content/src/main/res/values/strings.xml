@@ -477,6 +477,15 @@
     <string name="content_reel_last_clip">That\'s the last clip here.</string>
     <string name="content_reel_loading">Loading…</string>
     <string name="content_reel_play">Play this video</string>
+    <string name="content_reel_pause_action">Pause</string>
+    <!-- The stream menu's two reading rows with their counts, in the post page's words (ReelMenu.md:17, :19); at zero the rows keep their plain words (:21, :23). -->
+    <plurals name="content_menu_opinions_count">
+        <item quantity="one">%d opinion on this post</item>
+        <item quantity="other">%d opinions on this post</item>
+    </plurals>
+    <string name="content_menu_cited_by_count">Cited by %1$d</string>
+    <string name="content_reel_empty">Nothing here yet.</string>
+    <string name="content_reel_play_action">Play</string>
     <string name="content_reel_back_tag">Back to #%1$s</string>
     <string name="content_reel_more_failed">Couldn\'t load more</string>
     <string name="content_reel_retry">Retry</string>

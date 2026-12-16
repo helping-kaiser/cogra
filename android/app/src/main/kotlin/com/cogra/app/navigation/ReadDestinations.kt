@@ -42,6 +42,7 @@ import com.cogra.feature.content.PostDetailViewModel
 import com.cogra.feature.content.SavedRoute
 import com.cogra.feature.content.StreamOrigin
 import com.cogra.feature.content.postFromProfile
+import com.cogra.feature.content.postFromTag
 import com.cogra.feature.home.ApplicationSurface
 import com.cogra.feature.home.NewerVersionAnnouncement
 import com.cogra.feature.home.VouchedInScreen
@@ -385,9 +386,13 @@ private fun ShellScope.topicCardsHost(entry: NavBackStackEntry, topic: String): 
     val thread = entry.threadReturn(navController)
     val accountId by authState.accountId.collectAsStateWithLifecycle()
     val doors = CardDoors(
-        onOpenPost = { id -> navController.navigate(PostDetail(id)) },
+        // A post or a comment opened from this tag's cards names the tag on the
+        // way back (`Back to #name`, PostDetail.md:75), the page and the stream alike.
+        onOpenPost = { id -> navController.navigate(PostDetail(id, from = postFromTag(topic))) },
         onOpenComment = { postId, commentId, aimReply ->
-            navController.navigate(PostDetail(postId, commentId = commentId, aimReply = aimReply))
+            navController.navigate(
+                PostDetail(postId, from = postFromTag(topic), commentId = commentId, aimReply = aimReply),
+            )
         },
         onOpenActor = { handle -> navController.navigate(Profile(handle, from = topicOrigin(topic))) },
         onOpenTopic = { name -> navController.navigate(Topic(name, from = topicFromTopic(topic))) },

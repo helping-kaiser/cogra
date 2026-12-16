@@ -261,6 +261,15 @@ const val POST_FROM_SEARCH = "search"
 /** The `from` the reader's own profile opens a post with (`Back to your profile`, ProfilePosts.md:49). */
 const val POST_FROM_OWN_PROFILE = "profile"
 
+/**
+ * The `from` a card on a tag's page opens a post or a comment with (`Back to
+ * #name`, PostDetail.md:75: "a comment card on a list taking its list's own
+ * label"; Reel.md:259 for the stream holding one clip).
+ */
+fun postFromTag(name: String): String = "$POST_FROM_TAG_PREFIX$name"
+
+private const val POST_FROM_TAG_PREFIX = "tag:"
+
 /** The `from` another's profile opens a post with (`Back to the profile`, ProfilePosts.md:47): web's `u:<handle>`. */
 fun postFromProfile(handle: String): String = "u:$handle"
 
@@ -281,6 +290,8 @@ internal fun postOriginBack(from: String?): String? = when {
     from == POST_FROM_COMMENTS -> stringResource(R.string.content_back_comments)
     from == POST_FROM_POST -> stringResource(R.string.content_trace_back_post)
     from != null && from.startsWith("u:") -> stringResource(R.string.content_back_profile)
+    from != null && from.startsWith(POST_FROM_TAG_PREFIX) ->
+        stringResource(R.string.content_reel_back_tag, from.removePrefix(POST_FROM_TAG_PREFIX))
     else -> null
 }
 
