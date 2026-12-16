@@ -55,6 +55,7 @@ import { TransportError } from "@/lib/ui/transport-error";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import type { DataNode } from "@/lib/ui/data-node";
 import { KEY_ABSENT_TITLE } from "@/lib/ui/key-absent-notice";
+import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
 import {
   closeProfileChangeSeal,
@@ -230,7 +231,7 @@ export function ChangeSeal({
                   never to this seal (AvatarSeal.md:61, ProfileEditSeal.md:69,
                   Restore.md:39; jakob 2026-12-16, point 9). */}
               <Link
-                href={`/restore${restoreQuery(PROFILE_HOME)}`}
+                href={`${RESTORE_ROUTE}${restoreQuery(PROFILE_HOME)}`}
                 data-testid={`${id}-restore`}
                 className={pillClassName({ variant: "inverse", full: true })}
               >
