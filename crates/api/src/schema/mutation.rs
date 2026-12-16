@@ -3787,14 +3787,19 @@ impl Mutation {
         input: UploadMediaInput,
     ) -> async_graphql::Result<UploadMediaPayload> {
         let v = member_viewer(ctx).await?;
-        let limits = ctx.data::<RateLimitConfig>()?;
-        guard_window(
-            ctx,
-            scope::UPLOAD_ACCOUNT,
-            &v.user_id.to_string(),
-            limits.upload_account,
-        )
-        .await?;
+        let counted_at_the_door = ctx
+            .data_opt::<crate::UploadDoorCharges>()
+            .is_some_and(crate::UploadDoorCharges::take_upload);
+        if !counted_at_the_door {
+            let limits = ctx.data::<RateLimitConfig>()?;
+            guard_window(
+                ctx,
+                scope::UPLOAD_ACCOUNT,
+                &v.user_id.to_string(),
+                limits.upload_account,
+            )
+            .await?;
+        }
 
         let pool = ctx.data::<PgPool>()?;
         let config = ctx.data::<MediaConfig>()?;

@@ -371,9 +371,17 @@ plus the envelope — 10 MiB + 832 KiB at the defaults) so the
 answer reaches a client that sends its whole body before reading,
 instead of being lost to the connection reset an early close
 causes (RFC 9112 §9.6). A body that declares or carries more is
-answered at once with `Connection: close`. The ceilings above,
-413 included, are a signed-in request's to meet. The upload part
-route keeps the same door: the bearer and its session, the member state and the
+answered at once with `Connection: close`. A signed-in viewer's
+body is parsed only once the door has also spent the request's write
+attempt (auth.md "The attempt rate limit"), found the account a
+member, and counted the account's upload rate limit; a refusal on any
+of them is the one `uploadMedia` itself gives — `RATE_LIMITED`,
+`EMAIL_NOT_VERIFIED` for an unproven address, `FORBIDDEN` for any
+other non-member — in the same `200` shape, its body absorbed the same
+way. Both charges stand for the request's `uploadMedia`, which does
+not pay them again. The ceilings above, 413 included, are a member's
+request to meet. The upload part route keeps the same door: the
+bearer and its session, the write attempt, the member state and the
 session's owner and part number are checked from the path and the
 headers, a refused part's body is absorbed up to one part the same
 way, and only the session's owner meets the route's body limit.
@@ -434,7 +442,8 @@ container carries the same pair of bounds for its one caller, the api:
 
 Every root field a signed-in caller sends — each alias counted — and
 every upload part spends one unit of the account's attempt rate limit
-before the operation does any work of its own (auth.md "Rate
+before the operation does any work of its own; a multipart
+`uploadMedia` spends its unit at the door, before its body is read (auth.md "Rate
 limiting" has the classes, the figures and the honest use they were
 counted from). The operations divide into reads, checks and writes,
 each class with a limit per minute and per hour; the handshake legs

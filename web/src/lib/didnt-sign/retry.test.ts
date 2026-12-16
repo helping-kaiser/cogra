@@ -190,6 +190,62 @@ describe("a Retry that ends with no answer (DidntSign.md:57, seam 671)", () => {
   });
 });
 
+// The lookup itself cannot reach the server (design's reading, seam 673): a
+// row that already reads no word back holds an approval KNOWN to have left
+// with no answer, and a failed lookup changes nothing known, so it keeps
+// DidntSign.md:57's sentence. Where the approval is not known to have left,
+// :39 stands, as before: the signer's result does not say which leg failed.
+describe("a Retry whose lookup of the fates fails too (seam 673)", () => {
+  const staged: DidntSignRetry = { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTATION };
+  const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new Error("offline") });
+  const unanswered = (): DidntSignRow => ({ ...rowWith(staged), state: "noWordBack" });
+  const fatesOf = (table: Record<string, "taken" | "open" | "expired" | Error>) => async (id: string) => {
+    const fate = table[id] ?? new Error("offline");
+    if (fate instanceof Error) throw fate;
+    return fate;
+  };
+
+  it("an approval known to have left, the lookup unreachable: no word back still", async () => {
+    const d = deps({ fate: fatesOf({}) });
+    d.signAgain.mockResolvedValueOnce([lost("w-1"), lost("w-2")]);
+    expect(await retryDidntSignRow(unanswered(), d.value)).toBe("noWordBack");
+  });
+
+  it("one write read taken, the other unreachable: nothing new is known, no word back still", async () => {
+    const d = deps({ fate: fatesOf({ "w-1": "taken" }) });
+    d.signAgain.mockResolvedValueOnce([done("w-1"), lost("w-2")]);
+    expect(await retryDidntSignRow(unanswered(), d.value)).toBe("noWordBack");
+  });
+
+  it("the server reads a write still awaiting its approval: known not through, That didn't sign.", async () => {
+    const d = deps({ fate: fatesOf({ "w-1": "open" }) });
+    d.signAgain.mockResolvedValueOnce([lost("w-1"), lost("w-2")]);
+    expect(await retryDidntSignRow(unanswered(), d.value)).toBe("failedAgain");
+  });
+
+  it("a write read expired: known not through", async () => {
+    const d = deps({ fate: fatesOf({ "w-2": "expired" }) });
+    d.signAgain.mockResolvedValueOnce([lost("w-1"), lost("w-2")]);
+    expect(await retryDidntSignRow(unanswered(), d.value)).toBe("failedAgain");
+  });
+
+  it("a refusal beside the lost answer: known not through", async () => {
+    const d = deps({ fate: fatesOf({}) });
+    d.signAgain.mockResolvedValueOnce([
+      lost("w-1"),
+      { kind: "refused", id: "w-2", errors: [{ code: "WRITE_RULE_FAILED", message: "limit", field: null }] },
+    ]);
+    expect(await retryDidntSignRow(unanswered(), d.value)).toBe("failedAgain");
+  });
+
+  it("an approval NOT known to have left (a plain row), the lookup unreachable: unknowable, :39 as before", async () => {
+    const d = deps({ fate: fatesOf({}) });
+    d.signAgain.mockResolvedValue([lost("w-1"), lost("w-2")]);
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("failedAgain");
+    expect(await retryDidntSignRow({ ...rowWith(staged), state: "failedAgain" }, d.value)).toBe("failedAgain");
+  });
+});
+
 describe("a row with nothing staged: the fresh-signing guard (seam 650 point 2)", () => {
   it("has no Retry without its feeder, or with a shape its feeder no longer reads", async () => {
     expect(hasRetry(rowWith(UNSTAGED))).toBe(false);
