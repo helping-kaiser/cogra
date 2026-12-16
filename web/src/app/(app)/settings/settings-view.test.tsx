@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
 import type { Outcome } from "@/lib/api/outcome";
-import { closeKeptBatchSeal, resetKeptBatchForTests, signKeptBatch } from "@/lib/stance/kept-batch";
+import { closeKeptBatchSeal, keptBatchRowsSettledForTests, resetKeptBatchForTests, signKeptBatch } from "@/lib/stance/kept-batch";
 import { keepPick, listKeptPicks } from "@/lib/stance/kept-picks";
 import { addDidntSignRow, listDidntSignRows, type NewDidntSignRow } from "@/lib/didnt-sign/rows";
 import type { StanceCommit } from "@/lib/stance/stance-data";
@@ -1966,9 +1966,10 @@ describe("the kept picks in settings", () => {
     expect(await screen.findByTestId("settings.backup.kept")).toHaveTextContent("1 kept pick waiting");
   });
 
-  // Settings.md:205-207, KeptPicksSeal.md:63-65: the batch closed on while it
-  // signed and not through stands on this row, with Retry for the whole batch.
-  it("reads That didn't sign. with Retry on the row when the closed seal's batch did not go through", async () => {
+  // Settings.md:217: settings.backup.kept is gone GIVEN the kept picks' batch
+  // was closed on and still signs, or was closed on and did not go through, its
+  // failure then standing as one row on DidntSign (KeptPicksSeal.md:65).
+  it("is gone while the closed seal's batch signs, and while its failure stands on Didn't sign", async () => {
     resetKeptBatchForTests();
     await keepPick("acct-1", POST, PICK);
     await keepPick("acct-1", { kind: "post", id: "post-2" }, PICK);
@@ -1986,21 +1987,16 @@ describe("the kept picks in settings", () => {
       void signKeptBatch(commit, batch);
       closeKeptBatchSeal();
     });
-    // While it signs the row stands as it was: the wait is on the targets' rows.
-    expect(screen.queryByTestId("settings.backup.kept.status")).toBeNull();
+    // While it signs the row is gone: the wait is on the targets' faces.
+    await waitFor(() => expect(screen.queryByTestId("settings.backup.kept")).toBeNull());
     await act(async () => answers.shift()?.({ kind: "failed", cause: new Error("offline") }));
-    const status = await screen.findByTestId("settings.backup.kept.status");
-    expect(status).toHaveTextContent("That didn't sign.");
-    expect(status).toHaveAttribute("role", "alert");
-    expect(screen.getByTestId("settings.backup.kept")).toHaveTextContent("2 kept picks waiting");
-    // Inert apart from its Retry.
-    fireEvent.click(screen.getByTestId("settings.backup.kept"));
-    expect(push).not.toHaveBeenCalledWith("/kept-picks?from=%2Fsettings");
-    fireEvent.click(screen.getByTestId("settings-kept-retry"));
-    expect(commit).toHaveBeenCalledTimes(2);
-    expect(screen.queryByTestId("settings.backup.kept.status")).toBeNull();
-    await act(async () => answers.shift()?.({ kind: "failed", cause: new Error("offline") }));
-    expect(await screen.findByTestId("settings.backup.kept.status")).toHaveTextContent("That didn't sign.");
+    await act(async () => {
+      await keptBatchRowsSettledForTests();
+    });
+    // Not through: the batch is its row on Didn't sign, and this row stays gone.
+    expect(await listDidntSignRows("acct-1")).toEqual([expect.objectContaining({ kind: "keptBatch", name: "2 kept picks" })]);
+    expect(screen.queryByTestId("settings.backup.kept")).toBeNull();
+    expect(screen.queryByTestId("settings-kept-retry")).toBeNull();
   });
 
   it("stands no kept-picks row while the key is elsewhere, nor when none waits", async () => {

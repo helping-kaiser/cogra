@@ -247,7 +247,7 @@ describe("PostEditRoute — the guard is the acts batch (EditComposeUnchanged)",
     expect(footer()).toHaveTextContent("You're signing 1 thing");
     expect(sign()).not.toBeDisabled();
     fireEvent.click(sign());
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(sent).toMatchObject({ id: "p1", title: "Old title", content: "Old body", description: null });
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
   });
@@ -356,7 +356,7 @@ describe("PostEditRoute — your backing (EditCompose, EditPad)", () => {
     expect(screen.getByTestId("postEdit.facts.backing.value")).toHaveTextContent("+0.00");
     expect(footer()).toHaveTextContent("You're signing 1 thing");
     fireEvent.click(sign());
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(sent).toMatchObject({ pDirected: -0.35 });
   });
 
@@ -448,7 +448,7 @@ describe("PostEditRoute — your backing (EditCompose, EditPad)", () => {
     expect(footer()).toHaveTextContent("Nothing to sign yet");
     fireEvent.change(screen.getByTestId("postEdit.title.input"), { target: { value: "New title" } });
     fireEvent.click(sign());
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(sent).toMatchObject({ pDirected: 0 });
     const expected = vi.mocked(signer.sign).mock.calls[0]![1] as unknown as { writes: { pDirected: number; pInterest: number }[] };
     expect(expected.writes[0]).toMatchObject({ pDirected: 0, pInterest: 1 });
@@ -483,7 +483,7 @@ describe("PostEditRoute — your backing (EditCompose, EditPad)", () => {
     // A moved pick alone is a legal edit: one record, the count unmoved by the pick.
     expect(footer()).toHaveTextContent("You're signing 1 thing");
     fireEvent.click(sign());
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     // Content-identical, the pick riding the edit's own record.
     expect(sent).toMatchObject({ id: "p1", title: "Old title", content: "Old body", pDirected: 0.2 });
     const expected = vi.mocked(signer.sign).mock.calls[0]![1] as unknown as { writes: { family: string; pDirected: number; pInterest: number }[] };
@@ -815,7 +815,7 @@ describe("PostEditRoute — one batch (EditCompose, EditActs)", () => {
     fireEvent.click(screen.getByTestId("postEdit.references.stagedReference.remove"));
     // Sign is the confirmation: no dialog asks again (EditActs.jsx).
     fireEvent.click(sign());
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     // The un-tag signs (0,0) whatever the removed chip showed (hashtag.md §4),
     // never a hole the server would fill.
     expect(tagInputs).toEqual([{ target: "p1", name: "wasm", pDirected: 0, pInterest: 0 }]);
@@ -878,7 +878,7 @@ describe("PostEditRoute — one batch (EditCompose, EditActs)", () => {
     const removes = await screen.findAllByTestId("postEdit.tags.tag.remove");
     fireEvent.click(removes[0]);
     fireEvent.click(sign());
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(paintedFirst).toEqual(["ht-coast"]);
   });
 
@@ -935,7 +935,7 @@ describe("PostEditRoute — the body (EditWords, EditPicked)", () => {
     fireEvent.click(screen.getByTestId("postEdit.pickedSheet.done"));
     expect(footer()).toHaveTextContent("You're signing 1 thing");
     fireEvent.click(sign());
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect((sent as unknown as { attachments: { mediaId: string }[] }).attachments.map((a) => a.mediaId)).toEqual([
       "m-2",
       "m-1",
@@ -961,7 +961,7 @@ describe("PostEditRoute — the body (EditWords, EditPicked)", () => {
     expect(screen.queryByTestId("postEdit.description.input")).not.toBeInTheDocument();
     fireEvent.change(words, { target: { value: "Now it is words." } });
     fireEvent.click(sign());
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(sent).toMatchObject({ description: null, content: "Now it is words." });
   });
 });
@@ -1154,7 +1154,7 @@ describe("PostEditRoute — signing", () => {
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
     fireEvent.click(await screen.findByTestId("post-edit-retry"));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(signStaged).toHaveBeenCalledTimes(2);
   });
 
@@ -1474,7 +1474,7 @@ describe("PostEditRoute — + Add pictures (EditCompose)", () => {
     fireEvent.click(within(screen.getByTestId("postEdit.header")).getByLabelText(EDIT_LEAVE_LABEL));
     expect(screen.getByTestId("post-edit-discard-confirm")).not.toHaveAttribute("open");
     await bytes.answer("land");
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
     expect(sent!.attachments.map((entry) => entry.mediaId)).toEqual(["m-1", "m-2", "up-0"]);
   });
@@ -1523,7 +1523,7 @@ describe("PostEditRoute — + Add pictures (EditCompose)", () => {
     await waitFor(() => expect(gate()).not.toBeInTheDocument());
     expect(signer.signStaged).not.toHaveBeenCalled();
     fireEvent.click(sign());
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
   });
 
   // EditCompose.md: "press Remove it under the picked row GIVEN nothing else
@@ -1650,7 +1650,7 @@ describe("PostEditRoute — a clip's cover (EditComposeVideo)", () => {
     fireEvent.click(await screen.findByTestId("coverCrop.next"));
     fireEvent.click(sign());
     await bytes.answer("land");
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(sent!.attachments).toEqual([
       expect.objectContaining({ mediaId: "clip-1", coverMediaId: "up-0", coverTaken: null }),
     ]);
@@ -1733,7 +1733,7 @@ describe("PostEditRoute — + Add pictures or a video (EditWords)", () => {
     await bytes.answer("land");
     await waitFor(() => expect(gate()).not.toBeInTheDocument());
     fireEvent.click(sign());
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(sent).toMatchObject({ content: "", attachments: [expect.objectContaining({ mediaId: "up-0" })] });
   });
 });
@@ -1775,7 +1775,7 @@ describe("PostEditRoute — Retry after a signing that did not answer", () => {
     fireEvent.click(sign());
     fireEvent.click(await screen.findByTestId("post-edit-retry"));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(prepares).toBe(1);
     expect(signer.signAgain).toHaveBeenCalledWith(["w0"], expect.anything());
   });
@@ -1819,7 +1819,7 @@ describe("PostEditRoute — Retry after a signing that did not answer", () => {
     fireEvent.click(sign());
     fireEvent.click(await screen.findByTestId("post-edit-retry"));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(signer.signAgain).toHaveBeenCalledWith(["w0"], expect.anything());
     expect(prepares).toBe(1);
   });
@@ -1974,7 +1974,7 @@ describe("PostEditRoute — the edit holds while the last change settles (EditCo
     expect(footer()).toHaveTextContent("You're signing 1 thing");
     expect(sign()).not.toBeDisabled();
     fireEvent.click(sign());
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
   });
 
@@ -2048,7 +2048,7 @@ describe("PostEditRoute — the edit holds while the last change settles (EditCo
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     expect(screen.queryByTestId("postEdit.settling")).toBeNull();
     fireEvent.click(sign());
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
   });
 });

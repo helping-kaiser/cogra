@@ -27,7 +27,7 @@ import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { fetchViewerStagedWrites } from "@/lib/api/writes-api";
+import { fetchStagedWrite, fetchViewerStagedWrites } from "@/lib/api/writes-api";
 import {
   exclusively,
   didntSignKindHooks,
@@ -40,6 +40,7 @@ import {
   removeDidntSignRow,
   updateDidntSignRow,
   useDidntSignRows,
+  writeFateOf,
   type DidntSignMark,
   type DidntSignRow,
 } from "@/lib/didnt-sign/rows";
@@ -250,13 +251,25 @@ export function DidntSignView() {
           await removeDidntSignRow(pressedAs, current.id);
           return null;
         }
-        return retryDidntSignRow(current, {
-          account: pressedAs,
-          signer,
-          pending: () => fetchViewerStagedWrites(client),
-          restage: (writeIds, expectation) =>
-            updateDidntSignRow(pressedAs, row.id, { retry: { kind: "staged", writeIds, expectation } }),
-        });
+        // The act's own wait where it lands, for as long as this Retry signs.
+        const release = didntSignKindHooks(current.kind)?.signing?.(current, pressedAs);
+        // The kept batch's picks stay with its writes when they are restaged:
+        // its landing reads them (`kept-batch.ts`).
+        const kept = current.retry.kind === "kept" ? current.retry.payload : undefined;
+        try {
+          return await retryDidntSignRow(current, {
+            account: pressedAs,
+            signer,
+            pending: () => fetchViewerStagedWrites(client),
+            restage: (writeIds, expectation) =>
+              updateDidntSignRow(pressedAs, row.id, {
+                retry: { kind: "staged", writeIds, expectation, ...(kept === undefined ? {} : { payload: kept }) },
+              }),
+            fate: async (id) => writeFateOf(await fetchStagedWrite(client, id)),
+          });
+        } finally {
+          release?.();
+        }
       });
       // Another tab runs this row's Retry, or the row is gone: nothing here to write.
       if (answer === null) return;
@@ -266,9 +279,13 @@ export function DidntSignView() {
         hooks?.landed?.(row, pressedAs);
         // The act's own landing snackbar, never one of the page's own
         // (DidntSign.md:37): a kind with none registered shows none.
-        if (hooks !== undefined) carrySnackbar(hooks.snackbar);
+        if (hooks !== undefined) carrySnackbar(typeof hooks.snackbar === "function" ? hooks.snackbar(row) : hooks.snackbar);
       } else if (answer === "failedAgain") {
         await updateDidntSignRow(pressedAs, row.id, { state: "failedAgain" });
+      } else if (answer === "noWordBack") {
+        // The approval went out again and got no word back: the row stays
+        // with :57's sentence and its Retry, never :39's (seam 671).
+        await updateDidntSignRow(pressedAs, row.id, { state: "noWordBack" });
       }
       // `waiting`: its first try is alive and could not be continued; nothing
       // was signed, and the row stands as it was, with no failure line.

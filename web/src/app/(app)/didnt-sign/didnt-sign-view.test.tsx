@@ -13,7 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { registerDidntSignFeeder, registerDidntSignKind, resetDidntSignRetryForTests } from "@/lib/didnt-sign/retry";
 import { addDidntSignRow, listDidntSignRows, type NewDidntSignRow } from "@/lib/didnt-sign/rows";
-import { createTokenStore } from "@/lib/session/token-store";
+import { createTokenStore, tokenStore } from "@/lib/session/token-store";
+import { keptBatchPayload, keptBatchSigning } from "@/lib/stance/kept-batch";
+import { keptBatchKindHooks } from "@/lib/stance/kept-batch-row";
+import { keepPick, listKeptPicks } from "@/lib/stance/kept-picks";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
@@ -30,6 +33,10 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 /** Pending staged writes the server answers, and how often it was asked. */
 let pendingWrites: { id: string; state: string }[] = [];
 let pendingAsked = 0;
+/** The state the server answers for a single write's fate. */
+let fateState = "AWAITING_APPROVAL";
+/** How often a single write's fate was asked. */
+let fateAsked = 0;
 startMswServer(
   gqlLink.query("ViewerStagedWritesPage", () => {
     pendingAsked += 1;
@@ -59,6 +66,26 @@ startMswServer(
       },
     });
   }),
+  // One write's fate, read after a Retry that ended with no answer (DidntSign.md:57);
+  // `UNREACHABLE` stands for a lookup that cannot reach the server.
+  gqlLink.query("StagedWrite", ({ variables }) =>
+    (fateAsked += 1) > 0 && fateState === "UNREACHABLE"
+      ? HttpResponse.error()
+      : HttpResponse.json({
+          data: {
+            stagedWrite: {
+              __typename: "StagedWrite",
+              id: variables.id,
+              state: fateState,
+              carried: false,
+              family: "PUBLISH",
+              canonicalProposal: "AA==",
+              verifiedAct: null,
+              record: null,
+            },
+          },
+        }),
+  ),
 );
 
 const lawOf = (board: string) =>
@@ -115,6 +142,8 @@ const row = (key: string) => screen.getByTestId(byNode("didntSign.unsigned", key
 beforeEach(() => {
   router.push.mockClear();
   pendingWrites = [];
+  fateState = "AWAITING_APPROVAL";
+  fateAsked = 0;
   pendingAsked = 0;
 });
 afterEach(() => resetDidntSignRetryForTests());
@@ -312,6 +341,49 @@ describe("Retry on a staged act (DidntSign.md:33-39, :59)", () => {
     expect(pendingAsked).toBe(0);
   });
 
+  // DidntSign.md:13, KeptPicksSeal.md:33, :67: the kept batch's row asks the
+  // whole staged batch again, each target's ring stands while it signs, and
+  // its landing counts the batch and drops its picks.
+  it("the kept batch's row: the whole batch asked again under the rings, its landing counting the batch", async () => {
+    const off = registerDidntSignKind("keptBatch", keptBatchKindHooks);
+    // The rings read the tab's account.
+    tokenStore.save({ accessToken: "a", refreshToken: "r", accountId: "acct-1" });
+    try {
+      const entries = [
+        { target: { kind: "post" as const, id: "post-ada" }, pick: { pDirected: 0.1, pInterest: 0.1 } },
+        { target: { kind: "post" as const, id: "post-sol" }, pick: { pDirected: 0.2, pInterest: 0.3 } },
+      ];
+      for (const { target, pick } of entries) await keepPick("acct-1", target, pick);
+      await addDidntSignRow("acct-1", {
+        kind: "keptBatch",
+        name: "2 kept picks",
+        mark: { kind: "keptBatch" },
+        pressedAt: Date.now(),
+        retry: { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTATION, payload: keptBatchPayload(entries) },
+      });
+      let ringed = false;
+      const signer = mount({
+        writeSigner: fakeWriteSigner({
+          signAgain: vi.fn(async (ids: readonly string[]) => {
+            ringed = keptBatchSigning(entries[0]!.target) && keptBatchSigning(entries[1]!.target);
+            return ids.map(done);
+          }),
+        }),
+      });
+      expect(await screen.findByTestId("didntSign.unsigned.kind")).toHaveTextContent(/^now$/);
+      fireEvent.click(screen.getByTestId("didntSign.unsigned.retry"));
+      await screen.findByTestId("didntSign.empty");
+      expect(signer.signAgain).toHaveBeenCalledWith(["w-1", "w-2"], EXPECTATION);
+      expect(ringed).toBe(true);
+      expect(keptBatchSigning(entries[0]!.target)).toBe(false);
+      expect(screen.getByTestId("carried-snackbar")).toHaveTextContent("Signed 2 things, still settling.");
+      await waitFor(async () => expect(await listKeptPicks("acct-1")).toEqual([]));
+    } finally {
+      off();
+      tokenStore.clear();
+    }
+  });
+
   it("taken: the row leaves, the kind's own landing snackbar shows, and the last row leaves the empty page", async () => {
     const landed = vi.fn();
     registerDidntSignKind("post", { snackbar: "Signed — it's in the thread now, still settling.", landed });
@@ -363,6 +435,66 @@ describe("Retry on a staged act (DidntSign.md:33-39, :59)", () => {
     expect(screen.getByTestId("didntSign.unsigned.retry")).toBeInTheDocument();
     expect((await listDidntSignRows("acct-1"))[0]!.state).toBe("failedAgain");
     expect(screen.queryByTestId("carried-snackbar")?.textContent ?? "").toBe("");
+  });
+
+  // DidntSign.md:57 (seam 671): a Retry whose approval went out again and got
+  // no word back reads :57's sentence with its Retry, never :39's.
+  it("its approval sent again and unanswered: Can't reach the server …, Retry standing, the row staying", async () => {
+    fateState = "APPROVAL_UNCONFIRMED";
+    await addDidntSignRow("acct-1", POST_ROW);
+    mount({
+      writeSigner: fakeWriteSigner({
+        signAgain: vi.fn(async (ids: readonly string[]) =>
+          ids.map((id): WriteResult => ({ kind: "failed", id, cause: new Error("offline") })),
+        ),
+      }),
+    });
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    expect(await screen.findByText(NO_WORD_BACK_ROW)).toHaveAttribute("role", "alert");
+    expect(screen.queryByText("That didn't sign.")).toBeNull();
+    expect(screen.getByTestId("didntSign.unsigned.retry")).toBeInTheDocument();
+    expect((await listDidntSignRows("acct-1"))[0]!.state).toBe("noWordBack");
+    expect(screen.queryByTestId("carried-snackbar")?.textContent ?? "").toBe("");
+  });
+
+  // Seam 673: a row already reading no word back whose Retry and lookup both
+  // meet no server keeps :57's sentence; a failed lookup changes nothing known.
+  it("a no-word-back row whose Retry and lookup both meet no server keeps Can't reach the server …", async () => {
+    fateState = "UNREACHABLE";
+    await addDidntSignRow("acct-1", { ...POST_ROW, state: "noWordBack" });
+    mount({
+      writeSigner: fakeWriteSigner({
+        signAgain: vi.fn(async (ids: readonly string[]) =>
+          ids.map((id): WriteResult => ({ kind: "failed", id, cause: new Error("offline") })),
+        ),
+      }),
+    });
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    // The Retry ran to its end: both writes were asked after, and the row's
+    // Retry stands again (it is gone while the row signs).
+    await waitFor(() => expect(fateAsked).toBe(2));
+    await screen.findByTestId("didntSign.unsigned.retry");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect((await listDidntSignRows("acct-1"))[0]!.state).toBe("noWordBack");
+    expect(screen.getByText(NO_WORD_BACK_ROW)).toBeInTheDocument();
+    expect(screen.queryByText("That didn't sign.")).toBeNull();
+  });
+
+  it("a plain row whose Retry and lookup both meet no server: That didn't sign., the leg unknowable", async () => {
+    fateState = "UNREACHABLE";
+    await addDidntSignRow("acct-1", POST_ROW);
+    mount({
+      writeSigner: fakeWriteSigner({
+        signAgain: vi.fn(async (ids: readonly string[]) =>
+          ids.map((id): WriteResult => ({ kind: "failed", id, cause: new Error("offline") })),
+        ),
+      }),
+    });
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    expect(await screen.findByText("That didn't sign.")).toBeInTheDocument();
+    expect((await listDidntSignRows("acct-1"))[0]!.state).toBe("failedAgain");
   });
 
   it("past 200ms with no answer reads Signing… quietly and Retry goes until it answers", async () => {

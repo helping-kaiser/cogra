@@ -28,6 +28,7 @@
 //     prepare may stage a batch").
 
 import type { Outcome } from "@/lib/api/outcome";
+import type { Expectation } from "@/lib/signing/intent";
 import type { KeptTargetPreview } from "./kept-preview";
 import type { StancePair } from "./model";
 
@@ -251,11 +252,20 @@ export interface StanceData {
    * signed on its own. A refusal keeps its codes (the write rule is a notice,
    * not a fault).
    */
-  commitBatch(entries: readonly KeptEntry[]): Promise<Outcome<StanceCommit>>;
+  commitBatch(entries: readonly KeptEntry[], progress?: KeptBatchProgress): Promise<Outcome<StanceCommit>>;
 
   /** What a kept pick's row names its target by, read live (KeptPicksReview.md). */
   preview(target: StanceTarget): Promise<Outcome<KeptTargetPreview>>;
 }
+
+/**
+ * What a kept batch's signing tells its caller as it goes: the writes it will
+ * sign and their expectation, BEFORE the first signature, so a batch closed
+ * on is written down as that same signing (`Didn't sign`, DidntSign.md:13).
+ */
+export type KeptBatchProgress = {
+  staged(writeIds: readonly string[], expectation: Expectation): void | Promise<void>;
+};
 
 /** One kept pick on its way to the seal: the target and exactly the pair kept. */
 export type KeptEntry = {
