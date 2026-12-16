@@ -1,6 +1,6 @@
 # SavedNone · `spec:design:behavior-saved-none`
 
-ALWAYS the list reads Nothing you've saved carries that name. Search reads names and titles, never bodies — fewer words reach further. GIVEN the query matches nothing in Saved
+ALWAYS the list reads Nothing you've saved carries that name., the line alone, GIVEN the query matches nothing in Saved
 
 ALWAYS saved.searchField keeps the reader's query
 

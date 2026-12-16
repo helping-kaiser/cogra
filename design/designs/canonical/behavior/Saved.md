@@ -104,6 +104,10 @@ ALWAYS saved.commentCard.media.frame.soundDisc is absent GIVEN saved.commentCard
 
 ALWAYS saved.searchField reads Search what you saved at rest
 
+ALWAYS saved.header.help, a "?" named How searching works, stands at the header's trailing edge, the page's one "?" (jakob 2026-12-16, point 6)
+
+WHEN tap saved.header.help -> the dialog Searching opens over Saved with Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles. and Close
+
 WHEN the reader types in saved.searchField -> Saved narrows to what matches AND the matches stand in sections, the people first and then the content, each section newest first by when the reader saved each thing
 
 ALWAYS saved.searchField matches by the one search rule Explore uses: names and titles, and never a body, a description or a bio

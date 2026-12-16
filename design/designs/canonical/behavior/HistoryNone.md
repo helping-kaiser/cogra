@@ -1,6 +1,6 @@
 # HistoryNone · `spec:design:behavior-history-none`
 
-ALWAYS the list reads Nothing you've seen carries that name. Search reads names and titles, never bodies — fewer words reach further. GIVEN the query matches nothing in History
+ALWAYS the list reads Nothing you've seen carries that name., the line alone, GIVEN the query matches nothing in History
 
 ALWAYS the list reads Nothing you've seen is of that kind. GIVEN the narrowed kinds hold nothing in History and no query is typed
 

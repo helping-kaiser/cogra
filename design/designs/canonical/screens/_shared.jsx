@@ -6375,6 +6375,38 @@ function ProfileFeedCard({ person, src, bio, score, bundle, redacted = false, no
   );
 }
 
+/* SAVED'S AND HISTORY'S "?" (jakob 2026-12-16, points 6a to 6c and the
+   help sentence, wording 1). Each page's header carries one "?" in `PageHeader`'s action slot, the
+   page's one help affordance, named by its dialog's subject: Saved's opens
+   `Searching` (Explore's subject, so Explore's label), History's opens
+   `History`. The search paragraph is the one both dialogs share, the handle
+   or tag sentence after the `#` sentence; History's second paragraph says
+   when a thing joins it. What search reads stands here, so `SavedNone` and
+   `HistoryNone` read their line alone, as `ExploreNone` does. The host boards' `help`
+   chip draws the dialog open (`open`), `TagPage`'s and `Settings`' way. */
+const HELP_HANDLE_SENTENCE =
+  "You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles.";
+const SEARCH_HELP_PARAGRAPH = `Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. Start with # to find tags and what carries them. ${HELP_HANDLE_SENTENCE}`;
+const SAVED_HELP_LABEL = "How searching works";
+const SAVED_HELP_TITLE = "Searching";
+const SAVED_HELP = [SEARCH_HELP_PARAGRAPH];
+const HISTORY_HELP_TITLE = "History";
+const HISTORY_HELP = [
+  SEARCH_HELP_PARAGRAPH,
+  "A post or comment joins your history once you have seen it whole on a list, a post also when you open its page. Comments read inside a post's thread do not.",
+];
+const SavedHelp = () => <HelpDot ariaLabel={SAVED_HELP_LABEL} onOpen={() => {}} node="help" />;
+const HistoryHelp = () => <HelpDot ariaLabel={HISTORY_HELP_TITLE} onOpen={() => {}} node="help" />;
+const HELP_OPEN_CHIP = { help: { editor: "enum", options: ["closed", "open"], default: "closed" } };
+const HELP_OPEN_VALS = `helpOpenShown: this.props.help === "open" ? "block" : "none"`;
+function HelpOpen({ title, body }) {
+  return (
+    <div style={{ display: "{{helpOpenShown}}" }}>
+      <DialogSurface onScrimPress={() => {}} title={title} body={body} actions={<Button>Close</Button>} />
+    </div>
+  );
+}
+
 /* THE HOST TOPS THE CARD MENUS ARE RAISED OVER (round 36, backlog 149):
    History's and Saved's top viewport, drawn at the phone's own 844 as
    `HistoryHidden` and `SavedUndo` draw theirs — the header, the search (and
@@ -6383,7 +6415,7 @@ function ProfileFeedCard({ person, src, bio, score, bundle, redacted = false, no
 function HistoryTop({ children }) {
   return (
     <>
-      <PageHeader title="History" backHref="#" backLabel="Back to your profile" node="header" />
+      <PageHeader title="History" backHref="#" backLabel="Back to your profile" action={<HistoryHelp />} node="header" />
       <div style={{ flex: "none" }}>
         <SearchBar placeholder="Search your history" ariaLabel="Search your history" node="searchField" />
         <div style={{ display: "flex", alignItems: "center", padding: "0 16px 8px 16px" }}>
@@ -6403,7 +6435,7 @@ function HistoryTop({ children }) {
 function SavedTop({ children }) {
   return (
     <>
-      <PageHeader title="Saved" backHref="#" backLabel="Back to your profile" node="header" />
+      <PageHeader title="Saved" backHref="#" backLabel="Back to your profile" action={<SavedHelp />} node="header" />
       <div style={{ flex: "none" }}>
         <SearchBar placeholder="Search what you saved" ariaLabel="Search what you saved" node="searchField" />
       </div>

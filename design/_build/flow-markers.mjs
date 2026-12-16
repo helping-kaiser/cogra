@@ -2279,6 +2279,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 15, find: ">Low tide is kinder to the rubbings", tag: "a", all: true },
     { n: 16, find: 'aria-label="Reply to @ada"', tag: "button", all: true },
     { n: 24, find: 'aria-label="Turn sound on"', tag: "button" },
+    // The header's "?" (round 88, jakob 2026-12-16, point 6): the next free
+    // numbers, its dialog's Close and scrim after it, `TagPage`'s pattern.
+    { n: 25, find: 'aria-label="How searching works"', tag: "button" },
+    { n: 26, find: ">Close</button>", tag: "button" },
+    { n: 27, find: "background:var(--scrim-dialog)", tag: "div" },
   ],
   /* Saved a moment after an unsave: the top viewport of the same page with
      the post that went gone — the field, the comment, the person and the
@@ -2309,6 +2314,8 @@ Object.assign(FLOW_MARKERS, {
     ...nav(17),
     // The @tobias comment's count (round 64), as `Saved`'s 8: the next free number.
     { n: 22, find: ">· 1 reference<", tag: "button" },
+    // The header's "?" (round 88): the next free number.
+    { n: 23, find: 'aria-label="How searching works"', tag: "button" },
   ],
   /* Saved searched to people (round 14, sectioned search): the arrow, the
      field, then the people section top-down — each card's own controls one
@@ -2333,6 +2340,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 10, find: 'aria-label="More on this post"', tag: "button" },
     { n: 11, find: 'aria-label="1 comment"', tag: "button" },
     ...nav(12),
+    // The header's "?" (round 88): the next free number.
+    { n: 17, find: 'aria-label="How searching works"', tag: "button" },
   ],
   SavedEmpty: [{ n: 1, find: 'aria-label="Back to your profile"', tag: "a" }, ...nav(2)],
   /* Saved searched to nothing (the Saved redesign): the arrow, the field
@@ -2342,6 +2351,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">brackish cartography<", tag: "div" },
     { n: 3, find: ">Show everything</button>", tag: "button" },
     ...nav(4),
+    // The header's "?" (round 88): the next free number.
+    { n: 9, find: 'aria-label="How searching works"', tag: "button" },
   ],
   /* History as a feed (the History redesign, 2026-10-05): the header's arrow,
      the search field and the trigger, then the cards in reading order down
@@ -2389,6 +2400,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 7, find: ">Low tide is kinder to the rubbings", tag: "a", all: true },
     { n: 10, find: 'aria-label="Reply to @ada"', tag: "button", all: true },
     { n: 28, find: 'aria-label="Turn sound on"', tag: "button" },
+    // The header's "?" (round 88, jakob 2026-12-16, point 6): the next free
+    // numbers, its dialog's Close and scrim after it, `TagPage`'s pattern.
+    { n: 29, find: 'aria-label="History"', tag: "button" },
+    { n: 30, find: ">Close</button>", tag: "button" },
+    { n: 31, find: "background:var(--scrim-dialog)", tag: "div" },
   ],
   /* History a moment after a hide (item 83): the top viewport of the same
      page — the header trio, the day divider, the comment card and the post
@@ -2418,6 +2434,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 17, find: 'aria-label="3 comments"', tag: "button" },
     { n: 18, find: ">Undo</button>", tag: "button" },
     ...nav(19),
+    // The header's "?" (round 88): the next free number.
+    { n: 24, find: 'aria-label="History"', tag: "button" },
   ],
   /* History searched to people (round 14, sectioned search): `SavedSearch`'s
      construction, the trigger taking 3 after the field. */
@@ -2449,6 +2467,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 15, find: 'aria-label="More on this post"', tag: "button" },
     { n: 16, find: 'aria-label="1 comment"', tag: "button" },
     ...nav(17),
+    // The header's "?" (round 88): the next free number.
+    { n: 22, find: 'aria-label="History"', tag: "button" },
   ],
   HistoryEmpty: [{ n: 1, find: 'aria-label="Back to your profile"', tag: "a" }, ...nav(2)],
   /* History narrowed to nothing (the final brief, 2026-10-05). The `cause`
@@ -2461,6 +2481,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 3, find: 'what your history shows"', tag: "button", all: true },
     { n: 4, find: ">Show everything</button>", tag: "button", all: true },
     ...nav(5),
+    // The header's "?" (round 88): the next free number.
+    { n: 10, find: 'aria-label="History"', tag: "button" },
   ],
   // The history's filter sheet. scanExempt like the feed's and search's, so
   // only the sheet's own controls and its scrim carry numbers.

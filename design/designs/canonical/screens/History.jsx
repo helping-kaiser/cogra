@@ -77,16 +77,21 @@
    THE `comment` CHIP DRAWS A COMMENT'S MEDIA (round 65, seam 424;
    `CommentMediaCopies`): `pictures` and `clip` stand @ada's tag-page comment
    in the first comment card's place, with the thread's two pictures and with
-   its clip, and register `commentCard.media` and its parts. */
+   its clip, and register `commentCard.media` and its parts.
+
+   THE "?" (jakob 2026-12-16, point 6): `header.help` at the header's
+   trailing edge opens `History`, two paragraphs, how the search reads and
+   when a thing joins History. The `help` chip's `open` draws it open over
+   the page (`HistoryHelp`, `HELP_OPEN_CHIP`). */
 export const NODE = "history";
 export const FRAME = { width: 390, height: 1720 };
-export const PROPS = { ...PICK_CHIP, ...COMMENT_MEDIA_CHIP };
-export const VALS = `${PICK_VALS}, ${COMMENT_MEDIA_VALS}`;
+export const PROPS = { ...PICK_CHIP, ...COMMENT_MEDIA_CHIP, ...HELP_OPEN_CHIP };
+export const VALS = `${PICK_VALS}, ${COMMENT_MEDIA_VALS}, ${HELP_OPEN_VALS}`;
 
 export function Screen() {
   return (
     <>
-      <PageHeader title="History" backHref="#" backLabel="Back to your profile" node="header" />
+      <PageHeader title="History" backHref="#" backLabel="Back to your profile" action={<HistoryHelp />} node="header" />
       <div style={{ flex: "none" }}>
         <SearchBar placeholder="Search your history" ariaLabel="Search your history" node="searchField" />
         <div style={{ display: "flex", alignItems: "center", padding: "0 16px 8px 16px" }}>
@@ -135,6 +140,7 @@ export function Screen() {
         <PostCard {...TOBIAS_POST} timestamp="3d" bundle={mkBundle(0.1, 0.1)} node="card" />
       </FeedList>
       <BottomNav active="profile" slots={ALL_SLOTS} inline node="bottomBar" />
+      <HelpOpen title={HISTORY_HELP_TITLE} body={HISTORY_HELP} />
     </>
   );
 }

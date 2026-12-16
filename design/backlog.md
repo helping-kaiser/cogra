@@ -5908,6 +5908,8 @@ is on screen, so it starts on its own first frame.` Each is jakob's: move
 
 Closed by round 46 (jakob 2026-11-12, question 13, all as recommended): the clip's line is cut (`ComposeDetailsVideo`, `EditComposeVideo`, `ReplyVideoFailed`; `postEdit.cover.note` deleted); the Feed score note, YourKey's, History's and Saved's search line, the edits' two body lines and the tag picker's rule are kept and marked blessed in copy-voice; ChangeHandle's and ChangeEmail's lines are lane A's to cut.
 
+Amended by round 88 (jakob 2026-12-16, points 6a to 6c, reversing this item's History and Saved half): Saved and History each carry a "?" in the header (`saved.header.help`, `history.header.help`), and History's and Saved's search line leaves `HistoryNone` and `SavedNone`, which read their first sentence alone; the dialogs `Searching` and `History` say what search reads (copy-voice, *The "?" dialogs*). The other kept lines stand.
+
 ### 193 · Two cuts of one caption, and lines the pass left asymmetric · *design* · **filed 2026-11-12** · **closed 2026-11-12**
 
 Round 42 built each canvas's row as written, which leaves: (1) the ask link's
