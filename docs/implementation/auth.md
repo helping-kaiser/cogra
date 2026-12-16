@@ -1246,7 +1246,9 @@ checked against `schema.graphql` by a test):
   `confirmAccountDeletion`) or a link (`inviteLinkCheck`,
   `askLinkCheck`, `emailChangeLinkCheck`, `passwordResetLink`,
   `passwordResetLinkCheck`).
-- **Write** — every other mutation, and the upload part route.
+- **Write** — every other mutation, and the upload part route. A
+  multipart `uploadMedia` is charged at the `/graphql` door, before
+  its body is read, and not again.
 
 The handshake legs (`submitProposals`, `approveActs`) and
 `approveApplicants` spend one attempt per entry, because each entry is
