@@ -34,6 +34,7 @@ import com.cogra.domain.FieldStatus
 import com.cogra.domain.MediaAssetView
 import com.cogra.domain.PostView
 import com.cogra.domain.score.Standing
+import com.cogra.domain.score.TraceThingKind
 import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
 import com.google.common.truth.Truth.assertThat
@@ -233,15 +234,31 @@ class ReelScreenTest {
         assertThat(calls.profiles).containsExactly("mira")
     }
 
-    /** :33 — the score is the door to the post, whichever face it wears. */
+    /** :103, :177 — the score is the door to the trace, whichever face it wears; a settling one makes no fetch. */
     @Test
-    fun theScoreIsTheDoorToThePost() {
+    fun theScoreIsTheDoorToTheTrace() {
         render(start = "b", standing = Standing.Settling)
         compose.onNodeWithTag("reel.rail.score.settling", useUnmergedTree = true).assertExists()
 
         tap("reel.rail.score:settling")
 
-        assertThat(calls.posts).containsExactly("b")
+        val opened = calls.traces.single()
+        assertThat(opened.targetId).isEqualTo("b")
+        assertThat(opened.kind).isEqualTo(TraceThingKind.POST)
+        assertThat(opened.settling).isTrue()
+        assertThat(opened.viewer).isNull()
+        assertThat(opened.cover.title).startsWith("Clip b")
+    }
+
+    /** :177 — a figure's trace is handed the view the figure was computed in (CD-SR1). */
+    @Test
+    fun aFiguresTraceCarriesItsView() {
+        render(start = "a", standing = Standing.Figure(15.2), traceViewer = "viewer-1")
+
+        tap("reel.rail.score:playing")
+
+        assertThat(calls.traces.single().viewer).isEqualTo("viewer-1")
+        assertThat(calls.traces.single().settling).isFalse()
     }
 
     /** :31 — the rail's figure is the card's. */
@@ -562,7 +579,7 @@ class ReelScreenTest {
         var retries = 0
         val seen = mutableListOf<String>()
         val profiles = mutableListOf<String>()
-        val posts = mutableListOf<String>()
+        val traces = mutableListOf<ScoreTap>()
     }
 
     private fun render(
@@ -572,6 +589,7 @@ class ReelScreenTest {
         suppressed: Boolean = false,
         sensitive: Boolean = false,
         standing: Standing = Standing.Dash,
+        traceViewer: String? = null,
         failed: Boolean = false,
         origin: () -> StreamOrigin = { StreamOrigin.Feed },
     ) {
@@ -592,6 +610,7 @@ class ReelScreenTest {
                     originFailed = failed,
                     onRetry = { calls.retries++ },
                     standing = { standing },
+                    traceViewer = traceViewer,
                     revealed = { false },
                     onReveal = {},
                     onWantMore = { calls.wantMore++ },
@@ -602,7 +621,7 @@ class ReelScreenTest {
                     doors = ReelDoors(
                         onBack = { calls.back++ },
                         onOpenProfile = { calls.profiles += it },
-                        onOpenPost = { calls.posts += it },
+                        onOpenTrace = { calls.traces += it },
                     ),
                 )
             }

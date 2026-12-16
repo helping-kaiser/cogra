@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,7 @@ import com.cogra.core.designsystem.v2.media.VideoSurfaceType
 import com.cogra.core.designsystem.v2.media.clipHasFrame
 import com.cogra.core.designsystem.v2.media.clipIsStalled
 import com.cogra.core.designsystem.v2.token.StreamOverlay
+import com.cogra.domain.MediaAssetView
 import com.cogra.domain.PostView
 import com.cogra.domain.content.SensitiveMark
 import com.cogra.domain.content.SensitiveReveals
@@ -80,6 +82,7 @@ import com.cogra.domain.history.SeenTracker
 import com.cogra.domain.removal.marked
 import com.cogra.domain.score.SCORE_DASH
 import com.cogra.domain.score.Standing
+import com.cogra.domain.score.TraceThingKind
 import com.cogra.domain.score.cardFigure
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -145,8 +148,11 @@ data class ReelDoors(
     val onBack: () -> Unit,
     /** `reel.rail.author`: the author's profile, its arrow `Back to the stream` (`:105`). */
     val onOpenProfile: (handle: String) -> Unit,
-    /** `reel.rail.score`: the post's detail, its arrow `Back to the stream` (`:33`). */
-    val onOpenPost: (postId: String) -> Unit,
+    /**
+     * `reel.rail.score`: the trace, `Why this reached you`, in the stream's
+     * stack, its arrow `Back to the stream` (`Reel.md:177`), never the post's page.
+     */
+    val onOpenTrace: (ScoreTap) -> Unit,
 )
 
 /**
@@ -184,6 +190,7 @@ fun ReelRoute(
         originBusy = source.loading || source.failed,
         originFailed = source.failed,
         standing = { post -> standings.of(viewerId, post.id, post.landing.isPending) },
+        traceViewer = standings.viewerFor(viewerId),
         revealed = { post -> reveals.isRevealed(post.id, post.sensitiveMark()) },
         onReveal = { post -> viewModel.onReveal(post.id, post.sensitiveMark()) },
         onWantMore = source.onLoadMore,
@@ -234,6 +241,8 @@ fun ReelScreen(
     originFailed: Boolean = false,
     onRetry: () -> Unit = onWantMore,
     playback: StreamPlayback = StreamPlayback(),
+    /** The view the rail's figures were computed in, handed to the trace (CD-SR1). */
+    traceViewer: String? = null,
     /** A sheet stands over the stream: the clip stops under it (`Reel.md:49`, `:83`). */
     covered: Boolean = false,
 ) {
@@ -279,6 +288,7 @@ fun ReelScreen(
                     veiled = post.isSensitive() && !revealed(post),
                     onReveal = { onReveal(post) },
                     doors = doors,
+                    traceViewer = traceViewer,
                     paused = playback.paused == post.id,
                     onPause = { playback.onPause(post.id) },
                     onPlay = { playback.onPlay(post.id) },
@@ -342,84 +352,33 @@ private fun StreamPage(
     veiled: Boolean,
     onReveal: () -> Unit,
     doors: ReelDoors,
+    traceViewer: String?,
     paused: Boolean,
     onPause: () -> Unit,
     onPlay: () -> Unit,
     covered: Boolean,
 ) {
     val clip = post.attachments.single()
-    val context = LocalContext.current
-    val suppression = LocalAutoplaySuppression.current
-    // THE ARRIVAL READS SUPPRESSION (`Reel.md:135`, `:137`): the tapped clip and
-    // every clip a swipe brings stand paused on their own frame with the play
-    // disc until its tap — read each time a clip takes the stage, never followed.
-    val suppressed = remember(post.id, onStage) { onStage && suppression.suppressed(context) }
-    var started by remember(post.id, onStage) { mutableStateOf(false) }
-    // THE PAUSED LOOK IS SUPPRESSION'S (`Reel.md:39`): the reader's own pause
-    // wears the same play disc in the sound disc's corner.
-    val showsPlay = (suppressed && !started) || paused
-    val play = {
-        started = true
-        onPlay()
-    }
-    // A TAP ON THE CLIP PAUSES IT, A TAP AGAIN PLAYS IT (`Reel.md:39`, `:41`):
-    // only once its first picture has come, so a clip still loading — or one
-    // that cannot load — answers nothing (`:45`). A sheet over the stream
-    // takes its own taps (`:49`), so none reaches the stage under it.
-    val tappable = onStage && !veiled && !covered && clipHasFrame(clip.url)
-    val onStageTap by rememberUpdatedState(if (showsPlay) play else onPause)
+    val play = rememberClipPlay(post.id, onStage, paused, onPlay)
+    val live = onStage && !veiled
     Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
-        SensitiveVeil(
+        StreamStage(
+            clip = clip,
+            live = live,
             veiled = veiled,
             onReveal = onReveal,
-            modifier = Modifier.fillMaxSize(),
-            veilText = stringResource(DesignR.string.sensitive_veil_label),
-            testTag = (REEL / "stage" / "veil").tag,
-        ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .dataNode(REEL / "stage")
-                    .stageTap(enabled = tappable) { onStageTap() },
-            ) {
-                // A VEILED CLIP NEVER PLAYS (ReelSensitive.md:5): no player is
-                // composed under the veil, so nothing claims the stage.
-                if (onStage && !veiled) {
-                    VideoPlayer(
-                        url = clip.url,
-                        posterUrl = null,
-                        // Stopped under a sheet; played on when it closes only if
-                        // the reader had not paused it (`Reel.md:85`, `:169`).
-                        autoplay = !showsPlay && !covered,
-                        durationMs = clip.durationMs,
-                        controls = VideoControls.Stream,
-                        contentScale = streamScale(clip.aspectRatio),
-                        videoAspectRatio = clip.aspectRatio,
-                        contentDescription = clip.altText,
-                        chromeInsets = PaddingValues(bottom = SEEK_BOTTOM),
-                        seekNode = REEL / "seekLine",
-                        modifier = Modifier.fillMaxSize(),
-                        overlay = { Washes() },
-                    )
-                }
-            }
-        }
-        if (onStage && !veiled) {
-            val corner = Modifier.align(Alignment.TopEnd).padding(MEDIA_DISC_CORNER)
-            if (showsPlay) {
-                MediaDisc(
-                    label = stringResource(R.string.content_reel_play),
-                    glyph = Icons.Filled.PlayArrow,
-                    onClick = play,
-                    node = REEL / "playDisc",
-                    modifier = corner,
-                )
-            } else {
-                SoundDisc(node = REEL / "soundDisc", modifier = corner)
-            }
-        }
-        StageLoading(waiting = onStage && !veiled && (!clipHasFrame(clip.url) || clipIsStalled(clip.url)))
-        StreamRail(post, standing, doors)
+            // Stopped under a sheet; played on when it closes only if the
+            // reader had not paused it (`Reel.md:85`, `:169`).
+            playing = !play.showsPlay && !covered,
+            // A TAP ON THE CLIP PAUSES IT, A TAP AGAIN PLAYS IT (`Reel.md:39`,
+            // `:41`): only once its first picture has come, so a clip still
+            // loading — or one that cannot load — answers nothing (`:45`). A
+            // sheet over the stream takes its own taps (`:49`).
+            onTap = (if (play.showsPlay) play::play else onPause).takeIf { live && !covered && clipHasFrame(clip.url) },
+        )
+        if (live) StreamCorner(showsPlay = play.showsPlay, onPlay = play::play)
+        StageLoading(waiting = live && (!clipHasFrame(clip.url) || clipIsStalled(clip.url)))
+        StreamRail(post, standing, traceViewer, doors)
         StreamCaption(
             post = post,
             veiled = veiled,
@@ -427,6 +386,100 @@ private fun StreamPage(
             notice = line,
             onRetry = onRetry,
         )
+    }
+}
+
+/**
+ * Whether the clip stands paused on its own frame, and how it plays on. THE
+ * ARRIVAL READS SUPPRESSION (`Reel.md:135`, `:137`): the tapped clip and every
+ * clip a swipe brings stand paused with the play disc until its tap — read
+ * each time a clip takes the stage, never followed. THE PAUSED LOOK IS
+ * SUPPRESSION'S (`:39`): the reader's own pause wears the same play disc.
+ */
+private class ClipPlay(
+    suppressed: Boolean,
+    paused: Boolean,
+    private val started: MutableState<Boolean>,
+    private val onPlay: () -> Unit,
+) {
+    val showsPlay: Boolean = (suppressed && !started.value) || paused
+
+    fun play() {
+        started.value = true
+        onPlay()
+    }
+}
+
+@Composable
+private fun rememberClipPlay(postId: String, onStage: Boolean, paused: Boolean, onPlay: () -> Unit): ClipPlay {
+    val context = LocalContext.current
+    val suppression = LocalAutoplaySuppression.current
+    val suppressed = remember(postId, onStage) { onStage && suppression.suppressed(context) }
+    val started = remember(postId, onStage) { mutableStateOf(false) }
+    val play by rememberUpdatedState(onPlay)
+    return ClipPlay(suppressed, paused, started) { play() }
+}
+
+/** The clip on its stage, under its veil; [onTap] null takes no tap. */
+@Composable
+private fun StreamStage(
+    clip: MediaAssetView,
+    live: Boolean,
+    veiled: Boolean,
+    onReveal: () -> Unit,
+    playing: Boolean,
+    onTap: (() -> Unit)?,
+) {
+    val tap by rememberUpdatedState(onTap)
+    SensitiveVeil(
+        veiled = veiled,
+        onReveal = onReveal,
+        modifier = Modifier.fillMaxSize(),
+        veilText = stringResource(DesignR.string.sensitive_veil_label),
+        testTag = (REEL / "stage" / "veil").tag,
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .dataNode(REEL / "stage")
+                .stageTap(enabled = onTap != null) { tap?.invoke() },
+        ) {
+            // A VEILED CLIP NEVER PLAYS (ReelSensitive.md:5): no player is
+            // composed under the veil, so nothing claims the stage.
+            if (live) {
+                VideoPlayer(
+                    url = clip.url,
+                    posterUrl = null,
+                    autoplay = playing,
+                    durationMs = clip.durationMs,
+                    controls = VideoControls.Stream,
+                    contentScale = streamScale(clip.aspectRatio),
+                    videoAspectRatio = clip.aspectRatio,
+                    contentDescription = clip.altText,
+                    chromeInsets = PaddingValues(bottom = SEEK_BOTTOM),
+                    seekNode = REEL / "seekLine",
+                    modifier = Modifier.fillMaxSize(),
+                    overlay = { Washes() },
+                )
+            }
+        }
+    }
+}
+
+/** The disc in the stage's top corner: the play disc while the clip stands paused, else the sound disc. */
+@Composable
+private fun BoxScope.StreamCorner(showsPlay: Boolean, onPlay: () -> Unit) {
+    val corner = Modifier.align(Alignment.TopEnd).padding(MEDIA_DISC_CORNER)
+    if (showsPlay) {
+        MediaDisc(
+            label = stringResource(R.string.content_reel_play),
+            glyph = Icons.Filled.PlayArrow,
+            onClick = onPlay,
+            node = REEL / "playDisc",
+            modifier = corner,
+        )
+    } else {
+        SoundDisc(node = REEL / "soundDisc", modifier = corner)
     }
 }
 
@@ -518,7 +571,7 @@ private fun BoxScope.Washes() {
  * the rail's acts (slice 3) — never drawn inert.
  */
 @Composable
-private fun BoxScope.StreamRail(post: PostView, standing: Standing, doors: ReelDoors) {
+private fun BoxScope.StreamRail(post: PostView, standing: Standing, traceViewer: String?, doors: ReelDoors) {
     val rail = REEL / "rail"
     ReelRail(
         node = rail,
@@ -534,9 +587,11 @@ private fun BoxScope.StreamRail(post: PostView, standing: Standing, doors: ReelD
                 node = rail / "author",
             )
         }
-        // THE SCORE IS THE DOOR TO THE POST, whichever face it wears
-        // (`Reel.md:31-39`): the card's figure, a dash where none was found,
-        // the bare glyph over `Still settling` while it settles.
+        // THE SCORE IS THE DOOR TO THE TRACE, whichever face it wears, as on
+        // every other host (`Reel.md:103`, `:105`, `:177`): the card's figure,
+        // a dash where none was found, the bare glyph over `Still settling`
+        // while it settles. The tap hands the trace what the stream holds — the
+        // post's cover and the view its figure came from (CD-SR1).
         val settling = standing == Standing.Settling
         ExplainableNumber(
             label = stringResource(R.string.content_feed_score),
@@ -546,7 +601,17 @@ private fun BoxScope.StreamRail(post: PostView, standing: Standing, doors: ReelD
                 Standing.Settling -> null
             },
             pending = if (settling) stringResource(DesignR.string.pending_settling) else null,
-            onOpen = { doors.onOpenPost(post.id) },
+            onOpen = {
+                doors.onOpenTrace(
+                    ScoreTap(
+                        targetId = post.id,
+                        kind = TraceThingKind.POST,
+                        settling = settling,
+                        viewer = traceViewer.takeUnless { settling },
+                        cover = postCover(post),
+                    ),
+                )
+            },
             overMedia = true,
             // ONE DOOR, KEYED BY THE FACE IT WEARS (`Reel.jsx:70-71`).
             node = (rail / "score").keyed(standing.face()),

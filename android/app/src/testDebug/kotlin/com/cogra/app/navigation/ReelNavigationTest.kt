@@ -1,8 +1,8 @@
-// THE STREAM'S DOORS ON THE REAL NAVHOST (behavior/Reel.md, PostDetailVideo.md:33,
+// THE STREAM'S DOORS ON THE REAL NAVHOST (behavior/Reel.md, FeedEntry.md,
 // ProfileOther.md): a stream clip's tap on a feed card opens the stream in the
 // Feed tab's stack, its way back closes it onto the feed as left, the author and
-// the score open their pages reading `Back to the stream`, and the detail's clip
-// tap returns into the stream at the held clip.
+// the score open their pages reading `Back to the stream` — the author's profile,
+// the score's trace (Reel.md:177) — and back returns into the stream at the held clip.
 
 package com.cogra.app.navigation
 
@@ -45,7 +45,6 @@ import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
-import com.cogra.feature.content.POST_FROM_STREAM
 import com.cogra.feature.profile.STREAM_ORIGIN
 import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -197,12 +196,12 @@ class ReelNavigationTest {
     }
 
     /**
-     * Reel.md:33, PostDetailVideo.md:33 — the score opens the post reading Back
-     * to the stream, and the detail's clip tap returns into the stream at the
-     * held clip.
+     * Reel.md:177, :179; FeedEntry.md — the score opens the trace in the
+     * stream's stack reading Back to the stream, never the post's page, and
+     * back returns the stream on the same clip.
      */
     @Test
-    fun theScoreOpensThePostAndItsClipTapReturnsToTheHeldClip() {
+    fun theScoreOpensTheTraceAndBackReturnsToTheHeldClip() {
         onTheFeed()
         tapMediaOf("p1")
         waitForTag("reel.rail.author")
@@ -217,15 +216,14 @@ class ReelNavigationTest {
             },
             useUnmergedTree = true,
         ).performSemanticsAction(SemanticsActions.OnClick)
-        waitForRoute<PostDetail>()
-        val detail = navController.currentBackStackEntry?.toRoute<PostDetail>()
-        assertThat(detail?.postId).isEqualTo("p3")
-        assertThat(detail?.from).isEqualTo(POST_FROM_STREAM)
-        waitForTag("postDetail.header.back")
-        compose.onNodeWithTag("postDetail.header.back").assertContentDescriptionEquals("Back to the stream")
-
-        waitForTag("detail_clip_video")
-        compose.onNodeWithTag("detail_clip_video", useUnmergedTree = true)
+        waitForRoute<ScoreTrace>()
+        val trace = navController.currentBackStackEntry?.toRoute<ScoreTrace>()
+        assertThat(trace?.targetId).isEqualTo("p3")
+        assertThat(trace?.from).isEqualTo("stream")
+        assertThat(navController.currentBackStack.value.none { it.destination.hasRoute<PostDetail>() }).isTrue()
+        waitForTag("feedEntry.header.back")
+        compose.onNodeWithTag("feedEntry.header.back")
+            .assertContentDescriptionEquals("Back to the stream")
             .performSemanticsAction(SemanticsActions.OnClick)
         waitForRoute<Reel>()
 
