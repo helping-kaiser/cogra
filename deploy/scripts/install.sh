@@ -207,10 +207,14 @@ fi
 # A data filesystem that local-fs.target requires takes the whole host into
 # emergency mode when it fails to mount, every instance and SSH with it;
 # wanted, it holds back only the units that need it (RequiresMountsFor=).
+# The mount unit's own [Install] still says RequiredBy=local-fs.target, so
+# an `enable` or a preset brings the requirement back: this asks systemd
+# for the dependency as loaded, whatever put it there.
 mount_unit=$(systemd-escape -p --suffix=mount "$DATA_ROOT")
-if [ -e "/etc/systemd/system/local-fs.target.requires/$mount_unit" ]; then
-  log "WARNING: local-fs.target requires $mount_unit: if it fails to mount, the host stops in emergency mode. As the administrator: systemctl disable $mount_unit && systemctl add-wants local-fs.target $mount_unit"
-fi
+case " $(systemctl show -p Requires --value local-fs.target) " in
+  *" $mount_unit "*)
+    log "WARNING: local-fs.target requires $mount_unit: if it fails to mount, the host stops in emergency mode. As the administrator: systemctl disable $mount_unit && systemctl add-wants local-fs.target $mount_unit (and never enable it again)" ;;
+esac
 
 systemctl daemon-reload
 # The boot-time check of the data filesystem, the one unit install.sh
