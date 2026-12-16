@@ -1,6 +1,6 @@
 "use client";
 
-// The picture's own flow, the head's change badge's destination (Profile.md:47:
+// The picture's own flow, the head's change badge's destination (Profile.md:65:
 // "the picture's crop opens AND its Next leads to the picture's own seal"):
 // the crop (`AvatarCrop`), then the seal (`AvatarSeal`), then the signed
 // change. Changing the picture is frequent and mostly standalone
@@ -194,7 +194,7 @@ export function AvatarFlowScreen({
 
   const leave = () => {
     releaseHeldPicture();
-    // A return: the profile restores its own place (Profile.md:109).
+    // A return: the profile restores its own place (Profile.md:121).
     router.push(OPENER, { scroll: false });
   };
 
