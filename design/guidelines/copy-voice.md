@@ -1292,9 +1292,10 @@ a quick answer never flashes a word.
   second failure known not to have gone through `That didn't sign.` with
   `Retry`; a `Retry` whose approval left and got no word back, or whose
   first question to the server cannot reach it, reads `Can't reach the
-  server — this may or may not have gone through.` with `Retry` (a reading,
-  jakob's to turn). A profile change's row leaves at the next profile
-  change (jakob 2026-12-15). The kept picks' batch is
+  server — this may or may not have gone through.` with `Retry` (jakob
+  2026-12-16, point 23). A profile change's row leaves at the next profile
+  change (jakob 2026-12-15), at the press of its signing, and turns into no
+  card that way (jakob 2026-12-16, point 24, as built for now). The kept picks' batch is
   one row, `4 kept picks` (`1 kept pick`), its second line its age alone,
   `3h`, the name saying what it is. An opinion signed with no side reads
   `Opinion`, and the rest of a batch that landed in part reads the kind of

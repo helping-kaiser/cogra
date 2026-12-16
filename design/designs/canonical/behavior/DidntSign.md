@@ -54,7 +54,7 @@ ALWAYS the profile change's row reads One picture didn't upload. in didntSign.un
 
 WHEN tap the profile change's didntSign.unsigned row GIVEN its picture was refused -> Edit profile opens AND the row leaves at the next profile change
 
-ALWAYS every profile change's row leaves at the next profile change, whatever it reads, on both clients (jakob 2026-12-15)
+ALWAYS every profile change's row leaves at the next profile change, whatever it reads, on both clients (jakob 2026-12-15), the next change meaning the press of its signing, never its landing, and a row that leaves that way turns into no did-not-land card (jakob 2026-12-16, point 24)
 
 WHEN tap didntSign.unsigned.retry GIVEN the pick did not sign because its dialog was never asked -> the pad opens at the pick on its target where that thing lives, a post's detail, a person's profile, a tag's page or a comment in its thread, landed on, by the doors the profile's activity uses (Profile) (jakob 2026-12-11), with the dialog it owes over it AND NEVER the pick is signed without the dialog
 
@@ -62,7 +62,7 @@ ALWAYS didntSign.unsigned.state reads Can't reach the server — this may or may
 
 WHEN tap didntSign.unsigned.retry GIVEN the row's approval got no word back -> the server is asked what became of the attempt before anything is signed AND the row leaves as taken if it was taken AND NEVER a second act is signed
 
-WHEN the server cannot be reached to ask what became of the attempt GIVEN the row's approval left the device and got no word back, the question asked at the close or as the first step of didntSign.unsigned.retry -> didntSign.unsigned.state reads Can't reach the server — this may or may not have gone through. AND didntSign.unsigned.retry stands at the row's end AND NEVER anything is signed AND NEVER didntSign.unsigned.state reads That didn't sign.
+WHEN the server cannot be reached to ask what became of the attempt GIVEN the row's approval left the device and got no word back, the question asked at the close or as the first step of didntSign.unsigned.retry -> didntSign.unsigned.state reads Can't reach the server — this may or may not have gone through. AND didntSign.unsigned.retry stands at the row's end AND NEVER anything is signed AND NEVER didntSign.unsigned.state reads That didn't sign. (jakob 2026-12-16, point 23)
 
 ALWAYS no control gives a row up; a row leaves when its act is taken, when it turns into its act's did-not-land card (jakob 2026-12-11), when a profile change's row meets the next profile change (jakob 2026-12-15), or when its key is erased or cleared from this device, and it is sealed with the key under Sign out, keep them locked (jakob 2026-12-09)
 
@@ -71,3 +71,5 @@ WHEN the last row leaves -> didntSign.empty reads Nothing here yet. AND the head
 WHEN press the header back -> the page closes to where it was opened from AND NEVER a row is signed AND NEVER a row is dropped
 
 ALWAYS the door to this page is the feed head's card, standing as long as a row is here
+
+WHEN tap a kept pick's anchor GIVEN the kept picks' batch stands as a didntSign.unsigned row -> the kept picks' review opens, the review and the row standing side by side, AND whichever of the review's seal and the row's didntSign.unsigned.retry lands first takes the other with it, the row leaving this page or the review emptying AND NEVER the anchor leads to this page (jakob 2026-12-16, point 26)

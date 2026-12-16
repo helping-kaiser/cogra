@@ -8294,3 +8294,11 @@ copy-voice already says so ("An upload answered `RATE_LIMITED` is this fault", j
 told). No board draws a limit line for an upload. Options: (a) as built, the ordinary failed
 reading; (b) the not-a-retry limit's sentence, `Limit reached for now. Try again in a little while.`,
 in that line's place. Nothing changes until he says. Waits for: his word.
+
+### 409 · When a profile change's row leaves, and whether it leaves a card · *design* · **filed 2026-12-16**
+
+Round 88, lane E (jakob 2026-12-16, point 24). A profile change's `Didn't sign` row leaves at the press
+that signs the next profile change, never at its landing, and a row that leaves that way turns into no
+did-not-land card (`DidntSign.md:57`, as both clients build it). Ruled as built for now, in his words
+"if me or any other tester dislikes it we can change it": the other readings are the next change's
+landing as the moment, and a card for a row that leaves that way. Waits for: a tester's word.
