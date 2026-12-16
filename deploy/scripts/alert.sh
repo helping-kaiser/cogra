@@ -14,8 +14,8 @@ if [ "${1:-}" = --once ]; then
   key=${2:?--once needs a key}
   hours=${3:?--once needs hours}
   shift 3
-  stamp="$COGRA_STATE/alerts/$key"
-  mkdir -p "$COGRA_STATE/alerts"
+  stamp="$ALERT_STATE/alerts/$key"
+  mkdir -p "$ALERT_STATE/alerts"
   if [ -n "$(find "$stamp" -mmin "-$((hours * 60))" 2>/dev/null)" ]; then
     exit 0
   fi

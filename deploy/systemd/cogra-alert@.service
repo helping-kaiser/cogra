@@ -1,8 +1,11 @@
 # The OnFailure= hook of every unit of the instance: one ntfy alert naming
 # the unit that failed (alert.sh; deployment.md "Monitoring"). Rendered per
 # instance by install.sh as cogra-@INST@-alert@.service.
+# It waits for the network, since a unit can fail early in the boot.
 [Unit]
 Description=CoGra alert (@INST@) for %i
+Wants=network-online.target
+After=network-online.target
 
 [Service]
 Type=oneshot

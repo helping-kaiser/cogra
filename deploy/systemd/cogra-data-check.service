@@ -1,0 +1,19 @@
+# The instance's data filesystem, checked once the local filesystems are
+# done at boot. The units that need the data hold back with "Dependency
+# failed" when it is missing, and a dependency failure fires no OnFailure=
+# (systemd.unit(5): OnFailure= acts when a unit enters the "failed" state).
+# This unit needs no mount itself, so it runs, fails, and its own
+# OnFailure= sends the alert. Rendered per instance by install.sh, which
+# enables it.
+[Unit]
+Description=CoGra data filesystem check (@INST@)
+After=local-fs.target
+OnFailure=cogra-@INST@-alert@%n.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/mountpoint -q @DATA_ROOT@
+
+[Install]
+WantedBy=multi-user.target

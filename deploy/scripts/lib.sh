@@ -41,11 +41,19 @@ load_env() {
 load_env instance.env
 [ "$INSTANCE" = "$COGRA_INSTANCE" ] || die "instance.env names $INSTANCE, the scripts are $COGRA_INSTANCE's"
 : "${DATA_ROOT:?}" "${SERVICE_ACCOUNT:?}" "${COGRA_DOMAIN:?}" "${LISTEN_ADDR:?}" "${SLICE:?}"
-# Nothing of the instance may land on the root filesystem in its place.
-mountpoint -q "$DATA_ROOT" || die "$DATA_ROOT is not a mounted filesystem"
 COGRA_DATA=$DATA_ROOT/cogra
 COGRA_STATE=$COGRA_DATA/state
 BACKUP_STAGING=$COGRA_DATA/backup
+# The alerting scripts' own state (repeat stamps, journal cursors) lives on
+# the root filesystem, so an alert about a missing data filesystem can
+# still be sent.
+ALERT_STATE=/var/lib/cogra/$COGRA_INSTANCE
+
+# Every script that reads or writes the instance's data calls this first:
+# nothing of the instance may land on the root filesystem in its place.
+require_data_root() {
+  mountpoint -q "$DATA_ROOT" || die "$DATA_ROOT is not a mounted filesystem"
+}
 # Every name the instance owns starts with this: units, containers,
 # networks, secrets.
 P=cogra-$COGRA_INSTANCE
@@ -70,6 +78,7 @@ to_mapped_root() { chown -R "$MAPPED_UID:$MAPPED_GID" "$@"; }
 # another one starts (deploy.sh runs backup.sh) runs under its caller's
 # lock.
 lock_instance() {
+  require_data_root
   [ "${COGRA_LOCK_HELD:-}" = "$COGRA_INSTANCE" ] && return 0
   mkdir -p "$COGRA_STATE"
   exec 9>"$COGRA_STATE/operator.lock"

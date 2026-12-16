@@ -11,11 +11,11 @@ set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
 
-mkdir -p "$COGRA_STATE"
+mkdir -p "$ALERT_STATE"
 report=""
 for name in api ranker; do
   u=$(unit "$name")
-  cursor="$COGRA_STATE/log-alert.$name.cursor"
+  cursor="$ALERT_STATE/log-alert.$name.cursor"
   # First run: start from now rather than alerting on history.
   if [ ! -e "$cursor" ]; then
     journalctl -u "$u" -n 0 --show-cursor -q | sed -n 's/^-- cursor: //p' >"$cursor"

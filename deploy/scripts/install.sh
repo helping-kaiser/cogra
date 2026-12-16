@@ -213,5 +213,8 @@ if [ -e "/etc/systemd/system/local-fs.target.requires/$mount_unit" ]; then
 fi
 
 systemctl daemon-reload
+# The boot-time check of the data filesystem, the one unit install.sh
+# enables: it is what tells the owner when the data is missing.
+systemctl enable --now "cogra-$inst-data-check.service"
 systemctl try-restart systemd-journald
 log "installed in $((SECONDS - start)) s; the generated units: /usr/lib/systemd/system-generators/podman-system-generator --dryrun"

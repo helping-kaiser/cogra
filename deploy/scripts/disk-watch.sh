@@ -10,6 +10,12 @@ set -euo pipefail
 load_env alert.env
 : "${DISK_MIN_FREE_PERCENT:?}" "${MEDIA_ALERT_BYTES:?}"
 
+if ! mountpoint -q "$DATA_ROOT"; then
+  "$COGRA_LIB/alert.sh" --once data-root-missing 6 "CoGra $COGRA_INSTANCE data filesystem missing on $(hostname)" \
+    "$DATA_ROOT is not mounted: the instance's database, stores and proxy are held back. Check: systemctl status $(systemd-escape -p --suffix=mount "$DATA_ROOT")."
+  exit 0
+fi
+
 used=$(df -P "$DATA_ROOT" | awk 'NR == 2 { sub("%", "", $5); print $5 }')
 free=$((100 - used))
 log "data filesystem ($DATA_ROOT): $free% free"
