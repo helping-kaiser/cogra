@@ -23,7 +23,8 @@ Secret=cogra-@INST@-postgres-password,type=env,target=POSTGRES_PASSWORD
 Volume=@DATA@/postgres:/var/lib/postgresql:z
 Network=cogra-@INST@-internal.network
 NetworkAlias=cogra-postgres
-# Container ids map into the service account's subordinate range.
+# The service account's subordinate range: container root is not host
+# root, and the data's owner is this instance's account alone.
 SubUIDMap=@ACCOUNT@
 SubGIDMap=@ACCOUNT@
 # Terse leaves the DETAIL, HINT, QUERY and CONTEXT lines out of the server

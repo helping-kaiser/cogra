@@ -155,7 +155,7 @@ done
 #    lib: a timer's service that executes a file labelled lib_t keeps
 #    systemd's own domain (init_t), which may not write the instance's
 #    state; libexec's usr_t enters unconfined_service_t, the domain of a
-#    service without a policy of its own (measured on FCOS 45).
+#    service without a policy of its own.
 install -d -m 0755 /usr/local/libexec/cogra "$lib"
 place "$src/scripts/lib.sh" "$lib/lib.sh" 0644
 for script in alert backup bootstrap deploy disk-watch log-alert restore secret; do
