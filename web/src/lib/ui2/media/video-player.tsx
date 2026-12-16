@@ -117,8 +117,8 @@ import { claim, holds, releaseElement, takeElement } from "./video-stage";
  *
  * `stream` is the stream's rung (`Reel.jsx`; `VideoControls.jsx` `SeekLine`):
  * the sound disc — or, under suppressed autoplay, the play disc in its corner
- * (Reel.md:49-53) — in the frame's TOP-RIGHT corner, and a thin seek line
- * dragged under the finger (Reel.md:55), "and never a pause or the full
+ * (Reel.md:51-55) — in the frame's TOP-RIGHT corner, and a thin seek line
+ * dragged under the finger (Reel.md:57), "and never a pause or the full
  * transport" (Reel.md:11). The frame there is the stream's whole screen, so
  * the line rides its foot, 4px above the bottom bar (Reel.jsx:143, Reel.md:13).
  */
@@ -170,7 +170,7 @@ function Player({
   onStill,
 }: {
   /**
-   * THE STREAM'S TAP ON ITS CLIP (Reel.md:39-45; jakob 2026-12-16, point 5f):
+   * THE STREAM'S TAP ON ITS CLIP (Reel.md:41-47; jakob 2026-12-16, point 5f):
    * the player fills this with the act a tap on the stage where no other
    * control stands performs — a playing clip pauses on its own frame and keeps
    * the stage (`Stage.holdStill`), a clip standing still plays on from there.
@@ -180,7 +180,7 @@ function Player({
   tapToggleRef?: { current: (() => void) | null };
   /**
    * The clip opens standing still, as the reader left it by a tap — the
-   * stream come back from a page it opened (Reel.md:169).
+   * stream come back from a page it opened (Reel.md:173).
    */
   still?: boolean;
   /** Whether the reader's tap holds the clip still now, told on every change. */
@@ -219,7 +219,7 @@ function Player({
   retryNode?: DataNode;
   /**
    * The clip's cover, for the stream's ONE face that may show it: a clip that
-   * cannot load (Reel.md:71). Never the element's poster there — "the stream
+   * cannot load (Reel.md:73). Never the element's poster there — "the stream
    * never shows a clip's cover" while the clip can still load.
    */
   cover?: string | null;
@@ -363,7 +363,7 @@ function Player({
   const [cover, setCover] = useState<"loading" | "loaded" | "gone">("loading");
   // THE READER'S TAP HOLDS THE CLIP STILL (`tapToggleRef`): it then wears the
   // play disc in the sound disc's corner, the look suppressed autoplay wears
-  // (Reel.md:39), until the reader starts it again.
+  // (Reel.md:41), until the reader starts it again.
   const [stilled, setStilled] = useState(still);
   const stillAtOpen = useRef(still);
   const tellStill = useEffectEvent((next: boolean) => onStill?.(next));
@@ -664,7 +664,7 @@ function Player({
     if (!video) return;
     stage.register(stageToken, video, veiledNow.current);
     // A clip the reader had stopped by a tap opens standing still on the
-    // frame it reached (Reel.md:169), its own start the only one that plays it.
+    // frame it reached (Reel.md:173), its own start the only one that plays it.
     if (stillAtOpen.current && !veiledNow.current) {
       stillAtOpen.current = false;
       stage.holdStill(stageToken);
@@ -727,7 +727,7 @@ function Player({
 
   // THE STREAM'S TAP (`tapToggleRef`): pause on its own frame keeping the stage,
   // or play on from it. Nothing before the first picture, on a clip that
-  // cannot load (Reel.md:45) or under the veil (ReelSensitive.md).
+  // cannot load (Reel.md:47) or under the veil (ReelSensitive.md).
   // Handed over after every render, as the element's listeners are (`hear`),
   // so the act always reads the clip as it stands now.
   useLayoutEffect(() => {
@@ -750,7 +750,7 @@ function Player({
     };
   }, [tapToggleRef]);
 
-  /** The stream's `Retry`: the clip is asked for again, and plays once it loads (Reel.md:159). */
+  /** The stream's `Retry`: the clip is asked for again, and plays once it loads (Reel.md:163). */
   const reload = () => {
     const video = ref.current;
     if (!video) return;
@@ -975,7 +975,7 @@ function Player({
           </span>
         </div>
       )}
-      {/* A CLIP THAT CANNOT LOAD (Reel.md:71-75; round 73 for the bare
+      {/* A CLIP THAT CANNOT LOAD (Reel.md:73-79; round 73 for the bare
           face): its cover, whole at its own 4:5 and centred on the black,
           once that cover has loaded; and the outlined `Retry` alone, centred,
           with no sentence — on the cover, or on the black where no cover
@@ -1128,7 +1128,7 @@ const STREAM_DISC_STYLE: CSSProperties = {
 };
 
 /**
- * The stream's seek line rides DIRECTLY ABOVE THE BOTTOM BAR (Reel.md:53):
+ * The stream's seek line rides DIRECTLY ABOVE THE BOTTOM BAR (Reel.md:55):
  * the stream's stage ends at the bar's top edge (jakob 2026-11-30, question
  * 29.3), so the line stands 3px above the stage's foot (round 73's
  * `REEL_SEEK_FOOT`), never on the screen's edge where the gesture zone is.

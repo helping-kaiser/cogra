@@ -137,7 +137,7 @@ export function SavedScreen({
   const host = useScrollHost();
   const writes = useSavedWrites();
   const { snack, notify, dismiss } = useHostSnack();
-  // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:109): the list as
+  // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:113): the list as
   // it stood when its clip opened the stream, and the place (`origin-memory.ts`).
   const phase = useAuthPhase();
   const account = useActiveAccountId();

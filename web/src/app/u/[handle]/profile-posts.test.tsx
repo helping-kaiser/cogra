@@ -395,7 +395,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
   });
 
   it("the_way_back_returns_to_the_posts_view_in_the_state_it_was_left", async () => {
-    // ProfilePosts.md:53; Reel.md:243 — the stream's back disc closes onto the
+    // ProfilePosts.md:53; Reel.md:247 — the stream's back disc closes onto the
     // posts view exactly: its tab, its cards and its paging, never read again,
     // and the profile's own back arrow still names where it was opened from.
     serveAda();

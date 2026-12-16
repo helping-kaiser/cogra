@@ -107,7 +107,7 @@ export type PostMenuContext = {
   counts?: { readonly opinions: number | null; readonly citedBy: number | null };
   /**
    * Where the menu stands, as an origin token: the edit carries it, so the
-   * landing after the edit names where the edit began (Reel.md:247).
+   * landing after the edit names where the edit began (Reel.md:251).
    */
   editFrom?: string | null;
   /** Row test ids derive from this — `post-menu` gives `post-menu-save`. */

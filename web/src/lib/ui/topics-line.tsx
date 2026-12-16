@@ -127,7 +127,7 @@ export function TopicsLine({
   topics: readonly TopicsLineEntry[];
   /**
    * THE MEDIA DRESS (`TopicsLine.jsx` `overMedia`; the stream's caption,
-   * Reel.md:77): the chips keep their pills — the stage is a dark scope — and
+   * Reel.md:81): the chips keep their pills — the stage is a dark scope — and
    * shed the caption's text shadow, and the count takes the caption's white,
    * since a token colour on photography is an invisible one.
    */

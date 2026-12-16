@@ -1,5 +1,5 @@
 // THE STREAM'S HELD STATE — the list it was opened from, narrowed, and where
-// the reader stands in it (Reel.md:3, :31-47; the reel packet's BD-R2 hold).
+// the reader stands in it (Reel.md:3, :33-49; the reel packet's BD-R2 hold).
 //
 // WHAT IT HOLDS. "ALWAYS the stream carries every clip at least as tall as it
 // is wide, portrait or square, of the list it was opened from and only those,
@@ -18,7 +18,7 @@
 // via 3). A cold start holds nothing, so a cold link opens a stream of its
 // one clip whose way back is the feed's root (readme §13, the layer law).
 //
-// THE SWIPE GRAMMAR (Reel.md:31-47), as state:
+// THE SWIPE GRAMMAR (Reel.md:33-49), as state:
 // - up brings the next clip of the same list; on the last clip it stays and
 //   never wraps, and with no clip after it the caption's head says so;
 // - down brings the one before; on the first it stays, never wraps, never
@@ -29,7 +29,7 @@
 //   load that fails after the reader swiped for it raises `Couldn't load
 //   more` with Retry, and the line goes once the clips come;
 // - nothing here moves by itself: a page that lands adds clips, never moves
-//   the reader onto them (Reel.md:39).
+//   the reader onto them (Reel.md:41).
 
 import type { Outcome } from "@/lib/api/outcome";
 import type { PostView } from "@/lib/api/content-api";
@@ -77,7 +77,7 @@ export type StreamOrigin =
        * landing after the reader created or edited the post (Reel.md:7; jakob
        * 2026-12-16, point 5d): the stream holds that one clip, and `from` is
        * where the door stood, which the way back names by the post detail's
-       * origin table (Reel.md:247). Null is no origin: `Back to feed`.
+       * origin table (Reel.md:251). Null is no origin: `Back to feed`.
        */
       readonly kind: "door";
       readonly from: string | null;
@@ -94,7 +94,7 @@ export type StreamOrigin =
       readonly from?: string | null;
     };
 
-/** The way back, by the stream's noun table (Reel.md:245; readme §13, the nav-noun sweep). */
+/** The way back, by the stream's noun table (Reel.md:249; readme §13, the nav-noun sweep). */
 export function streamBack(origin: StreamOrigin): { readonly href: string; readonly label: string } {
   switch (origin.kind) {
     case "feed":
@@ -108,7 +108,7 @@ export function streamBack(origin: StreamOrigin): { readonly href: string; reado
       return backFor("search");
     case "profile":
       // "Back to the profile from another's posts and Back to your profile
-      // from the reader's own" (Reel.md:85) — wherever your own was reached.
+      // from the reader's own" (Reel.md:89) — wherever your own was reached.
       return origin.own && origin.byHandle !== true
         ? { href: "/profile", label: "Back to your profile" }
         : {
@@ -117,10 +117,10 @@ export function streamBack(origin: StreamOrigin): { readonly href: string; reado
           };
     case "door":
       // "reel.backDisc names where the door stood by the post detail's origin
-      // table" (Reel.md:247) — the same table the post's page read.
+      // table" (Reel.md:251) — the same table the post's page read.
       return backFor(origin.from);
     case "tag":
-      // "Back to with the tag's name from a tag page" (Reel.md:111), the
+      // "Back to with the tag's name from a tag page" (Reel.md:115), the
       // blessed `Back to #<thattag>` — the origin table's own tag row, so the
       // stream and the page's other doors cannot name it two ways.
       return backFor(tagOrigin(origin.name, origin.from ?? null));
@@ -158,7 +158,7 @@ export type OriginPage = { readonly rows: readonly PostView[]; readonly hasMore:
 /**
  * The origin's next page. Each call continues where the last answered one
  * ended; a failed call leaves its place, so asking again asks for the same
- * page (Reel.md:133).
+ * page (Reel.md:137).
  */
 export type LoadOrigin = () => Promise<Outcome<OriginPage>>;
 
@@ -174,7 +174,7 @@ export type StreamOpening = {
   readonly reply: boolean;
   /**
    * The landing after the reader created the post (`published`) or signed an
-   * edit of it (`edited`): no seeing (Reel.md:161, :163), and the create's
+   * edit of it (`edited`): no seeing (Reel.md:165, :167), and the create's
    * snackbar (:13).
    */
   readonly landing: "published" | "edited" | null;
@@ -193,7 +193,7 @@ export type StreamState = {
   /** The origin holds rows past what was read. */
   readonly hasMore: boolean;
   readonly loading: boolean;
-  /** `Couldn't load more` stands at the caption's head (Reel.md:131). */
+  /** `Couldn't load more` stands at the caption's head (Reel.md:135). */
   readonly fault: boolean;
 };
 
@@ -202,7 +202,7 @@ export function onScreen(state: StreamState): PostView | undefined {
   return state.clips[state.index];
 }
 
-/** "That's the last clip here." — the list holds no clip after the one on screen (Reel.md:127). */
+/** "That's the last clip here." — the list holds no clip after the one on screen (Reel.md:131). */
 export function atTheEnd(state: StreamState): boolean {
   return state.index === state.clips.length - 1 && !state.hasMore;
 }
@@ -353,7 +353,7 @@ export class StreamSession {
 
   private set(next: Partial<StreamState>): void {
     this.state = { ...this.state, ...next };
-    // THE READER'S PAUSE NEVER CARRIES OVER to another clip (Reel.md:47).
+    // THE READER'S PAUSE NEVER CARRIES OVER to another clip (Reel.md:49).
     if (this.stilledOn !== null && onScreen(this.state)?.id !== this.stilledOn) this.stilledOn = null;
     for (const listener of this.listeners) listener();
   }
@@ -376,7 +376,7 @@ export class StreamSession {
     this.opening = opening;
   }
 
-  /** The clip the reader stopped by a tap, held across the pages the stream opens (Reel.md:169). */
+  /** The clip the reader stopped by a tap, held across the pages the stream opens (Reel.md:173). */
   private stilledOn: string | null = null;
 
   /** Whether the reader left `postId` stopped by a tap. */
@@ -397,13 +397,13 @@ export class StreamSession {
   }
 
   /**
-   * A swipe up (Reel.md:113, :129, :131). Moves to the next loaded clip; past
+   * A swipe up (Reel.md:117, :133, :135). Moves to the next loaded clip; past
    * them, asks the origin for more and stays. Returns whether it moved.
    */
   next(): boolean {
     const { index, clips, hasMore } = this.state;
     if (index < clips.length - 1) {
-      // A clip leaving the screen takes its plate lines with it (Reel.md:69).
+      // A clip leaving the screen takes its plate lines with it (Reel.md:71).
       this.set({ index: index + 1, fault: false });
       this.prefetch();
       return true;
@@ -418,7 +418,7 @@ export class StreamSession {
     return false;
   }
 
-  /** A swipe down (Reel.md:35, :37): the clip before, or nothing — never a close. */
+  /** A swipe down (Reel.md:37, :39): the clip before, or nothing — never a close. */
   previous(): boolean {
     const { index } = this.state;
     if (index === 0) return false;
@@ -426,7 +426,7 @@ export class StreamSession {
     return true;
   }
 
-  /** `Retry` on `Couldn't load more` (Reel.md:47): asks again; the line goes once clips come. */
+  /** `Retry` on `Couldn't load more` (Reel.md:49): asks again; the line goes once clips come. */
   retry(): void {
     this.failedLoad = false;
     this.wanted = true;

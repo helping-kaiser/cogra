@@ -1172,7 +1172,7 @@ describe("the stream from Saved", () => {
     forgetStream();
   });
 
-  // Reel.md:243: "WHEN press reel.backDisc GIVEN the stream was opened from
+  // Reel.md:247: "WHEN press reel.backDisc GIVEN the stream was opened from
   // anywhere else -> the stream closes onto where it was opened, the state the
   // reader left exactly" — the pages loaded and the place, as the feed's memory.
   it("back_from_the_stream_lands_on_saved_as_the_reader_left_it_its_pages_and_its_place", async () => {

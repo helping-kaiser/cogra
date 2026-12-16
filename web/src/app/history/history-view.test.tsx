@@ -1546,7 +1546,7 @@ describe("the stream opened from History (RL-3)", () => {
     forgetStream();
   });
 
-  // Reel.md:243: "WHEN press reel.backDisc GIVEN the stream was opened from
+  // Reel.md:247: "WHEN press reel.backDisc GIVEN the stream was opened from
   // anywhere else -> the stream closes onto where it was opened, the state the
   // reader left exactly" — the narrowing, the pages loaded and the place.
   it("back_from_the_stream_lands_on_history_as_the_reader_left_it_its_search_its_pages_and_its_place", async () => {
