@@ -9,21 +9,37 @@
    564, 7), as the feed's other head cards are: the notice `didntLand`, the
    head card `DidntSign`'s door is named after (`didntSign`), and its
    `dismiss` and `openDraft`; the feed's `snackbar`. The band, the post and
-   the nav are wired on `Feed`. */
+   the nav are wired on `Feed`.
+
+   THE `kind` CHIP draws the card each family's notice wears (round 88, D5;
+   jakob 2026-12-11, backlog 398; the three titles jakob 2026-12-16): an act
+   that is not a post, a `Didn't sign` row of its kind once it expires
+   included, gets the same card titled for its family, its body naming what
+   the act was about and then `couldn't finish settling. Nothing was spent.`
+   (`ComposeExpired.md`), with `Dismiss` alone, no draft being promised. The
+   bodies are copy-voice's (*A post that didn't land*); the walk-back's and
+   the kept picks' are a PROPOSAL, still jakob's. One card, its words swapped
+   through holes, so the paths stay the post's; `Open the draft` stands on the
+   post's card only. */
 export const NODE = "feed";
-export const PROPS = { reader: { editor: "enum", options: ["member", "applicant"], default: "member" } };
-export const VALS = `lockOpacity: this.props.reader === "applicant" ? "var(--state-disabled)" : "1", lockedLine: this.props.reader === "applicant" ? "block" : "none"`;
+export const PROPS = {
+  reader: { editor: "enum", options: ["member", "applicant"], default: "member" },
+  kind: { editor: "enum", options: ["post", "comment", "edit", "opinion", "vouch", "walk-back", "picks", "profile"], default: "post" },
+};
+export const VALS = `lockOpacity: this.props.reader === "applicant" ? "var(--state-disabled)" : "1", lockedLine: this.props.reader === "applicant" && this.props.kind === "post" ? "block" : "none", openDraftShown: this.props.kind === "post" ? "contents" : "none", expiredTitle: this.props.kind === "comment" ? "Your comment didn't land" : this.props.kind === "edit" ? "Your edit didn't land" : this.props.kind === "opinion" ? "Your opinion didn't land" : this.props.kind === "vouch" ? "Your vouch didn't land" : this.props.kind === "walk-back" ? "Your walk-back didn't land" : this.props.kind === "picks" ? "Your picks didn't land" : this.props.kind === "profile" ? "Your profile change didn't land" : "Your post didn't land", expiredBody: this.props.kind === "comment" ? "Your comment on \\"The long way home\\" couldn't finish settling. Nothing was spent." : this.props.kind === "edit" ? "Your edit of \\"Salt maps of the coast road\\" couldn't finish settling. Nothing was spent." : this.props.kind === "opinion" ? "Your opinion of @ada couldn't finish settling. Nothing was spent." : this.props.kind === "vouch" ? "Your vouch for @rafa couldn't finish settling. Nothing was spent." : this.props.kind === "walk-back" ? "Your walk-back on \\"The long way home\\" couldn't finish settling. Nothing was spent." : this.props.kind === "picks" ? "Your 4 kept picks couldn't finish settling. Nothing was spent." : this.props.kind === "profile" ? "Your profile change couldn't finish settling. Nothing was spent." : "\\"Salt maps of the coast road\\" couldn't finish settling. Nothing was spent — your draft is saved."`;
 export function Screen() {
   return (
     <>
       <CograBand trailing={<FeedFilter node="filterTrigger" />} node="band" />
       <FeedList>
-        <TaskCard title="Your post didn't land" body={'"Salt maps of the coast road" couldn\'t finish settling. Nothing was spent — your draft is saved.'} node="didntLand">
+        <TaskCard title="{{expiredTitle}}" body="{{expiredBody}}" node="didntLand">
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
             <Button variant="text" size="sm" node="dismiss">
               Dismiss
             </Button>
-            <Button size="sm" style={{ opacity: "{{lockOpacity}}" }} node="openDraft">Open the draft</Button>
+            <div style={{ display: "{{openDraftShown}}" }}>
+              <Button size="sm" style={{ opacity: "{{lockOpacity}}" }} node="openDraft">Open the draft</Button>
+            </div>
           </div>
         </TaskCard>
         <PostCard {...ADA_POST} bundle={mkBundle(0.1, 0.1)} node="card" />

@@ -911,7 +911,16 @@ recorded so the registry is whole.
   finish settling. Nothing was spent.` (the title jakob 2026-11-30, 21;
   the body the family's own words) — each with `Dismiss` alone, no draft
   being promised (*new 2026-10-12, drafted — their wording jakob's at
-  review*).
+  review*). A vouch, a walk-back and the kept picks' batch take the same
+  shape (the titles jakob 2026-12-16; backlog 398): `Your vouch didn't
+  land` over `Your vouch for @rafa couldn't finish settling. Nothing was
+  spent.`; `Your walk-back didn't land` over `Your walk-back on "The long
+  way home" couldn't finish settling. Nothing was spent.`; `Your picks
+  didn't land` over `Your 4 kept picks couldn't finish settling. Nothing
+  was spent.` (the vouch's body the family's own words; the walk-back's
+  and the picks' bodies *a proposal, jakob's at review*). A `Didn't sign`
+  row of any of these kinds that expires turns into its card
+  (`ComposeExpired`'s `kind` chip draws each).
 - **The reply** — the composer's note `Words first — pictures can join
   them.`, once a picture is staged `Words first — pictures can join them,
   and they upload while you write.`, on a clip `Words first — a video can
@@ -1279,7 +1288,12 @@ a quick answer never flashes a word.
   with its own `Retry`, which
   asks the same signing again, and a fresh one only when nothing of the
   first try is alive on the server (jakob 2026-12-11); its wait reads `Signing…` on the row, and a
-  second failure `That didn't sign.` with `Retry`. The kept picks' batch is
+  second failure known not to have gone through `That didn't sign.` with
+  `Retry`; a `Retry` whose approval left and got no word back, or whose
+  first question to the server cannot reach it, reads `Can't reach the
+  server — this may or may not have gone through.` with `Retry` (a reading,
+  jakob's to turn). A profile change's row leaves at the next profile
+  change (jakob 2026-12-15). The kept picks' batch is
   one row, `4 kept picks` (`1 kept pick`), its second line its age alone,
   `3h`, the name saying what it is. An opinion signed with no side reads
   `Opinion`, and the rest of a batch that landed in part reads the kind of
@@ -1894,7 +1908,8 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   before a change. What is not a retry reads `Limit reached for now. Try
   again in a little while.` (jakob 2026-12-11; the words jakob
   2026-12-15): the email change's request and resend once the account's
-  mail limit is reached, the deletion's mail and its resend, a device
+  mail limit is reached, its `Cancel the change` refused by a limit
+  (jakob 2026-12-16, point 8), the deletion's mail and its resend, a device
   lock, a report, the registration, refused by its limit per IP or per
   invite link (`Join`'s `answer` = `limited`; jakob 2026-12-11, backlog
   400), and, *copy-only*, the display name's check at Save and
@@ -2670,6 +2685,11 @@ your account keeps the address it has, and a reset still goes there.`
 - A reached mail limit answers the request and `Resend` with
   `RATE_LIMITED`'s line in place (*Faults by code*), above the
   commitment; nothing is sent (jakob 2026-10-06).
+- `Cancel the change` answers in the same place, above the commitment,
+  never by snackbar, and the change still stands: offline `That didn't
+  send. Try again.` (jakob 2026-12-15); refused by the limit, `RATE_LIMITED`'s
+  line; refused with any other answer, `That didn't go through.` (jakob
+  2026-12-16, point 8; *copy-only*).
 - With the code confirmed and the link still owed, one quiet line under
   the pair says where the errand went: `Done on this side — now open the
   link at sol@ferreira.studio.` (*new 2026-10-12, ruled (jakob
@@ -4125,7 +4145,7 @@ if the tag had been taken off and put back, and two such rows are told
 apart by their ages and their pairs. A citation's step lists the records
 of the one citation that reaches the thing it leads to, `Cited it in your
 comment` · `Cited it in @genesis's comment`; another citation the same
-comment or post makes is never listed under it, since a path follows one
+comment or post makes is never listed under it, since a step follows one
 act whole, never the legs of two. The publish, writing and reply rows
 read the same in both voices, as their step titles do. The chronicle
 keeps its own rule: there a revision reads the same (*The chronicle's

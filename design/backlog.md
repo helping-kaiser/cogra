@@ -8160,7 +8160,7 @@ each of its 12 drawn rows (unchanged since before the round); lane F counted one
 `TagPage` and lane P one on `Profile` (`data-flow="9"` twice). The house rule is one number per element.
 Nothing changed. For the orchestrator.
 
-### 398 · What an expired `Didn't sign` row of a kind with no did-not-land card becomes · *design* · **filed 2026-12-11** · **ruled 2026-12-11**
+### 398 · What an expired `Didn't sign` row of a kind with no did-not-land card becomes · *design* · **filed 2026-12-11** · **ruled 2026-12-11** · **drawn 2026-12-16**
 
 Round 87, item 16 (G3). A post's or a profile change's `Didn't sign` row stands about an hour from the
 press of its act and then turns into its act's did-not-land card (`DidntSign.md`, jakob 2026-12-11
@@ -8177,6 +8177,13 @@ kept picks' batch) drawn and written into `DidntSign.md` and `ComposeExpired.md`
 vouch's, the walk-back's and the batch's card, which `ComposeExpired.md:13` words none for, are jakob's
 words to pick and are open. Until the drawing, no law line or board changes: the expired row of those
 kinds leaves, as built. Waits for: the next round, and jakob's three titles.
+Drawn in round 88 (lane D) on jakob's titles of 2026-12-16 (follow-up D): `ComposeExpired`'s `kind` chip
+draws the card of a comment, an edit, an opinion, a vouch, a walk-back and the kept picks' batch (and the
+profile change's, drawn nowhere before), each with `Dismiss` alone; `ComposeExpired.md` and `DidntSign.md`
+say that every expired row turns into its card. Done, save two bodies that are a PROPOSAL still jakob's:
+`Your walk-back on "The long way home" couldn't finish settling. Nothing was spent.` and `Your 4 kept picks
+couldn't finish settling. Nothing was spent.` (copy-voice, *A post that didn't land*). Waits for: his word on
+the two bodies.
 
 ### 399 · The records and steps of the families the trace does not name · *design* · **filed 2026-12-11**
 
@@ -8273,3 +8280,14 @@ the line, the caption 17px taller; (c) the opener at the description's line end.
 100-character title the unfolded caption keeps the handle, the six-line title, `Less` and the tags
 line in view under its half-stage cap (384px) and leaves the description an 18px window, less
 than one of its lines. Waits for: his word.
+
+### 408 · An upload part refused by the rate limit · *design* · **filed 2026-12-16**
+
+Round 88, item D7 (impl seam 675, its web PR 932). An upload part answered `RATE_LIMITED` is sent
+again a bounded number of times (six sends, about 15 to 31 s on the web); past the bound the reader
+sees the ordinary failed-upload reading, `That video didn't upload.` with `Retry` (and `Remove it`),
+the law's reading for a failure a retry can change (`CommentEditVideo.md:19`, `CommentEdit.md:109`).
+copy-voice already says so ("An upload answered `RATE_LIMITED` is this fault", jakob 2026-11-19,
+told). No board draws a limit line for an upload. Options: (a) as built, the ordinary failed
+reading; (b) the not-a-retry limit's sentence, `Limit reached for now. Try again in a little while.`,
+in that line's place. Nothing changes until he says. Waits for: his word.
