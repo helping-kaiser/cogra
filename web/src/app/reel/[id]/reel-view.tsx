@@ -43,6 +43,7 @@ import {
   useSyncExternalStore,
   ViewTransition,
   type ReactNode,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
 } from "react";
@@ -185,6 +186,12 @@ const WASH_BOTTOM = { height: 195, background: "linear-gradient(to top, rgba(0,0
 
 /** How far a drag travels before it is a swipe rather than a tap. */
 const SWIPE_PX = 48;
+
+/** How far a press may wander and still be a tap on the clip. */
+const TAP_SLOP_PX = 10;
+
+/** What keeps a tap to itself: every control on the stream and every layer raised over it. */
+const OWN_TAP = "a, button, input, textarea, select, label, [role=button], [role=slider], [role=dialog], dialog";
 
 /**
  * THE ROOT THE STREAM KEEPS LIT IS ITS ORIGIN'S (jakob 2026-11-10;
@@ -347,6 +354,8 @@ function Stream({ session }: { session: StreamSession }) {
   const [moved, setMoved] = useState<"next" | "previous" | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // The post's tags-and-references sheet over the stream (Reel.md:83).
+  const [refsOpen, setRefsOpen] = useState(false);
   // The clip the menu was last raised over, kept past the stream's last clip
   // (React's "storing information from previous renders" pattern).
   const [lastClip, setLastClip] = useState<PostView | null>(clip ?? null);
@@ -404,8 +413,11 @@ function Stream({ session }: { session: StreamSession }) {
   // strayed. Controls that own their own drag — the seek line, the opinion's
   // hold — stop the pointer before it reaches here.
   const start = useRef<{ x: number; y: number } | null>(null);
+  // Whether the last press travelled: a drag is never also a tap on the clip.
+  const travelled = useRef(false);
   const onPointerDown = (event: ReactPointerEvent) => {
     start.current = { x: event.clientX, y: event.clientY };
+    travelled.current = false;
   };
   const onPointerUp = (event: ReactPointerEvent) => {
     const from = start.current;
@@ -413,9 +425,24 @@ function Stream({ session }: { session: StreamSession }) {
     if (from === null) return;
     const dy = event.clientY - from.y;
     const dx = event.clientX - from.x;
+    travelled.current = Math.hypot(dx, dy) >= TAP_SLOP_PX;
     if (Math.abs(dy) < SWIPE_PX || Math.abs(dy) < Math.abs(dx)) return;
     if (dy < 0) next();
     else previous();
+  };
+  // A TAP ON THE CLIP PAUSES IT, AND A TAP AGAIN PLAYS IT (Reel.md:39, :41;
+  // jakob 2026-12-16, point 5f: "just click anywhere on the clip where there is
+  // no other clickable element"). The tap is the stage's only where no control
+  // stands: a control, the veil's reveal (which keeps its press to itself) and
+  // anything a sheet or the pad raised answer for themselves (:49), and so does
+  // a tap whose element stands outside the stream's own box — a portal's.
+  const tapToggle = useRef<(() => void) | null>(null);
+  const onStageClick = (event: ReactMouseEvent) => {
+    if (travelled.current || commentsOpen || menuOpen || refsOpen) return;
+    const target = event.target;
+    if (!(target instanceof Element) || !event.currentTarget.contains(target)) return;
+    if (target.closest(OWN_TAP) !== null) return;
+    tapToggle.current?.();
   };
   // A wheel's notch is one page, not a scroll: the stream has no offset.
   const wheelAt = useRef(0);
@@ -531,6 +558,7 @@ function Stream({ session }: { session: StreamSession }) {
           onPointerUp={onPointerUp}
           onPointerCancel={() => (start.current = null)}
           onWheel={onWheel}
+          onClick={onStageClick}
         >
           {/* THE STREAM'S ONE STAGE (web-stage-law.md L01). */}
           <StageHost>
@@ -547,6 +575,9 @@ function Stream({ session }: { session: StreamSession }) {
               onOpenMenu={() => setMenuOpen(true)}
               onHoldLine={onHoldLine}
               onRemovalFailed={onRemovalFailed}
+              tapToggle={tapToggle}
+              still={session.isStill(clip.id)}
+              onStill={(still) => session.still(clip.id, still)}
             />
           </StageHost>
           {backDisc}
@@ -600,6 +631,9 @@ function Clip({
   onOpenMenu,
   onHoldLine,
   onRemovalFailed,
+  tapToggle,
+  still,
+  onStill,
 }: {
   post: PostView;
   state: StreamState;
@@ -613,6 +647,11 @@ function Clip({
   onOpenMenu: () => void;
   onHoldLine: (clip: string, line: RowLineState | null) => void;
   onRemovalFailed: (entry: RemovalEntry, retry: () => void) => void;
+  /** The stage's tap on the clip, which the player fills (`VideoPlayer` `tapToggle`). */
+  tapToggle: { current: (() => void) | null };
+  /** The reader left this clip stopped by a tap (Reel.md:169). */
+  still: boolean;
+  onStill: (still: boolean) => void;
 }) {
   // A REMOVED CLIP STANDS AS ITS MARK IN ITS PLACE (ReelMenu.md: the own
   // removal taken; round 73, 29.5: a removal or redaction learned): the payload
@@ -701,6 +740,9 @@ function Clip({
                     seekNode={part(REEL, "seekLine")}
                     loadingNode={{ ...part(STAGE, "loading"), key: "loading" }}
                     retryNode={part(STAGE, "retry")}
+                    tapToggle={tapToggle}
+                    still={still}
+                    onStill={onStill}
                   />
                 </div>
               </ViewTransition>

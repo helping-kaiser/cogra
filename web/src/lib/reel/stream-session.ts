@@ -300,7 +300,23 @@ export class StreamSession {
 
   private set(next: Partial<StreamState>): void {
     this.state = { ...this.state, ...next };
+    // THE READER'S PAUSE NEVER CARRIES OVER to another clip (Reel.md:47).
+    if (this.stilledOn !== null && onScreen(this.state)?.id !== this.stilledOn) this.stilledOn = null;
     for (const listener of this.listeners) listener();
+  }
+
+  /** The clip the reader stopped by a tap, held across the pages the stream opens (Reel.md:169). */
+  private stilledOn: string | null = null;
+
+  /** Whether the reader left `postId` stopped by a tap. */
+  isStill(postId: string): boolean {
+    return this.stilledOn === postId;
+  }
+
+  /** The reader's tap stopped `postId`, or its start played it on. */
+  still(postId: string, still: boolean): void {
+    if (still) this.stilledOn = postId;
+    else if (this.stilledOn === postId) this.stilledOn = null;
   }
 
   /** The reader stands on `postId` again — the detail's clip tap returning (BD-R2). */

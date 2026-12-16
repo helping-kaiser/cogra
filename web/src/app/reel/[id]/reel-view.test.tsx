@@ -597,6 +597,159 @@ describe("the stage (Reel.md:49-57; the stage law)", () => {
   });
 });
 
+describe("the tap on the clip (Reel.md:37-49, :169; jakob 2026-12-16, point 5f)", () => {
+  /** The clip's first picture has come (`loadeddata` at HAVE_CURRENT_DATA). */
+  const pictures = () => {
+    Object.defineProperty(clip(), "readyState", { configurable: true, value: 2 });
+    fireEvent(clip(), new Event("loadeddata"));
+  };
+  /** A tap on the stage where no control stands: a press that never travels. */
+  const tapStage = () => {
+    fireEvent.pointerDown(stage(), { clientX: 200, clientY: 300 });
+    fireEvent.pointerUp(stage(), { clientX: 202, clientY: 301 });
+    fireEvent.click(stage());
+  };
+
+  it("reel_md_39_a_tap_pauses_the_playing_clip_on_its_frame_with_the_play_disc_in_the_sound_discs_corner", async () => {
+    mountStream();
+    await onScreen();
+    pictures();
+    clip().currentTime = 3;
+    tapStage();
+    expect(clip().paused).toBe(true);
+    expect(clip().currentTime).toBe(3);
+    const disc = screen.getByTestId(byNode("reel.playDisc"));
+    expect(disc).toHaveStyle({ top: "8px", right: "8px" });
+    expect(screen.queryByTestId(byNode("reel.soundDisc"))).toBeNull();
+    // The stream stays on the same clip.
+    expect(screen.getByTestId(byNode("reel.caption.title"))).toHaveTextContent("Clip p1");
+  });
+
+  it("reel_md_41_a_tap_again_plays_on_from_that_frame_and_the_sound_disc_takes_the_corner_back", async () => {
+    mountStream();
+    await onScreen();
+    pictures();
+    tapStage();
+    clip().currentTime = 6;
+    tapStage();
+    expect(clip().paused).toBe(false);
+    expect(clip().currentTime).toBe(6);
+    expect(screen.getByTestId(byNode("reel.soundDisc"))).toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("reel.playDisc"))).toBeNull();
+  });
+
+  it("reel_md_41_a_tap_plays_a_clip_suppressed_autoplay_left_standing", async () => {
+    suppressesAutoplay({ reducedMotion: true });
+    mountStream();
+    await onScreen();
+    pictures();
+    expect(clip().paused).toBe(true);
+    tapStage();
+    expect(clip().paused).toBe(false);
+  });
+
+  it("reel_md_45_before_the_first_picture_a_tap_changes_nothing", async () => {
+    mountStream();
+    await onScreen();
+    tapStage();
+    expect(clip().paused).toBe(false);
+  });
+
+  it("a_tap_on_a_control_is_the_controls_never_the_clips (sound disc, rail, a drag)", async () => {
+    mountStream();
+    await onScreen();
+    pictures();
+    fireEvent.click(screen.getByTestId(byNode("reel.soundDisc")));
+    expect(clip().paused).toBe(false);
+    // A press that travelled is a drag, never a tap.
+    fireEvent.pointerDown(stage(), { clientX: 200, clientY: 300 });
+    fireEvent.pointerUp(stage(), { clientX: 200, clientY: 330 });
+    fireEvent.click(stage());
+    expect(clip().paused).toBe(false);
+  });
+
+  it("reel_md_43_a_tap_with_the_caption_unfolded_pauses_and_the_caption_stays_unfolded", async () => {
+    const layout = fakeClampLayout(10);
+    onTestFinished(() => layout.restore());
+    mountStream();
+    await onScreen();
+    pictures();
+    fireEvent.click(screen.getByTestId(byNode("reel.caption.more")));
+    tapStage();
+    expect(clip().paused).toBe(true);
+    expect(screen.getByTestId(byNode("reel.caption.more"))).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("reel_md_47_a_swipe_brings_the_next_clip_playing_the_pause_never_carrying_over", async () => {
+    mountStream();
+    await onScreen();
+    pictures();
+    tapStage();
+    swipe(-200);
+    await onScreen();
+    expect(clip().paused).toBe(false);
+    expect(screen.queryByTestId(byNode("reel.playDisc"))).toBeNull();
+    // Back on the first clip, it starts as any clip does.
+    swipe(200);
+    await onScreen();
+    expect(clip().paused).toBe(false);
+  });
+
+  it("reel_md_169_a_clip_the_reader_paused_stays_paused_when_the_sheet_over_it_closes", async () => {
+    mountStream({ signedIn: true });
+    await onScreen();
+    pictures();
+    tapStage();
+    fireEvent.click(screen.getByTestId(byNode("reel.rail.menu")));
+    const openSheet = () =>
+      screen.getAllByTestId("reel.menuSheet").find((dialog) => (dialog as HTMLDialogElement).open) as HTMLDialogElement;
+    await waitFor(() => expect(openSheet()).toBeDefined());
+    const sheet = openSheet();
+    fireEvent.click(sheet);
+    await waitFor(() => expect(sheet.open).toBe(false));
+    expect(clip().paused).toBe(true);
+    expect(screen.getByTestId(byNode("reel.playDisc"))).toBeInTheDocument();
+  });
+
+  it("reel_md_169_a_clip_the_reader_paused_stays_paused_when_the_stream_comes_back_from_a_page", async () => {
+    const view = mountStream();
+    await onScreen();
+    pictures();
+    clip().currentTime = 5;
+    tapStage();
+    // The stream goes for a page (the route unmounts it) and comes back.
+    view.unmount();
+    renderWithProviders(<ReelView postId="p1" />);
+    await onScreen();
+    expect(clip().paused).toBe(true);
+    expect(clip().currentTime).toBe(5);
+    expect(screen.getByTestId(byNode("reel.playDisc"))).toBeInTheDocument();
+  });
+
+  it("reel_md_49_a_tap_on_a_sheet_over_the_stream_never_pauses_the_clip_beneath", async () => {
+    mountStream();
+    await onScreen();
+    pictures();
+    fireEvent.click(screen.getByTestId(byNode("reel.rail.comments")));
+    const sheet = await screen.findByTestId("comments-sheet");
+    fireEvent.click(sheet);
+    // The sheet stops the clip (:219), but nothing held it still: the play
+    // disc, the reader's pause's look, never came.
+    expect(screen.queryByTestId(byNode("reel.playDisc"))).toBeNull();
+  });
+
+  it("reel_sensitive_md_a_tap_on_the_veiled_clip_is_the_reveal_never_the_pause", async () => {
+    mountStream({ rows: [reelPost("p1", "9:16", SENSITIVE)] });
+    await onScreen();
+    pictures();
+    fireEvent.pointerDown(stage(), { clientX: 200, clientY: 300 });
+    fireEvent.pointerUp(stage(), { clientX: 200, clientY: 300 });
+    fireEvent.click(screen.getByTestId(byNode("reel.stage.veil")));
+    await waitFor(() => expect(clip().paused).toBe(false));
+    expect(screen.queryByTestId(byNode("reel.playDisc"))).toBeNull();
+  });
+});
+
 describe("the pad, the sheet and the gates (Reel.md:61-73)", () => {
   beforeEach(() => writeStanceTaught());
 
