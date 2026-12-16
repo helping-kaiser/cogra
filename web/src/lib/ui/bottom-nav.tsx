@@ -22,9 +22,11 @@
 // instead of navigating to where the reader already stands.
 //
 // 64px band on `surfaceContainer`, hairline `outlineVariant` top border,
-// safe-area padding at the bottom. Selection shows in COLOUR
-// (`onSurfaceVariant` → `onSurface`) and in the filled icon cut — never an
-// indicator pill.
+// safe-area padding at the bottom. THE LIT SLOT STANDS IN THE COGRA COLOUR AND
+// A BOLD WORD (BottomNav.jsx, jakob 2026-12-16): its icon and word move from
+// `onSurfaceVariant` to `primary`, its word from the label's 500 to 700
+// (`tokens-2.css`, `.cg-bar-slot[aria-current]`), and the profile slot takes
+// the filled icon cut — never an indicator pill, and the bar keeps its height.
 //
 // THE BAND IS IN FLOW, and the shell is what pins it: it is the last child of
 // a viewport-tall column whose middle scrolls (`shell.tsx`), so it needs no
@@ -138,7 +140,7 @@ export function BottomNav({
   const [prompting, setPrompting] = useState(false);
   const applicant = useReaderIsApplicant();
   const tone = (selected: boolean) =>
-    selected ? "text-on-surface" : "text-on-surface-variant";
+    selected ? "text-primary" : "text-on-surface-variant";
 
   return (
     <nav

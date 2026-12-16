@@ -472,6 +472,15 @@ dialog.cg-sheet-out::backdrop {
   }
 }
 
+/* THE LIT SLOT'S WORD IS BOLD (BottomNav.jsx, jakob 2026-12-16): 700 over the
+ * label's 500, read off the slot's own `aria-current`, so the weight and the
+ * record never part. A weight is not on the type ramp, so it lives here rather
+ * than as a utility in the screen (`type.test.ts`). Unlayered: it outranks
+ * `text-label-medium`'s weight. */
+.cg-bar-slot[aria-current="page"] .cg-bar-word {
+  font-weight: 700;
+}
+
 /* ------------------------------------------------------------- geek mode --
  * ONE MARKUP, TWO PAINTINGS (design/readme.md §13). Every surface draws the
  * glyph AND the number; the number sits in a `.cg-exact` span, and this one
