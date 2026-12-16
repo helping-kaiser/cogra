@@ -106,12 +106,12 @@ class DidntSignRowsTest {
         assertThat(writes.reads).isEmpty()
     }
 
-    // DidntSign.md:31 (jakob 2026-12-11): a post's or a profile change's row turns into
-    // its did-not-land card about an hour from its press, whether or not anything of it
+    // DidntSign.md:31 (jakob 2026-12-11, backlog 398; round 88): every row turns into its
+    // act's did-not-land card about an hour from its press, whether or not anything of it
     // reached the server; a write the server took, or one it could not be asked about,
-    // keeps the row; other kinds keep waiting on the server.
+    // keeps the row.
     @Test
-    fun aPostOrProfileChangeRowStillWaitingPastTheHourTurnsIntoItsCard() = runTest {
+    fun aRowOfAnyKindStillWaitingPastTheHourTurnsIntoItsCard() = runTest {
         rows.add(A, row("change", pressedAt = 0))
         rows.add(A, row("post", pressedAt = 0, kind = DidntSignKind.POST))
         rows.add(A, row("comment", pressedAt = 0, kind = DidntSignKind.COMMENT))
@@ -124,8 +124,8 @@ class DidntSignRowsTest {
         writes.states["w-landing"] = WriteState.RELAYING
         writes.states["w-young"] = WriteState.AWAITING_APPROVAL
         val expired = rows.sweep(A, now = UNSTAGED_ROW_WINDOW_MS)
-        assertThat(expired.map { it.name }).containsExactly("change", "post")
-        assertThat(rows.rows(A).map { it.name }).containsExactly("young", "silent", "comment")
+        assertThat(expired.map { it.name }).containsExactly("change", "post", "comment")
+        assertThat(rows.rows(A).map { it.name }).containsExactly("young", "silent")
     }
 
     /** jakob 2026-12-15: a newer profile change's press takes every older one's entries, of every state. */

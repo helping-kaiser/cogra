@@ -119,6 +119,7 @@ import com.cogra.domain.saved.SavedWrites
 import com.cogra.domain.score.TraceThingKind
 import com.cogra.domain.stance.StanceTarget
 import com.cogra.feature.content.R
+import com.cogra.feature.content.didntsign.ActDidntLandCard
 import com.cogra.feature.content.didntsign.DidntSignCard
 import com.cogra.feature.content.didntsign.DidntSignDoorViewModel
 import com.cogra.feature.content.didntsign.ProfileChangeDidntLandCard
@@ -257,6 +258,7 @@ fun FeedRoute(
     val sweptPostAt by didntSign.expiredPostAt.collectAsStateWithLifecycle()
     val profileChangeExpired by didntSign.profileChangeExpired.collectAsStateWithLifecycle()
     val profileChangeExpiredAt by didntSign.profileChangeExpiredAt.collectAsStateWithLifecycle()
+    val actsNotLanded by didntSign.actsNotLanded.collectAsStateWithLifecycle()
     // The wizard's card arrives with this page: its arrival, kept through a
     // configuration change, orders it among the did-not-land cards (ComposeExpired.md:17).
     val handedAt = rememberSaveable(expiredLabel) { System.currentTimeMillis() }
@@ -304,6 +306,9 @@ fun FeedRoute(
             onOpenDraft = then(didntSign::dismissExpired, onOpenDraft),
             didntLandCard = {
                 if (profileChangeExpired) ProfileChangeDidntLandCard(onDismiss = didntSign::dismissProfileChange)
+            },
+            didntLandCards = actsNotLanded.map { act ->
+                DidntLandSlot(act.at) { ActDidntLandCard(act, onDismiss = { didntSign.dismissAct(act) }) }
             },
             didntSignCard = { DidntSignCard(count = didntSignCount, onReview = onOpenDidntSign) },
             applicant = applicant,
@@ -512,8 +517,10 @@ fun FeedScreen(
     expiredLabel: String? = null,
     onExpiredDismissed: () -> Unit = {},
     onOpenDraft: () -> Unit = {},
-    /** The did-not-land cards of the acts that are not posts (ComposeExpired.md:13). */
+    /** The profile change's did-not-land card (ComposeExpired.md:13). */
     didntLandCard: @Composable () -> Unit = {},
+    /** The other families' did-not-land cards, each with its arrival (ComposeExpired.md:13, :17). */
+    didntLandCards: List<DidntLandSlot> = emptyList(),
     /**
      * When each did-not-land card arrived (ms since the epoch): the post's
      * and the profile change's. They stand newest first (ComposeExpired.md:17);
@@ -751,9 +758,9 @@ fun FeedScreen(
                             expiredLabel,
                             onExpiredDismissed,
                             onOpenDraft,
-                            didntLandCard,
+                            didntLandSlots = listOf(DidntLandSlot(didntLandAt, didntLandCard)) + didntLandCards,
                             didntSignCard,
-                            postCardLeads = postDidNotLandLeads(expiredAt, didntLandAt),
+                            postAt = expiredAt,
                         )
                     }
                     when {
@@ -1013,10 +1020,10 @@ private fun FeedHead(
     expiredLabel: String?,
     onExpiredDismissed: () -> Unit,
     onOpenDraft: () -> Unit,
-    didntLandCard: @Composable () -> Unit,
+    didntLandSlots: List<DidntLandSlot>,
     didntSignCard: @Composable () -> Unit,
-    /** The post's did-not-land card is the newer one and stands first ([postDidNotLandLeads]). */
-    postCardLeads: Boolean = true,
+    /** When the post's did-not-land card arrived ([postDidNotLandLeads]). */
+    postAt: Long?,
 ) {
     // "Your post didn't land." The canonical `ComposeExpired` board puts
     // this at the top of the feed the author returns to, rather than in
@@ -1036,13 +1043,22 @@ private fun FeedHead(
         // The vouch card is a feed card, full-width, above the posts (`VouchBack.jsx`).
         SeamedSlot { vouchCard() }
         // THE DID-NOT-LAND CARDS STAND NEWEST FIRST, whichever kind
-        // (ComposeExpired.md:17, jakob 2026-12-04 question 13).
-        if (postCardLeads) postCard()
-        SeamedSlot { didntLandCard() }
-        if (!postCardLeads) postCard()
+        // (ComposeExpired.md:19, jakob 2026-12-04 question 13): the others newest
+        // first, the post's before the first of them it is newer than.
+        // A slot with no arrival stands nothing (none raised) and sinks.
+        val slots = didntLandSlots.sortedByDescending { it.at ?: Long.MIN_VALUE }
+        val postBefore = slots.indexOfFirst { postDidNotLandLeads(postAt, it.at) }.takeIf { it >= 0 } ?: slots.size
+        slots.forEachIndexed { index, slot ->
+            if (index == postBefore) postCard()
+            SeamedSlot { slot.content() }
+        }
+        if (postBefore == slots.size) postCard()
         SeamedSlot { didntSignCard() }
     }
 }
+
+/** A did-not-land card that is not the post's, and when it arrived (null while none stands). */
+data class DidntLandSlot(val at: Long?, val content: @Composable () -> Unit)
 
 /**
  * Whether the post's did-not-land card stands above the profile change's:

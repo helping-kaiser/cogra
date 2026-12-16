@@ -145,6 +145,33 @@ class FeedHeadOrderTest {
         assertThat(bounds(PROFILE_CHANGE).bottom).isAtMost(bounds(DOOR).top)
     }
 
+    // ComposeExpired.md:17, :19 (round 88): every family's card joins the order, newest
+    // first: a vouch's card newer than the post's stands above it, an older one below.
+    @Test
+    fun everyFamilysCardStandsNewestFirstAmongThePostsAndTheProfileChanges() {
+        compose.setContent {
+            FeedScreen(
+                state = FeedUiState(loading = false, posts = listOf(testPost("p1"))),
+                onRefresh = {},
+                onLoadMore = {},
+                onOpenPost = {},
+                onOpenActor = {},
+                onOpenTopic = {},
+                expiredLabel = "A short post",
+                expiredAt = 2_000,
+                didntLandCards = listOf(
+                    DidntLandSlot(1_000) { Box(Modifier.fillMaxWidth().height(20.dp).testTag(OLDER)) },
+                    DidntLandSlot(3_000) { Box(Modifier.fillMaxWidth().height(20.dp).testTag(NEWER)) },
+                ),
+                didntSignCard = { DidntSignCard(count = 1, onReview = {}) },
+            )
+        }
+        compose.waitForIdle()
+        assertThat(bounds(NEWER).bottom).isAtMost(bounds(EXPIRED).top)
+        assertThat(bounds(EXPIRED).bottom).isAtMost(bounds(OLDER).top)
+        assertThat(bounds(OLDER).bottom).isAtMost(bounds(DOOR).top)
+    }
+
     @Test
     fun anArrivalNotKnownIsTheNewestAndTwoTogetherKeepThePostFirst() {
         assertThat(postDidNotLandLeads(postAt = null, profileChangeAt = 2_000)).isTrue()
@@ -155,6 +182,8 @@ class FeedHeadOrderTest {
 
     private companion object {
         const val PROFILE_CHANGE = "feed.didntLand"
+        const val NEWER = "probe_newer_card"
+        const val OLDER = "probe_older_card"
         const val DOOR = "feed.didntSign"
         const val BANNERS = "probe_banners"
         const val VOUCH = "probe_vouch"

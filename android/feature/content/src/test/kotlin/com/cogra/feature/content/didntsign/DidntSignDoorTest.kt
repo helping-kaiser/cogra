@@ -7,6 +7,9 @@ package com.cogra.feature.content.didntsign
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
@@ -20,6 +23,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.feature.content.FeedScreen
 import com.cogra.feature.content.FeedUiState
 import com.google.common.truth.Truth.assertThat
@@ -130,9 +134,9 @@ class DidntSignDoorTest {
     @Test
     fun theProfileChangesCardReadsTheBoardsWordsOnItsRegisteredPathsWithDismissAlone() {
         // ComposeExpired.md:13: "titled for its family, … or Your profile change
-        // didn't land AND its body names what the act was about, then reads
+        // didn't land (…) AND its body names what the act was about, then reads
         // couldn't finish settling. Nothing was spent."
-        assertThat(expiredLaw).contains("or Your profile change didn't land AND")
+        assertThat(expiredLaw).contains("or Your profile change didn't land (the vouch's")
         assertThat(expiredLaw).contains("then reads couldn't finish settling. Nothing was spent.")
         val paths = setOf("feed.didntLand", "feed.didntLand.title", "feed.didntLand.body", "feed.didntLand.dismiss")
         assertThat(nodesOf("ComposeExpired")).containsAtLeastElementsIn(paths)
@@ -148,6 +152,37 @@ class DidntSignDoorTest {
         compose.onAllNodesWithTag("feed.didntLand.openDraft", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("feed.didntLand")), useUnmergedTree = true)
             .assertCountEquals(1)
+        compose.onNodeWithTag("feed.didntLand.dismiss", useUnmergedTree = true).performClick()
+        assertThat(dismissed).isEqualTo(1)
+    }
+
+    // ComposeExpired.md:13, :15 (`ComposeExpired.jsx` `kind`, round 88): each family's
+    // card on the registered paths, titled for its family, its body naming what the act
+    // was about, Dismiss alone.
+    @Test
+    fun eachFamilysCardReadsItsTitleAndBodyWithDismissAlone() {
+        val tail = "couldn't finish settling. Nothing was spent."
+        val words = listOf(
+            Words(DidntSignKind.COMMENT, "Long way", "Your comment didn't land", "Your comment on \"Long way\""),
+            Words(DidntSignKind.EDIT, "Salt maps", "Your edit didn't land", "Your edit of \"Salt maps\""),
+            Words(DidntSignKind.OPINION, "@ada", "Your opinion didn't land", "Your opinion of @ada"),
+            Words(DidntSignKind.VOUCH, "@rafa", "Your vouch didn't land", "Your vouch for @rafa"),
+        )
+        var shown by mutableStateOf(words.first())
+        var dismissed = 0
+        compose.setContent {
+            ActDidntLandCard(ActNotLanded(shown.kind, shown.name, 1L), onDismiss = { dismissed++ })
+        }
+        for (family in words) {
+            shown = family
+            compose.waitForIdle()
+            val title = family.title
+            val body = "${family.lead} $tail"
+            assertThat(expiredLaw).contains(title)
+            compose.onNodeWithTag("feed.didntLand.title", useUnmergedTree = true).assertTextEquals(title)
+            compose.onNodeWithTag("feed.didntLand.body", useUnmergedTree = true).assertTextEquals(body)
+            compose.onAllNodesWithTag("feed.didntLand.openDraft", useUnmergedTree = true).assertCountEquals(0)
+        }
         compose.onNodeWithTag("feed.didntLand.dismiss", useUnmergedTree = true).performClick()
         assertThat(dismissed).isEqualTo(1)
     }
@@ -173,3 +208,6 @@ class DidntSignDoorTest {
         assertThat(top("feed.didntSign")).isAtLeast(bottom("feed.didntLand"))
     }
 }
+
+/** One family's card as `ComposeExpired.jsx`'s `kind` chip draws it. */
+private data class Words(val kind: DidntSignKind, val name: String, val title: String, val lead: String)

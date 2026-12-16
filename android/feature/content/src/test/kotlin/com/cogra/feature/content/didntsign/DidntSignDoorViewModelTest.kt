@@ -118,14 +118,23 @@ class DidntSignDoorViewModelTest {
     }
 
     @Test
-    fun anExpiredRowOfAKindAndroidDrawsNoCardForLeavesWithNoCard() = runTest(dispatcher) {
+    fun anExpiredRowOfAnotherFamilyTurnsIntoItsOwnCardNewestFirstUntilDismissed() = runTest(dispatcher) {
+        // ComposeExpired.md:13, :17, :19 (round 88): an expired comment, edit, opinion
+        // or vouch row leaves DidntSign and its act's card stands, newest first.
         signIn(A)
-        rows.add(A, staged("@rafa", DidntSignKind.VOUCH))
+        rows.add(A, staged("@rafa", DidntSignKind.VOUCH).copy(pressedAt = 10))
+        rows.add(A, staged("The long way home", DidntSignKind.COMMENT).copy(pressedAt = 20))
         writes.states["w-@rafa"] = null
+        writes.states["w-The long way home"] = null
         val door = door()
         advanceUntilIdle()
         assertThat(rows.rows(A)).isEmpty()
         assertThat(door.expiredPost.value).isNull()
+        val cards = door.actsNotLanded.value
+        assertThat(cards.map { it.kind }).containsExactly(DidntSignKind.COMMENT, DidntSignKind.VOUCH).inOrder()
+        assertThat(cards.map { it.name }).containsExactly("The long way home", "@rafa").inOrder()
+        door.dismissAct(cards.first())
+        assertThat(door.actsNotLanded.value.map { it.kind }).containsExactly(DidntSignKind.VOUCH)
     }
 
     @Test

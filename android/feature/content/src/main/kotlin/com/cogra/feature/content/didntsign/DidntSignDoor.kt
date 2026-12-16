@@ -8,7 +8,8 @@
 // THE SWEEP rides the door: each time the feed's head is built for an
 // account, its rows are asked after once (DidntSign.md:61, seam 650 point 3)
 // — a taken row leaves, an expired one leaves and hands its did-not-land card
-// to the feed where Android draws one (the post's, `ComposeExpired`).
+// to the feed (`ComposeExpired`: the post's, the profile change's, and every
+// other family's, ComposeExpired.md:13, :17; round 88).
 
 package com.cogra.feature.content.didntsign
 
@@ -82,6 +83,15 @@ class DidntSignDoorViewModel @Inject constructor(
     val profileChangeExpiredAt: StateFlow<Long?> = profileChange.standing
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
+    private val acts = MutableStateFlow<List<ActNotLanded>>(emptyList())
+
+    /**
+     * The other families' cards a sweep found expired (ComposeExpired.md:13, :17):
+     * a comment's, an edit's, an opinion's or a vouch's, newest first, each until
+     * dismissed. Android writes no row of these kinds yet; the cards stand ready.
+     */
+    val actsNotLanded: StateFlow<List<ActNotLanded>> = acts.asStateFlow()
+
     init {
         viewModelScope.launch {
             val account = tokens.current()?.accountId ?: return@launch
@@ -100,7 +110,15 @@ class DidntSignDoorViewModel @Inject constructor(
                 expired.value = it.name
             }
             profileChange.raiseFor(account, gone)
+            acts.value = gone.filter { it.kind in ACT_CARD_KINDS }
+                .map { ActNotLanded(it.kind, it.name, it.at) }
+                .sortedByDescending { it.at }
         }
+    }
+
+    /** `feed.didntLand.dismiss` on one family's card: it leaves the feed (ComposeExpired.md:11). */
+    fun dismissAct(card: ActNotLanded) {
+        acts.value = acts.value - card
     }
 
     fun dismissExpired() {
@@ -117,6 +135,17 @@ class DidntSignDoorViewModel @Inject constructor(
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
+
+/** One family's did-not-land card: the row's kind, what the act was about, and when it arrived. */
+data class ActNotLanded(val kind: DidntSignKind, val name: String, val at: Long)
+
+/** The families whose expired row turns into its own card here (ComposeExpired.md:13, :17). */
+internal val ACT_CARD_KINDS = setOf(
+    DidntSignKind.COMMENT,
+    DidntSignKind.EDIT,
+    DidntSignKind.OPINION,
+    DidntSignKind.VOUCH,
+)
 
 /** `feed.didntLand`, registered on `ComposeExpired` (nodes.json). */
 internal val FEED_DIDNT_LAND = DataNode("feed") / "didntLand"
@@ -148,6 +177,46 @@ fun ProfileChangeDidntLandCard(onDismiss: () -> Unit) {
             )
         }
     }
+}
+
+/**
+ * A comment's, an edit's, an opinion's or a vouch's did-not-land card
+ * (ComposeExpired.md:13, :15; `ComposeExpired.jsx` `kind`, round 88): the
+ * post's card titled for its family, its body naming what the act was about —
+ * the row's own name (DidntSign.md:7) — with `Dismiss` alone. The same
+ * registered paths, the words swapped. Nothing stands for a kind with no words.
+ */
+@Composable
+fun ActDidntLandCard(card: ActNotLanded, onDismiss: () -> Unit) {
+    val (title, body) = actWords(card.kind) ?: return
+    TaskCard(
+        title = stringResource(title),
+        body = stringResource(body, card.name),
+        node = FEED_DIDNT_LAND,
+        notice = false,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Space.x2, Alignment.End),
+        ) {
+            CograButton(
+                text = stringResource(R.string.content_expired_dismiss),
+                onClick = onDismiss,
+                kind = ButtonKind.Text,
+                size = ButtonSize.Compact,
+                testTag = (FEED_DIDNT_LAND / "dismiss").tag,
+            )
+        }
+    }
+}
+
+/** A family's title and body (ComposeExpired.md:13; copy-voice *A post that didn't land*). */
+private fun actWords(kind: DidntSignKind): Pair<Int, Int>? = when (kind) {
+    DidntSignKind.COMMENT -> R.string.content_comment_didnt_land_title to R.string.content_comment_didnt_land_body
+    DidntSignKind.EDIT -> R.string.content_edit_didnt_land_title to R.string.content_edit_didnt_land_body
+    DidntSignKind.OPINION -> R.string.content_opinion_didnt_land_title to R.string.content_opinion_didnt_land_body
+    DidntSignKind.VOUCH -> R.string.content_vouch_didnt_land_title to R.string.content_vouch_didnt_land_body
+    else -> null
 }
 
 /** The door card, drawn only while [count] is above zero. */
