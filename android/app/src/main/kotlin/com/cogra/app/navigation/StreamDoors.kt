@@ -1,0 +1,112 @@
+// A POST WHOSE CLIP IS AT LEAST AS TALL AS IT IS WIDE HAS NO PAGE OF ITS OWN
+// (Reel.md:5; jakob 2026-12-16, point 5d): every door that would open its page
+// opens the stream on that clip instead. The doors are many — a notification,
+// a reference or citing row, a comment's head row or card, a comment's target,
+// Reply, Retry on the unreachable post, the landings after creating or editing
+// (the round's doors table, 53 outcomes on 46 edges) — and every one of them
+// navigates to the post's page, so the page itself hands on, once the post it
+// holds is known to be a stream clip: no door can be missed, and a door added
+// later is covered the day it lands. The web's twin is the post page's
+// `streamDoorHref` hand-on.
+//
+// The page draws nothing while it hands on, so it never stands for a frame and
+// is never seen; it leaves the back stack as the stream takes its place, so
+// back from the stream closes onto where the door stood.
+
+package com.cogra.app.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
+import com.cogra.app.ui.theme.CograTheme
+import com.cogra.feature.content.DoorClipViewModel
+import com.cogra.feature.content.PostDetailViewModel
+import com.cogra.feature.content.ReelRoute
+import com.cogra.feature.content.StreamDoorAsks
+import com.cogra.feature.content.StreamOrigin
+import com.cogra.feature.content.StreamThread
+import com.cogra.feature.content.handsOnToStream
+import com.cogra.feature.content.rememberDoorStream
+
+/**
+ * Whether the post's page at [entry] hands on to the stream holding its one
+ * clip, and if so does it: the post is a stream clip, any comment to land on
+ * has answered (`CommentNotFound` stays the whole screen), and the door is no
+ * held one ([PostDetail.heldPage]). True means the page draws nothing.
+ */
+@Composable
+internal fun ShellScope.handsOnToTheStream(
+    entry: NavBackStackEntry,
+    route: PostDetail,
+    page: PostDetailViewModel,
+): Boolean {
+    val state by page.state.collectAsStateWithLifecycle()
+    val handsOn = !route.heldPage && state.handsOnToStream()
+    if (handsOn) {
+        LaunchedEffect(entry.id) {
+            if (navController.currentBackStackEntry?.id != entry.id) return@LaunchedEffect
+            navController.navigate(route.asStream()) {
+                popUpTo<PostDetail> { inclusive = true }
+            }
+        }
+    }
+    return handsOn
+}
+
+/** The stream holding the page's one clip, asked what the page was asked (`Reel.md:11`, `:13`, `:15`). */
+private fun PostDetail.asStream() = Reel(
+    postId = postId,
+    from = StreamOrigin.Door(from).token,
+    commentId = commentId,
+    aimReply = aimReply,
+    published = published,
+    edited = edited,
+)
+
+/**
+ * The stream a door opened on one clip ([StreamOrigin.Door]): its clip read
+ * by its own entry, the thread raised over it where the door landed on a
+ * comment (`Reel.md:11`), the create landing's snackbar (`:13`), and no seeing
+ * while it stands as a landing (`:163`). Drawn dark, as every stream is.
+ */
+@Composable
+internal fun ShellScope.DoorStreamDestination(entry: NavBackStackEntry, route: Reel, origin: StreamOrigin.Door) {
+    val accountId by authState.accountId.collectAsStateWithLifecycle()
+    val thread = entry.threadReturn(navController)
+    val source = rememberDoorStream(hiltViewModel<DoorClipViewModel>(entry), route.postId)
+    CograTheme(darkTheme = true) {
+        ReelRoute(
+            postId = route.postId,
+            origin = origin,
+            source = source,
+            viewerId = accountId,
+            doors = reelDoors(),
+            asks = StreamDoorAsks(
+                landOn = route.commentId,
+                aimReply = route.aimReply,
+                published = route.published,
+                landing = route.published || route.edited,
+            ),
+            thread = StreamThread(
+                signedIn = signedIn,
+                onReply = { target -> navController.openReplyWizard(target) },
+                onEditComment = { commentId, parentTitle ->
+                    navController.navigate(EditComment(commentId, parentTitle))
+                },
+                // The thread's doors out name it on the way back (`Back to the comments`).
+                onOpenActor = navController.commentActorDoor(),
+                onOpenTopic = navController.commentTopicDoor(),
+                onOpenPost = navController.commentPostDoor(),
+                onReference = { id -> openComposer(ComposePost(referenceTargetId = id)) },
+                onSignInOrJoin = { navController.navigate(Login) },
+                onRequireAccount = { requireJoin() }.takeIf { signedIn == false },
+                commentsReturn = thread.value,
+                onReturnConsumed = thread.onConsumed,
+                onDepart = thread.onDepart,
+            ),
+        )
+    }
+}

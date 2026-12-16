@@ -132,9 +132,22 @@ data class PostDetail(
  * same tab's stack. [from] names that list, a [StreamOrigin.token]: the feed,
  * Saved, History, a profile's posts (the reader's own or another's) or a tag's
  * page (`Reel.md:3`, `:111`).
+ *
+ * A DOOR IN NO SUCH LIST opens the stream holding that one clip
+ * ([StreamOrigin.Door], `Reel.md:5`, `:7`), carrying what the post's page was
+ * asked for: [commentId] raises the thread over the clip landed on it and
+ * [aimReply] aims its composer (`:11`); [published] and [edited] are the
+ * landing after the reader created or edited the post (`:13`, `:15`, `:163`).
  */
 @Serializable
-data class Reel(val postId: String, val from: String = StreamOrigin.Feed.token)
+data class Reel(
+    val postId: String,
+    val from: String = StreamOrigin.Feed.token,
+    val commentId: String? = null,
+    val aimReply: Boolean = false,
+    val published: Boolean = false,
+    val edited: Boolean = false,
+)
 
 /**
  * The reply wizard, pinned to what it answers (graph.json `ReplyEntry`

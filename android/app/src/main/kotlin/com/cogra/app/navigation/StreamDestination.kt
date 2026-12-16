@@ -54,6 +54,11 @@ import com.cogra.feature.topics.TopicViewModel
 internal fun ShellScope.ReelDestination(entry: NavBackStackEntry) {
     val route = entry.toRoute<Reel>()
     val origin = remember(route.from) { StreamOrigin.of(route.from) }
+    // A door in no list opens the stream holding its one clip (StreamDoors.kt).
+    if (origin is StreamOrigin.Door) {
+        DoorStreamDestination(entry, route, origin)
+        return
+    }
     val originEntry = remember(entry) {
         navController.entryBelow(entry)?.takeIf(origin::standsOn)
     }
@@ -74,11 +79,6 @@ internal fun ShellScope.ReelDestination(entry: NavBackStackEntry) {
     }
 }
 
-/** A stream clip's tap on a card of [origin]'s list: the stream opened on it, above the list. */
-internal fun NavController.openStream(origin: StreamOrigin): (String) -> Unit =
-    { postId -> navigate(Reel(postId, from = origin.token)) }
-
-/** The entry directly below [entry] on the back stack, the graph's own root entry aside. */
 /**
  * The stream's doors, the same over a list and over one clip: every page it
  * opens stands in its stack, its arrow reading `Back to the stream`.
@@ -94,6 +94,11 @@ internal fun ShellScope.reelDoors() = ReelDoors(
     onOpenRefPost = { id -> navController.navigate(PostDetail(id, from = POST_FROM_STREAM)) },
 )
 
+/** A stream clip's tap on a card of [origin]'s list: the stream opened on it, above the list. */
+internal fun NavController.openStream(origin: StreamOrigin): (String) -> Unit =
+    { postId -> navigate(Reel(postId, from = origin.token)) }
+
+/** The entry directly below [entry] on the back stack, the graph's own root entry aside. */
 private fun NavController.entryBelow(entry: NavBackStackEntry): NavBackStackEntry? {
     val stack = currentBackStack.value
     val at = stack.indexOfFirst { it.id == entry.id }
@@ -107,6 +112,8 @@ private fun StreamOrigin.standsOn(entry: NavBackStackEntry): Boolean = when (thi
     StreamOrigin.History -> entry.destination.hasRoute<History>()
     is StreamOrigin.Profile -> entry.destination.hasRoute<Profile>()
     is StreamOrigin.Tag -> entry.destination.hasRoute<Topic>()
+    // A door's stream stands on no list ([DoorStreamDestination]).
+    is StreamOrigin.Door -> false
 }
 
 /** The origin's list, read through its own destination's ViewModel. */
@@ -117,6 +124,7 @@ private fun streamSource(origin: StreamOrigin, entry: NavBackStackEntry): Stream
     StreamOrigin.History -> rememberHistoryStream(hiltViewModel<HistoryViewModel>(entry))
     is StreamOrigin.Profile -> rememberProfileStream(hiltViewModel<ProfileViewModel>(entry))
     is StreamOrigin.Tag -> rememberTagStream(hiltViewModel<TopicViewModel>(entry))
+    is StreamOrigin.Door -> StreamSource(posts = emptyList())
 }
 
 /**

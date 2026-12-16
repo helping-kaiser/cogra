@@ -11,6 +11,7 @@
 
 package com.cogra.feature.content
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -34,6 +36,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -55,8 +58,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.BarGround
+import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.DeclareBarGround
+import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.ExplainableNumber
 import com.cogra.core.designsystem.v2.atom.InlineAction
@@ -92,6 +97,7 @@ import com.cogra.domain.score.cardFigure
 import com.cogra.domain.stance.KeptPick
 import com.cogra.domain.stance.KeptPickStore
 import com.cogra.domain.store.IdentityStore
+import com.cogra.feature.content.reply.ReplyTarget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -171,6 +177,14 @@ class ReelViewModel @Inject constructor(
         viewModelScope.launch { _keyHere.value = identity.actorSeed() != null }
     }
 
+    private val _landingSpent = MutableStateFlow(false)
+
+    /** The reader left the stream for another page: a landing stream counts as any from here on. */
+    val landingSpent: StateFlow<Boolean> = _landingSpent.asStateFlow()
+
+    fun leftStream() {
+        _landingSpent.value = true
+    }
 }
 
 /** What the stream's doors and lines do, routed by the shell. */
@@ -197,7 +211,9 @@ data class ReelDoors(
 
 /**
  * The stream opened on [postId] from [origin], whose list [source] reads (see
- * the file's head); [viewerId] whose figures the score reads.
+ * the file's head); [viewerId] whose figures the score reads. A door's stream
+ * holding one clip ([StreamOrigin.Door]) carries what the door [asks], and the
+ * thread's own doors where it raises the thread over the clip ([thread]).
  */
 @Composable
 fun ReelRoute(
@@ -208,12 +224,16 @@ fun ReelRoute(
     doors: ReelDoors,
     viewModel: ReelViewModel = hiltViewModel(),
     scores: ScoreDoorViewModel = hiltViewModel(),
+    asks: StreamDoorAsks = StreamDoorAsks(),
+    thread: StreamThread? = null,
 ) {
     // EVERY CARD AS THIS DEVICE KNOWS IT NOW: a removal taken since the list
     // was read stands as its mark, so the stream no longer carries it.
     val marks = rememberRemovedMarks()
     val posts = remember(source.posts, marks) { source.posts.map { it.marked(marks) } }
-    LaunchedEffect(posts, source.hasMore) { viewModel.offer(posts, source.hasMore, postId) }
+    LaunchedEffect(posts, source.hasMore, source.waiting) {
+        if (!source.waiting) viewModel.offer(posts, source.hasMore, postId)
+    }
     val session by viewModel.session.collectAsStateWithLifecycle()
     val standings by scores.standings.collectAsStateWithLifecycle()
     val reveals by viewModel.revealed.collectAsStateWithLifecycle()
@@ -221,6 +241,11 @@ fun ReelRoute(
     val kept by viewModel.kept.collectAsStateWithLifecycle()
     val keyHere by viewModel.keyHere.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.readKey() }
+    val seen = rememberStreamSeen(viewModel, source, landing = asks.landing)
+    // THE THREAD A DOOR LANDED ON (`Reel.md:11`): raised over the clip from the
+    // first frame, saved so it stands again when the stream comes back from a
+    // page the thread opened.
+    var threadUp by rememberSaveable { mutableStateOf(thread != null && asks.landOn != null) }
     val held = session ?: return
     // A clip gone between the tap and the open leaves no stream to stand.
     if (held.start < 0) {
@@ -238,8 +263,8 @@ fun ReelRoute(
         onReveal = { post -> viewModel.onReveal(post.id, post.sensitiveMark()) },
         onWantMore = source.onLoadMore,
         onRetry = source.onRetry,
-        onSeen = source.onSeen ?: viewModel::onSeen,
-        onSeenCheckpoint = source.onSeenCheckpoint ?: viewModel::onSeenCheckpoint,
+        onSeen = seen.onSeen,
+        onSeenCheckpoint = seen.onCheckpoint,
         doors = doors,
         pending = { post -> streamPending(kept, post.id, keyHere) },
         playback = StreamPlayback(
@@ -248,8 +273,102 @@ fun ReelRoute(
             onPlay = viewModel::onPlay,
             onStageClip = viewModel::onStageClip,
         ),
+        covered = threadUp,
+        published = asks.published,
+    )
+    if (threadUp && thread != null) {
+        StreamThreadSheet(held.clips[held.start], viewerId, asks, thread) { threadUp = false }
+    }
+}
+
+/** Where the stream reports its clips seen, and its reading paused. */
+private class StreamSeen(val onSeen: (String) -> Unit, val onCheckpoint: () -> Unit)
+
+/**
+ * THE LANDING IN THE STREAM IS NO SEEING (`Reel.md:161`, `:163`; jakob
+ * 2026-12-16, points 2a and 2b): the stream a door opened as the landing after
+ * the reader created or edited the post reports nothing seen — the post joins
+ * neither History nor the feed's `Already seen` split by it — until the reader
+ * leaves the stream for another page; any later meeting counts as before.
+ * The post page's twin is [PageLanding]; a configuration change is no leaving.
+ */
+@Composable
+private fun rememberStreamSeen(viewModel: ReelViewModel, source: StreamSource, landing: Boolean): StreamSeen {
+    val spent by viewModel.landingSpent.collectAsStateWithLifecycle()
+    val activity = LocalActivity.current
+    DisposableEffect(viewModel) {
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.leftStream() }
+    }
+    val onSeen = source.onSeen ?: viewModel::onSeen
+    val onCheckpoint = source.onSeenCheckpoint ?: viewModel::onSeenCheckpoint
+    return if (landing && !spent) StreamSeen(onSeen = {}, onCheckpoint = {}) else StreamSeen(onSeen, onCheckpoint)
+}
+
+/**
+ * `postDetail.threadSheet` over the stream (`Reel.md:11`, `:221`): the one
+ * thread, drawn once wherever it is raised, landed on the comment the door
+ * named and its composer aimed where the door asked; the clip stands stopped
+ * under it while it is up.
+ */
+@Composable
+private fun StreamThreadSheet(
+    post: PostView,
+    viewerId: String?,
+    asks: StreamDoorAsks,
+    thread: StreamThread,
+    onDismiss: () -> Unit,
+) {
+    DetailThread(
+        postId = post.id,
+        post = post,
+        viewerId = viewerId,
+        signedIn = thread.signedIn,
+        onDismiss = onDismiss,
+        onReply = thread.onReply,
+        onEditComment = thread.onEditComment,
+        onOpenActor = thread.onOpenActor,
+        onOpenPost = thread.onOpenPost,
+        onOpenTopic = thread.onOpenTopic,
+        onReference = thread.onReference,
+        onSignInOrJoin = thread.onSignInOrJoin,
+        onDepart = thread.onDepart,
+        commentsReturn = thread.commentsReturn,
+        onReturnConsumed = thread.onReturnConsumed,
+        refreshToken = 0,
+        landOn = asks.landOn,
+        aimReply = asks.aimReply,
+        onRequireAccount = thread.onRequireAccount,
     )
 }
+
+/**
+ * What a door asked of the stream holding its one clip: [landOn] the comment
+ * the thread rises landed on and [aimReply] its composer aimed there
+ * (`Reel.md:11`); [published] the create landing's snackbar (`:13`);
+ * [landing] the landing after creating or editing, which is no seeing (`:163`).
+ */
+data class StreamDoorAsks(
+    val landOn: String? = null,
+    val aimReply: Boolean = false,
+    val published: Boolean = false,
+    val landing: Boolean = false,
+)
+
+/** The thread's own doors where the stream raises it, as the post's page hands them ([PostDetailRoute]). */
+class StreamThread(
+    val signedIn: Boolean?,
+    val onReply: (ReplyTarget) -> Unit,
+    val onEditComment: (commentId: String, parentTitle: String) -> Unit,
+    val onOpenActor: (String) -> Unit,
+    val onOpenTopic: (String) -> Unit,
+    val onOpenPost: (String) -> Unit,
+    val onReference: (String) -> Unit,
+    val onSignInOrJoin: () -> Unit,
+    val onRequireAccount: (() -> Unit)?,
+    val commentsReturn: CommentsReturn = CommentsReturn(),
+    val onReturnConsumed: () -> Unit = {},
+    val onDepart: (CommentsScroll) -> Unit = {},
+)
 
 /**
  * THE READER'S OWN PAUSE (`Reel.md:37-47`, `:169`): [paused] the clip they
@@ -291,6 +410,8 @@ fun ReelScreen(
     covered: Boolean = false,
     /** What a pick kept on each clip's post waits on, `reel.caption.pending` (`Reel.md:71-75`). */
     pending: (PostView) -> StreamPending? = { null },
+    /** The landing after the reader created the post: `reel.snackbar` says so, once (`Reel.md:13`). */
+    published: Boolean = false,
 ) {
     // THE TAGS-AND-REFERENCES SHEET OVER THE STREAM (`Reel.md:83`): raised by a
     // clip's `reel.caption.tagsLine`, the one sheet every host raises.
@@ -355,10 +476,26 @@ fun ReelScreen(
             node = REEL / "backDisc",
             modifier = Modifier.align(Alignment.TopStart).padding(MEDIA_DISC_CORNER),
         )
+        StreamSnackbar(published, Modifier.align(Alignment.BottomCenter))
     }
     session.clips.firstOrNull { it.id == refsFor }?.let { post ->
         StreamRefsSheet(post, doors) { refsFor = null }
     }
+}
+
+/**
+ * `reel.snackbar` (`Reel.md:13`, `:197`): the house snackbar at its place above
+ * the bar, the light bar over the stream — the dark theme's inverse ground the
+ * stream wears. Today it says one thing, the create landing's line, once.
+ */
+@Composable
+private fun StreamSnackbar(published: Boolean, modifier: Modifier) {
+    val host = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    LandedSnackbar(published) { text ->
+        scope.launch { host.showSnackbar(NodeSnackbarVisuals(text, REEL / "snackbar")) }
+    }
+    CograSnackbarHost(host, modifier = modifier)
 }
 
 /**

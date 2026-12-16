@@ -36,7 +36,9 @@ import com.cogra.feature.content.HostedCardRoutes
 import com.cogra.feature.content.HostedPlacement
 import com.cogra.feature.content.POST_FROM_COMMENTS
 import com.cogra.feature.content.POST_FROM_OWN_PROFILE
+import com.cogra.feature.content.POST_FROM_POST
 import com.cogra.feature.content.PostDetailRoute
+import com.cogra.feature.content.PostDetailViewModel
 import com.cogra.feature.content.SavedRoute
 import com.cogra.feature.content.StreamOrigin
 import com.cogra.feature.content.postFromProfile
@@ -279,7 +281,10 @@ private fun ShellScope.PostDetailDestination(entry: NavBackStackEntry) {
     val thread = entry.threadReturn(navController)
     val accountId by authState.accountId.collectAsStateWithLifecycle()
     val detailRoute = entry.toRoute<PostDetail>()
+    val page = hiltViewModel<PostDetailViewModel>(entry)
+    if (handsOnToTheStream(entry, detailRoute, page)) return
     PostDetailRoute(
+        viewModel = page,
         postId = detailRoute.postId,
         from = detailRoute.from,
         landOn = detailRoute.commentId,
@@ -303,8 +308,8 @@ private fun ShellScope.PostDetailDestination(entry: NavBackStackEntry) {
         onOpenCommentPost = navController.commentPostDoor(),
         // A post cited from the tags-and-references sheet; a cited
         // comment lands on the post carrying it, which has no
-        // permalink of its own.
-        onOpenPost = { id -> navController.navigate(PostDetail(id)) },
+        // permalink of its own. Its arrow names the post (Reel.md:247).
+        onOpenPost = { id -> navController.navigate(PostDetail(id, from = POST_FROM_POST)) },
         onOpenTopic = { name -> navController.navigate(Topic(name, from = TOPIC_FROM_POST)) },
         onReference = { id ->
             openComposer(ComposePost(referenceTargetId = id))
@@ -669,13 +674,13 @@ private fun ShellScope.HistoryDestination(entry: NavBackStackEntry) {
  * comments` (ProfileOther.md:113, TagPage.md:91; seam 633 point 2), and the
  * back stack returns the host with its thread raised where it was left.
  */
-private fun NavController.commentActorDoor(): (String) -> Unit =
+internal fun NavController.commentActorDoor(): (String) -> Unit =
     { handle -> navigate(Profile(handle, from = COMMENTS_ORIGIN)) }
 
 /** The post half of [commentActorDoor]: a post from a comment's references or Cited by sheet (PostDetail.md:75). */
-private fun NavController.commentPostDoor(): (String) -> Unit =
+internal fun NavController.commentPostDoor(): (String) -> Unit =
     { id -> navigate(PostDetail(id, from = POST_FROM_COMMENTS)) }
 
 /** The tag half of [commentActorDoor]. */
-private fun NavController.commentTopicDoor(): (String) -> Unit =
+internal fun NavController.commentTopicDoor(): (String) -> Unit =
     { name -> navigate(Topic(name, from = TOPIC_FROM_COMMENTS)) }
