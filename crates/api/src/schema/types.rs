@@ -5891,18 +5891,20 @@ pub struct SearchEdgeFields {
 /// that predicate and only when asked. `None` is a request that matched
 /// nothing without asking the store — a blank query, a scope naming no
 /// one, a kind filter naming no served kind — whose count is zero
-/// without a query. `more_people` is the people cap's answer when the
-/// page already read it; otherwise it is read when asked.
+/// without a query. `more_people` and `more_topics` are the people and
+/// topics caps' answers when the page already read them; otherwise each
+/// is read when asked.
 pub struct SearchConnectionFields {
     pub(crate) request: Option<postgres_store::search::SearchRequest>,
     pub(crate) more_people: Option<bool>,
+    pub(crate) more_topics: Option<bool>,
 }
 
 #[Object]
 impl SearchConnectionFields {
     /// How many nodes the query serves in total, across every page,
-    /// independent of the cursor: every match, less the people a capped
-    /// people section leaves behind its door. Priced at zero like every
+    /// independent of the cursor: every match, less the people and topics
+    /// a capped section leaves behind its door. Priced at zero like every
     /// connection count; saturates at [`i32::MAX`].
     #[graphql(complexity = 0)]
     async fn total_count(&self, ctx: &Context<'_>) -> async_graphql::Result<Option<i32>> {
@@ -5928,6 +5930,24 @@ impl SearchConnectionFields {
         };
         let pool = ctx.data::<PgPool>()?;
         Ok(super::query::people_cap(pool, request, None)
+            .await?
+            .is_some_and(|cap| cap.more))
+    }
+
+    /// Whether more topics match than the topics section serves — the
+    /// "See all tags" door. Where the result can stand topics beside
+    /// another section, the topics section serves its first three by the
+    /// result's own order; the same query with `kinds: [HASHTAG]` serves
+    /// every match, uncapped. False when the section is not capped.
+    async fn has_more_tags(&self, ctx: &Context<'_>) -> async_graphql::Result<bool> {
+        if let Some(more) = self.more_topics {
+            return Ok(more);
+        }
+        let Some(request) = &self.request else {
+            return Ok(false);
+        };
+        let pool = ctx.data::<PgPool>()?;
+        Ok(super::query::topics_cap(pool, request, None)
             .await?
             .is_some_and(|cap| cap.more))
     }

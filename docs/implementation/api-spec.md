@@ -3048,7 +3048,9 @@ type Query {
    `order: RANKED` needs `viewer`. While the served kinds stand people
    beside another kind, the people section serves its first three in
    that order, and `hasMorePeople` says whether more match;
-   `kinds: [USER]` serves them all. Served kinds grow with the slices:
+   `kinds: [USER]` serves them all. The topics section is capped the
+   same way behind `hasMoreTags`; `kinds: [HASHTAG]` serves them all.
+   Served kinds grow with the slices:
    USER, POST, HASHTAG for plain text; COMMENT is always a valid kind
    but is served only under a cue — for plain text it contributes no
    rows, never an error. A `kinds` filter drops sections and keeps the
@@ -3442,6 +3444,13 @@ counts what the pages serve, so a capped section counts three. A cue
 naming many handles would otherwise stand an endless people list
 before any content.
 
+**The topics section.** While the served kinds stand topics beside
+another kind, the topics section is capped the same way, at the first
+three by the result's own order, a topic behind the seam counting
+toward the three. The connection's `hasMoreTags` says whether more
+match: the See all tags door, which re-queries with only `HASHTAG` in
+`kinds`, where every match is served, uncapped.
+
 **Saved.** `User.bookmarks(query:)` narrows the reader's Saved list
 by the same law over the saved set: people, then content, newest
 save first inside a section; the people section is capped as above,
@@ -3462,8 +3471,8 @@ list can stand another kind beside its topics, the topics section is
 capped the same way, to the three topics first seen most recently;
 the connection's `hasMoreTags` says whether more match — the See all
 tags door, which re-queries with only `HASHTAG` in `kinds`, where
-every match is served, uncapped. Saved has no topics section and
-search does not cap its own. The seen-list's own
+every match is served, uncapped. Saved has no topics section. The
+seen-list's own
 narrowing holds: a hidden actor's posts and comments match nothing
 while the actor is hidden, and their profile still does. A narrowed
 list pages on cursors of its own, its `totalCount` counts the
@@ -3496,6 +3505,9 @@ type SearchConnection {
   "Whether more people match than the people section serves — the
    See all profiles door (Search, The people section)."
   hasMorePeople: Boolean!
+  "Whether more topics match than the topics section serves — the
+   See all tags door (Search, The topics section)."
+  hasMoreTags: Boolean!
 }
 type SearchEdge {
   cursor: String!
