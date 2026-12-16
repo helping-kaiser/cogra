@@ -1,4 +1,4 @@
-// The picture's own flow from the head's change badge (Profile.md:47):
+// The picture's own flow from the head's change badge (Profile.md:65):
 // AvatarCrop → AvatarSeal → the signed change, staged picture-only.
 
 import { createHash } from "node:crypto";

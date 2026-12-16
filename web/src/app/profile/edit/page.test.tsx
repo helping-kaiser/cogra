@@ -137,9 +137,10 @@ function preparing(refusals: readonly Refusal[]) {
 const ENCODED_DIGEST = createHash("sha256").update(new Uint8Array(8)).digest("hex");
 
 /** An upload the server records faithfully: it echoes the digest of the bytes sent. */
-function uploadHandler(id: string, uploadDigest: string = ENCODED_DIGEST) {
-  return gqlLink.mutation("UploadMedia", () =>
-    HttpResponse.json({
+function uploadHandler(id: string, uploadDigest: string = ENCODED_DIGEST, calls?: { count: number }) {
+  return gqlLink.mutation("UploadMedia", () => {
+    if (calls !== undefined) calls.count += 1;
+    return HttpResponse.json({
       data: {
         uploadMedia: {
           __typename: "UploadMediaPayload",
@@ -161,8 +162,8 @@ function uploadHandler(id: string, uploadDigest: string = ENCODED_DIGEST) {
           userErrors: [],
         },
       },
-    }),
-  );
+    });
+  });
 }
 
 /** jsdom has no canvas and no WebP encoder, so the encode is stubbed whole. */
@@ -1181,5 +1182,80 @@ describe("the profile edit holds while the last change settles (ProfileEdit.md:1
     expect(screen.queryByTestId("profile-edit-refused")).toBeNull();
     expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
     expect(screen.getByTestId("profile-edit-bio")).toHaveValue("A new bio");
+  });
+});
+
+// ProfileEdit.md:31, :33, :35, :111 (round 88 lane G, the row the web lacked):
+// the new picture goes up as it comes back from the crop, and its answer
+// stands under the picture's row as the other upload hosts' line does.
+describe("the new picture's upload row (ProfileEdit.md:31-35, :111)", () => {
+  function failingUpload(how: "fail" | "refuse" | "limit", calls: { count: number }) {
+    return gqlLink.mutation("UploadMedia", () => {
+      calls.count += 1;
+      if (how === "fail") return HttpResponse.error();
+      const code = how === "refuse" ? "BAD_INPUT" : "RATE_LIMITED";
+      return HttpResponse.json({
+        data: {
+          uploadMedia: {
+            __typename: "UploadMediaPayload",
+            media: null,
+            userErrors: [{ __typename: "UserError", code, message: "no", field: how === "refuse" ? ["file"] : null }],
+          },
+        },
+      });
+    });
+  }
+
+  it("profile_edit_md_31_35_a_failed_upload_reads_its_line_with_retry_and_remove_it_and_retry_sends_again", async () => {
+    installEncoder();
+    const calls = { count: 0 };
+    server.use(myProfileHandler(), failingUpload("fail", calls));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    const line = await screen.findByTestId("profileEdit.uploadError");
+    expect(screen.getByTestId("profileEdit.uploadError.message")).toHaveTextContent(/^One picture didn't upload\.$/);
+    expect(screen.getByTestId("profileEdit.uploadError.retry")).toBeInTheDocument();
+    expect(screen.getByTestId("profileEdit.uploadError.remove")).toHaveTextContent("Remove it");
+    expect(line).toBeInTheDocument();
+    expect(calls.count).toBe(1);
+    fireEvent.click(screen.getByTestId("profileEdit.uploadError.retry"));
+    await waitFor(() => expect(calls.count).toBe(2));
+    // Save still answers (:31).
+    expect(screen.getByTestId("profileEdit.save")).not.toBeDisabled();
+  });
+
+  it("profile_edit_md_33_a_refused_file_reads_the_fact_with_remove_it_alone", async () => {
+    installEncoder();
+    server.use(myProfileHandler(), failingUpload("refuse", { count: 0 }));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    await screen.findByTestId("profileEdit.uploadError");
+    expect(screen.getByTestId("profileEdit.uploadError.message")).toHaveTextContent(/^One picture didn't upload\.$/);
+    expect(screen.queryByTestId("profileEdit.uploadError.retry")).toBeNull();
+    fireEvent.click(screen.getByTestId("profileEdit.uploadError.remove"));
+    await waitFor(() => expect(screen.queryByTestId("profileEdit.uploadError")).toBeNull());
+  });
+
+  it("profile_edit_md_111_a_rate_limited_upload_reads_the_short_limit_line_with_retry_and_remove_it", async () => {
+    installEncoder();
+    server.use(myProfileHandler(), failingUpload("limit", { count: 0 }));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    await screen.findByTestId("profileEdit.uploadError");
+    expect(screen.getByTestId("profileEdit.uploadError.message")).toHaveTextContent(/^Limit reached for now\.$/);
+    expect(screen.getByTestId("profileEdit.uploadError.retry")).toBeInTheDocument();
+    expect(screen.getByTestId("profileEdit.uploadError.remove")).toBeInTheDocument();
+  });
+
+  it("saves with the upload the crop started, never sending the bytes twice", async () => {
+    installEncoder();
+    const seen: { input?: Record<string, unknown> } = {};
+    const uploads = { count: 0 };
+    server.use(myProfileHandler(), uploadHandler("m-9", undefined, uploads), capturingUpdate(seen));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await waitFor(() => expect(seen.input).toHaveProperty("avatarMediaId", "m-9"));
+    expect(uploads.count).toBe(1);
   });
 });
