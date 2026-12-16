@@ -39,11 +39,12 @@ import { expectWrapsLongWords } from "@/test/written";
 // row is a button — so the router is what a citing or editing row is measured
 // against.
 const routerPush = vi.fn();
+const routerReplace = vi.fn();
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   useRouter: () => ({
     push: routerPush,
-    replace: vi.fn(),
+    replace: routerReplace,
     back: vi.fn(),
     forward: vi.fn(),
     refresh: vi.fn(),
@@ -5634,8 +5635,9 @@ describe("PostView — a link that names nothing", () => {
 // A POST'S OWN PAGE IS A SEEING, for every post (jakob 2026-12-09, RULINGS.md
 // "a post's own page is a seeing…"; History.md:5, :7): the post block, wholly in
 // view, is queued and sent by the lists' own tracker — so a post met only on
-// its page (an edit or a removal) joins History. The landing right after
-// publishing is the one page that is not a seeing (jakob 2026-12-10).
+// its page (a removal) joins History. The author's own landings, right after
+// publishing and right after a signed edit, are no seeing (jakob 2026-12-10,
+// 2026-12-16).
 describe("PostView — the post's own page is a seeing", () => {
   beforeEach(() => {
     resetSeenQueueForTests();
@@ -5733,6 +5735,70 @@ describe("PostView — the post's own page is a seeing", () => {
     expect(seenQueue.hasSeen("p1")).toBe(true);
     await seenRecord.use("acct-1");
     expect(seenRecord.has("p1")).toBe(true);
+  });
+
+  // THE LANDING AFTER A SIGNED EDIT IS NO SEEING (jakob 2026-12-16): the value
+  // leaves the address at once, and the visit stays the landing.
+  it("the landing right after an edit records nothing, and drops its query value at once", async () => {
+    const marked = marking();
+    routerReplace.mockClear();
+    server.use(...thread("acct-1", []));
+    function Landing() {
+      const [edited, setEdited] = useState<string | null>("1");
+      return (
+        <>
+          <button type="button" onClick={() => setEdited(null)}>
+            drop the query value
+          </button>
+          <PostView postId="p1" edited={edited} />
+        </>
+      );
+    }
+    const { unmount } = renderWithProviders(<Landing />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    const card = await screen.findByTestId(byNode("postDetail.card"));
+    expect(routerReplace).toHaveBeenCalledWith("/posts/p1", { scroll: false });
+    expect(document.querySelector("[data-seen-id]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "drop the query value" }));
+    await act(async () => {});
+    expect(screen.getByTestId(byNode("postDetail.card"))).toBe(card);
+    expect(document.querySelector("[data-seen-id]")).toBeNull();
+    expect(isObserved(card.parentElement as HTMLElement)).toBe(false);
+    expect(seenQueue.hasSeen("p1")).toBe(false);
+    await seenRecord.use("acct-1");
+    expect(seenRecord.has("p1")).toBe(false);
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(marked).toEqual([]);
+  });
+
+  it("meeting the post's page again after an edit's landing is a seeing", async () => {
+    server.use(...thread("acct-1", []));
+    const first = renderWithProviders(<PostView postId="p1" edited="1" />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    await screen.findByTestId(byNode("postDetail.card"));
+    expect(seenQueue.hasSeen("p1")).toBe(false);
+    first.unmount();
+    renderWithProviders(<PostView postId="p1" />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    await seeThePost();
+    expect(seenQueue.hasSeen("p1")).toBe(true);
+    await seenRecord.use("acct-1");
+    expect(seenRecord.has("p1")).toBe(true);
+  });
+
+  it("an ordinary visit never touches the address", async () => {
+    routerReplace.mockClear();
+    server.use(...thread("acct-1", []));
+    renderWithProviders(<PostView postId="p1" />, { store: storeFor("acct-1"), writeSigner: fakeWriteSigner() });
+    await seeThePost();
+    expect(routerReplace).not.toHaveBeenCalled();
   });
 
   it("someone else's post counts the same way", async () => {
