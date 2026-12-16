@@ -26,7 +26,7 @@ ALWAYS reel.caption.handle and reel.caption.title stay readable and reel.caption
 
 ALWAYS reel.rail's acts stay live over the veil
 
-ALWAYS reel.rail.score wears the faces it wears on an unveiled clip — the figure, the bare glyph over Still settling, the dash — and stays the door to the post
+ALWAYS reel.rail.score wears the faces it wears on an unveiled clip — the figure, the bare glyph over Still settling, the dash — and stays the door to the trace, Why this reached you (jakob 2026-12-16, point 5a)
 
 WHEN tap reel.stage.veil GIVEN the device allows autoplay -> the clip and reel.caption unveil together AND the clip joins the stage's rotation AND it plays
 
@@ -40,11 +40,9 @@ WHEN the hold's signing does not go through, gets no word back or is refused by 
 
 ALWAYS a reveal holds for every move inside the app until the app is fully closed or the media is hard reset
 
-WHEN tap reel.rail.score -> the veiled clip squishes to the head of the post's detail AND the post rises beneath it still unrevealed AND NEVER a page slides in over the stream
+WHEN tap reel.rail.score -> the trace, Why this reached you, opens in the stream's stack, as on the unveiled stream (Reel.md) AND its back arrow reads Back to the stream AND NEVER the clip unveils (jakob 2026-12-16, point 5a)
 
-ALWAYS the way back into the stream from the veiled clip's detail is its back arrow, Back to the stream, or system Back, GIVEN the clip is still veiled there
-
-WHEN tap the detail's clip GIVEN the reader revealed it on the detail -> the clip expands back into the stream AND it stands there revealed
+ALWAYS the way back into the stream from the trace is its back arrow, Back to the stream, or system Back, the clip standing veiled as the reader left it
 
 WHEN tap reel.rail.stance.anchor -> the same pad opens over the veiled clip
 

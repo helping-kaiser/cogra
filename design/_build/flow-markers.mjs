@@ -3319,7 +3319,8 @@ Object.assign(FLOW_MARKERS, {
      row IS its content — a label naming it "a path" would say less than the
      trace already does. */
   FeedEntry: [
-    { n: 1, find: `aria-label="Back to feed"`, tag: "a" },
+    // The way back is the `from` chip's hole (round 88), as ProfileOther's is.
+    { n: 1, find: 'aria-label="{{backLabel}}"', tag: "a" },
     { n: 2, find: ">Through ", tag: "button", all: true },
     ...nav(4),
   ],

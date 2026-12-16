@@ -508,7 +508,6 @@ inventing one:
 | The pad's bloom | the dialog's entrance at the pad's parked spot — 200ms fade and 8px rise — with the wash at the scrim's 200ms; closing is the reverse |
 | The scrim | 200ms linear, with the surface it belongs to |
 | The media handover, feed to detail and back | a shared element: the media frame persists in place while the chrome fades around it (M3's container transform), 300ms. A post with no media takes the forward motion |
-| The reel's squish, through the score's door | the clip, still playing, moves to the head of the post's detail and the post rises beneath it — a shared element, 300ms, never a page sliding in |
 | The collapsing top | a 200ms `translateY(-110%)` exit — it hides only once half its own slot has scrolled past, and returns after about a third of a screen of accumulated upward scroll, or at once when the surface reaches its hard top |
 | In place — `More`, `View n replies`, a row leaving and the rows closing up, the veil's reveal, the face after `Set`, the snackbar coming and going | height and opacity at `--duration-short-4`, `--ease-standard`; nothing travels in from elsewhere |
 | `Back to top` | the platform's smooth scroll to the top |
@@ -516,8 +515,8 @@ inventing one:
 
 **A dismissal exits the edge it entered from**, never sideways.
 **Nothing inside an arriving screen animates** — no list entrance, no
-stagger — and one transition is on screen at a time. **The handover and
-the squish are the arrival exceptions**, and they are the transition
+stagger — and one transition is on screen at a time. **The handover is the
+arrival exception**, and it is the transition
 itself: the one frame the reader is following carries over while the
 screen around it arrives whole. Under `prefers-reduced-motion` every row
 above still swaps; it just does not travel or fade. **The hold's ring is

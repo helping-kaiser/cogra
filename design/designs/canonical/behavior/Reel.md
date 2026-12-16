@@ -56,7 +56,7 @@ WHEN tap reel.rail.menu -> reel.menuSheet rises over the stream with the post's 
 
 ALWAYS reel.rail.score is the same figure the card wears, the one the latest fetch of the post found
 
-ALWAYS reel.rail.score is the door to the post, whichever face it wears
+ALWAYS reel.rail.score is the door to the trace, Why this reached you, whichever face it wears, as the score is on every other host (jakob 2026-12-16, point 5a)
 
 ALWAYS reel.rail.score stands as the bare graph glyph with reel.rail.score.settling, Still settling, under it inside the door, never a 0, a dash or a placeholder, GIVEN the clip is still settling, under Ranked and Newest alike
 
@@ -120,7 +120,7 @@ WHEN the stream opens as the landing after the reader created the post or signed
 
 ALWAYS a clip keeps its position between a card and the stream, both ways, standing at the frame the other reached and never starting over
 
-WHEN the stream comes back from a post's page GIVEN the device suppresses autoplay and the reader had started the clip themself -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself
+WHEN the stream comes back from a page it opened GIVEN the device suppresses autoplay and the reader had started the clip themself -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself
 
 WHEN tap reel.playDisc -> the clip plays AND reel.soundDisc takes the disc's corner
 
@@ -128,7 +128,9 @@ WHEN drag reel.seekLine -> the clip moves under the finger
 
 WHEN tap reel.soundDisc -> sound turns on or off as the one sticky decision every video shares
 
-WHEN tap reel.rail.score -> the clip squishes to the head of the post's detail still playing AND the post rises beneath it AND NEVER a page slides in over the stream
+WHEN tap reel.rail.score -> the trace, Why this reached you, opens in the stream's stack, as the score opens it from every other host, the dash and the settling face included AND its back arrow reads Back to the stream AND NEVER the post's page opens (jakob 2026-12-16, point 5a)
+
+WHEN the stream comes back from the trace GIVEN the clip was playing when the trace opened -> the same clip stands on reel.stage and plays on from the frame it had reached AND NEVER it starts over AND NEVER another clip takes the screen (jakob 2026-12-16, point 5a)
 
 WHEN tap reel.rail.stance.anchor -> the same pad opens over the clip AND the clip pauses
 
@@ -182,7 +184,7 @@ ALWAYS reel.rail.stance.anchor.face stands hollow in the locked look, GIVEN the 
 
 WHEN tap or press and hold reel.rail.stance.anchor GIVEN the reader is an applicant -> reel.snackbar reads You can give your opinion once you're in., as on the applicant's feed AND NEVER the pad opens AND NEVER a line stands beside the face
 
-ALWAYS reel.rail.score stays the door to the post, GIVEN the reader is an applicant
+ALWAYS reel.rail.score stays the door to the trace, GIVEN the reader is an applicant
 
 WHEN tap reel.rail.author GIVEN the clip is someone else's -> the author's profile opens in the stream's stack AND its back arrow reads Back to the stream
 
@@ -196,4 +198,4 @@ WHEN press reel.backDisc GIVEN the stream was opened from anywhere else -> the s
 
 ALWAYS reel.backDisc reads Back to feed from the feed it narrowed, Back to Saved from Saved, Back to History from History, Back to the profile from a card on another's profile, Back to your profile from a card on the reader's own and Back to #<thattag> from a tag's page
 
-ALWAYS reel.backDisc names the list the stream was opened from GIVEN the reader came back into the stream from a post's clip detail, the post never being where the stream was opened
+ALWAYS reel.backDisc names where the stream was opened GIVEN the reader came back into the stream from a page it opened, that page never being where the stream was opened

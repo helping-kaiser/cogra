@@ -3,9 +3,10 @@
    ranked feed, the one the board draws, or Saved's cards, or History's rows, or
    a profile's posts — narrowed to clips at least as tall as they are wide, in
    that list's order (jakob 2026-10-12; Saved, History's sibling, since round
-   26; squares since round 35). A post's
-   clip detail is no list, so it opens no stream: its clip tap only returns
-   into a stream the reader came from, whose way back keeps its list's noun.
+   26; squares since round 35). Such a clip's post has no page of its own
+   (round 88, jakob 2026-12-16, point 5): the score on the rail opens the
+   trace, `Why this reached you`, as every other host's score does, its way
+   back reading `Back to the stream`.
    Same graph, same order, a mechanical filter —
    there is no second algorithm here, and no header says otherwise, because a
    label announcing "your feed" is the kind of reassurance only a product that

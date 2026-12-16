@@ -10,7 +10,8 @@ import { ExplainableNumber } from "../proposed/ExplainableNumber.jsx";
    THE ORDER IS RULED, top to bottom: author · opinion · comments · share ·
    score · ⋮. People lead, the way they lead on a card (§1) — the author is the
    one thing here that is not an act. Then the acts in the card's own order,
-   share arriving after them, then the score, the door to the post.
+   share arriving after them, then the score, the door to the trace,
+   `Why this reached you`, as on every host (round 88, jakob 2026-12-16).
 
    THE ⋮ IS THE POST'S MENU AND STANDS LOWEST (jakob 2026-11-13, M2; 2026-11-17:
    "three dots always sit at the end of these lists"): the same rows the

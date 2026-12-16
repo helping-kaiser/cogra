@@ -31,8 +31,8 @@
    reset of the media. It is an ELIGIBILITY CHANGE, not a suspension lift —
    the unveiled clip joins the rotation as a clip scrolling into view does,
    and on the stream it is the only clip in view, so it takes the stage and
-   plays: the screen becomes `Reel`. The score's detail door opens
-   `PostDetailVideoSensitive`, the same post still veiled.
+   plays: the screen becomes `Reel`. The score opens the trace, as on
+   `Reel`, and back returns the clip still veiled (round 88).
 
    Every outcome above follows from the recorded veil and stage laws, and
    `behavior/ReelSensitive.md` holds them as lines.
