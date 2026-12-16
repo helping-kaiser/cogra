@@ -2,6 +2,8 @@
 # the unit that failed (alert.sh; deployment.md "Monitoring"). Rendered per
 # instance by install.sh as cogra-@INST@-alert@.service.
 # It waits for the network, since a unit can fail early in the boot.
+# At most one alert per failed unit and hour: a unit that fails at every
+# restart while a dependency recovers would otherwise post at every try.
 [Unit]
 Description=CoGra alert (@INST@) for %i
 Wants=network-online.target
@@ -9,4 +11,4 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=@LIB@/alert.sh "CoGra @INST@ unit failed: %i" "%i failed on %H. Check: systemctl status %i; journalctl -u %i"
+ExecStart=@LIB@/alert.sh --once %i 1 "CoGra @INST@ unit failed: %i" "%i failed on %H. Check: systemctl status %i; journalctl -u %i"
