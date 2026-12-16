@@ -109,6 +109,10 @@ export function chipsThatFit(
 const LINE = "relative flex min-w-0 flex-nowrap items-center gap-2 overflow-x-clip";
 const COUNTS = "flex-none whitespace-nowrap text-body-small text-on-surface-variant";
 
+/** Over media: the chips shed the caption's shadow; the count wears it in the caption's white. */
+const OVER_MEDIA_LINE = { textShadow: "none" } as const;
+const OVER_MEDIA_COUNTS = { color: "#fff", textShadow: "0 1px 4px rgba(0,0,0,0.6)" } as const;
+
 export function TopicsLine({
   topics,
   references,
@@ -118,8 +122,16 @@ export function TopicsLine({
   node,
   from = null,
   here = null,
+  overMedia = false,
 }: {
   topics: readonly TopicsLineEntry[];
+  /**
+   * THE MEDIA DRESS (`TopicsLine.jsx` `overMedia`; the stream's caption,
+   * Reel.md:77): the chips keep their pills — the stage is a dark scope — and
+   * shed the caption's text shadow, and the count takes the caption's white,
+   * since a token colour on photography is an invisible one.
+   */
+  overMedia?: boolean;
   /** How many citations the node carries — a number on a card, never a row. */
   references: number;
   testIdPrefix: string;
@@ -229,6 +241,8 @@ export function TopicsLine({
   ));
   const lineIds = testAttributes(node, `${testIdPrefix}-topics`);
   const countsIds = testAttributes(part(node, "counts"), `${testIdPrefix}-topics-counts`);
+  const lineStyle = overMedia ? OVER_MEDIA_LINE : undefined;
+  const countsStyle = overMedia ? OVER_MEDIA_COUNTS : undefined;
 
   if (onOpen) {
     return (
@@ -239,11 +253,12 @@ export function TopicsLine({
         aria-label="Tags and references"
         {...lineIds}
         className={`cg-state cg-focus cg-hit w-full text-left ${LINE}`}
+        style={lineStyle}
       >
         {probe}
         {chips}
         {counts !== null && (
-          <span className={COUNTS} {...countsIds}>
+          <span className={COUNTS} style={countsStyle} {...countsIds}>
             {counts}
           </span>
         )}

@@ -37,6 +37,8 @@ export function ReelCaption({
   notice,
   veiled = false,
   onReveal,
+  pending = null,
+  tagsLine,
   node,
   testId = "reel-caption",
 }: {
@@ -51,6 +53,18 @@ export function ReelCaption({
   veiled?: boolean;
   /** `Show` on the text veil — the post's one reveal. */
   onReveal?: () => void;
+  /**
+   * A KEPT PICK'S LINE, directly above the title (Reel.md:71-75; jakob
+   * 2026-12-16, point 5g): `Waiting for your key` or `Waiting for your review`,
+   * in the marker's quiet type and the caption's white. Null stands nowhere.
+   */
+  pending?: string | null;
+  /**
+   * THE POST'S TAGS-AND-REFERENCES LINE, closing the caption under the words
+   * and `More` (Reel.md:77-81; point 5c) — the host's `TopicsLine`, which
+   * stands nowhere when the post carries no tag and no reference.
+   */
+  tagsLine?: ReactNode;
   node?: DataNode;
   testId?: string;
 }) {
@@ -108,6 +122,11 @@ export function ReelCaption({
           @{handle}
         </span>
       )}
+      {pending !== null && (
+        <p {...testAttributes(part(node, "pending"), `${testId}-pending`)} className="m-0 flex-none text-label-small">
+          {pending}
+        </p>
+      )}
       {heading !== null && (
         // FOLDED, ONE LINE CUT AT ITS END WITH "…"; UNFOLDED, WHOLE, wrapping in
         // its place above the description (Reel.md:57, :61; ReelCaption.jsx
@@ -156,6 +175,7 @@ export function ReelCaption({
           {open ? "Less" : "More"}
         </button>
       )}
+      {tagsLine !== undefined && tagsLine !== null && <div className="flex-none">{tagsLine}</div>}
     </div>
   );
 }
