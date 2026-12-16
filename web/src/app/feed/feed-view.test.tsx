@@ -715,7 +715,7 @@ describe("FeedView", () => {
     renderWithProviders(<FeedView store={fakeIdentityStore({ keyOnDevice: true })} />, { store: signedInStore() });
     expect(await screen.findByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
     if (elsewhere) {
-      expect(await screen.findByTestId("feed.keyCard.restore")).toHaveAttribute("href", "/restore");
+      expect(await screen.findByTestId("feed.keyCard.restore")).toHaveAttribute("href", "/restore?from=%2Ffeed");
     } else {
       await waitFor(() => expect(screen.queryByTestId("feed.keyCard.restore")).not.toBeInTheDocument());
     }
@@ -1142,7 +1142,7 @@ describe("FeedView", () => {
         keyAttached: true,
         keyOnDevice: false,
       });
-      expect(await screen.findByTestId("feed.keyCard.restore")).toHaveAttribute("href", "/restore");
+      expect(await screen.findByTestId("feed.keyCard.restore")).toHaveAttribute("href", "/restore?from=%2Ffeed");
     });
 
     // ApplicantFeed.jsx: the applicant's task cards are `FeedList`'s first

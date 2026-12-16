@@ -222,7 +222,7 @@ describe("what a press can come to", () => {
     draw({ sign: run, hasKey: async () => false });
     await press();
     expect(screen.getByTestId("profile-edit-seal-key-absent")).toBeInTheDocument();
-    expect(screen.getByTestId("profile-edit-seal-restore")).toHaveAttribute("href", "/restore");
+    expect(screen.getByTestId("profile-edit-seal-restore")).toHaveAttribute("href", "/restore?from=%2Fprofile");
     expect(screen.queryByText("Keep the draft, restore later")).not.toBeInTheDocument();
     expect(run).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("profile-edit-seal-not-now"));
