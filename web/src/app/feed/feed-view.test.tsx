@@ -2494,7 +2494,7 @@ describe("a profile change that did not land", () => {
     expect(card.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(list).toContainElement(card);
 
-    fireEvent.click(within(card).getByTestId("compose-expired-profile-dismiss"));
+    fireEvent.click(within(card).getByTestId(byNode("feed.didntLand.dismiss")));
     await waitFor(() => expect(screen.queryByTestId("compose-expired-profile")).not.toBeInTheDocument());
     expect(window.localStorage.getItem("cogra.profileChangeFate.acct-1")).toBeNull();
   });
@@ -2554,7 +2554,7 @@ describe("a profile change that did not land", () => {
     const postNotice = screen.getByTestId("compose-expired");
     expect(within(postNotice).getByRole("heading", { name: "Your post didn't land" })).toBeInTheDocument();
     expect(postNotice.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(within(profile).getByTestId("compose-expired-profile-dismiss"));
+    fireEvent.click(within(profile).getByTestId(byNode("feed.didntLand.dismiss")));
     await waitFor(() => expect(screen.queryByTestId("compose-expired-profile")).not.toBeInTheDocument());
     expect(screen.getByTestId("compose-expired")).toBeInTheDocument();
   });
@@ -2827,7 +2827,7 @@ describe("another family's did-not-land card", () => {
     expect(vouch).toHaveTextContent("Your vouch didn't land");
     const profile = screen.getByTestId("compose-expired-profile");
     expect(vouch.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(screen.getByTestId("compose-expired-vouch-dismiss"));
+    fireEvent.click(within(vouch).getByTestId(byNode("feed.didntLand.dismiss")));
     await waitFor(() => expect(screen.queryByTestId("compose-expired-vouch")).toBeNull());
     expect(window.localStorage.getItem("cogra.didntLand.acct-1")).toBeNull();
   });

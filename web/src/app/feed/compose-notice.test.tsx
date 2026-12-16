@@ -5,6 +5,7 @@ import { emptyWizard } from "@/lib/compose/wizard";
 import type { ComposeDraftStore } from "@/lib/compose/draft-store";
 import { settleReaderState } from "@/lib/session/reader-state";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
+import { byNode } from "@/test/data-node";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -19,7 +20,7 @@ describe("ComposeNotice", () => {
   // feed card's ground, in copy-voice's words (straight quotes around the name).
   it("is a task card naming the post that did not land", async () => {
     render(<ComposeNotice onDismiss={vi.fn()} drafts={drafts} />);
-    const card = screen.getByTestId("compose-expired");
+    const card = screen.getByTestId(byNode("feed.didntLand"));
     expect(card.className).toContain("cg-task-ring");
     expect(screen.getByRole("heading", { name: "Your post didn't land" })).toBeInTheDocument();
     expect(
@@ -27,7 +28,7 @@ describe("ComposeNotice", () => {
         '"Salt maps of the coast road" couldn\'t finish settling. Nothing was spent — your draft is saved.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByTestId("compose-expired-open")).toHaveAttribute("href", "/compose");
+    expect(screen.getByTestId(byNode("feed.didntLand.openDraft"))).toHaveAttribute("href", "/compose");
   });
 
   // The draft's door is a door into the composer: an applicant's answers as
@@ -42,7 +43,7 @@ describe("ComposeNotice", () => {
       </>,
     );
     const tap = new MouseEvent("click", { bubbles: true, cancelable: true });
-    fireEvent(screen.getByTestId("compose-expired-open"), tap);
+    fireEvent(screen.getByTestId(byNode("feed.didntLand.openDraft")), tap);
     expect(tap.defaultPrevented).toBe(true);
     expect(screen.getByTestId("carried-snackbar")).toHaveTextContent("You can post once you're in.");
     await screen.findByText(/couldn't finish settling/);
@@ -56,7 +57,7 @@ describe("ComposeNotice", () => {
         <CarriedSnackbar />
       </>,
     );
-    expect(screen.getByTestId("compose-expired-open")).toHaveAttribute("href", "/compose");
+    expect(screen.getByTestId(byNode("feed.didntLand.openDraft"))).toHaveAttribute("href", "/compose");
     expect(screen.queryByTestId("carried-snackbar")).toBeNull();
     await screen.findByText(/couldn't finish settling/);
   });
@@ -69,13 +70,13 @@ describe("ProfileChangeNotice", () => {
     const onDismiss = vi.fn();
     render(<ProfileChangeNotice onDismiss={onDismiss} />);
     const card = screen.getByTestId("compose-expired-profile");
-    expect(card.className).toContain("cg-task-ring");
+    expect(screen.getByTestId(byNode("feed.didntLand")).className).toContain("cg-task-ring");
     expect(screen.getByRole("heading", { name: "Your profile change didn't land" })).toBeInTheDocument();
     expect(card).toHaveTextContent("Your profile change couldn't finish settling. Nothing was spent.");
     expect(card).not.toHaveTextContent("draft");
     expect(screen.getAllByRole("button")).toHaveLength(1);
     expect(screen.queryByRole("link")).toBeNull();
-    fireEvent.click(screen.getByTestId("compose-expired-profile-dismiss"));
+    fireEvent.click(screen.getByTestId(byNode("feed.didntLand.dismiss")));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });
@@ -113,12 +114,12 @@ describe("ActNotLandedNotice", () => {
     const onDismiss = vi.fn();
     render(<ActNotLandedNotice card={{ id: "c1", kind, name, at: 1 }} onDismiss={onDismiss} />);
     const card = screen.getByTestId(`compose-expired-${kind}`);
-    expect(card.className).toContain("cg-task-ring");
+    expect(screen.getByTestId(byNode("feed.didntLand")).className).toContain("cg-task-ring");
     expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
     expect(card).toHaveTextContent(body);
     expect(screen.getAllByRole("button")).toHaveLength(1);
     expect(screen.queryByRole("link")).toBeNull();
-    fireEvent.click(screen.getByTestId(`compose-expired-${kind}-dismiss`));
+    fireEvent.click(screen.getByTestId(byNode("feed.didntLand.dismiss")));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
@@ -139,5 +140,32 @@ describe("ActNotLandedNotice", () => {
       expect(board).toContain(words.title);
       expect(board).toContain(words.body.replace(/"/g, '\\\\"'));
     }
+  });
+});
+
+// nodes.json `ComposeExpired` registers the card unkeyed: `feed.didntLand`,
+// `.title`, `.body`, `.dismiss`, `.openDraft` (round 88 follow-up).
+describe("the did-not-land card's registered paths", () => {
+  const registered = () =>
+    Object.keys(
+      (
+        JSON.parse(readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8")) as {
+          screens: Record<string, { nodes: Record<string, string[]> }>;
+        }
+      ).screens.ComposeExpired!.nodes,
+    ).filter((path) => path.startsWith("feed.didntLand"));
+
+  it("the post's card wears every path ComposeExpired registers", async () => {
+    render(<ComposeNotice onDismiss={() => {}} drafts={drafts} />);
+    await screen.findByText(/Salt maps/);
+    for (const path of registered()) expect(screen.getByTestId(byNode(path))).toBeInTheDocument();
+  });
+
+  it("every other family's card wears the same paths, less openDraft", () => {
+    render(<ActNotLandedNotice card={{ id: "c1", kind: "vouch", name: "@rafa", at: 1 }} onDismiss={() => {}} />);
+    for (const path of registered().filter((path) => path !== "feed.didntLand.openDraft")) {
+      expect(screen.getByTestId(byNode(path))).toBeInTheDocument();
+    }
+    expect(screen.queryByTestId(byNode("feed.didntLand.openDraft"))).toBeNull();
   });
 });
