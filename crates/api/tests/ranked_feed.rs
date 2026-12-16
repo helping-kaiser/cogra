@@ -3156,7 +3156,8 @@ async fn ranked_search_draws_a_seam_per_section(pool: PgPool) {
 /// first — three in all — before the content's own head and seam. A
 /// person past the cap never reappears behind the seam; the count and
 /// the door follow what the pages serve, and every walk, forward page by
-/// page and backward from the end, keeps the cap.
+/// page and backward from the end, keeps the cap. With nothing standing
+/// beside them the people are served whole, ranked ones first.
 ///
 /// Under ranked search the people section serves its first three: ranked people first, then the rest behind the seam.
 /// ´claim:search:ranked-search-caps-the-people-section´
@@ -3190,6 +3191,27 @@ async fn ranked_search_caps_the_people_section(pool: PgPool) {
         .collect();
     assert_eq!(unreached.len(), 4);
     assert_eq!(people["hasMorePeople"], json!(false));
+
+    pod.set(Mode::Answer(search_ranking(&[(reached, "USER", 0.7)])));
+    let beside_nothing = search(
+        &rig,
+        json!({ "q": "sal", "order": "RANKED", "viewer": f.viewer, "kinds": ["USER", "HASHTAG"] }),
+    )
+    .await;
+    let mut every = vec![(reached, Some(0.7))];
+    every.extend(unreached.iter().map(|id| (*id, None)));
+    assert_eq!(
+        scored(&beside_nothing),
+        every,
+        "no topic matches: the people stand alone, whole"
+    );
+    assert_eq!(beside_nothing["hasMorePeople"], json!(false));
+    assert_eq!(beside_nothing["totalCount"], json!(5));
+    pod.set(Mode::Answer(search_ranking(&[
+        (reached, "USER", 0.7),
+        (f.near, "POST", 0.9),
+        (f.near_exact, "POST", 0.2),
+    ])));
 
     let whole = vec![
         (reached, Some(0.7)),
@@ -3249,7 +3271,8 @@ async fn ranked_search_caps_the_people_section(pool: PgPool) {
 /// a topic past the seam still counting toward the three — before the
 /// content's own head and seam. A topic past the cap never reappears
 /// behind the seam; the count and the door follow what the pages serve,
-/// every walk keeps the cap, and topics alone stand uncapped.
+/// every walk keeps the cap, and topics standing alone — by the kind
+/// asked, or because the other kind asked matches nothing — stand whole.
 ///
 /// Under ranked search the topics section serves its first three: ranked topics first, then the rest behind the seam.
 /// ´claim:search:ranked-search-caps-the-topics-section´
@@ -3296,6 +3319,18 @@ async fn ranked_search_caps_the_topics_section(pool: PgPool) {
     assert_eq!(scored(&alone), every, "topics alone stand uncapped");
     assert_eq!(alone["hasMoreTags"], json!(false));
     assert!(sent_search_candidates(&pod).contains(&reached));
+    let beside_nothing = search(
+        &rig,
+        json!({ "q": "sal", "order": "RANKED", "viewer": f.viewer, "kinds": ["HASHTAG", "USER"] }),
+    )
+    .await;
+    assert_eq!(
+        scored(&beside_nothing),
+        every,
+        "no person matches: the topics stand alone, whole"
+    );
+    assert_eq!(beside_nothing["hasMoreTags"], json!(false));
+    assert_eq!(beside_nothing["totalCount"], json!(5));
 
     pod.set(Mode::Answer(search_ranking(&[
         (reached, "HASHTAG", 0.7),
