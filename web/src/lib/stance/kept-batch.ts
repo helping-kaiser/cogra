@@ -42,6 +42,7 @@
 // refuses a second press until the signing answers (KeptPicksSeal.md:27), so a
 // batch that account presses while one still signs joins the one in flight.
 
+import { keepExpiredCards } from "@/lib/didnt-sign/expired-cards";
 import { useSyncExternalStore } from "react";
 
 import type { Outcome } from "@/lib/api/outcome";
@@ -280,8 +281,8 @@ const EXPIRED = "STAGED_WRITE_EXPIRED";
 
 /**
  * What a closed batch that did not go through becomes (DidntSign.md:29, :61):
- * expired, it leaves with no card (none is drawn for the kept batch, seam 656
- * choice 1); an answer that never came, asked after once by its writes'
+ * expired, its row turns into the picks' did-not-land card (ComposeExpired.md
+ * :17, DidntSign.md:31; round 88 lane D); an answer that never came, asked after once by its writes'
  * fates — taken after all, it lands; an approval sent and unanswered reads no
  * word back; anything else is the plain row.
  */
@@ -349,6 +350,8 @@ export function signKeptBatch(commit: KeptBatchCommit, entries: readonly KeptEnt
       await dropDidntSignEntriesBefore(by, "keptBatch", Number.MAX_SAFE_INTEGER).catch(() => {});
     } else if (answer === "expired") {
       await onEntry(batch, (entry) => entry.taken());
+      // The row leaves and its card arrives on the feed (ComposeExpired.md:17).
+      keepExpiredCards(by, [{ kind: "keptBatch", name: keptPicksName(entries.length), at: Date.now() }]);
     } else if (answer !== null) {
       const state = answer === "noWordBack" ? "noWordBack" : "failed";
       await onEntry(batch, (entry) => entry.failed(state, retryOf(batch)));

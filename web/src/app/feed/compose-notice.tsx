@@ -123,9 +123,9 @@ export function ProfileChangeNotice({ onDismiss }: { onDismiss: () => void }) {
  * THE OTHER FAMILIES' WORDS (ComposeExpired.md:13; ComposeExpired.jsx's
  * `kind` chip, round 88): the title names the family, the body what the act
  * was about — the row's own name (DidntSign.md:7) — then `couldn't finish
- * settling. Nothing was spent.` Null for a kind whose words are not yet ruled.
+ * settling. Nothing was spent.`
  */
-export function notLandedWords(kind: ExpiredCardKind, name: string): { title: string; body: string } | null {
+export function notLandedWords(kind: ExpiredCardKind, name: string): { title: string; body: string } {
   const tail = "couldn't finish settling. Nothing was spent.";
   switch (kind) {
     case "comment":
@@ -139,8 +139,10 @@ export function notLandedWords(kind: ExpiredCardKind, name: string): { title: st
     // The walk-back's body is a PROPOSAL still with jakob (round 88 lane D, for-jakob).
     case "walkBack":
       return { title: "Your walk-back didn't land", body: `Your walk-back on "${name}" ${tail}` };
-    default:
-      return null;
+    // The picks' body is a PROPOSAL still with jakob (round 88 lane D); the
+    // row's name is the batch's, `4 kept picks` (DidntSign.md:13).
+    case "keptBatch":
+      return { title: "Your picks didn't land", body: `Your ${name} ${tail}` };
   }
 }
 
@@ -151,7 +153,6 @@ export function notLandedWords(kind: ExpiredCardKind, name: string): { title: st
  */
 export function ActNotLandedNotice({ card, onDismiss }: { card: ExpiredCard; onDismiss: () => void }) {
   const words = notLandedWords(card.kind, card.name);
-  if (words === null) return null;
   return (
     <DidntLandCard testId={`compose-expired-${card.kind}`} title={words.title} body={words.body}>
       <Button testId={`compose-expired-${card.kind}-dismiss`} variant="text" size="sm" onClick={onDismiss}>

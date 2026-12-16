@@ -85,6 +85,11 @@ export function dismissExpiredCard(account: string, id: string): void {
   );
 }
 
+/** The account's cards as they stand. */
+export function expiredCardsOf(account: string): readonly ExpiredCard[] {
+  return read(account);
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
