@@ -29,13 +29,44 @@ export type PartsFailure = string;
 const OCTET_STREAM = "application/octet-stream";
 
 const UNAUTHORIZED = 401;
+const TOO_MANY_REQUESTS = 429;
 const SERVER_ERROR = 500;
 
 const TRANSPORT = "The upload could not reach the server.";
 const REFUSED = "The server would not take that video.";
 const MALFORMED = "That file could not be read as a video.";
+const LIMITED = "The upload kept meeting the rate limit.";
+const CANCELED = "The upload was canceled.";
 
-type PartResult = "sent" | "refused" | "transient" | "unauthorized";
+/**
+ * The longest `Retry-After` the uploader waits out. A part is the unit of
+ * failure, and a wait longer than the whole retry budget (`upload-retry.ts`,
+ * 15 to 31 seconds) is not a blip: the author would rather be told than watch
+ * a frozen bar. The part route sends none today (api-spec.md "Every operation
+ * is charged an attempt first": "Neither carries a waiting time").
+ */
+export const MAX_RETRY_AFTER_MS = 30_000;
+
+/**
+ * A `Retry-After` value as milliseconds from `now` (RFC 9110 §10.2.3: either
+ * `delay-seconds` or an `HTTP-date`), or null when absent or unreadable.
+ */
+export function retryAfterMs(value: string | null, now: number): number | null {
+  if (value === null) return null;
+  const text = value.trim();
+  if (/^\d+$/.test(text)) return Number(text) * 1_000;
+  const at = Date.parse(text);
+  return Number.isNaN(at) ? null : Math.max(0, at - now);
+}
+
+type PartResult =
+  | "sent"
+  | "refused"
+  | "transient"
+  | "unauthorized"
+  | "canceled"
+  /** HTTP 429 (RFC 6585 §4): the account's attempt rate limit; `wait` from `Retry-After`. */
+  | { readonly limited: number | null };
 
 export type PartUploader = {
   /**
@@ -49,6 +80,8 @@ export type PartUploader = {
     blob: Blob,
     partSizeBytes: number,
     partCount: number,
+    /** Ends the upload where it stands, a wait for the rate limit included. */
+    signal?: AbortSignal,
   ): Promise<PartsFailure | null>;
 };
 
@@ -70,6 +103,23 @@ export function uploadsOrigin(graphqlUri: string): string {
   }
 }
 
+/** A wait that ends early, resolved, when `signal` aborts; the caller then sees it aborted. */
+function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(done, ms);
+    function done() {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", done);
+      resolve();
+    }
+    signal?.addEventListener("abort", done, { once: true });
+  });
+}
+
 export function createPartUploader(deps: {
   /** From `uploadsOrigin`; "" means same-origin. */
   origin: string;
@@ -82,14 +132,17 @@ export function createPartUploader(deps: {
    * already made is not spent twice (`session/refresher.ts`).
    */
   refresh: (staleAccess: string | null) => Promise<boolean>;
-  /** Injected so the suites drive the backoff on a virtual clock. */
-  sleep?: (ms: number) => Promise<void>;
+  /** Injected so the suites drive the backoff on a virtual clock; it honours `signal`. */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  /** Injected so a test can pin `Retry-After`'s HTTP-date. */
+  now?: () => number;
   /** Injected so a test can pin the schedule. */
   random?: () => number;
   /** Injected so a test needs no server. */
   fetchImpl?: typeof fetch;
 }): PartUploader {
-  const sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const sleep = deps.sleep ?? abortableSleep;
+  const now = deps.now ?? Date.now;
   const random = deps.random ?? Math.random;
   const doFetch = deps.fetchImpl ?? boundedFetch();
 
@@ -99,8 +152,8 @@ export function createPartUploader(deps: {
   /**
    * One PUT.
    *
-   * A transport fault is worth trying again; a refusal is an answer and is
-   * not. The route speaks the same vocabulary here as it does over GraphQL, so
+   * A transport fault is worth trying again, and so is the rate limit's 429;
+   * any other refusal is an answer and is not. The route speaks the same vocabulary here as it does over GraphQL, so
    * a 4xx that is not an expired token means the request was wrong and
    * repeating it would only be slower — the codes it actually answers with
    * (NOT_FOUND, BAD_INPUT, FORBIDDEN) are all in the same terminal set the
@@ -117,11 +170,13 @@ export function createPartUploader(deps: {
     partNumber: number,
     chunk: Blob,
     token: string | null,
+    signal: AbortSignal | undefined,
   ): Promise<PartResult> {
     let response: Response;
     try {
       response = await doFetch(partUrl(uploadId, partNumber), {
         method: "PUT",
+        signal,
         headers: {
           ...(token === null ? {} : { authorization: `Bearer ${token}` }),
           "content-type": OCTET_STREAM,
@@ -130,11 +185,20 @@ export function createPartUploader(deps: {
       });
     } catch {
       // The case this exists for: the connection went away. `fetch` rejects
-      // on a network fault and on nothing else.
-      return "transient";
+      // on a network fault, and on the caller's own abort.
+      return signal?.aborted === true ? "canceled" : "transient";
     }
     if (response.ok) return "sent";
     if (response.status === UNAUTHORIZED) return "unauthorized";
+    // THE ACCOUNT'S ATTEMPT RATE LIMIT (api-spec.md "Every operation is
+    // charged an attempt first"): the route charged the part before reading
+    // it and stored nothing, so the same part number is sent again — a part
+    // number names a position, and re-sending one replaces it. RFC 6585 §4:
+    // the answer "MAY include a Retry-After header indicating how long to wait
+    // before making a new request"; it is honoured when present.
+    if (response.status === TOO_MANY_REQUESTS) {
+      return { limited: retryAfterMs(response.headers.get("retry-after"), now()) };
+    }
     if (response.status < SERVER_ERROR) return "refused";
     return "transient";
   }
@@ -144,8 +208,11 @@ export function createPartUploader(deps: {
     uploadId: string,
     partNumber: number,
     chunk: Blob,
+    signal: AbortSignal | undefined,
   ): Promise<PartsFailure | null> {
     let attempt = 1;
+    /** The wait a 429's `Retry-After` named, in place of the schedule's next one. */
+    let told: number | null = null;
     // One refresh per part. The guard refreshes around begin and complete, but
     // the parts of a long upload outlive the access token between them, and a
     // 401 that survives a refresh is the server saying no rather than a stale
@@ -155,13 +222,29 @@ export function createPartUploader(deps: {
     // retry against a failing link, so it neither waits nor spends the budget.
     let afterRefresh = false;
     for (;;) {
-      const wait = afterRefresh ? 0 : delayMs(attempt, random());
+      const wait = afterRefresh ? 0 : (told ?? delayMs(attempt, random()));
       afterRefresh = false;
-      if (wait > 0) await sleep(wait);
+      told = null;
+      if (wait > 0) await sleep(wait, signal);
+      if (signal?.aborted === true) return CANCELED;
 
       const token = deps.accessToken();
-      const result = await attemptPart(uploadId, partNumber, chunk, token);
+      const result = await attemptPart(uploadId, partNumber, chunk, token, signal);
       if (result === "sent") return null;
+      if (result === "canceled") return CANCELED;
+      // A 429 SPENDS THE SAME BUDGET AS A DROPPED LINK: six sends of the part
+      // at most, on the same backoff unless the server named its wait. The
+      // write class refills a unit every 200 ms (300 a minute; 5,000 an hour
+      // is one every 720 ms, auth.md "Rate limiting"), so the first backoff of
+      // one to two seconds already outwaits a burst; a limit still standing
+      // after 15 to 31 seconds is not a blip, and the upload gives up.
+      if (typeof result === "object") {
+        if (result.limited !== null && result.limited > MAX_RETRY_AFTER_MS) return LIMITED;
+        if (!retryable(attempt)) return LIMITED;
+        told = result.limited;
+        attempt += 1;
+        continue;
+      }
       if (result === "refused") return REFUSED;
       if (result === "unauthorized") {
         if (refreshed || !(await deps.refresh(token))) return REFUSED;
@@ -181,7 +264,7 @@ export function createPartUploader(deps: {
      * went away — where concurrency multiplies the attempts spent against a
      * dead link rather than the bytes moved.
      */
-    async sendAll(uploadId, blob, partSizeBytes, partCount) {
+    async sendAll(uploadId, blob, partSizeBytes, partCount, signal) {
       for (let partNumber = 1; partNumber <= partCount; partNumber += 1) {
         const offset = (partNumber - 1) * partSizeBytes;
         // Every part but the last is exactly the dictated size; the last is
@@ -189,7 +272,7 @@ export function createPartUploader(deps: {
         // not discovered at assembly.
         const end = Math.min(offset + partSizeBytes, blob.size);
         if (end <= offset) return MALFORMED;
-        const failure = await sendOne(uploadId, partNumber, blob.slice(offset, end));
+        const failure = await sendOne(uploadId, partNumber, blob.slice(offset, end), signal);
         if (failure !== null) return failure;
       }
       return null;

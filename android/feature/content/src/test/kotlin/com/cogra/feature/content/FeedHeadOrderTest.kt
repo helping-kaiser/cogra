@@ -23,6 +23,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.cogra.domain.testing.testPost
+import com.cogra.feature.content.didntsign.DidntSignCard
+import com.cogra.feature.content.didntsign.ProfileChangeDidntLandCard
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -107,7 +109,53 @@ class FeedHeadOrderTest {
         compose.onNodeWithTag("feed.empty.title", useUnmergedTree = true).assertTextEquals("Nothing here yet.")
     }
 
+    // ComposeExpired.md:17 (jakob 2026-12-04, question 13): the did-not-land
+    // cards stand newest first, whichever kind, as the rows on DidntSign stand.
+
+    private fun renderBoth(postAt: Long?, profileChangeAt: Long?) {
+        compose.setContent {
+            FeedScreen(
+                state = FeedUiState(loading = false, posts = listOf(testPost("p1"))),
+                onRefresh = {},
+                onLoadMore = {},
+                onOpenPost = {},
+                onOpenActor = {},
+                onOpenTopic = {},
+                expiredLabel = "A short post",
+                expiredAt = postAt,
+                didntLandCard = { ProfileChangeDidntLandCard(onDismiss = {}) },
+                didntLandAt = profileChangeAt,
+                didntSignCard = { DidntSignCard(count = 1, onReview = {}) },
+            )
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theProfileChangesCardArrivingLaterStandsAboveThePosts() {
+        renderBoth(postAt = 1_000, profileChangeAt = 2_000)
+        assertThat(bounds(PROFILE_CHANGE).bottom).isAtMost(bounds(EXPIRED).top)
+        assertThat(bounds(EXPIRED).bottom).isAtMost(bounds(DOOR).top)
+    }
+
+    @Test
+    fun thePostsCardArrivingLaterStandsAboveTheProfileChanges() {
+        renderBoth(postAt = 2_000, profileChangeAt = 1_000)
+        assertThat(bounds(EXPIRED).bottom).isAtMost(bounds(PROFILE_CHANGE).top)
+        assertThat(bounds(PROFILE_CHANGE).bottom).isAtMost(bounds(DOOR).top)
+    }
+
+    @Test
+    fun anArrivalNotKnownIsTheNewestAndTwoTogetherKeepThePostFirst() {
+        assertThat(postDidNotLandLeads(postAt = null, profileChangeAt = 2_000)).isTrue()
+        assertThat(postDidNotLandLeads(postAt = 1_000, profileChangeAt = null)).isTrue()
+        assertThat(postDidNotLandLeads(postAt = 1_000, profileChangeAt = 1_000)).isTrue()
+        assertThat(postDidNotLandLeads(postAt = 1_000, profileChangeAt = 2_000)).isFalse()
+    }
+
     private companion object {
+        const val PROFILE_CHANGE = "feed.didntLand"
+        const val DOOR = "feed.didntSign"
         const val BANNERS = "probe_banners"
         const val VOUCH = "probe_vouch"
         const val EXPIRED = "feed_expired"

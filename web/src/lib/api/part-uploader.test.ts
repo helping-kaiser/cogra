@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createPartUploader, uploadsOrigin } from "./part-uploader";
+import { createPartUploader, MAX_RETRY_AFTER_MS, retryAfterMs, uploadsOrigin } from "./part-uploader";
 import { MAX_ATTEMPTS, delayMs } from "./upload-retry";
 
 // The clock is a list rather than a timer: every wait is recorded and returns
@@ -16,6 +16,10 @@ function harness(
     partCount?: number;
     /** What the session refresh answers; it also rotates the token when true. */
     refreshes?: boolean;
+    /** Called on each wait, with its length. */
+    onSleep?: (ms: number) => void;
+    signal?: AbortSignal;
+    now?: number;
   } = {},
 ) {
   const waits: number[] = [];
@@ -41,7 +45,9 @@ function harness(
     refresh,
     sleep: async (ms) => {
       waits.push(ms);
+      options.onSleep?.(ms);
     },
+    now: () => options.now ?? 0,
     random: () => options.random ?? 0,
     fetchImpl,
   });
@@ -54,7 +60,7 @@ function harness(
     fetchImpl,
     refresh,
     run: () =>
-      uploader.sendAll("up-1", blob, options.partSize ?? 4, options.partCount ?? 3),
+      uploader.sendAll("up-1", blob, options.partSize ?? 4, options.partCount ?? 3, options.signal),
   };
 }
 
@@ -211,6 +217,81 @@ describe("retry", () => {
     // Six attempts, all on part 1.
     expect(h.requests).toHaveLength(MAX_ATTEMPTS);
     expect(new Set(h.requests.map((r) => r.url)).size).toBe(1);
+  });
+});
+
+// Since PR 917 every part spends one unit of the account's attempt rate limit,
+// and a part past it is answered HTTP 429, code RATE_LIMITED, before it is
+// read or stored (api-spec.md "Every operation is charged an attempt first").
+// RFC 6585 §4: a 429 "MAY include a Retry-After header indicating how long to
+// wait before making a new request" (RFC 9110 §10.2.3).
+describe("the attempt rate limit (429)", () => {
+  const limited = (retryAfter?: string) =>
+    new Response(JSON.stringify({ code: "RATE_LIMITED", message: "slow down", field: [] }), {
+      status: 429,
+      headers: retryAfter === undefined ? {} : { "retry-after": retryAfter },
+    });
+
+  it("sends the same part again after the backoff, and the upload goes on", async () => {
+    const h = harness([limited(), limited(), ok()], { partCount: 1, partSize: 10, random: 0 });
+    expect(await h.run()).toBeNull();
+    expect(h.waits).toEqual([delayMs(2, 0), delayMs(3, 0)]);
+    expect(h.requests.map((r) => r.url)).toEqual(Array(3).fill("https://api.example/media/uploads/up-1/parts/1"));
+  });
+
+  it("waits as Retry-After says, in seconds or as an HTTP-date", async () => {
+    const seconds = harness([limited("3"), ok()], { partCount: 1, partSize: 10 });
+    expect(await seconds.run()).toBeNull();
+    expect(seconds.waits).toEqual([3_000]);
+    const date = harness([limited("Wed, 16 Dec 2026 12:00:05 GMT"), ok()], {
+      partCount: 1,
+      partSize: 10,
+      now: Date.parse("Wed, 16 Dec 2026 12:00:00 GMT"),
+    });
+    expect(await date.run()).toBeNull();
+    expect(date.waits).toEqual([5_000]);
+  });
+
+  it("gives up after the same budget a dropped link has, and never moves to the next part", async () => {
+    const h = harness([limited()], { partCount: 3, partSize: 4 });
+    expect(await h.run()).toBe("The upload kept meeting the rate limit.");
+    expect(h.requests).toHaveLength(MAX_ATTEMPTS);
+    expect(h.waits).toHaveLength(MAX_ATTEMPTS - 1);
+    expect(h.requests.every((r) => r.url.endsWith("/parts/1"))).toBe(true);
+  });
+
+  it("gives up at once on a Retry-After longer than it waits out", async () => {
+    const h = harness([limited(String(MAX_RETRY_AFTER_MS / 1_000 + 1))], { partCount: 1, partSize: 10 });
+    expect(await h.run()).toBe("The upload kept meeting the rate limit.");
+    expect(h.requests).toHaveLength(1);
+    expect(h.waits).toEqual([]);
+  });
+
+  it("is canceled during its wait: no further send", async () => {
+    const controller = new AbortController();
+    const h = harness([limited(), ok()], {
+      partCount: 1,
+      partSize: 10,
+      signal: controller.signal,
+      onSleep: () => controller.abort(),
+    });
+    expect(await h.run()).toBe("The upload was canceled.");
+    expect(h.requests).toHaveLength(1);
+  });
+
+  it("leaves every other refusal final, as before", async () => {
+    const h = harness([status(403)], { partCount: 1, partSize: 10 });
+    expect(await h.run()).toBe("The server would not take that video.");
+    expect(h.requests).toHaveLength(1);
+    expect(h.waits).toEqual([]);
+  });
+
+  it("reads Retry-After by RFC 9110: delay-seconds, an HTTP-date, else nothing", () => {
+    expect(retryAfterMs(null, 0)).toBeNull();
+    expect(retryAfterMs(" 2 ", 0)).toBe(2_000);
+    expect(retryAfterMs("Thu, 01 Jan 1970 00:00:10 GMT", 4_000)).toBe(6_000);
+    expect(retryAfterMs("Thu, 01 Jan 1970 00:00:01 GMT", 4_000)).toBe(0);
+    expect(retryAfterMs("soon", 0)).toBeNull();
   });
 });
 
