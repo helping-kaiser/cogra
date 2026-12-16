@@ -2484,7 +2484,12 @@ describe("the thread over the stream comes back as it was left", () => {
 
   it("reel_md_back_through_a_thread_door_raises_the_thread_as_it_was_left_never_relanded", async () => {
     let resolves = 0;
+    let threadReads = 0;
     server.use(
+      gqlLink.query("PostComments", () => {
+        threadReads += 1;
+        return HttpResponse.json({ data: { post: null } });
+      }),
       gqlLink.query("CommentParent", () => {
         resolves += 1;
         return HttpResponse.json({ data: { comment: { __typename: "Comment", id: "c1" } } });
@@ -2511,6 +2516,11 @@ describe("the thread over the stream comes back as it was left", () => {
     // The held thread is the one that rose: spent, and no landing asked for.
     await waitFor(() => expect(recallThread({ reader: "u1", postId: "p1", landOn: "c1", from: "stream:p1/saved" })).toBeNull());
     expect(resolves).toBe(0);
+    // The thread stands as held: never read again from its top.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(threadReads).toBe(0);
     // The same stream it was raised over.
     expect(heldStream()?.snapshot.clips.map((clip) => clip.id)).toEqual(["p1", "p2"]);
   });
