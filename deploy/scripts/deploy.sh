@@ -16,7 +16,7 @@
 #   5. start the API, which applies pending migrations before it is
 #      healthy, and check _sqlx_migrations against the image's migrations;
 #   6. start ranker, web and proxy, then smoke through the proxy on the
-#      instance's own address (S-3, S-4).
+#      instance's own address: health, then release posture.
 #
 # Migrations are forward-only: rolling back across one is a restore of the
 # pre-deploy pair (--restore), never a down-migration. The release-registry
@@ -209,24 +209,24 @@ fi
 gql() {
   curl "${curl_args[@]}" "https://$COGRA_DOMAIN/graphql" -H 'Content-Type: application/json' --data "$1"
 }
-# S-3: end to end through the proxy. The proxy may still be getting its
-# certificate: a minute of retries.
+# Smoke, health: end to end through the proxy. The proxy may still be
+# getting its certificate: a minute of retries.
 health=
 for _ in $(seq 1 30); do
   health=$(gql '{"query":"{ health { backendVersion postgresConnected mirrorEpoch } }"}' 2>/dev/null) && break
   sleep 2
 done
-log "S-3 health: $health"
+log "smoke, health: $health"
 case $health in
   *'"postgresConnected":true'*) ;;
-  *) die "S-3 failed: the API does not report its database through the proxy" ;;
+  *) die "smoke, health failed: the API does not report its database through the proxy" ;;
 esac
-# S-4: release posture.
+# Smoke, release posture.
 status=$(curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' "https://$COGRA_DOMAIN/playground")
-[ "$status" = 404 ] || die "S-4 failed: /playground answered $status, not 404"
+[ "$status" = 404 ] || die "smoke, release posture failed: /playground answered $status, not 404"
 intro=$(gql '{"query":"{ __schema { queryType { name } } }"}')
 case $intro in
-  *'"queryType":{"name"'*) die "S-4 failed: introspection answered" ;;
+  *'"queryType":{"name"'*) die "smoke, release posture failed: introspection answered" ;;
 esac
 
 log "deployed $hash in $((SECONDS - total_start)) s"

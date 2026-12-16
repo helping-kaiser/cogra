@@ -3,7 +3,7 @@
 # restore.sh production SNAPSHOT --overwrite-production
 #
 # For the instance this copy belongs to.
-# drill       (R-1, deployment.md "Restore drill") restores a snapshot into
+# drill       (deployment.md "Restore drill") restores a snapshot into
 #             a scratch Postgres, a scratch media store and a scratch API on
 #             a scratch internal network, runs read-only checks, and tears
 #             everything down. The instance's units are never touched. A
