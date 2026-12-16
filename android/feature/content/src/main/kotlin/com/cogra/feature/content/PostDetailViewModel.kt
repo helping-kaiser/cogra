@@ -106,7 +106,8 @@ class PostDetailViewModel @Inject constructor(
     /**
      * THE POST'S OWN PAGE IS A SEEING, for every post (jakob 2026-12-09;
      * History.md:5, :7): the page reports its post block by the lists' own
-     * rule, to the one tracker the lists report to.
+     * rule, to the one tracker the lists report to — except the reader's own
+     * landing after creating or editing it ([landing], PostLanding.kt).
      */
     val seenReports = PageSeenReports(
         onSeen = seenTracker::saw,
