@@ -1063,8 +1063,60 @@ async fn a_narrowed_saved_list_caps_its_people_at_three(pool: PgPool) {
     assert_eq!(content["hasMorePeople"], false);
 
     let cue = saved_query(&rig, &token, json!({ "query": "@salt" })).await;
-    assert_eq!(ids(&cue), newest_first[..3].to_vec());
-    assert_eq!(cue["hasMorePeople"], true);
+    assert_eq!(ids(&cue), newest_first, "they made nothing saved: alone, whole");
+    assert_eq!(cue["hasMorePeople"], false);
+    assert_eq!(cue["totalCount"], 5);
+}
+
+/// What stands in Saved decides, not the kinds asked and not what
+/// matches elsewhere (SavedSearch.md, jakob 2026-12-16, point f): saved
+/// people with no saved content matching beside them stand alone, every
+/// one, with no door — even while an unsaved post matches the query —
+/// and the same holds for People with Posts asked. Once that post is
+/// saved the people are capped again, on every page alike.
+///
+/// A narrowed Saved list caps its people only where saved content matching the query stands beside them.
+/// ´claim:bookmarks:saved-people-standing-alone-are-served-whole´
+#[sqlx::test(migrations = "../../migrations")]
+async fn saved_people_standing_alone_are_served_whole(pool: PgPool) {
+    let rig = rig(pool);
+    let (_, token) = reader(&rig, "reader").await;
+    let kel = person(&rig.pool, "kel").await;
+    let mut people = Vec::new();
+    for n in 0..5 {
+        let p = person(&rig.pool, &format!("salt{n}")).await;
+        save_at(&rig, &token, p, &saved_at(n)).await;
+        people.push(p);
+    }
+    let maps = post(&rig.pool, kel, 1, "Salt maps").await;
+    let newest_first: Vec<Uuid> = people.iter().rev().copied().collect();
+
+    for variables in [
+        json!({ "query": "salt" }),
+        json!({ "query": "salt", "kinds": ["USER", "POST"] }),
+    ] {
+        let alone = saved_query(&rig, &token, variables.clone()).await;
+        assert_eq!(ids(&alone), newest_first, "{variables}");
+        assert_eq!(alone["hasMorePeople"], false, "{variables}");
+        assert_eq!(alone["totalCount"], 5, "{variables}");
+    }
+    let first = saved_query(&rig, &token, json!({ "query": "salt", "first": 2 })).await;
+    let rest = saved_query(
+        &rig,
+        &token,
+        json!({ "query": "salt", "first": 10, "after": first["pageInfo"]["endCursor"] }),
+    )
+    .await;
+    assert_eq!(ids(&rest).len(), 3, "the second page holds the rest");
+    assert_eq!(rest["hasMorePeople"], false, "no page flips the answer");
+
+    save_at(&rig, &token, maps, &saved_at(10)).await;
+    let capped = saved_query(&rig, &token, json!({ "query": "salt" })).await;
+    let mut expected = newest_first[..3].to_vec();
+    expected.push(maps);
+    assert_eq!(ids(&capped), expected);
+    assert_eq!(capped["hasMorePeople"], true);
+    assert_eq!(capped["totalCount"], 4);
 }
 
 /// Three saved people or fewer stand whole, with no door.
