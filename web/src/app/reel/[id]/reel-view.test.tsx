@@ -31,6 +31,11 @@ import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { TAP_DEFAULT } from "@/lib/stance/model";
 import { LONG_PRESS_MS } from "@/lib/ui/stance-control";
 import { backFor } from "@/lib/ui/back-origin";
+import { resetSeenQueueForTests, seenQueue } from "@/lib/history/seen-queue";
+import type { PostDoor } from "@/lib/reel/stream-door";
+import { citedByLabel, opinionsLabel } from "@/lib/ui2/post-menu";
+import { keepPick } from "@/lib/stance/kept-picks";
+import { citingRecord, citingRecords, nodeOpinions, opinionRecord } from "@/test/inbound";
 import { openTrace, originOf, originParam, traceBack } from "@/lib/score/trace-session";
 import * as clipMemory from "@/lib/ui2/media/clip-memory";
 import { forgetReveals } from "@/lib/ui2/media/reveal";
@@ -49,7 +54,7 @@ import { reelPost } from "@/test/reel";
 import { bookmarkHandlers, bookmarkLog, type BookmarkLog } from "@/test/saved";
 
 import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
-import { COULDNT_LOAD_MORE, LAST_CLIP_HERE, NOTHING_HERE_YET, ReelView } from "./reel-view";
+import { COULDNT_LOAD_MORE, LAST_CLIP_HERE, NOTHING_HERE_YET, ReelView, SIGNED_STILL_SETTLING } from "./reel-view";
 
 const push = vi.fn();
 const replace = vi.fn();
@@ -798,7 +803,7 @@ describe("the tap on the clip (Reel.md:37-49, :169; jakob 2026-12-16, point 5f)"
     await onScreen();
     pictures();
     fireEvent.click(screen.getByTestId(byNode("reel.rail.comments")));
-    const sheet = await screen.findByTestId("comments-sheet");
+    const sheet = await screen.findByTestId(byNode("postDetail.threadSheet"));
     fireEvent.click(sheet);
     // The sheet stops the clip (:219), but nothing held it still: the play
     // disc, the reader's pause's look, never came.
@@ -859,7 +864,7 @@ describe("the pad, the sheet and the gates (Reel.md:61-73)", () => {
     mountStream();
     await onScreen();
     fireEvent.click(screen.getByTestId(byNode("reel.rail.comments")));
-    await screen.findByTestId("comments-sheet");
+    await screen.findByTestId(byNode("postDetail.threadSheet"));
     expect(clip().paused).toBe(true);
   });
 
@@ -1354,6 +1359,7 @@ describe("the doors out of the stream keep its origin's root", () => {
 
 describe("the exits (Reel.md:75-79)", () => {
   const backDisc = () => screen.getByTestId(byNode("reel.backDisc"));
+  beforeEach(() => resetSeenQueueForTests());
 
   it("back_from_the_stream_closes_on_the_feed_it_narrowed", () => {
     mountStream();
@@ -2096,5 +2102,250 @@ describe("the stream's menu (ReelMenu.md)", () => {
       expect(screen.getByTestId(byNode("reel.stage.removalMark"))).toHaveTextContent("Removed under the platform's rules");
       expect(screen.queryByTestId("reel-clip")).toBeNull();
     });
+  });
+});
+
+describe("the caption's tags line and kept pick (Reel.md:71-87; jakob 2026-12-16, points 5c and 5g)", () => {
+  const moderated = (value: string) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
+  const tagged = (extra: Record<string, unknown> = {}) =>
+    reelPost("p1", "9:16", {
+      topics: ["stillwater", "coastroad"].map((name, at) => ({
+        __typename: "TopicClaim",
+        hashtag: { __typename: "Hashtag", id: `h${at}`, name: moderated(name) },
+        relevance: 0.4,
+        confidence: 0.9,
+        pending: false,
+      })),
+      referenceCount: 1,
+      ...extra,
+    });
+  const line = () => screen.getByTestId(byNode("reel.caption.tagsLine"));
+
+  it("reel_md_77_the_tags_line_closes_the_caption_under_the_words_and_more", () => {
+    const layout = fakeClampLayout(10);
+    onTestFinished(() => layout.restore());
+    mountStream({ rows: [tagged()] });
+    expect(line()).toHaveAccessibleName("Tags and references");
+    expect(caption()).toContainElement(line());
+    // Under the words and More: the last of the caption's controls.
+    const more = screen.getByTestId(byNode("reel.caption.more"));
+    expect(more.compareDocumentPosition(line()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const words = screen.getByTestId(byNode("reel.caption.description"));
+    expect(words.compareDocumentPosition(line()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("reel_md_79_no_tag_and_no_reference_stands_no_tags_line", () => {
+    mountStream();
+    expect(screen.queryByTestId(byNode("reel.caption.tagsLine"))).toBeNull();
+  });
+
+  it("reel_md_77_the_line_wears_the_media_dress — the count in the caption's white", () => {
+    mountStream({ rows: [tagged()] });
+    expect(line().style.textShadow).toBe("none");
+  });
+
+  it("reel_md_83_a_tap_on_the_tags_line_raises_the_refs_sheet_over_the_stream_and_stops_the_clip", async () => {
+    mountStream({ rows: [tagged()] });
+    await onScreen();
+    fireEvent.click(line());
+    await waitFor(() => expect((screen.getByTestId(byNode("postDetail.refsSheet")) as HTMLDialogElement).open).toBe(true));
+    expect(clip().paused).toBe(true);
+    // The stream stays beneath it.
+    expect(screen.getByTestId(byNode("reel.caption.title"))).toHaveTextContent("Clip p1");
+  });
+
+  it("reel_md_87_a_tag_from_the_sheet_over_the_stream_reads_back_to_the_stream", async () => {
+    mountStream({ rows: [tagged()] });
+    fireEvent.click(line());
+    const sheet = await screen.findByTestId(byNode("postDetail.refsSheet"));
+    const tag = within(sheet).getAllByRole("link").find((link) => link.getAttribute("href")?.startsWith("/topics/stillwater"));
+    expect(tag).toBeDefined();
+    const from = new URL(tag!.getAttribute("href")!, "http://x").searchParams.get("from");
+    expect(backFor(from)).toEqual({ href: "/reel/p1", label: "Back to the stream" });
+  });
+
+  it("reel_sensitive_md_the_tags_line_stays_readable_over_the_veil", () => {
+    mountStream({ rows: [tagged(SENSITIVE)] });
+    expect(screen.getByTestId(byNode("reel.stage.veil"))).toBeInTheDocument();
+    expect(line().closest("[aria-hidden='true']")).toBeNull();
+  });
+
+  it("reel_md_71_a_kept_pick_with_the_key_elsewhere_reads_waiting_for_your_key_directly_above_the_title", async () => {
+    await keepPick("u1", { kind: "post", id: "p1" }, { pDirected: 0.55, pInterest: 0.2 });
+    mountStream({ signedIn: true, stance: createStubStanceData({ keyAbsent: true }) });
+    const pending = await screen.findByTestId(byNode("reel.caption.pending"));
+    expect(pending).toHaveTextContent("Waiting for your key");
+    expect(pending.nextElementSibling).toBe(screen.getByTestId(byNode("reel.caption.title")));
+    // Never under the rail's face as well (one line for one kept pick).
+    expect(within(rail()).queryByText("Waiting for your key")).toBeNull();
+  });
+
+  it("reel_md_73_with_the_key_here_and_the_review_unsigned_it_reads_waiting_for_your_review", async () => {
+    await keepPick("u1", { kind: "post", id: "p1" }, { pDirected: 0.55, pInterest: 0.2 });
+    mountStream({ signedIn: true, stance: createStubStanceData({ keyAbsent: false }) });
+    expect(await screen.findByTestId(byNode("reel.caption.pending"))).toHaveTextContent("Waiting for your review");
+  });
+
+  it("reel_md_75_no_kept_pick_stands_no_waiting_line", async () => {
+    mountStream({ signedIn: true });
+    await act(async () => {});
+    expect(screen.queryByTestId(byNode("reel.caption.pending"))).toBeNull();
+  });
+});
+
+describe("the stream menu's counts (ReelMenu.md; jakob 2026-12-16, point 5e)", () => {
+  const openSheet = () =>
+    screen.getAllByTestId("reel.menuSheet").find((dialog) => (dialog as HTMLDialogElement).open) as HTMLDialogElement;
+
+  it("reel_menu_md_the_rows_carry_their_counts_in_the_detail_lines_words", async () => {
+    server.use(
+      nodeOpinions(Array.from({ length: 6 }, (_, at) => opinionRecord(`h${at}`, 0.2, 0.2))),
+      citingRecords([citingRecord("sol", { kind: "post", id: "c1", title: "A reply" }, 0.3, 0.3)]),
+    );
+    mountStream({ signedIn: true });
+    await act(async () => {});
+    fireEvent.click(screen.getByTestId(byNode("reel.rail.menu")));
+    await waitFor(() => expect(openSheet()).toBeDefined());
+    await waitFor(() =>
+      expect(within(openSheet()).getByTestId(byNode("reel.menuSheet.opinions"))).toHaveTextContent("6 opinions on this post"),
+    );
+    expect(within(openSheet()).getByTestId(byNode("reel.menuSheet.citedBy"))).toHaveTextContent("Cited by 1");
+  });
+
+  it("reel_menu_md_at_zero_the_rows_read_as_today (backlog 406, may turn)", async () => {
+    server.use(nodeOpinions([]), citingRecords([]));
+    mountStream({ signedIn: true });
+    await act(async () => {});
+    fireEvent.click(screen.getByTestId(byNode("reel.rail.menu")));
+    await waitFor(() => expect(openSheet()).toBeDefined());
+    expect(within(openSheet()).getByTestId(byNode("reel.menuSheet.opinions"))).toHaveTextContent("Opinions on this");
+    expect(within(openSheet()).getByTestId(byNode("reel.menuSheet.citedBy"))).toHaveTextContent(/^Cited by$/);
+  });
+
+  it("one_opinion_reads_1_opinion_on_this_post", () => {
+    expect(opinionsLabel(1)).toBe("1 opinion on this post");
+    expect(opinionsLabel(null)).toBe("Opinions on this");
+    expect(citedByLabel(0)).toBe("Cited by");
+  });
+});
+
+describe("a door opens the stream on that one clip (Reel.md:5-15, :161-163, :247; jakob 2026-12-16, point 5d)", () => {
+  const door = (over: Partial<PostDoor> = {}): PostDoor => ({
+    from: null,
+    comment: null,
+    reply: false,
+    published: false,
+    edited: false,
+    ...over,
+  });
+  const served = (...posts: ReturnType<typeof reelPost>[]) =>
+    gqlLink.query("Feed", () =>
+      HttpResponse.json({
+        data: {
+          feed: {
+            __typename: "FeedConnection",
+            edges: posts.map((node) => ({ __typename: "FeedEdge", node })),
+          },
+        },
+      }),
+    );
+  const backDisc = () => screen.getByTestId(byNode("reel.backDisc"));
+
+  it("reel_md_7_247_a_notification_opens_a_stream_of_that_one_clip_named_back_to_notifications", async () => {
+    server.use(served(reelPost("p1")));
+    renderWithProviders(<ReelView postId="p1" door={door({ from: "notifications" })} />, { stanceData: createStubStanceData() });
+    expect(await screen.findByTestId(byNode("reel.backDisc"))).toHaveAttribute("href", "/notifications");
+    expect(backDisc()).toHaveAccessibleName("Back to Notifications");
+    expect(heldStream()?.snapshot.clips.map((clip) => clip.id)).toEqual(["p1"]);
+  });
+
+  it("reel_md_9_the_one_clip_stream_pages_nowhere", async () => {
+    server.use(served(reelPost("p1")));
+    renderWithProviders(<ReelView postId="p1" door={door({ from: "search" })} />, { stanceData: createStubStanceData() });
+    await screen.findByTestId(byNode("reel.backDisc"));
+    swipe(-200);
+    swipe(200);
+    expect(screen.getByTestId(byNode("reel.caption.title"))).toHaveTextContent("Clip p1");
+    expect(backDisc()).toHaveAccessibleName("Back to the search");
+  });
+
+  it("reel_md_7_a_door_never_takes_the_held_lists_stream — a clip the feed's stream holds opens alone", async () => {
+    openStream({ origin: { kind: "feed" }, rows: [reelPost("p1"), reelPost("p2")], startId: "p2" });
+    server.use(served(reelPost("p1")));
+    renderWithProviders(<ReelView postId="p1" door={door({ from: "notifications" })} />, { stanceData: createStubStanceData() });
+    await screen.findByTestId(byNode("reel.backDisc"));
+    expect(heldStream()?.snapshot.clips.map((clip) => clip.id)).toEqual(["p1"]);
+  });
+
+  it("reel_md_249_a_door_back_into_the_stream_on_the_same_clip_returns_into_the_held_stream", () => {
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p1"), reelPost("p2")], startId: "p2" });
+    renderWithProviders(<ReelView postId="p1" door={door({ from: "stream:p1/saved", comment: "c1" })} />, {
+      stanceData: createStubStanceData(),
+    });
+    expect(backDisc()).toHaveAccessibleName("Back to Saved");
+    expect(heldStream()?.snapshot.clips.map((clip) => clip.id)).toEqual(["p1", "p2"]);
+  });
+
+  it("reel_md_11_a_comments_up_door_opens_the_one_clip_stream_with_the_thread_up", async () => {
+    server.use(served(reelPost("p1")));
+    renderWithProviders(<ReelView postId="p1" door={door({ from: "history", comment: "c1" })} />, {
+      stanceData: createStubStanceData(),
+    });
+    expect(await screen.findByTestId(byNode("postDetail.threadSheet"))).toBeInTheDocument();
+    expect(backDisc()).toHaveAccessibleName("Back to History");
+  });
+
+  it("reel_md_13_the_create_landing_reads_its_snackbar_and_counts_no_seeing (reel_md_161_163)", async () => {
+    const seen: string[][] = [];
+    server.use(
+      served(reelPost("p1", "9:16", { landing: { __typename: "Landing", state: "PENDING" } })),
+      gqlLink.mutation("MarkSeen", ({ variables }) => {
+        seen.push((variables as { input: { ids: string[] } }).input.ids);
+        return HttpResponse.json({ data: { markSeen: { __typename: "MarkSeenPayload", ok: true, userErrors: [] } } });
+      }),
+    );
+    renderWithProviders(<ReelView postId="p1" door={door({ published: true })} />, {
+      store: signedInStore(),
+      stanceData: createStubStanceData(),
+    });
+    expect(await screen.findByText(SIGNED_STILL_SETTLING)).toBeInTheDocument();
+    expect(backDisc()).toHaveAccessibleName("Back to feed");
+    await onScreen();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(seen).toEqual([]);
+    expect(seenQueue.hasSeen("p1")).toBe(false);
+  });
+
+  it("reel_md_163_the_edit_landing_counts_no_seeing_either", async () => {
+    server.use(served(reelPost("p1")));
+    renderWithProviders(<ReelView postId="p1" door={door({ edited: true })} />, {
+      store: signedInStore(),
+      stanceData: createStubStanceData(),
+    });
+    await screen.findByTestId(byNode("reel.backDisc"));
+    await act(async () => {});
+    expect(seenQueue.hasSeen("p1")).toBe(false);
+    expect(screen.queryByText(SIGNED_STILL_SETTLING)).toBeNull();
+  });
+
+  it("reel_md_161_an_ordinary_door_is_a_seeing", async () => {
+    server.use(served(reelPost("p1")));
+    renderWithProviders(<ReelView postId="p1" door={door({ from: "notifications" })} />, {
+      store: signedInStore(),
+      stanceData: createStubStanceData(),
+    });
+    await screen.findByTestId(byNode("reel.backDisc"));
+    await act(async () => {});
+    expect(seenQueue.hasSeen("p1")).toBe(true);
+  });
+
+  it("a_door_whose_post_is_no_stream_clip_hands_its_asks_on_to_the_posts_page", async () => {
+    server.use(served(reelPost("w1", "16:9")));
+    renderWithProviders(<ReelView postId="w1" door={door({ from: "notifications", comment: "c1" })} />, {
+      stanceData: createStubStanceData(),
+    });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/posts/w1?from=notifications&comment=c1"));
   });
 });

@@ -38,11 +38,12 @@ import { expectWrapsLongWords } from "@/test/written";
 // row is a button — so the router is what a citing or editing row is measured
 // against.
 const routerPush = vi.fn();
+const routerReplace = vi.fn();
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   useRouter: () => ({
     push: routerPush,
-    replace: vi.fn(),
+    replace: routerReplace,
     back: vi.fn(),
     forward: vi.fn(),
     refresh: vi.fn(),
@@ -4346,7 +4347,7 @@ describe("PostView — references", () => {
       altText: null,
       status,
       mimeType: "video/mp4",
-      options: { __typename: "MediaOptions", aspectRatio: "9:16", durationMs: 41_000 },
+      options: { __typename: "MediaOptions", aspectRatio: "16:9", durationMs: 41_000 },
       coverMedia: null,
     });
 
@@ -5117,7 +5118,7 @@ describe("PostView — opened from the feed", () => {
       altText: null,
       status: "NORMAL",
       mimeType: "video/mp4",
-      options: { __typename: "MediaOptions", aspectRatio: "9:16", durationMs: 41_000 },
+      options: { __typename: "MediaOptions", aspectRatio: "16:9", durationMs: 41_000 },
       coverMedia: null,
       coverTaken: false,
     };
@@ -5421,7 +5422,7 @@ describe("PostView — opened from the feed", () => {
       altText: null,
       status: "NORMAL",
       mimeType: "video/mp4",
-      options: { __typename: "MediaOptions", aspectRatio: "9:16", durationMs: 41_000 },
+      options: { __typename: "MediaOptions", aspectRatio: "16:9", durationMs: 41_000 },
       coverMedia: null,
       coverTaken: false,
     };
@@ -5757,5 +5758,54 @@ describe("PostView — the post's own page is a seeing", () => {
     unmount();
     await waitFor(() => expect(marked).toEqual([["p1"]]));
     expect(marked.flat()).not.toContain("c1");
+  });
+});
+
+// A POST WHOSE CLIP IS AT LEAST AS TALL AS IT IS WIDE HAS NO PAGE OF ITS OWN
+// (Reel.md:5; jakob 2026-12-16, point 5d): the page hands every door on to the
+// stream holding that one clip, the door's asks with it (`stream-door.ts`).
+describe("a square or vertical clip's post opens the stream instead (Reel.md:5-15)", () => {
+  const clipOf = (ratio: string) => ({
+    __typename: "MediaAttachment",
+    id: "m1",
+    url: "https://media.test/m1.mp4",
+    altText: null,
+    status: "NORMAL",
+    mimeType: "video/mp4",
+    options: { __typename: "MediaOptions", aspectRatio: ratio, durationMs: 41_000 },
+    coverMedia: null,
+    coverTaken: false,
+  });
+  const clipPost = (ratio: string) =>
+    thread("u1", [], undefined, false, [], [], { content: null, attachments: [clipOf(ratio)] });
+
+  beforeEach(() => routerReplace.mockReset());
+
+  it.each(["9:16", "1:1", "4:5"])("reel_md_5_a_%s_clips_page_hands_the_door_on_to_the_one_clip_stream", async (ratio) => {
+    server.use(...clipPost(ratio));
+    renderWithProviders(<PostView postId="p1" from="notifications" />, { writeSigner: fakeWriteSigner() });
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/reel/p1?door=1&from=notifications"));
+    // Nothing of the page stands meanwhile: no post block to count as seen.
+    expect(screen.queryByTestId(byNode("postDetail.card"))).toBeNull();
+  });
+
+  it("reel_md_13_15_the_landings_ride_on_to_the_stream", async () => {
+    server.use(...clipPost("9:16"));
+    renderWithProviders(<PostView postId="p1" published />, { writeSigner: fakeWriteSigner() });
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/reel/p1?door=1&published=1"));
+  });
+
+  it("post_detail_video_md_a_clip_wider_than_tall_keeps_its_page", async () => {
+    server.use(...clipPost("16:9"));
+    renderWithProviders(<PostView postId="p1" from="notifications" />, { writeSigner: fakeWriteSigner() });
+    expect(await screen.findByTestId("post-detail-clip")).toBeInTheDocument();
+    expect(routerReplace).not.toHaveBeenCalledWith(expect.stringMatching(/^\/reel\//));
+  });
+
+  it("a_post_of_pictures_or_words_keeps_its_page", async () => {
+    server.use(...thread("u1", []));
+    renderWithProviders(<PostView postId="p1" from="notifications" />, { writeSigner: fakeWriteSigner() });
+    expect(await screen.findByTestId(byNode("postDetail.card"))).toBeInTheDocument();
+    expect(routerReplace).not.toHaveBeenCalledWith(expect.stringMatching(/^\/reel\//));
   });
 });

@@ -13,6 +13,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
+import { useRouter } from "next/navigation";
 
 import {
   fetchCommentResolves,
@@ -54,6 +55,8 @@ import { useHostSnack } from "@/lib/saved/save-row";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TransportError, type TransportFault } from "@/lib/ui/transport-error";
 import { backFor, postOrigin } from "@/lib/ui/back-origin";
+import { isStreamClip } from "@/lib/reel/stream-clip";
+import { streamDoorHref } from "@/lib/reel/stream-door";
 
 import { freezeReducer, type Freeze } from "./detail-freeze";
 import { NewerVersionLine } from "./newer-version-line";
@@ -76,7 +79,13 @@ export function PostView({
   from = null,
   landOn = null,
   aimReply = false,
+  published = false,
+  edited = false,
 }: {
+  /** The landing after the reader created the post (`?published=1`). */
+  published?: boolean;
+  /** The landing after the reader signed an edit of the post (`?edited=1`). */
+  edited?: boolean;
   postId: string;
   /** Test injection. */
   store?: IdentityStore;
@@ -280,6 +289,23 @@ export function PostView({
     suspended: commentsOpen || menuOpen || opinionsOpen || citedByOpen || viewerAt !== null,
   });
 
+  // A POST WHOSE CLIP IS AT LEAST AS TALL AS IT IS WIDE HAS NO PAGE OF ITS
+  // OWN (Reel.md:5; jakob 2026-12-16, point 5d): every door that would open
+  // this page opens the stream on that clip instead, holding that one clip,
+  // its way back where the door stood (:7, :247), the thread up and landed
+  // where the door asked for it (:11), the landing's rule kept (:13, :15). The
+  // page knows once it holds the post — painted from the cache or read — and
+  // hands the door's asks on (`stream-door.ts`); a landscape clip, pictures
+  // and words keep the page (PostDetailVideo.md). A comment the door named
+  // answers first, so a comment that resolves to nothing stays this page's
+  // whole screen (CommentNotFound.md:3).
+  const router = useRouter();
+  const toStream = post !== null && isStreamClip(post) && landing !== "asking" && landing !== "missing";
+  useEffect(() => {
+    if (!toStream) return;
+    router.replace(streamDoorHref(postId, { from, comment: landOn, reply: aimReply, published, edited }));
+  }, [toStream, router, postId, from, landOn, aimReply, published, edited]);
+
   // The header rides every branch — a dead end (not found, transport
   // fault) is exactly where the back arrow matters most.
   //
@@ -338,6 +364,7 @@ export function PostView({
       </div>
     </main>
   );
+  if (toStream) return null;
   if (landing === "missing") {
     return nothingHere("This comment doesn't exist.", "postDetail.commentNotFound");
   }

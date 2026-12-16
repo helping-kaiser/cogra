@@ -38,6 +38,7 @@ import { onAccountChange } from "@/lib/session/account-change";
 import { backFor, personHref, personOrigin, tagOrigin } from "@/lib/ui/back-origin";
 
 import { isStreamClip } from "./stream-clip";
+import { streamClipOf } from "./stream-origin";
 
 /** Where the stream was opened from — what it narrows, and where back goes. */
 export type StreamOrigin =
@@ -61,6 +62,19 @@ export type StreamOrigin =
        * Profile tab's root: the way back returns there, still naming it yours.
        */
       readonly byHandle?: boolean;
+    }
+  | {
+      /**
+       * A DOOR STANDING IN NO LIST whose media opens the stream — a
+       * notification, a search result row, a reference or citing row, a
+       * comment's head row or card, a chronicle row, a comment's target, the
+       * landing after the reader created or edited the post (Reel.md:7; jakob
+       * 2026-12-16, point 5d): the stream holds that one clip, and `from` is
+       * where the door stood, which the way back names by the post detail's
+       * origin table (Reel.md:247). Null is no origin: `Back to feed`.
+       */
+      readonly kind: "door";
+      readonly from: string | null;
     }
   | {
       /**
@@ -92,6 +106,10 @@ export function streamBack(origin: StreamOrigin): { readonly href: string; reado
             href: personHref(origin.handle, origin.from ?? null),
             label: origin.own ? "Back to your profile" : "Back to the profile",
           };
+    case "door":
+      // "reel.backDisc names where the door stood by the post detail's origin
+      // table" (Reel.md:247) — the same table the post's page read.
+      return backFor(origin.from);
     case "tag":
       // "Back to with the tag's name from a tag page" (Reel.md:111), the
       // blessed `Back to #<thattag>` — the origin table's own tag row, so the
@@ -114,6 +132,8 @@ export function streamOriginToken(origin: StreamOrigin): string | null {
       return origin.kind;
     case "profile":
       return origin.own && origin.byHandle !== true ? "profile" : personOrigin(origin.handle, origin.from ?? null);
+    case "door":
+      return origin.from;
     case "tag":
       // The page's own `from` chained, so the bar lights the root the tag page
       // stands in (readme.md:4147-4148, "a stream opened from a tag page lights
@@ -131,6 +151,24 @@ export type OriginPage = { readonly rows: readonly PostView[]; readonly hasMore:
  * page (Reel.md:47).
  */
 export type LoadOrigin = () => Promise<Outcome<OriginPage>>;
+
+/**
+ * How a door opened the stream, said once to the screen that first shows it
+ * (`pendingOpening`, then `spendOpening`): the thread up and landed on a comment, the reply composer
+ * aimed at it, and the landing after the reader's own create or edit.
+ */
+export type StreamOpening = {
+  /** A comment to land the thread on, raised over the clip (Reel.md:11). */
+  readonly comment: string | null;
+  /** The landing aims the reply composer at that comment. */
+  readonly reply: boolean;
+  /**
+   * The landing after the reader created the post (`published`) or signed an
+   * edit of it (`edited`): no seeing (Reel.md:161, :163), and the create's
+   * snackbar (:13).
+   */
+  readonly landing: "published" | "edited" | null;
+};
 
 /** What the stream screen reads. A new object on every change. */
 export type StreamState = {
@@ -305,6 +343,24 @@ export class StreamSession {
     for (const listener of this.listeners) listener();
   }
 
+  /** What the door that opened the stream asked, until the screen takes it. */
+  private opening: StreamOpening | null = null;
+
+  /** What the door asked, until it is spent; null on every later showing (a return from a page). */
+  get pendingOpening(): StreamOpening | null {
+    return this.opening;
+  }
+
+  /** The screen acted on `opening`: a later showing of the stream is a return, never the door again. */
+  spendOpening(opening: StreamOpening | null): void {
+    if (opening !== null && this.opening === opening) this.opening = null;
+  }
+
+  /** The door's asks, set as the stream opens. */
+  open(opening: StreamOpening): void {
+    this.opening = opening;
+  }
+
   /** The clip the reader stopped by a tap, held across the pages the stream opens (Reel.md:169). */
   private stilledOn: string | null = null;
 
@@ -448,6 +504,32 @@ export function streamFor(postId: string, cold: PostView | null): StreamSession 
   }
   if (cold === null || !isStreamClip(cold)) return null;
   current = new StreamSession({ kind: "feed" }, [cold], cold.id, null, false);
+  return current;
+}
+
+/**
+ * A DOOR OPENS THE STREAM ON A CLIP (Reel.md:5, :7; jakob 2026-12-16, point
+ * 5d): a door that stood in no list opens a stream holding that one clip —
+ * a swipe keeps it, as a list's last and first clip keep theirs (:9) — whose
+ * way back names where the door stood. A door back INTO the stream on that
+ * very clip (`from` is the stream's own token for it, as a page the stream
+ * opened hands it) returns into the held stream instead, the way any page the
+ * stream opened returns. Null where `cold` is no stream clip.
+ */
+export function streamForDoor(
+  postId: string,
+  cold: PostView | null,
+  from: string | null,
+  opening: StreamOpening,
+): StreamSession | null {
+  if (streamClipOf(from) === postId && current !== null && current.holds(postId)) {
+    current.stand(postId);
+    current.open(opening);
+    return current;
+  }
+  if (cold === null || !isStreamClip(cold)) return null;
+  current = new StreamSession({ kind: "door", from }, [cold], cold.id, null, false);
+  current.open(opening);
   return current;
 }
 
