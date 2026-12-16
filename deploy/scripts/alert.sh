@@ -25,6 +25,9 @@ message=${2:?usage: alert.sh [--once KEY HOURS] TITLE MESSAGE}
 
 load_env alert.env
 : "${NTFY_URL:?}"
+case $NTFY_URL in
+  *://ntfy.invalid/*) die "not sent, $COGRA_ETC/alert.env still holds the template topic: $title" ;;
+esac
 log "alert: $title: $message"
 # The topic URL is secret-grade: curl reads it from a config on stdin
 # (curl(1), --config), so it never appears in the process's arguments.
