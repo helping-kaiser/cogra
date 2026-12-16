@@ -221,7 +221,7 @@ deploy-images: ## Build the production images: cogra-api, cogra-web, cogra-ranke
 	$(CONTAINER) build -f deploy/Containerfile.api --build-arg GIT_SHA=$(DEPLOY_REV) -t cogra-api:$(DEPLOY_TAG) .
 	$(CONTAINER) build --ulimit nofile=65536:65536 -f deploy/Containerfile.web --ignorefile deploy/web.containerignore --build-arg GIT_SHA=$(DEPLOY_REV) -t cogra-web:$(DEPLOY_TAG) .
 	$(CONTAINER) build -f crates/ranker-server/Containerfile --label org.opencontainers.image.revision=$(DEPLOY_REV) -t cogra-ranker:$(DEPLOY_TAG) .
-	@echo "Built cogra-{api,web,ranker}:$(DEPLOY_TAG). Ship them: $(CONTAINER) save -m cogra-api:$(DEPLOY_TAG) cogra-web:$(DEPLOY_TAG) cogra-ranker:$(DEPLOY_TAG) | ssh <host> podman load"
+	@echo "Built cogra-{api,web,ranker}:$(DEPLOY_TAG). Ship them: $(CONTAINER) save -m cogra-api:$(DEPLOY_TAG) cogra-web:$(DEPLOY_TAG) cogra-ranker:$(DEPLOY_TAG) | ssh <host> sudo podman load"
 
 # The audit-phase fuzz lane (docs/design.md preview:xchg:fuzz-plan).
 # cargo-fuzz needs the nightly compiler's -Zsanitizer, so this is a
