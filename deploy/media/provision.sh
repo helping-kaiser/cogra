@@ -114,8 +114,10 @@ EOF
 mc admin policy create store cogra-api "$work/api-policy.json"
 # The secret key on stdin: mc asks for it when the argument is left out.
 printf '%s\n' "$API_SECRET_KEY" | mc admin user add store "$API_ACCESS_KEY" >/dev/null
-# Attaching an attached policy is an error, so a re-run checks first.
-if ! mc admin user info store "$API_ACCESS_KEY" | grep -q 'cogra-api'; then
-  mc admin policy attach store cogra-api --user "$API_ACCESS_KEY"
-fi
+# Attaching an attached policy is an error, so a re-run checks first. A
+# shell match, not grep: the store's image (UBI micro) has no grep.
+case $(mc admin user info store "$API_ACCESS_KEY") in
+  *cogra-api*) ;;
+  *) mc admin policy attach store cogra-api --user "$API_ACCESS_KEY" ;;
+esac
 echo "provision: $role store ready ($buckets)"
