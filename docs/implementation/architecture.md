@@ -552,7 +552,7 @@ runs as a store instance of its own
 ([deployment.md](deployment.md)).
 
 The **media service** runs beside it as its own container — MinIO
-in development, any S3-compatible store in production — with its
+in development, Garage in production — with its
 own volume and its own lifecycle. The API reaches it through a
 `BlobStore` trait that speaks the S3 object protocol rather than
 a filesystem, because that is the boundary that survives the

@@ -18,11 +18,12 @@ the 12-hex commit tag of the images.
 | `quadlet/` | `/etc/containers/systemd/cogra-<i>/` | one `.container` per service and the two networks, rendered as `cogra-<i>-*` |
 | `proxy/Caddyfile` | `/etc/cogra/<i>/Caddyfile` | routing and TLS |
 | `env/*.env.example` | `/etc/cogra/<i>/*.env` (0600) | every unit's configuration; no secrets |
-| `media/provision.sh` | `/usr/local/libexec/cogra/<i>/media-provision.sh` | the stores' one-shot provisioning |
+| `media/provision.sh` | `/usr/local/libexec/cogra/<i>/media-provision.sh` | the stores' provisioning, run on the host by the two init services |
+| `media/garage-media.toml`, `media/garage-held.toml` | `/etc/cogra/<i>/` | the two Garage stores' configuration; no secrets |
 | `health/http-health.sh` | `/usr/local/bin/http-health` in the API image; `/usr/local/libexec/cogra/<i>/http-health` for the ranker | the HTTP health probe |
 | `web/healthcheck.mjs` | `/app/healthcheck.mjs` in the web image | the web health probe |
 | `scripts/` | `/usr/local/libexec/cogra/<i>/` | install, secrets, bootstrap, deploy, backup, restore, alerts |
-| `systemd/` | `/etc/systemd/system/cogra-<i>-*` | the backup, disk-watch and log-alert timers; the data check; the alert hook |
+| `systemd/` | `/etc/systemd/system/cogra-<i>-*` | the backup, disk-watch, log-alert and media-cleanup timers; the stores' provisioning; the data check; the alert hook |
 | `host/journald-cogra.conf` | `/etc/systemd/journald.conf.d/cogra.conf` | the journal's retention and size cap, one for the host |
 | `host/nftables.conf` | `/etc/sysconfig/nftables.conf`, by the administrator | the host firewall, beside podman's tables |
 | `host/nftables-own-table.conf` | `/etc/systemd/system/nftables.service.d/10-own-table.conf`, by the administrator | a reload or stop of `nftables.service` touches only the host's table |
@@ -49,8 +50,8 @@ sudo restorecon -R /etc/sysconfig/nftables.conf /etc/systemd/system/nftables.ser
 sudo systemctl daemon-reload && sudo systemctl reload nftables
 sudo systemctl disable var-srv-prod.mount var-srv-test.mount              # the data filesystems: wanted,
 sudo systemctl add-wants local-fs.target var-srv-prod.mount var-srv-test.mount  # never required
-sudo podman pull docker.io/library/postgres:19-alpine docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z \
-  docker.io/library/caddy:2.11.7-alpine docker.io/restic/restic:0.18.1
+sudo podman pull docker.io/library/postgres:19-alpine docker.io/dxflrs/garage:v2.6.0 \
+  docker.io/library/caddy:2.11.7-alpine docker.io/restic/restic:0.18.1 docker.io/rclone/rclone:1.76.1
 ```
 
 Each instance's address sits on the host's interface (NetworkManager:
@@ -112,5 +113,6 @@ The pre-deploy snapshot of every deploy is in
 systemctl list-units 'cogra-*'
 sudo journalctl -u cogra-prod-api -f
 sudo podman exec -it cogra-prod-postgres psql -U cogra -d cogra
-sudo podman exec cogra-prod-media-held sh -c 'MC_HOST_root="http://$MINIO_ROOT_USER:$MINIO_ROOT_PASSWORD@127.0.0.1:9000" mc ls root/cogra-media-held'
+sudo podman exec cogra-prod-media /garage bucket list
+sudo podman exec cogra-prod-media-held /garage bucket info cogra-media-held
 ```

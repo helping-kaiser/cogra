@@ -52,9 +52,9 @@ instance, `prod` or `staging`.
 | `cogra-<i>-api` | `cogra-api:deployed-<i>` | edge, internal | none |
 | `cogra-<i>-ranker` | `cogra-ranker:deployed-<i>` | internal | none |
 | `cogra-<i>-postgres` | `postgres:19-alpine` | internal | none |
-| `cogra-<i>-media` | MinIO, dev's pin | internal | none |
-| `cogra-<i>-media-held` | MinIO, dev's pin | internal | none |
-| `cogra-<i>-media-init`, `cogra-<i>-media-held-init` | MinIO, one-shot | internal | none |
+| `cogra-<i>-media` | `dxflrs/garage:v2.6.0` | internal | none |
+| `cogra-<i>-media-held` | `dxflrs/garage:v2.6.0` | internal | none |
+| `cogra-<i>-media-init`, `cogra-<i>-media-held-init` | none: host one-shots that drive the stores through `podman exec` | none | none |
 
 Every service is a **Quadlet** unit — a `.container` or `.network`
 file the podman systemd generator turns into a service, the form
@@ -257,7 +257,7 @@ only a correct fallback.
 retags a loaded commit image as that instance's `:deployed-<i>` and
 restarts the unit. The unit files stay identical across releases,
 and a staging deploy never moves the tag prod runs. The public images
-(Postgres, MinIO, Caddy, and restic for the backups) are pinned in
+(Postgres, Garage, Caddy, and restic and rclone for the backups) are pinned in
 the units and `backup.env` and pulled by hand from `docker.io` at
 bring-up; every unit sets `Pull=never`, and nothing auto-updates.
 Both instances run from the same images; only their tags differ.
@@ -298,21 +298,20 @@ spaces either.
 
 Secrets are **podman secrets**, one set per instance, named
 `cogra-<i>-<name>` and handed to containers as environment variables
-through Quadlet's `Secret=…,type=env,target=…` (restic's password as a
-file). They never sit in the repository, an env file, a unit file or
-a program's arguments; the stores' API key ids alone, identifiers
-rather than credentials, are named to `mc` by the provisioning. Every
-secret has an off-box copy in the
+through Quadlet's `Secret=…,type=env,target=…` (restic's password and
+the stores' RPC secrets and admin tokens as `0600` files). They never
+sit in the repository, an env file, a unit file or a program's
+arguments. Every secret has an off-box copy in the
 operator's password manager: a rebuilt box must be able to read its
 own backups.
 
 | Secret `<name>` | Read by | Notes |
 |---|---|---|
 | `postgres-password` | postgres (`POSTGRES_PASSWORD`), api (`PGPASSWORD`) | The API's `DATABASE_URL` names no password; sqlx reads libpq's `PGPASSWORD` under it, so one secret serves both sides |
-| `media-root-user`, `media-root-password` | cogra-media, its init, the backup | The live store's root; the API never holds it |
-| `media-api-key`, `media-api-secret` | api (`MEDIA_ACCESS_KEY_ID`, `MEDIA_SECRET_ACCESS_KEY`) | Created by the init, scoped to the live and carried buckets |
-| `held-root-user`, `held-root-password` | cogra-media-held, its init, the backup | The held store's root |
-| `held-api-key`, `held-api-secret` | api (`MEDIA_HELD_ACCESS_KEY_ID`, `MEDIA_HELD_SECRET_ACCESS_KEY`) | Scoped to the held bucket |
+| `media-rpc-secret`, `media-admin-token` | cogra-media (files), its init | The live store's RPC secret (what its CLI authenticates with) and admin API token; 64 hex characters each |
+| `media-api-key`, `media-api-secret` | api (`MEDIA_ACCESS_KEY_ID`, `MEDIA_SECRET_ACCESS_KEY`), the backup | Imported into the live store by its init: read and write on the live and carried buckets, never owner. The id is `GK` and 24 hex characters, the secret 64 |
+| `held-rpc-secret`, `held-admin-token` | cogra-media-held (files), its init | The held store's own |
+| `held-api-key`, `held-api-secret` | api (`MEDIA_HELD_ACCESS_KEY_ID`, `MEDIA_HELD_SECRET_ACCESS_KEY`), the backup | Imported into the held store: read and write on the held bucket |
 | `session-signing-seed` | api (`SESSION_SIGNING_SEED`) | 32 bytes of hex. Rotating it signs every session out ([auth.md](auth.md#tokens)) |
 | `smtp-url` | api (`SMTP_URL`) | The mail provider's credential; it names the server by host name, not by an IPv6 literal |
 | `genesis-password` | bootstrap, once | Afterwards an ordinary account password |
@@ -325,13 +324,15 @@ reads them from the environment, sit in a root-only env file named by
 Every secret is created with `secret.sh`, from a silent prompt or
 generated, so it never lands in shell history and carries **no
 trailing newline**: `echo x | podman secret create` stores `x\n`, and
-a credential its two consumers read differently — a store and its
-provisioning one-shot — refuses every request. `secret.sh
+a credential its two consumers read differently — the API and the
+store its key was imported into — refuses every request. `secret.sh
 --generate-missing` creates every random credential the instance
-lacks (the table's first six rows); the others by name:
-`secret.sh restic-password --random 32` generated, `secret.sh
-smtp-url` from the prompt. Generated values are hex: the stores'
-root user and password become part of an `mc` URL.
+lacks (the table's first six rows) in the forms Garage uses; the
+others by name: `secret.sh restic-password --random 32` generated,
+`secret.sh smtp-url` from the prompt. A store never accepts a key id
+twice, so a new API key is a new id: `podman secret rm` both halves,
+`secret.sh --generate-missing`, then restart the store's init and the
+API.
 
 The production values that differ from development, beside the
 origins and endpoints:
@@ -361,7 +362,7 @@ table the dev front and `next.config.ts` settled:
 | Path | Upstream | Rule |
 |---|---|---|
 | `/graphql`, `/media/uploads`, `/media/uploads/*` | api:8080 | Matched before `/media/*`: below the narrower rule a part `PUT` reaches the store |
-| `/media/<key>` | the live bucket on cogra-media | `GET`/`HEAD` with an object key and no query string; anything else under `/media` answers 404 |
+| `/media/<key>` | cogra-media:3902, the store's web endpoint, `Host` the live bucket | `GET`/`HEAD` with an object key and no query string, prefix stripped; anything else under `/media` answers 404 |
 | `/.well-known/assetlinks.json` | a static file | The Android App Links statement; its fingerprints come with the release signing key |
 | everything else | web:3000 | `next start` |
 
@@ -369,9 +370,12 @@ Each instance's proxy serves its own domain with the same file: the
 hostname, the ACME contact and, under `TLS=internal`, Caddy's
 `local_certs` arrive through `proxy.env`.
 
-**Media reads are the only store traffic from outside.** The store's
-write API, bucket listing and sub-resources (`?acl`,
-`?response-content-type=`) are not on the public network. Responses
+**Media reads are the only store traffic from outside.** They reach
+the store's web endpoint, which serves anonymous `GET` and `HEAD` of a
+bucket with website access (the live one alone), picks the bucket by
+the `Host` header the proxy sets, never lists, and answers ranges
+(206) and conditional requests (304); the store's S3 API, with its
+writes and sub-resources, is not on the public network. Responses
 carry `X-Content-Type-Options: nosniff` and a sandboxing
 `Content-Security-Policy`, because media shares the app's origin and
 an uploaded file must never execute there as a document.
@@ -408,48 +412,74 @@ idle timeouts down as configured facts.
 
 ## Media stores
 
+Each store is one Garage node, configured by
+[`deploy/media/garage-media.toml`](../../deploy/media/garage-media.toml)
+or [`garage-held.toml`](../../deploy/media/garage-held.toml), rendered
+into `/etc/cogra/<i>/` and mounted read-only; its data and metadata
+live in `<data root>/cogra/media` (or `media-held`). The S3 API
+(`:3900`) and, on the live store, the web endpoint (`:3902`) listen on
+the internal network; RPC and the admin API listen on the container's
+loopback only.
+
 `cogra-<i>-media-init` provisions the live store on every boot
-([`deploy/media/provision.sh`](../../deploy/media/provision.sh)): the
-live and carried buckets, anonymous `GetObject` on the live bucket's
-objects — no listing, unlike the `download` canned policy dev uses —
-and no anonymous policy on the carried bucket. It then creates the
-API's own key with a policy limited to those buckets' object
-operations: the API never holds a store's root credential, and its
-key cannot change a bucket policy or reach another bucket. The root
-credential reaches `mc` as `MC_HOST_<alias>` in its environment, and
-the API key's secret half on its standard input, never as an
-argument. The web console is off (`MINIO_BROWSER=off`); the
-administrator uses `sudo podman exec <store> mc …` over ssh.
+([`deploy/media/provision.sh`](../../deploy/media/provision.sh)): a
+layout on a new store, the live and carried buckets, website access on
+the live bucket alone, and the API's own key, imported from its podman
+secrets with read and write on those two buckets and the owner
+permission denied: the key can neither create a bucket nor change
+one, so it cannot turn website access on or off. The image is a single
+binary with no shell, so the provisioning is a host service that runs
+the store's binary through `podman exec` and calls its admin API with
+curl inside the store's network namespace; the admin token and the
+key travel in a root-only file, never as an argument. What any host
+account can see on a command line: bucket names, container names and
+the CLI's subcommands. A key id once imported is never accepted again
+by the same store; a store whose data directory was emptied has
+forgotten it, and the same secrets import again. The administrator
+runs `sudo podman exec <store> /garage …` over ssh (`bucket list`,
+`bucket info <bucket>`, `key info cogra-api`).
+
+`cogra-<i>-media-cleanup.timer` aborts multipart uploads older than a
+day on all three buckets every six hours
+(`garage bucket cleanup-incomplete-uploads`): the store-side backstop
+for an upload a crash orphans before its session row exists, matching
+the API's `MEDIA_UPLOAD_SESSION_TTL_SECS`. An S3 lifecycle rule would
+do the same from inside the store but needs a key that owns the
+bucket to set it, and an owner key can also switch the live bucket's
+website access off.
+
+**One copy.** Each store keeps one copy of every object
+(`replication_factor = 1`, which Garage describes as "no
+redundancy"). The redundancy is the mirrored disks under the data root
+and the off-box backup. The settings follow Garage's configuration
+reference for a node with no peer to rebuild from: metadata in
+sqlite (LMDB can corrupt after an unclean shutdown), `fsync` for the
+metadata and the data blocks, and a metadata snapshot every six hours.
 
 ### The held store
 
 The held area ([data-model.md](data-model.md#media-areas)) runs as a
-store instance of its own: `cogra-<i>-media-held`, with its own data
-directory, its own root credential and its own scoped API key, on the
-internal network only, with no published port and no proxy route. A
-deleted asset's bytes therefore leave the live store's process,
-credential and disk area entirely. The API reaches it through
-`MEDIA_HELD_S3_ENDPOINT` and the held keys; unset, those fall back to
-the live store's, which is how compose runs it. The administrator
-reaches it from the host with the store's own root, which the
-container's environment carries and the container's shell expands:
+store of its own: `cogra-<i>-media-held`, a second Garage node with
+its own data directory, its own RPC secret and admin token and its own
+API key, on the internal network only, with no published port, no
+website access and no proxy route. A deleted asset's bytes therefore
+leave the live store's process, credentials and disk area entirely.
+The API reaches it through `MEDIA_HELD_S3_ENDPOINT` and the held keys;
+unset, those fall back to the live store's, which is how compose runs
+it. The administrator reaches it from the host through its binary:
 
 ```bash
-sudo podman exec cogra-prod-media-held sh -c \
-  'MC_HOST_root="http://$MINIO_ROOT_USER:$MINIO_ROOT_PASSWORD@127.0.0.1:9000" mc ls root/cogra-media-held'
+sudo podman exec cogra-prod-media-held /garage bucket info cogra-media-held
 ```
 
 ### The media store
 
-Both stores run the MinIO image development pins. Its upstream
-repository was archived in April 2026, and the community edition is
-distributed as source only: the pinned image receives no further
-fixes. The internal-only placement and the proxy's GET-only route
-bound its exposure. Whether production keeps it or moves to another
-S3 store (Garage, or provider object storage) is decision D-4 in the
-[bring-up checklist](#bring-up); the API's S3 `BlobStore` makes the
-move an endpoint change, and the backups copy at the S3 level, so a
-backup restores into any S3 store.
+Both stores run Garage (`docker.io/dxflrs/garage:v2.6.0`, AGPLv3,
+maintained by the Deuxfleurs collective), a single-binary S3 store:
+the API's S3 `BlobStore` speaks to it unchanged, with path-style
+requests signed for the stores' `s3_region` (`us-east-1`, the API's
+`MEDIA_REGION`). The backups copy at the S3 level, so a backup
+restores into any S3 store.
 
 ---
 
@@ -458,7 +488,7 @@ backup restores into any S3 store.
 | Unit | Probe | On failure |
 |---|---|---|
 | cogra-postgres | `pg_isready` over TCP | restart by systemd |
-| cogra-media, cogra-media-held | `mc ready local` | restart by systemd |
+| cogra-media, cogra-media-held | `/garage health` (exec form: the image has no shell): healthy once the node has a layout and its partitions have quorum | restart by systemd |
 | cogra-api | `GET /health` (process liveness) | killed and restarted |
 | cogra-web | `GET /favicon.ico`, served without the API | killed and restarted |
 | cogra-ranker | `GET /health` | killed and restarted |
@@ -580,10 +610,13 @@ come back anyway. The pre-deploy pair is taken with the API stopped.
 1. `pg_dump -Fc` from `cogra-<i>-postgres` into
    `<data root>/cogra/backup` — the custom format `pg_restore`
    restores selectively;
-2. `mc mirror` of each bucket to the same staging directory, from a
-   throwaway container of the store's own image — an S3-level copy,
-   restorable into any S3 store, where a copy of the store's data
-   directory restores only into the same store and version;
+2. `rclone sync --metadata` of each bucket to the same staging
+   directory, from the pinned rclone image (`RCLONE_IMAGE`) with the
+   store's own API key — an S3-level copy, restorable into any S3
+   store, where a copy of the store's data directory restores only
+   into the same store and version. Each object's `Content-Type` and
+   `Cache-Control` travel as its file's extended attributes, which
+   restic keeps; a restore writes them back onto the objects;
 3. `restic backup` of the staging directory to the off-box
    repository, which restic encrypts; each snapshot carries the
    instance as restic host and tag, and is tagged with the deployed
@@ -608,7 +641,7 @@ and the privacy policy states the window (decision D-6).
 ### Restore drill
 
 `restore.sh drill [snapshot]` restores a snapshot into a scratch
-Postgres, a scratch store and a scratch API on a scratch internal
+Postgres, a scratch Garage store and a scratch API on a scratch internal
 network, under the instance's id map and in its slice, checks that
 the API reads the restored database and that the media its rows name
 is in the restored store, and tears it all down. The production units
@@ -711,15 +744,15 @@ changes between majors.
 
 ## Bring-up
 
-Decisions the instances wait on, and what each unlocks. D-1 to D-3
-are made; D-4 to D-8 are open.
+Decisions the instances wait on, and what each unlocks. D-1 to D-4
+are made; D-5 to D-8 are open.
 
 | | Decision | Unlocks |
 |---|---|---|
 | D-1 | The host: one rented server running Fedora CoreOS, carrying both instances, each on a data filesystem of its own | B-1 onward |
 | D-2 | The domain: one name per instance, with its DNS | B-4: TLS, mail authentication, App Links, the APK's baked origin |
 | D-3 | Outbound mail: an SMTP submission service | B-13, `smtp-url` |
-| D-4 | The media store: keep the pinned MinIO, Garage, or provider object storage | the store units as written, or their replacement |
+| D-4 | The media store: Garage, one node per store, one copy of each object; the redundancy is the mirrored disks and the off-box backup | the store units as written |
 | D-5 | The off-box backup target, at a different provider or data centre; one repository for both instances, or one each | B-15, `backup.env` |
 | D-6 | The backup retention window | `BACKUP_KEEP_*`, the privacy policy's figure |
 | D-7 | Where the off-box probe runs | B-17 |
@@ -738,8 +771,8 @@ budget, written into [Budgets](#budgets).
 | B-4 | DNS (D-2): an `AAAA` record per instance on its address; mail DNS per D-3 (SPF, DKIM, DMARC) | `dig` resolves from outside |
 | B-5 | The instance file into `/etc/cogra/<i>/instance.env`; `install.sh <i>` from the carried tree; fill the env files; `secret.sh --generate-missing`, then `smtp-url` and `genesis-password` | `install.sh` warns of nothing; `podman secret ls` lists the instance's secrets |
 | B-6 | Check the generated units | `podman-system-generator --dryrun` is clean |
-| B-7 | `podman pull` the pinned public images; `podman load` the commit's images | `podman images` shows all seven |
-| B-8 | Start postgres, both stores and their inits | healthy; the buckets exist |
+| B-7 | `podman pull` the pinned public images (Postgres, Garage, Caddy, restic, rclone, all from `docker.io`, which answers over IPv6); `podman load` the commit's images | `podman images` shows all eight |
+| B-8 | Start postgres, both stores and their inits | healthy; `podman exec cogra-<i>-media /garage bucket list` shows the live and carried buckets |
 | B-9 | `bootstrap.sh <commit>`, once, in a terminal, before the API has ever started; the recovery code into the password manager | `Bootstrap complete` |
 | B-10 | `deploy.sh --no-backup <commit>` while D-5 is open; ACME issues the certificate | the smoke passes; `https://<domain>` serves a valid chain; `http://` redirects |
 | B-11 | Smoke: no dev credential answers; the operator login works; `mirrorEpoch` advances | all green |
@@ -762,7 +795,7 @@ toolbox (podman
 4.9.3, a shared VM, cargo at four jobs). Everything on the host ran
 on a Fedora CoreOS 45 virtual machine laid out as the host — podman
 6.2.0, SELinux enforcing, 4 CPUs, 6 GiB — with both instances
-installed, made-up data and no media; the production restore ran on
+installed, made-up data and 20 MB of test media; one production restore ran on
 a scratch stack on the dev toolbox. The budget is the
 slower measurement plus half again, rounded; the host's first figures
 replace both at bring-up.
@@ -776,14 +809,15 @@ replace both at bring-up.
 | Image sizes: api / web / ranker | 593 / 665 / 87 MB | — |
 | `install.sh`, one instance | 1–3 s | 5 s |
 | First start of postgres, both stores and their inits | 19 s | 30 s |
+| Store provisioning, new store or at boot | 4–6 s | 15 s |
 | `bootstrap.sh` | 15–16 s | 25 s |
 | API start to healthy (82 migrations on an empty database) | 11 s | 20 s |
 | Stop of web, ranker and API | under 1 s | 10 s |
-| `deploy.sh --no-backup` | 25–29 s | 45 s |
+| `deploy.sh --no-backup` | 25–32 s | 45 s |
 | `deploy.sh`, pre-deploy pair included | 29 s | 45 s; grows with media |
-| Backup pair | 4–5 s | grows with media; re-measured at B-15 |
-| Restore drill | 17 s | grows with media; re-measured at B-16 |
-| Production restore | 8 s | grows with media |
+| Backup pair | 4–5 s; 5 s with 20 MB | grows with media; re-measured at B-15 |
+| Restore drill | 17–20 s | grows with media; re-measured at B-16 |
+| Production restore | 8–11 s | grows with media |
 | Reboot to every unit of both instances active | 63 s from the kernel's start | 2 min |
 
 ---
