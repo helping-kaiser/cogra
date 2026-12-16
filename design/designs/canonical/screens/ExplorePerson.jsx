@@ -45,7 +45,21 @@
    as `ExploreSearch` names its rows: each is a `result`, keyed by its position
    in the results, the content counting on after the people. The caption is
    `profilesLabel`, as Explore's recents' is `recentLabel`; the door is
-   `profilesDoor`.
+   `profilesDoor`, and the tags' door `tagsDoor`, as `HistorySearch` names
+   its own.
+
+   THE TAGS CAP AT THREE TOO, AND `See all tags` CLOSES THEM (jakob
+   2026-12-16, 3c; drawn here, point 2), the people's twin: `saltmaps`,
+   `saltmarsh` and, past the tags' seam, `saltcrust`, then the door, whose
+   narrowing is the search filter at Tags alone, every matched tag, the
+   trigger reading `Tags`. The board stands taller than the phone for it,
+   as `HistorySearch` does.
+
+   THE CAP, THE DOOR AND THE CAPTIONS FOLLOW WHAT STANDS (jakob 2026-12-16,
+   points 3 and 27): a caption stands where more than one kind stands in the
+   answer, Posts and Comments counting as two; the cap of three and its door
+   stand only where another section stands beside the capped one. Here all
+   three sections stand, so every caption, both caps and both doors do.
 
    EVERY SECTION STANDS ITS OWN RANKED HEAD, THEN ITS OWN REST (seam 248;
    api-spec, *Search*, Order). The answer is people, then topics, then
@@ -55,11 +69,11 @@
    past the topics'; Sal Torres's 2024 post past the content's, wearing its
    date.
 
-   EVERY SECTION IS CAPTIONED (jakob 2026-11-11, Q2): `Profiles`, `Tags`,
+   EVERY SECTION HERE IS CAPTIONED (jakob 2026-11-11, Q2): `Profiles`, `Tags`,
    `Posts and comments`, each the people's own `SectionLabel`, so the last
    tag and the first post no longer run together. The captions are
-   `tagsLabel` and `contentLabel` beside `profilesLabel`; the people's door
-   stays the one section end the reader acts on. */
+   `tagsLabel` and `contentLabel` beside `profilesLabel`; the people's and
+   the tags' doors are the section ends the reader acts on. */
 export const NODE = "explore";
 export function Screen() {
   return (
@@ -81,12 +95,18 @@ export function Screen() {
         </div>
         <SectionLabel node="tagsLabel">Tags</SectionLabel>
         <ReferenceRow kind="topic" name="saltmaps" rank="3.40" onOpen={() => {}} node="result" nodeKey="4" />
+        <ReferenceRow kind="topic" name="saltmarsh" rank="2.60" onOpen={() => {}} node="result" nodeKey="5" />
         <Seam node="seam" nodeKey="tags" />
-        <ReferenceRow kind="topic" name="saltcrust" onOpen={() => {}} node="result" nodeKey="5" />
+        <ReferenceRow kind="topic" name="saltcrust" onOpen={() => {}} node="result" nodeKey="6" />
+        <div style={{ display: "flex", padding: "0 8px 8px" }}>
+          <Button variant="text" size="sm" node="tagsDoor">
+            See all tags
+          </Button>
+        </div>
         <SectionLabel node="contentLabel">Posts and comments</SectionLabel>
-        <ReferenceRow kind="post" name="Salt maps of the coast road" src="post-photo.jpg" rank="9.10" onOpen={() => {}} node="result" nodeKey="6" />
+        <ReferenceRow kind="post" name="Salt maps of the coast road" src="post-photo.jpg" rank="9.10" onOpen={() => {}} node="result" nodeKey="7" />
         <Seam node="seam" nodeKey="content" />
-        <ReferenceRow kind="post" name="Two hives moved inland" value="06.09.2024" onOpen={() => {}} node="result" nodeKey="7" />
+        <ReferenceRow kind="post" name="Two hives moved inland" value="06.09.2024" onOpen={() => {}} node="result" nodeKey="8" />
       </div>
       <BottomNav active="search" slots={ALL_SLOTS} inline node="bottomBar" />
     </>

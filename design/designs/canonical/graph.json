@@ -671,6 +671,7 @@
     { "from": "ExplorePerson", "via": 11, "kind": "advance", "label": "tag result", "to": [{ "board": "TagPage" }] },
     { "from": "ExplorePerson", "via": 12, "kind": "advance", "label": "See all profiles", "to": [{ "terminal": "self", "case": "the people-only narrowing — the search filter at Profiles alone, every person the query matches, the trigger reading Profiles" }] },
     { "from": "ExplorePerson", "via": 13, "kind": "back", "label": "clear × (search field)", "to": [{ "board": "Explore", "case": "the query empties, the field keeps its focus — Explore at rest, with its recent searches (seam 248)" }] },
+    { "from": "ExplorePerson", "via": 14, "kind": "advance", "label": "See all tags", "to": [{ "terminal": "self", "case": "the tags-only narrowing — the search filter at Tags alone, every tag the query matches, the trigger reading Tags" }] },
 
     { "from": "ExploreFilter", "via": 1, "kind": "detour", "label": "? — How the filter works", "to": [{ "board": "HelpDialog", "case": "the filter text" }] },
     { "from": "ExploreFilter", "via": 2, "kind": "advance", "label": "kind chips", "to": [{ "terminal": "self", "case": "stages what the search shows — the results behind the sheet do not move until Done" }] },

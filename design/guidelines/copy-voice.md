@@ -5074,11 +5074,16 @@ carries, `Nothing carries that name.`, the line alone (`ExploreNone`;
 jakob 2026-11-12); and the results' "?", named `How searching works`, over
 the *Searching* dialog.
 
-**The result sections' captions** (jakob 2026-11-11, *blessed*): every
+**The result sections' captions** (jakob 2026-11-11, *blessed*): a
 section of an answer stands under its own quiet caption, `SectionLabel`'s,
 the one `Profiles` already wore — `Profiles` · `Tags` · `Posts and
 comments`, in the answer's order (`ExplorePerson`, `ExploreSearch`,
-`ExploreFilter`).
+`ExploreFilter`) — where more than one kind stands in the answer, Posts
+and Comments counting as two; a single kind standing alone takes none,
+and what stands decides, never what the filter names (jakob 2026-12-16,
+points 3 and 27). The people's and the tags' sections hold three and
+close with `See all profiles` and `See all tags` only beside another
+section; standing alone, each holds everything it matched.
 
 ## The search-scope line
 

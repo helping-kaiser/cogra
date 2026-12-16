@@ -340,6 +340,9 @@ Object.assign(FLOW_MARKERS, {
     // Seam 248: the topics' and the content's rests, numbered as their kinds
     // are, and the field's clear ×, the next free number.
     { n: 11, find: ">saltcrust<", tag: "button" },
+    // The tags' third (round 88, lane E) and their door, the next free number.
+    { n: 11, find: ">saltmarsh<", tag: "button" },
+    { n: 14, find: ">See all tags</button>", tag: "button" },
     { n: 4, find: "Two hives moved inland", tag: "button" },
     { n: 13, find: 'aria-label="Clear search"', tag: "button" },
   ],

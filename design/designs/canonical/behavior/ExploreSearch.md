@@ -10,23 +10,23 @@ ALWAYS what the ranker cannot score stands behind a visible seam, newest first G
 
 ALWAYS the results stand in the search's sections, people, then topics, then content, under either order
 
-ALWAYS each section stands under its caption, explore.tagsLabel reading Tags over the topics and explore.contentLabel reading Posts and comments over the content, under either order, GIVEN the search filter's kinds reach more than one section
+ALWAYS each section stands under its caption, explore.tagsLabel reading Tags over the tags and explore.contentLabel reading Posts and comments over the content, under either order, GIVEN more than one kind stands in the results, Posts and Comments counting as two, whatever the filter names (jakob 2026-12-16, points 3 and 27)
 
 ALWAYS each section stands its own ranked head and then its own rest, and explore.seam closes the head of each section that has a rest, one per section, keyed people, tags or content GIVEN the order is Ranked
 
-ALWAYS the tags section holds at most three tags, the first three by the search's order (jakob 2026-12-16)
+ALWAYS the tags section holds at most three tags, the first three by the search's order, GIVEN another section stands beside it (jakob 2026-12-16; standing beside another, point 27)
 
-ALWAYS See all tags closes the tags section GIVEN more than three tags match
+ALWAYS explore.tagsDoor reads See all tags and closes the tags section GIVEN more than three tags match and another section stands beside it
 
-ALWAYS no See all tags stands GIVEN three tags or fewer match
+ALWAYS no explore.tagsDoor stands GIVEN three tags or fewer match, or the tags stand alone
 
-ALWAYS a tag past the tags' seam still counts toward the section's three, and the seam stands before See all tags
+ALWAYS a tag past the tags' seam still counts toward the section's three, and the seam stands before explore.tagsDoor
 
-WHEN tap See all tags -> Tags alone becomes the search filter's kind AND the search re-queries once AND explore.filterTrigger reads Tags
+WHEN tap explore.tagsDoor -> Tags alone becomes the search filter's kind AND the search re-queries once AND explore.filterTrigger reads Tags
 
-ALWAYS only the tags stand, every one the query matches, with no explore.tagsLabel and no See all tags, GIVEN Tags alone is the search filter's kind
+ALWAYS the tags stand alone, every one the query matches, with no explore.tagsLabel and no explore.tagsDoor, GIVEN no other kind stands in the results, Tags alone being the filter's kind or the filter's other kinds standing nowhere, as plain text with Tags and Comments chosen shows the tags alone (jakob 2026-12-16, points 3 and 27)
 
-ALWAYS only the content stands, with no explore.contentLabel, GIVEN Posts, Comments or the two together are the search filter's only kinds (jakob 2026-12-16)
+ALWAYS the content stands with no explore.contentLabel GIVEN one kind alone stands in the results, posts or comments, as plain text with Posts and Comments chosen shows the posts alone, comments being found only under an @handle or #tag (jakob 2026-12-16, points 3 and 27)
 
 ALWAYS explore.searchField.clear stands at the field's end, spoken Clear search, GIVEN a query stands in explore.searchField
 
