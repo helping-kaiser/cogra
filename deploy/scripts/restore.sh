@@ -51,7 +51,18 @@ cleanup() {
 trap cleanup EXIT
 
 # The snapshot holds /backup (backup.sh); it lands in $work/backup.
-timed "restic restore" restic_run -v "$work:/restore:z" -- restore --quiet "$snapshot" --target /restore
+# Only this instance's snapshots: a repository may hold another instance's
+# (another restic host), and `latest` alone or a bare id would restore it
+# (restic, "Restoring from backup": `latest` takes --host to narrow it).
+if [ "$snapshot" = latest ]; then
+  select=(latest --host "$P")
+else
+  owner=$(restic_run -- snapshots --json "$snapshot" | jq -r '.[0].hostname // empty') \
+    || die "cannot read snapshot $snapshot"
+  [ "$owner" = "$P" ] || die "snapshot $snapshot belongs to ${owner:-no known host}, not $P: refusing to restore another instance's data into $COGRA_INSTANCE"
+  select=("$snapshot")
+fi
+timed "restic restore" restic_run -v "$work:/restore:z" -- restore --quiet "${select[@]}" --target /restore
 restored=$work/backup
 [ -s "$restored/db/cogra.dump" ] || die "snapshot $snapshot holds no database dump"
 
