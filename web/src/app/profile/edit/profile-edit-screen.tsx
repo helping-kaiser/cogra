@@ -50,7 +50,9 @@ import {
 } from "@/lib/api/profile-api";
 import { answeredFaultLine, firstRefusalMessage } from "@/lib/ui/error-messages";
 import { profileExpectation, type MediaLedger } from "@/lib/compose/payload-expectation";
-import { uploadProfilePicture } from "@/lib/profile/avatar-upload";
+import { uploadProfilePicture, type PictureProblem, type PictureUpload } from "@/lib/profile/avatar-upload";
+import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
+import { UploadErrorLine } from "@/lib/ui2/compose/upload-notice";
 import {
   BIO_MAX_CHARS,
   DISPLAY_NAME_MAX_CHARS,
@@ -170,6 +172,11 @@ export function ProfileEditScreen({
   const [handle, setHandle] = useState("");
   const [standingName, setStandingName] = useState("");
   const [avatar, setAvatar] = useState<ProfileMediaChoice>(UNCHANGED);
+  // THE NEW PICTURE GOES UP AS IT COMES BACK FROM THE CROP (ProfileEdit.md:31,
+  // :33, :35, :111): its answer stands under the picture's row as it lands,
+  // and Save takes the same upload rather than sending the bytes again.
+  const pictureUpload = useRef<{ choice: ProfileMediaChoice; answer: Promise<PictureUpload> } | null>(null);
+  const [pictureProblem, setPictureProblem] = useState<PictureProblem | null>(null);
   // The account's own id: the node a profile payload binds to.
   const [profileNode, setProfileNode] = useState<string | null>(null);
   // A picture on its crop screen, before Next hands it back to the row — or
@@ -252,7 +259,8 @@ export function ProfileEditScreen({
     const none: MediaLedger = new Map();
     if (choice.kind === "unchanged") return { selection: "unchanged", ledger: none };
     if (choice.kind === "cleared") return { selection: { clear: true }, ledger: none, picture: null };
-    const uploaded = await uploadProfilePicture(client, guard, choice);
+    const running = pictureUpload.current;
+    const uploaded = running !== null && running.choice === choice ? await running.answer : await uploadProfilePicture(client, guard, choice);
     return uploaded.kind === "uploaded"
       ? { selection: uploaded.selection, ledger: uploaded.ledger, picture: uploaded.picture }
       : { selection: "unchanged", ledger: none, error: uploaded.message };
@@ -374,9 +382,25 @@ export function ProfileEditScreen({
     if (field !== undefined) setStaged((was) => ({ ...was, [field]: true }));
     setWriteRule(false);
   };
+  /** Starts the picked picture's upload; only the latest answer speaks for the row. */
+  const startPictureUpload = (choice: ProfileMediaChoice) => {
+    if (choice.kind !== "picked") {
+      pictureUpload.current = null;
+      setPictureProblem(null);
+      return;
+    }
+    const mine = { choice, answer: uploadProfilePicture(client, guard, choice) };
+    pictureUpload.current = mine;
+    setPictureProblem(null);
+    void mine.answer.then((answer) => {
+      if (pictureUpload.current !== mine) return;
+      setPictureProblem(answer.kind === "problem" ? answer : null);
+    });
+  };
   const chooseAvatar = (next: ProfileMediaChoice) => {
     setAvatar(next);
     if (next.kind !== "unchanged") stage();
+    startPictureUpload(next);
   };
 
   // THE CHANGE'S SEAL stands in the edit's place; the edit waits as it was
@@ -492,6 +516,20 @@ export function ProfileEditScreen({
               }}
               testIdPrefix="profile-edit"
             />
+            {pictureProblem !== null && avatar.kind === "picked" && (
+              // THE PICTURE'S ROW LINE (ProfileEdit.md:31, :33, :35, :111), the
+              // other upload hosts' own line: a failure a retry can change
+              // reads One picture didn't upload. with Retry and Remove it; a
+              // file the server refused, the fact with Remove it alone; the
+              // rate limit, the short limit line with both. Save still answers.
+              <UploadErrorLine
+                message={pictureProblem.limited === true ? UPLOAD_LIMITED : "One picture didn't upload."}
+                onRetry={pictureProblem.refused ? undefined : () => startPictureUpload(avatar)}
+                onRemove={() => chooseAvatar(UNCHANGED)}
+                testId="profile-edit-upload-error"
+                node={{ path: "profileEdit.uploadError" }}
+              />
+            )}
             <TextField
               label="Display name"
               optional
