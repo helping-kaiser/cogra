@@ -22,6 +22,7 @@ import com.cogra.domain.ActorRef
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Page
 import com.cogra.domain.UserProfile
+import com.cogra.domain.content.SeenPosts
 import com.cogra.domain.history.SeenRecord
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeTokenStore
@@ -63,6 +64,8 @@ class OwnLandingSeenNavigationTest {
     @Inject lateinit var seenHistory: ScriptedSeenHistory
 
     @Inject lateinit var seenRecord: SeenRecord
+
+    @Inject lateinit var held: SeenPosts
 
     private lateinit var navController: TestNavHostController
 
@@ -115,6 +118,21 @@ class OwnLandingSeenNavigationTest {
         waitUntil { "p1" in seen() }
     }
 
+    /**
+     * A post already on this device (its feed card read it) paints in the
+     * page's first frame, before the page has opened it: the landing counts
+     * for nothing from that frame on.
+     */
+    @Test
+    fun aHeldPostsLandingCountsForNothingFromItsFirstFrame() {
+        start()
+        held.saw(post("p1"))
+        go(PostDetail("p1", edited = true))
+        go(PostDetail("p2"))
+        waitUntil { "p2" in seen() }
+        assertThat(seen()).doesNotContain("p1")
+    }
+
     @Test
     fun anOrdinaryVisitCountsAtOnce() {
         start()
@@ -128,7 +146,7 @@ class OwnLandingSeenNavigationTest {
         identity.seed = ActorKey.generate().seed()
         profiles.profile = testProfile(id = "u1", handle = "jakob")
         account.profile = UserProfile("u1", "jakob", null, AccountState.MEMBER, true, invitedBy = null)
-        val posts = listOf("p1", "p2", "p3").map { testPost(it).copy(author = ME) }
+        val posts = listOf("p1", "p2", "p3").map(::post)
         content.listing = emptyList()
         posts.forEach { content.details[it.id] = PostDetailView(post = it, comments = Page(emptyList(), null, false)) }
         compose.setContent {
@@ -139,6 +157,8 @@ class OwnLandingSeenNavigationTest {
         }
         compose.waitForIdle()
     }
+
+    private fun post(id: String) = testPost(id).copy(author = ME)
 
     private fun go(route: PostDetail) {
         compose.runOnIdle { navController.navigate(route) }

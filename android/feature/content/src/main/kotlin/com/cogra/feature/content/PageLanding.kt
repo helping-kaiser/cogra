@@ -28,16 +28,12 @@ enum class PageLanding {
 }
 
 /**
- * Whether the page counts for nothing in this frame. [opensAsLanding] is the
- * route's own word (`published` or `edited`), read before the view model has
- * opened the post; [ownEditReturned] is the back stack's signal that the
- * reader's own edit was just taken and returned here, read before the page
- * consumes it — so the first frame of either landing already reports nothing.
+ * Whether the page counts for nothing in this frame. A page the route opens as
+ * a landing is marked by the view model as it opens the post, before the post
+ * is drawn. [ownEditReturned] is the back stack's signal that the reader's own
+ * edit was just taken and returned here: the page under it is already drawn, so
+ * the signal itself counts for nothing in the frame it arrives, before the page
+ * consumes it.
  */
-internal fun pageCountsForNothing(state: PageLanding, opensAsLanding: Boolean, ownEditReturned: Boolean): Boolean =
-    ownEditReturned ||
-        when (state) {
-            PageLanding.NOT_OPENED -> opensAsLanding
-            PageLanding.LANDING -> true
-            PageLanding.MET -> false
-        }
+internal fun pageCountsForNothing(state: PageLanding, ownEditReturned: Boolean): Boolean =
+    ownEditReturned || state == PageLanding.LANDING

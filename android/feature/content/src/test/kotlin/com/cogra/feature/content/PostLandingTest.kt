@@ -58,23 +58,15 @@ class PostLandingTest {
     }
 
     @Test
-    fun theRoutesOwnWordMakesTheFirstFrameALandingBeforeThePageOpens() {
-        assertThat(pageCountsForNothing(PageLanding.NOT_OPENED, opensAsLanding = true, ownEditReturned = false))
-            .isTrue()
-        assertThat(pageCountsForNothing(PageLanding.NOT_OPENED, opensAsLanding = false, ownEditReturned = false))
-            .isFalse()
-    }
-
-    @Test
     fun theOwnEditsReturnIsALandingInTheFrameItArrives() {
-        assertThat(pageCountsForNothing(PageLanding.MET, opensAsLanding = false, ownEditReturned = true)).isTrue()
+        assertThat(pageCountsForNothing(PageLanding.MET, ownEditReturned = true)).isTrue()
     }
 
     @Test
-    fun aPageMetAgainCountsWhateverItsRouteSays() {
-        assertThat(pageCountsForNothing(PageLanding.MET, opensAsLanding = true, ownEditReturned = false)).isFalse()
-        assertThat(pageCountsForNothing(PageLanding.LANDING, opensAsLanding = false, ownEditReturned = false))
-            .isTrue()
+    fun onlyALandingCountsForNothing() {
+        assertThat(pageCountsForNothing(PageLanding.LANDING, ownEditReturned = false)).isTrue()
+        assertThat(pageCountsForNothing(PageLanding.MET, ownEditReturned = false)).isFalse()
+        assertThat(pageCountsForNothing(PageLanding.NOT_OPENED, ownEditReturned = false)).isFalse()
     }
 
     @Test

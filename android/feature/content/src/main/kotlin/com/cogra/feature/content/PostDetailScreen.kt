@@ -239,7 +239,7 @@ fun PostDetailRoute(
             // this one, its place held.
             onClipTap = onBack.takeIf { from == POST_FROM_STREAM },
             // THE READER'S OWN LANDING COUNTS FOR NOTHING (jakob 2026-12-16, PageLanding.kt).
-            seen = rememberPageSeenReports(viewModel, opensAsLanding = published || edited, refreshSignal),
+            seen = rememberPageSeenReports(viewModel, ownEditReturned = refreshSignal),
         )
     }
 }
@@ -1333,7 +1333,6 @@ private fun DetailSignals(
 @Composable
 private fun rememberPageSeenReports(
     viewModel: PostDetailViewModel,
-    opensAsLanding: Boolean,
     ownEditReturned: Boolean,
 ): PageSeenReports {
     val state by viewModel.landing.collectAsStateWithLifecycle()
@@ -1341,7 +1340,7 @@ private fun rememberPageSeenReports(
     DisposableEffect(viewModel) {
         onDispose { if (activity?.isChangingConfigurations != true) viewModel.leftPage() }
     }
-    val landing = pageCountsForNothing(state, opensAsLanding, ownEditReturned)
+    val landing = pageCountsForNothing(state, ownEditReturned)
     return if (landing) PageSeenReports() else viewModel.seenReports
 }
 
