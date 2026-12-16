@@ -3196,7 +3196,12 @@ impl Mutation {
     /// The upload is signed by the actor key over a server-issued
     /// challenge (auth.md "Key recovery"): a session alone could
     /// otherwise overwrite the blob and silently destroy the account's
-    /// recovery path. Replacing an existing blob mails a notice.
+    /// recovery path. Replacing an existing blob mails a notice, and so
+    /// spends the account's replacement mail rate limit: a spent one
+    /// answers a transport-tier RATE_LIMITED, the blob stays as it was
+    /// and nothing is mailed. The challenge is consumed before the charge,
+    /// so a refusal costs a fresh challenge and never a unit of the rate
+    /// limit for an upload that could not have landed.
     ///
     /// An account with no attached key is refused outright: there is
     /// nothing to verify against, and no legitimate caller either, since
@@ -3257,6 +3262,12 @@ impl Mutation {
         }
 
         let replaced = store::has_key_backup(pool, v.user_id).await?;
+        if replaced {
+            let limits = ctx.data::<RateLimitConfig>()?;
+            if !ratelimit::spend_key_backup_replace(pool, limits, v.user_id).await? {
+                return Err(rate_limited());
+            }
+        }
         store::upload_key_backup(pool, v.user_id, &blob).await?;
         if replaced && let Some(credentials) = store::credentials_by_actor(pool, v.user_id).await? {
             mailer
@@ -3787,14 +3798,19 @@ impl Mutation {
         input: UploadMediaInput,
     ) -> async_graphql::Result<UploadMediaPayload> {
         let v = member_viewer(ctx).await?;
-        let limits = ctx.data::<RateLimitConfig>()?;
-        guard_window(
-            ctx,
-            scope::UPLOAD_ACCOUNT,
-            &v.user_id.to_string(),
-            limits.upload_account,
-        )
-        .await?;
+        let counted_at_the_door = ctx
+            .data_opt::<crate::UploadDoorCharges>()
+            .is_some_and(crate::UploadDoorCharges::take_upload);
+        if !counted_at_the_door {
+            let limits = ctx.data::<RateLimitConfig>()?;
+            guard_window(
+                ctx,
+                scope::UPLOAD_ACCOUNT,
+                &v.user_id.to_string(),
+                limits.upload_account,
+            )
+            .await?;
+        }
 
         let pool = ctx.data::<PgPool>()?;
         let config = ctx.data::<MediaConfig>()?;
