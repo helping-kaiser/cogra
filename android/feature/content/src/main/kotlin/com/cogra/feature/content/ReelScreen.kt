@@ -50,6 +50,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -569,6 +571,12 @@ private fun StreamPage(
             // loading — or one that cannot load — answers nothing (`:45`). A
             // sheet over the stream takes its own taps (`:49`).
             onTap = (if (play.showsPlay) play::play else onPause).takeIf { live && !covered && clipHasFrame(clip.url) },
+            // THE PAUSE HAS A NAME (jakob 2026-12-16, "pause and play sound good"): the
+            // clip's own action reads `Pause` while it plays and `Play` while it
+            // stands paused, so a reader who cannot tap the frame reaches it too.
+            tapLabel = stringResource(
+                if (play.showsPlay) R.string.content_reel_play_action else R.string.content_reel_pause_action,
+            ),
         )
         if (live) StreamCorner(showsPlay = play.showsPlay, onPlay = play::play)
         StageLoading(waiting = live && (!clipHasFrame(clip.url) || clipIsStalled(clip.url)))
@@ -625,6 +633,7 @@ private fun StreamStage(
     onReveal: () -> Unit,
     playing: Boolean,
     onTap: (() -> Unit)?,
+    tapLabel: String,
 ) {
     val tap by rememberUpdatedState(onTap)
     SensitiveVeil(
@@ -638,7 +647,19 @@ private fun StreamStage(
             Modifier
                 .fillMaxSize()
                 .dataNode(REEL / "stage")
-                .stageTap(enabled = onTap != null) { tap?.invoke() },
+                .stageTap(enabled = onTap != null) { tap?.invoke() }
+                .then(
+                    if (onTap == null) {
+                        Modifier
+                    } else {
+                        Modifier.semantics {
+                            onClick(label = tapLabel) {
+                                tap?.invoke()
+                                true
+                            }
+                        }
+                    },
+                ),
         ) {
             // A VEILED CLIP NEVER PLAYS (ReelSensitive.md:5): no player is
             // composed under the veil, so nothing claims the stage.
