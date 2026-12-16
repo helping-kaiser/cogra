@@ -14403,6 +14403,74 @@ every answer but the stream's (lane F writes those):
   rule entry) and `.resendLine.retry`. No path or key lost, no rule
   entry's text changed.
 
+Lane F wrote the stream's answers:
+
+- **Explore's results and a profile's `Everything` tab are lists the
+  stream walks** (point 9, not as recommended: "the stream should not
+  only hold this one video but all videos with "cat""). A search's list
+  is its post results under the search's filter and order, the rows past
+  the seam included, never a comment result; the `Everything` tab's is
+  the posts its cards open as posts (a published post, an edit of a
+  post, a tag or a citation of a post), each once at its first card. The
+  back disc reads `Back to the search`, or names the profile. A list's
+  post opens its list's stream from its card's words as from its media.
+  The stream holding one clip stays for the doors in no list: a
+  notification, a reference or citing row, a comment's head row or card,
+  a comment result, an `Everything` card that opens a comment, a
+  comment's target, the landing after creating or editing.
+- **The unfolded caption scrolls its whole text** (point 13): the title
+  and the description together under the half-stage cap, the handle (and
+  a kept pick's line) above them and `Less` and the tags line below them
+  in view. Measured at 360 wide, 2× text, a 97-character title and a
+  500-character description: a 262px window over 1012px of text, both
+  whole by the scroll. What a drag does at the text's end is still his.
+- **An edit begun from the stream's menu** (point 29) brings back the
+  stream it began in, on that clip, the score settling, never a second
+  stream; an edit begun elsewhere keeps its landing.
+- **The comments sheet over the stream** comes back as it was left, the
+  sheet's own return (`ReplyEntry.md`) holding wherever it stands.
+- **Closed and confirmed:** the menu rows at zero read as they do (11,
+  406 closed); the waiting line (10) and a paused clip staying paused
+  (14) as drawn; the overlap of `More` and the tags line accepted for now
+  (12, 407 narrowed). The veiled landscape board's reason reads `A near
+  capsize halfway across.` (16). A comment's head row (15) stays as
+  written until he answers.
+- **Registry (lane F):** no path, key or rule entry added or lost; 265
+  boards, 10605 board-paths, 2545 distinct paths, 676 rule entries.
+
+jakob answered the last open points the same day (16:53 and 17:00). Lane
+G wrote them:
+
+- **The caption's end** (point 13, as recommended): a drag inside the
+  unfolded caption that reaches the end of its text does nothing more;
+  the stream pages by a swipe on the clip outside the caption, which
+  folds it. A comment's head row (15) opens the one-clip stream without
+  the comments sheet, as written.
+- **The short limit form on the upload hosts** (point c): `Limit reached
+  for now.` in the failed-upload line's place, `Retry` and `Remove it`
+  staying, and on a seal's gate `Limit reached for now. Signing waits for
+  it.` with `Retry`; the short form for the reason the fact's own line is
+  short, `Retry` beside it. The long sentence stays where no `Retry`
+  stands. The words are the example put to him.
+- **History's sample tag** (point d): the all-removed card on `History ·
+  search` is `#millpond`, an m-word under the query `m`; its id and path
+  stay.
+- **An edit's restore** (point e): a restore begun at a post edit's or a
+  comment edit's key-absent seal returns to that seal, the edit intact
+  (`Restore.md`, the edit sidecars, the edits' graph cases).
+- **History's and Saved's searches follow what stands** (point f): the
+  `Profiles` and `Tags` captions, the cap of three and the doors stand
+  only beside another section; a kind standing alone has none and holds
+  every match; the content keeps no caption of its own. Saved's search
+  follows as the same list form, a reading put to him.
+- **The `Everything` tab's stream takes every post a card touches**, for
+  now (410), each clip once at its first card; a card of the tab that
+  opens a comment opens that stream on its post's clip with the comments
+  sheet up. A kept pick's waiting line stays with the handle, and the
+  veiled board's reason stands.
+- **Registry (lane G):** no path, key or rule entry added or lost; 265
+  boards, 10605 board-paths, 2545 distinct paths, 676 rule entries.
+
 
 ## 14. The canvases
 

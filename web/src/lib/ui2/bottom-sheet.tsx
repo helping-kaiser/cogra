@@ -157,6 +157,7 @@ export function BottomSheet({
   tallest = false,
   height,
   foot,
+  footFlush = false,
   children,
   bodyRef,
   testId = "bottom-sheet",
@@ -267,10 +268,10 @@ export function BottomSheet({
    */
   tallest?: boolean;
   /**
-   * A HEIGHT OF ITS OWN, held under the ceiling like every class: the filter
-   * sheets' `88%` (FeedSheet.md:3, SettingsReading.md: "it stands at 88% of
-   * the screen's height") — `FeedFilterSheet` takes `height: "88%"` when it
-   * is given a foot, so the foot is pinned and the sections scroll above it.
+   * A HEIGHT OF ITS OWN, held under the ceiling like every class. The filter
+   * sheets take `maxHeight` instead: as tall as their content, never over 88%
+   * (FeedSheet.md:3, SettingsReading.md:7), the foot pinned and the sections
+   * scrolling above it where they outrun that height.
    */
   height?: string;
   /**
@@ -280,6 +281,12 @@ export function BottomSheet({
    * design's `BottomSheet` does.
    */
   foot?: ReactNode;
+  /**
+   * The foot sits flush under the body, with no 8 of its own: the filter
+   * sheets, whose last section closes on the master's 16 (`BottomSheet.jsx`:
+   * "the slot adds no space of its own"; FeedSheet measured 2026-12-16).
+   */
+  footFlush?: boolean;
   children: ReactNode;
   /**
    * The scrolling body itself, for a sheet that has to know where its reader
@@ -502,7 +509,7 @@ export function BottomSheet({
           // A FOOT STANDS 8 UNDER THE BODY (SettingsLicense: the foot in the
           // padded column at its `gap:8px`); the 24 under the foot is the
           // surface's padding, as it is under a foot-less body.
-          className={`flex min-h-0 flex-1 flex-col overflow-y-auto${rows ? "" : " px-6"}${foot === undefined ? "" : " pb-2"}`}
+          className={`flex min-h-0 flex-1 flex-col overflow-y-auto${rows ? "" : " px-6"}${foot === undefined || footFlush ? "" : " pb-2"}`}
           style={foot === undefined ? BODY_THROUGH_PADDING : undefined}
         >
           {/* What the sheet holds stands ON the sheet: a stage inside it is

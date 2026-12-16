@@ -29,9 +29,10 @@ import { ComposeWizard } from "./wizard-view";
 import { byAnyTestId, byNode } from "@/test/data-node";
 
 const push = vi.fn();
+const replace = vi.fn();
 let searchParams = new URLSearchParams();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, replace }),
   useSearchParams: () => searchParams,
 }));
 
@@ -169,6 +170,7 @@ beforeEach(async () => {
   installEncoder();
   searchParams = new URLSearchParams();
   push.mockClear();
+  replace.mockClear();
   // Every stage rides a history entry, and jsdom's history outlives a test:
   // the last test's traversals are let finish, and its marks are cleared, so
   // this one opens on a plain entry the way a real visit does.
@@ -557,11 +559,12 @@ describe("the compose wizard", () => {
     fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
     fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
 
-    // ComposeUploading.md: the board's own line on the details screen, with
-    // the retry beside it — a failure that can be tried again is said the
-    // same way whatever the network answered.
+    // ComposeUploading.md: the details screen's line, with the retry beside
+    // it. The server's RATE_LIMITED reads the limit sentence in the fact's
+    // place (round 88 lane E, jakob 2026-12-16, point 25), never the server's
+    // own words; the seal's gate, not among that rule's hosts, keeps its fact.
     expect(await screen.findByTestId("wizard-upload-error")).toHaveTextContent(
-      "One picture didn't upload.",
+      "Limit reached for now. Try again in a little while.",
     );
     expect(screen.queryByText(/Too many attempts/)).toBeNull();
     fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
@@ -752,6 +755,49 @@ describe("the compose wizard", () => {
     expect(await screen.findByTestId("wizard-key-absent")).toBeInTheDocument();
     expect(screen.queryByTestId("wizard-sign")).not.toBeInTheDocument();
     expect(screen.getByTestId("wizard-keep-draft")).toBeInTheDocument();
+  });
+
+  // Restore.md:39, ComposeKeyAbsent.md:17 (jakob 2026-12-16, point 20): a
+  // restore begun at the seal returns to that seal with the draft intact.
+  describe("a restore begun at the seal (Restore.md:39)", () => {
+    it("restore_md_39_the_door_writes_the_draft_first_and_carries_this_composers_address", async () => {
+      searchParams = new URLSearchParams("from=saved&reference=p-quoted");
+      const drafts = fakeDrafts();
+      render(drafts, false);
+      fireEvent.click(await screen.findByTestId("wizard-to-words"));
+      fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "words" } });
+      fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+      fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+      // Typed and left at once: the 200ms save has not run yet.
+      fireEvent.click(await screen.findByTestId("wizard-restore-key"));
+      await waitFor(() => expect(push).toHaveBeenCalled());
+      const href = push.mock.calls.at(-1)![0] as string;
+      expect(href.startsWith("/restore?from=")).toBe(true);
+      const back = new URL(new URL(href, "http://x").searchParams.get("from")!, "http://x");
+      expect(back.pathname).toBe("/compose");
+      expect(back.searchParams.get("resume")).toBe("1");
+      expect(back.searchParams.get("from")).toBe("saved");
+      expect(back.searchParams.get("reference")).toBe("p-quoted");
+      // The draft was written before the page left, the seal its step.
+      expect(drafts.held()?.words).toBe("words");
+      expect(drafts.held()?.step).toBe("seal");
+    });
+
+    it("compose_key_absent_md_17_the_return_stands_at_the_seal_with_the_draft_and_no_offer", async () => {
+      searchParams = new URLSearchParams("from=saved&resume=1");
+      const held: WizardState = { ...emptyWizard(), mode: "words", words: "an unfinished thought", title: "Salt maps", step: "seal" };
+      render(fakeDrafts(held), true);
+      expect(await screen.findByTestId("wizard-sign")).toBeInTheDocument();
+      expect(screen.queryByTestId("wizard-draft-card")).toBeNull();
+      // The return is spent: the address keeps its door, without resume.
+      await waitFor(() => expect(replace).toHaveBeenCalledWith("/compose?from=saved", { scroll: false }));
+    });
+
+    it("an_ordinary_opening_still_offers_the_draft", async () => {
+      const held: WizardState = { ...emptyWizard(), mode: "words", words: "an unfinished thought", title: "Salt maps", step: "seal" };
+      render(fakeDrafts(held), true);
+      expect(await screen.findByTestId("wizard-draft-card")).toBeInTheDocument();
+    });
   });
 
   // W-HUSK-COMPARE-ATTACHED, ComposeKeyAbsent (KeyElsewhere.md: the seal asks

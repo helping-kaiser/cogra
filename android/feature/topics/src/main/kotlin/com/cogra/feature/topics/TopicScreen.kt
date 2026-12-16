@@ -153,6 +153,12 @@ const val TOPIC_FROM_OWN_PROFILE = "ownProfile"
 /** The `from` a Saved card opens a topic with (`Back to Saved`, TagPage.md:49). */
 const val TOPIC_FROM_SAVED = "saved"
 
+/**
+ * The `from` a tag row of `postDetail.refsSheet` raised over the stream opens a
+ * topic with (`Back to the stream`, TagPage.md:91; Reel.md:87).
+ */
+const val TOPIC_FROM_STREAM = "stream"
+
 /** The `from` another tag's page opens a topic with: that tag, `#` and all (`Back to #fieldnotes`, TagPage.md:49). */
 fun topicFromTopic(name: String): String = "#$name"
 
@@ -257,6 +263,7 @@ internal fun topicBack(from: String?): String? = when {
     from == TOPIC_FROM_PROFILE -> stringResource(R.string.topics_back_profile)
     from == TOPIC_FROM_OWN_PROFILE -> stringResource(R.string.topics_back_own_profile)
     from == TOPIC_FROM_SAVED -> stringResource(R.string.topics_back_saved)
+    from == TOPIC_FROM_STREAM -> stringResource(R.string.topics_back_stream)
     from != null && from.startsWith("#") -> stringResource(R.string.topics_back_topic, from.removePrefix("#"))
     else -> null
 }

@@ -130,7 +130,7 @@ WHEN press Remove it under the picked row GIVEN nothing else the edit took is up
 
 WHEN the last upload lands GIVEN Sign the edit was not pressed -> the upload line goes AND Sign the edit stays as it was
 
-WHEN press Sign the edit GIVEN the signing is taken -> the post opens with the edit settling, or the stream holding its one clip for a clip at least as tall as it is wide (Reel.md), AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a and 2b)
+WHEN press Sign the edit GIVEN the signing is taken -> the post opens with the edit settling, or the stream holding its one clip for a clip at least as tall as it is wide (Reel.md), or the stream the edit began in on that clip for an edit begun from reel.menuSheet (Reel.md), AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a, 2b and 29)
 
 WHEN press Sign the edit GIVEN the signing key is not on this device -> the key-absent seal stands, its way out reading Not now, back to the edit with the batch as it was AND nothing is staged or signed AND NEVER Keep the draft, restore later stands
 
@@ -192,4 +192,6 @@ WHEN press the header back arrow, the header X or the system's Back GIVEN Sign t
 
 ALWAYS the key notice says the standing card's own title and sentences, This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., as ComposeKeyAbsent's key gone draws them, with no ? and no Restore the key, and never Keep the draft, restore later, GIVEN the account can never sign again
 
-ALWAYS the line under the picked row reads Limit reached for now. Try again in a little while. in the place of One picture didn't upload., its Retry and Remove it, or Retry and Undo for a re-framed cut-out, staying, and the gate line reads it before Signing waits for it. with Retry in the place of One picture didn't upload., GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25)
+ALWAYS the line under the picked row reads Limit reached for now. in the place of One picture didn't upload., its Retry and Remove it, or Retry and Undo for a re-framed cut-out, staying, and the gate line reads it before Signing waits for it. with Retry in the place of One picture didn't upload., GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)
+
+WHEN the key is restored GIVEN the restore began at the key-absent seal Sign the edit opened -> that seal stands again with the edit intact, the batch as it was AND NEVER the edit is lost (jakob 2026-12-16, point e)

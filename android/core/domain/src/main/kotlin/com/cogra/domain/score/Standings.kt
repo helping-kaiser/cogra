@@ -1,6 +1,6 @@
 // A THING'S STANDING ON EVERY SURFACE THAT WEARS ITS SCORE (score-readout
 // packet CD-SR5, CD-9; FeedKinds.md:7-15; PostDetail.md:19; History.md:29;
-// Saved.md:13; TagPage.md:23; Reel.md:21-29). The web's twin is
+// Saved.md:13; TagPage.md:23; Reel.md:101-109). The web's twin is
 // `web/src/lib/score/standing.ts`.
 //
 // "The figure the latest fetch of its thing found — the reader's own last

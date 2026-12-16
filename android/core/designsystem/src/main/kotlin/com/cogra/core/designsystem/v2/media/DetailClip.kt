@@ -78,13 +78,9 @@ fun DetailClip(
     modifier: Modifier = Modifier,
     maxHeight: Dp = mediaMaxHeight(),
     /**
-     * Where the clip's own tap goes (`:28-29` — "the tap on it is the surface's
-     * to wire: back into the stream where the reader came from it, and into the
-     * fullscreen viewer everywhere else").
-     *
-     * The detail hands the stream's half here when the reader came from the
-     * stream (PostDetailVideo.md:33, "the clip expands back into the stream"),
-     * and the viewer's from anywhere else (:35).
+     * Where the clip's own tap goes: the fullscreen viewer, wherever the detail
+     * was opened from (PostDetailVideo.md, jakob 2026-12-16, point 5h — the page
+     * holds a clip wider than tall, which the stream never carries).
      */
     onOpenViewer: (() -> Unit)? = null,
     testTag: String = DETAIL_CLIP_TAG,

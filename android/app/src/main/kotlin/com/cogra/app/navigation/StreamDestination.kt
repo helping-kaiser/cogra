@@ -1,7 +1,7 @@
-// THE STREAM OVER THE LIST IT WAS OPENED FROM (Reel.md:3, :107-113): the
+// THE STREAM OVER THE LIST IT WAS OPENED FROM (Reel.md:3, :241-247): the
 // stream stands directly above its origin in the same tab's stack, so Back
 // closes it onto that list exactly as it was left, and the bar lights the
-// root that stack began in (Reel.md:21) — read off the graph like every
+// root that stack began in (Reel.md:91) — read off the graph like every
 // drill-in's.
 
 package com.cogra.app.navigation
@@ -18,6 +18,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
 import com.cogra.app.ui.theme.CograTheme
 import com.cogra.domain.TaggedNode
+import com.cogra.domain.score.TraceOrigin
 import com.cogra.feature.content.FeedViewModel
 import com.cogra.feature.content.HistoryViewModel
 import com.cogra.feature.content.POST_FROM_STREAM
@@ -32,6 +33,7 @@ import com.cogra.feature.profile.ProfileTab
 import com.cogra.feature.profile.ProfileViewModel
 import com.cogra.feature.profile.STREAM_ORIGIN
 import com.cogra.feature.saved.SavedViewModel
+import com.cogra.feature.topics.TOPIC_FROM_STREAM
 import com.cogra.feature.topics.TopicViewModel
 
 /**
@@ -52,6 +54,11 @@ import com.cogra.feature.topics.TopicViewModel
 internal fun ShellScope.ReelDestination(entry: NavBackStackEntry) {
     val route = entry.toRoute<Reel>()
     val origin = remember(route.from) { StreamOrigin.of(route.from) }
+    // A door in no list opens the stream holding its one clip (StreamDoors.kt).
+    if (origin is StreamOrigin.Door) {
+        DoorStreamDestination(entry, route, origin)
+        return
+    }
     val originEntry = remember(entry) {
         navController.entryBelow(entry)?.takeIf(origin::standsOn)
     }
@@ -67,14 +74,25 @@ internal fun ShellScope.ReelDestination(entry: NavBackStackEntry) {
             origin = origin,
             source = source,
             viewerId = accountId,
-            doors = ReelDoors(
-                onBack = { navController.navigateUp() },
-                onOpenProfile = { handle -> navController.navigate(Profile(handle, from = STREAM_ORIGIN)) },
-                onOpenPost = { id -> navController.navigate(PostDetail(id, from = POST_FROM_STREAM)) },
-            ),
+            doors = reelDoors(),
         )
     }
 }
+
+/**
+ * The stream's doors, the same over a list and over one clip: every page it
+ * opens stands in its stack, its arrow reading `Back to the stream`.
+ */
+internal fun ShellScope.reelDoors() = ReelDoors(
+    onBack = { navController.navigateUp() },
+    onOpenProfile = { handle -> navController.navigate(Profile(handle, from = STREAM_ORIGIN)) },
+    // The score opens the trace in the stream's stack (Reel.md:177).
+    onOpenTrace = { tap -> navController.navigate(tap.route(TraceOrigin.Stream)) },
+    // `postDetail.refsSheet` raised over the stream: its rows (Reel.md:87).
+    onOpenTopic = { name -> navController.navigate(Topic(name, from = TOPIC_FROM_STREAM)) },
+    onOpenRefActor = { handle -> navController.navigate(Profile(handle, from = STREAM_ORIGIN)) },
+    onOpenRefPost = { id -> navController.navigate(PostDetail(id, from = POST_FROM_STREAM)) },
+)
 
 /** A stream clip's tap on a card of [origin]'s list: the stream opened on it, above the list. */
 internal fun NavController.openStream(origin: StreamOrigin): (String) -> Unit =
@@ -94,6 +112,8 @@ private fun StreamOrigin.standsOn(entry: NavBackStackEntry): Boolean = when (thi
     StreamOrigin.History -> entry.destination.hasRoute<History>()
     is StreamOrigin.Profile -> entry.destination.hasRoute<Profile>()
     is StreamOrigin.Tag -> entry.destination.hasRoute<Topic>()
+    // A door's stream stands on no list ([DoorStreamDestination]).
+    is StreamOrigin.Door -> false
 }
 
 /** The origin's list, read through its own destination's ViewModel. */
@@ -104,6 +124,7 @@ private fun streamSource(origin: StreamOrigin, entry: NavBackStackEntry): Stream
     StreamOrigin.History -> rememberHistoryStream(hiltViewModel<HistoryViewModel>(entry))
     is StreamOrigin.Profile -> rememberProfileStream(hiltViewModel<ProfileViewModel>(entry))
     is StreamOrigin.Tag -> rememberTagStream(hiltViewModel<TopicViewModel>(entry))
+    is StreamOrigin.Door -> StreamSource(posts = emptyList())
 }
 
 /**

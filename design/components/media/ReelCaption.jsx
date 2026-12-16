@@ -45,8 +45,17 @@ const TITLE_CHARS_PER_LINE = 39;
    2026-11-30, 29.6). The column keeps its insets — clear of the rail on the
    right, its foot clear of the seek line's target — and grows from its foot,
    so the words rise over the clip and nothing else moves. It stands at most
-   half the stage tall; past that the description scrolls inside it, the
-   handle, the title and the opener staying in view. The clip plays on. The
+   half the stage tall; past that the TEXT scrolls inside it, the title and
+   the description together (round 88; jakob 2026-12-16, point 13: "we need
+   to make the full title and description accesible if both of them are
+   looong"), the handle above them and the opener and the tags line below
+   them staying in view, as a sheet's rows scroll under its fixed head and
+   its pinned row stays in reach. A drag that reaches the text's end does
+   nothing more: the text stays at its end and the stream does not page; the
+   stream pages by a swipe on the clip outside the caption, which folds it
+   (round 88, jakob 2026-12-16, point 13). A kept pick's line stands with the handle,
+   above the scrolling text: it is the reader's state, not the post's words.
+   The clip plays on. The
    opener then reads `Less`, the card's own fold word (`PostCard`), and a tap
    on it folds the words back; so does a swipe to another clip.
 
@@ -54,12 +63,12 @@ const TITLE_CHARS_PER_LINE = 39;
    post has no page of its own for a clip at least as tall as it is wide, so
    the caption is where a long title is read whole. Folded, it is one line,
    cut; unfolded, it wraps in its place above the description, whole, and
-   never scrolls away.
+   scrolls with it where the two outgrow the caption's half of the stage.
 
    `unfolded` takes a boolean. A board whose chip draws both faces passes the
    chip's holes instead, one per value below (`Reel`'s `caption` chip). */
-const FOLDED = { display: "-webkit-box", clamp: DESCRIPTION_CLAMP_LINES, overflow: "hidden", maxHeight: "none", label: "More", expanded: "false", titleWrap: "nowrap" };
-const UNFOLDED = { display: "block", clamp: "none", overflow: "auto", maxHeight: "50%", label: "Less", expanded: "true", titleWrap: "normal" };
+const FOLDED = { display: "-webkit-box", clamp: DESCRIPTION_CLAMP_LINES, overflow: "hidden", maxHeight: "none", label: "More", expanded: "false", titleWrap: "nowrap", wordsOverflow: "visible" };
+const UNFOLDED = { display: "block", clamp: "none", overflow: "visible", maxHeight: "50%", label: "Less", expanded: "true", titleWrap: "normal", wordsOverflow: "auto" };
 
 /* THE STREAM'S OWN LINE RIDES AT THE CAPTION'S HEAD (`notice`, jakob
    2026-10-12, the slice-3 round): the last clip's line and the load that did
@@ -129,6 +138,11 @@ export function ReelCaption({ handle, title, description, topics = [], reference
           {kept.label}
         </p>
       )}
+      {(title || description) && (
+      /* THE TEXT'S OWN COLUMN, the one that scrolls once unfolded (point 13):
+         the title and the description, at the caption's gap, never named on
+         its own, so their paths hold. It gives way first under the cap. */
+      <div style={{ display: "flex", flexDirection: "column", gap: 4, minHeight: 0, flex: "0 1 auto", overflowY: face.wordsOverflow }}>
       {title && (
         /* Folded, the title is one line, cut at its end with "…" (round 62;
            jakob 2026-11-23, E9 (a)): a caption's one-line place, as the handle
@@ -164,10 +178,13 @@ export function ReelCaption({ handle, title, description, topics = [], reference
             WebkitBoxOrient: "vertical",
             overflow: face.overflow,
             minHeight: 0,
+            flex: "none",
           }}
         >
           {description}
         </span>
+      )}
+      </div>
       )}
       {((description && description.length > DESCRIPTION_CLAMP_LINES * CHARS_PER_LINE) || (title && title.length > TITLE_CHARS_PER_LINE)) && (
         <button

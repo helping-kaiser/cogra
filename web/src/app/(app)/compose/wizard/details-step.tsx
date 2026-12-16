@@ -34,12 +34,14 @@ import { REFERENCE_BATCH_CAP } from "@/lib/references/normalize";
 import type { TagDraft } from "@/lib/topics/draft";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import {
+  allLimited,
   DESCRIPTION_MAX_CHARS,
   descriptionProblem,
   kindOf,
   TITLE_MAX_CHARS,
   titleProblem,
   type PickedAsset,
+  UPLOAD_LIMITED,
 } from "@/lib/compose/wizard";
 
 /** The registered media row; on the video path, the clip's own block. */
@@ -359,8 +361,13 @@ function BodyStrip({
           // only place the reason is said. Several collapse to the count,
           // because a stack of reasons is not a thing to read while writing
           // a title.
+          // A RATE-LIMITED UPLOAD SAYS SO (ComposeUploading.md, round 88 lane E,
+          // jakob 2026-12-16, point 25): the limit sentence in the failed fact's
+          // place, its Retry and Remove staying.
           message={
-            failed.length === 1 && failed[0].upload.kind === "failed"
+            allLimited(failed.map((asset) => asset.upload))
+              ? UPLOAD_LIMITED
+              : failed.length === 1 && failed[0].upload.kind === "failed"
               ? failed[0].upload.retryable
                 ? isVideo
                   ? "That video didn't upload."

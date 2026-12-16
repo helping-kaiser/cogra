@@ -8270,7 +8270,7 @@ share one text is jakob's. Waits for: his word.
 Closed on jakob's answer of 2026-12-16 (round 88's review, point 7, as recommended): two texts under
 the one title `Searching`, Explore's and Saved's, each keyed by where it opens.
 
-### 406 · What the stream menu's opinions and `Cited by` rows read at zero · *design* · **filed 2026-12-16**
+### 406 · What the stream menu's opinions and `Cited by` rows read at zero · *design* · **filed 2026-12-16** · **closed 2026-12-16**
 
 Round 88, item C5 (point 5e). The two rows carry their counts in the post page's words
 (`6 opinions on this post`, `Cited by 4`). At zero the page's line stands nowhere
@@ -8279,18 +8279,22 @@ Round 88, item C5 (point 5e). The two rows carry their counts in the post page's
 rows read as before, `Opinions on this` and `Cited by`. Options: (a) keep the bare words at zero;
 (b) `0 opinions on this post` and `Cited by 0`; (c) the rows go at zero, which drops the stream's
 only door to the empty sheets. Waits for: his word.
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 11, as recommended): (a), the rows
+read as they do, `Opinions on this` and `Cited by`, at zero; the menu row stays the post's door to the
+empty sheet while the page's line stands nowhere (`ReelMenu.md:15`, `PostDetail.md:35`).
 
-### 407 · The stream caption's More and tags line share 17px of target · *design* · **filed 2026-12-16**
+### 407 · The stream caption's More and tags line share 17px of target · *design* · **filed 2026-12-16** · **accepted for now 2026-12-16**
 
 Round 88, item C3. Measured at 360 wide, folded and unfolded: `reel.caption.more`'s 48px target
 (y 642 to 690) and `reel.caption.tagsLine`'s (673 to 721) overlap by 17px at 1x, by 9px at 2x;
 the tags line clears `reel.seekLine`'s target by 7px and the rail by 16px at 1x. The post page's
 two count lines overlap the same way and were accepted under WCAG 2.5.8's spacing exception
-(jakob 2026-10-05). Options: (a) accept on that precedent; (b) 17px more between the opener and
-the line, the caption 17px taller; (c) the opener at the description's line end. At 2x text with a
-100-character title the unfolded caption keeps the handle, the six-line title, `Less` and the tags
-line in view under its half-stage cap (384px) and leaves the description an 18px window, less
-than one of its lines. Waits for: his word.
+(jakob 2026-10-05). Accepted for now (jakob 2026-12-16, round 88's review, point 12), to be looked at
+again if it feels bad on the phone when a tester actually taps one of the two. Still open: that look; the options
+then are 17px more between the opener and the line (the caption 17px taller) or the opener at the
+description's line end. The description's 18px window under a long title at 2x is gone: the
+unfolded caption scrolls its whole text, title and description together (point 13; round 88,
+lane F). Waits for: a tester's word.
 
 ### 408 · An upload part refused by the rate limit · *design* · **filed 2026-12-16** · **closed 2026-12-16**
 
@@ -8307,7 +8311,9 @@ it is a limit, since an immediate retry changes nothing and waiting does. The fa
 `Limit reached for now. Try again in a little while.` in the fact's place, the row keeping `Retry` and
 `Remove it`, and a seal's gate reads it before `Signing waits for it.` with `Retry` (copy-voice, *A clip
 that didn't upload*; every upload host's sidecar; the `limited` / `upload-limited` chip values; round 88,
-lane E).
+lane E). Amended on jakob's answer of 2026-12-16 16:53 ("short form"): on the upload hosts the line reads
+`Limit reached for now.` and a seal's gate `Limit reached for now. Signing waits for it.`, `Retry` standing
+beside it; the long sentence stays on the not-a-retry hosts (round 88, lane G).
 
 ### 409 · When a profile change's row leaves, and whether it leaves a card · *design* · **filed 2026-12-16**
 
@@ -8316,3 +8322,13 @@ that signs the next profile change, never at its landing, and a row that leaves 
 did-not-land card (`DidntSign.md:57`, as both clients build it). Ruled as built for now, in his words
 "if me or any other tester dislikes it we can change it": the other readings are the next change's
 landing as the moment, and a card for a row that leaves that way. Waits for: a tester's word.
+
+### 410 · The `Everything` tab's stream takes every post a card touches, for now · *design* · **filed 2026-12-16**
+
+Round 88, lane G (jakob 2026-12-16: "i guess for now everything? it is the everything stream so
+everything that interacted with a reel should be taken. and yes every reel just once please."). The
+stream opened from a profile's `Everything` tab carries the clip of every post any of its cards touches,
+whatever the act, each clip once at its first card (`Reel.md`), and a card that opens a comment opens
+that stream with the comments sheet up. "For now" is his word: the list may narrow once the phone has
+been tried (to the posts the cards open as posts, or to the owner's own acts on them). Waits for: a
+tester's word.

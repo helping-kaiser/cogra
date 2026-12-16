@@ -465,7 +465,7 @@ private val READ_SURFACES = listOf(
     History::class,
     Notifications::class,
     ScoreTrace::class,
-    // `Reel.md:19`: the bottom bar stays on the stream, lighting the root its
+    // `Reel.md:89`: the bottom bar stays on the stream, lighting the root its
     // list stands in, in the app's theme (seam 513, G14).
     Reel::class,
 )

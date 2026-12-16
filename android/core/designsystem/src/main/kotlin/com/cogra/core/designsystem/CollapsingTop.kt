@@ -72,7 +72,7 @@ fun Modifier.collapsingTop(top: CollapsingTop): Modifier =
 @Composable
 fun rememberCollapsingTop(): CollapsingTop {
     val threshold = LocalWindowInfo.current.containerSize.height / REVEAL_FRACTION
-    // THE TOP STAYS AS THE READER LEFT IT (Reel.md:109, "the state the reader
+    // THE TOP STAYS AS THE READER LEFT IT (Reel.md:243, "the state the reader
     // left exactly"): the bar's own offset is saveable (`rememberTopAppBarState`),
     // so the banner and the gate it rides save beside it — a surface coming
     // back off the back stack keeps its collapsed top, never a banner over a

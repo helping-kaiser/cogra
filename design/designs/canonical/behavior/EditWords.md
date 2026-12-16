@@ -85,3 +85,5 @@ WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id becau
 WHEN the last edit lands GIVEN the edit stands open -> postEdit.settling goes AND Sign the edit answers as the batch says
 
 WHEN the last edit never lands, its did-not-land card arriving, GIVEN the edit stands open -> postEdit.settling goes AND Sign the edit answers as the batch says
+
+WHEN the key is restored GIVEN the restore began at the key-absent seal Sign the edit opened -> that seal stands again with the edit intact, as EditCompose's does (jakob 2026-12-16, point e)

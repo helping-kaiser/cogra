@@ -87,6 +87,7 @@ import {
   failedLineOf,
   failedUploadLine,
   failureRefused,
+  galleryFailedLine,
   failureRetryable,
   pictureAltText,
   pictureId,
@@ -97,7 +98,7 @@ import {
 } from "@/lib/compose/comment-edit";
 import type { PickRefusal } from "@/lib/compose/pick";
 import type { SealFault } from "@/lib/compose/seal-fault";
-import { sensitiveReasonProblem, type PickedAsset } from "@/lib/compose/wizard";
+import { sensitiveReasonProblem, type PickedAsset, UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import { COMMENT_BODY_MAX_CHARS, commentBodyProblem } from "@/lib/compose/reply-wizard";
 import type { TagDraft } from "@/lib/topics/draft";
 import type { ReferenceDraft } from "@/lib/references/draft";
@@ -631,7 +632,7 @@ export function CommentEditView({
                       // The cover is one picture, so its line is the one-picture
                       // line, under the cover row with its two ways out.
                       <UploadErrorLine
-                        message={failedUploadLine(1)}
+                        message={clip.newCover.upload.limited === true ? UPLOAD_LIMITED : failedUploadLine(1)}
                         onRetry={onRetryUploads}
                         onRemove={onRemoveCover}
                         testId="comment-edit-cover-error"
@@ -723,7 +724,7 @@ export function CommentEditView({
                   </div>
                   {faulted > 0 && (
                     <UploadErrorLine
-                      message={failedUploadLine(faulted)}
+                      message={galleryFailedLine(gallery)}
                       onRetry={onRetryUploads}
                       onRemove={onRemoveFailed}
                       count={faulted}

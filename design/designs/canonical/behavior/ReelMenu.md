@@ -18,6 +18,10 @@ ALWAYS reel.menuSheet.opinions reads its count in postDetail.card.opinions's wor
 
 ALWAYS reel.menuSheet.citedBy carries its count after its word, in postDetail.card.citedBy's form, GIVEN something cites the post (jakob 2026-12-16, point 5e)
 
+ALWAYS reel.menuSheet.opinions reads Opinions on this, with no count, GIVEN no opinion is held on the post (jakob 2026-12-16, point 11)
+
+ALWAYS reel.menuSheet.citedBy carries its word alone, with no count, GIVEN nothing cites the post (jakob 2026-12-16, point 11)
+
 WHEN tap reel.menuSheet.save GIVEN the post is not kept -> the post is kept AND the sheet closes AND the snackbar reads Saved.
 
 WHEN tap reel.menuSheet.save GIVEN the post is kept -> the sheet closes AND the snackbar reads Removed from Saved. with Undo
@@ -33,6 +37,8 @@ WHEN tap reel.menuSheet.license -> the menu closes AND the post's terms come up 
 WHEN tap reel.menuSheet.report -> the menu closes AND the report confirm rises over the stream, its title reading Report this post? AND NEVER anything is sent yet
 
 WHEN tap reel.menuSheet.edit or Mark as sensitive -> the post's edit opens
+
+WHEN the edit opened from reel.menuSheet is signed -> the stream comes back as it was left, on the edited clip, reel.rail.score in its settling face AND NEVER a second stream opens, as Reel.md has it (jakob 2026-12-16, point 29)
 
 WHEN tap reel.menuSheet.hide -> the sheet closes AND that person's clips leave the stream at once, whatever list it was opened from, the one on screen too AND the next clip takes the screen AND the snackbar reads the hide with Undo AND NEVER a confirm step appears
 

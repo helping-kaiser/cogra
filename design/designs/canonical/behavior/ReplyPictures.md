@@ -26,4 +26,4 @@ WHEN press Remove it under the pictures -> the failed picture leaves the tray AN
 
 WHEN press Next GIVEN a picture's upload failed -> NEVER the seal opens
 
-ALWAYS the line under the pictures reads Limit reached for now. Try again in a little while. in the place of One picture didn't upload., its Retry and Remove it staying, GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25)
+ALWAYS the line under the pictures reads Limit reached for now. in the place of One picture didn't upload., its Retry and Remove it staying, GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)

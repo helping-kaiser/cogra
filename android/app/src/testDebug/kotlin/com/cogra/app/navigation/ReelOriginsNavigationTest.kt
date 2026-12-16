@@ -1,5 +1,5 @@
-// THE STREAM'S OTHER ORIGINS ON THE REAL NAVHOST (behavior/Reel.md:3, :21,
-// :61-63, :107-113): a stream clip's tap on a card of Saved, History, another's
+// THE STREAM'S OTHER ORIGINS ON THE REAL NAVHOST (behavior/Reel.md:3, :91,
+// :131-133, :241-247): a stream clip's tap on a card of Saved, History, another's
 // profile posts, the reader's own or a tag's page opens the stream above that
 // list in its tab's stack; the back disc names the list, the bar lights the
 // root that stack began in, Back closes the stream onto the list, and the
@@ -125,7 +125,7 @@ class ReelOriginsNavigationTest {
     @After
     fun tearDown() = VideoStage.release()
 
-    /** Reel.md:111, :21 — Saved's card opens the stream reading Back to Saved, Profile lit; Back lands on Saved. */
+    /** Reel.md:245, :91 — Saved's card opens the stream reading Back to Saved, Profile lit; Back lands on Saved. */
     @Test
     fun savedsClipOpensTheStreamBackToSavedWithProfileLit() {
         keptInSaved(listOf(clip("s1")))
@@ -141,7 +141,7 @@ class ReelOriginsNavigationTest {
         waitForTag("saved.card:s1")
     }
 
-    /** Reel.md:111, :21 — History's row opens the stream reading Back to History, Profile lit; Back lands on History. */
+    /** Reel.md:245, :91 — History's row opens the stream reading Back to History, Profile lit; Back lands on History. */
     @Test
     fun historysClipOpensTheStreamBackToHistoryWithProfileLit() {
         seenInHistory(listOf(clip("h1")))
@@ -156,7 +156,7 @@ class ReelOriginsNavigationTest {
         waitUntil { onTop<History>() }
     }
 
-    /** Reel.md:111, :21 — another's profile posts: Back to the profile, the Feed stack it was opened in lit. */
+    /** Reel.md:245, :91 — another's profile posts: Back to the profile, the Feed stack it was opened in lit. */
     @Test
     fun anothersProfilePostOpensTheStreamBackToTheProfile() {
         member(feed = listOf(testPost("f1").copy(author = MIRA)))
@@ -176,7 +176,7 @@ class ReelOriginsNavigationTest {
         waitUntil { onTop<Profile>() && navController.currentBackStackEntry?.toRoute<Profile>()?.handle == "mira" }
     }
 
-    /** Reel.md:111, :21 — the reader's own profile posts: Back to your profile, Profile lit. */
+    /** Reel.md:245, :91 — the reader's own profile posts: Back to your profile, Profile lit. */
     @Test
     fun ownProfilePostOpensTheStreamBackToYourProfile() {
         member()
@@ -193,7 +193,7 @@ class ReelOriginsNavigationTest {
         assertLit("profile")
     }
 
-    /** Reel.md:3, :111, :21 (seam 511 G2) — a tag's page: Back to #rust, the tag page's own root lit. */
+    /** Reel.md:3, :245, :91 (seam 511 G2) — a tag's page: Back to #rust, the tag page's own root lit. */
     @Test
     fun aTagPagesClipOpensTheStreamBackToTheTag() {
         val tagged = clip("t1").copy(topics = listOf(testTopicClaim("rust")))
@@ -214,21 +214,19 @@ class ReelOriginsNavigationTest {
     }
 
     /**
-     * Reel.md:113 — the stream re-entered from its post's detail (the detail's
-     * clip tap) still names Saved and closes onto Saved, never onto the detail.
+     * Reel.md:249 — the stream back from the trace its score opened (`:177`)
+     * still names Saved and closes onto Saved, never onto the trace.
      */
     @Test
-    fun theOriginStaysSavedAfterTheDetailsClipTapReturns() {
+    fun theOriginStaysSavedAfterTheTraceComesBack() {
         keptInSaved(listOf(clip("s1")))
         openSaved()
         tapMediaOf("saved.card", "s1")
         waitForStream(StreamOrigin.Saved)
 
         scoreDoor().performSemanticsAction(SemanticsActions.OnClick)
-        waitUntil { onTop<PostDetail>() }
-        waitForTag("detail_clip_video")
-        compose.onNodeWithTag("detail_clip_video", useUnmergedTree = true)
-            .performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { onTop<ScoreTrace>() }
+        compose.runOnIdle { navController.navigateUp() }
         waitForStream(StreamOrigin.Saved)
 
         backDisc().assertContentDescriptionEquals("Back to Saved")
@@ -236,7 +234,7 @@ class ReelOriginsNavigationTest {
         waitUntil { onTop<Saved>() }
     }
 
-    /** Reel.md:105, :113 — back from the author's profile, the stream still names Saved and closes onto it. */
+    /** Reel.md:235, :247 — back from the author's profile, the stream still names Saved and closes onto it. */
     @Test
     fun theOriginStaysSavedAfterTheAuthorsProfileComesBack() {
         keptInSaved(listOf(clip("s1")))
@@ -254,7 +252,7 @@ class ReelOriginsNavigationTest {
         waitUntil { onTop<Saved>() }
     }
 
-    /** Reel.md:61, :63 (R13-R15) — past Saved's loaded rows the stream asks Saved's next page; a failure stands its line, Retry asks again. */
+    /** Reel.md:131, :133 (R13-R15) — past Saved's loaded rows the stream asks Saved's next page; a failure stands its line, Retry asks again. */
     @Test
     fun theStreamPagesThroughSavedsNextPageAndRetriesAFailedOne() {
         saved.pages[SavedRead(null, null)] = Outcome.Success(SavedPage(listOf(kept(clip("s1"))), "c1", true))
@@ -276,7 +274,7 @@ class ReelOriginsNavigationTest {
         compose.waitUntil(timeoutMillis = 30_000) { shownTitles() == listOf("Title s2") }
     }
 
-    /** R13 (`Reel.md:61`) — a page of the origin that holds no stream clip asks for the one after it. */
+    /** R13 (`Reel.md:131`) — a page of the origin that holds no stream clip asks for the one after it. */
     @Test
     fun aPageWithNoClipAsksForTheNext() {
         val wide = clip("w2").let { post ->
@@ -363,7 +361,7 @@ class ReelOriginsNavigationTest {
         assertThat(viewHistory.calls.flatten().count { it == "t2" }).isEqualTo(1)
     }
 
-    // -- Back lands on the clip's card, the list as the reader left it (Reel.md:109) --
+    // -- Back lands on the clip's card, the list as the reader left it (Reel.md:243) --
     //
     // The origin's entry stays on the back stack under the stream, so its
     // ViewModel keeps the pages and its saveable state (the list's
@@ -371,7 +369,7 @@ class ReelOriginsNavigationTest {
     // pops (developer.android.com/guide/navigation/backstack; Compose
     // "Save UI state"). The web's twin holds the same in `origin-memory.ts`.
 
-    /** Reel.md:109 — Back from a clip deep in Saved lands on that card where it stood. */
+    /** Reel.md:243 — Back from a clip deep in Saved lands on that card where it stood. */
     @Test
     fun backFromTheStreamLandsOnSavedsClipCardWhereItStood() {
         keptInSaved(deepList("s"))
@@ -379,7 +377,7 @@ class ReelOriginsNavigationTest {
         backLandsWhereTheCardStood("saved_list", "saved.card", "s$DEEP", StreamOrigin.Saved) { onTop<Saved>() }
     }
 
-    /** Reel.md:109 — the same from History. */
+    /** Reel.md:243 — the same from History. */
     @Test
     fun backFromTheStreamLandsOnHistorysClipCardWhereItStood() {
         seenInHistory(deepList("h"))
@@ -389,7 +387,7 @@ class ReelOriginsNavigationTest {
         }
     }
 
-    /** Reel.md:109 — the same from another's profile posts. */
+    /** Reel.md:243 — the same from another's profile posts. */
     @Test
     fun backFromTheStreamLandsOnTheProfilesClipCardWhereItStood() {
         member(feed = listOf(testPost("f1").copy(author = MIRA)))
@@ -406,7 +404,7 @@ class ReelOriginsNavigationTest {
         ) { onTop<Profile>() }
     }
 
-    /** Reel.md:109 — the same from a tag's page. */
+    /** Reel.md:243 — the same from a tag's page. */
     @Test
     fun backFromTheStreamLandsOnTheTagPagesClipCardWhereItStood() {
         val tagged = deepList("t").map { it.copy(topics = listOf(testTopicClaim("rust"))) }

@@ -5,6 +5,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTokenStore } from "@/lib/session/token-store";
+import { byNode } from "@/test/data-node";
 import { startMswServer } from "@/test/msw";
 import { expectLineYieldsHandle, LONG_HANDLE } from "@/test/names";
 import { renderWithProviders } from "@/test/providers";
@@ -229,9 +230,8 @@ describe("TagFeedCard's Tag a new post with it", () => {
   });
 });
 
-// Seam (round 87 lane G): `feed.tagCard.leftOut` is registered on FeedTagShapes;
-// `history.tagCard.leftOut` is not (no History board draws an all-removed tag
-// card, with jakob), so the History card draws nothing new for it.
+// `feed.tagCard.leftOut` is registered on FeedTagShapes and, since round 88
+// lane E, `history.tagCard.leftOut` on HistorySearch; another host keeps the glimpse.
 describe("TagFeedCard's leftOut by host", () => {
   const removedPost = {
     node: {
@@ -256,11 +256,28 @@ describe("TagFeedCard's leftOut by host", () => {
     expect(screen.getByTestId("feed.tagCard.leftOut")).toHaveTextContent(/^1 removed thing isn't shown\.$/);
   });
 
-  it("draws no leftOut on History, the glimpse standing as it was", () => {
+  // HistorySearch.md:51 (round 88 lane E, jakob 2026-12-16, point 6): the seen
+  // tag whose every tagged thing was removed keeps its card, and
+  // history.tagCard.leftOut reads the count in the glimpse's place, in the
+  // quiet register, keyed by the tag's id as the registry keys it.
+  it("wears the registered history.tagCard.leftOut on History, as the feed's reads", () => {
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, unknown> }> };
+    expect(Object.keys(registry.screens.HistorySearch!.nodes)).toContain("history.tagCard.leftOut");
     renderWithProviders(
-      <TagFeedCard topic={{ ...TOPIC, taggedContent: [removedPost] }} from="history" testId="tag" node={{ path: "history.tagCard", key: "t1" }} onLinkCopied={() => {}} />,
+      <TagFeedCard topic={{ ...TOPIC, taggedContent: [removedPost, removedPost] }} from="history" testId="tag" node={{ path: "history.tagCard", key: "t1" }} onLinkCopied={() => {}} />,
     );
-    expect(screen.queryByTestId("history.tagCard.leftOut")).toBeNull();
-    expect(screen.getByTestId("history.tagCard.glimpse.newest")).toHaveTextContent("Removed by its author");
+    const line = screen.getByTestId(byNode("history.tagCard.leftOut", "t1"));
+    expect(line).toHaveTextContent(/^2 removed things aren't shown\.$/);
+    expect(line).toHaveClass("text-on-surface-variant");
+    expect(screen.queryByTestId(byNode("history.tagCard.glimpse.newest", "t1"))).toBeNull();
+  });
+
+  it("keeps the glimpse on a host the law draws no leftOut for", () => {
+    renderWithProviders(
+      <TagFeedCard topic={{ ...TOPIC, taggedContent: [removedPost] }} from="saved" testId="tag" node={{ path: "saved.tagCard", key: "t1" }} onLinkCopied={() => {}} />,
+    );
+    expect(screen.queryByTestId(byNode("saved.tagCard.leftOut", "t1"))).toBeNull();
   });
 });

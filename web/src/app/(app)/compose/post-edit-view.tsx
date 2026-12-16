@@ -66,6 +66,7 @@ import {
   descriptionProblem,
   titleProblem,
   type PickedAsset,
+  UPLOAD_LIMITED,
 } from "@/lib/compose/wizard";
 import { isMediaBody, wordsProblem, type PostEditState } from "@/lib/compose/post-edit";
 import {
@@ -74,6 +75,7 @@ import {
   describedCount,
   editUploads,
   failedUploadLine,
+  galleryFailedLine,
   pictureAltText,
   pictureId,
   uploadsDone,
@@ -341,7 +343,7 @@ export function PostEditView({
                 out (EditCompose.md; `ComposeUploading`). */}
             {faulted > 0 && (
               <UploadErrorLine
-                message={failedUploadLine(faulted)}
+                message={galleryFailedLine(state.gallery)}
                 onRetry={onRetryUploads}
                 onRemove={onRemoveFailed}
                 count={faulted}
@@ -530,7 +532,7 @@ export function PostEditView({
             total={0}
             failed
             failedCount={faulted}
-            message={failedUploadLine(faulted)}
+            message={galleryFailedLine(state.gallery)}
             onRetry={onRetryUploads}
             testId="post-edit-gate"
             node={part(NODE, "gate")}
@@ -824,7 +826,7 @@ function ClipFields({
           // The cover is one picture, so its line is the one-picture line
           // (EditComposeVideo.md), under the cover row with its two ways out.
           <UploadErrorLine
-            message={failedUploadLine(1)}
+            message={face !== null && face.upload.kind === "failed" && face.upload.limited === true ? UPLOAD_LIMITED : failedUploadLine(1)}
             onRetry={onRetryUploads}
             onRemove={onRemoveCover}
             testId="post-edit-cover-error"

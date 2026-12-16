@@ -288,9 +288,16 @@ describe("the feed filter", () => {
       server.use(...rankedFeed([post("p1")], reads()));
       renderFeed();
       await openSheet();
-      // FeedSheet.md:3 and BottomSheet.jsx (round 25): 88% of the screen, whole.
-      expect(sheet().style.height.startsWith("min(88dvh,")).toBe(true);
-      expect(sheet().style.height).not.toContain("32px");
+      // FeedSheet.md:3 (round 88 lane E, jakob 2026-12-16, point 1): as tall as
+      // its content, never taller than 88% of the screen — a ceiling, not a height.
+      expect(sheet().style.height).toBe("");
+      expect(sheet().style.maxHeight.startsWith("min(88dvh,")).toBe(true);
+      expect(sheet().style.maxHeight).not.toContain("32px");
+      // The foot stands flush under the last section, with no 8 of its own
+      // (BottomSheet.jsx: "the slot adds no space of its own"; measured on
+      // FeedSheet, round 88 lane E).
+      const body = sheet().querySelector(".overflow-y-auto") as HTMLElement;
+      expect(body.className.split(/\s+/)).not.toContain("pb-2");
       expect(trigger()).toHaveAttribute("aria-expanded", "true");
       const kinds = ["postsChip", "commentsChip", "profilesChip", "tagsChip"].map((id) => chip(`kinds.${id}`));
       expect(kinds.map((kind) => kind.textContent)).toEqual(["Posts", "Comments", "Profiles", "Tags"]);

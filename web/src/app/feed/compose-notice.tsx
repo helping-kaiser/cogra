@@ -24,6 +24,7 @@ import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
 import { composeDraftStore, draftSummary, type ComposeDraftStore } from "@/lib/compose/draft-store";
 import type { ExpiredCard, ExpiredCardKind } from "@/lib/didnt-sign/expired-cards";
+import { keptPicksName } from "@/lib/stance/kept-batch";
 
 export type ComposeOutcome = "expired";
 
@@ -136,13 +137,17 @@ export function notLandedWords(kind: ExpiredCardKind, name: string): { title: st
       return { title: "Your opinion didn't land", body: `Your opinion of ${name} ${tail}` };
     case "vouch":
       return { title: "Your vouch didn't land", body: `Your vouch for ${name} ${tail}` };
-    // The walk-back's body is a PROPOSAL still with jakob (round 88 lane D, for-jakob).
+    // The walk-back's and the picks' bodies are ruled (round 88 lane E, jakob
+    // 2026-12-16, point 19).
     case "walkBack":
       return { title: "Your walk-back didn't land", body: `Your walk-back on "${name}" ${tail}` };
-    // The picks' body is a PROPOSAL still with jakob (round 88 lane D); the
-    // row's name is the batch's, `4 kept picks` (DidntSign.md:13).
+    // The row's name is the batch's, `4 kept picks` (DidntSign.md:13); one pick
+    // reads the ruled singular, `Your kept pick couldn't finish settling.`
     case "keptBatch":
-      return { title: "Your picks didn't land", body: `Your ${name} ${tail}` };
+      return {
+        title: "Your picks didn't land",
+        body: name === keptPicksName(1) ? `Your kept pick ${tail}` : `Your ${name} ${tail}`,
+      };
   }
 }
 

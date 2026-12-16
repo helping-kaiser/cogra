@@ -7,7 +7,10 @@ import { describe, expect, it } from "vitest";
 
 import { CENTERED } from "@/lib/ui2/media/crop";
 import { PUBLIC_DOMAIN } from "@/lib/license";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 import {
+  allLimited,
+  UPLOAD_LIMITED,
   advanceGate,
   attachmentClaims,
   BODY_MAX_CHARS,
@@ -958,5 +961,25 @@ describe("the shape-keyed video steps", () => {
     expect(filled.assets[0]!.clipRatio).toBe(9 / 16);
     const again = run(filled, { type: "clipRatio", id: "v0", clipRatio: 16 / 9 });
     expect(again.assets[0]!.clipRatio).toBe(9 / 16);
+  });
+});
+
+// Round 88 lane E (jakob 2026-12-16, point 25): a rate-limited upload reads the
+// not-a-retry limit sentence, the one the other limits read.
+describe("a rate-limited upload", () => {
+  const failed = (limited?: boolean) =>
+    ({ kind: "failed", message: "x", retryable: true, ...(limited === undefined ? {} : { limited }) }) as const;
+
+  it("reads the house limit sentence", () => {
+    expect(UPLOAD_LIMITED).toBe(NOT_A_RETRY_LIMIT_LINE);
+  });
+
+  it("counts as limited only where every failed upload met the limit", () => {
+    expect(allLimited([failed(true)])).toBe(true);
+    expect(allLimited([failed(true), { kind: "done", mediaId: "m" }])).toBe(true);
+    expect(allLimited([failed(true), failed()])).toBe(false);
+    expect(allLimited([failed()])).toBe(false);
+    expect(allLimited([{ kind: "uploading" }])).toBe(false);
+    expect(allLimited([])).toBe(false);
   });
 });

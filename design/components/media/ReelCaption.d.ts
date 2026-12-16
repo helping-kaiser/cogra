@@ -26,12 +26,15 @@ export interface ReelCaptionProps {
   /**
    * `More` has opened the words: the title whole and the description
    * unclamped, rising from the caption's foot in its own column, at most half
-   * the stage tall and the description scrolling inside past that, the opener
-   * reading `Less` (the card's fold word). A board whose chip draws both faces
-   * passes its chip's holes, an object of `display`, `clamp`, `overflow`,
-   * `maxHeight`, `label`, `expanded` and `titleWrap` strings.
+   * the stage tall and the title and the description scrolling together
+   * inside past that, the handle above them and the opener and the tags line
+   * below them in view (round 88, point 13), a drag at the text's end doing
+   * nothing more and the stream not paging by it (point 13), the opener reading `Less` (the
+   * card's fold word). A board whose chip draws both faces passes its chip's
+   * holes, an object of `display`, `clamp`, `overflow`, `maxHeight`, `label`,
+   * `expanded`, `titleWrap` and `wordsOverflow` strings.
    */
-  unfolded?: boolean | Record<"display" | "clamp" | "overflow" | "maxHeight" | "label" | "expanded" | "titleWrap", string>;
+  unfolded?: boolean | Record<"display" | "clamp" | "overflow" | "maxHeight" | "label" | "expanded" | "titleWrap" | "wordsOverflow", string>;
   /**
    * The post is sensitive and unrevealed: the description blurs in place behind
    * the `text` veil while the handle and title stay readable. The reveal is the

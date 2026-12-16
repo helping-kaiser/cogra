@@ -53,10 +53,15 @@ private fun ShellScope.ExploreDestination(entry: NavBackStackEntry) {
         bell = bellFor("explore"),
         onChats = chatsFrom(CHATS_FROM_EXPLORE),
         doors = ExploreDoors(
-            onOpenPost = { id -> navController.navigate(PostDetail(id, from = POST_FROM_SEARCH)) },
+            // HELD AS THEY STOOD (seam 684 point 9): jakob turned Explore's
+            // results into a list the stream walks; until design's lane F names
+            // it, a result keeps opening the post's page, whatever its clip.
+            onOpenPost = { id -> navController.navigate(PostDetail(id, from = POST_FROM_SEARCH, heldPage = true)) },
             // Search-into-a-thread: the post opens landed on the comment (design/readme.md).
             onOpenComment = { postId, commentId ->
-                navController.navigate(PostDetail(postId, from = POST_FROM_SEARCH, commentId = commentId))
+                navController.navigate(
+                    PostDetail(postId, from = POST_FROM_SEARCH, commentId = commentId, heldPage = true),
+                )
             },
             // The reader's own row opens their profile here too, Explore lit:
             // a screen belongs to the stack it was opened from whatever its

@@ -491,7 +491,6 @@ export function ExploreView({
         : layoutResults({
             query: results.query,
             hits: results.hits,
-            kinds: results.filter.kinds,
             order: guest ? "newest" : results.filter.order,
             hasMorePeople: results.hasMorePeople,
             hasMoreTags: results.hasMoreTags,
@@ -833,12 +832,11 @@ function ResultList({
               </div>
             );
           case "tagsDoor":
-            // The profiles door's twin, drawn from the law (ExploreSearch.md:19,
-            // :25): no board draws it yet, so no registry path is bound —
-            // `explore.tagsDoor` waits on design (seam-names A3).
+            // The profiles door's twin (ExploreSearch.md:19, :25), drawn on
+            // ExplorePerson (round 88 lane E).
             return (
               <div key="tagsDoor" className="flex px-2 pb-2">
-                <Button testId="explore-tags-door" variant="text" size="sm" onClick={onAllTags}>
+                <Button testId="explore-tags-door" node={node("tagsDoor")} variant="text" size="sm" onClick={onAllTags}>
                   {SEE_ALL_TAGS}
                 </Button>
               </div>

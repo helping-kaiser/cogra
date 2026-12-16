@@ -2040,7 +2040,7 @@
       "x": -4190,
       "y": 0,
       "w": 3770,
-      "h": 6222,
+      "h": 6326,
       "page": "compose",
       "title": "Compose · flow map"
     },
@@ -2049,7 +2049,7 @@
       "x": -5930,
       "y": 0,
       "w": 5510,
-      "h": 4659,
+      "h": 4698,
       "page": "comments",
       "title": "Comments · flow map"
     },
@@ -2058,7 +2058,7 @@
       "x": -9700,
       "y": 0,
       "w": 9280,
-      "h": 7041,
+      "h": 7093,
       "page": "feed",
       "title": "Feed & Search · flow map"
     },
@@ -2076,7 +2076,7 @@
       "x": -2450,
       "y": 0,
       "w": 2030,
-      "h": 6603,
+      "h": 6720,
       "page": "media",
       "title": "Media · flow map"
     },
@@ -2121,7 +2121,7 @@
       "x": -6510,
       "y": 0,
       "w": 6090,
-      "h": 11427,
+      "h": 11548,
       "page": "profile",
       "title": "Profile · flow map"
     },

@@ -187,6 +187,9 @@ class ApplicantFeedCardsTest {
                 Banners(applicant(owed()))
                 // The key card's `attach` value.
                 Banners(applicant(owed(emailVerified = true, keyOnDevice = true, fault = AttachFault.FAILED)))
+                // The verify card's `failed` and `retrying` values (ApplicantFeed.md:63, :89).
+                Banners(applicant(owed()).copy(resendOffline = true))
+                Banners(applicant(owed()).copy(resendOffline = true, resending = true, resendWaiting = true))
             }
         }
         val missing = (registered - OWED).filter { tag ->

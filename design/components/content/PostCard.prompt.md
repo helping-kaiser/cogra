@@ -19,7 +19,7 @@ Everything a post grows beyond its content goes in the **affordance row**: **one
 
 **`sensitive` veils the body and the description while the title stays readable**, and the veil names whose mark it is — `source: "author"` for the author's own warning, `"platform"` for a verdict — with `reason` after it. One reveal answers for the whole card. This is per-post honesty, not redaction — nothing is removed.
 
-**Tapping the card opens the post.** Anything in it that has its own meaning — the author chip, the overflow trigger, the affordance row — keeps it; everything else routes to the detail view.
+**Tapping the card opens the post.** Anything in it that has its own meaning — the author chip, the overflow trigger, the affordance row — keeps it; everything else routes to the detail view, or, for a clip at least as tall as it is wide, which has no detail view, to the stream opened on that clip: its list's stream where the card stands in a list the stream walks, else the stream holding that one clip (`Reel.md`; round 88, jakob 2026-12-16, point 9).
 
 **A post's body is `content` XOR `media` — words or a picture, never both.** Words that belong beside a picture are the `description`, so a media post carries no `content` at all; a text post's body is `content`. Both kinds draw in one order: **title · body · description**. Hand the card both and it renders the media reading and drops `content` — the manifest is the body, and an impossible post never gets an invented layout.
 

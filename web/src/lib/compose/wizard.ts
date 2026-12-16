@@ -143,7 +143,26 @@ export type AssetUpload =
        */
       readonly media?: KnownMedia;
     }
-  | { readonly kind: "failed"; readonly message: string; readonly retryable: boolean };
+  | {
+      readonly kind: "failed";
+      readonly message: string;
+      readonly retryable: boolean;
+      /**
+       * The server refused the upload with RATE_LIMITED past the client's
+       * bounded re-sends: the row and the gate read the limit sentence in the
+       * failed-upload fact's place (round 88 lane E, jakob 2026-12-16, point 25).
+       */
+      readonly limited?: boolean;
+    };
+
+/** The limit sentence a rate-limited upload's row reads (copy-voice, *Faults by code*). */
+export const UPLOAD_LIMITED = "Limit reached for now. Try again in a little while.";
+
+/** Whether every failed upload among `uploads` was refused by the rate limit. */
+export function allLimited(uploads: readonly AssetUpload[]): boolean {
+  const failed = uploads.filter((upload) => upload.kind === "failed");
+  return failed.length > 0 && failed.every((upload) => upload.kind === "failed" && upload.limited === true);
+}
 
 /**
  * The row's line for an asset the server will never serve — a clip whose
