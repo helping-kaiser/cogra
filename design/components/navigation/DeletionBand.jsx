@@ -1,5 +1,6 @@
 import React from "react";
 import { InlineAction } from "../core/Button.jsx";
+import { SigningPending } from "../honesty/TransportError.jsx";
 
 /* THE DELETION BAND (readme §13, the account-deletion round; jakob's ruling
    2026-09-11). A confirmed account deletion runs at a deadline seven days out
@@ -40,19 +41,32 @@ import { InlineAction } from "../core/Button.jsx";
    `content` SWITCHES THE LINE, not the band. Content-level redaction is the
    request's opt-in, and a reader who chose it is waiting on something larger
    than a reader who did not — so the line names what is going. Nothing else
-   about the band changes: two states of one sentence, never two bands. */
+   about the band changes: two states of one sentence, never two bands.
 
-export function DeletionBand({ days = 7, content = false, line, actionLabel = "Cancel", onCancel, node }) {
+   `fault` IS A `Cancel` THAT DID NOT GO THROUGH (jakob 2026-12-11; the
+   layout jakob 2026-12-16, point 17, B). The sentence keeps its line whole,
+   the deadline still read; under it, on a line of its own, `That didn't go
+   through.` in the failure voice with `Retry` at its end, and `Cancel` is
+   gone while it stands, `Retry` taking the pressed control's place (jakob
+   2026-12-15). The line is typed as a card's line for an act on it, the
+   key card's `attachFault` (`SigningPending`'s `row`, label-small), and named
+   `fault`. A board drawing both states passes `fault` and `cancel` as its
+   display holes, `Snackbar`'s `closable` way. */
+
+export function DeletionBand({ days = 7, content = false, line, actionLabel = "Cancel", onCancel, fault = false, cancel, onRetry, node }) {
   const unit = days === 1 ? "day" : "days";
   const text =
     line ??
     (content
       ? `Your account and everything you posted are deleted in ${days} ${unit}.`
       : `Your account is deleted in ${days} ${unit}.`);
+  const faultDisplay = fault === true ? "block" : fault === false ? "none" : fault;
+  const cancelDisplay = cancel ?? (fault === true ? "none" : undefined);
   return (
     <div
       style={{
         display: "flex",
+        flexWrap: "wrap",
         alignItems: "center",
         gap: "var(--space-2)",
         padding: "var(--space-2) var(--screen-gutter)",
@@ -74,9 +88,14 @@ export function DeletionBand({ days = 7, content = false, line, actionLabel = "C
       >
         {text}
       </span>
-      <InlineAction size="sm" onClick={onCancel} style={{ flex: "none" }} node={node && "cancel"}>
+      <InlineAction size="sm" onClick={onCancel} style={{ flex: "none", ...(cancelDisplay ? { display: cancelDisplay } : {}) }} node={node && "cancel"}>
         {actionLabel}
       </InlineAction>
+      {fault !== false && (
+        <div style={{ display: faultDisplay, flexBasis: "100%" }} data-node={node && "fault"}>
+          <SigningPending row message="That didn't go through." onRetry={onRetry ?? (() => {})} />
+        </div>
+      )}
     </div>
   );
 }

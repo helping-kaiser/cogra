@@ -2938,6 +2938,8 @@ Object.assign(FLOW_MARKERS, {
   SettingsDeleting: [
     { n: 1, find: ">Cancel</button>", tag: "button" },
     { n: 2, find: ">Delete account</span>", tag: "button" },
+    // The band's refused Cancel (round 88, lane E; the cancel chip's failed): its Retry.
+    { n: 3, find: ">Retry</button>", tag: "button" },
   ],
   DeleteAccountPending: [
     { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
@@ -3432,6 +3434,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 10, find: 'aria-label="1 comment"', tag: "button" },
     ...nav(11),
     { n: 19, find: ">Cancel</button>", tag: "button" },
+    // The band's refused Cancel (round 88, lane E; the cancel chip's failed): its Retry.
+    { n: 20, find: ">Retry</button>", tag: "button" },
   ],
   DeleteAccountCanceled: [
     { n: 1, find: 'what your feed shows"', tag: "button" },

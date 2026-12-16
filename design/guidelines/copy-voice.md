@@ -1745,7 +1745,14 @@ as rec"; impl 351). The WORDS follow the answer, the SHAPE follows the host.
   `SettingsDeleting`) read `That didn't go through.` with `Retry` at its
   end in the place of the pressed control, as the olive cards' failed
   attach and `Got it` and the failed session row read (jakob 2026-12-11;
-  jakob 2026-12-15; *copy-only*).
+  jakob 2026-12-15; *copy-only*). On the deletion band the sentence keeps
+  its line, the deadline whole, and the line with `Retry` stands on a line
+  of its own under it, `Cancel` gone (jakob 2026-12-16, point 17;
+  **drawn** on `FeedDeleting`'s and `SettingsDeleting`'s `cancel` =
+  `failed`); the verify card's `Retry`, while it runs, reads `Resending the
+  link…` in the line's place in the quiet voice, `Retry` gone, as a
+  `Didn't sign` row's does (jakob 2026-12-16, point 18; **drawn** on
+  `ApplicantFeed`'s `verify`).
 - The card is the one host where both answers read alike: no answer and an
   answered refusal both say `That didn't go through.` with `Retry` (jakob
   2026-11-17, round 51 act 2). The line is the row line's short form — `Retry` stands at its end, so

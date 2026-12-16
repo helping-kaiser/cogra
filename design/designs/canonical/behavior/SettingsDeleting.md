@@ -14,4 +14,6 @@ WHEN tap the Delete account row GIVEN the account's confirmed deletion is in its
 
 WHEN tap Cancel on settings.deletionBand -> the deletion is called off AND settings.deletionBand goes AND the Delete account row reads Delete account again AND the snackbar reads Canceled — your account stays. AND NEVER the snackbar offers Undo AND NEVER a dialog asks
 
-WHEN tap Cancel on settings.deletionBand GIVEN the reader is offline -> settings.deletionBand stays AND the deletion still stands AND the line That didn't go through. stands last on settings.deletionBand, in the failure voice, with Retry at its end in the place of Cancel AND NEVER the snackbar carries the failure (jakob 2026-12-11; jakob 2026-12-15)
+WHEN tap Cancel on settings.deletionBand GIVEN the reader is offline -> settings.deletionBand stays AND the deletion still stands AND settings.deletionBand.line keeps its sentence whole on its own line AND under it, on a line of its own, settings.deletionBand.fault reads That didn't go through. in the failure voice with Retry at its end AND settings.deletionBand.cancel is gone while the line stands, Retry taking its place AND NEVER the snackbar carries the failure (jakob 2026-12-11; jakob 2026-12-15; the layout jakob 2026-12-16, point 17)
+
+WHEN tap Retry on settings.deletionBand.fault -> the cancel is asked again AND it answers as a tap of settings.deletionBand.cancel does, the band going and the snackbar reading Canceled — your account stays. once it lands, the line and Retry staying when it does not go through again
