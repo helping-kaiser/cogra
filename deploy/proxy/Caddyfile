@@ -2,7 +2,7 @@
 # TLS by Caddy's automatic HTTPS, and the routing table the dev front
 # (web/scripts/prod.mjs, isDirectApiPath) and next.config.ts's rewrites
 # already settled. The hostname and the ACME contact come from the unit's
-# env file (/etc/cogra/proxy.env), so this file carries no deployment's
+# env file (/etc/cogra/<instance>/proxy.env), so this file carries no deployment's
 # values.
 #
 # NO `encode` ANYWHERE. The API compresses /graphql itself, and never a
@@ -10,6 +10,10 @@
 # responses. A proxy-side encoder would compress twice or undo that rule.
 {
 	email {$ACME_EMAIL}
+	# `local_certs` on a machine the public CA cannot reach (the instance
+	# file's TLS=internal); empty otherwise. Caddy substitutes environment
+	# variables before parsing, so an empty one leaves nothing behind.
+	{$CADDY_GLOBAL_EXTRA}
 	servers {
 		# Caddy's own defaults, written down: no body or write timeout, so a
 		# 100 MiB upload over a slow link is never cut (next.config.ts pins
