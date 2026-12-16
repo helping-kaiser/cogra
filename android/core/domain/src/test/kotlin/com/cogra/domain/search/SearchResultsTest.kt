@@ -123,8 +123,7 @@ class SearchResultsTest {
     }
 
     // ExploreSearch.md:13, ExplorePerson.md:11, :13 — every section under its
-    // caption: Profiles, Tags, Posts and comments, under either order, where the
-    // filter's kinds reach more than one section (here none on: every section).
+    // caption: Profiles, Tags, Posts and comments, under either order.
     @Test
     fun `each section stands under its caption, under either order`() {
         for (order in SearchOrder.entries) {
@@ -146,32 +145,20 @@ class SearchResultsTest {
         }
     }
 
-    // ExploreSearch.md:13, :27, :29 (jakob 2026-12-16): a caption stands only where the
-    // filter's kinds reach more than one section; Tags alone, and Posts, Comments or
-    // the two together, stand with none. It reads the filter, never what came back.
+    // A section alone still wears its caption; only Profiles alone drops its own
+    // (ExplorePerson.md:21). The round-88 caption rule is held for design's lane E.
     @Test
-    fun `one section alone stands with no caption, two reached keep theirs`() {
+    fun `a lone tags or content section keeps its caption`() {
         val tags =
             layoutResults(listOf(SearchHit(tag("t1", "saltmaps"), 2.0)), setOf(FeedKind.TAG), SectionDoors(), context())
-        assertThat(tags.all { it is ResultItem.Row }).isTrue()
-        for (kinds in listOf(setOf(FeedKind.POST), setOf(FeedKind.COMMENT), setOf(FeedKind.POST, FeedKind.COMMENT))) {
-            val content = layoutResults(listOf(SearchHit(post("p1", "Salt"), 1.0)), kinds, SectionDoors(), context())
-            assertThat(content.all { it is ResultItem.Row }).isTrue()
-        }
-        // Profiles and Posts on, only a post came back: the content keeps its caption.
-        val two = layoutResults(
-            listOf(SearchHit(post("p1", "Salt"), 1.0)),
-            setOf(FeedKind.PROFILE, FeedKind.POST),
-            SectionDoors(),
-            context(),
-        )
-        assertThat(two.first()).isEqualTo(ResultItem.ContentLabel)
-        assertThat(captionsStand(emptySet())).isTrue()
-        assertThat(captionsStand(setOf(FeedKind.TAG, FeedKind.COMMENT))).isTrue()
+        assertThat(tags.first()::class.simpleName).isEqualTo("TagsLabel")
+        val content =
+            layoutResults(listOf(SearchHit(post("p1", "Salt"), 1.0)), setOf(FeedKind.POST), SectionDoors(), context())
+        assertThat(content.first()::class.simpleName).isEqualTo("ContentLabel")
     }
 
     // ExploreSearch.md:17-27 (jakob 2026-12-16): See all tags closes the tags section
-    // when more than three match, after the tags' seam; never with Tags alone.
+    // when more than three match, after the tags' seam; never with Tags alone (:27).
     @Test
     fun `the tags door closes the tags section after its seam, never with Tags alone`() {
         val hits = listOf(
@@ -194,7 +181,6 @@ class SearchResultsTest {
         assertThat(layoutResults(hits, emptySet(), SectionDoors(), context())).doesNotContain(ResultItem.TagsDoor)
         val alone = layoutResults(hits.take(3), setOf(FeedKind.TAG), SectionDoors(moreTags = true), context())
         assertThat(alone).doesNotContain(ResultItem.TagsDoor)
-        assertThat(alone).doesNotContain(ResultItem.TagsLabel)
         // The tags close the results: the door still stands last.
         val last = layoutResults(hits.take(3), emptySet(), SectionDoors(moreTags = true), context())
         assertThat(last.last()).isEqualTo(ResultItem.TagsDoor)

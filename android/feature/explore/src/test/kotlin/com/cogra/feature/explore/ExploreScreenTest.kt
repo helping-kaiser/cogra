@@ -437,9 +437,10 @@ class ExploreScreenTest {
         assertThat(all).isEqualTo(1)
     }
 
-    // ExploreSearch.md:27: Tags alone stands every tag with no caption and no door.
+    // ExploreSearch.md:27: Tags alone stands every tag with no door (its caption is held
+    // for design's lane E, seam 684).
     @Test
-    fun `Tags alone stands its tags with no caption and no door`() {
+    fun `Tags alone stands its tags with no door`() {
         val filter = SearchFilter(kinds = setOf(FeedKind.TAG))
         render(
             member.copy(
@@ -449,7 +450,6 @@ class ExploreScreenTest {
             ),
         )
         compose.onNodeWithTag("explore.result:1", useUnmergedTree = true).assertExists()
-        compose.onAllNodesWithTag("explore.tagsLabel", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag(EXPLORE_TAGS_DOOR, useUnmergedTree = true).assertCountEquals(0)
     }
 

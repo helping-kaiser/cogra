@@ -8,9 +8,9 @@
 // (api-spec.md "Search", *Order*); this only decides how each row reads and
 // what stands between rows:
 //
-// - each section's caption — `Profiles`, `Tags`, `Posts and comments` — only
-//   where the filter's kinds reach more than one section (ExploreSearch.md:13,
-//   :27, :29; ExplorePerson.md:21; jakob 2026-12-16);
+// - each section's caption — `Profiles`, `Tags`, `Posts and comments` — the
+//   people's none when Profiles alone is the filter's kind (ExplorePerson.md:21;
+//   the round-88 caption rule is held for design's lane E, seam 684 points 3, 27);
 // - the people's `See all profiles` door (ExplorePerson.md:5-9) and the tags'
 //   `See all tags` door (ExploreSearch.md:17-23), each closing its section where
 //   the server says more match, neither when its kind alone is the filter's;
@@ -203,7 +203,6 @@ fun layoutResults(
     doors: SectionDoors,
     context: ResultsContext,
 ): List<ResultItem> {
-    val captions = captionsStand(kinds)
     val items = mutableListOf<ResultItem>()
     var previous: SearchSection? = null
     var seamed = false
@@ -213,7 +212,7 @@ fun layoutResults(
             // A section closes with its door, where more match (ExplorePerson.md:7;
             // ExploreSearch.md:19), after its seam (ExploreSearch.md:23).
             doorAfter(previous, kinds, doors)?.let { items += it }
-            if (captions) items += captionOf(section)
+            captionOf(section, kinds == setOf(FeedKind.PROFILE))?.let { items += it }
             previous = section
             seamed = false
         }
@@ -228,31 +227,12 @@ fun layoutResults(
 }
 
 /**
- * The sections the filter's kinds reach; no kind on reaches every section,
- * as the search serves it.
+ * Every section stands under its caption; Profiles alone stands its people
+ * with none (ExplorePerson.md:21). Held as built: the round-88 caption rule
+ * (what stands decides, seam 684) waits for design's lane E.
  */
-fun sectionsReached(kinds: Set<FeedKind>): Set<SearchSection> {
-    if (kinds.isEmpty()) return SearchSection.entries.toSet()
-    return kinds.mapTo(HashSet()) { kind ->
-        when (kind) {
-            FeedKind.PROFILE -> SearchSection.PEOPLE
-            FeedKind.TAG -> SearchSection.TAGS
-            FeedKind.POST, FeedKind.COMMENT -> SearchSection.CONTENT
-        }
-    }
-}
-
-/**
- * Whether the sections stand under their captions: only where the filter's
- * kinds reach more than one section (ExploreSearch.md:13, jakob 2026-12-16).
- * Profiles alone (ExplorePerson.md:21), Tags alone (ExploreSearch.md:27), and
- * Posts, Comments or the two together (:29) stand with no caption. It reads
- * the filter, never the rows that came back.
- */
-fun captionsStand(kinds: Set<FeedKind>): Boolean = sectionsReached(kinds).size > 1
-
-private fun captionOf(section: SearchSection): ResultItem = when (section) {
-    SearchSection.PEOPLE -> ResultItem.ProfilesLabel
+private fun captionOf(section: SearchSection, profilesAlone: Boolean): ResultItem? = when (section) {
+    SearchSection.PEOPLE -> ResultItem.ProfilesLabel.takeUnless { profilesAlone }
     SearchSection.TAGS -> ResultItem.TagsLabel
     SearchSection.CONTENT -> ResultItem.ContentLabel
 }

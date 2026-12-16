@@ -265,7 +265,7 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                     val line = if (outcome.refusedWith(ErrorCode.RATE_LIMITED)) {
                         DesignR.string.limit_reached_for_now
                     } else {
-                        R.string.settings_save_failed
+                        R.string.confirm_email_cancel_refused
                     }
                     it.copy(canceling = false, fault = line)
                 }
