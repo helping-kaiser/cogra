@@ -36,7 +36,7 @@ export function searchPostIds(hits: readonly SearchHit[]): string[] {
 }
 
 /** The cards of `ids`, in their order, as the stream reads a cold clip. */
-export async function readSearchCards(
+export async function readPostCards(
   client: ApolloClient,
   ids: readonly string[],
 ): Promise<Outcome<readonly PostView[]>> {
@@ -62,7 +62,7 @@ export function searchPages(
   return async (): Promise<Outcome<OriginPage>> => {
     const page = await run(() => fetchSearchPage(client, ask, after));
     if (page.kind !== "success") return page;
-    const cards = await readSearchCards(client, searchPostIds(page.value.hits));
+    const cards = await readPostCards(client, searchPostIds(page.value.hits));
     if (cards.kind !== "success") return cards;
     after = page.value.endCursor;
     return success({ rows: cards.value, hasMore: page.value.hasNextPage && page.value.endCursor !== null });

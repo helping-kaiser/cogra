@@ -93,7 +93,7 @@ import { FilterFoot, FilterSection, FilterTrigger, OrderSection, triggerName } f
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
 import { HelpDot } from "@/lib/ui2/help-dot";
 import { ReferenceRow } from "@/lib/ui2/reference-row";
-import { readSearchCards, searchPages, searchPostIds } from "@/lib/reel/search-stream";
+import { readPostCards, searchPages, searchPostIds } from "@/lib/reel/search-stream";
 import { isStreamClip } from "@/lib/reel/stream-clip";
 import { streamHref } from "@/lib/reel/stream-origin";
 import { openStream } from "@/lib/reel/stream-session";
@@ -377,7 +377,7 @@ export function ExploreView({
     const missing = searchPostIds(resultHits).filter((id) => !cards.current.has(id));
     if (missing.length === 0) return;
     let cancelled = false;
-    void readSearchCards(client, missing).then((read) => {
+    void readPostCards(client, missing).then((read) => {
       if (cancelled || read.kind !== "success") return;
       for (const card of read.value) cards.current.set(card.id, card);
     });

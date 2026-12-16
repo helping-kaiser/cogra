@@ -19,7 +19,8 @@
 import type { ApolloClient } from "@apollo/client";
 
 import { fetchHistoryPage, type HistoryEntry } from "@/lib/api/history-api";
-import { fetchProfilePosts } from "@/lib/api/profile-api";
+import { fetchProfileChronicle, fetchProfilePosts } from "@/lib/api/profile-api";
+import { readPostCards } from "./search-stream";
 import { fetchSavedPage } from "@/lib/api/saved-api";
 import type { PostView } from "@/lib/api/content-api";
 import type { FeedItemView } from "@/lib/api/feed-api";
@@ -160,5 +161,56 @@ export function profileOrigin({
     if (page.kind !== "success") return page;
     cursor = page.value.endCursor;
     return success({ rows: page.value.items, hasMore: continues(page.value.hasNextPage, asked, cursor) });
+  };
+}
+
+/**
+ * The posts a profile's `Everything` tab touches (Reel.md:7, :19; Profile.md,
+ * ProfileOther.md, ProfileDeleted.md; jakob 2026-12-16, lane G, "for now"):
+ * every card that touches a post — a post published, edited, tagged or cited;
+ * a comment made, edited, tagged or cited (its thread's post); an opinion, a
+ * walk-back, an un-tag or a withdrawn citation on a post or a comment —
+ * whoever's the post, each post once at its first such card, in the
+ * chronicle's order. A card that touches no post (a vouch, an opinion on a
+ * person or a tag, a mention, a profile change) adds nothing.
+ */
+export function chroniclePostIds(rows: readonly { readonly postId: string | null }[]): string[] {
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const row of rows) {
+    if (row.postId === null || seen.has(row.postId)) continue;
+    seen.add(row.postId);
+    ids.push(row.postId);
+  }
+  return ids;
+}
+
+/**
+ * The `Everything` tab's next pages from where the tab had reached: each
+ * page's touched posts' cards, read as the stream reads a cold clip. A post
+ * an earlier page already carried is the stream's own to drop (it keeps each
+ * clip once).
+ */
+export function chronicleOrigin({
+  client,
+  authorId,
+  after,
+  own,
+}: {
+  client: ApolloClient;
+  authorId: string;
+  after: string | null;
+  /** The reader's own chronicle. */
+  own: boolean;
+}): LoadOrigin {
+  let cursor = after;
+  return async () => {
+    const asked = cursor;
+    const page = await fetchProfileChronicle(client, authorId, asked, own);
+    if (page.kind !== "success") return page;
+    const cards = await readPostCards(client, chroniclePostIds(page.value.items));
+    if (cards.kind !== "success") return cards;
+    cursor = page.value.endCursor;
+    return success({ rows: cards.value, hasMore: continues(page.value.hasNextPage, asked, cursor) });
   };
 }
