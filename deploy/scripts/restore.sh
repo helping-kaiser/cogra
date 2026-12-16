@@ -18,6 +18,7 @@
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
+lock_instance
 
 usage() { die "usage: restore.sh drill [SNAPSHOT] | restore.sh production SNAPSHOT --overwrite-production"; }
 mode=${1:-}

@@ -9,6 +9,7 @@
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
+lock_instance
 
 [ -t 1 ] || die "run this in an interactive terminal (ssh -t): it prints the recovery code once"
 [ -r "$COGRA_ETC/bootstrap.env" ] || die "$COGRA_ETC/bootstrap.env is missing"

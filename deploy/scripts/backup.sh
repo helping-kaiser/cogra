@@ -20,6 +20,7 @@
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
+lock_instance
 
 tag=manual
 init=no

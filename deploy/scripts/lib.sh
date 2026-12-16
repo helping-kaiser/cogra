@@ -64,6 +64,17 @@ MAPPED_GID=$(awk -F: -v u="$SERVICE_ACCOUNT" '$1 == u { print $2 }' /etc/subgid)
 [ -n "$MAPPED_UID" ] && [ -n "$MAPPED_GID" ] || die "$SERVICE_ACCOUNT has no range in /etc/subuid and /etc/subgid"
 to_mapped_root() { chown -R "$MAPPED_UID:$MAPPED_GID" "$@"; }
 
+# One deploy, backup, restore or bootstrap per instance at a time. A script
+# another one starts (deploy.sh runs backup.sh) runs under its caller's
+# lock.
+lock_instance() {
+  [ "${COGRA_LOCK_HELD:-}" = "$COGRA_INSTANCE" ] && return 0
+  mkdir -p "$COGRA_STATE"
+  exec 9>"$COGRA_STATE/operator.lock"
+  flock -n 9 || die "another deploy, backup, restore or bootstrap of $COGRA_INSTANCE is running"
+  export COGRA_LOCK_HELD=$COGRA_INSTANCE
+}
+
 # Runs a step and logs its wall time: every action reports its duration
 # (deployment.md "Budgets").
 timed() {
