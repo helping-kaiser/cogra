@@ -6,7 +6,7 @@ WHEN a seal, the reply's seal or an edit is closed GIVEN its commit was pressed 
 
 WHEN the post's signing has not answered GIVEN its seal was closed -> the feed's head reads Signing and publishing… above the first card in the pending marker's quiet register AND NEVER a card stands for the post before its signature is taken
 
-WHEN the post's signing is taken GIVEN its seal was closed -> the line goes AND the post's card stands at the feed's head wearing Still settling AND the snackbar reads Signed — it's in the thread now, still settling.
+WHEN the post's signing is taken GIVEN its seal was closed -> the line goes AND the post's card stands at the feed's head wearing Still settling AND the snackbar reads Signed — it's in the thread now, still settling. AND NEVER the card standing whole there counts as a seeing AND NEVER the post joins History by it AND NEVER the post stands under feed.seenSeparator by it (jakob 2026-12-16, point 8)
 
 WHEN the post's signing does not go through GIVEN its seal was closed -> the line goes AND the draft stays on this device AND the post stands as a row on DidntSign AND the feed's head carries the door card AND NEVER the snackbar carries the failure
 

@@ -8,7 +8,7 @@
    and nothing else: the page surfaces exactly that list. Seen means the
    content was fully in the viewport, or a post's own page opened, the first
    time only, never the page that opens after the reader creates or edits the
-   post and never a comment read in a post's thread (jakob 2026-12-09,
+   post, never the card of the reader's own post just signed with its seal closed at the feed's head, and never a comment read in a post's thread (jakob 2026-12-09,
    2026-12-16): only the FIRST seeing counts (jakob
    2026-10-05: "re-seeing must never be counted.. once a content is in the
    list it is in the list"). The seen-list is the app's own state: seeing
