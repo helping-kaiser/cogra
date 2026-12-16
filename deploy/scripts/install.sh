@@ -101,6 +101,8 @@ done
 # re-runs as its own user, which must pass through. The host side stays
 # closed: DATA_ROOT itself is the service account's, mode 0700.
 install -d -m 0755 -o "$sub_start" -g "$gsub_start" "$DATA_ROOT/cogra/postgres"
+# The API's /tmp: any container user writes there, as in /tmp anywhere.
+install -d -m 1777 -o "$sub_start" -g "$gsub_start" "$DATA_ROOT/cogra/tmp"
 install -d -m 0700 "$DATA_ROOT/cogra/state"
 
 # 4. The Quadlet units, rendered; a unit dropped from the tree disappears.
