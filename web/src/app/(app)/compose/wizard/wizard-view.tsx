@@ -906,7 +906,7 @@ export function ComposeWizard({
       await drafts.save({ ...state, attempt: null });
       setState((current) => ({ ...current, attempt: null }));
       // `at` is when the notice arrives, so the did-not-land cards stand
-      // newest first through a reload (ComposeExpired.md:17).
+      // newest first through a reload (ComposeExpired.md:19).
       router.push(`/feed?compose=expired&at=${Date.now()}`);
       return;
     }

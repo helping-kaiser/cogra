@@ -240,7 +240,7 @@ describe("a fresh signing from the row", () => {
     expect(d.sign).not.toHaveBeenCalled();
   });
 
-  // DidntSign.md:57 (seam 671): a fresh signing that ends with no answer is
+  // DidntSign.md:61 (seam 671): a fresh signing that ends with no answer is
   // `unanswered`, so the page asks its staged writes' fates; a refusal is not.
   it("a signing with no answer is unanswered; a refused one is not through", async () => {
     const lost = deps({

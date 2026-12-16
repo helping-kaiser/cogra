@@ -426,7 +426,7 @@ export function FeedView({
   const profileChangeExpired = useProfileChangeExpired();
   const profileChangeExpiredAt = useProfileChangeExpiredAt();
   // Whether the post's card is the newer of the two did-not-land cards
-  // (ComposeExpired.md:17), and so stands first.
+  // (ComposeExpired.md:19), and so stands first.
   const postLeads = postNoticeLeads(outcomeAt, profileChangeExpiredAt);
   useEffect(() => {
     if (reader === null) return;
@@ -1081,7 +1081,7 @@ export function FeedView({
             <li ref={setApplicantHead} className="flex flex-col gap-2 empty:hidden" data-testid="feed-applicant-cards" />
           )}
           {/* THE DID-NOT-LAND CARDS, newest first as DidntSign's rows stand
-              (ComposeExpired.md:17, jakob 2026-12-04 question 13): what the
+              (ComposeExpired.md:19, jakob 2026-12-04 question 13): what the
               wizard just did — a task card at the head of the list, full
               width like the posts under it, whose Dismiss drops the query
               value so it cannot come back on a reload — and the profile

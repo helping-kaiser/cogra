@@ -2558,10 +2558,10 @@ describe("a profile change that did not land", () => {
     expect(screen.getByTestId("compose-expired")).toBeInTheDocument();
   });
 
-  // ComposeExpired.md:17 ALWAYS the did-not-land cards stand newest first, as
+  // ComposeExpired.md:19 ALWAYS the did-not-land cards stand newest first, as
   // the rows on DidntSign stand, GIVEN two or more stand at once (jakob
   // 2026-12-04, question 13).
-  describe("newest first (ComposeExpired.md:17)", () => {
+  describe("newest first (ComposeExpired.md:19)", () => {
     it("the sidecar rules it", () => {
       expect(
         readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", "ComposeExpired.md"), "utf8"),

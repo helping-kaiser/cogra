@@ -40,7 +40,7 @@ export function composeNoticeAt(value: string | null): number | null {
 
 /**
  * Whether the post's did-not-land card stands above the profile change's:
- * newest first, as the rows on DidntSign stand (ComposeExpired.md:17, jakob
+ * newest first, as the rows on DidntSign stand (ComposeExpired.md:19, jakob
  * 2026-12-04 question 13). A post notice with no known arrival is the newest
  * — it arrived with this page; with no profile notice it leads alone.
  */

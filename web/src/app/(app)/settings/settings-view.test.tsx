@@ -1091,7 +1091,7 @@ describe("signing out", () => {
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
-    // The `Didn't sign` rows go with the backed key (DidntSign.md:61; seam 650
+    // The `Didn't sign` rows go with the backed key (DidntSign.md:67; seam 650
     // point 5), and no other account's.
     await waitFor(async () => expect(await listDidntSignRows("acct-1")).toEqual([]));
     expect(await listDidntSignRows("acct-2")).toHaveLength(1);

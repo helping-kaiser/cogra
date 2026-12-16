@@ -18,7 +18,7 @@
 //   as a row. Nothing is signed or sent by it — only a row's Retry does.
 // - LENDS THE PROFILE CHANGE ITS FATE READ (`registerProfileChangeFateReader`):
 //   a change closed on that ends with no answer is asked after once, so an
-//   approval that left with no word back reads as one (DidntSign.md:57).
+//   approval that left with no word back reads as one (DidntSign.md:61).
 
 import { useEffect } from "react";
 import { useApolloClient } from "@apollo/client/react";
@@ -55,7 +55,7 @@ export function claimInFlightAsk(account: string): boolean {
 
 /** An expired act's did-not-land card, where its kind has one drawn. */
 export function raiseExpiredCards(account: string, expired: readonly ExpiredDidntSignRow[]): void {
-  // The profile change's card (ProfileEditSeal.md:85-87). A post's card is
+  // The profile change's card (ProfileEditSeal.md:87-89). A post's card is
   // the post feeder's to raise (the feed's sweep carries it); no other kind
   // has one drawn.
   if (expired.some((row) => row.kind === "profileChange")) profileChangeFates.raise(account);

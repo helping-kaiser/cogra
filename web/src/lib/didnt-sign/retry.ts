@@ -1,4 +1,4 @@
-// WHAT A `Didn't sign` ROW'S RETRY DOES (DidntSign.md:33-39, :57-59; seam
+// WHAT A `Didn't sign` ROW'S RETRY DOES (DidntSign.md:33-39, :61-63; seam
 // 650 point 2, jakob 2026-12-11). The page presses; this module decides what
 // is signed, and it signs nothing else.
 //
@@ -8,7 +8,7 @@
 //   signs and signs each write from the state it is in now. A write already
 //   relaying or landed answers done (the row leaves as taken); an approval
 //   that got no word back is re-sent, the same approval, never a second act
-//   (DidntSign.md:59). Nothing is prepared.
+//   (DidntSign.md:63). Nothing is prepared.
 // - `unstaged` and `kept` — jakob's rule has two sides (seam 650 point 2):
 //   a fresh signing only when nothing of the first try is alive on the
 //   server, and when something is, that SAME signing is continued. The
@@ -26,13 +26,13 @@
 //   fresh signing signs anything, what it staged is written to the row
 //   (`staged`), so every later Retry asks that same signing again and never
 //   signs afresh a second time.
-// - `none` — no Retry (DidntSign.md:51).
+// - `none` — no Retry (DidntSign.md:53).
 //
 // THE FEEDERS PLUG IN HERE (`didnt-sign-sync.tsx`, the profile change first):
 // each feeder registers how its rows sign afresh (`registerDidntSignFeeder`)
 // and what its kind's landing shows (`registerDidntSignKind`): the snackbar
 // "as the act's own landing does" (DidntSign.md:37), never one of the page's
-// own, and the door a row's body opens (DidntSign.md:41).
+// own, and the door a row's body opens (DidntSign.md:43).
 
 import type { Outcome } from "@/lib/api/outcome";
 import type { StagedWriteView } from "@/lib/api/writes-api";
@@ -43,7 +43,7 @@ import { closedOfflineVerdict, type DidntSignKind, type DidntSignRow, type Write
 
 /**
  * How one Retry ended: the act was taken; it did not go through again; its
- * approval went out again and got no word back (`noWordBack`, DidntSign.md:57;
+ * approval went out again and got no word back (`noWordBack`, DidntSign.md:61;
  * design, seam 671: a Retry is that approval sent again); or `waiting` — its
  * first try is alive on the server and could be neither continued nor
  * replaced, so nothing was signed and the row stands as it was.
@@ -97,7 +97,7 @@ export type DidntSignFeeder = {
    * Signs the row's act afresh from what it kept; taken when it relays or
    * landed. `waiting` when the feeder found, before signing anything, that
    * the row must read otherwise and rewrote it itself (the profile change's
-   * picture refused on its way up, DidntSign.md:51): the page then leaves
+   * picture refused on its way up, DidntSign.md:53): the page then leaves
    * the row as the feeder wrote it.
    */
   signAfresh(row: DidntSignRow, context: FreshSigningContext): Promise<FreshSigningAnswer>;
@@ -106,7 +106,7 @@ export type DidntSignFeeder = {
 /** The feeder name a `kept` row's Retry goes to: the kept batch's (KeptPicksSeal.md:65). */
 export const KEPT_BATCH_FEEDER = "keptBatch";
 
-/** What a kind's landing shows, the act's own (DidntSign.md:37, :41). */
+/** What a kind's landing shows, the act's own (DidntSign.md:37, :43). */
 export type DidntSignKindHooks = {
   /** The snackbar the act's own landing shows (`Signed — …`). */
   readonly snackbar: string;
@@ -156,7 +156,7 @@ export function feederOf(row: Pick<DidntSignRow, "retry">): DidntSignFeeder | un
 
 /**
  * Whether the row carries a Retry: a staged act always, one to sign afresh
- * when this build has its feeder, the refused picture never (DidntSign.md:51).
+ * when this build has its feeder, the refused picture never (DidntSign.md:53).
  */
 export function hasRetry(row: Pick<DidntSignRow, "retry">): boolean {
   switch (row.retry.kind) {
@@ -192,7 +192,7 @@ const TAKEN: ReadonlySet<StagedWriteView["state"]> = new Set(["RELAYING", "LANDE
 
 /**
  * A Retry's signing that ended with no answer, asked after once by its
- * writes' fates (DidntSign.md:57, seam 671): every write taken → taken; an
+ * writes' fates (DidntSign.md:61, seam 671): every write taken → taken; an
  * approval sent and unanswered → no word back; anything else did not go
  * through (DidntSign.md:39). Nothing is signed.
  *

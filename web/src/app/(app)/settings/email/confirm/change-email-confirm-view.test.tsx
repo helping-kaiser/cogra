@@ -395,7 +395,7 @@ describe("ChangeEmailConfirm", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  // ChangeEmailConfirm.md:56, :58 (jakob 2026-12-16, point 8): a server
+  // ChangeEmailConfirm.md:60, :62 (jakob 2026-12-16, point 8): a server
   // refusal stands as the line above Confirm the code, never the snackbar.
   it.each([
     ["RATE_LIMITED", /^Limit reached for now\. Try again in a little while\.$/],

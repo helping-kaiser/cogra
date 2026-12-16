@@ -2233,7 +2233,7 @@ describe("Retry after a signing that did not answer", () => {
     expect(drafts.held()?.words).toBe("Low tide.");
   });
 
-  // ComposeExpired.md:19 WHEN a staged post and a tag staged in its batch
+  // ComposeExpired.md:21 WHEN a staged post and a tag staged in its batch
   // both expire unlanded -> only the notice Your post didn't land stands AND
   // NEVER the notice Your tag didn't land stands for that tag (question 15).
   it("a post and the tag in its batch both expiring raise the post's notice alone", async () => {
