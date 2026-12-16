@@ -114,6 +114,32 @@ fi
 
 timed "stop" systemctl stop "$(unit web)" "$(unit ranker)" "$(unit api)"
 
+# From here a failure leaves the instance stopped. Before the switch of
+# tags nothing has changed, so the instance starts again on what it ran;
+# after it, the way back is a rollback, printed in full.
+switched=no
+snapshot=
+on_exit() {
+  local rc=$?
+  [ "$rc" -eq 0 ] && return
+  if [ -n "$restore_snapshot" ] && [ "$switched" = no ]; then
+    log "the restore of $restore_snapshot failed; $COGRA_INSTANCE stays stopped, its data possibly half restored: run the same command again"
+  elif [ "$switched" = no ]; then
+    log "the deploy failed before the switch to $hash: starting $COGRA_INSTANCE again on its previous images"
+    systemctl start "$(unit api)" "$(unit ranker)" "$(unit web)" "$(unit proxy)" \
+      || log "ERROR: $COGRA_INSTANCE did not start again; see systemctl status $(unit api)"
+  else
+    log "the deploy failed after the switch to $hash; $COGRA_INSTANCE may be down. The way back:"
+    if [ -n "$previous" ]; then
+      log "  $COGRA_LIB/deploy.sh --rollback-to ${previous:0:12}${snapshot:+ --restore $snapshot}"
+      log "  (--restore only if $hash applied a migration; see $COGRA_STATE/deploys.log)"
+    else
+      log "  none: $hash was the instance's first deploy; fix the cause and run deploy.sh again"
+    fi
+  fi
+}
+trap on_exit EXIT
+
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 if [ "$rollback" = no ] && [ "$backup" = yes ]; then
   snapshot=$(timed "pre-deploy backup pair" "$COGRA_LIB/backup.sh" --tag pre-deploy)
@@ -128,6 +154,7 @@ else
   printf '%s rollback %s\n' "$(now)" "$hash" >>"$COGRA_STATE/deploys.log"
 fi
 
+switched=yes
 for c in "${components[@]}"; do
   podman tag "localhost/cogra-$c:$hash" "$(deployed_image "$c")"
 done
