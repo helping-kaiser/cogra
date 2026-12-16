@@ -65,14 +65,22 @@ class DidntSignDoorViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), 0)
 
     private val expired = MutableStateFlow<String?>(null)
+    private val expiredAt = MutableStateFlow<Long?>(null)
 
     /** The post a swept row found expired: its `Your post didn't land` card's label, until dismissed. */
     val expiredPost: StateFlow<String?> = expired.asStateFlow()
+
+    /** When that card arrived (ms since the epoch): did-not-land cards stand newest first (ComposeExpired.md:17). */
+    val expiredPostAt: StateFlow<Long?> = expiredAt.asStateFlow()
 
     /** Whether the active account's `Your profile change didn't land` stands (ComposeExpired.md:13). */
     val profileChangeExpired: StateFlow<Boolean> = profileChange.standing
         .map { it != null }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    /** When the profile change's card arrived, or null while none stands (ComposeExpired.md:17). */
+    val profileChangeExpiredAt: StateFlow<Long?> = profileChange.standing
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     init {
         viewModelScope.launch {
@@ -87,13 +95,17 @@ class DidntSignDoorViewModel @Inject constructor(
                 return@launch
             }
             // The newest stands first (ComposeExpired.md:17).
-            gone.filter { it.kind == DidntSignKind.POST }.maxByOrNull { it.at }?.let { expired.value = it.name }
+            gone.filter { it.kind == DidntSignKind.POST }.maxByOrNull { it.at }?.let {
+                expiredAt.value = it.at
+                expired.value = it.name
+            }
             profileChange.raiseFor(account, gone)
         }
     }
 
     fun dismissExpired() {
         expired.value = null
+        expiredAt.value = null
     }
 
     /** `feed.didntLand.dismiss` on the profile change's card: it leaves the feed (ComposeExpired.md:11). */

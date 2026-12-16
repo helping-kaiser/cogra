@@ -89,7 +89,7 @@ class PostPageSeenTest {
     }
 
     @Test
-    fun theReadersOwnPostMetOnlyOnItsPageAsAfterPublishingIsSeen() {
+    fun theReadersOwnPostMetOnItsPageIsSeen() {
         render(testPost("p1", author = me, landing = Landing.Pending))
         assertThat(seen.flatten()).containsExactly("p1")
     }
