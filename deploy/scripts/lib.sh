@@ -173,22 +173,23 @@ secret_value() {
 
 # One call to a store's admin API (Garage admin API v2), which listens on
 # the container's loopback only: curl runs in the container's network
-# namespace (nsenter(1)) and reads the bearer token and the request body
-# as its configuration from standard input (curl(1) --config -), so they
-# are never arguments and never touch a file.
+# namespace (nsenter(1)) and reads the URL (a key id may be in its
+# query), the bearer token and the request body as its configuration from
+# standard input (curl(1) --config -), so they are never arguments and
+# never touch a file.
 # Prints the response body, then the HTTP status on a line of its own.
 #   garage_admin <store container> <secret prefix> METHOD PATH [JSON]
 garage_admin() {
   local store=$1 prefix=$2 method=$3 path=$4 body=${5:-} pid
   pid=$(podman container inspect --format '{{.State.Pid}}' "$store") || return 1
   {
+    printf 'url = "http://[::1]:3903%s"\n' "$path"
     printf 'header = "Authorization: Bearer %s"\n' "$(secret_value "$prefix-admin-token")"
     if [ -n "$body" ]; then
       printf 'header = "Content-Type: application/json"\n'
       printf 'data = "%s"\n' "${body//\"/\\\"}"
     fi
-  } | nsenter --target "$pid" --net curl -sS -K - -X "$method" -w '\n%{http_code}\n' \
-    "http://[::1]:3903$path"
+  } | nsenter --target "$pid" --net curl -sS -K - -X "$method" -w '\n%{http_code}\n'
 }
 
 # The admin call's status, and its body without the status line.
