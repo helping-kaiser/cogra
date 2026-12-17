@@ -73,3 +73,5 @@ WHEN press the header back -> the page closes to where it was opened from AND NE
 ALWAYS the door to this page is the feed head's card, standing as long as a row is here
 
 WHEN tap a kept pick's anchor GIVEN the kept picks' batch stands as a didntSign.unsigned row -> the kept picks' review opens, the review and the row standing side by side, AND whichever of the review's seal and the row's didntSign.unsigned.retry lands first takes the other with it, the row leaving this page or the review emptying AND NEVER the anchor leads to this page (jakob 2026-12-16, point 26)
+
+ALWAYS a row reads Limit reached for now. in didntSign.unsigned.state and carries didntSign.unsigned.retry, in the place where a refused upload's row reads One picture didn't upload. with no didntSign.unsigned.retry, GIVEN the server stopped an upload of its act with RATE_LIMITED past the client's bounded re-sends after its seal was closed, a post's or any other act's (jakob 2026-12-17)
