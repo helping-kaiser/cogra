@@ -53,7 +53,7 @@ export type ProfileChangeFeederDeps = {
   /** The signer's whole-batch signing. */
   sign(writes: readonly StagedWriteView[], expected: Expectation): Promise<WriteResult[]>;
   /** Rewrites the row (`updateDidntSignRow`). */
-  keep(account: string, rowId: string, patch: { state?: "pictureRefused"; retry: DidntSignRetry }): Promise<void>;
+  keep(account: string, rowId: string, patch: { state?: "pictureRefused" | "uploadLimited"; retry: DidntSignRetry }): Promise<void>;
   /**
    * Whether a newer profile change of `account` was pressed since the row's
    * own (`profileChangeSuperseded`): asked right before the prepare and right
@@ -158,6 +158,12 @@ export function profileChangeFeeder(deps: ProfileChangeFeederDeps): DidntSignFee
         const blob = new Blob([kept.bytes], { type: kept.mime });
         const up = await deps.upload({ kind: "encoded", blob, uploadDigest: kept.uploadDigest });
         if (up.kind !== "uploaded") {
+          // THE RATE LIMIT STOPPED THE PICTURE AGAIN (DidntSign.md:77): the row
+          // reads `Limit reached for now.` and keeps its Retry, nothing signed.
+          if (up.limited === true) {
+            await deps.keep(account, row.id, { state: "uploadLimited", retry: row.retry });
+            return "waiting";
+          }
           if (!up.refused) return "failedAgain";
           // THE SERVER REFUSED THE PICTURE: the row reads `One picture didn't
           // upload.` with no Retry (DidntSign.md:53), and nothing is signed.

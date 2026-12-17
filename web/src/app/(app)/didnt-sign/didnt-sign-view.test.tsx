@@ -320,6 +320,19 @@ describe("the row's states (DidntSign.md:39, :53, :61)", () => {
     expect(router.push).toHaveBeenCalledWith("/profile/edit");
   });
 
+  // DidntSign.md:77 (the `upload-limited` chip; jakob 2026-12-17): the limit
+  // after the seal closed reads `Limit reached for now.` in the failure voice
+  // WITH Retry, in the refused picture's place.
+  it("didntsign_md_77_upload_limited_reads_the_limit_with_retry", async () => {
+    await addDidntSignRow("acct-1", { ...POST_ROW, state: "uploadLimited" });
+    mount();
+    const state = await screen.findByTestId("didntSign.unsigned.state");
+    expect(state).toHaveTextContent("Limit reached for now.");
+    expect(state).toHaveAttribute("role", "alert");
+    expect(screen.getByTestId("didntSign.unsigned.retry")).toBeInTheDocument();
+    expect(screen.queryByText(PICTURE_REFUSED_ROW)).toBeNull();
+  });
+
   it("a reply's or an edit's row opens nothing (DidntSign.md:49)", async () => {
     await addDidntSignRow("acct-1", { ...POST_ROW, kind: "comment", mark: { kind: "comment" } });
     mount();

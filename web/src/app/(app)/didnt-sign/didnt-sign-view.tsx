@@ -45,6 +45,7 @@ import {
   type DidntSignRow,
 } from "@/lib/didnt-sign/rows";
 import { useActiveAccountId } from "@/lib/session/provider";
+import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
@@ -96,6 +97,9 @@ function stateLineOf(row: DidntSignRow, waiting: boolean): StateLine | null {
       return { tone: "failure", text: PICTURE_REFUSED_ROW };
     case "citationRefused":
       return { tone: "failure", text: CITATION_REFUSED_ROW };
+    // DidntSign.md:77: the upload hosts' short limit line, its Retry beside it.
+    case "uploadLimited":
+      return { tone: "failure", text: UPLOAD_LIMITED };
     default:
       return null;
   }
