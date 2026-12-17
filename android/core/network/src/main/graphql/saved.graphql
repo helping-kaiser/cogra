@@ -16,11 +16,14 @@
 # `$query` is the reader's search: the server narrows the saved set by
 # the one search law (api-spec.md "Search" / "Saved") and pages the
 # narrowed list on cursors of its own — so a cursor is only ever passed
-# back with the query it came from. Absent or blank narrows nothing.
-query SavedPage($query: String, $after: String) {
+# back with the query and kinds it came from. Absent or blank narrows
+# nothing. `$kinds` is `[USER]` behind `See all profiles` (SavedSearch.md:17):
+# the same query over the saved people alone, every one; absent is every
+# kind Saved holds.
+query SavedPage($query: String, $kinds: [NodeKind!], $after: String) {
   me {
     id
-    bookmarks(query: $query, first: 20, after: $after) {
+    bookmarks(query: $query, kinds: $kinds, first: 20, after: $after) {
       edges {
         cursor
         bookmarkedAt
@@ -57,6 +60,10 @@ query SavedPage($query: String, $after: String) {
         hasNextPage
         endCursor
       }
+      # The See all profiles door: more saved people match than the capped
+      # section serves, beside another kind (SavedSearch.md:7). False when
+      # the people stand whole.
+      hasMorePeople
     }
   }
 }
