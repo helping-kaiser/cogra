@@ -546,3 +546,15 @@ describe("ReplySealStep — a refused act", () => {
     expect(onDiscard).toHaveBeenCalledTimes(1);
   });
 });
+
+
+// The master's 16 above a foot's hairline (BottomSheet.jsx; seam 701): the
+// sheet's body adds no space of its own, so the foot keeps the 16 itself.
+describe("the reply's license sheet foot", () => {
+  it("bottom_sheet_master_16_above_the_hairline_on_the_replys_license", () => {
+    renderSeal({}, "license");
+    const foot = screen.getByTestId("reply-license-foot");
+    expect(foot.className).toMatch(/\bmt-4\b/);
+    expect(foot.className).toMatch(/\bborder-t\b/);
+  });
+});
