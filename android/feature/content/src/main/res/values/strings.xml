@@ -233,6 +233,9 @@
     <!-- Saved's "?" (Saved.md:107): Explore's own name for the same subject. -->
     <string name="content_saved_help">How searching works</string>
     <string name="content_saved_show_everything">Show everything</string>
+    <!-- SavedSearch.md:3, :7: the people section's caption and its door. -->
+    <string name="content_saved_profiles">Profiles</string>
+    <string name="content_saved_see_all_profiles">See all profiles</string>
     <!-- Back to top (BackToTop.jsx; FeedScrolled.md): plain words, no glyph. -->
     <string name="content_back_to_top">Back to top</string>
     <!-- Report — the confirm sheet (ReportConfirm.jsx; ruling 75). Report is the filled commit, Cancel the quiet way out. -->

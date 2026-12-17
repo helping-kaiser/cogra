@@ -263,4 +263,86 @@ class SavedViewModelTest {
         assertThat(vm.commentShareUrl("p1", "c1")).isEqualTo("https://cogra.test/posts/p1?comment=c1")
         assertThat(vm.profileShareUrl("mira")).isEqualTo("https://cogra.test/u/mira")
     }
+
+    // SavedSearch.md:7: the server's flag for the door rides into the state.
+    @Test
+    fun `the people door's flag is read with the narrowed list`() {
+        repository.pages[SavedRead("@m", null)] = Outcome.Success(
+            SavedPage(listOf(person("u3", "mira")), null, hasNextPage = false, hasMorePeople = true),
+        )
+        val vm = viewModel()
+        vm.search("@m")
+        rest()
+        assertThat(vm.state.value.hasMorePeople).isTrue()
+        assertThat(vm.state.value.peopleAlone).isFalse()
+    }
+
+    // SavedSearch.md:17: See all profiles reads the same query over the
+    // people alone, at once, and the field keeps the query.
+    @Test
+    fun `see all profiles narrows to the people alone with the query kept`() {
+        val vm = viewModel()
+        vm.search("@m")
+        rest()
+        repository.pages[SavedRead("@m", null, peopleAlone = true)] = page(person("u3", "mira"), person("u4", "maren"))
+        vm.seeAllProfiles()
+        assertThat(repository.reads.last()).isEqualTo(SavedRead("@m", null, peopleAlone = true))
+        assertThat(vm.ids).containsExactly("u3", "u4").inOrder()
+        assertThat(vm.state.value.peopleAlone).isTrue()
+        assertThat(vm.state.value.query).isEqualTo("@m")
+    }
+
+    // SavedSearch.md:17 (the cursor pages on the narrowing it came from).
+    @Test
+    fun `the people alone page on their own cursor`() {
+        val vm = viewModel()
+        vm.search("@m")
+        rest()
+        repository.pages[SavedRead("@m", null, peopleAlone = true)] = page(person("u3", "mira"), next = "k1")
+        vm.seeAllProfiles()
+        vm.loadMore()
+        assertThat(repository.reads.last()).isEqualTo(SavedRead("@m", "k1", peopleAlone = true))
+    }
+
+    // SavedSearch.md:21: emptying the field ends the narrowing; Saved stands whole.
+    @Test
+    fun `emptying the field ends the narrowing to the people`() {
+        val vm = viewModel()
+        vm.search("@m")
+        rest()
+        vm.seeAllProfiles()
+        vm.search("")
+        assertThat(repository.reads.last()).isEqualTo(SavedRead(null, null))
+        assertThat(vm.state.value.peopleAlone).isFalse()
+        // A query typed afterwards is a plain search again.
+        vm.search("@s")
+        rest()
+        assertThat(repository.reads.last()).isEqualTo(SavedRead("@s", null))
+    }
+
+    // Unwritten (seam 694, point 1, with the owner), built as the web reads
+    // it: a new query typed while narrowed keeps the narrowing until the
+    // field is emptied.
+    @Test
+    fun `a new query typed while narrowed keeps the narrowing`() {
+        val vm = viewModel()
+        vm.search("@m")
+        rest()
+        vm.seeAllProfiles()
+        vm.search("@ma")
+        rest()
+        assertThat(repository.reads.last()).isEqualTo(SavedRead("@ma", null, peopleAlone = true))
+        // The pull reads the same narrowing again.
+        vm.refresh()
+        assertThat(repository.reads.last()).isEqualTo(SavedRead("@ma", null, peopleAlone = true))
+    }
+
+    // SavedSearch.md:7: the door stands only under a query, so with none it reads nothing.
+    @Test
+    fun `see all profiles with no query reads nothing`() {
+        val vm = viewModel()
+        val before = repository.reads.toList()
+        vm.seeAllProfiles()
+        assertThat(repository.reads).isEqualTo(before)
+    }
 }

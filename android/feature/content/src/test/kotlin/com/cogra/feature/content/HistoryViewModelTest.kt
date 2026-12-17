@@ -20,6 +20,8 @@ import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.history.HistoryCard
 import com.cogra.domain.history.HistoryEntry
 import com.cogra.domain.history.HistoryPage
+import com.cogra.domain.history.HistorySection
+import com.cogra.domain.history.TagCardTopic
 import com.cogra.domain.saved.SavedWrites
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.HistoryRead
@@ -27,6 +29,7 @@ import com.cogra.domain.testing.RecordingHiddenRepository
 import com.cogra.domain.testing.RecordingSavedRepository
 import com.cogra.domain.testing.ScriptedHistoryRepository
 import com.cogra.domain.testing.testComment
+import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
 import com.google.common.truth.Truth.assertThat
@@ -216,6 +219,24 @@ class HistoryViewModelTest {
         repository.pages[whole] = page(post("p1", ada), comment("c1", ada), person("u-ada", "ada"), post("p2"))
         val vm = viewModel()
         assertThat(vm.ids).containsExactly("u-ada", "p2").inOrder()
+    }
+
+    // History.md:49, HistoryProfileMenu.md:9 (round 88, seam 694 point 2): in
+    // the search too, a hidden person's posts and comments are out and their
+    // profile card stands, served as any other, to count beside the tags.
+    @Test
+    fun `in a search a hidden account's profile card stands and counts beside the other kinds`() {
+        hiddenRepository.served = Outcome.Success(listOf(hiddenAda()))
+        val tag = HistoryEntry(HistoryCard.Tag(TagCardTopic("h1", testModeratedField("adamant"), emptyList())), seen)
+        val vm = viewModel()
+        repository.pages[HistoryRead("ada", emptySet(), null)] =
+            page(person("u-ada", "ada"), tag, post("p1", ada), comment("c1", ada))
+        vm.search("ada")
+        rest()
+        assertThat(vm.ids).containsExactly("u-ada", "h1").inOrder()
+        val rows = historyView(vm.state.value, seen).rows
+        assertThat(rows.filterIsInstance<HistoryRow.Caption>().map { it.section })
+            .containsExactly(HistorySection.PEOPLE, HistorySection.TAGS).inOrder()
     }
 
     @Test
