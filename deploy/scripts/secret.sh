@@ -208,8 +208,12 @@ bring_back() {
       [ "$rc" -ne 0 ] || rc=1
     fi
   fi
+  if [ "$rotation" = partial ]; then
+    log "ERROR: the rotation stopped part way (old key $old_id, new key $new_id): the API's secrets and $(ctr "$store")'s keys may disagree. Run secret.sh $name --replace again; it ends with the store holding exactly the API's key"
+  fi
   exit "$rc"
 }
+rotation=
 trap bring_back EXIT
 trap 'log "interrupted"; exit 130' INT TERM HUP
 
@@ -223,22 +227,33 @@ fi
 
 if [ -n "$store" ]; then
   # One step per half, so neither is ever missing. The store's init
-  # imports the new key and grants it the buckets (media-provision.sh);
-  # then the old key goes, so the old secret opens nothing.
+  # imports the new key and grants it the buckets (media-provision.sh).
+  # Then every other key the provisioning made goes: the init imports
+  # under the name `cogra-api` only, so that name is what attributes a key
+  # to it; a key of any other name is never touched. A run that stopped
+  # part way and runs again ends in the same state: one key, the API's.
+  log "old key $old_id, new key $new_id"
+  rotation=partial
   printf '%s' "$new_id" | podman secret create --replace "$key_prefix-api-key" - >/dev/null \
-    || die "the replacement of $key_prefix-api-key failed; the key is unchanged"
+    || die "the replacement of $key_prefix-api-key failed"
   printf '%s' "$new_secret" | podman secret create --replace "$key_prefix-api-secret" - >/dev/null \
-    || die "the replacement of $key_prefix-api-secret failed after its key id was replaced: the API cannot use the store until secret.sh $name --replace succeeds"
+    || die "the replacement of $key_prefix-api-secret failed after its key id was replaced"
   unset new_secret
-  log "replaced $key_prefix-api-key and $key_prefix-api-secret"
-  timed "import of the new key ($(unit "$store-init"))" systemctl restart "$(unit "$store-init")" \
-    || die "the store did not import the new key; see systemctl status $(unit "$store-init") (it retries)"
-  out=$(garage_admin "$(ctr "$store")" "$key_prefix" POST "/v2/DeleteKey?id=$old_id") \
-    || die "the old key could not be deleted from $(ctr "$store")"
-  case $(admin_status "$out") in
-    200) log "the old key is deleted from $(ctr "$store")" ;;
-    *) die "deleting the old key from $(ctr "$store") answered $(admin_status "$out"); it still opens the buckets: retry with garage key delete in the store" ;;
-  esac
+  log "replaced $key_prefix-api-key and $key_prefix-api-secret (new key $new_id)"
+  timed "import of the new key $new_id ($(unit "$store-init"))" systemctl restart "$(unit "$store-init")" \
+    || die "the store did not import the new key; see systemctl status $(unit "$store-init")"
+  out=$(garage_admin "$(ctr "$store")" "$key_prefix" GET /v2/ListKeys) || die "cannot list $(ctr "$store")'s keys"
+  [ "$(admin_status "$out")" = 200 ] || die "ListKeys on $(ctr "$store") answered $(admin_status "$out")"
+  mapfile -t stale < <(admin_body "$out" | jq -r --arg new "$new_id" '.[] | select(.name == "cogra-api" and .id != $new) | .id')
+  admin_body "$out" | jq -e --arg new "$new_id" 'any(.[]; .id == $new)' >/dev/null \
+    || die "$(ctr "$store") does not hold the new key $new_id after the import"
+  for k in "${stale[@]}"; do
+    out=$(garage_admin "$(ctr "$store")" "$key_prefix" POST "/v2/DeleteKey?id=$k") || die "cannot delete key $k from $(ctr "$store")"
+    [ "$(admin_status "$out")" = 200 ] || die "deleting key $k from $(ctr "$store") answered $(admin_status "$out")"
+    log "deleted key $k from $(ctr "$store")"
+  done
+  rotation=
+  log "$(ctr "$store") holds one cogra-api key, $new_id"
 else
   # One step, so the secret is never missing: a failed replacement leaves
   # the old value, and the units start again on it.
