@@ -26,6 +26,7 @@ import { SHOW } from "@/lib/ui2/media/reel-caption";
 import { adoptTrace, forgetStandings, holdRanking } from "@/lib/score/standing";
 import { createTokenStore } from "@/lib/session/token-store";
 import { setAccountFilterLevel, UNVEIL_LEVEL } from "@/lib/settings/sensitive-content";
+import { isForcedDark } from "@/lib/settings/status-bar";
 import { writeStanceTaught } from "@/lib/stance/stance-coach";
 import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { TAP_DEFAULT } from "@/lib/stance/model";
@@ -184,16 +185,42 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
   it("the_streams_black_and_washes_end_below_the_status_bar (Reel.md:7-9)", () => {
     mountStream();
     // The black is the stream's own box, in the page's flow under whatever the
-    // system draws above it — never fixed over the viewport, never a
-    // theme-colour change.
+    // system draws above it — never fixed over the viewport.
     expect(ground().style.background).toBe("rgb(0, 0, 0)");
     expect(ground().className).not.toMatch(/fixed/);
     expect(ground()).toHaveAttribute("data-theme", "dark");
-    expect(document.querySelector('meta[name="theme-color"]')).toBeNull();
     const top = screen.getByTestId(byNode("reel.washTop"));
     expect(top.className.split(" ")).toContain("top-0");
     expect(top).toHaveStyle({ height: "140px" });
     expect(ground()).toContainElement(top);
+  });
+
+  // Reel.md:19 and ReelSensitive.md:7: the strip shows the stream's dark ground
+  // while the stream stands. Every way out of the stream — back, the score
+  // door, a hand-on to another page — is a route change, which unmounts the
+  // view; the unmount is what gives the strip back (`status-bar.ts`).
+  it("the_status_strip_shows_the_streams_ground_while_it_stands (Reel.md:19)", () => {
+    const view = mountStream();
+    expect(isForcedDark()).toBe(true);
+    view.unmount();
+    expect(isForcedDark()).toBe(false);
+  });
+
+  it("a_cold_stream_declares_the_strip_from_its_first_frame (Reel.md:19)", async () => {
+    server.use(
+      gqlLink.query("Feed", () =>
+        HttpResponse.json({
+          data: { feed: { __typename: "FeedConnection", edges: [{ __typename: "FeedEdge", node: reelPost("p9") }] } },
+        }),
+      ),
+    );
+    const view = renderWithProviders(<ReelView postId="p9" />, { stanceData: createStubStanceData() });
+    // Before the read lands: the black already stands, and so does the strip.
+    expect(isForcedDark()).toBe(true);
+    await screen.findByTestId(byNode("reel.backDisc"));
+    expect(isForcedDark()).toBe(true);
+    view.unmount();
+    expect(isForcedDark()).toBe(false);
   });
 
   // G14 (jakob 2026-11-30, question 29.3: "the bottom bar should have the apps
