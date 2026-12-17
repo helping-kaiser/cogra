@@ -492,7 +492,7 @@ export function ProfileEditScreen({
       const answer = await current.answer;
       // ProfileEditSeal.md:25, :27: an upload failing under a held press
       // drops it, the gate reading the fault.
-      if (answer.kind !== "uploaded") return { kind: "dropped", refused: answer.refused };
+      if (answer.kind !== "uploaded") return { kind: "dropped", refused: answer.refused, limited: answer.limited === true };
       if (!ownersStill()) return { kind: "offline" };
       const sent = { ...fields, avatar: answer.selection };
       const answered = await guard.run(() => prepareProfileUpdate(client, sent));
