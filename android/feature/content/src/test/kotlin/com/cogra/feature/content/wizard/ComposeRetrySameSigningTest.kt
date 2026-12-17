@@ -152,6 +152,47 @@ class ComposeRetrySameSigningTest {
         settle()
     }
 
+    // ComposeKeyAbsent.md:7, :11: with the key absent the seal opens key-absent, no Sign
+    // standing, and a press stages nothing; a key gone between the seal and the press
+    // stages nothing either.
+    @Test
+    fun withTheKeyAbsentTheSealOpensKeyAbsentAndNothingIsStaged() = runTest(dispatcher) {
+        identity.seed = null
+        val vm = viewModel().apply {
+            start()
+            settle()
+            onModeChange(BodyMode.Words)
+            onBodyChange("Salt maps of the coast road")
+            onNext()
+            onNext()
+        }
+        settle()
+        assertThat(vm.state.value.keyAbsent).isTrue()
+        vm.onSign()
+        settle()
+        assertThat(content.calls).isEqualTo(0)
+        assertThat(host.submitted).isEmpty()
+    }
+
+    @Test
+    fun aKeyGoneBetweenTheSealAndThePressStagesNothing() = runTest(dispatcher) {
+        val vm = viewModel().apply {
+            start()
+            settle()
+            onModeChange(BodyMode.Words)
+            onBodyChange("Salt maps of the coast road")
+            onNext()
+            onNext()
+        }
+        settle()
+        assertThat(vm.state.value.keyAbsent).isFalse()
+        identity.seed = null
+        vm.onSign()
+        settle()
+        assertThat(vm.state.value.keyAbsent).isTrue()
+        assertThat(content.calls).isEqualTo(0)
+    }
+
     // SigningAfterClose.md:9 (jakob 2026-12-16, point 8): the post's own card at the
     // feed's head after a signing taken with its seal CLOSED never counts as a seeing.
     // On this client that case cannot arise: Back holds the seal while its signing

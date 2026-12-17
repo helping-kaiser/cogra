@@ -100,8 +100,8 @@ class ReplyWizardViewModel @Inject constructor(
     search: SearchRepository,
     /** The staged writes' states, read when a Retry asks the same signing again. */
     stagedWrites: WriteRepository,
-    /** Where a retired attempt's material is forgotten (`SameSigning`). */
-    identity: IdentityStore,
+    /** Where a retired attempt's material is forgotten (`SameSigning`), and whether the key is here. */
+    private val identity: IdentityStore,
     /** Whose press it is: a signing runs only for the account that pressed. */
     private val tokens: TokenStore,
 ) : ViewModel() {
@@ -344,6 +344,7 @@ class ReplyWizardViewModel @Inject constructor(
         // is why the seal can be the gated one (`ComposeSealUploading`).
         if (current.isVideoComment) startVideoUpload()
         _state.value = next
+        if (next.step == ReplyStep.Seal) readKeyAsTheSealOpens()
     }
 
     /**
@@ -718,6 +719,10 @@ class ReplyWizardViewModel @Inject constructor(
             val owner = tokens.current()?.accountId ?: return@launch stand()
             // A remembered attempt is never asked under another account; it stands for its own.
             if (attempt?.let { it.owner != owner } == true) return@launch stand()
+            // THE KEY-ABSENT SEAL (ComposeKeyAbsent.md:11): nothing is staged or signed without the key.
+            if (identity.actorSeed() == null) {
+                return@launch _state.update { it.copy(submitting = false, keyAbsent = true) }
+            }
             val tags = current.tagSection.tags.map { it.toClaim() }
             val references = current.referenceSection.references.map { it.toClaim() }
             val graphIds = graphIdsFor(target.id, references) ?: return@launch
@@ -740,6 +745,11 @@ class ReplyWizardViewModel @Inject constructor(
                 _state.update { it.copy(submitting = false, keyAbsent = true) }
             }
         }
+    }
+
+    /** ComposeKeyAbsent.md:7: the key's presence is read as the seal opens; absent, no Sign stands. */
+    private fun readKeyAsTheSealOpens() {
+        viewModelScope.launch { if (identity.actorSeed() == null) _state.update { it.copy(keyAbsent = true) } }
     }
 
     /**
