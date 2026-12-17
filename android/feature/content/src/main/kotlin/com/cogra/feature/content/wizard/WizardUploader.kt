@@ -153,10 +153,7 @@ internal class WizardUploader(
                 it.withUpload(uri, outcome.value.toResolvedUpload(UploadFailure.REFUSED_VIDEO))
             }
             is Outcome.Refused -> state.update {
-                it.withUpload(
-                    uri,
-                    AssetUpload.Failed(UploadFailure.REFUSED_VIDEO, outcome.errors.firstOrNull()?.message),
-                )
+                it.withUpload(uri, outcome.failedUpload(UploadFailure.REFUSED_VIDEO))
             }
             is Outcome.Failed -> state.update {
                 it.withUpload(uri, AssetUpload.Failed(UploadFailure.TRANSPORT))
@@ -207,12 +204,7 @@ internal class WizardUploader(
                 }
             }
             is Outcome.Refused -> {
-                state.update {
-                    it.withUpload(
-                        clip.uri,
-                        AssetUpload.Failed(UploadFailure.REFUSED_COVER, outcome.errors.firstOrNull()?.message),
-                    )
-                }
+                state.update { it.withUpload(clip.uri, outcome.failedUpload(UploadFailure.REFUSED_COVER)) }
                 null
             }
             is Outcome.Failed -> {
