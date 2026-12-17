@@ -443,6 +443,15 @@ class PostEditViewModel @Inject constructor(
     /** `Not now` under the write rule's notice: the notice goes, the edit stands with the changes as they were. */
     fun onWriteRuleNotNow() = _state.update { it.copy(writeRuleRefused = false) }
 
+    /**
+     * BACK FROM RESTORE (Restore.md:39; jakob 2026-12-16, point e): with the key
+     * on this device again the seal's Sign the edit stands, the edit as it was.
+     * Nothing is signed here.
+     */
+    fun onBackFromRestore(keyOnDevice: Boolean) {
+        if (keyOnDevice) _state.update { it.copy(keyAbsent = false) }
+    }
+
     // -- The backing (`EditPad`) --
 
     /** `Adjust` on the Your backing row: the pad opens at the edit's pick, staging nothing. */

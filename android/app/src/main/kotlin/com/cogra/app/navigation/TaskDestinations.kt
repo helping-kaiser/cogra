@@ -247,6 +247,8 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
     // taken edit opens the post, the edit settling, whichever door
     // opened it (`openPostAfterOwnEdit`).
     val postId = checkNotNull(entry.toRoute<ComposePost>().postId)
+    val (restored, consumeRestored) = entry.navResult(actorRestoredKey)
+    val keyHere: KeyHereViewModel = hiltViewModel()
     PostEditRoute(
         postId = postId,
         onSaved = { navController.openPostAfterOwnEdit(postId) },
@@ -259,6 +261,11 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
         // The bug notice opens the report over the edit; back returns to the
         // edit with its changes as they were (ReportProblem.md:31).
         onReportProblem = { navController.navigate(ReportProblem) },
+        // A restore begun at the edit's key-absent seal returns to it, the
+        // edit intact (Restore.md:39, point e).
+        restored = restored,
+        keyOnDevice = keyHere::keyOnDevice,
+        onRestoreRead = consumeRestored,
     )
 }
 
