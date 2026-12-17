@@ -934,6 +934,11 @@ describe("the default license", () => {
     expect(within(sheet).getByTestId("settings.licenseSheet.note").textContent).toBe(
       "A post's terms settle when it is first signed, so changing this never reaches one you have already published.",
     );
+    // The foot's slot adds no space (BottomSheet.jsx:121-131): the column ends
+    // on its own 16 above the hairline (SettingsLicense measured 16 at 390).
+    const column = within(sheet).getByTestId("settings.licenseSheet.note").closest(".flex.flex-col.gap-2");
+    expect(column?.className.split(" ")).toContain("pb-4");
+    expect(within(sheet).getByTestId("bottom-sheet-body").className).not.toMatch(/\bpb-/);
   });
 
   it("taps_stage_until_done and done_saves_and_the_row_reads_it", async () => {
