@@ -3,6 +3,8 @@
 # instance, cogra-<instance>-NAME (deployment.md "Configuration").
 # secret.sh NAME --replace [--random HEXBYTES]: replace an existing one and
 # restart the units that read it.
+# secret.sh media-api-key|held-api-key --replace: a new API key for that
+# store, both halves generated, imported, the old key deleted.
 # secret.sh --generate-missing: create every secret whose value is a random
 # credential and that does not exist yet; prints only the names.
 #
@@ -19,8 +21,8 @@
 # characters (Garage requires exactly that), the admin token the same, an
 # API key id `GK` and 24 hex characters, its secret 64 hex characters.
 # The key is imported into the store under that id (media-provision.sh);
-# a store never accepts an id twice, so a new key is a new id: remove both
-# api secrets, generate them again, restart the provisioning and the API.
+# a store never accepts an id twice, so a new key is a new id, and both
+# halves change together.
 #
 # Why a replacement stops its readers first: a container reads its secrets
 # when it is created, and a running container whose `type=env` secret is
@@ -29,7 +31,8 @@
 # the secret exists again. --replace therefore stops every unit whose
 # Quadlet file names the secret, replaces it in one step (`podman secret
 # create --replace`, podman-secret-create(1)), and starts the units again;
-# systemd orders the starts by the units' After= lines.
+# systemd orders the starts by the units' After= lines. From the stop on,
+# every way out (a failure, Ctrl-C, a kill) starts again what ran.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
@@ -56,13 +59,21 @@ create() {
 # The secrets a replacement alone cannot change: something else holds the
 # old value, and swapping the podman secret would leave the two disagreeing.
 refuse_replace() {
+  local actors
   case $1 in
     postgres-password)
       die "$P-$1 is not replaced here: Postgres keeps the password in its own catalogue (set once, when the database was created), so the new secret would no longer match it. Change the role's password inside Postgres first (ALTER ROLE), in the same sitting" ;;
-    media-api-key|media-api-secret|held-api-key|held-api-secret)
-      die "$P-$1 is not replaced here: the store has imported the key under its id and never accepts an id twice. A new key is a new id: podman secret rm both halves, secret.sh --generate-missing, then restart the store's init and the API (deployment.md \"Configuration\")" ;;
+    media-api-secret|held-api-secret)
+      die "$P-$1 changes only with its key id: secret.sh ${1%-secret}-key --replace" ;;
     restic-password)
       die "$P-$1 is not replaced here: it unlocks the backup repository, whose own key would still need the old one. Add the new password to the repository first (restic key add), then remove the old key" ;;
+    genesis-password)
+      # deploy.sh's test: the three system actors the bootstrap creates.
+      actors=$(genesis_actors) \
+        || die "cannot tell whether $COGRA_INSTANCE is bootstrapped ($(ctr postgres) does not answer); $P-$1 is unchanged"
+      if [ "$actors" = 3 ]; then
+        die "$P-$1 is not replaced here: the bootstrap has read it, and since then it is the genesis account's ordinary password, kept in the database. Change it in the app; the secret can then be removed"
+      fi ;;
   esac
 }
 
@@ -122,24 +133,38 @@ else
   fi
 fi
 
-if [ -n "$bytes" ]; then
-  value=$(openssl rand -hex "$bytes")
-else
-  IFS= read -rsp "value for $P-$name: " value
-  echo >&2
-fi
-[ -n "$value" ] || die "an empty value is not a secret"
+# A store's API key: both halves are new and generated, nothing is typed.
+store=
 case $name in
-  *-rpc-secret)
-    [[ $value =~ ^[0-9a-f]{64}$ ]] || die "a store's RPC secret is 64 hex characters (Garage requires 32 bytes): secret.sh $name --replace --random 32" ;;
+  media-api-key) store=media ;;
+  held-api-key) store=media-held ;;
 esac
-
-if [ "$replace" = no ]; then
-  create "$name" "$value"
-  exit 0
+if [ -n "$store" ] && [ "$replace" = yes ]; then
+  [ -z "$bytes" ] || die "an API key is generated in Garage's form; give no --random"
+  key_prefix=$P-${name%-api-key}
+  old_id=$(secret_value "$key_prefix-api-key")
+  new_id=GK$(openssl rand -hex 12)
+  new_secret=$(openssl rand -hex 32)
+  mapfile -t units < <({ readers "${name%-key}-key"; readers "${name%-key}-secret"; } | sort -u)
+else
+  if [ -n "$bytes" ]; then
+    value=$(openssl rand -hex "$bytes")
+  else
+    IFS= read -rsp "value for $P-$name: " value
+    echo >&2
+  fi
+  [ -n "$value" ] || die "an empty value is not a secret"
+  case $name in
+    *-rpc-secret)
+      [[ $value =~ ^[0-9a-f]{64}$ ]] || die "a store's RPC secret is 64 hex characters (Garage requires 32 bytes): secret.sh $name --replace --random 32" ;;
+  esac
+  if [ "$replace" = no ]; then
+    create "$name" "$value"
+    exit 0
+  fi
+  mapfile -t units < <(readers "$name")
 fi
 
-mapfile -t units < <(readers "$name")
 # Only what ran is started again; a reader stopped on purpose stays so.
 running=()
 for u in "${units[@]}"; do
@@ -148,22 +173,65 @@ for u in "${units[@]}"; do
     *) log "$u is not running; it reads the new value when it is next started" ;;
   esac
 done
+
+# From here on every exit starts again what ran, and says which unit did
+# not come back. A signal ends the script through the same exit.
+finished=no
+bring_back() {
+  local rc=$? u down=()
+  trap - EXIT
+  if [ "$finished" = no ] && [ "${#running[@]}" -gt 0 ]; then
+    log "starting again what ran: ${running[*]}"
+    systemctl start "${running[@]}" || true
+    for u in "${running[@]}"; do
+      [ "$(systemctl is-active "$u" || true)" = active ] || down+=("$u")
+    done
+    if [ "${#down[@]}" -gt 0 ]; then
+      log "ERROR: not running again: ${down[*]}; see systemctl status ${down[*]}"
+      [ "$rc" -ne 0 ] || rc=1
+    fi
+  fi
+  exit "$rc"
+}
+trap bring_back EXIT
+trap 'log "interrupted"; exit 130' INT TERM HUP
+
 if [ "${#units[@]}" -eq 0 ]; then
   log "no unit of $COGRA_INSTANCE reads $P-$name; the new value counts where it is next read"
 else
   log "units that read $P-$name, stopped for the replacement: ${units[*]}"
   timed "stop" systemctl stop "${units[@]}" \
-    || die "${units[*]} did not all stop; $P-$name is unchanged. See systemctl status ${units[*]}"
+    || die "${units[*]} did not all stop, so $P-$name was not replaced: $(for u in "${units[@]}"; do printf '%s=%s ' "$u" "$(systemctl is-active "$u" || true)"; done)"
 fi
-# One step, so the secret is never missing: a failed replacement leaves the
-# old value, and the units start again on it.
-if ! printf '%s' "$value" | podman secret create --replace "$P-$name" - >/dev/null; then
-  [ "${#running[@]}" -eq 0 ] || systemctl start "${running[@]}" || true
-  die "the replacement of $P-$name failed; it holds its old value"
+
+if [ -n "$store" ]; then
+  # One step per half, so neither is ever missing. The store's init
+  # imports the new key and grants it the buckets (media-provision.sh);
+  # then the old key goes, so the old secret opens nothing.
+  printf '%s' "$new_id" | podman secret create --replace "$key_prefix-api-key" - >/dev/null \
+    || die "the replacement of $key_prefix-api-key failed; the key is unchanged"
+  printf '%s' "$new_secret" | podman secret create --replace "$key_prefix-api-secret" - >/dev/null \
+    || die "the replacement of $key_prefix-api-secret failed after its key id was replaced: the API cannot use the store until secret.sh $name --replace succeeds"
+  unset new_secret
+  log "replaced $key_prefix-api-key and $key_prefix-api-secret"
+  timed "import of the new key ($(unit "$store-init"))" systemctl restart "$(unit "$store-init")" \
+    || die "the store did not import the new key; see systemctl status $(unit "$store-init") (it retries)"
+  out=$(garage_admin "$(ctr "$store")" "$key_prefix" POST "/v2/DeleteKey?id=$old_id") \
+    || die "the old key could not be deleted from $(ctr "$store")"
+  case $(admin_status "$out") in
+    200) log "the old key is deleted from $(ctr "$store")" ;;
+    *) die "deleting the old key from $(ctr "$store") answered $(admin_status "$out"); it still opens the buckets: retry with garage key delete in the store" ;;
+  esac
+else
+  # One step, so the secret is never missing: a failed replacement leaves
+  # the old value, and the units start again on it.
+  printf '%s' "$value" | podman secret create --replace "$P-$name" - >/dev/null \
+    || die "the replacement of $P-$name failed; it holds its old value"
+  unset value
+  log "replaced $P-$name"
 fi
-unset value
-log "replaced $P-$name"
+
 if [ "${#running[@]}" -gt 0 ]; then
-  timed "start" systemctl start "${running[@]}" \
-    || die "${running[*]} did not all start again; see systemctl status ${running[*]}"
+  timed "start" systemctl start "${running[@]}" || die "a reader did not start again"
 fi
+finished=yes
