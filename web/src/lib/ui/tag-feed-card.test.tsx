@@ -274,6 +274,15 @@ describe("TagFeedCard's leftOut by host", () => {
     expect(screen.queryByTestId(byNode("history.tagCard.glimpse.newest", "t1"))).toBeNull();
   });
 
+  // History.md:169: the card keeps its why-line beside the leftOut line.
+  it("keeps the why-line beside history.tagCard.leftOut", () => {
+    renderWithProviders(
+      <TagFeedCard topic={{ ...TOPIC, taggedContent: [removedPost] }} from="history" through={["ada"]} testId="tag" node={{ path: "history.tagCard", key: "t1" }} onLinkCopied={() => {}} />,
+    );
+    expect(screen.getByTestId(byNode("history.tagCard.through", "t1"))).toHaveTextContent("Reaches you through @ada");
+    expect(screen.getByTestId(byNode("history.tagCard.leftOut", "t1"))).toHaveTextContent(/^1 removed thing isn't shown\.$/);
+  });
+
   it("keeps the glimpse on a host the law draws no leftOut for", () => {
     renderWithProviders(
       <TagFeedCard topic={{ ...TOPIC, taggedContent: [removedPost] }} from="saved" testId="tag" node={{ path: "saved.tagCard", key: "t1" }} onLinkCopied={() => {}} />,

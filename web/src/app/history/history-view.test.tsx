@@ -592,6 +592,42 @@ describe("History — the seen-list as a feed (History.md)", () => {
     expect(screen.queryByTestId(byNode("history.tagCard.timestamp", "t2"))).toBeNull();
   });
 
+  it("history_md_169_a_tag_whose_every_thing_was_removed_reads_left_out_on_historys_own_list", async () => {
+    // History.md:169: on History's OWN list, not only its search, the card
+    // stands and history.tagCard.leftOut reads the count in the glimpse's
+    // place, quiet, naming no removed thing and showing no age.
+    const removed = (id: string) => ({
+      __typename: "TaggedContent",
+      node: {
+        __typename: "Post",
+        id,
+        title: { __typename: "ModeratedText", value: null, status: "REDACTED" },
+        content: { __typename: "ModeratedText", value: null, status: "REDACTED" },
+        attachments: [],
+        author: { __typename: "User", id: "u2", handle: "tobias" },
+        createdAt: hoursAgo(2),
+      },
+    });
+    const tag = (id: string, count: number) => ({
+      node: { ...tagNode(id, "mudflats", false), taggedContent: Array.from({ length: count }, (_, i) => removed(`${id}-p${i}`)) },
+      firstSeenAt: hoursAgo(1),
+    });
+    serveHistory(() => page([tag("t3", 2), tag("t4", 1)]));
+    render();
+    await screen.findByTestId("history-list");
+    // The own list: no query stands in the field.
+    expect(screen.getByRole("searchbox", { name: SEARCH_YOUR_HISTORY })).toHaveValue("");
+    const many = screen.getByTestId(byNode("history.tagCard.leftOut", "t3"));
+    expect(many).toHaveTextContent(/^2 removed things aren't shown\.$/);
+    expect(many).toHaveClass("text-on-surface-variant");
+    expect(screen.getByTestId(byNode("history.tagCard.leftOut", "t4"))).toHaveTextContent(/^1 removed thing isn't shown\.$/);
+    for (const key of ["t3", "t4"]) {
+      expect(screen.getByTestId(byNode("history.tagCard.name", key))).toHaveTextContent("#mudflats");
+      expect(screen.queryByTestId(byNode("history.tagCard.glimpse.newest", key))).toBeNull();
+      expect(screen.queryByTestId(byNode("history.tagCard.timestamp", key))).toBeNull();
+    }
+  });
+
   it("the_field_reads_search_your_history_and_the_trigger_everything_at_rest", async () => {
     // History.md:109, :129.
     serveHistory(() => page(ALL));
