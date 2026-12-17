@@ -8335,3 +8335,12 @@ tester's word.
 Confirmed on jakob's answer of 2026-12-17 (round 88's last points, c, as recommended): the posts an
 opinion, a walk-back, an un-tag or a withdrawn citation touches stay in, each post once; "for now"
 stands. Still waits for: a tester's word.
+
+### 411 · The stream's tap-to-pause has no visible keyboard focus on the web · *design* · **filed 2026-12-17**
+
+Round 88, lane I (the implementation loop's seam 695, point 5). The stream pauses and plays by a tap on
+the clip, and `reel.stage` carries one action for assistive technology, `Pause` or `Play`
+(`Reel.md:267`). The board draws no control for it, so the web carries a visually hidden native button:
+a keyboard reader who tabs to it sees no focus ring. Phone first, so filed, not drawn. Options then: a
+focus ring drawn around the stage while the hidden button holds focus, or the button made visible on
+focus only. Waits for: the web's keyboard pass.
