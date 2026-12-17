@@ -1,0 +1,192 @@
+package com.cogra.feature.profile
+
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import com.cogra.domain.ErrorCode
+import com.cogra.domain.MediaFieldUpdate
+import com.cogra.domain.Outcome
+import com.cogra.domain.UserError
+import com.cogra.domain.media.CropSpec
+import com.cogra.domain.testing.fakeUpload
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.IOException
+
+/**
+ * THE SEAL OPENS OVER A RUNNING UPLOAD (ProfileEditSeal.md:23-29, :95): a Save
+ * while the new picture still goes up opens the seal at once, its gate reading
+ * the upload; a press waits for the picture, then prepares and signs, the
+ * avatar seal's order. A failed or refused upload drops the press with nothing
+ * prepared; the limit reads the short gate line. A refusal of the press's own
+ * preparation reads as the Save path's (seam 696 point 2): a reserved name back
+ * to the edit's line, the write rule the seal's notice.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@Config(qualifiers = "w411dp-h891dp")
+@RunWith(RobolectricTestRunner::class)
+class ProfileEditSealGateTest : ProfileEditHarness() {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    /** The picture's upload held open, and Save pressed over it. */
+    private fun gatedSeal(): Pair<ProfileEditViewModel, CompletableDeferred<Unit>> {
+        val upload = CompletableDeferred<Unit>()
+        media.gate = upload
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onAvatarPicked("content://pick/1")
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
+        return vm to upload
+    }
+
+    @Test
+    fun saveOverARunningUploadOpensTheSealAtOnceWithNothingPrepared() = runTest(dispatcher) {
+        val (vm, _) = gatedSeal()
+        val s = vm.state.value
+        assertThat(s.stage).isEqualTo(ProfileEditStage.Seal)
+        assertThat(s.sealGate).isEqualTo(SealGate.Uploading)
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+    }
+
+    @Test
+    fun thePressWaitsForThePictureThenPreparesAndSignsOnce() = runTest(dispatcher) {
+        val (vm, upload) = gatedSeal()
+        vm.seal.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.signing).isTrue()
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+
+        upload.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(profiles.prepareCalls).isEqualTo(1)
+        assertThat(profiles.lastAvatar).isEqualTo(MediaFieldUpdate.Set("m1"))
+        assertThat(vm.state.value.saved).isTrue()
+        assertThat(media.calls).isEqualTo(1)
+    }
+
+    @Test
+    fun aFailedUploadDropsThePressWithNothingPrepared() = runTest(dispatcher) {
+        media.outcome = Outcome.Failed(IOException("offline"))
+        val (vm, upload) = gatedSeal()
+        vm.seal.onSign()
+        upload.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.signing).isFalse()
+        assertThat(vm.state.value.sealGate).isEqualTo(SealGate.Failed)
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+        assertThat(sealer.staged).isEmpty()
+    }
+
+    @Test
+    fun aRefusedUploadDropsThePressWithNothingPrepared() = runTest(dispatcher) {
+        media.outcome = Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "no")))
+        val (vm, upload) = gatedSeal()
+        vm.seal.onSign()
+        upload.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.signing).isFalse()
+        assertThat(vm.state.value.sealGate).isEqualTo(SealGate.Refused)
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+    }
+
+    @Test
+    fun theGatesRetrySendsThePictureAgainAndTheGateRunsAgain() = runTest(dispatcher) {
+        media.outcome = Outcome.Failed(IOException("offline"))
+        val (vm, upload) = gatedSeal()
+        upload.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.sealGate).isEqualTo(SealGate.Failed)
+
+        media.gate = CompletableDeferred()
+        media.outcome = Outcome.Success(fakeUpload("m2"))
+        vm.onAvatarUploadRetried()
+        assertThat(vm.state.value.sealGate).isEqualTo(SealGate.Uploading)
+        assertThat(media.calls).isEqualTo(2)
+    }
+
+    @Test
+    fun theRateLimitMarksTheGateLimited() = runTest(dispatcher) {
+        media.outcome = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "too many attempts")))
+        val (vm, upload) = gatedSeal()
+        upload.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.sealGate).isEqualTo(SealGate.Failed)
+        assertThat(vm.state.value.sealGateLimited).isTrue()
+    }
+
+    /** Seam 696 point 2; ProfileEdit.md:85: the press's preparation refuses the name -> the edit, its field's line. */
+    @Test
+    fun aReservedNameOnAGatedPressGoesBackToTheEditsLine() = runTest(dispatcher) {
+        profiles.prepareOutcome = Outcome.Refused(
+            listOf(UserError(ErrorCode.DISPLAY_NAME_RESERVED, "reserved", listOf("displayName"))),
+        )
+        val (vm, upload) = gatedSeal()
+        vm.seal.onSign()
+        upload.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.stage).isEqualTo(ProfileEditStage.Form)
+        assertThat(vm.state.value.nameReserved).isTrue()
+        assertThat(vm.state.value.fault).isNull()
+    }
+
+    /** Seam 696 point 2; ProfileEditSeal.md:49: the write rule keeps the seal's own notice. */
+    @Test
+    fun theWriteRuleOnAGatedPressShowsTheSealsNotice() = runTest(dispatcher) {
+        profiles.prepareOutcome = Outcome.Refused(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "limit")))
+        val (vm, upload) = gatedSeal()
+        vm.seal.onSign()
+        upload.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.stage).isEqualTo(ProfileEditStage.Seal)
+        assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.WriteRule)
+    }
+
+    // -- The gate as drawn (`profileEditSeal.gate`, keyed by the board's chip value) --
+
+    private fun renderSeal(avatar: ProfileImageState) {
+        compose.setContent {
+            ProfileEditSealStage(
+                state = ProfileEditUiState(
+                    loading = false,
+                    displayName = "Sol",
+                    stage = ProfileEditStage.Seal,
+                    gated = true,
+                    avatar = avatar,
+                ),
+                actions = ProfileSealActions(onSign = {}, onBack = {}, onLeave = {}, onNotNow = {}),
+            )
+        }
+    }
+
+    @Test
+    fun profileEditSealMd23TheRunningGateWaitsForThePicture() {
+        renderSeal(ProfileImageState.Picked("content://pick/1"))
+        compose.onNodeWithTag("profileEditSeal.gate:uploading").assertExists()
+    }
+
+    @Test
+    fun profileEditSealMd95TheRateLimitReadsTheShortGateLine() {
+        renderSeal(ProfileImageState.Failed("content://pick/1", PictureUploadFault.Limited, CropSpec(1f)))
+        compose.onNodeWithTag("profileEditSeal.gate:upload-failed")
+            .assertTextEquals("Limit reached for now. Signing waits for it. Retry")
+        compose.onNodeWithTag("profileEditSeal.foot.sign").assertIsNotEnabled()
+    }
+}

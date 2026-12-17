@@ -9,6 +9,7 @@ import com.cogra.domain.UserError
 import com.cogra.domain.content.isBioTooLong
 import com.cogra.domain.content.isDisplayNameTooLong
 import com.cogra.domain.content.isWebsiteUrlTooLong
+import com.cogra.domain.di.ApplicationScope
 import com.cogra.domain.has
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.CropWindow
@@ -22,6 +23,9 @@ import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.known
 import com.cogra.domain.store.IdentityStore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,9 +68,10 @@ sealed interface ProfileImageState {
     /**
      * The form has staged something about the picture: a new one, on its way or
      * up, or the removal. [Held] is the picture as it stood. A [Failed] upload
-     * stages nothing: this seal has no upload gate to wait on it
-     * (ProfileEditSeal.md:23-29, not built), so a seal over it would name a
-     * picture its commit cannot sign.
+     * stages nothing: its row under the picture is the way on (ProfileEdit.md:31),
+     * and a seal opened over it would name a picture its commit cannot sign. The
+     * seal's gate (ProfileEditSeal.md:23-29) stands only over a picture still on
+     * its way when Save is pressed.
      */
     val staged: Boolean get() = this is Cleared || isNewPicture
 
@@ -168,10 +173,38 @@ data class ProfileEditUiState(
     val standing: ProfileChangeSeed? = null,
     /** The account's own picture as the edit read it: what `Remove it` under a failed new one returns to. */
     val heldAvatarUrl: String? = null,
+    /**
+     * The seal opened while the new picture was still going up: nothing is
+     * prepared yet, its gate reads the upload, and a press waits for the
+     * picture, then prepares and signs (ProfileEditSeal.md:23).
+     */
+    val gated: Boolean = false,
 ) {
-    /** A picture is still on its way; saving would name nothing. */
+    /** A picture is still on its way: a Save opens the seal over its gate (ProfileEditSeal.md:23). */
     val imagesPending: Boolean
         get() = avatar is ProfileImageState.Picked
+
+    /**
+     * The gated seal's upload gate (ProfileEditSeal.md:23-29): running while the
+     * picture goes up, its fault reading once it did not arrive, its refused
+     * reading once it was refused; nothing once it is up, or on a seal Save
+     * prepared.
+     */
+    internal val sealGate: SealGate?
+        get() = if (!gated) {
+            null
+        } else {
+            when (val picture = avatar) {
+                is ProfileImageState.Picked -> SealGate.Uploading
+                is ProfileImageState.Failed ->
+                    if (picture.fault == PictureUploadFault.Refused) SealGate.Refused else SealGate.Failed
+                else -> null
+            }
+        }
+
+    /** The gated seal's fault is the rate limit's: `Limit reached for now. Signing waits for it.` (ProfileEditSeal.md:95). */
+    internal val sealGateLimited: Boolean
+        get() = gated && (avatar as? ProfileImageState.Failed)?.fault == PictureUploadFault.Limited
 
     val displayNameTooLong: Boolean get() = isDisplayNameTooLong(displayName)
     val bioTooLong: Boolean get() = isBioTooLong(bio)
@@ -186,12 +219,13 @@ data class ProfileEditUiState(
         get() = staged.isNotEmpty() || avatar.staged
 
     /**
-     * Save answers: a change staged, nothing pending, no field over its ruled
-     * cap, and no refusal at Save's preparation dimming it (ProfileEdit.md:55,
-     * :83).
+     * Save answers: a change staged, no field over its ruled cap, and no refusal
+     * at Save's preparation dimming it (ProfileEdit.md:55, :83). A picture still
+     * on its way does not dim it: Save opens the seal over its gate
+     * (ProfileEditSeal.md:23).
      */
     val canSubmit: Boolean
-        get() = anythingStaged && !imagesPending && !displayNameTooLong && !bioTooLong && !websiteUrlTooLong &&
+        get() = anythingStaged && !displayNameTooLong && !bioTooLong && !websiteUrlTooLong &&
             !writeRuleRefused && !nameRefused
 
     /** The seal's one acts row: the staged parts (ProfileEditSeal.md:5-9). */
@@ -236,6 +270,13 @@ class ProfileEditViewModel @Inject constructor(
     private val signedProfile: SignedProfile,
     private val changes: ProfileChanges,
     private val identity: IdentityStore,
+    /**
+     * Where the new picture's upload runs. A press on the gated seal waits on it
+     * as part of the signing, which outlives the seal (ProfileEditSeal.md:73), so
+     * it runs here, as the avatar seal's does, and stops with the edit only when
+     * nothing was pressed.
+     */
+    @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ProfileEditUiState())
@@ -354,37 +395,31 @@ class ProfileEditViewModel @Inject constructor(
     /** The new picture's upload in flight, so a newer pick or a removal stops it. */
     private var pictureUpload: Job? = null
 
+    /**
+     * The running or last upload's answer, which a press on the gated seal waits
+     * on (ProfileEditSeal.md:23). A Deferred rather than the state: the signing
+     * may outlive this ViewModel, and the avatar seal waits the same way.
+     */
+    @Volatile
+    private var pictureAttempt: Deferred<ProfileImageState> = CompletableDeferred(ProfileImageState.Held(null))
+
     private fun pick(uri: String, crop: CropSpec) {
         pictureUpload?.cancel()
         val picked = ProfileImageState.Picked(uri)
         _state.update { it.copy(avatar = picked).restaged(true) }
-        pictureUpload = viewModelScope.launch {
-            val next = uploadedPicture(uri, crop)
+        val answer = CompletableDeferred<ProfileImageState>()
+        pictureAttempt = answer
+        val processor = processor
+        val media = media
+        pictureUpload = appScope.launch {
+            val next = uploadedPicture(uri, crop, processor, media)
             // Only the upload of the picture still on its way answers it: a newer
             // pick or a removal made this one's answer stale.
             _state.update { if (it.avatar == picked) it.copy(avatar = next) else it }
-        }
-    }
-
-    /**
-     * The picture as it came back from the crop, framed, processed and sent up
-     * exactly as a post's pictures are. The answer's KIND decides the row: the
-     * rate limit's code reads the limit line, any other refusal (or bytes that
-     * do not decode) the refused one, a transport fault the failed one
-     * (ProfileEdit.md:31, :33, :111).
-     */
-    private suspend fun uploadedPicture(uri: String, crop: CropSpec): ProfileImageState {
-        val processed = processor.process(uri, crop)
-            ?: return ProfileImageState.Failed(uri, PictureUploadFault.Refused, crop)
-        return when (val outcome = media.uploadMedia(processed)) {
-            is Outcome.Success ->
-                ProfileImageState.Uploaded(outcome.value.id, outcome.value.url, outcome.value.known())
-            is Outcome.Refused -> ProfileImageState.Failed(
-                uri,
-                if (outcome.has(ErrorCode.RATE_LIMITED)) PictureUploadFault.Limited else PictureUploadFault.Refused,
-                crop,
-            )
-            is Outcome.Failed -> ProfileImageState.Failed(uri, PictureUploadFault.Failed, crop)
+            answer.complete(next)
+        }.also { job ->
+            // A cancelled upload answers too, so a press never waits on it for ever.
+            job.invokeOnCompletion { answer.complete(ProfileImageState.Failed(uri, PictureUploadFault.Failed, crop)) }
         }
     }
 
@@ -416,7 +451,15 @@ class ProfileEditViewModel @Inject constructor(
         }
         if (s.displayNameTooLong || s.bioTooLong || s.websiteUrlTooLong) return
         prepared = null
-        _state.update { it.copy(preparing = true) }
+        // THE SEAL OPENS WHILE THE PICTURE STILL GOES UP (ProfileEditSeal.md:23):
+        // its gate reads the running upload, and nothing is prepared yet; a press
+        // waits for the picture, then prepares and signs (`AvatarChangeSigning`'s
+        // order).
+        if (s.avatar is ProfileImageState.Picked) {
+            _state.update { it.copy(stage = ProfileEditStage.Seal, gated = true, fault = null) }
+            return
+        }
+        _state.update { it.copy(preparing = true, gated = false) }
         viewModelScope.launch {
             val change = changeOf(s, preparedFor = changes.active())
             val refused = change.prepare(profiles)
@@ -470,7 +513,7 @@ class ProfileEditViewModel @Inject constructor(
                     false
                 }
                 s.stage == ProfileEditStage.Seal -> {
-                    _state.update { it.copy(stage = ProfileEditStage.Form, fault = null) }
+                    _state.update { it.copy(stage = ProfileEditStage.Form, fault = null, gated = false) }
                     true
                 }
                 else -> false
@@ -503,12 +546,40 @@ class ProfileEditViewModel @Inject constructor(
      * rotation never reaches here: the entry's ViewModel outlives it.
      */
     override fun onCleared() {
-        if (_state.value.signing) changes.close()
+        // Unpressed, the picture's upload has nobody to answer and stops with the edit.
+        if (_state.value.signing) changes.close() else pictureUpload?.cancel()
     }
 
     internal companion object {
         /** D13's fixed crop: a circle-masked square. */
         const val AVATAR_RATIO = 1f
+    }
+}
+
+/**
+ * The picture as it came back from the crop, framed, processed and sent up
+ * exactly as a post's pictures are. The answer's KIND decides the row: the rate
+ * limit's code reads the limit line, any other refusal (or bytes that do not
+ * decode) the refused one, a transport fault the failed one (ProfileEdit.md:31,
+ * :33, :111). Values only, never the ViewModel: it runs on the application scope.
+ */
+private suspend fun uploadedPicture(
+    uri: String,
+    crop: CropSpec,
+    processor: MediaProcessor,
+    media: MediaRepository,
+): ProfileImageState {
+    val processed = processor.process(uri, crop)
+        ?: return ProfileImageState.Failed(uri, PictureUploadFault.Refused, crop)
+    return when (val outcome = media.uploadMedia(processed)) {
+        is Outcome.Success ->
+            ProfileImageState.Uploaded(outcome.value.id, outcome.value.url, outcome.value.known())
+        is Outcome.Refused -> ProfileImageState.Failed(
+            uri,
+            if (outcome.has(ErrorCode.RATE_LIMITED)) PictureUploadFault.Limited else PictureUploadFault.Refused,
+            crop,
+        )
+        is Outcome.Failed -> ProfileImageState.Failed(uri, PictureUploadFault.Failed, crop)
     }
 }
 
@@ -521,10 +592,11 @@ private fun ProfileEditUiState.restaged(moved: Boolean): ProfileEditUiState =
 
 /**
  * Save takes a press: the form stands, no preparation is out, a change is staged
- * with no picture still on its way, and no refusal at the preparation dims it.
+ * (a picture still on its way included: the seal opens over its gate), and no
+ * refusal at the preparation dims it.
  */
 private val ProfileEditUiState.takesSave: Boolean
-    get() = stage == ProfileEditStage.Form && !preparing && !imagesPending && anythingStaged &&
+    get() = stage == ProfileEditStage.Form && !preparing && anythingStaged &&
         !writeRuleRefused && !nameRefused
 
 /** Save's preparation answered [this] (null: it passed): the seal opens, save for a refusal the form keeps. */

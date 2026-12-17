@@ -130,6 +130,8 @@ fun ProfileEditRoute(
                 onNotNow = viewModel.seal::onNotNow,
                 onReport = onReportProblem,
                 onRestoreKey = onRestoreKey,
+                // The gate's Retry: the upload again, the gate running (ProfileEditSeal.md:29).
+                onRetryUpload = viewModel::onAvatarUploadRetried,
             ),
         )
     } else {

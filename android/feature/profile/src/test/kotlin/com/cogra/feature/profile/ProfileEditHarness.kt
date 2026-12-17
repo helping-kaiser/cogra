@@ -199,6 +199,7 @@ abstract class ProfileEditHarness {
         signedProfile,
         changes,
         identity,
+        TestScope(dispatcher),
     )
 
     /** Save asks the server to prepare and opens the seal; its commit signs. */
