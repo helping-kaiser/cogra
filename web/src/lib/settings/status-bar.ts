@@ -10,7 +10,8 @@
 //   page's own ground;
 // - while a top-most surface that paints a dark ground of its own stands (the
 //   stream, Reel.md: "the system status strip shows the stream's dark ground
-//   with light icons while the stream stands"), that ground, given back when
+//   with light icons while the stream stands"; the full-screen media viewer,
+//   ViewerPicture.md:5 and its two siblings), that ground, given back when
 //   it leaves.
 //
 // THE MECHANISM IS ONE `<meta name="theme-color">`. On a phone its colour is
@@ -32,9 +33,9 @@
 export const STRIP_GROUND = { light: "#fff8f6", dark: "#151312" } as const;
 
 /**
- * The stream's own ground (`Reel.jsx`: the stream's black; the Android twin's
- * `StreamOverlay.Ground`). The stream paints it from here too, so the strip
- * and the ground under it are one value.
+ * The stream's and the media viewer's ground: one black (`ReelFrame`,
+ * `MediaViewer.jsx`; the Android twin's `StreamOverlay.Ground`). Both paint
+ * it from here, so the strip and the ground under it are one value.
  */
 export const STREAM_GROUND = "#000000";
 
