@@ -8323,7 +8323,7 @@ did-not-land card (`DidntSign.md:57`, as both clients build it). Ruled as built 
 "if me or any other tester dislikes it we can change it": the other readings are the next change's
 landing as the moment, and a card for a row that leaves that way. Waits for: a tester's word.
 
-### 410 · The `Everything` tab's stream takes every post a card touches, for now · *design* · **filed 2026-12-16**
+### 410 · The `Everything` tab's stream takes every post a card touches, for now · *design* · **filed 2026-12-16** · **ruled 2026-12-17**
 
 Round 88, lane G (jakob 2026-12-16: "i guess for now everything? it is the everything stream so
 everything that interacted with a reel should be taken. and yes every reel just once please."). The
@@ -8332,3 +8332,6 @@ whatever the act, each clip once at its first card (`Reel.md`), and a card that 
 that stream with the comments sheet up. "For now" is his word: the list may narrow once the phone has
 been tried (to the posts the cards open as posts, or to the owner's own acts on them). Waits for: a
 tester's word.
+Confirmed on jakob's answer of 2026-12-17 (round 88's last points, c, as recommended): the posts an
+opinion, a walk-back, an un-tag or a withdrawn citation touches stay in, each post once; "for now"
+stands. Still waits for: a tester's word.
