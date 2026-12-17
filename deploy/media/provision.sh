@@ -19,11 +19,18 @@ role=${1:?usage: provision.sh live|held}
 : "${STORE_URL:?}" "${MINIO_ROOT_USER:?}" "${MINIO_ROOT_PASSWORD:?}"
 : "${API_ACCESS_KEY:?}" "${API_SECRET_KEY:?}"
 
+# The alias comes from the environment, not `mc alias set`, so the root
+# credential is never an argument (MinIO client settings, MC_HOST_<ALIAS>:
+# scheme://<access key>:<secret key>@<endpoint>). The values are hex
+# (secret.sh), so they need no URL escaping.
+export MC_HOST_store="${STORE_URL%%://*}://$MINIO_ROOT_USER:$MINIO_ROOT_PASSWORD@${STORE_URL#*://}"
+
 # The store's health gate has passed before this unit starts, but the
-# alias is retried anyway, bounded, so wrong credentials fail loudly
-# rather than spinning (the same posture as docker-compose.yml's one-shot).
+# first request is retried anyway, bounded, so wrong credentials fail
+# loudly rather than spinning (the same posture as docker-compose.yml's
+# one-shot).
 attempt=0
-until mc alias set store "$STORE_URL" "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null; do
+until mc ls store >/dev/null; do
   attempt=$((attempt + 1))
   if [ "$attempt" -ge 60 ]; then
     echo "provision: the store did not accept the root credentials after $attempt attempts" >&2
@@ -105,9 +112,16 @@ cat >"$work/api-policy.json" <<EOF
 }
 EOF
 mc admin policy create store cogra-api "$work/api-policy.json"
-mc admin user add store "$API_ACCESS_KEY" "$API_SECRET_KEY"
-# Attaching an attached policy is an error, so a re-run checks first.
-if ! mc admin user info store "$API_ACCESS_KEY" | grep -q 'cogra-api'; then
-  mc admin policy attach store cogra-api --user "$API_ACCESS_KEY"
-fi
+# The secret key on stdin: mc prompts for it when the argument is left out
+# and reads the answer from a pipe (behaviour of this pinned mc, not a
+# documented interface; a change shows as the API's key being refused).
+# The access key id is an identifier, like a user name: it is on mc's
+# command line here and below, which every host account can list.
+printf '%s\n' "$API_SECRET_KEY" | mc admin user add store "$API_ACCESS_KEY" >/dev/null
+# Attaching an attached policy is an error, so a re-run checks first. A
+# shell match, not grep: the store's image (UBI micro) has no grep.
+case $(mc admin user info store "$API_ACCESS_KEY") in
+  *cogra-api*) ;;
+  *) mc admin policy attach store cogra-api --user "$API_ACCESS_KEY" ;;
+esac
 echo "provision: $role store ready ($buckets)"

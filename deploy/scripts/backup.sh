@@ -1,6 +1,7 @@
 #!/bin/bash
-# backup.sh [--tag TAG] — one backup pair: the database, then the media,
-# into the off-box restic repository (deployment.md "Backups").
+# backup.sh [--tag TAG]: one backup pair of this instance: the database,
+# then the media, into its off-box restic repository (deployment.md
+# "Backups").
 #
 # THE ORDER IS THE PAIRING. Objects are written before the row that points
 # at them (architecture.md "Infrastructure"), so a dump taken FIRST only
@@ -10,60 +11,77 @@
 #
 # The whole database is dumped, the stand-in's l1_* tables included: on
 # the stand-in they are the published sequence's only copy, and they hold
-# the host seal seed — every dump is secret-bearing, and restic encrypts it.
+# the host seal seed: every dump is secret-bearing, and restic encrypts it.
 #
-# Run nightly by cogra-backup.timer (tag `nightly`) and by deploy.sh before
-# every deploy (tag `pre-deploy`). Prints the snapshot id on stdout.
+# Run nightly by cogra-<instance>-backup.timer (tag `nightly`, never enabled
+# until a target exists) and by deploy.sh before every deploy (tag
+# `pre-deploy`). Prints the snapshot id on stdout. Refuses when no backup
+# target is configured: a backup that goes nowhere is no backup.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
+lock_instance
 
 tag=manual
+init=no
 while [ $# -gt 0 ]; do
   case $1 in
     --tag) tag=${2:?--tag needs a value}; shift 2 ;;
-    *) die "usage: backup.sh [--tag TAG]" ;;
+    --init) init=yes; shift ;;
+    *) die "usage: backup.sh [--tag TAG] | backup.sh --init" ;;
   esac
 done
 
-restic_env
+backup_configured || die "no backup target is configured for $COGRA_INSTANCE: set RESTIC_REPOSITORY in $COGRA_ETC/backup.env and create the secret with secret.sh restic-password"
+if [ "$init" = yes ]; then
+  # Once per repository, before the first pair.
+  timed "restic init" restic_run -- init
+  exit 0
+fi
+load_env backup.env
 load_env buckets.env
-: "${BACKUP_STAGING:?}" "${BACKUP_KEEP_DAILY:?}" "${BACKUP_KEEP_WEEKLY:?}"
+: "${BACKUP_KEEP_DAILY:?}" "${BACKUP_KEEP_WEEKLY:?}"
 
 umask 077
 mkdir -p "$BACKUP_STAGING/db" "$BACKUP_STAGING/media" "$BACKUP_STAGING/held"
+# The mirror and restic containers run as the account's mapped root.
+to_mapped_root "$BACKUP_STAGING"
 total_start=$SECONDS
-revision=$(revision_of localhost/cogra-api:deployed || true)
+revision=$(revision_of "$(deployed_image api)" || true)
 revision=${revision:-unknown}
 
 # 1. The database, first. Custom format: pg_restore restores it selectively.
 dump_db() {
-  podman exec cogra-postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  podman exec "$(ctr postgres)" sh -c 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
     >"$BACKUP_STAGING/db/cogra.dump.partial"
   mv "$BACKUP_STAGING/db/cogra.dump.partial" "$BACKUP_STAGING/db/cogra.dump"
+  to_mapped_root "$BACKUP_STAGING/db/cogra.dump"
 }
 timed "database dump" dump_db
 
 # 2. The media, after: an S3-level mirror, restorable into any S3 store.
-timed "live bucket mirror" mirror_bucket cogra-media cogra-media "$MEDIA_BUCKET" "$BACKUP_STAGING/media" pull
-timed "carried bucket mirror" mirror_bucket cogra-media cogra-media "$MEDIA_CARRIED_BUCKET" "$BACKUP_STAGING/media" pull
-timed "held bucket mirror" mirror_bucket cogra-media-held cogra-held "$MEDIA_HELD_BUCKET" "$BACKUP_STAGING/held" pull
+net=$P-internal
+timed "live bucket mirror" mirror_bucket "$(ctr media)" "$P-media" "$MEDIA_BUCKET" "$BACKUP_STAGING/media" pull "$net" cogra-media
+timed "carried bucket mirror" mirror_bucket "$(ctr media)" "$P-media" "$MEDIA_CARRIED_BUCKET" "$BACKUP_STAGING/media" pull "$net" cogra-media
+timed "held bucket mirror" mirror_bucket "$(ctr media-held)" "$P-held" "$MEDIA_HELD_BUCKET" "$BACKUP_STAGING/held" pull "$net" cogra-media-held
 
-# 3. Off the box, encrypted, tagged with the deployed revision — the pair's
-#    stamp, as the dev ritual stamps a dump with its commit.
+# 3. Off the box, encrypted, tagged with the deployed revision: the pair's
+#    stamp, as the dev ritual stamps a dump with its commit. The staging
+#    directory is /backup inside the restic container.
 snapshot_file=$(mktemp)
 trap 'rm -f "$snapshot_file"' EXIT
 send() {
-  "$RESTIC" backup --quiet --json --host cogra \
-    --tag cogra --tag "$tag" --tag "rev:$revision" \
-    "$BACKUP_STAGING" | grep -o '"snapshot_id":"[0-9a-f]*"' | cut -d'"' -f4 >"$snapshot_file"
+  restic_run -v "$BACKUP_STAGING:/backup:ro,z" -- \
+    backup --quiet --json --host "$P" --tag "$P" --tag "$tag" --tag "rev:$revision" /backup \
+    | grep -o '"snapshot_id":"[0-9a-f]*"' | cut -d'"' -f4 >"$snapshot_file"
 }
 timed "restic backup" send
 snapshot=$(cat "$snapshot_file")
 [ -n "$snapshot" ] || die "restic reported no snapshot id"
 
-# 4. Retention (D-6). Pre-deploy snapshots age out under the same policy.
-timed "restic forget" "$RESTIC" forget --quiet --host cogra --tag cogra \
+# 4. Retention (D-6), within this instance's own snapshots only: another
+#    instance sharing the repository is another host and tag.
+timed "restic forget" restic_run -- forget --quiet --host "$P" --tag "$P" \
   --keep-daily "$BACKUP_KEEP_DAILY" --keep-weekly "$BACKUP_KEEP_WEEKLY" --prune
 
 log "backup pair $snapshot (tag $tag, rev $revision) took $((SECONDS - total_start)) s"
