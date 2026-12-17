@@ -488,13 +488,37 @@ class ProfileEditViewModel @Inject constructor(
         fun onSign() {
             val s = _state.value
             if (s.stage != ProfileEditStage.Seal || s.signing) return
-            val change = prepared ?: return
+            // A failed or refused gate disables the commit (ProfileEditSeal.md:25, :27).
+            if (s.sealGate == SealGate.Failed || s.sealGate == SealGate.Refused) return
+            val ready = prepared
+            if (ready == null && !s.gated) return
             _state.update { it.copy(signing = true, fault = null) }
             val deps = ProfileChangeDeps(profiles, signer, signedProfile, identity, changes::active)
             val standing = s.standing
             val seed: suspend () -> ProfileChangeSeed = { standing ?: profiles.standingSeed() }
+            val picture = pictureAttempt
+            val form = s
             viewModelScope.launch {
-                val outcome = changes.sign(seed) { pressing, progress -> change.sign(pressing, deps, progress) }
+                val preparedFor = changes.active()
+                val outcome = changes.sign(seed) { pressing, progress ->
+                    val change = ready ?: run {
+                        // THE PRESS WAITS FOR THE PICTURE, then prepares and signs
+                        // (ProfileEditSeal.md:23); a failed or refused upload drops the
+                        // press with nothing prepared or signed (:25, :27).
+                        when (val landed = picture.await()) {
+                            is ProfileImageState.Uploaded ->
+                                changeOf(form.copy(avatar = landed), preparedFor).also { prepared = it }
+                            is ProfileImageState.Failed ->
+                                return@sign if (landed.fault == PictureUploadFault.Refused) {
+                                    ProfileChangeOutcome.PictureRefused
+                                } else {
+                                    ProfileChangeOutcome.UploadFailed
+                                }
+                            else -> return@sign ProfileChangeOutcome.UploadFailed
+                        }
+                    }
+                    change.sign(pressing, deps, progress)
+                }
                 _state.update { it.answered(outcome) }
             }
         }

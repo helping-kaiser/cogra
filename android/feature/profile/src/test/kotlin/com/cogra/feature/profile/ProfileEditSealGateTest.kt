@@ -77,6 +77,28 @@ class ProfileEditSealGateTest : ProfileEditHarness() {
         assertThat(media.calls).isEqualTo(1)
     }
 
+    /**
+     * ONE PREPARATION PER CHANGE (`ProfileChangeSigning`): a gated press whose
+     * signing got no answer keeps the change it made, so the fault line's Retry
+     * asks that same signing again and the repository prepares once.
+     */
+    @Test
+    fun aSecondPressAfterAnUnansweredFirstPreparesNothingNew() = runTest(dispatcher) {
+        writes.submitOutcome = Outcome.Failed(IOException("offline"))
+        val (vm, upload) = gatedSeal()
+        vm.seal.onSign()
+        upload.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.Offline)
+        assertThat(profiles.prepareCalls).isEqualTo(1)
+
+        writes.submitOutcome = null
+        vm.seal.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(profiles.prepareCalls).isEqualTo(1)
+    }
+
     @Test
     fun aFailedUploadDropsThePressWithNothingPrepared() = runTest(dispatcher) {
         media.outcome = Outcome.Failed(IOException("offline"))
