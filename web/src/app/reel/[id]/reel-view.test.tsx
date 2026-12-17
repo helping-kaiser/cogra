@@ -757,6 +757,51 @@ describe("the tap on the clip (Reel.md:39-51, :173; jakob 2026-12-16, point 5f)"
     expect(clip().paused).toBe(false);
   });
 
+  // Reel.md:267, :269 (jakob 2026-12-16): the stage's one action for
+  // assistive technology, Pause while playing, Play while paused, its press
+  // the tap's act; none before the first picture or on a clip that cannot load.
+  const action = () => screen.queryByTestId("reel-clip-stage-action");
+
+  it("reel_md_267_the_stage_carries_pause_while_playing_and_play_while_paused_its_press_the_taps", async () => {
+    mountStream();
+    await onScreen();
+    pictures();
+    await waitFor(() => expect(action()).toHaveAccessibleName("Pause"));
+    expect(action()!.tagName).toBe("BUTTON");
+    // Never a control wrapping the stage's own controls.
+    expect(action()!.children).toHaveLength(0);
+    clip().currentTime = 4;
+    fireEvent.click(action()!);
+    expect(clip().paused).toBe(true);
+    expect(clip().currentTime).toBe(4);
+    await waitFor(() => expect(action()).toHaveAccessibleName("Play"));
+    // The play disc keeps its own name beside it.
+    expect(screen.getByTestId(byNode("reel.playDisc"))).toHaveAccessibleName("Play this video");
+    fireEvent.click(action()!);
+    expect(clip().paused).toBe(false);
+    await waitFor(() => expect(action()).toHaveAccessibleName("Pause"));
+  });
+
+  it("reel_md_267_under_suppressed_autoplay_the_action_reads_play", async () => {
+    suppressesAutoplay({ reducedMotion: true });
+    mountStream();
+    await onScreen();
+    pictures();
+    expect(action()).toHaveAccessibleName("Play");
+    fireEvent.click(action()!);
+    expect(clip().paused).toBe(false);
+  });
+
+  it("reel_md_269_no_action_before_the_first_picture_nor_on_a_clip_that_cannot_load", async () => {
+    mountStream();
+    await onScreen();
+    expect(action()).toBeNull();
+    Object.defineProperty(clip(), "error", { configurable: true, value: { code: 4 } });
+    fireEvent(clip(), new Event("error"));
+    await waitFor(() => expect(screen.queryByTestId(byNode("reel.stage.retry"))).not.toBeNull());
+    expect(action()).toBeNull();
+  });
+
   it("reel_md_45_before_the_first_picture_a_tap_changes_nothing", async () => {
     mountStream();
     await onScreen();
