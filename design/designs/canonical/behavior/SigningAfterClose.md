@@ -57,3 +57,5 @@ WHEN the server refuses a picture of the change GIVEN its seal was closed -> the
 ALWAYS a reply or an edit keeps no draft, and after its failure the Retry on its row is the way back
 
 ALWAYS a failure while its surface still stands open keeps that surface's own line and never becomes a row on DidntSign
+
+WHEN the server stops an upload of the change with RATE_LIMITED past the client's bounded re-sends GIVEN its seal was closed -> the line goes AND the head stands as it was AND the change's row on DidntSign reads Limit reached for now. with Retry, as DidntSign has it AND NEVER anything is signed (jakob 2026-12-17)
