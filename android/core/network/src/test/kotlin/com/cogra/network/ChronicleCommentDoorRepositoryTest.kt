@@ -119,6 +119,24 @@ class ChronicleCommentDoorRepositoryTest {
         assertThat(edited.link).isEqualTo(RecordLink.ToComment("p1", "c4"))
     }
 
+    // ProfileOther.md:103, ProfileOtherHeld.md:65 (round 88, H5): a card whose
+    // post or comment was removed opens where the card opens for the act —
+    // the removal never takes the door away.
+    @Test
+    fun aRemovedThingsCardOpensWhereItsActOpens() = runTest {
+        val removedPost = """
+            {"__typename":"Post","id":"p6","title":{"value":null},"content":{"value":null},
+             "removal":{"__typename":"Removal","at":"2026-11-23T09:00:00Z","by":"AUTHOR"}}
+        """.trimIndent()
+        val (published, commented) = rows(
+            record("r1", "PUBLISH", "GENESIS", target = removedPost),
+            record("r2", "REVIEW", "GENESIS", target = post("p1"), terminal = comment("c6", onPost = "p1", removed = true)),
+        )
+
+        assertThat(published.link).isEqualTo(RecordLink.ToPost("p6"))
+        assertThat(commented.link).isEqualTo(RecordLink.ToComment("p1", "c6"))
+    }
+
     // Profile.md:85, :93: a published post and its edit open the post; a tag of
     // a post its post, an opinion on a comment its post (ruled by no line).
     @Test
