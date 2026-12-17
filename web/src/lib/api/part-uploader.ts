@@ -23,8 +23,14 @@
 import { boundedFetch } from "./bounded-fetch";
 import { delayMs, retryable } from "./upload-retry";
 
-/** The part route's own vocabulary — null on success, a message on failure. */
-export type PartsFailure = string;
+/**
+ * The part route's own vocabulary — null on success, a failure on failure: its
+ * sentence, and whether it was the rate limit, told by a field, never by
+ * comparing the sentence (`uploads.ts` reads it as a limited upload).
+ */
+export type PartsFailure = { readonly message: string; readonly limited: boolean };
+
+const said = (message: string): PartsFailure => ({ message, limited: false });
 
 const OCTET_STREAM = "application/octet-stream";
 
@@ -32,13 +38,30 @@ const UNAUTHORIZED = 401;
 const TOO_MANY_REQUESTS = 429;
 const SERVER_ERROR = 500;
 
-const TRANSPORT = "The upload could not reach the server.";
-const REFUSED = "The server would not take that video.";
-const MALFORMED = "That file could not be read as a video.";
-/** The parts run that gave up on the rate limit; `uploads.ts` reads it as a limited upload. */
-export const PARTS_RATE_LIMITED = "The upload kept meeting the rate limit.";
-const LIMITED = PARTS_RATE_LIMITED;
-const CANCELED = "The upload was canceled.";
+const TRANSPORT = said("The upload could not reach the server.");
+const REFUSED = said("The server would not take that video.");
+const MALFORMED = said("That file could not be read as a video.");
+/** The parts run that gave up on the rate limit. */
+const LIMITED: PartsFailure = { message: "The upload kept meeting the rate limit.", limited: true };
+const CANCELED = said("The upload was canceled.");
+
+/**
+ * A parts run that spent its budget or was refused.
+ *
+ * It lands in the `failed` tier because that is the tier the composer's
+ * retry button reads, but it carries a sentence of its own: "couldn't reach
+ * the server" is the wrong thing to print when the server answered and said
+ * no. `limited` says the run gave up on the rate limit.
+ */
+export class UploadPartsError extends Error {
+  readonly limited: boolean;
+
+  constructor(failure: PartsFailure) {
+    super(failure.message);
+    this.name = "UploadPartsError";
+    this.limited = failure.limited;
+  }
+}
 
 /**
  * The longest `Retry-After` the uploader waits out. A part is the unit of

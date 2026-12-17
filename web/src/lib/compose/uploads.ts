@@ -25,7 +25,6 @@ import {
   UploadPartsError,
   type MediaAsset,
 } from "@/lib/api/media-api";
-import { PARTS_RATE_LIMITED } from "@/lib/api/part-uploader";
 import type { Outcome, UserError } from "@/lib/api/outcome";
 import type { AuthGuard } from "@/lib/session/guard";
 import { mediaRefusalMessage } from "@/lib/ui/error-messages";
@@ -480,6 +479,6 @@ async function sendVideo(
     return;
   }
   // A parts run that kept meeting the rate limit past its bounded re-sends.
-  const partsLimited = uploaded.cause instanceof UploadPartsError && uploaded.cause.message === PARTS_RATE_LIMITED;
+  const partsLimited = uploaded.cause instanceof UploadPartsError && uploaded.cause.limited;
   onVideo({ kind: "failed", message: transportMessage(uploaded), retryable: true, ...(partsLimited ? { limited: true } : {}) });
 }
