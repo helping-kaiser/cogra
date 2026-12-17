@@ -317,10 +317,15 @@ export function PostView({
   const ownLanding = landedAs !== null;
   const tracked = post !== null && !ownLanding;
   // The edit's value is dropped from the address at once, so a Back to this
-  // entry, or a reload, is a meeting like any other.
+  // entry, or a reload, is a meeting like any other. WHERE THE EDIT BEGAN
+  // stays (`from`): the back arrow names it, Back to History or Back to Saved
+  // among them, and an edit begun from this page's own menu carries the
+  // page's own origin, so the page comes back with its own label
+  // (PostDetail.md:75, PostDetailVideo.md:67; jakob 2026-12-17).
   useEffect(() => {
-    if (edited === EDITED) router.replace(`/posts/${postId}`, { scroll: false });
-  }, [edited, postId, router]);
+    if (edited !== EDITED) return;
+    router.replace(`/posts/${postId}${from === null ? "" : `?from=${encodeURIComponent(from)}`}`, { scroll: false });
+  }, [edited, postId, router, from]);
   const pageRef = useRef<HTMLElement>(null);
   useSeenTracker({
     root: host,

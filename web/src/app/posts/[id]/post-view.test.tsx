@@ -5776,6 +5776,25 @@ describe("PostView — the post's own page is a seeing", () => {
     expect(marked).toEqual([]);
   });
 
+  // PostDetail.md:75, PostDetailVideo.md:67 (jakob 2026-12-17): on the page an
+  // edit lands on, the back arrow names where the edit began; the address
+  // drops the edit's value and keeps where it began.
+  it.each([
+    ["history", "Back to History", "/history"],
+    ["saved", "Back to Saved", "/saved"],
+  ])("post_detail_md_75_the_landing_after_an_edit_begun_on_%s_reads_%s", async (from, label, href) => {
+    routerReplace.mockClear();
+    server.use(...thread("acct-1", []));
+    renderWithProviders(<PostView postId="p1" edited="1" from={from} />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    const back = await screen.findByTestId(byNode("postDetail.header.back"));
+    expect(back).toHaveAttribute("aria-label", label);
+    expect(back).toHaveAttribute("href", href);
+    expect(routerReplace).toHaveBeenCalledWith(`/posts/p1?from=${from}`, { scroll: false });
+  });
+
   it("meeting the post's page again after an edit's landing is a seeing", async () => {
     server.use(...thread("acct-1", []));
     const first = renderWithProviders(<PostView postId="p1" edited="1" />, {
