@@ -99,24 +99,6 @@ migrations_applied() {
   echo "$count"
 }
 
-# The three system actors the genesis bootstrap creates (the same test the
-# bootstrap's own gate makes, crates/postgres-store/src/genesis.rs).
-genesis_actors() {
-  local table
-  # shellcheck disable=SC2016
-  table=$(podman exec "$(ctr postgres)" sh -c \
-    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT to_regclass('"'"'actors'"'"') IS NOT NULL"') \
-    || return 1
-  case $table in
-    f) echo 0; return 0 ;;
-    t) ;;
-    *) return 1 ;;
-  esac
-  # shellcheck disable=SC2016
-  podman exec "$(ctr postgres)" sh -c \
-    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT count(*) FROM actors WHERE kind = '"'"'system'"'"' AND handle IN ('"'"'publisher'"'"', '"'"'moderator'"'"', '"'"'treasury'"'"')"'
-}
-
 timed "postgres up" systemctl start "$(unit postgres)"
 # The API's first start on a database without genesis makes it one the
 # bootstrap can no longer use (its epoch clock runs at once), so the
