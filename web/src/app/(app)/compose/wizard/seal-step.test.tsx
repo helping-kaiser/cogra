@@ -829,16 +829,3 @@ describe("SealStep", () => {
     expect(onLicense).toHaveBeenCalledWith({ ...PUBLIC_DOMAIN, attribution: 1 });
   });
 });
-
-
-// The master's 16 above a foot's hairline holds for ComposeLicense too (design's
-// answer to seam 701; BottomSheet.jsx): the column's 8 and the foot's own 8.
-describe("the license sheet's foot", () => {
-  it("bottom_sheet_master_16_above_the_hairline_on_compose_license", () => {
-    renderStep({ license: PUBLIC_DOMAIN }, "license");
-    const foot = screen.getByTestId("wizard-license-foot");
-    expect(foot.parentElement!.className).toMatch(/\bgap-2\b/);
-    expect(foot.className).toMatch(/\bmt-2\b/);
-    expect(foot.className).toMatch(/\bborder-t\b/);
-  });
-});

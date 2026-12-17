@@ -528,9 +528,7 @@ export function ReplySealStep({
             (`ComposeLicense.jsx:5-11`): the post seal's license sheet's
             component, not a second copy of it. */}
         <LicenseRows value={state.license} onChange={onLicense} testIdPrefix="reply" />
-        {/* 16 above the foot's hairline, as on every sheet (BottomSheet.jsx;
-            design's answer to seam 701): the body adds no space of its own. */}
-        <div data-testid="reply-license-foot" className="mt-4 flex items-center gap-2 border-t border-outline-variant pt-2.5">
+        <div className="flex items-center gap-2 border-t border-outline-variant pt-2.5">
           <span className="flex-1 text-label-small text-on-surface-variant">
             {licenseName(state.license)}
           </span>
