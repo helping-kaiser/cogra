@@ -117,6 +117,12 @@ case $name in
   cogra-*) die "give the name without the cogra-$COGRA_INSTANCE- prefix: secret.sh ${name#cogra-*-}" ;;
   -*) die "$usage" ;;
 esac
+# Typed secrets: a generated value is one their reader cannot use (hex is
+# no SMTP URL) or a password nobody was shown.
+case $name in
+  smtp-url|genesis-password)
+    [ -z "$bytes" ] || die "$P-$name is typed, never generated: give no --random and type it at the prompt" ;;
+esac
 
 if [ "$replace" = no ]; then
   if podman secret exists "$P-$name"; then
@@ -157,6 +163,15 @@ else
   case $name in
     *-rpc-secret)
       [[ $value =~ ^[0-9a-f]{64}$ ]] || die "a store's RPC secret is 64 hex characters (Garage requires 32 bytes): secret.sh $name --replace --random 32" ;;
+    # The API decodes it as hex and requires 32 bytes, or refuses to start
+    # (crates/api/src/main.rs, auth_config).
+    session-signing-seed)
+      [[ $value =~ ^[0-9a-fA-F]{64}$ ]] || die "the session signing seed is 64 hex characters (the API requires 32 bytes of hex): secret.sh $name --replace --random 32" ;;
+    # garage_admin hands the token to curl inside a quoted config line.
+    *-admin-token)
+      [[ $value =~ ^[0-9a-f]{64}$ ]] || die "a store's admin token is 64 hex characters, the form --generate-missing makes: secret.sh $name --replace --random 32" ;;
+    smtp-url)
+      [[ $value =~ ^smtps?:// ]] || die "the SMTP URL starts with smtp:// or smtps:// (deployment.md \"Configuration\")" ;;
   esac
   if [ "$replace" = no ]; then
     create "$name" "$value"
