@@ -1068,6 +1068,42 @@ async fn a_narrowed_saved_list_caps_its_people_at_three(pool: PgPool) {
     assert_eq!(cue["totalCount"], 5);
 }
 
+/// A hidden account in Saved's search, under "what stands" (Saved.md:81
+/// "a hidden account's things and profile stay in Saved";
+/// SavedSearch.md:7): its saved post matches and stands beside the saved
+/// people, so they are capped; its saved profile counts toward the three
+/// and is served whole when the people stand alone.
+///
+/// In Saved's search a hidden account's saved things and profile stand and count as any other.
+/// ´claim:bookmarks:a-hidden-accounts-saved-things-stand-in-saved´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_hidden_accounts_saved_things_stand_in_saved(pool: PgPool) {
+    let rig = rig(pool);
+    let (me, token) = reader(&rig, "reader").await;
+    let kel = person(&rig.pool, "kel").await;
+    let mut people = Vec::new();
+    for n in 0..4 {
+        let p = person(&rig.pool, &format!("salt{n}")).await;
+        save_at(&rig, &token, p, &saved_at(n)).await;
+        people.push(p);
+    }
+    let maps = post(&rig.pool, kel, 1, "Salt maps").await;
+    save_at(&rig, &token, maps, &saved_at(10)).await;
+    hide(&rig.pool, me, kel).await;
+    hide(&rig.pool, me, people[0]).await;
+
+    let capped = saved_query(&rig, &token, json!({ "query": "salt" })).await;
+    assert_eq!(ids(&capped).len(), 4, "three people, then the hidden account's post");
+    assert_eq!(ids(&capped)[3], maps);
+    assert_eq!(capped["hasMorePeople"], true, "the hidden account's post stands beside");
+    assert_eq!(capped["totalCount"], 4);
+
+    let door = saved_query(&rig, &token, json!({ "query": "salt", "kinds": ["USER"] })).await;
+    assert_eq!(ids(&door).len(), 4, "the hidden profile stays");
+    assert!(ids(&door).contains(&people[0]));
+    assert_eq!(door["hasMorePeople"], false);
+}
+
 /// What stands in Saved decides, not the kinds asked and not what
 /// matches elsewhere (SavedSearch.md, jakob 2026-12-16, point f): saved
 /// people with no saved content matching beside them stand alone, every
