@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -23,6 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class PairSheetTest {
@@ -42,6 +44,18 @@ class PairSheetTest {
                 onDismiss = { dismissed += 1 },
             )
         }
+    }
+
+    // TagPadCompose.jsx, RefPair.jsx (`borderTop`, `paddingTop: 10`; round 88,
+    // H8): the foot's controls stand 11dp under its hairline's top.
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun theFootsControlsStand11UnderItsHairline() {
+        tagSheet()
+        val foot = compose.onNodeWithTag("wizard_tag_pair_foot", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val doneButton = compose.onNodeWithTag("wizard_tag_pair_done", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertThat(doneButton.top.value - foot.top.value).isWithin(0.5f).of(11f)
     }
 
     @Test

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -46,6 +47,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class SettingsScreenTest {
@@ -725,6 +727,20 @@ class SettingsScreenTest {
         assertThat(done).isEqualTo(0)
         compose.onNodeWithTag("settings.licenseSheet.foot.done").performSemanticsAction(SemanticsActions.OnClick)
         assertThat(done).isEqualTo(1)
+    }
+
+    // BottomSheet.jsx:121-131, BottomSheet.prompt.md:15 (round 88, H8): the
+    // record axis, the last content, stands 16dp over the foot's hairline, and
+    // the foot's controls 11dp under the hairline's top.
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun theLastAxisStands16OverTheFootsHairline() {
+        render(SettingsUiState(account = account(), now = NOW, licenseSheet = LicenseChoice.PublicDomain))
+        val record = node("settings.licenseSheet.record").getUnclippedBoundsInRoot()
+        val foot = node("settings.licenseSheet.foot").getUnclippedBoundsInRoot()
+        val done = node("settings.licenseSheet.foot.done").getUnclippedBoundsInRoot()
+        assertThat(foot.top.value - record.bottom.value).isWithin(0.5f).of(16f)
+        assertThat(done.top.value - foot.top.value).isWithin(0.5f).of(11f)
     }
 
     @Test

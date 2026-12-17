@@ -182,19 +182,25 @@ private fun PairSheet(
                     testTag = "${testTagPrefix}_field",
                 )
             }
-            Hairline()
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = PAIR_SHEET_FOOT,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                CograButton("Done", { onDone(pick) }, testTag = "${testTagPrefix}_done")
+            // THE FOOT: its hairline, then 10dp over the line and Done, as every
+            // pair board draws it (`borderTop`, `paddingTop: 10`; TagPadCompose,
+            // RefPair, RefPairEdit), so the controls stand 11 under the
+            // hairline's top (round 88, H8).
+            Column(Modifier.testTag("${testTagPrefix}_foot")) {
+                Hairline()
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = PAIR_SHEET_FOOT,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    CograButton("Done", { onDone(pick) }, testTag = "${testTagPrefix}_done")
+                }
             }
         }
     }
