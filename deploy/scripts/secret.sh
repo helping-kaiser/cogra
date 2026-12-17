@@ -152,7 +152,8 @@ if [ "${#units[@]}" -eq 0 ]; then
   log "no unit of $COGRA_INSTANCE reads $P-$name; the new value counts where it is next read"
 else
   log "units that read $P-$name, stopped for the replacement: ${units[*]}"
-  timed "stop" systemctl stop "${units[@]}"
+  timed "stop" systemctl stop "${units[@]}" \
+    || die "${units[*]} did not all stop; $P-$name is unchanged. See systemctl status ${units[*]}"
 fi
 # One step, so the secret is never missing: a failed replacement leaves the
 # old value, and the units start again on it.
