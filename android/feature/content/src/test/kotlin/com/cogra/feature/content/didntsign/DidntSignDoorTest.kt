@@ -122,8 +122,8 @@ class DidntSignDoorTest {
         fun top(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().top
         fun bottom(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().bottom
         assertThat(top("vouch")).isAtLeast(bottom("banners"))
-        assertThat(top("feed_expired")).isAtLeast(bottom("vouch"))
-        assertThat(top("feed.didntSign")).isAtLeast(bottom("feed_expired"))
+        assertThat(top("feed.didntLand:1")).isAtLeast(bottom("vouch"))
+        assertThat(top("feed.didntSign")).isAtLeast(bottom("feed.didntLand:1"))
         assertThat(top("feed.empty")).isAtLeast(bottom("feed.didntSign"))
     }
 
@@ -139,18 +139,20 @@ class DidntSignDoorTest {
         assertThat(expiredLaw).contains("or Your profile change didn't land (the vouch's")
         assertThat(expiredLaw).contains("then reads couldn't finish settling. Nothing was spent.")
         val paths = setOf("feed.didntLand", "feed.didntLand.title", "feed.didntLand.body", "feed.didntLand.dismiss")
+        // The card wears its place (round 88 lane H); its parts the bare paths.
+        val worn = setOf("feed.didntLand:1", "feed.didntLand.title", "feed.didntLand.body", "feed.didntLand.dismiss")
         assertThat(nodesOf("ComposeExpired")).containsAtLeastElementsIn(paths)
 
         var dismissed = 0
         compose.setContent { ProfileChangeDidntLandCard(onDismiss = { dismissed++ }) }
-        paths.forEach { compose.onNodeWithTag(it, useUnmergedTree = true).assertExists() }
+        worn.forEach { compose.onNodeWithTag(it, useUnmergedTree = true).assertExists() }
         compose.onNodeWithTag("feed.didntLand.title", useUnmergedTree = true)
             .assertTextEquals("Your profile change didn't land")
         compose.onNodeWithTag("feed.didntLand.body", useUnmergedTree = true)
             .assertTextEquals("Your profile change couldn't finish settling. Nothing was spent.")
         // ComposeExpired.md:15: Dismiss alone, never Open the draft.
         compose.onAllNodesWithTag("feed.didntLand.openDraft", useUnmergedTree = true).assertCountEquals(0)
-        compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("feed.didntLand")), useUnmergedTree = true)
+        compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("feed.didntLand:1")), useUnmergedTree = true)
             .assertCountEquals(1)
         compose.onNodeWithTag("feed.didntLand.dismiss", useUnmergedTree = true).performClick()
         assertThat(dismissed).isEqualTo(1)
@@ -203,14 +205,15 @@ class DidntSignDoorTest {
                 onOpenActor = {},
                 onOpenTopic = {},
                 vouchCard = { Box(Modifier.fillMaxWidth().height(40.dp).testTag("vouch")) },
-                didntLandCard = { ProfileChangeDidntLandCard(onDismiss = {}) },
+                didntLandCard = { ProfileChangeDidntLandCard(onDismiss = {}, position = it) },
+                didntLandAt = 1_000,
                 didntSignCard = { DidntSignCard(count = 1, onReview = {}) },
             )
         }
         fun top(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().top
         fun bottom(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().bottom
-        assertThat(top("feed.didntLand")).isAtLeast(bottom("vouch"))
-        assertThat(top("feed.didntSign")).isAtLeast(bottom("feed.didntLand"))
+        assertThat(top("feed.didntLand:1")).isAtLeast(bottom("vouch"))
+        assertThat(top("feed.didntSign")).isAtLeast(bottom("feed.didntLand:1"))
     }
 }
 

@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -58,6 +60,11 @@ class FeedHeadOrderTest {
         }
         compose.waitForIdle()
     }
+
+    private fun titleIn(card: String) = compose.onNode(
+        hasTestTag("feed.didntLand.title") and hasAnyAncestor(hasTestTag(card)),
+        useUnmergedTree = true,
+    )
 
     private fun bounds(tag: String): Rect =
         compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot
@@ -123,7 +130,7 @@ class FeedHeadOrderTest {
                 onOpenTopic = {},
                 expiredLabel = "A short post",
                 expiredAt = postAt,
-                didntLandCard = { ProfileChangeDidntLandCard(onDismiss = {}) },
+                didntLandCard = { ProfileChangeDidntLandCard(onDismiss = {}, position = it) },
                 didntLandAt = profileChangeAt,
                 didntSignCard = { DidntSignCard(count = 1, onReview = {}) },
             )
@@ -134,15 +141,20 @@ class FeedHeadOrderTest {
     @Test
     fun theProfileChangesCardArrivingLaterStandsAboveThePosts() {
         renderBoth(postAt = 1_000, profileChangeAt = 2_000)
-        assertThat(bounds(PROFILE_CHANGE).bottom).isAtMost(bounds(EXPIRED).top)
-        assertThat(bounds(EXPIRED).bottom).isAtMost(bounds(DOOR).top)
+        // Keyed by place, newest first (round 88 lane H): the profile change is 1, the post 2.
+        titleIn(FIRST).assertTextEquals("Your profile change didn't land")
+        titleIn(SECOND).assertTextEquals("Your post didn't land")
+        assertThat(bounds(FIRST).bottom).isAtMost(bounds(SECOND).top)
+        assertThat(bounds(SECOND).bottom).isAtMost(bounds(DOOR).top)
     }
 
     @Test
     fun thePostsCardArrivingLaterStandsAboveTheProfileChanges() {
         renderBoth(postAt = 2_000, profileChangeAt = 1_000)
-        assertThat(bounds(EXPIRED).bottom).isAtMost(bounds(PROFILE_CHANGE).top)
-        assertThat(bounds(PROFILE_CHANGE).bottom).isAtMost(bounds(DOOR).top)
+        titleIn(FIRST).assertTextEquals("Your post didn't land")
+        titleIn(SECOND).assertTextEquals("Your profile change didn't land")
+        assertThat(bounds(FIRST).bottom).isAtMost(bounds(SECOND).top)
+        assertThat(bounds(SECOND).bottom).isAtMost(bounds(DOOR).top)
     }
 
     // ComposeExpired.md:17, :19 (round 88): every family's card joins the order, newest
@@ -167,8 +179,10 @@ class FeedHeadOrderTest {
             )
         }
         compose.waitForIdle()
-        assertThat(bounds(NEWER).bottom).isAtMost(bounds(EXPIRED).top)
-        assertThat(bounds(EXPIRED).bottom).isAtMost(bounds(OLDER).top)
+        // The post's card stands second, keyed 2; no card wears 3 or 4 but the older one's slot.
+        assertThat(bounds(NEWER).bottom).isAtMost(bounds(SECOND).top)
+        assertThat(bounds(SECOND).bottom).isAtMost(bounds(OLDER).top)
+        compose.onAllNodes(hasTestTag(FIRST), useUnmergedTree = true).assertCountEquals(0)
         assertThat(bounds(OLDER).bottom).isAtMost(bounds(DOOR).top)
     }
 
@@ -181,13 +195,14 @@ class FeedHeadOrderTest {
     }
 
     private companion object {
-        const val PROFILE_CHANGE = "feed.didntLand"
+        const val FIRST = "feed.didntLand:1"
+        const val SECOND = "feed.didntLand:2"
         const val NEWER = "probe_newer_card"
         const val OLDER = "probe_older_card"
         const val DOOR = "feed.didntSign"
         const val BANNERS = "probe_banners"
         const val VOUCH = "probe_vouch"
-        const val EXPIRED = "feed_expired"
+        const val EXPIRED = "feed.didntLand:1"
         const val FAULT_WORDS = "Can't reach the server — the feed can't load right now."
     }
 }

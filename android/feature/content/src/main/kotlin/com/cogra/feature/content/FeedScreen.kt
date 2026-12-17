@@ -122,6 +122,7 @@ import com.cogra.feature.content.R
 import com.cogra.feature.content.didntsign.ActDidntLandCard
 import com.cogra.feature.content.didntsign.DidntSignCard
 import com.cogra.feature.content.didntsign.DidntSignDoorViewModel
+import com.cogra.feature.content.didntsign.FEED_DIDNT_LAND
 import com.cogra.feature.content.didntsign.ProfileChangeDidntLandCard
 import com.cogra.feature.content.edit.rememberSlowAnswer
 import com.cogra.feature.content.reply.ReplyTarget
@@ -304,11 +305,15 @@ fun FeedRoute(
             didntLandAt = profileChangeExpiredAt,
             onExpiredDismissed = then(onExpiredDismissed, didntSign::dismissExpired),
             onOpenDraft = then(didntSign::dismissExpired, onOpenDraft),
-            didntLandCard = {
-                if (profileChangeExpired) ProfileChangeDidntLandCard(onDismiss = didntSign::dismissProfileChange)
+            didntLandCard = { position ->
+                if (profileChangeExpired) {
+                    ProfileChangeDidntLandCard(onDismiss = didntSign::dismissProfileChange, position = position)
+                }
             },
             didntLandCards = actsNotLanded.map { act ->
-                DidntLandSlot(act.at) { ActDidntLandCard(act, onDismiss = { didntSign.dismissAct(act) }) }
+                DidntLandSlot(act.at) { position ->
+                    ActDidntLandCard(act, onDismiss = { didntSign.dismissAct(act) }, position = position)
+                }
             },
             didntSignCard = { DidntSignCard(count = didntSignCount, onReview = onOpenDidntSign) },
             applicant = applicant,
@@ -517,8 +522,8 @@ fun FeedScreen(
     expiredLabel: String? = null,
     onExpiredDismissed: () -> Unit = {},
     onOpenDraft: () -> Unit = {},
-    /** The profile change's did-not-land card (ComposeExpired.md:13). */
-    didntLandCard: @Composable () -> Unit = {},
+    /** The profile change's did-not-land card (ComposeExpired.md:13), handed its place among the cards. */
+    didntLandCard: @Composable (position: Int) -> Unit = {},
     /** The other families' did-not-land cards, each with its arrival (ComposeExpired.md:13, :17). */
     didntLandCards: List<DidntLandSlot> = emptyList(),
     /**
@@ -1029,10 +1034,10 @@ private fun FeedHead(
     // this at the top of the feed the author returns to, rather than in
     // the composer they have already left: a `TaskCard` in the FeedList,
     // full width, as the vouch card stands.
-    val postCard: @Composable () -> Unit = {
+    val postCard: @Composable (position: Int) -> Unit = { position ->
         expiredLabel?.let { label ->
             SeamedSlot {
-                ExpiredCard(label = label, onDismiss = onExpiredDismissed, onOpenDraft = onOpenDraft)
+                ExpiredCard(label, onExpiredDismissed, onOpenDraft, FEED_DIDNT_LAND.keyed("$position"))
             }
         }
     }
@@ -1045,20 +1050,25 @@ private fun FeedHead(
         // THE DID-NOT-LAND CARDS STAND NEWEST FIRST, whichever kind
         // (ComposeExpired.md:19, jakob 2026-12-04 question 13): the others newest
         // first, the post's before the first of them it is newer than.
-        // A slot with no arrival stands nothing (none raised) and sinks.
-        val slots = didntLandSlots.sortedByDescending { it.at ?: Long.MIN_VALUE }
+        // A slot with no arrival stands nothing (none raised). EACH CARD IS KEYED BY ITS
+        // PLACE, newest first, counted from 1, whatever its kind (ComposeExpired, round 88
+        // lane H): two cards may share a kind, so the kind could not tell them apart.
+        val slots = didntLandSlots.filter { it.at != null }.sortedByDescending { it.at }
         val postBefore = slots.indexOfFirst { postDidNotLandLeads(postAt, it.at) }.takeIf { it >= 0 } ?: slots.size
+        val postStands = expiredLabel != null
+        var position = 0
         slots.forEachIndexed { index, slot ->
-            if (index == postBefore) postCard()
-            SeamedSlot { slot.content() }
+            if (index == postBefore && postStands) postCard(++position)
+            val place = ++position
+            SeamedSlot { slot.content(place) }
         }
-        if (postBefore == slots.size) postCard()
+        if (postBefore == slots.size && postStands) postCard(++position)
         SeamedSlot { didntSignCard() }
     }
 }
 
 /** A did-not-land card that is not the post's, and when it arrived (null while none stands). */
-data class DidntLandSlot(val at: Long?, val content: @Composable () -> Unit)
+data class DidntLandSlot(val at: Long?, val content: @Composable (position: Int) -> Unit)
 
 /**
  * Whether the post's did-not-land card stands above the profile change's:
@@ -1444,6 +1454,8 @@ private fun ExpiredCard(
     label: String,
     onDismiss: () -> Unit,
     onOpenDraft: () -> Unit,
+    /** `feed.didntLand` keyed by its place among the cards (ComposeExpired, round 88). */
+    node: DataNode,
 ) {
     // `TaskCard` (`_shared.jsx`): a `Card` — surface-card, the medium rung,
     // padding 16, gap 12 — wearing the task ring OUTSIDE its padding; the
@@ -1453,7 +1465,7 @@ private fun ExpiredCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("feed_expired")
+            .dataNode(node)
             .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .taskRing(taskRingColors(), MaterialTheme.shapes.medium)
@@ -1469,7 +1481,7 @@ private fun ExpiredCard(
                 text = stringResource(R.string.content_expired_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f).semantics { heading() },
+                modifier = Modifier.weight(1f).semantics { heading() }.dataNode(node / "title"),
             )
             CograMark(size = 20.dp)
         }
@@ -1477,6 +1489,7 @@ private fun ExpiredCard(
             text = stringResource(R.string.content_expired_body, label),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.dataNode(node / "body"),
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1487,13 +1500,13 @@ private fun ExpiredCard(
                 onClick = onDismiss,
                 kind = ButtonKind.Text,
                 size = ButtonSize.Compact,
-                testTag = "feed_expired_dismiss",
+                testTag = (node / "dismiss").tag,
             )
             CograButton(
                 text = stringResource(R.string.content_expired_open),
                 onClick = onOpenDraft,
                 size = ButtonSize.Compact,
-                testTag = "feed_expired_open",
+                testTag = (node / "openDraft").tag,
             )
         }
     }
