@@ -32,7 +32,9 @@ class EditUploadLimitTest {
     private val limited = AssetUpload.Failed(UploadFailure.TRANSPORT, limited = true)
 
     private fun gallery(vararg uploads: AssetUpload) = EditGallery(
-        pictures = uploads.mapIndexed { i, upload -> EditPicture.Added(PickedAsset("content://pick/$i", upload = upload)) },
+        pictures = uploads.mapIndexed { i, upload ->
+            EditPicture.Added(PickedAsset("content://pick/$i", upload = upload))
+        },
     )
 
     private fun render(gallery: EditGallery) {

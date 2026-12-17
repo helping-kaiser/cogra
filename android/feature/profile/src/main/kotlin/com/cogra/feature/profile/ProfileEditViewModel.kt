@@ -9,6 +9,7 @@ import com.cogra.domain.UserError
 import com.cogra.domain.content.isBioTooLong
 import com.cogra.domain.content.isDisplayNameTooLong
 import com.cogra.domain.content.isWebsiteUrlTooLong
+import com.cogra.domain.has
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.CropWindow
 import com.cogra.domain.media.MediaProcessor
@@ -21,6 +22,7 @@ import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.known
 import com.cogra.domain.store.IdentityStore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -52,7 +54,12 @@ sealed interface ProfileImageState {
      */
     data class Uploaded(val mediaId: String, val url: String, val known: KnownMedia? = null) : ProfileImageState
 
-    data class Failed(val uri: String, val message: String) : ProfileImageState
+    /**
+     * The new picture did not go up. [fault] is why, read off the answer's kind
+     * and never its words; [crop] is the framing it came back from the crop
+     * with, which a Retry sends again (ProfileEdit.md:31-37, :111).
+     */
+    data class Failed(val uri: String, val fault: PictureUploadFault, val crop: CropSpec) : ProfileImageState
 
     /**
      * The form has staged something about the picture: a new one, on its way or
@@ -86,6 +93,21 @@ sealed interface ProfileImageState {
         Cleared -> MediaFieldUpdate.Clear
         is Uploaded -> MediaFieldUpdate.Set(mediaId)
     }
+}
+
+/**
+ * Why the new picture did not go up, as the row under it reads it
+ * (ProfileEdit.md:31, :33, :111).
+ */
+enum class PictureUploadFault {
+    /** It never arrived: `One picture didn't upload.` with Retry and Remove it. */
+    Failed,
+
+    /** Refused — by the server, or before it left (not a picture): `Remove it` alone, no Retry. */
+    Refused,
+
+    /** RATE_LIMITED past the bounded re-sends: `Limit reached for now.` with Retry and Remove it. */
+    Limited,
 }
 
 /** The edit's two stages: the form, and the change's seal (`ProfileEdit` → `ProfileEditSeal`). */
@@ -144,6 +166,8 @@ data class ProfileEditUiState(
     val saved: Boolean = false,
     /** The profile as it stands, read at the edit's opening: what a closed change's row is named by. */
     val standing: ProfileChangeSeed? = null,
+    /** The account's own picture as the edit read it: what `Remove it` under a failed new one returns to. */
+    val heldAvatarUrl: String? = null,
 ) {
     /** A picture is still on its way; saving would name nothing. */
     val imagesPending: Boolean
@@ -244,6 +268,7 @@ class ProfileEditViewModel @Inject constructor(
                                 // in flight.
                                 avatar = it.avatar.orHeld(profile.avatar?.url),
                                 standing = profile.seed(),
+                                heldAvatarUrl = profile.avatar?.url,
                             )
                         }
                     }
@@ -304,22 +329,62 @@ class ProfileEditViewModel @Inject constructor(
     /** Back to the monogram, which is the designed placeholder. */
     fun onAvatarCleared() = _state.update { it.copy(avatar = ProfileImageState.Cleared).restaged(true) }
 
+    /**
+     * `Retry` under the picture's row: the failed upload tries again, framed as
+     * it came back from the crop (ProfileEdit.md:35). A refused picture has no
+     * Retry to press (:33).
+     */
+    fun onAvatarUploadRetried() {
+        val failed = _state.value.avatar as? ProfileImageState.Failed ?: return
+        if (failed.fault == PictureUploadFault.Refused) return
+        pick(failed.uri, failed.crop)
+    }
+
+    /**
+     * `Remove it` under the picture's row: the new picture leaves the edit, the
+     * picture as it stood returns, and nothing about the picture is staged
+     * (ProfileEdit.md:37).
+     */
+    fun onAvatarUploadRemoved() {
+        if (_state.value.avatar !is ProfileImageState.Failed) return
+        pictureUpload?.cancel()
+        _state.update { it.copy(avatar = ProfileImageState.Held(it.heldAvatarUrl)) }
+    }
+
+    /** The new picture's upload in flight, so a newer pick or a removal stops it. */
+    private var pictureUpload: Job? = null
+
     private fun pick(uri: String, crop: CropSpec) {
-        _state.update { it.copy(avatar = ProfileImageState.Picked(uri)).restaged(true) }
-        viewModelScope.launch {
-            val processed = processor.process(uri, crop)
-            val next = if (processed == null) {
-                ProfileImageState.Failed(uri, UNREADABLE)
-            } else {
-                when (val outcome = media.uploadMedia(processed)) {
-                    is Outcome.Success ->
-                        ProfileImageState.Uploaded(outcome.value.id, outcome.value.url, outcome.value.known())
-                    is Outcome.Refused ->
-                        ProfileImageState.Failed(uri, outcome.errors.firstOrNull()?.message ?: REFUSED)
-                    is Outcome.Failed -> ProfileImageState.Failed(uri, TRANSPORT)
-                }
-            }
-            _state.update { it.copy(avatar = next) }
+        pictureUpload?.cancel()
+        val picked = ProfileImageState.Picked(uri)
+        _state.update { it.copy(avatar = picked).restaged(true) }
+        pictureUpload = viewModelScope.launch {
+            val next = uploadedPicture(uri, crop)
+            // Only the upload of the picture still on its way answers it: a newer
+            // pick or a removal made this one's answer stale.
+            _state.update { if (it.avatar == picked) it.copy(avatar = next) else it }
+        }
+    }
+
+    /**
+     * The picture as it came back from the crop, framed, processed and sent up
+     * exactly as a post's pictures are. The answer's KIND decides the row: the
+     * rate limit's code reads the limit line, any other refusal (or bytes that
+     * do not decode) the refused one, a transport fault the failed one
+     * (ProfileEdit.md:31, :33, :111).
+     */
+    private suspend fun uploadedPicture(uri: String, crop: CropSpec): ProfileImageState {
+        val processed = processor.process(uri, crop)
+            ?: return ProfileImageState.Failed(uri, PictureUploadFault.Refused, crop)
+        return when (val outcome = media.uploadMedia(processed)) {
+            is Outcome.Success ->
+                ProfileImageState.Uploaded(outcome.value.id, outcome.value.url, outcome.value.known())
+            is Outcome.Refused -> ProfileImageState.Failed(
+                uri,
+                if (outcome.has(ErrorCode.RATE_LIMITED)) PictureUploadFault.Limited else PictureUploadFault.Refused,
+                crop,
+            )
+            is Outcome.Failed -> ProfileImageState.Failed(uri, PictureUploadFault.Failed, crop)
         }
     }
 
@@ -444,11 +509,6 @@ class ProfileEditViewModel @Inject constructor(
     internal companion object {
         /** D13's fixed crop: a circle-masked square. */
         const val AVATAR_RATIO = 1f
-
-        const val UNREADABLE = "That file could not be read as a picture."
-
-        const val REFUSED = "The server would not take that picture."
-        const val TRANSPORT = "The upload could not reach the server."
     }
 }
 

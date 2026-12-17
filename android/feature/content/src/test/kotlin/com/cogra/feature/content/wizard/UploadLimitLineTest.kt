@@ -58,7 +58,7 @@ class UploadLimitLineTest {
         assertThat(failed.limited).isFalse()
     }
 
-    /** The field decides, whatever the words say: a limit worded otherwise is the limit, the limit's words alone are not. */
+    /** The field decides, whatever the words say: the code makes the limit, its words alone never do. */
     @Test
     fun theCodeDecidesNotTheWords() {
         val limitWorded = Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "too many attempts")))

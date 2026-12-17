@@ -48,6 +48,9 @@ import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.compose.ActsFooter
 import com.cogra.core.designsystem.v2.compose.HelpTopic
+import com.cogra.core.designsystem.v2.compose.UPLOAD_LIMIT_LINE
+import com.cogra.core.designsystem.v2.compose.UploadErrorLine
+import com.cogra.core.designsystem.v2.compose.failedPicturesLine
 import com.cogra.core.designsystem.v2.media.CograAvatar
 import com.cogra.domain.content.MAX_BIO_CHARS
 import com.cogra.domain.content.MAX_DISPLAY_NAME_CHARS
@@ -55,6 +58,9 @@ import com.cogra.domain.content.MAX_WEBSITE_URL_CHARS
 
 /** The board's registered prefix (nodes.json `profileEdit`). */
 internal val PROFILE_EDIT = DataNode("profileEdit")
+
+/** The line under the picture's row when the new picture did not go up (nodes.json `profileEdit.uploadError`). */
+internal val PROFILE_EDIT_UPLOAD_ERROR = PROFILE_EDIT / "uploadError"
 
 @Composable
 fun ProfileEditRoute(
@@ -141,6 +147,8 @@ fun ProfileEditRoute(
             onSubmit = viewModel::onSubmit,
             onRetry = viewModel::load,
             onBack = onBack,
+            onRetryAvatarUpload = viewModel::onAvatarUploadRetried,
+            onRemoveAvatarUpload = viewModel::onAvatarUploadRemoved,
         )
     }
 }
@@ -157,6 +165,10 @@ fun ProfileEditScreen(
     onSubmit: () -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
+    /** `Retry` under the picture's row: the failed upload tries again (ProfileEdit.md:35). */
+    onRetryAvatarUpload: () -> Unit = {},
+    /** `Remove it` under the picture's row: the picture as it stood returns (ProfileEdit.md:37). */
+    onRemoveAvatarUpload: () -> Unit = {},
 ) {
     // AN EDIT STAGE PINS ITS TOP (design/readme.md "Browse collapses, task
     // pins", backlog item 98): the way back never leaves mid-task.
@@ -210,6 +222,8 @@ fun ProfileEditScreen(
                         name = state.displayName,
                         onPick = onPickAvatar,
                         onClear = onClearAvatar,
+                        onRetryUpload = onRetryAvatarUpload,
+                        onRemoveUpload = onRemoveAvatarUpload,
                         testTagPrefix = "profile_edit_avatar",
                     ) {
                         CograAvatar(
@@ -332,6 +346,28 @@ private fun WriteRuleAtSave() {
     }
 }
 
+/**
+ * THE LINE UNDER THE PICTURE'S ROW when the new picture did not go up
+ * (`profileEdit.uploadError`; ProfileEdit.md:31-37, :111): `One picture didn't
+ * upload.` with Retry and Remove it; Remove it alone for a refused picture,
+ * retrying being unable to change the answer; `Limit reached for now.` with both
+ * when the rate limit stopped it. Its words and ways out are spans of one line,
+ * so the line wears the node.
+ */
+@Composable
+internal fun PictureUploadError(
+    fault: PictureUploadFault,
+    onRetry: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    UploadErrorLine(
+        message = if (fault == PictureUploadFault.Limited) UPLOAD_LIMIT_LINE else failedPicturesLine(1),
+        onRetry = onRetry.takeIf { fault != PictureUploadFault.Refused },
+        onRemove = onRemove,
+        node = PROFILE_EDIT_UPLOAD_ERROR,
+    )
+}
+
 /** The write rule's line on Save (ProfileEdit.md:55; copy-voice). */
 internal const val WRITE_RULE_AT_SAVE = "Signing limit reached for now."
 
@@ -350,6 +386,8 @@ private fun ProfileImageRow(
     name: String,
     onPick: () -> Unit,
     onClear: () -> Unit,
+    onRetryUpload: () -> Unit,
+    onRemoveUpload: () -> Unit,
     testTagPrefix: String,
     preview: @Composable () -> Unit,
 ) {
@@ -366,11 +404,10 @@ private fun ProfileImageRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("${testTagPrefix}_sending"),
             )
-            is ProfileImageState.Failed -> Text(
-                text = image.message,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag("${testTagPrefix}_failed"),
+            is ProfileImageState.Failed -> PictureUploadError(
+                fault = image.fault,
+                onRetry = onRetryUpload,
+                onRemove = onRemoveUpload,
             )
             else -> Unit
         }
