@@ -145,28 +145,34 @@ describe("ActNotLandedNotice", () => {
   });
 });
 
-// nodes.json `ComposeExpired` registers the card unkeyed: `feed.didntLand`,
-// `.title`, `.body`, `.dismiss`, `.openDraft` (round 88 follow-up).
+// nodes.json `ComposeExpired` registers `feed.didntLand`, `.title`, `.body`,
+// `.dismiss`, `.openDraft` KEYED BY THE CARD'S PLACE among the cards at the
+// feed's head, newest first, from 1 (`KEY_RULES.didntLand`; round 88 lane H, H4).
 describe("the did-not-land card's registered paths", () => {
-  const registered = () =>
-    Object.keys(
-      (
-        JSON.parse(readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8")) as {
-          screens: Record<string, { nodes: Record<string, string[]> }>;
-        }
-      ).screens.ComposeExpired!.nodes,
-    ).filter((path) => path.startsWith("feed.didntLand"));
+  const nodes = () =>
+    (
+      JSON.parse(readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8")) as {
+        screens: Record<string, { nodes: Record<string, string[]> }>;
+      }
+    ).screens.ComposeExpired!.nodes;
+  const registered = () => Object.keys(nodes()).filter((path) => path.startsWith("feed.didntLand"));
 
-  it("the post's card wears every path ComposeExpired registers", async () => {
-    render(<ComposeNotice onDismiss={() => {}} drafts={drafts} />);
-    await screen.findByText(/Salt maps/);
-    for (const path of registered()) expect(screen.getByTestId(byNode(path))).toBeInTheDocument();
+  it("compose_expired_the_board_keys_every_path_of_the_card_by_its_place", () => {
+    for (const path of registered()) expect(nodes()[path], path).toEqual(["1"]);
   });
 
-  it("every other family's card wears the same paths, less openDraft", () => {
-    render(<ActNotLandedNotice card={{ id: "c1", kind: "vouch", name: "@rafa", at: 1 }} onDismiss={() => {}} />);
+  it("the post's card wears every path ComposeExpired registers, keyed by its place", async () => {
+    render(<ComposeNotice onDismiss={() => {}} drafts={drafts} />);
+    await screen.findByText(/Salt maps/);
+    for (const path of registered()) {
+      expect(screen.getByTestId(byNode(path, "1"))).toHaveAttribute("data-testid-key", "1");
+    }
+  });
+
+  it("every other family's card wears the same paths, less openDraft, at the place it is given", () => {
+    render(<ActNotLandedNotice place={3} card={{ id: "c1", kind: "vouch", name: "@rafa", at: 1 }} onDismiss={() => {}} />);
     for (const path of registered().filter((path) => path !== "feed.didntLand.openDraft")) {
-      expect(screen.getByTestId(byNode(path))).toBeInTheDocument();
+      expect(screen.getByTestId(byNode(path, "3"))).toBeInTheDocument();
     }
     expect(screen.queryByTestId(byNode("feed.didntLand.openDraft"))).toBeNull();
   });

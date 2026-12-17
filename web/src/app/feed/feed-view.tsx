@@ -21,7 +21,7 @@
 // opening a post and coming back is not a fresh feed; `scroll-pin.ts` says why
 // the place is an anchor rather than a number, and how it is held afterwards.
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
@@ -103,7 +103,7 @@ import {
   ProfileChangeNotice,
 } from "./compose-notice";
 import { sweepDidntSignRows, useDidntSignRows, writeFateOf } from "@/lib/didnt-sign/rows";
-import { dismissExpiredCard, keepExpiredCards, useExpiredCards } from "@/lib/didnt-sign/expired-cards";
+import { dismissExpiredCard, keepExpiredCards, useExpiredCards, type ExpiredCard } from "@/lib/didnt-sign/expired-cards";
 import { fetchStagedWrite, fetchViewerStagedWrites } from "@/lib/api/writes-api";
 import { fateOf } from "@/lib/compose/sealed-draft";
 import { profileChangeFates, useProfileChangeExpired, useProfileChangeExpiredAt } from "@/lib/profile/profile-change-fate";
@@ -430,28 +430,35 @@ export function FeedView({
   // a comment, an edit, an opinion, a vouch, a walk-back or the kept picks'
   // batch, each until its Dismiss (`expired-cards.ts`).
   const actCards = useExpiredCards(reader);
-  const notLanded: { key: string; at: number; node: ReactNode }[] = [];
+  // Each card is drawn at its place among the cards, which keys it
+  // (`KEY_RULES.didntLand`): what it is is kept here, and it is drawn once
+  // the order stands.
+  const notLanded: {
+    key: string;
+    at: number;
+    card: { kind: "post" } | { kind: "profile" } | { kind: "act"; card: ExpiredCard };
+  }[] = [];
   if (outcome !== null) {
     notLanded.push({
       key: "post",
       // Of unknown age, the post's card is the newest; on a tie it stands first
       // (the sort is stable; `postNoticeLeads`).
       at: outcomeAt ?? Number.POSITIVE_INFINITY,
-      node: <ComposeNotice onDismiss={() => router.replace("/feed", { scroll: false })} />,
+      card: { kind: "post" },
     });
   }
   if (phase === "signedIn" && profileChangeExpired) {
     notLanded.push({
       key: "profile",
       at: profileChangeExpiredAt ?? Number.NEGATIVE_INFINITY,
-      node: <ProfileChangeNotice onDismiss={() => profileChangeFates.dismiss()} />,
+      card: { kind: "profile" },
     });
   }
   for (const card of reader === null ? [] : actCards) {
     notLanded.push({
       key: card.id,
       at: card.at,
-      node: <ActNotLandedNotice card={card} onDismiss={() => dismissExpiredCard(reader!, card.id)} />,
+      card: { kind: "act", card },
     });
   }
   // Newest first (ComposeExpired.md:19).
@@ -1118,8 +1125,21 @@ export function FeedView({
           {/* EVERY DID-NOT-LAND CARD, NEWEST FIRST (ComposeExpired.md:19): the
               post's (its arrival unknown, the newest), the profile change's
               and every other family's (`expired-cards.ts`). */}
-          {notLanded.map((card) => (
-            <li key={card.key}>{card.node}</li>
+          {notLanded.map((entry, index) => (
+            <li key={entry.key}>
+              {entry.card.kind === "post" ? (
+                <ComposeNotice place={index + 1} onDismiss={() => router.replace("/feed", { scroll: false })} />
+              ) : entry.card.kind === "profile" ? (
+                <ProfileChangeNotice place={index + 1} onDismiss={() => profileChangeFates.dismiss()} />
+              ) : (
+                <ActNotLandedNotice
+                  place={index + 1}
+                  card={entry.card.card}
+                  // An act card's key is its id (above).
+                  onDismiss={() => reader !== null && dismissExpiredCard(reader, entry.key)}
+                />
+              )}
+            </li>
           ))}
           {/* THE DOOR TO `Didn't sign` IS THE LAST HEAD CARD (Feed.md:5;
               ApplicantFeed.md:3): after the security notice, the applicant's
