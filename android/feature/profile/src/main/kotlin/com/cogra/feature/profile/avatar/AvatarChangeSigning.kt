@@ -68,6 +68,10 @@ internal class AvatarChangeSigning(
         val picture = when (val held = upload()) {
             is AvatarUpload.Done -> held
             is AvatarUpload.Refused -> return ProfileChangeOutcome.PictureRefused.also { progress.kept(keptNow(null)) }
+            // AvatarSeal.md:91: the rate limit's stop reads its own line, Retry kept.
+            is AvatarUpload.Failed ->
+                return (if (held.limited) ProfileChangeOutcome.UploadLimited else ProfileChangeOutcome.UploadFailed)
+                    .also { progress.kept(keptNow(null)) }
             else -> return ProfileChangeOutcome.UploadFailed.also { progress.kept(keptNow(null)) }
         }
         var kept = keptNow(KeptAsset(picture.mediaId, picture.url, picture.known))

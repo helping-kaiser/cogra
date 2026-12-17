@@ -131,6 +131,14 @@ enum class ProfileChangeOutcome {
     UploadFailed,
 
     /**
+     * The server stopped the new picture's upload with RATE_LIMITED past the
+     * bounded re-sends while the press waited on it: the press drops, nothing is
+     * signed; after a Close the row reads `Limit reached for now.` with Retry
+     * (DidntSign.md:77, AvatarSeal.md:91).
+     */
+    UploadLimited,
+
+    /**
      * The new picture was refused — by the server, or before it left — while
      * the press waited on it: nothing is signed, and asking again cannot change
      * the answer (AvatarSeal.md:17, :77).
@@ -448,6 +456,8 @@ class ProfileChanges @Inject constructor(
             owner != null && superseded(owner, pressedAt) -> entry.taken()
             outcome == ProfileChangeOutcome.PictureRefused ->
                 entry.failed(DidntSignState.PICTURE_REFUSED, DidntSignRetry.None)
+            // DidntSign.md:77: the limit's line, and its Retry kept.
+            outcome == ProfileChangeOutcome.UploadLimited -> entry.failed(DidntSignState.UPLOAD_LIMITED, retry)
             noWordBack -> entry.failed(DidntSignState.NO_WORD_BACK, retry)
             else -> entry.failed(DidntSignState.FAILED, retry)
         }

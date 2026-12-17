@@ -85,6 +85,20 @@ class DidntSignStoreTest {
         assertThat(again.map { it.kind }).containsExactlyElementsIn(DidntSignKind.entries.take(4)).inOrder()
     }
 
+    /** DidntSign.md:77: a row the rate limit stopped is stored by its state's name and reads back, its Retry kept. */
+    @Test
+    fun aLimitStoppedRowReadsBackWithItsStateAndItsRetry() = runTest {
+        val w = world()
+        w.signIn(A)
+        val id = w.rows().add(A, row("limited", 1), DidntSignState.IN_FLIGHT, "p1")
+        w.rows().update(A, id, state = DidntSignState.UPLOAD_LIMITED, settled = true)
+
+        val again = w.rows().entries(A).single().row
+        assertThat(again.state).isEqualTo(DidntSignState.UPLOAD_LIMITED)
+        assertThat(again.retry).isEqualTo(DidntSignRetry.Unstaged(words))
+        assertThat(w.rows().watch().first().map(DidntSignRow::name)).containsExactly("limited")
+    }
+
     @Test
     fun rowsStandNewestFirstAndTiesInTheOrderTheyWereWritten() = runTest {
         val w = world()

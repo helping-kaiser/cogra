@@ -192,6 +192,30 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
         assertThat(writes.submits).isEmpty()
     }
 
+    /**
+     * DidntSign.md:77: the rate limit stops the picture again on a Retry -> the row
+     * reads the limit and keeps its Retry, nothing is signed; the next Retry, the
+     * limit lifted, uploads the same kept bytes and signs, one prepare.
+     */
+    @Test
+    fun aPictureTheRateLimitStopsAgainKeepsItsRetryAndTheNextRetrySigns() = runTest(dispatcher) {
+        media.outcome = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "too many attempts")))
+        val row = rowOf(DidntSignRetry.Unstaged(pictureKept().content()))
+
+        assertThat(feeder.signAfresh(row, Staging(TEST_PROFILE_ID))).isEqualTo(RetryAnswer.WAITING)
+
+        val now = rows.rows(TEST_PROFILE_ID).single()
+        assertThat(now.state).isEqualTo(DidntSignState.UPLOAD_LIMITED)
+        assertThat(now.retry).isInstanceOf(DidntSignRetry.Unstaged::class.java)
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+        assertThat(writes.submits).isEmpty()
+
+        media.outcome = Outcome.Success(fakeUpload("m1"))
+        assertThat(feeder.signAfresh(now, Staging(TEST_PROFILE_ID))).isEqualTo(RetryAnswer.TAKEN)
+        assertThat(media.calls).isEqualTo(2)
+        assertThat(profiles.prepareCalls).isEqualTo(1)
+    }
+
     @Test
     fun signAfreshUnderAnotherAccountTouchesNothing() = runTest(dispatcher) {
         val row = rowOf(DidntSignRetry.Unstaged(pictureKept().content()))

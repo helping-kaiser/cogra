@@ -256,7 +256,8 @@ private const val TRANSPORT_CANCELLED = "The upload could not reach the server."
 private fun AvatarFlowState.answered(outcome: ProfileChangeOutcome): AvatarFlowState = when (outcome) {
     ProfileChangeOutcome.Taken -> copy(signing = false, saved = true)
     // The held press drops; the gate says why, and Sign the change reads itself again (:21).
-    ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.PictureRefused -> copy(signing = false)
+    ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.UploadLimited, ProfileChangeOutcome.PictureRefused ->
+        copy(signing = false)
     ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)

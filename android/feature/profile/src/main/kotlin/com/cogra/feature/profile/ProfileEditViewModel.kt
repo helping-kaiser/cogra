@@ -730,7 +730,8 @@ private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileE
     // The key-absent notice takes the commit's place (ProfileEditSeal.md:61).
     ProfileChangeOutcome.KeyAbsent -> copy(signing = false, fault = ProfileSealFault.KeyAbsent)
     // The edit signs a picture already uploaded; it never waits on one.
-    ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.PictureRefused -> copy(signing = false)
+    ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.UploadLimited, ProfileChangeOutcome.PictureRefused ->
+        copy(signing = false)
 }
 
 /**

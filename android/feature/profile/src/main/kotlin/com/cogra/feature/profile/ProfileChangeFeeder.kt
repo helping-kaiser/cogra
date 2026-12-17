@@ -120,6 +120,12 @@ class ProfileChangeFeeder @Inject constructor(
                 rows.update(account, row.id, state = DidntSignState.PICTURE_REFUSED, retry = DidntSignRetry.None)
                 RetryAnswer.WAITING
             }
+            // THE RATE LIMIT STOPPED THE PICTURE AGAIN: the row reads `Limit reached
+            // for now.` and keeps its Retry (DidntSign.md:77); nothing is signed.
+            ProfileChangeOutcome.UploadLimited -> {
+                rows.update(account, row.id, state = DidntSignState.UPLOAD_LIMITED)
+                RetryAnswer.WAITING
+            }
             // NO ANSWER: the writes it staged are asked after (DidntSign.md:41, :65; round 88).
             ProfileChangeOutcome.Offline -> RetryAnswer.UNANSWERED
             else -> RetryAnswer.FAILED_AGAIN

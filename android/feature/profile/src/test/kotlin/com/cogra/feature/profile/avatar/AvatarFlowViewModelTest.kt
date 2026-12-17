@@ -762,6 +762,25 @@ class AvatarFlowViewModelTest {
         assertThat(profiles.prepareCalls).isEqualTo(0)
     }
 
+    /**
+     * AvatarSeal.md:91, DidntSign.md:77: the rate limit stopped the picture after
+     * Close -> the row reads the limit, keeps its Retry with the framed bytes,
+     * and nothing is prepared or signed.
+     */
+    @Test
+    fun aPictureTheRateLimitStoppedAfterCloseIsALimitRowKeepingItsRetry() = runTest(dispatcher) {
+        closedWhileUploading(Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "too many attempts"))))
+        answerTheUpload()
+
+        val row = rows.rows(TEST_PROFILE_ID).single()
+        assertThat(row.state).isEqualTo(DidntSignState.UPLOAD_LIMITED)
+        assertThat(row.retry).isInstanceOf(DidntSignRetry.Unstaged::class.java)
+        assertThat(keptOf(row)?.picture).isEqualTo(ProcessedPicture(ByteArray(4), 100, 100))
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+        assertThat(signedProfile.laid.value).isNull()
+        assertThat(line()).isNull()
+    }
+
     /** The server refused the picture after Close (:77; DidntSign.md:51). */
     @Test
     fun aPictureRefusedAfterCloseIsOnePictureDidntUploadWithNoRetryAndNothingSigned() = runTest(dispatcher) {
