@@ -1101,18 +1101,31 @@ application keeps following its lifecycle ("Application").
 The one exception is the **"don't remember me" opt-in**, offered
 at login, at restore and in Settings, for a shared or public
 device; default off. An account flagged with it keeps nothing
-usable on the device once its session ends. With a recovery
-backup, its device material — key, pending backup blob, handshake
-material, draft, kept picks, `Didn't sign` rows, seen record (ids and sync watermark;
-the server's view log is untouched) and device-local flags — is
-purged at sign-out. Without one, the device holds the only copy of the key,
-so the material is never destroyed silently: explicit sign-out
-asks first — make a recovery code, lock it, or erase it.
+usable on the device once its session ends. Its device material
+is the key, pending backup blob, handshake material, draft, kept
+picks, `Didn't sign` rows, did-not-land cards, seen record (ids and
+sync watermark; the server's view log is untouched) and
+device-local flags. Explicit sign-out never clears it before an
+answer:
+
+- **No key on the device:** the session ends and the material is
+  purged, with no dialog.
+- **A backed key:** the dialog *Sign out and clear this browser?*
+  (*this app?* on Android) asks first, at every such sign-out. Its
+  `Sign out` ends the session and purges the material whatever the
+  server answers; `Cancel` keeps the reader signed in with nothing
+  cleared.
+- **The device holds the only copy of the key:** the material is
+  never destroyed silently. The dialog asks first: make a recovery
+  code, lock it, or erase it.
+
 A session ended from anywhere else — `Sign out everywhere else`,
 a session revoked from another device, a password changed or
-reset, a reused refresh token, an expired session — never erases
-key material, backed or not. The device locks what it can
-("Device lock" below), the key, draft, kept picks and `Didn't sign` rows included; a
+reset, a reused refresh token, an expired session, an applicant's
+immediate account deletion — never erases key material, backed or
+not. The device locks what it can ("Device lock" below), the key,
+draft, kept picks, `Didn't sign` rows and did-not-land cards
+included; a
 key it holds in no form it can lock — on the web, a backed key,
 kept only as a non-extractable key
 ([web.md "Key custody — WebCrypto"](web.md#key-custody--webcrypto)) — stays in place,
