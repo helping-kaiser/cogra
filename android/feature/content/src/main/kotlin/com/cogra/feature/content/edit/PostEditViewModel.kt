@@ -445,7 +445,7 @@ class PostEditViewModel @Inject constructor(
 
     /**
      * BACK FROM RESTORE (Restore.md:39; jakob 2026-12-16, point e): with the key
-     * on this device again the seal's Sign the edit stands, the edit as it was.
+     * on this device again, `Sign the edit` stands on the seal, the edit as it was.
      * Nothing is signed here.
      */
     fun onBackFromRestore(keyOnDevice: Boolean) {
