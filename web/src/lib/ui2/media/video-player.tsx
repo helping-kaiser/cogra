@@ -856,6 +856,30 @@ function Player({
         />
       )}
 
+      {/* THE STAGE'S ONE ACTION FOR ASSISTIVE TECHNOLOGY (Reel.md:267, :269;
+          jakob 2026-12-16): Pause while the clip plays, Play while it stands
+          paused — by the reader's tap or under suppressed autoplay — its press
+          the stage tap's own act (`tapToggleRef`). None before the first
+          picture, on a clip that cannot load (Retry answers for itself) or
+          under the veil (whose tap is the reveal).
+          The standard accessible control: a native `<button>` (WAI-ARIA APG,
+          "Button Pattern": a native button needs no role, Enter and Space
+          press it), visually hidden (MDN, "Using CSS to hide content
+          accessibly", `sr-only`) because the board draws the tap, not a
+          control. A LEAF beside the clip, never wrapping the stage: the stage
+          holds Retry and the discs, and controls do not nest (HTML: no
+          interactive content inside a button). Its press is a control's, so
+          the stage's own tap ignores it (`OWN_TAP`). */}
+      {tapToggleRef !== undefined && stage !== null && autoplay && pictured && !failed && !veiled && (
+        <button
+          type="button"
+          data-testid={`${testId}-stage-action`}
+          className="sr-only"
+          onClick={() => tapToggleRef.current?.()}
+        >
+          {playing ? "Pause" : "Play"}
+        </button>
+      )}
       {/* ONE CONTROL ON EVERY CARD'S CLIP — no play/pause, no duration pill,
           at both scales (design/readme.md, "the video conform round") — and
           WHICH ONE is the control ladder (`MediaAttachment.prompt.md:17`).

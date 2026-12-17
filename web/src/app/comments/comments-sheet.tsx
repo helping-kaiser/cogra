@@ -45,6 +45,8 @@ import { fetchCitingArtifacts, type CitingArtifactView } from "@/lib/api/referen
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { heldReplyTarget } from "@/lib/compose/reply-hold";
+import { commentEditHoldKey, peekHeldEdit } from "@/lib/compose/edit-restore-hold";
+import type { HeldCommentEdit } from "@/app/posts/[id]/edit/comment-editor";
 import { ActorChip } from "@/lib/ui/actor-chip";
 import { Button, buttonClassName } from "@/lib/ui/button";
 import { Card } from "@/lib/ui/card";
@@ -202,7 +204,15 @@ export function CommentsSheet({
   from = null,
   overDetail = false,
   resume = null,
+  resumeEdit = null,
 }: {
+  /**
+   * A comment's edit opening again over this thread, back from the restore
+   * begun at its key-absent seal (CommentEdit.md, its last line; G5c): the
+   * edit the editor held (`edit-restore-hold.ts`) names the comment and where
+   * it hangs, and the editor takes back its changes.
+   */
+  resumeEdit?: string | null;
   /**
    * The origin the thread's host was opened with. Every door out of the
    * thread carries it inside the comments origin (`commentsOrigin`), so the
@@ -354,7 +364,13 @@ export function CommentsSheet({
     comment: ThreadComment;
     /** The comment this one hangs under, or null at the top level. */
     parentId: string | null;
-  } | null>(null);
+    /** The edit opens back from its restore, its changes as they were. */
+    resume?: boolean;
+  } | null>(() => {
+    if (resumeEdit === null) return null;
+    const held = peekHeldEdit<HeldCommentEdit>(commentEditHoldKey(resumeEdit));
+    return held === null ? null : { comment: held.comment as ThreadComment, parentId: held.parentId, resume: true };
+  });
 
   // ---- where the reader was -----------------------------------------------
 
@@ -1523,6 +1539,8 @@ export function CommentsSheet({
           comment={editing.comment}
           parentId={editing.parentId}
           postId={post.id}
+          threadFrom={from}
+          resume={editing.resume === true}
           targetLabel={post.title.value?.trim() || "this post"}
           onLeave={() => backToThread({ place: place.current, unfolding: null })}
           // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:171): the edit

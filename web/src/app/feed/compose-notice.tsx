@@ -53,10 +53,14 @@ export function postNoticeLeads(postAt: number | null, profileAt: number | null)
 export function ComposeNotice({
   onDismiss,
   drafts = composeDraftStore,
+  place = 1,
 }: {
   onDismiss: () => void;
   drafts?: ComposeDraftStore;
+  /** Its place among the did-not-land cards, newest first, from 1 (`didntLandAt`). */
+  place?: number;
 }) {
+  const node = didntLandAt(place);
   // Named from the draft that is still on the device, so the notice says which
   // post did not land rather than "a post".
   const [name, setName] = useState<string | null>(null);
@@ -73,11 +77,12 @@ export function ComposeNotice({
 
   return (
     <DidntLandCard
+      node={node}
       testId="compose-expired"
       title="Your post didn't land"
       body={`${name === null ? "It" : `"${name}"`} couldn't finish settling. Nothing was spent — your draft is saved.`}
     >
-      <Button testId="compose-expired-dismiss" node={part(DIDNT_LAND, "dismiss")} variant="text" size="sm" onClick={onDismiss}>
+      <Button testId="compose-expired-dismiss" node={part(node, "dismiss")} variant="text" size="sm" onClick={onDismiss}>
         Dismiss
       </Button>
       <Link
@@ -92,7 +97,7 @@ export function ComposeNotice({
               }
             : undefined
         }
-        {...testAttributes(part(DIDNT_LAND, "openDraft"))}
+        {...testAttributes(part(node, "openDraft"))}
         className={buttonClassName({ size: "sm" })}
       >
         Open the draft
@@ -106,14 +111,16 @@ export function ComposeNotice({
  * the post's shape, named for its family, with Dismiss alone — no draft is
  * promised (ComposeExpired.md:15; copy-voice "A post that didn't land").
  */
-export function ProfileChangeNotice({ onDismiss }: { onDismiss: () => void }) {
+export function ProfileChangeNotice({ onDismiss, place = 1 }: { onDismiss: () => void; place?: number }) {
+  const node = didntLandAt(place);
   return (
     <DidntLandCard
+      node={node}
       testId="compose-expired-profile"
       title="Your profile change didn't land"
       body="Your profile change couldn't finish settling. Nothing was spent."
     >
-      <Button testId="compose-expired-profile-dismiss" node={part(DIDNT_LAND, "dismiss")} variant="text" size="sm" onClick={onDismiss}>
+      <Button testId="compose-expired-profile-dismiss" node={part(node, "dismiss")} variant="text" size="sm" onClick={onDismiss}>
         Dismiss
       </Button>
     </DidntLandCard>
@@ -156,11 +163,20 @@ export function notLandedWords(kind: ExpiredCardKind, name: string): { title: st
  * picks' batch's card (ComposeExpired.md:13, :17): the post's shape named for
  * its family, Dismiss alone (:15).
  */
-export function ActNotLandedNotice({ card, onDismiss }: { card: ExpiredCard; onDismiss: () => void }) {
+export function ActNotLandedNotice({
+  card,
+  onDismiss,
+  place = 1,
+}: {
+  card: ExpiredCard;
+  onDismiss: () => void;
+  place?: number;
+}) {
   const words = notLandedWords(card.kind, card.name);
+  const node = didntLandAt(place);
   return (
-    <DidntLandCard testId={`compose-expired-${card.kind}`} title={words.title} body={words.body}>
-      <Button testId={`compose-expired-${card.kind}-dismiss`} node={part(DIDNT_LAND, "dismiss")} variant="text" size="sm" onClick={onDismiss}>
+    <DidntLandCard node={node} testId={`compose-expired-${card.kind}`} title={words.title} body={words.body}>
+      <Button testId={`compose-expired-${card.kind}-dismiss`} node={part(node, "dismiss")} variant="text" size="sm" onClick={onDismiss}>
         Dismiss
       </Button>
     </DidntLandCard>
@@ -184,8 +200,16 @@ export function DidntSignCard({ count }: { count: number }) {
 }
 
 const DIDNT_SIGN: DataNode = { path: "feed.didntSign" };
-/** The did-not-land card as `ComposeExpired` registers it. */
-const DIDNT_LAND: DataNode = { path: "feed.didntLand" };
+/**
+ * The did-not-land card at its place among the cards at the feed's head,
+ * newest first, counted from 1, whatever their kinds (`ComposeExpired`,
+ * `KEY_RULES.didntLand`; round 88 lane H, H4): two cards may share a kind, so
+ * the place, never the kind, tells them apart, as `didntSign.unsigned`'s rows.
+ * Every node inside the card carries the same key.
+ */
+export function didntLandAt(place: number): DataNode {
+  return { path: "feed.didntLand", key: String(place) };
+}
 /** The page the card opens (ds-plan 1.3; its route is the next change's). */
 export const DIDNT_SIGN_ROUTE = "/didnt-sign";
 
@@ -195,22 +219,25 @@ export function didntSignTitle(count: number): string {
 }
 
 function DidntLandCard({
+  node,
   testId,
   title,
   body,
   children,
 }: {
+  node: DataNode;
   testId: string;
   title: string;
   body: string;
   children: ReactNode;
 }) {
   // THE REGISTERED CARD (nodes.json `ComposeExpired`: `feed.didntLand`,
-  // `.title`, `.body`, `.dismiss`, `.openDraft`, unkeyed), every family's
-  // the same path; the family's own id rides a wrapper that takes no box.
+  // `.title`, `.body`, `.dismiss`, `.openDraft`, keyed by the card's
+  // place), every family's the same path; the family's own id rides a wrapper
+  // that takes no box.
   return (
     <div className="contents" data-testid={testId}>
-      <FeedTaskCard node={DIDNT_LAND} title={title} body={body}>
+      <FeedTaskCard node={node} title={title} body={body}>
         {children}
       </FeedTaskCard>
     </div>

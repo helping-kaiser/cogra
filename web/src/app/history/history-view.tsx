@@ -713,6 +713,10 @@ export function HistoryScreen({
         // HistoryPostMenu(Own): `history.menuSheet` and its rows.
         nodes={menuSheetNodes("history")}
         testId="history-menu"
+        // AN EDIT BEGUN HERE names this list on its landing: a clip at least as
+        // tall as it is wide lands on the one-clip stream whose back disc reads
+        // Back to History (Reel.md:23, :263; EditCompose.md:133, seam 694 point 4).
+        editFrom={FROM}
         notify={notify}
         // A REMOVED THING KEEPS ITS PLACE IN HISTORY, WEARING ITS MARK
         // (History.md:43): the reader's own removal from a card's ⋮ stands the

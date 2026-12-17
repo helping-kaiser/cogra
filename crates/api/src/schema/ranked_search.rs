@@ -26,7 +26,9 @@
 //! stands before any content. A capped people or topics section
 //! ([`crate::search::PEOPLE_SECTION_CAP`],
 //! [`crate::search::TOPICS_SECTION_CAP`]) serves its first few in that
-//! same order: the ranked ones first, then the rest behind the seam.
+//! same order: the ranked ones first, then the rest behind the seam. A
+//! section is capped only where another section stands beside it, as
+//! under `NEWEST` ([`super::query::others_stand`]).
 //!
 //! **Paging reuses the pin.** The first page pins the mirror cursor; the
 //! opaque cursor carries that epoch, and every later page recomputes the
@@ -182,7 +184,15 @@ pub async fn page(
     };
     let mut head = ranked_head(pool, ranker, &request, viewer, pin).await?;
     let head_ids: Vec<Uuid> = head.iter().map(|(hit, _)| hit.node_id).collect();
-    let people = if request.serves_people_beside_others() {
+    let more_people = super::query::people_cap(pool, &request, None)
+        .await
+        .map_err(storage)?
+        .is_some_and(|cap| cap.more);
+    let more_topics = super::query::topics_cap(pool, &request, None)
+        .await
+        .map_err(storage)?
+        .is_some_and(|cap| cap.more);
+    let people = if more_people {
         Some(
             section_cap(
                 pool,
@@ -197,7 +207,7 @@ pub async fn page(
     } else {
         None
     };
-    let topics = if request.serves_topics_beside_others() {
+    let topics = if more_topics {
         Some(
             section_cap(
                 pool,
@@ -356,8 +366,8 @@ pub async fn page(
         has_next,
         SearchConnectionFields {
             request: Some(request),
-            more_people: None,
-            more_topics: None,
+            more_people: Some(more_people),
+            more_topics: Some(more_topics),
         },
     );
     connection

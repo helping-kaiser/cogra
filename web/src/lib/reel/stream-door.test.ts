@@ -10,6 +10,7 @@ const door = (over: Partial<PostDoor> = {}): PostDoor => ({
   from: null,
   comment: null,
   reply: false,
+  editing: null,
   published: false,
   edited: false,
   ...over,
@@ -45,5 +46,15 @@ describe("the stream's door address", () => {
       "/posts/w1?from=notifications&comment=c1",
     );
     expect(postDoorHref("w1", door())).toBe("/posts/w1");
+  });
+});
+
+// G5c: a comment edit's return rides the door to the stream for a clip.
+describe("a comment edit's return through the door", () => {
+  it("carries_editing_from_the_post_address_to_the_streams_opening", () => {
+    const href = streamDoorHref("p1", { from: null, comment: "c1", reply: false, published: false, edited: false, editing: "c1" });
+    expect(href).toBe("/reel/p1?door=1&comment=c1&editing=c1");
+    const door = doorOf({ door: "1", comment: "c1", editing: "c1" })!;
+    expect(openingOf(door).editing).toBe("c1");
   });
 });

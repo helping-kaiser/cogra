@@ -2407,3 +2407,79 @@ describe("Retry after a signing that did not answer", () => {
     expect(attemptSaves[0]!.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: ["w1"] }));
   });
 });
+
+// ComposeKeyAbsent.md:11: nothing is staged while the key is not on this
+// device. A press that comes while the key read is still resolving waits for
+// it: absent, the key notice stands and nothing was staged; present, the press
+// stages once, as it came.
+describe("a press before the key read answers", () => {
+  function renderWithLateKey(keyed: boolean) {
+    const base = fakeIdentityStore({ keyOnDevice: keyed });
+    let answer: () => void = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const store = { ...base, actorKey: async () => (await answered, base.actorKey()) };
+    renderWithProviders(
+      <ComposeWizard
+        store={store}
+        drafts={fakeDrafts()}
+        seals={createSealedDraftStore({ activeAccountId: () => "acct-1" })}
+      />,
+      { store: signedInStore(), writeSigner: fakeWriteSigner() },
+    );
+    return answer;
+  }
+
+  async function pressSignEarly() {
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "words" } });
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    // The read has not answered: the commit stands as it always has.
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
+  }
+
+  function countPrepares() {
+    const count = { n: 0 };
+    server.use(
+      gqlLink.mutation("PreparePost", () => {
+        count.n += 1;
+        return HttpResponse.json({ data: null, errors: [{ message: "down", extensions: { code: "INTERNAL" } }] });
+      }),
+    );
+    return count;
+  }
+
+  it("compose_key_absent_md_11_an_early_press_stages_nothing_when_the_key_is_absent", async () => {
+    const prepares = countPrepares();
+    const answer = renderWithLateKey(false);
+    await pressSignEarly();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(prepares.n).toBe(0);
+    answer();
+    expect(await screen.findByTestId("wizard-key-absent")).toBeInTheDocument();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(prepares.n).toBe(0);
+  });
+
+  it("compose_key_absent_md_11_an_early_press_with_the_key_present_stages_once_when_it_answers", async () => {
+    const prepares = countPrepares();
+    const answer = renderWithLateKey(true);
+    await pressSignEarly();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(prepares.n).toBe(0);
+    answer();
+    await waitFor(() => expect(prepares.n).toBe(1));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(prepares.n).toBe(1);
+  });
+});

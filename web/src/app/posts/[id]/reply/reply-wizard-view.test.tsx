@@ -5,7 +5,7 @@
 
 import { forgetHeldReply, hasHeldReply, heldReplyState, holdReplyForRestore } from "@/lib/compose/reply-hold";
 import { newTagDraft } from "@/lib/topics/draft";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -1548,5 +1548,66 @@ describe("Retry after a signing that did not answer", () => {
     await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-1"));
     expect(signer.signAgain).toHaveBeenCalledWith(["w1"], expect.anything());
     expect(host.prepares).toBe(1);
+  });
+});
+
+// ComposeKeyAbsent.md:11 (the reply's seal, ReplySealKeyAbsent): a press that
+// comes while the key read is still resolving waits for it, staging nothing;
+// absent, the key notice stands; present, the press stages once.
+describe("a reply's press before the key read answers", () => {
+  function drawWithLateKey(keyed: boolean) {
+    const base = fakeIdentityStore({ keyOnDevice: keyed });
+    let answer: () => void = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const store = { ...base, actorKey: async () => (await answered, base.actorKey()) };
+    renderWithProviders(<ReplyWizard target={POST_TARGET} store={store} onLeave={vi.fn()} onSigned={vi.fn()} />, {
+      store: signedInStore(),
+      writeSigner: fakeWriteSigner(),
+    });
+    return answer;
+  }
+
+  function countPrepares() {
+    const count = { n: 0 };
+    server.use(
+      gqlLink.mutation("PrepareComment", () => {
+        count.n += 1;
+        return HttpResponse.json({ data: null, errors: [{ message: "down", extensions: { code: "INTERNAL" } }] });
+      }),
+    );
+    return count;
+  }
+
+  const settle = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+
+  it("compose_key_absent_md_11_an_early_reply_press_stages_nothing_when_the_key_is_absent", async () => {
+    const prepares = countPrepares();
+    const answer = drawWithLateKey(false);
+    await toSeal();
+    fireEvent.click(screen.getByTestId("reply-sign"));
+    await settle();
+    expect(prepares.n).toBe(0);
+    answer();
+    expect(await screen.findByTestId("reply-key-absent")).toBeInTheDocument();
+    await settle();
+    expect(prepares.n).toBe(0);
+  });
+
+  it("compose_key_absent_md_11_an_early_reply_press_with_the_key_present_stages_once_when_it_answers", async () => {
+    const prepares = countPrepares();
+    const answer = drawWithLateKey(true);
+    await toSeal();
+    fireEvent.click(screen.getByTestId("reply-sign"));
+    await settle();
+    expect(prepares.n).toBe(0);
+    answer();
+    await waitFor(() => expect(prepares.n).toBe(1));
+    await settle();
+    expect(prepares.n).toBe(1);
   });
 });

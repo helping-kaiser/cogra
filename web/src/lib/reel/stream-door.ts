@@ -26,6 +26,8 @@ export type PostDoor = {
   readonly from: string | null;
   readonly comment: string | null;
   readonly reply: boolean;
+  /** `editing=<comment>`: that comment's edit opens again over the thread (G5c). */
+  readonly editing?: string | null;
   readonly published: boolean;
   readonly edited: boolean;
 };
@@ -38,6 +40,7 @@ function query(door: PostDoor): string[] {
   if (door.from !== null) parts.push(`from=${encodeURIComponent(door.from)}`);
   if (door.comment !== null) parts.push(`comment=${encodeURIComponent(door.comment)}`);
   if (door.reply) parts.push(`reply=${YES}`);
+  if (door.editing != null) parts.push(`editing=${encodeURIComponent(door.editing)}`);
   if (door.published) parts.push(`published=${YES}`);
   if (door.edited) parts.push(`edited=${YES}`);
   return parts;
@@ -68,6 +71,7 @@ export function doorOf(params: Params): PostDoor | null {
     from: one(params, "from"),
     comment: one(params, "comment"),
     reply: one(params, "reply") === YES,
+    editing: one(params, "editing"),
     published: one(params, "published") === YES,
     edited: one(params, "edited") === YES,
   };
@@ -78,6 +82,7 @@ export function openingOf(door: PostDoor): StreamOpening {
   return {
     comment: door.comment,
     reply: door.reply,
+    editing: door.editing ?? null,
     landing: door.published ? "published" : door.edited ? "edited" : null,
     from: door.from,
   };

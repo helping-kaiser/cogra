@@ -537,8 +537,9 @@ async fn walk_both_ways(rig: &WireRig, variables: Value) -> (Vec<String>, Vec<St
 /// exact handle first, then newest — and `hasMorePeople` opens the door:
 /// the same query with people alone as its kind serves every match, with
 /// no door of its own. The count follows what the pages serve, the cap
-/// holds page by page in both directions, and a bare person cue is
-/// capped the same way. Three people or fewer need no door.
+/// holds page by page in both directions, and a bare person cue whose
+/// people made nothing stands them alone, whole. Three people or fewer
+/// need no door.
 ///
 /// The people section serves the first three people by the search's order, and the people-only kind serves them all.
 /// ´claim:search:the-people-section-serves-its-first-three´
@@ -570,9 +571,13 @@ async fn the_people_section_serves_its_first_three(pool: PgPool) {
     assert_eq!(backward, expected, "backward");
 
     let cue = search(&rig, None, json!({ "query": "@salt" })).await;
-    assert_eq!(names(&cue), all_people[..3].to_vec());
-    assert_eq!(cue["hasMorePeople"], true);
-    assert_eq!(cue["totalCount"], 3);
+    assert_eq!(
+        names(&cue).len(),
+        5,
+        "the cue's people made nothing: they stand alone"
+    );
+    assert_eq!(cue["hasMorePeople"], false);
+    assert_eq!(cue["totalCount"], 5);
 
     let one = search(&rig, None, json!({ "query": "saltw" })).await;
     assert_eq!(names(&one), vec!["User:saltwife"]);
@@ -585,8 +590,8 @@ async fn the_people_section_serves_its_first_three(pool: PgPool) {
 /// same query with topics alone as its kind serves every match, with no
 /// door of its own. The count follows what the pages serve, the cap holds
 /// page by page in both directions and on a page past the topics, and a
-/// bare topic cue is capped the same way. Three topics or fewer need no
-/// door.
+/// bare topic cue nothing carries stands its topics alone, whole. Three
+/// topics or fewer need no door.
 ///
 /// The topics section serves the first three topics by the search's order, and the topics-only kind serves them all.
 /// ´claim:search:the-topics-section-serves-its-first-three´
@@ -649,9 +654,13 @@ async fn the_topics_section_serves_its_first_three(pool: PgPool) {
     assert_eq!(cue_all.len(), 4, "rocksalt does not start with the cue");
     assert_eq!(cue_topics["hasMoreTags"], false);
     let cue = search(&rig, None, json!({ "query": "#salt" })).await;
-    assert_eq!(names(&cue), cue_all[..3].to_vec());
-    assert_eq!(cue["hasMoreTags"], true);
-    assert_eq!(cue["totalCount"], 3);
+    assert_eq!(
+        names(&cue),
+        cue_all,
+        "nothing carries the cue's tags: they stand alone"
+    );
+    assert_eq!(cue["hasMoreTags"], false);
+    assert_eq!(cue["totalCount"], 4);
 
     let three = search(&rig, None, json!({ "query": "saltma" })).await;
     let three_names = names(&three);
@@ -720,6 +729,162 @@ async fn people_and_topics_are_capped_side_by_side(pool: PgPool) {
     );
     assert_eq!(rest["hasMorePeople"], true);
     assert_eq!(rest["hasMoreTags"], true);
+}
+
+/// What stands decides, not the kinds asked (ExploreSearch.md:17-27,
+/// ExplorePerson.md:5-21). A capped kind whose other asked kinds match
+/// nothing stands alone and is served whole, its door shut: plain text
+/// with Tags and Posts, or Profiles and Posts, while no post matches; and
+/// Tags or Profiles with Comments, which plain text never serves. People
+/// and topics each stand beside the other, so with no content both are
+/// capped. Once a post matches, the same kinds cap. Every page of one
+/// query gives the same answer.
+///
+/// A section is capped only where another section's rows stand beside it.
+/// ´claim:search:a-section-standing-alone-is-served-whole´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_section_standing_alone_is_served_whole(pool: PgPool) {
+    let rig = rig(pool);
+    for handle in ["salter", "salty", "saltwife", "saltmarsh"] {
+        person(&rig.pool, handle, None).await;
+    }
+    for name in ["saltmaps", "saltpans", "saltflats", "saltlick"] {
+        tag(&rig.pool, name).await;
+    }
+    let ask = |kinds: &[&str]| json!({ "query": "salt", "kinds": kinds });
+
+    for kinds in [&["HASHTAG", "POST"][..], &["HASHTAG", "COMMENT"]] {
+        let alone = search(&rig, None, ask(kinds)).await;
+        assert_eq!(names(&alone).len(), 4, "{kinds:?}");
+        assert!(names(&alone).iter().all(|n| n.starts_with("Hashtag:")));
+        assert_eq!(alone["hasMoreTags"], false, "{kinds:?}");
+        assert_eq!(alone["totalCount"], 4, "{kinds:?}");
+    }
+    for kinds in [&["USER", "POST"][..], &["USER", "COMMENT"]] {
+        let alone = search(&rig, None, ask(kinds)).await;
+        assert_eq!(names(&alone).len(), 4, "{kinds:?}");
+        assert!(names(&alone).iter().all(|n| n.starts_with("User:")));
+        assert_eq!(alone["hasMorePeople"], false, "{kinds:?}");
+        assert_eq!(alone["totalCount"], 4, "{kinds:?}");
+    }
+    let (forward, backward) = walk_both_ways(&rig, ask(&["HASHTAG", "POST"])).await;
+    assert_eq!(forward.len(), 4, "forward, whole");
+    assert_eq!(backward, forward, "backward, whole");
+    let first = search(
+        &rig,
+        None,
+        json!({ "query": "salt", "kinds": ["HASHTAG", "POST"], "first": 2 }),
+    )
+    .await;
+    let rest = search(
+        &rig,
+        None,
+        json!({ "query": "salt", "kinds": ["HASHTAG", "POST"], "first": 2,
+                "after": first["pageInfo"]["endCursor"] }),
+    )
+    .await;
+    assert_eq!(names(&rest).len(), 2, "the second page holds the rest");
+    assert_eq!(first["hasMoreTags"], false);
+    assert_eq!(rest["hasMoreTags"], false, "no page flips the answer");
+
+    let both = search(&rig, None, json!({ "query": "salt" })).await;
+    assert_eq!(names(&both).len(), 6, "people and topics beside each other");
+    assert_eq!(both["hasMorePeople"], true);
+    assert_eq!(both["hasMoreTags"], true);
+    assert_eq!(both["totalCount"], 6);
+
+    let kel = person(&rig.pool, "kel", None).await;
+    post(&rig.pool, kel, 1, Some("Salt roads"), None, "x").await;
+    let tags = search(&rig, None, ask(&["HASHTAG", "POST"])).await;
+    assert_eq!(names(&tags).len(), 4, "three topics, then the post");
+    assert_eq!(names(&tags)[3], "Post:Salt roads");
+    assert_eq!(tags["hasMoreTags"], true);
+    assert_eq!(tags["totalCount"], 4);
+    let people = search(&rig, None, ask(&["USER", "POST"])).await;
+    assert_eq!(names(&people).len(), 4, "three people, then the post");
+    assert_eq!(people["hasMorePeople"], true);
+    assert_eq!(people["totalCount"], 4);
+    let still_alone = search(&rig, None, ask(&["HASHTAG", "COMMENT"])).await;
+    assert_eq!(
+        still_alone["hasMoreTags"], false,
+        "plain text serves no comment"
+    );
+    assert_eq!(names(&still_alone).len(), 4);
+}
+
+/// The cues follow the same rule (the combinations table of round 88):
+/// a bare `@` cue whose people tagged and made something caps the people
+/// and their topics; `@handle text` stands the person's topics alone,
+/// whole, until a post of theirs matches the text too; a bare `#` cue
+/// caps its topics beside what carries them.
+///
+/// Under a cue a section is capped only where another section's rows stand beside it.
+/// ´claim:search:a-cue-caps-only-beside-what-it-reaches´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_cue_caps_only_beside_what_it_reaches(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = person(&rig.pool, "sol", None).await;
+    for handle in ["solarium", "solace", "soldier"] {
+        person(&rig.pool, handle, None).await;
+    }
+    let rubbings = minted("sol", 1);
+    post_as(&rig.pool, sol, &rubbings, 1, Some("Rubbings")).await;
+    for (epoch, name) in ["saltmaps", "saltpans", "saltflats", "saltlick"]
+        .into_iter()
+        .enumerate()
+    {
+        claim(
+            &rig.pool,
+            epoch as i64 + 1,
+            "sol",
+            10 + epoch as u64,
+            &rubbings,
+            name,
+            0.9,
+        )
+        .await;
+    }
+
+    let bare = search(&rig, None, json!({ "query": "@sol" })).await;
+    let found = names(&bare);
+    assert_eq!(
+        found.len(),
+        7,
+        "three people, three topics, the post: {found:?}"
+    );
+    assert_eq!(found[0], "User:sol");
+    assert!(
+        found[3..6].iter().all(|n| n.starts_with("Hashtag:")),
+        "{found:?}"
+    );
+    assert_eq!(found[6], "Post:Rubbings");
+    assert_eq!(bare["hasMorePeople"], true);
+    assert_eq!(bare["hasMoreTags"], true);
+    assert_eq!(bare["totalCount"], 7);
+
+    let worded = search(&rig, None, json!({ "query": "@sol salt" })).await;
+    assert_eq!(
+        names(&worded).len(),
+        4,
+        "no post of theirs carries salt in its title"
+    );
+    assert_eq!(worded["hasMoreTags"], false);
+    assert_eq!(worded["totalCount"], 4);
+
+    let tagged = search(&rig, None, json!({ "query": "#salt" })).await;
+    let carried = names(&tagged);
+    assert_eq!(carried.len(), 4, "three topics, then the post: {carried:?}");
+    assert_eq!(carried[3], "Post:Rubbings");
+    assert_eq!(tagged["hasMoreTags"], true);
+    assert_eq!(tagged["totalCount"], 4);
+
+    post_as(&rig.pool, sol, &minted("sol", 2), 2, Some("Salt roads")).await;
+    let worded = search(&rig, None, json!({ "query": "@sol salt" })).await;
+    let found = names(&worded);
+    assert_eq!(found.len(), 4, "three topics, then the post: {found:?}");
+    assert_eq!(found[3], "Post:Salt roads");
+    assert_eq!(worded["hasMoreTags"], true);
+    assert_eq!(worded["totalCount"], 4);
 }
 
 /// Walking every page forward, and every page backward from the end,

@@ -1274,6 +1274,18 @@ describe("History — the post menu (HistoryPostMenu.md, round 36 + 41)", () => 
     ]);
   });
 
+  // Reel.md:23, :263; EditCompose.md:133 (seam 694 point 4): an edit begun
+  // here carries History as where it began, so its landing names it.
+  it("reel_md_263_edit_from_your_own_posts_menu_carries_history_as_where_it_began", async () => {
+    const mine: Entry = { node: postNode("p5", "Mine", 1, author("me", "me", "Me")), firstSeenAt: hoursAgo(0.5) };
+    serveHistory(() => page([mine, POST]));
+    render();
+    await screen.findByTestId("history-list");
+    fireEvent.click(screen.getByTestId(byNode("history.card.menu", "p5")));
+    fireEvent.click(screen.getByTestId("history.menuSheet.edit"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/compose?post=p5&from=history"));
+  });
+
   it("opinions_on_this_raises_the_posts_opinions_sheet_over_history", async () => {
     // HistoryPostMenu.md:5 with PostOpinions.md:5 — over the host, the list beneath.
     serveHistory(() => page([COMMENT, POST]));

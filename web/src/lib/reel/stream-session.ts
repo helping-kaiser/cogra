@@ -173,6 +173,11 @@ export type StreamOpening = {
   /** The landing aims the reply composer at that comment. */
   readonly reply: boolean;
   /**
+   * A comment edit opening again over the thread, back from the restore begun
+   * at its key-absent seal (`comment-editor.tsx` `commentEditReturn`).
+   */
+  readonly editing?: string | null;
+  /**
    * The landing after the reader created the post (`published`) or signed an
    * edit of it (`edited`): no seeing (Reel.md:165, :167), and the create's
    * snackbar (:13).

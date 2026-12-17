@@ -1306,26 +1306,39 @@ thresholds are an implementation choice — the defaults are the
 state lives in Postgres (one atomic upsert per attempt), so
 limits survive restarts and hold across instances.
 
-- Login attempts — limited per IP and per account, with
-  exponential backoff on consecutive failures; a successful
-  login ends the run.
+- Login attempts — limited per IP, successes included, and per
+  submitted address by an exponential backoff on consecutive
+  failures, which arms identically for an address no account has; a
+  successful login ends the run. Successful logins are not counted
+  per account.
 - Re-authentication inside a session (`changePassword`,
   `requestEmailChange`, `releaseDeviceLock`) — one per-account run
   of consecutive wrong current passwords, shared by every verb that
   re-proves the password, with the same exponential backoff; a
   right password ends the run. Without it a live session could guess the password
   it was opened with. The caller is authenticated, so the backoff
-  answers visibly.
+  answers visibly. The backoff bounds only wrong passwords; how often a
+  session may have a password checked at all — right ones included —
+  is its check class of the attempt rate limit.
 - Application submits (`register`) — limited
   per IP and per invite link.
-- Password-reset requests — limited per IP and per account.
-- Verification-email resend — limited per account.
+- Password-reset requests — limited per IP and per submitted
+  address.
+- Verification-email resend — limited per submitted address, which
+  bounds the mails any one address receives; a string that is not an
+  address sends and spends nothing. It has no per-IP limit, so fresh
+  addresses each start their own window.
 - Account-deletion requests (`requestAccountDeletion`) — limited per
   account. The caller is authenticated, so the rate limit answers
   visibly.
 - Email-change requests and resends (`requestEmailChange`,
   `resendEmailChange`) — one mail rate limit each, per account; visible
   for the same reason.
+- Key-backup replacements (`uploadKeyBackup` over a stored blob) — a
+  mail rate limit per account: every replacement mails the account's
+  address a security notice, so the notice is never dropped and the
+  upload is refused instead, storing and mailing nothing. The first
+  upload replaces nothing and spends none. Visible for the same reason.
 - Device-lock issues (`issueDeviceLock`) — limited per account,
   with a cap on the locks one account holds at once: issuing
   writes a row, so a stolen session could otherwise grow storage
