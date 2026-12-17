@@ -448,6 +448,45 @@ class HomeViewModelTest {
         assertThat(vm.state.value.huskWarning).isFalse()
     }
 
+    /**
+     * ApplicantFeed.md:51 — WHEN the email is verified -> feed.verifyCard leaves
+     * AND the cards still owed stay, with no refresh asked of the reader (jakob
+     * 2026-12-17): verified elsewhere, behind the app's back, the next return to
+     * the foreground reads it.
+     */
+    @Test
+    fun aVerificationElsewhereIsReadOnTheNextForegroundAndTheOwedCardsStay() = homeTest {
+        identity.seed = null
+        account.profile = applicant()
+        onboarding.status = applicantStatus(applicationView(verified = false, keyAttached = false))
+        val vm = viewModel()
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.state.value.progress).isEqualTo(
+            RegistrationProgress.AwaitingApproval(emailVerified = false, keyAttached = false, keyOnDevice = false),
+        )
+
+        // Verified in a browser on another device: nothing here has read it yet.
+        onboarding.status = applicantStatus(applicationView(verified = true, keyAttached = false))
+        dispatcher.scheduler.runCurrent()
+        assertThat((vm.state.value.progress as RegistrationProgress.AwaitingApproval).emailVerified).isFalse()
+
+        vm.onForeground()
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.state.value.progress).isEqualTo(
+            RegistrationProgress.AwaitingApproval(emailVerified = true, keyAttached = false, keyOnDevice = false),
+        )
+    }
+
+    /** The loop is onboarding-only (android.md "The actor key"): a member's return reads nothing. */
+    @Test
+    fun aMembersReturnToTheForegroundReadsNothing() = homeTest {
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onForeground()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(onboarding.polls).isEqualTo(0)
+    }
+
     @Test
     fun resendingReportsBack() = homeTest {
         account.profile = applicant()

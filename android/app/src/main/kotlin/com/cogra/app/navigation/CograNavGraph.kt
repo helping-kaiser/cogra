@@ -117,6 +117,12 @@ class AuthStateViewModel @Inject constructor(
 fun CograNavGraph(
     navController: NavHostController = rememberNavController(),
     shellSnackbar: SnackbarHostState = remember { SnackbarHostState() },
+    /**
+     * The intent the activity was launched with, whose link a cold start
+     * opens. A parameter so the tests can hand the graph a cold launch: the
+     * test activity's own launch intent cannot be replaced under Robolectric.
+     */
+    launchIntent: Intent? = LocalActivity.current?.intent,
 ) {
     // The account's sensitive-content choice reaches every veil from here
     // (`AccountPreferencesViewModel.kt`; `SensitiveVeil.kt`'s [LocalAlwaysUnveil]).
@@ -144,6 +150,7 @@ fun CograNavGraph(
             shellSnackbar,
             applicant = readerState == AccountState.APPLICANT,
             ownHandle = ownHandle,
+            launchIntent = launchIntent,
             onBarShown = { barShown = it },
         )
     }
@@ -161,6 +168,7 @@ private fun CograNavGraphContent(
     shellSnackbar: SnackbarHostState,
     applicant: Boolean,
     ownHandle: String?,
+    launchIntent: Intent?,
     onBarShown: (Boolean) -> Unit,
 ) {
     val authState: AuthStateViewModel = hiltViewModel()
@@ -272,7 +280,7 @@ private fun CograNavGraphContent(
     // never opens twice.
     var heldReadLink by rememberSaveable {
         mutableStateOf(
-            activity?.intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data
+            launchIntent?.takeIf { it.action == Intent.ACTION_VIEW }?.data
                 ?.takeIf { readLinkOf(it, BuildConfig.WEB_ORIGIN) != null }
                 ?.toString(),
         )
