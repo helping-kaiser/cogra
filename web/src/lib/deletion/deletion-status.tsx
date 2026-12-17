@@ -45,7 +45,7 @@ import {
 } from "@/lib/api/deletion-api";
 import { unauthenticated, type Outcome } from "@/lib/api/outcome";
 import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
-import { useAuthGuard } from "@/lib/session/runtime";
+import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
 import type { DataNode } from "@/lib/ui/data-node";
 import { DeletionBand } from "@/lib/ui/deletion-band";
 import { Snackbar } from "@/lib/ui/snackbar";
@@ -90,6 +90,7 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   const phase = useAuthPhase();
   const account = useActiveAccountId();
   const tokens = useTokenStore();
+  const deviceLock = useDeviceLock();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -192,8 +193,18 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   const leaveDeleted = useCallback(() => {
     setLeaving(true);
     setMessage(DELETED);
-    tokens.clear();
-  }, [tokens]);
+    // THE DEVICE IS LEFT AS A SESSION ENDED ELSEWHERE LEAVES IT (DeleteAccount.md:33,
+    // :37; the phone app's `endLocalSession.end()`): the server ended every session
+    // with the account, so this browser ends its own the same way — a flagged
+    // account's custody sealed under its held lock (the did-not-land cards with the
+    // rows), a remembered one's kept, nothing ever erased. The tokens go inside it.
+    const account = tokens.activeAccountId();
+    if (account === null) {
+      tokens.clear();
+      return;
+    }
+    void deviceLock.endLocalSession(account, () => tokens.clear()).catch(() => tokens.clear());
+  }, [tokens, deviceLock]);
 
   // Signed out by the deletion, the reader goes to the bare view; once there,
   // the gate may answer a later sign-out the ordinary way again (adjusted
