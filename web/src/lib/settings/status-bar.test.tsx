@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { act, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { applyTheme } from "./device-preference";
@@ -42,6 +42,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Unmount first, so no watcher outlives the device stub below.
+  cleanup();
   delete (window as unknown as Record<string, unknown>).matchMedia;
   delete document.documentElement.dataset.theme;
   window.localStorage.clear();
