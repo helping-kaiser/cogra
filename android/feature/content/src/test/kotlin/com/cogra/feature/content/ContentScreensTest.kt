@@ -1270,8 +1270,9 @@ class ContentScreensTest {
 
     /**
      * THE LIST RUNS INTO THE COMPOSER FOOT WITH NO GAP (`_shared.jsx`
-     * CommentsSheet, the master's sheet column at `gap: 0`): from the list's
-     * end to the field stand only the foot's hairline and its own 12.
+     * CommentsSheet, the master's sheet column at `gap: 0`; the tallest class
+     * stacks its children with no gap): from the list's end to the field
+     * stand only the foot's hairline and its own 12.
      */
     @Test
     fun theThreadsListMeetsItsFootWithNoGap() {

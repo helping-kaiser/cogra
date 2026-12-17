@@ -8,10 +8,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -378,7 +376,6 @@ fun CommentsSheet(
                 .padding(horizontal = Space.x6, vertical = Space.x1)
                 .dataNode(THREAD_SHEET / "title"),
         )
-        Spacer(Modifier.height(Space.x3))
         // The foot is drawn last and the list carries the weight, so a
         // foot that grows takes its room from the thread above it and the
         // sheet stays exactly at its ceiling. The keyboard pads from
@@ -594,10 +591,6 @@ private fun ThreadSheetFrame(
             // the detail or over a list alike — as the detail's one menu sheet is.
             CograSheetSurface(
                 tallest = true,
-                // THE LIST RUNS INTO THE COMPOSER FOOT WITH NO GAP (`_shared.jsx`
-                // CommentsSheet: the master's column at `gap: 0`, BottomSheet.jsx:169);
-                // the title keeps its own space below by a spacer of its own.
-                gap = 0.dp,
                 testTag = THREAD_SHEET.tag,
                 handleTestTag = (THREAD_SHEET / "dragHandle").tag,
                 content = content,
