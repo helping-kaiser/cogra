@@ -37,6 +37,8 @@ internal fun NavGraphBuilder.taskFlows(shell: ShellScope) {
     with(shell) {
         composable<EditComment> { entry ->
             val route = entry.toRoute<EditComment>()
+            val (restored, consumeRestored) = entry.navResult(actorRestoredKey)
+            val keyHere: KeyHereViewModel = hiltViewModel()
             CommentEditRoute(
                 commentId = route.commentId,
                 parentTitle = route.parentTitle,
@@ -48,6 +50,9 @@ internal fun NavGraphBuilder.taskFlows(shell: ShellScope) {
                 onRemoved = { removed -> navController.closeCommentOntoPostPage(route.commentId, removed.postId) },
                 onReportProblem = { navController.navigate(ReportProblem) },
                 onRestoreKey = { navController.navigate(Restore) },
+                restored = restored,
+                keyOnDevice = keyHere::keyOnDevice,
+                onRestoreRead = consumeRestored,
             )
         }
     }

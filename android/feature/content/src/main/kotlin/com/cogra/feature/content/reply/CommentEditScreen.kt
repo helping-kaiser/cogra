@@ -129,9 +129,23 @@ fun CommentEditRoute(
     onRestoreKey: () -> Unit = {},
     /** The bug notice's `Report a problem`: the report opens over the edit, which waits as it was. */
     onReportProblem: () -> Unit = {},
+    /** Back from Restore with the key (Restore.md:39), until [onRestoreRead]; [keyOnDevice] reads it again. */
+    restored: Boolean = false,
+    keyOnDevice: suspend () -> Boolean = { false },
+    onRestoreRead: () -> Unit = {},
     viewModel: CommentEditViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // A RESTORE BEGUN AT THE KEY-ABSENT SEAL RETURNS TO IT, THE CHANGES AS THEY WERE
+    // (Restore.md:39; CommentEdit.md:199, CommentEditVideo.md:133; jakob 2026-12-16,
+    // point e): the key read again, and with it here the notice gives way to the
+    // commit, as its own `Not now` does. Nothing is signed.
+    LaunchedEffect(restored) {
+        if (restored) {
+            if (keyOnDevice()) viewModel.onNotNow()
+            onRestoreRead()
+        }
+    }
 
     LaunchedEffect(commentId) { viewModel.start(commentId, parentTitle) }
 
