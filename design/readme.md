@@ -2991,7 +2991,7 @@ item 33, jakob's rulings the same day).
   whose strip shows the ground of the surface under it with icons keyed
   to that ground — the viewer's black and the stream's dark ground, each
   with light icons — and no paint of the viewer's or the stream's own, the
-  stream's washes included (seam 169). Nothing is cut there —
+  stream's washes included (seam 169; the viewer's black, jakob 2026-12-17). Nothing is cut there —
   it is the surface every crop in the product is measured against — a
   picture pinch-zooms and **the gallery's swipe and its dots** carry
   over, dots only, no arrows (the pager ruling holds here too: arrows
@@ -10064,7 +10064,7 @@ each).
 - **The status strip shows the ground under it.** The viewer's frame and
   the stream's stage end below it; the strip shows the viewer's black or
   the stream's dark ground with light icons, and neither adds paint of its
-  own to it (seam 169, PR-56). Boards stay the
+  own to it (seam 169, PR-56; the viewer's black, jakob 2026-12-17). Boards stay the
   inset-zero case (*The viewer-grammar close*).
 - **The stream is the list it was opened from**, narrowed to its portrait
   and square clips (squares since round 35) in that list's order — the

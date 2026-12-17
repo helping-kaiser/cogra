@@ -15,7 +15,7 @@ import { useGlobalMute, PagerDots } from "./MediaAttachment.jsx";
      the ground has to be black so the frame's own edges are the only edges.
      The frame ends below the system status bar, whose transparent strip
      shows the viewer's black ground with light icons, and the viewer adds no
-     paint of its own to it (seam 169, PR-56); a board drawing `inset: 0` is
+     paint of its own to it (seam 169, PR-56; jakob 2026-12-17); a board drawing `inset: 0` is
      the inset-zero case.
    · The frame is never cut here. `contain`, centred, as large as the surface
      allows — a viewer that crops is not a viewer. This is the surface the feed
