@@ -14,8 +14,12 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.cogra.feature.content.POST_FROM_OWN_PROFILE
+import com.cogra.feature.content.POST_FROM_SEARCH
 import com.cogra.feature.content.didntsign.DidntSignRoute
 import com.cogra.feature.content.edit.PostEditRoute
+import com.cogra.feature.content.postFromProfile
+import com.cogra.feature.content.postFromTag
 import com.cogra.feature.content.reply.CommentEditRoute
 import com.cogra.feature.content.reply.ReplyTarget
 import com.cogra.feature.content.reply.ReplyTargetKind
@@ -24,8 +28,11 @@ import com.cogra.feature.content.wizard.ComposeWizardRoute
 import com.cogra.feature.invites.InvitesNotice
 import com.cogra.feature.invites.InvitesRoute
 import com.cogra.feature.profile.FramedPicture
+import com.cogra.feature.profile.HISTORY_ORIGIN
 import com.cogra.feature.profile.INVITES_ORIGIN
+import com.cogra.feature.profile.NOTIFICATIONS_ORIGIN
 import com.cogra.feature.profile.ProfileEditRoute
+import com.cogra.feature.profile.SAVED_ORIGIN
 import com.cogra.feature.profile.avatar.AvatarFlowRoute
 import com.cogra.feature.stance.kept.KeptPicksRoute
 import com.cogra.feature.content.R as ContentR
@@ -136,9 +143,34 @@ internal fun NavController.openPostAfterOwnEdit(postId: String) {
         return
     }
     val fromThePostsPage = openedFromPostPage(postId)
+    // AN EDIT BEGUN FROM THE PAGE'S OWN MENU RETURNS THE PAGE AS IT WAS; one
+    // begun anywhere else lands on the post with the back arrow naming where
+    // the edit began (PostDetail.md:75, PostDetailVideo.md:67; jakob
+    // 2026-12-17): the landing carries that screen's `from`, which the
+    // one-clip stream's disc reads too when the page hands on to it.
+    val began = previousBackStackEntry?.let(::editOrigin)
     report(contentSignedKey, true)
     popBackStack()
-    if (!fromThePostsPage) navigate(PostDetail(postId, edited = true))
+    if (!fromThePostsPage) navigate(PostDetail(postId, from = began, edited = true))
+}
+
+/**
+ * Where an edit began, as the post detail's origin table names it: History,
+ * Saved, Notifications, a profile (the reader's own or another's), a tag's
+ * page, a search; null for a screen the table names with the plain arrow.
+ */
+private fun editOrigin(opener: NavBackStackEntry): String? {
+    val destination = opener.destination
+    return when {
+        destination.hasRoute<History>() -> HISTORY_ORIGIN
+        destination.hasRoute<Saved>() -> SAVED_ORIGIN
+        destination.hasRoute<Notifications>() -> NOTIFICATIONS_ORIGIN
+        destination.hasRoute<Profile>() ->
+            opener.toRoute<Profile>().handle?.let(::postFromProfile) ?: POST_FROM_OWN_PROFILE
+        destination.hasRoute<Topic>() -> postFromTag(opener.toRoute<Topic>().name)
+        destination.hasRoute<Explore>() -> POST_FROM_SEARCH
+        else -> null
+    }
 }
 
 /**
