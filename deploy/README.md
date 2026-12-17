@@ -112,12 +112,13 @@ The pre-deploy snapshot of every deploy is in
 ```bash
 sudo /usr/local/libexec/cogra/<i>/secret.sh smtp-url --replace              # over ssh -t: a silent prompt
 sudo /usr/local/libexec/cogra/<i>/secret.sh media-rpc-secret --replace --random 32
+sudo /usr/local/libexec/cogra/<i>/secret.sh media-api-key --replace          # a new API key for the live store
 ```
 
 It stops the units that read the secret, replaces it and starts them
 again; never `podman secret rm` a secret a running unit reads. It
-refuses `postgres-password`, the stores' API keys and `restic-password`
-(deployment.md "Configuration").
+refuses `postgres-password`, `restic-password`, and `genesis-password`
+once the instance is bootstrapped (deployment.md "Configuration").
 
 ## Looking around
 

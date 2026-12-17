@@ -329,20 +329,24 @@ store its key was imported into — refuses every request. `secret.sh
 --generate-missing` creates every random credential the instance
 lacks (the table's first six rows) in the forms Garage uses; the
 others by name: `secret.sh restic-password --random 32` generated,
-`secret.sh smtp-url` from the prompt. A store never accepts a key id
-twice, so a new API key is a new id: `podman secret rm` both halves,
-`secret.sh --generate-missing`, then restart the store's init and the
-API.
+`secret.sh smtp-url` from the prompt.
 
 A secret that exists changes only through `secret.sh <name> --replace`
 (prompt or `--random`): it stops the units whose Quadlet file names
-the secret, replaces it in one step and starts them again. A running
-container whose environment secret is removed fails every
+the secret, replaces it in one step and starts them again, and on any
+failure or interruption after the stop it starts again what ran. A
+running container whose environment secret is removed fails every
 `podman exec`, its health check included, so it is killed and no start
-succeeds until the secret exists again. `--replace` refuses
-`postgres-password`, the stores' API keys and `restic-password`, whose
-old value Postgres, the store or the backup repository still holds, and
-asks before a new `session-signing-seed` signs everyone out.
+succeeds until the secret exists again. A store never accepts a key id
+twice, so `secret.sh media-api-key --replace` (or `held-api-key`)
+makes a new key: with the API stopped it generates both halves, has
+the store's init import and grant them, deletes the old key from the
+store, and starts the API. `--replace` refuses `postgres-password` and
+`restic-password`, whose old value Postgres or the backup repository
+still holds, and `genesis-password` once the instance is bootstrapped
+(the genesis account's password then lives in the database and changes
+in the app); it asks before a new `session-signing-seed` signs
+everyone out.
 
 The production values that differ from development, beside the
 origins and endpoints:
