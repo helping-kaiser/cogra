@@ -366,6 +366,25 @@ class AvatarFlowViewModelTest {
     }
 
     /**
+     * ProfileEditSeal.md:91, Profile.md:133: a press refused because one change is
+     * in flight goes back to the crop's own hold, never the bug notice
+     * (AvatarCrop.md:27-33).
+     */
+    @Test
+    fun aPressRefusedInFlightGoesBackToTheCropsHold() = runTest(dispatcher) {
+        profiles.prepareOutcome =
+            Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "one update in flight", listOf("input"))))
+        val vm = startedAtSeal()
+
+        vm.seal.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.step).isEqualTo(AvatarStep.Crop)
+        assertThat(vm.state.value.settling).isTrue()
+        assertThat(vm.state.value.fault).isNull()
+    }
+
+    /**
      * AvatarSeal.md:85: RATE_LIMITED past the bounded re-sends is the failed
      * reading marked limited, read off the code, never its words: Retry stays.
      */

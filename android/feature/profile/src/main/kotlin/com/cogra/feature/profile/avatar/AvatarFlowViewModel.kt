@@ -267,4 +267,8 @@ private fun AvatarFlowState.answered(outcome: ProfileChangeOutcome): AvatarFlowS
         copy(signing = false, fault = ProfileSealFault.Bug)
     // Another account is active: nothing was prepared or signed for it.
     ProfileChangeOutcome.Foreign -> copy(signing = false)
+    // One change in flight (ProfileEditSeal.md:91, Profile.md:133): back to the
+    // crop's own hold, never the bug notice (AvatarCrop.md:27-33); the press's
+    // caller starts the watch.
+    ProfileChangeOutcome.RefusedAtInput -> copy(signing = false, step = AvatarStep.Crop, settling = true)
 }

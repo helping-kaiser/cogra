@@ -110,6 +110,14 @@ enum class ProfileChangeOutcome {
     /** `This shouldn't have happened` — any other refusal. */
     Bug,
 
+    /**
+     * Refused at `input`: one change is in flight, or the update changes nothing
+     * (api-spec.md `PrepareProfileUpdateInput`). A read of the standing profile
+     * tells which; never the bug notice while the last change settles
+     * (ProfileEditSeal.md:91, Profile.md:133).
+     */
+    RefusedAtInput,
+
     /** CoGra reserves the display name: the edit's own field line, back on the form. */
     NameReserved,
 

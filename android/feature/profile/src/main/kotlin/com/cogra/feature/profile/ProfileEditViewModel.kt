@@ -22,11 +22,13 @@ import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.known
 import com.cogra.domain.store.IdentityStore
+import com.cogra.feature.profile.avatar.SETTLING_POLL_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -179,6 +181,12 @@ data class ProfileEditUiState(
      * picture, then prepares and signs (ProfileEditSeal.md:23).
      */
     val gated: Boolean = false,
+    /**
+     * The last profile or picture change has not landed: Save stands inert under
+     * `Your last change is still settling.` until it lands or its did-not-land
+     * card arrives (ProfileEdit.md:101-107). One change is in flight at a time.
+     */
+    val settling: Boolean = false,
 ) {
     /** A picture is still on its way: a Save opens the seal over its gate (ProfileEditSeal.md:23). */
     val imagesPending: Boolean
@@ -202,7 +210,7 @@ data class ProfileEditUiState(
             }
         }
 
-    /** The gated seal's fault is the rate limit's: `Limit reached for now. Signing waits for it.` (ProfileEditSeal.md:95). */
+    /** The gated seal's fault is the rate limit's: the short limit line (ProfileEditSeal.md:95). */
     internal val sealGateLimited: Boolean
         get() = gated && (avatar as? ProfileImageState.Failed)?.fault == PictureUploadFault.Limited
 
@@ -226,7 +234,7 @@ data class ProfileEditUiState(
      */
     val canSubmit: Boolean
         get() = anythingStaged && !displayNameTooLong && !bioTooLong && !websiteUrlTooLong &&
-            !writeRuleRefused && !nameRefused
+            !writeRuleRefused && !nameRefused && !settling
 
     /** The seal's one acts row: the staged parts (ProfileEditSeal.md:5-9). */
     val changeSummary: String
@@ -312,6 +320,9 @@ class ProfileEditViewModel @Inject constructor(
                                 heldAvatarUrl = profile.avatar?.url,
                             )
                         }
+                        // The edit opening over a change still in flight holds Save
+                        // under the settling line (ProfileEdit.md:101).
+                        watchSettling()
                     }
                 }
                 is Outcome.Refused -> _state.update { it.copy(loading = false, transportFailed = true) }
@@ -346,6 +357,53 @@ class ProfileEditViewModel @Inject constructor(
     }
 
     fun onSavedConsumed() = _state.update { it.copy(saved = false) }
+
+    private var settlingWatch: Job? = null
+
+    /**
+     * THE EDIT HOLDS WHILE THE LAST CHANGE SETTLES (ProfileEdit.md:101-107), the
+     * avatar crop's twin (`AvatarFlowViewModel.watchSettling`): the profile is
+     * read where it stands and, while it is pending, asked again once per epoch
+     * close until it lands, or its did-not-land card arrives, which leaves it
+     * landed too. A read with no answer says nothing: the hold stands as it was
+     * and asks again.
+     */
+    private fun watchSettling() {
+        if (settlingWatch?.isActive == true) return
+        settlingWatch = viewModelScope.launch {
+            while (true) {
+                when (val read = profiles.myProfileLanded()) {
+                    is Outcome.Success -> {
+                        val held = read.value == false
+                        _state.update { it.copy(settling = held) }
+                        if (!held) return@launch
+                    }
+                    is Outcome.Refused, is Outcome.Failed -> Unit
+                }
+                delay(SETTLING_POLL_MS)
+            }
+        }
+    }
+
+    /**
+     * A refusal at `input` read against the standing profile (ProfileEditSeal.md:91,
+     * Profile.md:133): unlanded, one change is in flight, so it stays
+     * [ProfileChangeOutcome.RefusedAtInput] and the edit holds under the settling
+     * line; landed, the refusal's other meaning, the bug notice as before; no
+     * answer, no answer. Any other outcome passes through.
+     */
+    private suspend fun settledReading(outcome: ProfileChangeOutcome): ProfileChangeOutcome {
+        if (outcome != ProfileChangeOutcome.RefusedAtInput) return outcome
+        return when (val read = profiles.myProfileLanded()) {
+            is Outcome.Success -> if (read.value == false) {
+                watchSettling()
+                ProfileChangeOutcome.RefusedAtInput
+            } else {
+                ProfileChangeOutcome.Bug
+            }
+            is Outcome.Refused, is Outcome.Failed -> ProfileChangeOutcome.Offline
+        }
+    }
 
     // -- The profile picture (D13) --
 
@@ -462,7 +520,9 @@ class ProfileEditViewModel @Inject constructor(
         _state.update { it.copy(preparing = true, gated = false) }
         viewModelScope.launch {
             val change = changeOf(s, preparedFor = changes.active())
-            val refused = change.prepare(profiles)
+            // A refusal at `input` is read against the standing profile first: one
+            // change in flight holds the edit, never the bug notice (ProfileEditSeal.md:91).
+            val refused = change.prepare(profiles)?.let { settledReading(it) }
             // The form moved while the server prepared: the seal would read back
             // what the preparation does not hold. Nothing opens; the next Save
             // prepares what the form says then.
@@ -519,7 +579,7 @@ class ProfileEditViewModel @Inject constructor(
                     }
                     change.sign(pressing, deps, progress)
                 }
-                _state.update { it.answered(outcome) }
+                _state.update { it.answered(settledReading(outcome)) }
             }
         }
 
@@ -621,11 +681,12 @@ private fun ProfileEditUiState.restaged(moved: Boolean): ProfileEditUiState =
  */
 private val ProfileEditUiState.takesSave: Boolean
     get() = stage == ProfileEditStage.Form && !preparing && anythingStaged &&
-        !writeRuleRefused && !nameRefused
+        !writeRuleRefused && !nameRefused && !settling
 
 /** Save's preparation answered [this] (null: it passed): the seal opens, save for a refusal the form keeps. */
 private fun ProfileChangeOutcome?.opensTheSeal(): Boolean =
-    this != ProfileChangeOutcome.NameReserved && this != ProfileChangeOutcome.WriteRule
+    this != ProfileChangeOutcome.NameReserved && this != ProfileChangeOutcome.WriteRule &&
+        this != ProfileChangeOutcome.RefusedAtInput
 
 /**
  * The edit as Save's preparation leaves it. Passed, the seal opens. The reserved
@@ -638,6 +699,8 @@ private fun ProfileEditUiState.atSave(refused: ProfileChangeOutcome?): ProfileEd
     null -> copy(preparing = false, stage = ProfileEditStage.Seal, fault = null)
     ProfileChangeOutcome.NameReserved -> copy(preparing = false, nameReserved = true, nameRefused = true)
     ProfileChangeOutcome.WriteRule -> copy(preparing = false, writeRuleRefused = true)
+    // One change in flight: Save holds under the settling line, the seal never opens (ProfileEdit.md:101).
+    ProfileChangeOutcome.RefusedAtInput -> copy(preparing = false, settling = true)
     else -> copy(preparing = false, stage = ProfileEditStage.Seal).answered(refused)
 }
 
@@ -661,6 +724,9 @@ private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileE
     ProfileChangeOutcome.Bug, ProfileChangeOutcome.Expired -> copy(signing = false, fault = ProfileSealFault.Bug)
     // Another account is active: nothing was prepared or signed for it.
     ProfileChangeOutcome.Foreign -> copy(signing = false)
+    // One change in flight, read at the press: back to the edit under the settling line,
+    // never the bug notice (ProfileEditSeal.md:91, ProfileEdit.md:101).
+    ProfileChangeOutcome.RefusedAtInput -> copy(signing = false, stage = ProfileEditStage.Form, settling = true)
     // The key-absent notice takes the commit's place (ProfileEditSeal.md:61).
     ProfileChangeOutcome.KeyAbsent -> copy(signing = false, fault = ProfileSealFault.KeyAbsent)
     // The edit signs a picture already uploaded; it never waits on one.
@@ -676,6 +742,10 @@ internal fun refusalOf(errors: List<UserError>): ProfileChangeOutcome = when {
     errors.any { it.code == ErrorCode.DISPLAY_NAME_RESERVED && it.field?.firstOrNull() == "displayName" } ->
         ProfileChangeOutcome.NameReserved
     errors.any { it.code == ErrorCode.WRITE_RULE_FAILED } -> ProfileChangeOutcome.WriteRule
+    // ONE CHANGE IN FLIGHT (api-spec.md `PrepareProfileUpdateInput`): BAD_INPUT at
+    // `input`, read against the standing profile before it is answered.
+    errors.any { it.code == ErrorCode.BAD_INPUT && it.field == listOf("input") } ->
+        ProfileChangeOutcome.RefusedAtInput
     else -> ProfileChangeOutcome.Bug
 }
 

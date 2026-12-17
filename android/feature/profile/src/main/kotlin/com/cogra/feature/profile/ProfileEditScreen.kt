@@ -55,6 +55,7 @@ import com.cogra.core.designsystem.v2.media.CograAvatar
 import com.cogra.domain.content.MAX_BIO_CHARS
 import com.cogra.domain.content.MAX_DISPLAY_NAME_CHARS
 import com.cogra.domain.content.MAX_WEBSITE_URL_CHARS
+import com.cogra.feature.profile.avatar.AVATAR_SETTLING_LINE
 
 /** The board's registered prefix (nodes.json `profileEdit`). */
 internal val PROFILE_EDIT = DataNode("profileEdit")
@@ -281,7 +282,11 @@ fun ProfileEditScreen(
                     // `Nothing to sign yet` in the quiet voice (ProfileEdit.md:43;
                     // ProfileEdit.jsx's `rest` draws ActsFooter at 0), and goes
                     // with the first staged change (:47).
-                    if (!state.anythingStaged) {
+                    // The last change still settling takes the place of both lines below and
+                    // holds Save inert (ProfileEdit.md:101-107).
+                    if (state.settling) {
+                        SettlingAtSave()
+                    } else if (!state.anythingStaged) {
                         ActsFooter(
                             count = 0,
                             onOpen = {},
@@ -289,7 +294,7 @@ fun ProfileEditScreen(
                             node = PROFILE_EDIT / "acts",
                         )
                     }
-                    if (state.writeRuleRefused) WriteRuleAtSave()
+                    if (state.writeRuleRefused && !state.settling) WriteRuleAtSave()
                     CograButton(
                         text = stringResource(R.string.profile_edit_save),
                         // Save asks the server to prepare the change and opens its
@@ -368,6 +373,25 @@ internal fun PictureUploadError(
         onRemove = onRemove,
         node = PROFILE_EDIT_UPLOAD_ERROR,
     )
+}
+
+/**
+ * THE LAST CHANGE STILL SETTLES (ProfileEdit.md:101, :103): `Your last change is still
+ * settling.` on Save in the quiet voice, announced politely as a status and never
+ * in the failure voice; it goes once the change lands or its did-not-land card
+ * arrives (:105, :107).
+ */
+@Composable
+private fun SettlingAtSave() {
+    Row(
+        horizontalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .dataNode(PROFILE_EDIT / "settling")
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        QuietNote(text = AVATAR_SETTLING_LINE, modifier = Modifier.dataNode(PROFILE_EDIT / "settling" / "line"))
+    }
 }
 
 /** The write rule's line on Save (ProfileEdit.md:55; copy-voice). */
