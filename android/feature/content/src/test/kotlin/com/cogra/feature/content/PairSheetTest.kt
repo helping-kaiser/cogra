@@ -56,6 +56,9 @@ class PairSheetTest {
         val doneButton = compose.onNodeWithTag("wizard_tag_pair_done", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
         assertThat(doneButton.top.value - foot.top.value).isWithin(0.5f).of(11f)
+        // BottomSheet.jsx:121-131 (seam 702): 16dp from the field's block to the hairline.
+        val body = compose.onNodeWithTag("wizard_tag_pair_body", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertThat(foot.top.value - body.bottom.value).isWithin(0.5f).of(16f)
     }
 
     @Test
