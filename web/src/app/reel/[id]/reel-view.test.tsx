@@ -2433,6 +2433,23 @@ describe("a door opens the stream on that one clip (Reel.md:5-15, :165-167, :251
     expect(seenQueue.hasSeen("p1")).toBe(false);
   });
 
+  // Reel.md:23, :263 (seam 694 point 4): the landing after an edit begun on
+  // History's or Saved's own-post menu is the one-clip stream, its back disc
+  // naming where the edit began and going there.
+  it.each([
+    ["history", "Back to History", "/history"],
+    ["saved", "Back to Saved", "/saved"],
+  ])("reel_md_263_an_edit_begun_on_%s_lands_on_the_one_clip_stream_reading_%s", async (from, label, href) => {
+    server.use(served(reelPost("p1")));
+    renderWithProviders(<ReelView postId="p1" door={door({ from, edited: true })} />, {
+      store: signedInStore(),
+      stanceData: createStubStanceData(),
+    });
+    expect(await screen.findByTestId(byNode("reel.backDisc"))).toHaveAccessibleName(label);
+    expect(screen.getByTestId(byNode("reel.backDisc"))).toHaveAttribute("href", href);
+    expect(heldStream()?.snapshot.clips.map((clip) => clip.id)).toEqual(["p1"]);
+  });
+
   it("reel_md_163_the_edit_landing_counts_no_seeing_either", async () => {
     server.use(served(reelPost("p1")));
     renderWithProviders(<ReelView postId="p1" door={door({ edited: true })} />, {

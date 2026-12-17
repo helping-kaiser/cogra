@@ -670,6 +670,18 @@ describe("SavedScreen — the card menus' rows (SavedPostMenu.md, FeedProfileMen
     ]);
   });
 
+  // Reel.md:23, :263; EditCompose.md:133 (seam 694 point 4): an edit begun
+  // here carries Saved as where it began, so its landing names it.
+  it("reel_md_263_edit_from_your_own_posts_menu_carries_saved_as_where_it_began", async () => {
+    const mine = { ...postNode("p1", "Mine", SAVED[0]), author: author("me", "me", "Me") };
+    serve([{ node: mine, bookmarkedAt: SAVED[0] }]);
+    renderWithProviders(<SavedScreen />, { store: signedIn() });
+    await screen.findByTestId("saved-list");
+    const edit = postMenu().find((row) => row.getAttribute("data-testid") === "saved.menuSheet.edit")!;
+    fireEvent.click(edit);
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/compose?post=p1&from=saved"));
+  });
+
   it("your_own_comment_cards_menu_carries_no_hide_and_no_report", async () => {
     // SavedCommentMenuOwn.md:5.
     const mine = { ...commentNode("c1", SAVED[1]), author: author("me", "me", "Me") };

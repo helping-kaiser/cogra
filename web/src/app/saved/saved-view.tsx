@@ -558,6 +558,10 @@ export function SavedScreen({
         // SavedPostMenu: `saved.menuSheet` and its rows.
         nodes={menuSheetNodes("saved")}
         testId="saved-menu"
+        // AN EDIT BEGUN HERE names this list on its landing: a clip at least as
+        // tall as it is wide lands on the one-clip stream whose back disc reads
+        // Back to Saved (Reel.md:23, :263; EditCompose.md:133, seam 694 point 4).
+        editFrom={FROM}
         notify={notify}
         // A kept post the reader removes keeps its place on the shelf, wearing
         // its mark (RM-G9's build word; History.md:43's "keeps its place").

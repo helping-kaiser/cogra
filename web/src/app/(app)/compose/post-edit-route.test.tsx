@@ -243,6 +243,10 @@ describe("PostEditRoute — the guard is the acts batch (EditComposeUnchanged)",
   it.each([
     ["stream:p1/saved", "/reel/p1"],
     ["tag:coast", "/posts/p1?edited=1&from=tag%3Acoast"],
+    // History's and Saved's own-post menus (seam 694 point 4): the page hands
+    // a clip on to the one-clip stream, which names them (reel-view.test).
+    ["history", "/posts/p1?edited=1&from=history"],
+    ["saved", "/posts/p1?edited=1&from=saved"],
   ])("reel_md_point_29_an_edit_begun_at_%s_lands_at_%s", async (from, landing) => {
     serve(editablePost());
     server.use(gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })));
