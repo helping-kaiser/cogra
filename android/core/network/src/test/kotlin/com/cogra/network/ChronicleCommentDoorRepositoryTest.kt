@@ -128,9 +128,10 @@ class ChronicleCommentDoorRepositoryTest {
             {"__typename":"Post","id":"p6","title":{"value":null},"content":{"value":null},
              "removal":{"__typename":"Removal","at":"2026-11-23T09:00:00Z","by":"AUTHOR"}}
         """.trimIndent()
+        val removedComment = comment("c6", onPost = "p1", removed = true)
         val (published, commented) = rows(
             record("r1", "PUBLISH", "GENESIS", target = removedPost),
-            record("r2", "REVIEW", "GENESIS", target = post("p1"), terminal = comment("c6", onPost = "p1", removed = true)),
+            record("r2", "REVIEW", "GENESIS", target = post("p1"), terminal = removedComment),
         )
 
         assertThat(published.link).isEqualTo(RecordLink.ToPost("p6"))
