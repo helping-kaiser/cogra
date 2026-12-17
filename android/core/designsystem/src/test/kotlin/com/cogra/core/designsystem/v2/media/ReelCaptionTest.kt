@@ -7,6 +7,7 @@ package com.cogra.core.designsystem.v2.media
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -15,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -95,14 +97,13 @@ class ReelCaptionTest {
     /** :75 — a drag inside the unfolded caption, to its end and past it, never pages the stream. */
     @Test
     fun aDragInsideTheUnfoldedCaptionNeverPages() {
-        var page = -1
+        lateinit var pager: PagerState
         compose.setContent {
-            val pager = rememberPagerState { 2 }
-            page = pager.currentPage
+            pager = rememberPagerState { 2 }
             VerticalPager(state = pager, modifier = Modifier.fillMaxSize().testTag("pager")) { at ->
                 Box(Modifier.fillMaxSize()) {
                     if (at == 0) {
-                        Caption(LONG, LONG.repeat(8), bound = 200, modifier = Modifier.align(Alignment.BottomStart))
+                        Caption(LONG, LONG.repeat(2), bound = 120, modifier = Modifier.align(Alignment.BottomStart))
                     }
                 }
             }
@@ -110,16 +111,22 @@ class ReelCaptionTest {
         compose.waitForIdle()
         toggle()
 
-        repeat(3) {
-            compose.onNodeWithTag("reel.caption.description", useUnmergedTree = true).performTouchInput { swipeUp() }
+        // One held drag far past the text's end: whatever the column cannot
+        // scroll must not move the pager, measured before the finger lifts.
+        compose.onNodeWithTag("reel.caption.description", useUnmergedTree = true).performTouchInput {
+            down(center)
+            repeat(DRAG_STEPS) { moveBy(Offset(0f, -DRAG_STEP)) }
         }
         compose.waitForIdle()
-        assertThat(page).isEqualTo(0)
+        assertThat(pager.currentPageOffsetFraction).isEqualTo(0f)
+        compose.onNodeWithTag("reel.caption.description", useUnmergedTree = true).performTouchInput { up() }
+        compose.waitForIdle()
+        assertThat(pager.currentPage).isEqualTo(0)
 
         // A swipe on the stage outside the caption still pages.
         compose.onNodeWithTag("pager").performTouchInput { swipeUp(startY = top + 100f, endY = top + 10f) }
         compose.waitForIdle()
-        assertThat(page).isEqualTo(1)
+        assertThat(pager.currentPage).isEqualTo(1)
     }
 
     /** :79 — a swipe to another clip folds the caption back ([ReelCaption]'s foldKey). */
@@ -180,6 +187,8 @@ class ReelCaptionTest {
     }
 
     private companion object {
+        const val DRAG_STEPS = 40
+        const val DRAG_STEP = 40f
         const val LONG = "The long way home across the bay, from the old pier to the lighthouse and back again"
     }
 }
