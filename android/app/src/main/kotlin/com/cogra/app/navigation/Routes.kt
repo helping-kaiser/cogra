@@ -130,6 +130,11 @@ data class PostDetail(
      * hands on to opens without the thread.
      */
     val headRow: Boolean = false,
+    /**
+     * The thread stands raised over the post, landed on nothing: a reply's
+     * restore returning over the post (ReplySealKeyAbsent.md:7, Restore.md:39).
+     */
+    val threadUp: Boolean = false,
 )
 
 /**
@@ -153,6 +158,8 @@ data class Reel(
     val aimReply: Boolean = false,
     val published: Boolean = false,
     val edited: Boolean = false,
+    /** The thread stands up from the first frame, landed on nothing ([PostDetail.threadUp]). */
+    val threadUp: Boolean = false,
 )
 
 /**
@@ -171,6 +178,11 @@ data class ReplyWizard(
     val snippet: String,
     val authorHandle: String,
     val avatarUrl: String? = null,
+    /**
+     * The post whose thread the reply answers in: a restore begun at the seal
+     * returns over that post (ReplySealKeyAbsent.md:7). Null where unknown.
+     */
+    val postId: String? = null,
 )
 
 /** `CommentEdit` on an own comment (graph.json `ReplyMedia` 6). */

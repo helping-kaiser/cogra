@@ -28,6 +28,7 @@ import com.cogra.feature.content.ReelRoute
 import com.cogra.feature.content.StreamDoorAsks
 import com.cogra.feature.content.StreamOrigin
 import com.cogra.feature.content.StreamThread
+import com.cogra.feature.content.StreamUnreadClip
 import com.cogra.feature.content.handsOnToStream
 import com.cogra.feature.content.rememberDoorStream
 
@@ -74,6 +75,7 @@ private fun PostDetail.asStream(): Reel {
         aimReply = aimReply && !headRow,
         published = published,
         edited = edited,
+        threadUp = threadUp,
     )
 }
 
@@ -87,9 +89,17 @@ private fun PostDetail.asStream(): Reel {
 internal fun ShellScope.DoorStreamDestination(entry: NavBackStackEntry, route: Reel, origin: StreamOrigin.Door) {
     val accountId by authState.accountId.collectAsStateWithLifecycle()
     val thread = entry.threadReturn(navController)
-    val source = rememberDoorStream(hiltViewModel<DoorClipViewModel>(entry), route.postId)
+    val door = hiltViewModel<DoorClipViewModel>(entry)
+    val source = rememberDoorStream(door, route.postId)
+    val clip by door.clip.collectAsStateWithLifecycle()
     val (edited, consumeEdited) = entry.navResult(streamEditedKey)
     CograTheme(darkTheme = true) {
+        // Reopened on a clip whose read fails: the stream stands on it with
+        // Retry, never closing onto its door (Reel.md:271).
+        if (clip.failed) {
+            StreamUnreadClip(origin, onBack = { navController.navigateUp() }, onRetry = door::retry)
+            return@CograTheme
+        }
         ReelRoute(
             postId = route.postId,
             origin = origin,
@@ -98,6 +108,7 @@ internal fun ShellScope.DoorStreamDestination(entry: NavBackStackEntry, route: R
             doors = reelDoors(),
             asks = StreamDoorAsks(
                 landOn = route.commentId,
+                threadUp = route.threadUp,
                 aimReply = route.aimReply,
                 published = route.published,
                 landing = route.published || route.edited,
