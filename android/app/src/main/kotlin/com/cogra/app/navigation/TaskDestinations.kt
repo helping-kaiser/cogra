@@ -24,8 +24,10 @@ import com.cogra.feature.content.wizard.ComposeWizardRoute
 import com.cogra.feature.invites.InvitesNotice
 import com.cogra.feature.invites.InvitesRoute
 import com.cogra.feature.profile.FramedPicture
+import com.cogra.feature.profile.HISTORY_ORIGIN
 import com.cogra.feature.profile.INVITES_ORIGIN
 import com.cogra.feature.profile.ProfileEditRoute
+import com.cogra.feature.profile.SAVED_ORIGIN
 import com.cogra.feature.profile.avatar.AvatarFlowRoute
 import com.cogra.feature.stance.kept.KeptPicksRoute
 import com.cogra.feature.content.R as ContentR
@@ -136,9 +138,25 @@ internal fun NavController.openPostAfterOwnEdit(postId: String) {
         return
     }
     val fromThePostsPage = openedFromPostPage(postId)
+    val began = editBeganOn()
     report(contentSignedKey, true)
     popBackStack()
-    if (!fromThePostsPage) navigate(PostDetail(postId, edited = true))
+    if (!fromThePostsPage) navigate(PostDetail(postId, from = began, edited = true))
+}
+
+/**
+ * WHERE AN EDIT BEGAN, for the landing's way back (Reel.md:263): History's or
+ * Saved's own-post menu (seam 694 point 4; EditCompose.md:133,
+ * EditComposeVideo.md:53) — a tall clip's one-clip stream then reads `Back to
+ * History` / `Back to Saved`. Every other opener lands as built, with no origin.
+ */
+private fun NavController.editBeganOn(): String? {
+    val opener = previousBackStackEntry?.destination ?: return null
+    return when {
+        opener.hasRoute<History>() -> HISTORY_ORIGIN
+        opener.hasRoute<Saved>() -> SAVED_ORIGIN
+        else -> null
+    }
 }
 
 /**
