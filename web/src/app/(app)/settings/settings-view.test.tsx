@@ -1604,6 +1604,18 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     expect(dialogAtClear).toBe(true);
   });
 
+  // SignOutConfirm.md:23 (the cards with the rows, jakob 2026-12-17): Erase
+  // them and sign out erases the did-not-land cards for good with the rows.
+  it("signoutconfirm_md_23_erase_them_and_sign_out_erases_the_did_not_land_cards", async () => {
+    const r = await openDialog();
+    keepExpiredCards("acct-1", [{ kind: "vouch", name: "@rafa", at: 1 }]);
+    await waitFor(async () => expect(await readExpiredCards("acct-1")).toHaveLength(1));
+    fireEvent.click(screen.getByTestId("settings.dialog.erase"));
+    await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+    await waitFor(async () => expect(await readExpiredCards("acct-1")).toEqual([]));
+    expect(r.deviceLock.ensureHeld).not.toHaveBeenCalled();
+  });
+
   // EVERY WAY THE LOCK CAN FAIL STANDS IN THE DIALOG (NetworkError.md:67-69,
   // :77). With no lock to seal under, nothing can be sealed: the reader stays
   // signed in, nothing is touched, the dialog stays up with its pair, the

@@ -504,8 +504,9 @@ law, `SystemBars.kt`). The strip's colour is the document's one
 `theme-color` meta, which on a phone colours the status bar and
 overrides the manifest: the page's `background` role for the painted
 theme (Auto follows the device, a theme chosen in Settings wins
-either way, a change applies at once), and the stream's black while
-the stream stands. The head script writes it before the first paint
+either way, a change applies at once), and black while the stream or
+the full-screen media viewer stands, whose own content still stops
+below the bar. The head script writes it before the first paint
 and `StatusBarSync` keeps it in step (`src/lib/settings/status-bar.ts`);
 in an ordinary browser tab the same meta tints Chrome's toolbar. The
 manifest cannot say light or dark, so its `theme_color` and

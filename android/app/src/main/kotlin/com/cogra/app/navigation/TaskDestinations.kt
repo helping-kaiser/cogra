@@ -14,6 +14,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.cogra.feature.content.StreamOrigin
 import com.cogra.feature.content.didntsign.DidntSignRoute
 import com.cogra.feature.content.edit.PostEditRoute
 import com.cogra.feature.content.reply.CommentEditRoute
@@ -193,6 +194,7 @@ internal fun NavController.openReplyWizard(target: ReplyTarget) {
             snippet = target.snippet,
             authorHandle = target.authorHandle,
             avatarUrl = target.avatarUrl,
+            postId = target.postId,
         ),
     )
 }
@@ -296,6 +298,7 @@ private fun ShellScope.ReplyDestination(entry: NavBackStackEntry) {
     }
     val (restored, consumeRestored) = entry.navResult(actorRestoredKey)
     val keyHere: KeyHereViewModel = hiltViewModel()
+    val overPost = { entry.savedStateHandle.get<Boolean>(REPLY_RESTORED_HERE) == true }
     ReplyWizardRoute(
         target = ReplyTarget(
             id = route.targetId,
@@ -315,16 +318,13 @@ private fun ShellScope.ReplyDestination(entry: NavBackStackEntry) {
         // wizard's own target IS that branch's comment, so
         // the parent is known here and nowhere else.
         onSigned = {
-            navController.report(commentSignedKey, true)
-            navController.report(
-                commentParentKey,
-                route.targetId.takeIf { route.isComment },
-            )
-            navController.navigateUp()
+            navController.leaveReply(route, overPost())
+            navController.reportToCurrent(commentSignedKey, true)
+            navController.reportToCurrent(commentParentKey, route.targetId.takeIf { route.isComment })
         },
         // Leaving keeps nothing: comments have no drafts
         // (jakob 2026-09-01).
-        onLeave = { navController.navigateUp() },
+        onLeave = { navController.leaveReply(route, overPost()) },
         onRestoreKey = { navController.navigate(Restore) },
         keyBanner = keyBanner(node = null),
         // The bug notice opens the report over the seal; back returns to the
@@ -332,8 +332,49 @@ private fun ShellScope.ReplyDestination(entry: NavBackStackEntry) {
         onReportProblem = { navController.navigate(ReportProblem) },
         restored = restored,
         keyOnDevice = keyHere::keyOnDevice,
-        onRestoreRead = consumeRestored,
+        // A key restored here: the reply now stands over its post (ReplySealKeyAbsent.md:7).
+        onRestoreRead = {
+            entry.savedStateHandle[REPLY_RESTORED_HERE] = true
+            consumeRestored()
+        },
     )
+}
+
+/** The reply's entry holds this once a key was restored at its seal ([leaveReply]). */
+private const val REPLY_RESTORED_HERE = "reply_restored_here"
+
+/**
+ * THE REPLY'S WAYS OUT. As built, back to the page the thread was raised over.
+ * After a key was restored at its seal ([overPost]) the reply stands over its
+ * post instead, whatever page the thread was raised over (ReplySealKeyAbsent.md:7,
+ * Restore.md:39; jakob 2026-12-16, point 30): its ways out land on the post's
+ * own page with the thread up — on the answered comment for a reply to one —
+ * which hands a clip at least as tall as it is wide on to the stream holding
+ * it. A thread already raised over that post's page or its one clip stays.
+ */
+internal fun NavController.leaveReply(route: ReplyWizard, overPost: Boolean) {
+    popBackStack()
+    val postId = route.postId ?: return
+    if (!overPost || standsOverPost(postId)) return
+    navigate(
+        PostDetail(
+            postId,
+            commentId = route.targetId.takeIf { route.isComment },
+            threadUp = !route.isComment,
+        ),
+    )
+}
+
+/** The page now on top is [postId]'s own page, or the stream holding its one clip. */
+private fun NavController.standsOverPost(postId: String): Boolean {
+    val top = currentBackStackEntry ?: return false
+    return when {
+        top.destination.hasRoute<PostDetail>() -> top.toRoute<PostDetail>().postId == postId
+        top.destination.hasRoute<Reel>() -> top.toRoute<Reel>().let { reel ->
+            reel.postId == postId && StreamOrigin.of(reel.from) is StreamOrigin.Door
+        }
+        else -> false
+    }
 }
 
 @Composable

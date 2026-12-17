@@ -1519,6 +1519,35 @@ describe("the exits (Reel.md:79-83)", () => {
     expect(litSlots()).toEqual(["feed"]);
   });
 
+  // Reel.md:271 (jakob 2026-12-17): the stream the app is reopened on, whose
+  // clip's read fails, opens on that clip's place with reel.stage.retry on the
+  // stream's black; never the post's page, never closing onto its door.
+  it("reel_md_271_a_reopened_stream_whose_read_fails_stands_retry_and_retry_reads_again", async () => {
+    let fail = true;
+    server.use(
+      gqlLink.query("Feed", () =>
+        fail
+          ? HttpResponse.error()
+          : HttpResponse.json({
+              data: { feed: { __typename: "FeedConnection", edges: [{ __typename: "FeedEdge", node: reelPost("p9") }] } },
+            }),
+      ),
+    );
+    renderWithProviders(<ReelView postId="p9" door={{ from: "notifications", comment: null, reply: false, published: false, edited: false }} />, {
+      stanceData: createStubStanceData(),
+    });
+    const retry = await screen.findByTestId(byNode("reel.stage.retry"));
+    expect(retry).toHaveTextContent("Retry");
+    expect(retry).toHaveAttribute("data-testid-key", "unloaded-bare");
+    expect(screen.getByTestId("reel-ground")).toContainElement(retry);
+    expect(replace).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    fail = false;
+    fireEvent.click(retry);
+    expect(await screen.findByTestId(byNode("reel.backDisc"))).toHaveAccessibleName("Back to Notifications");
+    expect(screen.queryByTestId(byNode("reel.stage.retry"))).toBeNull();
+  });
+
   it("a cold link to a post that is no stream clip opens the post", async () => {
     server.use(
       gqlLink.query("Feed", () =>

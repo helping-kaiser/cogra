@@ -4413,7 +4413,7 @@ describe("PostView — references", () => {
         expect(bar.compareDocumentPosition(above)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       });
 
-      // ONE CLIP SHOWN BIGGER (PostDetailVideo.md:57–61, ViewerVideo.md:5):
+      // ONE CLIP SHOWN BIGGER (PostDetailVideo.md:57–61, ViewerVideo.md:7):
       // the page hands its detail clip to the viewer and takes it back.
       it("hands the detail clip to the viewer at its frame, and takes it back at the viewer's", async () => {
         // The page's count read lands inside this test, never after it.
@@ -4440,7 +4440,7 @@ describe("PostView — references", () => {
         const viewer = screen.getByTestId("post-media-viewer-video") as HTMLVideoElement;
         // The clip's one element moves into the viewer, so nothing of the
         // detail clip plays behind it (PostDetailVideo.md:57); the viewer
-        // stands where it stood, playing (ViewerVideo.md:5, N1).
+        // stands where it stood, playing (ViewerVideo.md:7, N1).
         expect(viewer).toBe(element);
         expect(screen.queryByTestId("post-detail-clip-media")).toBeNull();
         expect(viewer.currentTime).toBe(6);
@@ -5774,6 +5774,25 @@ describe("PostView — the post's own page is a seeing", () => {
     unmount();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(marked).toEqual([]);
+  });
+
+  // PostDetail.md:75, PostDetailVideo.md:67 (jakob 2026-12-17): on the page an
+  // edit lands on, the back arrow names where the edit began; the address
+  // drops the edit's value and keeps where it began.
+  it.each([
+    ["history", "Back to History", "/history"],
+    ["saved", "Back to Saved", "/saved"],
+  ])("post_detail_md_75_the_landing_after_an_edit_begun_on_%s_reads_%s", async (from, label, href) => {
+    routerReplace.mockClear();
+    server.use(...thread("acct-1", []));
+    renderWithProviders(<PostView postId="p1" edited="1" from={from} />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    const back = await screen.findByTestId(byNode("postDetail.header.back"));
+    expect(back).toHaveAttribute("aria-label", label);
+    expect(back).toHaveAttribute("href", href);
+    expect(routerReplace).toHaveBeenCalledWith(`/posts/p1?from=${from}`, { scroll: false });
   });
 
   it("meeting the post's page again after an edit's landing is a seeing", async () => {

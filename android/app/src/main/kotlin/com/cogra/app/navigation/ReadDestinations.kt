@@ -290,6 +290,7 @@ private fun ShellScope.PostDetailDestination(entry: NavBackStackEntry) {
         postId = detailRoute.postId,
         from = detailRoute.from,
         landOn = detailRoute.commentId,
+        threadUp = detailRoute.threadUp,
         aimReply = detailRoute.aimReply,
         published = detailRoute.published,
         edited = detailRoute.edited,

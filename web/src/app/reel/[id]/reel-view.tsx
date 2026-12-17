@@ -105,6 +105,7 @@ import { LINK_COPIED, shareLink } from "@/lib/ui/share";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { StanceControl } from "@/lib/ui/stance-control";
 import { InlineAction } from "@/lib/ui2/inline-action";
+import { Button } from "@/lib/ui/button";
 import type { PostMenuRow } from "@/lib/ui2/post-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { VeilContext, VisibilityGlyph, veilSourceLine } from "@/lib/ui2/media/body-veil";
@@ -251,6 +252,12 @@ export function ReelView({ postId, door = null }: { postId: string; door?: PostD
     [door, postId],
   );
   const [session, setSession] = useState<StreamSession | null>(() => open(readCachedPost(client, postId)));
+  // THE COLD READ THAT FAILED (Reel.md:271; jakob 2026-12-17): the stream the
+  // app reopens on stands on that clip's place, reel.stage.retry on the
+  // stream's black as for any clip that cannot load, and Retry reads again.
+  // Never the post's page, never closing onto the door.
+  const [coldFailed, setColdFailed] = useState(false);
+  const [coldAsk, setColdAsk] = useState(0);
   // A COLD LINK the cache does not hold reads the post (the card's own read,
   // `feed(orderedIds)`), and a post that is not a stream clip opens as the
   // post it is.
@@ -259,7 +266,11 @@ export function ReelView({ postId, door = null }: { postId: string; door?: PostD
     let cancelled = false;
     void fetchFeedWindow(client, [postId], ["POST"]).then((read) => {
       if (cancelled) return;
-      const post = read.kind === "success" ? (read.value[0] as PostView | undefined) : undefined;
+      if (read.kind !== "success") {
+        setColdFailed(true);
+        return;
+      }
+      const post = read.value[0] as PostView | undefined;
       const opened = post !== undefined ? open(post) : null;
       if (opened !== null) setSession(opened);
       // The door's asks ride on to the post's page (`postDoorHref`).
@@ -268,7 +279,7 @@ export function ReelView({ postId, door = null }: { postId: string; door?: PostD
     return () => {
       cancelled = true;
     };
-  }, [client, door, open, postId, router, session]);
+  }, [client, door, open, postId, router, session, coldAsk]);
 
   // THE STRIP SHOWS THE STREAM'S GROUND while the stream stands, cold load and
   // held session alike, and the app theme's again on any way out: the
@@ -279,7 +290,28 @@ export function ReelView({ postId, door = null }: { postId: string; door?: PostD
   // bar stands below it in the app's theme (round 73's `ReelFrame`).
   return (
     <div data-testid="reel" className="relative flex min-h-0 flex-1 flex-col">
-      {session !== null ? <Stream session={session} /> : <Ground />}
+      {session !== null ? (
+        <Stream session={session} />
+      ) : (
+        <Ground>
+          {coldFailed && (
+            <div {...testAttributes(STAGE)} className="absolute inset-0 grid place-items-center">
+              <Button
+                variant="outline"
+                size="sm"
+                testId="reel-clip-retry"
+                node={{ ...part(STAGE, "retry"), key: "unloaded-bare" }}
+                onClick={() => {
+                  setColdFailed(false);
+                  setColdAsk((ask) => ask + 1);
+                }}
+              >
+                Retry
+              </Button>
+            </div>
+          )}
+        </Ground>
+      )}
     </div>
   );
 }

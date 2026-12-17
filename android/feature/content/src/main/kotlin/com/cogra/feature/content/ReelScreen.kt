@@ -264,7 +264,9 @@ fun ReelRoute(
     val hidden = rememberHiddenSet()
     // THE THREAD OVER THE CLIP (Reel.md:17, :229): the clip it stands over, saved
     // so it stands again when the stream comes back from a page it opened.
-    var threadFor by rememberSaveable { mutableStateOf(postId.takeIf { thread != null && asks.landOn != null }) }
+    var threadFor by rememberSaveable {
+        mutableStateOf(postId.takeIf { thread != null && (asks.landOn != null || asks.threadUp) })
+    }
     val held = session ?: return
     // A clip gone between the tap and the open leaves no stream to stand.
     if (held.start < 0) {
@@ -490,6 +492,8 @@ private fun StreamThreadSheet(
  */
 data class StreamDoorAsks(
     val landOn: String? = null,
+    /** The thread stands up from the first frame, landed on nothing (a reply's restore returning, Restore.md:39). */
+    val threadUp: Boolean = false,
     val aimReply: Boolean = false,
     val published: Boolean = false,
     val landing: Boolean = false,
