@@ -95,11 +95,14 @@ internal fun Intent.onWebOrigin(webOrigin: String): Intent {
 /**
  * Opens [link] by the layer law (design/readme.md §4, *Navigation*).
  *
- * Over a tab — the app was showing a tab's screen — the link's screen joins
- * that tab's stack, and back returns to exactly what stood. With no tab
- * beneath ([cold]: the app was opened by the link; or a screen of no tab —
- * sign-in, the funnel, a mail landing — stood), back lands on the owning
- * tab's root: Feed for a post, a comment and a profile, Explore for a tag.
+ * WARM, IT OPENS ON TOP OF WHATEVER STOOD, and back returns to exactly that:
+ * a tab's screen, and equally sign-in, a funnel screen such as a half-filled
+ * Join form, or a mail landing — "Following a link never costs the reader
+ * what they were doing" (design's reading, seam 702). The screen beneath
+ * keeps its state as any screen under a drill-in does: its back-stack entry,
+ * its view model and its saved state stay. [cold] — the app opened by the
+ * link, with no prior state — back lands on the owning tab's root: Feed for
+ * a post, a comment and a profile, Explore for a tag.
  *
  * The reader's own profile is the Profile tab's root, never a drill-in
  * (Profile.md:27, :29), so a link to the handle the shell knows as theirs
@@ -108,8 +111,7 @@ internal fun Intent.onWebOrigin(webOrigin: String): Intent {
  */
 internal fun NavController.openReadLink(link: ReadLink, ownHandle: String?, cold: Boolean) {
     val own = ownHandle != null && (link as? ReadLink.Person)?.handle == ownHandle
-    val layered = !cold && currentBackStackEntry?.destination.tab() != null
-    if (!layered) {
+    if (cold) {
         startOnFeedRoot()
         if (link is ReadLink.Tag) selectTab(TopLevelTab.EXPLORE, onReselect = {})
     }

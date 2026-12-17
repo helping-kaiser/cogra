@@ -19,6 +19,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
@@ -33,6 +34,7 @@ import com.cogra.crypto.ActorKey
 import com.cogra.domain.AccountState
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.ErrorCode
+import com.cogra.domain.InviteCheck
 import com.cogra.domain.Outcome
 import com.cogra.domain.Page
 import com.cogra.domain.UserError
@@ -45,6 +47,7 @@ import com.cogra.domain.testing.testProfile
 import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
@@ -53,6 +56,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import com.cogra.domain.PostDetail as PostDetailView
+
+/** A real UUID: the invite door's paste extraction demands one. */
+private const val INVITE_ID = "0b54c8ea-9f10-4c4e-8d67-2a1f3f6de901"
 
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
@@ -214,6 +220,46 @@ class AppLinkNavigationTest {
         waitUntilOn { current()?.destination?.hasRoute<ProfileStances>() == true }
         assertThat(current()!!.toRoute<ProfileStances>()).isEqualTo(ProfileStances("mira", given = true))
         assertThat(below()?.toRoute<Profile>()?.handle).isEqualTo("mira")
+    }
+
+    // -- Warm over a screen of no tab: on top of it, back to it as left (seam 702) --
+
+    /** design/readme.md §4: "Following a link never costs the reader what they were doing" — sign-in stays beneath. */
+    @Test
+    fun aWarmPostLinkOverSignInOpensOnTopAndBackReturnsToSignIn() {
+        render()
+        waitForTag("login_email")
+
+        compose.activity.dispatchNewIntent(link("/posts/p1"))
+        waitUntilOn { onPost("p1") }
+        assertThat(below()?.destination?.hasRoute<Login>()).isTrue()
+
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitUntilOn { current()?.destination?.hasRoute<Login>() == true }
+        waitForTag("login_email")
+    }
+
+    /** design/readme.md §4, seam 702: a half-filled Join form is still there, as left, after back. */
+    @Test
+    fun aWarmPostLinkOverAHalfFilledJoinFormKeepsTheForm() {
+        onboarding.inviteCheck = Outcome.Success(InviteCheck(true, "mira", Instant.MAX))
+        render()
+        waitForTag("login_email")
+        compose.runOnUiThread { navController.navigate(InviteEntry()) }
+        waitForTag("inviteEntry.link.input")
+        compose.onNodeWithTag("inviteEntry.link.input").performTextInput(INVITE_ID)
+        compose.onNodeWithTag("inviteEntry.commit.action").performClick()
+        waitForTag("join.handle.input")
+        compose.onNodeWithTag("join.handle.input").performTextInput("noor")
+
+        compose.activity.dispatchNewIntent(link("/posts/p1"))
+        waitUntilOn { onPost("p1") }
+        assertThat(below()?.destination?.hasRoute<Join>()).isTrue()
+
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitUntilOn { current()?.destination?.hasRoute<Join>() == true }
+        waitForTag("join.handle.input")
+        compose.onNodeWithTag("join.handle.input").assertTextEquals("noor")
     }
 
     // -- Cold: back lands on the owning tab's root --
