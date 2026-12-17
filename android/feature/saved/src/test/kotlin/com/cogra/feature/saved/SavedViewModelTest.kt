@@ -320,9 +320,8 @@ class SavedViewModelTest {
         assertThat(repository.reads.last()).isEqualTo(SavedRead("@s", null))
     }
 
-    // Unwritten (seam 694, point 1, with the owner), built as the web reads
-    // it: a new query typed while narrowed keeps the narrowing until the
-    // field is emptied.
+    // SavedSearch.md:31, Saved.md:155 (jakob 2026-12-17): a new query typed
+    // while narrowed keeps the narrowing until the field is emptied.
     @Test
     fun `a new query typed while narrowed keeps the narrowing`() {
         val vm = viewModel()

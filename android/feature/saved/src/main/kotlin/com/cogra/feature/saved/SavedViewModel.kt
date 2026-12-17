@@ -70,6 +70,16 @@ fun savedNarrowing(query: String): String? = query.trim().ifEmpty { null }
 private data class SavedAsk(val query: String?, val peopleAlone: Boolean = false)
 
 /**
+ * What the field's [query] asks after this ask: EMPTYING THE FIELD ENDS THE
+ * NARROWING TO THE PEOPLE (SavedSearch.md:21); any other query keeps it
+ * (SavedSearch.md:31, jakob 2026-12-17).
+ */
+private fun SavedAsk.askFor(query: String): SavedAsk {
+    val narrowing = savedNarrowing(query)
+    return SavedAsk(narrowing, peopleAlone = narrowing != null && peopleAlone)
+}
+
+/**
  * The Saved list's reads. The list on screen is the last read with the
  * reader's own acts laid over it ([SavedWrites]): the screen filters by the
  * overlay, so an unsave here, an Undo, and an unsave made elsewhere are all
@@ -85,7 +95,7 @@ private data class SavedAsk(val query: String?, val peopleAlone: Boolean = false
  * `See all profiles` ([seeAllProfiles]) narrows to the saved people alone,
  * the query kept (SavedSearch.md:17). Emptying the field ends that narrowing
  * (SavedSearch.md:21); a new query typed while narrowed keeps it until then
- * — unwritten, the web's reading, with the owner (seam 694, point 1).
+ * (SavedSearch.md:31, Saved.md:155; jakob 2026-12-17).
  */
 @HiltViewModel
 class SavedViewModel @Inject constructor(
@@ -129,7 +139,7 @@ class SavedViewModel @Inject constructor(
     /** The first page — on arrival, and on the reader's pull (Saved.md), under the query and narrowing standing. */
     fun refresh() {
         _state.update { it.copy(loading = true) }
-        read(askFor(_state.value.query), fresh = true)
+        read(wanted.askFor(_state.value.query), fresh = true)
     }
 
     /**
@@ -140,7 +150,7 @@ class SavedViewModel @Inject constructor(
     fun search(query: String) {
         _state.update { it.copy(query = query) }
         pendingSearch?.cancel()
-        val ask = askFor(query)
+        val ask = wanted.askFor(query)
         if (ask == wanted) return
         if (ask.query == null) {
             read(ask, fresh = false)
@@ -160,15 +170,6 @@ class SavedViewModel @Inject constructor(
     fun seeAllProfiles() {
         val query = savedNarrowing(_state.value.query) ?: return
         read(SavedAsk(query, peopleAlone = true), fresh = false)
-    }
-
-    /**
-     * What the field's [query] asks: EMPTYING THE FIELD ENDS THE NARROWING
-     * TO THE PEOPLE (SavedSearch.md:21); any other query keeps it.
-     */
-    private fun askFor(query: String): SavedAsk {
-        val narrowing = savedNarrowing(query)
-        return SavedAsk(narrowing, peopleAlone = narrowing != null && wanted.peopleAlone)
     }
 
     /**
