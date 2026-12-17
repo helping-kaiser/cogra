@@ -117,7 +117,8 @@ class AppLinkNavigationTest {
     }
 
     private fun waitUntilOn(predicate: () -> Boolean) {
-        compose.waitUntil(timeoutMillis = 30_000) { compose.runOnIdle { predicate() } }
+        compose.waitUntil(timeoutMillis = 30_000) { predicate() }
+        compose.waitForIdle()
     }
 
     private fun current() = navController.currentBackStackEntry
