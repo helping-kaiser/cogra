@@ -14506,6 +14506,46 @@ wrote them:
   one rule entry; no path or key lost, no rule entry's text changed; 265
   boards, 10605 board-paths, 2545 distinct paths, 677 rule entries.
 
+jakob answered the last ten points on 2026-12-17 (i and j at 14:54, a to
+h at 14:58, "all as rec"). Lane I wrote them, with two defects the
+implementation loop found:
+
+- **A one-clip stream reopened on a clip that cannot load** (a) opens on
+  that clip with its `Retry`, never closing to its door and never opening
+  the post's page.
+- **History's and Saved's search content** (b) keeps no caption of its
+  own; **the `Everything` stream** (c) keeps every post a card touches,
+  opinions and take-backs included (410 keeps "for now"); **the play
+  disc** (e) keeps `Play this video` beside the tap's `Play` and `Pause`.
+- **The did-not-land cards follow the rows** (d) at every sign-out and
+  clearing path, now his ruling; the graph's sign-out, clearing and erase
+  cases and their flows name the cards as the sidecars do.
+- **A limit-stopped upload after `Close`** (f) stands on `Didn't sign`
+  reading `Limit reached for now.` with `Retry` (`DidntSign`'s
+  `upload-limited`).
+- **Saved's narrowing to the people** (g) holds over a changed query
+  until the field is emptied, as built.
+- **The post's page after an edit** (h) names where the edit began in its
+  back arrow, `Back to History` and `Back to Saved` among them, as the
+  one-clip stream's disc does.
+- **The viewer's status strip is black** (i) with light icons while the
+  viewer stands, as the boards said; only the strip's colour of his
+  2026-10-09 word is superseded.
+- **The profile seal's late refusals** (j), after a press that waited on
+  the picture's upload: a reserved name and a change in flight return to
+  the edit (the crop, for the picture's own seal), the write rule keeps
+  the seal's notice.
+- **An immediate deletion** erases nothing from the device, sealed where
+  it can seal and otherwise kept (`DeleteAccount.md:37`, tightened; no
+  behaviour changes). 411 files the web stream's tap-to-pause, which shows
+  no keyboard focus.
+- jakob also ruled on 2026-12-17, to the implementation loop, that the
+  verification link opens the app, so `VerifiedApp` and `VerifyExpired`
+  stand as drawn.
+- **Registry (lane I):** no path, key or rule entry added or lost; the
+  new `rows` value draws a row whose paths and key are registered; 265
+  boards, 10605 board-paths, 2545 distinct paths, 677 rule entries.
+
 
 ## 14. The canvases
 
