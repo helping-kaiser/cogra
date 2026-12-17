@@ -12,7 +12,17 @@
 // does), and a hold left behind — a restore abandoned — is dropped by the next
 // opening of that edit. A reload loses it, as a reload loses any edit.
 
+import { onAccountChange } from "@/lib/session/account-change";
+
 const held = new Map<string, unknown>();
+
+// ANOTHER ACCOUNT FINDS NOTHING: an edit held for one account's restore is
+// that account's alone, so a change of account lets every hold go
+// (`reply-hold.ts` does the same; ComposeExpired.md:23's "never shown under
+// another account" is the family's rule).
+onAccountChange(() => {
+  held.clear();
+});
 
 /** Keeps `state` for the edit `key` while the reader restores the key. */
 export function holdEditForRestore(key: string, state: unknown): void {
@@ -24,6 +34,21 @@ export function takeHeldEdit<T>(key: string): T | null {
   const state = held.get(key);
   held.delete(key);
   return state === undefined ? null : (state as T);
+}
+
+/**
+ * The state held for `key`, read without taking it: a render may read it
+ * (pure, as a state initializer must be), and the edit that stands on it
+ * takes it after (`takeHeldEdit`).
+ */
+export function peekHeldEdit<T>(key: string): T | null {
+  const state = held.get(key);
+  return state === undefined ? null : (state as T);
+}
+
+/** The hold's key for a comment's edit (CommentEdit.md, its last line; G5c). */
+export function commentEditHoldKey(commentId: string): string {
+  return `comment:${commentId}`;
 }
 
 /** The hold's key for a post's edit. */
