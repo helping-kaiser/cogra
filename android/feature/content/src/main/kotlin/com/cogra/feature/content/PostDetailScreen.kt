@@ -279,7 +279,11 @@ fun postFromProfile(handle: String): String = "u:$handle"
 /**
  * The origin-naming table (`Back to Saved`, `Back to Notifications`); null for
  * the plain arrow. The stream holding one clip names where its door stood by
- * the same table (Reel.md:247).
+ * the same table (Reel.md:247). The page that opens as the landing after an
+ * edit begun elsewhere than `postDetail.menuSheet` names where the edit began
+ * by it too, `Back to History` or `Back to Saved` among them: the edit's return
+ * hands that screen's `from` to the landing (PostDetail.md:75,
+ * PostDetailVideo.md:67; jakob 2026-12-17).
  */
 @Composable
 internal fun postOriginBack(from: String?): String? = when {

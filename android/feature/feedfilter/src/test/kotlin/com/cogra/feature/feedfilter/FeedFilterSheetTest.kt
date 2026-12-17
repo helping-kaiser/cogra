@@ -98,6 +98,28 @@ class FeedFilterSheetTest {
         assertThat(foot.bottom.value).isAtMost(sheet.bottom.value + 1f)
     }
 
+    // BottomSheet.jsx:121-131, BottomSheet.prompt.md:15 (round 88, H8): 16dp
+    // between the last content and the foot's hairline, the last section's
+    // own (its box ends on them); the scrolling column adds none, so the
+    // foot's hairline starts where the last section's box ends.
+    @Test
+    fun theFeedSheetsHairlineStandsRightUnderTheLastSectionsOwn16() {
+        show()
+        assertTheFootMeetsTheLastSection(feedSheet)
+    }
+
+    @Test
+    fun theSettingsSheetsHairlineStandsRightUnderTheLastSectionsOwn16() {
+        show(node = settingsSheet, titled = true)
+        assertTheFootMeetsTheLastSection(settingsSheet)
+    }
+
+    private fun assertTheFootMeetsTheLastSection(node: DataNode) {
+        val people = tag((node / "people").tag).getUnclippedBoundsInRoot()
+        val foot = tag((node / "foot").tag).getUnclippedBoundsInRoot()
+        assertThat(foot.top.value - people.bottom.value).isWithin(0.5f).of(0f)
+    }
+
     @Test
     @Config(qualifiers = "w411dp-h480dp")
     fun onAShortScreenTheSheetStopsAt88PercentAndItsFootStaysInView() {

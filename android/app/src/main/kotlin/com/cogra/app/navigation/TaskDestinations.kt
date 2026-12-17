@@ -14,9 +14,13 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.cogra.feature.content.POST_FROM_OWN_PROFILE
+import com.cogra.feature.content.POST_FROM_SEARCH
 import com.cogra.feature.content.StreamOrigin
 import com.cogra.feature.content.didntsign.DidntSignRoute
 import com.cogra.feature.content.edit.PostEditRoute
+import com.cogra.feature.content.postFromProfile
+import com.cogra.feature.content.postFromTag
 import com.cogra.feature.content.reply.CommentEditRoute
 import com.cogra.feature.content.reply.ReplyTarget
 import com.cogra.feature.content.reply.ReplyTargetKind
@@ -27,6 +31,7 @@ import com.cogra.feature.invites.InvitesRoute
 import com.cogra.feature.profile.FramedPicture
 import com.cogra.feature.profile.HISTORY_ORIGIN
 import com.cogra.feature.profile.INVITES_ORIGIN
+import com.cogra.feature.profile.NOTIFICATIONS_ORIGIN
 import com.cogra.feature.profile.ProfileEditRoute
 import com.cogra.feature.profile.SAVED_ORIGIN
 import com.cogra.feature.profile.avatar.AvatarFlowRoute
@@ -146,16 +151,25 @@ internal fun NavController.openPostAfterOwnEdit(postId: String) {
 }
 
 /**
- * WHERE AN EDIT BEGAN, for the landing's way back (Reel.md:263): History's or
- * Saved's own-post menu (seam 694 point 4; EditCompose.md:133,
- * EditComposeVideo.md:53) — a tall clip's one-clip stream then reads `Back to
- * History` / `Back to Saved`. Every other opener lands as built, with no origin.
+ * WHERE AN EDIT BEGAN, for the landing's way back (Reel.md:263; PostDetail.md:75,
+ * PostDetailVideo.md:67, jakob 2026-12-17): History's or Saved's own-post menu
+ * (seam 694 point 4; EditCompose.md:133, EditComposeVideo.md:53) — a tall
+ * clip's one-clip stream and any other post's page then read `Back to History`
+ * / `Back to Saved` — and by the same origin table Notifications, a profile
+ * (the reader's own or another's), a tag's page and a search. The feed and any
+ * other opener land with the plain arrow.
  */
 private fun NavController.editBeganOn(): String? {
-    val opener = previousBackStackEntry?.destination ?: return null
+    val entry = previousBackStackEntry ?: return null
+    val opener = entry.destination
     return when {
         opener.hasRoute<History>() -> HISTORY_ORIGIN
         opener.hasRoute<Saved>() -> SAVED_ORIGIN
+        opener.hasRoute<Notifications>() -> NOTIFICATIONS_ORIGIN
+        opener.hasRoute<Profile>() ->
+            entry.toRoute<Profile>().handle?.let(::postFromProfile) ?: POST_FROM_OWN_PROFILE
+        opener.hasRoute<Topic>() -> postFromTag(entry.toRoute<Topic>().name)
+        opener.hasRoute<Explore>() -> POST_FROM_SEARCH
         else -> null
     }
 }
@@ -267,6 +281,8 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
     // taken edit opens the post, the edit settling, whichever door
     // opened it (`openPostAfterOwnEdit`).
     val postId = checkNotNull(entry.toRoute<ComposePost>().postId)
+    val (restored, consumeRestored) = entry.navResult(actorRestoredKey)
+    val keyHere: KeyHereViewModel = hiltViewModel()
     PostEditRoute(
         postId = postId,
         onSaved = { navController.openPostAfterOwnEdit(postId) },
@@ -279,6 +295,11 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
         // The bug notice opens the report over the edit; back returns to the
         // edit with its changes as they were (ReportProblem.md:31).
         onReportProblem = { navController.navigate(ReportProblem) },
+        // A restore begun at the edit's key-absent seal returns to it, the
+        // edit intact (Restore.md:39, point e).
+        restored = restored,
+        keyOnDevice = keyHere::keyOnDevice,
+        onRestoreRead = consumeRestored,
     )
 }
 

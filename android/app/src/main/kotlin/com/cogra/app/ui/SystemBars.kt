@@ -33,7 +33,7 @@ import com.cogra.core.designsystem.v2.token.StreamOverlay
  *   app-theme change (core:designsystem `SystemBarOwner`, the one owner,
  *   mounted at the theme root in `MainActivity`).
  * - TOP-MOST SURFACE: a surface that paints a dark ground of its own (the reel
- *   stream) declares `BarGround.ForcedDark` while it is up: the strip then
+ *   stream, the media viewer) declares `BarGround.ForcedDark` while it is up: the strip then
  *   shows that dark ground ([StatusBarClearance] reads the declaration) with
  *   light icons, and the app theme's reading returns when it leaves. The
  *   surface's own content still stops below the bar; it neither paints over
@@ -43,8 +43,11 @@ import com.cogra.core.designsystem.v2.token.StreamOverlay
  *
  * Every separate window (dialogs, sheets, the media viewer) is outside this
  * box. The media viewer, which draws edge to edge, stops its black below the
- * bar and its window leaves the strip undimmed, with the app window's icon
- * reading (core:designsystem `MediaViewer`, q-fx1a).
+ * bar and paints nothing in the strip; it declares `BarGround.ForcedDark`, so
+ * the strip shows its black with light icons while it stands and the app
+ * theme's reading returns when it closes, and its own window leaves the strip
+ * undimmed and wears the light icons too (core:designsystem `MediaViewer`;
+ * `ViewerPicture.md:5`; jakob 2026-12-17, i).
  */
 
 /**
