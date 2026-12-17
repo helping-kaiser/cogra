@@ -107,6 +107,18 @@ sudo /usr/local/libexec/cogra/<i>/deploy.sh --rollback-to <previous> --restore <
 The pre-deploy snapshot of every deploy is in
 `<data root>/cogra/state/deploys.log`.
 
+## Changing a secret
+
+```bash
+sudo /usr/local/libexec/cogra/<i>/secret.sh smtp-url --replace              # over ssh -t: a silent prompt
+sudo /usr/local/libexec/cogra/<i>/secret.sh media-rpc-secret --replace --random 32
+```
+
+It stops the units that read the secret, replaces it and starts them
+again; never `podman secret rm` a secret a running unit reads. It
+refuses `postgres-password`, the stores' API keys and `restic-password`
+(deployment.md "Configuration").
+
 ## Looking around
 
 ```bash

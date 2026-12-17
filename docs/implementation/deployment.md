@@ -334,6 +334,16 @@ twice, so a new API key is a new id: `podman secret rm` both halves,
 `secret.sh --generate-missing`, then restart the store's init and the
 API.
 
+A secret that exists changes only through `secret.sh <name> --replace`
+(prompt or `--random`): it stops the units whose Quadlet file names
+the secret, replaces it in one step and starts them again. A running
+container whose environment secret is removed fails every
+`podman exec`, its health check included, so it is killed and no start
+succeeds until the secret exists again. `--replace` refuses
+`postgres-password`, the stores' API keys and `restic-password`, whose
+old value Postgres, the store or the backup repository still holds, and
+asks before a new `session-signing-seed` signs everyone out.
+
 The production values that differ from development, beside the
 origins and endpoints:
 
@@ -522,6 +532,10 @@ answers and `Restart=always` retries. Every long-running unit
 restarts always, the provisioning one-shots on failure, and all
 start at boot; a unit that fails outright triggers
 `cogra-<i>-alert@`, an ntfy alert, at most once per unit and hour.
+A stop, restart or deploy is no failure: every unit ends 0 on its
+stop signal except web, whose Node ends 143 by SIGTERM and whose unit
+counts that as success (`SuccessExitStatus=143`); a crash, a
+health-check kill (137) and a failed start (125) still alert.
 The API's `/tmp` lives on the data filesystem and outlives a
 container, so the unit empties it before each start.
 
