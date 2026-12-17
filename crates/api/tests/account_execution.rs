@@ -1617,3 +1617,121 @@ async fn an_approval_in_doubt_is_resent_after_the_execution(pool: PgPool) {
     assert!(read["content"]["value"].is_null(), "{read}");
     assert_eq!(read["removal"]["by"], "ACCOUNT", "{read}");
 }
+
+/// The same approvals in doubt when the account is deleted WITHOUT
+/// "Also remove what I posted": the execution reduces only the identity
+/// level, so the in-flight profile revision is reduced and the in-flight
+/// post keeps its words. Both stored approvals are kept and re-sent, both
+/// land, no row shows the late name, and the post reads with its content
+/// and no removal mark — the content level stays as the person left it
+/// (erasure.md §5, step 4).
+///
+/// Deleted without its content, an approval in doubt is re-sent: the profile revision lands reduced, the post lands with its words.
+/// ´claim:deletion:without-content-an-approval-in-doubt-lands-its-post-whole´
+#[sqlx::test(migrations = "../../migrations")]
+async fn without_content_an_approval_in_doubt_lands_its_post_whole(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = member(&rig, "sol").await;
+    let profile = rig
+        .gql(
+            Some(&sol.token),
+            PREPARE_PROFILE,
+            json!({ "input": { "displayName": "Late Name" } }),
+        )
+        .await;
+    no_errors(&profile["prepareProfileUpdate"]);
+    let prepared = rig
+        .gql(
+            Some(&sol.token),
+            PREPARE_POST,
+            json!({ "input": {
+                "title": "A title",
+                "content": "Words in doubt.",
+                "license": { "attribution": 1.0, "provenance": 0.0 },
+                "pDirected": 0.1,
+            }}),
+        )
+        .await;
+    no_errors(&prepared["preparePost"]);
+    let node = prepared["preparePost"]["node"]
+        .as_str()
+        .expect("node")
+        .to_string();
+    let write_ids = |payload: &Value| -> Vec<Uuid> {
+        payload["writes"]
+            .as_array()
+            .expect("writes")
+            .iter()
+            .map(|w| Uuid::parse_str(w["id"].as_str().expect("id")).expect("uuid"))
+            .collect()
+    };
+    let profile_ids = write_ids(&profile["prepareProfileUpdate"]);
+    let post_ids = write_ids(&prepared["preparePost"]);
+    let ids: Vec<Uuid> = profile_ids.iter().chain(&post_ids).copied().collect();
+    for id in &ids {
+        seal_and_mark(&rig, &sol.key, *id).await;
+    }
+
+    confirmed(&rig, &sol.token, &sol.email, false).await;
+    pass_deadline(&rig, sol.id).await;
+    assert_eq!(tick(&rig).await.executed, vec![sol.id]);
+    let counted = |sql: &'static str, ids: Vec<Uuid>| {
+        let pool = rig.pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(sql)
+                .bind(&ids)
+                .fetch_one(&pool)
+                .await
+                .expect("counts")
+        }
+    };
+    let reaped_and_kept = "SELECT COUNT(*) FROM staged_writes WHERE id = ANY($1)
+           AND payload_reaped_at IS NOT NULL AND sent_approval_signature IS NOT NULL";
+    let whole_and_kept = "SELECT COUNT(*) FROM staged_writes WHERE id = ANY($1)
+           AND payload_reaped_at IS NULL AND sent_approval_signature IS NOT NULL";
+    assert_eq!(
+        counted(reaped_and_kept, profile_ids.clone()).await,
+        profile_ids.len() as i64,
+        "the identity level reduced the profile revision and kept its approval"
+    );
+    assert_eq!(
+        counted(whole_and_kept, post_ids.clone()).await,
+        post_ids.len() as i64,
+        "the post, outside the identity level, kept its words and its approval"
+    );
+
+    sqlx::query("UPDATE staged_writes SET approval_resend_at = NOW() WHERE id = ANY($1)")
+        .bind(&ids)
+        .execute(&rig.pool)
+        .await
+        .expect("the back-off runs out");
+    let pass = api::relay::resend_approvals(&StandInBoundary(rig.standin.clone()), &rig.pool).await;
+    assert!(pass.errors.is_empty(), "{pass:?}");
+    assert_eq!(pass.accepted.len(), ids.len(), "{pass:?}");
+    rig.close_and_ingest().await;
+
+    assert_eq!(
+        counted(
+            "SELECT COUNT(*) FROM staged_writes WHERE id = ANY($1)
+               AND state = 'landed' AND sent_approval_signature IS NULL",
+            ids.clone()
+        )
+        .await,
+        ids.len() as i64,
+        "both landed, and the landing pass deleted the bytes"
+    );
+    assert_eq!(
+        count(
+            &rig,
+            "SELECT COUNT(*) FROM actor_profile_versions
+             WHERE actor_id = $1 AND display_name = 'Late Name'",
+            sol.id
+        )
+        .await,
+        0,
+        "no row shows the late name"
+    );
+    let read = rig.gql(None, READ_POST, json!({ "id": node })).await["post"].clone();
+    assert_eq!(read["content"]["value"], "Words in doubt.", "{read}");
+    assert!(read["removal"].is_null(), "{read}");
+}

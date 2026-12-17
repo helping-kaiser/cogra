@@ -697,7 +697,7 @@ so two passes never send one write at once. The rule has no time
 bound of its own: the bytes stay until it stops.
 
 The reap **keeps the row** of an expired write that holds such an
-approval all the same. A kept row (`kept_at`) is the act's structure. A non-empty payload
+approval all the same, unless its act carries an empty payload. A kept row (`kept_at`) is the act's structure. A non-empty payload
 it still holds **stays in custody**: in the reap's own transaction
 its content pair and salt move into `act_payloads`. A record landing
 after that reads marked and whole and promotes from the row and the
@@ -709,7 +709,10 @@ Every other expired row is deleted — a write never sealed, sealed
 but never sent, a held approval never relayed, an approved empty
 payload — and a record landing after its deletion has no staged row
 left to promote from; it stays in the mirror, unpromoted, and the
-failure is logged.
+failure is logged. An approved empty payload is deleted even while a
+send of it is open, and loses nothing by it: a write whose approval
+left expires only behind a dead dependency, which the host can never
+order, and its expiry is already a stop of the re-send.
 
 ```sql
 CREATE TABLE staged_writes (

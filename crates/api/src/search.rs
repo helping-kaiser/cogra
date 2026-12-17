@@ -38,13 +38,15 @@
 //! - **Kinds subtract.** A `kinds` filter drops sections and keeps the
 //!   rest's semantics: without people, a person cue or a display-name
 //!   match still lists the authored content.
-//! - **The people section is capped** ([`PEOPLE_SECTION_CAP`]). Where a
-//!   result can stand people beside another section, the people section
+//! - **The people section is capped** ([`PEOPLE_SECTION_CAP`]). Where
+//!   another section's rows match beside the people, the people section
 //!   serves its first three by the result's own order, and the rest stand
 //!   behind the "See all profiles" door — the same query with people
-//!   alone as its kind, which serves every match. A cue that names many
-//!   handles would otherwise put an endless people list before any
-//!   content (seam 220, ruled (a) in seam 223).
+//!   alone as its kind, which serves every match. People standing alone
+//!   are served whole: what stands decides, not the kinds asked. A cue
+//!   that names many handles would otherwise put an endless people list
+//!   before any content (seam 220, ruled (a) in seam 223; ExplorePerson.md,
+//!   SavedSearch.md, HistorySearch.md).
 //! - **The topics section is capped** ([`TOPICS_SECTION_CAP`]) the same
 //!   way, in search and History: its first three, and the rest behind the
 //!   "See all tags" door — the same query with topics alone as its kind
@@ -60,13 +62,13 @@ use uuid::Uuid;
 /// with headroom. Longer is a malformed argument, not a miss.
 pub const MAX_QUERY_CHARS: usize = 640;
 
-/// The most people a people section serves while the result can stand
-/// another section beside it (ExplorePerson.md, SavedSearch.md,
+/// The most people a people section serves while another section stands
+/// beside it (ExplorePerson.md, SavedSearch.md,
 /// HistorySearch.md: "the people section holds at most three people").
 pub const PEOPLE_SECTION_CAP: usize = 3;
 
-/// The most topics a topics section serves while the result can stand
-/// another section beside it (ExploreSearch.md and HistorySearch.md: the
+/// The most topics a topics section serves while another section stands
+/// beside it (ExploreSearch.md and HistorySearch.md: the
 /// tags section holds at most three). Saved holds no topics.
 pub const TOPICS_SECTION_CAP: usize = 3;
 

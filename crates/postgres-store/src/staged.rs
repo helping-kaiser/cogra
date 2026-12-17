@@ -1960,17 +1960,18 @@ pub async fn reap_payload(conn: &mut PgConnection, act_id: &str) -> Result<u64, 
 /// author may not be able to pay yet, or a dependency may be missing.
 /// [`expire_due`] does not expire such a write; the keeps below serve any
 /// expired row that holds one all the same. The reap keeps the row of
-/// every write whose approval was sent: accepted
-/// by the host (`approved_at`), or sent with no refusal back
-/// ([`mark_approval_sent`]). A kept row is the act's structure, and holds
-/// what the act's late landing, its redaction and an ordering fraud proof
-/// read. The landing reads the body, the author's actor, the node and the
-/// authoring instant its display rows carry, and the dependency list its
-/// notifications read. The redaction reads the content commitment, its
-/// archive's witness while no record has landed. The fraud proof reads the
-/// dependency opening: the list, the dependency nonce and the dependency
-/// salt, against the dependency commitment, all kept with the rest of the
-/// pre-commitment leg. The host seal leaves with the write.
+/// every write whose approval was sent — accepted by the host
+/// (`approved_at`), or sent with no refusal back ([`mark_approval_sent`])
+/// — unless its act carries an empty payload. A kept row is the act's
+/// structure, and holds what the act's late landing, its redaction and an
+/// ordering fraud proof read. The landing reads the body, the author's
+/// actor, the node and the authoring instant its display rows carry, and
+/// the dependency list its notifications read. The redaction reads the
+/// content commitment, its archive's witness while no record has landed.
+/// The fraud proof reads the dependency opening: the list, the dependency
+/// nonce and the dependency salt, against the dependency commitment, all
+/// kept with the rest of the pre-commitment leg. The host seal leaves with
+/// the write.
 ///
 /// A kept write with a non-empty payload keeps custody of it: its content
 /// pair (payload, content nonce, content salt) moves into carriage. A kept
@@ -1979,6 +1980,13 @@ pub async fn reap_payload(conn: &mut PgConnection, act_id: &str) -> Result<u64, 
 /// whole or reduced. Every other expired row is deleted: a write never
 /// sealed, sealed but never sent, a held approval never relayed, and an
 /// approved empty payload, which carries nothing a landing would need.
+///
+/// That last delete can take a row whose send is still open; nothing rests
+/// on the send being closed: the only write whose approval left that
+/// expires is one behind a dead dependency, which the host can never order,
+/// and the write expiring is already a stop of the server's re-send, whose
+/// pass deletes the approval bytes ([`stop_resending`]) — normally long
+/// before this reap, which comes `gc_after_epochs` epochs after the expiry.
 ///
 /// The keeps and the delete are one transaction. The custody move locks
 /// each staged row `FOR UPDATE` before it writes carriage, the order a
