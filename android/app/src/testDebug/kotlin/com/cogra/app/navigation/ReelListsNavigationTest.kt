@@ -243,6 +243,26 @@ class ReelListsNavigationTest {
         waitForTag("postDetail.threadSheet")
     }
 
+    /** Reel.md:271, :171, :173 — reopened on a clip whose read fails, the stream stands on it with Retry. */
+    @Test
+    fun aOneClipStreamWhoseReadFailsStandsWithRetry() {
+        member()
+        compose.runOnIdle { navController.navigate(Reel("g1", from = StreamOrigin.Door("history").token)) }
+        waitForTag("reel.stage.retry")
+        compose.waitForIdle()
+
+        // Never closed onto its door, never the post's page.
+        assertThat(onTop<Reel>()).isTrue()
+        backDisc().assertContentDescriptionEquals("Back to History")
+
+        val clip = clip("g1", PORTRAIT)
+        content.details["g1"] = PostDetailView(post = clip, comments = Page(emptyList(), null, false))
+        compose.onNodeWithTag("reel.stage.retry", useUnmergedTree = true).performClick()
+
+        compose.waitUntil(timeoutMillis = 30_000) { shownTitles() == listOf("Title g1") }
+        assertThat(onTop<Reel>()).isTrue()
+    }
+
     /** As built â no restore, the reply leaves to the page the thread was raised over. */
     @Test
     fun aReplyWithNoRestoreLeavesToItsHost() {
