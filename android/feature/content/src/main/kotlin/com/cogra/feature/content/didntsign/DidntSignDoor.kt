@@ -35,6 +35,7 @@ import com.cogra.domain.didntsign.DidntSignRows
 import com.cogra.domain.didntsign.ProfileChangeNotLanded
 import com.cogra.domain.didntsign.SweepReads
 import com.cogra.domain.didntsign.ViewerStagedWritesRepository
+import com.cogra.domain.didntsign.keptPicksName
 import com.cogra.domain.store.TokenStore
 import com.cogra.feature.content.R
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -150,7 +151,11 @@ internal val ACT_CARD_KINDS = setOf(
     DidntSignKind.KEPT_BATCH,
 )
 
-/** `feed.didntLand`, registered on `ComposeExpired` (nodes.json). */
+/**
+ * `feed.didntLand`, registered on `ComposeExpired` (nodes.json), keyed by the
+ * card's place among the did-not-land cards, newest first, counted from 1
+ * (round 88 lane H); its parts wear the bare path, as `didntSign.unsigned`'s do.
+ */
 internal val FEED_DIDNT_LAND = DataNode("feed") / "didntLand"
 
 /**
@@ -160,11 +165,11 @@ internal val FEED_DIDNT_LAND = DataNode("feed") / "didntLand"
  * promised. The feed card's ground, not the olive (`TaskCard`).
  */
 @Composable
-fun ProfileChangeDidntLandCard(onDismiss: () -> Unit) {
+fun ProfileChangeDidntLandCard(onDismiss: () -> Unit, position: Int = 1) {
     TaskCard(
         title = stringResource(R.string.content_profile_change_didnt_land_title),
         body = stringResource(R.string.content_profile_change_didnt_land_body),
-        node = FEED_DIDNT_LAND,
+        node = FEED_DIDNT_LAND.keyed("$position"),
         notice = false,
     ) {
         Row(
@@ -190,10 +195,10 @@ fun ProfileChangeDidntLandCard(onDismiss: () -> Unit) {
  * registered paths, the words swapped. Nothing stands for a kind with no words.
  */
 @Composable
-fun ActDidntLandCard(card: ActNotLanded, onDismiss: () -> Unit) {
+fun ActDidntLandCard(card: ActNotLanded, onDismiss: () -> Unit, position: Int = 1) {
     val (title, plural) = actWords(card.kind) ?: return
     // One kept pick reads the ruled singular (ComposeExpired.md:13; jakob 2026-12-16, point 19).
-    val body = if (card.kind == DidntSignKind.KEPT_BATCH && card.name == ONE_KEPT_PICK) {
+    val body = if (card.kind == DidntSignKind.KEPT_BATCH && card.name == keptPicksName(1)) {
         R.string.content_picks_didnt_land_body_one
     } else {
         plural
@@ -201,7 +206,7 @@ fun ActDidntLandCard(card: ActNotLanded, onDismiss: () -> Unit) {
     TaskCard(
         title = stringResource(title),
         body = stringResource(body, card.name),
-        node = FEED_DIDNT_LAND,
+        node = FEED_DIDNT_LAND.keyed("$position"),
         notice = false,
     ) {
         Row(
@@ -218,9 +223,6 @@ fun ActDidntLandCard(card: ActNotLanded, onDismiss: () -> Unit) {
         }
     }
 }
-
-/** The kept batch's name for one pick (web `keptPicksName(1)`). */
-private const val ONE_KEPT_PICK = "1 kept pick"
 
 /** A family's title and body (ComposeExpired.md:13; copy-voice *A post that didn't land*). */
 private fun actWords(kind: DidntSignKind): Pair<Int, Int>? = when (kind) {

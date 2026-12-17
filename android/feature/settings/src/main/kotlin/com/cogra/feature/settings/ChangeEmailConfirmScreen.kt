@@ -261,13 +261,18 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                     exit(ConfirmEmailExit.Canceled(email))
                 }
                 is Outcome.Failed -> _state.update { it.copy(canceling = false, fault = R.string.network_error) }
-                is Outcome.Refused -> _state.update {
-                    val line = if (outcome.refusedWith(ErrorCode.RATE_LIMITED)) {
+                is Outcome.Refused -> {
+                    val limited = outcome.refusedWith(ErrorCode.RATE_LIMITED)
+                    val line = if (limited) {
                         DesignR.string.limit_reached_for_now
                     } else {
                         R.string.confirm_email_cancel_refused
                     }
-                    it.copy(canceling = false, fault = line)
+                    _state.update { it.copy(canceling = false, fault = line) }
+                    // Any other refusal may mean the change already ended (applied, canceled or
+                    // run out elsewhere): the page reads the account again, and a change gone
+                    // returns to settings, which says which; one still standing keeps the line.
+                    if (!limited) reread()
                 }
             }
         }

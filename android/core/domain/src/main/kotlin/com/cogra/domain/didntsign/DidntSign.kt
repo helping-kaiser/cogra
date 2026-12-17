@@ -216,6 +216,12 @@ fun writeFateOf(outcome: Outcome<StagedWriteView?>): WriteFate = when (outcome) 
     else -> WriteFate.UNKNOWN
 }
 
+/**
+ * The name a kept picks' batch row carries: `4 kept picks`, `1 kept pick`
+ * (DidntSign.md:13). web's twin is `keptPicksName` in `lib/stance/kept-batch.ts`.
+ */
+fun keptPicksName(count: Int): String = if (count == 1) "1 kept pick" else "$count kept picks"
+
 /** A row that left because its act expired: the feed's did-not-land card is its, where one is drawn. */
 data class ExpiredDidntSignRow(val kind: DidntSignKind, val name: String, val at: Long)
 

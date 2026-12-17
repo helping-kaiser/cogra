@@ -66,6 +66,23 @@ class ChangeEmailCancelTest {
     // ChangeEmailConfirm.md:56, :58 (jakob 2026-12-16, point 8): a refused Cancel the
     // change stands its line above Confirm the code, the change kept, never a snackbar:
     // RATE_LIMITED the limit sentence, any other refusal That didn't go through.
+    // A refusal whose change is already gone (applied, canceled or run out elsewhere):
+    // the page reads the account again and returns to settings, never a stale line.
+    @Test
+    fun `cancel_refused_for_a_change_already_gone_returns_to_settings`() = runTest(dispatcher) {
+        settings.read = Outcome.Success(account(pendingEmailChange = pending()))
+        settings.cancel = refused(ErrorCode.NOT_FOUND)
+        val vm = confirm()
+        idle()
+        val events = mutableListOf<ConfirmEmailEvent>()
+        val collecting = launch { vm.events.toList(events) }
+        settings.read = Outcome.Success(account(pendingEmailChange = null))
+        vm.onCancel()
+        idle()
+        assertThat(events).contains(ConfirmEmailEvent.Exit(ConfirmEmailExit.Ended))
+        collecting.cancel()
+    }
+
     @Test
     fun `cancel_refused_stands_the_limit_or_the_not_through_line_never_a_snackbar`() = runTest(dispatcher) {
         for ((code, line) in listOf(

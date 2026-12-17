@@ -308,6 +308,13 @@ class DidntSignRowsTest {
         assertThat(writeFateOf(Outcome.Failed(IOException("down")))).isEqualTo(WriteFate.UNKNOWN)
     }
 
+    // DidntSign.md:13: the kept batch's row is named by its count, singular for one.
+    @Test
+    fun theKeptBatchIsNamedByItsCount() {
+        assertThat(keptPicksName(4)).isEqualTo("4 kept picks")
+        assertThat(keptPicksName(1)).isEqualTo("1 kept pick")
+    }
+
     @Test
     fun theKindsWordsAreTheBoards() {
         // DidntSign.md:7: "the kind one of Post, Comment, Edit, Opinion, Walk-back, Vouch or Profile change".
