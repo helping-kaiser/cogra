@@ -177,9 +177,9 @@ class SavedViewModelTest {
         // has replaced the list — it must not join the narrowed one.
         val gate = CompletableDeferred<Unit>()
         val slow = object : SavedRepository by repository {
-            override suspend fun savedPage(query: String?, after: String?): Outcome<SavedPage?> {
+            override suspend fun savedPage(query: String?, after: String?, peopleAlone: Boolean): Outcome<SavedPage?> {
                 if (after == "c1") gate.await()
-                return repository.savedPage(query, after)
+                return repository.savedPage(query, after, peopleAlone)
             }
         }
         repository.pages[SavedRead(null, "c1")] = page(person("u2", "mira"))
