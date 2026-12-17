@@ -340,8 +340,12 @@ running container whose environment secret is removed fails every
 succeeds until the secret exists again. A store never accepts a key id
 twice, so `secret.sh media-api-key --replace` (or `held-api-key`)
 makes a new key: with the API stopped it generates both halves, has
-the store's init import and grant them, deletes the old key from the
-store, and starts the API. `--replace` refuses `postgres-password` and
+the store's init import and grant them, deletes every other key the
+provisioning imported (name `cogra-api`), and starts the API; run again
+after an interruption, it ends the same way. Typed secrets (`smtp-url`,
+`genesis-password`) take no `--random`, and the seed, the RPC secrets
+and the admin tokens must be 64 hex characters before anything stops.
+`--replace` refuses `postgres-password` and
 `restic-password`, whose old value Postgres or the backup repository
 still holds, and `genesis-password` once the instance is bootstrapped
 (the genesis account's password then lives in the database and changes
