@@ -156,6 +156,8 @@ export function ComposeWizard({
   const guard = useAuthGuard();
   const signer = useWriteSigner();
   const keyOnDevice = useKeyOnDevice(store);
+  /** A press that came before the key read answered, waiting on it (ComposeKeyAbsent.md:11). */
+  const [awaitingKey, setAwaitingKey] = useState(false);
 
   // The Reference affordance (D20): a detail surface sends the author here
   // with the node it wants cited, and the chip arrives STAGED — not merely
@@ -766,6 +768,10 @@ export function ComposeWizard({
   // ---- signing -------------------------------------------------------------
 
   const submit = async () => {
+    if (keyOnDevice !== true) {
+      setAwaitingKey(keyOnDevice === null);
+      return;
+    }
     setBusy(true);
     setHeld(false);
     setFault(null);
@@ -1085,6 +1091,23 @@ export function ComposeWizard({
     // trigger, and the upload counts are what release it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [held, pendingUploads, failedUploads]);
+
+  // NOTHING IS STAGED WHILE THE KEY IS NOT HERE (ComposeKeyAbsent.md:11): a
+  // press that comes while the key read is still resolving waits for it,
+  // staging nothing (`submit` sets `awaitingKey`). Once the read answers,
+  // present, the press goes on as it came; absent, the seal's key notice
+  // stands (`keyOnDevice === false`) and nothing was staged. Released as the
+  // held press is, outside the effect's own run.
+  useEffect(() => {
+    if (!awaitingKey || keyOnDevice === null) return;
+    const release = setTimeout(() => {
+      setAwaitingKey(false);
+      if (keyOnDevice) void submit();
+    }, 0);
+    return () => clearTimeout(release);
+    // `submit` reads the state it is handed this render; the answer is the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [awaitingKey, keyOnDevice]);
 
   const sign = () => {
     if (signing) return;
