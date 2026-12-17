@@ -78,9 +78,7 @@ hurt" (`RankRecords`' caption).
 **Kept by jakob, the pass's last open lines** (2026-11-12, all as
 recommended; *blessed*): Feed score's `Every path here starts with an
 opinion you gave.` (`FeedEntry`, `FeedEntryKinds`); `YourKey`'s `Nothing here
-is sent anywhere — the key is read from this browser and shown.`;
-History's and Saved's `Search reads names and titles, never bodies — fewer
-words reach further.` (`HistoryNone`, `SavedNone`); the edits' `A post's
+is sent anywhere — the key is read from this browser and shown.`; the edits' `A post's
 body is words or media, never both.` and `A video is the whole post.`
 (`EditWords`, `EditComposeVideo`); the tag picker's `Letters, digits, dot,
 dash and underscore. Capitals become lowercase.`. Cut the same day: the
@@ -216,8 +214,8 @@ screen says no other: every label, count, page title, filter section,
 placeholder, accessible name and "?" text reads *tag*. *Topic* is the
 L1 author's word for the node, and it belongs to the contract, the docs
 and the graph. So the reader is shown `Tags`, `+ Add a tag`, `23 tags`,
-`Tags & references`, `#tag` in a search hint, `Your tags`, `One tag`,
-`All your tags`, and a kept feeling's kind `Tag`.
+`Tags & references`, `#tag` in a search hint, `Your tags`, and a kept
+feeling's kind `Tag`.
 
 The law stops at the code's own names. `TopicChip`, `TopicsLine`,
 `TopicRemovable`, the `topics` prop, `FEED_KINDS`' `topics` value,
@@ -374,8 +372,7 @@ vantage account's handle, the band's way. The row `@mira's people` over
 name `Which of @mira's people`; the trigger's extra `@mira's people`,
 `@mira's people, for`, `@mira's people, against`, which past the
 pill's 154px collapses to the count like any extra — so for most
-handles it reads `Posts · 1 change`; and `One tag` over `Tags @mira
-holds and is for.` The reader's own axes keep the first person:
+handles it reads `Posts · 1 change`. The reader's own axes keep the first person:
 `Show what you've already seen`, `Also show`, `Reset` and the "?".
 (*new 2026-10-13, drafted — jakob's at review*, save `@mira's people`, the ruling's own example.)
 
@@ -560,11 +557,30 @@ code*).
 - **Searching** (the Explore tab's results): Search reads names,
   handles and titles, never bodies. Start with @ to find people by
   their handle — what they made follows them. Start with # to find
-  tags and what carries them. /
+  tags and what carries them. You can put a word after a handle or a
+  tag. The search then stays with what that person made, or with what
+  carries that tag, and looks for the word in the titles. /
   Results put what's closest to you first — the numbers are your
   view, no one else's. Below the line, what's still beyond your
   reach, newest first. Your searches stay on this device.
-  *(Re-voiced for the unified sigil law, blessed jakob 2026-10-16.)*
+  *(Re-voiced for the unified sigil law, blessed jakob 2026-10-16; the
+  handle or tag sentence, jakob 2026-12-16, wording 1.)*
+- **Searching** (Saved's header): Search reads names, handles and
+  titles, never bodies. Start with @ to find people by their handle.
+  Start with # to find tags and what carries them. You can put a word
+  after a handle or a tag. The search then stays with what that person
+  made, or with what carries that tag, and looks for the word in the
+  titles. *(Blessed, jakob 2026-12-16, point 6 "all as rec" and the handle or
+  tag sentence, wording 1.)*
+- **History** (History's header): Search reads names, handles and
+  titles, never bodies. Start with @ to find people by their handle.
+  Start with # to find tags and what carries them. You can put a word
+  after a handle or a tag. The search then stays with what that person
+  made, or with what carries that tag, and looks for the word in the
+  titles. / A post or comment joins your history once you have seen it
+  whole on a list, a post also when you open its page. Comments read
+  inside a post's thread do not. *(Blessed, jakob 2026-12-16, point 6 "all as
+  rec" and the handle or tag sentence, wording 1.)*
 - **What is CGT?** (the wallet's balance headline): CGT is CoGra's
   own money. Advertisers fund campaigns with it, and it pays the
   people whose posts and stances carried real reach — the small coin
@@ -747,9 +763,23 @@ Retry (`UploadErrorLine` with both ways out):
   the line is drawn short because Retry stands beside it and the pair
   would say "try again" twice.
 
-  An upload answered `RATE_LIMITED` is this fault, never the refusal
-  below: a limit passes, so a later try can land, and the row keeps its
-  line with `Retry` (jakob 2026-11-19, told, "all fine").
+  An upload answered `RATE_LIMITED`, past the client's bounded re-sends,
+  keeps this fault's ways out, never the refusal below: a limit passes, so
+  a later try can land, and the row keeps `Retry` and `Remove it` (or
+  `Undo`). Its words say it is a limit, since an immediate retry changes
+  nothing and waiting does (jakob 2026-12-16, point 25), in the short
+  form: `Limit reached for now.` in the fact's place, and on a seal's
+  gate `Limit reached for now. Signing waits for it.` with `Retry`. The
+  form is short for the reason the fact's own line is: `Retry` stands
+  beside it, and the not-a-retry sentence's second half would say "try
+  again" beside it (jakob 2026-12-16, the short form on the upload
+  hosts). **Drawn** as the
+  `limited` value of `ReplyPictures`', `EditCompose`'s and
+  `CommentEditVideo`'s chips and the `upload-limited` value of
+  `ProfileEdit`'s, `AvatarSeal`'s and `ProfileEditSeal`'s. An upload the
+  limit stopped after its seal was closed reads the short form on its
+  `Didn't sign` row, with `Retry` (jakob 2026-12-17; **drawn** as
+  `DidntSign`'s `upload-limited`).
 
 **A picture the server refuses at upload** — a refusal, not a fault
 (jakob 2026-11-17, impl 348-3): the server answered no, so retrying
@@ -895,7 +925,17 @@ recorded so the registry is whole.
   finish settling. Nothing was spent.` (the title jakob 2026-11-30, 21;
   the body the family's own words) — each with `Dismiss` alone, no draft
   being promised (*new 2026-10-12, drafted — their wording jakob's at
-  review*).
+  review*). A vouch, a walk-back and the kept picks' batch take the same
+  shape (the titles jakob 2026-12-16; backlog 398): `Your vouch didn't
+  land` over `Your vouch for @rafa couldn't finish settling. Nothing was
+  spent.`; `Your walk-back didn't land` over `Your walk-back on "The long
+  way home" couldn't finish settling. Nothing was spent.`; `Your picks
+  didn't land` over `Your 4 kept picks couldn't finish settling. Nothing
+  was spent.`, one pick `Your kept pick couldn't finish settling. Nothing
+  was spent.` (the vouch's body the family's own words; the walk-back's
+  and the picks' bodies and the picks' singular jakob 2026-12-16). A `Didn't sign`
+  row of any of these kinds that expires turns into its card
+  (`ComposeExpired`'s `kind` chip draws each).
 - **The reply** — the composer's note `Words first — pictures can join
   them.`, once a picture is staged `Words first — pictures can join them,
   and they upload while you write.`, on a clip `Words first — a video can
@@ -973,8 +1013,9 @@ Added by the post detail's and the profile's tables, each blessed (jakob 2026-10
 
 - `Back to Saved` · `Back to History` · `Back to Notifications` — the
   three named surfaces, by their titles.
-- `Back to the stream` — from the reel (its score's door, an author
-  chip), the stream's own common noun.
+- `Back to the stream` — from the reel (its score's trace, an author
+  chip, a tag or a reference from its tags-and-references sheet), the
+  stream's own common noun.
 - `Back to the opinions` — from a profile's opinions list
   (`@ada · Opinions`), the list named by what it holds.
 - `Share this post` — the share control everywhere it appears. The
@@ -1262,7 +1303,13 @@ a quick answer never flashes a word.
   with its own `Retry`, which
   asks the same signing again, and a fresh one only when nothing of the
   first try is alive on the server (jakob 2026-12-11); its wait reads `Signing…` on the row, and a
-  second failure `That didn't sign.` with `Retry`. The kept picks' batch is
+  second failure known not to have gone through `That didn't sign.` with
+  `Retry`; a `Retry` whose approval left and got no word back, or whose
+  first question to the server cannot reach it, reads `Can't reach the
+  server — this may or may not have gone through.` with `Retry` (jakob
+  2026-12-16, point 23). A profile change's row leaves at the next profile
+  change (jakob 2026-12-15), at the press of its signing, and turns into no
+  card that way (jakob 2026-12-16, point 24, as built for now). The kept picks' batch is
   one row, `4 kept picks` (`1 kept pick`), its second line its age alone,
   `3h`, the name saying what it is. An opinion signed with no side reads
   `Opinion`, and the rest of a batch that landed in part reads the kind of
@@ -1277,7 +1324,9 @@ a quick answer never flashes a word.
   change's row, with no `Retry`; a post refused for a citation or tag
   after `Close` reads `A citation or tag was refused. Open it to see.` on
   its row, with no `Retry`, the row opening its draft at its seal where
-  the refusal stands (jakob 2026-12-11, A3). The page empty reads `Nothing here yet.`
+  the refusal stands (jakob 2026-12-11, A3); an upload the server stopped
+  with its limit after `Close` reads `Limit reached for now.` on its row,
+  with `Retry` (jakob 2026-12-17). The page empty reads `Nothing here yet.`
   **Drawn** on `DidntSign`. A failure while its surface still stands open
   keeps that surface's own words (*One rule for a refused or failed act*),
   and a press-and-hold keeps its row line, the row being where the finger
@@ -1712,7 +1761,14 @@ as rec"; impl 351). The WORDS follow the answer, the SHAPE follows the host.
   `SettingsDeleting`) read `That didn't go through.` with `Retry` at its
   end in the place of the pressed control, as the olive cards' failed
   attach and `Got it` and the failed session row read (jakob 2026-12-11;
-  jakob 2026-12-15; *copy-only*).
+  jakob 2026-12-15; *copy-only*). On the deletion band the sentence keeps
+  its line, the deadline whole, and the line with `Retry` stands on a line
+  of its own under it, `Cancel` gone (jakob 2026-12-16, point 17;
+  **drawn** on `FeedDeleting`'s and `SettingsDeleting`'s `cancel` =
+  `failed`); the verify card's `Retry`, while it runs, reads `Resending the
+  link…` in the line's place in the quiet voice, `Retry` gone, as a
+  `Didn't sign` row's does (jakob 2026-12-16, point 18; **drawn** on
+  `ApplicantFeed`'s `verify`).
 - The card is the one host where both answers read alike: no answer and an
   answered refusal both say `That didn't go through.` with `Retry` (jakob
   2026-11-17, round 51 act 2). The line is the row line's short form — `Retry` stands at its end, so
@@ -1877,7 +1933,11 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   before a change. What is not a retry reads `Limit reached for now. Try
   again in a little while.` (jakob 2026-12-11; the words jakob
   2026-12-15): the email change's request and resend once the account's
-  mail limit is reached, the deletion's mail and its resend, a device
+  mail limit is reached, its `Cancel the change` refused by a limit
+  (jakob 2026-12-16, point 8), the deletion's mail and its resend, a key
+  backup replaced from settings past the hour's limit, on the code screen
+  above `I've written it down`, the old backup standing (jakob 2026-12-16,
+  point 28; **drawn** on `RecoveryCode`'s `limited`), a device
   lock, a report, the registration, refused by its limit per IP or per
   invite link (`Join`'s `answer` = `limited`; jakob 2026-12-11, backlog
   400), and, *copy-only*, the display name's check at Save and
@@ -1894,9 +1954,11 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   says it in its dialog (`SignOutConfirm`). The eleventh report of a day
   reads it in the report's sheet, `Report` keeping its word and no
   `Retry` (question 37; **drawn** on `ReportConfirm`'s and
-  `FeedReportConfirm`'s `limited`). An upload's is on the row, the
-  upload's own fault: `One picture didn't upload.` or a clip's `That
-  video didn't upload.`, with `Retry` (*A clip that didn't upload*).
+  `FeedReportConfirm`'s `limited`). An upload's is on the row, in the
+  upload's own fault's place, in the short form `Limit reached for now.`
+  where `One picture didn't upload.` or a clip's `That video didn't
+  upload.` stands, the row keeping `Retry` and `Remove it` (jakob
+  2026-12-16, point 25 and the short form; *A clip that didn't upload*).
 - `NOT_FOUND` — the surface. For a profile: `This profile doesn't
   exist.` **Drawn** on `ProfileNotFound`. Posts and comments take the
   same construction: `This post doesn't exist.` and `This comment
@@ -2653,6 +2715,11 @@ your account keeps the address it has, and a reset still goes there.`
 - A reached mail limit answers the request and `Resend` with
   `RATE_LIMITED`'s line in place (*Faults by code*), above the
   commitment; nothing is sent (jakob 2026-10-06).
+- `Cancel the change` answers in the same place, above the commitment,
+  never by snackbar, and the change still stands: offline `That didn't
+  send. Try again.` (jakob 2026-12-15); refused by the limit, `RATE_LIMITED`'s
+  line; refused with any other answer, `That didn't go through. Try
+  again.`, the house form (jakob 2026-12-16, points 8 and 22; *copy-only*).
 - With the code confirmed and the link still owed, one quiet line under
   the pair says where the errand went: `Done on this side — now open the
   link at sol@ferreira.studio.` (*new 2026-10-12, ruled (jakob
@@ -3651,10 +3718,9 @@ no hint, as search's do. (*new 2026-10-05, blessed (jakob 2026-10-05)*: `Search 
 
 **A history narrowed to nothing says what the narrowing found**
 (`HistoryNone`): a query nothing seen carries reads `Nothing you've seen
-carries that name.` before `Search reads names and titles, never bodies —
-fewer words reach further.` (the sentence `ExploreNone` no longer
-carries: its `How searching works` "?" holds it; here it stays, History
-having no "?" — kept by jakob 2026-11-12, question 13, backlog 192); kinds that hold
+carries that name.`, the line alone, as `ExploreNone`'s: what search
+reads stands in the header's `History` "?" (jakob 2026-12-16, point
+6c); kinds that hold
 nothing seen read `Nothing you've seen is of that kind.`; and both offer
 `Show everything`, which clears the query and the kinds at once (*new
 2026-10-05, blessed (jakob 2026-10-05)*: the two first sentences and
@@ -3664,9 +3730,9 @@ nothing seen read `Nothing you've seen is of that kind.`; and both offer
 redesign, jakob 2026-10-14). Its field reads and is named `Search what
 you saved` — the list it searches, in the reader's own act, since
 *your saved* is not a phrase — and it matches by Explore's one rule. It
-has no kinds trigger. A query nothing saved carries reads `Nothing
-you've saved carries that name.` before the same blessed second
-sentence, over `Show everything`, which clears the query (*blessed
+has no kinds trigger. Its header's "?" opens `Searching`. A query
+nothing saved carries reads `Nothing you've saved carries that name.`,
+the line alone, over `Show everything`, which clears the query (*blessed
 jakob 2026-10-14*: `Search what you saved`,
 `Nothing you've saved carries that name.`).
 
@@ -4109,7 +4175,7 @@ if the tag had been taken off and put back, and two such rows are told
 apart by their ages and their pairs. A citation's step lists the records
 of the one citation that reaches the thing it leads to, `Cited it in your
 comment` · `Cited it in @genesis's comment`; another citation the same
-comment or post makes is never listed under it, since a path follows one
+comment or post makes is never listed under it, since a step follows one
 act whole, never the legs of two. The publish, writing and reply rows
 read the same in both voices, as their step titles do. The chronicle
 keeps its own rule: there a revision reads the same (*The chronicle's
@@ -4476,8 +4542,7 @@ lines*), recorded so the registry is whole:
 ## Topics
 
 Every line the topic round drew: the tag page's stance row, *Your
-topics*, the feed filter's one-topic narrowing, *Cited by*, and the
-acts footer's zero. Ruled by jakob 2026-09-14.
+topics*, *Cited by*, and the acts footer's zero. Ruled by jakob 2026-09-14.
 
 **The word "follow" never reaches the screen, on any surface.** The ban
 above (*Naming*, the notifications section: "*followed* would name a
@@ -4488,8 +4553,7 @@ other stance, and a word borrowed from a product where it is free would
 promise exactly the thing this one refuses. *Docs and code keep the
 word*; boards and this file do not.
 
-**The list is `Your tags`** — the page title, Explore's door, and the
-button that reaches it from the feed filter (`All your tags`). Second
+**The list is `Your tags`** — the page title and Explore's door. Second
 person, because the set is the reader's own acts; no count in the title,
 because the door beside it already carries one (`5 held`). *Held* is the
 word for having a position on a topic, and it is the predicate said
@@ -4515,17 +4579,6 @@ carry. The field draws the four ends; the two questions ride the
 sliders, the typed fields and every spoken readout, so the accessible
 route asks what the drawn one asks. Ruled 2026-09-15; drawn on
 `TagPageHeldPad`.
-
-**The feed filter's section**: label `One tag`, hint `Tags you hold
-and are for.` The label says the cardinality, because it is the one
-section here that does not combine. The hint names the predicate, so a
-topic held against is missing by the rule the section states.
-
-**The trigger spells the tag itself**, hash and all, leading the
-deviations: `Posts · #saltmaps`. It is an extra rather than the head for
-two reasons that agree: the head spells kinds and a topic is not one,
-and the head is the half the collapse cannot take away — a name the pill
-cannot hold has to be able to leave it.
 
 **`Cited by N`** — the inbound count line on a post's detail, whose
 accessible name is its own words, `Cited by 4`; and `Cited by` as the
@@ -5049,11 +5102,19 @@ carries, `Nothing carries that name.`, the line alone (`ExploreNone`;
 jakob 2026-11-12); and the results' "?", named `How searching works`, over
 the *Searching* dialog.
 
-**The result sections' captions** (jakob 2026-11-11, *blessed*): every
+**The result sections' captions** (jakob 2026-11-11, *blessed*): a
 section of an answer stands under its own quiet caption, `SectionLabel`'s,
 the one `Profiles` already wore — `Profiles` · `Tags` · `Posts and
 comments`, in the answer's order (`ExplorePerson`, `ExploreSearch`,
-`ExploreFilter`).
+`ExploreFilter`) — where more than one kind stands in the answer, Posts
+and Comments counting as two; a single kind standing alone takes none,
+and what stands decides, never what the filter names (jakob 2026-12-16,
+points 3 and 27). The people's and the tags' sections hold three and
+close with `See all profiles` and `See all tags` only beside another
+section; standing alone, each holds everything it matched. History's
+and Saved's searches follow the same rule for their `Profiles` and
+`Tags` sections, their content standing under no caption of its own
+(`HistorySearch`, `SavedSearch`; jakob 2026-12-16, point f).
 
 ## The search-scope line
 

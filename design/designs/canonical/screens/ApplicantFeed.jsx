@@ -60,6 +60,15 @@
    in the cards' place, the profile tab fault's shape (never the error
    colour), named `applicationFault` and its `retry`.
 
+   THE `verify` CHIP (jakob 2026-12-11; jakob 2026-12-16, point 18, R1):
+   `failed` draws `Resend the link` that did not go through, the house line
+   `That didn't go through.` with `Retry` at its end in the button's place,
+   in the card's own ink, as the key card's `attachFault` stands; `retrying`
+   draws that `Retry` running: the line's place reads `Resending the link…`
+   in the quiet voice (`SigningPending`'s `quiet` row) and `Retry` is gone,
+   as a `Didn't sign` row's `Retry` waits. Both lines are `resendLine`, keyed
+   by the chip's value; the failed one's `Retry` is `resendLine.retry`.
+
    THE `load` CHIP is the feed's own first page, `Feed`'s (`FeedFirstPage`),
    under the applicant's cards; the empty feed reads `Nothing here yet.`,
    since an applicant cannot post. */
@@ -69,9 +78,10 @@ export const PROPS = {
   keyCard: { editor: "enum", options: ["create", "attach"], default: "create" },
   didntSign: { editor: "enum", options: ["none", "one", "two"], default: "none" },
   application: { editor: "enum", options: ["read", "failed"], default: "read" },
+  verify: { editor: "enum", options: ["rest", "failed", "retrying"], default: "rest" },
   ...FEED_LOAD_CHIP,
 };
-export const VALS = `keyCardTitle: this.props.keyCard === "attach" ? "Attach your key" : "Create your key", keyCardBody: this.props.keyCard === "attach" ? (this.props.wording === "app" ? "Your key is in this app. It hasn't reached your application yet." : "Your key is on this browser. It hasn't reached your application yet.") : this.props.wording === "app" ? "Your application needs a key in this app before @mira can approve it." : "Your application needs a key on this browser before @mira can approve it.", keyCreateShown: this.props.keyCard === "attach" ? "none" : "contents", keyFaultShown: this.props.keyCard === "attach" ? "block" : "none", applicationCardsShown: this.props.application === "failed" ? "none" : "contents", applicationFaultShown: this.props.application === "failed" ? "block" : "none", ${DIDNT_SIGN_CARD_VALS}, ${FEED_LOAD_VALS}`;
+export const VALS = `keyCardTitle: this.props.keyCard === "attach" ? "Attach your key" : "Create your key", keyCardBody: this.props.keyCard === "attach" ? (this.props.wording === "app" ? "Your key is in this app. It hasn't reached your application yet." : "Your key is on this browser. It hasn't reached your application yet.") : this.props.wording === "app" ? "Your application needs a key in this app before @mira can approve it." : "Your application needs a key on this browser before @mira can approve it.", keyCreateShown: this.props.keyCard === "attach" ? "none" : "contents", keyFaultShown: this.props.keyCard === "attach" ? "block" : "none", applicationCardsShown: this.props.application === "failed" ? "none" : "contents", applicationFaultShown: this.props.application === "failed" ? "block" : "none", verifyResendShown: this.props.verify === "rest" ? "contents" : "none", verifyFailedShown: this.props.verify === "failed" ? "block" : "none", verifyRetryingShown: this.props.verify === "retrying" ? "block" : "none", ${DIDNT_SIGN_CARD_VALS}, ${FEED_LOAD_VALS}`;
 
 export function Screen() {
   return (
@@ -119,9 +129,21 @@ export function Screen() {
           >
             An account left unverified for seven days is removed — joining again then starts over.
           </p>
-          <Button variant="outline" selfStart node="resend">
-            Resend the link
-          </Button>
+          <div style={{ display: "{{verifyResendShown}}" }}>
+            <Button variant="outline" selfStart node="resend">
+              Resend the link
+            </Button>
+          </div>
+          <div style={{ display: "{{verifyFailedShown}}" }} data-node-chip="verify" data-node-key="failed">
+            <div data-node="resendLine">
+              <SigningPending row message="That didn't go through." onRetry={() => {}} retryNode="retry" />
+            </div>
+          </div>
+          <div style={{ display: "{{verifyRetryingShown}}" }} data-node-chip="verify" data-node-key="retrying">
+            <div data-node="resendLine">
+              <SigningPending row quiet message="Resending the link…" />
+            </div>
+          </div>
         </TaskCard>
         <TaskCard tone="notice" title="{{keyCardTitle}}" body="{{keyCardBody}}" node="keyCard">
           <div style={{ display: "{{keyCreateShown}}" }}>

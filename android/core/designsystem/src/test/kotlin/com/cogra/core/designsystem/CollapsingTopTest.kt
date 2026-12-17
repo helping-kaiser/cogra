@@ -106,7 +106,7 @@ class CollapsingTopTest {
     }
 
     /**
-     * Reel.md:109 — a surface brought back off the back stack stands as the
+     * Reel.md:243 — a surface brought back off the back stack stands as the
      * reader left it: a collapsed top stays collapsed, the banner with the bar.
      */
     @Test

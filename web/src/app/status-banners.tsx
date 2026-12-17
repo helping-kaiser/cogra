@@ -164,6 +164,22 @@ export function StatusBanners({
     if (isApplicant) flow.ensureAdvancing();
   }, [isApplicant, flow]);
 
+  // A RETURN TO THE PAGE ASKS AT ONCE (ApplicantFeed.md:51, seam 697): a proof
+  // can change elsewhere — the email verified in another tab or on another
+  // device — while this page was hidden, where the browser slows or freezes
+  // the loop's timer. When the page is visible again (the Page Visibility
+  // API's `visibilitychange`, MDN) the loop is poked into one pass now, the
+  // same read it makes on its own cadence, so `feed.verifyCard` leaves without
+  // a reload. No extra polling: a poke conflates with the running loop.
+  useEffect(() => {
+    if (!isApplicant) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") flow.ensureAdvancing();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [isApplicant, flow]);
+
   // A landing watched live arrives as a flow notification: greet once
   // (consumeLanded is the one-shot filter — a cold open as member greets
   // nobody), then re-read the viewer, whose account state just flipped.

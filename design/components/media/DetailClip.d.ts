@@ -1,16 +1,14 @@
 /**
- * The clip at the top of a video post's detail view — and what the stream's
- * squish morph leaves behind: the clip shrinks out of the stream to the head of
- * the post's detail, still playing, and the post rises beneath it (readme §13,
- * the reel round).
+ * The clip at the top of a video post's detail view, a clip wider than tall
+ * (readme §13, the reel round): a square or vertical clip's post has no page
+ * of its own and opens the stream instead (round 88).
  *
  * It sits ABOVE the card, not inside it, which is why the author chip leads the
  * card on that surface rather than the screen. It is content and scrolls with
  * the page; opening the detail starts it, and scrolled out of view it plays on,
  * with no floating player in its place (readme §13, the clip detail rulings).
  * It carries the ladder's second rung — the full transport — on a black
- * ground, and the tap on it belongs to the surface: back into the stream where
- * the reader came from it, into the fullscreen viewer everywhere else.
+ * ground, and the tap on it belongs to the surface: into the fullscreen viewer.
  *
  * THE DETAIL CLIP'S VEIL FACE (jakob 2026-09-24): a sensitive video post's
  * clip veils IN PLACE rather than demoting into the card, transport hidden —

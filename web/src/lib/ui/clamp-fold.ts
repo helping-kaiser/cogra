@@ -30,6 +30,15 @@ export function cutsContent(element: HTMLElement): boolean {
 }
 
 /**
+ * Whether a one-line element cut at its end (`white-space: nowrap` with an
+ * ellipsis) hides any of its text: its scroll width passes its box, by the
+ * same whole-pixel rounding as {@link cutsContent}.
+ */
+export function cutsLine(element: HTMLElement): boolean {
+  return element.scrollWidth - element.clientWidth > 1;
+}
+
+/**
  * The fold of one clamped paragraph, as `[holdClamped, folds]`: hand
  * `holdClamped` to the `ref` of the element that carries the clamp, and
  * `folds` says whether the clamp hides anything.
@@ -40,14 +49,16 @@ export function cutsContent(element: HTMLElement): boolean {
 export function useClampFold(
   clamped: boolean,
   content: string | null,
+  /** `line`: a one-line element cut at its end, measured across instead of down. */
+  shape: "lines" | "line" = "lines",
 ): [holdClamped: (element: HTMLElement | null) => void, folds: boolean] {
   const [element, setElement] = useState<HTMLElement | null>(null);
   const [folds, setFolds] = useState(false);
   const holdClamped = useCallback((next: HTMLElement | null) => setElement(next), []);
 
   const measure = useCallback(() => {
-    setFolds(element !== null && cutsContent(element));
-  }, [element]);
+    setFolds(element !== null && (shape === "line" ? cutsLine(element) : cutsContent(element)));
+  }, [element, shape]);
 
   useMeasureEffect(() => {
     if (!clamped) return;

@@ -24,6 +24,7 @@ import com.cogra.domain.stance.StanceTarget
 import com.cogra.domain.store.IdentityStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -78,6 +79,8 @@ data class HomeUiState(
     val resendError: ErrorCode? = null,
     /** The resend got no answer: the card's own line and Retry in Resend's place (ApplicantFeed.md:63). */
     val resendOffline: Boolean = false,
+    /** The line's Retry has not answered after 200ms: `Resending the link…`, Retry gone (ApplicantFeed.md:89). */
+    val resendWaiting: Boolean = false,
     /** One-shot: the approval just came through in this app run. */
     val approved: Boolean = false,
     /** One-shot: landed in this app run — greet the new member once. */
@@ -121,6 +124,9 @@ data class HomeUiState(
         get() = vouchVoucher != null &&
             (vouchPutAway == VouchPutAway.STANDING || vouchPutAway == VouchPutAway.FAILED)
 }
+
+/** The quiet register follows a Retry still unanswered past this (ApplicantFeed.md:89). */
+private const val RESEND_QUIET_AFTER_MS = 200L
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -264,9 +270,24 @@ class HomeViewModel @Inject constructor(
     fun onResend() {
         val email = _state.value.resendEmail.trim()
         if (email.isBlank() || _state.value.resending) return
-        _state.update { it.copy(resending = true, resent = false, resendError = null, resendOffline = false) }
+        // THE LINE'S RETRY (ApplicantFeed.md:89, :91): the line stands through the
+        // first 200ms, then reads `Resending the link…` quietly, its Retry gone,
+        // until the resend answers as `Resend the link` does.
+        val retry = _state.value.resendOffline
+        _state.update { it.copy(resending = true, resent = false, resendError = null) }
+        val waiting = if (retry) {
+            viewModelScope.launch {
+                delay(RESEND_QUIET_AFTER_MS)
+                _state.update { if (it.resending) it.copy(resendWaiting = true) else it }
+            }
+        } else {
+            null
+        }
         viewModelScope.launch {
-            when (val outcome = onboarding.resendVerificationEmail(email)) {
+            val outcome = onboarding.resendVerificationEmail(email)
+            waiting?.cancel()
+            _state.update { it.copy(resendWaiting = false, resendOffline = false) }
+            when (outcome) {
                 is Outcome.Success -> _state.update { it.copy(resending = false, resent = true) }
                 // The rate limiter is the one refusal this silent verb
                 // can produce — say so instead of claiming the mail is

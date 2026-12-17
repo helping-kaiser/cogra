@@ -66,7 +66,7 @@ export function keptBatchFeeder(deps: {
         .commit(entries, { staged: (writeIds, expectation) => staged(writeIds, expectation) })
         .catch(() => ({ kind: "failed" as const, cause: undefined }));
       if (outcome.kind === "success") return "taken";
-      // No answer: the page asks the staged writes' fates (DidntSign.md:57).
+      // No answer: the page asks the staged writes' fates (DidntSign.md:61).
       return outcome.kind === "failed" ? "unanswered" : "failedAgain";
     },
   };

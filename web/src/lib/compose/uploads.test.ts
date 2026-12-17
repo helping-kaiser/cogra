@@ -14,6 +14,8 @@ import type { Refresher } from "@/lib/session/refresher";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { COMMENT_SCALE, POST_SCALE } from "./pick";
 import { ECHO_MISMATCH, runUpload, runVideoUpload, waitingAssets } from "./uploads";
+import { failed } from "@/lib/api/outcome";
+import { UploadPartsError } from "@/lib/api/part-uploader";
 import type { AssetUpload, CoverAsset, PickedAsset } from "./wizard";
 
 const mswServer = startMswServer();
@@ -36,6 +38,21 @@ vi.mock("@/lib/ui2/media/strip-video", () => ({ stripVideoMetadata }));
 // is that its output, whatever it is, is what goes on to the strip.
 const compressVideo = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/ui2/media/compress-video", () => ({ compressVideo }));
+
+// The video's own upload passes through to the real one, unless a test hands
+// it one answer: a parts run's failure, which no single-call clip reaches.
+const nextVideoAnswer = vi.hoisted(() => ({ value: null as unknown }));
+vi.mock("@/lib/api/media-api", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/api/media-api")>();
+  return {
+    ...real,
+    uploadVideo: (...args: Parameters<typeof real.uploadVideo>) => {
+      const answer = nextVideoAnswer.value;
+      nextVideoAnswer.value = null;
+      return answer === null ? real.uploadVideo(...args) : Promise.resolve(answer);
+    },
+  };
+});
 
 /** A post — the destination the upload path is told about — and its video cap. */
 const SCALE = POST_SCALE;
@@ -309,6 +326,9 @@ describe("runUpload", () => {
       kind: "failed",
       message: "Too many attempts — wait a moment and try again.",
       retryable: true,
+      // Round 88 lane E (jakob 2026-12-16, point 25): marked limited, so the
+      // row and the gate read the limit sentence in the fact's place.
+      limited: true,
     });
   });
 
@@ -1028,5 +1048,34 @@ describe("waitingAssets", () => {
       { ...asset, id: "e", upload: { kind: "waiting" } },
     ];
     expect(waitingAssets(assets).map((a) => a.id)).toEqual(["a", "e"]);
+  });
+});
+
+// A PARTS RUN THAT GAVE UP ON THE RATE LIMIT IS TOLD BY ITS TYPE
+// (`UploadPartsError.limited`), never by comparing its sentence: the clip
+// reads limited (round 88 lane E, jakob 2026-12-16, point 25), and any other
+// parts failure keeps its own sentence unmarked.
+describe("runVideoUpload — a parts run's failure", () => {
+  const clip: PickedAsset = {
+    ...asset,
+    id: "v0",
+    file: new Blob([new Uint8Array([0, 0, 0, 24]) as BlobPart], { type: "video/mp4" }),
+    kind: "video",
+  };
+
+  it.each([
+    ["limited", { message: "The upload kept meeting the rate limit.", limited: true }, { limited: true }],
+    ["refused", { message: "The server would not take that video.", limited: false }, {}],
+    // The field decides, whatever the sentence reads.
+    ["limited, in other words", { message: "Slow down.", limited: true }, { limited: true }],
+    ["not limited, in the limit's words", { message: "The upload kept meeting the rate limit.", limited: false }, {}],
+  ])("reads the run's limit off its field: %s", async (_name, failure, mark) => {
+    encodable();
+    nextVideoAnswer.value = failed(new UploadPartsError(failure));
+    const video = steps();
+
+    await runVideoUpload(apolloClient(), guard, clip, null, video.step, steps().step, SCALE);
+
+    expect(video.seen.at(-1)).toEqual({ kind: "failed", message: failure.message, retryable: true, ...mark });
   });
 });

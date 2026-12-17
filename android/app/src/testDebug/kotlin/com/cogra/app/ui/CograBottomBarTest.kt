@@ -12,10 +12,14 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationItemColors
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import com.cogra.app.HiltTestActivity
 import com.cogra.app.ui.theme.CograTheme
 import com.cogra.core.designsystem.DataNode
@@ -141,9 +145,10 @@ class CograBottomBarTest {
 
     @Test
     fun selectionIsColourAloneNeverAnIndicatorPill() {
-        // BottomNav.jsx: `tone(selected)` reads `--on-surface` over
-        // `--text-secondary`, and "never an indicator pill" — where M3's
-        // defaults tint `secondary` over a `secondaryContainer` pill.
+        // BottomNav.jsx: `tone(selected)` reads `--primary` over
+        // `--text-secondary` (round 88, point 4), and "never an indicator
+        // pill" — where M3's defaults tint `secondary` over a
+        // `secondaryContainer` pill.
         lateinit var colors: NavigationItemColors
         lateinit var scheme: ColorScheme
         compose.setContent {
@@ -155,9 +160,36 @@ class CograBottomBarTest {
         compose.waitForIdle()
 
         assertThat(colors.selectedIndicatorColor).isEqualTo(Color.Transparent)
-        assertThat(colors.selectedIconColor).isEqualTo(scheme.onSurface)
-        assertThat(colors.selectedTextColor).isEqualTo(scheme.onSurface)
+        assertThat(colors.selectedIconColor).isEqualTo(scheme.primary)
+        assertThat(colors.selectedTextColor).isEqualTo(scheme.primary)
         assertThat(colors.unselectedIconColor).isEqualTo(scheme.onSurfaceVariant)
         assertThat(colors.unselectedTextColor).isEqualTo(scheme.onSurfaceVariant)
+    }
+
+    @Test
+    fun theLitSlotsWordAloneIsBold() {
+        // BottomNav.jsx: the lit slot's word is 700, every other word keeps the
+        // label's 500 (round 88, point 4).
+        compose.setContent {
+            CograTheme {
+                CograBottomBar(
+                    feedSelected = true,
+                    profileSelected = false,
+                    onFeed = {},
+                    onCompose = {},
+                    onProfile = {},
+                )
+            }
+        }
+        fun weightOf(word: String): FontWeight? {
+            val results = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(word, useUnmergedTree = true).fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            return results.single().layoutInput.style.fontWeight
+        }
+        assertThat(weightOf("Feed")).isEqualTo(FontWeight.Bold)
+        listOf("Explore", "Wallet", "Profile").forEach {
+            assertThat(weightOf(it)).isEqualTo(FontWeight.Medium)
+        }
     }
 }

@@ -1,4 +1,4 @@
-// THE FEED SHEET'S DONE, as the feed hears it (FeedSheet.md:81; CD-1). The
+// THE FEED SHEET'S DONE, as the feed hears it (FeedSheet.md:95-99; CD-1). The
 // sheet stages its changes and hands the staged value over on Done; the feed
 // screen — which holds the ranking — decides whether that ranks again or only
 // re-derives (`RankedFeed.done`). The sheet itself is the feed/card rework's

@@ -118,5 +118,5 @@ the same day; they stay as the record of what was asked.)
    Topic holding ships whole inside v1.0.0. The tag round's roadmap
    note ("client-hidden until the topic feed lands") is superseded
    (readme §13 carries the ruled-since mark); the tag page's stance
-   row, Explore's `Your tags` door, `YourTopics` and the filter's
-   topic section all show, as drawn.
+   row, Explore's `Your tags` door and `YourTopics` all show, as
+   drawn.

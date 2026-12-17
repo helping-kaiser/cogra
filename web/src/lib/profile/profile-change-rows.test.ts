@@ -1,5 +1,5 @@
 // A closed profile change and its `Didn't sign` row (SigningAfterClose.md:47-55;
-// ProfileEditSeal.md:79-83; AvatarSeal.md:71-77; DidntSign.md:51-53; jakob
+// ProfileEditSeal.md:81-85; AvatarSeal.md:73-79; DidntSign.md:53-55; jakob
 // 2026-12-11, seam 650 points 1-2): written down at Close, kept up to date as
 // the signing goes on, resolved when it ends — never a row while the seal is
 // open, never lost to a reload, never re-sent by itself.
@@ -123,7 +123,7 @@ describe("at Close while the change signs", () => {
     expect(await listDidntSignRows("acct-a")).toEqual([]);
   });
 
-  it("expired: the entry goes, no row — the feed's card is the change's (ProfileEditSeal.md:87)", async () => {
+  it("expired: the entry goes, no row — the feed's card is the change's (ProfileEditSeal.md:89)", async () => {
     const change = driven(PICTURE_ROW);
     closeProfileChangeSeal();
     await change.answer({ kind: "expired" });
@@ -184,7 +184,19 @@ describe("at Close while the change signs", () => {
     expect(row.retry.kind === "unstaged" && (row.retry.payload.data as { asset: KeptAsset }).asset).toEqual(ASSET);
   });
 
-  it("the server refusing its picture: One picture didn't upload. with no Retry (DidntSign.md:51)", async () => {
+  // DidntSign.md:77, AvatarSeal.md:91, SigningAfterClose.md:61 (jakob 2026-12-17):
+  // the limit past the bounded re-sends, the seal closed: Limit reached for
+  // now. WITH the change's Retry, a fresh signing, nothing of it staged.
+  it("didntsign_md_77_the_upload_limited_after_close_reads_the_limit_with_retry", async () => {
+    const change = driven(PICTURE_ROW);
+    closeProfileChangeSeal();
+    await change.answer({ kind: "dropped", limited: true });
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row.state).toBe("uploadLimited");
+    expect(row.retry.kind).toBe("unstaged");
+  });
+
+  it("the server refusing its picture: One picture didn't upload. with no Retry (DidntSign.md:53)", async () => {
     const change = driven(PICTURE_ROW);
     closeProfileChangeSeal();
     await change.answer({ kind: "dropped", refused: true });
@@ -195,7 +207,7 @@ describe("at Close while the change signs", () => {
 
 });
 
-// DidntSign.md:57 (jakob 2026-12-11): the row reads `Can't reach the server —
+// DidntSign.md:61 (jakob 2026-12-11): the row reads `Can't reach the server —
 // this may or may not have gone through.` GIVEN the act's approval got no word
 // back, before or after its surface closed. A closed change that ends with no
 // answer is asked after ONCE, its staged writes' fates read; nothing is signed
@@ -271,7 +283,7 @@ describe("a closed change that ends with no answer", () => {
     ]);
   });
 
-  it("expired meanwhile: no row, the feed's card (ProfileEditSeal.md:87)", async () => {
+  it("expired meanwhile: no row, the feed's card (ProfileEditSeal.md:89)", async () => {
     lend({ "w-1": "expired", "w-2": "unconfirmed" });
     await closedWith({ kind: "offline" });
     expect(await listDidntSignRows("acct-a")).toEqual([]);
@@ -320,7 +332,7 @@ const UNSTAGED: DidntSignRetry = {
   payload: { feeder: PROFILE_CHANGE_FEEDER, version: 1, data: { profileNode: null } },
 };
 
-describe("a newer profile change takes every older one's row with it (jakob 2026-12-15; DidntSign.md:53)", () => {
+describe("a newer profile change takes every older one's row with it (jakob 2026-12-15; DidntSign.md:55)", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("at its press: every older profile change of the account leaves — every state, staged or not, entries in flight too — and nothing else", async () => {
@@ -332,7 +344,7 @@ describe("a newer profile change takes every older one's row with it (jakob 2026
     await markDidntSignInFlight("acct-a", { kind: "profileChange", name: "Ada", mark: PICTURE_ROW.mark, pressedAt: 5, retry: UNSTAGED });
     await addDidntSignRow("acct-a", { kind: "post", name: "A post", mark: { kind: "cover", url: null }, pressedAt: 6, retry: UNSTAGED });
     // The round-87 rows of other kinds and states: a walk-back, and a post
-    // refused for its citation (DidntSign.md:15, :43). Never this drop's.
+    // refused for its citation (DidntSign.md:15, :45). Never this drop's.
     await addDidntSignRow("acct-a", {
       kind: "walkBack",
       name: "A walk-back",

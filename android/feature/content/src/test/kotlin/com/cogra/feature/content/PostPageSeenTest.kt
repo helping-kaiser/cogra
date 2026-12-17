@@ -2,12 +2,14 @@
 // :7): the page reports its post block by the lists' own rule — wholly in view,
 // or both edges of a tall post — the reader's own post and another's alike, a
 // removed one as its card counts in a list, and nothing while the thread covers
-// the page. The view model's half (the reports reach the tracker and go out at
-// the checkpoint) is `PostPageSeenViewModelTest`.
+// the page, nor ever a comment read in the thread (History.md:17). The view
+// model's half (the reports reach the tracker and go out at the checkpoint) is
+// `PostPageSeenViewModelTest`.
 
 package com.cogra.feature.content
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -17,6 +19,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -27,6 +32,7 @@ import com.cogra.domain.Landing
 import com.cogra.domain.PostView
 import com.cogra.domain.Removal
 import com.cogra.domain.RemovalAgent
+import com.cogra.domain.testing.testComment
 import com.cogra.domain.testing.testPost
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -55,7 +61,7 @@ class PostPageSeenTest {
     private val me = ActorRef("u1", "me")
 
     @Composable
-    private fun Page(post: PostView, landOn: String? = null) {
+    private fun Page(post: PostView, landOn: String? = null, thread: (@Composable (() -> Unit) -> Unit)? = null) {
         PostDetailScreen(
             state = PostDetailUiState(loading = false, post = post),
             viewerId = me.id,
@@ -69,7 +75,7 @@ class PostPageSeenTest {
             onShare = {},
             onBack = {},
             // The thread's stand-in: a control that drops it.
-            commentsSheet = { onDismiss ->
+            commentsSheet = thread ?: { onDismiss ->
                 Button(onClick = onDismiss, modifier = Modifier.testTag(DROP_THE_THREAD)) { Text("Close") }
             },
             landOn = landOn,
@@ -124,6 +130,52 @@ class PostPageSeenTest {
         compose.onNodeWithTag(DROP_THE_THREAD).performClick()
         compose.waitForIdle()
         assertThat(seen.flatten()).containsExactly("p1")
+    }
+
+    // History.md:17 (jakob 2026-12-16, point 7): a comment joins History only as a card
+    // standing whole on a list; one read in the post's thread never joins it. The real
+    // thread, its comment whole on screen, reports nothing; only the post is seen.
+    @Test
+    fun aCommentReadInTheThreadNeverJoinsHistory() {
+        compose.setContent {
+            Page(testPost("p1", author = me), landOn = "c1") { onDismiss ->
+                Column {
+                    Button(onClick = onDismiss, modifier = Modifier.testTag(DROP_THE_THREAD)) { Text("Close") }
+                    CommentsSheet(
+                        state = CommentsUiState(loading = false, comments = listOf(testComment("c1"))),
+                        viewerId = me.id,
+                        signedIn = true,
+                        onDismiss = onDismiss,
+                        onLoadMoreComments = {},
+                        onAddComment = {},
+                        onReplyTo = {},
+                        onEditComment = {},
+                        onCommentSignedShown = {},
+                        onLoadMoreReplies = {},
+                        onReveal = { _, _ -> },
+                        onOpenActor = {},
+                        onOpenTopic = {},
+                        onOpenPost = {},
+                        onReference = {},
+                        onLicense = {},
+                        onSignInOrJoin = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        // The thread stands, its comment drawn.
+        val drawn = SemanticsMatcher("a part of c1") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("comment_c1") == true
+        }
+        assertThat(compose.onAllNodes(drawn, useUnmergedTree = true).fetchSemanticsNodes()).isNotEmpty()
+        assertThat(seen.flatten()).doesNotContain("c1")
+        assertThat(edges.map { it.nodeId }).doesNotContain("c1")
+
+        compose.onNodeWithTag(DROP_THE_THREAD).performClick()
+        compose.waitForIdle()
+        assertThat(seen.flatten()).containsExactly("p1")
+        assertThat(edges.map { it.nodeId }).doesNotContain("c1")
     }
 
     @Test

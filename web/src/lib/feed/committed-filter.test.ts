@@ -1,5 +1,5 @@
-// The feed's committed filter on this device (FeedSheet.md:65-67): kept per
-// account, a topic and all, read back only where it is one this build holds.
+// The feed's committed filter on this device (FeedSheet.md:55-57): kept per
+// account, read back only where it is one this build holds.
 
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -11,12 +11,12 @@ import {
   writeCommittedFeedFilter,
 } from "./committed-filter";
 
-const NARROWED = { ...FEED_FILTER_DEFAULT, kinds: ["posts", "comments"] as const, topic: { id: "t-salt", name: "saltmaps" } };
+const NARROWED = { ...FEED_FILTER_DEFAULT, kinds: ["posts", "comments"] as const };
 
 describe("the committed feed filter", () => {
   beforeEach(() => window.localStorage.clear());
 
-  it("keeps what Done committed per account, its topic included, and a guest's apart", () => {
+  it("keeps what Done committed per account, and a guest's apart", () => {
     writeCommittedFeedFilter("acct-1", NARROWED);
     expect(readCommittedFeedFilter("acct-1")).toEqual(NARROWED);
     expect(readCommittedFeedFilter("acct-2")).toBeNull();
@@ -39,7 +39,14 @@ describe("the committed feed filter", () => {
   it("reads nothing back from a value this build cannot hold", () => {
     expect(parseCommittedFilter("not json")).toBeNull();
     expect(parseCommittedFilter(JSON.stringify({ ...FEED_FILTER_DEFAULT, order: "sideways" }))).toBeNull();
-    expect(parseCommittedFilter(JSON.stringify({ ...FEED_FILTER_DEFAULT, topic: { id: 3 } }))).toBeNull();
-    expect(parseCommittedFilter(JSON.stringify({ ...FEED_FILTER_DEFAULT, topic: null }))).toEqual(FEED_FILTER_DEFAULT);
+  });
+
+  // Round 88: the filter has no topic. A value an earlier build kept with one
+  // reads back as its other axes, the topic dropped, so the feed never asks
+  // the ranker with it.
+  it("round_88_reads_a_kept_topic_back_without_it", () => {
+    const kept = JSON.stringify({ ...NARROWED, topic: { id: "t-salt", name: "saltmaps" } });
+    expect(parseCommittedFilter(kept)).toEqual(NARROWED);
+    expect(parseCommittedFilter(kept)).not.toHaveProperty("topic");
   });
 });

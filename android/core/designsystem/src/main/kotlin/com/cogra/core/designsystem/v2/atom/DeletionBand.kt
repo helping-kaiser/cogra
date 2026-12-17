@@ -101,12 +101,15 @@ fun DeletionBand(
             }
         }
         if (cancelFailed) {
-            // The Cancel got no answer: the line last on the band, in the
-            // failure voice, its Retry in the place of Cancel asking again
-            // (FeedDeleting.md:21, SettingsDeleting.md:17).
+            // LAYOUT B (FeedDeleting.md:21, :25; SettingsDeleting.md:17, :19; jakob
+            // 2026-12-16, point 17): the sentence keeps its own line, and under it,
+            // on a line of its own, `<p>.deletionBand.fault` in the failure voice
+            // with `.fault.retry` at its end asking the cancel again; Cancel is gone.
+            val fault = node?.div("fault")
             RowLine(
                 state = RowLineState.DidntGoThrough(onRetry = onCancel),
-                testTag = "${node?.tag ?: testTag}_fault",
+                testTag = fault?.tag ?: "${testTag}_fault",
+                retryTag = fault?.div("retry")?.tag ?: "${testTag}_fault_retry",
                 modifier = Modifier.padding(start = Layout.ScreenGutter, end = Layout.ScreenGutter, bottom = Space.x2),
             )
         }

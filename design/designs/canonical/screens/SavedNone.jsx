@@ -11,10 +11,9 @@
 
    ONE WAY TO ARRIVE. `HistoryNone` draws two causes, a query and a kind
    narrowed; Saved has no kind filter, so only the query's state exists and
-   the board carries no chip. Its first sentence is `HistoryNone`'s with the
-   list renamed, and its second is `ExploreNone`'s blessed sentence, reused
-   whole, because what the field reads is the one search rule (readme §4,
-   *Search*).
+   the board carries no chip. Its line is `HistoryNone`'s with the list
+   renamed, the line alone: what the field reads stands behind the header's
+   "?", as on `HistoryNone` and `ExploreNone` (jakob 2026-12-16, point 6c).
 
    THE WAY BACK IS `Show everything`, the empty state's own action
    (`EmptyState`'s outline button): it clears the query, and Saved stands
@@ -28,13 +27,13 @@ export const NODE = "saved";
 export function Screen() {
   return (
     <>
-      <PageHeader title="Saved" backHref="#" backLabel="Back to your profile" node="header" />
+      <PageHeader title="Saved" backHref="#" backLabel="Back to your profile" action={<SavedHelp />} node="header" />
       <div style={{ flex: "none" }}>
         <SearchBar query="brackish cartography" ariaLabel="Search what you saved" node="searchField" />
       </div>
       <div style={{ padding: "8px 24px" }}>
         <EmptyState
-          title="Nothing you've saved carries that name. Search reads names and titles, never bodies — fewer words reach further."
+          title="Nothing you've saved carries that name."
           actionLabel="Show everything"
           onAction={() => {}}
           node="empty"

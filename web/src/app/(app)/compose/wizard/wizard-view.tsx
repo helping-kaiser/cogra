@@ -12,8 +12,10 @@
 // (D19 split it out as its own bite), and routing it through a body-first pick
 // screen would ask an author to re-choose a body they already have.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
+import { restoreQuery } from "@/lib/ui/restore-origin";
 import { useApolloClient } from "@apollo/client/react";
 
 import { HeaderBar } from "@/lib/ui2/header-bar";
@@ -136,6 +138,9 @@ const HEADINGS: Record<WizardState["step"], string> = {
 };
 
 
+/** The query value a restore begun at the seal returns with (`restoreFromSeal`). */
+const RESUME = "resume";
+
 export function ComposeWizard({
   store = identityStore,
   drafts = composeDraftStore,
@@ -151,6 +156,8 @@ export function ComposeWizard({
   const guard = useAuthGuard();
   const signer = useWriteSigner();
   const keyOnDevice = useKeyOnDevice(store);
+  /** A press that came before the key read answered, waiting on it (ComposeKeyAbsent.md:11). */
+  const [awaitingKey, setAwaitingKey] = useState(false);
 
   // The Reference affordance (D20): a detail surface sends the author here
   // with the node it wants cited, and the chip arrives STAGED — not merely
@@ -175,6 +182,11 @@ export function ComposeWizard({
   // from a comment's menu names the thread, whose way back raises it as it was
   // left (`thread-memory.ts`); a door that names none leaves for the feed.
   const exitHref = backFor(params.get("from")).href;
+  // A RESTORE BEGUN AT THIS SEAL RETURNS TO IT WITH THE DRAFT INTACT
+  // (Restore.md:39; ComposeKeyAbsent.md:17; jakob 2026-12-16, point 20): the
+  // restore comes back to this composer's address with `resume=1`, and the
+  // draft on the device is taken up at once, step and all, with no offer.
+  const resuming = params.get(RESUME) === "1";
   const [state, setState] = useState<WizardState>(() => ({
     ...emptyWizard(),
     ...(prefill === null ? {} : { references: [newReferenceDraft(prefill, untypedTargetView(prefill))] }),
@@ -479,6 +491,17 @@ export function ComposeWizard({
   // is never offered. Asking costs one read per waiting write, and nothing at
   // all when no copy waits; a settle that cannot finish never holds the
   // composer shut.
+  const draftFound = useEffectEvent((draft: WizardState) => {
+    if (resuming) {
+      adopt(draft);
+      // The return is spent: a later reload of this address offers the draft as any opening does.
+      const rest = new URLSearchParams(params.toString());
+      rest.delete(RESUME);
+      router.replace(rest.size === 0 ? "/compose" : `/compose?${rest.toString()}`, { scroll: false });
+    } else {
+      setOffered(draft);
+    }
+  });
   useEffect(() => {
     let cancelled = false;
     void seals
@@ -487,7 +510,11 @@ export function ComposeWizard({
       .then(() => drafts.load())
       .then((draft) => {
         if (cancelled) return;
-        if (draft !== null && draftIsWorthKeeping(draft)) setOffered(draft);
+        if (draft !== null && draftIsWorthKeeping(draft)) {
+          // The return from a restore begun here takes the draft up as
+          // Continue does; any other opening offers it first.
+          draftFound(draft);
+        }
         setLoaded(true);
       });
     return () => {
@@ -741,6 +768,10 @@ export function ComposeWizard({
   // ---- signing -------------------------------------------------------------
 
   const submit = async () => {
+    if (keyOnDevice !== true) {
+      setAwaitingKey(keyOnDevice === null);
+      return;
+    }
     setBusy(true);
     setHeld(false);
     setFault(null);
@@ -906,7 +937,7 @@ export function ComposeWizard({
       await drafts.save({ ...state, attempt: null });
       setState((current) => ({ ...current, attempt: null }));
       // `at` is when the notice arrives, so the did-not-land cards stand
-      // newest first through a reload (ComposeExpired.md:17).
+      // newest first through a reload (ComposeExpired.md:19).
       router.push(`/feed?compose=expired&at=${Date.now()}`);
       return;
     }
@@ -988,6 +1019,48 @@ export function ComposeWizard({
     }
     setBodyDiscard(null);
   };
+  // TAKING UP A DRAFT, from the offer's Continue or the return from a restore
+  // begun at the seal.
+  function adopt(draft: WizardState) {
+    // A taken-up draft keeps the license it was written under.
+    adoptedDraft.current = true;
+    // THE CITATION CROSSES THE RESTORE. The author reached this screen by
+    // asking to cite a node (D20), and the draft answers a different question —
+    // what they were writing last week. Taking it up must not undo the gesture
+    // that opened the wizard, or `Cite in a new post` silently opens an
+    // ordinary composer.
+    setState((current) => ({
+      ...draft,
+      references: current.references.some((reference) => reference.targetId === prefill)
+        ? [
+            ...draft.references.filter((reference) => reference.targetId !== prefill),
+            ...current.references.filter((reference) => reference.targetId === prefill),
+          ]
+        : draft.references,
+      // THE STAGED TAG CROSSES THE RESTORE for the citation's reason.
+      tags:
+        prefillTag === null || prefillTag === "" || draft.tags.some((tag) => tag.name === prefillTag)
+          ? draft.tags
+          : [...draft.tags, newTagDraft(prefillTag)],
+    }));
+    setOffered(null);
+  }
+
+  // THE SEAL'S RESTORE DOOR (ComposeKeyAbsent.md:13, :17; Restore.md:39): the
+  // draft is written first — the coalescing save may still be waiting on its
+  // 200ms, and leaving for the restore unmounts this page — then the restore
+  // opens carrying this composer's own address, its door's `from`,
+  // `reference` and `tag` kept, with `resume=1`, so the reader returns to this
+  // seal with the draft whole.
+  async function restoreFromSeal() {
+    if (!landed.current && draftIsWorthKeeping(latest.current)) {
+      await drafts.save(latest.current).catch(() => {});
+    }
+    const back = new URLSearchParams(params.toString());
+    back.set(RESUME, "1");
+    router.push(`${RESTORE_ROUTE}${restoreQuery(`/compose?${back.toString()}`)}`);
+  }
+
   const discardOffered = () => {
     setOffered(null);
     setAskingDraft(false);
@@ -1018,6 +1091,23 @@ export function ComposeWizard({
     // trigger, and the upload counts are what release it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [held, pendingUploads, failedUploads]);
+
+  // NOTHING IS STAGED WHILE THE KEY IS NOT HERE (ComposeKeyAbsent.md:11): a
+  // press that comes while the key read is still resolving waits for it,
+  // staging nothing (`submit` sets `awaitingKey`). Once the read answers,
+  // present, the press goes on as it came; absent, the seal's key notice
+  // stands (`keyOnDevice === false`) and nothing was staged. Released as the
+  // held press is, outside the effect's own run.
+  useEffect(() => {
+    if (!awaitingKey || keyOnDevice === null) return;
+    const release = setTimeout(() => {
+      setAwaitingKey(false);
+      if (keyOnDevice) void submit();
+    }, 0);
+    return () => clearTimeout(release);
+    // `submit` reads the state it is handed this render; the answer is the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [awaitingKey, keyOnDevice]);
 
   const sign = () => {
     if (signing) return;
@@ -1112,37 +1202,7 @@ export function ComposeWizard({
         <DraftCard
           draft={offered}
           previews={offeredPreviews}
-          onContinue={() => {
-            // A taken-up draft keeps the license it was written under.
-            adoptedDraft.current = true;
-            // THE CITATION CROSSES THE RESTORE. The author reached this
-            // screen by asking to cite a node (D20), and the draft answers
-            // a different question — what they were writing last week.
-            // Taking it up must not undo the gesture that opened the
-            // wizard, or `Cite in a new post` silently opens an ordinary
-            // composer.
-            setState((current) => ({
-              ...offered,
-              references: current.references.some(
-                (reference) => reference.targetId === prefill,
-              )
-                ? [
-                    ...offered.references.filter(
-                      (reference) => reference.targetId !== prefill,
-                    ),
-                    ...current.references.filter(
-                      (reference) => reference.targetId === prefill,
-                    ),
-                  ]
-                : offered.references,
-              // THE STAGED TAG CROSSES THE RESTORE for the citation's reason.
-              tags:
-                prefillTag === null || prefillTag === "" || offered.tags.some((tag) => tag.name === prefillTag)
-                  ? offered.tags
-                  : [...offered.tags, newTagDraft(prefillTag)],
-            }));
-            setOffered(null);
-          }}
+          onContinue={() => adopt(offered)}
           onDiscard={discardOffered}
         />
       )}
@@ -1371,7 +1431,7 @@ export function ComposeWizard({
             setFault(null);
             dispatch({ type: "back" });
           }}
-          onRestoreKey={() => router.push("/restore")}
+          onRestoreKey={() => void restoreFromSeal()}
           // The key-absent panel's and the write rule's keep-draft LEAVE the
           // wizard (graph: a terminal `back`), not a step back — `leaveFlow`
           // is the same exit the header's X already uses.

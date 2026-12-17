@@ -43,7 +43,6 @@ import {
   useCommittedFeedFilter,
   writeCommittedFeedFilter,
 } from "@/lib/feed/committed-filter";
-import { fetchHeldTopicsFor } from "@/lib/api/held-topics-api";
 import { seenRecord } from "@/lib/history/seen-record";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
@@ -77,7 +76,6 @@ import { useReaderIsApplicant } from "@/lib/session/reader-state";
 import { FeedFilterSheet, WHAT_YOUR_FEED_SHOWS } from "@/lib/ui2/feed-filter-sheet";
 import { FilterTrigger, triggerName } from "@/lib/ui2/filter-sheet";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
-import type { FeedTopic } from "@/lib/feed/feed-filter";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
 import { scrollHostToTopAnimated, scrollOffsetOf, useScrollHost } from "@/lib/ui/scroll-host";
@@ -97,29 +95,22 @@ import { feedOrigin } from "@/lib/reel/origins";
 import { openStream } from "@/lib/reel/stream-session";
 import { streamHref } from "@/lib/reel/stream-origin";
 import {
+  ActNotLandedNotice,
   ComposeNotice,
   composeNoticeAt,
   composeOutcomeOf,
   DidntSignCard,
-  postNoticeLeads,
   ProfileChangeNotice,
 } from "./compose-notice";
 import { sweepDidntSignRows, useDidntSignRows, writeFateOf } from "@/lib/didnt-sign/rows";
+import { dismissExpiredCard, keepExpiredCards, useExpiredCards, type ExpiredCard } from "@/lib/didnt-sign/expired-cards";
 import { fetchStagedWrite, fetchViewerStagedWrites } from "@/lib/api/writes-api";
 import { fateOf } from "@/lib/compose/sealed-draft";
 import { profileChangeFates, useProfileChangeExpired, useProfileChangeExpiredAt } from "@/lib/profile/profile-change-fate";
-import {
-  forgetFeedSheet,
-  recallFeed,
-  recallFeedSheet,
-  rememberFeed,
-  rememberFeedPlace,
-  rememberFeedSheet,
-} from "./feed-memory";
+import { recallFeed, rememberFeed, rememberFeedPlace } from "./feed-memory";
 import { FirstIntro } from "@/lib/intro/intro-gate";
 
 import { VouchCard } from "./vouch-card";
-import { FROM_FEED, YOUR_TOPICS_HREF } from "@/lib/topics/your-topics";
 import { TransportError, type TransportFault } from "@/lib/ui/transport-error";
 
 /**
@@ -435,9 +426,43 @@ export function FeedView({
   // stands until its Dismiss (`profile-change-fate.ts`).
   const profileChangeExpired = useProfileChangeExpired();
   const profileChangeExpiredAt = useProfileChangeExpiredAt();
-  // Whether the post's card is the newer of the two did-not-land cards
-  // (ComposeExpired.md:17), and so stands first.
-  const postLeads = postNoticeLeads(outcomeAt, profileChangeExpiredAt);
+  // THE OTHER FAMILIES' CARDS (ComposeExpired.md:13, :17): an expired row of
+  // a comment, an edit, an opinion, a vouch, a walk-back or the kept picks'
+  // batch, each until its Dismiss (`expired-cards.ts`).
+  const actCards = useExpiredCards(reader);
+  // Each card is drawn at its place among the cards, which keys it
+  // (`KEY_RULES.didntLand`): what it is is kept here, and it is drawn once
+  // the order stands.
+  const notLanded: {
+    key: string;
+    at: number;
+    card: { kind: "post" } | { kind: "profile" } | { kind: "act"; card: ExpiredCard };
+  }[] = [];
+  if (outcome !== null) {
+    notLanded.push({
+      key: "post",
+      // Of unknown age, the post's card is the newest; on a tie it stands first
+      // (the sort is stable; `postNoticeLeads`).
+      at: outcomeAt ?? Number.POSITIVE_INFINITY,
+      card: { kind: "post" },
+    });
+  }
+  if (phase === "signedIn" && profileChangeExpired) {
+    notLanded.push({
+      key: "profile",
+      at: profileChangeExpiredAt ?? Number.NEGATIVE_INFINITY,
+      card: { kind: "profile" },
+    });
+  }
+  for (const card of reader === null ? [] : actCards) {
+    notLanded.push({
+      key: card.id,
+      at: card.at,
+      card: { kind: "act", card },
+    });
+  }
+  // Newest first (ComposeExpired.md:19).
+  notLanded.sort((a, b) => b.at - a.at);
   useEffect(() => {
     if (reader === null) return;
     void profileChangeFates
@@ -467,6 +492,7 @@ export function FeedView({
           if (row.kind === "profileChange") profileChangeFates.raise(reader);
           else if (row.kind === "post") router.replace(`/feed?compose=expired&at=${row.at}`, { scroll: false });
         }
+        keepExpiredCards(reader, expired);
       })
       .catch(() => {});
     // `router` is stable for the page's life; the sweep runs once per reader.
@@ -484,7 +510,7 @@ export function FeedView({
   // on this device"): what the trigger speaks deviations from, and what the
   // sheet's Reset stages.
   const readerDefault = useReaderDefault(reader);
-  // THE FILTER COMMITTED HERE LASTS ON THIS DEVICE (FeedSheet.md:65-67): a
+  // THE FILTER COMMITTED HERE LASTS ON THIS DEVICE (FeedSheet.md:55-57): a
   // Done's filter stands through a reload and a cold launch, and the feed
   // opens with it; it never changes the saved default.
   const committed = useCommittedFeedFilter(reader);
@@ -510,8 +536,7 @@ export function FeedView({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [staged, setStaged] = useState<FeedFilterValue>(filter);
   const [filterHelp, setFilterHelp] = useState(false);
-  const [heldTopics, setHeldTopics] = useState<readonly FeedTopic[]>([]);
-  // THE APPLY IS SAID ONCE (FeedSheet.md:81; WCAG 4.1.3): one polite status
+  // THE APPLY IS SAID ONCE (FeedSheet.md:95; WCAG 4.1.3): one polite status
   // message, in a region mounted from the start, that draws nothing.
   const [said, setSaid] = useState("");
   const triggerRef = useRef<HTMLSpanElement | null>(null);
@@ -753,55 +778,13 @@ export function FeedView({
 
   // THE TRIGGER OPENS THE SHEET OVER THE FEED, staged from what the feed shows
   // (FeedFilter.jsx: "The sheet works on a staged copy taken when it opens").
-  // The topics held for are read at each opening, so one the reader took up
-  // elsewhere is there; a borrowed view's are the borrowed account's, which no
-  // read serves (`heldTopics` is the viewer's own), so that section stands
-  // only on the reader's own feed.
-  const openSheet = useCallback((from: FeedFilterValue = filter) => {
-    setStaged(from);
+  const openSheet = useCallback(() => {
+    setStaged(filter);
     setSheetOpen(true);
-    if (reader === null || borrowedHandle !== null) {
-      setHeldTopics([]);
-      return;
-    }
-    void guard.run(() => fetchHeldTopicsFor(client)).then((read) => {
-      if (alive.current) setHeldTopics(read.kind === "success" ? read.value : []);
-    });
-  }, [borrowedHandle, client, filter, guard, reader]);
+  }, [filter]);
 
-  // `ALL YOUR TOPICS` LEADS TO YOUR TOPICS, AND BACK RETURNS THE FEED WITH THIS
-  // SHEET UP, AS IT WAS LEFT (flows.json FeedSheet → YourTopics; design readme,
-  // *A sheet that launched a forward navigation comes back*): what it had
-  // staged and where its body stood go into the feed's memory as the door
-  // navigates, and the next mount for this reader raises the sheet from them —
-  // its held topics read afresh, so a topic walked back over there is gone.
-  const sheetBody = useRef<HTMLDivElement | null>(null);
-  const [sheetBack] = useState(() => recallFeedSheet(reader));
-  const sheetOffset = useRef<number | null>(sheetBack?.offset ?? null);
-  const openTopics = useCallback(() => {
-    rememberFeedSheet({ reader, staged, offset: sheetBody.current?.scrollTop ?? 0 });
-    router.push(`${YOUR_TOPICS_HREF}?from=${FROM_FEED}`);
-  }, [reader, router, staged]);
-  // Raised once, on the mount that found it.
-  const raised = useRef(false);
-  useEffect(() => {
-    if (sheetBack === null || raised.current) return;
-    raised.current = true;
-    forgetFeedSheet();
-    openSheet(sheetBack.staged);
-  }, [openSheet, sheetBack]);
-  // The offset waits for the sheet's body and its topic section — the read
-  // the opening asked for — so it lands where the reader left it.
-  useEffect(() => {
-    const offset = sheetOffset.current;
-    if (offset === null || !sheetOpen || sheetBody.current === null) return;
-    if (heldTopics.length === 0 && offset > 0) return;
-    sheetBody.current.scrollTop = offset;
-    sheetOffset.current = null;
-  }, [heldTopics, sheetOpen]);
-
-  // DONE (FeedSheet.md:81-85): the sheet closes; with changes, the feed takes
-  // them — one ranking where Kinds or the topic changed, a local re-derive
+  // DONE (FeedSheet.md): the sheet closes; with changes, the feed takes
+  // them — one ranking where Kinds changed, a local re-derive
   // otherwise (`feed-done.ts` → `RankedFeed.done`) — and one polite status
   // message says the trigger's new name; unchanged, nothing is asked and
   // nothing is said. Focus returns to the trigger either way.
@@ -810,7 +793,7 @@ export function FeedView({
     if (!sameFilter(staged, filter)) {
       setSaid(triggerName(feedFilterSummary(staged, readerDefault, borrowedHandle), WHAT_YOUR_FEED_SHOWS));
       setApplied(staged);
-      // Kept on this device until the reader changes it (FeedSheet.md:65),
+      // Kept on this device until the reader changes it (FeedSheet.md:55),
       // never as the saved default (:67).
       writeCommittedFeedFilter(reader, staged);
       announceFeedDone(staged);
@@ -854,7 +837,7 @@ export function FeedView({
     setLoading(true);
     refresh(true);
   }, [releasePin, refresh]);
-  // A pull inside the filter sheet never refreshes the feed (FeedSheet.md:77).
+  // A pull inside the filter sheet never refreshes the feed (FeedSheet.md:81).
   usePullToRefresh({ host, onPull, enabled: !commentsOpen && !sheetOpen });
 
   // THE WAY BACK UP (FeedScrolled.md:11-13): the list goes to the top,
@@ -1134,26 +1117,30 @@ export function FeedView({
             <li ref={setApplicantHead} className="flex flex-col gap-2 empty:hidden" data-testid="feed-applicant-cards" />
           )}
           {/* THE DID-NOT-LAND CARDS, newest first as DidntSign's rows stand
-              (ComposeExpired.md:17, jakob 2026-12-04 question 13): what the
+              (ComposeExpired.md:19, jakob 2026-12-04 question 13): what the
               wizard just did — a task card at the head of the list, full
               width like the posts under it, whose Dismiss drops the query
               value so it cannot come back on a reload — and the profile
               family of the same card (:13), kept on the device until Dismiss. */}
-          {outcome !== null && postLeads && (
-            <li key="post">
-              <ComposeNotice onDismiss={() => router.replace("/feed", { scroll: false })} />
+          {/* EVERY DID-NOT-LAND CARD, NEWEST FIRST (ComposeExpired.md:19): the
+              post's (its arrival unknown, the newest), the profile change's
+              and every other family's (`expired-cards.ts`). */}
+          {notLanded.map((entry, index) => (
+            <li key={entry.key}>
+              {entry.card.kind === "post" ? (
+                <ComposeNotice place={index + 1} onDismiss={() => router.replace("/feed", { scroll: false })} />
+              ) : entry.card.kind === "profile" ? (
+                <ProfileChangeNotice place={index + 1} onDismiss={() => profileChangeFates.dismiss()} />
+              ) : (
+                <ActNotLandedNotice
+                  place={index + 1}
+                  card={entry.card.card}
+                  // An act card's key is its id (above).
+                  onDismiss={() => reader !== null && dismissExpiredCard(reader, entry.key)}
+                />
+              )}
             </li>
-          )}
-          {phase === "signedIn" && profileChangeExpired && (
-            <li key="profile">
-              <ProfileChangeNotice onDismiss={() => profileChangeFates.dismiss()} />
-            </li>
-          )}
-          {outcome !== null && !postLeads && (
-            <li key="post">
-              <ComposeNotice onDismiss={() => router.replace("/feed", { scroll: false })} />
-            </li>
-          )}
+          ))}
           {/* THE DOOR TO `Didn't sign` IS THE LAST HEAD CARD (Feed.md:5;
               ApplicantFeed.md:3): after the security notice, the applicant's
               cards, the vouch card and the did-not-land cards, directly above
@@ -1320,7 +1307,7 @@ export function FeedView({
           rises over the feed too — the license terms (:21) and the report's
           confirm (:23), registered as `feed.licenseSheet` and
           `feed.reportSheet` (FC-G10). */}
-      {/* THE APPLY IS SAID ONCE (FeedSheet.md:81; WCAG 4.1.3): mounted from
+      {/* THE APPLY IS SAID ONCE (FeedSheet.md:95; WCAG 4.1.3): mounted from
           the start, since assistive technology announces only a region it was
           already watching, and it draws nothing. */}
       <p role="status" aria-live="polite" className="sr-only" data-testid="feed-filter-status">
@@ -1341,9 +1328,6 @@ export function FeedView({
         onDone={onDone}
         onClose={() => setSheetOpen(false)}
         onHelp={() => setFilterHelp(true)}
-        topics={heldTopics}
-        onOpenTopics={openTopics}
-        bodyRef={sheetBody}
         borrowedHandle={borrowedHandle}
         node={FILTER_SHEET}
         testId="feed-filter-sheet"

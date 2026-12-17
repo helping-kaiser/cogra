@@ -592,6 +592,42 @@ describe("History — the seen-list as a feed (History.md)", () => {
     expect(screen.queryByTestId(byNode("history.tagCard.timestamp", "t2"))).toBeNull();
   });
 
+  it("history_md_169_a_tag_whose_every_thing_was_removed_reads_left_out_on_historys_own_list", async () => {
+    // History.md:169: on History's OWN list, not only its search, the card
+    // stands and history.tagCard.leftOut reads the count in the glimpse's
+    // place, quiet, naming no removed thing and showing no age.
+    const removed = (id: string) => ({
+      __typename: "TaggedContent",
+      node: {
+        __typename: "Post",
+        id,
+        title: { __typename: "ModeratedText", value: null, status: "REDACTED" },
+        content: { __typename: "ModeratedText", value: null, status: "REDACTED" },
+        attachments: [],
+        author: { __typename: "User", id: "u2", handle: "tobias" },
+        createdAt: hoursAgo(2),
+      },
+    });
+    const tag = (id: string, count: number) => ({
+      node: { ...tagNode(id, "mudflats", false), taggedContent: Array.from({ length: count }, (_, i) => removed(`${id}-p${i}`)) },
+      firstSeenAt: hoursAgo(1),
+    });
+    serveHistory(() => page([tag("t3", 2), tag("t4", 1)]));
+    render();
+    await screen.findByTestId("history-list");
+    // The own list: no query stands in the field.
+    expect(screen.getByRole("searchbox", { name: SEARCH_YOUR_HISTORY })).toHaveValue("");
+    const many = screen.getByTestId(byNode("history.tagCard.leftOut", "t3"));
+    expect(many).toHaveTextContent(/^2 removed things aren't shown\.$/);
+    expect(many).toHaveClass("text-on-surface-variant");
+    expect(screen.getByTestId(byNode("history.tagCard.leftOut", "t4"))).toHaveTextContent(/^1 removed thing isn't shown\.$/);
+    for (const key of ["t3", "t4"]) {
+      expect(screen.getByTestId(byNode("history.tagCard.name", key))).toHaveTextContent("#mudflats");
+      expect(screen.queryByTestId(byNode("history.tagCard.glimpse.newest", key))).toBeNull();
+      expect(screen.queryByTestId(byNode("history.tagCard.timestamp", key))).toBeNull();
+    }
+  });
+
   it("the_field_reads_search_your_history_and_the_trigger_everything_at_rest", async () => {
     // History.md:109, :129.
     serveHistory(() => page(ALL));
@@ -832,8 +868,45 @@ describe("History — search your history (History.md:109-127; HistorySearch.md)
     search("nothing");
     await screen.findByTestId("history.empty");
     search("mira");
-    await waitFor(() => expect(rows()).toEqual(["history.profilesLabel", "history.profileCard:u3"]));
+    // What stands decides (HistorySearch.md:31, round 88 lane G): one person
+    // standing alone carries no Profiles caption.
+    await waitFor(() => expect(rows()).toEqual(["history.profileCard:u3"]));
     expect(screen.queryByTestId("history.empty")).toBeNull();
+  });
+
+  // HistorySearch.md:3-21, :31 (round 88 lane G, jakob 2026-12-16, point f):
+  // WHAT STANDS DECIDES. A section standing alone in the matches carries no
+  // caption and no door, even where the answer says more match (the server's
+  // own correction is pending); beside another kind both stand.
+  it("history_search_md_21_31_a_section_standing_alone_carries_no_caption_and_no_door", async () => {
+    serveHistory(({ query }) =>
+      query === "salt"
+        ? page([TAG], undefined, { tags: true })
+        : query === "mira"
+          ? page([PERSON], undefined, { people: true })
+          : query === "both"
+            ? page([PERSON, TAG], undefined, { people: true, tags: true })
+            : page(ALL),
+    );
+    render();
+    await screen.findByTestId("history-list");
+    search("salt");
+    await waitFor(() => expect(rows()).toEqual(["history.tagCard:t1"]));
+    expect(screen.queryByTestId("history.tagsDoor")).toBeNull();
+    search("mira");
+    await waitFor(() => expect(rows()).toEqual(["history.profileCard:u3"]));
+    expect(screen.queryByTestId("history.profilesDoor")).toBeNull();
+    search("both");
+    await waitFor(() =>
+      expect(rows()).toEqual([
+        "history.profilesLabel",
+        "history.profileCard:u3",
+        "history.profilesDoor",
+        "history.tagsLabel",
+        "history.tagCard:t1",
+        "history.tagsDoor",
+      ]),
+    );
   });
 
   it("an_older_querys_answer_never_overwrites_the_newer_one", async () => {
@@ -1201,6 +1274,18 @@ describe("History — the post menu (HistoryPostMenu.md, round 36 + 41)", () => 
     ]);
   });
 
+  // Reel.md:23, :263; EditCompose.md:133 (seam 694 point 4): an edit begun
+  // here carries History as where it began, so its landing names it.
+  it("reel_md_263_edit_from_your_own_posts_menu_carries_history_as_where_it_began", async () => {
+    const mine: Entry = { node: postNode("p5", "Mine", 1, author("me", "me", "Me")), firstSeenAt: hoursAgo(0.5) };
+    serveHistory(() => page([mine, POST]));
+    render();
+    await screen.findByTestId("history-list");
+    fireEvent.click(screen.getByTestId(byNode("history.card.menu", "p5")));
+    fireEvent.click(screen.getByTestId("history.menuSheet.edit"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/compose?post=p5&from=history"));
+  });
+
   it("opinions_on_this_raises_the_posts_opinions_sheet_over_history", async () => {
     // HistoryPostMenu.md:5 with PostOpinions.md:5 — over the host, the list beneath.
     serveHistory(() => page([COMMENT, POST]));
@@ -1359,6 +1444,51 @@ describe("History — nothing seen yet (HistoryEmpty.md)", () => {
     expect(screen.queryByTestId("history.filterTrigger")).toBeNull();
     expect(screen.getByTestId("history.header.back")).toHaveAttribute("aria-label", "Back to your profile");
   });
+
+  // HistoryEmpty.md:15, :17 (round 88 lane E, jakob 2026-12-16, point 4): the
+  // empty History carries the header's one "?", named History, and its tap
+  // opens the dialog History with its two paragraphs and Close.
+  it("history_empty_md_15_17_the_empty_history_carries_the_header_help_and_its_dialog", async () => {
+    serveHistory(() => page([]));
+    render();
+    await screen.findByTestId("history.empty.title");
+    const help = screen.getByTestId("history.header.help");
+    expect(help).toHaveAccessibleName("History");
+    expect(within(screen.getByTestId("history.header")).getByTestId("history.header.help")).toBe(help);
+    expect(screen.getAllByRole("button", { name: /^History$/ })).toHaveLength(1);
+    fireEvent.click(help);
+    const dialog = await screen.findByTestId("history-help-dialog");
+    expect(within(dialog).getByRole("heading")).toHaveTextContent(/^History$/);
+    expect(dialog.querySelectorAll("p")).toHaveLength(2);
+    expect(within(dialog).getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+});
+
+// History.md:119, :121 (round 88, jakob 2026-12-16): the header's one "?",
+// named History, opens the dialog History with its two paragraphs and Close.
+describe("History — the header's \"?\" (History.md:119, :121)", () => {
+  it("history_md_119_121_the_header_help_opens_history_with_its_two_paragraphs_and_close", async () => {
+    serveHistory(() => page(ALL));
+    render();
+    await screen.findByTestId("history-list");
+    const help = screen.getByTestId("history.header.help");
+    expect(help).toHaveAccessibleName("History");
+    expect(within(screen.getByTestId("history.header")).getByTestId("history.header.help")).toBe(help);
+    fireEvent.click(help);
+    const dialog = await screen.findByTestId("history-help-dialog");
+    expect(within(dialog).getByRole("heading")).toHaveTextContent(/^History$/);
+    const paragraphs = [...dialog.querySelectorAll("p")].map((p) => p.textContent);
+    expect(paragraphs).toEqual([
+      "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles.",
+      "A post or comment joins your history once you have seen it whole on a list, a post also when you open its page. Comments read inside a post's thread do not.",
+    ]);
+    expect(within(dialog).getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+
+  // HistoryNone.md:3 (round 88): the line alone.
+  it("history_none_md_3_reads_its_line_alone", () => {
+    expect(HISTORY_NONE_SEARCH).toBe("Nothing you've seen carries that name.");
+  });
 });
 
 describe("History — the reads' faults", () => {
@@ -1464,7 +1594,7 @@ describe("the stream opened from History (RL-3)", () => {
     forgetStream();
   });
 
-  // Reel.md:109: "WHEN press reel.backDisc GIVEN the stream was opened from
+  // Reel.md:247: "WHEN press reel.backDisc GIVEN the stream was opened from
   // anywhere else -> the stream closes onto where it was opened, the state the
   // reader left exactly" — the narrowing, the pages loaded and the place.
   it("back_from_the_stream_lands_on_history_as_the_reader_left_it_its_search_its_pages_and_its_place", async () => {

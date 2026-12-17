@@ -1,4 +1,4 @@
-// THE READER'S DEFAULT (SettingsReading.md; FeedSheet.md:59-61; FeedFilter.jsx
+// THE READER'S DEFAULT (SettingsReading.md; FeedSheet.md:49-51; FeedFilter.jsx
 // "THE DEFAULT IS THE READER'S"): the filter a feed opens with where no filter
 // committed inside it stands on this device (SettingsReading.md:33;
 // `committed-filter.ts`), set in Settings' What your feed shows sheet —
@@ -9,9 +9,6 @@
 // on the device, so it is never sent"). So it is browser storage, kept per
 // account under the `cogra.` prefix Settings' erase clears, beside search's
 // committed filter (`search-filter.ts`) — never a `setPreferences` field.
-//
-// A default never holds a topic: the settings sheet draws no topic section
-// (FeedFilter.jsx, "A default never holds one").
 //
 // Read through `useSyncExternalStore` (React's documented hook for a browser
 // store), so the feed's trigger, the Settings row and search all re-read
@@ -75,7 +72,6 @@ export function parseReaderDefault(raw: string): FeedFilterValue | null {
     order: order satisfies FeedOrder,
     seen: value.seen,
     also,
-    topic: null,
     people: people satisfies FeedPeople,
     peopleSign: sign satisfies FeedPeopleSign,
   };
@@ -111,9 +107,8 @@ const listeners = new Set<() => void>();
 /** Saves `value` as `account`'s default on this device (SettingsReading.md, Done). */
 export function writeReaderDefault(account: string, value: FeedFilterValue): void {
   if (typeof window === "undefined") return;
-  const kept = { ...value, topic: null };
   try {
-    window.localStorage.setItem(keyOf(account), JSON.stringify(kept));
+    window.localStorage.setItem(keyOf(account), JSON.stringify(value));
   } catch {
     // A full or blocked storage keeps nothing; the row reads what stands.
   }

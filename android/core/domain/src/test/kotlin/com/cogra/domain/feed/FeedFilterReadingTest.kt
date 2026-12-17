@@ -1,5 +1,5 @@
 // THE TRIGGER'S READING, compiled from the sidecars' trigger lines
-// (FeedNarrowed.md, FeedTopic.md, FeedFar.md, FeedNothing.md, FeedSheet.md)
+// (FeedNarrowed.md, FeedFar.md, FeedNothing.md, FeedSheet.md)
 // — line for line the web twin's cases (`web/src/lib/feed/feed-filter.test.ts`),
 // so both clients speak one reading.
 
@@ -11,14 +11,12 @@ import org.junit.Test
 class FeedFilterReadingTest {
 
     private val default = FeedFilter.DEFAULT
-    private val saltmaps = FeedTopic("t", "saltmaps")
 
     @Test
     fun `the default is the drawn sheet's value, Ranked first (FeedSheet md 43)`() {
         assertThat(default).isEqualTo(
             FeedFilter(
                 kinds = setOf(FeedKind.POST),
-                topic = null,
                 forms = setOf(FeedForm.TEXT, FeedForm.PHOTOS, FeedForm.VIDEO),
                 order = FeedOrder.RANKED,
                 people = PeopleScope.EVERYONE,
@@ -32,9 +30,9 @@ class FeedFilterReadingTest {
     }
 
     @Test
-    fun `the ranker is sent its kinds and the topic's id and nothing else`() {
-        assertThat(default.copy(topic = saltmaps, order = FeedOrder.NEWEST).rankArgs)
-            .isEqualTo(FeedRankArgs(setOf(FeedKind.POST), "t"))
+    fun `the ranker is sent its kinds and nothing else, never a topic (round 88)`() {
+        assertThat(default.copy(order = FeedOrder.NEWEST, people = PeopleScope.YOUR_PEOPLE).rankArgs)
+            .isEqualTo(FeedRankArgs(setOf(FeedKind.POST)))
     }
 
     @Test
@@ -63,19 +61,6 @@ class FeedFilterReadingTest {
     @Test
     fun `reads settled only among its deviations with Still settling off (FeedNarrowed md 11)`() {
         assertThat(feedFilterSummary(default.copy(stillSettling = false))).isEqualTo("Posts · settled only")
-    }
-
-    @Test
-    fun `names the topic by the tag's own name, leading the extras (FeedTopic md 3)`() {
-        assertThat(feedFilterSummary(default.copy(topic = saltmaps))).isEqualTo("Posts · #saltmaps")
-        assertThat(feedFilterSummary(default.copy(topic = saltmaps, order = FeedOrder.NEWEST)))
-            .isEqualTo("Posts · 2 changes")
-    }
-
-    @Test
-    fun `collapses a topic too wide for the pill with the extras, the kinds kept (FeedTopic md 5-7)`() {
-        val wide = default.copy(topic = FeedTopic("t", "a".repeat(60)), order = FeedOrder.NEWEST)
-        assertThat(feedFilterSummary(wide)).isEqualTo("Posts · 2 changes")
     }
 
     @Test

@@ -244,6 +244,25 @@ class ExploreViewModelTest {
         assertThat(vm.state.value.filter.profilesAlone).isTrue()
     }
 
+    // ExploreSearch.md:19, :25 (jakob 2026-12-16): the server's hasMoreTags reaches the
+    // results and is kept as more pages load; See all tags asks Tags alone, once.
+    @Test
+    fun `See all tags narrows to Tags alone and re-queries once, the door read from the answer`() =
+        runTest(dispatcher) {
+            member()
+            search.respond = { _, _ -> Outcome.Success(page("Salt maps").copy(hasMoreTags = true)) }
+            val vm = model()
+            runCurrent()
+            vm.onQueryChange("sal")
+            advanceUntilIdle()
+            assertThat(vm.state.value.results?.hasMoreTags).isTrue()
+            val before = search.reads.size
+            vm.allTags()
+            advanceUntilIdle()
+            assertThat(search.reads).hasSize(before + 1)
+            assertThat(search.reads.last().ask.kinds).containsExactly(FeedKind.TAG)
+        }
+
     @Test
     fun `a member searches Ranked as the viewer`() = runTest(dispatcher) {
         member()

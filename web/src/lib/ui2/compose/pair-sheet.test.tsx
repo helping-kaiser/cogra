@@ -510,3 +510,17 @@ describe("RefPair — a staged citation's pair", () => {
     expect(route).toHaveTextContent(`Set exact values for ${TITLE}`);
   });
 });
+
+
+// The master's 16 above a foot's hairline holds for RefPairEdit too (design's
+// answer to seam 701): the column's gap-4 stands between the field (its last
+// axis label at its bottom edge) and the foot's hairline, with no margin.
+describe("the pair sheet's foot", () => {
+  it("bottom_sheet_master_16_above_the_hairline_on_ref_pair_edit", () => {
+    render(<Host family={CITATION_FAMILY} initial={{ pDirected: 0.1, pInterest: 0.1 }} title="t" />);
+    const foot = screen.getByTestId("sheet-done").parentElement!;
+    expect(foot.className).toMatch(/\bborder-t\b/);
+    expect(foot.className).not.toMatch(/\bm[ty]-/);
+    expect(foot.parentElement!.className).toMatch(/\bgap-4\b/);
+  });
+});

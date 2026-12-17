@@ -16,6 +16,7 @@ import {
   replySummary,
   sealClosed,
   sealGate,
+  sealLimited,
   sealUploads,
   signedActions,
   type ReplyAction,
@@ -447,6 +448,24 @@ describe("sealUploads and sealClosed", () => {
     });
     expect(sealUploads(state)).toMatchObject({ pending: 0, failed: 1, refused: false });
     expect(sealClosed(state)).toBe("One picture didn't upload.");
+  });
+
+  // ReplySealUploadFailed.md (round 88 lane E, jakob 2026-12-16, point 25): the
+  // gate reads the limit sentence where the server's RATE_LIMITED refused it.
+  it("reply_seal_upload_failed_md_reads_limited_only_when_the_limit_refused_the_upload", () => {
+    const limited = reduce(uploading(), {
+      type: "upload",
+      id: "asset-1",
+      upload: { kind: "failed", message: "no", retryable: true, limited: true },
+    });
+    expect(sealLimited(limited)).toBe(true);
+    const plain = reduce(uploading(), {
+      type: "upload",
+      id: "asset-1",
+      upload: { kind: "failed", message: "no", retryable: true },
+    });
+    expect(sealLimited(plain)).toBe(false);
+    expect(sealLimited(uploading())).toBe(false);
   });
 
   it("reads the gate as refused only when no failure can be retried", () => {

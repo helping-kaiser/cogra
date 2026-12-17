@@ -28,7 +28,6 @@ import com.cogra.domain.testing.InMemoryReaderDefaultStore
 import com.cogra.domain.testing.RecordingHiddenRepository
 import com.cogra.domain.testing.RecordingViewHistoryRepository
 import com.cogra.domain.testing.ScriptedFeedRepository
-import com.cogra.domain.testing.ScriptedHeldTopicsRepository
 import com.cogra.domain.testing.ScriptedSeenHistory
 import com.cogra.domain.testing.ThrowingAccountRepository
 import com.cogra.domain.testing.rankingOf
@@ -73,7 +72,6 @@ class FeedOwnCardsSeenViewModelTest {
         seenTracker,
         HiddenSet(RecordingHiddenRepository(), session, appScope),
         ReaderDefaults(InMemoryReaderDefaultStore(), session),
-        ScriptedHeldTopicsRepository(),
         RemovedMarks(),
         CommittedFeedFilter(InMemoryCommittedFilterStore(), session),
         FeedStandings(),

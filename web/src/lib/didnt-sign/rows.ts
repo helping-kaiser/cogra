@@ -12,7 +12,7 @@
 //   pressed it: its wait, its row on DidntSign … stand under that account
 //   alone, hidden under another account and there again when it returns").
 //   Every key names its account, and every read names the account it reads.
-// - THE DRAFT'S CUSTODY TIER (DidntSign.md:61: a row "is sealed with the key
+// - THE DRAFT'S CUSTODY TIER (DidntSign.md:67: a row "is sealed with the key
 //   under Sign out, keep them locked"; auth.md "Sign-out", "Device lock"):
 //   the rows ride the compose draft's own IndexedDB store under their own
 //   `didntSign:<account>:` keys, beside the kept picks and the carried
@@ -21,7 +21,7 @@
 //   sign-out keeps them. The don't-remember purge is how a backed key's
 //   sign-out drops them with the key (jakob 2026-12-11, seam 650 point 5);
 //   `Sign out, keep them locked` seals them, never erases (SignOutConfirm.md:19).
-// - NO CONTROL GIVES A ROW UP (DidntSign.md:61): a row leaves when its act is
+// - NO CONTROL GIVES A ROW UP (DidntSign.md:67): a row leaves when its act is
 //   taken, when the server expires it, or with its key — and a profile
 //   change's row when a newer profile change of its account is pressed
 //   (jakob 2026-12-15: its Retry would sign the old over the new). A row with nothing
@@ -94,7 +94,7 @@ export type DidntSignMark =
  * Where the row stands. `inFlight` is no row yet — an act closed while it
  * signs, written down at Close — and is never listed on the page or counted
  * by the door card. The rest are `didntSign.unsigned.state`'s causes
- * (DidntSign.md:39, :43, :51, :57); `Signing…` is the page's own wait, never
+ * (DidntSign.md:39, :45, :53, :61); `Signing…` is the page's own wait, never
  * stored. `citationRefused` is a post refused for a staged citation or tag
  * after its seal was closed (:43, jakob 2026-12-11): no Retry, its body opens
  * the draft at its seal.
@@ -105,7 +105,14 @@ export type DidntSignState =
   | "failedAgain"
   | "noWordBack"
   | "pictureRefused"
-  | "citationRefused";
+  | "citationRefused"
+  /**
+   * An upload of the act the server stopped with RATE_LIMITED past the
+   * client's bounded re-sends after its seal was closed (DidntSign.md:77;
+   * jakob 2026-12-17): `Limit reached for now.` WITH Retry, the act's own
+   * (:33), in the place of the refused picture's row.
+   */
+  | "uploadLimited";
 
 /** A value the custody codec carries through a lock (`identity/custody-codec.ts`). */
 export type CustodyValue =
@@ -147,7 +154,7 @@ export type DidntSignRetry =
   | { readonly kind: "kept"; readonly writeIds: readonly string[]; readonly payload?: UnstagedPayload }
   /** Nothing staged: a fresh signing from the kept content. */
   | { readonly kind: "unstaged"; readonly payload: UnstagedPayload }
-  /** No Retry (DidntSign.md:43, :51: a refused citation or tag, the refused picture). */
+  /** No Retry (DidntSign.md:45, :53: a refused citation or tag, the refused picture). */
   | { readonly kind: "none" };
 
 export type DidntSignRow = {
@@ -252,6 +259,7 @@ const STATES: ReadonlySet<string> = new Set([
   "noWordBack",
   "pictureRefused",
   "citationRefused",
+  "uploadLimited",
 ]);
 const MARKS: ReadonlySet<string> = new Set(["cover", "person", "comment", "keptBatch"]);
 
@@ -525,7 +533,7 @@ export function sweepVerdict(
  * fates (seam 650 point 1): every write taken → it goes; any expired → the
  * did-not-land card's (DidntSign.md:29); an approval with no word back, or a
  * read that did not answer → the row reads `Can't reach the server — this may
- * or may not have gone through.` (DidntSign.md:57); else a plain row.
+ * or may not have gone through.` (DidntSign.md:61); else a plain row.
  */
 export function inFlightVerdict(fates: readonly WriteFate[]): "taken" | "expired" | "noWordBack" | "failed" {
   if (fates.some((fate) => fate === "expired")) return "expired";
@@ -536,7 +544,7 @@ export function inFlightVerdict(fates: readonly WriteFate[]): "taken" | "expired
 
 /**
  * What a closed act whose signing ended with no answer (`offline`) becomes,
- * from its staged writes' fates, read once as it ends (DidntSign.md:57: the
+ * from its staged writes' fates, read once as it ends (DidntSign.md:61: the
  * no-word-back sentence "GIVEN the act's approval got no word back, before or
  * after its surface closed"): every write taken → it was taken after all; any
  * expired → the did-not-land card's (DidntSign.md:29); an approval sent and

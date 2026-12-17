@@ -23,9 +23,12 @@
 //! content, under ranking too: each section is its ranked head, then its
 //! own rest behind the seam in the matcher's order — tier, then newest
 //! first — minus what the head holds. An out-of-slice person still
-//! stands before any content. A capped people section
-//! ([`crate::search::PEOPLE_SECTION_CAP`]) serves its first few in that
-//! same order: ranked people first, then the rest behind the seam.
+//! stands before any content. A capped people or topics section
+//! ([`crate::search::PEOPLE_SECTION_CAP`],
+//! [`crate::search::TOPICS_SECTION_CAP`]) serves its first few in that
+//! same order: the ranked ones first, then the rest behind the seam. A
+//! section is capped only where another section stands beside it, as
+//! under `NEWEST` ([`super::query::others_stand`]).
 //!
 //! **Paging reuses the pin.** The first page pins the mirror cursor; the
 //! opaque cursor carries that epoch, and every later page recomputes the
@@ -42,7 +45,8 @@ use base64::engine::general_purpose::STANDARD as B64;
 use common::hashtag_uuid;
 use common::l1::handshake::{EMPTY_BOUNDARY, FIRST_EPOCH};
 use postgres_store::search::{
-    SECTIONS, SearchCursor, SearchHit, SearchRequest, Window, section_of,
+    SECTION_PEOPLE, SECTION_TOPICS, SECTIONS, SearchCursor, SearchHit, SearchRequest, Window,
+    section_of,
 };
 use postgres_store::{PgPool, auth as store, mirror, slice};
 use uuid::Uuid;
@@ -53,6 +57,7 @@ use crate::ranker_pod::{
     PodError, PodSearchRanking, RankSearchVariables, RankerClient,
     SearchFriendAuthorReorder as FriendAuthorReorder, SearchRankParams as RankParams,
 };
+use crate::search::{PEOPLE_SECTION_CAP, TOPICS_SECTION_CAP};
 
 /// How a read orders what it serves: by the viewer's ranker, or by time.
 #[derive(Enum, Copy, Clone, Debug, PartialEq, Eq, Default)]
@@ -179,7 +184,44 @@ pub async fn page(
     };
     let mut head = ranked_head(pool, ranker, &request, viewer, pin).await?;
     let head_ids: Vec<Uuid> = head.iter().map(|(hit, _)| hit.node_id).collect();
-    let people = people_cap(pool, &request, &mut head, &head_ids).await?;
+    let more_people = super::query::people_cap(pool, &request, None)
+        .await
+        .map_err(storage)?
+        .is_some_and(|cap| cap.more);
+    let more_topics = super::query::topics_cap(pool, &request, None)
+        .await
+        .map_err(storage)?
+        .is_some_and(|cap| cap.more);
+    let people = if more_people {
+        Some(
+            section_cap(
+                pool,
+                &request,
+                &mut head,
+                &head_ids,
+                SECTION_PEOPLE,
+                PEOPLE_SECTION_CAP,
+            )
+            .await?,
+        )
+    } else {
+        None
+    };
+    let topics = if more_topics {
+        Some(
+            section_cap(
+                pool,
+                &request,
+                &mut head,
+                &head_ids,
+                SECTION_TOPICS,
+                TOPICS_SECTION_CAP,
+            )
+            .await?,
+        )
+    } else {
+        None
+    };
     let take = usize::try_from(limit).unwrap_or(0) + 1;
     let store_limit = |n: usize| i64::try_from(n).unwrap_or(i64::MAX);
     let head_row = |slot: usize| {
@@ -201,6 +243,7 @@ pub async fn page(
             excluding: &head_ids,
             section: Some(section),
             people: people.as_deref(),
+            topics: topics.as_deref(),
             ..Window::default()
         };
         tail_rows(&request, pool, window, pin, at, backward, limit)
@@ -323,7 +366,8 @@ pub async fn page(
         has_next,
         SearchConnectionFields {
             request: Some(request),
-            more_people: None,
+            more_people: Some(more_people),
+            more_topics: Some(more_topics),
         },
     );
     connection
@@ -339,45 +383,40 @@ pub async fn page(
     Ok(connection)
 }
 
-/// The people a capped people section serves under ranking
-/// ([`crate::search::PEOPLE_SECTION_CAP`]): the section's first few in the
-/// ranked result's own order — its ranked head, then its rest behind the
-/// seam. The head keeps only those people, and the tail reads them
-/// through its window. None, with the head untouched, when the cap does
-/// not apply. `head_ids` is the whole head before the cap: a capped-away
-/// person must not reappear behind the seam.
-async fn people_cap(
+/// The members a capped `section` serves under ranking — its first `cap`
+/// in the ranked result's own order: its ranked head, then its rest
+/// behind the seam. The head keeps only those members, and the tail reads
+/// them through its window. `head_ids` is the whole head before the cap:
+/// a capped-away member must not reappear behind the seam.
+async fn section_cap(
     pool: &PgPool,
     request: &SearchRequest,
     head: &mut Vec<(SearchHit, f64)>,
     head_ids: &[Uuid],
-) -> async_graphql::Result<Option<Vec<Uuid>>> {
-    use crate::search::PEOPLE_SECTION_CAP;
-    use postgres_store::search::SECTION_PEOPLE;
-    if !request.serves_people_beside_others() {
-        return Ok(None);
-    }
+    section: i32,
+    cap: usize,
+) -> async_graphql::Result<Vec<Uuid>> {
     let mut served: Vec<Uuid> = head
         .iter()
-        .filter(|(hit, _)| section_of(hit.tier) == SECTION_PEOPLE)
+        .filter(|(hit, _)| section_of(hit.tier) == section)
         .map(|(hit, _)| hit.node_id)
-        .take(PEOPLE_SECTION_CAP)
+        .take(cap)
         .collect();
-    if served.len() < PEOPLE_SECTION_CAP {
+    if served.len() < cap {
         let window = Window {
             excluding: head_ids,
-            section: Some(SECTION_PEOPLE),
+            section: Some(section),
             ..Window::default()
         };
-        let room = (PEOPLE_SECTION_CAP - served.len()) as i64;
+        let room = (cap - served.len()) as i64;
         let rest = request
             .find_in(pool, window, None, false, room)
             .await
             .map_err(storage)?;
         served.extend(rest.into_iter().map(|hit| hit.node_id));
     }
-    head.retain(|(hit, _)| section_of(hit.tier) != SECTION_PEOPLE || served.contains(&hit.node_id));
-    Ok(Some(served))
+    head.retain(|(hit, _)| section_of(hit.tier) != section || served.contains(&hit.node_id));
+    Ok(served)
 }
 
 /// One walk of a section's tail behind its seam: the matcher's order

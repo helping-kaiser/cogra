@@ -258,10 +258,24 @@ class StatusBannersTest {
         compose.onNodeWithTag("verify_resend").assertDoesNotExist()
         val line = compose.onNodeWithText("That didn't go through.", useUnmergedTree = true)
         assertThat(line.ink()).isEqualTo(lightColorScheme().onTertiaryContainer)
-        compose.onNodeWithTag("verify_resend_fault_retry", useUnmergedTree = true)
+        compose.onNodeWithTag("feed.verifyCard.resendLine.retry:failed", useUnmergedTree = true)
             .assertTextEquals("Retry")
             .performClick()
         assertThat(resends).isEqualTo(1)
+    }
+
+    // ApplicantFeed.md:89: the Retry unanswered past 200ms reads `Resending the link…`
+    // quietly on the resend line, its Retry gone.
+    @Test
+    fun aRetryStillRunningReadsResendingTheLinkWithNoRetry() {
+        render(
+            applicant(awaiting(emailVerified = false))
+                .copy(resendEmail = "joiner@example.com", resendOffline = true, resending = true, resendWaiting = true),
+        )
+        compose.onNodeWithTag("feed.verifyCard.resendLine:retrying", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Resending the link…", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("feed.verifyCard.resendLine.retry:failed", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("verify_resend").assertDoesNotExist()
     }
 
     // ApplicantFeed.md:55: the attach fault reads in the card's own ink, never the error colour.

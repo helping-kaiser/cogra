@@ -79,6 +79,16 @@ class BackupScreenTest {
         assertThat(presses).isEqualTo(1)
     }
 
+    /** RecoveryCode.md:67 — the rate limit: the not-a-retry line, never the not-through one. */
+    @Test
+    fun aRateLimitedPressShowsTheLimitLine() {
+        render(BackupUiState(actorPresent = true, newBackupCode = NEW_CODE, limited = true))
+        compose.onNodeWithTag("recovery_code_limited")
+            .assertTextEquals("Limit reached for now. Try again in a little while.")
+        compose.onNodeWithTag("recovery_code_not_through").assertDoesNotExist()
+        compose.onNodeWithTag("recovery_code_saved").assertExists()
+    }
+
     /** RecoveryCode.md:41 — the server refused: its own line above the button. */
     @Test
     fun aRefusedPressShowsTheNotThroughLine() {

@@ -14,7 +14,7 @@ import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
 import { ProfileEditScreen } from "./profile-edit-screen";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
-import { readSignedProfile } from "@/lib/profile/signed-profile";
+import { readSignedProfile, resetSignedProfileForTests } from "@/lib/profile/signed-profile";
 
 /** The screen with the signing key on this browser. */
 function ProfileEditPage() {
@@ -137,9 +137,10 @@ function preparing(refusals: readonly Refusal[]) {
 const ENCODED_DIGEST = createHash("sha256").update(new Uint8Array(8)).digest("hex");
 
 /** An upload the server records faithfully: it echoes the digest of the bytes sent. */
-function uploadHandler(id: string, uploadDigest: string = ENCODED_DIGEST) {
-  return gqlLink.mutation("UploadMedia", () =>
-    HttpResponse.json({
+function uploadHandler(id: string, uploadDigest: string = ENCODED_DIGEST, calls?: { count: number }) {
+  return gqlLink.mutation("UploadMedia", () => {
+    if (calls !== undefined) calls.count += 1;
+    return HttpResponse.json({
       data: {
         uploadMedia: {
           __typename: "UploadMediaPayload",
@@ -161,8 +162,8 @@ function uploadHandler(id: string, uploadDigest: string = ENCODED_DIGEST) {
           userErrors: [],
         },
       },
-    }),
-  );
+    });
+  });
 }
 
 /** jsdom has no canvas and no WebP encoder, so the encode is stubbed whole. */
@@ -194,6 +195,8 @@ function installEncoder() {
 beforeEach(() => {
   window.localStorage.clear();
   push.mockClear();
+  // A change one test signs is never the next test's head.
+  resetSignedProfileForTests();
 });
 
 function pickFace() {
@@ -404,6 +407,8 @@ describe("Change picture and the picture's crop screen", () => {
     await pickThroughCrop();
     fireEvent.click(screen.getByTestId("profileEdit.save"));
 
+    // The seal may open over the running upload; its press prepares then.
+    fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
     await waitFor(() => expect(seen.input).toHaveProperty("avatarMediaId", "m-9"));
     expect(drawn).toEqual([[0, 0, 1200, 1200, 0, 0, 1080, 1080]]);
   });
@@ -1031,8 +1036,10 @@ describe("ProfileEditPage", () => {
       await pickThroughCrop();
       fireEvent.click(screen.getByTestId("profileEdit.save"));
 
-      await waitFor(() => expect(seen.input).toHaveProperty("avatarMediaId", "m-9"));
+      // The seal opens over the running upload; the press waits for it, then
+      // prepares the change with the asset it came back as (ProfileEditSeal.md:23).
       fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+      await waitFor(() => expect(seen.input).toHaveProperty("avatarMediaId", "m-9"));
       await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
     });
 
@@ -1046,6 +1053,8 @@ describe("ProfileEditPage", () => {
       });
 
       await pickThroughCrop();
+      // The upload has answered before Save: its row stands, and Save says it.
+      await screen.findByTestId("profileEdit.uploadError");
       fireEvent.click(screen.getByTestId("profileEdit.save"));
 
       expect(await screen.findByText("The server couldn't finish that upload.")).toBeInTheDocument();
@@ -1100,7 +1109,7 @@ describe("ProfileEditPage", () => {
 
 // BN-EDIT-SETTLING: one profile or picture change is in flight at a time, so
 // while the last one has not landed the edit holds (ProfileEdit.md:101-107,
-// ProfileEditSeal.md:85).
+// ProfileEditSeal.md:87).
 describe("the profile edit holds while the last change settles (ProfileEdit.md:101-107)", () => {
   function standing(state: () => "LANDED" | "PENDING") {
     return gqlLink.query("MyProfileStanding", () =>
@@ -1181,5 +1190,341 @@ describe("the profile edit holds while the last change settles (ProfileEdit.md:1
     expect(screen.queryByTestId("profile-edit-refused")).toBeNull();
     expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
     expect(screen.getByTestId("profile-edit-bio")).toHaveValue("A new bio");
+  });
+});
+
+// ProfileEdit.md:31, :33, :35, :111 (round 88 lane G, the row the web lacked):
+// the new picture goes up as it comes back from the crop, and its answer
+// stands under the picture's row as the other upload hosts' line does.
+describe("the new picture's upload row (ProfileEdit.md:31-35, :111)", () => {
+  function failingUpload(how: "fail" | "refuse" | "limit", calls: { count: number }) {
+    return gqlLink.mutation("UploadMedia", () => {
+      calls.count += 1;
+      if (how === "fail") return HttpResponse.error();
+      const code = how === "refuse" ? "BAD_INPUT" : "RATE_LIMITED";
+      return HttpResponse.json({
+        data: {
+          uploadMedia: {
+            __typename: "UploadMediaPayload",
+            media: null,
+            userErrors: [{ __typename: "UserError", code, message: "no", field: how === "refuse" ? ["file"] : null }],
+          },
+        },
+      });
+    });
+  }
+
+  it("profile_edit_md_31_35_a_failed_upload_reads_its_line_with_retry_and_remove_it_and_retry_sends_again", async () => {
+    installEncoder();
+    const calls = { count: 0 };
+    server.use(myProfileHandler(), failingUpload("fail", calls));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    const line = await screen.findByTestId("profileEdit.uploadError");
+    expect(screen.getByTestId("profileEdit.uploadError.message")).toHaveTextContent(/^One picture didn't upload\.$/);
+    expect(screen.getByTestId("profileEdit.uploadError.retry")).toBeInTheDocument();
+    expect(screen.getByTestId("profileEdit.uploadError.remove")).toHaveTextContent("Remove it");
+    expect(line).toBeInTheDocument();
+    expect(calls.count).toBe(1);
+    fireEvent.click(screen.getByTestId("profileEdit.uploadError.retry"));
+    await waitFor(() => expect(calls.count).toBe(2));
+    // Save still answers (:31).
+    expect(screen.getByTestId("profileEdit.save")).not.toBeDisabled();
+  });
+
+  it("profile_edit_md_33_a_refused_file_reads_the_fact_with_remove_it_alone", async () => {
+    installEncoder();
+    server.use(myProfileHandler(), failingUpload("refuse", { count: 0 }));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    await screen.findByTestId("profileEdit.uploadError");
+    expect(screen.getByTestId("profileEdit.uploadError.message")).toHaveTextContent(/^One picture didn't upload\.$/);
+    expect(screen.queryByTestId("profileEdit.uploadError.retry")).toBeNull();
+    fireEvent.click(screen.getByTestId("profileEdit.uploadError.remove"));
+    await waitFor(() => expect(screen.queryByTestId("profileEdit.uploadError")).toBeNull());
+  });
+
+  it("profile_edit_md_111_a_rate_limited_upload_reads_the_short_limit_line_with_retry_and_remove_it", async () => {
+    installEncoder();
+    server.use(myProfileHandler(), failingUpload("limit", { count: 0 }));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    await screen.findByTestId("profileEdit.uploadError");
+    expect(screen.getByTestId("profileEdit.uploadError.message")).toHaveTextContent(/^Limit reached for now\.$/);
+    expect(screen.getByTestId("profileEdit.uploadError.retry")).toBeInTheDocument();
+    expect(screen.getByTestId("profileEdit.uploadError.remove")).toBeInTheDocument();
+  });
+
+  it("saves with the upload the crop started, never sending the bytes twice", async () => {
+    installEncoder();
+    const seen: { input?: Record<string, unknown> } = {};
+    const uploads = { count: 0 };
+    server.use(myProfileHandler(), uploadHandler("m-9", undefined, uploads), capturingUpdate(seen));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+    await waitFor(() => expect(seen.input).toHaveProperty("avatarMediaId", "m-9"));
+    expect(uploads.count).toBe(1);
+  });
+});
+
+// THE SEAL OPENS OVER A PICTURE STILL GOING UP (ProfileEditSeal.md:23-29, :95;
+// the gate's option (a)): Save opens the seal at once, its gate reading the
+// running upload, and the change is prepared once the picture is up, at the
+// press — as the picture's own seal does. What is signed, and the order of
+// the signing calls, are the plain path's.
+describe("the seal's gate over the new picture's upload", () => {
+  type How = "up" | "fail" | "limit" | "refuse";
+  /** An upload that answers only when the test says how. */
+  function heldUpload(id: string) {
+    const waiting: ((how: How) => void)[] = [];
+    const calls = { count: 0 };
+    const handler = gqlLink.mutation("UploadMedia", async () => {
+      calls.count += 1;
+      const how = await new Promise<How>((resolve) => waiting.push(resolve));
+      if (how === "fail") return HttpResponse.error();
+      if (how === "limit" || how === "refuse") {
+        const code = how === "refuse" ? "BAD_INPUT" : "RATE_LIMITED";
+        return HttpResponse.json({
+          data: {
+            uploadMedia: {
+              __typename: "UploadMediaPayload",
+              media: null,
+              userErrors: [{ __typename: "UserError", code, message: "no", field: how === "refuse" ? ["file"] : null }],
+            },
+          },
+        });
+      }
+      return HttpResponse.json({
+        data: {
+          uploadMedia: {
+            __typename: "UploadMediaPayload",
+            media: {
+              __typename: "MediaAttachment",
+              id,
+              url: `https://media.test/${id}.webp`,
+              altText: null,
+              status: "NORMAL",
+              mimeType: "image/webp",
+              options: { __typename: "MediaOptions", aspectRatio: "1:1", durationMs: null },
+              coverMedia: null,
+              coverTaken: false,
+              state: "READY",
+              failureReason: null,
+              digest: ENCODED_DIGEST,
+              uploadDigest: ENCODED_DIGEST,
+            },
+            userErrors: [],
+          },
+        },
+      });
+    });
+    const answer = async (how: How) => {
+      await waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+      waiting.shift()!(how);
+    };
+    return { handler, calls, answer };
+  }
+
+  async function saveOverRunningUpload(upload: ReturnType<typeof heldUpload>, seen: { input?: Record<string, unknown> }) {
+    installEncoder();
+    server.use(myProfileHandler(), upload.handler, capturingUpdate(seen));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    await waitFor(() => expect(upload.calls.count).toBe(1));
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    return screen.findByTestId("profileEditSeal.gate");
+  }
+
+  it("profile_edit_seal_md_23_opens_over_the_running_upload_and_a_press_waits_then_prepares_and_signs", async () => {
+    const upload = heldUpload("m-9");
+    const seen: { input?: Record<string, unknown> } = {};
+    const gate = await saveOverRunningUpload(upload, seen);
+    expect(gate).toHaveAttribute("data-testid-key", "uploading");
+    expect(screen.getByTestId("profileEditSeal.gate.line")).toHaveTextContent(/Uploading 0 of 1/);
+    // Nothing is prepared before the picture is up.
+    expect(seen.input).toBeUndefined();
+    const sign = screen.getByTestId("profile-edit-seal-sign");
+    expect(sign).not.toBeDisabled();
+    fireEvent.click(sign);
+    // The press waits: still nothing prepared, nothing taken.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(seen.input).toBeUndefined();
+    expect(push).not.toHaveBeenCalledWith("/profile", { scroll: false });
+    await upload.answer("up");
+    await waitFor(() => expect(seen.input).toHaveProperty("avatarMediaId", "m-9"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+    // The bytes went up once: the seal's press took the crop's upload.
+    expect(upload.calls.count).toBe(1);
+  });
+
+  it("profile_edit_seal_md_25_29_a_failed_upload_reads_the_fault_with_retry_and_retry_runs_again", async () => {
+    const upload = heldUpload("m-9");
+    await saveOverRunningUpload(upload, {});
+    await upload.answer("fail");
+    expect(await screen.findByTestId("profileEditSeal.gate.message")).toHaveTextContent("One picture didn't upload.");
+    expect(screen.getByTestId("profileEditSeal.gate")).toHaveAttribute("data-testid-key", "upload-failed");
+    expect(screen.getByTestId("profileEditSeal.gate.wait")).toHaveTextContent("Signing waits for it.");
+    expect(screen.getByTestId("profile-edit-seal-sign")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("profileEditSeal.gate.retry"));
+    await waitFor(() => expect(upload.calls.count).toBe(2));
+    await waitFor(() => expect(screen.getByTestId("profileEditSeal.gate")).toHaveAttribute("data-testid-key", "uploading"));
+    expect(screen.getByTestId("profile-edit-seal-sign")).not.toBeDisabled();
+  });
+
+  it("profile_edit_seal_md_95_a_rate_limited_upload_reads_the_limit_line_with_retry", async () => {
+    const upload = heldUpload("m-9");
+    await saveOverRunningUpload(upload, {});
+    await upload.answer("limit");
+    expect(await screen.findByTestId("profileEditSeal.gate.message")).toHaveTextContent(/^Limit reached for now\.$/);
+    expect(screen.getByTestId("profileEditSeal.gate.wait")).toHaveTextContent("Signing waits for it.");
+    expect(screen.getByTestId("profileEditSeal.gate.retry")).toHaveTextContent("Retry");
+    expect(screen.getByTestId("profile-edit-seal-sign")).toBeDisabled();
+  });
+
+  it("profile_edit_seal_md_27_a_refused_upload_reads_the_fact_alone_and_back_is_the_way_out", async () => {
+    const upload = heldUpload("m-9");
+    await saveOverRunningUpload(upload, {});
+    await upload.answer("refuse");
+    await waitFor(() => expect(screen.getByTestId("profileEditSeal.gate")).toHaveAttribute("data-testid-key", "upload-refused"));
+    expect(screen.queryByTestId("profileEditSeal.gate.retry")).toBeNull();
+    expect(screen.queryByTestId("profileEditSeal.gate.wait")).toBeNull();
+    expect(screen.getByTestId("profile-edit-seal-sign")).toBeDisabled();
+  });
+
+  // THE GATED PRESS'S LATE REFUSALS (jakob 2026-12-17, point j): a reserved
+  // name and a change in flight send the reader back to the edit as Save
+  // would; the write rule keeps the seal's notice (ProfileEditSeal.md:49).
+  function refusingPrepare(errors: { code: string; field: string[] | null }[], calls: { count: number }) {
+    return gqlLink.mutation("PrepareProfileUpdate", () => {
+      calls.count += 1;
+      return HttpResponse.json({
+        data: {
+          prepareProfileUpdate: {
+            __typename: "PreparePayload",
+            writes: null,
+            userErrors: errors.map((error) => ({ __typename: "UserError", message: "no", ...error })),
+          },
+        },
+      });
+    });
+  }
+
+  async function pressOverRunningUpload(prepare: ReturnType<typeof gqlLink.mutation>, extra: Parameters<typeof server.use> = []) {
+    const upload = heldUpload("m-9");
+    installEncoder();
+    const signer = fakeWriteSigner();
+    server.use(myProfileHandler(), upload.handler, prepare, ...extra);
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+    const name = (await screen.findByTestId("profile-edit-display-name")) as HTMLInputElement;
+    fireEvent.change(name, { target: { value: "CoGra" } });
+    await pickThroughCrop();
+    await waitFor(() => expect(upload.calls.count).toBe(1));
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await screen.findByTestId("profileEditSeal.gate");
+    fireEvent.click(screen.getByTestId("profile-edit-seal-sign"));
+    await upload.answer("up");
+    return { name, signer };
+  }
+
+  it("profile_edit_md_85_a_reserved_name_on_a_gated_press_returns_to_the_edit_with_its_line", async () => {
+    const calls = { count: 0 };
+    const { name, signer } = await pressOverRunningUpload(
+      refusingPrepare([{ code: "DISPLAY_NAME_RESERVED", field: ["displayName"] }], calls),
+    );
+    const line = await screen.findByText("That name isn't available.");
+    expect(line).toHaveAttribute("role", "alert");
+    expect(screen.queryByTestId("profile-edit-seal-sign")).toBeNull();
+    expect(screen.queryByTestId("profile-edit-seal-bug")).toBeNull();
+    expect(name.value).toBe("CoGra");
+    expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(calls.count).toBe(1);
+  });
+
+  it("profile_edit_md_101_a_change_in_flight_on_a_gated_press_returns_to_the_edit_held", async () => {
+    // Landed as the edit opens; another device's change is signed meanwhile,
+    // so the standing read after the refusal finds it unlanded.
+    const calls = { count: 0 };
+    const { signer } = await pressOverRunningUpload(refusingPrepare([{ code: "BAD_INPUT", field: ["input"] }], calls), [
+      gqlLink.query("MyProfileStanding", () =>
+        HttpResponse.json({
+          data: {
+            me: { __typename: "User", id: "u1", landing: { __typename: "Landing", state: calls.count > 0 ? "PENDING" : "LANDED" } },
+          },
+        }),
+      ),
+    ]);
+    await screen.findByTestId("profileEdit.settling.line");
+    expect(screen.queryByTestId("profile-edit-seal-sign")).toBeNull();
+    expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+  });
+
+  it("profile_edit_seal_md_49_the_write_rule_on_a_gated_press_keeps_the_seals_notice", async () => {
+    await pressOverRunningUpload(refusingPrepare([{ code: "WRITE_RULE_FAILED", field: null }], { count: 0 }));
+    expect(await screen.findByTestId("profile-edit-seal-write-rule")).toBeInTheDocument();
+    expect(screen.queryByTestId("profileEdit.save")).toBeNull();
+  });
+
+  // ONE PREPARATION PER CHANGE: a second press asks the same signing again,
+  // never a second preparation (one rate-limit unit, one signing).
+  it("prepares a gated change once over two presses, the second asking the same signing again", async () => {
+    const prepared = { count: 0 };
+    const counting = gqlLink.mutation("PrepareProfileUpdate", () => {
+      prepared.count += 1;
+      return HttpResponse.json({
+        data: {
+          prepareProfileUpdate: {
+            __typename: "PreparePayload",
+            writes: [
+              { __typename: "PreparedWrite", id: "w1", family: "REGISTRATION", canonicalProposal: "cHJvcG9zYWw=", gcAfterEpochs: 8 },
+            ],
+            userErrors: [],
+          },
+        },
+      });
+    });
+    const upload = heldUpload("m-9");
+    installEncoder();
+    let first = true;
+    const signer = fakeWriteSigner();
+    signer.signStaged = vi.fn(async (staged) => {
+      if (first) {
+        first = false;
+        return { kind: "failed" as const, id: staged.id, cause: new Error("offline") };
+      }
+      return { kind: "done" as const, id: staged.id, state: "RELAYING" as const };
+    });
+    server.use(myProfileHandler(), upload.handler, counting);
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+    await pickThroughCrop();
+    await waitFor(() => expect(upload.calls.count).toBe(1));
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+    await upload.answer("up");
+    fireEvent.click(await screen.findByTestId("profile-edit-seal-retry"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+    expect(prepared.count).toBe(1);
+    expect(signer.signStaged).toHaveBeenCalledTimes(2);
+    const ids = (signer.signStaged as ReturnType<typeof vi.fn>).mock.calls.map(([staged]) => (staged as { id: string }).id);
+    expect(ids[0]).toBe(ids[1]);
+  });
+
+  it("prepares at Save as before when the picture was already up", async () => {
+    const upload = heldUpload("m-9");
+    const seen: { input?: Record<string, unknown> } = {};
+    installEncoder();
+    server.use(myProfileHandler(), upload.handler, capturingUpdate(seen));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    await upload.answer("up");
+    // The row has the answer: nothing stands under the picture.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await waitFor(() => expect(seen.input).toHaveProperty("avatarMediaId", "m-9"));
+    await screen.findByTestId("profile-edit-seal-sign");
+    expect(screen.queryByTestId("profileEditSeal.gate")).toBeNull();
   });
 });

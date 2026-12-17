@@ -1,5 +1,7 @@
 # PostDetailVideo · `spec:design:behavior-post-detail-video`
 
+ALWAYS the detail holds a clip wider than tall, a square or vertical clip's post having no page of its own and opening the stream instead (Reel.md; jakob 2026-12-16, point 5h)
+
 ALWAYS the clip stands at the top of the detail above the card and the author chip leads the card
 
 ALWAYS the clip scrolls with the page, never held on screen while the page moves
@@ -30,9 +32,7 @@ WHEN tap the clip GIVEN the web's transport chrome has auto-hidden -> the chrome
 
 ALWAYS the transport chrome stays up on Android
 
-WHEN tap the clip GIVEN the reader came from the stream, on Android or with the web's transport chrome up -> the clip expands back into the stream AND the reader's place there is held
-
-WHEN tap the clip GIVEN the reader came from anywhere else, on Android or with the web's transport chrome up -> the fullscreen viewer opens on the clip
+WHEN tap the clip GIVEN the reader is on Android or the web's transport chrome is up -> the fullscreen viewer opens on the clip
 
 WHEN tap the fullscreen toggle -> the fullscreen viewer opens on the clip
 
@@ -64,4 +64,4 @@ WHEN the phone turns to landscape GIVEN the detail holds a landscape clip -> the
 
 ALWAYS the detail holds the post as it opened and answers a change to the post, its tags or its citations with PostDetail's line Edited since you opened it under the header, in the page's flow, a redaction never held behind it
 
-ALWAYS the back arrow names the screen the post was opened from by the post detail's origin table, Back to the profile GIVEN it was opened from a card on another's profile, Back to your profile from a card on the reader's own, and Back to the comments from postDetail.refsSheet or postDetail.citedBySheet raised over a comment in the thread, a comment card on a list taking its list's own label (jakob 2026-12-15)
+ALWAYS the back arrow names the screen the post was opened from by the post detail's origin table, Back to the profile GIVEN it was opened from a card on another's profile, Back to your profile from a card on the reader's own, and Back to the comments from postDetail.refsSheet or postDetail.citedBySheet raised over a comment in the thread, a comment card on a list taking its list's own label (jakob 2026-12-15), and where the edit began, Back to History or Back to Saved among them, on the page that opens as the landing after an edit begun elsewhere than postDetail.menuSheet, as reel.backDisc names it on the stream holding one clip (jakob 2026-12-17)

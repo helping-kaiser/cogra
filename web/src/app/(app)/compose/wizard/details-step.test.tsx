@@ -271,6 +271,30 @@ describe("DetailsStep", () => {
       expect(onRemove).toHaveBeenCalledWith("p0");
       expect(onRetry).not.toHaveBeenCalled();
     });
+
+    // ComposeUploading.md (round 88 lane E, jakob 2026-12-16, point 25): an
+    // upload the server refused with RATE_LIMITED reads the limit sentence in
+    // the fact's place, its Retry and Remove it staying.
+    it("composing_uploading_md_a_rate_limited_upload_reads_the_limit_sentence_with_retry_and_remove", () => {
+      const onRetry = vi.fn();
+      renderStep({
+        mode: "media",
+        assets: [
+          {
+            ...VIDEO_ASSET,
+            id: "p0",
+            kind: "picture",
+            upload: { kind: "failed", message: "Too many attempts — wait a moment and try again.", retryable: true, limited: true },
+          },
+        ],
+        onRemove: vi.fn(),
+        onRetry,
+      });
+      const line = screen.getByTestId("wizard-upload-error");
+      expect(line).toHaveTextContent(/^Limit reached for now\. Retry · Remove it$/);
+      fireEvent.click(within(line).getByTestId("wizard-upload-error-retry"));
+      expect(onRetry).toHaveBeenCalledWith("p0");
+    });
   });
 });
 

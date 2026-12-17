@@ -2,6 +2,7 @@
 // Settings.md:217, DidntSign.md:13, SigningAfterClose.md): the runner owns the
 // signing and its account; the seal, the rings and its Didn't sign row read it.
 
+import { expiredCardsOf, resetExpiredCardsForTests } from "@/lib/didnt-sign/expired-cards";
 import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -172,7 +173,7 @@ describe("the kept batch after its seal closed", () => {
     expect(await listDidntSignRows("u1")).toEqual([]);
   });
 
-  it("taken: no row, and a kept-batch row of the account leaves with it (DidntSign.md:61)", async () => {
+  it("taken: no row, and a kept-batch row of the account leaves with it (DidntSign.md:67)", async () => {
     await addDidntSignRow("u1", {
       kind: "keptBatch",
       name: "2 kept picks",
@@ -189,7 +190,8 @@ describe("the kept batch after its seal closed", () => {
     expect(await listDidntSignRows("u1")).toEqual([]);
   });
 
-  it("expired: no row and no card, none being drawn for the kept batch (seam 656)", async () => {
+  it("compose_expired_md_17_expired: the row leaves and the picks' card arrives on the feed", async () => {
+    resetExpiredCardsForTests();
     const { commit, answer } = held();
     void signKeptBatch(commit, BATCH);
     closeKeptBatchSeal();
@@ -197,6 +199,7 @@ describe("the kept batch after its seal closed", () => {
     await keptBatchRowsSettledForTests();
     expect(await listDidntSignRows("u1")).toEqual([]);
     expect(await listKeptPicks("u1")).toHaveLength(2);
+    expect(expiredCardsOf("u1").map((card) => [card.kind, card.name])).toEqual([["keptBatch", "2 kept picks"]]);
   });
 
   it("never a row while the seal stands open", async () => {
@@ -218,7 +221,7 @@ describe("the kept batch after its seal closed", () => {
   });
 });
 
-// DidntSign.md:57 (jakob 2026-12-11) and seam 673: a closed batch with no
+// DidntSign.md:61 (jakob 2026-12-11) and seam 673: a closed batch with no
 // answer is asked after once by its writes' fates.
 describe("a closed batch that ends with no answer", () => {
   async function closedOffline(fates: Record<string, WriteFate | Error>) {
@@ -261,9 +264,11 @@ describe("a closed batch that ends with no answer", () => {
     await vi.waitFor(async () => expect(await listKeptPicks("u1")).toEqual([]));
   });
 
-  it("expired meanwhile: no row", async () => {
+  it("expired meanwhile: no row, the picks' card instead (ComposeExpired.md:17)", async () => {
+    resetExpiredCardsForTests();
     await closedOffline({ "w-1": "expired", "w-2": "unconfirmed" });
     expect(await listDidntSignRows("u1")).toEqual([]);
+    expect(expiredCardsOf("u1").map((card) => card.kind)).toEqual(["keptBatch"]);
   });
 });
 

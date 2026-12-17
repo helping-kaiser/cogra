@@ -106,12 +106,12 @@ class DidntSignRowsTest {
         assertThat(writes.reads).isEmpty()
     }
 
-    // DidntSign.md:31 (jakob 2026-12-11): a post's or a profile change's row turns into
-    // its did-not-land card about an hour from its press, whether or not anything of it
+    // DidntSign.md:31 (jakob 2026-12-11, backlog 398; round 88): every row turns into its
+    // act's did-not-land card about an hour from its press, whether or not anything of it
     // reached the server; a write the server took, or one it could not be asked about,
-    // keeps the row; other kinds keep waiting on the server.
+    // keeps the row.
     @Test
-    fun aPostOrProfileChangeRowStillWaitingPastTheHourTurnsIntoItsCard() = runTest {
+    fun aRowOfAnyKindStillWaitingPastTheHourTurnsIntoItsCard() = runTest {
         rows.add(A, row("change", pressedAt = 0))
         rows.add(A, row("post", pressedAt = 0, kind = DidntSignKind.POST))
         rows.add(A, row("comment", pressedAt = 0, kind = DidntSignKind.COMMENT))
@@ -124,8 +124,8 @@ class DidntSignRowsTest {
         writes.states["w-landing"] = WriteState.RELAYING
         writes.states["w-young"] = WriteState.AWAITING_APPROVAL
         val expired = rows.sweep(A, now = UNSTAGED_ROW_WINDOW_MS)
-        assertThat(expired.map { it.name }).containsExactly("change", "post")
-        assertThat(rows.rows(A).map { it.name }).containsExactly("young", "silent", "comment")
+        assertThat(expired.map { it.name }).containsExactly("change", "post", "comment")
+        assertThat(rows.rows(A).map { it.name }).containsExactly("young", "silent")
     }
 
     /** jakob 2026-12-15: a newer profile change's press takes every older one's entries, of every state. */
@@ -179,6 +179,20 @@ class DidntSignRowsTest {
         assertThat(rows.resolveInFlight(A, now = 20)).isEmpty()
         assertThat(store.entries(A)).isEmpty()
         assertThat(writes.reads).isEmpty()
+    }
+
+    // DidntSign.md:39, :57, :65 (round 88): the close-time verdict of a signing with no
+    // answer — never the reopen's, which reads an unanswered read as no word back.
+    @Test
+    fun theCloseTimeVerdictReadsAnUnansweredReadAsAPlainFailure() {
+        assertThat(closedOfflineVerdict(listOf(WriteFate.TAKEN, WriteFate.TAKEN))).isEqualTo(InFlightVerdict.TAKEN)
+        assertThat(closedOfflineVerdict(listOf(WriteFate.EXPIRED, WriteFate.OPEN))).isEqualTo(InFlightVerdict.EXPIRED)
+        assertThat(closedOfflineVerdict(listOf(WriteFate.UNCONFIRMED))).isEqualTo(InFlightVerdict.NO_WORD_BACK)
+        assertThat(closedOfflineVerdict(listOf(WriteFate.OPEN))).isEqualTo(InFlightVerdict.FAILED)
+        assertThat(closedOfflineVerdict(listOf(WriteFate.UNKNOWN))).isEqualTo(InFlightVerdict.FAILED)
+        assertThat(closedOfflineVerdict(emptyList())).isEqualTo(InFlightVerdict.FAILED)
+        // The reopen's verdict is the other reading of an unanswered read.
+        assertThat(inFlightVerdict(listOf(WriteFate.UNKNOWN))).isEqualTo(InFlightVerdict.NO_WORD_BACK)
     }
 
     @Test
@@ -294,11 +308,20 @@ class DidntSignRowsTest {
         assertThat(writeFateOf(Outcome.Failed(IOException("down")))).isEqualTo(WriteFate.UNKNOWN)
     }
 
+    // DidntSign.md:13: the kept batch's row is named by its count, singular for one.
+    @Test
+    fun theKeptBatchIsNamedByItsCount() {
+        assertThat(keptPicksName(4)).isEqualTo("4 kept picks")
+        assertThat(keptPicksName(1)).isEqualTo("1 kept pick")
+    }
+
     @Test
     fun theKindsWordsAreTheBoards() {
-        // DidntSign.md:7: "the kind one of Post, Comment, Edit, Opinion, Vouch or Profile change".
+        // DidntSign.md:7: "the kind one of Post, Comment, Edit, Opinion, Walk-back, Vouch or Profile change".
         val words = DidntSignKind.entries.mapNotNull { it.word }
-        assertThat(words).containsExactly("Post", "Comment", "Edit", "Opinion", "Vouch", "Profile change").inOrder()
+        assertThat(words)
+            .containsExactly("Post", "Comment", "Edit", "Opinion", "Walk-back", "Vouch", "Profile change")
+            .inOrder()
         assertThat(DidntSignKind.KEPT_BATCH.word).isNull()
     }
 

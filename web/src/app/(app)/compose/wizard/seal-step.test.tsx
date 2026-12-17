@@ -664,6 +664,30 @@ describe("SealStep", () => {
     expect(onRetryUploads).toHaveBeenCalledOnce();
   });
 
+  // ComposeSealUploading.md (round 88 lane G, jakob 2026-12-16, point 25, every
+  // seal's gate): a rate-limited upload reads the short limit line, the gate
+  // still saying signing waits for it, with Retry.
+  it("compose_seal_uploading_md_a_rate_limited_upload_reads_the_short_limit_line_with_retry", () => {
+    const crop = { x: 0, y: 0, zoom: 1, area: null, areaPercent: null };
+    const { onRetryUploads } = renderStep({
+      mode: "media",
+      assets: [
+        {
+          id: "a",
+          file: new Blob(["a"]),
+          crop,
+          altText: "",
+          upload: { kind: "failed", message: "x", retryable: true, limited: true },
+        },
+      ],
+    });
+    const line = screen.getByTestId("wizard-seal-blocked");
+    expect(line).toHaveTextContent(/^Limit reached for now\. Signing waits for it\. Retry$/);
+    expect(screen.getByTestId("wizard-sign")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("wizard-seal-blocked-retry"));
+    expect(onRetryUploads).toHaveBeenCalledOnce();
+  });
+
   // ComposeSealUploading.md:17, :27 — a clip whose re-encode failed reads as a
   // file the server refused: the fact alone in the error ink, no wait, no Retry.
   it("reads The video didn't upload. alone, without Retry, for a clip whose re-encode failed", () => {
@@ -803,5 +827,18 @@ describe("SealStep", () => {
     expect(onLicense).not.toHaveBeenCalled();
     fireEvent.click(sheet.getByTestId("wizard-license-done"));
     expect(onLicense).toHaveBeenCalledWith({ ...PUBLIC_DOMAIN, attribution: 1 });
+  });
+});
+
+
+// The master's 16 above a foot's hairline holds for ComposeLicense too (design's
+// answer to seam 701; BottomSheet.jsx): the column's 8 and the foot's own 8.
+describe("the license sheet's foot", () => {
+  it("bottom_sheet_master_16_above_the_hairline_on_compose_license", () => {
+    renderStep({ license: PUBLIC_DOMAIN }, "license");
+    const foot = screen.getByTestId("wizard-license-foot");
+    expect(foot.parentElement!.className).toMatch(/\bgap-2\b/);
+    expect(foot.className).toMatch(/\bmt-2\b/);
+    expect(foot.className).toMatch(/\bborder-t\b/);
   });
 });

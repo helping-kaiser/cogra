@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"CoGraDesignSystem_9084ba","components":[{"name":"ActsCard","sourcePath":"components/compose/ActsCard.jsx"},{"name":"ActsFooter","sourcePath":"components/compose/ActsFooter.jsx"},{"name":"Caret","sourcePath":"components/compose/Caret.jsx"},{"name":"CitedSheet","sourcePath":"components/compose/CitedSheet.jsx"},{"name":"CoverRow","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CHANGE_COVER_NAME","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CoverTile","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CROP_ZOOM_MIN","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_ZOOM_MAX","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CropViewport","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_PAN_NAME","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_ZOOM_NAME","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CropZoom","sourcePath":"components/compose/CropViewport.jsx"},{"name":"DescribeSheet","sourcePath":"components/compose/DescribeSheet.jsx"},{"name":"MediaThumb","sourcePath":"components/compose/MediaThumb.jsx"},{"name":"PickPrompt","sourcePath":"components/compose/PickPrompt.jsx"},{"name":"PickTray","sourcePath":"components/compose/PickTray.jsx"},{"name":"PickedRow","sourcePath":"components/compose/PickedRow.jsx"},{"name":"DescribeCounter","sourcePath":"components/compose/PickedRow.jsx"},{"name":"PickedSheet","sourcePath":"components/compose/PickedSheet.jsx"},{"name":"RefusedFile","sourcePath":"components/compose/RefusedFile.jsx"},{"name":"SealFooter","sourcePath":"components/compose/SealFooter.jsx"},{"name":"StagedReference","sourcePath":"components/compose/StagedReference.jsx"},{"name":"TagsSheet","sourcePath":"components/compose/TagsSheet.jsx"},{"name":"TopicRemovable","sourcePath":"components/compose/TopicRemovable.jsx"},{"name":"UploadStatusLine","sourcePath":"components/compose/UploadNotice.jsx"},{"name":"UploadErrorLine","sourcePath":"components/compose/UploadNotice.jsx"},{"name":"WizardFooter","sourcePath":"components/compose/WizardFooter.jsx"},{"name":"WizardHeader","sourcePath":"components/compose/WizardHeader.jsx"},{"name":"CommentCard","sourcePath":"components/content/CommentCard.jsx"},{"name":"GlyphAction","sourcePath":"components/content/GlyphAction.jsx"},{"name":"OverflowMenu","sourcePath":"components/content/OverflowMenu.jsx"},{"name":"PostCard","sourcePath":"components/content/PostCard.jsx"},{"name":"NodeMark","sourcePath":"components/content/ReferenceRow.jsx"},{"name":"ReferenceRow","sourcePath":"components/content/ReferenceRow.jsx"},{"name":"ShareButton","sourcePath":"components/content/ShareButton.jsx"},{"name":"TaggedRow","sourcePath":"components/content/TaggedRow.jsx"},{"name":"TopicsLine","sourcePath":"components/content/TopicsLine.jsx"},{"name":"BottomSheet","sourcePath":"components/core/BottomSheet.jsx"},{"name":"SheetItem","sourcePath":"components/core/BottomSheet.jsx"},{"name":"SheetTitle","sourcePath":"components/core/BottomSheet.jsx"},{"name":"BUTTON_CLASS","sourcePath":"components/core/Button.jsx"},{"name":"InlineAction","sourcePath":"components/core/Button.jsx"},{"name":"Button","sourcePath":"components/core/Button.jsx"},{"name":"Card","sourcePath":"components/core/Card.jsx"},{"name":"Chip","sourcePath":"components/core/Chip.jsx"},{"name":"TopicChip","sourcePath":"components/core/Chip.jsx"},{"name":"ContentRow","sourcePath":"components/core/ContentRow.jsx"},{"name":"FactRow","sourcePath":"components/core/FactRow.jsx"},{"name":"HelpDot","sourcePath":"components/core/HelpDot.jsx"},{"name":"DialogSurface","sourcePath":"components/core/JoinPrompt.jsx"},{"name":"JoinPrompt","sourcePath":"components/core/JoinPrompt.jsx"},{"name":"CgtMark","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"MoneyFigure","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"QuietNote","sourcePath":"components/core/QuietNote.jsx"},{"name":"QuotedRow","sourcePath":"components/core/QuotedRow.jsx"},{"name":"SectionLabel","sourcePath":"components/core/SectionLabel.jsx"},{"name":"Switch","sourcePath":"components/core/SettingsRow.jsx"},{"name":"SettingsRow","sourcePath":"components/core/SettingsRow.jsx"},{"name":"SettingsGroup","sourcePath":"components/core/SettingsRow.jsx"},{"name":"Snackbar","sourcePath":"components/core/Snackbar.jsx"},{"name":"Checkbox","sourcePath":"components/forms/Checkbox.jsx"},{"name":"ATTRIBUTION_TIERS","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PROVENANCE_TIERS","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PUBLIC_DOMAIN","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LICENSE_MENU_LABEL","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LICENSE_SUMMARY","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseSummary","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseChooser","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseTerms","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PasswordField","sourcePath":"components/forms/PasswordField.jsx"},{"name":"RecoveryCode","sourcePath":"components/forms/RecoveryCode.jsx"},{"name":"SearchBar","sourcePath":"components/forms/SearchBar.jsx"},{"name":"FIELD_KINDS","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldCount","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldSupport","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldLabel","sourcePath":"components/forms/TextField.jsx"},{"name":"TextField","sourcePath":"components/forms/TextField.jsx"},{"name":"NoticePanel","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"NoticeBand","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"NoticeLine","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"PendingMarker","sourcePath":"components/honesty/PendingMarker.jsx"},{"name":"EditedMarker","sourcePath":"components/honesty/PendingMarker.jsx"},{"name":"SensitiveScope","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"SensitiveVeil","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"RedactedContent","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"TransportError","sourcePath":"components/honesty/TransportError.jsx"},{"name":"SigningPending","sourcePath":"components/honesty/TransportError.jsx"},{"name":"DetailClip","sourcePath":"components/media/DetailClip.jsx"},{"name":"MediaDisc","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaAttachment","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"PagerDots","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaGallery","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaViewer","sourcePath":"components/media/MediaViewer.jsx"},{"name":"ReelCaption","sourcePath":"components/media/ReelCaption.jsx"},{"name":"ReelPlate","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRailScore","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRailItem","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRail","sourcePath":"components/media/ReelRail.jsx"},{"name":"GESTURE_ZONE","sourcePath":"components/media/VideoControls.jsx"},{"name":"Timeline","sourcePath":"components/media/VideoControls.jsx"},{"name":"VideoTransport","sourcePath":"components/media/VideoControls.jsx"},{"name":"SeekLine","sourcePath":"components/media/VideoControls.jsx"},{"name":"BackToTop","sourcePath":"components/navigation/BackToTop.jsx"},{"name":"BorrowedViewBand","sourcePath":"components/navigation/BorrowedViewBand.jsx"},{"name":"ALL_SLOTS","sourcePath":"components/navigation/BottomNav.jsx"},{"name":"BottomNav","sourcePath":"components/navigation/BottomNav.jsx"},{"name":"BandIcon","sourcePath":"components/navigation/CograBand.jsx"},{"name":"CograBand","sourcePath":"components/navigation/CograBand.jsx"},{"name":"CollapsingTop","sourcePath":"components/navigation/CollapsingTop.jsx"},{"name":"DeletionBand","sourcePath":"components/navigation/DeletionBand.jsx"},{"name":"FEED_KINDS","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_FORMS","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_ORDER","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_ALSO","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_FILTER_DEFAULT","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_PEOPLE","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_PEOPLE_SIGN","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"BAND_CEILING_PX","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FilterTrigger","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedPeopleRows","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedFilterSheet","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FilterFoot","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedFilter","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"NODE_GLYPHS","sourcePath":"components/navigation/Icon.jsx"},{"name":"Icon","sourcePath":"components/navigation/Icon.jsx"},{"name":"FILTER_ORDER","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"FilterSection","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"OrderSection","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"PageHeader","sourcePath":"components/navigation/PageHeader.jsx"},{"name":"SegmentedFilter","sourcePath":"components/navigation/SegmentedFilter.jsx"},{"name":"TabBar","sourcePath":"components/navigation/TabBar.jsx"},{"name":"REDACTED_RING","sourcePath":"components/people/ActorChip.jsx"},{"name":"REDACTED_ACTOR_NAME","sourcePath":"components/people/ActorChip.jsx"},{"name":"HIDE_ACTOR_LABEL","sourcePath":"components/people/ActorChip.jsx"},{"name":"UNHIDE_ACTOR_LABEL","sourcePath":"components/people/ActorChip.jsx"},{"name":"MonogramAvatar","sourcePath":"components/people/ActorChip.jsx"},{"name":"ActorChip","sourcePath":"components/people/ActorChip.jsx"},{"name":"NameInText","sourcePath":"components/people/ActorChip.jsx"},{"name":"ProfileHeader","sourcePath":"components/people/ProfileHeader.jsx"},{"name":"HISTORY_DOOR_LABEL","sourcePath":"components/people/StanceRow.jsx"},{"name":"StanceRow","sourcePath":"components/people/StanceRow.jsx"},{"name":"ExplainableNumber","sourcePath":"components/proposed/ExplainableNumber.jsx"},{"name":"EMPTY_SIGN_WORDS","sourcePath":"components/stance/EmptySignConfirm.jsx"},{"name":"EmptySignConfirm","sourcePath":"components/stance/EmptySignConfirm.jsx"},{"name":"SeveranceConfirm","sourcePath":"components/stance/SeveranceConfirm.jsx"},{"name":"StanceAlternates","sourcePath":"components/stance/StanceAlternates.jsx"},{"name":"LONG_PRESS_MS","sourcePath":"components/stance/StanceControl.jsx"},{"name":"StanceRowLine","sourcePath":"components/stance/StanceControl.jsx"},{"name":"ANCHOR_NAME","sourcePath":"components/stance/StanceControl.jsx"},{"name":"StanceControl","sourcePath":"components/stance/StanceControl.jsx"},{"name":"STANCE_AXES","sourcePath":"components/stance/StancePad.jsx"},{"name":"AXIS_GUTTER_X_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"AXIS_GUTTER_Y_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"FIELD_CORNER_RADIUS_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"KNOB_DIAMETER_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"KNOB_TRAVEL_INSET_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"StancePad","sourcePath":"components/stance/StancePad.jsx"},{"name":"ATTACHMENT_FIELD_HEIGHT_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"ATTACHMENT_DETENT_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"AttachmentPad","sourcePath":"components/stance/StancePad.jsx"},{"name":"DIMENSION_MIN","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIMENSION_MAX","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ORIGIN","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_RANGES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_RELEVANCE_FLOOR","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_RANGES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAP_DEFAULT","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIRECTED_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"INTEREST_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIRECTED_POLES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"INTEREST_POLES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_AXIS_NAMES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"PICK_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"HISTORY_DOOR_TAIL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SEVERED_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"NO_STANDING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_SEVERANCE_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"WRITE_RULE_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ZERO_BUNDLE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"UNREACHABLE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"RESTING_FACE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SR_ONLY","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_ANCHORS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"VALENCE_SIX","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_ANCHORS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ZERO_BACKING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"EMPTY_PICK_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_WITHDRAWN_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceValue","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"UNREACHABLE_TAIL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"EMPTY_LANDING_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SETTLE_MS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceStanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"CURRENT_BACKING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"BACKING_AFTER_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentStanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentLandingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"BORROWED_KEPT_LINE","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceLandingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"HelpLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_PAD_HELP","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_ALTERNATES_HELP","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceSlider","sourcePath":"components/stance/StanceSlider.jsx"},{"name":"ComingSoonCard","sourcePath":"components/states/ComingSoonCard.jsx"},{"name":"EmptyState","sourcePath":"components/states/EmptyState.jsx"},{"name":"LoadingState","sourcePath":"components/states/EmptyState.jsx"},{"name":"EarnedChart","sourcePath":"components/wallet/EarnedChart.jsx"},{"name":"LedgerRow","sourcePath":"components/wallet/LedgerRow.jsx"},{"name":"PayoutAddressRow","sourcePath":"components/wallet/PayoutAddress.jsx"},{"name":"PayoutAddress","sourcePath":"components/wallet/PayoutAddress.jsx"},{"name":"WalletBalance","sourcePath":"components/wallet/WalletBalance.jsx"},{"name":"WashCard","sourcePath":"components/wallet/WashCard.jsx"}],"sourceHashes":{"components/compose/ActsCard.jsx":"8025e1ea9a4d","components/compose/ActsFooter.jsx":"3fb19573d483","components/compose/Caret.jsx":"7c8616dba407","components/compose/CitedSheet.jsx":"484cf4ec5042","components/compose/CoverRow.jsx":"e0df45cbfc45","components/compose/CropViewport.jsx":"d4bd47849636","components/compose/DescribeSheet.jsx":"ead574ef5e67","components/compose/MediaThumb.jsx":"d3ada860f896","components/compose/PickPrompt.jsx":"0421be0cfaa4","components/compose/PickTray.jsx":"047b445e1b25","components/compose/PickedRow.jsx":"b1212a429566","components/compose/PickedSheet.jsx":"b2ce3de58e4f","components/compose/RefusedFile.jsx":"6bf885333867","components/compose/SealFooter.jsx":"7b60d0e194f1","components/compose/StagedReference.jsx":"91a2aa7e8c64","components/compose/TagsSheet.jsx":"c0033f11b9b6","components/compose/TopicRemovable.jsx":"4dcf190b9870","components/compose/UploadNotice.jsx":"5c7c6b24b039","components/compose/WizardFooter.jsx":"7c6eab67e4b6","components/compose/WizardHeader.jsx":"cd195992c464","components/content/CommentCard.jsx":"d1209a8bef74","components/content/GlyphAction.jsx":"745850320ac1","components/content/OverflowMenu.jsx":"ee04b6702101","components/content/PostCard.jsx":"013d7e0a3d72","components/content/ReferenceRow.jsx":"5b262dff4cdc","components/content/ShareButton.jsx":"dbac7f7213e4","components/content/TaggedRow.jsx":"f2a4d37440d5","components/content/TopicsLine.jsx":"8bab72cbe7be","components/core/BottomSheet.jsx":"adf723d42f4f","components/core/Button.jsx":"a8359b22860b","components/core/Card.jsx":"aad4dcc1a89a","components/core/Chip.jsx":"47f409cc5a01","components/core/ContentRow.jsx":"b29d28867e37","components/core/FactRow.jsx":"7196fc76f42d","components/core/HelpDot.jsx":"e6633ace8617","components/core/JoinPrompt.jsx":"ac03f38b4939","components/core/MoneyFigure.jsx":"bfe6d45dca11","components/core/QuietNote.jsx":"92067c4e71ba","components/core/QuotedRow.jsx":"0f48f27cde18","components/core/SectionLabel.jsx":"596e97d7ab5d","components/core/SettingsRow.jsx":"dddf9d79285c","components/core/Snackbar.jsx":"31ce8a843164","components/forms/Checkbox.jsx":"3180057f58c7","components/forms/LicenseChooser.jsx":"10c89ad52c01","components/forms/PasswordField.jsx":"afed26cbc07c","components/forms/RecoveryCode.jsx":"2fad66ea818d","components/forms/SearchBar.jsx":"9fe2b8d63528","components/forms/TextField.jsx":"e8101b30e26e","components/honesty/NoticePanel.jsx":"66479b280b67","components/honesty/PendingMarker.jsx":"f7be64bd7cbd","components/honesty/SensitiveVeil.jsx":"537105aac115","components/honesty/TransportError.jsx":"c36579230c1b","components/media/DetailClip.jsx":"f125292ccbf5","components/media/MediaAttachment.jsx":"5024afbdf9d3","components/media/MediaViewer.jsx":"117fccc1b4d3","components/media/ReelCaption.jsx":"8875051bfb7b","components/media/ReelRail.jsx":"dd5c9b329c9a","components/media/VideoControls.jsx":"cf8d7e6bf12a","components/navigation/BackToTop.jsx":"1c9424d17472","components/navigation/BorrowedViewBand.jsx":"0a7591691c1e","components/navigation/BottomNav.jsx":"bea24019f095","components/navigation/CograBand.jsx":"561da982a156","components/navigation/CollapsingTop.jsx":"496789a57ad4","components/navigation/DeletionBand.jsx":"fbefb06fed14","components/navigation/FeedFilter.jsx":"32bce01ae1ee","components/navigation/Icon.jsx":"e7d864faef91","components/navigation/OrderSection.jsx":"2589b64b60c0","components/navigation/PageHeader.jsx":"f18d983bac07","components/navigation/SegmentedFilter.jsx":"2ed79a7fda3f","components/navigation/TabBar.jsx":"05778c8415f3","components/people/ActorChip.jsx":"9e3be98e83e4","components/people/ProfileHeader.jsx":"f5e0af5183f8","components/people/StanceRow.jsx":"2259b9991e3b","components/proposed/ExplainableNumber.jsx":"8f40fa8530e8","components/stance/EmptySignConfirm.jsx":"022e1f3d0c88","components/stance/SeveranceConfirm.jsx":"d51f766baead","components/stance/StanceAlternates.jsx":"c0f8d00e4237","components/stance/StanceControl.jsx":"ca8a3ec7f89b","components/stance/StancePad.jsx":"ffb7a2b6ab15","components/stance/StanceReadout.jsx":"f3974e687127","components/stance/StanceSlider.jsx":"a432f68b7a15","components/states/ComingSoonCard.jsx":"68d6b017a75e","components/states/EmptyState.jsx":"ee17e47230be","components/wallet/EarnedChart.jsx":"35896e97b452","components/wallet/LedgerRow.jsx":"f4fe11e39cc1","components/wallet/PayoutAddress.jsx":"36aaf3143ef3","components/wallet/WalletBalance.jsx":"5c0847c535ef","components/wallet/WashCard.jsx":"75438d50d294","designs/core-loop/app.jsx":"0ae04108d348","designs/core-loop/data.jsx":"d70934651528"},"inlinedExternals":[],"unexposedExports":[{"name":"alternatesHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"anchorName","sourcePath":"components/stance/StanceControl.jsx"},{"name":"attachmentFrom","sourcePath":"components/stance/StancePad.jsx"},{"name":"attachmentLanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"attachmentPercentOf","sourcePath":"components/stance/StancePad.jsx"},{"name":"bundleReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"buttonStyle","sourcePath":"components/core/Button.jsx"},{"name":"clampDimension","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"clampPair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"clipFrame","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"feedFilterSummary","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"formatCgt","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"formatDimension","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatStancePair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatStanceWords","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatTagPair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatUnsigned","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"helpKey","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"knobTravelInset","sourcePath":"components/stance/StancePad.jsx"},{"name":"landingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"landingParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"licenseReadings","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"licenseSummary","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"localLanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"measureTriggerText","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"nameFitSize","sourcePath":"components/people/ProfileHeader.jsx"},{"name":"nameInLine","sourcePath":"components/people/ActorChip.jsx"},{"name":"nameInText","sourcePath":"components/people/ActorChip.jsx"},{"name":"nearestAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"nearestTagAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"nearestValenceAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"padHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"padPairFrom","sourcePath":"components/stance/StancePad.jsx"},{"name":"padPercentOf","sourcePath":"components/stance/StancePad.jsx"},{"name":"padTravelHalfExtent","sourcePath":"components/stance/StancePad.jsx"},{"name":"readRecoveryCode","sourcePath":"components/forms/RecoveryCode.jsx"},{"name":"sensitiveSourceLine","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"severanceParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"severanceWords","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"signedLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"snapAttachment","sourcePath":"components/stance/StancePad.jsx"},{"name":"standingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"standingParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"tagReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"tagUnreachableHead","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"triggerName","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"unreachableHead","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"unreachableHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"useGlobalMute","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"useModalFocus","sourcePath":"components/core/BottomSheet.jsx"},{"name":"useSettled","sourcePath":"components/stance/StanceReadout.jsx"}]} */
+/* @ds-bundle: {"format":4,"namespace":"CoGraDesignSystem_9084ba","components":[{"name":"ActsCard","sourcePath":"components/compose/ActsCard.jsx"},{"name":"ActsFooter","sourcePath":"components/compose/ActsFooter.jsx"},{"name":"Caret","sourcePath":"components/compose/Caret.jsx"},{"name":"CitedSheet","sourcePath":"components/compose/CitedSheet.jsx"},{"name":"CoverRow","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CHANGE_COVER_NAME","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CoverTile","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CROP_ZOOM_MIN","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_ZOOM_MAX","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CropViewport","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_PAN_NAME","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_ZOOM_NAME","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CropZoom","sourcePath":"components/compose/CropViewport.jsx"},{"name":"DescribeSheet","sourcePath":"components/compose/DescribeSheet.jsx"},{"name":"MediaThumb","sourcePath":"components/compose/MediaThumb.jsx"},{"name":"PickPrompt","sourcePath":"components/compose/PickPrompt.jsx"},{"name":"PickTray","sourcePath":"components/compose/PickTray.jsx"},{"name":"PickedRow","sourcePath":"components/compose/PickedRow.jsx"},{"name":"DescribeCounter","sourcePath":"components/compose/PickedRow.jsx"},{"name":"PickedSheet","sourcePath":"components/compose/PickedSheet.jsx"},{"name":"RefusedFile","sourcePath":"components/compose/RefusedFile.jsx"},{"name":"SealFooter","sourcePath":"components/compose/SealFooter.jsx"},{"name":"StagedReference","sourcePath":"components/compose/StagedReference.jsx"},{"name":"TagsSheet","sourcePath":"components/compose/TagsSheet.jsx"},{"name":"TopicRemovable","sourcePath":"components/compose/TopicRemovable.jsx"},{"name":"UploadStatusLine","sourcePath":"components/compose/UploadNotice.jsx"},{"name":"UploadErrorLine","sourcePath":"components/compose/UploadNotice.jsx"},{"name":"WizardFooter","sourcePath":"components/compose/WizardFooter.jsx"},{"name":"WizardHeader","sourcePath":"components/compose/WizardHeader.jsx"},{"name":"CommentCard","sourcePath":"components/content/CommentCard.jsx"},{"name":"GlyphAction","sourcePath":"components/content/GlyphAction.jsx"},{"name":"OverflowMenu","sourcePath":"components/content/OverflowMenu.jsx"},{"name":"PostCard","sourcePath":"components/content/PostCard.jsx"},{"name":"NodeMark","sourcePath":"components/content/ReferenceRow.jsx"},{"name":"ReferenceRow","sourcePath":"components/content/ReferenceRow.jsx"},{"name":"ShareButton","sourcePath":"components/content/ShareButton.jsx"},{"name":"TaggedRow","sourcePath":"components/content/TaggedRow.jsx"},{"name":"TopicsLine","sourcePath":"components/content/TopicsLine.jsx"},{"name":"BottomSheet","sourcePath":"components/core/BottomSheet.jsx"},{"name":"SheetItem","sourcePath":"components/core/BottomSheet.jsx"},{"name":"SheetTitle","sourcePath":"components/core/BottomSheet.jsx"},{"name":"BUTTON_CLASS","sourcePath":"components/core/Button.jsx"},{"name":"InlineAction","sourcePath":"components/core/Button.jsx"},{"name":"Button","sourcePath":"components/core/Button.jsx"},{"name":"Card","sourcePath":"components/core/Card.jsx"},{"name":"Chip","sourcePath":"components/core/Chip.jsx"},{"name":"TopicChip","sourcePath":"components/core/Chip.jsx"},{"name":"ContentRow","sourcePath":"components/core/ContentRow.jsx"},{"name":"FactRow","sourcePath":"components/core/FactRow.jsx"},{"name":"HelpDot","sourcePath":"components/core/HelpDot.jsx"},{"name":"DialogSurface","sourcePath":"components/core/JoinPrompt.jsx"},{"name":"JoinPrompt","sourcePath":"components/core/JoinPrompt.jsx"},{"name":"CgtMark","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"MoneyFigure","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"QuietNote","sourcePath":"components/core/QuietNote.jsx"},{"name":"QuotedRow","sourcePath":"components/core/QuotedRow.jsx"},{"name":"SectionLabel","sourcePath":"components/core/SectionLabel.jsx"},{"name":"Switch","sourcePath":"components/core/SettingsRow.jsx"},{"name":"SettingsRow","sourcePath":"components/core/SettingsRow.jsx"},{"name":"SettingsGroup","sourcePath":"components/core/SettingsRow.jsx"},{"name":"Snackbar","sourcePath":"components/core/Snackbar.jsx"},{"name":"Checkbox","sourcePath":"components/forms/Checkbox.jsx"},{"name":"ATTRIBUTION_TIERS","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PROVENANCE_TIERS","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PUBLIC_DOMAIN","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LICENSE_MENU_LABEL","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LICENSE_SUMMARY","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseSummary","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseChooser","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseTerms","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PasswordField","sourcePath":"components/forms/PasswordField.jsx"},{"name":"RecoveryCode","sourcePath":"components/forms/RecoveryCode.jsx"},{"name":"SearchBar","sourcePath":"components/forms/SearchBar.jsx"},{"name":"FIELD_KINDS","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldCount","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldSupport","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldLabel","sourcePath":"components/forms/TextField.jsx"},{"name":"TextField","sourcePath":"components/forms/TextField.jsx"},{"name":"NoticePanel","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"NoticeBand","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"NoticeLine","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"PendingMarker","sourcePath":"components/honesty/PendingMarker.jsx"},{"name":"EditedMarker","sourcePath":"components/honesty/PendingMarker.jsx"},{"name":"SensitiveScope","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"SensitiveVeil","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"RedactedContent","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"TransportError","sourcePath":"components/honesty/TransportError.jsx"},{"name":"SigningPending","sourcePath":"components/honesty/TransportError.jsx"},{"name":"DetailClip","sourcePath":"components/media/DetailClip.jsx"},{"name":"MediaDisc","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaAttachment","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"PagerDots","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaGallery","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaViewer","sourcePath":"components/media/MediaViewer.jsx"},{"name":"ReelCaption","sourcePath":"components/media/ReelCaption.jsx"},{"name":"ReelPlate","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRailScore","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRailItem","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRail","sourcePath":"components/media/ReelRail.jsx"},{"name":"GESTURE_ZONE","sourcePath":"components/media/VideoControls.jsx"},{"name":"Timeline","sourcePath":"components/media/VideoControls.jsx"},{"name":"VideoTransport","sourcePath":"components/media/VideoControls.jsx"},{"name":"SeekLine","sourcePath":"components/media/VideoControls.jsx"},{"name":"BackToTop","sourcePath":"components/navigation/BackToTop.jsx"},{"name":"BorrowedViewBand","sourcePath":"components/navigation/BorrowedViewBand.jsx"},{"name":"ALL_SLOTS","sourcePath":"components/navigation/BottomNav.jsx"},{"name":"BottomNav","sourcePath":"components/navigation/BottomNav.jsx"},{"name":"BandIcon","sourcePath":"components/navigation/CograBand.jsx"},{"name":"CograBand","sourcePath":"components/navigation/CograBand.jsx"},{"name":"CollapsingTop","sourcePath":"components/navigation/CollapsingTop.jsx"},{"name":"DeletionBand","sourcePath":"components/navigation/DeletionBand.jsx"},{"name":"FEED_KINDS","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_FORMS","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_ORDER","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_ALSO","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_FILTER_DEFAULT","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_PEOPLE","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_PEOPLE_SIGN","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"BAND_CEILING_PX","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FilterTrigger","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedPeopleRows","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedFilterSheet","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FilterFoot","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedFilter","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"NODE_GLYPHS","sourcePath":"components/navigation/Icon.jsx"},{"name":"Icon","sourcePath":"components/navigation/Icon.jsx"},{"name":"FILTER_ORDER","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"FilterSection","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"OrderSection","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"PageHeader","sourcePath":"components/navigation/PageHeader.jsx"},{"name":"SegmentedFilter","sourcePath":"components/navigation/SegmentedFilter.jsx"},{"name":"TabBar","sourcePath":"components/navigation/TabBar.jsx"},{"name":"REDACTED_RING","sourcePath":"components/people/ActorChip.jsx"},{"name":"REDACTED_ACTOR_NAME","sourcePath":"components/people/ActorChip.jsx"},{"name":"HIDE_ACTOR_LABEL","sourcePath":"components/people/ActorChip.jsx"},{"name":"UNHIDE_ACTOR_LABEL","sourcePath":"components/people/ActorChip.jsx"},{"name":"MonogramAvatar","sourcePath":"components/people/ActorChip.jsx"},{"name":"ActorChip","sourcePath":"components/people/ActorChip.jsx"},{"name":"NameInText","sourcePath":"components/people/ActorChip.jsx"},{"name":"ProfileHeader","sourcePath":"components/people/ProfileHeader.jsx"},{"name":"HISTORY_DOOR_LABEL","sourcePath":"components/people/StanceRow.jsx"},{"name":"StanceRow","sourcePath":"components/people/StanceRow.jsx"},{"name":"ExplainableNumber","sourcePath":"components/proposed/ExplainableNumber.jsx"},{"name":"EMPTY_SIGN_WORDS","sourcePath":"components/stance/EmptySignConfirm.jsx"},{"name":"EmptySignConfirm","sourcePath":"components/stance/EmptySignConfirm.jsx"},{"name":"SeveranceConfirm","sourcePath":"components/stance/SeveranceConfirm.jsx"},{"name":"StanceAlternates","sourcePath":"components/stance/StanceAlternates.jsx"},{"name":"LONG_PRESS_MS","sourcePath":"components/stance/StanceControl.jsx"},{"name":"StanceRowLine","sourcePath":"components/stance/StanceControl.jsx"},{"name":"ANCHOR_NAME","sourcePath":"components/stance/StanceControl.jsx"},{"name":"StanceControl","sourcePath":"components/stance/StanceControl.jsx"},{"name":"STANCE_AXES","sourcePath":"components/stance/StancePad.jsx"},{"name":"AXIS_GUTTER_X_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"AXIS_GUTTER_Y_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"FIELD_CORNER_RADIUS_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"KNOB_DIAMETER_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"KNOB_TRAVEL_INSET_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"StancePad","sourcePath":"components/stance/StancePad.jsx"},{"name":"ATTACHMENT_FIELD_HEIGHT_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"ATTACHMENT_DETENT_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"AttachmentPad","sourcePath":"components/stance/StancePad.jsx"},{"name":"DIMENSION_MIN","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIMENSION_MAX","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ORIGIN","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_RANGES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_RELEVANCE_FLOOR","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_RANGES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAP_DEFAULT","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIRECTED_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"INTEREST_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIRECTED_POLES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"INTEREST_POLES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_AXIS_NAMES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"PICK_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"HISTORY_DOOR_TAIL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SEVERED_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"NO_STANDING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_SEVERANCE_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"WRITE_RULE_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ZERO_BUNDLE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"UNREACHABLE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"RESTING_FACE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SR_ONLY","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_ANCHORS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"VALENCE_SIX","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_ANCHORS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ZERO_BACKING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"EMPTY_PICK_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_WITHDRAWN_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceValue","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"UNREACHABLE_TAIL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"EMPTY_LANDING_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SETTLE_MS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceStanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"CURRENT_BACKING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"BACKING_AFTER_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentStanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentLandingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"BORROWED_KEPT_LINE","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceLandingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"HelpLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_PAD_HELP","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_ALTERNATES_HELP","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceSlider","sourcePath":"components/stance/StanceSlider.jsx"},{"name":"ComingSoonCard","sourcePath":"components/states/ComingSoonCard.jsx"},{"name":"EmptyState","sourcePath":"components/states/EmptyState.jsx"},{"name":"LoadingState","sourcePath":"components/states/EmptyState.jsx"},{"name":"EarnedChart","sourcePath":"components/wallet/EarnedChart.jsx"},{"name":"LedgerRow","sourcePath":"components/wallet/LedgerRow.jsx"},{"name":"PayoutAddressRow","sourcePath":"components/wallet/PayoutAddress.jsx"},{"name":"PayoutAddress","sourcePath":"components/wallet/PayoutAddress.jsx"},{"name":"WalletBalance","sourcePath":"components/wallet/WalletBalance.jsx"},{"name":"WashCard","sourcePath":"components/wallet/WashCard.jsx"}],"sourceHashes":{"components/compose/ActsCard.jsx":"8025e1ea9a4d","components/compose/ActsFooter.jsx":"3fb19573d483","components/compose/Caret.jsx":"7c8616dba407","components/compose/CitedSheet.jsx":"484cf4ec5042","components/compose/CoverRow.jsx":"e0df45cbfc45","components/compose/CropViewport.jsx":"d4bd47849636","components/compose/DescribeSheet.jsx":"ead574ef5e67","components/compose/MediaThumb.jsx":"d3ada860f896","components/compose/PickPrompt.jsx":"0421be0cfaa4","components/compose/PickTray.jsx":"047b445e1b25","components/compose/PickedRow.jsx":"b1212a429566","components/compose/PickedSheet.jsx":"b2ce3de58e4f","components/compose/RefusedFile.jsx":"6bf885333867","components/compose/SealFooter.jsx":"7b60d0e194f1","components/compose/StagedReference.jsx":"91a2aa7e8c64","components/compose/TagsSheet.jsx":"c0033f11b9b6","components/compose/TopicRemovable.jsx":"4dcf190b9870","components/compose/UploadNotice.jsx":"0974c02b4bae","components/compose/WizardFooter.jsx":"7c6eab67e4b6","components/compose/WizardHeader.jsx":"cd195992c464","components/content/CommentCard.jsx":"d1209a8bef74","components/content/GlyphAction.jsx":"745850320ac1","components/content/OverflowMenu.jsx":"ee04b6702101","components/content/PostCard.jsx":"013d7e0a3d72","components/content/ReferenceRow.jsx":"5b262dff4cdc","components/content/ShareButton.jsx":"dbac7f7213e4","components/content/TaggedRow.jsx":"f2a4d37440d5","components/content/TopicsLine.jsx":"4781430f1e11","components/core/BottomSheet.jsx":"adf723d42f4f","components/core/Button.jsx":"a8359b22860b","components/core/Card.jsx":"aad4dcc1a89a","components/core/Chip.jsx":"3a76fec8d90a","components/core/ContentRow.jsx":"b29d28867e37","components/core/FactRow.jsx":"7196fc76f42d","components/core/HelpDot.jsx":"e6633ace8617","components/core/JoinPrompt.jsx":"ac03f38b4939","components/core/MoneyFigure.jsx":"bfe6d45dca11","components/core/QuietNote.jsx":"92067c4e71ba","components/core/QuotedRow.jsx":"0f48f27cde18","components/core/SectionLabel.jsx":"596e97d7ab5d","components/core/SettingsRow.jsx":"dddf9d79285c","components/core/Snackbar.jsx":"31ce8a843164","components/forms/Checkbox.jsx":"3180057f58c7","components/forms/LicenseChooser.jsx":"10c89ad52c01","components/forms/PasswordField.jsx":"afed26cbc07c","components/forms/RecoveryCode.jsx":"2fad66ea818d","components/forms/SearchBar.jsx":"9fe2b8d63528","components/forms/TextField.jsx":"e8101b30e26e","components/honesty/NoticePanel.jsx":"66479b280b67","components/honesty/PendingMarker.jsx":"f7be64bd7cbd","components/honesty/SensitiveVeil.jsx":"537105aac115","components/honesty/TransportError.jsx":"ecaadd3d3336","components/media/DetailClip.jsx":"e2d693ecb4f2","components/media/MediaAttachment.jsx":"5024afbdf9d3","components/media/MediaViewer.jsx":"339c34b238db","components/media/ReelCaption.jsx":"5a1195e147d1","components/media/ReelRail.jsx":"00080c7c3f2c","components/media/VideoControls.jsx":"e2913e502a9a","components/navigation/BackToTop.jsx":"1c9424d17472","components/navigation/BorrowedViewBand.jsx":"0a7591691c1e","components/navigation/BottomNav.jsx":"20d45f9124c2","components/navigation/CograBand.jsx":"561da982a156","components/navigation/CollapsingTop.jsx":"496789a57ad4","components/navigation/DeletionBand.jsx":"f44a91b00954","components/navigation/FeedFilter.jsx":"a0e6dacd4db8","components/navigation/Icon.jsx":"e7d864faef91","components/navigation/OrderSection.jsx":"c9d07ac3a4dc","components/navigation/PageHeader.jsx":"f18d983bac07","components/navigation/SegmentedFilter.jsx":"2ed79a7fda3f","components/navigation/TabBar.jsx":"05778c8415f3","components/people/ActorChip.jsx":"9e3be98e83e4","components/people/ProfileHeader.jsx":"f5e0af5183f8","components/people/StanceRow.jsx":"2259b9991e3b","components/proposed/ExplainableNumber.jsx":"8f40fa8530e8","components/stance/EmptySignConfirm.jsx":"022e1f3d0c88","components/stance/SeveranceConfirm.jsx":"d51f766baead","components/stance/StanceAlternates.jsx":"c0f8d00e4237","components/stance/StanceControl.jsx":"ca8a3ec7f89b","components/stance/StancePad.jsx":"ffb7a2b6ab15","components/stance/StanceReadout.jsx":"f3974e687127","components/stance/StanceSlider.jsx":"a432f68b7a15","components/states/ComingSoonCard.jsx":"68d6b017a75e","components/states/EmptyState.jsx":"ee17e47230be","components/wallet/EarnedChart.jsx":"35896e97b452","components/wallet/LedgerRow.jsx":"f4fe11e39cc1","components/wallet/PayoutAddress.jsx":"36aaf3143ef3","components/wallet/WalletBalance.jsx":"5c0847c535ef","components/wallet/WashCard.jsx":"75438d50d294","designs/core-loop/app.jsx":"0ae04108d348","designs/core-loop/data.jsx":"d70934651528"},"inlinedExternals":[],"unexposedExports":[{"name":"alternatesHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"anchorName","sourcePath":"components/stance/StanceControl.jsx"},{"name":"attachmentFrom","sourcePath":"components/stance/StancePad.jsx"},{"name":"attachmentLanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"attachmentPercentOf","sourcePath":"components/stance/StancePad.jsx"},{"name":"bundleReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"buttonStyle","sourcePath":"components/core/Button.jsx"},{"name":"clampDimension","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"clampPair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"clipFrame","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"feedFilterSummary","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"formatCgt","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"formatDimension","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatStancePair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatStanceWords","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatTagPair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatUnsigned","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"helpKey","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"knobTravelInset","sourcePath":"components/stance/StancePad.jsx"},{"name":"landingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"landingParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"licenseReadings","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"licenseSummary","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"localLanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"measureTriggerText","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"nameFitSize","sourcePath":"components/people/ProfileHeader.jsx"},{"name":"nameInLine","sourcePath":"components/people/ActorChip.jsx"},{"name":"nameInText","sourcePath":"components/people/ActorChip.jsx"},{"name":"nearestAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"nearestTagAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"nearestValenceAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"padHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"padPairFrom","sourcePath":"components/stance/StancePad.jsx"},{"name":"padPercentOf","sourcePath":"components/stance/StancePad.jsx"},{"name":"padTravelHalfExtent","sourcePath":"components/stance/StancePad.jsx"},{"name":"readRecoveryCode","sourcePath":"components/forms/RecoveryCode.jsx"},{"name":"sensitiveSourceLine","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"severanceParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"severanceWords","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"signedLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"snapAttachment","sourcePath":"components/stance/StancePad.jsx"},{"name":"standingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"standingParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"tagReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"tagUnreachableHead","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"triggerName","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"unreachableHead","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"unreachableHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"useGlobalMute","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"useModalFocus","sourcePath":"components/core/BottomSheet.jsx"},{"name":"useSettled","sourcePath":"components/stance/StanceReadout.jsx"}]} */
 
 (() => {
 
@@ -2385,6 +2385,11 @@ function UploadStatusLine({
    picture standing as it was. Never both: there is nothing published to fall
    back to for a picture added in the edit, and removing a published picture
    because its new framing failed is not what the reader asked. */
+/* An upload the server refused with its rate limit, past the client's
+   bounded re-sends, keeps the fault's ways out and says it is a limit: its
+   `message` is the short form `Limit reached for now.`, here and in
+   `UploadStatusLine`'s `failed` gate, since `Retry` stands beside it
+   (jakob 2026-12-16, point 25, in its short form). */
 function UploadErrorLine({
   message = "One picture didn't upload.",
   onRetry,
@@ -8284,7 +8289,8 @@ function SigningPending({
   quiet = false,
   wrap = false,
   message,
-  onRetry
+  onRetry,
+  retryNode
 }) {
   if (row) {
     return /*#__PURE__*/React.createElement("p", {
@@ -8303,7 +8309,8 @@ function SigningPending({
       }
     }, message ?? "That didn't sign."), onRetry && !quiet && /*#__PURE__*/React.createElement(React.Fragment, null, " ", /*#__PURE__*/React.createElement(InlineAction, {
       size: "sm",
-      onClick: onRetry
+      onClick: onRetry,
+      node: retryNode
     }, "Retry")));
   }
   return /*#__PURE__*/React.createElement("p", {
@@ -10985,12 +10992,7 @@ const READOUT = {
   flex: "none"
 };
 
-/* `cut` keeps a filter chip inside its row (round 62; jakob 2026-11-23, no
-   wrapping for tags in lists): a label too long for the row — a
-   128-character tag in the filter sheet's `One tag` — ends in "…" and the
-   pill never runs past the row's edge.
-
-   `selectedHoles` lets a board draw ONE chip whose selection its own setting
+/* `selectedHoles` lets a board draw ONE chip whose selection its own setting
    chooses — `{ checked, border, background, color }`, each a `{{hole}}` the
    board's VALS fills with what `selected` would give — so a row a chip
    setting re-selects is drawn once, not once per value (round 49, seam 338). */
@@ -11003,7 +11005,6 @@ function Chip({
   disabled = false,
   size = "md",
   tone = "filter",
-  cut = false,
   node,
   nodeKey
 }) {
@@ -11028,18 +11029,9 @@ function Chip({
       border: h ? h.border : selected ? "1px solid transparent" : "1px solid var(--border-field)",
       background: h ? h.background : selected ? "var(--secondary-container)" : "transparent",
       color: h ? h.color : selected ? "var(--on-secondary-container)" : "var(--text-body)",
-      opacity: disabled ? "var(--state-disabled)" : 1,
-      ...(cut ? {
-        maxWidth: "100%"
-      } : null)
+      opacity: disabled ? "var(--state-disabled)" : 1
     }
-  }, cut ? /*#__PURE__*/React.createElement("span", {
-    style: {
-      minWidth: 0,
-      overflow: "hidden",
-      textOverflow: "ellipsis"
-    }
-  }, label) : label);
+  }, label);
 }
 
 /* A tag. The `#` is part of the word, not an icon: readers type it, and a tag
@@ -11218,26 +11210,44 @@ const LINE = {
   overflowX: "clip",
   minWidth: 0
 };
-function visibleChips(topics, references) {
+function visibleChips(topics, references, budget = LINE_BUDGET_PX) {
   const cap = Math.min(VISIBLE_CHIPS, topics.length);
   for (let n = cap; n > 0; n--) {
     const shown = topics.slice(0, n);
-    if (estimateLineWidth(shown, topics.length - n, references) <= LINE_BUDGET_PX) return shown;
+    if (estimateLineWidth(shown, topics.length - n, references) <= budget) return shown;
   }
   return [];
 }
+
+/* OVER A CLIP (round 88; jakob 2026-12-16, point 5c): the stream's caption
+   carries the same line, the detail's one control opening the sheet, its
+   budget the caption's column (`budget`, 298px at the 390 frame) rather than
+   the card's 358. `overMedia` is the rail's and the score's media dress
+   (`ExplainableNumber`): the count takes the caption's white and its shadow,
+   since a token colour on photography is an invisible one; the chips keep
+   their own pills, which are their own ground. */
 function TopicsLine({
   topics = [],
   references = 0,
   onOpen,
   onOpenReferences,
+  overMedia = false,
+  budget,
   node
 }) {
   if (topics.length === 0 && references === 0) return null;
-  const visible = visibleChips(topics, references);
+  const visible = visibleChips(topics, references, budget);
   const counts = countsText(topics.length - visible.length, references);
   const tag = node && "tag";
   const countsNode = node && "counts";
+  const countStyle = overMedia ? {
+    ...COUNT_STYLE,
+    color: "#fff"
+  } : COUNT_STYLE;
+  const chipStyle = overMedia ? {
+    ...CHIP_STYLE,
+    textShadow: "none"
+  } : CHIP_STYLE;
 
   /* THE DETAIL'S LINE ANSWERS AT 48 (jakob 2026-10-07, readme §10): drawn at
      34dp, it grows its target, never its ink, through `cg-hit`. */
@@ -11264,11 +11274,11 @@ function TopicsLine({
       key: topic,
       topic: topic,
       inert: true,
-      style: CHIP_STYLE,
+      style: chipStyle,
       node: tag,
       nodeKey: tag && topic.replace(/^#/, "")
     }))), counts && /*#__PURE__*/React.createElement("span", {
-      style: COUNT_STYLE,
+      style: countStyle,
       "data-node": countsNode
     }, counts));
   }
@@ -11622,8 +11632,9 @@ function VideoTransport({
 }
 
 /* THE STREAM'S RUNG: a hairline dragged to seek, and the only transport the
-   stream has — a play/pause there would answer a question nobody scrolling a
-   stream is asking. It sits ABOVE the bottom bar, never on the screen's own
+   stream draws — its pause is a tap on the clip (round 88; jakob 2026-12-16,
+   point 5f), never a control beside it, and this line is the timeline he
+   meant (follow-up A). It sits ABOVE the bottom bar, never on the screen's own
    edge, where Android's gesture zone would swallow it. Its target is 48px,
    risen from the track (`hitAbove`), and the surface keeps the caption clear
    of it — no target on the stream falls below 48dp. */
@@ -13411,7 +13422,7 @@ const { Icon, Button, VideoTransport, GESTURE_ZONE, useGlobalMute, PagerDots } =
      the ground has to be black so the frame's own edges are the only edges.
      The frame ends below the system status bar, whose transparent strip
      shows the viewer's black ground with light icons, and the viewer adds no
-     paint of its own to it (seam 169, PR-56); a board drawing `inset: 0` is
+     paint of its own to it (seam 169, PR-56; jakob 2026-12-17); a board drawing `inset: 0` is
      the inset-zero case.
    · The frame is never cut here. `contain`, centred, as large as the surface
      allows — a viewer that crops is not a viewer. This is the surface the feed
@@ -16208,9 +16219,9 @@ try { (() => {
 const { MediaAttachment, SensitiveVeil } = __ds_scope;
 function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
 /* THE DETAIL CLIP (readme §13, the reel round; the clip detail rulings) — the
-   top of a video post's detail view, and what the stream's squish morph leaves
-   behind: the clip shrinks out of the stream to the head of the post's detail,
-   still playing, and the post rises beneath it.
+   top of a video post's detail view, a clip wider than tall: a square or
+   vertical clip's post has no page of its own and opens the stream instead
+   (round 88, jakob 2026-12-16).
 
    IT SITS ABOVE THE CARD, not inside it, which is why the author chip leads the
    CARD on that surface rather than the screen. On every other surface the chip
@@ -16230,8 +16241,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
    black, so a clip that does not fill the frame's width sits on the same ground
    the viewer would give it.
 
-   The tap on it is the surface's to wire: back into the stream where the reader
-   came from it, and into the fullscreen viewer everywhere else.
+   The tap on it is the surface's to wire: into the fullscreen viewer.
 
    THE DETAIL CLIP'S VEIL FACE (jakob 2026-09-24): the body veils as one and
    revealing moves nothing, so a sensitive video post's clip veils IN PLACE
@@ -16274,7 +16284,7 @@ __ds_scope.DetailClip = DetailClip;
 
 // components/media/ReelCaption.jsx
 try { (() => {
-const { SensitiveVeil, nameInLine } = __ds_scope;
+const { SensitiveVeil, nameInLine, TopicsLine } = __ds_scope;
 /* THE STREAM'S CAPTION (readme §13, the reel round) — the post's words along the
    bottom of the clip, in the card's own budget: the handle, the title, and the
    body clamped to two lines with the same `More` opener a card carries. A
@@ -16300,23 +16310,42 @@ const { SensitiveVeil, nameInLine } = __ds_scope;
    around the word, which keeps its ink. There is no real option; the floor is
    ruled.
 
-   `More` STANDS ONLY WHERE THE WORDS ARE CLAMPED (jakob's finding, seam 276
-   item 2): a description that fits its two lines whole carries no opener. A
-   static render cannot measure, so the board offers it on `PostCard`'s
-   estimate from the same tokens — at `--text-body-small` (0.75rem = 12px)
-   about half an em to the glyph, across the caption's 298px (the 390 frame
-   less its 16 and 76 insets), 298 / 6 ≈ 49 characters to the line. */
+   `More` STANDS ONLY WHERE THE WORDS ARE CUT (jakob's finding, seam 276
+   item 2; the title too since round 88, jakob 2026-12-16, point 5b): a
+   description that fits its two lines whole and a title that fits its one
+   carry no opener. A static render cannot measure, so the board offers it on
+   `PostCard`'s estimate from the same tokens — at `--text-body-small`
+   (0.75rem = 12px) about half an em to the glyph, across the caption's 298px
+   (the 390 frame less its 16 and 76 insets), 298 / 6 ≈ 49 characters to the
+   line; the title at `--text-title-small` (14px, 500) about 7.5px to the
+   glyph, `TopicsLine`'s measured chip text, 298 / 7.5 ≈ 39. */
 const DESCRIPTION_CLAMP_LINES = 2;
 const CHARS_PER_LINE = 49;
+const TITLE_CHARS_PER_LINE = 39;
 
 /* `More` UNFOLDS THE WORDS UPWARD, IN THE CAPTION'S OWN COLUMN (jakob
    2026-11-30, 29.6). The column keeps its insets — clear of the rail on the
    right, its foot clear of the seek line's target — and grows from its foot,
    so the words rise over the clip and nothing else moves. It stands at most
-   half the stage tall; past that the description scrolls inside it, the
-   handle, the title and the opener staying in view. The clip plays on. The
+   half the stage tall; past that the TEXT scrolls inside it, the title and
+   the description together (round 88; jakob 2026-12-16, point 13: "we need
+   to make the full title and description accesible if both of them are
+   looong"), the handle above them and the opener and the tags line below
+   them staying in view, as a sheet's rows scroll under its fixed head and
+   its pinned row stays in reach. A drag that reaches the text's end does
+   nothing more: the text stays at its end and the stream does not page; the
+   stream pages by a swipe on the clip outside the caption, which folds it
+   (round 88, jakob 2026-12-16, point 13). A kept pick's line stands with the handle,
+   above the scrolling text: it is the reader's state, not the post's words.
+   The clip plays on. The
    opener then reads `Less`, the card's own fold word (`PostCard`), and a tap
    on it folds the words back; so does a swipe to another clip.
+
+   THE TITLE UNFOLDS WITH THEM (round 88; jakob 2026-12-16, point 5b): the
+   post has no page of its own for a clip at least as tall as it is wide, so
+   the caption is where a long title is read whole. Folded, it is one line,
+   cut; unfolded, it wraps in its place above the description, whole, and
+   scrolls with it where the two outgrow the caption's half of the stage.
 
    `unfolded` takes a boolean. A board whose chip draws both faces passes the
    chip's holes instead, one per value below (`Reel`'s `caption` chip). */
@@ -16326,30 +16355,63 @@ const FOLDED = {
   overflow: "hidden",
   maxHeight: "none",
   label: "More",
-  expanded: "false"
+  expanded: "false",
+  titleWrap: "nowrap",
+  wordsOverflow: "visible"
 };
 const UNFOLDED = {
   display: "block",
   clamp: "none",
-  overflow: "auto",
+  overflow: "visible",
   maxHeight: "50%",
   label: "Less",
-  expanded: "true"
+  expanded: "true",
+  titleWrap: "normal",
+  wordsOverflow: "auto"
 };
 
 /* THE STREAM'S OWN LINE RIDES AT THE CAPTION'S HEAD (`notice`, jakob
    2026-10-12, the slice-3 round): the last clip's line and the load that did
    not come stand on a `ReelPlate` above the handle, so the caption keeps its
    place and the line reads first. */
+/* THE TAGS AND REFERENCES CLOSE THE CAPTION (round 88; jakob 2026-12-16,
+   point 5c): the card's own `TopicsLine`, one line under the words and their
+   opener, in the order a card carries them. It is the detail's one control,
+   opening the post's tags-and-references sheet over the stream, and it
+   stands nowhere when the post carries no tag and no reference. It stays
+   readable on a veiled caption, as the title does: the tags are what lets
+   a reader choose to look. Its budget is the caption's column, 298px. */
+const CAPTION_LINE_BUDGET_PX = 298;
+
+/* A KEPT PICK SAYS SO ABOVE THE TITLE (round 88; jakob 2026-12-16, point 5g):
+   where a card and the post's page carry `Waiting for your key` or `Waiting
+   for your review` under their action row, the stream's caption carries it
+   on its own line directly above the title, in the marker's own quiet type
+   (`PendingMarker`, label-small) and the caption's white and shadow, since a
+   token colour on photography is an invisible one. `pending` takes the line's
+   words; a board whose chip draws it passes `{ label, display }` holes. */
+const PENDING_INK = {
+  margin: 0,
+  fontSize: "var(--text-label-small)",
+  lineHeight: "var(--text-label-small--line-height)",
+  letterSpacing: "var(--text-label-small--letter-spacing)",
+  fontWeight: "var(--text-label-small--font-weight)",
+  flex: "none"
+};
+
 /* NAMED ONLY WHEN PLACED NAMED (the data-node join): the caption names its
-   `handle`, `title`, `description`, the veil's `show` and `More`'s `more`; the
-   line at its head is the placer's (`notice`, on its plate). The veil names
-   only its control, a leaf beside the words it blurs, so the description's
-   path holds in both states. */
+   `handle`, `title`, `description`, the veil's `show`, `More`'s `more` and
+   the tags line's `tagsLine` and a kept pick's `pending`; the line at its head is the placer's
+   (`notice`, on its plate). The veil names only its control, a leaf beside
+   the words it blurs, so the description's path holds in both states. */
 function ReelCaption({
   handle,
   title,
   description,
+  topics = [],
+  references = 0,
+  onOpenReferences,
+  pending,
   bottom = 86,
   onMore,
   unfolded = false,
@@ -16357,6 +16419,10 @@ function ReelCaption({
   notice,
   node
 }) {
+  const kept = typeof pending === "string" ? {
+    label: pending,
+    display: "block"
+  } : pending;
   const face = unfolded === true ? UNFOLDED : unfolded === false ? FOLDED : unfolded;
   // The veil wraps the clamped line, never the text inside it — the clamp clips
   // first, so the blur's halo stays soft on every side (PostCard's reason).
@@ -16389,24 +16455,47 @@ function ReelCaption({
       overflow: "hidden",
       textOverflow: "ellipsis",
       minWidth: 0,
+      flex: "none",
       fontSize: "var(--text-label-large)",
       lineHeight: "var(--text-label-large--line-height)",
       letterSpacing: "var(--text-label-large--letter-spacing)",
       fontWeight: "var(--text-label-large--font-weight)"
     },
     "data-node": node && "handle"
-  }, nameInLine("@" + handle)), title &&
+  }, nameInLine("@" + handle)), kept && /*#__PURE__*/React.createElement("p", {
+    style: {
+      ...PENDING_INK,
+      display: kept.display
+    },
+    "data-node": node && "pending"
+  }, kept.label), (title || description) &&
   /*#__PURE__*/
-  /* The title is one line, cut at its end with "…" (round 62; jakob
-     2026-11-23, E9 (a)): a caption's one-line place, as the handle is,
-     and as a feed card's title clamps to one line. */
+  /* THE TEXT'S OWN COLUMN, the one that scrolls once unfolded (point 13):
+     the title and the description, at the caption's gap, never named on
+     its own, so their paths hold. It gives way first under the cap. */
+  React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 4,
+      minHeight: 0,
+      flex: "0 1 auto",
+      overflowY: face.wordsOverflow
+    }
+  }, title &&
+  /*#__PURE__*/
+  /* Folded, the title is one line, cut at its end with "…" (round 62;
+     jakob 2026-11-23, E9 (a)): a caption's one-line place, as the handle
+     is, and as a feed card's title clamps to one line. Unfolded, it
+     stands whole (round 88; jakob 2026-12-16, point 5b). */
   React.createElement("span", {
     "data-node": node && "title",
     style: {
-      whiteSpace: "nowrap",
+      whiteSpace: face.titleWrap,
       overflow: "hidden",
       textOverflow: "ellipsis",
       minWidth: 0,
+      flex: "none",
       fontSize: "var(--text-title-small)",
       letterSpacing: "var(--text-title-small--letter-spacing)",
       lineHeight: "var(--text-title-small--line-height)",
@@ -16423,9 +16512,10 @@ function ReelCaption({
       WebkitLineClamp: face.clamp,
       WebkitBoxOrient: "vertical",
       overflow: face.overflow,
-      minHeight: 0
+      minHeight: 0,
+      flex: "none"
     }
-  }, description)), description && description.length > DESCRIPTION_CLAMP_LINES * CHARS_PER_LINE && /*#__PURE__*/React.createElement("button", {
+  }, description))), (description && description.length > DESCRIPTION_CLAMP_LINES * CHARS_PER_LINE || title && title.length > TITLE_CHARS_PER_LINE) && /*#__PURE__*/React.createElement("button", {
     type: "button",
     "aria-expanded": face.expanded,
     onClick: onMore ?? (() => {}),
@@ -16444,7 +16534,14 @@ function ReelCaption({
       fontWeight: "var(--text-label-medium--font-weight)",
       color: "#fff"
     }
-  }, face.label));
+  }, face.label), /*#__PURE__*/React.createElement(TopicsLine, {
+    topics: topics,
+    references: references,
+    onOpen: onOpenReferences ?? (() => {}),
+    overMedia: true,
+    budget: CAPTION_LINE_BUDGET_PX,
+    node: node && "tagsLine"
+  }));
 }
 __ds_scope.ReelCaption = ReelCaption;
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/media/ReelCaption.jsx", error: String((e && e.message) || e) }); }
@@ -16458,15 +16555,16 @@ const { Icon, MonogramAvatar, StanceControl, ExplainableNumber } = __ds_scope;
    THE ORDER IS RULED, top to bottom: author · opinion · comments · share ·
    score · ⋮. People lead, the way they lead on a card (§1) — the author is the
    one thing here that is not an act. Then the acts in the card's own order,
-   share arriving after them, then the score, the door to the post.
+   share arriving after them, then the score, the door to the trace,
+   `Why this reached you`, as on every host (round 88, jakob 2026-12-16).
 
    THE ⋮ IS THE POST'S MENU AND STANDS LOWEST (jakob 2026-11-13, M2; 2026-11-17:
    "three dots always sit at the end of these lists"): the same rows the
    card's ⋮ raises — the reader's post menu, or the own one on the reader's
    own clip — rising over the stream, the clip paused under it. Named as the
-   card's is, `More on this post`. Topics and the reference count stay absent
-   — they belong to the detail view the score opens. The column's bottom is
-   the placer's, so the column grows upward.
+   card's is, `More on this post`. Tags and the reference count are not on
+   the rail: they close the caption (`ReelCaption`, round 88). The column's
+   bottom is the placer's, so the column grows upward.
 
    IT READS OVER ANY FRAME. Every glyph is white at 28px with a soft shadow, and
    counts ride beneath their glyph. A token colour on photography is not a quiet
@@ -16903,9 +17001,14 @@ const { Icon } = __ds_scope;
    rules govern its re-entry.
 
    64px short navigation bar on `surfaceContainer`, hairline `outlineVariant` top
-   border, safe-area padding at the bottom. Selection shows in COLOUR
-   (`onSurfaceVariant` → `onSurface`) and in the filled icon cut — never an
-   indicator pill.
+   border, safe-area padding at the bottom. THE LIT SLOT STANDS IN THE COGRA
+   COLOUR AND A BOLD WORD (jakob 2026-12-16): its icon and word move from
+   `onSurfaceVariant` to `primary`, its word from the label's 500 to 700, and
+   the profile slot takes the filled icon cut — never an indicator pill, and
+   the bar keeps its height. A change of ink alone reads too faint (`onSurface`
+   against `onSurfaceVariant` is 1.83:1 light, 1.32:1 dark), and the weight
+   carries the state where a hue does not. The unlit slots stay
+   `onSurfaceVariant` at 500, and the `+` stays the one loud surface.
 
    AN APPLICANT'S NEW POST IS LOCKED, NOT GONE (PR-103, round 16; auth.md's
    locked look, the comment foot's twin): the centre slot stands at the
@@ -16970,7 +17073,7 @@ function BottomNav({
     whiteSpace: "nowrap",
     textAlign: "center"
   };
-  const tone = selected => selected ? "var(--on-surface)" : "var(--text-secondary)";
+  const tone = selected => selected ? "var(--primary)" : "var(--text-secondary)";
   return /*#__PURE__*/React.createElement("nav", {
     "aria-label": "Main",
     style: {
@@ -17037,7 +17140,10 @@ function BottomNav({
     }, /*#__PURE__*/React.createElement(Icon, {
       name: glyph
     }), /*#__PURE__*/React.createElement("span", {
-      "aria-hidden": "true"
+      "aria-hidden": "true",
+      style: selected ? {
+        fontWeight: 700
+      } : undefined
     }, LABELS[slot]));
   }));
 }
@@ -17298,7 +17404,7 @@ __ds_scope.CollapsingTop = CollapsingTop;
 
 // components/navigation/DeletionBand.jsx
 try { (() => {
-const { InlineAction } = __ds_scope;
+const { InlineAction, SigningPending } = __ds_scope;
 /* THE DELETION BAND (readme §13, the account-deletion round; jakob's ruling
    2026-09-11). A confirmed account deletion runs at a deadline seven days out
    and is reversible until then (`docs/instances/erasure.md` §5), and the band
@@ -17338,7 +17444,17 @@ const { InlineAction } = __ds_scope;
    `content` SWITCHES THE LINE, not the band. Content-level redaction is the
    request's opt-in, and a reader who chose it is waiting on something larger
    than a reader who did not — so the line names what is going. Nothing else
-   about the band changes: two states of one sentence, never two bands. */
+   about the band changes: two states of one sentence, never two bands.
+
+   `fault` IS A `Cancel` THAT DID NOT GO THROUGH (jakob 2026-12-11; the
+   layout jakob 2026-12-16, point 17, B). The sentence keeps its line whole,
+   the deadline still read; under it, on a line of its own, `That didn't go
+   through.` in the failure voice with `Retry` at its end, and `Cancel` is
+   gone while it stands, `Retry` taking the pressed control's place (jakob
+   2026-12-15). The line is typed as a card's line for an act on it, the
+   key card's `attachFault` (`SigningPending`'s `row`, label-small), and named
+   `fault`. A board drawing both states passes `fault` and `cancel` as its
+   display holes, `Snackbar`'s `closable` way. */
 
 function DeletionBand({
   days = 7,
@@ -17346,13 +17462,19 @@ function DeletionBand({
   line,
   actionLabel = "Cancel",
   onCancel,
+  fault = false,
+  cancel,
+  onRetry,
   node
 }) {
   const unit = days === 1 ? "day" : "days";
   const text = line ?? (content ? `Your account and everything you posted are deleted in ${days} ${unit}.` : `Your account is deleted in ${days} ${unit}.`);
+  const faultDisplay = fault === true ? "block" : fault === false ? "none" : fault;
+  const cancelDisplay = cancel ?? (fault === true ? "none" : undefined);
   return /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
+      flexWrap: "wrap",
       alignItems: "center",
       gap: "var(--space-2)",
       padding: "var(--space-2) var(--screen-gutter)",
@@ -17374,10 +17496,24 @@ function DeletionBand({
     size: "sm",
     onClick: onCancel,
     style: {
-      flex: "none"
+      flex: "none",
+      ...(cancelDisplay ? {
+        display: cancelDisplay
+      } : {})
     },
     node: node && "cancel"
-  }, actionLabel));
+  }, actionLabel), fault !== false && /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: faultDisplay,
+      flexBasis: "100%"
+    },
+    "data-node": node && "fault"
+  }, /*#__PURE__*/React.createElement(SigningPending, {
+    row: true,
+    message: "That didn't go through.",
+    onRetry: onRetry ?? (() => {}),
+    retryNode: node && "retry"
+  })));
 }
 __ds_scope.DeletionBand = DeletionBand;
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/navigation/DeletionBand.jsx", error: String((e && e.message) || e) }); }
@@ -17488,7 +17624,10 @@ const { SegmentedFilter, Checkbox } = __ds_scope;
    both answer "how is this list arranged".
 
    SEEN, PRECISELY. Seen means the content was fully in the viewport, or a
-   post's own page opened, the first time only — a re-seeing is never counted. The seen-list is the
+   post's own page opened, the first time only, never the page that opens
+   after the reader creates or edits the post, never the card of the reader's own post just signed with its seal closed at the feed's head, and never a comment read in a
+   post's thread (jakob 2026-12-09, 2026-12-16) — a re-seeing is never
+   counted. The seen-list is the
    reader's `History` (feed-ranking.md §9.4): the reader's own record,
    application state and never a graph record. The feed's cut happens on the
    reader's device; the list leaves the device only if the reader picks an
@@ -17627,7 +17766,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
    2026-10-01). Chips, the order, the seen toggle and the foot's `Reset` change
    the sheet and nothing else: the feed behind it is visual only and does not
    move.
-   `Done` commits the staged filter: a change to Kinds or the topic re-queries
+   `Done` commits the staged filter: a change to Kinds re-queries
    the feed ONCE, and every other axis is the device's own, re-derived from
    what the feed already holds (jakob 2026-10-13); the scrim, a
    swipe down, system Back and Escape discard it, and the feed is what it was. The reason is
@@ -17700,7 +17839,6 @@ const FEED_FILTER_DEFAULT = {
   order: "ranked",
   seen: false,
   also: ["settling"],
-  topic: null,
   people: "everyone",
   peopleSign: "either"
 };
@@ -17816,31 +17954,17 @@ function measureTriggerText(text) {
      admits it, `hiding sensitive`, `hiding removed`; `Still settling` off,
      `settled only`;
    - people: `your people`; with `For` or `Against` chosen under it,
-     `your people, for`, `your people, against`;
-   - topic: the tag's own name. A default never holds one — the settings
-     sheet draws no topic section — so it has no back word. */
+     `your people, for`, `your people, against`. */
 function feedFilterSummary(value = FEED_FILTER_DEFAULT, budgetPx = BAND_CEILING_PX) {
   const kinds = value.kinds || [];
   const forms = value.forms || [];
   const also = value.also ?? FEED_FILTER_DEFAULT.also;
   const head = kinds.length === 0 ? "Nothing" : kinds.length === 1 ? labelOf(FEED_KINDS, kinds[0]) : kinds.length === FEED_KINDS.length ? "All kinds" : kinds.length + " kinds";
   const extras = [];
-  /* THE TOPIC LEADS THE EXTRAS, AND IT IS AN EXTRA (the topic round,
-     2026-09-14). It leads because it is the loudest narrowing on the list — a
-     reader who has one on wants to read it first — and it is an extra rather
-     than the head because the head is the KINDS axis, spelling at most one kind
-     by the collapse rule, and a topic is not a kind ("Tags" already is one, and
-     means the Type as ranked content rather than a narrowing to it).
-      THE HEAD IS ALSO THE HALF THAT CANNOT COLLAPSE, which is the load-bearing
-     reason. A tag's name is the reader's, bounded only by the contract's 128
-     ASCII bytes (hashtag.md §2), so a name the pill cannot hold has to be able
-     to leave the pill — and the only thing that leaves is an extra. In the
-     head, one long name would draw a summary nothing could shorten. */
-  if (value.topic) extras.push(value.topic);
-  /* The people scope rides beside the topic: the other loud narrowing, an
-     extra for the topic's reasons. Everyone is the default and has no word;
-     under Your people, a chosen `For` or `Against` joins the same extra and
-     `Either`, the default, adds nothing. */
+  /* The people scope is the first extra, and an extra rather than the head
+     because the head is the KINDS axis and a scope is not a kind. Everyone is the default and has no word; under Your
+     people, a chosen `For` or `Against` joins the same extra and `Either`, the
+     default, adds nothing. */
   if (value.people === "yourPeople") {
     const sign = value.peopleSign ?? FEED_FILTER_DEFAULT.peopleSign;
     extras.push(sign === "either" ? "your people" : "your people, " + labelOf(FEED_PEOPLE_SIGN, sign).toLowerCase());
@@ -18083,24 +18207,21 @@ function FeedPeopleRows({
    `FilterFoot` draws it. `Reset` lives there and nowhere in the sections
    (jakob 2026-10-02): it stages the reader's default, and only `Done` commits.
 
-   THE FIXED SECTIONS COME FIRST, THE TOPICS LAST (jakob 2026-10-02). The topic
-   chips are the one section that grows — one per topic the reader holds for —
-   so it closes the body, and a long list of them never pushes the kinds, the
-   order or what else is admitted below the fold.
-
-   A SHEET WITH A FOOT OWNS ITS HEIGHT. Four kinds and four sections already
-   outrun 88% of the screen, so a commitment appended after them would sit
-   below the fold — the one control that must always be reachable, reachable
-   only by scrolling. So the sections scroll inside the sheet and the foot is
-   pinned under them, which is the anatomy `BottomSheet`'s own `height` exists
-   for. A sheet with no foot is sized by its content.
+   A SHEET WITH A FOOT PINS IT. A commitment appended after the sections
+   would sit below the fold wherever they outrun the sheet — the one control
+   that must always be reachable, reachable only by scrolling. So the sections
+   scroll inside the sheet and the foot is pinned under them. Without `fit`
+   the sheet stands at 88% (`BottomSheet`'s `height`); with `fit`, which
+   every filter sheet with a foot passes today (the settings sheet, jakob
+   2026-11-17, C5; the feed's, jakob 2026-12-16, point 1), it sizes to its
+   content up to that 88% cap, so no empty sheet stands above the foot. A
+   sheet with no foot is sized by its content.
 
    `node` NAMES THE SHEET AND ITS PARTS where a registered placer gives it one
    (design ⇄ impl seam 002): the sections as the search and history sheets
    name theirs — `kinds`, `forms`, `order`, `also` — each chip `<value>Chip`,
    the corner "?" `help`, and `people` with its rows (`everyone`,
-   `yourPeople`) and its sign row (`sign`: `for`, `against`, `either`), and
-   `tags` with a `tag` chip per tag, keyed by its name, and `allTags`.
+   `yourPeople`) and its sign row (`sign`: `for`, `against`, `either`).
    The feed's own `FeedFilter` passes none: `FeedSheet` draws this sheet
    beside the band, as `HistoryFilter` draws its own, and names it there. */
 function FeedFilterSheet({
@@ -18113,8 +18234,6 @@ function FeedFilterSheet({
   lead,
   foot,
   fit = false,
-  topics = [],
-  onOpenTopics,
   peopleRows,
   node
 }) {
@@ -18181,31 +18300,7 @@ function FeedFilterSheet({
       peopleSign
     }),
     node: node
-  })), topics.length > 0 && /*#__PURE__*/React.createElement(FilterSection, {
-    label: "One tag",
-    hint: "Tags you hold and are for.",
-    node: node && "tags"
-  }, topics.map(topic => /*#__PURE__*/React.createElement(Chip, {
-    key: topic,
-    label: topic,
-    cut: true,
-    selected: value.topic === topic,
-    onToggle: () => set({
-      topic: value.topic === topic ? null : topic
-    }),
-    node: node && "tag",
-    nodeKey: node && topic.replace(/^#/, "")
-  })), /*#__PURE__*/React.createElement("div", {
-    style: {
-      flexBasis: "100%"
-    }
-  }, /*#__PURE__*/React.createElement(Button, {
-    variant: "text",
-    size: "sm",
-    selfStart: true,
-    onClick: onOpenTopics,
-    node: node && "allTags"
-  }, "All your tags"))));
+  })));
   return (
     /*#__PURE__*/
     /* Four kinds plus four sections outgrow the sheet's 62% default — the
@@ -18213,8 +18308,8 @@ function FeedFilterSheet({
        on shorter screens. The sheet carries its own "?" (like the pads):
        the dialog explains the filter and names the settings default. */
     /* `fit` sizes the sheet to its content even with a foot (jakob 2026-11-17,
-       C5): the settings sheet holds less than the feed's, and a pinned 88%
-       left empty sheet above its foot, against the foot's 16px rule. */
+       C5, the settings sheet; jakob 2026-12-16, point 1, the feed's): a pinned
+       88% left empty sheet above the foot, against the foot's 16px rule. */
     React.createElement(BottomSheet, _extends({
       open: open,
       onClose: onClose,
@@ -18317,8 +18412,6 @@ function FeedFilter({
   onHelp,
   defaultOpen = false,
   ariaLabel = "What your feed shows",
-  topics = [],
-  onOpenTopics,
   peopleRows,
   node
 }) {
@@ -18351,8 +18444,6 @@ function FeedFilter({
     open: open,
     onClose: () => setOpen(false),
     ariaLabel: ariaLabel,
-    topics: topics,
-    onOpenTopics: onOpenTopics,
     peopleRows: peopleRows,
     foot: /*#__PURE__*/React.createElement(FilterFoot, {
       onReset: () => setStaged(readerDefault),

@@ -288,7 +288,7 @@ class SettingsViewModel @Inject constructor(
     /** Done: the sheet closes and the staged filter is saved as the reader's own default, on this device. */
     fun onReadingDone() {
         val staged = _state.value.readingSheet ?: return
-        _state.update { it.copy(readingSheet = null, readerDefault = staged.copy(topic = null)) }
+        _state.update { it.copy(readingSheet = null, readerDefault = staged) }
         viewModelScope.launch { readerDefaults.save(staged) }
     }
 

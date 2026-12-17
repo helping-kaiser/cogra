@@ -36,7 +36,7 @@
       "name": "narrow-the-feed",
       "description": "The band's filter trigger opens the filter sheet; the chips stage, and Done commits — the feed re-queries once and the reader lands on the narrowed feed.",
       "start": { "board": "Feed", "via": 1 },
-      "end": { "board": "FeedSheet", "via": 8, "case": "narrowed — the feed re-queries once" }
+      "end": { "board": "FeedSheet", "via": 7, "case": "narrowed — the feed re-queries once" }
     },
     {
       "name": "sign-in",
@@ -187,13 +187,13 @@
       "name": "filter-the-feed-to-nothing",
       "description": "Every kind switched off leaves a feed with nothing left to show — the empty state carrying its own way back.",
       "start": { "board": "Feed", "via": 1 },
-      "end": { "board": "FeedSheet", "via": 8, "case": "everything off — the feed re-queries once" }
+      "end": { "board": "FeedSheet", "via": 7, "case": "everything off — the feed re-queries once" }
     },
     {
       "name": "filter-the-feed-far-from-the-default",
       "description": "A filter pushed far enough from the default that the trigger counts the changes instead of naming them.",
       "start": { "board": "Feed", "via": 1 },
-      "end": { "board": "FeedSheet", "via": 8, "case": "far from the default — the feed re-queries once" }
+      "end": { "board": "FeedSheet", "via": 7, "case": "far from the default — the feed re-queries once" }
     },
     {
       "name": "undo-the-narrowing",
@@ -205,7 +205,7 @@
       "name": "search-into-a-thread",
       "description": "Typing in Explore brings results as they are typed; a comment result opens the thread that comment sits in.",
       "start": { "board": "Explore", "via": 1, "case": "typing — results as you type" },
-      "end": { "board": "ExploreSearch", "via": 5 }
+      "end": { "board": "ExploreSearch", "via": 5, "case": "the comment in its thread, landed on — scrolled to the sheet's top, its branch expanded, a brief tonal highlight (readme §4, Navigation)" }
     },
     {
       "name": "narrow-a-search",
@@ -384,7 +384,7 @@
       "name": "find-the-thread-a-comment-answers",
       "description": "A chronicle's Comments tab draws each comment with what it answers; the target pointer opens that post, its thread already open.",
       "start": { "board": "ProfileOther", "via": 6, "case": "Comments — the cards (master)" },
-      "end": { "board": "ProfileComments", "via": 17 }
+      "end": { "board": "ProfileComments", "via": 17, "case": "what the comment answers — the post, its thread open" }
     },
     {
       "name": "edit-your-profile",
@@ -443,11 +443,6 @@
       "start": { "control": "post media", "case": "a portrait or square clip — the stream opens" }
     },
     {
-      "name": "reel-to-detail",
-      "description": "The score element on the stream's rail is the detail door: the clip squishes to the head of the post's detail, still playing, and the post rises beneath it — tapping the clip there expands it back into the stream, the reader's place held.",
-      "start": { "board": "Reel", "via": 7 }
-    },
-    {
       "name": "open-the-viewer",
       "description": "Media tapped again from the post's own view opens the fullscreen viewer — the frame whole, which is what every crop in the product is measured against.",
       "start": { "board": "PostDetail", "via": 4 }
@@ -462,7 +457,7 @@
       "name": "search-and-open-a-post",
       "description": "Typing in Explore brings results as they are typed; a post result opens that post's own detail view.",
       "start": { "board": "Explore", "via": 1, "case": "typing — results as you type" },
-      "end": { "board": "ExploreSearch", "via": 4 }
+      "end": { "board": "ExploreSearch", "via": 4, "to": "PostDetail" }
     },
     {
       "name": "add-a-topic",
@@ -498,8 +493,8 @@
     },
     {
       "name": "trace-a-score-to-its-records",
-      "description": "The Feed score, on every ranked card of every kind, opens why the thing reached this reader: the paths from their own opinions to it, strongest first. A path opens its steps, a step opens what carries it, and behind that step stand the signed records themselves — the floor of the whole claim, and a reading journey that concludes on reaching them. The stream's score is excepted: on the rail it is the detail door and not this one.",
-      "start": { "control": "Feed score", "to": "FeedEntry", "except": ["Reel", "ReelSensitive"] },
+      "description": "The Feed score, on every ranked card of every kind, opens why the thing reached this reader: the paths from their own opinions to it, strongest first. A path opens its steps, a step opens what carries it, and behind that step stand the signed records themselves — the floor of the whole claim, and a reading journey that concludes on reaching them. The stream's score opens it too, its way back reading Back to the stream (round 88).",
+      "start": { "control": "Feed score", "to": "FeedEntry" },
       "waypoints": [
         { "board": "FeedEntry", "via": 2 },
         { "board": "RankPath", "via": 2 },
@@ -532,7 +527,7 @@
     },
     {
       "name": "sign-back-in-after-the-session-ran-out",
-      "description": "A session that ran out mid-use lands on the sign-in form; signing in again returns a member to the feed, the draft and any picks still kept.",
+      "description": "A session that ran out mid-use lands on the sign-in form; signing in again returns a member to the feed, the draft, any picks, the rows on Didn't sign and the did-not-land cards still kept.",
       "start": { "board": "SignInExpired" },
       "end": { "board": "SignInExpired", "via": 6, "to": "Feed" }
     },
@@ -928,13 +923,13 @@
     },
     {
       "name": "sign-out-without-a-backup",
-      "description": "Sign out where this device holds the only copy of an unbacked key asks first; Sign out, keep them locked ends the session with the key, the draft, any kept picks and the rows on Didn't sign sealed on this device until the account signs in here again.",
+      "description": "Sign out where this device holds the only copy of an unbacked key asks first; Sign out, keep them locked ends the session with the key, the draft, any kept picks, the rows on Didn't sign and the did-not-land cards sealed on this device until the account signs in here again.",
       "start": { "board": "Settings", "via": 16, "to": "SignOutConfirm" },
       "end": { "board": "SignOutConfirm", "via": 2 }
     },
     {
       "name": "sign-out-and-clear",
-      "description": "Sign out on a device set to forget the account, holding a backed key, asks first, every time; Sign out ends the session and clears the key, the draft, any kept picks, the rows on Didn't sign and the seen list's copy from this device.",
+      "description": "Sign out on a device set to forget the account, holding a backed key, asks first, every time; Sign out ends the session and clears the key, the draft, any kept picks, the rows on Didn't sign, the did-not-land cards and the seen list's copy from this device.",
       "start": { "board": "Settings", "via": 16, "to": "SignOutClear" },
       "end": { "board": "SignOutClear", "via": 2 }
     },
@@ -1279,16 +1274,10 @@
       "end": { "board": "RefPairEdit", "via": 3, "case": "the sheet closes — the pick is staged as one record added to the citation (Citations revised), the row reads the Resulting pair" }
     },
     {
-      "name": "narrow-the-feed-to-one-topic",
-      "description": "The filter narrowed to a single topic re-queries the feed once, and the trigger spells the topic out.",
-      "start": { "board": "Feed", "via": 1 },
-      "end": { "board": "FeedSheet", "via": 8, "to": "FeedTopic" }
-    },
-    {
       "name": "let-every-kind-into-the-feed",
       "description": "All four kinds switched on bring comments, profiles and tags among the posts — the feed re-queries once.",
       "start": { "board": "Feed", "via": 1 },
-      "end": { "board": "FeedSheet", "via": 8, "to": "FeedKinds" }
+      "end": { "board": "FeedSheet", "via": 7, "to": "FeedKinds" }
     },
     {
       "name": "open-what-is-waiting",
@@ -1631,7 +1620,7 @@
       "name": "follow-the-already-published-marker",
       "description": "Media that already stands in one of the author's own published posts puts the marker on the details stage; its door opens the post the line names, with no dialog and no gate.",
       "start": { "board": "ComposeDetailsReused" },
-      "end": { "board": "ComposeDetailsReused", "via": 14 }
+      "end": { "board": "ComposeDetailsReused", "via": 14, "to": "PostDetail" }
     },
     {
       "name": "reveal-a-sensitive-words-post",

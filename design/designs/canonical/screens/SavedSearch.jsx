@@ -8,9 +8,11 @@
 
    PEOPLE FIRST, CAPPED AT THREE (one law for every sectioned surface,
    Saved and History included; jakob 2026-11-11). So the people take a section under the
-   house's quiet caption (`SectionLabel`, `People`, the caption Explore's
-   recents wear), at most three — the newest saves among the matches — and
-   `See all profiles` closes it when more match. Saved has no kind filter, so
+   house's quiet caption (`SectionLabel`, `Profiles`), at most three — the
+   newest saves among the matches — and `See all profiles` closes it when
+   more match. What stands decides, as on Explore (jakob 2026-12-16, point
+   f): the caption, the cap and the door stand only where the content stands
+   beside the people; the people standing alone have none and stand whole. Saved has no kind filter, so
    its door opens Saved's OWN people-only narrowing: the query kept, the
    people alone, every one. That narrowing is not drawn; it is the bare
    @handle state Saved drew before the law changed, now reached by the door.
@@ -29,7 +31,7 @@ export const FRAME = { width: 390, height: 1110 };
 export function Screen() {
   return (
     <>
-      <PageHeader title="Saved" backHref="#" backLabel="Back to your profile" node="header" />
+      <PageHeader title="Saved" backHref="#" backLabel="Back to your profile" action={<SavedHelp />} node="header" />
       <div style={{ flex: "none" }}>
         <SearchBar query="@m" ariaLabel="Search what you saved" node="searchField" />
       </div>

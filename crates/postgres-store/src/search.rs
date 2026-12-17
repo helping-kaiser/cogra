@@ -248,6 +248,36 @@ impl SearchRequest {
         self.only("hashtag")
     }
 
+    /// The same request serving every section but its people — the same
+    /// rows there, as kinds subtract. None when nothing else is served.
+    pub fn without_people(&self) -> Option<Self> {
+        self.without("user")
+    }
+
+    /// The same request serving every section but its topics. None when
+    /// nothing else is served.
+    pub fn without_topics(&self) -> Option<Self> {
+        self.without("hashtag")
+    }
+
+    /// The same request with the index `kind` dropped; None when no other
+    /// kind is left.
+    fn without(&self, kind: &str) -> Option<Self> {
+        let kinds: Vec<String> = self
+            .kinds()
+            .iter()
+            .filter(|k| *k != kind)
+            .cloned()
+            .collect();
+        if kinds.is_empty() {
+            return None;
+        }
+        Some(match self {
+            Self::Match(q) => Self::Match(MatchQuery { kinds, ..q.clone() }),
+            Self::Scoped(q) => Self::Scoped(ScopedQuery { kinds, ..q.clone() }),
+        })
+    }
+
     /// The same request narrowed to the one index `kind`; None when it
     /// serves none.
     fn only(&self, kind: &str) -> Option<Self> {

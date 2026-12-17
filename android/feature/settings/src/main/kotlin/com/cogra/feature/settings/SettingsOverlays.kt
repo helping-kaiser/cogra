@@ -222,7 +222,24 @@ internal fun SettingsLicenseSheet(
 /** The note, the two axes — `ComposeLicense`'s own — and the foot reading the staged pair beside Done. */
 @Composable
 private fun LicenseSheetBody(staged: LicenseChoice, onStage: (LicenseChoice) -> Unit, onDone: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column {
+        LicenseSheetAxes(staged, onStage)
+        LicenseSheetFoot(staged, onDone)
+    }
+}
+
+/**
+ * The note and the two axes, 8dp apart (`SettingsLicense.jsx`). The block
+ * ends flush, so it pads its last edge to the 16dp that stand between the
+ * last content and the foot's hairline on every footed sheet
+ * (BottomSheet.jsx:121-131; round 88, H8); the foot adds none.
+ */
+@Composable
+private fun LicenseSheetAxes(staged: LicenseChoice, onStage: (LicenseChoice) -> Unit) {
+    Column(
+        modifier = Modifier.padding(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         QuietNote(
             text = stringResource(R.string.license_sheet_note),
             modifier = Modifier.dataNode(LicenseSheet / "note"),
@@ -247,29 +264,34 @@ private fun LicenseSheetBody(staged: LicenseChoice, onStage: (LicenseChoice) -> 
             onChoose = { onStage(staged.copy(provenance = it)) },
             node = LicenseSheet / "record",
         )
-        Column(Modifier.dataNode(LicenseSheet / "foot")) {
-            Hairline()
-            Row(
+    }
+}
+
+/** The foot: its hairline, then 10dp over the staged pair's summary beside Done. */
+@Composable
+private fun LicenseSheetFoot(staged: LicenseChoice, onDone: () -> Unit) {
+    Column(Modifier.dataNode(LicenseSheet / "foot")) {
+        Hairline()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = licenseSummary(staged.attribution, staged.provenance),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = licenseSummary(staged.attribution, staged.provenance),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .weight(1f)
-                        .dataNode(LicenseSheet / "foot" / "summary"),
-                )
-                CograButton(
-                    text = stringResource(R.string.done),
-                    onClick = onDone,
-                    modifier = Modifier.dataNode(LicenseSheet / "foot" / "done"),
-                )
-            }
+                    .weight(1f)
+                    .dataNode(LicenseSheet / "foot" / "summary"),
+            )
+            CograButton(
+                text = stringResource(R.string.done),
+                onClick = onDone,
+                modifier = Modifier.dataNode(LicenseSheet / "foot" / "done"),
+            )
         }
     }
 }

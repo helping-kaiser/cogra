@@ -303,7 +303,7 @@
       "x": 1920,
       "y": 5736,
       "w": 390,
-      "h": 844,
+      "h": 853,
       "page": "feed"
     },
     {
@@ -328,15 +328,6 @@
       "file": "FeedNarrowed.dc.html",
       "title": "Feed · narrowed",
       "x": 960,
-      "y": 1060,
-      "w": 390,
-      "h": 844,
-      "page": "feed"
-    },
-    {
-      "file": "FeedTopic.dc.html",
-      "title": "The feed, narrowed to one topic",
-      "x": 5280,
       "y": 1060,
       "w": 390,
       "h": 844,
@@ -626,7 +617,7 @@
       "x": -5930,
       "y": 0,
       "w": 5510,
-      "h": 4659,
+      "h": 4698,
       "page": "comments",
       "title": "Comments · flow map"
     },
@@ -635,7 +626,7 @@
       "x": -9700,
       "y": 0,
       "w": 9280,
-      "h": 6491,
+      "h": 7093,
       "page": "feed",
       "title": "Feed & Search · flow map"
     },

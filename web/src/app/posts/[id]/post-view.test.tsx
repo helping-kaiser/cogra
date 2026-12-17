@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { forgetHeldEdits } from "@/lib/compose/edit-restore-hold";
+import { forgetHeldReply, holdReplyForRestore } from "@/lib/compose/reply-hold";
 import { join } from "node:path";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
@@ -8,7 +10,7 @@ import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FeedDocument, type FeedQuery } from "@/__generated__/graphql";
-import { COMMENT_BODY_MAX_CHARS } from "@/lib/compose/reply-wizard";
+import { COMMENT_BODY_MAX_CHARS, emptyReply } from "@/lib/compose/reply-wizard";
 import { SENSITIVE_REASON_MAX_CHARS } from "@/lib/compose/wizard";
 import { createTokenStore } from "@/lib/session/token-store";
 import { writeConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
@@ -4348,7 +4350,7 @@ describe("PostView — references", () => {
       altText: null,
       status,
       mimeType: "video/mp4",
-      options: { __typename: "MediaOptions", aspectRatio: "9:16", durationMs: 41_000 },
+      options: { __typename: "MediaOptions", aspectRatio: "16:9", durationMs: 41_000 },
       coverMedia: null,
     });
 
@@ -4411,7 +4413,7 @@ describe("PostView — references", () => {
         expect(bar.compareDocumentPosition(above)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       });
 
-      // ONE CLIP SHOWN BIGGER (PostDetailVideo.md:57–61, ViewerVideo.md:5):
+      // ONE CLIP SHOWN BIGGER (PostDetailVideo.md:57–61, ViewerVideo.md:7):
       // the page hands its detail clip to the viewer and takes it back.
       it("hands the detail clip to the viewer at its frame, and takes it back at the viewer's", async () => {
         // The page's count read lands inside this test, never after it.
@@ -4438,7 +4440,7 @@ describe("PostView — references", () => {
         const viewer = screen.getByTestId("post-media-viewer-video") as HTMLVideoElement;
         // The clip's one element moves into the viewer, so nothing of the
         // detail clip plays behind it (PostDetailVideo.md:57); the viewer
-        // stands where it stood, playing (ViewerVideo.md:5, N1).
+        // stands where it stood, playing (ViewerVideo.md:7, N1).
         expect(viewer).toBe(element);
         expect(screen.queryByTestId("post-detail-clip-media")).toBeNull();
         expect(viewer.currentTime).toBe(6);
@@ -5119,7 +5121,7 @@ describe("PostView — opened from the feed", () => {
       altText: null,
       status: "NORMAL",
       mimeType: "video/mp4",
-      options: { __typename: "MediaOptions", aspectRatio: "9:16", durationMs: 41_000 },
+      options: { __typename: "MediaOptions", aspectRatio: "16:9", durationMs: 41_000 },
       coverMedia: null,
       coverTaken: false,
     };
@@ -5423,7 +5425,7 @@ describe("PostView — opened from the feed", () => {
       altText: null,
       status: "NORMAL",
       mimeType: "video/mp4",
-      options: { __typename: "MediaOptions", aspectRatio: "9:16", durationMs: 41_000 },
+      options: { __typename: "MediaOptions", aspectRatio: "16:9", durationMs: 41_000 },
       coverMedia: null,
       coverTaken: false,
     };
@@ -5774,6 +5776,25 @@ describe("PostView — the post's own page is a seeing", () => {
     expect(marked).toEqual([]);
   });
 
+  // PostDetail.md:75, PostDetailVideo.md:67 (jakob 2026-12-17): on the page an
+  // edit lands on, the back arrow names where the edit began; the address
+  // drops the edit's value and keeps where it began.
+  it.each([
+    ["history", "Back to History", "/history"],
+    ["saved", "Back to Saved", "/saved"],
+  ])("post_detail_md_75_the_landing_after_an_edit_begun_on_%s_reads_%s", async (from, label, href) => {
+    routerReplace.mockClear();
+    server.use(...thread("acct-1", []));
+    renderWithProviders(<PostView postId="p1" edited="1" from={from} />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    const back = await screen.findByTestId(byNode("postDetail.header.back"));
+    expect(back).toHaveAttribute("aria-label", label);
+    expect(back).toHaveAttribute("href", href);
+    expect(routerReplace).toHaveBeenCalledWith(`/posts/p1?from=${from}`, { scroll: false });
+  });
+
   it("meeting the post's page again after an edit's landing is a seeing", async () => {
     server.use(...thread("acct-1", []));
     const first = renderWithProviders(<PostView postId="p1" edited="1" />, {
@@ -5855,5 +5876,165 @@ describe("PostView — the post's own page is a seeing", () => {
     const block = document.querySelector('[data-seen-id="p1"]') as HTMLElement;
     intersectEach([{ target: block, ratio: 1 }]);
     expect(seenQueue.hasSeen("p1")).toBe(false);
+  });
+
+  // History.md:17 (round 88, jakob 2026-12-16, point 7): a comment joins
+  // History only as a card standing whole on a list; a comment read in
+  // postDetail.threadSheet never joins it. The thread's rows carry no seen
+  // mark, so nothing in the thread can be queued or sent.
+  it("history_md_17_a_comment_read_in_the_thread_never_joins_history", async () => {
+    const marked = marking();
+    server.use(...thread("acct-1", [{ id: "c1", body: "First!" }]));
+    const { unmount } = renderWithProviders(<PostView postId="p1" />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    // The post seen first, on its page: that seeing is the page's, and stands.
+    await seeThePost();
+    await openComments();
+    const row = await screen.findByTestId("post-comment-c1");
+    const sheet = screen.getByTestId("postDetail.threadSheet");
+    expect(sheet).toContainElement(row);
+    expect(sheet.querySelectorAll("[data-seen-id]")).toHaveLength(0);
+    // Every seen-marked block on the page in full view: still nothing from the thread.
+    intersectEach([...document.querySelectorAll("[data-seen-id]")].map((target) => ({ target, ratio: 1 })));
+    expect(seenQueue.hasSeen("c1")).toBe(false);
+    unmount();
+    await waitFor(() => expect(marked).toEqual([["p1"]]));
+    expect(marked.flat()).not.toContain("c1");
+  });
+});
+
+// A POST WHOSE CLIP IS AT LEAST AS TALL AS IT IS WIDE HAS NO PAGE OF ITS OWN
+// (Reel.md:5; jakob 2026-12-16, point 5d): the page hands every door on to the
+// stream holding that one clip, the door's asks with it (`stream-door.ts`).
+describe("a square or vertical clip's post opens the stream instead (Reel.md:5-15)", () => {
+  const clipOf = (ratio: string) => ({
+    __typename: "MediaAttachment",
+    id: "m1",
+    url: "https://media.test/m1.mp4",
+    altText: null,
+    status: "NORMAL",
+    mimeType: "video/mp4",
+    options: { __typename: "MediaOptions", aspectRatio: ratio, durationMs: 41_000 },
+    coverMedia: null,
+    coverTaken: false,
+  });
+  const clipPost = (ratio: string) =>
+    thread("u1", [], undefined, false, [], [], { content: null, attachments: [clipOf(ratio)] });
+
+  beforeEach(() => routerReplace.mockReset());
+
+  it.each(["9:16", "1:1", "4:5"])("reel_md_5_a_%s_clips_page_hands_the_door_on_to_the_one_clip_stream", async (ratio) => {
+    server.use(...clipPost(ratio));
+    renderWithProviders(<PostView postId="p1" from="notifications" />, { writeSigner: fakeWriteSigner() });
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/reel/p1?door=1&from=notifications"));
+    // Nothing of the page stands meanwhile: no post block to count as seen.
+    expect(screen.queryByTestId(byNode("postDetail.card"))).toBeNull();
+  });
+
+  it("reel_md_13_15_the_landings_ride_on_to_the_stream", async () => {
+    server.use(...clipPost("9:16"));
+    renderWithProviders(<PostView postId="p1" published="1" />, { writeSigner: fakeWriteSigner() });
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/reel/p1?door=1&published=1"));
+  });
+
+  it("reel_md_15_the_edit_landing_reaches_the_stream_though_its_query_value_drops_at_once (PR 931)", async () => {
+    server.use(...clipPost("9:16"));
+    renderWithProviders(<PostView postId="p1" edited="1" />, { writeSigner: fakeWriteSigner() });
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/reel/p1?door=1&edited=1"));
+  });
+
+  // Reel.md:13 (jakob 2026-12-16, point 15): a comment's head row on a clip
+  // post opens the one-clip stream WITHOUT the comments sheet; any other door
+  // naming the comment opens it with the sheet up, landed on it.
+  it.each([
+    [true, "/reel/p1?door=1&from=saved"],
+    [false, "/reel/p1?door=1&from=saved&comment=c1"],
+  ])("reel_md_13_point_15_a_head_row_%s_opens_the_stream_at_%s", async (headRow, landing) => {
+    server.use(
+      ...clipPost("9:16"),
+      gqlLink.query("CommentParent", ({ variables }) =>
+        HttpResponse.json({
+          data: { comment: { __typename: "Comment", id: variables.id, target: { __typename: "Post", id: "p1" } } },
+        }),
+      ),
+    );
+    renderWithProviders(<PostView postId="p1" from="saved" landOn="c1" headRow={headRow} />, { writeSigner: fakeWriteSigner() });
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith(landing));
+  });
+
+  it("post_detail_video_md_a_clip_wider_than_tall_keeps_its_page", async () => {
+    server.use(...clipPost("16:9"));
+    renderWithProviders(<PostView postId="p1" from="notifications" />, { writeSigner: fakeWriteSigner() });
+    expect(await screen.findByTestId("post-detail-clip")).toBeInTheDocument();
+    expect(routerReplace).not.toHaveBeenCalledWith(expect.stringMatching(/^\/reel\//));
+  });
+
+  it("a_post_of_pictures_or_words_keeps_its_page", async () => {
+    server.use(...thread("u1", []));
+    renderWithProviders(<PostView postId="p1" from="notifications" />, { writeSigner: fakeWriteSigner() });
+    expect(await screen.findByTestId(byNode("postDetail.card"))).toBeInTheDocument();
+    expect(routerReplace).not.toHaveBeenCalledWith(expect.stringMatching(/^\/reel\//));
+  });
+});
+
+// Restore.md:39, ReplySealKeyAbsent.md:7 (jakob 2026-12-16): back from a
+// restore begun at a reply's seal, the post's own page stands with its thread
+// up and the reply's wizard at its seal, the reply intact.
+describe("a reply back from the restore begun at its seal", () => {
+  afterEach(() => forgetHeldReply());
+
+  it("restore_md_39_the_posts_page_stands_the_thread_up_with_the_wizard_at_its_seal", async () => {
+    holdReplyForRestore("u2", "p1", {
+      ...emptyReply({ id: "p1", kind: "post", label: "The title", authorHandle: "alice", authorName: "Alice", avatarUrl: null, snippet: "" }),
+      step: "seal",
+      words: "Kept across the restore.",
+    });
+    server.use(...thread("u1", []));
+    renderWithProviders(<PostView postId="p1" />, { store: storeFor("u2"), writeSigner: fakeWriteSigner() });
+    expect(await screen.findByTestId("reply-seal")).toBeInTheDocument();
+    expect(screen.getByTestId("postDetail.threadSheet")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("reply-back"));
+    expect(await screen.findByTestId("reply-words")).toHaveValue("Kept across the restore.");
+  });
+
+  it("another_readers_page_raises_nothing", async () => {
+    holdReplyForRestore("u3", "p1", { ...emptyReply({ id: "p1", kind: "post", label: "t", authorHandle: "a", authorName: "A", avatarUrl: null, snippet: "" }), step: "seal" });
+    server.use(...thread("u1", []));
+    renderWithProviders(<PostView postId="p1" />, { store: storeFor("u2"), writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("postDetail.card"));
+    expect(screen.queryByTestId("reply-seal")).toBeNull();
+  });
+});
+
+// CommentEdit.md, its last line; Restore.md:39 (G5c): a restore begun at a
+// comment edit's key-absent seal returns to the post's page with the thread up
+// and the edit open again, the changes as they were.
+describe("a comment edit back from the restore begun at its seal", () => {
+  afterEach(() => forgetHeldEdits());
+
+  it("comment_edit_md_the_thread_rises_with_the_edit_open_and_its_changes_intact", async () => {
+    server.use(...threadFrom(() => detail("author-1", [{ id: "c1", body: "old words", authorId: "acct-1" }])));
+    const { unmount } = renderWithProviders(
+      <PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: false })} />,
+      { store: storeFor("acct-1"), writeSigner: fakeWriteSigner() },
+    );
+    await openComments();
+    await editFromMenu("c1");
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
+    fireEvent.click(screen.getByTestId("commentEdit.sign"));
+    const restore = await screen.findByTestId("comment-edit-restore");
+    const back = decodeURIComponent(restore.getAttribute("href")!.split("from=")[1]!);
+    expect(back).toBe("/posts/p1?comment=c1&editing=c1");
+    fireEvent.click(restore);
+    unmount();
+    // The restore returns client-side to that address: the page reads its query.
+    renderWithProviders(
+      <PostView postId="p1" landOn="c1" resumeEdit="c1" store={fakeIdentityStore({ keyOnDevice: true })} />,
+      { store: storeFor("acct-1"), writeSigner: fakeWriteSigner() },
+    );
+    expect(await screen.findByTestId("commentEdit.words.input")).toHaveValue("better words");
+    expect(screen.getByTestId("postDetail.threadSheet")).toBeInTheDocument();
   });
 });

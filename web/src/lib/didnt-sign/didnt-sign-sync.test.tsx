@@ -1,4 +1,4 @@
-// The app-wide sync lends the profile change its fate read (DidntSign.md:57):
+// The app-wide sync lends the profile change its fate read (DidntSign.md:61):
 // mounted, a closed change that ends with no answer asks the server once and
 // an approval that left unanswered reads no word back; unmounted, nothing is
 // asked and the change is the plain row.

@@ -26,10 +26,10 @@
 //
 // BETWEEN A KEYSTROKE AND ITS ANSWER the rows on screen stay readable; only a
 // refine still unanswered 200ms after it was asked shows `Loading…`, by the
-// loading ladder (ExploreSearch.md:55-57). A failed refine keeps the rows
+// loading ladder (ExploreSearch.md:79-81). A failed refine keeps the rows
 // under `Couldn't load more` with Retry at their head; a failed read with
 // nothing loaded says the house line with Retry in the results' place
-// (:59-63). Two refines in flight never cross: only the newest one's answer
+// (:85-89). Two refines in flight never cross: only the newest one's answer
 // reaches the screen.
 
 import { useApolloClient } from "@apollo/client/react";
@@ -53,6 +53,7 @@ import {
   CONTENT_LABEL,
   PROFILES_LABEL,
   SEE_ALL_PROFILES,
+  SEE_ALL_TAGS,
   TAGS_LABEL,
   BEYOND_YOUR_REACH,
   type ResultItem,
@@ -92,6 +93,11 @@ import { FilterFoot, FilterSection, FilterTrigger, OrderSection, triggerName } f
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
 import { HelpDot } from "@/lib/ui2/help-dot";
 import { ReferenceRow } from "@/lib/ui2/reference-row";
+import { readPostCards, searchPages, searchPostIds } from "@/lib/reel/search-stream";
+import { isStreamClip } from "@/lib/reel/stream-clip";
+import { streamHref } from "@/lib/reel/stream-origin";
+import { openStream } from "@/lib/reel/stream-session";
+import type { PostView } from "@/lib/api/content-api";
 import { SearchBar } from "@/lib/ui2/search-bar";
 import { SectionLabel } from "@/lib/ui2/section-label";
 
@@ -105,7 +111,7 @@ export const EXPLORE_FIELD_NAME = "Search";
 export const SKY_TITLE = "The Sky — coming soon";
 export const SKY_DESCRIPTION = "Your sky — every account a star, sized by your own paths to it.";
 
-/** The trigger's and the sheet's purpose (ExploreSearch.md:19; ExploreFilter.jsx). */
+/** The trigger's and the sheet's purpose (ExploreSearch.md:45; ExploreFilter.jsx). */
 export const WHAT_THE_SEARCH_SHOWS = "What the search shows";
 
 /** The results' "?" and the sheet's (copy-voice, *A "?" is named by the dialog it opens*). */
@@ -115,7 +121,7 @@ export const HOW_THE_FILTER_WORKS = "How the filter works";
 /** The load-more fault (copy-voice; design digest item 27). */
 export const COULDNT_LOAD_MORE = "Couldn't load more";
 
-/** A read with nothing loaded: the house line's noun form (ExploreSearch.md:69; copy-voice, round 25). */
+/** A read with nothing loaded: the house line's noun form (ExploreSearch.md:87; copy-voice, round 25). */
 export const RESULTS_FAULT = "Can't reach the server — results can't load right now.";
 
 /** The door's second line (Explore.jsx `5 held`; copy-voice, *The list is `Your topics`*). */
@@ -137,6 +143,8 @@ type Results = {
   readonly endCursor: string | null;
   readonly hasNextPage: boolean;
   readonly hasMorePeople: boolean;
+  /** Read off the first page and kept while more pages land (ExploreSearch.md:19). */
+  readonly hasMoreTags: boolean;
   /** The query and filter these rows answer. */
   readonly query: string;
   readonly filter: SearchFilterValue;
@@ -147,6 +155,7 @@ const NO_RESULTS: Results = {
   endCursor: null,
   hasNextPage: false,
   hasMorePeople: false,
+  hasMoreTags: false,
   query: "",
   filter: readerSearchDefault(),
 };
@@ -223,7 +232,7 @@ export function ExploreView({
 
   // WHOSE FILTER THIS IS. The phase resolves after the first paint, and with
   // it the filter: the account's committed one, or a guest's — newest
-  // (ExploreSearch.md:65; ExploreFilter.md:41). A filter the
+  // (ExploreSearch.md:91; ExploreFilter.md:41). A filter the
   // reader chose here belongs to whoever chose it, so a change of reader
   // falls back to that reader's own (React's "adjusting state when a prop
   // changes", derived rather than synced in an effect).
@@ -320,6 +329,7 @@ export function ExploreView({
           endCursor: outcome.value.endCursor,
           hasNextPage: outcome.value.hasNextPage,
           hasMorePeople: outcome.value.hasMorePeople,
+          hasMoreTags: outcome.value.hasMoreTags,
           query: text,
           filter: value,
         });
@@ -357,7 +367,60 @@ export function ExploreView({
     [],
   );
 
-  // THE NEXT PAGE OF THE SAME ASK.
+  // THE CARDS OF THE POST RESULTS SHOWN, read as the results arrive, so a post
+  // result's tap opens the list's stream at once (`search-stream.ts`; Reel.md,
+  // Explore's results as a list the stream walks; jakob 2026-12-16, point 9).
+  const cards = useRef(new Map<string, PostView>());
+  const resultHits = results?.hits;
+  useEffect(() => {
+    if (resultHits === undefined) return;
+    const missing = searchPostIds(resultHits).filter((id) => !cards.current.has(id));
+    if (missing.length === 0) return;
+    let cancelled = false;
+    void readPostCards(client, missing).then((read) => {
+      if (cancelled || read.kind !== "success") return;
+      for (const card of read.value) cards.current.set(card.id, card);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, resultHits]);
+
+  // A POST RESULT WHOSE CLIP IS AT LEAST AS TALL AS IT IS WIDE opens the list's
+  // stream: the post results' clips in the results' order, the rows past the
+  // seam included, its next clips the search's next pages, its way back
+  // `Back to the search`. Its card not read yet, or no stream clip: the row's
+  // own link, the post's address.
+  const openPostStream = (postId: string): boolean => {
+    const tapped = cards.current.get(postId);
+    if (results === null || tapped === undefined || !isStreamClip(tapped)) return false;
+    const rows = searchPostIds(results.hits)
+      .map((id) => cards.current.get(id))
+      .filter((card): card is PostView => card !== undefined);
+    openStream({
+      origin: { kind: "search" },
+      rows,
+      startId: postId,
+      more: searchPages(
+        client,
+        {
+          query: results.query,
+          kinds: wireKinds(results.filter.kinds),
+          order: wireOrder(results.filter.order),
+          viewer: reader,
+        },
+        results.endCursor,
+        (act) => guard.run(act),
+      ),
+      hasMore: results.hasNextPage && results.endCursor !== null,
+    });
+    router.push(streamHref(postId));
+    return true;
+  };
+
+  // THE NEXT PAGE OF THE SAME ASK: the content loads more in place, one
+  // continuous list, never a second caption, a door or a page control
+  // (ExploreSearch.md:83).
   const loadMore = useCallback(async () => {
     if (results === null || loadingMore || !results.hasNextPage || results.endCursor === null) return;
     const mine = request.current;
@@ -484,9 +547,9 @@ export function ExploreView({
         : layoutResults({
             query: results.query,
             hits: results.hits,
-            kinds: results.filter.kinds,
             order: guest ? "newest" : results.filter.order,
             hasMorePeople: results.hasMorePeople,
+            hasMoreTags: results.hasMoreTags,
             now,
           }),
     [results, guest, now],
@@ -595,7 +658,7 @@ export function ExploreView({
               </Button>
             </div>
           ) : (
-            // ExploreSearch.md:69 — nothing loaded: the house line's noun form
+            // ExploreSearch.md:87 — nothing loaded: the house line's noun form
             // over an outlined Retry in the results' place, the fault family's
             // one shape (copy-voice *Faults by code*, round 25).
             <div className="flex flex-col items-start gap-3 px-6 py-2">
@@ -611,7 +674,11 @@ export function ExploreView({
               tailIndex={tailIndex}
               tailRef={tailRef}
               onOpen={onOpen}
+              onOpenPost={openPostStream}
               onAllProfiles={() => commit({ ...filter, kinds: ["profiles"] })}
+              // ExploreSearch.md:25: Tags alone becomes the filter's kind and the
+              // search re-queries once; the trigger then reads Tags.
+              onAllTags={() => commit({ ...filter, kinds: ["topics"] })}
             />
           )}
           {shownRows && unscopedLine && (
@@ -781,13 +848,18 @@ function ResultList({
   tailIndex,
   tailRef,
   onOpen,
+  onOpenPost,
   onAllProfiles,
+  onAllTags,
 }: {
   items: readonly ResultItem[];
   tailIndex: number;
   tailRef: (element: Element | null) => void;
   onOpen: () => void;
+  /** A post result's tap, before its link: true where it opened the list's stream. */
+  onOpenPost: (postId: string) => boolean;
   onAllProfiles: () => void;
+  onAllTags: () => void;
 }) {
   return (
     <div className="flex flex-col" data-testid="explore-results">
@@ -819,12 +891,38 @@ function ResultList({
                 </Button>
               </div>
             );
+          case "tagsDoor":
+            // The profiles door's twin (ExploreSearch.md:19, :25), drawn on
+            // ExplorePerson (round 88 lane E).
+            return (
+              <div key="tagsDoor" className="flex px-2 pb-2">
+                <Button testId="explore-tags-door" node={node("tagsDoor")} variant="text" size="sm" onClick={onAllTags}>
+                  {SEE_ALL_TAGS}
+                </Button>
+              </div>
+            );
           case "seam":
             return <Seam key={`seam-${item.section}`} section={item.section} />;
           case "row": {
             const row: DataNode = { path: `${NODE}.result`, key: String(item.position) };
             return (
-              <div key={`${item.kind}-${item.id}`} ref={item.position - 1 === tailIndex ? tailRef : undefined}>
+              <div
+                key={`${item.kind}-${item.id}`}
+                ref={item.position - 1 === tailIndex ? tailRef : undefined}
+                // A POST RESULT OPENS THE LIST'S STREAM ON ITS CLIP (Reel.md;
+                // ExploreSearch.md; point 9), taken before the row's own link,
+                // which then stays put; any other row goes its own way.
+                onClickCapture={
+                  item.kind === "post"
+                    ? (event) => {
+                        if (onOpenPost(item.id)) {
+                          event.preventDefault();
+                          onOpen();
+                        }
+                      }
+                    : undefined
+                }
+              >
                 <ReferenceRow
                   kind={item.kind}
                   name={item.name}
@@ -918,7 +1016,7 @@ function FilterSheet({
           </Chip>
         ))}
       </FilterSection>
-      {/* A GUEST HAS NO VIEWPOINT TO RANK FROM (ExploreSearch.md:65; ExploreFilter.md:41):
+      {/* A GUEST HAS NO VIEWPOINT TO RANK FROM (ExploreSearch.md:91; ExploreFilter.md:41):
           their search reads newest, so no order stands to pick. The section draws no
           seen toggle for anyone: search never looks at the seen-list (seam 296). */}
       {!guest && (

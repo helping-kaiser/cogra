@@ -24,11 +24,13 @@
 // SEARCH AND FILTER ON TOP: the one search law over the seen set, run on the
 // server, and the kinds trigger, whose sheet stages and whose Done re-reads
 // once. Under a query the list stands in sections — people, then tags, then
-// the content — each capped at three behind its door, and no day divider
-// stands. HistoryEmpty draws neither the field nor the trigger.
+// the content — a caption, a cap of three and a door standing only where
+// another kind stands beside the section, and no day divider stands.
+// HistoryEmpty draws neither the field nor the trigger.
 //
 // A HIDDEN ACCOUNT'S POSTS AND COMMENTS STAY OUT WHILE IT IS HIDDEN, its own
-// profile card stays (History.md:41); the open History never rearranges under
+// profile card stays, unmarked, and counts in its section (History.md:49,
+// HistoryProfileMenu.md:9); the open History never rearranges under
 // a hide (HistoryHidden.md:3-5) — it takes hold at the next open or pull.
 
 package com.cogra.feature.content
@@ -92,10 +94,13 @@ import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.FilterFoot
 import com.cogra.core.designsystem.v2.atom.FilterSection
 import com.cogra.core.designsystem.v2.atom.FilterTrigger
+import com.cogra.core.designsystem.v2.atom.HelpDialog
+import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.SearchBar
 import com.cogra.core.designsystem.v2.atom.SectionLabel
 import com.cogra.core.designsystem.v2.atom.SheetTitle
+import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.media.CoveringLayers
 import com.cogra.core.designsystem.v2.media.LocalCoveringLayers
 import com.cogra.core.designsystem.v2.media.ScrollStageHost
@@ -309,7 +314,7 @@ internal data class HistoryView(
 /**
  * HISTORY'S LAYOUT LAWS, as a function: the empty and none states, and the
  * column — whole with its day dividers, or under a query in sections
- * (HistorySearch.md:3-35), each kind narrowed alone standing without its
+ * (HistorySearch.md:3-35), a kind standing alone on screen without its
  * caption and its door, and no day divider at all.
  */
 internal fun historyView(state: HistoryUiState, now: Instant): HistoryView {
@@ -342,20 +347,28 @@ private fun dated(entries: List<HistoryEntry>, now: Instant): List<HistoryRow> {
     }
 }
 
+/**
+ * HISTORY'S SEARCH FOLLOWS WHAT STANDS (HistorySearch.md:3-17, :21, :31;
+ * History.md:123): a section's caption and its door stand only where another
+ * kind stands beside it among the cards on screen — never by the filter's
+ * kinds. A kind standing alone, whether the filter left it alone or the other
+ * kinds match nothing, has no caption and no door. The door also needs the
+ * server's word that more match (`hasMorePeople` / `hasMoreTags`: three served).
+ */
 private fun sectioned(state: HistoryUiState): List<HistoryRow> {
-    val kinds = state.answered?.kinds.orEmpty()
     val bySection = state.entries.groupBy { it.card.section() }
+    val standing = bySection.filterValues { it.isNotEmpty() }.keys
     return buildList {
         listOf(
-            Triple(HistorySection.PEOPLE, FeedKind.PROFILE, state.hasMorePeople),
-            Triple(HistorySection.TAGS, FeedKind.TAG, state.hasMoreTags),
-        ).forEach { (section, kind, more) ->
+            HistorySection.PEOPLE to state.hasMorePeople,
+            HistorySection.TAGS to state.hasMoreTags,
+        ).forEach { (section, more) ->
             val cards = bySection[section].orEmpty()
             if (cards.isEmpty()) return@forEach
-            val alone = kinds == setOf(kind)
-            if (!alone) add(HistoryRow.Caption(section))
+            val beside = (standing - section).isNotEmpty()
+            if (beside) add(HistoryRow.Caption(section))
             cards.forEach { add(HistoryRow.Card(it)) }
-            if (!alone && more) add(HistoryRow.Door(section))
+            if (beside && more) add(HistoryRow.Door(section))
         }
         // THE CONTENT TAKES NO CAPTION OF ITS OWN (HistorySearch.md:23).
         bySection[HistorySection.CONTENT].orEmpty().forEach { add(HistoryRow.Card(it)) }
@@ -488,12 +501,30 @@ private fun HistoryTopBar(
 ) {
     CollapsingTopBand(collapsingTop) {
         Column {
+            // THE PAGE'S ONE "?" (History.md:119-121; HistoryEmpty.md:15, :17; jakob
+            // 2026-12-16, point 4): on every History, the empty one included; it opens `History`.
+            var helpOpen by rememberSaveable { mutableStateOf(false) }
             PageHeader(
                 title = stringResource(R.string.content_history_title),
                 onBack = callbacks.onBack,
                 backContentDescription = stringResource(R.string.content_history_back),
+                action = {
+                    HelpDot(
+                        onHelp = { helpOpen = true },
+                        contentDescription = stringResource(R.string.content_history_help),
+                        testTag = (HISTORY / "header" / "help").tag,
+                    )
+                },
                 node = HISTORY / "header",
             )
+            if (helpOpen) {
+                HelpDialog(
+                    title = HelpTopic.History.title,
+                    paragraphs = HelpTopic.History.paragraphs,
+                    onClose = { helpOpen = false },
+                    testTag = "history_help_dialog",
+                )
+            }
             if (fielded) {
                 val search = stringResource(R.string.content_history_search)
                 SearchBar(

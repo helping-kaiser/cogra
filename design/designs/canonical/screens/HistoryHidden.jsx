@@ -27,7 +27,7 @@ export const NODE = "history";
 export function Screen() {
   return (
     <>
-      <PageHeader title="History" backHref="#" backLabel="Back to your profile" node="header" />
+      <PageHeader title="History" backHref="#" backLabel="Back to your profile" action={<HistoryHelp />} node="header" />
       <div style={{ flex: "none" }}>
         <SearchBar placeholder="Search your history" ariaLabel="Search your history" node="searchField" />
         <div style={{ display: "flex", alignItems: "center", padding: "0 16px 8px 16px" }}>

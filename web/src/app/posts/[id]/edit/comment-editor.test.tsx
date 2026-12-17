@@ -4,10 +4,13 @@
 // held open where a line needs it running), a press is held at the gate, and
 // a clip's new face is signed as the clip's cover pointer.
 
+import { cleanup } from "@testing-library/react";
+import { commentEditHoldKey, forgetHeldEdits, holdEditForRestore, peekHeldEdit } from "@/lib/compose/edit-restore-hold";
+import type { HeldCommentEdit } from "./comment-editor";
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CommentView } from "@/lib/api/content-api";
 import { createTokenStore } from "@/lib/session/token-store";
@@ -184,7 +187,13 @@ function servedCitations(rows: unknown[], answer: "rows" | "fail" = "rows") {
   return log;
 }
 
-function draw(target: CommentView, signer = fakeWriteSigner(), settlingPollMs?: number, keyOnDevice = true) {
+function draw(
+  target: CommentView,
+  signer = fakeWriteSigner(),
+  settlingPollMs?: number,
+  keyOnDevice = true,
+  extra: { resume?: boolean; threadFrom?: string | null } = {},
+) {
   const onLeave = vi.fn();
   const onSigned = vi.fn();
   const onRemoved = vi.fn();
@@ -199,6 +208,8 @@ function draw(target: CommentView, signer = fakeWriteSigner(), settlingPollMs?: 
       onSigned={onSigned}
       onRemoved={onRemoved}
       settlingPollMs={settlingPollMs}
+      resume={extra.resume}
+      threadFrom={extra.threadFrom}
     />,
     { store: signedInStore(), writeSigner: signer },
   );
@@ -396,7 +407,12 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     fireEvent.click(save());
     const notice = await screen.findByTestId("comment-edit-key-absent");
     expect(notice).toHaveTextContent("Your key isn't on this browser");
-    expect(screen.getByTestId("comment-edit-restore")).toHaveAttribute("href", "/restore");
+    // Restore.md:39, CommentEdit.md's last line (G5c): the restore returns over
+    // the thread to this edit; the editor holds its changes in memory alone.
+    expect(screen.getByTestId("comment-edit-restore")).toHaveAttribute(
+      "href",
+      `/restore?from=${encodeURIComponent("/posts/p1?comment=c1&editing=c1")}`,
+    );
     expect(screen.queryByText(/Keep the draft, restore later/)).toBeNull();
     expect(prepared).toBe(0);
     expect(signer.signStaged).not.toHaveBeenCalled();
@@ -907,5 +923,53 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     await screen.findByTestId("comment-edit-refused");
     expect(onRemoved).not.toHaveBeenCalled();
     expect(screen.queryByTestId("commentEdit.settling")).toBeNull();
+  });
+});
+
+
+// CommentEdit.md, its last line; Restore.md:39 (G5c): a restore begun at the
+// key-absent seal returns to this edit with the changes as they were; nothing
+// of it lies on the device.
+describe("a comment edit's restore", () => {
+  afterEach(() => forgetHeldEdits());
+
+  it("comment_edit_md_the_seal_holds_the_edit_in_memory_alone_and_returns_over_the_thread", async () => {
+    const databases = async () => (await indexedDB.databases()).map((db) => db.name).sort();
+    const stored = () => [Object.keys(localStorage).sort(), Object.keys(sessionStorage).sort()];
+    draw(comment(), fakeWriteSigner(), undefined, false, { threadFrom: "saved" });
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "Kept across the restore." } });
+    fireEvent.click(save());
+    await screen.findByTestId("comment-edit-key-absent");
+    const before = { kept: stored(), databases: await databases() };
+    const restore = screen.getByTestId("comment-edit-restore");
+    expect(restore).toHaveAttribute(
+      "href",
+      `/restore?from=${encodeURIComponent("/posts/p1?comment=c1&from=saved&editing=c1")}`,
+    );
+    fireEvent.click(restore);
+    const held = peekHeldEdit<HeldCommentEdit>(commentEditHoldKey("c1"));
+    expect(held?.comment.id).toBe("c1");
+    expect(held?.parentId).toBeNull();
+    expect(stored()).toEqual(before.kept);
+    expect(await databases()).toEqual(before.databases);
+    expect(JSON.stringify([...Object.values(localStorage), ...Object.values(sessionStorage)])).not.toContain("Kept across");
+  });
+
+  it("comment_edit_md_back_from_the_restore_the_edit_stands_with_the_changes_as_they_were", async () => {
+    draw(comment(), fakeWriteSigner(), undefined, false);
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "Kept across the restore." } });
+    fireEvent.click(save());
+    fireEvent.click(await screen.findByTestId("comment-edit-restore"));
+    cleanup();
+    draw(comment(), fakeWriteSigner(), undefined, true, { resume: true });
+    expect(await screen.findByTestId("commentEdit.words.input")).toHaveValue("Kept across the restore.");
+    // Taken once it stands: a later opening starts from the comment.
+    await waitFor(() => expect(peekHeldEdit(commentEditHoldKey("c1"))).toBeNull());
+  });
+
+  it("an_opening_not_marked_as_a_return_ignores_a_hold", async () => {
+    holdEditForRestore(commentEditHoldKey("c1"), { comment: comment(), parentId: null, editing: { draft: "stale" } });
+    draw(comment());
+    expect(await screen.findByTestId("commentEdit.words.input")).not.toHaveValue("stale");
   });
 });

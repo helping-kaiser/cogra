@@ -30,7 +30,7 @@ import { tokenStore } from "@/lib/session/token-store";
 import type { AuthGuard } from "@/lib/session/guard";
 import { RESUMABLE_THRESHOLD_BYTES } from "@/lib/ui2/media/caps";
 import { OUTPUT_TYPE } from "@/lib/ui2/media/encode-image";
-import { createPartUploader, uploadsOrigin, type PartUploader } from "./part-uploader";
+import { createPartUploader, uploadsOrigin, UploadPartsError, type PartUploader } from "./part-uploader";
 import { failed, fetchOutcome, payloadOutcome, success, type Outcome } from "./outcome";
 
 /** The asset as the contract hands it back — the id an attachment then names. */
@@ -173,20 +173,8 @@ export async function uploadMedia(
  * suite would want to drive — the origin, the token, the clock, the network —
  * lives inside it.
  */
-/**
- * A parts run that spent its budget or was refused.
- *
- * It lands in the `failed` tier because that is the tier the composer's
- * retry button reads, but it carries a sentence of its own: "couldn't reach
- * the server" is the wrong thing to print when the server answered and said
- * no.
- */
-export class UploadPartsError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "UploadPartsError";
-  }
-}
+/** A parts run that spent its budget or was refused (`part-uploader.ts`). */
+export { UploadPartsError };
 
 export type ResumableDeps = {
   uploader?: PartUploader;

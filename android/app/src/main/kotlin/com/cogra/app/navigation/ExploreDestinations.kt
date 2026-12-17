@@ -14,6 +14,7 @@ import androidx.navigation.compose.composable
 import com.cogra.feature.content.CHATS_FROM_EXPLORE
 import com.cogra.feature.content.CHATS_FROM_WALLET
 import com.cogra.feature.content.POST_FROM_SEARCH
+import com.cogra.feature.content.StreamOrigin
 import com.cogra.feature.content.WalletComingSoonScreen
 import com.cogra.feature.explore.ExploreDoors
 import com.cogra.feature.explore.ExploreRoute
@@ -53,8 +54,13 @@ private fun ShellScope.ExploreDestination(entry: NavBackStackEntry) {
         bell = bellFor("explore"),
         onChats = chatsFrom(CHATS_FROM_EXPLORE),
         doors = ExploreDoors(
-            onOpenPost = { id -> navController.navigate(PostDetail(id, from = POST_FROM_SEARCH)) },
-            // Search-into-a-thread: the post opens landed on the comment (design/readme.md).
+            // EXPLORE'S POST RESULTS ARE A LIST THE STREAM WALKS (Reel.md:5; lane F):
+            // a clip at least as tall as it is wide opens the results' stream.
+            onOpenPost = { id ->
+                navController.navigate(PostDetail(id, from = POST_FROM_SEARCH, listStream = StreamOrigin.Search.token))
+            },
+            // Search-into-a-thread: the post opens landed on the comment
+            // (design/readme.md); a clip's, the one-clip stream with its thread up (Reel.md:13).
             onOpenComment = { postId, commentId ->
                 navController.navigate(PostDetail(postId, from = POST_FROM_SEARCH, commentId = commentId))
             },

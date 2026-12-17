@@ -72,7 +72,7 @@ class FeedRepositoryTest {
                   "rankedPosition":1,"newestPosition":0}]}}}""",
         )
 
-        val answer = repo().ranking("viewer-1", FeedRankArgs(setOf(FeedKind.POST), topic = null))
+        val answer = repo().ranking("viewer-1", FeedRankArgs(setOf(FeedKind.POST)))
 
         assertThat(answer).isEqualTo(
             Outcome.Success(
@@ -88,17 +88,21 @@ class FeedRepositoryTest {
         )
     }
 
-    /** Only the ranker's two arguments ride: kinds — explicitly, in a stable order — and the topic. */
+    /**
+     * Only the ranker's one argument rides: the kinds, explicitly, in a stable
+     * order. Never a topic: `One tag` is retired (round 88) and the API's
+     * `FeedRankFilter.topic` is never sent.
+     */
     @Test
-    fun theRequestCarriesTheViewerKindsAndTopicOnly() = runTest {
+    fun theRequestCarriesTheViewerAndKindsOnlyNeverATopic() = runTest {
         enqueue("""{"data":{"feedRanking":null}}""")
 
-        repo().ranking("viewer-1", FeedRankArgs(setOf(FeedKind.TAG, FeedKind.POST), topic = "h1"))
+        repo().ranking("viewer-1", FeedRankArgs(setOf(FeedKind.TAG, FeedKind.POST)))
 
         val body = server.takeRequest().body.readUtf8()
         assertThat(body).contains("\"viewer\":\"viewer-1\"")
         assertThat(body).contains("\"kinds\":[\"POST\",\"HASHTAG\"]")
-        assertThat(body).contains("\"topic\":\"h1\"")
+        assertThat(body).doesNotContain("topic")
         assertThat(body).doesNotContain("includeSeen")
         assertThat(body).doesNotContain("order")
     }
@@ -107,7 +111,7 @@ class FeedRepositoryTest {
     fun aViewerWithNoRankableActorReadsNull() = runTest {
         enqueue("""{"data":{"feedRanking":null}}""")
 
-        assertThat(repo().ranking("nobody", FeedRankArgs(setOf(FeedKind.POST), null)))
+        assertThat(repo().ranking("nobody", FeedRankArgs(setOf(FeedKind.POST))))
             .isEqualTo(Outcome.Success(null))
     }
 
@@ -121,7 +125,7 @@ class FeedRepositoryTest {
                "settling":[]}}}""",
         )
 
-        val answer = (repo().ranking("v", FeedRankArgs(setOf(FeedKind.POST), null)) as Outcome.Success).value
+        val answer = (repo().ranking("v", FeedRankArgs(setOf(FeedKind.POST))) as Outcome.Success).value
 
         assertThat(answer?.entries?.map { it.targetId }).containsExactly("p1")
     }

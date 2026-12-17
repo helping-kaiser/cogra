@@ -797,7 +797,7 @@ describe("TopicView — the rows", () => {
     expect(target).toHaveAttribute("href", "/posts/p1?from=tag%3Arust");
     expect(screen.getByTestId(byNode("tagPage.commentCard.target", "c2"))).toHaveAttribute(
       "href",
-      "/posts/p1?comment=c0&from=tag%3Arust",
+      "/posts/p1?comment=c0&from=tag%3Arust&head=1",
     );
     expect(screen.getByTestId("topic-comment-c1-link")).toHaveAttribute("href", "/posts/p1?comment=c1&from=tag%3Arust");
     expect(screen.getByTestId(byNode("tagPage.commentCard.authorChip", "c1"))).toHaveAttribute(
@@ -1081,7 +1081,7 @@ describe("TopicView — a clip's tap opens the stream (TagPage.md:73-75)", () =>
     expect(atTheEnd(session.snapshot)).toBe(true);
   });
 
-  // Reel.md:109: "WHEN press reel.backDisc GIVEN the stream was opened from
+  // Reel.md:247: "WHEN press reel.backDisc GIVEN the stream was opened from
   // anywhere else -> the stream closes onto where it was opened, the state the
   // reader left exactly" — the page's list and the place, as the feed's memory.
   it("back_from_the_stream_lands_on_the_tag_page_as_the_reader_left_it_its_list_and_its_place", async () => {

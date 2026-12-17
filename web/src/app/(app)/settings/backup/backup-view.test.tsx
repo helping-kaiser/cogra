@@ -110,6 +110,35 @@ describe("the recovery-code screens", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  // RecoveryCode.md:67, RecoveryCodeMismatch.md:49, SettingsBackup.md:47 (round
+  // 88 lane E, jakob 2026-12-16, point 28): the server refuses the backup with
+  // RATE_LIMITED, the account's replacements for the hour spent -> the code
+  // stays, the not-a-retry limit line stands above I've written it down, the
+  // button stays, and never the not-through line.
+  it("recovery_code_md_67_a_rate_limited_backup_reads_the_limit_line_above_the_button", async () => {
+    push.mockClear();
+    const limited = {
+      kind: "refused" as const,
+      errors: [{ message: "too many attempts, wait before retrying", code: "RATE_LIMITED" as const, field: null }],
+    };
+    const upload = vi.fn(() => Promise.resolve(limited));
+    renderBackup({
+      keyOnDevice: true,
+      backup: fakeBackup({ rekey: vi.fn(() => Promise.resolve(preparedBackup(upload))) }),
+    });
+    fireEvent.change(await screen.findByTestId("settings_rekey_code"), { target: { value: CODE } });
+    fireEvent.click(screen.getByTestId("settings_backup_rekey"));
+    fireEvent.change(await screen.findByTestId("recoveryCode.code.confirm.input"), { target: { value: CODE } });
+    fireEvent.click(screen.getByTestId("recoveryCode.code.done"));
+    const line = await screen.findByTestId("settings_backup_code_fault");
+    expect(line).toHaveTextContent(/^Limit reached for now\. Try again in a little while\.$/);
+    expect(line).not.toHaveTextContent("That didn't go through");
+    const done = screen.getByTestId("recoveryCode.code.done");
+    expect(line.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("recoveryCode.code.value")).toHaveTextContent(CODE);
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("asks for the current code once the seed is wiped", async () => {
     const { backup } = renderBackup({ keyOnDevice: true });
     const input = await screen.findByTestId("settings_rekey_code");

@@ -3,7 +3,6 @@ package com.cogra.core.designsystem.v2.media
 import android.os.Build
 import android.view.Window
 import android.view.WindowManager
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -50,7 +49,10 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.media3.common.util.UnstableApi
 import coil3.compose.AsyncImage
+import com.cogra.core.designsystem.BarGround
+import com.cogra.core.designsystem.DeclareBarGround
 import com.cogra.core.designsystem.R
+import com.cogra.core.designsystem.barAppearanceFor
 import com.cogra.core.designsystem.v2.token.MediaOverlay
 import net.engawapg.lib.zoomable.ScrollGesturePropagation
 import net.engawapg.lib.zoomable.rememberZoomState
@@ -76,12 +78,14 @@ import net.engawapg.lib.zoomable.zoomable
  * rotated case: a 16:9 clip fills the height and leaves ground at the sides.
  *
  * **The black reaches the edges — all but the status bar's; the chrome does
- * not** (jakob 2026-09-15, hand test; amended 2026-10-09, q-fx1a). The window
+ * not** (jakob 2026-09-15, hand test; 2026-10-09, q-fx1a). The window
  * draws under the system bars so the ground is edge to edge at the bottom, the
  * gesture area included, and at the sides. The STATUS BAR'S STRIP is the one
- * edge it never reaches: the system-bar law (`app/ui/SystemBars.kt`) hands that
- * strip to the system, so the black starts below it and the viewer's window
- * leaves the strip as it found it — see [LeaveTheStatusBarAlone]. Everything the
+ * edge its content never reaches: the black starts below it. The strip itself
+ * shows the viewer's black with light icons while the viewer stands
+ * (`ViewerPicture.md:5`, `ViewerVideo.md:5`, `ViewerLandscape.md:11`; jakob
+ * 2026-12-17, i), painted by the app's root the way the stream's dark ground
+ * is, never by the viewer — see [ShowTheViewersGroundInTheStrip]. Everything the
  * reader has to *press* is then placed inside [WindowInsets.safeDrawing] — the
  * X was landing behind the status bar's clock, which is a way out nobody can
  * reach. Insets rather than a drawn offset because the size of the bars is the
@@ -130,9 +134,6 @@ fun MediaViewer(
     if (items.isEmpty()) return
     val start = index.coerceIn(0, items.size - 1)
     val pagerState = rememberPagerState(initialPage = start) { items.size }
-    // Read OUTSIDE the dialog: the app's own window, whose bar the viewer's
-    // window takes its reading from.
-    val appWindow = LocalActivity.current?.window
 
     Dialog(
         // THE SYSTEM BACK CLOSES IT, which is the platform's own way out of a
@@ -149,7 +150,7 @@ fun MediaViewer(
             decorFitsSystemWindows = false,
         ),
     ) {
-        LeaveTheStatusBarAlone(appWindow)
+        ShowTheViewersGroundInTheStrip()
         val bar = statusBar ?: WindowInsets.statusBars
         // The black already starts below the bar, so the chrome's safe area
         // is what is left of the device's once the bar is taken out.
@@ -157,8 +158,9 @@ fun MediaViewer(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                // THE STATUS BAR'S STRIP IS NOT OURS (the system-bar law): the
-                // ground starts below it, every other edge stays black.
+                // THE VIEWER PAINTS NOTHING IN THE STATUS BAR'S STRIP (the
+                // system-bar law): its ground starts below it, every other edge
+                // stays black; the strip's black is the app root's.
                 .windowInsetsPadding(bar)
                 .background(Color.Black)
                 .testTag(testTag),
@@ -305,37 +307,42 @@ private fun ViewerStage(
 }
 
 /**
- * THE VIEWER'S WINDOW LEAVES THE STATUS BAR AS IT FOUND IT (the system-bar law,
- * `app/ui/SystemBars.kt`; jakob 2026-10-09, q-fx1a).
+ * THE STRIP SHOWS THE VIEWER'S BLACK WITH LIGHT ICONS WHILE IT STANDS
+ * (`ViewerPicture.md:5`, `ViewerVideo.md:5`, `ViewerLandscape.md:11`; jakob
+ * 2026-12-17, i; the system-bar law, `app/ui/SystemBars.kt`).
  *
- * The viewer is a separate window, so the app root's clearance does not reach
- * it, and a platform dialog window would touch the strip in two ways of its
- * own even with no content laid out there:
- * - it DIMS what is behind it — a dialog theme's `backgroundDimEnabled`,
- *   `FLAG_DIM_BEHIND` — which darkens the strip; the dim is cleared
+ * The viewer DECLARES its dark ground the way the stream does
+ * ([DeclareBarGround] with [BarGround.ForcedDark]): the declaration reaches the
+ * one owner through the dialog's composition, so the app's root paints the
+ * strip black and the owner gives the app window light icons; leaving the
+ * composition is the whole of the return to the app theme's reading. The
+ * viewer adds no paint of its own to the strip. Its window is separate, so it
+ * keeps out of the way in three ways of its own:
+ * - it does not DIM what is behind it — a dialog theme's
+ *   `backgroundDimEnabled`, `FLAG_DIM_BEHIND` — which would darken the strip
  *   (developer.android.com/reference/android/view/WindowManager.LayoutParams#FLAG_DIM_BEHIND);
- * - it gives the bar ICONS a reading of its own; it takes the app window's
- *   instead, which wears the app theme's reading, so the icons read exactly as they
- *   did before the viewer opened. Below Android 15 a window also paints its own
- *   `statusBarColor`, so the strip is made transparent the way
- *   `enableEdgeToEdge()` makes the app's (androidx.activity `EdgeToEdge`); from
- *   15 on that colour has no effect.
+ * - below Android 15 a window paints its own `statusBarColor`, so the strip is
+ *   made transparent the way `enableEdgeToEdge()` makes the app's
+ *   (androidx.activity `EdgeToEdge`); from 15 on that colour has no effect;
+ * - the focused window gives the bar its icon reading, so the viewer's window
+ *   wears the declared ground's reading ([barAppearanceFor], the one map) —
+ *   light icons on the black (`WindowInsetsControllerCompat
+ *   .isAppearanceLightStatusBars`, developer.android.com/reference/androidx/core/view/WindowInsetsControllerCompat).
  *
  * The window is the dialog's own ([DialogWindowProvider], Compose's documented
  * handle on it).
  */
 @Composable
-private fun LeaveTheStatusBarAlone(appWindow: Window?) {
+private fun ShowTheViewersGroundInTheStrip() {
+    DeclareBarGround(BarGround.ForcedDark)
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
     SideEffect {
         window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         window.setDimAmount(0f)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) window.clearStatusBarPaint()
-        if (appWindow != null) {
-            val app = WindowCompat.getInsetsController(appWindow, appWindow.decorView)
-            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
-                app.isAppearanceLightStatusBars
-        }
+        val icons = barAppearanceFor(top = BarGround.ForcedDark, app = BarGround.ForcedDark)
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
+            !icons.lightStatusIcons
     }
 }
 

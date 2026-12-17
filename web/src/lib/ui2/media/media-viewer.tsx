@@ -401,7 +401,7 @@ function ViewerStage({
               IT CARRIES THE CLIP ON, NEVER STARTS IT OVER. Opened on the
               detail clip, it is one clip shown bigger: "the clip
               stands at the position the detail's clip reached AND NEVER it
-              starts over" (ViewerVideo.md:5), in the detail clip's play state
+              starts over" (ViewerVideo.md:7), in the detail clip's play state
               (the ruled GAP-8 carry), while the detail clip stops and never
               plays behind it (PostDetailVideo.md:57). The detail clip's live
               element moves in here (`video-stage.ts`, the element pool) and

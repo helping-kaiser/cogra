@@ -11,7 +11,7 @@
 // lives here, KEYED PER CLIP — "position is keyed per clip within
 // the session" (the ruled GAP-8 sub-question) — which is also what carries a
 // clip's place card → detail → viewer and back (PostDetailVideo.md:43–51,
-// ViewerVideo.md:5).
+// ViewerVideo.md:7).
 //
 // MODULE STATE, SO A NEW DOCUMENT FORGETS. A cold launch wears the stored
 // stills again (FeedCover.md:11); on the web a cold launch is a fresh document

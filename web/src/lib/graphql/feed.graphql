@@ -6,10 +6,11 @@
 # else (§4.13's tight row shapes): the id and kind to hydrate and place, the
 # score the card and the off-feed lookup read, the people mark the Your
 # people cut reads, and the two orders' indices. The request carries only
-# what changes the ranker's work — `kinds` and `topic`; order, people, seen
-# and Still settling are applied on the device (§4.12).
-query FeedRanking($viewer: UUID!, $kinds: [NodeKind!], $topic: UUID) {
-  feedRanking(viewer: $viewer, filter: { kinds: $kinds, topic: $topic }) {
+# what changes the ranker's work — `kinds`; order, people, seen and Still
+# settling are applied on the device (§4.12). The filter has no topic, so
+# `FeedRankFilter.topic` is never sent (round 88).
+query FeedRanking($viewer: UUID!, $kinds: [NodeKind!]) {
+  feedRanking(viewer: $viewer, filter: { kinds: $kinds }) {
     asOfEpoch
     entries {
       targetId

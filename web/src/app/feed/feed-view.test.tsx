@@ -41,6 +41,7 @@ import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import type { RegistrationFlow } from "@/lib/signing/registration-flow";
 import type { RegistrationProgress } from "@/lib/signing/registration-signer";
 import { byNode } from "@/test/data-node";
+import { resetExpiredCardsForTests } from "@/lib/didnt-sign/expired-cards";
 import { announceStanceSigned } from "@/lib/stance/signed-events";
 
 /** A behavior sidecar, read whole, so a test pins its words to the law's own bytes. */
@@ -715,7 +716,7 @@ describe("FeedView", () => {
     renderWithProviders(<FeedView store={fakeIdentityStore({ keyOnDevice: true })} />, { store: signedInStore() });
     expect(await screen.findByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
     if (elsewhere) {
-      expect(await screen.findByTestId("feed.keyCard.restore")).toHaveAttribute("href", "/restore");
+      expect(await screen.findByTestId("feed.keyCard.restore")).toHaveAttribute("href", "/restore?from=%2Ffeed");
     } else {
       await waitFor(() => expect(screen.queryByTestId("feed.keyCard.restore")).not.toBeInTheDocument());
     }
@@ -1142,7 +1143,7 @@ describe("FeedView", () => {
         keyAttached: true,
         keyOnDevice: false,
       });
-      expect(await screen.findByTestId("feed.keyCard.restore")).toHaveAttribute("href", "/restore");
+      expect(await screen.findByTestId("feed.keyCard.restore")).toHaveAttribute("href", "/restore?from=%2Ffeed");
     });
 
     // ApplicantFeed.jsx: the applicant's task cards are `FeedList`'s first
@@ -2493,7 +2494,7 @@ describe("a profile change that did not land", () => {
     expect(card.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(list).toContainElement(card);
 
-    fireEvent.click(within(card).getByTestId("compose-expired-profile-dismiss"));
+    fireEvent.click(within(card).getByTestId(byNode("feed.didntLand.dismiss")));
     await waitFor(() => expect(screen.queryByTestId("compose-expired-profile")).not.toBeInTheDocument());
     expect(window.localStorage.getItem("cogra.profileChangeFate.acct-1")).toBeNull();
   });
@@ -2553,15 +2554,15 @@ describe("a profile change that did not land", () => {
     const postNotice = screen.getByTestId("compose-expired");
     expect(within(postNotice).getByRole("heading", { name: "Your post didn't land" })).toBeInTheDocument();
     expect(postNotice.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(within(profile).getByTestId("compose-expired-profile-dismiss"));
+    fireEvent.click(within(profile).getByTestId(byNode("feed.didntLand.dismiss")));
     await waitFor(() => expect(screen.queryByTestId("compose-expired-profile")).not.toBeInTheDocument());
     expect(screen.getByTestId("compose-expired")).toBeInTheDocument();
   });
 
-  // ComposeExpired.md:17 ALWAYS the did-not-land cards stand newest first, as
+  // ComposeExpired.md:19 ALWAYS the did-not-land cards stand newest first, as
   // the rows on DidntSign stand, GIVEN two or more stand at once (jakob
   // 2026-12-04, question 13).
-  describe("newest first (ComposeExpired.md:17)", () => {
+  describe("newest first (ComposeExpired.md:19)", () => {
     it("the sidecar rules it", () => {
       expect(
         readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", "ComposeExpired.md"), "utf8"),
@@ -2807,5 +2808,57 @@ describe("the Didn't sign door card (Feed.md:3)", () => {
     expect(screen.getByTestId("feed-applicant-cards")).toContainElement(verify);
     expect(verify.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(card).toHaveTextContent("1 thing didn't sign.");
+  });
+});
+
+// ComposeExpired.md:13, :17, :19 (round 88 lane D): another family's card on
+// the feed, newest first beside the profile change's, until its Dismiss.
+describe("another family's did-not-land card", () => {
+  it("compose_expired_md_19_a_vouch_card_newer_than_the_profile_change_stands_above_it", async () => {
+    resetExpiredCardsForTests();
+    server.use(...rankedFeed([post("p1", "First")]), meHandler());
+    window.localStorage.setItem("cogra.profileChangeFate.acct-1", JSON.stringify({ watching: [], expiredAt: 2000 }));
+    window.localStorage.setItem(
+      "cogra.didntLand.acct-1",
+      JSON.stringify([{ id: "v1", kind: "vouch", name: "@rafa", at: 3000 }]),
+    );
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    const vouch = await screen.findByTestId("compose-expired-vouch");
+    expect(vouch).toHaveTextContent("Your vouch didn't land");
+    const profile = screen.getByTestId("compose-expired-profile");
+    expect(vouch.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(within(vouch).getByTestId(byNode("feed.didntLand.dismiss")));
+    await waitFor(() => expect(screen.queryByTestId("compose-expired-vouch")).toBeNull());
+    expect(window.localStorage.getItem("cogra.didntLand.acct-1")).toBeNull();
+  });
+
+  // ComposeExpired, KEY_RULES.didntLand (round 88 lane H, H4): each card and
+  // every node in it is keyed by its place among the cards, newest first,
+  // from 1, whatever the kinds: two of one kind are told apart.
+  it("compose_expired_key_rule_the_cards_are_keyed_by_place_newest_first_two_of_a_kind_apart", async () => {
+    resetExpiredCardsForTests();
+    server.use(...rankedFeed([post("p1", "First")]), meHandler());
+    window.localStorage.setItem("cogra.profileChangeFate.acct-1", JSON.stringify({ watching: [], expiredAt: 2000 }));
+    window.localStorage.setItem(
+      "cogra.didntLand.acct-1",
+      JSON.stringify([
+        { id: "v1", kind: "vouch", name: "@rafa", at: 1000 },
+        { id: "v2", kind: "vouch", name: "@ada", at: 3000 },
+      ]),
+    );
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await waitFor(() => expect(screen.getAllByTestId(byNode("feed.didntLand"))).toHaveLength(3));
+    const cards = screen.getAllByTestId(byNode("feed.didntLand"));
+    expect(cards.map((card) => card.getAttribute("data-testid-key"))).toEqual(["1", "2", "3"]);
+    // Newest first: @ada's vouch, the profile change, @rafa's vouch.
+    expect(cards[0]).toHaveTextContent("@ada");
+    expect(cards[1]).toHaveTextContent("profile change");
+    expect(cards[2]).toHaveTextContent("@rafa");
+    // Every node inside a card wears its card's key.
+    for (const [index, card] of cards.entries()) {
+      for (const tail of ["title", "body", "dismiss"]) {
+        expect(within(card).getByTestId(byNode(`feed.didntLand.${tail}`))).toHaveAttribute("data-testid-key", String(index + 1));
+      }
+    }
   });
 });

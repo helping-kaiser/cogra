@@ -99,6 +99,35 @@ class ProfileChangeRowsTest : ProfileEditHarness() {
         assertThat(rowsOf().single().state).isEqualTo(DidntSignState.FAILED)
     }
 
+    // DidntSign.md:57, :65 (jakob 2026-12-11; round 88): a closed change whose
+    // approval left and got no word back is asked after once; the row reads so.
+    @Test
+    fun aClosedChangeWhoseApprovalGotNoWordBackIsARowReadingSo() = runTest(dispatcher) {
+        writes.approvalLost = true
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.closedWhileItSigns()
+        writes.submitGate?.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(line()).isNull()
+        assertThat(rowsOf().single().state).isEqualTo(DidntSignState.NO_WORD_BACK)
+    }
+
+    // A closed change that failed before its approval left is known not to have gone
+    // through: the write still waits on the server, the plain row (DidntSign.md:39).
+    @Test
+    fun aClosedChangeWhoseSubmitGotNoAnswerIsAPlainRow() = runTest(dispatcher) {
+        writes.submitOutcome = Outcome.Failed(IOException("offline"))
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.closedWhileItSigns()
+        writes.submitGate?.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(rowsOf().single().state).isEqualTo(DidntSignState.FAILED)
+    }
+
     @Test
     fun aFailureWhileTheSealIsOpenStaysOnTheSealAndWritesNothingDown() = runTest(dispatcher) {
         writes.submitOutcome = Outcome.Failed(IOException("offline"))

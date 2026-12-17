@@ -18,6 +18,7 @@ import { echoes, uploadDigestOf, uploadMedia } from "@/lib/api/media-api";
 import type { MediaSelection } from "@/lib/api/profile-api";
 import type { MediaLedger } from "@/lib/compose/payload-expectation";
 import { ECHO_MISMATCH } from "@/lib/compose/uploads";
+import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import type { AuthGuard } from "@/lib/session/guard";
 import { mediaRefusalMessage } from "@/lib/ui/error-messages";
 import { AVATAR_RATIO } from "@/lib/ui2/media/aspect";
@@ -40,7 +41,17 @@ export type EncodedPicture = {
  * the server's refusal, or the device's own before anything left; otherwise
  * the upload failed and may be tried again (UploadNotice.jsx's two readings).
  */
-export type PictureProblem = { readonly kind: "problem"; readonly message: string; readonly refused: boolean };
+export type PictureProblem = {
+  readonly kind: "problem";
+  readonly message: string;
+  readonly refused: boolean;
+  /**
+   * The server refused the upload with RATE_LIMITED: worth a Retry once the
+   * limit clears, and the gate reads the limit sentence (AvatarSeal.md,
+   * ProfileEditSeal.md, ProfileEdit.md; round 88 lane E, jakob 2026-12-16, point 25).
+   */
+  readonly limited?: boolean;
+};
 
 /** What one picture's way up came to. */
 export type PictureUpload =
@@ -96,6 +107,9 @@ export async function uploadEncodedPicture(
     };
   }
   if (result.kind === "refused") {
+    if (result.errors.some((error) => error.code === "RATE_LIMITED")) {
+      return { kind: "problem", message: UPLOAD_LIMITED, refused: false, limited: true };
+    }
     const first = result.errors[0];
     return {
       kind: "problem",

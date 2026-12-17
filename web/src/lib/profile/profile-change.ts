@@ -15,8 +15,8 @@
 // landing's snackbar confirms a change that is taken.
 //
 // A CLOSED CHANGE THAT DOES NOT GO THROUGH IS A `Didn't sign` ROW, never a
-// line on the head (SigningAfterClose.md:51-55; ProfileEditSeal.md:81-83;
-// AvatarSeal.md:73-77): "the line under the head goes AND the profile's head
+// line on the head (SigningAfterClose.md:51-55; ProfileEditSeal.md:83-85;
+// AvatarSeal.md:75-79): "the line under the head goes AND the profile's head
 // stands as it was AND the change stands as a row on DidntSign". So at Close
 // the change is written down at once as an in-flight entry
 // (`markDidntSignInFlight`, seam 650 point 1) — its write ids and prepare-time
@@ -26,10 +26,10 @@
 // becomes the row. A reload while it signs leaves the entry for the next
 // load to ask after once (`didnt-sign-sync.tsx`); nothing re-sends by itself.
 // A picture the server refused makes the row `One picture didn't upload.`
-// with no Retry (DidntSign.md:51).
+// with no Retry (DidntSign.md:53).
 //
 // A NEWER CHANGE TAKES THE OLDER ROWS WITH IT (jakob 2026-12-15, "as rec" on
-// w-ds3 point 1 option (a); DidntSign.md:53 drew it for the refused picture):
+// w-ds3 point 1 option (a); DidntSign.md:55 drew it for the refused picture):
 // a profile change row's Retry signs the change it kept, so one standing
 // past a newer change would sign the old picture or text over the new one.
 // At the press of a change every older profile change of its account leaves —
@@ -105,9 +105,18 @@ export type ProfileChangeOutcome =
    * back at rest under the gate's fault; on a closed one it is the change's
    * row on `Didn't sign`, as any change that did not go through — reading
    * `One picture didn't upload.` with no Retry where the server `refused`
-   * the picture (AvatarSeal.md:77).
+   * the picture (AvatarSeal.md:79).
    */
-  | { readonly kind: "dropped"; readonly refused?: boolean };
+  | {
+      readonly kind: "dropped";
+      readonly refused?: boolean;
+      /**
+       * The server stopped the picture's upload with RATE_LIMITED past the
+       * client's bounded re-sends: on a closed seal the row reads `Limit
+       * reached for now.` with Retry (AvatarSeal.md:91, SigningAfterClose.md:61).
+       */
+      readonly limited?: boolean;
+    };
 
 /**
  * What one signing came to, for the seals' states: every write taken is the
@@ -251,7 +260,7 @@ export function registerProfileChangeFateReader(read: (writeId: string) => Promi
 
 /**
  * A CLOSED CHANGE THAT ENDED WITH NO ANSWER is asked after once, as the
- * reopen path asks (DidntSign.md:57, jakob 2026-12-11): its staged writes'
+ * reopen path asks (DidntSign.md:61, jakob 2026-12-11): its staged writes'
  * fates decide whether its approval left with no word back. Nothing is
  * signed or sent; a change never staged was never sent, and is a plain row.
  */
@@ -409,7 +418,7 @@ export async function signProfileChange(
       ? await run(progress).catch((): ProfileChangeOutcome => ({ kind: "offline" }))
       : ({ kind: "offline" } as const);
   // A CLOSED CHANGE THAT ENDED WITH NO ANSWER is asked after once before
-  // anything below reads it (DidntSign.md:57): taken after all, it lands as
+  // anything below reads it (DidntSign.md:61): taken after all, it lands as
   // a closed change's landing does; expired, it is the feed's card; an
   // approval with no word back is that row; else the plain row. The seal's
   // own answer stays what the signing said (it is closed and reads nothing).
@@ -461,7 +470,11 @@ export async function signProfileChange(
     // A newer change was pressed while this one signed: it never becomes a
     // row, whose Retry would sign it over the newer one.
     else if (by !== null && profileChangeSuperseded(by, signing.pressedAt)) await onEntry(signing, (entry) => entry.taken());
-    else if (answered.kind === "dropped" && answered.refused === true) {
+    else if (answered.kind === "dropped" && answered.limited === true) {
+      // DidntSign.md:77: the limit, waiting helping, so the row keeps the
+      // change's Retry — a fresh signing, nothing of it being staged (:33).
+      await onEntry(signing, async (entry) => entry.failed("uploadLimited", await retryOf(signing)));
+    } else if (answered.kind === "dropped" && answered.refused === true) {
       await onEntry(signing, (entry) => entry.failed("pictureRefused", { kind: "none" }));
     } else {
       const state = asked === "noWordBack" ? "noWordBack" : "failed";

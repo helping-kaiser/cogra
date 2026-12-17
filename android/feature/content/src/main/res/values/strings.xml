@@ -229,8 +229,13 @@
     <string name="content_deleted_account">Deleted account</string>
     <!-- Saved as a feed (Saved.md, SavedNone.md; round 12). -->
     <string name="content_saved_search">Search what you saved</string>
-    <string name="content_saved_none">Nothing you\'ve saved carries that name. Search reads names and titles, never bodies — fewer words reach further.</string>
+    <string name="content_saved_none">Nothing you\'ve saved carries that name.</string>
+    <!-- Saved's "?" (Saved.md:107): Explore's own name for the same subject. -->
+    <string name="content_saved_help">How searching works</string>
     <string name="content_saved_show_everything">Show everything</string>
+    <!-- SavedSearch.md:3, :7: the people section's caption and its door. -->
+    <string name="content_saved_profiles">Profiles</string>
+    <string name="content_saved_see_all_profiles">See all profiles</string>
     <!-- Back to top (BackToTop.jsx; FeedScrolled.md): plain words, no glyph. -->
     <string name="content_back_to_top">Back to top</string>
     <!-- Report — the confirm sheet (ReportConfirm.jsx; ruling 75). Report is the filled commit, Cancel the quiet way out. -->
@@ -315,6 +320,22 @@
     <string name="content_expired_open">Open the draft</string>
     <string name="content_profile_change_didnt_land_title">Your profile change didn\'t land</string>
     <string name="content_profile_change_didnt_land_body">Your profile change couldn\'t finish settling. Nothing was spent.</string>
+    <!-- The other families' cards (ComposeExpired.md:13; ComposeExpired.jsx `kind`; round 88): the body names what the act was about. -->
+    <string name="content_comment_didnt_land_title">Your comment didn\'t land</string>
+    <string name="content_comment_didnt_land_body">Your comment on \"%1$s\" couldn\'t finish settling. Nothing was spent.</string>
+    <string name="content_edit_didnt_land_title">Your edit didn\'t land</string>
+    <string name="content_edit_didnt_land_body">Your edit of \"%1$s\" couldn\'t finish settling. Nothing was spent.</string>
+    <string name="content_opinion_didnt_land_title">Your opinion didn\'t land</string>
+    <string name="content_opinion_didnt_land_body">Your opinion of %1$s couldn\'t finish settling. Nothing was spent.</string>
+    <string name="content_vouch_didnt_land_title">Your vouch didn\'t land</string>
+    <string name="content_vouch_didnt_land_body">Your vouch for %1$s couldn\'t finish settling. Nothing was spent.</string>
+    <!-- The walk-back's body, ruled (jakob 2026-12-16, point 19). -->
+    <string name="content_walk_back_didnt_land_title">Your walk-back didn\'t land</string>
+    <string name="content_walk_back_didnt_land_body">Your walk-back on \"%1$s\" couldn\'t finish settling. Nothing was spent.</string>
+    <!-- The picks' body, ruled (jakob 2026-12-16, point 19); %1$s is the row's name, 4 kept picks; one pick reads the singular. -->
+    <string name="content_picks_didnt_land_title">Your picks didn\'t land</string>
+    <string name="content_picks_didnt_land_body">Your %1$s couldn\'t finish settling. Nothing was spent.</string>
+    <string name="content_picks_didnt_land_body_one">Your kept pick couldn\'t finish settling. Nothing was spent.</string>
     <!-- The door to Didn't sign (Feed.md:3; `_shared.jsx` `DidntSignCard`). -->
     <plurals name="content_didnt_sign_title">
         <item quantity="one">%d thing didn\'t sign.</item>
@@ -416,7 +437,9 @@
     <string name="content_history_reset">Reset</string>
     <string name="content_history_done">Done</string>
     <string name="content_history_empty">Nothing here yet. Everything you see shows up here on its own, newest first.</string>
-    <string name="content_history_none_search">Nothing you\'ve seen carries that name. Search reads names and titles, never bodies — fewer words reach further.</string>
+    <string name="content_history_none_search">Nothing you\'ve seen carries that name.</string>
+    <!-- History's "?" (History.md:119). -->
+    <string name="content_history_help">History</string>
     <string name="content_history_none_kinds">Nothing you\'ve seen is of that kind.</string>
     <string name="content_history_see_all_profiles">See all profiles</string>
     <string name="content_history_see_all_tags">See all tags</string>
@@ -457,6 +480,15 @@
     <string name="content_reel_last_clip">That\'s the last clip here.</string>
     <string name="content_reel_loading">Loading…</string>
     <string name="content_reel_play">Play this video</string>
+    <string name="content_reel_pause_action">Pause</string>
+    <!-- The stream menu's two reading rows with their counts, in the post page's words (ReelMenu.md:17, :19); at zero the rows keep their plain words (:21, :23). -->
+    <plurals name="content_menu_opinions_count">
+        <item quantity="one">%d opinion on this post</item>
+        <item quantity="other">%d opinions on this post</item>
+    </plurals>
+    <string name="content_menu_cited_by_count">Cited by %1$d</string>
+    <string name="content_reel_empty">Nothing here yet.</string>
+    <string name="content_reel_play_action">Play</string>
     <string name="content_reel_back_tag">Back to #%1$s</string>
     <string name="content_reel_more_failed">Couldn\'t load more</string>
     <string name="content_reel_retry">Retry</string>

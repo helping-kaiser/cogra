@@ -59,8 +59,12 @@ function harness(
     requests,
     fetchImpl,
     refresh,
-    run: () =>
-      uploader.sendAll("up-1", blob, options.partSize ?? 4, options.partCount ?? 3, options.signal),
+    /** The run's failure as its sentence, null on success. */
+    run: async () =>
+      (await uploader.sendAll("up-1", blob, options.partSize ?? 4, options.partCount ?? 3, options.signal))?.message ??
+      null,
+    /** The run's failure whole: its sentence and whether it was the rate limit. */
+    failure: () => uploader.sendAll("up-1", blob, options.partSize ?? 4, options.partCount ?? 3, options.signal),
   };
 }
 
@@ -155,7 +159,7 @@ describe("retry", () => {
 
   it("spends exactly the budget on a link that never comes back, then gives up", async () => {
     const h = harness([new TypeError("network")], { partCount: 1, partSize: 10 });
-    expect(await h.run()).toBe("The upload could not reach the server.");
+    expect(await h.failure()).toEqual({ message: "The upload could not reach the server.", limited: false });
     expect(h.requests).toHaveLength(MAX_ATTEMPTS);
     expect(h.waits).toHaveLength(MAX_ATTEMPTS - 1);
     expect(h.waits.reduce((a, b) => a + b, 0)).toBe(15_500);
@@ -254,7 +258,8 @@ describe("the attempt rate limit (429)", () => {
 
   it("gives up after the same budget a dropped link has, and never moves to the next part", async () => {
     const h = harness([limited()], { partCount: 3, partSize: 4 });
-    expect(await h.run()).toBe("The upload kept meeting the rate limit.");
+    // Told by its field: `uploads.ts` reads the limit off it, never off the words.
+    expect(await h.failure()).toEqual({ message: "The upload kept meeting the rate limit.", limited: true });
     expect(h.requests).toHaveLength(MAX_ATTEMPTS);
     expect(h.waits).toHaveLength(MAX_ATTEMPTS - 1);
     expect(h.requests.every((r) => r.url.endsWith("/parts/1"))).toBe(true);
@@ -262,7 +267,7 @@ describe("the attempt rate limit (429)", () => {
 
   it("gives up at once on a Retry-After longer than it waits out", async () => {
     const h = harness([limited(String(MAX_RETRY_AFTER_MS / 1_000 + 1))], { partCount: 1, partSize: 10 });
-    expect(await h.run()).toBe("The upload kept meeting the rate limit.");
+    expect(await h.failure()).toEqual({ message: "The upload kept meeting the rate limit.", limited: true });
     expect(h.requests).toHaveLength(1);
     expect(h.waits).toEqual([]);
   });

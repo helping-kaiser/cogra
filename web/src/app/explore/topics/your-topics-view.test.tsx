@@ -82,8 +82,7 @@ function signedIn() {
   return store;
 }
 
-const render = (from: string | null = null) =>
-  renderWithProviders(<YourTopicsView from={from} />, { store: signedIn() });
+const render = () => renderWithProviders(<YourTopicsView />, { store: signedIn() });
 
 const rowNames = () =>
   screen.getAllByTestId(byNode("yourTags.heldTag")).map((row) => row.getAttribute("data-testid-key"));
@@ -205,20 +204,15 @@ describe("Your topics", () => {
     expect(container.textContent).not.toMatch(/follow/i);
   });
 
-  it("your_topics_header_reads_the_title_and_back_to_explore_from_explore_and_a_cold_entry", async () => {
+  // YourTopics.md (jakob 2026-12-16): the arrow reads Back to Explore and leads
+  // to Explore, Explore's door being the one way in — a cold entry included.
+  it("your_topics_md_the_back_reads_back_to_explore_and_leads_to_explore", async () => {
     serve(BOARD);
     render();
     const header = screen.getByTestId(byNode("yourTags.header"));
     expect(within(header).getByRole("heading", { level: 1 })).toHaveTextContent("Your tags");
     const back = within(header).getByRole("link", { name: "Back to Explore" });
     expect(back).toHaveAttribute("href", "/explore");
-    await screen.findByTestId("your-topics-list");
-  });
-
-  it("your_topics_back_names_the_feed_when_the_feed_filter_opened_it", async () => {
-    serve(BOARD);
-    render("feed");
-    expect(screen.getByRole("link", { name: "Back to feed" })).toHaveAttribute("href", "/feed");
     await screen.findByTestId("your-topics-list");
   });
 

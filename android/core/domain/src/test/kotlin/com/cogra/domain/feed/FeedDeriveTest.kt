@@ -208,9 +208,9 @@ class FeedDeriveTest {
         assertThat(held.changeTo(held.copy(forms = setOf(FeedForm.PHOTOS)))).isEqualTo(FilterChange.DERIVE)
         assertThat(held.changeTo(held.copy(showSensitive = true, showRemoved = true))).isEqualTo(FilterChange.DERIVE)
         assertThat(held.changeTo(held.copy(kinds = setOf(FeedKind.COMMENT)))).isEqualTo(FilterChange.FETCH)
-        assertThat(held.changeTo(held.copy(topic = FeedTopic("t1", "maps")))).isEqualTo(FilterChange.FETCH)
-        // Mixed: one fetch, then the derive.
-        val mixed = held.copy(topic = FeedTopic("t1", "maps"), order = FeedOrder.NEWEST)
+        // Mixed: one fetch, then the derive. Kinds are the one ranked axis
+        // (FeedSheet.md, round 88: Done re-queries for Kinds only).
+        val mixed = held.copy(kinds = setOf(FeedKind.COMMENT), order = FeedOrder.NEWEST)
         assertThat(held.changeTo(mixed)).isEqualTo(FilterChange.FETCH)
     }
 

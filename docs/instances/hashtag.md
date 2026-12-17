@@ -150,7 +150,8 @@ somebody's content.
 The **topic feed** is a named opt-in read-side feed: content
 surfaced over Tag records toward the viewer's followed
 (Affinity) Types, ranked by the same primitive as everything
-else. Which tags count is channel-gated like citations: the
+else. The API serves it (`FeedRankFilter.topic`); no client
+offers it. Which tags count is channel-gated like citations: the
 content author's own declarations, plus third-party tags whose
 authors the viewer actually reaches at forward weight — never
 every stranger's

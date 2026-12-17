@@ -32,9 +32,12 @@ interface SavedRepository {
      * A non-null [query] narrows the list on the server by the one search law
      * — sectioned, people then content, newest save first inside a section —
      * and pages it on cursors of its own: [after] must come from a page read
-     * with the same [query].
+     * with the same [query] and [peopleAlone].
+     *
+     * [peopleAlone] is `See all profiles`' narrowing (SavedSearch.md:17): the
+     * same query over the saved people alone (`kinds: [USER]`), every one.
      */
-    suspend fun savedPage(query: String?, after: String?): Outcome<SavedPage?>
+    suspend fun savedPage(query: String?, after: String?, peopleAlone: Boolean = false): Outcome<SavedPage?>
 }
 
 /** One page of the Saved list. */
@@ -42,6 +45,12 @@ data class SavedPage(
     val entries: List<SavedEntry>,
     val endCursor: String?,
     val hasNextPage: Boolean,
+    /**
+     * More saved people match than the people section serves: the server
+     * served three and the `See all profiles` door stands (SavedSearch.md:7).
+     * False when the section stands whole.
+     */
+    val hasMorePeople: Boolean = false,
 )
 
 /** One kept thing, and when the reader kept it — the list's order and Undo's restore time. */
