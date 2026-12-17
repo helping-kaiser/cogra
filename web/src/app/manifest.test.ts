@@ -1,9 +1,11 @@
 // @vitest-environment node
 // The installable app: the manifest meets Chromium's install criteria
 // (web.dev "What does it take to be installable?"), every icon it names is a
-// real file of the size it claims, and nothing — manifest or head — sets a
-// theme colour, because a theme colour is painted into the phone's status bar
-// and the app never colours the system status bar.
+// real file of the size it claims, and the launch wears one ground: the
+// splash's `background_color` and the status bar's `theme_color` are both the
+// light theme's `background` role (the status bar takes the app's ground while
+// the app runs through the page's theme-color meta, `status-bar.ts`, which
+// Next's head metadata never sets).
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
@@ -58,12 +60,9 @@ describe("manifest", () => {
     expect(m.start_url?.startsWith(m.scope ?? "")).toBe(true);
   });
 
-  it("never sets a theme colour", () => {
-    expect(m).not.toHaveProperty("theme_color");
-  });
-
-  it("launches on the light theme's background role", () => {
+  it("launches on the light theme's background role, the splash and the status bar alike", () => {
     expect(m.background_color).toBe(TOKENS.light.background.toLowerCase());
+    expect(m.theme_color).toBe(TOKENS.light.background.toLowerCase());
   });
 
   it.each(
@@ -79,7 +78,9 @@ describe("manifest", () => {
 });
 
 describe("the document head", () => {
-  it("sets no theme-color", () => {
+  // The theme-color meta is the head script's, never Next's: the chosen theme
+  // lives in localStorage, which the server-rendered head cannot read.
+  it("leaves the theme-color to the head script", () => {
     expect(viewport).not.toHaveProperty("themeColor");
     expect(metadata).not.toHaveProperty("themeColor");
   });
