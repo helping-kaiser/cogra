@@ -247,6 +247,8 @@ export function CommentEditView({
   keyAbsent = false,
   onKeyHelp = () => {},
   onKeyNotNow = () => {},
+  keyRestoreFrom = null,
+  onKeyRestore,
   onTryAgain = () => {},
   onReport = () => {},
   onDiscard = () => {},
@@ -343,6 +345,9 @@ export function CommentEditView({
   onKeyHelp?: () => void;
   /** `Not now` under the key-absent seal: the edit stands again as it was. */
   onKeyNotNow?: () => void;
+  /** Where the key-absent seal's restore returns, and the hold it takes as it leaves. */
+  keyRestoreFrom?: string | null;
+  onKeyRestore?: () => void;
   onTryAgain?: () => void;
   onReport?: () => void;
   /** `Discard the edit` under the bug's notice: asks first. */
@@ -399,7 +404,15 @@ export function CommentEditView({
       </PillButton>
     );
   } else if (keyAbsent) {
-    commit = <EditKeyAbsentNotice onHelp={onKeyHelp} onNotNow={onKeyNotNow} testIdPrefix="comment-edit" />;
+    commit = (
+      <EditKeyAbsentNotice
+        onHelp={onKeyHelp}
+        onNotNow={onKeyNotNow}
+        restoreFrom={keyRestoreFrom}
+        onRestore={onKeyRestore}
+        testIdPrefix="comment-edit"
+      />
+    );
   } else if (fault?.kind === "writeRule") {
     commit = <EditWriteRuleNotice onHelp={onWriteRuleHelp} onNotNow={onNotNow} testIdPrefix="comment-edit" />;
   } else if (fault?.kind === "bug") {

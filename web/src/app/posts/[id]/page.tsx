@@ -37,6 +37,9 @@ export default async function PostPage({
         // A COMMENT'S HEAD ROW opens a clip post's stream with no sheet
         // (Reel.md:13; jakob 2026-12-16, point 15).
         headRow={one(query.head) === "1"}
+        // A COMMENT EDIT BACK FROM ITS RESTORE opens again over the thread
+        // (CommentEdit.md, its last line; G5c).
+        resumeEdit={one(query.editing)}
         // THE AUTHOR'S OWN LANDINGS are no seeing (jakob 2026-12-10, 2026-12-16):
         // the wizard's `published` and the post edit's `edited` — handed on to
         // the stream for a post whose clip is at least as tall as it is wide

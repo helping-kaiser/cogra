@@ -83,6 +83,7 @@ export function PostView({
   from = null,
   landOn = null,
   headRow = false,
+  resumeEdit = null,
   aimReply = false,
   published = null,
   edited = null,
@@ -103,6 +104,8 @@ export function PostView({
    * jakob 2026-12-16, point 15). The page itself still lands on the comment.
    */
   headRow?: boolean;
+  /** A comment's edit opens again over the thread, back from its restore (G5c). */
+  resumeEdit?: string | null;
   /** The landing opens the reply composer aimed at that comment (a card's comment glyph). */
   aimReply?: boolean;
   /** The wizard's `published` query value: the landing right after publishing. */
@@ -174,7 +177,9 @@ export function PostView({
   // ...AND A REPLY BACK FROM THE RESTORE BEGUN AT ITS SEAL stands its thread
   // up with the reply's wizard over it, whatever page the thread was raised
   // over (Restore.md:39, ReplySealKeyAbsent.md:7; jakob 2026-12-16).
-  const [commentsOpen, setCommentsOpen] = useState(resumed !== null || hasHeldReply(viewerId, postId));
+  const [commentsOpen, setCommentsOpen] = useState(
+    resumed !== null || hasHeldReply(viewerId, postId) || resumeEdit !== null,
+  );
   useEffect(() => {
     if (landTo === null) return;
     let cancelled = false;
@@ -344,11 +349,12 @@ export function PostView({
         from,
         comment: headRow ? null : landOn,
         reply: headRow ? false : aimReply,
+        editing: resumeEdit,
         published: landedAs === "published",
         edited: landedAs === "edited",
       }),
     );
-  }, [toStream, router, postId, from, landOn, aimReply, landedAs, headRow]);
+  }, [toStream, router, postId, from, landOn, aimReply, landedAs, headRow, resumeEdit]);
 
   // The header rides every branch — a dead end (not found, transport
   // fault) is exactly where the back arrow matters most.
@@ -634,6 +640,7 @@ export function PostView({
         from={from}
         overDetail
         resume={resumed}
+        resumeEdit={resumeEdit}
       />
       {/* THE POST'S MENU AND WHAT ITS ROWS RAISE, over this page
           (ReaderPostMenu, ReportConfirm), the removed post's among them. */}

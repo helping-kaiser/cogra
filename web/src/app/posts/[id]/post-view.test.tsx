@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { forgetHeldEdits } from "@/lib/compose/edit-restore-hold";
 import { forgetHeldReply, holdReplyForRestore } from "@/lib/compose/reply-hold";
 import { join } from "node:path";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
@@ -5985,5 +5986,36 @@ describe("a reply back from the restore begun at its seal", () => {
     renderWithProviders(<PostView postId="p1" />, { store: storeFor("u2"), writeSigner: fakeWriteSigner() });
     await screen.findByTestId(byNode("postDetail.card"));
     expect(screen.queryByTestId("reply-seal")).toBeNull();
+  });
+});
+
+// CommentEdit.md, its last line; Restore.md:39 (G5c): a restore begun at a
+// comment edit's key-absent seal returns to the post's page with the thread up
+// and the edit open again, the changes as they were.
+describe("a comment edit back from the restore begun at its seal", () => {
+  afterEach(() => forgetHeldEdits());
+
+  it("comment_edit_md_the_thread_rises_with_the_edit_open_and_its_changes_intact", async () => {
+    server.use(...threadFrom(() => detail("author-1", [{ id: "c1", body: "old words", authorId: "acct-1" }])));
+    const { unmount } = renderWithProviders(
+      <PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: false })} />,
+      { store: storeFor("acct-1"), writeSigner: fakeWriteSigner() },
+    );
+    await openComments();
+    await editFromMenu("c1");
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
+    fireEvent.click(screen.getByTestId("commentEdit.sign"));
+    const restore = await screen.findByTestId("comment-edit-restore");
+    const back = decodeURIComponent(restore.getAttribute("href")!.split("from=")[1]!);
+    expect(back).toBe("/posts/p1?comment=c1&editing=c1");
+    fireEvent.click(restore);
+    unmount();
+    // The restore returns client-side to that address: the page reads its query.
+    renderWithProviders(
+      <PostView postId="p1" landOn="c1" resumeEdit="c1" store={fakeIdentityStore({ keyOnDevice: true })} />,
+      { store: storeFor("acct-1"), writeSigner: fakeWriteSigner() },
+    );
+    expect(await screen.findByTestId("commentEdit.words.input")).toHaveValue("better words");
+    expect(screen.getByTestId("postDetail.threadSheet")).toBeInTheDocument();
   });
 });

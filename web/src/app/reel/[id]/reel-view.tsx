@@ -711,6 +711,7 @@ function Stream({ session }: { session: StreamSession }) {
         post={clip}
         landOn={resumedThread === null ? (opening?.comment ?? null) : null}
         resume={resumedThread}
+        resumeEdit={opening?.editing ?? null}
         aimReply={opening?.reply === true}
         onCount={(total) => setLiveComments({ id: clip.id, total })}
         // Its doors come back to the post, opened from the stream at this clip.
