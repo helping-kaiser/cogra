@@ -6,6 +6,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { readDraftCustody, removeDraftCustody, restoreDraftCustody } from "@/lib/compose/draft-custody";
+import { eraseEverything } from "@/lib/settings/erase-everything";
 
 import {
   DIDNT_LAND_PREFIX,
@@ -120,5 +121,20 @@ describe("the cards ride the draft's custody", () => {
     await waitFor(() => expect(result.current.map((card) => card.id)).toEqual(["v1"]));
     expect(localStorage.getItem("cogra.didntLand.acct-1")).toBeNull();
     expect(await readExpiredCards("acct-1")).toHaveLength(1);
+  });
+});
+
+// EraseConfirm.md:21 (the cards with the rows, jakob 2026-12-17): `Erase
+// everything` erases the did-not-land cards for good with the rest of the
+// device's material; nothing of them stands at the next sign-in.
+describe("the cards on the erase", () => {
+  it("erase_confirm_md_21_erase_everything_takes_the_cards_for_good", async () => {
+    keepExpiredCards("acct-1", [{ kind: "vouch", name: "@rafa", at: 1 }]);
+    await written("acct-1", 1);
+    await eraseEverything({ idb: custody });
+    // The in-memory copy goes at the account change the erase's sign-out makes.
+    resetExpiredCardsForTests(() => custody);
+    expect(await readExpiredCards("acct-1")).toEqual([]);
+    expect(await readDraftCustody(custody, "acct-1")).toEqual([]);
   });
 });
