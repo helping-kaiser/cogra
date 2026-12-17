@@ -12,7 +12,14 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { applyTheme } from "./device-preference";
 import { StatusBarSync, useForcedDarkStrip } from "./status-bar-sync";
-import { DEVICE_DARK, STREAM_GROUND, STREAM_PATH_PREFIX, STRIP_GROUND } from "./status-bar";
+import {
+  declareForcedDark,
+  DEVICE_DARK,
+  isForcedDark,
+  STREAM_GROUND,
+  STREAM_PATH_PREFIX,
+  STRIP_GROUND,
+} from "./status-bar";
 import { THEME_BOOT_SCRIPT, THEME_STORAGE_KEY } from "./theme-boot";
 
 const TOKENS = JSON.parse(
@@ -157,6 +164,18 @@ describe("the stream takes the strip and gives it back", () => {
     expect(strip()).toBe(STREAM_GROUND);
     second.unmount();
     expect(strip()).toBe(STRIP_GROUND.light);
+  });
+});
+
+describe("a declaration", () => {
+  it("is released once, however often its release is called", () => {
+    const held = declareForcedDark();
+    const release = declareForcedDark();
+    release();
+    release();
+    expect(isForcedDark()).toBe(true);
+    held();
+    expect(isForcedDark()).toBe(false);
   });
 });
 
