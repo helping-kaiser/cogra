@@ -112,6 +112,7 @@ import {
   signOutPath,
 } from "./settings-logic";
 import { SignOutConfirm, type SignOutPress } from "./sign-out-confirm";
+import { SignOutClear } from "./sign-out-clear";
 import { type LockFault, signOutKeepingLocked } from "./sign-out-locked";
 
 const NODE: DataNode = { path: "settings" };
@@ -260,6 +261,8 @@ export function SettingsView({
   const [elsewhereFailed, setElsewhereFailed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /** Sign out and clear this browser? (SignOutClear.md): up while a backed key's sign-out asks. */
+  const [clearOpen, setClearOpen] = useState(false);
   /** Why the dialog's last `Sign out, keep them locked` left the reader here. */
   const [lockFault, setLockFault] = useState<LockFault | null>(null);
   /** The dialog's answer in flight, whose word turns to `Signing out…` past 200ms. */
@@ -560,6 +563,13 @@ export function SettingsView({
       setSigningOut(false);
       setLockFault(null);
       setConfirmOpen(true);
+      return;
+    }
+    // A BACKED KEY ASKS FIRST, every time (SignOutClear.md:3, :5): nothing ends
+    // and nothing is cleared before an answer.
+    if (path === "clear") {
+      setSigningOut(false);
+      setClearOpen(true);
       return;
     }
     await endSession(path === "purge");
@@ -1080,6 +1090,27 @@ export function SettingsView({
           onDiscard={() => {
             setLicenseOpen(false);
             licenseRow.current?.focus();
+          }}
+        />
+      )}
+
+      {clearOpen && (
+        <SignOutClear
+          pressed={signingOut}
+          slow={signOutSlow}
+          // SignOutClear.md:15: the session ends and the key, the draft, any
+          // kept picks, the DidntSign rows, the did-not-land cards and the seen
+          // list's copy are cleared, whatever the server answers — the purge
+          // path (`purgeCustody`, `forgetExpiredCards` among it); no line, no
+          // Retry, no snackbar. The session's end takes the page away.
+          onLeave={() => {
+            if (signingOut) return;
+            void endSession(true).then(() => setClearOpen(false));
+          }}
+          // :19-:23: still signed in, nothing cleared, focus back on Sign out.
+          onDismiss={() => {
+            setClearOpen(false);
+            signOutRow.current?.focus();
           }}
         />
       )}

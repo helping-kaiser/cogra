@@ -1,25 +1,28 @@
 import type { MetadataRoute } from "next";
 
+import { STRIP_GROUND } from "@/lib/settings/status-bar";
+
 /**
  * The web app manifest — what makes the app installable to a home screen
  * (Next's `manifest.ts` file convention; it serves `/manifest.webmanifest`
  * and links it from every page's head).
  *
- * The members are exactly Chromium's install criteria (web.dev
- * "What does it take to be installable?"): a name, a 192px and a 512px icon,
- * `start_url`, and a standalone `display`. No service worker: install no
- * longer requires one.
+ * It carries Chromium's install criteria (web.dev "What does it take to be
+ * installable?"): a name, a 192px and a 512px icon, `start_url`, and a
+ * standalone `display`, and the launch's two colours below. No service
+ * worker: install no longer requires one.
  *
- * THERE IS NO `theme_color`, ON PURPOSE. On a phone the theme colour is
- * painted into the status bar (MDN, "Customize your app's theme and
- * background colors"), and the app never colours the system status bar —
- * leaving it out keeps the bar the browser's own. Nothing in the head sets
- * a `theme-color` meta either, for the same reason.
- *
- * `background_color` is the ground the phone shows before the stylesheet
- * loads (the launch splash on Android), so it is the light theme's
- * `background` role — pinned to `design/tokens/scheme.json` by
- * `manifest.test.ts`, never trusted as a transcription.
+ * THE STATUS BAR TAKES THE APP'S GROUND: nothing is drawn under it, and its
+ * colour follows the app's theme (`status-bar.ts`). While the app runs, the
+ * page's theme-color meta carries that colour, and the meta overrides the
+ * manifest (MDN, "Customize your app's theme and background colors"). The
+ * manifest's `theme_color` is what Android uses before any page has run: with
+ * `background_color` and the icon it makes the launch splash (web.dev, "Learn
+ * PWA: Web app manifest"). The manifest cannot say light or dark (web.dev,
+ * "Add a web app manifest"), so both members are the light theme's
+ * `background` role, the strip and the splash one ground — pinned to
+ * `design/tokens/scheme.json` through `status-bar.test.ts` and
+ * `manifest.test.ts`.
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -30,7 +33,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#fff8f6",
+    background_color: STRIP_GROUND.light,
+    theme_color: STRIP_GROUND.light,
     icons: [
       // The tile (`icon.svg`, rounded) where a platform shows the icon as is.
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

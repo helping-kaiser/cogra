@@ -151,3 +151,5 @@ ALWAYS saved.card.actionRow.stance.pending and saved.commentCard.actionRow.stanc
 WHEN the edit of a comment of the reader's own, opened from its menu on Saved, is signed -> Saved comes back as it was left AND the comment's card settles in place wearing Still settling AND NEVER the thread opens
 
 ALWAYS saved.searchField.input fills its row, whatever the query's length, and a board's width for it is its sample text's
+
+WHEN the reader types in saved.searchField GIVEN Saved stands narrowed to the people by saved.profilesDoor -> Saved stays narrowed to the people the query matches until saved.searchField is emptied, as SavedSearch has it, AND NEVER the matches stand in sections (jakob 2026-12-17)

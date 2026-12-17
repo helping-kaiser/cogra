@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -262,7 +264,9 @@ fun ReelRoute(
     val hidden = rememberHiddenSet()
     // THE THREAD OVER THE CLIP (Reel.md:17, :229): the clip it stands over, saved
     // so it stands again when the stream comes back from a page it opened.
-    var threadFor by rememberSaveable { mutableStateOf(postId.takeIf { thread != null && asks.landOn != null }) }
+    var threadFor by rememberSaveable {
+        mutableStateOf(postId.takeIf { thread != null && (asks.landOn != null || asks.threadUp) })
+    }
     val held = session ?: return
     // A clip gone between the tap and the open leaves no stream to stand.
     if (held.start < 0) {
@@ -488,6 +492,8 @@ private fun StreamThreadSheet(
  */
 data class StreamDoorAsks(
     val landOn: String? = null,
+    /** The thread stands up from the first frame, landed on nothing (a reply's restore returning, Restore.md:39). */
+    val threadUp: Boolean = false,
     val aimReply: Boolean = false,
     val published: Boolean = false,
     val landing: Boolean = false,
@@ -742,7 +748,7 @@ private fun StreamPage(
     rail: StreamRailActs? = null,
 ) {
     if (rail != null) ReadCountsOnStage(post.id, onStage, rail.acts.readCounts)
-    Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().clipToBounds()) {
         // A REMOVAL TAKEN WHILE THE STREAM STANDS ON IT (ReelMenu.md:69-73): its
         // mark in the clip's place, the rail and the handle staying, the discs
         // and the seek line gone, and never the next clip by itself.
@@ -760,6 +766,9 @@ private fun StreamPage(
             onRetry = onRetry,
             pending = pending,
             onOpenRefs = onOpenRefs,
+            // At most half the stage once unfolded (Reel.md:73); folded back by a swipe (:79).
+            maxHeight = maxHeight / 2,
+            onStage = onStage,
         )
     }
 }
@@ -1081,6 +1090,8 @@ private fun BoxScope.StreamCaption(
     onRetry: () -> Unit,
     pending: StreamPending?,
     onOpenRefs: () -> Unit,
+    maxHeight: Dp,
+    onStage: Boolean,
 ) {
     val caption = REEL / "caption"
     val pendingText = pending?.let {
@@ -1096,6 +1107,9 @@ private fun BoxScope.StreamCaption(
         title = post.title.value,
         description = post.description.value,
         moreLabel = stringResource(R.string.content_more),
+        lessLabel = stringResource(R.string.content_less),
+        maxHeight = maxHeight,
+        foldKey = onStage,
         node = caption,
         notice = notice?.let { line -> { StreamNoticePlate(line, caption / "notice", onRetry) } },
         modifier = Modifier

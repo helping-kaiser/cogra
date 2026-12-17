@@ -166,6 +166,8 @@ fun PostDetailRoute(
     from: String? = null,
     /** A comment to land on: the thread opens over the post, scrolled to it. */
     landOn: String? = null,
+    /** The thread stands raised over the post from the first frame, landed on nothing ([PostDetailScreen]). */
+    threadUp: Boolean = false,
     /** The landing opens the reply composer aimed at that comment (a comment card's glyph). */
     aimReply: Boolean = false,
     /** Just signed here (`ComposeLanded`): the snackbar says so once. */
@@ -234,6 +236,7 @@ fun PostDetailRoute(
             onRequireAccount = onRequireAccount,
             backDescription = postOriginBack(from),
             landOn = landOn,
+            threadUp = threadUp,
             // THE READER'S OWN LANDING COUNTS FOR NOTHING (jakob 2026-12-16, PageLanding.kt).
             seen = rememberPageSeenReports(viewModel, ownEditReturned = refreshSignal),
         )
@@ -332,7 +335,7 @@ internal fun DetailThread(
         signedIn = signedIn,
         onDismiss = onDismiss,
         onReply = { request ->
-            val target = request.comment?.asReplyTarget() ?: post?.asReplyTarget()
+            val target = request.comment?.asReplyTarget(request.postId) ?: post?.asReplyTarget()
             target?.let(onReply)
         },
         onEditComment = { commentId -> onEditComment(commentId, post?.title?.value.orEmpty()) },
@@ -434,6 +437,12 @@ fun PostDetailScreen(
      */
     landOn: String? = null,
     /**
+     * The thread stands raised over the post from the first frame with no
+     * comment to land on: a reply's restore returning over the post
+     * (ReplySealKeyAbsent.md:7, Restore.md:39).
+     */
+    threadUp: Boolean = false,
+    /**
      * The reader's hidden set, which the menu hides through; null stands its
      * Hide row inert. HIDING KEEPS THE READER ON THE POST (ReaderPostMenu.md:15):
      * the person leaves the feed, never this page.
@@ -478,7 +487,7 @@ fun PostDetailScreen(
     // their own destinations, so the thread is left and re-entered rather than
     // covered — and every way out of them comes back to it (`ReplyCompose` and
     // `CommentEdit` both cancel and advance to the thread).
-    var commentsOpen by rememberSaveable { mutableStateOf(landOn != null) }
+    var commentsOpen by rememberSaveable { mutableStateOf(landOn != null || threadUp) }
     // THE PLATFORM'S SHARE SHEET IS A SHEET OVER THE POST TOO
     // (PostDetailVideo.md:41): it rises with the tap that hands the post over,
     // and it is down again when this screen is resumed — the chooser is
@@ -1255,6 +1264,7 @@ internal val POST_DETAIL = DataNode("postDetail")
  */
 internal fun PostView.asReplyTarget(): ReplyTarget = ReplyTarget(
     id = id,
+    postId = id,
     kind = ReplyTargetKind.Post,
     title = title.value.orEmpty(),
     snippet = content.value.orEmpty().clipForCard(),
@@ -1269,8 +1279,9 @@ internal fun PostView.asReplyTarget(): ReplyTarget = ReplyTarget(
  * card's two lines are then the answer's subject and its context, the
  * way a post's title and body are.
  */
-internal fun CommentView.asReplyTarget(): ReplyTarget = ReplyTarget(
+internal fun CommentView.asReplyTarget(postId: String? = null): ReplyTarget = ReplyTarget(
     id = id,
+    postId = postId,
     kind = ReplyTargetKind.Comment,
     title = content.value.orEmpty().clipForCard(TARGET_TITLE_CHARS),
     snippet = content.value.orEmpty().clipForCard(),

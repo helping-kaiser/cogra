@@ -81,6 +81,23 @@ sealed interface StreamOrigin {
     }
 
     /**
+     * EXPLORE'S POST RESULTS (`Reel.md:5`, lane F): the search's post results in
+     * the results' order, its next pages the search's own: `Back to the search`.
+     */
+    data object Search : StreamOrigin {
+        override val token = "search"
+    }
+
+    /**
+     * A PROFILE'S `Everything` TAB (`Reel.md:7`, lanes F and G): the post every
+     * card opens, once each at its first card, in the chronicle's order;
+     * `Back to your profile` on the reader's own, `Back to the profile` on another's.
+     */
+    data class Everything(val own: Boolean) : StreamOrigin {
+        override val token = if (own) OWN_EVERYTHING else EVERYTHING
+    }
+
+    /**
      * A DOOR IN NO LIST WHOSE MEDIA OPENS THE STREAM (`Reel.md:7`): a
      * notification, a reference or citing row, a comment's head row or card, a
      * comment's target, the landing after creating or editing. The stream holds
@@ -98,6 +115,8 @@ sealed interface StreamOrigin {
         private const val TAG_PREFIX = "tag:"
         private const val DOOR = "door"
         private const val DOOR_PREFIX = "door:"
+        private const val EVERYTHING = "everything"
+        private const val OWN_EVERYTHING = "own-everything"
 
         /**
          * The origin a route's token names; one no origin carries names the
@@ -107,6 +126,9 @@ sealed interface StreamOrigin {
             token == DOOR -> Door(null)
             token.startsWith(DOOR_PREFIX) -> Door(token.removePrefix(DOOR_PREFIX))
             token == Saved.token -> Saved
+            token == Search.token -> Search
+            token == EVERYTHING -> Everything(own = false)
+            token == OWN_EVERYTHING -> Everything(own = true)
             token == History.token -> History
             token == PROFILE -> Profile(own = false)
             token == OWN_PROFILE -> Profile(own = true)
@@ -126,6 +148,10 @@ internal fun StreamOrigin.backLabel(): String = when (this) {
         if (own) R.string.content_back_own_profile else R.string.content_back_profile,
     )
     is StreamOrigin.Tag -> stringResource(R.string.content_reel_back_tag, name)
+    StreamOrigin.Search -> stringResource(R.string.content_back_search)
+    is StreamOrigin.Everything -> stringResource(
+        if (own) R.string.content_back_own_profile else R.string.content_back_profile,
+    )
     is StreamOrigin.Door -> postOriginBack(from) ?: stringResource(R.string.content_reel_back_feed)
 }
 

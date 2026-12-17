@@ -155,16 +155,18 @@ class ReelDoorsNavigationTest {
         assertThat(navController.currentBackStack.value.none { it.destination.hasRoute<Reel>() }).isTrue()
     }
 
-    /** Seam 684 point 9 — Explore's results and the Everything tab keep the page, held until lane F's names. */
+    /** Jakob 2026-12-16, point 15 — a comment's head row naming a comment opens the one clip WITHOUT the thread. */
     @Test
-    fun aHeldDoorKeepsThePage() {
+    fun aHeadRowOpensTheOneClipWithoutTheThread() {
         onTheFeed()
 
-        open(PostDetail("q1", from = "search", heldPage = true))
-        waitForTag("postDetail.header.back")
+        open(PostDetail("q1", from = "notifications", commentId = "c1", headRow = true))
+        waitForDoorStream()
         compose.waitForIdle()
 
-        assertThat(onTop<PostDetail>()).isTrue()
+        assertThat(navController.currentBackStackEntry?.toRoute<Reel>()?.commentId).isNull()
+        assertThat(compose.onAllNodesWithTag("postDetail.threadSheet", useUnmergedTree = true).fetchSemanticsNodes())
+            .isEmpty()
     }
 
     /** Reel.md:11 — a door landing on a comment opens the one clip with the thread up, landed, the clip stopped. */

@@ -8,10 +8,12 @@
 // `stream-session.ts`. This file is the SCREEN over that state:
 //
 // - THE GROUND is the stream's own black in the dark theme (`data-theme`),
-//   standing below the system status bar and never painting its strip
-//   (Reel.md:7-9): the page sets no `theme-color` and draws nothing outside
-//   its own box. It ENDS AT THE BAR'S TOP EDGE: the bar below it wears the
-//   app's theme (jakob 2026-11-30, question 29.3; round 73's `ReelFrame`).
+//   standing below the system status bar and drawing nothing outside its own
+//   box (Reel.md: the stage ends below the status strip). The strip shows the
+//   stream's dark ground while the stream stands: the view declares it, and
+//   the declaration ends with the view (`status-bar.ts`). It ENDS AT THE BAR'S
+//   TOP EDGE: the bar below it wears the app's theme (jakob 2026-11-30,
+//   question 29.3; round 73's `ReelFrame`).
 // - ONE CLIP ON ONE STAGE (web-stage-law.md L01, "one stage per scroll
 //   surface"): the clip on screen is the only candidate, so the stage elects
 //   it the moment it is on screen where the device allows autoplay, and
@@ -103,6 +105,7 @@ import { LINK_COPIED, shareLink } from "@/lib/ui/share";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { StanceControl } from "@/lib/ui/stance-control";
 import { InlineAction } from "@/lib/ui2/inline-action";
+import { Button } from "@/lib/ui/button";
 import type { PostMenuRow } from "@/lib/ui2/post-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { VeilContext, VisibilityGlyph, veilSourceLine } from "@/lib/ui2/media/body-veil";
@@ -122,6 +125,8 @@ import { TopicsLine } from "@/lib/ui/topics-line";
 import { RefsSheet } from "@/lib/ui2/refs-sheet";
 import { detailRoot } from "@/app/shell";
 import { WRITTEN } from "@/lib/ui/written";
+import { STREAM_GROUND } from "@/lib/settings/status-bar";
+import { useForcedDarkStrip } from "@/lib/settings/status-bar-sync";
 
 /**
  * The stream's nodes, registered as `reel` (nodes.json, round 26 — `Reel` and
@@ -247,6 +252,12 @@ export function ReelView({ postId, door = null }: { postId: string; door?: PostD
     [door, postId],
   );
   const [session, setSession] = useState<StreamSession | null>(() => open(readCachedPost(client, postId)));
+  // THE COLD READ THAT FAILED (Reel.md:271; jakob 2026-12-17): the stream the
+  // app reopens on stands on that clip's place, reel.stage.retry on the
+  // stream's black as for any clip that cannot load, and Retry reads again.
+  // Never the post's page, never closing onto the door.
+  const [coldFailed, setColdFailed] = useState(false);
+  const [coldAsk, setColdAsk] = useState(0);
   // A COLD LINK the cache does not hold reads the post (the card's own read,
   // `feed(orderedIds)`), and a post that is not a stream clip opens as the
   // post it is.
@@ -255,7 +266,11 @@ export function ReelView({ postId, door = null }: { postId: string; door?: PostD
     let cancelled = false;
     void fetchFeedWindow(client, [postId], ["POST"]).then((read) => {
       if (cancelled) return;
-      const post = read.kind === "success" ? (read.value[0] as PostView | undefined) : undefined;
+      if (read.kind !== "success") {
+        setColdFailed(true);
+        return;
+      }
+      const post = read.value[0] as PostView | undefined;
       const opened = post !== undefined ? open(post) : null;
       if (opened !== null) setSession(opened);
       // The door's asks ride on to the post's page (`postDoorHref`).
@@ -264,13 +279,39 @@ export function ReelView({ postId, door = null }: { postId: string; door?: PostD
     return () => {
       cancelled = true;
     };
-  }, [client, door, open, postId, router, session]);
+  }, [client, door, open, postId, router, session, coldAsk]);
+
+  // THE STRIP SHOWS THE STREAM'S GROUND while the stream stands, cold load and
+  // held session alike, and the app theme's again on any way out: the
+  // declaration ends with this view (Reel.md: the status strip; `status-bar.ts`).
+  useForcedDarkStrip();
 
   // ONE COLUMN: the stream's dark scope takes what the bar leaves, and the
   // bar stands below it in the app's theme (round 73's `ReelFrame`).
   return (
     <div data-testid="reel" className="relative flex min-h-0 flex-1 flex-col">
-      {session !== null ? <Stream session={session} /> : <Ground />}
+      {session !== null ? (
+        <Stream session={session} />
+      ) : (
+        <Ground>
+          {coldFailed && (
+            <div {...testAttributes(STAGE)} className="absolute inset-0 grid place-items-center">
+              <Button
+                variant="outline"
+                size="sm"
+                testId="reel-clip-retry"
+                node={{ ...part(STAGE, "retry"), key: "unloaded-bare" }}
+                onClick={() => {
+                  setColdFailed(false);
+                  setColdAsk((ask) => ask + 1);
+                }}
+              >
+                Retry
+              </Button>
+            </div>
+          )}
+        </Ground>
+      )}
     </div>
   );
 }
@@ -278,8 +319,8 @@ export function ReelView({ postId, door = null }: { postId: string; door?: PostD
 /**
  * THE STREAM'S DARK SCOPE — the stage, the black, the washes and the chrome —
  * ending at the bar's top edge, the bar's own hairline meeting the black
- * (jakob 2026-11-30, question 29.3). The black is a literal, as the media
- * ground is everywhere: the viewer's ground is black in both themes.
+ * (jakob 2026-11-30, question 29.3). The black is the stream's own ground,
+ * one value with the status bar's strip over it (`STREAM_GROUND`).
  */
 function Ground({ children }: { children?: ReactNode }) {
   return (
@@ -287,7 +328,7 @@ function Ground({ children }: { children?: ReactNode }) {
       data-theme="dark"
       data-testid="reel-ground"
       className="relative min-h-0 flex-1 overflow-hidden text-on-surface"
-      style={{ background: "#000", colorScheme: "dark" }}
+      style={{ background: STREAM_GROUND, colorScheme: "dark" }}
     >
       {children}
     </div>

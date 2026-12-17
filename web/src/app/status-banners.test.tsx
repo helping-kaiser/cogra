@@ -143,6 +143,51 @@ describe("StatusBanners", () => {
     expect(await screen.findByTestId("feed.keyCard.create")).toBeInTheDocument();
   });
 
+  // ApplicantFeed.md:51 (seam 697): the email verified elsewhere while the
+  // page was hidden; on its return the loop asks at once, and the verify card
+  // leaves without a reload.
+  it("applicantfeed_md_51_a_return_to_the_page_asks_at_once_and_the_verify_card_leaves", async () => {
+    server.use(meHandler("APPLICANT"));
+    const { flow, emit } = fakeFlow();
+    renderWithProviders(<StatusBanners />, { store: signedInStore(), flow });
+    await waitFor(() => expect(flow.ensureAdvancing).toHaveBeenCalledTimes(1));
+    act(() => {
+      emit({ kind: "awaitingApproval", emailVerified: false, keyAttached: true, keyOnDevice: true });
+    });
+    expect(screen.getByTestId("feed.verifyCard")).toBeInTheDocument();
+
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    // Hidden: nothing asks.
+    visibility.mockReturnValue("hidden");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(flow.ensureAdvancing).toHaveBeenCalledTimes(1);
+    // Visible again: one pass, now.
+    visibility.mockReturnValue("visible");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(flow.ensureAdvancing).toHaveBeenCalledTimes(2);
+    // The pass finds the email verified: the card leaves, the cards still owed stay.
+    act(() => {
+      emit({ kind: "awaitingApproval", emailVerified: true, keyAttached: true, keyOnDevice: true });
+    });
+    expect(screen.queryByTestId("feed.verifyCard")).not.toBeInTheDocument();
+    visibility.mockRestore();
+  });
+
+  it("a member's page never pokes the loop on a return", async () => {
+    server.use(meHandler("MEMBER"));
+    const { flow } = fakeFlow();
+    renderWithProviders(<StatusBanners />, { store: signedInStore(), flow });
+    await waitFor(() => expect(screen.queryByTestId("home_loading")).not.toBeInTheDocument());
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(flow.ensureAdvancing).not.toHaveBeenCalled();
+  });
+
   it("greets a watched landing once and re-reads the viewer", async () => {
     server.use(meHandler("APPLICANT"));
     const { flow, emit } = fakeFlow();
