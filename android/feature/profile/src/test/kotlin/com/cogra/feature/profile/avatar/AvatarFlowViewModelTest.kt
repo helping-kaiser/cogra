@@ -365,6 +365,21 @@ class AvatarFlowViewModelTest {
         assertThat(vm.state.value.canSign).isFalse()
     }
 
+    /**
+     * AvatarSeal.md:85: RATE_LIMITED past the bounded re-sends is the failed
+     * reading marked limited, read off the code, never its words: Retry stays.
+     */
+    @Test
+    fun aRateLimitedUploadIsTheFailedReadingMarkedLimited() = runTest(dispatcher) {
+        media.outcome = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "too many attempts")))
+        val vm = startedAtSeal()
+
+        assertThat((vm.state.value.upload as AvatarUpload.Failed).limited).isTrue()
+        assertThat(vm.state.value.gate).isEqualTo(SealGate.Failed)
+        assertThat(vm.state.value.gateLimited).isTrue()
+        assertThat(vm.state.value.canSign).isFalse()
+    }
+
     /** No answer from the upload: the failed reading with Retry; Retry re-gates and signs nothing (:15, :23). */
     @Test
     fun aFailedUploadIsRetriedOnItsOwnAndSignsNothing() = runTest(dispatcher) {
