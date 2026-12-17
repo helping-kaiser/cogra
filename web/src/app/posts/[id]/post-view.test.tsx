@@ -4413,7 +4413,7 @@ describe("PostView — references", () => {
         expect(bar.compareDocumentPosition(above)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       });
 
-      // ONE CLIP SHOWN BIGGER (PostDetailVideo.md:57–61, ViewerVideo.md:5):
+      // ONE CLIP SHOWN BIGGER (PostDetailVideo.md:57–61, ViewerVideo.md:7):
       // the page hands its detail clip to the viewer and takes it back.
       it("hands the detail clip to the viewer at its frame, and takes it back at the viewer's", async () => {
         // The page's count read lands inside this test, never after it.
@@ -4440,7 +4440,7 @@ describe("PostView — references", () => {
         const viewer = screen.getByTestId("post-media-viewer-video") as HTMLVideoElement;
         // The clip's one element moves into the viewer, so nothing of the
         // detail clip plays behind it (PostDetailVideo.md:57); the viewer
-        // stands where it stood, playing (ViewerVideo.md:5, N1).
+        // stands where it stood, playing (ViewerVideo.md:7, N1).
         expect(viewer).toBe(element);
         expect(screen.queryByTestId("post-detail-clip-media")).toBeNull();
         expect(viewer.currentTime).toBe(6);
