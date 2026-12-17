@@ -140,6 +140,14 @@ class VerifyEmailScreenTest {
         )
     }
 
+    /** Seam 702 — the mail limit's line above Resend the link, which stays. */
+    @Test
+    fun aResendOverTheLimitReadsTheMailLimitsLine() {
+        expired(VerifyEmailUiState(check = VerifyCheck.Expired, resendFault = R.string.verify_mail_limit))
+        tag(VERIFY_RESEND_FAULT_TAG).assertTextEquals("Limit reached for now. Try again in a little while.")
+        tag("verify.resend").assertTextEquals("Resend the link")
+    }
+
     /** VerifyExpired.md:25 — no answer: the line above Resend the link, which stays the retry. */
     @Test
     fun aResendWithNoAnswerSaysSoAboveTheButton() {

@@ -228,11 +228,26 @@ class VerifyEmailViewModel @Inject constructor(
                         resent = if (signedIn) ResendStatus.ToAddress(address) else ResendStatus.ToAnyone,
                     )
                     is Outcome.Failed -> it.copy(resending = false, resendFault = R.string.verify_not_sent)
-                    is Outcome.Refused -> it.copy(resending = false, resendFault = R.string.verify_not_through)
+                    is Outcome.Refused -> it.copy(resending = false, resendFault = resendRefusal(outcome))
                 }
             }
         }
     }
+
+    /**
+     * The line a refused resend reads: the mail limit's own sentence, the
+     * one every mail limit reads (ApplicantEmail.md; design's reading, seam
+     * 702), and the server fault's line for any other refusal. The limit's
+     * line rides the server's answer alone, so it says nothing of whether a
+     * typed address has an account.
+     */
+    @StringRes
+    private fun resendRefusal(outcome: Outcome.Refused): Int =
+        if (outcome.errors.any { it.code == ErrorCode.RATE_LIMITED }) {
+            R.string.verify_mail_limit
+        } else {
+            R.string.verify_not_through
+        }
 
     /** The signed-in account's own address, read when the press needs it. */
     private suspend fun ownAddress(): String? =

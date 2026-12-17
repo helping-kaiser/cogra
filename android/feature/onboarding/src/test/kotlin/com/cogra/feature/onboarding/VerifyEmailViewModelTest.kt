@@ -270,4 +270,19 @@ class VerifyEmailViewModelTest {
         dispatcher.scheduler.runCurrent()
         assertThat(vm.state.value.resendFault).isEqualTo(R.string.verify_not_through)
     }
+
+    /** Seam 702 — the mail limit reads the mail limit's sentence, signed in or not, the button staying. */
+    @Test
+    fun aResendOverTheMailLimitReadsTheLimitsLine() = verifyTest {
+        onboarding.resend = refused(ErrorCode.RATE_LIMITED)
+        val vm = viewModel()
+        vm.start(null)
+        vm.onResend(signedIn = false)
+        vm.onEmailChange("noor@fieldmail.org")
+        vm.onResend(signedIn = false)
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.state.value.resendFault).isEqualTo(R.string.verify_mail_limit)
+        assertThat(vm.state.value.resending).isFalse()
+        assertThat(vm.state.value.resent).isNull()
+    }
 }

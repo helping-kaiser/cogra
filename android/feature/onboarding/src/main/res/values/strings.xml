@@ -106,4 +106,5 @@
     <string name="verify_resent_anyone">If that address has an account still waiting on its email, a fresh link is on its way.</string>
     <string name="verify_not_sent">That didn\'t send. Try again.</string>
     <string name="verify_not_through">That didn\'t go through. Try again.</string>
+    <string name="verify_mail_limit">Limit reached for now. Try again in a little while.</string>
 </resources>
