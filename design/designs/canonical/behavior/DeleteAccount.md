@@ -34,7 +34,7 @@ WHEN Delete my account is pressed GIVEN User.deletionPath reads IMMEDIATE -> the
 
 ALWAYS CoGra's servers keep nothing of an applicant deleted before anything of theirs landed, the moment of the deletion included, save two things: the funding row and the burn beneath L1 of an address an approval funded, which stay with the address, never funded again, and the nightly backups, which hold the account until they age out, seven dailies and four weeklies, about thirty days GIVEN User.deletionPath reads IMMEDIATE (jakob 2026-12-04, question 31)
 
-ALWAYS the key, the draft, any picks kept pending, the rows on DidntSign and the did-not-land cards stay on this device after an immediate deletion, exactly as Sign out, keep them locked leaves them
+ALWAYS the key, backed or not, the draft, any picks kept pending, the rows on DidntSign and the did-not-land cards stay on this device after an immediate deletion, sealed where the device can seal them and otherwise kept, the deletion erasing nothing from this device (jakob 2026-10-13)
 
 WHEN press Delete my account GIVEN User.deletionPath reads IMMEDIATE and no answer reaches the device -> the line That didn't send. Try again. stands above Delete my account AND Delete my account stays, the retry AND NEVER the account is deleted
 

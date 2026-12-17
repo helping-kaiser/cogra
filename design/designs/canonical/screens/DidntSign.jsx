@@ -53,7 +53,10 @@
 
    A PICTURE THE SERVER REFUSED AFTER ITS SEAL WAS CLOSED (23): the profile
    change's row reads `One picture didn't upload.` and has no `Retry`, which
-   could not change the answer.
+   could not change the answer. AN UPLOAD THE SERVER STOPPED WITH ITS LIMIT
+   AFTER ITS SEAL WAS CLOSED (jakob 2026-12-17, point f, "all as rec"): a
+   limit passes, so its row reads `Limit reached for now.` in that place and
+   keeps its `Retry`, a post's row as any other act's.
 
    A PICK THAT DID NOT SIGN BECAUSE ITS DIALOG WAS NEVER ASKED (26): its row
    is an opinion's row like any other, and its `Retry` opens the pad at the
@@ -73,7 +76,9 @@
    snackbar left unanswered, an opinion's row on the clip's post in the same
    words, its `Retry` asking first; a
    `vouch` left behind a taken approval, its kind `Vouch`; a `walk-back`
-   that did not sign, its kind `Walk-back` (round 87); and
+   that did not sign, its kind `Walk-back` (round 87); a post whose upload
+   the server stopped with its limit after `Close`, `upload-limited` (round
+   88); and
    `empty`, the page once its last row left, `Nothing here yet.` with the back
    arrow its way out.
 
@@ -84,9 +89,9 @@
    form, so the row's parts keep one path in every state. */
 export const NODE = "didntSign";
 export const PROPS = {
-  rows: { editor: "enum", options: ["several", "one", "kept", "picture", "citation-or-tag", "retrying", "failed-again", "no-word-back", "stream-hold", "vouch", "walk-back", "empty"], default: "several" },
+  rows: { editor: "enum", options: ["several", "one", "kept", "picture", "citation-or-tag", "retrying", "failed-again", "no-word-back", "stream-hold", "vouch", "walk-back", "upload-limited", "empty"], default: "several" },
 };
-export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "none", oneShown: this.props.rows === "one" ? "flex" : "none", keptShown: this.props.rows === "kept" ? "flex" : "none", pictureShown: this.props.rows === "picture" ? "flex" : "none", citationOrTagShown: this.props.rows === "citation-or-tag" ? "flex" : "none",retryingShown: this.props.rows === "retrying" ? "flex" : "none", failedAgainShown: this.props.rows === "failed-again" ? "flex" : "none", noWordBackShown: this.props.rows === "no-word-back" ? "flex" : "none", streamHoldShown: this.props.rows === "stream-hold" ? "flex" : "none", vouchShown: this.props.rows === "vouch" ? "flex" : "none", walkBackShown: this.props.rows === "walk-back" ? "flex" : "none", emptyShown: this.props.rows === "empty" ? "flex" : "none"`;
+export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "none", oneShown: this.props.rows === "one" ? "flex" : "none", keptShown: this.props.rows === "kept" ? "flex" : "none", pictureShown: this.props.rows === "picture" ? "flex" : "none", citationOrTagShown: this.props.rows === "citation-or-tag" ? "flex" : "none",retryingShown: this.props.rows === "retrying" ? "flex" : "none", failedAgainShown: this.props.rows === "failed-again" ? "flex" : "none", noWordBackShown: this.props.rows === "no-word-back" ? "flex" : "none", streamHoldShown: this.props.rows === "stream-hold" ? "flex" : "none", vouchShown: this.props.rows === "vouch" ? "flex" : "none", walkBackShown: this.props.rows === "walk-back" ? "flex" : "none", uploadLimitedShown: this.props.rows === "upload-limited" ? "flex" : "none", emptyShown: this.props.rows === "empty" ? "flex" : "none"`;
 
 const DIDNT_SIGN_POST = { kind: "post", name: "Salt maps of the coast road", sub: "Post · now", src: "post-photo.jpg", opens: true };
 const DIDNT_SIGN_PROFILE = { kind: "person", name: SOL.displayName, sub: "Profile change · 35m" };
@@ -224,6 +229,7 @@ export function Screen() {
         <DidntSignList value="stream-hold" hole="streamHoldShown" rows={[DIDNT_SIGN_STREAM_HOLD]} />
         <DidntSignList value="vouch" hole="vouchShown" rows={[DIDNT_SIGN_VOUCH]} />
         <DidntSignList value="walk-back" hole="walkBackShown" rows={[DIDNT_SIGN_WALK_BACK]} />
+        <DidntSignList value="upload-limited" hole="uploadLimitedShown" rows={[{ ...DIDNT_SIGN_POST, state: { tone: "failure", text: "Limit reached for now." } }]} />
         <div style={{ display: "{{emptyShown}}", flexDirection: "column" }} data-node-chip="rows" data-node-key="empty">
           <EmptyState title="Nothing here yet." node="empty" />
         </div>

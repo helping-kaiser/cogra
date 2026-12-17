@@ -32,10 +32,11 @@ import com.cogra.feature.content.handsOnToStream
 import com.cogra.feature.content.rememberDoorStream
 
 /**
- * Whether the post's page at [entry] hands on to the stream holding its one
- * clip, and if so does it: the post is a stream clip, any comment to land on
- * has answered (`CommentNotFound` stays the whole screen), and the door is no
- * held one ([PostDetail.heldPage]). True means the page draws nothing.
+ * Whether the post's page at [entry] hands on to the stream, and if so does it:
+ * the post is a stream clip and any comment to land on has answered
+ * (`CommentNotFound` stays the whole screen). A post of a list the stream walks
+ * hands on to that list's stream ([PostDetail.listStream]); every other door to
+ * the stream holding its one clip. True means the page draws nothing.
  */
 @Composable
 internal fun ShellScope.handsOnToTheStream(
@@ -44,7 +45,7 @@ internal fun ShellScope.handsOnToTheStream(
     page: PostDetailViewModel,
 ): Boolean {
     val state by page.state.collectAsStateWithLifecycle()
-    val handsOn = !route.heldPage && state.handsOnToStream()
+    val handsOn = state.handsOnToStream()
     if (handsOn) {
         LaunchedEffect(entry.id) {
             if (navController.currentBackStackEntry?.id != entry.id) return@LaunchedEffect
@@ -56,15 +57,25 @@ internal fun ShellScope.handsOnToTheStream(
     return handsOn
 }
 
-/** The stream holding the page's one clip, asked what the page was asked (`Reel.md:11`, `:13`, `:15`). */
-private fun PostDetail.asStream() = Reel(
-    postId = postId,
-    from = StreamOrigin.Door(from).token,
-    commentId = commentId,
-    aimReply = aimReply,
-    published = published,
-    edited = edited,
-)
+/**
+ * The stream the page hands on to, asked what the page was asked: a list's
+ * stream on the clip, with the thread up where the door landed on a comment
+ * (`Reel.md:7`, `:19`); else the stream holding the one clip (`:13`, `:17`, `:21`,
+ * `:23`). A comment's head row asks for no thread (jakob 2026-12-16, point 15).
+ */
+private fun PostDetail.asStream(): Reel {
+    if (listStream != null) {
+        return Reel(postId = postId, from = listStream, commentId = commentId, aimReply = aimReply)
+    }
+    return Reel(
+        postId = postId,
+        from = StreamOrigin.Door(from).token,
+        commentId = commentId.takeUnless { headRow },
+        aimReply = aimReply && !headRow,
+        published = published,
+        edited = edited,
+    )
+}
 
 /**
  * The stream a door opened on one clip ([StreamOrigin.Door]): its clip read

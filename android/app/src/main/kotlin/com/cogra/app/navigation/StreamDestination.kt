@@ -17,19 +17,25 @@ import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
 import com.cogra.app.ui.theme.CograTheme
+import com.cogra.domain.RecordLink
 import com.cogra.domain.TaggedNode
 import com.cogra.domain.score.TraceOrigin
+import com.cogra.domain.search.SearchNode
 import com.cogra.feature.content.FeedViewModel
 import com.cogra.feature.content.HistoryViewModel
+import com.cogra.feature.content.ListStreamViewModel
 import com.cogra.feature.content.POST_FROM_STREAM
 import com.cogra.feature.content.ReelDoors
 import com.cogra.feature.content.ReelRoute
 import com.cogra.feature.content.StreamActDoors
+import com.cogra.feature.content.StreamDoorAsks
 import com.cogra.feature.content.StreamOrigin
 import com.cogra.feature.content.StreamSource
 import com.cogra.feature.content.rememberFeedStream
 import com.cogra.feature.content.rememberHistoryStream
+import com.cogra.feature.content.rememberListStream
 import com.cogra.feature.content.rememberSavedStream
+import com.cogra.feature.explore.ExploreViewModel
 import com.cogra.feature.profile.ProfileTab
 import com.cogra.feature.profile.ProfileViewModel
 import com.cogra.feature.profile.STREAM_ORIGIN
@@ -78,6 +84,9 @@ internal fun ShellScope.ReelDestination(entry: NavBackStackEntry) {
             source = source,
             viewerId = accountId,
             doors = reelDoors(),
+            // A list's card that opens a comment opens the list's stream with
+            // the thread up, landed on it (Reel.md:19).
+            asks = StreamDoorAsks(landOn = route.commentId, aimReply = route.aimReply),
             thread = streamThread(thread),
             actDoors = streamActDoors(),
             edited = edited,
@@ -134,6 +143,8 @@ private fun StreamOrigin.standsOn(entry: NavBackStackEntry): Boolean = when (thi
     StreamOrigin.History -> entry.destination.hasRoute<History>()
     is StreamOrigin.Profile -> entry.destination.hasRoute<Profile>()
     is StreamOrigin.Tag -> entry.destination.hasRoute<Topic>()
+    StreamOrigin.Search -> entry.destination.hasRoute<Explore>()
+    is StreamOrigin.Everything -> entry.destination.hasRoute<Profile>()
     // A door's stream stands on no list ([DoorStreamDestination]).
     is StreamOrigin.Door -> false
 }
@@ -146,6 +157,8 @@ private fun streamSource(origin: StreamOrigin, entry: NavBackStackEntry): Stream
     StreamOrigin.History -> rememberHistoryStream(hiltViewModel<HistoryViewModel>(entry))
     is StreamOrigin.Profile -> rememberProfileStream(hiltViewModel<ProfileViewModel>(entry))
     is StreamOrigin.Tag -> rememberTagStream(hiltViewModel<TopicViewModel>(entry))
+    StreamOrigin.Search -> rememberSearchStream(hiltViewModel<ExploreViewModel>(entry), hiltViewModel())
+    is StreamOrigin.Everything -> rememberEverythingStream(hiltViewModel<ProfileViewModel>(entry), hiltViewModel())
     is StreamOrigin.Door -> StreamSource(posts = emptyList())
 }
 
@@ -180,3 +193,57 @@ private fun rememberTagStream(origin: TopicViewModel): StreamSource {
     val posts = remember(topic.content) { topic.content.mapNotNull { (it.node as? TaggedNode.Post)?.post } }
     return StreamSource(posts = posts)
 }
+
+/**
+ * EXPLORE'S POST RESULTS (Reel.md:5; ExploreSearch.md, ExplorePerson.md): the
+ * post results the search shows, in its order â Ranked or Newest, full
+ * matches first, the rows past the seam included â its next pages the
+ * search's own; people, tags and comments are never members.
+ */
+@Composable
+private fun rememberSearchStream(origin: ExploreViewModel, holder: ListStreamViewModel): StreamSource {
+    val explore by origin.state.collectAsStateWithLifecycle()
+    val results = explore.results
+    val ids = remember(results) { results?.hits?.mapNotNull { (it.node as? SearchNode.Post)?.id }.orEmpty() }
+    return rememberListStream(
+        holder = holder,
+        ids = ids,
+        hasMore = results?.hasNextPage == true,
+        loading = explore.loadingMore,
+        failed = explore.moreFailed,
+        onLoadMore = origin::loadMore,
+        onRetry = origin::retryMore,
+    )
+}
+
+/**
+ * A PROFILE'S `Everything` TAB (Reel.md:7; Profile.md, ProfileOther.md,
+ * ProfileDeleted.md, ProfileOtherHeld.md): the post every card opens â a
+ * post published, edited, tagged or cited; the post whose thread a comment
+ * card opens â each once at its first card, in the chronicle's order, its
+ * next pages the chronicle's own.
+ */
+@Composable
+private fun rememberEverythingStream(origin: ProfileViewModel, holder: ListStreamViewModel): StreamSource {
+    val profile by origin.state.collectAsStateWithLifecycle()
+    val everything = profile.tab == ProfileTab.EVERYTHING
+    val ids = remember(profile.rows, everything) {
+        if (everything) profile.rows.mapNotNull { it.link?.postId }.distinct() else emptyList()
+    }
+    return rememberListStream(
+        holder = holder,
+        ids = ids,
+        hasMore = everything && profile.hasMore,
+        loading = profile.rowsLoading,
+        failed = profile.pageFailed,
+        onLoadMore = origin::onLoadMore,
+        onRetry = origin::onRetryPage,
+    )
+}
+
+/** The post a chronicle card opens: the post itself, or the post whose thread holds the comment. */
+private val RecordLink.postId: String
+    get() = when (this) {
+        is RecordLink.ToPost -> postId
+        is RecordLink.ToComment -> postId
+    }

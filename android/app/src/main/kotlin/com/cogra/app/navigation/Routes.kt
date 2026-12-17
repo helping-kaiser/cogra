@@ -118,12 +118,18 @@ data class PostDetail(
      */
     val edited: Boolean = false,
     /**
-     * The door keeps the page even for a clip at least as tall as it is wide:
-     * Explore's results and a profile's `Everything` tab, which jakob turned
-     * into lists the stream walks (seam 684 point 9) — held as they stood until
-     * design's lane F names those lists.
+     * THE DOOR IS A POST OF A LIST THE STREAM WALKS (Reel.md:7): Explore's post
+     * results and a profile's `Everything` cards. For a clip at least as tall as
+     * it is wide the page hands on to THAT list's stream (a [StreamOrigin]
+     * token), never the one holding one clip; null hands on to the one clip.
      */
-    val heldPage: Boolean = false,
+    val listStream: String? = null,
+    /**
+     * The door is a comment's head row naming a comment (jakob 2026-12-16,
+     * point 15): the post's page lands on that comment, but the stream a clip
+     * hands on to opens without the thread.
+     */
+    val headRow: Boolean = false,
 )
 
 /**

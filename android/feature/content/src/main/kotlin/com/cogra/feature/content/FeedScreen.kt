@@ -371,6 +371,8 @@ data class FeedKindDoors(
     val onComposeWithTag: (String) -> Unit = {},
     /** A stream clip's media tap (`Reel.md:3`): the stream opened on that post; null opens the post. */
     val onOpenStream: ((postId: String) -> Unit)? = null,
+    /** A comment's head row naming a comment ([CardDoors.onOpenHeadRow]); null lands as [onOpenComment]. */
+    val onOpenHeadRow: ((postId: String, commentId: String) -> Unit)? = null,
 )
 
 private fun filterCallbacks(viewModel: FeedViewModel, doors: FeedKindDoors) = FeedFilterCallbacks(
@@ -391,6 +393,7 @@ private fun kindHooks(
     onShareTopic = { name -> share(viewModel.shares.topic(name)) },
     topicStance = feedTopicStanceControl,
     onOpenStream = doors.onOpenStream,
+    onOpenHeadRow = doors.onOpenHeadRow,
 )
 
 /**
@@ -414,6 +417,8 @@ data class FeedKindHooks(
     val topicStance: @Composable (name: String, node: DataNode) -> Unit = { _, _ -> },
     /** A post card's stream clip tap: the stream opened on it ([FeedKindDoors.onOpenStream]). */
     val onOpenStream: ((postId: String) -> Unit)? = null,
+    /** A comment's head row naming a comment ([FeedKindDoors.onOpenHeadRow]). */
+    val onOpenHeadRow: ((postId: String, commentId: String) -> Unit)? = null,
 )
 
 /** The tag card's Affinity control on the feed (FeedTagShapes.md: the face is the reader's own Affinity). */
@@ -677,7 +682,13 @@ fun FeedScreen(
             onReveal = onReveal,
             stanceControl = stanceControl,
         ),
-        doors = CardDoors(onOpenPost, kinds.onOpenComment, onOpenActor, onOpenTopic),
+        doors = CardDoors(
+            onOpenPost,
+            kinds.onOpenComment,
+            onOpenActor,
+            onOpenTopic,
+            onOpenHeadRow = kinds.onOpenHeadRow,
+        ),
         reveals = state.reveals,
         onOpenComments = { commentsFor = it },
         onReport = { reportFor = it },
