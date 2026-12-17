@@ -1,71 +1,131 @@
 # The production tree · `guide:repo:deploy`
 
 Everything that runs CoGra on its production host: the images, the
-Quadlet units, the proxy, the env templates, and the operator scripts.
-The reasoning, the topology and the bring-up checklist are in
+Quadlet units, the proxy, the env and instance templates, the host
+firewall, and the operator scripts. One tree serves both instances,
+`prod` and `staging`: `scripts/install.sh <instance>` renders a copy
+for one. The reasoning, the topology and the bring-up checklist are in
 [docs/implementation/deployment.md](../docs/implementation/deployment.md);
-this file is the map and the commands.
+this file is the map and the commands. `<i>` is the instance, `<c>`
+the 12-hex commit tag of the images.
 
 ## Layout
 
 | Path | Installed to | What |
 |---|---|---|
 | `Containerfile.api`, `Containerfile.web`, `web.containerignore` | — | the two app images (the ranker's is `crates/ranker-server/Containerfile`) |
-| `quadlet/` | `/etc/containers/systemd/` | one `.container` per service, the two networks, the volumes |
-| `proxy/Caddyfile` | `/etc/cogra/Caddyfile` | routing and TLS |
-| `env/*.env.example` | `/etc/cogra/*.env` (0600) | every unit's configuration; no secrets |
-| `media/provision.sh` | `/usr/local/lib/cogra/media-provision.sh` | the stores' one-shot provisioning |
-| `health/http-health.sh` | `/usr/local/bin/http-health` in the API image; `/usr/local/lib/cogra/http-health` for the ranker | the HTTP health probe |
+| `instances/<i>.env.example` | `/etc/cogra/<i>/instance.env` (0600), only when the administrator has placed none | the instance file's template, documentation values only; install.sh stops until they are replaced |
+| `quadlet/` | `/etc/containers/systemd/cogra-<i>/` | one `.container` per service and the two networks, rendered as `cogra-<i>-*` |
+| `proxy/Caddyfile` | `/etc/cogra/<i>/Caddyfile` | routing and TLS |
+| `env/*.env.example` | `/etc/cogra/<i>/*.env` (0600) | every unit's configuration; no secrets |
+| `media/provision.sh` | `/usr/local/libexec/cogra/<i>/media-provision.sh` | the stores' provisioning, run on the host by the two init services |
+| `media/garage-media.toml`, `media/garage-held.toml` | `/etc/cogra/<i>/` | the two Garage stores' configuration; no secrets |
+| `health/http-health.sh` | `/usr/local/bin/http-health` in the API image; `/usr/local/libexec/cogra/<i>/http-health` for the ranker | the HTTP health probe |
 | `web/healthcheck.mjs` | `/app/healthcheck.mjs` in the web image | the web health probe |
-| `scripts/` | `/usr/local/lib/cogra/` | install, deploy, backup, restore, bootstrap, alerts |
-| `systemd/` | `/etc/systemd/system/` | the backup, disk-watch and log-alert timers; the alert hook |
-| `host/journald-cogra.conf` | `/etc/systemd/journald.conf.d/cogra.conf` | the journal's retention and size cap |
+| `scripts/` | `/usr/local/libexec/cogra/<i>/` | install, secrets, bootstrap, deploy, backup, restore, alerts |
+| `systemd/` | `/etc/systemd/system/cogra-<i>-*` | the backup, disk-watch, log-alert and media-cleanup timers; the stores' provisioning; the data check; the alert hook |
+| `host/journald-cogra.conf` | `/etc/systemd/journald.conf.d/cogra.conf` | the journal's retention and size cap, one for the host |
+| `host/nftables.conf` | `/etc/sysconfig/nftables.conf`, by the administrator | the host firewall, beside podman's tables |
+| `host/nftables-own-table.conf` | `/etc/systemd/system/nftables.service.d/10-own-table.conf`, by the administrator | a reload or stop of `nftables.service` touches only the host's table |
+
+An instance's data lives under `<data root>/cogra/` on its own
+filesystem; its scripts' state, `deploys.log` included, under
+`<data root>/cogra/state/`.
 
 ## Build and ship (off the box)
 
 ```bash
-make deploy-images            # cogra-{api,web,ranker}:<commit>, from a clean tree
-podman save -m cogra-api:<c> cogra-web:<c> cogra-ranker:<c> | ssh root@<host> podman load
+make deploy-images            # cogra-{api,web,ranker}:<c>, from a clean tree
+podman save -m cogra-api:<c> cogra-web:<c> cogra-ranker:<c> | ssh <host> sudo podman load
+git archive <c> deploy | ssh <host> 'rm -rf ~/cogra-<c> && mkdir -p ~/cogra-<c> && tar -x -C ~/cogra-<c>'
 ```
 
-## First install (on the box, as root)
+## Once per host (as the administrator, through sudo)
 
 ```bash
-git clone https://github.com/helping-kaiser/cogra && cd cogra && git checkout <c>
-deploy/scripts/install.sh                # units, scripts, templates into place
-$EDITOR /etc/cogra/*.env                 # fill in the domain and origins
-/usr/local/lib/cogra/secret.sh cogra-postgres-password --random 24   # …and every secret in deployment.md "Configuration"
-podman pull docker.io/library/postgres:19-alpine docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z docker.io/library/caddy:2.11.7-alpine
-for i in api web ranker; do podman tag localhost/cogra-$i:<c> localhost/cogra-$i:deployed; done
-/usr/lib/systemd/system-generators/podman-system-generator --dryrun >/dev/null && echo units ok
-restic init                              # with backup.env's repository and password file
-systemctl start cogra-proxy.service cogra-ranker.service   # pulls in the rest, in order
-/usr/local/lib/cogra/bootstrap.sh        # once, in a terminal; keep the recovery code
-systemctl enable --now cogra-backup.timer cogra-disk-watch.timer cogra-log-alert.timer
-/usr/local/lib/cogra/backup.sh --tag first && /usr/local/lib/cogra/restore.sh drill
+sudo install -m 0600 ~/cogra-<c>/deploy/host/nftables.conf /etc/sysconfig/nftables.conf
+sudo install -d /etc/systemd/system/nftables.service.d
+sudo install -m 0644 ~/cogra-<c>/deploy/host/nftables-own-table.conf /etc/systemd/system/nftables.service.d/10-own-table.conf
+sudo restorecon -R /etc/sysconfig/nftables.conf /etc/systemd/system/nftables.service.d
+sudo systemctl daemon-reload && sudo systemctl reload nftables
+sudo systemctl disable var-srv-prod.mount var-srv-test.mount              # the data filesystems: wanted,
+sudo systemctl add-wants local-fs.target var-srv-prod.mount var-srv-test.mount  # never required
+sudo podman pull docker.io/library/postgres:19-alpine docker.io/dxflrs/garage:v2.6.0 \
+  docker.io/library/caddy:2.11.7-alpine docker.io/restic/restic:0.18.1 docker.io/rclone/rclone:1.76.1
+```
+
+Each instance's address sits on the host's interface (NetworkManager:
+`nmcli connection modify <connection> +ipv6.addresses <address>/64`,
+then `nmcli device reapply <device>`), with an `AAAA` record for the
+instance's domain.
+
+## First install of an instance (staging first, then prod)
+
+```bash
+sudo install -d -m 0755 /etc/cogra/<i>
+sudo install -m 0600 <the instance file> /etc/cogra/<i>/instance.env   # the administrator's, never in the repository
+sudo bash ~/cogra-<c>/deploy/scripts/install.sh <i>                   # units, scripts, templates into place
+sudoedit /etc/cogra/<i>/*.env                                          # GENESIS_EMAIL, the ntfy topic in alert.env
+sudo /usr/local/libexec/cogra/<i>/secret.sh --generate-missing
+sudo /usr/local/libexec/cogra/<i>/secret.sh smtp-url                   # over ssh -t: a silent prompt
+sudo /usr/local/libexec/cogra/<i>/secret.sh genesis-password
+sudo /usr/lib/systemd/system-generators/podman-system-generator --dryrun >/dev/null && echo units ok
+sudo /usr/local/libexec/cogra/<i>/bootstrap.sh <c>                     # over ssh -t, before the API ever starts; keep the recovery code
+sudo /usr/local/libexec/cogra/<i>/deploy.sh --no-backup <c>            # while there is no backup target (D-5)
+sudo systemctl enable --now cogra-<i>-disk-watch.timer cogra-<i>-log-alert.timer
+```
+
+Once a backup target exists (D-5):
+
+```bash
+sudoedit /etc/cogra/<i>/backup.env                                     # RESTIC_REPOSITORY
+sudo /usr/local/libexec/cogra/<i>/secret.sh restic-password --random 32
+sudo /usr/local/libexec/cogra/<i>/backup.sh --init
+sudo systemctl enable --now cogra-<i>-backup.timer
+sudo /usr/local/libexec/cogra/<i>/backup.sh --tag first && sudo /usr/local/libexec/cogra/<i>/restore.sh drill
 ```
 
 ## Every release
 
+After build and ship:
+
 ```bash
-/usr/local/lib/cogra/deploy.sh <c>                                   # backup, retag, migrate, smoke
-podman exec -i cogra-api release publish --component web --version <v> --notes-file /dev/stdin < notes.txt
+sudo bash ~/cogra-<c>/deploy/scripts/install.sh staging && sudo bash ~/cogra-<c>/deploy/scripts/install.sh prod
+sudo /usr/local/libexec/cogra/staging/deploy.sh <c>   # backup, retag, migrate, smoke; --no-backup without a target
+# hand test staging, then:
+sudo /usr/local/libexec/cogra/prod/deploy.sh <c>
+sudo podman exec -i cogra-prod-api release publish --component web --version <v> --notes-file /dev/stdin < notes.txt
 ```
 
 ## Rollback
 
 ```bash
-/usr/local/lib/cogra/deploy.sh --rollback-to <previous>                          # no migration since
-/usr/local/lib/cogra/deploy.sh --rollback-to <previous> --restore <snapshot>     # across a migration
+sudo /usr/local/libexec/cogra/<i>/deploy.sh --rollback-to <previous>                          # no migration since
+sudo /usr/local/libexec/cogra/<i>/deploy.sh --rollback-to <previous> --restore <snapshot>     # across a migration
 ```
 
-The pre-deploy snapshot of every deploy is in `/var/lib/cogra/deploys.log`.
+The pre-deploy snapshot of every deploy is in
+`<data root>/cogra/state/deploys.log`.
+
+## Changing a secret
+
+```bash
+sudo /usr/local/libexec/cogra/<i>/secret.sh smtp-url --replace              # over ssh -t: a silent prompt
+sudo /usr/local/libexec/cogra/<i>/secret.sh media-rpc-secret --replace --random 32
+sudo /usr/local/libexec/cogra/<i>/secret.sh media-api-key --replace          # a new API key for the live store
+```
+
+It stops the units that read the secret, replaces it and starts them
+again; never `podman secret rm` a secret a running unit reads. It
+refuses `postgres-password`, `restic-password`, and `genesis-password`
+once the instance is bootstrapped (deployment.md "Configuration").
 
 ## Looking around
 
 ```bash
 systemctl list-units 'cogra-*'
-journalctl -u cogra-api -f
-podman exec -it cogra-postgres psql -U cogra -d cogra
-podman exec cogra-media-held sh -c 'mc alias set root http://127.0.0.1:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null && mc ls root/cogra-media-held'
+sudo journalctl -u cogra-prod-api -f
+sudo podman exec -it cogra-prod-postgres psql -U cogra -d cogra
+sudo podman exec cogra-prod-media /garage bucket list
+sudo podman exec cogra-prod-media-held /garage bucket info cogra-media-held
 ```

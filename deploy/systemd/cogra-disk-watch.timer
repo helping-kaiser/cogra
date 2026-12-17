@@ -1,5 +1,5 @@
 [Unit]
-Description=CoGra disk watch, every 15 minutes
+Description=CoGra disk watch (@INST@), every 15 minutes
 
 [Timer]
 OnCalendar=*:0/15

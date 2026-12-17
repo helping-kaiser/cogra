@@ -2,7 +2,7 @@
 # TLS by Caddy's automatic HTTPS, and the routing table the dev front
 # (web/scripts/prod.mjs, isDirectApiPath) and next.config.ts's rewrites
 # already settled. The hostname and the ACME contact come from the unit's
-# env file (/etc/cogra/proxy.env), so this file carries no deployment's
+# env file (/etc/cogra/<instance>/proxy.env), so this file carries no deployment's
 # values.
 #
 # NO `encode` ANYWHERE. The API compresses /graphql itself, and never a
@@ -10,6 +10,10 @@
 # responses. A proxy-side encoder would compress twice or undo that rule.
 {
 	email {$ACME_EMAIL}
+	# `local_certs` on a machine the public CA cannot reach (the instance
+	# file's TLS=internal); empty otherwise. Caddy substitutes environment
+	# variables before parsing, so an empty one leaves nothing behind.
+	{$CADDY_GLOBAL_EXTRA}
 	servers {
 		# Caddy's own defaults, written down: no body or write timeout, so a
 		# 100 MiB upload over a slow link is never cut (next.config.ts pins
@@ -31,11 +35,23 @@
 		reverse_proxy cogra-api:8080
 	}
 
-	# Media reads, straight from the live bucket. GET and HEAD only, with an
-	# object key and no query string: the store's write API, its bucket
-	# listing and its sub-resources (?acl, ?response-content-type=…) are not
-	# on the public network. The two headers keep an uploaded file from ever
-	# executing as a document on the app's own origin.
+	# A media path with a `..` in it, as sent (also %2e%2e, or before an
+	# encoded slash), is no object key. Caddy matches on the cleaned path,
+	# where `/media/..%2fx` is no longer under /media and would reach the
+	# web server; the original path is what this reads.
+	@media_dotdot expression `{http.request.orig_uri.path}.startsWith("/media/") && {http.request.orig_uri.path}.contains("..")`
+	handle @media_dotdot {
+		respond 404
+	}
+
+	# Media reads, straight from the live bucket through the store's web
+	# endpoint, which serves only a bucket with website access (the live
+	# one), reads only, never a listing, and picks the bucket by the Host
+	# header; the path is the object key. GET and HEAD only, with an object
+	# key and no query string: the store's S3 API is not on the public
+	# network at all. Range and conditional requests pass through (206,
+	# 304). The two headers keep an uploaded file from ever executing as a
+	# document on the app's own origin.
 	#
 	# One rewrite, from the matcher's capture: Caddy orders `rewrite` before
 	# `uri` inside a block, so a strip_prefix beside it would never apply.
@@ -45,15 +61,21 @@
 		expression `{query} == ""`
 	}
 	handle @media_read {
-		rewrite * /{$MEDIA_BUCKET}/{re.media.1}
+		rewrite * /{re.media.1}
 		# Deferred, so they replace what the store sends rather than
 		# doubling it.
 		header {
 			X-Content-Type-Options nosniff
 			Content-Security-Policy "default-src 'none'; sandbox"
+			# The store's own and user metadata (x-amz-meta-*, the backup
+			# tool's mtime among them) stays inside: readers get the body,
+			# its type, its caching and its validators.
+			-x-amz-*
 			defer
 		}
-		reverse_proxy cogra-media:9000
+		reverse_proxy cogra-media:3902 {
+			header_up Host {$MEDIA_BUCKET}
+		}
 	}
 	handle /media/* {
 		respond 404
