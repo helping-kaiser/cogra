@@ -144,7 +144,9 @@ internal fun ListThread(
         viewerId = viewerId,
         signedIn = signedIn,
         onDismiss = onDismiss,
-        onReply = { request -> (request.comment?.asReplyTarget() ?: post?.asReplyTarget())?.let(onReply) },
+        onReply = { request ->
+            (request.comment?.asReplyTarget(request.postId) ?: post?.asReplyTarget())?.let(onReply)
+        },
         onEditComment = { commentId -> onEditComment(commentId, post?.title?.value.orEmpty()) },
         // Every person and tag door out of the thread names the comments on the way back.
         onOpenActor = doors.onOpenCommentActor ?: doors.onOpenActor,

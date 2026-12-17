@@ -188,6 +188,83 @@ class ReelListsNavigationTest {
         waitUntil { onTop<History>() }
     }
 
+    /** ReplySealKeyAbsent.md:7, Restore.md:39 â restored, a reply raised over the feed leaves over its post. */
+    @Test
+    fun aReplyRestoredOverTheFeedLeavesOverItsPost() {
+        member()
+        openReply(ReplyWizard("c1", isComment = true, "Hi", "Hi", "mira", postId = "w1"))
+        compose.runOnIdle { navController.reportToCurrent(actorRestoredKey, true) }
+        val wizard = navController.currentBackStackEntry!!
+        waitUntil { wizard.savedStateHandle.get<Boolean>("reply_restored_here") == true }
+
+        pressBack()
+
+        waitUntil { onTop<PostDetail>() }
+        val page = navController.currentBackStackEntry?.toRoute<PostDetail>()
+        assertThat(page?.postId).isEqualTo("w1")
+        assertThat(page?.commentId).isEqualTo("c1")
+        waitForTag("postDetail.threadSheet.commentCard:c1")
+        // The feed the thread was raised over stays beneath.
+        assertThat(navController.previousBackStackEntry?.destination?.hasRoute<Feed>()).isTrue()
+    }
+
+    /** The same over a tall clip: the stream holding its one clip, the thread up. */
+    @Test
+    fun aReplyRestoredOverTheFeedLeavesOverItsClipsStream() {
+        member()
+        openReply(ReplyWizard("q1", isComment = false, "Title q1", "", "jakob", postId = "q1"))
+        compose.runOnIdle { navController.reportToCurrent(actorRestoredKey, true) }
+        val wizard = navController.currentBackStackEntry!!
+        waitUntil { wizard.savedStateHandle.get<Boolean>("reply_restored_here") == true }
+
+        pressBack()
+
+        waitUntil { onTop<Reel>() }
+        val reel = navController.currentBackStackEntry?.toRoute<Reel>()
+        assertThat(reel?.postId).isEqualTo("q1")
+        assertThat(StreamOrigin.of(reel!!.from)).isInstanceOf(StreamOrigin.Door::class.java)
+        assertThat(reel.threadUp).isTrue()
+        waitForTag("postDetail.threadSheet")
+    }
+
+    /** ReplySealKeyAbsent.md:7 — a restored reply to a wide post leaves over its page, the thread up. */
+    @Test
+    fun aReplyToAWidePostRestoredLeavesOverItsPageWithTheThreadUp() {
+        member()
+        openReply(ReplyWizard("w1", isComment = false, "Title w1", "", "jakob", postId = "w1"))
+        compose.runOnIdle { navController.reportToCurrent(actorRestoredKey, true) }
+        val wizard = navController.currentBackStackEntry!!
+        waitUntil { wizard.savedStateHandle.get<Boolean>("reply_restored_here") == true }
+
+        pressBack()
+
+        waitUntil { onTop<PostDetail>() }
+        assertThat(navController.currentBackStackEntry?.toRoute<PostDetail>()?.threadUp).isTrue()
+        waitForTag("postDetail.threadSheet")
+    }
+
+    /** As built â no restore, the reply leaves to the page the thread was raised over. */
+    @Test
+    fun aReplyWithNoRestoreLeavesToItsHost() {
+        member()
+        openReply(ReplyWizard("c1", isComment = true, "Hi", "Hi", "mira", postId = "w1"))
+
+        pressBack()
+
+        waitUntil { onTop<Feed>() }
+    }
+
+    private fun openReply(route: ReplyWizard) {
+        compose.runOnIdle { navController.navigate(route) }
+        waitUntil { onTop<ReplyWizard>() }
+        compose.waitForIdle()
+    }
+
+    private fun pressBack() {
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
     /** A member on the feed; q1, q2 portrait clips and w1 a wide one, all readable. */
     private fun member() {
         runBlocking { tokens.save(AuthTokens(accessToken = "access", refreshToken = "refresh", accountId = "u1")) }

@@ -75,6 +75,7 @@ private fun PostDetail.asStream(): Reel {
         published = published,
         edited = edited,
     )
+        threadUp = threadUp,
 }
 
 /**
@@ -107,6 +108,7 @@ internal fun ShellScope.DoorStreamDestination(entry: NavBackStackEntry, route: R
             edited = edited,
             onEditedConsumed = consumeEdited,
         )
+                threadUp = route.threadUp,
     }
 }
 

@@ -3127,7 +3127,7 @@ class ContentScreensTest {
      */
     @Test
     fun aCommentBecomesAPreTargetedTarget() {
-        val target = comment("c1").asReplyTarget()
+        val target = comment("c1").asReplyTarget(postId = "p1")
 
         assertThat(target.id).isEqualTo("c1")
         assertThat(target.kind).isEqualTo(ReplyTargetKind.Comment)
@@ -3139,6 +3139,8 @@ class ContentScreensTest {
     @Test
     fun aLongBodyIsClippedForTheCard() {
         val long = "x".repeat(400)
+        // The post a restore returns over (ReplySealKeyAbsent.md:7).
+        assertThat(target.postId).isEqualTo("p1")
         val target = comment("c1")
             .let { it.copy(content = it.content.copy(value = long)) }
             .asReplyTarget()
@@ -3153,6 +3155,7 @@ class ContentScreensTest {
         renderComposer(PostEditUiState(tagSection = TagSectionState(tags = tagRows("rust", "kotlin"))))
         compose.onNodeWithTag("postEdit.tags.tag:rust").assertExists()
         compose.onNodeWithTag("postEdit.tags.tag:kotlin").assertExists()
+        assertThat(target.postId).isEqualTo("p1")
     }
 
     @Test
