@@ -105,6 +105,11 @@ export type PostMenuContext = {
    * the rows read as every menu's.
    */
   counts?: { readonly opinions: number | null; readonly citedBy: number | null };
+  /**
+   * Where the menu stands, as an origin token: the edit carries it, so the
+   * landing after the edit names where the edit began (Reel.md:251).
+   */
+  editFrom?: string | null;
   /** Row test ids derive from this — `post-menu` gives `post-menu-save`. */
   testIdPrefix: string;
   /**
@@ -159,6 +164,7 @@ export function postMenuItems({
   hide,
   onGuest = null,
   onApplicant = null,
+  editFrom = null,
   counts,
   testIdPrefix,
   rowNode = () => undefined,
@@ -169,6 +175,7 @@ export function postMenuItems({
     testId: `${testIdPrefix}-${testName}`,
     node: rowNode(name),
   });
+  const editHref = `/compose?post=${postId}${editFrom === null || editFrom === "" ? "" : `&from=${encodeURIComponent(editFrom)}`}`;
   const rows: MenuItem[] = [];
   // SHARE LEADS THE SHEET, ahead of Save: every other row here is a menu row
   // by nature, and share is the one that was a one-tap control a moment ago
@@ -192,7 +199,7 @@ export function postMenuItems({
   if (own) {
     if (!removed) {
       rows.push(
-        row("edit", "edit", "Edit", () => navigate(`/compose?post=${postId}`)),
+        row("edit", "edit", "Edit", () => navigate(editHref)),
         // SENSITIVE STAYS IN EDIT (jakob 2026-09-14): marking a published post
         // sensitive is always a signed action changing the post — an edit — so
         // there is no standalone commit path and this row is a door into the
@@ -200,7 +207,7 @@ export function postMenuItems({
         // this is the intentioned one. When the edit surface's drawn Sensitive
         // row lands (CW-46) the link can focus it.
         row("markSensitive", "sensitive", "Mark as sensitive", () =>
-          navigate(`/compose?post=${postId}`),
+          navigate(editHref),
         ),
         row("remove", "remove", "Remove", openRemove),
       );

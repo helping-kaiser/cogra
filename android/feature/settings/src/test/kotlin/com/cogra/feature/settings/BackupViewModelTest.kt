@@ -52,6 +52,7 @@ class BackupViewModelTest {
         var uploads = 0
         var failUpload = false
         var refuseUpload = false
+        var refusal = ErrorCode.SIGNATURE_INVALID
 
         override suspend fun keyBackupChallenge(): Outcome<ByteArray> = Outcome.Success(ByteArray(32) { 0x71 })
 
@@ -62,7 +63,7 @@ class BackupViewModelTest {
         ): Outcome<Unit> {
             uploads += 1
             if (failUpload) return Outcome.Failed(IOException("upload lost"))
-            if (refuseUpload) return Outcome.Refused(listOf(UserError(ErrorCode.SIGNATURE_INVALID, "bad proof", null)))
+            if (refuseUpload) return Outcome.Refused(listOf(UserError(refusal, "refused", null)))
             uploaded = blob
             return Outcome.Success(Unit)
         }
@@ -157,6 +158,26 @@ class BackupViewModelTest {
         idle()
         assertThat(vm.state.value.backedUp).isTrue()
         assertThat(vm.state.value.notThrough).isFalse()
+    }
+
+    /** RecoveryCode.md:67 (jakob 2026-12-16, point 28): RATE_LIMITED is the limit line, the code staying. */
+    @Test
+    fun aRateLimitedPressReadsTheLimitLineNeverNotThrough() = runTest(dispatcher) {
+        signedIn()
+        val account = BackupAccount().apply {
+            refuseUpload = true
+            refusal = ErrorCode.RATE_LIMITED
+        }
+        val vm = BackupViewModel(BackupManager(identity, account), identity, settings)
+        idle()
+        vm.onCreateBackup()
+        idle()
+        vm.onBackupCodeSaved()
+        idle()
+        assertThat(vm.state.value.newBackupCode).isNotNull()
+        assertThat(vm.state.value.limited).isTrue()
+        assertThat(vm.state.value.notThrough).isFalse()
+        assertThat(identity.keyBacked).isFalse()
     }
 
     /** RecoveryCode.md:31 — a second press while the first runs is refused: one upload. */

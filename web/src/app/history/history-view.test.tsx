@@ -832,8 +832,45 @@ describe("History — search your history (History.md:109-127; HistorySearch.md)
     search("nothing");
     await screen.findByTestId("history.empty");
     search("mira");
-    await waitFor(() => expect(rows()).toEqual(["history.profilesLabel", "history.profileCard:u3"]));
+    // What stands decides (HistorySearch.md:31, round 88 lane G): one person
+    // standing alone carries no Profiles caption.
+    await waitFor(() => expect(rows()).toEqual(["history.profileCard:u3"]));
     expect(screen.queryByTestId("history.empty")).toBeNull();
+  });
+
+  // HistorySearch.md:3-21, :31 (round 88 lane G, jakob 2026-12-16, point f):
+  // WHAT STANDS DECIDES. A section standing alone in the matches carries no
+  // caption and no door, even where the answer says more match (the server's
+  // own correction is pending); beside another kind both stand.
+  it("history_search_md_21_31_a_section_standing_alone_carries_no_caption_and_no_door", async () => {
+    serveHistory(({ query }) =>
+      query === "salt"
+        ? page([TAG], undefined, { tags: true })
+        : query === "mira"
+          ? page([PERSON], undefined, { people: true })
+          : query === "both"
+            ? page([PERSON, TAG], undefined, { people: true, tags: true })
+            : page(ALL),
+    );
+    render();
+    await screen.findByTestId("history-list");
+    search("salt");
+    await waitFor(() => expect(rows()).toEqual(["history.tagCard:t1"]));
+    expect(screen.queryByTestId("history.tagsDoor")).toBeNull();
+    search("mira");
+    await waitFor(() => expect(rows()).toEqual(["history.profileCard:u3"]));
+    expect(screen.queryByTestId("history.profilesDoor")).toBeNull();
+    search("both");
+    await waitFor(() =>
+      expect(rows()).toEqual([
+        "history.profilesLabel",
+        "history.profileCard:u3",
+        "history.profilesDoor",
+        "history.tagsLabel",
+        "history.tagCard:t1",
+        "history.tagsDoor",
+      ]),
+    );
   });
 
   it("an_older_querys_answer_never_overwrites_the_newer_one", async () => {
@@ -1509,7 +1546,7 @@ describe("the stream opened from History (RL-3)", () => {
     forgetStream();
   });
 
-  // Reel.md:243: "WHEN press reel.backDisc GIVEN the stream was opened from
+  // Reel.md:247: "WHEN press reel.backDisc GIVEN the stream was opened from
   // anywhere else -> the stream closes onto where it was opened, the state the
   // reader left exactly" — the narrowing, the pages loaded and the place.
   it("back_from_the_stream_lands_on_history_as_the_reader_left_it_its_search_its_pages_and_its_place", async () => {

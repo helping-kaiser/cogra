@@ -57,6 +57,7 @@ import { TransportError, type TransportFault } from "@/lib/ui/transport-error";
 import { backFor, postOrigin } from "@/lib/ui/back-origin";
 import { isStreamClip } from "@/lib/reel/stream-clip";
 import { streamDoorHref } from "@/lib/reel/stream-door";
+import { hasHeldReply } from "@/lib/compose/reply-hold";
 
 import { freezeReducer, type Freeze } from "./detail-freeze";
 import { NewerVersionLine } from "./newer-version-line";
@@ -81,6 +82,7 @@ export function PostView({
   store = identityStore,
   from = null,
   landOn = null,
+  headRow = false,
   aimReply = false,
   published = null,
   edited = null,
@@ -95,6 +97,12 @@ export function PostView({
    * (jakob 2026-10-01; Saved.md "tap a comment's row").
    */
   landOn?: string | null;
+  /**
+   * The door is a comment's head row: on a clip at least as tall as it is
+   * wide the stream holding it opens WITHOUT the comments sheet (Reel.md:13;
+   * jakob 2026-12-16, point 15). The page itself still lands on the comment.
+   */
+  headRow?: boolean;
   /** The landing opens the reply composer aimed at that comment (a card's comment glyph). */
   aimReply?: boolean;
   /** The wizard's `published` query value: the landing right after publishing. */
@@ -153,14 +161,20 @@ export function PostView({
   // the reader left rises at once, as they left it — no landing, no read.
   const viewerId = useActiveAccountId();
   const [resumed] = useState(() => recallThread({ reader: viewerId, postId, landOn, from }));
+  // Spent by the thread this page raises; a post handed on to the stream
+  // leaves it for the stream's own thread to rise as it was left (Reel.md).
+  const handsOn = post !== null && isStreamClip(post);
   useEffect(() => {
-    if (resumed !== null) spendThread(resumed);
-  }, [resumed]);
+    if (resumed !== null && !handsOn) spendThread(resumed);
+  }, [resumed, handsOn]);
   const landTo = resumed === null ? landOn : null;
   const [landing, setLanding] = useState<"none" | "asking" | "resolves" | "missing" | "unread">(
     landTo === null ? "none" : "asking",
   );
-  const [commentsOpen, setCommentsOpen] = useState(resumed !== null);
+  // ...AND A REPLY BACK FROM THE RESTORE BEGUN AT ITS SEAL stands its thread
+  // up with the reply's wizard over it, whatever page the thread was raised
+  // over (Restore.md:39, ReplySealKeyAbsent.md:7; jakob 2026-12-16).
+  const [commentsOpen, setCommentsOpen] = useState(resumed !== null || hasHeldReply(viewerId, postId));
   useEffect(() => {
     if (landTo === null) return;
     let cancelled = false;
@@ -328,13 +342,13 @@ export function PostView({
     router.replace(
       streamDoorHref(postId, {
         from,
-        comment: landOn,
-        reply: aimReply,
+        comment: headRow ? null : landOn,
+        reply: headRow ? false : aimReply,
         published: landedAs === "published",
         edited: landedAs === "edited",
       }),
     );
-  }, [toStream, router, postId, from, landOn, aimReply, landedAs]);
+  }, [toStream, router, postId, from, landOn, aimReply, landedAs, headRow]);
 
   // The header rides every branch — a dead end (not found, transport
   // fault) is exactly where the back arrow matters most.
@@ -624,6 +638,8 @@ export function PostView({
       {/* THE POST'S MENU AND WHAT ITS ROWS RAISE, over this page
           (ReaderPostMenu, ReportConfirm), the removed post's among them. */}
       <PostMenuHost
+        // An edit begun here lands on this page with its own way back.
+        editFrom={from}
         post={post}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}

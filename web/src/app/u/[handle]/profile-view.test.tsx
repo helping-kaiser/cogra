@@ -1,4 +1,6 @@
 import { InMemoryCache } from "@apollo/client";
+import { forgetStream, heldStream, streamBack } from "@/lib/reel/stream-session";
+import { reelPost } from "@/test/reel";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -2383,5 +2385,76 @@ describe("ProfileScreen — one change in flight (Profile.md:107-109)", () => {
     expect(edit).not.toHaveAttribute("aria-disabled");
     fireEvent.click(badge);
     expect(opened).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Reel.md:7, :19; ProfileOther.md (jakob 2026-12-16, lane G, "for now"): the
+// Everything tab is a list the stream walks — the clip of every post its cards
+// touch, each once at its first card, in the chronicle's order; a card that
+// opens a comment opens the tab's stream with the thread up, landed on it.
+describe("the Everything tab's stream", () => {
+  afterEach(() => forgetStream());
+
+  it("reel_md_7_19_a_card_opens_the_tabs_stream_each_post_once_a_comment_card_with_its_thread_up", async () => {
+    const words = (value: string) => ({ __typename: "ModeratedText", value });
+    const onPost = (id: string) => ({ __typename: "Post", id });
+    const comment = (id: string, post: string) => ({ __typename: "Comment", id, content: words("Words"), removal: null, target: onPost(post) });
+    const record = (id: string, family: string, over: Record<string, unknown>) => ({
+      __typename: "Record",
+      id,
+      family,
+      act: "GENESIS",
+      targetId: `t:${id}`,
+      terminalId: null,
+      topic: null,
+      landedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+      pDirected: 0.4,
+      pInterest: 0.5,
+      severed: false,
+      target: null,
+      terminal: null,
+      ...over,
+    });
+    server.use(
+      gqlLink.query("UserProfile", () => HttpResponse.json({ data: { user: profile("u2", "ada") } })),
+      gqlLink.query("ProfileChronicle", () =>
+        HttpResponse.json(
+          chroniclePage([
+            record("r-t", "TAG", { target: comment("c1", "p1") }),
+            record("r-x", "REFERENCE", {
+              target: { __typename: "Post", id: "p2", title: words("Mine"), content: words("Body"), removal: null },
+              terminal: comment("c2", "p2"),
+            }),
+            record("r-c", "REVIEW", {
+              target: { __typename: "Post", id: "p1", title: words("Theirs"), content: words("Body"), removal: null },
+              terminal: comment("c3", "p1"),
+            }),
+          ]),
+        ),
+      ),
+      gqlLink.query("Feed", ({ variables }) =>
+        HttpResponse.json({
+          data: {
+            feed: {
+              __typename: "FeedConnection",
+              edges: (variables.orderedIds as string[]).map((id) => ({ __typename: "FeedEdge", node: reelPost(id, "9:16") })),
+            },
+          },
+        }),
+      ),
+    );
+    renderWithProviders(<ProfileScreen handle="ada" />);
+    await openEverything();
+    const card = await screen.findByTestId(byNode("profile.chronicle.act", "1"));
+    await waitFor(() => {
+      fireEvent.click(card.querySelector("a")!);
+      expect(push).toHaveBeenCalledWith("/reel/p1");
+    });
+    const held = heldStream()!;
+    // Every post the cards touch, once, at its first card.
+    expect(held.snapshot.clips.map((clip) => clip.id)).toEqual(["p1", "p2"]);
+    expect(streamBack(held.snapshot.origin).label).toBe("Back to the profile");
+    // The card opens a comment: the tab's stream with the thread up, landed on it.
+    expect(held.pendingOpening?.comment).toBe("c1");
   });
 });

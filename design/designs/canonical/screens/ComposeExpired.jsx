@@ -21,7 +21,12 @@
    the kept picks' (and the picks' singular, `Your kept pick couldn't …`)
    jakob 2026-12-16. One card, its words swapped
    through holes, so the paths stay the post's; `Open the draft` stands on the
-   post's card only. */
+   post's card only.
+
+   KEYED BY POSITION (round 88, seam 688): two or more cards stand at once,
+   newest first (`ComposeExpired.md`), and two can share a kind (two comments
+   that expired), so `didntLand` is keyed by its place among them, counted
+   from 1, as `DidntSign`'s rows are; the board draws the newest, `1`. */
 export const NODE = "feed";
 export const PROPS = {
   reader: { editor: "enum", options: ["member", "applicant"], default: "member" },
@@ -33,7 +38,7 @@ export function Screen() {
     <>
       <CograBand trailing={<FeedFilter node="filterTrigger" />} node="band" />
       <FeedList>
-        <TaskCard title="{{expiredTitle}}" body="{{expiredBody}}" node="didntLand">
+        <TaskCard title="{{expiredTitle}}" body="{{expiredBody}}" node="didntLand" nodeKey="1">
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
             <Button variant="text" size="sm" node="dismiss">
               Dismiss

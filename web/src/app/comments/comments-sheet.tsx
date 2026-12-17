@@ -44,6 +44,7 @@ import { fetchHeldOpinions, type HeldOpinionView } from "@/lib/api/opinions-api"
 import { fetchCitingArtifacts, type CitingArtifactView } from "@/lib/api/references-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
+import { heldReplyTarget } from "@/lib/compose/reply-hold";
 import { ActorChip } from "@/lib/ui/actor-chip";
 import { Button, buttonClassName } from "@/lib/ui/button";
 import { Card } from "@/lib/ui/card";
@@ -286,7 +287,9 @@ export function CommentsSheet({
   // pins the post. What differs is the target, so that is all this holds — the
   // words, the pictures, the topics, the citations and the stance all live in
   // the wizard's own machine, and nothing of a discarded comment survives here.
-  const [replying, setReplying] = useState<ReplyTarget | null>(null);
+  // A reply back from the restore begun at its seal opens its wizard again,
+  // over this thread, on the target it was written to (`reply-hold.ts`).
+  const [replying, setReplying] = useState<ReplyTarget | null>(() => heldReplyTarget(viewerId, post.id));
   const [commentSigned, setCommentSigned] = useState(false);
   const { snack: menuSnack, notify, dismiss: dismissMenuSnack } = useHostSnack();
   const writes = useSavedWrites();
@@ -1500,6 +1503,7 @@ export function CommentsSheet({
       {replying !== null && (
         <ReplyWizard
           target={replying}
+          postId={post.id}
           store={store}
           onLeave={() => backToThread({ place: place.current, unfolding: null })}
           onSigned={() => {

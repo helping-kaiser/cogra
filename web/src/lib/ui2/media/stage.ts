@@ -134,7 +134,7 @@ export class Stage {
   /**
    * Clips the reader stopped by a tap on the stream (`holdStill`): nothing but
    * the reader's own start plays them again — no election, no layer lifting,
-   * no page showing (Reel.md:39, :41, :169).
+   * no page showing (Reel.md:41, :43, :173).
    */
   private readonly stilled = new Set<object>();
 
@@ -374,11 +374,11 @@ export class Stage {
   }
 
   /**
-   * The reader stops this clip by a tap on the stream (Reel.md:39, jakob
+   * The reader stops this clip by a tap on the stream (Reel.md:41, jakob
    * 2026-12-16, point 5f): it pauses on its own frame and keeps the stage,
    * standing still as a seated clip does ({@link seat}), and it STAYS stopped
    * — a sheet or the pad lifting, the page showing again, autoplay coming
-   * back: none of them starts it (Reel.md:169). Only the reader's own start,
+   * back: none of them starts it (Reel.md:173). Only the reader's own start,
    * {@link handStart}, plays it on from that frame (:41).
    */
   holdStill(key: object): void {

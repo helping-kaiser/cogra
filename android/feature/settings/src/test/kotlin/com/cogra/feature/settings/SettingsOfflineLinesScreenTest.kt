@@ -71,8 +71,8 @@ class SettingsOfflineLinesScreenTest {
         )
         node("settings.deletionBand.cancel").assertDoesNotExist()
         lineIn("settings.deletionBand").assertExists()
-        assertThat(top("settings.deletionBand.line")).isLessThan(top("settings.deletionBand_fault"))
-        node("settings.deletionBand_fault_retry").assertTextEquals("Retry").performClick()
+        assertThat(top("settings.deletionBand.line")).isLessThan(top("settings.deletionBand.fault"))
+        node("settings.deletionBand.fault.retry").assertTextEquals("Retry").performClick()
         assertThat(cancels).isEqualTo(1)
     }
 

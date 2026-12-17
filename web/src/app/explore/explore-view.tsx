@@ -93,6 +93,11 @@ import { FilterFoot, FilterSection, FilterTrigger, OrderSection, triggerName } f
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
 import { HelpDot } from "@/lib/ui2/help-dot";
 import { ReferenceRow } from "@/lib/ui2/reference-row";
+import { readPostCards, searchPages, searchPostIds } from "@/lib/reel/search-stream";
+import { isStreamClip } from "@/lib/reel/stream-clip";
+import { streamHref } from "@/lib/reel/stream-origin";
+import { openStream } from "@/lib/reel/stream-session";
+import type { PostView } from "@/lib/api/content-api";
 import { SearchBar } from "@/lib/ui2/search-bar";
 import { SectionLabel } from "@/lib/ui2/section-label";
 
@@ -362,6 +367,57 @@ export function ExploreView({
     [],
   );
 
+  // THE CARDS OF THE POST RESULTS SHOWN, read as the results arrive, so a post
+  // result's tap opens the list's stream at once (`search-stream.ts`; Reel.md,
+  // Explore's results as a list the stream walks; jakob 2026-12-16, point 9).
+  const cards = useRef(new Map<string, PostView>());
+  const resultHits = results?.hits;
+  useEffect(() => {
+    if (resultHits === undefined) return;
+    const missing = searchPostIds(resultHits).filter((id) => !cards.current.has(id));
+    if (missing.length === 0) return;
+    let cancelled = false;
+    void readPostCards(client, missing).then((read) => {
+      if (cancelled || read.kind !== "success") return;
+      for (const card of read.value) cards.current.set(card.id, card);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, resultHits]);
+
+  // A POST RESULT WHOSE CLIP IS AT LEAST AS TALL AS IT IS WIDE opens the list's
+  // stream: the post results' clips in the results' order, the rows past the
+  // seam included, its next clips the search's next pages, its way back
+  // `Back to the search`. Its card not read yet, or no stream clip: the row's
+  // own link, the post's address.
+  const openPostStream = (postId: string): boolean => {
+    const tapped = cards.current.get(postId);
+    if (results === null || tapped === undefined || !isStreamClip(tapped)) return false;
+    const rows = searchPostIds(results.hits)
+      .map((id) => cards.current.get(id))
+      .filter((card): card is PostView => card !== undefined);
+    openStream({
+      origin: { kind: "search" },
+      rows,
+      startId: postId,
+      more: searchPages(
+        client,
+        {
+          query: results.query,
+          kinds: wireKinds(results.filter.kinds),
+          order: wireOrder(results.filter.order),
+          viewer: reader,
+        },
+        results.endCursor,
+        (act) => guard.run(act),
+      ),
+      hasMore: results.hasNextPage && results.endCursor !== null,
+    });
+    router.push(streamHref(postId));
+    return true;
+  };
+
   // THE NEXT PAGE OF THE SAME ASK: the content loads more in place, one
   // continuous list, never a second caption, a door or a page control
   // (ExploreSearch.md:83).
@@ -618,6 +674,7 @@ export function ExploreView({
               tailIndex={tailIndex}
               tailRef={tailRef}
               onOpen={onOpen}
+              onOpenPost={openPostStream}
               onAllProfiles={() => commit({ ...filter, kinds: ["profiles"] })}
               // ExploreSearch.md:25: Tags alone becomes the filter's kind and the
               // search re-queries once; the trigger then reads Tags.
@@ -791,6 +848,7 @@ function ResultList({
   tailIndex,
   tailRef,
   onOpen,
+  onOpenPost,
   onAllProfiles,
   onAllTags,
 }: {
@@ -798,6 +856,8 @@ function ResultList({
   tailIndex: number;
   tailRef: (element: Element | null) => void;
   onOpen: () => void;
+  /** A post result's tap, before its link: true where it opened the list's stream. */
+  onOpenPost: (postId: string) => boolean;
   onAllProfiles: () => void;
   onAllTags: () => void;
 }) {
@@ -846,7 +906,23 @@ function ResultList({
           case "row": {
             const row: DataNode = { path: `${NODE}.result`, key: String(item.position) };
             return (
-              <div key={`${item.kind}-${item.id}`} ref={item.position - 1 === tailIndex ? tailRef : undefined}>
+              <div
+                key={`${item.kind}-${item.id}`}
+                ref={item.position - 1 === tailIndex ? tailRef : undefined}
+                // A POST RESULT OPENS THE LIST'S STREAM ON ITS CLIP (Reel.md;
+                // ExploreSearch.md; point 9), taken before the row's own link,
+                // which then stays put; any other row goes its own way.
+                onClickCapture={
+                  item.kind === "post"
+                    ? (event) => {
+                        if (onOpenPost(item.id)) {
+                          event.preventDefault();
+                          onOpen();
+                        }
+                      }
+                    : undefined
+                }
+              >
                 <ReferenceRow
                   kind={item.kind}
                   name={item.name}

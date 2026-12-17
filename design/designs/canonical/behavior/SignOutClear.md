@@ -12,7 +12,7 @@ ALWAYS settings.dialog.cancel reads Cancel, quiet on the left, and settings.dial
 
 WHEN the dialog opens -> focus moves to settings.dialog.title AND focus stays inside the dialog until it closes
 
-WHEN tap settings.dialog.leave -> the session ends AND the key, the draft, any picks kept pending, the rows on DidntSign and the seen list's copy are cleared from this device AND the sign-in screen opens, whatever the server answers and with no answer at all AND NEVER a failure line stands AND NEVER Retry appears AND NEVER a snackbar answers
+WHEN tap settings.dialog.leave -> the session ends AND the key, the draft, any picks kept pending, the rows on DidntSign, the did-not-land cards and the seen list's copy are cleared from this device AND the sign-in screen opens, whatever the server answers and with no answer at all AND NEVER a failure line stands AND NEVER Retry appears AND NEVER a snackbar answers
 
 WHEN the sign-out has not answered 200ms after the press of settings.dialog.leave -> settings.dialog.leave reads Signing out… in its own place AND NEVER a spinner appears
 

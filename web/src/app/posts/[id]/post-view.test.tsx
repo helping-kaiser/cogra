@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { forgetHeldReply, holdReplyForRestore } from "@/lib/compose/reply-hold";
 import { join } from "node:path";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
@@ -8,7 +9,7 @@ import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FeedDocument, type FeedQuery } from "@/__generated__/graphql";
-import { COMMENT_BODY_MAX_CHARS } from "@/lib/compose/reply-wizard";
+import { COMMENT_BODY_MAX_CHARS, emptyReply } from "@/lib/compose/reply-wizard";
 import { SENSITIVE_REASON_MAX_CHARS } from "@/lib/compose/wizard";
 import { createTokenStore } from "@/lib/session/token-store";
 import { writeConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
@@ -5924,6 +5925,25 @@ describe("a square or vertical clip's post opens the stream instead (Reel.md:5-1
     await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/reel/p1?door=1&edited=1"));
   });
 
+  // Reel.md:13 (jakob 2026-12-16, point 15): a comment's head row on a clip
+  // post opens the one-clip stream WITHOUT the comments sheet; any other door
+  // naming the comment opens it with the sheet up, landed on it.
+  it.each([
+    [true, "/reel/p1?door=1&from=saved"],
+    [false, "/reel/p1?door=1&from=saved&comment=c1"],
+  ])("reel_md_13_point_15_a_head_row_%s_opens_the_stream_at_%s", async (headRow, landing) => {
+    server.use(
+      ...clipPost("9:16"),
+      gqlLink.query("CommentParent", ({ variables }) =>
+        HttpResponse.json({
+          data: { comment: { __typename: "Comment", id: variables.id, target: { __typename: "Post", id: "p1" } } },
+        }),
+      ),
+    );
+    renderWithProviders(<PostView postId="p1" from="saved" landOn="c1" headRow={headRow} />, { writeSigner: fakeWriteSigner() });
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith(landing));
+  });
+
   it("post_detail_video_md_a_clip_wider_than_tall_keeps_its_page", async () => {
     server.use(...clipPost("16:9"));
     renderWithProviders(<PostView postId="p1" from="notifications" />, { writeSigner: fakeWriteSigner() });
@@ -5936,5 +5956,34 @@ describe("a square or vertical clip's post opens the stream instead (Reel.md:5-1
     renderWithProviders(<PostView postId="p1" from="notifications" />, { writeSigner: fakeWriteSigner() });
     expect(await screen.findByTestId(byNode("postDetail.card"))).toBeInTheDocument();
     expect(routerReplace).not.toHaveBeenCalledWith(expect.stringMatching(/^\/reel\//));
+  });
+});
+
+// Restore.md:39, ReplySealKeyAbsent.md:7 (jakob 2026-12-16): back from a
+// restore begun at a reply's seal, the post's own page stands with its thread
+// up and the reply's wizard at its seal, the reply intact.
+describe("a reply back from the restore begun at its seal", () => {
+  afterEach(() => forgetHeldReply());
+
+  it("restore_md_39_the_posts_page_stands_the_thread_up_with_the_wizard_at_its_seal", async () => {
+    holdReplyForRestore("u2", "p1", {
+      ...emptyReply({ id: "p1", kind: "post", label: "The title", authorHandle: "alice", authorName: "Alice", avatarUrl: null, snippet: "" }),
+      step: "seal",
+      words: "Kept across the restore.",
+    });
+    server.use(...thread("u1", []));
+    renderWithProviders(<PostView postId="p1" />, { store: storeFor("u2"), writeSigner: fakeWriteSigner() });
+    expect(await screen.findByTestId("reply-seal")).toBeInTheDocument();
+    expect(screen.getByTestId("postDetail.threadSheet")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("reply-back"));
+    expect(await screen.findByTestId("reply-words")).toHaveValue("Kept across the restore.");
+  });
+
+  it("another_readers_page_raises_nothing", async () => {
+    holdReplyForRestore("u3", "p1", { ...emptyReply({ id: "p1", kind: "post", label: "t", authorHandle: "a", authorName: "A", avatarUrl: null, snippet: "" }), step: "seal" });
+    server.use(...thread("u1", []));
+    renderWithProviders(<PostView postId="p1" />, { store: storeFor("u2"), writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("postDetail.card"));
+    expect(screen.queryByTestId("reply-seal")).toBeNull();
   });
 });

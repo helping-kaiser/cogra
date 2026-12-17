@@ -7,6 +7,7 @@ package com.cogra.app.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -121,6 +122,14 @@ internal fun NavController.closeOntoPostPage(postId: String) {
  * list re-reads as before, and back from that post reaches it.
  */
 internal fun NavController.openPostAfterOwnEdit(postId: String) {
+    // AN EDIT BEGUN FROM THE STREAM'S MENU RETURNS TO THAT STREAM (ReelMenu.md:41;
+    // Reel.md:23): as it was left, on that clip, its score settling — never a
+    // second stream over it, never the post's page, and no seeing.
+    if (previousBackStackEntry?.destination?.hasRoute<Reel>() == true) {
+        report(streamEditedKey, postId)
+        popBackStack()
+        return
+    }
     val fromThePostsPage = openedFromPostPage(postId)
     report(contentSignedKey, true)
     popBackStack()
@@ -185,6 +194,8 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
     // bar's centre action and the post menu's Edit keep their
     // routes.
     if (!editing) {
+        val (restored, consumeRestored) = entry.navResult(actorRestoredKey)
+        val keyHere: KeyHereViewModel = hiltViewModel()
         ComposeWizardRoute(
             referenceTargetId = entry.toRoute<ComposePost>().referenceTargetId,
             stagedTag = entry.toRoute<ComposePost>().tag,
@@ -221,6 +232,9 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
             // The seal's bug notice opens the report over the wizard; back
             // returns to the seal with the draft as it was.
             onReportProblem = { navController.navigate(ReportProblem) },
+            restored = restored,
+            keyOnDevice = keyHere::keyOnDevice,
+            onRestoreRead = consumeRestored,
         )
         return
     }
@@ -257,6 +271,8 @@ private fun ShellScope.ReplyDestination(entry: NavBackStackEntry) {
         }
         return
     }
+    val (restored, consumeRestored) = entry.navResult(actorRestoredKey)
+    val keyHere: KeyHereViewModel = hiltViewModel()
     ReplyWizardRoute(
         target = ReplyTarget(
             id = route.targetId,
@@ -291,6 +307,9 @@ private fun ShellScope.ReplyDestination(entry: NavBackStackEntry) {
         // The bug notice opens the report over the seal; back returns to the
         // seal with the reply as it was (ReportProblem.md:31).
         onReportProblem = { navController.navigate(ReportProblem) },
+        restored = restored,
+        keyOnDevice = keyHere::keyOnDevice,
+        onRestoreRead = consumeRestored,
     )
 }
 

@@ -664,6 +664,30 @@ describe("SealStep", () => {
     expect(onRetryUploads).toHaveBeenCalledOnce();
   });
 
+  // ComposeSealUploading.md (round 88 lane G, jakob 2026-12-16, point 25, every
+  // seal's gate): a rate-limited upload reads the short limit line, the gate
+  // still saying signing waits for it, with Retry.
+  it("compose_seal_uploading_md_a_rate_limited_upload_reads_the_short_limit_line_with_retry", () => {
+    const crop = { x: 0, y: 0, zoom: 1, area: null, areaPercent: null };
+    const { onRetryUploads } = renderStep({
+      mode: "media",
+      assets: [
+        {
+          id: "a",
+          file: new Blob(["a"]),
+          crop,
+          altText: "",
+          upload: { kind: "failed", message: "x", retryable: true, limited: true },
+        },
+      ],
+    });
+    const line = screen.getByTestId("wizard-seal-blocked");
+    expect(line).toHaveTextContent(/^Limit reached for now\. Signing waits for it\. Retry$/);
+    expect(screen.getByTestId("wizard-sign")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("wizard-seal-blocked-retry"));
+    expect(onRetryUploads).toHaveBeenCalledOnce();
+  });
+
   // ComposeSealUploading.md:17, :27 — a clip whose re-encode failed reads as a
   // file the server refused: the fact alone in the error ink, no wait, no Retry.
   it("reads The video didn't upload. alone, without Retry, for a clip whose re-encode failed", () => {

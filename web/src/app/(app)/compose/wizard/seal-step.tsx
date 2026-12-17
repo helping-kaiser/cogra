@@ -61,7 +61,7 @@ import { licenseName, type License } from "@/lib/license";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import type { TagDraft } from "@/lib/topics/draft";
 import type { WizardState } from "@/lib/compose/wizard";
-import { isVideoPost, signedActions } from "@/lib/compose/wizard";
+import { allLimited, isVideoPost, signedActions, UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import type { SealFault } from "@/lib/compose/seal-fault";
 
 export type SealSheet = "none" | "license" | "stance" | "sensitive" | "cited" | "tags";
@@ -414,8 +414,13 @@ export function SealStep({
               failedCount={video ? 1 : failed}
               failed
               refused={refused}
+              // A rate-limited upload reads the short limit line, the gate still
+              // saying signing waits for it (ComposeSealUploading.md; round 88
+              // lane G, jakob 2026-12-16, point 25, every seal's gate).
               message={
-                video
+                allLimited(state.assets.map((asset) => asset.upload))
+                  ? UPLOAD_LIMITED
+                  : video
                   ? "The video didn't upload."
                   : failed === 1
                     ? "One picture didn't upload."

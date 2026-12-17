@@ -41,7 +41,7 @@ export type TraceOrigin =
   | { readonly kind: "history" }
   /**
    * The stream's rail, on the clip `postId`; `via` is the origin token of the
-   * list the stream narrowed, kept for the stream's own way back (Reel.md:177).
+   * list the stream narrowed, kept for the stream's own way back (Reel.md:181).
    */
   | { readonly kind: "stream"; readonly postId: string; readonly via: string | null }
   | { readonly kind: "saved" }
@@ -62,7 +62,7 @@ export function traceBack(origin: TraceOrigin): { href: string; label: string } 
       return { href: tagPageHref(origin.name, origin.from ?? null), label: `Back to #${origin.name}` };
     case "stream":
       // "its back arrow reads Back to the stream" and back returns the stream
-      // on the same clip (Reel.md:177, :179; FeedEntry.md, point 5a).
+      // on the same clip (Reel.md:181, :183; FeedEntry.md, point 5a).
       return { href: streamHref(origin.postId), label: "Back to the stream" };
     case "history":
       return { href: "/history", label: "Back to History" };

@@ -2,7 +2,7 @@
 
 WHEN tap Sign out GIVEN the don't-remember switch is on and this device holds the only copy of an unbacked key -> the dialog Sign out without a backup? opens over settings AND settings stays beneath the scrim, inert AND the reader is still signed in
 
-ALWAYS the dialog's body names three things the sign-out would clear, the key, the draft and any picks kept pending, and leaves the rows on DidntSign unnamed, though they go with the key as the answers read (jakob 2026-12-10)
+ALWAYS the dialog's body names three things the sign-out would clear, the key, the draft and any picks kept pending, and leaves the rows on DidntSign and the did-not-land cards unnamed, though they go with the key as the answers read (jakob 2026-12-10)
 
 ALWAYS the dialog's body reads This browser holds the only copy of your key. Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back. on the web
 
@@ -16,11 +16,11 @@ WHEN tap Make a recovery code -> the make-a-code screen opens AND the reader sta
 
 WHEN a recovery code has been made GIVEN the dialog was answered with Make a recovery code -> the next Sign out signs out without asking
 
-WHEN tap Sign out, keep them locked -> the session ends AND the key, the draft, any picks kept pending and the rows on DidntSign stay on this device, sealed until this account signs in on this device again, online, with its current credentials, the rows standing on DidntSign again from that sign-in (jakob 2026-12-09) AND the sign-in screen opens AND NEVER anything is erased
+WHEN tap Sign out, keep them locked -> the session ends AND the key, the draft, any picks kept pending, the rows on DidntSign and the did-not-land cards stay on this device, sealed until this account signs in on this device again, online, with its current credentials, the rows standing on DidntSign and the cards on the feed again from that sign-in (jakob 2026-12-09; the cards with the rows, round 88) AND the sign-in screen opens AND NEVER anything is erased
 
 ALWAYS the words typed into Report a problem, the input mode and the security notice's seen mark stay on this device as they were, unsealed, after Sign out, keep them locked
 
-WHEN tap Erase them and sign out -> the session ends AND the key, the draft, any picks kept pending and the rows on DidntSign are erased from this device for good AND the sign-in screen opens, whatever the server answers and with no answer at all (jakob 2026-12-08, 2026-12-09) AND NEVER a failure line stands AND NEVER Retry appears
+WHEN tap Erase them and sign out -> the session ends AND the key, the draft, any picks kept pending, the rows on DidntSign and the did-not-land cards are erased from this device for good AND the sign-in screen opens, whatever the server answers and with no answer at all (jakob 2026-12-08, 2026-12-09) AND NEVER a failure line stands AND NEVER Retry appears
 
 WHEN the sign-out has not answered 200ms after the press of Sign out, keep them locked or Erase them and sign out -> the pressed answer reads Signing out… in its own place, the Settings row's word for the same act AND NEVER a spinner appears (jakob 2026-12-04, question 12)
 
@@ -34,11 +34,11 @@ WHEN tap the scrim -> the dialog closes onto settings AND the reader is still si
 
 WHEN press system Back GIVEN the dialog is open -> the dialog closes onto settings AND the reader is still signed in AND NEVER anything is erased
 
-WHEN this device's session is ended from another device GIVEN the don't-remember switch is on and this device holds the only copy of an unbacked key -> the key, any picks kept pending and the rows on DidntSign stay on this device, sealed AND NEVER they are purged AND NEVER the dialog opens
+WHEN this device's session is ended from another device GIVEN the don't-remember switch is on and this device holds the only copy of an unbacked key -> the key, any picks kept pending, the rows on DidntSign and the did-not-land cards stay on this device, sealed AND NEVER they are purged AND NEVER the dialog opens
 
 WHEN the reader switches this device to another account GIVEN a pad or a dialog of the first account stands open over an act -> it closes as Close closes it AND the act goes on under the account that pressed it
 
-ALWAYS an act belongs to the account that pressed it: its wait, its row on DidntSign, its Signed … snackbar and its result stand under that account alone, hidden under another account and there again when it returns
+ALWAYS an act belongs to the account that pressed it: its wait, its row on DidntSign, its did-not-land card, its Signed … snackbar and its result stand under that account alone, hidden under another account and there again when it returns
 
 ALWAYS another account never presses the first account's Retry
 

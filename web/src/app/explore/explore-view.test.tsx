@@ -5,10 +5,13 @@
 // (`crates/api/tests/search.rs`); the screen's duty is to ask with the
 // reader's query and filter and to draw the answer as served.
 
+import { forgetStream, heldStream, streamBack } from "@/lib/reel/stream-session";
+import { streamRoot } from "@/app/reel/[id]/reel-view";
+import { reelPost } from "@/test/reel";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readRecents, recentNodeKey, rememberSearch, RECENTS_KEPT, withRecent } from "@/lib/search/recents";
 import { detailRoot } from "@/app/shell";
@@ -27,9 +30,10 @@ import {
   SKY_TITLE,
 } from "./explore-view";
 
+const routerPush = vi.fn();
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ push: routerPush, replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
 }));
 
 const server = startMswServer();
@@ -1116,5 +1120,83 @@ describe("people in the results", () => {
     expect(detailRoot(new URL(own.getAttribute("href")!, "http://localhost").searchParams.get("from"))).toBe(
       "search",
     );
+  });
+});
+
+
+// Reel.md:3, :5 and the list-doors line; ExploreSearch.md, ExplorePerson.md
+// (jakob 2026-12-16, point 9): the search's post results are a list the
+// stream walks, a comment result never a member, its way back the search.
+describe("a post result opens the list's stream", () => {
+  beforeEach(() => {
+    routerPush.mockClear();
+    forgetStream();
+  });
+  afterEach(() => forgetStream());
+
+  /** The cards the stream reads for the post results (`feed(orderedIds)`). */
+  function serveCards(shapes: Record<string, string>) {
+    server.use(
+      gqlLink.query("Feed", ({ variables }) =>
+        HttpResponse.json({
+          data: {
+            feed: {
+              __typename: "FeedConnection",
+              edges: (variables.orderedIds as string[])
+                .filter((id) => id in shapes)
+                .map((id) => ({ __typename: "FeedEdge", node: reelPost(id, shapes[id]) })),
+            },
+          },
+        }),
+      ),
+    );
+  }
+
+  it("explore_search_md_a_vertical_post_result_opens_the_results_stream_back_to_the_search", async () => {
+    serveCards({ p1: "9:16", p2: "16:9", p3: "1:1", p4: "9:16" });
+    serveSearch((ask) =>
+      ask.after === null
+        ? answer(
+            [
+              { node: post("p1", "First") },
+              { node: comment("c1", "a comment", "Root") },
+              { node: post("p2", "Wide") },
+              { node: post("p3", "Square") },
+            ],
+            { hasNextPage: true },
+          )
+        : answer([{ node: post("p4", "Later") }]),
+    );
+    renderExplore({ initialQuery: "#coast" });
+    await screen.findByText("First");
+    // The cards are read as the results arrive.
+    await waitFor(() => {
+      fireEvent.click(screen.getByText("First"));
+      expect(routerPush).toHaveBeenCalledWith("/reel/p1");
+    });
+    const held = heldStream()!;
+    expect(held.snapshot.origin).toEqual({ kind: "search" });
+    // The post results' square and vertical clips, in the results' order: no comment, no wide clip.
+    expect(held.snapshot.clips.map((clip) => clip.id)).toEqual(["p1", "p3"]);
+    expect(streamBack(held.snapshot.origin)).toEqual({ href: "/explore", label: "Back to the search" });
+    // The bar lights Explore, the root the list stands in.
+    expect(streamRoot(held.snapshot.origin)).toBe("search");
+    // Its next clips are the search's next page.
+    held.next();
+    held.next();
+    await waitFor(() => expect(held.snapshot.clips.map((clip) => clip.id)).toEqual(["p1", "p3", "p4"]));
+  });
+
+  it("a_wide_post_result_keeps_its_own_link_to_the_post", async () => {
+    serveCards({ p2: "16:9" });
+    serveSearch(() => answer([{ node: post("p2", "Wide") }]));
+    renderExplore({ initialQuery: "#coast" });
+    await screen.findByText("Wide");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    fireEvent.click(screen.getByText("Wide"));
+    expect(routerPush).not.toHaveBeenCalledWith(expect.stringMatching(/^\/reel\//));
+    expect(heldStream()).toBeNull();
   });
 });

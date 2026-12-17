@@ -894,6 +894,13 @@ private fun UnderTheFace(
     testTagPrefix: String,
     holdWait: Boolean,
 ) {
+    // A HOST THAT SAYS THE CONTROL'S FAULTS ITSELF (the stream's rail, Reel.md:195,
+    // :203): no line stands beside the face, and the fault goes to the host.
+    val faults = LocalStanceFaults.current
+    if (faults != null) {
+        ReportStanceFaults(state, onRetry, faults)
+        return
+    }
     val slot = LocalRowLineSlot.current
     if (slot != null) {
         SlotLines(slot, state, node, onRetry, testTagPrefix, holdWait)

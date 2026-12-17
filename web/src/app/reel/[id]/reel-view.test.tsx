@@ -2,7 +2,7 @@
 // behavior/ReelSensitive.md) and the reel packet's §Test obligations. Each
 // test names the line it holds. The lines another suite holds:
 //
-// - Reel.md:3, :31-47 (what the stream carries, the swipe grammar's state, the
+// - Reel.md:3, :33-49 (what the stream carries, the swipe grammar's state, the
 //   fill rule, the fault and its Retry, the hold across the detail, the cold
 //   link): `lib/reel/stream-session.test.ts`; the tap's routing:
 //   `lib/reel/stream-routing.test.tsx`.
@@ -13,6 +13,11 @@
 //   suspending, the pad pausing, a hidden page, ruling 96): `stage.ts`'s
 //   suites; here, each is pinned once on the stream itself.
 
+import { forgetThread, holdThread, recallThread } from "@/app/comments/thread-memory";
+import { InMemoryCache } from "@apollo/client";
+import { streamFor } from "@/lib/reel/stream-session";
+import { forgetHeldReply, holdReplyForRestore } from "@/lib/compose/reply-hold";
+import { emptyReply } from "@/lib/compose/reply-wizard";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { useState } from "react";
@@ -179,7 +184,7 @@ function answerOf(scores: Record<string, number>, settling: string[] = []): Held
   } as HeldAnswer;
 }
 
-describe("the stream's chrome (Reel.md:5-19)", () => {
+describe("the stream's chrome (Reel.md:5-21)", () => {
   it("the_stream_draws_no_header_and_no_help (Reel.md:5)", () => {
     mountStream();
     expect(screen.queryByRole("heading")).toBeNull();
@@ -250,7 +255,7 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
     expect(classes).toContain("size-full");
   });
 
-  it("wears the sound control and a thin seek line, never a pause or the full transport (Reel.md:37)", async () => {
+  it("wears the sound control and a thin seek line, never a pause or the full transport (Reel.md:39)", async () => {
     mountStream();
     await onScreen();
     expect(screen.getByTestId(byNode("reel.soundDisc"))).toHaveAccessibleName("Turn sound on");
@@ -263,7 +268,7 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
   // which no test document defines — so their COMPUTED value is `auto`, as in
   // a browser without the stylesheet. What the surface owes is the
   // declaration itself, so these read the element's own style.
-  it("the seek line rides directly above the bottom bar (Reel.md:53)", () => {
+  it("the seek line rides directly above the bottom bar (Reel.md:55)", () => {
     mountStream();
     // 3px above the stage's foot, which is the bar's top edge.
     expect(screen.getByTestId(byNode("reel.seekLine")).style.bottom).toBe("3px");
@@ -303,7 +308,7 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
     expect(bar).toBeInTheDocument();
   });
 
-  it("the rail reads, top to bottom, the author, the opinion, the comments, the share and the score (Reel.md:19)", () => {
+  it("the rail reads, top to bottom, the author, the opinion, the comments, the share and the score (Reel.md:21)", () => {
     Object.defineProperty(navigator, "share", { configurable: true, value: vi.fn(() => Promise.resolve()) });
     mountStream();
     const items = [...rail().children];
@@ -333,7 +338,7 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
     }
   });
 
-  describe("More unfolds the title too (Reel.md:57-69; jakob 2026-12-16, point 5b)", () => {
+  describe("More unfolds the title too (Reel.md:59-71; jakob 2026-12-16, point 5b)", () => {
     const LONG = "A very long title about the light over the lake at dawn";
     const longTitled = () => [reelPost("p1", "9:16", { title: { __typename: "ModeratedText", value: LONG, status: "NORMAL" } })];
     const title = () => screen.getByTestId(byNode("reel.caption.title"));
@@ -362,12 +367,44 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
       expect(title().className).toMatch(/whitespace-normal/);
       expect(title()).toHaveTextContent(LONG);
       expect(caption().style.maxHeight).toBe("50%");
-      expect(screen.getByTestId(byNode("reel.caption.description")).className).toMatch(/overflow-y-auto/);
+      // Lane F (jakob 2026-12-16, point 13): the title and the description
+      // scroll together in one column; the description never on its own.
+      const words = screen.getByTestId("reel-caption-words");
+      expect(words.className).toMatch(/overflow-y-auto/);
+      expect(words.className).toMatch(/overscroll-contain/);
+      expect(words.style.touchAction).toBe("pan-y");
+      expect(words).toContainElement(title());
+      expect(words).toContainElement(screen.getByTestId(byNode("reel.caption.description")));
+      expect(screen.getByTestId(byNode("reel.caption.description")).className).not.toMatch(/overflow-y-auto/);
+      // Above it the handle, below it Less: both stay in view, outside the scroll.
+      expect(words).not.toContainElement(screen.getByTestId(byNode("reel.caption.handle")));
+      expect(words).not.toContainElement(screen.getByTestId(byNode("reel.caption.more")));
       // The handle, the title and Less never shrink away (:63).
       for (const kept of ["handle", "title", "more"]) {
         expect(screen.getByTestId(byNode(`reel.caption.${kept}`)).className).toMatch(/flex-none/);
       }
       expect(screen.getByTestId(byNode("reel.caption.more"))).toHaveTextContent("Less");
+    });
+
+    it("reel_md_cap_folded_the_words_column_takes_no_box", () => {
+      const layout = fakeClampLayout(40);
+      onTestFinished(() => layout.restore());
+      mountStream({ rows: longTitled() });
+      expect(screen.getByTestId("reel-caption-words").className).toBe("contents");
+    });
+
+    it("jakob_2026_12_16_point_13_a_drag_in_the_caption_never_pages_the_stream", () => {
+      const layout = fakeClampLayout(40);
+      onTestFinished(() => layout.restore());
+      mountStream({ rows: [...longTitled(), reelPost("p2")] });
+      fireEvent.click(screen.getByTestId(byNode("reel.caption.more")));
+      const words = screen.getByTestId("reel-caption-words");
+      fireEvent.pointerDown(words, { clientX: 100, clientY: 600 });
+      fireEvent.pointerUp(words, { clientX: 100, clientY: 300 });
+      expect(title()).toHaveTextContent(LONG);
+      // Outside the caption, the same drag pages.
+      swipe(-200);
+      expect(title()).toHaveTextContent("Clip p2");
     });
 
     it("reel_md_65_less_folds_the_title_back_to_its_one_line", () => {
@@ -403,17 +440,17 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
   });
 });
 
-describe("the rail's score (Reel.md:21-29)", () => {
+describe("the rail's score (Reel.md:23-31)", () => {
   const value = () => screen.getByTestId(byNode("reel.rail.score.value"));
   const door = () => screen.getByTestId(byNode("reel.rail.score"));
 
-  it("the_rail_score_is_the_snapshot_score — the same figure the card wears (Reel.md:101)", () => {
+  it("the_rail_score_is_the_snapshot_score — the same figure the card wears (Reel.md:105)", () => {
     holdRanking(null, answerOf({ p1: 7.4 }), "viewer");
     mountStream();
     expect(value()).toHaveTextContent("7.40");
   });
 
-  it("the_rail_score_is_what_the_card_wears_its_trace_adoption_included and the_rail_adopts_a_differing_figure_its_trace_found (Reel.md:27)", () => {
+  it("the_rail_score_is_what_the_card_wears_its_trace_adoption_included and the_rail_adopts_a_differing_figure_its_trace_found (Reel.md:29)", () => {
     holdRanking(null, answerOf({ p1: 7.4 }), "viewer");
     mountStream();
     act(() => adoptTrace("p1", 3.1));
@@ -428,7 +465,7 @@ describe("the rail's score (Reel.md:21-29)", () => {
     expect(rail()).not.toHaveTextContent("7.40");
   });
 
-  it("the_next_feed_fetch_replaces_the_rails_adopted_figure and the_next_feed_fetch_dissolves_the_rail_dash (Reel.md:29)", () => {
+  it("the_next_feed_fetch_replaces_the_rails_adopted_figure and the_next_feed_fetch_dissolves_the_rail_dash (Reel.md:31)", () => {
     holdRanking(null, answerOf({ p1: 7.4 }), "viewer");
     mountStream();
     act(() => adoptTrace("p1", null));
@@ -436,7 +473,7 @@ describe("the rail's score (Reel.md:21-29)", () => {
     expect(value()).toHaveTextContent("8.20");
   });
 
-  it("a_settling_clips_rail_score_is_the_bare_glyph_over_still_settling, inside the door (Reel.md:105; round 26)", () => {
+  it("a_settling_clips_rail_score_is_the_bare_glyph_over_still_settling, inside the door (Reel.md:109; round 26)", () => {
     holdRanking(null, answerOf({}, ["p1"]), "viewer");
     mountStream();
     expect(screen.queryByTestId(byNode("reel.rail.score.value"))).toBeNull();
@@ -490,8 +527,8 @@ describe("the rail's score (Reel.md:21-29)", () => {
   });
 });
 
-describe("the swipe (Reel.md:31-47)", () => {
-  it("swipe up brings the next clip, swipe down the one before (Reel.md:33, :35)", () => {
+describe("the swipe (Reel.md:33-49)", () => {
+  it("swipe up brings the next clip, swipe down the one before (Reel.md:35, :37)", () => {
     mountStream();
     swipe(-200);
     expect(screen.getByTestId(byNode("reel.caption.title"))).toHaveTextContent("Clip p2");
@@ -515,7 +552,7 @@ describe("the swipe (Reel.md:31-47)", () => {
     expect(screen.getByTestId(byNode("reel.caption.title"))).toHaveTextContent("Clip p1");
   });
 
-  it("the_last_clip_carries_thats_the_last_clip_here_at_the_captions_head (Reel.md:127)", () => {
+  it("the_last_clip_carries_thats_the_last_clip_here_at_the_captions_head (Reel.md:131)", () => {
     mountStream({ startId: "p3" });
     const notice = screen.getByTestId(byNode("reel.caption.notice"));
     expect(notice).toHaveTextContent(LAST_CLIP_HERE);
@@ -527,7 +564,7 @@ describe("the swipe (Reel.md:31-47)", () => {
     expect(screen.getByTestId(byNode("reel.caption.title"))).toHaveTextContent("Clip p3");
   });
 
-  it("a_failed_window_reads_couldnt_load_more_with_retry_on_the_plate, the clip on screen staying and playing on (Reel.md:45-47)", async () => {
+  it("a_failed_window_reads_couldnt_load_more_with_retry_on_the_plate, the clip on screen staying and playing on (Reel.md:47-49)", async () => {
     let fail = true;
     openStream({
       origin: { kind: "feed" },
@@ -554,7 +591,7 @@ describe("the swipe (Reel.md:31-47)", () => {
   });
 });
 
-describe("the stage (Reel.md:49-57; the stage law)", () => {
+describe("the stage (Reel.md:51-59; the stage law)", () => {
   it("one_clip_plays_on_the_stream, unmuted by nobody but the reader", async () => {
     mountStream();
     await onScreen();
@@ -609,7 +646,7 @@ describe("the stage (Reel.md:49-57; the stage law)", () => {
     expect(clip().paused).toBe(false);
   });
 
-  it("a_suppressed_stream_opens_paused_with_the_play_disc (Reel.md:135), in the sound control's corner", async () => {
+  it("a_suppressed_stream_opens_paused_with_the_play_disc (Reel.md:139), in the sound control's corner", async () => {
     suppressesAutoplay({ reducedMotion: true });
     mountStream();
     await onScreen();
@@ -620,7 +657,7 @@ describe("the stage (Reel.md:49-57; the stage law)", () => {
     expect(screen.queryByTestId(byNode("reel.soundDisc"))).toBeNull();
   });
 
-  it("the_play_disc_plays_and_the_sound_disc_takes_its_corner (Reel.md:53)", async () => {
+  it("the_play_disc_plays_and_the_sound_disc_takes_its_corner (Reel.md:55)", async () => {
     suppressesAutoplay({ reducedMotion: true });
     mountStream();
     await onScreen();
@@ -630,7 +667,7 @@ describe("the stage (Reel.md:49-57; the stage law)", () => {
     expect(screen.queryByTestId(byNode("reel.playDisc"))).toBeNull();
   });
 
-  it("a_swipe_under_suppression_brings_a_paused_clip_with_the_disc (Reel.md:51)", async () => {
+  it("a_swipe_under_suppression_brings_a_paused_clip_with_the_disc (Reel.md:53)", async () => {
     suppressesAutoplay({ reducedMotion: true });
     mountStream();
     await onScreen();
@@ -645,7 +682,7 @@ describe("the stage (Reel.md:49-57; the stage law)", () => {
     expect(clip()).toHaveAttribute("loop");
   });
 
-  it("dragging_the_seek_line_moves_the_clip (Reel.md:55)", async () => {
+  it("dragging_the_seek_line_moves_the_clip (Reel.md:57)", async () => {
     mountStream();
     await onScreen();
     const slider = screen.getByRole("slider", { name: "Seek" });
@@ -660,7 +697,7 @@ describe("the stage (Reel.md:49-57; the stage law)", () => {
     expect(screen.getByTestId(byNode("reel.caption.title"))).toHaveTextContent("Clip p1");
   });
 
-  it("sound_on_the_stream_flips_the_global_mute (Reel.md:57)", async () => {
+  it("sound_on_the_stream_flips_the_global_mute (Reel.md:59)", async () => {
     mountStream();
     await onScreen();
     fireEvent.click(screen.getByTestId(byNode("reel.soundDisc")));
@@ -669,7 +706,7 @@ describe("the stage (Reel.md:49-57; the stage law)", () => {
   });
 });
 
-describe("the tap on the clip (Reel.md:37-49, :169; jakob 2026-12-16, point 5f)", () => {
+describe("the tap on the clip (Reel.md:39-51, :173; jakob 2026-12-16, point 5f)", () => {
   /** The clip's first picture has come (`loadeddata` at HAVE_CURRENT_DATA). */
   const pictures = () => {
     Object.defineProperty(clip(), "readyState", { configurable: true, value: 2 });
@@ -822,7 +859,7 @@ describe("the tap on the clip (Reel.md:37-49, :169; jakob 2026-12-16, point 5f)"
   });
 });
 
-describe("the pad, the sheet and the gates (Reel.md:61-73)", () => {
+describe("the pad, the sheet and the gates (Reel.md:63-77)", () => {
   beforeEach(() => writeStanceTaught());
 
   const anchor = () => screen.getByTestId(byNode("reel.rail.stance.anchor"));
@@ -832,7 +869,7 @@ describe("the pad, the sheet and the gates (Reel.md:61-73)", () => {
     fireEvent.click(anchor());
   };
 
-  it("the_pad_pauses_the_stream_clip and the_pad_closing_resumes_the_same_clip_at_its_position (Reel.md:61-63)", async () => {
+  it("the_pad_pauses_the_stream_clip and the_pad_closing_resumes_the_same_clip_at_its_position (Reel.md:63-65)", async () => {
     mountStream({ signedIn: true });
     await onScreen();
     clip().currentTime = 4;
@@ -860,7 +897,7 @@ describe("the pad, the sheet and the gates (Reel.md:61-73)", () => {
     expect(clip().paused).toBe(true);
   });
 
-  it("the_comments_sheet_stops_the_stream_clip (Reel.md:71)", async () => {
+  it("the_comments_sheet_stops_the_stream_clip (Reel.md:73)", async () => {
     mountStream();
     await onScreen();
     fireEvent.click(screen.getByTestId(byNode("reel.rail.comments")));
@@ -868,7 +905,7 @@ describe("the pad, the sheet and the gates (Reel.md:61-73)", () => {
     expect(clip().paused).toBe(true);
   });
 
-  it("a_guests_stance_tap_opens_the_join_prompt_over_the_paused_clip (Reel.md:227)", async () => {
+  it("a_guests_stance_tap_opens_the_join_prompt_over_the_paused_clip (Reel.md:231)", async () => {
     mountStream({ signedIn: false });
     await onScreen();
     await act(async () => tap());
@@ -1209,7 +1246,7 @@ describe("the waits (G5, G21)", () => {
     expect(loading()).toHaveTextContent(/^Loading…$/);
   });
 
-  it("a_clip_that_cannot_load_whose_cover_loads_wears_the_cover_whole_with_retry_on_it (Reel.md:71-73)", () => {
+  it("a_clip_that_cannot_load_whose_cover_loads_wears_the_cover_whole_with_retry_on_it (Reel.md:73-77)", () => {
     mountStream({ rows: [withCover(), reelPost("p2")] });
     act(() => fails(clip()));
     const cover = screen.getByTestId("reel-clip-cover") as HTMLImageElement;
@@ -1229,7 +1266,7 @@ describe("the waits (G5, G21)", () => {
     expect(retry()).toHaveAttribute("data-testid-key", "unloaded-bare");
   });
 
-  it("retry_asks_for_the_clip_again (Reel.md:75)", () => {
+  it("retry_asks_for_the_clip_again (Reel.md:79)", () => {
     const load = vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
     onTestFinished(() => load.mockRestore());
     mountStream({ rows: [reelPost("p1"), reelPost("p2")] });
@@ -1286,7 +1323,7 @@ describe("the lit root is the origin's (BottomNav.prompt.md)", () => {
   });
 
   // W-REEL-OWN-BACK-NOUN: "Back to your profile from the reader's own"
-  // (Reel.md:85), your own reached by its handle too — a feed chip's, a search
+  // (Reel.md:89), your own reached by its handle too — a feed chip's, a search
   // result's — returning to it in the stack it was opened in, that root lit.
   it("a_stream_from_your_own_profile_reached_by_handle_reads_back_to_your_profile", () => {
     mountStream({
@@ -1313,9 +1350,9 @@ describe("the lit root is the origin's (BottomNav.prompt.md)", () => {
   });
 });
 
-// W-REEL-TAG-ORIGIN: "Back to with the tag's name from a tag page" (Reel.md:111;
+// W-REEL-TAG-ORIGIN: "Back to with the tag's name from a tag page" (Reel.md:115;
 // ReelSensitive.md:49), the blessed `Back to #<thattag>` (seam 511, G2), and
-// "the stream closes onto where it was opened" (Reel.md:109): the tag's page,
+// "the stream closes onto where it was opened" (Reel.md:113): the tag's page,
 // opened with the origin it was itself opened with.
 describe("the way back to a tag page", () => {
   it("back_from_a_tag_pages_stream_reads_back_to_the_tag_and_returns_to_its_page", () => {
@@ -1336,7 +1373,7 @@ describe("the way back to a tag page", () => {
 // W-STREAM-DOOR-ROOT: the stream's own doors — its author's profile and its
 // score's detail — carry the list the stream narrowed after the clip
 // (`streamFrom`), so what they open keeps that list's root lit, never Feed by
-// default, and still reads `Back to the stream` (Reel.md:79; readme §13).
+// default, and still reads `Back to the stream` (Reel.md:83; readme §13).
 describe("the doors out of the stream keep its origin's root", () => {
   const author = () => screen.getByTestId(byNode("reel.rail.author"));
   const score = () => screen.getByTestId(byNode("reel.rail.score"));
@@ -1357,7 +1394,7 @@ describe("the doors out of the stream keep its origin's root", () => {
   });
 });
 
-describe("the exits (Reel.md:75-79)", () => {
+describe("the exits (Reel.md:79-83)", () => {
   const backDisc = () => screen.getByTestId(byNode("reel.backDisc"));
   beforeEach(() => resetSeenQueueForTests());
 
@@ -1578,7 +1615,7 @@ describe("the veiled stream (ReelSensitive.md)", () => {
 });
 
 describe("the rail over History's rows (PR-40)", () => {
-  it("a_rail_opened_from_history_wears_the_history_cards_looked_up_figure (Reel.md:21; History.md:29)", () => {
+  it("a_rail_opened_from_history_wears_the_history_cards_looked_up_figure (Reel.md:23; History.md:29)", () => {
     // History's card looks its figure up in the reader's last feed fetch, and
     // the rail over History's rows wears that same figure.
     holdRanking(null, answerOf({ p2: 4.25 }), "viewer");
@@ -1588,7 +1625,7 @@ describe("the rail over History's rows (PR-40)", () => {
 });
 
 // THE STREAM'S ⋮ AND THE MENU IT RAISES (behavior/ReelMenu.md on main;
-// Reel.md:25-29; jakob 2026-11-30, question 29.4-29.5, placed by round 73's
+// Reel.md:27-31; jakob 2026-11-30, question 29.4-29.5, placed by round 73's
 // ReelMenu.md; the round's reading "no Share row at any width").
 describe("the stream's menu (ReelMenu.md)", () => {
   const SOL = {
@@ -1631,7 +1668,7 @@ describe("the stream's menu (ReelMenu.md)", () => {
     window.dispatchEvent(new Event("resize"));
   }
 
-  it("the_rails_lowest_item_is_the_posts_menu_named_more_on_this_post (Reel.md:25-27)", () => {
+  it("the_rails_lowest_item_is_the_posts_menu_named_more_on_this_post (Reel.md:27-29)", () => {
     Object.defineProperty(navigator, "share", { configurable: true, value: vi.fn(() => Promise.resolve()) });
     mountStream();
     const items = [...rail().children];
@@ -1761,11 +1798,11 @@ describe("the stream's menu (ReelMenu.md)", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  // Reel.md:231, :197 (round 87, jakob 2026-12-11): an applicant's tap on the
+  // Reel.md:235, :201 (round 87, jakob 2026-12-11): an applicant's tap on the
   // face is told on reel.snackbar — the light bar inside the stream's dark
   // scope in both themes — never on the shell's carried snackbar, whose bar
   // stands outside that scope and so wore the light theme's dark ground.
-  it("an_applicants_face_is_told_on_the_streams_own_snackbar_inside_its_dark_scope (Reel.md:231)", async () => {
+  it("an_applicants_face_is_told_on_the_streams_own_snackbar_inside_its_dark_scope (Reel.md:235)", async () => {
     resetCarriedSnackbarForTests();
     openStream({ origin: { kind: "feed" }, rows: [reelPost("p1")], startId: "p1" });
     renderWithProviders(
@@ -1783,10 +1820,10 @@ describe("the stream's menu (ReelMenu.md)", () => {
     expect(screen.queryByTestId("carried-snackbar")).toBeNull();
   });
 
-  // Reel.md:197 (seam 659): any line standing over the stream is the stream's
+  // Reel.md:201 (seam 659): any line standing over the stream is the stream's
   // bar, so an applicant's New post in the bottom bar is told on reel.snackbar
   // inside the dark scope too, never on the shell's carried snackbar.
-  it("an_applicants_new_post_in_the_bar_is_told_on_the_streams_own_snackbar (Reel.md:147)", async () => {
+  it("an_applicants_new_post_in_the_bar_is_told_on_the_streams_own_snackbar (Reel.md:151)", async () => {
     resetCarriedSnackbarForTests();
     openStream({ origin: { kind: "feed" }, rows: [reelPost("p1")], startId: "p1" });
     renderWithProviders(
@@ -1857,11 +1894,11 @@ describe("the stream's menu (ReelMenu.md)", () => {
     openMenu();
     await waitFor(() => expect(sheet().open).toBe(true));
     fireEvent.click(within(sheet()).getByTestId("reel.menuSheet.edit"));
-    expect(push).toHaveBeenLastCalledWith("/compose?post=p1");
+    expect(push).toHaveBeenLastCalledWith("/compose?post=p1&from=stream%3Ap1");
     openMenu();
     await waitFor(() => expect(sheet().open).toBe(true));
     fireEvent.click(within(sheet()).getByTestId("reel.menuSheet.markSensitive"));
-    expect(push).toHaveBeenLastCalledWith("/compose?post=p1");
+    expect(push).toHaveBeenLastCalledWith("/compose?post=p1&from=stream%3Ap1");
   });
 
   it("cited_by_and_opinions_rise_their_sheets_over_the_stream (ReelMenu.md:21-23)", async () => {
@@ -2105,7 +2142,7 @@ describe("the stream's menu (ReelMenu.md)", () => {
   });
 });
 
-describe("the caption's tags line and kept pick (Reel.md:71-87; jakob 2026-12-16, points 5c and 5g)", () => {
+describe("the caption's tags line and kept pick (Reel.md:73-91; jakob 2026-12-16, points 5c and 5g)", () => {
   const moderated = (value: string) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
   const tagged = (extra: Record<string, unknown> = {}) =>
     reelPost("p1", "9:16", {
@@ -2175,7 +2212,9 @@ describe("the caption's tags line and kept pick (Reel.md:71-87; jakob 2026-12-16
     mountStream({ signedIn: true, stance: createStubStanceData({ keyAbsent: true }) });
     const pending = await screen.findByTestId(byNode("reel.caption.pending"));
     expect(pending).toHaveTextContent("Waiting for your key");
-    expect(pending.nextElementSibling).toBe(screen.getByTestId(byNode("reel.caption.title")));
+    // Directly above the title: the words column follows it, the title its first line.
+    expect(pending.nextElementSibling).toBe(screen.getByTestId("reel-caption-words"));
+    expect(screen.getByTestId("reel-caption-words").firstElementChild).toBe(screen.getByTestId(byNode("reel.caption.title")));
     // Never under the rail's face as well (one line for one kept pick).
     expect(within(rail()).queryByText("Waiting for your key")).toBeNull();
   });
@@ -2190,6 +2229,37 @@ describe("the caption's tags line and kept pick (Reel.md:71-87; jakob 2026-12-16
     mountStream({ signedIn: true });
     await act(async () => {});
     expect(screen.queryByTestId(byNode("reel.caption.pending"))).toBeNull();
+  });
+});
+
+describe("an edit begun from the stream's menu (Reel.md, ReelMenu.md; jakob 2026-12-16, point 29)", () => {
+  const OWN = { __typename: "User", id: "u1", handle: "me", displayName: { __typename: "ModeratedText", value: "Me" }, avatar: null };
+  it("reel_menu_md_the_edit_row_carries_the_stream_so_the_edit_returns_to_it", async () => {
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p1", "9:16", { author: OWN }), reelPost("p2")], startId: "p1" });
+    renderWithProviders(<ReelView postId="p1" />, { store: signedInStore(), stanceData: createStubStanceData() });
+    fireEvent.click(screen.getByTestId(byNode("reel.rail.menu")));
+    const open = () =>
+      screen.getAllByTestId("reel.menuSheet").find((dialog) => (dialog as HTMLDialogElement).open) as HTMLDialogElement;
+    await waitFor(() => expect(open()).toBeDefined());
+    fireEvent.click(within(open()).getByTestId(byNode("reel.menuSheet.edit")));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/compose?post=p1&from=stream%3Ap1%2Fsaved"));
+  });
+
+  it("reel_md_point_29_the_return_stands_the_same_stream_on_the_clip_the_score_settling", async () => {
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p0"), reelPost("p1"), reelPost("p2")], startId: "p1" });
+    // The edit's read left the clip settling in the cache.
+    const cache = new InMemoryCache();
+    const { unmount } = renderWithProviders(<ReelView postId="p1" />, { cache, stanceData: createStubStanceData() });
+    unmount();
+    const held = heldStream();
+    const pending = reelPost("p1", "9:16", { landing: { __typename: "Landing", state: "PENDING" } });
+    expect(streamFor("p1", pending)).toBe(held);
+    renderWithProviders(<ReelView postId="p1" />, { stanceData: createStubStanceData() });
+    // The same stream, the same list, on the clip: no second stream.
+    expect(heldStream()).toBe(held);
+    expect(held?.snapshot.clips.map((clip) => clip.id)).toEqual(["p0", "p1", "p2"]);
+    expect(screen.getByTestId(byNode("reel.backDisc"))).toHaveAccessibleName("Back to Saved");
+    expect(screen.getByTestId(byNode("reel.rail.score.settling"))).toBeInTheDocument();
   });
 });
 
@@ -2229,7 +2299,7 @@ describe("the stream menu's counts (ReelMenu.md; jakob 2026-12-16, point 5e)", (
   });
 });
 
-describe("a door opens the stream on that one clip (Reel.md:5-15, :161-163, :247; jakob 2026-12-16, point 5d)", () => {
+describe("a door opens the stream on that one clip (Reel.md:5-15, :165-167, :251; jakob 2026-12-16, point 5d)", () => {
   const door = (over: Partial<PostDoor> = {}): PostDoor => ({
     from: null,
     comment: null,
@@ -2383,5 +2453,75 @@ describe("the stream menu's count over more than one page", () => {
     await waitFor(() =>
       expect(within(open()).getByTestId(byNode("reel.menuSheet.opinions"))).toHaveTextContent("7 opinions on this post"),
     );
+  });
+});
+
+// Restore.md:39 (jakob 2026-12-16): a reply back from the restore begun at its
+// seal, for a clip at least as tall as it is wide: the stream holding that clip
+// with the thread up and the reply's wizard at its seal.
+describe("a reply back from the restore begun at its seal, on the stream", () => {
+  afterEach(() => forgetHeldReply());
+
+  it("restore_md_39_the_stream_stands_the_thread_up_with_the_wizard_at_its_seal", async () => {
+    holdReplyForRestore("u1", "p1", {
+      ...emptyReply({ id: "p1", kind: "post", label: "Clip p1", authorHandle: "mira", authorName: "Mira Voss", avatarUrl: null, snippet: "" }),
+      step: "seal",
+      words: "Kept across the restore.",
+    });
+    mountStream({ signedIn: true });
+    expect(await screen.findByTestId("reply-seal")).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("reply-back"));
+    expect(await screen.findByTestId("reply-words")).toHaveValue("Kept across the restore.");
+  });
+});
+
+// Reel.md (lane F; jakob 2026-12-16): back through one of the thread's own doors,
+// postDetail.threadSheet over the stream stands as it was left, its offset and
+// every expanded branch, as ReplyEntry.md:43 has it over the post.
+describe("the thread over the stream comes back as it was left", () => {
+  afterEach(() => forgetThread());
+
+  it("reel_md_back_through_a_thread_door_raises_the_thread_as_it_was_left_never_relanded", async () => {
+    let resolves = 0;
+    let threadReads = 0;
+    server.use(
+      gqlLink.query("PostComments", () => {
+        threadReads += 1;
+        return HttpResponse.json({ data: { post: null } });
+      }),
+      gqlLink.query("CommentParent", () => {
+        resolves += 1;
+        return HttpResponse.json({ data: { comment: { __typename: "Comment", id: "c1" } } });
+      }),
+    );
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p1"), reelPost("p2")], startId: "p1" });
+    holdThread({
+      reader: "u1",
+      postId: "p1",
+      anchor: "c1",
+      via: "stream:p1/saved",
+      overDetail: false,
+      comments: [],
+      endCursor: null,
+      hasMore: false,
+      branches: {},
+      place: { offset: 240, anchorId: null, anchorTop: 0 },
+    });
+    renderWithProviders(
+      <ReelView postId="p1" door={{ from: "stream:p1/saved", comment: "c1", reply: false, published: false, edited: false }} />,
+      { store: signedInStore(), stanceData: createStubStanceData() },
+    );
+    expect(await screen.findByTestId(byNode("postDetail.threadSheet"))).toBeInTheDocument();
+    // The held thread is the one that rose: spent, and no landing asked for.
+    await waitFor(() => expect(recallThread({ reader: "u1", postId: "p1", landOn: "c1", from: "stream:p1/saved" })).toBeNull());
+    expect(resolves).toBe(0);
+    // The thread stands as held: never read again from its top.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(threadReads).toBe(0);
+    // The same stream it was raised over.
+    expect(heldStream()?.snapshot.clips.map((clip) => clip.id)).toEqual(["p1", "p2"]);
   });
 });

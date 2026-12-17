@@ -77,6 +77,7 @@ internal fun ShellScope.DoorStreamDestination(entry: NavBackStackEntry, route: R
     val accountId by authState.accountId.collectAsStateWithLifecycle()
     val thread = entry.threadReturn(navController)
     val source = rememberDoorStream(hiltViewModel<DoorClipViewModel>(entry), route.postId)
+    val (edited, consumeEdited) = entry.navResult(streamEditedKey)
     CograTheme(darkTheme = true) {
         ReelRoute(
             postId = route.postId,
@@ -90,23 +91,31 @@ internal fun ShellScope.DoorStreamDestination(entry: NavBackStackEntry, route: R
                 published = route.published,
                 landing = route.published || route.edited,
             ),
-            thread = StreamThread(
-                signedIn = signedIn,
-                onReply = { target -> navController.openReplyWizard(target) },
-                onEditComment = { commentId, parentTitle ->
-                    navController.navigate(EditComment(commentId, parentTitle))
-                },
-                // The thread's doors out name it on the way back (`Back to the comments`).
-                onOpenActor = navController.commentActorDoor(),
-                onOpenTopic = navController.commentTopicDoor(),
-                onOpenPost = navController.commentPostDoor(),
-                onReference = { id -> openComposer(ComposePost(referenceTargetId = id)) },
-                onSignInOrJoin = { navController.navigate(Login) },
-                onRequireAccount = { requireJoin() }.takeIf { signedIn == false },
-                commentsReturn = thread.value,
-                onReturnConsumed = thread.onConsumed,
-                onDepart = thread.onDepart,
-            ),
+            thread = streamThread(thread),
+            actDoors = streamActDoors(),
+            edited = edited,
+            onEditedConsumed = consumeEdited,
         )
     }
 }
+
+/**
+ * The thread's own doors where the stream raises it (Reel.md:17, :229): the
+ * composer pinned to what it answers, a comment's edit, and every door out
+ * naming the thread on the way back (`Back to the comments`), the reader's
+ * place handed up as it leaves ([ThreadReturn]).
+ */
+internal fun ShellScope.streamThread(thread: ThreadReturn) = StreamThread(
+    signedIn = signedIn,
+    onReply = { target -> navController.openReplyWizard(target) },
+    onEditComment = { commentId, parentTitle -> navController.navigate(EditComment(commentId, parentTitle)) },
+    onOpenActor = navController.commentActorDoor(),
+    onOpenTopic = navController.commentTopicDoor(),
+    onOpenPost = navController.commentPostDoor(),
+    onReference = { id -> openComposer(ComposePost(referenceTargetId = id)) },
+    onSignInOrJoin = { navController.navigate(Login) },
+    onRequireAccount = { requireJoin() }.takeIf { signedIn == false },
+    commentsReturn = thread.value,
+    onReturnConsumed = thread.onConsumed,
+    onDepart = thread.onDepart,
+)

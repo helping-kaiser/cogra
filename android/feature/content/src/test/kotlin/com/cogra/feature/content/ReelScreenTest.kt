@@ -635,6 +635,41 @@ class ReelScreenTest {
         compose.onNodeWithTag("reel.caption.pending", useUnmergedTree = true).assertDoesNotExist()
     }
 
+    /** Reel.md:267 — the clip's one action reads Pause while it plays, Play while it stands paused. */
+    @Test
+    fun theClipsActionIsNamedPauseThenPlay() {
+        render(start = "a")
+        firstFrame("a")
+        assertThat(stageActionLabel()).isEqualTo("Pause")
+
+        compose.onNodeWithTag("reel.stage", useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+        assertThat(stageActionLabel()).isEqualTo("Play")
+    }
+
+    /** Reel.md:267 — under suppressed autoplay the paused clip's action reads Play. */
+    @Test
+    fun underSuppressionTheClipsActionReadsPlay() {
+        render(start = "a", suppressed = true)
+        firstFrame("a")
+
+        assertThat(stageActionLabel()).isEqualTo("Play")
+    }
+
+    /** Reel.md:269 — before the clip's first picture the stage carries no such action. */
+    @Test
+    fun beforeTheFirstPictureTheStageCarriesNoAction() {
+        render(start = "a")
+
+        assertThat(stageActionLabel()).isNull()
+    }
+
+    private fun stageActionLabel(): String? =
+        compose.onNodeWithTag("reel.stage", useUnmergedTree = true).fetchSemanticsNode()
+            .config.getOrNull(SemanticsActions.OnClick)?.label
+
     private var paused by mutableStateOf<String?>(null)
     private var covered by mutableStateOf(false)
 
