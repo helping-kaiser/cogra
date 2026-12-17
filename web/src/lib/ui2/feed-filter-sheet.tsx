@@ -259,7 +259,6 @@ export function FeedFilterSheet({
       // AS TALL AS ITS CONTENT, NEVER OVER 88% (FeedSheet.md:3; BottomSheet.jsx
       // `fit`: the 88% class as the ceiling, not the height).
       maxHeight={SHEET_RAISED}
-      footFlush
       rows
       bodyRef={bodyRef}
       node={node}

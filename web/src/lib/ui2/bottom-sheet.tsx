@@ -157,7 +157,6 @@ export function BottomSheet({
   tallest = false,
   height,
   foot,
-  footFlush = false,
   children,
   bodyRef,
   testId = "bottom-sheet",
@@ -281,12 +280,6 @@ export function BottomSheet({
    * design's `BottomSheet` does.
    */
   foot?: ReactNode;
-  /**
-   * The foot sits flush under the body, with no 8 of its own: the filter
-   * sheets, whose last section closes on the master's 16 (`BottomSheet.jsx`:
-   * "the slot adds no space of its own"; FeedSheet measured 2026-12-16).
-   */
-  footFlush?: boolean;
   children: ReactNode;
   /**
    * The scrolling body itself, for a sheet that has to know where its reader
@@ -506,10 +499,12 @@ export function BottomSheet({
           // before the body starts scrolling, which is what puts the scroll
           // INSIDE the growing field rather than under the whole sheet. The
           // scroll stays as the fallback for content that cannot shrink.
-          // A FOOT STANDS 8 UNDER THE BODY (SettingsLicense: the foot in the
-          // padded column at its `gap:8px`); the 24 under the foot is the
+          // THE FOOT'S SLOT ADDS NO SPACE OF ITS OWN (`BottomSheet.jsx`: "16px
+          // stand between the last content and the foot's hairline, on every
+          // sheet"; BottomSheet.prompt.md:15): the content ends on its own 16,
+          // so the body sits flush on the foot. The 24 under the foot is the
           // surface's padding, as it is under a foot-less body.
-          className={`flex min-h-0 flex-1 flex-col overflow-y-auto${rows ? "" : " px-6"}${foot === undefined || footFlush ? "" : " pb-2"}`}
+          className={`flex min-h-0 flex-1 flex-col overflow-y-auto${rows ? "" : " px-6"}`}
           style={foot === undefined ? BODY_THROUGH_PADDING : undefined}
         >
           {/* What the sheet holds stands ON the sheet: a stage inside it is
