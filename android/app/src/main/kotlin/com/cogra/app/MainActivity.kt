@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.app.navigation.CograNavGraph
+import com.cogra.app.navigation.onWebOrigin
 import com.cogra.app.ui.StatusBarClearance
 import com.cogra.app.ui.theme.CograTheme
 import com.cogra.app.ui.theme.paintsDark
@@ -36,6 +37,9 @@ class MainActivity : FragmentActivity() {
         // frame, under the system's theme; the app theme's icon reading is
         // asserted by `SystemBarOwner` below the moment it composes.
         installEdgeToEdge()
+        // An `http://` link of the claimed host reads as the web origin's
+        // own before the NavController reads the launch intent (AppLinks.kt).
+        intent = intent.onWebOrigin(BuildConfig.WEB_ORIGIN)
         super.onCreate(savedInstanceState)
         // App Links (cold and warm) are the nav graph's concern: the
         // NavController reads the launch intent, and the graph listens

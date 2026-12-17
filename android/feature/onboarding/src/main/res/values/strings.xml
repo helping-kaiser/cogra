@@ -89,4 +89,21 @@
     <string name="intro_public_comment">Hi.</string>
     <string name="intro_layers_post_age">4h</string>
     <string name="intro_layers_post_title">Sunday at the tide market</string>
+
+    <!-- The verification link's landing in the app (VerifiedApp, VerifyExpired). copy-voice: `Go to the feed`, the dead verify link's heading and paragraph, VerifyExpired's resend lines, the link check's two fault lines. -->
+    <string name="verify_title">Email verified</string>
+    <string name="verify_go_to_feed">Go to the feed</string>
+    <string name="verify_sign_in">Sign in</string>
+    <string name="verify_limited">Too many tries. Wait a little, then try again.</string>
+    <string name="verify_unchecked">Can\'t reach the server — this link can\'t be checked right now.</string>
+    <string name="verify_retry">Retry</string>
+    <string name="verify_expired_title">This link doesn\'t work anymore</string>
+    <string name="verify_expired_body">It may have expired or already been used. If your account is still waiting on its email, the new link picks it back up.</string>
+    <string name="verify_resend">Resend the link</string>
+    <string name="verify_resending">Resending the link…</string>
+    <string name="verify_email">Email</string>
+    <string name="verify_resent_to">If your account is still waiting on its email, a fresh link is on its way to %1$s.</string>
+    <string name="verify_resent_anyone">If that address has an account still waiting on its email, a fresh link is on its way.</string>
+    <string name="verify_not_sent">That didn\'t send. Try again.</string>
+    <string name="verify_not_through">That didn\'t go through. Try again.</string>
 </resources>

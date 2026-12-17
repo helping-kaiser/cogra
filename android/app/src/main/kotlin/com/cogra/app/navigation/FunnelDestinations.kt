@@ -27,6 +27,7 @@ import com.cogra.feature.invites.VouchAskRoute
 import com.cogra.feature.onboarding.InviteEntryRoute
 import com.cogra.feature.onboarding.JoinRoute
 import com.cogra.feature.onboarding.KeyCeremonyRoute
+import com.cogra.feature.onboarding.VerifyEmailRoute
 import com.cogra.feature.settings.ChangeEmailLinkedRoute
 import com.cogra.feature.settings.DeleteAccountConfirmedRoute
 import kotlinx.coroutines.launch
@@ -117,7 +118,7 @@ internal fun NavController.leaveRestore() {
     }
 }
 
-/** The mailed links' landings, each an App Link on the web origin. */
+/** The mailed links' and the ask link's landings, each an App Link on the web origin. */
 internal fun NavGraphBuilder.linkLandings(shell: ShellScope) {
     composable<DeleteAccountConfirmed>(
         deepLinks = listOf(
@@ -147,6 +148,40 @@ internal fun NavGraphBuilder.linkLandings(shell: ShellScope) {
         ),
     ) { entry -> shell.ResetNewDestination(entry) }
     composable<ResetExpired> { shell.ResetExpiredDestination() }
+    composable<VerifyEmail>(
+        deepLinks = listOf(
+            // The verification mail's link (auth.md "Link URLs"), on the same
+            // host rules as /join; a bare /verify matches with no token.
+            navDeepLink { uriPattern = "${BuildConfig.WEB_ORIGIN}$VERIFY_PATH?token={token}" },
+        ),
+    ) { entry -> shell.VerifyEmailDestination(entry.toRoute<VerifyEmail>().token) }
+}
+
+/**
+ * THE VERIFICATION LINK'S LANDING (VerifiedApp.md, VerifyExpired.md). The link
+ * verifies whoever is signed in here, or nobody (:17): the way on is the
+ * same for every session — where app-open lands for it, the applicant's feed
+ * with the cards still owed or a member's feed (:9, :11, :19) — and reads
+ * Sign in without one (:13, :15). System Back leaves to wherever the mail
+ * link was opened from, never to a CoGra screen in its place (:23), as the
+ * reset link's landing leaves.
+ */
+@Composable
+private fun ShellScope.VerifyEmailDestination(token: String?) {
+    val activity = LocalActivity.current
+    // Resolved before anything renders: the way on reads by the session.
+    signedIn?.let { signed ->
+        VerifyEmailRoute(
+            token = token,
+            signedIn = signed,
+            onGoToFeed = { navController.startOnFeedRoot() },
+            onSignIn = { backToSignIn() },
+            onLeave = {
+                navController.popBackStack()
+                activity?.moveTaskToBack(true)
+            },
+        )
+    }
 }
 
 /**
