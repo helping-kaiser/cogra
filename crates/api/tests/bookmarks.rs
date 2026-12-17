@@ -1063,7 +1063,11 @@ async fn a_narrowed_saved_list_caps_its_people_at_three(pool: PgPool) {
     assert_eq!(content["hasMorePeople"], false);
 
     let cue = saved_query(&rig, &token, json!({ "query": "@salt" })).await;
-    assert_eq!(ids(&cue), newest_first, "they made nothing saved: alone, whole");
+    assert_eq!(
+        ids(&cue),
+        newest_first,
+        "they made nothing saved: alone, whole"
+    );
     assert_eq!(cue["hasMorePeople"], false);
     assert_eq!(cue["totalCount"], 5);
 }
@@ -1093,9 +1097,16 @@ async fn a_hidden_accounts_saved_things_stand_in_saved(pool: PgPool) {
     hide(&rig.pool, me, people[0]).await;
 
     let capped = saved_query(&rig, &token, json!({ "query": "salt" })).await;
-    assert_eq!(ids(&capped).len(), 4, "three people, then the hidden account's post");
+    assert_eq!(
+        ids(&capped).len(),
+        4,
+        "three people, then the hidden account's post"
+    );
     assert_eq!(ids(&capped)[3], maps);
-    assert_eq!(capped["hasMorePeople"], true, "the hidden account's post stands beside");
+    assert_eq!(
+        capped["hasMorePeople"], true,
+        "the hidden account's post stands beside"
+    );
     assert_eq!(capped["totalCount"], 4);
 
     let door = saved_query(&rig, &token, json!({ "query": "salt", "kinds": ["USER"] })).await;

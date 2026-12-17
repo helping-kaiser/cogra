@@ -571,7 +571,11 @@ async fn the_people_section_serves_its_first_three(pool: PgPool) {
     assert_eq!(backward, expected, "backward");
 
     let cue = search(&rig, None, json!({ "query": "@salt" })).await;
-    assert_eq!(names(&cue).len(), 5, "the cue's people made nothing: they stand alone");
+    assert_eq!(
+        names(&cue).len(),
+        5,
+        "the cue's people made nothing: they stand alone"
+    );
     assert_eq!(cue["hasMorePeople"], false);
     assert_eq!(cue["totalCount"], 5);
 
@@ -650,7 +654,11 @@ async fn the_topics_section_serves_its_first_three(pool: PgPool) {
     assert_eq!(cue_all.len(), 4, "rocksalt does not start with the cue");
     assert_eq!(cue_topics["hasMoreTags"], false);
     let cue = search(&rig, None, json!({ "query": "#salt" })).await;
-    assert_eq!(names(&cue), cue_all, "nothing carries the cue's tags: they stand alone");
+    assert_eq!(
+        names(&cue),
+        cue_all,
+        "nothing carries the cue's tags: they stand alone"
+    );
     assert_eq!(cue["hasMoreTags"], false);
     assert_eq!(cue["totalCount"], 4);
 
@@ -762,7 +770,12 @@ async fn a_section_standing_alone_is_served_whole(pool: PgPool) {
     let (forward, backward) = walk_both_ways(&rig, ask(&["HASHTAG", "POST"])).await;
     assert_eq!(forward.len(), 4, "forward, whole");
     assert_eq!(backward, forward, "backward, whole");
-    let first = search(&rig, None, json!({ "query": "salt", "kinds": ["HASHTAG", "POST"], "first": 2 })).await;
+    let first = search(
+        &rig,
+        None,
+        json!({ "query": "salt", "kinds": ["HASHTAG", "POST"], "first": 2 }),
+    )
+    .await;
     let rest = search(
         &rig,
         None,
@@ -792,7 +805,10 @@ async fn a_section_standing_alone_is_served_whole(pool: PgPool) {
     assert_eq!(people["hasMorePeople"], true);
     assert_eq!(people["totalCount"], 4);
     let still_alone = search(&rig, None, ask(&["HASHTAG", "COMMENT"])).await;
-    assert_eq!(still_alone["hasMoreTags"], false, "plain text serves no comment");
+    assert_eq!(
+        still_alone["hasMoreTags"], false,
+        "plain text serves no comment"
+    );
     assert_eq!(names(&still_alone).len(), 4);
 }
 
@@ -817,21 +833,41 @@ async fn a_cue_caps_only_beside_what_it_reaches(pool: PgPool) {
         .into_iter()
         .enumerate()
     {
-        claim(&rig.pool, epoch as i64 + 1, "sol", 10 + epoch as u64, &rubbings, name, 0.9).await;
+        claim(
+            &rig.pool,
+            epoch as i64 + 1,
+            "sol",
+            10 + epoch as u64,
+            &rubbings,
+            name,
+            0.9,
+        )
+        .await;
     }
 
     let bare = search(&rig, None, json!({ "query": "@sol" })).await;
     let found = names(&bare);
-    assert_eq!(found.len(), 7, "three people, three topics, the post: {found:?}");
+    assert_eq!(
+        found.len(),
+        7,
+        "three people, three topics, the post: {found:?}"
+    );
     assert_eq!(found[0], "User:sol");
-    assert!(found[3..6].iter().all(|n| n.starts_with("Hashtag:")), "{found:?}");
+    assert!(
+        found[3..6].iter().all(|n| n.starts_with("Hashtag:")),
+        "{found:?}"
+    );
     assert_eq!(found[6], "Post:Rubbings");
     assert_eq!(bare["hasMorePeople"], true);
     assert_eq!(bare["hasMoreTags"], true);
     assert_eq!(bare["totalCount"], 7);
 
     let worded = search(&rig, None, json!({ "query": "@sol salt" })).await;
-    assert_eq!(names(&worded).len(), 4, "no post of theirs carries salt in its title");
+    assert_eq!(
+        names(&worded).len(),
+        4,
+        "no post of theirs carries salt in its title"
+    );
     assert_eq!(worded["hasMoreTags"], false);
     assert_eq!(worded["totalCount"], 4);
 

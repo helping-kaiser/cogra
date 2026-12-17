@@ -1028,7 +1028,11 @@ async fn a_narrowed_history_caps_its_people_at_three(pool: PgPool) {
     assert_eq!(content["hasMorePeople"], false);
 
     let cue = history_query(&rig, &token, json!({ "query": "@salt" })).await;
-    assert_eq!(ids(&cue), newest_first, "they made nothing seen: alone, whole");
+    assert_eq!(
+        ids(&cue),
+        newest_first,
+        "they made nothing seen: alone, whole"
+    );
     assert_eq!(cue["hasMorePeople"], false);
     assert_eq!(cue["totalCount"], 5);
 }
@@ -1104,7 +1108,11 @@ async fn a_narrowed_history_caps_its_topics_at_three(pool: PgPool) {
     assert_eq!(content["hasMoreTags"], false);
 
     let cue = history_query(&rig, &token, json!({ "query": "#salt" })).await;
-    assert_eq!(ids(&cue), newest_first, "nothing seen carries them: alone, whole");
+    assert_eq!(
+        ids(&cue),
+        newest_first,
+        "nothing seen carries them: alone, whole"
+    );
     assert_eq!(cue["hasMoreTags"], false);
     assert_eq!(cue["totalCount"], 5);
 
@@ -1211,7 +1219,11 @@ async fn a_hidden_account_stands_by_its_profile_alone(pool: PgPool) {
     hide(&rig.pool, me, kel).await;
 
     let alone = history_query(&rig, &token, json!({ "query": "salt" })).await;
-    assert_eq!(ids(&alone).len(), 4, "the hidden account's post stands nowhere");
+    assert_eq!(
+        ids(&alone).len(),
+        4,
+        "the hidden account's post stands nowhere"
+    );
     assert_eq!(alone["hasMoreTags"], false);
     assert_eq!(alone["totalCount"], 4);
 
@@ -1221,7 +1233,10 @@ async fn a_hidden_account_stands_by_its_profile_alone(pool: PgPool) {
     let beside = history_query(&rig, &token, json!({ "query": "salt" })).await;
     assert_eq!(ids(&beside)[0], hidden, "its own profile stays and matches");
     assert_eq!(ids(&beside).len(), 4, "the profile, then three topics");
-    assert_eq!(beside["hasMoreTags"], true, "the profile stands beside the topics");
+    assert_eq!(
+        beside["hasMoreTags"], true,
+        "the profile stands beside the topics"
+    );
     assert_eq!(beside["totalCount"], 4);
 
     let mut people = vec![hidden];
@@ -1231,14 +1246,21 @@ async fn a_hidden_account_stands_by_its_profile_alone(pool: PgPool) {
         people.push(p);
     }
     let capped = history_query(&rig, &token, json!({ "query": "salt" })).await;
-    assert_eq!(capped["hasMorePeople"], true, "the hidden profile counts toward the three");
+    assert_eq!(
+        capped["hasMorePeople"], true,
+        "the hidden profile counts toward the three"
+    );
     let whole = history_query(
         &rig,
         &token,
         json!({ "query": "salt", "kinds": ["USER", "POST"] }),
     )
     .await;
-    assert_eq!(ids(&whole).len(), 4, "beside a hidden post the people stand alone");
+    assert_eq!(
+        ids(&whole).len(),
+        4,
+        "beside a hidden post the people stand alone"
+    );
     assert!(ids(&whole).contains(&hidden));
     assert_eq!(whole["hasMorePeople"], false);
 }
