@@ -15,9 +15,11 @@ import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.CropWindow
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
+import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.profile.SignedProfile
 import com.cogra.domain.repo.ProfileRepository
 import com.cogra.domain.signing.KnownMedia
+import com.cogra.domain.signing.SentProfile
 import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.known
@@ -447,6 +449,7 @@ class ProfileEditViewModel @Inject constructor(
     fun onAvatarUploadRemoved() {
         if (_state.value.avatar !is ProfileImageState.Failed) return
         pictureUpload?.cancel()
+        pictureFramed = null
         _state.update { it.copy(avatar = ProfileImageState.Held(it.heldAvatarUrl)) }
     }
 
@@ -461,16 +464,23 @@ class ProfileEditViewModel @Inject constructor(
     @Volatile
     private var pictureAttempt: Deferred<ProfileImageState> = CompletableDeferred(ProfileImageState.Held(null))
 
+    /** The framed bytes of the running or last upload, once processed: what a closed gated change's row keeps. */
+    @Volatile
+    private var pictureFramed: ProcessedPicture? = null
+
     private fun pick(uri: String, crop: CropSpec) {
         pictureUpload?.cancel()
         val picked = ProfileImageState.Picked(uri)
         _state.update { it.copy(avatar = picked).restaged(true) }
         val answer = CompletableDeferred<ProfileImageState>()
         pictureAttempt = answer
+        pictureFramed = null
         val processor = processor
         val media = media
         pictureUpload = appScope.launch {
-            val next = uploadedPicture(uri, crop, processor, media)
+            val next = uploadedPicture(uri, crop, processor, media) { bytes ->
+                if (pictureAttempt === answer) pictureFramed = bytes
+            }
             // Only the upload of the picture still on its way answers it: a newer
             // pick or a removal made this one's answer stale.
             _state.update { if (it.avatar == picked) it.copy(avatar = next) else it }
@@ -557,23 +567,30 @@ class ProfileEditViewModel @Inject constructor(
             val standing = s.standing
             val seed: suspend () -> ProfileChangeSeed = { standing ?: profiles.standingSeed() }
             val picture = pictureAttempt
+            val framed = { pictureFramed }
             val form = s
             viewModelScope.launch {
                 val preparedFor = changes.active()
                 val outcome = changes.sign(seed) { pressing, progress ->
                     val change = ready ?: run {
                         // THE PRESS WAITS FOR THE PICTURE, then prepares and signs
-                        // (ProfileEditSeal.md:23); a failed or refused upload drops the
-                        // press with nothing prepared or signed (:25, :27).
+                        // (ProfileEditSeal.md:23). The change is kept for its row FIRST, the
+                        // framed bytes in it, so a seal closed while the picture goes up
+                        // leaves a row whose Retry sends them (DidntSign.md:33, :77). Only
+                        // WITH its bytes: a row kept without them would retry the fields
+                        // alone, less than was pressed; before framing it keeps nothing.
+                        framed()?.let { progress.kept(gatedKept(form, it)) }
                         when (val landed = picture.await()) {
                             is ProfileImageState.Uploaded ->
                                 changeOf(form.copy(avatar = landed), preparedFor).also { prepared = it }
-                            is ProfileImageState.Failed ->
-                                return@sign if (landed.fault == PictureUploadFault.Refused) {
-                                    ProfileChangeOutcome.PictureRefused
-                                } else {
-                                    ProfileChangeOutcome.UploadFailed
+                            is ProfileImageState.Failed -> {
+                                framed()?.let { progress.kept(gatedKept(form, it)) }
+                                return@sign when (landed.fault) {
+                                    PictureUploadFault.Refused -> ProfileChangeOutcome.PictureRefused
+                                    PictureUploadFault.Limited -> ProfileChangeOutcome.UploadLimited
+                                    PictureUploadFault.Failed -> ProfileChangeOutcome.UploadFailed
                                 }
+                            }
                             else -> return@sign ProfileChangeOutcome.UploadFailed
                         }
                     }
@@ -632,6 +649,7 @@ class ProfileEditViewModel @Inject constructor(
     override fun onCleared() {
         // Unpressed, the picture's upload has nobody to answer and stops with the edit.
         if (_state.value.signing) changes.close() else pictureUpload?.cancel()
+        pictureFramed = null
     }
 
     internal companion object {
@@ -652,9 +670,11 @@ private suspend fun uploadedPicture(
     crop: CropSpec,
     processor: MediaProcessor,
     media: MediaRepository,
+    onFramed: (ProcessedPicture) -> Unit = {},
 ): ProfileImageState {
     val processed = processor.process(uri, crop)
         ?: return ProfileImageState.Failed(uri, PictureUploadFault.Refused, crop)
+    onFramed(processed)
     return when (val outcome = media.uploadMedia(processed)) {
         is Outcome.Success ->
             ProfileImageState.Uploaded(outcome.value.id, outcome.value.url, outcome.value.known())
@@ -666,6 +686,25 @@ private suspend fun uploadedPicture(
         is Outcome.Failed -> ProfileImageState.Failed(uri, PictureUploadFault.Failed, crop)
     }
 }
+
+/**
+ * The gated change as its row keeps it before the picture is up: the fields as
+ * sent, the new picture's framed bytes to send, no asset yet (`signEdit` sends
+ * them first on a Retry). It takes the bytes, never null: a gated change is
+ * kept only together with its picture, so no Retry can sign the fields alone.
+ */
+private fun gatedKept(form: ProfileEditUiState, framed: ProcessedPicture) = ProfileChangeKept(
+    pictureOnly = false,
+    profileId = form.profileId,
+    sent = SentProfile(
+        displayName = form.displayName.trim(),
+        bio = form.bio.ifBlank { null },
+        websiteUrl = form.websiteUrl.trim().ifBlank { null },
+        avatar = MediaFieldUpdate.Untouched,
+    ),
+    picture = framed,
+    asset = null,
+)
 
 private fun ProfileEditUiState.staging(field: ProfileField, moved: Boolean): Set<ProfileField> =
     if (moved) staged + field else staged

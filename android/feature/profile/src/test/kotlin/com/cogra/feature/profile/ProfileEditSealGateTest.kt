@@ -8,9 +8,13 @@ import com.cogra.domain.ErrorCode
 import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
 import com.cogra.domain.UserError
+import com.cogra.domain.didntsign.DidntSignRetry
+import com.cogra.domain.didntsign.DidntSignRow
+import com.cogra.domain.didntsign.DidntSignState
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.testing.fakeUpload
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -179,6 +183,79 @@ class ProfileEditSealGateTest : ProfileEditHarness() {
 
         assertThat(vm.state.value.stage).isEqualTo(ProfileEditStage.Seal)
         assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.WriteRule)
+    }
+
+    // -- Closed while the picture goes up: the row and its Retry (DidntSign.md:33, :77) --
+
+    /** The row's kept change, or null where it keeps nothing a Retry could sign. */
+    private suspend fun keptRow(): Pair<DidntSignRow, ProfileChangeKept?> {
+        val row = rowsOf().single()
+        return row to (row.retry as? DidntSignRetry.Unstaged)?.let { ProfileChangeKept.of(it.content) }
+    }
+
+    /** (1) Closed after framing, the upload fails: a row with Retry holding the framed bytes, no asset. */
+    @Test
+    fun closedAfterFramingAFailedUploadLeavesARowWhoseRetryHoldsTheBytes() = runTest(dispatcher) {
+        media.outcome = Outcome.Failed(IOException("offline"))
+        val (vm, upload) = gatedSeal()
+        vm.seal.onSign()
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.seal.onBack()).isFalse()
+
+        upload.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val (row, kept) = keptRow()
+        assertThat(row.state).isEqualTo(DidntSignState.FAILED)
+        assertThat(kept?.picture).isEqualTo(processor.processed)
+        assertThat(kept?.asset).isNull()
+        assertThat(kept?.sent?.avatar).isEqualTo(MediaFieldUpdate.Untouched)
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+    }
+
+    /** The same, stopped by the rate limit: the limit row, its Retry holding the bytes. */
+    @Test
+    fun closedAfterFramingARateLimitedUploadLeavesALimitRowWithItsRetry() = runTest(dispatcher) {
+        media.outcome = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "too many attempts")))
+        val (vm, upload) = gatedSeal()
+        vm.seal.onSign()
+        dispatcher.scheduler.runCurrent()
+        vm.seal.onBack()
+
+        upload.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val (row, kept) = keptRow()
+        assertThat(row.state).isEqualTo(DidntSignState.UPLOAD_LIMITED)
+        assertThat(kept?.picture).isEqualTo(processor.processed)
+    }
+
+    /**
+     * (2) Closed before the picture was framed, the attempt ends unanswered: a row
+     * WITHOUT Retry and no kept content a Retry could sign — never the fields alone.
+     */
+    @Test
+    fun closedBeforeFramingLeavesARowWithoutRetryNeverTheFieldsAlone() = runTest(dispatcher) {
+        val framing = CompletableDeferred<Unit>()
+        processor.gate = framing
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onAvatarPicked("content://pick/1")
+        dispatcher.scheduler.runCurrent()
+        vm.onSubmit()
+        dispatcher.scheduler.runCurrent()
+        vm.seal.onSign()
+        dispatcher.scheduler.runCurrent()
+        vm.seal.onBack()
+
+        framing.completeExceptionally(CancellationException("the upload stopped before it was framed"))
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val (row, kept) = keptRow()
+        assertThat(row.retry).isEqualTo(DidntSignRetry.None)
+        assertThat(kept).isNull()
+        assertThat(media.calls).isEqualTo(0)
+        assertThat(profiles.prepareCalls).isEqualTo(0)
     }
 
     // -- The gate as drawn (`profileEditSeal.gate`, keyed by the board's chip value) --

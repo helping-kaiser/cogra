@@ -158,15 +158,41 @@ class ProfileChangeFeeder @Inject constructor(
         progress: ProfileChangeProgress,
     ): ProfileChangeOutcome {
         val profileId = kept.profileId ?: return ProfileChangeOutcome.Offline
-        val sent = kept.sent ?: return ProfileChangeOutcome.Offline
-        val ledger = kept.asset?.known?.let { mapOf(kept.asset.mediaId to it) }.orEmpty()
+        val keptSent = kept.sent ?: return ProfileChangeOutcome.Offline
+        // THE INVARIANT: an edit row whose `sent.avatar` is Untouched with neither
+        // `picture` nor `asset` is only ever an edit that changed no picture. The
+        // gated press keeps its change only WITH its framed bytes
+        // (`ProfileEditViewModel` `gatedKept`), so no Retry signs less than was
+        // pressed; a kept new picture with no bytes and no asset is no Retry at all.
+        if (keptSent.avatar is MediaFieldUpdate.Set && kept.asset == null && kept.picture == null) {
+            return ProfileChangeOutcome.UploadFailed
+        }
+        // THE GATED EDIT'S PICTURE NEVER WENT UP (ProfileEditSeal.md:23): a fresh
+        // signing sends the kept framed bytes first, once, then signs the edit naming
+        // them; refused, limited or failed, it answers as the picture's own change does.
+        val upload = kept.picture?.takeIf { kept.asset == null }
+        val withAsset = if (upload == null) {
+            kept
+        } else {
+            val asset = when (val up = sentUp(upload, media)) {
+                is AvatarUpload.Done -> KeptAsset(up.mediaId, up.url, up.known)
+                is AvatarUpload.Refused -> return ProfileChangeOutcome.PictureRefused
+                is AvatarUpload.Failed ->
+                    return if (up.limited) ProfileChangeOutcome.UploadLimited else ProfileChangeOutcome.UploadFailed
+                else -> return ProfileChangeOutcome.UploadFailed
+            }
+            kept.copy(sent = keptSent.copy(avatar = MediaFieldUpdate.Set(asset.mediaId)), asset = asset)
+                .also { progress.kept(it) }
+        }
+        val sent = withAsset.sent ?: keptSent
+        val ledger = withAsset.asset?.known?.let { mapOf(withAsset.asset.mediaId to it) }.orEmpty()
         val change = ProfileChangeSigning(
             profileId,
             sent,
             ledger,
-            kept.signedFields() ?: SignedProfileFields(),
+            withAsset.signedFields() ?: SignedProfileFields(),
             preparedFor = account,
-            asset = kept.asset,
+            asset = withAsset.asset,
         )
         val deps = ProfileChangeDeps(repository, signer, head, identity) { tokens.current()?.accountId }
         return change.sign(pressing, deps, progress)

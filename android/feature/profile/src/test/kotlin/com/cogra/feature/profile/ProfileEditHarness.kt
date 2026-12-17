@@ -123,8 +123,12 @@ abstract class ProfileEditHarness {
         var processed: ProcessedPicture? = ProcessedPicture(ByteArray(4), 100, 100)
         var lastCrop: CropSpec? = null
 
+        /** The framing hangs until the test lets it through: a picture not framed yet. */
+        var gate: CompletableDeferred<Unit>? = null
+
         override suspend fun process(uri: String, crop: CropSpec): ProcessedPicture? {
             lastCrop = crop
+            gate?.await()
             return processed
         }
     }

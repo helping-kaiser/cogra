@@ -216,6 +216,67 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
         assertThat(profiles.prepareCalls).isEqualTo(1)
     }
 
+    /** The gated edit closed while its picture went up: kept with its framed bytes, no asset yet. */
+    private val gatedEditKept = ProfileChangeKept(false, TEST_PROFILE_ID, editSent, picture, null)
+
+    /**
+     * (3) The gated edit's Retry: the kept bytes go up once, the asset is written
+     * to the row before the prepare, and the edit signs with the picture named.
+     */
+    @Test
+    fun aGatedEditsRetryUploadsItsKeptPictureOnceThenSignsNamingIt() = runTest(dispatcher) {
+        val row = rowOf(DidntSignRetry.Unstaged(gatedEditKept.content()))
+
+        assertThat(feeder.signAfresh(row, Staging(TEST_PROFILE_ID))).isEqualTo(RetryAnswer.TAKEN)
+
+        assertThat(media.calls).isEqualTo(1)
+        assertThat(profiles.lastAvatar).isEqualTo(MediaFieldUpdate.Set("m1"))
+        assertThat(profiles.lastUpdate).isEqualTo(Triple("Jakob", "Hello", null))
+        assertThat(laid()?.avatar).isEqualTo(Setting(SignedPicture("m1", "https://media/m1")))
+    }
+
+    /** A Retry after the picture went up but the prepare got no answer never sends the bytes again. */
+    @Test
+    fun aGatedEditsPictureThatWentUpIsNeverSentAgain() = runTest(dispatcher) {
+        profiles.prepareOutcome = Outcome.Failed(IOException("offline"))
+        val row = rowOf(DidntSignRetry.Unstaged(gatedEditKept.content()))
+        feeder.signAfresh(row, Staging(TEST_PROFILE_ID))
+        val kept = ProfileChangeKept.of((rows.rows(TEST_PROFILE_ID).single().retry as DidntSignRetry.Unstaged).content)
+        assertThat(kept?.asset?.mediaId).isEqualTo("m1")
+
+        profiles.prepareOutcome = null
+        feeder.signAfresh(rows.rows(TEST_PROFILE_ID).single(), Staging(TEST_PROFILE_ID))
+
+        assertThat(media.calls).isEqualTo(1)
+        assertThat(profiles.lastAvatar).isEqualTo(MediaFieldUpdate.Set("m1"))
+    }
+
+    /** The gated edit's picture stopped by the rate limit on a Retry: the limit row, its Retry kept, nothing signed. */
+    @Test
+    fun aGatedEditsPictureTheRateLimitStopsKeepsItsRetry() = runTest(dispatcher) {
+        media.outcome = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "too many attempts")))
+        val row = rowOf(DidntSignRetry.Unstaged(gatedEditKept.content()))
+
+        assertThat(feeder.signAfresh(row, Staging(TEST_PROFILE_ID))).isEqualTo(RetryAnswer.WAITING)
+
+        val now = rows.rows(TEST_PROFILE_ID).single()
+        assertThat(now.state).isEqualTo(DidntSignState.UPLOAD_LIMITED)
+        assertThat(now.retry).isInstanceOf(DidntSignRetry.Unstaged::class.java)
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+    }
+
+    /** (4) A plain edit that changed no picture retries as today: no upload, its fields signed. */
+    @Test
+    fun aPlainEditWithNoNewPictureStillRetriesAsTodayWithNoUpload() = runTest(dispatcher) {
+        val row = rowOf(DidntSignRetry.Unstaged(editKept.content()))
+
+        assertThat(feeder.signAfresh(row, Staging(TEST_PROFILE_ID))).isEqualTo(RetryAnswer.TAKEN)
+
+        assertThat(media.calls).isEqualTo(0)
+        assertThat(profiles.lastAvatar).isEqualTo(MediaFieldUpdate.Untouched)
+        assertThat(profiles.lastUpdate).isEqualTo(Triple("Jakob", "Hello", null))
+    }
+
     @Test
     fun signAfreshUnderAnotherAccountTouchesNothing() = runTest(dispatcher) {
         val row = rowOf(DidntSignRetry.Unstaged(pictureKept().content()))
