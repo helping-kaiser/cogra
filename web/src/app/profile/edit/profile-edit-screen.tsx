@@ -76,7 +76,16 @@ import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import type { StagedWriteView } from "@/lib/api/writes-api";
 import type { Expectation } from "@/lib/signing/intent";
-import { outcomeOf, PROFILE_SIGNED, useProfileChange } from "@/lib/profile/profile-change";
+import {
+  outcomeOf,
+  PROFILE_SIGNED,
+  refusalOutcomeOf,
+  useProfileChange,
+  type ProfileChangeOutcome,
+  type SigningProgress,
+} from "@/lib/profile/profile-change";
+import { tokenStore } from "@/lib/session/token-store";
+import type { SealGate } from "../change-seal";
 import { fetchMyProfileStanding } from "@/lib/api/edit-standing-api";
 import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
 import { useReaderIsApplicant } from "@/lib/session/reader-state";
@@ -108,12 +117,26 @@ const NODE: DataNode = { path: "profileEdit" };
 const REFUSED: DataNode = part(NODE, "refused");
 
 /** The prepared change the seal holds and signs. */
-type Sealing = {
-  readonly writes: readonly StagedWriteView[];
-  readonly expected: Expectation;
-  readonly summary: string;
-  readonly signed: SignedProfileChange;
-};
+/** The text fields as Save sends them; the picture rides beside them. */
+type SentFields = { readonly displayName: string; readonly bio: string | null; readonly websiteUrl: string | null };
+
+type Sealing =
+  | {
+      readonly kind: "prepared";
+      readonly writes: readonly StagedWriteView[];
+      readonly expected: Expectation;
+      readonly summary: string;
+      readonly signed: SignedProfileChange;
+    }
+  | {
+      // THE SEAL OPENED WHILE THE PICTURE STILL GOES UP (ProfileEditSeal.md:23):
+      // the change is prepared once the picture is up, at the press, as the
+      // picture's own seal prepares its change (`avatar-flow-screen.tsx`).
+      readonly kind: "gated";
+      readonly fields: SentFields;
+      readonly choice: ProfileMediaChoice;
+      readonly summary: string;
+    };
 
 export function ProfileEditScreen({
   store = identityStore,
@@ -177,6 +200,11 @@ export function ProfileEditScreen({
   // and Save takes the same upload rather than sending the bytes again.
   const pictureUpload = useRef<{ choice: ProfileMediaChoice; answer: Promise<PictureUpload> } | null>(null);
   const [pictureProblem, setPictureProblem] = useState<PictureProblem | null>(null);
+  // Whether the latest picture upload has answered: until it does, a Save
+  // opens the seal with its gate reading the upload (ProfileEditSeal.md:23).
+  const [pictureAnswered, setPictureAnswered] = useState(false);
+  // What a gated change sets, learned by its run once the picture is up.
+  const gatedSigned = useRef<SignedProfileChange | undefined>(undefined);
   // The account's own id: the node a profile payload binds to.
   const [profileNode, setProfileNode] = useState<string | null>(null);
   // A picture on its crop screen, before Next hands it back to the row — or
@@ -277,6 +305,26 @@ export function ProfileEditScreen({
     setNameReserved(null);
     setTransportFailed(false);
 
+    // THE SEAL OPENS WHILE THE PICTURE STILL GOES UP (ProfileEditSeal.md:23):
+    // its gate reads the running upload, and a press waits for the picture,
+    // then prepares and signs (`avatar-flow-screen.tsx` does the same).
+    const running = pictureUpload.current;
+    if (avatar.kind === "picked" && running !== null && running.choice === avatar && !pictureAnswered) {
+      setSubmitting(false);
+      gatedSigned.current = undefined;
+      setSealing({
+        kind: "gated",
+        fields: {
+          displayName: displayName.trim(),
+          bio: bio.trim() === "" ? null : bio,
+          websiteUrl: websiteUrl.trim() === "" ? null : websiteUrl.trim(),
+        },
+        choice: avatar,
+        summary: changeSummary(staged, avatar),
+      });
+      return;
+    }
+
     // The pictures go up BEFORE the record is prepared: an update naming an
     // asset id that does not exist yet would be refused, and a refusal at that
     // point would have already cost the author their framing.
@@ -346,6 +394,7 @@ export function ProfileEditScreen({
     setSubmitting(false);
     // The change's seal opens; nothing is signed before its own commit.
     setSealing({
+      kind: "prepared",
       writes: prepared.value,
       expected: expectation([profileUpdate(profile)]),
       summary: changeSummary(staged, avatar),
@@ -392,9 +441,11 @@ export function ProfileEditScreen({
     const mine = { choice, answer: uploadProfilePicture(client, guard, choice) };
     pictureUpload.current = mine;
     setPictureProblem(null);
+    setPictureAnswered(false);
     void mine.answer.then((answer) => {
       if (pictureUpload.current !== mine) return;
       setPictureProblem(answer.kind === "problem" ? answer : null);
+      setPictureAnswered(true);
     });
   };
   const chooseAvatar = (next: ProfileMediaChoice) => {
@@ -406,21 +457,71 @@ export function ProfileEditScreen({
   // THE CHANGE'S SEAL stands in the edit's place; the edit waits as it was
   // left, one stage behind.
   if (sealing !== null) {
+    const prepared = async (progress: SigningProgress, writes: readonly StagedWriteView[], expected: Expectation) => {
+      // Staged before the signing: a closed change's row asks this same
+      // signing again, never a fresh one.
+      progress.staged(
+        writes.map((write) => write.id),
+        expected,
+      );
+      return outcomeOf(await signer.sign(writes, expected));
+    };
+    // A GATED CHANGE, SIGNED: the picture once it is up, then prepared and
+    // signed for the account that pressed — checked again before every leg,
+    // as the picture's own seal does (`avatar-flow-screen.tsx`).
+    const gated = async (
+      progress: SigningProgress,
+      fields: SentFields,
+      choice: ProfileMediaChoice,
+    ): Promise<ProfileChangeOutcome> => {
+      const owner = tokenStore.activeAccountId();
+      const ownersStill = () => tokenStore.activeAccountId() === owner;
+      const current = pictureUpload.current;
+      if (current === null || current.choice !== choice) return { kind: "dropped" };
+      const answer = await current.answer;
+      // ProfileEditSeal.md:25, :27: an upload failing under a held press
+      // drops it, the gate reading the fault.
+      if (answer.kind !== "uploaded") return { kind: "dropped", refused: answer.refused };
+      if (!ownersStill()) return { kind: "offline" };
+      const sent = { ...fields, avatar: answer.selection };
+      const answered = await guard.run(() => prepareProfileUpdate(client, sent));
+      if (answered.kind === "refused") return refusalOutcomeOf(answered.errors);
+      if (answered.kind === "failed") {
+        // An INTERNAL is an answer: the not-through line, never the
+        // unreachable one (NetworkError.md:13).
+        const line = answeredFaultLine(answered.cause);
+        return line === null ? { kind: "offline" } : { kind: "notThrough", line };
+      }
+      if (!ownersStill()) return { kind: "offline" };
+      const expected = expectation([profileUpdate(profileExpectation(profileNode ?? "", sent, answer.ledger))]);
+      gatedSigned.current = { profileId: profileNode, fields: { ...fields, avatar: answer.picture } };
+      return prepared(progress, answered.value, expected);
+    };
+    const gate: SealGate | null =
+      sealing.kind !== "gated"
+        ? null
+        : !pictureAnswered
+          ? { reading: "uploading", onRetry: () => startPictureUpload(sealing.choice), node: "profileEditSeal.gate" }
+          : pictureProblem === null
+            ? null
+            : {
+                reading: pictureProblem.refused ? "upload-refused" : "upload-failed",
+                limited: pictureProblem.limited === true,
+                onRetry: () => startPictureUpload(sealing.choice),
+                node: "profileEditSeal.gate",
+              };
     return (
       <ProfileEditSeal
         avatar={<PictureDisc name={displayName} currentUrl={avatarUrl} choice={avatar} testId="profile-edit-seal-avatar" />}
         change={sealing.summary}
+        gate={gate}
         hasKey={async () => keyOnDevice !== false && (await store.actorKey()) !== null}
-        sign={async (progress) => {
-          // Staged before the seal opened: a closed change's row asks this
-          // same signing again, never a fresh one.
-          progress.staged(
-            sealing.writes.map((write) => write.id),
-            sealing.expected,
-          );
-          return outcomeOf(await signer.sign(sealing.writes, sealing.expected));
-        }}
-        signed={sealing.signed}
+        sign={(progress) =>
+          sealing.kind === "prepared"
+            ? prepared(progress, sealing.writes, sealing.expected)
+            : gated(progress, sealing.fields, sealing.choice)
+        }
+        signed={sealing.kind === "prepared" ? sealing.signed : () => gatedSigned.current}
         row={{
           name: standingName,
           mark: { kind: "person", handle, avatarUrl },
