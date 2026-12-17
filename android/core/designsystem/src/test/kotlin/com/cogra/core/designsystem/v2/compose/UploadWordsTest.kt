@@ -37,4 +37,17 @@ class UploadWordsTest {
         assertThat(gateFaultLines(UploadMedia.Video, failed = 1))
             .isEqualTo("The video didn't upload." to "Signing waits for it.")
     }
+
+    /**
+     * ComposeSealUploading.md:45, ReplySealUploadFailed.md:29, AvatarSeal.md:85:
+     * the rate limit's gate reads one line whatever the media and the count.
+     */
+    @Test
+    fun theRateLimitsGateReadsTheShortLimitLine() {
+        assertThat(UPLOAD_LIMIT_LINE).isEqualTo("Limit reached for now.")
+        for (media in UploadMedia.entries) {
+            assertThat(gateFaultLines(media, failed = 3, limited = true))
+                .isEqualTo("Limit reached for now." to "Signing waits for it.")
+        }
+    }
 }
