@@ -87,12 +87,21 @@ internal fun NavController.handOverToOwnProfile(drillIn: NavBackStackEntry) {
     if (previousBackStackEntry == null) {
         // Nothing under it to return to: the app opens on its roots, Feed's under the Profile tab's.
         startOnFeedRoot()
-        switchTo(TopLevelTab.PROFILE)
+        openTabRoot(TopLevelTab.PROFILE)
         return
     }
     popBackStack()
-    if (currentBackStackEntry?.destination.tab() != TopLevelTab.PROFILE) switchTo(TopLevelTab.PROFILE)
-    popToRoot(TopLevelTab.PROFILE)
+    openTabRoot(TopLevelTab.PROFILE)
+}
+
+/**
+ * [tab]'s root, from wherever the reader stands: another tab is left as a
+ * tab switch leaves it, and [tab]'s own stack pops to its root, at the
+ * scroll it was left.
+ */
+internal fun NavController.openTabRoot(tab: TopLevelTab) {
+    if (currentBackStackEntry?.destination.tab() != tab) switchTo(tab)
+    popToRoot(tab)
 }
 
 /**
