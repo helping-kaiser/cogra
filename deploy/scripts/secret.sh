@@ -195,6 +195,8 @@ finished=no
 bring_back() {
   local rc=$? u down=()
   trap - EXIT
+  # A second Ctrl-C must not cut the way back short.
+  trap '' INT TERM HUP
   if [ "$finished" = no ] && [ "${#running[@]}" -gt 0 ]; then
     log "starting again what ran: ${running[*]}"
     systemctl start "${running[@]}" || true
