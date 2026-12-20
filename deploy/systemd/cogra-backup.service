@@ -10,6 +10,10 @@ OnFailure=cogra-@INST@-alert@%n.service
 [Service]
 Type=oneshot
 Slice=@SLICE@
+# Waits for a drill, a deploy or a restore holding the instance lock
+# (lib.sh lock_instance): 30 minutes, many times the longest measured
+# holder (drill 35 s, deploy 48 s; deployment.md "Budgets").
+Environment=COGRA_LOCK_WAIT=1800
 ExecStart=@LIB@/backup.sh --tag nightly
 Nice=10
 IOSchedulingClass=idle

@@ -4,9 +4,10 @@
 # installed but never enabled until a backup target exists.
 # No Requires= on the instance's units: the drill reads only their images
 # and never starts or stops them; with the instance down it fails, and the
-# hook says so. Ordered after a backup started with it (at boot both catch
-# up), so the drill tests the fresh pair and the two never meet at the
-# instance lock.
+# hook says so. After= the backup orders a drill queued beside a backup
+# behind it; when the drill starts first (each timer draws its own delay),
+# the backup waits for the instance lock instead of failing (lib.sh
+# lock_instance, COGRA_LOCK_WAIT), and the drill tests the previous pair.
 [Unit]
 Description=CoGra restore drill (@INST@): the latest snapshot restored into scratch containers and checked
 After=cogra-@INST@-backup.service cogra-@INST@-postgres.service cogra-@INST@-media.service
@@ -15,6 +16,8 @@ OnFailure=cogra-@INST@-alert@%n.service
 [Service]
 Type=oneshot
 Slice=@SLICE@
+# As the backup's: wait up to 30 minutes for the instance lock.
+Environment=COGRA_LOCK_WAIT=1800
 ExecStart=@LIB@/restore.sh drill latest
 Nice=10
 IOSchedulingClass=idle

@@ -84,7 +84,16 @@ lock_instance() {
   fi
   mkdir -p "$COGRA_STATE"
   exec 9>"$lock"
-  flock -n 9 || die "another deploy, backup, restore or bootstrap of $COGRA_INSTANCE is running"
+  # A timer's job (the nightly backup, the monthly drill; their units set
+  # COGRA_LOCK_WAIT) waits for the holder to finish rather than fail, so a
+  # drill never makes a backup fail; at the command line it fails at once.
+  local wait=${COGRA_LOCK_WAIT:-0}
+  [[ $wait =~ ^[0-9]+$ ]] || die "COGRA_LOCK_WAIT is seconds, not $wait"
+  if [ "$wait" -gt 0 ]; then
+    flock -w "$wait" 9 || die "another deploy, backup, restore or bootstrap of $COGRA_INSTANCE held the lock for over $wait s"
+  else
+    flock -n 9 || die "another deploy, backup, restore or bootstrap of $COGRA_INSTANCE is running"
+  fi
 }
 
 # Runs a step and logs its wall time: every action reports its duration
