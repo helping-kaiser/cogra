@@ -1,6 +1,6 @@
-// The composer's license sheet's foot (ComposeLicense; BottomSheet.jsx:121-131;
-// seam 702: the master's 16 holds on every sheet, ComposeLicense.jsx's inline 8
-// is the stale side): the record axis, the last content, stands 16dp over the
+// The composer's license sheet's foot (ComposeLicense; BottomSheet.jsx:121-131,
+// the foot gap of 16 on every sheet, ComposeLicense.jsx through its foot slot):
+// the record axis, the last content, stands 16dp over the
 // foot's hairline, and the drawn Done 15dp under the hairline's top (the constant below).
 // Layout boxes only, never text widths.
 

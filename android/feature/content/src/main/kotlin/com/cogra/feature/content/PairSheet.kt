@@ -166,8 +166,8 @@ private fun PairSheet(
             PairReadout(reading(pick), "${testTagPrefix}_readout")
             // The field's block ends flush, so it pads its last edge to the 16dp
             // that stand over the foot's hairline on every sheet: the surface's
-            // 12 and these 4 (BottomSheet.jsx:121-131; seam 702: RefPairEdit.jsx's
-            // inline 12 is the stale side).
+            // 12 and these 4 (BottomSheet.jsx:121-131; RefPairEdit.jsx passes its
+            // foot through the sheet's foot slot).
             Column(Modifier.padding(bottom = Space.x1).testTag("${testTagPrefix}_body")) {
                 if (exact) {
                     PairSliders(

@@ -728,8 +728,8 @@ internal fun LicenseSheet(
         )
         // The axes block ends flush, so it pads its last edge to the 16dp that
         // stand between the last content and the foot's hairline on every
-        // sheet (BottomSheet.jsx:121-131; seam 702: ComposeLicense.jsx's
-        // inline 8 is the stale side); the foot adds none.
+        // sheet (BottomSheet.jsx:121-131; ComposeLicense.jsx pads its axes
+        // column 16 at the bottom); the foot adds none.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
