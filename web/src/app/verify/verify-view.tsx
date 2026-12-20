@@ -33,7 +33,7 @@ import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
 import { FormTextField } from "@/lib/ui2/form-fields";
 import { LinkCheckFault, linkFaultOf, type LinkFault } from "@/lib/ui2/link-check-fault";
-import { NO_ANSWER, TaskPage } from "@/lib/ui2/task-page";
+import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, TaskPage } from "@/lib/ui2/task-page";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 /** The verification family's registration — Verified and VerifyExpired (`nodes.json`, prefix `verify`). */
@@ -192,6 +192,13 @@ function VerifyExpired() {
     setBusy(false);
     if (outcome.kind === "failed") {
       setFault(NO_ANSWER);
+      return;
+    }
+    // The caller's own attempt limit spent (the transport-tier RATE_LIMITED,
+    // auth.md "The attempt rate limit"): its line stands above Resend the link,
+    // which stays, and nothing is said about the address (VerifyExpired.md:55).
+    if (hasCode(outcome, "RATE_LIMITED")) {
+      setFault(NOT_A_RETRY_LIMIT_LINE);
       return;
     }
     setSent(
