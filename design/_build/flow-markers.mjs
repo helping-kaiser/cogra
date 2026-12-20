@@ -962,6 +962,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 6, find: ">Cited by</button>", tag: "button" },
     { n: 7, find: ">Report</button>", tag: "button" },
     { n: 8, find: ">Hide @tobias</button>", tag: "button" },
+    { n: 9, find: ">Undo</button>", tag: "button" },
   ],
   // Your own comment's menu (the comment-removal round): CommentMenu's rows
   // keep their numbers — the badge is an identity, not a position — and

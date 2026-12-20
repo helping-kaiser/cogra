@@ -3847,7 +3847,12 @@ const NESTED_LIST = { margin: 0, padding: 0, listStyle: "none" };
 /* `solRowLine` AND `solRowLineShown` HAND @SOL'S OWN COMMENT ITS ROW LINE
    (round 83 part h; jakob 2026-12-07, point 5 (a)): the comment card's slot
    under its action row, for the removal closed on (`CommentRemoveConfirm`). */
-function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, removed = false, removedOther = false, footOpacity, replyOpacity, shown, pick = false, solRowLine, solRowLineShown, node }) {
+/* `tobiasShown` TAKES @TOBIAS'S COMMENT OUT OF THE THREAD (round 89; jakob
+   2026-12-04, H1, H2, H4): a display value for the li that holds his card,
+   so `CommentMenu`'s `moment` setting draws the thread just after `Hide
+   @tobias`, his comment and its branch gone with nothing in their place.
+   Given none, the card stands unwrapped, as every other board draws it. */
+function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, removed = false, removedOther = false, footOpacity, replyOpacity, shown, pick = false, solRowLine, solRowLineShown, tobiasShown, node }) {
   const card = node && "commentCard";
   /* A REPLY SENT AND CLOSED ON (round 37, `SigningAfterClose`): the branch
      opens as a landing opens it, and where the new card settles on its
@@ -3918,7 +3923,13 @@ function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, remov
   );
   return (
     <CommentsSheet scrolledBy={scrolledBy} footOpacity={footOpacity} shown={shown} node={node}>
-      {pick ? <PickCopies draw={tobias} /> : tobias({})}
+      {tobiasShown === undefined ? (
+        pick ? <PickCopies draw={tobias} /> : tobias({})
+      ) : (
+        <li style={{ display: tobiasShown, flexDirection: "column", listStyle: "none" }}>
+          <ul style={NESTED_LIST}>{tobias({})}</ul>
+        </li>
+      )}
       {/* The veiled comment sits SECOND, where the frame still shows it
           whole: the thread is taller than the sheet, and a state drawn
           below the fold is a state nobody can check. The whole body — the
