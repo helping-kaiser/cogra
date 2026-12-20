@@ -160,6 +160,9 @@ else
     echo >&2
   fi
   [ -n "$value" ] || die "an empty value is not a secret"
+  # A value pasted from a CRLF source keeps its carriage return, which
+  # `read` does not strip and no reader expects.
+  [[ $value != *$'\r'* ]] || die "the value holds a carriage return (pasted from a CRLF source?); nothing was stored in $P-$name"
   case $name in
     *-rpc-secret)
       [[ $value =~ ^[0-9a-f]{64}$ ]] || die "a store's RPC secret is 64 hex characters (Garage requires 32 bytes): secret.sh $name --replace --random 32" ;;
