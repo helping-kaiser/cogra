@@ -327,9 +327,10 @@ sealed interface WizardOutcome {
 
     /**
      * A staged act was garbage-collected before it landed: nothing was
-     * spent, and the draft is kept (`ComposeExpired`).
+     * spent, and the draft is kept (`ComposeExpired`). Its feed card was
+     * written with the pressing account's rows, so the route only leaves.
      */
-    data class Expired(val label: String) : WizardOutcome
+    data object Expired : WizardOutcome
 
     /** The author left without publishing; the draft is kept. */
     data object DraftKept : WizardOutcome

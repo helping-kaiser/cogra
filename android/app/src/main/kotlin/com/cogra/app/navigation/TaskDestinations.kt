@@ -254,11 +254,12 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
             },
             // "Nothing was spent — your draft is saved": the
             // notice belongs on the feed, which is where the
-            // canonical `ComposeExpired` board draws it.
-            onExpired = { label ->
+            // canonical `ComposeExpired` board draws it. The
+            // card was kept with the pressing account's rows
+            // (ComposeExpired.md:23), so the feed reads it there.
+            onExpired = {
                 navController.popBackStack()
                 navController.landOnFeedRoot(keepLeaving = true)
-                navController.reportToCurrent(contentExpiredKey, label)
             },
             onLeave = { navController.navigateUp() },
             onRestoreKey = { navController.navigate(Restore) },
