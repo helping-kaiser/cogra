@@ -12,8 +12,9 @@
 
    THE `moment` SETTING DRAWS THE TAP'S OTHER HALF (jakob 2026-12-04, H1, H2,
    H4). `menu` is the sheet open over the thread; `hidden` is the thread just
-   after `Hide @tobias`: the menu closed, his comment and the branch under it
-   gone at once with nothing in their place, the comments behind moved up,
+   after `Hide @tobias`: the menu closed, his comment with the branch under it
+   and his reply under @sol's gone at once with nothing in their place, the
+   comments behind moved up,
    and the snackbar `@tobias is hidden.` with `Undo`, which brings them back,
    laid over the sheet where `ReplyEntry` lays its own.
 
@@ -51,7 +52,7 @@ export function Screen() {
           ))}
         </BottomSheet>
       </div>
-      <div style={{ display: "{{hiddenShown}}" }}>
+      <div style={{ display: "{{hiddenShown}}", position: "relative", zIndex: 50 }}>
         <Snackbar message="@tobias is hidden." action="Undo" offset={88} node="snackbar" />
       </div>
     </>

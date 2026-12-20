@@ -3848,9 +3848,10 @@ const NESTED_LIST = { margin: 0, padding: 0, listStyle: "none" };
    (round 83 part h; jakob 2026-12-07, point 5 (a)): the comment card's slot
    under its action row, for the removal closed on (`CommentRemoveConfirm`). */
 /* `tobiasShown` TAKES @TOBIAS'S COMMENT OUT OF THE THREAD (round 89; jakob
-   2026-12-04, H1, H2, H4): a display value for the li that holds his card,
-   so `CommentMenu`'s `moment` setting draws the thread just after `Hide
-   @tobias`, his comment and its branch gone with nothing in their place.
+   2026-12-04, H1, H2, H4): a display value for the li that holds his card
+   and for the one that holds his reply under @sol's, so `CommentMenu`'s
+   `moment` setting draws the thread just after `Hide @tobias`, his comment,
+   its branch and his reply gone with nothing in their place.
    Given none, the card stands unwrapped, as every other board draws it. */
 function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, removed = false, removedOther = false, footOpacity, replyOpacity, shown, pick = false, solRowLine, solRowLineShown, tobiasShown, node }) {
   const card = node && "commentCard";
@@ -3888,15 +3889,36 @@ function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, remov
     </ul>
   );
   const solComment = { ...SOL_THREAD_COMMENT, replyOpacity };
+  /* With `tobiasShown`, @sol's replies are drawn here rather than by the card,
+     in the card's own list, so @tobias's reply under @sol takes the same
+     display hole as his comment: every comment of his leaves (H1). */
+  const solReplies = tobiasShown === undefined ? undefined : (
+    <ul style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", margin: 0, padding: 0 }}>
+      {SOL_THREAD_COMMENT.replies.map((reply) =>
+        reply.author === TOBIAS ? (
+          <li key={reply.id} style={{ display: tobiasShown, flexDirection: "column", listStyle: "none" }}>
+            <ul style={NESTED_LIST}>
+              <CommentCard {...reply} depth={1} replyOpacity={replyOpacity} />
+            </ul>
+          </li>
+        ) : (
+          <CommentCard key={reply.id} {...reply} depth={1} replyOpacity={replyOpacity} />
+        ),
+      )}
+    </ul>
+  );
   const ownSol = (
     <CommentCard
       {...solComment}
+      replies={solReplies === undefined ? solComment.replies : []}
       menuItems={removed ? OWN_REMOVED_COMMENT_CARD_MENU : OWN_THREAD_MENU}
       redacted={removed ? { reason: "author", when: "now" } : undefined}
       rowLine={solRowLine}
       rowLineShown={solRowLineShown}
       node={card}
-    />
+    >
+      {solReplies}
+    </CommentCard>
   );
   const tobias = (stance) => (
     <CommentCard
