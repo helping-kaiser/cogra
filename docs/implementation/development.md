@@ -1,4 +1,3 @@
-| `RATE_LIMIT_KEY_BACKUP_REPLACE_PER_ACCOUNT` | `5` | Key-backup replacements (`uploadKeyBackup` over a stored blob) per account per hour — each one mails the account's address a security notice; refused as `RATE_LIMITED`, nothing stored or mailed ([auth.md "Rate limiting"](auth.md#rate-limiting)) |
 # Development Guide · `guide:implementation:development`
 
 ## Prerequisites
@@ -99,6 +98,7 @@ breaking the loop or the bound it sets.
 | `RATE_LIMIT_EMAIL_CHANGE_CODE_TRIES` | `5` | Wrong codes before an email-change code is disabled until a resend ([auth.md "Email change"](auth.md#email-change)) |
 | `RATE_LIMIT_DEVICE_LOCK_ISSUE_PER_ACCOUNT` | `10` | Device-lock issues per account per hour, refused visibly as `RATE_LIMITED` ([auth.md "Device lock"](auth.md#device-lock)) |
 | `RATE_LIMIT_DEVICE_LOCK_LIVE_CAP` | `32` | Live device locks one account may hold at once, refused the same way |
+| `RATE_LIMIT_KEY_BACKUP_REPLACE_PER_ACCOUNT` | `5` | Key-backup replacements (`uploadKeyBackup` over a stored blob) per account per hour — each one mails the account's address a security notice; refused as `RATE_LIMITED`, nothing stored or mailed ([auth.md "Rate limiting"](auth.md#rate-limiting)) |
 | `RATE_LIMIT_ATTEMPT_READ_PER_MINUTE` | `2400` | The attempt rate limit ([auth.md "The attempt rate limit"](auth.md#the-attempt-rate-limit)), charged per signed-in account before any operation's work and refused as `RATE_LIMITED`: read attempts per minute (burst), about ten times Explore typing at its debounce |
 | `RATE_LIMIT_ATTEMPT_READ_PER_HOUR` | `30000` | Read attempts per hour |
 | `RATE_LIMIT_ATTEMPT_CHECK_PER_MINUTE` | `60` | Check attempts — a password, code, token or link tested — per minute |
