@@ -206,7 +206,7 @@ private fun PairSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    CograButton("Done", { onDone(pick) }, testTag = "${testTagPrefix}_done")
+                    CograButton("Done", { onDone(pick) }, testTag = "${testTagPrefix}_done", drawnBox = true)
                 }
             }
         }

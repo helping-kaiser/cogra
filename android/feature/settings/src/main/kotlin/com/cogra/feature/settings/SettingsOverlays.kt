@@ -291,6 +291,7 @@ private fun LicenseSheetFoot(staged: LicenseChoice, onDone: () -> Unit) {
                 text = stringResource(R.string.done),
                 onClick = onDone,
                 modifier = Modifier.dataNode(LicenseSheet / "foot" / "done"),
+                drawnBox = true,
             )
         }
     }

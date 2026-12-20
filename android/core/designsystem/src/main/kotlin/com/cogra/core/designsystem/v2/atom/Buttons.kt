@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -113,7 +115,28 @@ fun CograButton(
     singleLine: Boolean = false,
     /** A narrower side padding than the size's own, for a row that spends some of it; never wider. */
     sidePaddingOverride: Dp? = null,
+    /**
+     * THE DRAWN BOX IS THE LAYOUT'S (`cg-hit`, design/readme.md §10): the
+     * button stands its drawn 40dp (32 at Compact) in its row instead of
+     * Material's 48dp reservation, and its 48dp target is kept by Compose's
+     * own pointer input, which answers a touch within
+     * `ViewConfiguration.minimumTouchTargetSize` of a smaller control.
+     * Opt-in: a sheet foot's `Done`, which the boards stand 11 under the
+     * hairline's top (`paddingTop: 10` under the 1px rule: FeedFilter.jsx:514,
+     * ComposeLicense.jsx:39, RefPair.jsx:130, SettingsLicense.jsx:54), the switch
+     * `WaitingCommit` throws for its own commit. Every other caller keeps
+     * Material's box until that sweep is measured.
+     */
+    drawnBox: Boolean = false,
 ) {
+    if (drawnBox) {
+        // Material's documented switch for the reservation: unspecified, the
+        // button lays out at its own size.
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+            CograButton(text, onClick, modifier, kind, size, enabled, testTag, singleLine, sidePaddingOverride)
+        }
+        return
+    }
     val height = when (size) {
         ButtonSize.Default -> Layout.ButtonHeight
         ButtonSize.Compact -> Layout.ButtonHeightCompact

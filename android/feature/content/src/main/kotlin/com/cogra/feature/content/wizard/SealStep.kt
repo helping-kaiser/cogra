@@ -767,7 +767,7 @@ internal fun LicenseSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                CograButton("Done", { onDone(staged) }, testTag = "wizard_license_done")
+                CograButton("Done", { onDone(staged) }, testTag = "wizard_license_done", drawnBox = true)
             }
         }
     }
