@@ -79,7 +79,7 @@ class DeviceLock @Inject constructor(
 
     /** HOLD (§3.4): a forget-on slot obtains a lock unless it holds one. True once one is held. */
     suspend fun ensureHeld(account: String, accessToken: String? = null): Boolean =
-        hold(account, accessToken) == LockHold.Held
+        hold(account, accessToken) == HoldAnswer.Held
 
     /**
      * HOLD (§3.4), answering why no lock is held when none is: the reading
@@ -88,23 +88,23 @@ class DeviceLock @Inject constructor(
      * limit; any other refusal, a locked slot and a hold the store did not
      * take are refusals.
      */
-    suspend fun hold(account: String, accessToken: String? = null): LockHold {
-        if (custody.heldLock(account) != null) return LockHold.Held
+    suspend fun hold(account: String, accessToken: String? = null): HoldAnswer {
+        if (custody.heldLock(account) != null) return HoldAnswer.Held
         // A locked slot is never re-keyed: a fresh lock there would leave the
         // locked set with no id to release it by.
-        if (custody.isLocked(account)) return LockHold.NotHeld(LockHold.Reason.REFUSED)
+        if (custody.isLocked(account)) return HoldAnswer.NotHeld(HoldAnswer.Reason.REFUSED)
         val issued = when (val issue = locks.issue(accessToken)) {
             is Outcome.Success -> issue.value
-            is Outcome.Failed -> return LockHold.NotHeld(LockHold.Reason.NO_ANSWER)
-            is Outcome.Refused -> return LockHold.NotHeld(
-                if (issue.has(ErrorCode.RATE_LIMITED)) LockHold.Reason.LIMITED else LockHold.Reason.REFUSED,
+            is Outcome.Failed -> return HoldAnswer.NotHeld(HoldAnswer.Reason.NO_ANSWER)
+            is Outcome.Refused -> return HoldAnswer.NotHeld(
+                if (issue.has(ErrorCode.RATE_LIMITED)) HoldAnswer.Reason.LIMITED else HoldAnswer.Reason.REFUSED,
             )
         }
         // The checks above are stale once the issue answers: the store decides
         // again inside its edit, and the lock it does not hold is discarded.
         val hold = custody.holdLock(account, HeldLock(issued.id, issued.secret))
         hold.unused?.let { discardServerHalf(it, accessToken) }
-        return if (hold.held) LockHold.Held else LockHold.NotHeld(LockHold.Reason.REFUSED)
+        return if (hold.held) HoldAnswer.Held else HoldAnswer.NotHeld(HoldAnswer.Reason.REFUSED)
     }
 
     /**

@@ -546,10 +546,10 @@ sealed interface LockedSignOut {
     data class Stayed(val fault: LockFault) : LockedSignOut
 }
 
-private fun LockHold.Reason.asFault(): LockFault = when (this) {
-    LockHold.Reason.NO_ANSWER -> LockFault.NO_ANSWER
-    LockHold.Reason.REFUSED -> LockFault.REFUSED
-    LockHold.Reason.LIMITED -> LockFault.LIMITED
+private fun HoldAnswer.Reason.asFault(): LockFault = when (this) {
+    HoldAnswer.Reason.NO_ANSWER -> LockFault.NO_ANSWER
+    HoldAnswer.Reason.REFUSED -> LockFault.REFUSED
+    HoldAnswer.Reason.LIMITED -> LockFault.LIMITED
 }
 
 /**
@@ -625,8 +625,8 @@ class SignOut @Inject constructor(
     suspend fun signOutKeepingLocked(): LockedSignOut {
         val account = tokens.current()?.accountId ?: return LockedSignOut.Stayed(LockFault.REFUSED)
         when (val hold = deviceLock.hold(account)) {
-            LockHold.Held -> Unit
-            is LockHold.NotHeld -> return LockedSignOut.Stayed(hold.reason.asFault())
+            HoldAnswer.Held -> Unit
+            is HoldAnswer.NotHeld -> return LockedSignOut.Stayed(hold.reason.asFault())
         }
         explore.forgetRecents(account)
         sessions.revokeSession(null)
