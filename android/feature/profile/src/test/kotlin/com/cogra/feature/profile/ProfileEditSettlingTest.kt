@@ -138,6 +138,24 @@ class ProfileEditSettlingTest : ProfileEditHarness() {
         assertThat(vm.state.value.fault).isNull()
     }
 
+    /** The press's refusal at `input` is read too: on a LANDED profile it is the bug notice on the seal, as today. */
+    @Test
+    fun aRefusalAtInputAtACommitOnALandedProfileIsTheBugNoticeAsToday() = runTest(dispatcher) {
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onBioChange("Hello")
+        vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
+        writes.submitOutcome = Outcome.Refused(atInput)
+
+        vm.seal.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.stage).isEqualTo(ProfileEditStage.Seal)
+        assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.Bug)
+        assertThat(vm.state.value.settling).isFalse()
+    }
+
     @Test
     fun anInFlightRefusalAtAGatedPressGoesBackToTheEditSettling() = runTest(dispatcher) {
         val upload = CompletableDeferred<Unit>()
