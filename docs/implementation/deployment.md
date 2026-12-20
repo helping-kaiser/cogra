@@ -38,7 +38,7 @@ One instance:
             │└──► cogra-postgres     the one store, l1_* included
             ├───► cogra-ranker       its own pod; slice reads via :8081
             └───► SMTP submission    egress only
-   host timers: backup pair, disk watch, log alert; data check at boot; off-box probe
+   host timers: backup pair, restore drill, disk watch, log alert; data check at boot; off-box probe
 ```
 
 The boxes carry the containers' short names: each container answers
@@ -682,8 +682,14 @@ the API reads the restored database and that the media its rows name
 is in the restored store, and tears it all down. The production units
 are never touched. It restores only the instance's own snapshots: a
 named snapshot of another restic host is refused. The drill runs at
-bring-up before the first invite, and monthly; a backup whose drill
-never ran counts as no backup.
+bring-up before the first invite, and monthly:
+`cogra-<i>-restore-drill.timer` runs it on the first of each month at
+05:00 (up to 15 minutes later), after the nightly pair, catching up
+after downtime, and is enabled with the backup timer once a target
+exists; a failed drill alerts like any unit. It needs room on the data
+filesystem for the snapshot and a second copy of its media, and memory
+in the slice for a scratch Postgres, store and API. A backup whose
+drill never ran counts as no backup.
 
 ---
 
@@ -814,7 +820,7 @@ budget, written into [Budgets](#budgets).
 | B-12 | Alerts: the topic in `alert.env`; `systemctl enable --now cogra-<i>-disk-watch.timer cogra-<i>-log-alert.timer` | an alert sent with `alert.sh` arrives |
 | B-13 | Mail: a verification mail reaches an external inbox | SPF, DKIM, DMARC pass; the link is on the domain |
 | B-14 | Media and feed: a picture post and a video post land and play; a `PUT` to `/media/x` is refused | all green |
-| B-15 | Backups (D-5): `backup.env`, `secret.sh restic-password`, `backup.sh --init`; `systemctl enable --now cogra-<i>-backup.timer`; run the first pair by hand | the snapshot exists off-box |
+| B-15 | Backups (D-5): `backup.env`, `secret.sh restic-password`, `backup.sh --init`; `systemctl enable --now cogra-<i>-backup.timer cogra-<i>-restore-drill.timer`; run the first pair by hand | the snapshot exists off-box |
 | B-16 | `restore.sh drill` | it passes |
 | B-17 | The off-box probe (D-7); stop the proxy and see the alert | alert received, green after restart |
 | B-18 | Reboot the host | every unit of both instances returns healthy on its own; a signed-in session survives |

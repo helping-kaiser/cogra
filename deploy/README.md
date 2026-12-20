@@ -23,7 +23,7 @@ the 12-hex commit tag of the images.
 | `health/http-health.sh` | `/usr/local/bin/http-health` in the API image; `/usr/local/libexec/cogra/<i>/http-health` for the ranker | the HTTP health probe |
 | `web/healthcheck.mjs` | `/app/healthcheck.mjs` in the web image | the web health probe |
 | `scripts/` | `/usr/local/libexec/cogra/<i>/` | install, secrets, bootstrap, deploy, backup, restore, alerts |
-| `systemd/` | `/etc/systemd/system/cogra-<i>-*` | the backup, disk-watch, log-alert and media-cleanup timers; the stores' provisioning; the data check; the alert hook |
+| `systemd/` | `/etc/systemd/system/cogra-<i>-*` | the backup, restore-drill, disk-watch, log-alert and media-cleanup timers; the stores' provisioning; the data check; the alert hook |
 | `host/journald-cogra.conf` | `/etc/systemd/journald.conf.d/cogra.conf` | the journal's retention and size cap, one for the host |
 | `host/nftables.conf` | `/etc/sysconfig/nftables.conf`, by the administrator | the host firewall, beside podman's tables |
 | `host/nftables-own-table.conf` | `/etc/systemd/system/nftables.service.d/10-own-table.conf`, by the administrator | a reload or stop of `nftables.service` touches only the host's table |
@@ -81,7 +81,7 @@ Once a backup target exists (D-5):
 sudoedit /etc/cogra/<i>/backup.env                                     # RESTIC_REPOSITORY
 sudo /usr/local/libexec/cogra/<i>/secret.sh restic-password --random 32
 sudo /usr/local/libexec/cogra/<i>/backup.sh --init
-sudo systemctl enable --now cogra-<i>-backup.timer
+sudo systemctl enable --now cogra-<i>-backup.timer cogra-<i>-restore-drill.timer   # nightly pair; monthly drill
 sudo /usr/local/libexec/cogra/<i>/backup.sh --tag first && sudo /usr/local/libexec/cogra/<i>/restore.sh drill
 ```
 
