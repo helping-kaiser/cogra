@@ -639,7 +639,8 @@ class AvatarFlowViewModelTest {
         assertThat(vm.state.value.fault).isNull()
         assertThat(vm.state.value.saved).isFalse()
         assertThat(didntSignStore.entries(TEST_PROFILE_ID)).isEmpty()
-        assertThat(didntSignStore.cardsOf(TEST_PROFILE_ID).map { it.kind }).containsExactly(DidntSignKind.PROFILE_CHANGE)
+        assertThat(didntSignStore.cardsOf(TEST_PROFILE_ID).map { it.kind })
+            .containsExactly(DidntSignKind.PROFILE_CHANGE)
 
         vm.onExpiredConsumed()
         assertThat(vm.state.value.expired).isFalse()
@@ -661,7 +662,8 @@ class AvatarFlowViewModelTest {
         assertThat(line()).isNull()
         assertThat(laid()).isNull()
         assertThat(didntSignStore.entries(TEST_PROFILE_ID)).isEmpty()
-        assertThat(didntSignStore.cardsOf(TEST_PROFILE_ID).map { it.kind }).containsExactly(DidntSignKind.PROFILE_CHANGE)
+        assertThat(didntSignStore.cardsOf(TEST_PROFILE_ID).map { it.kind })
+            .containsExactly(DidntSignKind.PROFILE_CHANGE)
     }
 
     @Test
