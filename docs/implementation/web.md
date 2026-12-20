@@ -489,18 +489,30 @@ rather than the largest.
 ## Installing to the home screen
 
 The app is installable: `src/app/manifest.ts` (Next's manifest file
-convention) carries exactly Chromium's install criteria — a name, a
-192px and a 512px icon, `start_url`, `display: standalone` — and
-nothing more; install needs no service worker. The icons are rendered
+convention) carries Chromium's install criteria — a name, a 192px
+and a 512px icon, `start_url`, `display: standalone` — and the
+launch's two colours below; install needs no service worker. The
+icons are rendered
 from existing assets, never redrawn: the tile (`icon.svg`) for the
 `any` icons, and Android's adaptive launcher icon for the `maskable`
 one, so the installed web app wears the native app's icon.
 
-**No theme colour, anywhere.** On a phone the theme colour is painted
-into the status bar, and the app never colours the system status bar —
-so the manifest has no `theme_color` and the head no `theme-color`
-meta. `background_color` (the launch splash) is the light theme's
-`background` role, pinned to the token file by `manifest.test.ts`.
+**The status bar takes the app's ground.** The app respects the
+status bar's strip — nothing is drawn under it — and colours it with
+the theme the app paints, as the Android app does (its system-bar
+law, `SystemBars.kt`). The strip's colour is the document's one
+`theme-color` meta, which on a phone colours the status bar and
+overrides the manifest: the page's `background` role for the painted
+theme (Auto follows the device, a theme chosen in Settings wins
+either way, a change applies at once), and black while the stream or
+the full-screen media viewer stands, whose own content still stops
+below the bar. The head script writes it before the first paint
+and `StatusBarSync` keeps it in step (`src/lib/settings/status-bar.ts`);
+in an ordinary browser tab the same meta tints Chrome's toolbar. The
+manifest cannot say light or dark, so its `theme_color` and
+`background_color` (the launch splash) are both the light theme's
+`background` role. The colours are pinned to the token file by
+`status-bar.test.ts` and `manifest.test.ts`.
 
 ## Accessibility
 
