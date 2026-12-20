@@ -4519,8 +4519,8 @@ lines*), recorded so the registry is whole:
   `When something does have to go — the law, or the author's own choice
   — the words are removed and a mark stays where they were. Nothing
   disappears quietly.`
-- `Money follows the reach you made` — `Reading and writing here can
-  earn, and what you earn is yours.` / `Advertising is pull, not push: a
+- `Money follows the reach you made` — `Money is planned here. Right now
+  nothing is paid, and nobody gets paid.` (jakob 2026-12-04) / `Advertising is pull, not push: a
   campaign offers to pay for reach, and where that money lands is decided
   the same way a feed is — by the graph, not by the bid. Nobody buys
   their way into what you see.` / `Every figure opens onto what produced
