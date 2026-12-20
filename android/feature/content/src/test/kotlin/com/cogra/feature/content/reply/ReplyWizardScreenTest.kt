@@ -660,7 +660,10 @@ class ReplyWizardScreenTest {
 
         compose.setContent { Wizard(failed) }
 
-        compose.onNodeWithTag("reply_problem").assertIsDisplayed()
+        // The row under the pictures says it (ReplyPictures.md); no third sentence
+        // under the foot repeats it.
+        compose.onNodeWithTag("reply_upload_failed_0").assertIsDisplayed()
+        compose.onNodeWithTag("reply_problem").assertDoesNotExist()
     }
 
     // -- The video state (`ReplyVideo`) --

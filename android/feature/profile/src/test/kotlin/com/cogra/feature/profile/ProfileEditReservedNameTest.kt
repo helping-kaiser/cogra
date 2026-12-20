@@ -87,6 +87,7 @@ class ProfileEditReservedNameTest {
         SignedProfile(session, TestScope(dispatcher)),
         testProfileChanges(session, TestScope(dispatcher)),
         identity,
+        TestScope(dispatcher),
     )
 
     /** Save asks the server to prepare; a seal that opens, its commit signs. */

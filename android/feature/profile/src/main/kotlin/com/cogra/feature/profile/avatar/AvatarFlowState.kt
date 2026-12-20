@@ -29,8 +29,13 @@ sealed interface AvatarUpload {
      */
     data class Done(val mediaId: String, val known: KnownMedia? = null, val url: String? = null) : AvatarUpload
 
-    /** The upload did not reach CoGra: asking again may (AvatarSeal.md:15, `upload-failed`). */
-    data class Failed(val message: String) : AvatarUpload
+    /**
+     * The upload did not reach CoGra: asking again may (AvatarSeal.md:15,
+     * `upload-failed`). [limited] is the server's RATE_LIMITED past the
+     * client's bounded re-sends, read off its code: the gate reads `Limit
+     * reached for now. Signing waits for it.` with Retry (AvatarSeal.md:85).
+     */
+    data class Failed(val message: String, val limited: Boolean = false) : AvatarUpload
 
     /**
      * The picture was refused — by the server, or before it left (not
@@ -92,6 +97,10 @@ data class AvatarFlowState(
             is AvatarUpload.Refused -> SealGate.Refused
             is AvatarUpload.Done -> null
         }
+
+    /** The failed gate is the rate limit's (AvatarSeal.md:85). */
+    internal val gateLimited: Boolean
+        get() = (upload as? AvatarUpload.Failed)?.limited == true
 
     /**
      * Whether `Sign the change` takes a press: on the seal, not already

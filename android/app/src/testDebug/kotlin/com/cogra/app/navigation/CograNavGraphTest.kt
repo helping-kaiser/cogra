@@ -924,7 +924,7 @@ class CograNavGraphTest {
         // unreadable by the real pipeline — and nothing is signed before Save.
         compose.waitUntil(timeoutMillis = 30_000) {
             compose.onAllNodes(
-                hasTestTag("profile_edit_avatar_sending") or hasTestTag("profile_edit_avatar_failed"),
+                hasTestTag("profile_edit_avatar_sending") or hasTestTag("profileEdit.uploadError"),
             ).fetchSemanticsNodes().isNotEmpty()
         }
         assertThat(profiles.updates).isEmpty()

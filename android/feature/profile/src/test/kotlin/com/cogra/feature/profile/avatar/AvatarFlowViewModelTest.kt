@@ -365,6 +365,40 @@ class AvatarFlowViewModelTest {
         assertThat(vm.state.value.canSign).isFalse()
     }
 
+    /**
+     * ProfileEditSeal.md:91, Profile.md:133: a press refused because one change is
+     * in flight goes back to the crop's own hold, never the bug notice
+     * (AvatarCrop.md:27-33).
+     */
+    @Test
+    fun aPressRefusedInFlightGoesBackToTheCropsHold() = runTest(dispatcher) {
+        profiles.prepareOutcome =
+            Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "one update in flight", listOf("input"))))
+        val vm = startedAtSeal()
+
+        vm.seal.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.step).isEqualTo(AvatarStep.Crop)
+        assertThat(vm.state.value.settling).isTrue()
+        assertThat(vm.state.value.fault).isNull()
+    }
+
+    /**
+     * AvatarSeal.md:85: RATE_LIMITED past the bounded re-sends is the failed
+     * reading marked limited, read off the code, never its words: Retry stays.
+     */
+    @Test
+    fun aRateLimitedUploadIsTheFailedReadingMarkedLimited() = runTest(dispatcher) {
+        media.outcome = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "too many attempts")))
+        val vm = startedAtSeal()
+
+        assertThat((vm.state.value.upload as AvatarUpload.Failed).limited).isTrue()
+        assertThat(vm.state.value.gate).isEqualTo(SealGate.Failed)
+        assertThat(vm.state.value.gateLimited).isTrue()
+        assertThat(vm.state.value.canSign).isFalse()
+    }
+
     /** No answer from the upload: the failed reading with Retry; Retry re-gates and signs nothing (:15, :23). */
     @Test
     fun aFailedUploadIsRetriedOnItsOwnAndSignsNothing() = runTest(dispatcher) {
@@ -726,6 +760,25 @@ class AvatarFlowViewModelTest {
         assertThat(kept?.picture).isEqualTo(ProcessedPicture(ByteArray(4), 100, 100))
         assertThat(kept?.asset).isNull()
         assertThat(profiles.prepareCalls).isEqualTo(0)
+    }
+
+    /**
+     * AvatarSeal.md:91, DidntSign.md:77: the rate limit stopped the picture after
+     * Close -> the row reads the limit, keeps its Retry with the framed bytes,
+     * and nothing is prepared or signed.
+     */
+    @Test
+    fun aPictureTheRateLimitStoppedAfterCloseIsALimitRowKeepingItsRetry() = runTest(dispatcher) {
+        closedWhileUploading(Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "too many attempts"))))
+        answerTheUpload()
+
+        val row = rows.rows(TEST_PROFILE_ID).single()
+        assertThat(row.state).isEqualTo(DidntSignState.UPLOAD_LIMITED)
+        assertThat(row.retry).isInstanceOf(DidntSignRetry.Unstaged::class.java)
+        assertThat(keptOf(row)?.picture).isEqualTo(ProcessedPicture(ByteArray(4), 100, 100))
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+        assertThat(signedProfile.laid.value).isNull()
+        assertThat(line()).isNull()
     }
 
     /** The server refused the picture after Close (:77; DidntSign.md:51). */

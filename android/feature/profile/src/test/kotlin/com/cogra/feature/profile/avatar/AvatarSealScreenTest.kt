@@ -113,6 +113,15 @@ class AvatarSealScreenTest {
         compose.onNodeWithText("Remove it").assertDoesNotExist()
     }
 
+    /** AvatarSeal.md:85: the rate limit's short line in the fault's place, Retry staying, keyed as the fault. */
+    @Test
+    fun aRateLimitedUploadReadsTheShortLimitLineWithRetry() {
+        render(atRest.copy(upload = AvatarUpload.Failed("down", limited = true)))
+        compose.onNodeWithTag("avatarSeal.gate:upload-failed")
+            .assertTextEquals("Limit reached for now. Signing waits for it. Retry")
+        compose.onNodeWithTag("avatarSeal.foot.sign").assertIsNotEnabled()
+    }
+
     @Test
     fun aRefusedUploadReadsTheFactAloneAndDisablesTheCommit() {
         render(atRest.copy(upload = AvatarUpload.Refused("too large")))

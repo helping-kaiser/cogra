@@ -148,10 +148,11 @@ class PartUploader(
                 // attempt first"): the server stored nothing, and a unit frees within
                 // a second, so the SAME part is sent again — after the wait a
                 // `Retry-After` names, else the backoff — within the same bound a
-                // dropped link gets. Past it, or past a wait over the cap, the part is
-                // refused as before (the visible end waits on design's lane G). web's
-                // twin is `part-uploader.ts`'s 429 branch (PR #932).
-                is PartResult.Limited -> named = limitedWait(result, attempt) ?: return PartFailure.REFUSED
+                // dropped link gets. Past it, or past a wait over the cap, the upload
+                // ends LIMITED, which every host reads as `Limit reached for now.`
+                // (ComposeUploading.md:37). web's twin is `part-uploader.ts`'s 429
+                // branch (PR #932) and its `limited` end.
+                is PartResult.Limited -> named = limitedWait(result, attempt) ?: return PartFailure.LIMITED
             }
             attempt += 1
         }

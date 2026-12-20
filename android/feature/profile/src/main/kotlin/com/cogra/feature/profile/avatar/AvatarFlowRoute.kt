@@ -38,8 +38,10 @@ fun AvatarFlowRoute(
 
     // Only the badge's crop opens the picture's own seal, so only it holds
     // while the last change settles; the edit's crop just returns the framing.
+    // A press refused because one change is in flight lands back on the crop
+    // holding (ProfileEditSeal.md:91), which asks after it again.
     val fromEdit = onFramed != null
-    LaunchedEffect(fromEdit) {
+    LaunchedEffect(fromEdit, state.settling) {
         if (!fromEdit) viewModel.watchSettling()
     }
 

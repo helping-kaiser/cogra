@@ -78,9 +78,10 @@ sealed interface DidntSignMark {
  * Where the entry stands. [IN_FLIGHT] is no row yet — an act closed while it
  * signs, written down at Close — and is never listed nor counted by the door
  * card. The rest are `didntSign.unsigned.state`'s causes (DidntSign.md:39,
- * :51, :57); `Signing…` is the page's own wait, never stored.
+ * :51, :57, :77 — [UPLOAD_LIMITED], an upload the rate limit stopped, with
+ * Retry); `Signing…` is the page's own wait, never stored.
  */
-enum class DidntSignState { IN_FLIGHT, FAILED, FAILED_AGAIN, NO_WORD_BACK, PICTURE_REFUSED }
+enum class DidntSignState { IN_FLIGHT, FAILED, FAILED_AGAIN, NO_WORD_BACK, PICTURE_REFUSED, UPLOAD_LIMITED }
 
 /**
  * A feeder's own bytes, read back only by the feeder that wrote them: what a

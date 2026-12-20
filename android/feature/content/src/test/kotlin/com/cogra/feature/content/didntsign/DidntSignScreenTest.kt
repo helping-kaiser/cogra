@@ -136,6 +136,14 @@ class DidntSignScreenTest {
         part(1, "retry").assertExists()
     }
 
+    /** DidntSign.md:77, the board's `rows` = `upload-limited`: the short limit line in the failure voice, with Retry. */
+    @Test
+    fun aLimitStoppedUploadReadsTheShortLimitLineWithRetry() {
+        show(DidntSignUiState(rows = listOf(row("a", line = DidntSignLine.UPLOAD_LIMITED))))
+        part(1, "state").assertTextEquals("Limit reached for now.").assert(liveRegion(LiveRegionMode.Assertive))
+        part(1, "retry").assertTextEquals("Retry").assertHasClickAction()
+    }
+
     @Test
     fun theRefusedPictureReadsOnePictureDidntUploadHasNoRetryAndItsRowOpensEditProfile() {
         show(
