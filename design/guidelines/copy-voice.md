@@ -3444,7 +3444,7 @@ the pad's body in place: `It still counts among your opinions.` (on a
 person, `It still counts among your opinions — @ada stays under Your
 people.`; on a topic, `It still counts among your opinions — #saltmaps
 stays on Your tags.` — *new 2026-10-28, blessed (jakob 2026-11-10)*) /
-`It shapes no one's feed, earns nothing, and nothing passes
+`It shapes no one's feed, and nothing passes
 on through you.` / `Walk it back is different: its own act, confirmed
 and paid for, that leaves a clean slate.` (a topic's, `Disconnect is
 different: …`), then `Back to the pad`. While the reader still borrows a

@@ -1060,7 +1060,7 @@ export function unreachableHelp(names, targetLabel) {
       : null;
   return [
     stays === null ? "It still counts among your opinions." : `It still counts among your opinions — ${stays}.`,
-    "It shapes no one's feed, earns nothing, and nothing passes on through you.",
+    "It shapes no one's feed, and nothing passes on through you.",
     `${severanceWords(names).control} is different: its own act, confirmed and paid for, that leaves a clean slate.`,
   ];
 }
