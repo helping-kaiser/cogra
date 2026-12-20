@@ -13,6 +13,7 @@ import type { StanceCommit } from "@/lib/stance/stance-data";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
 import { createTokenStore } from "@/lib/session/token-store";
 import { accountFilterLevel, setAccountFilterLevel } from "@/lib/settings/sensitive-content";
+import type { HoldAnswer } from "@/lib/identity/device-lock";
 import type { IdentityStore } from "@/lib/identity/store";
 import { buttonClassName } from "@/lib/ui/button";
 import { fakeIdentityStore } from "@/test/identity";
@@ -153,6 +154,8 @@ function renderSettings({
   // the engine itself is covered by `device-lock.test.ts`.
   const deviceLock = {
     ensureHeld: vi.fn<(account: string) => Promise<"held" | "failed">>(async () => "held"),
+    // `Sign out, keep them locked`'s hold, answering why none is held (SignOutConfirm.md:27-31).
+    hold: vi.fn<(account: string) => Promise<HoldAnswer>>(async () => ({ kind: "held" })),
     discard: vi.fn(async () => {}),
     // LOCK as the engine runs it: the tokens go first (its step 2), then the
     // set is sealed — the sealing itself is `device-lock.test.ts`'s.
@@ -1460,10 +1463,10 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     );
     const rendered = renderSettings({ ephemeral: true });
     const { deviceLock } = rendered;
-    const ensureHeld = deviceLock.ensureHeld.getMockImplementation()!;
-    deviceLock.ensureHeld.mockImplementation(async (account) => {
-      steps.push("ensureHeld");
-      return ensureHeld(account);
+    const hold = deviceLock.hold.getMockImplementation()!;
+    deviceLock.hold.mockImplementation(async (account) => {
+      steps.push("hold");
+      return hold(account);
     });
     const lock = deviceLock.lock.getMockImplementation()!;
     deviceLock.lock.mockImplementation(async (account, clear) => {
@@ -1492,7 +1495,7 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
     expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
     // Revoked while a token still names the session; the engine's LOCK clears it.
-    expect(r.steps).toEqual(["ensureHeld", "revoke", "lock"]);
+    expect(r.steps).toEqual(["hold", "revoke", "lock"]);
     expect(r.deviceLock.lock).toHaveBeenCalledWith("acct-1", expect.any(Function));
     // NEVER erased: the page clears nothing of the set — the engine seals it.
     await nothingErased(r);
@@ -1508,7 +1511,7 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     const r = await openDialog();
     fireEvent.click(screen.getByTestId("settings.dialog.lock"));
     await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
-    expect(r.steps).toEqual(["ensureHeld", "revoke", "lock"]);
+    expect(r.steps).toEqual(["hold", "revoke", "lock"]);
     // The stub lock seals nothing, so the rows still stand in plaintext:
     // the page itself removed none of them.
     expect(await listDidntSignRows("acct-1")).toHaveLength(1);
@@ -1518,7 +1521,7 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     const r = await openDialog("offline");
     fireEvent.click(screen.getByTestId("settings.dialog.lock"));
     await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
-    expect(r.steps).toEqual(["ensureHeld", "revoke", "lock"]);
+    expect(r.steps).toEqual(["hold", "revoke", "lock"]);
     await nothingErased(r);
   });
 
@@ -1614,31 +1617,36 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
     await waitFor(async () => expect(await readExpiredCards("acct-1")).toEqual([]));
     expect(r.deviceLock.ensureHeld).not.toHaveBeenCalled();
+    expect(r.deviceLock.hold).not.toHaveBeenCalled();
   });
 
   // EVERY WAY THE LOCK CAN FAIL STANDS IN THE DIALOG (NetworkError.md:67-69,
   // :77). With no lock to seal under, nothing can be sealed: the reader stays
   // signed in, nothing is touched, the dialog stays up with its pair, the
   // fault's line stands in it and the answer reads Retry — never the
-  // snackbar. The engine's hold answers `failed` for no answer, a refusal
-  // and the server's limit alike (`device-lock.ts:262-263`), read as no
-  // answer; a throw is a refusal the device made itself (NetworkError.md:7).
+  // snackbar. The engine's hold says which fault it was (`hold`): no answer
+  // (SignOutConfirm.md:27) or a refusal (:29); a throw is a refusal the
+  // device made itself (NetworkError.md:7). The server's limit (:31) keeps
+  // the answer's word, below.
   it.each([
-    ["answers failed", async () => "failed" as const, "That didn't send. Try again."],
+    ["gets no answer", async (): Promise<HoldAnswer> => ({ kind: "notHeld", fault: "noAnswer" }), "That didn't send. Try again.", "failed"],
+    ["is refused", async (): Promise<HoldAnswer> => ({ kind: "notHeld", fault: "refused" }), "That didn't go through. Try again.", "refused"],
     [
       "throws",
-      async (): Promise<"held" | "failed"> => {
+      async (): Promise<HoldAnswer> => {
         throw new Error("storage blocked");
       },
       "That didn't go through. Try again.",
+      "refused",
     ],
-  ])("with no lock held, when obtaining one %s, the line stands in the dialog and Retry retries", async (_name, held, line) => {
+  ])("with no lock held, when obtaining one %s, the line stands in the dialog and Retry retries", async (_name, held, line, key) => {
     const r = await openDialog();
-    r.deviceLock.ensureHeld.mockImplementationOnce(held);
+    r.deviceLock.hold.mockImplementationOnce(held);
     const answer = screen.getByTestId("settings.dialog.lock");
     answer.focus();
     fireEvent.click(answer);
     expect(await screen.findByTestId("settings.dialog.line")).toHaveTextContent(line);
+    expect(screen.getByTestId("settings.dialog")).toHaveAttribute("data-testid-key", key);
     expect(screen.getByTestId("settings.dialog.line")).toHaveAttribute("role", "alert");
     expect(screen.getByTestId("settings.dialog")).toBeInTheDocument();
     expect(answer).toHaveTextContent("Retry");
@@ -1678,10 +1686,10 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
 
   it("while the lock runs the dialog holds: no answer takes a press, the scrim and Escape wait", async () => {
     const r = await openDialog();
-    let finish: (held: "held" | "failed") => void = () => {};
-    r.deviceLock.ensureHeld.mockImplementationOnce(
+    let finish: (held: HoldAnswer) => void = () => {};
+    r.deviceLock.hold.mockImplementationOnce(
       () =>
-        new Promise<"held" | "failed">((resolve) => {
+        new Promise<HoldAnswer>((resolve) => {
           finish = resolve;
         }),
     );
@@ -1697,14 +1705,34 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     expect(screen.getByTestId("settings.dialog")).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
     expect(r.drafts.clear).not.toHaveBeenCalled();
-    await act(async () => finish("failed"));
+    await act(async () => finish({ kind: "notHeld", fault: "noAnswer" }));
     expect(await screen.findByTestId("settings.dialog.line")).toHaveTextContent("That didn't send. Try again.");
     expect(screen.getByTestId("settings.dialog.erase")).not.toHaveAttribute("aria-disabled");
   });
 
+  // SignOutConfirm.md:31: the server will not issue the device lock — the
+  // line stands, and `Sign out, keep them locked` keeps its word, never Retry.
+  it("signoutconfirm_md_31_the_servers_limit_keeps_the_answers_word_and_touches_nothing", async () => {
+    const r = await openDialog();
+    r.deviceLock.hold.mockImplementationOnce(async () => ({ kind: "notHeld", fault: "limited" }));
+    const answer = screen.getByTestId("settings.dialog.lock");
+    fireEvent.click(answer);
+    expect(await screen.findByTestId("settings.dialog.line")).toHaveTextContent(
+      "Limit reached for now. Try again in a little while.",
+    );
+    expect(screen.getByTestId("settings.dialog")).toHaveAttribute("data-testid-key", "limited");
+    expect(answer).toHaveTextContent("Sign out, keep them locked");
+    expect(screen.queryByTestId("settings-snackbar")).not.toBeInTheDocument();
+    expect(r.tokens.accessToken()).toBe("access-1");
+    expect(r.deviceLock.lock).not.toHaveBeenCalled();
+    expect(r.steps).not.toContain("revoke");
+    await nothingErased(r);
+    expect(r.forgetSeenRecord).not.toHaveBeenCalled();
+  });
+
   it("a fault line is gone when the dialog is raised again", async () => {
     const r = await openDialog();
-    r.deviceLock.ensureHeld.mockImplementationOnce(async () => "failed");
+    r.deviceLock.hold.mockImplementationOnce(async () => ({ kind: "notHeld", fault: "noAnswer" }));
     fireEvent.click(screen.getByTestId("settings.dialog.lock"));
     await screen.findByTestId("settings.dialog.line");
     fireEvent.click(screen.getByTestId("settings.dialog"));
@@ -1745,6 +1773,7 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     expect(r.tokens.accessToken()).toBe("access-1");
     expect(r.deviceLock.lock).not.toHaveBeenCalled();
     expect(r.deviceLock.ensureHeld).not.toHaveBeenCalled();
+    expect(r.deviceLock.hold).not.toHaveBeenCalled();
   });
 });
 

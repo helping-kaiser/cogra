@@ -220,6 +220,25 @@ describe.each(modes)("two tabs, %s", (_name, webLocks) => {
     },
   );
 
+  it("a_hold_whose_issue_answers_after_the_other_tab_locked_reads_refused", async () => {
+    stub();
+    const w = browser();
+    const tabA = w.tab();
+    const tabB = w.tab();
+    const seed = await unbackedForgetAccount(tabA);
+
+    const slow = w.server.holdNextIssue();
+    const heldB = tabB.engine.hold(A);
+    await slow.reached;
+    expect(await tabA.engine.ensureHeld(A)).toBe("held");
+    expect(await tabA.engine.lock(A, w.clearTokens)).toBe(true);
+
+    slow.open();
+    // The store did not take the late lock: an answered refusal of the device's own.
+    expect(await heldB).toEqual({ kind: "notHeld", fault: "refused" });
+    await expectSignInOpensTheSet(w, tabA, seed);
+  });
+
   it("a_hold_landing_while_the_other_tab_seals_leaves_the_set_openable", async () => {
     stub();
     const w = browser();
