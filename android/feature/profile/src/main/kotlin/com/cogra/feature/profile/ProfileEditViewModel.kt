@@ -654,9 +654,14 @@ class ProfileEditViewModel @Inject constructor(
      * rotation never reaches here: the entry's ViewModel outlives it.
      */
     override fun onCleared() {
-        // Unpressed, the picture's upload has nobody to answer and stops with the edit.
-        if (_state.value.signing) changes.close() else pictureUpload?.cancel()
-        pictureFramed = null
+        if (_state.value.signing) {
+            // A held press goes on after the edit is gone: its row keeps the framed bytes it was pressed with.
+            changes.close()
+        } else {
+            // Unpressed, the picture's upload has nobody to answer and stops with the edit.
+            pictureUpload?.cancel()
+            pictureFramed = null
+        }
     }
 
     internal companion object {
