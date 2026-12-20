@@ -220,11 +220,16 @@ class DidntSignStoreImpl @Inject constructor(
                 val record = stored.rows.firstOrNull {
                     it.id == removal.id && (removal.rev == null || removal.rev == it.rev)
                 } ?: return@mapNotNull null
-                record.id to CardRecord(ids[index], expiry.kind.name, expiry.name, at)
+                record to CardRecord(ids[index], expiry.kind.name, expiry.name, at)
             }
             if (taken.isEmpty()) return@edit
-            val gone = taken.map { it.first }.toSet()
-            val cards = taken.fold(stored.cards) { held, (_, card) -> held.raised(card) }
+            val gone = taken.map { it.first.id }.toSet()
+            // Raised in the rows' own order, oldest press first, whatever order the caller
+            // handed: of one moment's cards the newest stands first and takes a single kind's
+            // place (ComposeExpired.md:19, the rows' order as `decode` reads it).
+            val cards = taken
+                .sortedWith(compareBy<Pair<RowRecord, CardRecord>> { it.first.pressedAt }.thenBy { it.first.order })
+                .fold(stored.cards) { held, (_, card) -> held.raised(card) }
             put(key, encode(stored.copy(rows = stored.rows.filterNot { it.id in gone }, cards = cards)))
             answer = taken.mapNotNull { it.second.toDomain() }
         }

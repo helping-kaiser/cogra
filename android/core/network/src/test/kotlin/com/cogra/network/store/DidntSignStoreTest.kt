@@ -646,4 +646,31 @@ class DidntSignStoreTest {
         store.supersede(A, DidntSignKind.PROFILE_CHANGE, at = 20)
         assertThat(store.watchCards().first().map { it.kind }).containsExactly(DidntSignKind.PROFILE_CHANGE)
     }
+
+    /**
+     * ComposeExpired.md:19: of one moment's cards the newest press stands first, and of
+     * two posts expiring together only the newer one's card stands, whatever order the
+     * caller hands the expiries in. Mutation: raising in the caller's order (no sort).
+     */
+    @Test
+    fun cardsRaisedTogetherFollowTheRowsPressesInWhateverOrderTheyAreHanded() = runTest {
+        val w = world()
+        w.signIn(A)
+        val store = w.rows()
+        fun new(kind: DidntSignKind, name: String, pressedAt: Long) =
+            NewDidntSignRow(kind, name, DidntSignMark.Comment, pressedAt, DidntSignRetry.Unstaged(words))
+        store.add(A, new(DidntSignKind.POST, "older post", 10), DidntSignState.FAILED, null)
+        store.add(A, new(DidntSignKind.COMMENT, "a reply", 15), DidntSignState.FAILED, null)
+        store.add(A, new(DidntSignKind.POST, "newer post", 20), DidntSignState.FAILED, null)
+        store.add(A, new(DidntSignKind.VOUCH, "a vouch", 5), DidntSignState.FAILED, null)
+        // Handed oldest first: the opposite of the rows' own order.
+        val expiries = store.entries(A).reversed().map {
+            DidntSignExpiry(DidntSignRemoval(it.row.id, it.rev), it.row.kind, it.row.name)
+        }
+
+        store.expire(A, expiries, at = 99)
+
+        assertThat(store.entries(A)).isEmpty()
+        assertThat(store.cardNames()).containsExactly("newer post", "a reply", "a vouch").inOrder()
+    }
 }

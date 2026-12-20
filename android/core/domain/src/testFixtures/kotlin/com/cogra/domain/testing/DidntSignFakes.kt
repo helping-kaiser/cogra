@@ -1,4 +1,9 @@
-// The `Didn't sign` rows' fakes: an in-memory store with the real one's laws
+            val found = held.value.firstOrNull { h ->
+                h.account == account && h.entry.row.id == removal.id &&
+                    (removal.rev == null || removal.rev == h.entry.rev)
+            } ?: return@mapNotNull null
+            ids += 1
+            found to// The `Didn't sign` rows' fakes: an in-memory store with the real one's laws
 // (per account, newest first, strictly ordered, removal by revision), a
 // write read that answers what a test scripts per staged write, the viewer's
 // scripted staged writes, and a test feeder and kind for the Retry's seam.
@@ -126,21 +131,22 @@ class InMemoryDidntSignStore : DidntSignStore {
     }
 
     override suspend fun expire(account: String, expiries: List<DidntSignExpiry>, at: Long): List<DidntLandCard> {
-        val answer = mutableListOf<DidntLandCard>()
-        for (expiry in expiries) {
+        val taken = expiries.mapNotNull { expiry ->
             val removal = expiry.removal
-            val gone = held.value.any { h ->
+            val found = held.value.firstOrNull { h ->
                 h.account == account && h.entry.row.id == removal.id &&
                     (removal.rev == null || removal.rev == h.entry.rev)
-            }
-            if (!gone) continue
-            held.update { all -> all.filterNot { it.account == account && it.entry.row.id == removal.id } }
+            } ?: return@mapNotNull null
             ids += 1
-            val card = DidntLandCard("card-$ids", expiry.kind, expiry.name, at)
-            cards.update { it.raised(HeldCard(account, card)) }
-            answer += card
+            found to DidntLandCard("card-$ids", expiry.kind, expiry.name, at)
         }
-        return answer
+        val gone = taken.map { it.first.entry.row.id }.toSet()
+        held.update { all -> all.filterNot { it.account == account && it.entry.row.id in gone } }
+        // The real store's order: raised oldest press first, whatever order the caller handed.
+        val oldestFirst = compareBy<Pair<Held, DidntLandCard>> { it.first.entry.row.pressedAt }
+            .thenBy { it.first.order }
+        taken.sortedWith(oldestFirst).forEach { (_, card) -> cards.update { it.raised(HeldCard(account, card)) } }
+        return taken.map { it.second }
     }
 
     override suspend fun dismissCard(account: String, id: String) {
