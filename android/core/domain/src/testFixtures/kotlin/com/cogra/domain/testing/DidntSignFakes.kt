@@ -1,9 +1,4 @@
-            val found = held.value.firstOrNull { h ->
-                h.account == account && h.entry.row.id == removal.id &&
-                    (removal.rev == null || removal.rev == h.entry.rev)
-            } ?: return@mapNotNull null
-            ids += 1
-            found to// The `Didn't sign` rows' fakes: an in-memory store with the real one's laws
+// The `Didn't sign` rows' fakes: an in-memory store with the real one's laws
 // (per account, newest first, strictly ordered, removal by revision), a
 // write read that answers what a test scripts per staged write, the viewer's
 // scripted staged writes, and a test feeder and kind for the Retry's seam.
