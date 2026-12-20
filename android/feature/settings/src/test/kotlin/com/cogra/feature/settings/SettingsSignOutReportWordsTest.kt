@@ -46,7 +46,8 @@ class SettingsSignOutReportWordsTest {
     private val sessions = ScriptedSessions()
     private val deviceData = FakeDeviceData(tokens, identity, device)
     private val locks = FakeDeviceLockRepository().apply { sessionAccount = "u1" }
-    private val deviceLock = DeviceLock(FakeLockCustodyStore(), tokens, locks)
+    private val custody = FakeLockCustodyStore()
+    private val deviceLock = DeviceLock(custody, tokens, locks)
     private val reportWords = ReportWords().apply {
         keep("u1", "The seal said no.")
         keep("u2", "Another account's.")
@@ -67,7 +68,7 @@ class SettingsSignOutReportWordsTest {
     private fun viewModel() = SettingsViewModel(
         settings,
         sessions,
-        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore(), reportWords),
+        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore(), reportWords, custody),
         identity,
         device,
         SensitiveContentChoice(),
