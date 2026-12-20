@@ -11,6 +11,7 @@ import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.ProfileView
+import com.cogra.domain.StagedWriteView
 import com.cogra.domain.UserError
 import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.domain.didntsign.DidntSignMark
@@ -27,6 +28,7 @@ import com.cogra.domain.profile.SignedPicture
 import com.cogra.domain.profile.SignedProfile
 import com.cogra.domain.profile.SignedProfileFields
 import com.cogra.domain.profile.over
+import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.signing.SentProfile
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.known
@@ -78,6 +80,13 @@ class AvatarFlowViewModelTest {
     private val actor = ActorKey.generate()
     private val identity = FakeIdentityStore().apply { seed = actor.seed() }
     private val sealer = SealingWriteRepository(actor)
+
+    /** The sealer, its submit answered by [submitOutcome] when one is scripted. */
+    private var submitOutcome: Outcome<StagedWriteView>? = null
+    private val writes = object : WriteRepository by sealer {
+        override suspend fun submitProposal(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> =
+            submitOutcome ?: sealer.submitProposal(stagedWriteId, signatureBase64)
+    }
 
     private class ScriptedProfiles(private val sealer: SealingWriteRepository) :
         ThrowingProfileRepository() {
@@ -160,7 +169,7 @@ class AvatarFlowViewModelTest {
         profiles,
         media,
         processor,
-        WriteSigner(sealer, identity),
+        WriteSigner(writes, identity),
         signedProfile,
         identity,
         changes,
@@ -611,6 +620,48 @@ class AvatarFlowViewModelTest {
 
         assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.Offline)
         assertThat(laid()).isNull()
+    }
+
+    /**
+     * AvatarSeal.md:93 — the staged change expires before its signing is taken, the seal
+     * open: the seal closes (the one-shot `expired`), the feed's card stands, NEVER the
+     * bug notice and NEVER a row. Mutation: Expired read as Bug again.
+     */
+    @Test
+    fun anExpiryOnTheOpenSealClosesItAndRaisesTheCardNeverTheBugNotice() = runTest(dispatcher) {
+        submitOutcome = Outcome.Refused(listOf(UserError(ErrorCode.STAGED_WRITE_EXPIRED, "gone")))
+        val vm = startedAtSeal()
+
+        vm.seal.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.expired).isTrue()
+        assertThat(vm.state.value.fault).isNull()
+        assertThat(vm.state.value.saved).isFalse()
+        assertThat(didntSignStore.entries(TEST_PROFILE_ID)).isEmpty()
+        assertThat(didntSignStore.cardsOf(TEST_PROFILE_ID).map { it.kind }).containsExactly(DidntSignKind.PROFILE_CHANGE)
+
+        vm.onExpiredConsumed()
+        assertThat(vm.state.value.expired).isFalse()
+    }
+
+    /**
+     * AvatarSeal.md:95 — the seal closed while it signed, then the change expired: the
+     * line under the head goes, the head stands as it was (nothing laid), the card stands,
+     * NEVER a row. Pins the closed-seal path in `ProfileChanges` as it stands; nothing changed.
+     */
+    @Test
+    fun anExpiryAfterCloseClearsTheLineKeepsTheHeadAndRaisesTheCardNeverARow() = runTest(dispatcher) {
+        submitOutcome = Outcome.Refused(listOf(UserError(ErrorCode.STAGED_WRITE_EXPIRED, "gone")))
+        closedWhileUploading()
+        assertThat(line()).isEqualTo(ProfileChangeLine.Signing)
+
+        answerTheUpload()
+
+        assertThat(line()).isNull()
+        assertThat(laid()).isNull()
+        assertThat(didntSignStore.entries(TEST_PROFILE_ID)).isEmpty()
+        assertThat(didntSignStore.cardsOf(TEST_PROFILE_ID).map { it.kind }).containsExactly(DidntSignKind.PROFILE_CHANGE)
     }
 
     @Test
