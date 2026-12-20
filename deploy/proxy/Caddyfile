@@ -30,14 +30,13 @@
 	# HSTS (RFC 6797): a browser that has had one HTTPS answer from this
 	# host goes to it over HTTPS only for a year. Set with Caddy's `header`
 	# directive (caddyserver.com/docs/caddyfile/directives/header) on every
-	# answer of the site; deferred, so it replaces one an upstream might
-	# send instead of doubling it. This host only: includeSubDomains and
-	# preload bind the whole domain. The HTTP-to-HTTPS redirect is Caddy's
-	# own and carries none, as RFC 6797 7.2 requires of plain-HTTP answers.
-	header {
-		Strict-Transport-Security "max-age=31536000"
-		defer
-	}
+	# answer of the site. Not deferred: a deferred header is dropped when an
+	# error ends the chain (Caddy's 502 with an upstream down, a missing
+	# file's 404); no upstream sends this header, so none is doubled. This
+	# host only: includeSubDomains and preload bind the whole domain. The
+	# HTTP-to-HTTPS redirect is Caddy's own and carries none, as RFC 6797
+	# 7.2 requires of plain-HTTP answers.
+	header Strict-Transport-Security "max-age=31536000"
 
 	# Uploads go to the API and must be matched before /media/*, the
 	# ordering next.config.ts records: below the narrower rule a part PUT
