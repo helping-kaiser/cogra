@@ -464,8 +464,8 @@ secrets with read and write on those two buckets and the owner
 permission denied: the key can neither create a bucket nor change
 one, so it cannot turn website access on or off. Its name, `cogra-api`,
 is reserved on both stores: a key rotation deletes every key of that
-name but the API's, so a key made by hand takes another name. The image is a single
-binary with no shell, so the provisioning is a host service that runs
+name but the API's, so a key made by hand takes another name. The
+image is a single binary with no shell, so the provisioning is a host service that runs
 the store's binary through `podman exec` and calls its admin API with
 curl inside the store's network namespace; the admin token and the
 key reach curl on its standard input, never as an argument. Any step
