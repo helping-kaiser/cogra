@@ -247,8 +247,10 @@ if [ -n "$store" ]; then
     || die "the store did not import the new key; see systemctl status $(unit "$store-init")"
   out=$(garage_admin "$(ctr "$store")" "$key_prefix" GET /v2/ListKeys) || die "cannot list $(ctr "$store")'s keys"
   [ "$(admin_status "$out")" = 200 ] || die "ListKeys on $(ctr "$store") answered $(admin_status "$out")"
-  mapfile -t stale < <(admin_body "$out" | jq -r --arg new "$new_id" '.[] | select(.name == "cogra-api" and .id != $new) | .id')
-  admin_body "$out" | jq -e --arg new "$new_id" 'any(.[]; .id == $new)' >/dev/null \
+  # The new id reaches jq through its environment (jq's $ENV), never as an
+  # argument: no key id on a command line.
+  mapfile -t stale < <(admin_body "$out" | NEW_ID=$new_id jq -r '.[] | select(.name == "cogra-api" and .id != $ENV.NEW_ID) | .id')
+  admin_body "$out" | NEW_ID=$new_id jq -e 'any(.[]; .id == $ENV.NEW_ID)' >/dev/null \
     || die "$(ctr "$store") does not hold the new key $new_id after the import"
   for k in "${stale[@]}"; do
     out=$(garage_admin "$(ctr "$store")" "$key_prefix" POST "/v2/DeleteKey?id=$k") || die "cannot delete key $k from $(ctr "$store")"
