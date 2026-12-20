@@ -182,7 +182,7 @@ glyph used as punctuation.
 - `Signing needs your key, which isn't in this browser — the write waits
   as pending.`
 - `Your opinion of this post drops to nothing. It stops reaching
-  your feed, you stop earning from it, and nothing passes on through
+  your feed, and nothing passes on through
   you.`
 - `This is the only way to restore your key.`
 - `Replying also signs an opinion on what it answers.` — the reply
@@ -4878,7 +4878,7 @@ every topic pad says `Disconnect`, wherever either stands.
   button in the dialog it opens.
 - Dialog title `Disconnect from #saltmaps?`
 - What it does: `You end up with no opinion towards #saltmaps. It stops
-  reaching your feed, you stop earning from it, and nothing passes on
+  reaching your feed, and nothing passes on
   through you.`
 - The total: `Everything you've said about #saltmaps adds up to
   +1.40 / +0.95, and disconnecting clears all of it.`

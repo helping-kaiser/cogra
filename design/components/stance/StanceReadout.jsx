@@ -135,7 +135,7 @@ export const STANCE_SEVERANCE_WORDS = {
   busy: "Walking it back…",
   title: () => "Walk it all back?",
   effect: (targetLabel) =>
-    `Your opinion of ${targetLabel} drops to nothing. It stops reaching your feed, you stop earning from it, and nothing passes on through you.`,
+    `Your opinion of ${targetLabel} drops to nothing. It stops reaching your feed, and nothing passes on through you.`,
   sum: (targetLabel, total) =>
     `Everything you've said about ${targetLabel} adds up to ${total}, and that is what this walks back.`,
   /** How a bundle already at nothing reads, wherever it is read as a sentence. */

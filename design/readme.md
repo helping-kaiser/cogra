@@ -193,7 +193,7 @@ no "Don't miss out". Failures are matter-of-fact and short:
 before it is signed, and anything half-finished says who acts next.
 
 - `It signs 3 things, each paid separately.`
-- `Your opinion of this post drops to nothing. It stops reaching your feed, you stop earning from it, and nothing passes on through you.`
+- `Your opinion of this post drops to nothing. It stops reaching your feed, and nothing passes on through you.`
 - `Signing needs your key, which isn't in this browser — the write waits as pending.`
 
 **Empty and waiting states are written, not blank.**
