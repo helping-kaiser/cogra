@@ -189,10 +189,10 @@ no "Don't miss out". Failures are matter-of-fact and short:
 - `Can't reach the server — the feed can't load right now.`
 - `That email and password don't match.`
 
-**Honest about consequence and about cost.** Anything priced says so
-before it is signed, and anything half-finished says who acts next.
+**Honest about consequence and about cost.** A signed act says what it
+signs before it is signed, nothing reads as paid or earned while nothing is (jakob 2026-12-04), and anything half-finished says who acts next.
 
-- `It signs 3 things, each paid separately.`
+- `It signs 3 things.`
 - `Your opinion of this post drops to nothing. It stops reaching your feed, and nothing passes on through you.`
 - `Signing needs your key, which isn't in this browser — the write waits as pending.`
 

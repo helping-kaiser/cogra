@@ -10,9 +10,9 @@ ALWAYS the dialog names its target the way the pad names it, this post on a post
 
 ALWAYS the raw total leads and the cap line follows it, and the cap line stands only when the raw total exceeds the cap
 
-ALWAYS the cost is counted in things: It signs 1 thing, paid on its own. or It signs N things, each paid separately.
+ALWAYS the cost is counted in things: It signs 1 thing. or It signs N things.
 
-ALWAYS the cost reads It signs 1 thing, paid on its own. GIVEN a pick raised the dialog, since the pick is one record
+ALWAYS the cost reads It signs 1 thing. GIVEN a pick raised the dialog, since the pick is one record
 
 ALWAYS the cost counts the counter-records the walk-back stages, the larger of the two raw sums rounded up, GIVEN Walk it back raised the dialog
 

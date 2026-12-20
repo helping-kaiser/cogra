@@ -40,8 +40,8 @@
 
    THE NOTE IS NOT COACHING. `VouchBackPad`'s lines teach a gesture once;
    these two state what Set does, every time, because approving is rare and
-   because §3's honesty rule wants anything priced to say so before it is
-   signed.
+   because §3's honesty rule wants a signed act to say what it signs before
+   it is signed.
 
    REGISTERED under the `invites` prefix (round 7), the page named as
    `Invites` names it. The ready row's anchor is `stance`, and the open pad

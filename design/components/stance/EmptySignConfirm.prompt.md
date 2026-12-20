@@ -4,7 +4,7 @@
 <EmptySignConfirm targetLabel="@ada" onConfirm={sign} onCancel={backToThePad} />
 ```
 
-The words are fixed: `Sign an empty opinion?` · `This says nothing about @ada, shapes no feed, and leaves you where you are.` · `It signs 1 thing, paid on its own.` · `Set it anyway` / `Keep it`. The target is the pad's own `targetLabel`.
+The words are fixed: `Sign an empty opinion?` · `This says nothing about @ada, shapes no feed, and leaves you where you are.` · `It signs 1 thing.` · `Set it anyway` / `Keep it`. The target is the pad's own `targetLabel`.
 
 **Where the opinion vouches someone in** — approving an applicant, answering a vouch asked for — pass `vouchIn`: the act still proceeds, but the first line becomes the stronger warning, `@rafa would be vouched in but start out cut off: no feed can carry them until someone gives them an opinion that says something.` `StanceControl` hands it on from its own `vouchesIn`.
 

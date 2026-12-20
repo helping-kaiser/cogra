@@ -134,7 +134,7 @@ happen; the confirmation says what happened.**
 | `That didn't send. Try again.` | `Error: request failed (500)` |
 | `Nothing here yet — write the first post.` | `No results` |
 | `You're browsing as a guest — sign in or join to post and vouch.` | `Sign up now to unlock CoGra!` |
-| `It signs 3 things, each paid separately.` | `This may incur charges.` |
+| `It signs 3 things.` | `This may incur charges.` |
 | `You can invite once you're in.` | `Feature locked` |
 
 Sentence case everywhere. No title case, no all-caps, no exclamation
@@ -3427,8 +3427,8 @@ both axes. A walk-back signature keeps its sentence:
 `Signed 3 things, still settling. You've walked @ada back to nothing.`
 
 **The walk-back.** Button `Walk it back`, dialog `Walk it all back?`,
-cost `It signs 3 things, each paid separately.` (`It signs 1 thing,
-paid on its own.` in the singular), and the cap aside trimmed to
+cost `It signs 3 things.` (`It signs 1 thing.`
+in the singular; jakob 2026-12-04), and the cap aside trimmed to
 `Your feed reads it capped at +1.00 / +0.85.` **These are the PERSON
 family's words** — see *the topic disconnects* below.
 
@@ -3465,7 +3465,7 @@ on a pick landing `(0, 0)` while nothing stands toward the target — never
 signed, or already walked back — asks its own question, never the
 walk-back's: dialog `Sign an empty opinion?`, body `This says nothing
 about @ada, shapes no feed, and leaves you where you are.` / `It signs 1
-thing, paid on its own.`, with `Keep it` filled and `Set it anyway`
+thing.`, with `Keep it` filled and `Set it anyway`
 quiet; in flight `Setting…`. Where the opinion vouches someone in —
 approving, a vouch asked for — the first line is the stronger warning,
 `@rafa would be vouched in but start out cut off: no feed can carry
@@ -4745,8 +4745,8 @@ on screen it is a link.
 **The approval pad's two lines state what `Set` does, every time.**
 `Vouching is the act. Set signs your opinion on @rafa and brings them
 in.` — the drawn line, which copy-voice follows (jakob 2026-10-05, the
-collected brief's D3; *blessed (jakob 2026-10-05)*) — and `It is one signed, priced act.` They are not `VouchBackPad`'s one-time coaching: approving is
-rare and priced, and §3's honesty rule wants anything priced to say so
+collected brief's D3; *blessed (jakob 2026-10-05)*) — and `It is one signed act.` (jakob 2026-12-04). They are not `VouchBackPad`'s one-time coaching: approving is
+rare, and §3's honesty rule wants a signed act to say what it signs
 before it is signed. The ask link's pad carries the same two lines. The
 pad's "?" is named `How vouching works`, and its text stands in place in
 the pad (*The "?" dialogs*).
