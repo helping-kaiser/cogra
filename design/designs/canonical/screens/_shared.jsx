@@ -4706,7 +4706,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
 
         <SettingsGroup
           label="Writing"
-          footnote="Every signed action is paid for separately. A post's license is settled when it is first signed and never changes."
+          footnote="A post's license is settled when it is first signed and never changes."
           node="writing"
         >
           <SettingsRow label="Default license" value="Public domain" onOpen={() => {}} node="license" />

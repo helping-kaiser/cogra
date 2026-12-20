@@ -2415,8 +2415,8 @@ system theme is a platform convention (jakob 2026-11-12).
 spot.` The pad's and the sliders' background stands behind the
 heading's "?" (*The "?" dialogs*, jakob 2026-11-12).
 
-**The Writing group's footnote** carries the paying fact:
-`Every signed action is paid for separately. A post's license is settled
+**The Writing group's footnote** carries the license's one fact
+(jakob 2026-12-04): `A post's license is settled
 when it is first signed and never changes.`
 
 **The default license** row reads `Default license`, and its value is
