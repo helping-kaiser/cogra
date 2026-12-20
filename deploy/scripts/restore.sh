@@ -52,6 +52,12 @@ if [ "$mode" = drill ]; then
   podman network rm -f "$P-drill" >/dev/null 2>&1 || true
   podman secret rm "${drill_secrets[@]}" >/dev/null 2>&1 || true
   rm -rf "${dirs[@]}"
+  # The drill runs the instance's own images: without its containers it
+  # has nothing to run, so it says so before restoring anything.
+  for c in "$(ctr postgres)" "$(ctr media)"; do
+    podman container exists "$c" || die "$c does not exist (is $COGRA_INSTANCE running?): the drill runs its image"
+  done
+  podman image exists "$(deployed_image api)" || die "$(deployed_image api) does not exist: nothing deployed to drill with"
 fi
 
 work=$(mktemp -d "$COGRA_DATA/restore.XXXXXX")
