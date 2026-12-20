@@ -259,10 +259,11 @@ if [ -n "$store" ]; then
   # One signed S3 call with the new pair, as the API will make it (rclone
   # reads both halves from the podman secrets), before any old key goes.
   # A listing proves read on one bucket; the init grants read and write
-  # together.
+  # together. The small bucket, so the listing stays short while the API
+  # is stopped: the carried one on the live store.
   load_env buckets.env
   case $store in
-    media) probe_bucket=$MEDIA_BUCKET ;;
+    media) probe_bucket=$MEDIA_CARRIED_BUCKET ;;
     media-held) probe_bucket=$MEDIA_HELD_BUCKET ;;
   esac
   if ! timed "signed S3 listing with the new key $new_id" \
