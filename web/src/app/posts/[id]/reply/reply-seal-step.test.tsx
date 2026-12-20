@@ -137,7 +137,7 @@ describe("ReplySealStep — the citations' three readings", () => {
     expect(door.lastElementChild?.firstElementChild?.textContent).toBe("2");
     expect(within(door).getByText("2 citations")).toHaveClass("sr-only");
     // The door's name folds the count in — "Manage the N citations", and at
-    // one "Manage the 1 citation" (copy-voice.md:409-419).
+    // one "Manage the 1 citation" (copy-voice.md:1044-1054).
     expect(screen.getByRole("button", { name: "Manage the 2 citations" })).toBe(door);
     // The add-row survives the count.
     expect(screen.getByTestId("reply-open-references")).toBeInTheDocument();

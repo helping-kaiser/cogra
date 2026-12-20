@@ -1,7 +1,6 @@
 package com.cogra.feature.profile
 
 import com.cogra.domain.didntsign.DidntSignRows
-import com.cogra.domain.didntsign.ProfileChangeNotLanded
 import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.store.TokenStore
 import com.cogra.domain.testing.InMemoryDidntSignStore
@@ -14,4 +13,4 @@ internal fun testProfileChanges(
     scope: CoroutineScope,
     store: InMemoryDidntSignStore = InMemoryDidntSignStore(),
     writes: WriteRepository = ThrowingWriteRepository(),
-): ProfileChanges = ProfileChanges(session, scope, DidntSignRows(store, writes), ProfileChangeNotLanded(session))
+): ProfileChanges = ProfileChanges(session, scope, DidntSignRows(store, writes))

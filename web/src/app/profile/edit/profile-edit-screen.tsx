@@ -50,7 +50,14 @@ import {
 } from "@/lib/api/profile-api";
 import { answeredFaultLine, firstRefusalMessage } from "@/lib/ui/error-messages";
 import { profileExpectation, type MediaLedger } from "@/lib/compose/payload-expectation";
-import { uploadProfilePicture, type PictureProblem, type PictureUpload } from "@/lib/profile/avatar-upload";
+import {
+  encodeProfilePicture,
+  uploadEncodedPicture,
+  uploadProfilePicture,
+  type EncodedPicture,
+  type PictureProblem,
+  type PictureUpload,
+} from "@/lib/profile/avatar-upload";
 import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import { UploadErrorLine } from "@/lib/ui2/compose/upload-notice";
 import {
@@ -198,7 +205,14 @@ export function ProfileEditScreen({
   // THE NEW PICTURE GOES UP AS IT COMES BACK FROM THE CROP (ProfileEdit.md:31,
   // :33, :35, :111): its answer stands under the picture's row as it lands,
   // and Save takes the same upload rather than sending the bytes again.
-  const pictureUpload = useRef<{ choice: ProfileMediaChoice; answer: Promise<PictureUpload> } | null>(null);
+  // `encoded` holds THIS attempt's framed bytes once the encode answered: what
+  // a closed gated change's row keeps (DidntSign.md:51), gone with the attempt
+  // when a newer pick or Remove replaces it.
+  const pictureUpload = useRef<{
+    readonly choice: ProfileMediaChoice;
+    encoded: EncodedPicture | null;
+    readonly answer: Promise<PictureUpload>;
+  } | null>(null);
   const [pictureProblem, setPictureProblem] = useState<PictureProblem | null>(null);
   // Whether the latest picture upload has answered: until it does, a Save
   // opens the seal with its gate reading the upload (ProfileEditSeal.md:23).
@@ -438,12 +452,25 @@ export function ProfileEditScreen({
   };
   /** Starts the picked picture's upload; only the latest answer speaks for the row. */
   const startPictureUpload = (choice: ProfileMediaChoice) => {
+    // A newer pick, Remove or the gate's Retry: the bytes held for the
+    // attempt before it are no row's to keep.
+    if (pictureUpload.current !== null) pictureUpload.current.encoded = null;
     if (choice.kind !== "picked") {
       pictureUpload.current = null;
       setPictureProblem(null);
       return;
     }
-    const mine = { choice, answer: uploadProfilePicture(client, guard, choice) };
+    // The two legs of `uploadProfilePicture`, run apart so the bytes are held
+    // between them.
+    const mine: NonNullable<typeof pictureUpload.current> = {
+      choice,
+      encoded: null,
+      answer: encodeProfilePicture(choice).then((encoded) => {
+        if (encoded.kind !== "encoded") return encoded;
+        if (pictureUpload.current === mine) mine.encoded = encoded;
+        return uploadEncodedPicture(client, guard, encoded);
+      }),
+    };
     pictureUpload.current = mine;
     setPictureProblem(null);
     setPictureAnswered(false);
@@ -493,6 +520,12 @@ export function ProfileEditScreen({
       // ProfileEditSeal.md:25, :27: an upload failing under a held press
       // drops it, the gate reading the fault.
       if (answer.kind !== "uploaded") return { kind: "dropped", refused: answer.refused, limited: answer.limited === true };
+      // The picture is up: a closed change's row keeps its asset, so its
+      // Retry never uploads it again (as `avatar-flow-screen.tsx` does).
+      const known = answer.ledger.get(answer.selection.mediaId);
+      if (known !== undefined) {
+        progress.uploaded({ mediaId: answer.selection.mediaId, url: answer.picture.url, digest: known.digest, mime: known.mime });
+      }
       if (!ownersStill()) return { kind: "offline" };
       const sent = { ...fields, avatar: answer.selection };
       const answered = await guard.run(() => prepareProfileUpdate(client, sent));
@@ -565,6 +598,18 @@ export function ProfileEditScreen({
         row={{
           name: standingName,
           mark: { kind: "person", handle, avatarUrl },
+          // THE GATED CHANGE, nothing of it staged before the press: its row
+          // keeps the fields as pressed WITH the bytes of the attempt the
+          // press waits on, and before those bytes are held it keeps nothing
+          // and has no Retry (ProfileEditSeal.md:21; DidntSign.md:33, :77).
+          ...(sealing.kind === "gated" && {
+            keptEdit: async () => {
+              const attempt = pictureUpload.current;
+              if (attempt === null || attempt.choice !== sealing.choice || attempt.encoded === null) return null;
+              const { blob, uploadDigest } = attempt.encoded;
+              return { profileNode, fields: sealing.fields, bytes: await blob.arrayBuffer(), mime: blob.type, uploadDigest };
+            },
+          }),
         }}
         onTaken={() => {
           carrySnackbar(PROFILE_SIGNED);

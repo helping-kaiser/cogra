@@ -71,7 +71,7 @@ fun ComposeWizardRoute(
     /** A tag card's `Tag a new post with it` (History.md:63): the tag rides staged among the post's tags. */
     stagedTag: String? = null,
     onSigned: (nodeId: String) -> Unit,
-    onExpired: (label: String) -> Unit,
+    onExpired: () -> Unit,
     onLeave: () -> Unit,
     onRestoreKey: () -> Unit,
     /** The already-published marker's door: the post it names opens over the composer, the draft kept. */
@@ -116,9 +116,9 @@ fun ComposeWizardRoute(
                 viewModel.onOutcomeConsumed()
                 onSigned(outcome.nodeId)
             }
-            is WizardOutcome.Expired -> {
+            WizardOutcome.Expired -> {
                 viewModel.onOutcomeConsumed()
-                onExpired(outcome.label)
+                onExpired()
             }
             WizardOutcome.DraftKept, WizardOutcome.Discarded -> {
                 viewModel.onOutcomeConsumed()

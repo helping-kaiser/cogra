@@ -33,6 +33,7 @@ import com.cogra.network.graphql.type.MediaScale
 import com.cogra.network.graphql.type.MediaUploadKind
 import com.cogra.network.graphql.type.UploadMediaInput
 import com.cogra.network.payloadOutcome
+import com.cogra.network.rateLimitedRefusal
 import com.cogra.network.writeInSlices
 import com.cogra.network.toDomain
 import kotlinx.coroutines.CancellationException
@@ -200,10 +201,13 @@ class MediaRepositoryImpl @Inject constructor(
         // connection about it is advice that cannot help. The part
         // route answers with a status and no `userErrors` payload, so
         // the refusal carries no server words and the composer falls
-        // back to its own copy.
+        // back to its own copy. A part the rate limit kept turning away is
+        // the same RATE_LIMITED refusal the single-request route answers
+        // (`fetch`), so every host reads one code whichever route a file took.
         when (failure) {
             null -> Unit
             PartFailure.REFUSED -> return Outcome.Refused(emptyList())
+            PartFailure.LIMITED -> return rateLimitedRefusal()
             PartFailure.UNREADABLE, PartFailure.TRANSPORT, PartFailure.UNAUTHENTICATED ->
                 return Outcome.Failed(IllegalStateException("upload stopped: $failure"))
         }

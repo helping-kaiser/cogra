@@ -349,6 +349,10 @@
     <!-- A row's state lines (DidntSign.md:51, :57); `Signing…`, `That didn't sign.` and `Retry` are the row line's own. -->
     <string name="content_didnt_sign_no_word_back">Can\'t reach the server — this may or may not have gone through.</string>
     <string name="content_didnt_sign_picture_refused">One picture didn\'t upload.</string>
+    <!-- An upload the rate limit stopped after the seal closed: the upload hosts'
+         short limit line, with Retry (DidntSign.md:77; lane G's string, never
+         `limit_reached_for_now`). -->
+    <string name="content_didnt_sign_upload_limited">Limit reached for now.</string>
 
     <!-- What a failed upload says. Blessed verbatim in
          design/guidelines/copy-voice.md "Refused files": each line names

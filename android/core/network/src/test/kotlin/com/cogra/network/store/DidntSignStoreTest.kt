@@ -9,6 +9,7 @@ package com.cogra.network.store
 
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
+import com.cogra.domain.didntsign.DidntSignExpiry
 import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.domain.didntsign.DidntSignMark
 import com.cogra.domain.didntsign.DidntSignRemoval
@@ -90,6 +91,20 @@ class DidntSignStoreTest {
         assertThat(again.map { it.retry }).containsExactlyElementsIn(retries).inOrder()
         assertThat(again.map { it.mark }).containsExactlyElementsIn(marks).inOrder()
         assertThat(again.map { it.kind }).containsExactlyElementsIn(DidntSignKind.entries.take(4)).inOrder()
+    }
+
+    /** DidntSign.md:77: a row the rate limit stopped is stored by its state's name and reads back, its Retry kept. */
+    @Test
+    fun aLimitStoppedRowReadsBackWithItsStateAndItsRetry() = runTest {
+        val w = world()
+        w.signIn(A)
+        val id = w.rows().add(A, row("limited", 1), DidntSignState.IN_FLIGHT, "p1")
+        w.rows().update(A, id, state = DidntSignState.UPLOAD_LIMITED, settled = true)
+
+        val again = w.rows().entries(A).single().row
+        assertThat(again.state).isEqualTo(DidntSignState.UPLOAD_LIMITED)
+        assertThat(again.retry).isEqualTo(DidntSignRetry.Unstaged(words))
+        assertThat(w.rows().watch().first().map(DidntSignRow::name)).containsExactly("limited")
     }
 
     @Test
@@ -404,5 +419,300 @@ class DidntSignStoreTest {
         DeviceDataImpl(w.encrypted).eraseEverything()
         assertThat(store.entries(A)).isEmpty()
         assertThat(store.entries(B)).isEmpty()
+    }
+
+    // ------------------------------------------------ the did-not-land cards
+    //
+    // ComposeExpired.md:23 (jakob 2026-12-17): a card stands under the account
+    // whose act it was, sealed with the rows under Sign out, keep them locked,
+    // back on the feed from that account's next sign-in, erased or cleared with
+    // them, and never shown under another account. The cards ride the rows'
+    // own value, so every clearing path below is the rows' path.
+
+    private suspend fun DidntSignStoreImpl.cardNames() = watchCards().first().map { it.name }
+
+    /** Mutation: cards held in memory again, or written beside the value, turn this red. */
+    @Test
+    fun cardsAreSealedAtRestAndSurviveARestart() = runTest {
+        val w = world()
+        w.signIn(A)
+        w.rows().raiseCard(A, DidntSignKind.POST, "Salt maps of the coast road", at = 10)
+        w.rows().raiseCard(A, DidntSignKind.COMMENT, "the reply to sol", at = 20)
+
+        val raw = tmp.root.walk().filter { it.isFile }.joinToString { it.readBytes().decodeToString() }
+        assertThat(raw).doesNotContain("Salt maps")
+        assertThat(raw).doesNotContain("the reply to sol")
+
+        // A fresh store over the same file: what a process death leaves.
+        val again = w.rows().watchCards().first()
+        assertThat(again.map { it.kind to it.name }).containsExactly(
+            DidntSignKind.COMMENT to "the reply to sol",
+            DidntSignKind.POST to "Salt maps of the coast road",
+        ).inOrder()
+        assertThat(again.map { it.id }.toSet()).hasSize(2)
+    }
+
+    /** Mutation: `putOrRemove` without `cards.isEmpty()`, or a Dismiss in memory alone, turns this red. */
+    @Test
+    fun aCardOutlivesTheLastRowAndADismissTakesItForGood() = runTest {
+        val w = world()
+        w.signIn(A)
+        val store = w.rows()
+        val id = store.add(A, row("reply", 10), DidntSignState.FAILED, null)
+        store.raiseCard(A, DidntSignKind.OPINION, "a take on sol", at = 30)
+        store.remove(A, listOf(DidntSignRemoval(id)))
+        assertThat(w.encrypted.names("didnt_sign:")).containsExactly("didnt_sign:$A")
+        assertThat(w.rows().cardNames()).containsExactly("a take on sol")
+
+        w.rows().dismissCard(A, w.rows().watchCards().first().single().id)
+        assertThat(w.rows().watchCards().first()).isEmpty()
+        assertThat(w.encrypted.names("didnt_sign:")).isEmpty()
+    }
+
+    /** One post card and one profile change card per account (as today, Q1); every other family side by side. */
+    @Test
+    fun aPostAndAProfileChangeCardReplaceTheirKindsEarlierOneAndOthersStandSideBySide() = runTest {
+        val w = world()
+        w.signIn(A)
+        val store = w.rows()
+        store.raiseCard(A, DidntSignKind.POST, "first post", at = 10)
+        store.raiseCard(A, DidntSignKind.POST, "second post", at = 20)
+        store.raiseCard(A, DidntSignKind.PROFILE_CHANGE, "", at = 11)
+        store.raiseCard(A, DidntSignKind.PROFILE_CHANGE, "", at = 21)
+        store.raiseCard(A, DidntSignKind.EDIT, "one edit", at = 12)
+        store.raiseCard(A, DidntSignKind.EDIT, "another edit", at = 22)
+        // Newest first, a post's before another's of the same moment.
+        store.raiseCard(A, DidntSignKind.VOUCH, "a vouch", at = 20)
+
+        assertThat(store.watchCards().first().map { it.kind to it.at }).containsExactly(
+            DidntSignKind.EDIT to 22L,
+            DidntSignKind.PROFILE_CHANGE to 21L,
+            DidntSignKind.POST to 20L,
+            DidntSignKind.VOUCH to 20L,
+            DidntSignKind.EDIT to 12L,
+        ).inOrder()
+    }
+
+    /** Mutation: `expire` that does not check the revision, or splits removal and card into two edits. */
+    @Test
+    fun anExpiryTakesTheRowAndRaisesItsCardInOneEditAndARowChangedMeanwhileRaisesNone() = runTest {
+        val w = world()
+        w.signIn(A)
+        val store = w.rows()
+        val gone = store.add(A, row("expired reply", 10), DidntSignState.FAILED, null)
+        val changed = store.add(A, row("retried reply", 11), DidntSignState.FAILED, null)
+        val read = store.entries(A).associateBy { it.row.id }
+        store.update(A, changed, state = DidntSignState.FAILED_AGAIN)
+
+        val before = w.counter.edits
+        val raised = store.expire(
+            A,
+            listOf(gone, changed).map { id ->
+                val entry = read.getValue(id)
+                DidntSignExpiry(DidntSignRemoval(id, entry.rev), entry.row.kind, entry.row.name)
+            },
+            at = 99,
+        )
+        assertThat(w.counter.edits - before).isEqualTo(1)
+        assertThat(raised.map { it.name }).containsExactly("expired reply")
+        assertThat(store.names(A)).containsExactly("retried reply")
+        assertThat(store.cardNames()).containsExactly("expired reply")
+    }
+
+    /** SignOutConfirm.md:19. Mutation: cards stored under a name outside the custody set turn this red. */
+    @Test
+    fun signOutKeepThemLockedSealsTheCardsWithTheRowsAndTheNextSignInPutsThemBack() = runTest {
+        val w = world()
+        w.forgetAccount(A)
+        val store = w.rows()
+        store.add(A, row("reply", 10), DidntSignState.FAILED, null)
+        store.raiseCard(A, DidntSignKind.PROFILE_CHANGE, "", at = 15)
+        store.raiseCard(A, DidntSignKind.POST, "Salt maps of the coast road", at = 20)
+        val before = store.watchCards().first()
+
+        assertThat(w.engine.lock(A)).isTrue()
+        assertThat(w.encrypted.names("didnt_sign:")).isEmpty()
+        assertThat(w.encrypted.names("locked:$A:")).contains("locked:$A:didnt_sign:$A")
+        assertThat(store.watchCards().first()).isEmpty()
+
+        w.engine.recover()
+        assertThat(w.signInAgain(A, forget = true).ready).isTrue()
+        assertThat(w.rows().watchCards().first()).isEqualTo(before)
+        assertThat(w.rows().names(A)).containsExactly("reply")
+    }
+
+    /**
+     * jakob 2026-12-15, ComposeExpired.md:23. Mutation: the `sealedAway` guard
+     * dropped from `raiseCard` or `expire` turns this red.
+     */
+    @Test
+    fun aCardRaisedAfterTheLockOrWhileItIsPendingWritesNothingUnsealed() = runTest {
+        val w = world()
+        w.forgetAccount(A)
+        val store = w.rows()
+        val closed = store.add(A, row("closed", 10), DidntSignState.IN_FLIGHT, "p")
+        assertThat(w.engine.lock(A)).isTrue()
+
+        store.raiseCard(A, DidntSignKind.POST, "late post", at = 20)
+        val late = DidntSignExpiry(DidntSignRemoval(closed), DidntSignKind.COMMENT, "closed")
+        assertThat(store.expire(A, listOf(late), at = 21)).isEmpty()
+        assertThat(w.encrypted.names("didnt_sign:")).isEmpty()
+
+        // B's pending lock: its plaintext still stands, and nothing is raised for B, nor
+        // does an expiry take B's row (the lock's edit will seal it as it is).
+        w.signIn(B)
+        val bRow = store.add(B, row("b reply", 10), DidntSignState.FAILED, null)
+        w.custody.setLockPending(B, true)
+        store.raiseCard(B, DidntSignKind.POST, "pending post", at = 22)
+        val bExpiry = DidntSignExpiry(DidntSignRemoval(bRow), DidntSignKind.COMMENT, "b reply")
+        assertThat(store.expire(B, listOf(bExpiry), at = 23)).isEmpty()
+        assertThat(store.names(B)).containsExactly("b reply")
+        assertThat(store.watchCards().first()).isEmpty()
+        w.custody.setLockPending(B, false)
+
+        assertThat(w.signInAgain(A, forget = true).ready).isTrue()
+        // The sealed set comes back as it was sealed: the in-flight entry, and no card.
+        assertThat(store.entries(A).single().row.name).isEqualTo("closed")
+        assertThat(store.watchCards().first()).isEmpty()
+    }
+
+    /**
+     * Condition 1 (seam): a Dismiss follows `remove`'s rule. Locked, nothing
+     * matches the absent plaintext and nothing is written; the sealed card is
+     * back at the next sign-in.
+     */
+    @Test
+    fun aDismissWhileLockedWritesNothingAndTheSealedCardComesBack() = runTest {
+        val w = world()
+        w.forgetAccount(A)
+        val store = w.rows()
+        store.raiseCard(A, DidntSignKind.OPINION, "a take", at = 10)
+        val card = store.watchCards().first().single()
+        assertThat(w.engine.lock(A)).isTrue()
+
+        store.dismissCard(A, card.id)
+        assertThat(w.encrypted.names("didnt_sign:")).isEmpty()
+
+        assertThat(w.signInAgain(A, forget = true).ready).isTrue()
+        assertThat(store.watchCards().first()).containsExactly(card)
+    }
+
+    /**
+     * SignOutConfirm.md:37, SignInExpired.md:9, DeleteAccount.md:37 (an immediate
+     * deletion ends as a session ended elsewhere): sealed where it can be, otherwise
+     * kept, never purged.
+     */
+    @Test
+    fun aSessionEndedElsewhereSealsTheCardsOrKeepsThemAndNeverPurgesThem() = runTest {
+        val w = world()
+        w.forgetAccount(A, backed = true)
+        val store = w.rows()
+        store.raiseCard(A, DidntSignKind.POST, "sealed post", at = 10)
+        assertThat(w.endLocal.end()).isEqualTo(LocalSessionEnd.LOCKED)
+        assertThat(w.encrypted.names("didnt_sign:")).isEmpty()
+        assertThat(w.encrypted.names("locked:$A:")).contains("locked:$A:didnt_sign:$A")
+        assertThat(w.signInAgain(A, forget = true).ready).isTrue()
+        assertThat(store.cardNames()).containsExactly("sealed post")
+
+        // No lock held (PR-61's residual): kept in place, hidden while signed out.
+        w.forgetAccount(B, backed = true, holdLock = false)
+        store.raiseCard(B, DidntSignKind.POST, "kept post", at = 11)
+        assertThat(w.endLocal.end()).isEqualTo(LocalSessionEnd.REFUSED)
+        assertThat(w.encrypted.names("didnt_sign:")).contains("didnt_sign:$B")
+        assertThat(store.watchCards().first()).isEmpty()
+        w.signIn(B)
+        assertThat(store.cardNames()).containsExactly("kept post")
+    }
+
+    /** SignOutClear.md:15, SignOutConfirm.md:23. Mutation: cards keyed outside `didnt_sign:<account>`. */
+    @Test
+    fun theExplicitSignOutsPurgeDropsTheCardsWithTheRowsAndNoOtherAccountsCards() = runTest {
+        val w = world()
+        val store = w.rows()
+        store.raiseCard(B, DidntSignKind.POST, "theirs", at = 10)
+        w.forgetAccount(A, backed = true)
+        store.raiseCard(A, DidntSignKind.POST, "mine", at = 10)
+        w.identity.purgeCustodySet()
+        assertThat(store.cardNames()).isEmpty()
+        w.signIn(B)
+        assertThat(store.cardNames()).containsExactly("theirs")
+    }
+
+    /** Settings.md:187, SignOutConfirm.md:41. Mutation: a watch not gated by the tokens. */
+    @Test
+    fun aRememberedSignOutNeverTouchesTheCards() = runTest {
+        val w = world()
+        w.signIn(A)
+        val store = w.rows()
+        store.raiseCard(A, DidntSignKind.EDIT, "an edit", at = 10)
+        w.tokens.clear()
+        assertThat(store.watchCards().first()).isEmpty()
+        w.tokens.save(AuthTokens("token-$A", "r-$A", A))
+        assertThat(store.cardNames()).containsExactly("an edit")
+    }
+
+    /** EraseConfirm.md:21. */
+    @Test
+    fun eraseTakesTheCardsOfEveryAccount() = runTest {
+        val w = world()
+        val store = w.rows()
+        store.raiseCard(A, DidntSignKind.POST, "mine", at = 10)
+        store.raiseCard(B, DidntSignKind.PROFILE_CHANGE, "", at = 10)
+        DeviceDataImpl(w.encrypted).eraseEverything()
+        w.signIn(A)
+        assertThat(store.watchCards().first()).isEmpty()
+        w.signIn(B)
+        assertThat(store.watchCards().first()).isEmpty()
+    }
+
+    /** ComposeExpired.md:23 "never shown under another account". Mutation: `watchCards` reading every account. */
+    @Test
+    fun aCardIsNeverShownUnderAnotherAccount() = runTest {
+        val w = world()
+        val store = w.rows()
+        store.raiseCard(A, DidntSignKind.POST, "A's post", at = 10)
+        w.signIn(B)
+        assertThat(store.watchCards().first()).isEmpty()
+        w.signIn(A)
+        assertThat(store.cardNames()).containsExactly("A's post")
+    }
+
+    /** A newer profile change press supersedes rows, never a card. Mutation: `supersede` building a fresh `Stored`. */
+    @Test
+    fun aSupersedeKeepsTheCards() = runTest {
+        val w = world()
+        w.signIn(A)
+        val store = w.rows()
+        store.raiseCard(A, DidntSignKind.PROFILE_CHANGE, "", at = 10)
+        store.supersede(A, DidntSignKind.PROFILE_CHANGE, at = 20)
+        assertThat(store.watchCards().first().map { it.kind }).containsExactly(DidntSignKind.PROFILE_CHANGE)
+    }
+
+    /**
+     * ComposeExpired.md:19: of one moment's cards the newest press stands first, and of
+     * two posts expiring together only the newer one's card stands, whatever order the
+     * caller hands the expiries in. Mutation: raising in the caller's order (no sort).
+     */
+    @Test
+    fun cardsRaisedTogetherFollowTheRowsPressesInWhateverOrderTheyAreHanded() = runTest {
+        val w = world()
+        w.signIn(A)
+        val store = w.rows()
+        fun new(kind: DidntSignKind, name: String, pressedAt: Long) =
+            NewDidntSignRow(kind, name, DidntSignMark.Comment, pressedAt, DidntSignRetry.Unstaged(words))
+        store.add(A, new(DidntSignKind.POST, "older post", 10), DidntSignState.FAILED, null)
+        store.add(A, new(DidntSignKind.COMMENT, "a reply", 15), DidntSignState.FAILED, null)
+        store.add(A, new(DidntSignKind.POST, "newer post", 20), DidntSignState.FAILED, null)
+        store.add(A, new(DidntSignKind.VOUCH, "a vouch", 5), DidntSignState.FAILED, null)
+        // Handed scrambled, neither the rows' own order nor its reverse.
+        val rows = store.entries(A)
+        val expiries = listOf(rows[0], rows[2], rows[3], rows[1]).map {
+            DidntSignExpiry(DidntSignRemoval(it.row.id, it.rev), it.row.kind, it.row.name)
+        }
+
+        store.expire(A, expiries, at = 99)
+
+        assertThat(store.entries(A)).isEmpty()
+        assertThat(store.cardNames()).containsExactly("newer post", "a reply", "a vouch").inOrder()
     }
 }

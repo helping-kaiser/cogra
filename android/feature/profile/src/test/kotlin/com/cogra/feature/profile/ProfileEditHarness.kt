@@ -12,8 +12,9 @@ import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.ProfileView
 import com.cogra.domain.StagedWriteView
 import com.cogra.domain.WriteState
+import com.cogra.domain.didntsign.DidntLandCard
+import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.domain.didntsign.DidntSignRows
-import com.cogra.domain.didntsign.ProfileChangeNotLanded
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.profile.SignedProfile
@@ -68,6 +69,12 @@ abstract class ProfileEditHarness {
 
         override suspend fun myProfile(): Outcome<ProfileView?> = mine
 
+        /** Where the last change stands, one answer per read; empty means landed. */
+        val standings = ArrayDeque<Outcome<Boolean?>>()
+
+        override suspend fun myProfileLanded(): Outcome<Boolean?> =
+            standings.removeFirstOrNull() ?: Outcome.Success(true)
+
         var lastAvatar: MediaFieldUpdate? = null
 
         /** The prepare hangs until the test lets it through: a change still signing. */
@@ -117,8 +124,12 @@ abstract class ProfileEditHarness {
         var processed: ProcessedPicture? = ProcessedPicture(ByteArray(4), 100, 100)
         var lastCrop: CropSpec? = null
 
+        /** The framing hangs until the test lets it through: a picture not framed yet. */
+        var gate: CompletableDeferred<Unit>? = null
+
         override suspend fun process(uri: String, crop: CropSpec): ProcessedPicture? {
             lastCrop = crop
+            gate?.await()
             return processed
         }
     }
@@ -182,8 +193,15 @@ abstract class ProfileEditHarness {
     /** The `Didn't sign` rows a closed change writes, over an in-memory store with the real one's laws. */
     protected val didntSignStore = InMemoryDidntSignStore()
     protected val rows = DidntSignRows(didntSignStore, writes)
-    protected val notLanded = ProfileChangeNotLanded(session)
-    protected val changes = ProfileChanges(session, TestScope(dispatcher), rows, notLanded)
+    protected val changes = ProfileChanges(session, TestScope(dispatcher), rows)
+
+    /**
+     * The active account's `Your profile change didn't land`, as the rows' store holds it
+     * (ComposeExpired.md:23), or null while none stands under that account.
+     */
+    protected suspend fun profileChangeCard(): DidntLandCard? = session.current()?.accountId?.let { account ->
+        didntSignStore.cardsOf(account).firstOrNull { it.kind == DidntSignKind.PROFILE_CHANGE }
+    }
 
     /** The account's rows as custody holds them now (in-flight entries are no rows). */
     protected suspend fun rowsOf(account: String = TEST_PROFILE_ID) = rows.rows(account)
@@ -199,6 +217,7 @@ abstract class ProfileEditHarness {
         signedProfile,
         changes,
         identity,
+        TestScope(dispatcher),
     )
 
     /** Save asks the server to prepare and opens the seal; its commit signs. */

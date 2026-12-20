@@ -325,6 +325,62 @@ class DidntSignRowsTest {
         assertThat(DidntSignKind.KEPT_BATCH.word).isNull()
     }
 
+    // ------------------------------------------- the rows turn into their cards
+
+    /** ComposeExpired.md:17. Mutation: the expired row removed without its card raised (or the card in memory). */
+    @Test
+    fun anExpiredRowLeavesAndItsCardStandsInTheStore() = runTest {
+        rows.add(A, row("gone", 10, kind = DidntSignKind.COMMENT))
+        writes.states["w-gone"] = null
+        assertThat(rows.sweep(A, now = 20)).containsExactly(ExpiredDidntSignRow(DidntSignKind.COMMENT, "gone", 20))
+        assertThat(rows.rows(A)).isEmpty()
+        assertThat(store.cardsOf(A).map { it.kind to it.name }).containsExactly(DidntSignKind.COMMENT to "gone")
+    }
+
+    /** Mutation: a card raised for every expired verdict, whatever the removal did (the old `expired +=`). */
+    @Test
+    fun aRowChangedWhileTheSweepReadRaisesNoCard() = runTest {
+        val rowId = rows.add(A, row("racing", 10))
+        val racing = object : ThrowingWriteRepository() {
+            override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
+                rows.update(A, rowId, state = DidntSignState.FAILED_AGAIN)
+                return Outcome.Success(null)
+            }
+        }
+        assertThat(DidntSignRows(store, racing).sweep(A, now = 20)).isEmpty()
+        assertThat(rows.rows(A).single().state).isEqualTo(DidntSignState.FAILED_AGAIN)
+        assertThat(store.cardsOf(A)).isEmpty()
+    }
+
+    /** SigningAfterClose.md:41. Mutation: the reopen's cards filtered to the profile change alone (as before). */
+    @Test
+    fun theReopenTurnsAnExpiredPostOrProfileChangeInFlightIntoItsCardAndAnotherKindIntoNone() = runTest {
+        rows.markInFlight(A, row("a post", 10, kind = DidntSignKind.POST))
+        rows.markInFlight(A, row("a change", 11, kind = DidntSignKind.PROFILE_CHANGE))
+        rows.markInFlight(A, row("a reply", 12, kind = DidntSignKind.COMMENT))
+        writes.states["w-a post"] = WriteState.EXPIRED
+        writes.states["w-a change"] = WriteState.EXPIRED
+        writes.states["w-a reply"] = WriteState.EXPIRED
+        rows.process = "a later process"
+
+        rows.resolveInFlight(A, now = 50)
+
+        assertThat(store.entries(A)).isEmpty()
+        // Q2 stays as before: no card for a kind other than a post or a profile change.
+        assertThat(store.cardsOf(A).map { it.kind }).containsExactly(DidntSignKind.POST, DidntSignKind.PROFILE_CHANGE)
+    }
+
+    /** Condition 2. Mutation: `expired()` as `taken()` plus a separate raise. */
+    @Test
+    fun anInFlightEntryThatExpiresLeavesWithItsCardInOneStep() = runTest {
+        val entry = rows.markInFlight(A, row("a change", 10, kind = DidntSignKind.PROFILE_CHANGE))
+        val removes = store.removeCalls
+        entry.expired(at = 40)
+        assertThat(store.removeCalls).isEqualTo(removes)
+        assertThat(store.entries(A)).isEmpty()
+        assertThat(store.cardsOf(A).single().at).isEqualTo(40)
+    }
+
     private fun scripted(state: WriteState) = StagedWriteView("x", state, Family.OPINION, ByteArray(0), null, null)
 
     private companion object {

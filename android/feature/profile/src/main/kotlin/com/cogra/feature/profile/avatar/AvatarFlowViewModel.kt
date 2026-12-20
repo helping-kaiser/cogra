@@ -256,7 +256,8 @@ private const val TRANSPORT_CANCELLED = "The upload could not reach the server."
 private fun AvatarFlowState.answered(outcome: ProfileChangeOutcome): AvatarFlowState = when (outcome) {
     ProfileChangeOutcome.Taken -> copy(signing = false, saved = true)
     // The held press drops; the gate says why, and Sign the change reads itself again (:21).
-    ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.PictureRefused -> copy(signing = false)
+    ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.UploadLimited, ProfileChangeOutcome.PictureRefused ->
+        copy(signing = false)
     ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)
@@ -267,4 +268,8 @@ private fun AvatarFlowState.answered(outcome: ProfileChangeOutcome): AvatarFlowS
         copy(signing = false, fault = ProfileSealFault.Bug)
     // Another account is active: nothing was prepared or signed for it.
     ProfileChangeOutcome.Foreign -> copy(signing = false)
+    // One change in flight (ProfileEditSeal.md:91, Profile.md:133): back to the
+    // crop's own hold, never the bug notice (AvatarCrop.md:27-33); the press's
+    // caller starts the watch.
+    ProfileChangeOutcome.RefusedAtInput -> copy(signing = false, step = AvatarStep.Crop, settling = true)
 }

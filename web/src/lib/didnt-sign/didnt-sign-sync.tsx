@@ -4,7 +4,8 @@
 // beside the other syncs (`seen-record-sync.tsx`):
 //
 // - REGISTERS what each feeder's rows do on the page: the profile change's
-//   fresh signing (`profile-change-feeder.ts`) and its kind's landing — the
+//   fresh signings (`profile-change-feeder.ts`: the picture's own change and
+//   the gated edit's fields with its picture) and their kind's landing — the
 //   snackbar "as the act's own landing does" (DidntSign.md:37;
 //   AvatarSeal.md:37, `Signed — your profile shows it now, still settling.`)
 //   and the profile reading itself again. Registered here, not on the page,
@@ -23,18 +24,19 @@
 import { useEffect } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
-import { prepareAvatarChange } from "@/lib/api/profile-api";
+import { prepareAvatarChange, prepareProfileUpdate } from "@/lib/api/profile-api";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { uploadEncodedPicture } from "@/lib/profile/avatar-upload";
 import {
   noteProfileChangeSignedAfresh,
   noteProfileChangeTakenFromRow,
+  noteProfileEditSignedAfresh,
   PROFILE_SIGNED,
   profileChangeSuperseded,
   registerProfileChangeFateReader,
 } from "@/lib/profile/profile-change";
 import { profileChangeFates } from "@/lib/profile/profile-change-fate";
-import { profileChangeFeeder } from "@/lib/profile/profile-change-feeder";
+import { profileChangeFeeder, profileEditFeeder } from "@/lib/profile/profile-change-feeder";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { tokenStore } from "@/lib/session/token-store";
@@ -82,6 +84,18 @@ export function DidntSignSync() {
         taken: noteProfileChangeSignedAfresh,
       }),
     );
+    // The gated profile edit's rows: its fields and its picture, signed together.
+    const editFeeder = registerDidntSignFeeder(
+      profileEditFeeder({
+        activeAccount: () => tokenStore.activeAccountId(),
+        upload: (picture) => uploadEncodedPicture(client, guard, picture),
+        prepare: (sent) => guard.run(() => prepareProfileUpdate(client, sent)),
+        sign: (writes, expected) => signer.sign(writes, expected),
+        keep: (owner, rowId, patch) => updateDidntSignRow(owner, rowId, patch),
+        superseded: (owner, row) => profileChangeSuperseded(owner, row.pressedAt),
+        taken: noteProfileEditSignedAfresh,
+      }),
+    );
     const fates = registerProfileChangeFateReader(async (id) =>
       writeFateOf(await guard.run(() => fetchStagedWrite(client, id))),
     );
@@ -92,6 +106,7 @@ export function DidntSignSync() {
     });
     return () => {
       feeder();
+      editFeeder();
       fates();
       kind();
     };

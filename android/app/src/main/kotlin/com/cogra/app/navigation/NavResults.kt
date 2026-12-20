@@ -94,13 +94,6 @@ private fun IntArray?.asCommentsScroll(): CommentsScroll? =
     this?.takeIf { it.size == 2 }?.let { CommentsScroll(it[0], it[1]) }
 
 /**
- * The Wizard→Feed result key: a staged act was collected before it
- * landed. The value is the post's own label, so the feed's calm notice
- * can name what did not land (`ComposeExpired`).
- */
-internal val contentExpiredKey = NavResultKey<String?>("content_expired", null)
-
-/**
  * The VouchAsk→Invites result key: what Invites says on arrival from an ask
  * link — its snackbar and the row to stand at (VouchAsk.md:17, :27, :31) —
  * as `InvitesNotice.encode()` carries it.
