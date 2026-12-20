@@ -8,6 +8,7 @@
 package com.cogra.network.store
 
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.Outcome
 import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.domain.didntsign.DidntSignMark
 import com.cogra.domain.didntsign.DidntSignRemoval
@@ -17,6 +18,12 @@ import com.cogra.domain.didntsign.DidntSignState
 import com.cogra.domain.didntsign.FeederContent
 import com.cogra.domain.didntsign.NewDidntSignRow
 import com.cogra.domain.identity.LocalSessionEnd
+import com.cogra.domain.identity.LockedSignOut
+import com.cogra.domain.identity.SignOut
+import com.cogra.domain.report.ReportWords
+import com.cogra.domain.testing.FakeDeviceData
+import com.cogra.domain.testing.FakeExploreDeviceStore
+import com.cogra.domain.testing.ThrowingSessionRepository
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -311,6 +318,40 @@ class DidntSignStoreTest {
             "closed" to DidntSignState.FAILED,
         ).inOrder()
         assertThat(store.names(B)).isEmpty()
+    }
+
+    /**
+     * SignOutConfirm.md:19 through the dialog's own path ([SignOut.signOutKeepingLocked]):
+     * `didnt_sign:<account>` is among the sealed names, unreadable until this
+     * account signs in here again, and the same rows stand from that sign-in.
+     */
+    @Test
+    fun theKeepLockedSignOutSealsTheRowsUntilTheNextSignIn() = runTest {
+        val w = world()
+        w.forgetAccount(A)
+        val store = w.rows()
+        store.add(A, row("reply", 10), DidntSignState.FAILED, null)
+        val before = store.entries(A)
+        val signOut = SignOut(
+            object : ThrowingSessionRepository() {
+                override suspend fun revokeSession(id: String?): Outcome<Unit> = Outcome.Success(Unit)
+            },
+            w.identity,
+            w.tokens,
+            FakeDeviceData(),
+            w.engine,
+            FakeExploreDeviceStore(),
+            ReportWords(),
+            w.custody,
+        )
+
+        assertThat(signOut.signOutKeepingLocked()).isEqualTo(LockedSignOut.SignedOut)
+
+        assertThat(w.encrypted.names("didnt_sign:")).isEmpty()
+        assertThat(w.encrypted.names("locked:$A:")).contains("locked:$A:didnt_sign:$A")
+        assertThat(store.entries(A)).isEmpty()
+        assertThat(w.signInAgain(A, forget = true).ready).isTrue()
+        assertThat(store.entries(A)).isEqualTo(before)
     }
 
     @Test
