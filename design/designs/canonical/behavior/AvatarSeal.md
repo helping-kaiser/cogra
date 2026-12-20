@@ -89,3 +89,7 @@ WHEN the server refuses the change's preparation because the last profile or pic
 WHEN the server refuses the change's preparation by the write rule GIVEN Sign the change was pressed while the new picture's upload ran -> the notice You've reached the signing limit takes the place of Sign the change, as for any press AND NEVER the picture's crop comes back for it (jakob 2026-12-17)
 
 WHEN the server stops the picture's upload with RATE_LIMITED past the client's bounded re-sends GIVEN the seal was closed while it uploaded -> the line under the head goes AND the profile's head stands as it was AND the change's row on DidntSign reads Limit reached for now. with Retry, as DidntSign has it AND NEVER anything is signed (jakob 2026-12-17)
+
+WHEN the staged change expires before its signing is taken -> the seal closes AND the feed card Your profile change didn't land stands, as ComposeExpired rules for an act that is not a post, AND NEVER the bug notice answers AND NEVER the change stands as a row on DidntSign (a reading of jakob 2026-12-04, question 14, by the profile edit's twin; round 88, seam 711)
+
+WHEN the staged change expires before its signing is taken GIVEN the seal was closed while it signed -> the line under the head goes AND the profile's head stands as it was AND the feed card Your profile change didn't land stands AND NEVER the change stands as a row on DidntSign (a reading of jakob 2026-12-04, question 14, by the profile edit's twin; round 88, seam 711)
