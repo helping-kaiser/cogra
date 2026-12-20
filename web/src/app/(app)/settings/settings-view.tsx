@@ -195,7 +195,7 @@ export function SettingsView({
   forgetSeenRecord?: (account: string) => Promise<void>;
   erase?: () => Promise<void>;
   leave?: (url: string) => void;
-  deviceLock?: Pick<DeviceLockEngine, "ensureHeld" | "discard" | "lock">;
+  deviceLock?: Pick<DeviceLockEngine, "ensureHeld" | "hold" | "discard" | "lock">;
 } = {}) {
   const client = useApolloClient();
   const guard = useAuthGuard();
