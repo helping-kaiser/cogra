@@ -96,7 +96,8 @@ export const RATE_LIMITED_LINE = "Too many tries. Wait a little, then try again.
  * of email change and of deletion, and the registration (round 87, jakob
  * 2026-12-11 and 2026-12-15; ReportConfirm.md:15, SignOutConfirm.md:31,
  * ChangeEmail.md:27, ChangeEmailConfirm.md:48, DeleteAccount.md:25,
- * DeleteAccountMail.md:15, Join.md:87). The one place the wording lives;
+ * DeleteAccountMail.md:15, Join.md:87), and the caller's own attempt limit on
+ * the verification resend (round 88, VerifyExpired.md:55). The one place the wording lives;
  * task-page.test pins it to those law lines.
  */
 export const NOT_A_RETRY_LIMIT_LINE = "Limit reached for now. Try again in a little while.";
