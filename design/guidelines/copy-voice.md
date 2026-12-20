@@ -3682,8 +3682,8 @@ they will look for again in settings. The pair on the other side is
 
 **On a hidden person's card the row turns.** Wherever a hidden person's
 post, comment, profile card or profile still stands — History until its
-next load, Saved, the tag's page, a thread, a profile's Comments tab, a
-post or profile reached by a link or a search —
+next load, Saved, the tag's page, a profile's Comments tab, a post,
+profile or comment reached by a link or a search —
 the hide row reads `Unhide @ada`: Settings' word in the row's own form, the
 handle after it (`Unhide this account` where the actor is redacted, as
 `Hide this account` is). It answers with Settings' snackbar, `@ada is
@@ -3698,8 +3698,8 @@ unhidden.` with `Undo` (jakob
 it reaches (jakob 2026-11-12). It lands wherever the tap was made, in the same words: over the feed
 (`FeedHidden`), over the post being read (`PostDetailHidden`) and over
 the person's profile (`ProfileOtherHidden`), and over the open thread,
-where the hidden person's comments stay where they stand and the
-snackbar is the only answer (`CommentMenu`).
+which the hidden person's comments leave at once, every reply under
+them with them (`CommentMenu`; jakob 2026-12-04, H1, H2, H4).
 A deleted account has no handle to spell, so hiding one answers `This
 account is hidden.`, with the same
 `Undo` (`ProfileDeletedMenu`; *blessed (jakob 2026-10-05)*).
