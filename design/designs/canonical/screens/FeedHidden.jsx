@@ -13,8 +13,7 @@
    is the whole truth of what hiding does — it is a read-side comfort, not a
    removal. Nothing marks the space where her card was: a "hidden post" rail
    would keep her on the screen the reader just asked to be rid of her on, and
-   the graph is untouched either way (her profile still opens, her comments
-   still stand under other people's posts).
+   the graph is untouched either way (her profile still opens).
 
    THE SNACKBAR IS ONE LINE. `@ada is hidden.` — hidden already says how far it
    reaches (jakob 2026-11-12). `Undo` beside it: hiding is a comfort, the reader
