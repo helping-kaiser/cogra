@@ -351,9 +351,10 @@ twice, so `secret.sh media-api-key --replace` (or `held-api-key`)
 makes a new key: with the API stopped it generates both halves, has
 the store's init import and grant them, lists a bucket with the new
 pair over S3, deletes every other key the provisioning imported (name
-`cogra-api`), and starts the API; when the store refuses the new pair,
-the old pair goes back into the secrets and no key is deleted, so the
-API returns on its old key, and the command says so. Run again after an
+`cogra-api`), and starts the API; when a step after the secrets'
+replacement fails (the import, the key listing, the signed call), the
+old pair goes back into the secrets and no key is deleted, so the API
+returns on its old key, and the command says so. Run again after an
 interruption, it ends the same way. Typed secrets (`smtp-url`,
 `genesis-password`) take no `--random`, and the seed, the RPC secrets
 and the admin tokens must be 64 hex characters before anything stops;

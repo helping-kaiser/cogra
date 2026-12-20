@@ -240,22 +240,33 @@ if [ -n "$store" ]; then
   # to it; a key of any other name is never touched. A run that stopped
   # part way and runs again ends in the same state: one key, the API's.
   log "old key $old_id, new key $new_id"
+  # The way back from any failure once a secret holds the new pair: the
+  # old pair into the secrets before the API starts again (bring_back), so
+  # it returns on a key the store still holds; no key is deleted.
+  #   way_back <what failed>
+  way_back() {
+    { printf '%s' "$old_id" | podman secret create --replace "$key_prefix-api-key" - >/dev/null \
+      && printf '%s' "$old_secret" | podman secret create --replace "$key_prefix-api-secret" - >/dev/null; } \
+      || die "$1, and putting the old pair $old_id back failed too: the API restarts on a pair the store may refuse"
+    rotation=reverted
+    die "$1; the old pair $old_id is back in the API's secrets and no key was deleted. Run secret.sh $name --replace again once the cause is fixed; it also removes the key $new_id if the store imported it"
+  }
   rotation=partial
   printf '%s' "$new_id" | podman secret create --replace "$key_prefix-api-key" - >/dev/null \
     || die "the replacement of $key_prefix-api-key failed"
   printf '%s' "$new_secret" | podman secret create --replace "$key_prefix-api-secret" - >/dev/null \
-    || die "the replacement of $key_prefix-api-secret failed after its key id was replaced"
+    || way_back "the replacement of $key_prefix-api-secret failed after its key id was replaced"
   unset new_secret
   log "replaced $key_prefix-api-key and $key_prefix-api-secret (new key $new_id)"
   timed "import of the new key $new_id ($(unit "$store-init"))" systemctl restart "$(unit "$store-init")" \
-    || die "the store did not import the new key; see systemctl status $(unit "$store-init")"
-  out=$(garage_admin "$(ctr "$store")" "$key_prefix" GET /v2/ListKeys) || die "cannot list $(ctr "$store")'s keys"
-  [ "$(admin_status "$out")" = 200 ] || die "ListKeys on $(ctr "$store") answered $(admin_status "$out")"
+    || way_back "the store did not import the new key $new_id (systemctl status $(unit "$store-init"))"
+  out=$(garage_admin "$(ctr "$store")" "$key_prefix" GET /v2/ListKeys) || way_back "cannot list $(ctr "$store")'s keys"
+  [ "$(admin_status "$out")" = 200 ] || way_back "ListKeys on $(ctr "$store") answered $(admin_status "$out")"
   # The new id reaches jq through its environment (jq's $ENV), never as an
   # argument: no key id on a command line.
   mapfile -t stale < <(admin_body "$out" | NEW_ID=$new_id jq -r '.[] | select(.name == "cogra-api" and .id != $ENV.NEW_ID) | .id')
   admin_body "$out" | NEW_ID=$new_id jq -e 'any(.[]; .id == $ENV.NEW_ID)' >/dev/null \
-    || die "$(ctr "$store") does not hold the new key $new_id after the import"
+    || way_back "$(ctr "$store") does not hold the new key $new_id after the import"
   # One signed S3 call with the new pair, as the API will make it (rclone
   # reads both halves from the podman secrets), before any old key goes.
   # A listing proves read on one bucket; the init grants read and write
@@ -266,16 +277,9 @@ if [ -n "$store" ]; then
     media) probe_bucket=$MEDIA_CARRIED_BUCKET ;;
     media-held) probe_bucket=$MEDIA_HELD_BUCKET ;;
   esac
-  if ! timed "signed S3 listing with the new key $new_id" \
-    rclone_run "$key_prefix" "$P-internal" "cogra-$store" -- lsf --max-depth 1 --s3-no-check-bucket "s:$probe_bucket" >/dev/null; then
-    # The way back: the old pair into the secrets before the API starts
-    # again, so it returns on a key the store still holds.
-    { printf '%s' "$old_id" | podman secret create --replace "$key_prefix-api-key" - >/dev/null \
-      && printf '%s' "$old_secret" | podman secret create --replace "$key_prefix-api-secret" - >/dev/null; } \
-      || die "the signed S3 call with the new key $new_id failed, and putting the old pair $old_id back failed too: the API restarts on a pair the store may refuse"
-    rotation=reverted
-    die "the signed S3 call with the new key $new_id failed; the old pair $old_id is back in the API's secrets and no key was deleted. Run secret.sh $name --replace again once the cause is fixed; it also removes the unused key $new_id"
-  fi
+  timed "signed S3 listing with the new key $new_id" \
+    rclone_run "$key_prefix" "$P-internal" "cogra-$store" -- lsf --max-depth 1 --s3-no-check-bucket "s:$probe_bucket" >/dev/null \
+    || way_back "the signed S3 call with the new key $new_id failed"
   unset old_secret
   for k in "${stale[@]}"; do
     out=$(garage_admin "$(ctr "$store")" "$key_prefix" POST "/v2/DeleteKey?id=$k") || die "cannot delete key $k from $(ctr "$store")"
