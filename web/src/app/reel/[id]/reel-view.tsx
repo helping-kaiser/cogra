@@ -194,7 +194,7 @@ export const WAITING_FOR_REVIEW = "Waiting for your review";
 /** The thread the stream raises (nodes.json, `postDetail.threadSheet`). */
 const THREAD_SHEET: DataNode = { path: "postDetail.threadSheet" };
 
-/** The veil's face (`SensitiveVeil` media face; copy-voice.md:3100-3107). */
+/** The veil's face (`SensitiveVeil` media face; copy-voice.md:4393-4401). */
 const VEIL_LABEL = "Sensitive — tap to view";
 
 /**
@@ -985,7 +985,7 @@ function Clip({
                 displayName: author.displayName.value ?? author.handle,
                 src: author.avatar?.url ?? null,
                 // The profile's way back reads `Back to the stream`
-                // (copy-voice.md:721-722); the reader's own clip's opens the
+                // (copy-voice.md:1016-1018); the reader's own clip's opens the
                 // Profile tab at its root instead, its route handing over
                 // (Reel.md's own-clip rule, `own-profile-route.ts`).
                 href: `/u/${encodeURIComponent(author.handle)}?from=${encodeURIComponent(from)}`,

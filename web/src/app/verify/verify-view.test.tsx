@@ -173,6 +173,46 @@ describe("VerifyView", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("That didn't send. Try again.");
     expect(screen.queryByTestId("verify_resent")).not.toBeInTheDocument();
   });
+
+  // VerifyExpired.md:55: the caller's own attempt limit spent (a transport-tier
+  // RATE_LIMITED) reads the limit's line above Resend the link, which stays;
+  // nothing is said about the address. A later answered press clears it.
+  it("a_resend_refused_by_the_attempt_limit_reads_the_limit_line_above_resend_which_stays", async () => {
+    let limited = true;
+    server.use(
+      verifyInvalid,
+      gqlLink.mutation("ResendVerificationEmail", () =>
+        limited
+          ? HttpResponse.json({ errors: [{ message: "too many attempts", extensions: { code: "RATE_LIMITED" } }] })
+          : HttpResponse.json({
+              data: { resendVerificationEmail: { __typename: "ResendVerificationEmailPayload", ok: true } },
+            }),
+      ),
+    );
+    renderWithProviders(<VerifyView />);
+    fireEvent.click(await screen.findByTestId("verify.resend"));
+    fireEvent.change(screen.getByTestId("resend_email"), { target: { value: "a@b.c" } });
+    fireEvent.click(screen.getByTestId("verify.resend"));
+    const line = await screen.findByRole("alert");
+    expect(line.textContent).toBe("Limit reached for now. Try again in a little while.");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.queryByText("That didn't send. Try again.")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("verify_resent")).not.toBeInTheDocument();
+    // The line stands above the pair; the button keeps its word and its press.
+    const resend = screen.getByTestId("verify.resend");
+    expect(line.compareDocumentPosition(resend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(resend).toHaveTextContent("Resend the link");
+    expect(resend).not.toHaveAttribute("aria-disabled");
+    expect(resend).not.toBeDisabled();
+    expect(screen.getByTestId("resend_email")).toHaveValue("a@b.c");
+
+    limited = false;
+    fireEvent.click(resend);
+    expect(await screen.findByTestId("verify_resent")).toHaveTextContent(
+      "If that address has an account still waiting on its email, a fresh link is on its way.",
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
 
 // Verified.md:25-31 — the link's check answered with no link: the fault leads
