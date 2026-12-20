@@ -2312,6 +2312,9 @@
         "postDetail.menuSheet.opinions": [],
         "postDetail.menuSheet.report": [],
         "postDetail.menuSheet.save": [],
+        "postDetail.snackbar": [],
+        "postDetail.snackbar.action": [],
+        "postDetail.snackbar.message": [],
         "postDetail.threadSheet": [],
         "postDetail.threadSheet.commentCard": [
           "8c7296e7-8e4b-45b1-9889-279e7a713f9c",
