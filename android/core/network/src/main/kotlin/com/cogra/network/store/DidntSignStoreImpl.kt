@@ -168,9 +168,10 @@ class DidntSignStoreImpl @Inject constructor(
             if (sealedAway(account)) return@edit
             val stored = decodeStored(get(name))
             val newest = maxOf(at, stored.pressed[kind.name] ?: at)
+            // A copy, so the cards the value holds stay (a newer press supersedes rows, never a card).
             putOrRemove(
                 name,
-                Stored(
+                stored.copy(
                     rows = stored.rows.filterNot { it.kind == kind.name && it.pressedAt < at },
                     pressed = stored.pressed + (kind.name to newest),
                 ),

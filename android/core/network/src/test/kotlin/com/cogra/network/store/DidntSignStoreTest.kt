@@ -630,4 +630,15 @@ class DidntSignStoreTest {
         w.signIn(A)
         assertThat(store.cardNames()).containsExactly("A's post")
     }
+
+    /** A newer profile change press supersedes rows, never a card. Mutation: `supersede` building a fresh `Stored`. */
+    @Test
+    fun aSupersedeKeepsTheCards() = runTest {
+        val w = world()
+        w.signIn(A)
+        val store = w.rows()
+        store.raiseCard(A, DidntSignKind.PROFILE_CHANGE, "", at = 10)
+        store.supersede(A, DidntSignKind.PROFILE_CHANGE, at = 20)
+        assertThat(store.watchCards().first().map { it.kind }).containsExactly(DidntSignKind.PROFILE_CHANGE)
+    }
 }
