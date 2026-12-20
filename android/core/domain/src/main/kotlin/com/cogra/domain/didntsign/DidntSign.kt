@@ -150,9 +150,32 @@ data class DidntSignEntry(val row: DidntSignRow, val rev: Long, val process: Str
 data class DidntSignRemoval(val id: String, val rev: Long? = null)
 
 /**
+ * One did-not-land card on the feed (ComposeExpired.md:3, :13): its family,
+ * what the act was about (a post's label, a row's name, empty for a profile
+ * change), and when it arrived (ms since the epoch). [id] is random, named by
+ * the store, never derived from the account or a key.
+ */
+data class DidntLandCard(val id: String, val kind: DidntSignKind, val name: String, val at: Long)
+
+/**
+ * An entry that expired unlanded: it leaves as [removal] says, and its act's
+ * card arrives as [kind] and [name] (ComposeExpired.md:17; DidntSign.md:31).
+ */
+data class DidntSignExpiry(val removal: DidntSignRemoval, val kind: DidntSignKind, val name: String)
+
+/**
+ * The kinds that stand as ONE card per account, a later one taking the
+ * earlier one's place: the post's and the profile change's, as both clients
+ * have it (`Open the draft` opens the one draft). Every other family's cards
+ * stand side by side.
+ */
+val SINGLE_CARD_KINDS: Set<DidntSignKind> = setOf(DidntSignKind.POST, DidntSignKind.PROFILE_CHANGE)
+
+/**
  * The rows at rest (`core:network`'s `DidntSignStoreImpl`). Every write names
  * its account; [watch] follows the signed-in account.
  */
+@Suppress("TooManyFunctions") // the rows and the cards they turn into share one value, so one store
 interface DidntSignStore {
     /** The signed-in account's rows — never an in-flight entry — newest first, live; empty for nobody. */
     fun watch(): Flow<List<DidntSignRow>>
@@ -194,6 +217,42 @@ interface DidntSignStore {
 
     /** The account's newest press of [kind] that superseded the older ones; null where none was kept. */
     suspend fun newestPress(account: String, kind: DidntSignKind): Long?
+
+    /*
+     * THE DID-NOT-LAND CARDS (ComposeExpired.md:23, jakob 2026-12-17) ride the
+     * rows' own value: sealed with them under Sign out, keep them locked, back
+     * with them at the account's next sign-in, cleared and erased with them,
+     * and never read under another account.
+     */
+
+    /**
+     * The signed-in account's cards, newest first, a post's before another's of
+     * the same moment, then the later raised first; empty for nobody.
+     */
+    fun watchCards(): Flow<List<DidntLandCard>>
+
+    /**
+     * Raises [kind]'s card for [account] in one transaction ([SINGLE_CARD_KINDS]
+     * replace that kind's earlier card). Nothing while the account is locked or
+     * its lock pending, as [add] (jakob 2026-12-15): no card stands in plaintext
+     * beside a locked set.
+     */
+    suspend fun raiseCard(account: String, kind: DidntSignKind, name: String, at: Long)
+
+    /**
+     * Entries that expired turn into their cards in ONE transaction: each whose
+     * removal still matches takes its entry away and raises its card; one
+     * changed meanwhile stays and raises none. Nothing at all while the account
+     * is locked or its lock pending: the entries stay with the sealed set.
+     * Answers the cards raised.
+     */
+    suspend fun expire(account: String, expiries: List<DidntSignExpiry>, at: Long): List<DidntLandCard>
+
+    /**
+     * `feed.didntLand.dismiss` (ComposeExpired.md:11): the card leaves for good,
+     * under the same rule as [remove].
+     */
+    suspend fun dismissCard(account: String, id: String)
 }
 
 /**

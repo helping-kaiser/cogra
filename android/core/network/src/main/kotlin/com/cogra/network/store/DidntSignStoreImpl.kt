@@ -16,6 +16,12 @@
 // this build cannot read back is no row at all, never a fault — the same rule
 // the draft and the kept picks follow.
 //
+// THE DID-NOT-LAND CARDS ride the same value too (`Stored.cards`;
+// ComposeExpired.md:23, jakob 2026-12-17): a card is what an act that expired
+// unlanded turned into, so it is sealed, put back, cleared and erased exactly
+// where the rows are, and read under the signed-in account alone. A row's
+// expiry takes the row away and raises its card in ONE edit (`expire`).
+//
 // THE NEWEST PRESS OF A KIND rides the same value (`Stored.pressed`): a newer
 // profile change supersedes every older one (jakob 2026-12-15), and the mark
 // that says so must live exactly as long as the rows it judges.
@@ -31,7 +37,9 @@
 
 package com.cogra.network.store
 
+import com.cogra.domain.didntsign.DidntLandCard
 import com.cogra.domain.didntsign.DidntSignEntry
+import com.cogra.domain.didntsign.DidntSignExpiry
 import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.domain.didntsign.DidntSignMark
 import com.cogra.domain.didntsign.DidntSignRemoval
@@ -41,6 +49,7 @@ import com.cogra.domain.didntsign.DidntSignState
 import com.cogra.domain.didntsign.DidntSignStore
 import com.cogra.domain.didntsign.FeederContent
 import com.cogra.domain.didntsign.NewDidntSignRow
+import com.cogra.domain.didntsign.SINGLE_CARD_KINDS
 import com.cogra.domain.store.TokenStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -56,6 +65,9 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
+// One function per atomic edit of the account's value, rows and cards alike:
+// the cards ride the rows' value, so they share its one store (TooManyFunctions, by design).
+@Suppress("TooManyFunctions")
 @Singleton
 class DidntSignStoreImpl @Inject constructor(
     private val store: EncryptedStore,
@@ -168,12 +180,103 @@ class DidntSignStoreImpl @Inject constructor(
 
     override suspend fun newestPress(account: String, kind: DidntSignKind): Long? =
         decodeStored(store.get(didntSignKey(account))).pressed[kind.name]
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun watchCards(): Flow<List<DidntLandCard>> = tokens.tokens
+        .map { it?.accountId }
+        .distinctUntilChanged()
+        .flatMapLatest { account ->
+            if (account == null) {
+                flowOf(emptyList())
+            } else {
+                store.watch(didntSignKey(account)).map { bytes -> cardsOf(decodeStored(bytes)) }
+            }
+        }
+        .distinctUntilChanged()
+
+    override suspend fun raiseCard(account: String, kind: DidntSignKind, name: String, at: Long) {
+        val key = didntSignKey(account)
+        val id = newId()
+        store.edit {
+            if (sealedAway(account)) return@edit
+            val stored = decodeStored(get(key))
+            put(key, encode(stored.copy(cards = stored.cards.raised(CardRecord(id, kind.name, name, at)))))
+        }
+    }
+
+    override suspend fun expire(account: String, expiries: List<DidntSignExpiry>, at: Long): List<DidntLandCard> {
+        if (expiries.isEmpty()) return emptyList()
+        val key = didntSignKey(account)
+        // Named before the edit: a transform may run again, and a card's id is never derived.
+        val ids = expiries.map { newId() }
+        var raised = emptyList<DidntLandCard>()
+        store.edit {
+            raised = emptyList()
+            if (sealedAway(account)) return@edit
+            val stored = decodeStored(get(key))
+            val taken = expiries.withIndex().mapNotNull { (index, expiry) ->
+                val removal = expiry.removal
+                val record = stored.rows.firstOrNull {
+                    it.id == removal.id && (removal.rev == null || removal.rev == it.rev)
+                } ?: return@mapNotNull null
+                record.id to CardRecord(ids[index], expiry.kind.name, expiry.name, at)
+            }
+            if (taken.isEmpty()) return@edit
+            val gone = taken.map { it.first }.toSet()
+            val cards = taken.fold(stored.cards) { held, (_, card) -> held.raised(card) }
+            put(key, encode(stored.copy(rows = stored.rows.filterNot { it.id in gone }, cards = cards)))
+            raised = taken.mapNotNull { it.second.toDomain() }
+        }
+        return raised
+    }
+
+    // THE SAME RULE AS [remove]: no guard of its own. While the account is
+    // locked its plaintext value is gone, so nothing matches and nothing is
+    // written; while its lock is pending the value is still plaintext, and
+    // the lock's own edit seals what this leaves.
+    override suspend fun dismissCard(account: String, id: String) {
+        val key = didntSignKey(account)
+        store.edit {
+            val stored = decodeStored(get(key))
+            val left = stored.cards.filterNot { it.id == id }
+            if (left.size == stored.cards.size) return@edit
+            putOrRemove(key, stored.copy(cards = left))
+        }
+    }
 }
 
-/** The value goes once it holds neither a row nor a kept press. */
+/** The value goes once it holds no row, no kept press and no card. */
 private fun EncryptedStore.Editor.putOrRemove(name: String, stored: Stored) {
-    if (stored.rows.isEmpty() && stored.pressed.isEmpty()) remove(name) else put(name, encode(stored))
+    if (stored.rows.isEmpty() && stored.pressed.isEmpty() && stored.cards.isEmpty()) {
+        remove(name)
+    } else {
+        put(name, encode(stored))
+    }
 }
+
+/**
+ * [card] joins the cards: a post's and a profile change's take their kind's
+ * earlier card's place (SINGLE_CARD_KINDS), every other family's stands beside the rest.
+ */
+private fun List<CardRecord>.raised(card: CardRecord): List<CardRecord> {
+    val kind = DidntSignKind.entries.firstOrNull { it.name == card.kind }
+    val kept = if (kind != null && kind in SINGLE_CARD_KINDS) filterNot { it.kind == card.kind } else this
+    return kept + card
+}
+
+/**
+ * The cards as the feed stands them (ComposeExpired.md:19): newest first, a
+ * post's before another's of the same moment (`postDidNotLandLeads`), then the
+ * later raised first. A card this build cannot name is no card.
+ */
+private fun cardsOf(stored: Stored): List<DidntLandCard> = stored.cards
+    .mapIndexedNotNull { index, record -> record.toDomain()?.let { index to it } }
+    .sortedWith(
+        compareByDescending<Pair<Int, DidntLandCard>> { it.second.at }
+            .thenBy { if (it.second.kind == DidntSignKind.POST) 0 else 1 }
+            .thenByDescending { it.first },
+    )
+    .map { it.second }
 
 /**
  * Where an account's rows live. Named once, because the custody set
@@ -282,7 +385,31 @@ private data class Stored(
     val rows: List<RowRecord> = emptyList(),
     /** [DidntSignKind] name → the newest press (ms since the epoch). */
     val pressed: Map<String, Long> = emptyMap(),
+    /**
+     * The did-not-land cards the account's acts turned into (ComposeExpired.md:23,
+     * jakob 2026-12-17), in raising order: in the rows' own value, so the lock
+     * seals them, the unlock puts them back, the purge and the erase clear them,
+     * exactly as the rows. A value written before the cards were kept reads none.
+     */
+    val cards: List<CardRecord> = emptyList(),
 )
+
+/** One stored card. */
+@Serializable
+private data class CardRecord(
+    /** Random (UUID), never derived from the account or a key. */
+    val id: String,
+    /** The [DidntSignKind] name. */
+    val kind: String,
+    /** What the act was about: a post's label, a row's name; empty for a profile change. */
+    val name: String,
+    /** When the card arrived (ms since the epoch). */
+    val at: Long,
+) {
+    /** A card of a kind this build cannot name is no card. */
+    fun toDomain(): DidntLandCard? =
+        DidntSignKind.entries.firstOrNull { it.name == kind }?.let { DidntLandCard(id, it, name, at) }
+}
 
 private fun encode(stored: Stored): ByteArray = json.encodeToString(stored).encodeToByteArray()
 

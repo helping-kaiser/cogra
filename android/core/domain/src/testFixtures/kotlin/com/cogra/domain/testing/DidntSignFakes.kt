@@ -9,7 +9,9 @@ import com.cogra.crypto.Family
 import com.cogra.domain.Outcome
 import com.cogra.domain.StagedWriteView
 import com.cogra.domain.WriteState
+import com.cogra.domain.didntsign.DidntLandCard
 import com.cogra.domain.didntsign.DidntSignEntry
+import com.cogra.domain.didntsign.DidntSignExpiry
 import com.cogra.domain.didntsign.DidntSignFeeder
 import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.domain.didntsign.DidntSignKindHooks
@@ -22,6 +24,7 @@ import com.cogra.domain.didntsign.FeederContent
 import com.cogra.domain.didntsign.FreshSigning
 import com.cogra.domain.didntsign.NewDidntSignRow
 import com.cogra.domain.didntsign.RetryAnswer
+import com.cogra.domain.didntsign.SINGLE_CARD_KINDS
 import com.cogra.domain.didntsign.ViewerStagedWritesRepository
 import com.cogra.domain.signing.Expectation
 import kotlinx.coroutines.flow.Flow
@@ -104,6 +107,59 @@ class InMemoryDidntSignStore : DidntSignStore {
     }
 
     override suspend fun newestPress(account: String, kind: DidntSignKind): Long? = presses.value[account to kind]
+
+    private class HeldCard(val account: String, val card: DidntLandCard)
+
+    /** Every account's cards, in raising order (the real store's laws, without its lock). */
+    private val cards = MutableStateFlow<List<HeldCard>>(emptyList())
+
+    override fun watchCards(): Flow<List<DidntLandCard>> = combine(signedIn, cards) { account, all ->
+        if (account == null) emptyList() else standing(all.filter { it.account == account })
+    }
+
+    /** [account]'s cards as the feed stands them, read now. */
+    fun cardsOf(account: String): List<DidntLandCard> = standing(cards.value.filter { it.account == account })
+
+    override suspend fun raiseCard(account: String, kind: DidntSignKind, name: String, at: Long) {
+        ids += 1
+        cards.update { it.raised(HeldCard(account, DidntLandCard("card-$ids", kind, name, at))) }
+    }
+
+    override suspend fun expire(account: String, expiries: List<DidntSignExpiry>, at: Long): List<DidntLandCard> {
+        val raised = mutableListOf<DidntLandCard>()
+        for (expiry in expiries) {
+            val removal = expiry.removal
+            val gone = held.value.any { h ->
+                h.account == account && h.entry.row.id == removal.id &&
+                    (removal.rev == null || removal.rev == h.entry.rev)
+            }
+            if (!gone) continue
+            held.update { all -> all.filterNot { it.account == account && it.entry.row.id == removal.id } }
+            ids += 1
+            val card = DidntLandCard("card-$ids", expiry.kind, expiry.name, at)
+            cards.update { it.raised(HeldCard(account, card)) }
+            raised += card
+        }
+        return raised
+    }
+
+    override suspend fun dismissCard(account: String, id: String) {
+        cards.update { all -> all.filterNot { it.account == account && it.card.id == id } }
+    }
+
+    private fun List<HeldCard>.raised(card: HeldCard): List<HeldCard> {
+        val single = card.card.kind in SINGLE_CARD_KINDS
+        return filterNot { single && it.account == card.account && it.card.kind == card.card.kind } + card
+    }
+
+    private fun standing(all: List<HeldCard>): List<DidntLandCard> = all
+        .mapIndexed { index, h -> index to h.card }
+        .sortedWith(
+            compareByDescending<Pair<Int, DidntLandCard>> { it.second.at }
+                .thenBy { if (it.second.kind == DidntSignKind.POST) 0 else 1 }
+                .thenByDescending { it.first },
+        )
+        .map { it.second }
 
     private fun sorted(all: List<Held>): List<Held> =
         all.sortedWith(compareByDescending<Held> { it.entry.row.pressedAt }.thenByDescending { it.order })
