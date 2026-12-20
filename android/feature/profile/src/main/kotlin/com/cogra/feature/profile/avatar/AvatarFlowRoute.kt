@@ -52,6 +52,16 @@ fun AvatarFlowRoute(
         }
     }
 
+    // AvatarSeal.md:93: an expiry on the open seal closes it as Close does, the
+    // feed carrying `Your profile change didn't land`; never the saved snackbar.
+    LaunchedEffect(state.expired) {
+        if (state.expired) {
+            viewModel.onExpiredConsumed()
+            viewModel.seal.onLeave()
+            onLeave()
+        }
+    }
+
     AvatarFlowScreen(
         state = state,
         fromEdit = fromEdit,

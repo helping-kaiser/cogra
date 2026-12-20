@@ -76,6 +76,11 @@ data class AvatarFlowState(
     /** One-shot: the change was taken while the seal stood; the route leaves and confirms. */
     val saved: Boolean = false,
     /**
+     * One-shot: the change expired on the open seal; the seal closes with no snackbar and
+     * the feed's card stands (AvatarSeal.md:93). The route leaves as Close leaves.
+     */
+    val expired: Boolean = false,
+    /**
      * The crop opened from the avatar's badge holds while the last profile or
      * picture change has not landed: `Next` stays and dims under `Your last
      * change is still settling.` (AvatarCrop.md:27-33). Never from the edit's
