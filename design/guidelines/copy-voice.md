@@ -430,12 +430,11 @@ noun):
 - **How signing works** (the seal, post and reply): Each piece of a
   post — the post itself, every tag, every citation — is signed on
   its own, in your name. They sign together: all of them land, or
-  none does. / Each signing is paid for — the cost is real, so each
-  one still counts. An edit is signed too — the new version is a new
-  record in your name, and it costs like any signing. *(The edit's
-  sentence blessed by jakob 2026-11-13, point D. Payer-neutral by the v1.0.0 scope cut, jakob
-  2026-09-25: no copy names who pays until a pool that pays and
-  members who pay past it exist.)*
+  none does. / An edit is signed too — the new version is a new
+  record in your name. *(The edit's sentence blessed by jakob
+  2026-11-13, point D. The paragraph keeps that sentence alone,
+  jakob 2026-12-04: nothing is paid now, so no line here says a
+  signing is paid for, and none names who would pay.)*
 - **The license**: Terms for anyone who reuses what you publish —
   credit, and a public record of use. They are not a statement about
   how you made it. / The license is set when the post is first signed
