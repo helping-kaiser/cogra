@@ -248,7 +248,7 @@ class ReelListsNavigationTest {
     fun aOneClipStreamWhoseReadFailsStandsWithRetry() {
         member()
         compose.runOnIdle { navController.navigate(Reel("g1", from = StreamOrigin.Door("history").token)) }
-        waitForTag("reel.stage.retry")
+        waitForTag("reel.stage.retry:unloaded-bare")
         compose.waitForIdle()
 
         // Never closed onto its door, never the post's page.
@@ -257,7 +257,7 @@ class ReelListsNavigationTest {
 
         val clip = clip("g1", PORTRAIT)
         content.details["g1"] = PostDetailView(post = clip, comments = Page(emptyList(), null, false))
-        compose.onNodeWithTag("reel.stage.retry", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("reel.stage.retry:unloaded-bare", useUnmergedTree = true).performClick()
 
         compose.waitUntil(timeoutMillis = 30_000) { shownTitles() == listOf("Title g1") }
         assertThat(onTop<Reel>()).isTrue()
