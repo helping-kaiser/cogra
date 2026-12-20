@@ -111,9 +111,31 @@ export function Screen() {
     <>
       <EditComposeBody targetHoles />
 
-      <BottomSheet open ariaLabel="{{refName}}" maxHeight="88%">
+      <BottomSheet
+        open
+        ariaLabel="{{refName}}"
+        maxHeight="88%"
+        foot={
+          <div style={{ padding: "0 24px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: "1px solid var(--border-hairline)", paddingTop: 10 }}>
+              <span style={{ fontSize: "var(--text-body-small)", fontWeight: "var(--text-body-small--font-weight)", lineHeight: "var(--text-body-small--line-height)", letterSpacing: "var(--text-body-small--letter-spacing)", color: "var(--text-secondary)" }}>
+                {"{{signedWith}}"}{" "}
+                <span id="refpair-edit-removal-cost">Removing it signs 1 thing, paid on its own.</span>
+              </span>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "var(--space-2)" }}>
+                <Button variant="text" describedBy="refpair-edit-removal-cost" style={{ marginRight: "auto" }}>
+                  Remove citation
+                </Button>
+                <Button>Done</Button>
+              </div>
+            </div>
+          </div>
+        }
+      >
         <SheetTitle>{"{{refName}}"}</SheetTitle>
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: "0 24px 4px" }}>
+        {/* The landing line ends flush, so the column pads its last edge to
+            the sheet's foot gap, 16 (`BottomSheet`). */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: "0 24px 16px" }}>
           <button type="button" className="cg-sr-focusable cg-state cg-focus cg-hit" style={{ fontFamily: "var(--font-sans)" }}>
             Set exact values for {"{{refName}}"}
           </button>
@@ -130,19 +152,6 @@ export function Screen() {
           </div>
 
           <StanceLandingLine landing={{ landing: RESULTING, inert: false, severed: false }} names={CITATION_FAMILY} />
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: "1px solid var(--border-hairline)", paddingTop: 10 }}>
-            <span style={{ fontSize: "var(--text-body-small)", fontWeight: "var(--text-body-small--font-weight)", lineHeight: "var(--text-body-small--line-height)", letterSpacing: "var(--text-body-small--letter-spacing)", color: "var(--text-secondary)" }}>
-              {"{{signedWith}}"}{" "}
-              <span id="refpair-edit-removal-cost">Removing it signs 1 thing, paid on its own.</span>
-            </span>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "var(--space-2)" }}>
-              <Button variant="text" describedBy="refpair-edit-removal-cost" style={{ marginRight: "auto" }}>
-                Remove citation
-              </Button>
-              <Button>Done</Button>
-            </div>
-          </div>
         </div>
       </BottomSheet>
     </>

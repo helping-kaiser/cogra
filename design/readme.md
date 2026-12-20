@@ -14546,6 +14546,25 @@ implementation loop found:
   new `rows` value draws a row whose paths and key are registered; 265
   boards, 10605 board-paths, 2545 distinct paths, 677 rule entries.
 
+The implementation loop's passes turned up two more (seams 700 and 701).
+Lane J wrote them:
+
+- **The two inline sheet feet** go through the `foot` slot: `ComposeLicense`
+  and `RefPairEdit` stand 16px between the last content and the foot's
+  hairline, the master's rule (jakob 2026-11-17) applied to two boards
+  that drew their foot inside the content column. The feet's words,
+  buttons and order stay.
+- **A resend refused by the limit on `VerifyExpired`** reads `Limit
+  reached for now. Try again in a little while.` above `Resend the link`,
+  the button staying, where the screen's other two lines stand: the
+  caller's own attempt limit, never one tied to the address typed, so the
+  screen still never says whether that address has an account. A reading
+  (round 88, seam 702), told to jakob on 2026-12-17; the law, copy-voice
+  and the graph's case carry it, and the board draws none of its refusal
+  lines.
+- **Registry (lane J):** no path, key or rule entry added or lost; 265
+  boards, 10605 board-paths, 2545 distinct paths, 677 rule entries.
+
 
 ## 14. The canvases
 
