@@ -167,9 +167,17 @@ else
 fi
 
 # 5. The timers and the alert hook.
+#    A unit the administrator masked (its file here a link to /dev/null,
+#    systemctl(1) "mask") stays masked: rendering over the link would
+#    unmask it.
 for f in "$src"/systemd/*.service "$src"/systemd/*.timer; do
   name=$(basename "$f")
-  place "$f" "/etc/systemd/system/cogra-$inst-${name#cogra-}" 0644
+  dest=/etc/systemd/system/cogra-$inst-${name#cogra-}
+  if [ "$(readlink "$dest" 2>/dev/null)" = /dev/null ]; then
+    log "$dest is masked: left as it is"
+    continue
+  fi
+  place "$f" "$dest" 0644
 done
 
 # 6. Operator scripts and what the units mount from the host. libexec, not
@@ -242,8 +250,8 @@ systemctl enable "cogra-$inst-media-init.service" "cogra-$inst-media-held-init.s
 systemctl enable --now "cogra-$inst-media-cleanup.timer"
 # The monthly drill follows the nightly backup: wherever the backup timer
 # is enabled (a target exists), the drill's timer is enabled too, at every
-# install. Masking the drill's timer is how the administrator keeps the
-# drill off; a masked timer is left as it is.
+# install. Masking the drill's timer (step 5 leaves a masked unit as it
+# is) is how the administrator keeps the drill off.
 if systemctl is-enabled --quiet "cogra-$inst-backup.timer"; then
   if [ "$(systemctl is-enabled "cogra-$inst-restore-drill.timer" 2>/dev/null || true)" = masked ]; then
     log "cogra-$inst-restore-drill.timer is masked: the drill stays off"

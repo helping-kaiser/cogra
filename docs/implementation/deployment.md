@@ -700,7 +700,8 @@ bring-up before the first invite, and monthly:
 after downtime, and is enabled with the backup timer once a target
 exists; a failed drill alerts like any unit. `install.sh` enables it
 wherever the backup timer is enabled, so masking it is how the drill is
-kept off. The drill writes the
+kept off: its file in `/etc/systemd/system` replaced by a link to
+`/dev/null` (deploy/README.md), which `install.sh` leaves in place. The drill writes the
 snapshot and a second copy of its media to the instance's data
 filesystem, so before restoring it requires twice the snapshot's
 restore size (`restic stats --mode restore-size`) plus 1 GiB free
