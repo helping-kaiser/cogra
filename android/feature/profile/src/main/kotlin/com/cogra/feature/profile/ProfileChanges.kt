@@ -67,7 +67,6 @@ import com.cogra.domain.didntsign.DidntSignState
 import com.cogra.domain.didntsign.InFlightDidntSign
 import com.cogra.domain.didntsign.InFlightVerdict
 import com.cogra.domain.didntsign.NewDidntSignRow
-import com.cogra.domain.didntsign.ProfileChangeNotLanded
 import com.cogra.domain.didntsign.closedOfflineVerdict
 import com.cogra.domain.repo.ProfileRepository
 import com.cogra.domain.store.TokenStore
@@ -210,7 +209,6 @@ class ProfileChanges @Inject constructor(
     private val tokens: TokenStore,
     @ApplicationScope private val scope: CoroutineScope,
     private val rows: DidntSignRows,
-    private val notLanded: ProfileChangeNotLanded,
 ) {
     private class Held(val owner: String?, val line: ProfileChangeLine)
 
@@ -435,11 +433,10 @@ class ProfileChanges @Inject constructor(
             try {
                 when (outcome) {
                     ProfileChangeOutcome.Taken -> entry.taken()
-                    // The feed's card for the signing account, never a row (ProfileEditSeal.md:87).
-                    ProfileChangeOutcome.Expired -> {
-                        entry.taken()
-                        owner?.let { notLanded.raise(it) }
-                    }
+                    // The feed's card for the signing account, never a row (ProfileEditSeal.md:87):
+                    // the entry, written under the account that pressed, leaves and its card
+                    // arrives in ONE edit (ComposeExpired.md:23), so no death comes between.
+                    ProfileChangeOutcome.Expired -> entry.expired()
                     else -> becomeRow(outcome, entry)
                 }
             } catch (_: IOException) {

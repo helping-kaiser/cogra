@@ -18,7 +18,6 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -80,10 +79,10 @@ class ProfileChangeRowsTest : ProfileEditHarness() {
 
         assertThat(entriesOf()).isEmpty()
         assertThat(line()).isNull()
-        assertThat(notLanded.standing.first()).isNotNull()
+        assertThat(profileChangeCard()).isNotNull()
         // Never another account's card.
         switchTo("account-b")
-        assertThat(notLanded.standing.first()).isNull()
+        assertThat(profileChangeCard()).isNull()
     }
 
     @Test
@@ -162,7 +161,7 @@ class ProfileChangeRowsTest : ProfileEditHarness() {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertThat(entriesOf()).isEmpty()
-        assertThat(notLanded.standing.first()).isNull()
+        assertThat(profileChangeCard()).isNull()
     }
 
     /**

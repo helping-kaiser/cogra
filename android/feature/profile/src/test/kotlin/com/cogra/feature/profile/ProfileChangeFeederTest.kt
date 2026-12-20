@@ -34,7 +34,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -443,7 +442,7 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
         assertThat(retry.await()).isEqualTo(RetryOutcome.Gone)
         assertThat(writes.submits).isEmpty()
         assertThat(entriesOf()).isEmpty()
-        assertThat(notLanded.standing.first()).isNull()
+        assertThat(profileChangeCard()).isNull()
     }
 
     @Test

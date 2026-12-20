@@ -402,7 +402,7 @@ private data class CardRecord(
     val id: String,
     /** The [DidntSignKind] name. */
     val kind: String,
-    /** What the act was about: a post's label, a row's name; empty for a profile change. */
+    /** What the act was about: a post's label, a row's name (a profile change's card shows none). */
     val name: String,
     /** When the card arrived (ms since the epoch). */
     val at: Long,

@@ -4,9 +4,7 @@
 
 package com.cogra.domain.didntsign
 
-import com.cogra.domain.AuthTokens
 import com.cogra.domain.WriteState
-import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.InMemoryDidntSignStore
 import com.cogra.domain.testing.ScriptedStagedWrites
 import com.cogra.domain.testing.ScriptedViewerStagedWrites
@@ -27,8 +25,6 @@ class DidntSignSweepAsksTest {
     private val viewer = ScriptedViewerStagedWrites()
     private val feeder = TestDidntSignFeeder()
     private val reads = SweepReads(listOf(feeder)) { viewer.viewerStagedWrites() }
-    private val session = FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", A) }
-    private val notLanded = ProfileChangeNotLanded(session)
 
     private val proposal = byteArrayOf(4, 2)
 
@@ -107,7 +103,7 @@ class DidntSignSweepAsksTest {
         val earlier = DidntSignRows(store, writes).apply { process = "earlier" }
         earlier.markInFlight(A, leftStaged())
         writes.states["w1"] = WriteState.AWAITING_PRE_SIGN
-        val reopen = DidntSignReopen(rows, notLanded)
+        val reopen = DidntSignReopen(rows)
 
         reopen.askOnce(A)
         reopen.askOnce(A)
@@ -123,15 +119,18 @@ class DidntSignSweepAsksTest {
         earlier.markInFlight(A, leftStaged())
         writes.states["w1"] = WriteState.EXPIRED
 
-        DidntSignReopen(rows, notLanded).askOnce(A)
+        DidntSignReopen(rows).askOnce(A)
 
         assertThat(rows.rows(A)).isEmpty()
-        assertThat(notLanded.standing.first()).isNotNull()
-        session.tokens.value = AuthTokens("b", "r", B)
-        assertThat(notLanded.standing.first()).isNull()
-        session.tokens.value = AuthTokens("a", "r", A)
-        notLanded.dismiss()
-        assertThat(notLanded.standing.first()).isNull()
+        // The card is in the rows' store, under A alone (ComposeExpired.md:23).
+        store.signedIn.value = A
+        val card = rows.watchCards().first().single()
+        assertThat(card.kind).isEqualTo(DidntSignKind.PROFILE_CHANGE)
+        store.signedIn.value = B
+        assertThat(rows.watchCards().first()).isEmpty()
+        rows.dismissCard(A, card.id)
+        store.signedIn.value = A
+        assertThat(rows.watchCards().first()).isEmpty()
     }
 
     private companion object {

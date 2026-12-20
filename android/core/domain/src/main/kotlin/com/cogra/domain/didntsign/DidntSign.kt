@@ -151,8 +151,8 @@ data class DidntSignRemoval(val id: String, val rev: Long? = null)
 
 /**
  * One did-not-land card on the feed (ComposeExpired.md:3, :13): its family,
- * what the act was about (a post's label, a row's name, empty for a profile
- * change), and when it arrived (ms since the epoch). [id] is random, named by
+ * what the act was about (a post's label, a row's name; a profile change's card
+ * shows none), and when it arrived (ms since the epoch). [id] is random, named by
  * the store, never derived from the account or a key.
  */
 data class DidntLandCard(val id: String, val kind: DidntSignKind, val name: String, val at: Long)
