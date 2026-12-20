@@ -24,8 +24,12 @@ ALWAYS the platform's mark reads Removed under the platform's rules over A passe
 
 ALWAYS the author's mark and the platform's mark never read alike
 
-ALWAYS a removed post's card raises the reader's card menu whole — Save or Unsave, Cite in a new post, Hide with the author's handle, License terms, then Report at the sheet tail — GIVEN the post is another's, whether its author removed it or a passed proposal did
+ALWAYS a removed post's card raises the reader's card menu whole — Save or Unsave, Cite in a new post, Hide with the author's handle, License terms, then Report at the sheet tail — GIVEN the post is another's, whether its author removed it, a passed proposal did or CoGra did
 
 ALWAYS a removed post's License terms shows the terms the post was published under, as any post's does, its terms still binding every use already made
 
 ALWAYS no removal is silent, and no removed post leaves a gap without a mark
+
+ALWAYS the platform's mark reads Removed under the platform's rules over CoGra removed it for breaking the rules. and the removal's date under that, as the author's mark carries it, GIVEN CoGra removed the post for breaking the rules (jakob 2026-12-04, R1)
+
+ALWAYS the platform's mark reads Removed under the platform's rules over CoGra removed it on legal grounds. and the removal's date under that, as the author's mark carries it, GIVEN CoGra removed the post on legal grounds (jakob 2026-12-04, R1)
