@@ -84,6 +84,24 @@ else
   [ "$owner" = "$P" ] || die "snapshot $snapshot belongs to ${owner:-no known host}, not $P: refusing to restore another instance's data into $COGRA_INSTANCE"
   select=("$snapshot")
 fi
+if [ "$mode" = drill ]; then
+  # Room first: the drill puts the snapshot and a second copy of its media
+  # (the scratch store) on the instance's own data filesystem, beside the
+  # live database and stores. restic's `stats --mode restore-size` is the
+  # size a restore writes (restic docs, "Getting information about
+  # repository data"). The margin (default 1 GiB, COGRA_DRILL_MARGIN in
+  # bytes) is the room left for the live instance while the drill runs.
+  size=$(restic_run -- stats --json --mode restore-size "${select[@]}" | jq -r .total_size) \
+    || die "cannot read the size of snapshot $snapshot"
+  [[ $size =~ ^[0-9]+$ ]] || die "restic gave no restore size for snapshot $snapshot"
+  margin=${COGRA_DRILL_MARGIN:-1073741824}
+  [[ $margin =~ ^[0-9]+$ ]] || die "COGRA_DRILL_MARGIN is bytes, not $margin"
+  free=$(df -B1 --output=avail "$COGRA_DATA" | tail -n 1 | tr -d ' ')
+  need=$((2 * size + margin))
+  [ "$free" -ge "$need" ] \
+    || die "the drill needs $((need >> 20)) MiB free on $DATA_ROOT (twice the snapshot's $((size >> 20)) MiB plus $((margin >> 20)) MiB), it has $((free >> 20)) MiB; nothing was restored"
+  log "room: $((free >> 20)) MiB free, $((need >> 20)) MiB needed"
+fi
 timed "restic restore" restic_run -v "$work:/restore:z" -- restore --quiet "${select[@]}" --target /restore
 restored=$work/backup
 [ -s "$restored/db/cogra.dump" ] || die "snapshot $snapshot holds no database dump"

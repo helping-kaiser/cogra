@@ -697,10 +697,16 @@ bring-up before the first invite, and monthly:
 `cogra-<i>-restore-drill.timer` runs it on the first of each month at
 05:00 (up to 15 minutes later), after the nightly pair, catching up
 after downtime, and is enabled with the backup timer once a target
-exists; a failed drill alerts like any unit. It needs room on the data
-filesystem for the snapshot and a second copy of its media, and memory
-in the slice for a scratch Postgres, store and API. A backup whose
-drill never ran counts as no backup.
+exists; a failed drill alerts like any unit. The drill writes the
+snapshot and a second copy of its media to the instance's data
+filesystem, so before restoring it requires twice the snapshot's
+restore size (`restic stats --mode restore-size`) plus 1 GiB free
+there and otherwise stops with one line. Its scratch Postgres, store
+and API carry no memory limit of their own: the instance's slice
+bounds them together with the running instance. A drill killed before
+its own cleanup leaves containers and a work directory, which the next
+drill removes first. A backup whose drill never ran counts as no
+backup.
 
 ---
 
