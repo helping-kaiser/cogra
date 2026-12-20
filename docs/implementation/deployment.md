@@ -701,11 +701,11 @@ after downtime, and is enabled with the backup timer once a target
 exists; a failed drill alerts like any unit. `install.sh` enables it
 wherever the backup timer is enabled, so masking it is how the drill is
 kept off: its file in `/etc/systemd/system` replaced by a link to
-`/dev/null` (deploy/README.md), which `install.sh` leaves in place. The drill writes the
-snapshot and a second copy of its media to the instance's data
-filesystem, so before restoring it requires twice the snapshot's
-restore size (`restic stats --mode restore-size`) plus 1 GiB free
-there and otherwise stops with one line. Its scratch Postgres, store
+`/dev/null` (deploy/README.md), which `install.sh` leaves in place.
+The drill writes the snapshot and a second copy of its media to the
+instance's data filesystem, so before restoring it requires twice the
+snapshot's restore size (`restic stats --mode restore-size`) plus
+1 GiB free there and otherwise stops with one line. Its scratch Postgres, store
 and API carry no memory limit of their own: the instance's slice
 bounds them together with the running instance. A drill killed before
 its own cleanup leaves containers and a work directory, which the next
