@@ -295,8 +295,9 @@ class VideoStageTest {
         assertThat(VideoStage.stalled).isFalse()
     }
 
+    /** Reel.md:165. */
     @Test
-    fun reel_md_165_aClipCannotLoadOnceItsPlayerSaysSoAndOnlyForTheClipOnStage() {
+    fun aClipCannotLoadOnceItsPlayerSaysSoAndOnlyForTheClipOnStage() {
         // Only the player's own word, and only of the clip on stage: a surface
         // for another clip cannot fail this one.
         VideoStage.claim(context, clip, Any())
@@ -309,8 +310,9 @@ class VideoStageTest {
         assertThat(clipCannotLoad(other)).isFalse()
     }
 
+    /** Reel.md:165, :159. */
     @Test
-    fun reel_md_165_aClipThatCannotLoadIsNoStall() {
+    fun aClipThatCannotLoadIsNoStall() {
         // A failed clip shows its Retry, never `Loading…` over a frozen frame.
         VideoStage.claim(context, clip, Any())
         VideoStage.rendered(clip)
@@ -322,8 +324,9 @@ class VideoStageTest {
         assertThat(VideoStage.stalled).isFalse()
     }
 
+    /** Reel.md:173. */
     @Test
-    fun reel_md_173_retryAsksForTheClipAgain() {
+    fun retryAsksForTheClipAgain() {
         VideoStage.claim(context, clip, Any())
         VideoStage.failedToLoad(clip)
 
