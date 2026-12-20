@@ -4,7 +4,8 @@
 # secret.sh NAME --replace [--random HEXBYTES]: replace an existing one and
 # restart the units that read it.
 # secret.sh media-api-key|held-api-key --replace: a new API key for that
-# store, both halves generated, imported, the old key deleted.
+# store, both halves generated, imported, proven by one signed S3 call, the
+# old key deleted.
 # secret.sh --generate-missing: create every secret whose value is a random
 # credential and that does not exist yet; prints only the names.
 #
@@ -252,6 +253,17 @@ if [ -n "$store" ]; then
   mapfile -t stale < <(admin_body "$out" | NEW_ID=$new_id jq -r '.[] | select(.name == "cogra-api" and .id != $ENV.NEW_ID) | .id')
   admin_body "$out" | NEW_ID=$new_id jq -e 'any(.[]; .id == $ENV.NEW_ID)' >/dev/null \
     || die "$(ctr "$store") does not hold the new key $new_id after the import"
+  # One signed S3 call with the new pair, as the API will make it (rclone
+  # reads both halves from the podman secrets), before any old key goes:
+  # a pair the store refuses leaves the old key in place to go back to.
+  load_env buckets.env
+  case $store in
+    media) probe_bucket=$MEDIA_BUCKET ;;
+    media-held) probe_bucket=$MEDIA_HELD_BUCKET ;;
+  esac
+  timed "signed S3 listing with the new key $new_id" \
+    rclone_run "$key_prefix" "$P-internal" "cogra-$store" -- lsf --max-depth 1 --s3-no-check-bucket "s:$probe_bucket" >/dev/null \
+    || die "$(ctr "$store") refuses a signed S3 call with the new key $new_id; no old key was deleted (${stale[*]:-none}). Run secret.sh $name --replace again once the store answers"
   for k in "${stale[@]}"; do
     out=$(garage_admin "$(ctr "$store")" "$key_prefix" POST "/v2/DeleteKey?id=$k") || die "cannot delete key $k from $(ctr "$store")"
     [ "$(admin_status "$out")" = 200 ] || die "deleting key $k from $(ctr "$store") answered $(admin_status "$out")"
