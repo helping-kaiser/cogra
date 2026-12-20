@@ -22,10 +22,12 @@ import {
 import { tokenStore } from "@/lib/session/token-store";
 import type { Expectation } from "@/lib/signing/intent";
 import { resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
+import { readSignedProfile, resetSignedProfileForTests } from "./signed-profile";
 
 import {
   closeProfileChangeSeal,
   noteProfileChangeTakenFromRow,
+  noteProfileEditSignedAfresh,
   PROFILE_CHANGE_FEEDER,
   PROFILE_EDIT_FEEDER,
   PROFILE_EDIT_KEPT_VERSION,
@@ -643,5 +645,26 @@ describe("the gated edit's row", () => {
     await change.answer({ kind: "dropped" });
     const [row] = await listDidntSignRows("acct-a");
     expect(row.retry).toEqual({ kind: "none" });
+  });
+});
+
+// DidntSign.md:37 / ProfileEditSeal.md:45: the edit's row taken from its
+// Retry wears the whole change at once, its fields and its new picture.
+describe("the gated edit signed afresh from its row", () => {
+  afterEach(() => resetSignedProfileForTests());
+
+  it("lays its fields and its picture on the head, and keeps its writes for the feed's card", () => {
+    noteProfileEditSignedAfresh(
+      "acct-a",
+      { profileNode: "prof-ada", fields: { displayName: "CoGra", bio: "Curious.", websiteUrl: null }, asset: ASSET },
+      ["w-edit"],
+    );
+    expect(readSignedProfile("prof-ada")).toEqual({
+      displayName: "CoGra",
+      bio: "Curious.",
+      websiteUrl: null,
+      avatar: { id: ASSET.mediaId, url: ASSET.url },
+    });
+    expect(JSON.parse(window.localStorage.getItem("cogra.profileChangeFate.acct-a") ?? "{}").watching).toEqual([["w-edit"]]);
   });
 });
