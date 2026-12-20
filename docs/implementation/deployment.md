@@ -895,7 +895,9 @@ SELinux domain, which may not write the instance's state. Every step
 logs its wall time, and none prints a secret.
 
 Deploy, backup, restore and bootstrap run one at a time per instance
-(a lock under `<data root>/cogra/state`), refuse to run while the
+(a lock under `<data root>/cogra/state`): the timer-started backup and
+restore drill wait up to 30 minutes for it, a command at the terminal
+fails at once. They refuse to run while the
 data filesystem is not mounted, and start their helper containers
 under the instance's id map and in its slice. The alerting scripts
 need no data filesystem.
