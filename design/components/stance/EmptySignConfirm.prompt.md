@@ -6,7 +6,7 @@
 
 The words are fixed: `Sign an empty opinion?` · `This says nothing about @ada, shapes no feed, and leaves you where you are.` · `It signs 1 thing, paid on its own.` · `Set it anyway` / `Keep it`. The target is the pad's own `targetLabel`.
 
-**Where the opinion vouches someone in** — approving an applicant, answering a vouch asked for — pass `vouchIn`: the act still proceeds, but the first line becomes the stronger warning, `@rafa would be vouched in but start out cut off: no feed can carry them, and community funds stay closed to them, until someone gives them an opinion that says something.` `StanceControl` hands it on from its own `vouchesIn`.
+**Where the opinion vouches someone in** — approving an applicant, answering a vouch asked for — pass `vouchIn`: the act still proceeds, but the first line becomes the stronger warning, `@rafa would be vouched in but start out cut off: no feed can carry them until someone gives them an opinion that says something.` `StanceControl` hands it on from its own `vouchesIn`.
 
 **`SeveranceConfirm`'s shape**: the safe action, `Keep it`, filled in the right-hand slot; the act a text button on the left; no `error` colour; the pad stays parked beneath, so `Keep it`, the scrim, Escape and Back return to the pick as it was. `StanceControl` raises it on its own — reach for the component directly only to draw the moment.
 

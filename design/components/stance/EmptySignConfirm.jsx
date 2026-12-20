@@ -39,14 +39,14 @@ import { WRITE_RULE_WORDS } from "./StanceReadout.jsx";
    that brings them in — and an empty one still does: `Set it anyway` is the
    act, and the vouch-in proceeds. Blocking makes no sense; the approver could
    walk it back a moment later. But the person it lands on starts cut off —
-   no feed carries them and community funds stay closed to them until someone
+   no feed carries them until someone
    holds an opinion of them that says something — and that is the one new
    fact, so it takes the first line's place. `vouchIn` draws it. */
 export const EMPTY_SIGN_WORDS = {
   title: "Sign an empty opinion?",
   effect: (targetLabel) => `This says nothing about ${targetLabel}, shapes no feed, and leaves you where you are.`,
   vouchIn: (targetLabel) =>
-    `${targetLabel} would be vouched in but start out cut off: no feed can carry them, and community funds stay closed to them, until someone gives them an opinion that says something.`,
+    `${targetLabel} would be vouched in but start out cut off: no feed can carry them until someone gives them an opinion that says something.`,
   cost: "It signs 1 thing, paid on its own.",
   confirm: "Set it anyway",
   busy: "Setting…",

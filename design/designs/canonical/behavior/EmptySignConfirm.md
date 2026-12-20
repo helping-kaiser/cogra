@@ -8,7 +8,7 @@ ALWAYS the pad's landing under the pick reads Resulting opinion with 🤷 and Sa
 
 ALWAYS the dialog reads, in order, its title Sign an empty opinion?, This says nothing about @ada, shapes no feed, and leaves you where you are., It signs 1 thing, paid on its own., and the fault line when one stands GIVEN the opinion vouches no one in
 
-ALWAYS the dialog reads, in order, its title Sign an empty opinion?, @rafa would be vouched in but start out cut off: no feed can carry them, and community funds stay closed to them, until someone gives them an opinion that says something., It signs 1 thing, paid on its own., and the fault line when one stands GIVEN the pad approves an applicant or answers a vouch asked for
+ALWAYS the dialog reads, in order, its title Sign an empty opinion?, @rafa would be vouched in but start out cut off: no feed can carry them until someone gives them an opinion that says something., It signs 1 thing, paid on its own., and the fault line when one stands GIVEN the pad approves an applicant or answers a vouch asked for
 
 WHEN tap Set it anyway GIVEN the pad approves an applicant or answers a vouch asked for -> the act proceeds as the pad's own Set: the person is vouched in, starting out cut off AND NEVER the vouch-in is blocked
 
