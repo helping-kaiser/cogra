@@ -1,7 +1,7 @@
 // The report's kept words through Settings' sign-out answers (seam 504 D2):
 // they are the typing account's, so a remembered sign-out keeps them, hidden
 // until the account is back, and `Erase them and sign out` erases them with
-// the draft (SignOutConfirm.md:21) — the leaving account's, no one else's.
+// the draft (SignOutConfirm.md:23) — the leaving account's, no one else's.
 
 package com.cogra.feature.settings
 

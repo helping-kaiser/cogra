@@ -142,7 +142,10 @@ fun SettingsRoute(
             onForgetOnSignOut = viewModel::onForgetOnSignOut,
             onSignOut = viewModel::onSignOut,
             onEraseAndSignOut = viewModel::onEraseAndSignOut,
+            onSignOutKeepLocked = viewModel::onSignOutKeepLocked,
             onDismissSignOutConfirm = viewModel::onDismissSignOutConfirm,
+            onSignOutClear = viewModel::onSignOutClear,
+            onDismissSignOutClear = viewModel::onDismissSignOutClear,
             onMakeRecoveryCode = {
                 viewModel.onMakeRecoveryCode()
                 doors.onOpenBackup()
@@ -192,7 +195,13 @@ data class SettingsActions(
     val onForgetOnSignOut: () -> Unit = {},
     val onSignOut: () -> Unit = {},
     val onEraseAndSignOut: () -> Unit = {},
+    /** `Sign out, keep them locked` (SignOutConfirm.md:19). */
+    val onSignOutKeepLocked: () -> Unit = {},
     val onDismissSignOutConfirm: () -> Unit = {},
+    /** SignOutClear's `Sign out` (SignOutClear.md:15). */
+    val onSignOutClear: () -> Unit = {},
+    /** SignOutClear's Cancel, scrim or Back (SignOutClear.md:19-23). */
+    val onDismissSignOutClear: () -> Unit = {},
     val onMakeRecoveryCode: () -> Unit = {},
     /** The Clearing data row: raises `EraseConfirm`, erases nothing. */
     val onErase: () -> Unit = {},
@@ -283,8 +292,8 @@ fun SettingsScreen(
 }
 
 /**
- * The overlays over the page: What your feed shows, then the two think-twice
- * dialogs — the sign-out ask and the erase (`SettingsOverlays.kt`).
+ * The overlays over the page: What your feed shows, then the think-twice
+ * dialogs — the two sign-out asks and the erase (`SettingsOverlays.kt`).
  */
 @Composable
 private fun SettingsDialogs(state: SettingsUiState, actions: SettingsActions, readingFocus: FocusRequester) {
@@ -292,8 +301,18 @@ private fun SettingsDialogs(state: SettingsUiState, actions: SettingsActions, re
     if (state.signOutConfirmOpen) {
         SignOutConfirm(
             onMakeRecoveryCode = actions.onMakeRecoveryCode,
+            onLock = actions.onSignOutKeepLocked,
             onErase = actions.onEraseAndSignOut,
             onDismiss = actions.onDismissSignOutConfirm,
+            signingOut = state.signingOut,
+            pressed = state.signOutPressed,
+            fault = state.lockFault,
+        )
+    }
+    if (state.signOutClearOpen) {
+        SignOutClear(
+            onLeave = actions.onSignOutClear,
+            onDismiss = actions.onDismissSignOutClear,
             signingOut = state.signingOut,
         )
     }

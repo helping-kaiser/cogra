@@ -402,14 +402,19 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `sign_out_forgotten_with_a_backup_clears_without_asking`() = runTest(dispatcher) {
+    fun `sign_out_forgotten_with_a_backup_clears_after_its_ask`() = runTest(dispatcher) {
         signedIn()
         identity.forgetOnSignOut = true
         val vm = viewModel()
         idle()
         vm.onSignOut()
         idle()
+        // Settings.md:191: `Sign out and clear this app?` asks first; its Sign out clears.
         assertThat(vm.state.value.signOutConfirmOpen).isFalse()
+        assertThat(vm.state.value.signOutClearOpen).isTrue()
+        assertThat(identity.custodyPurges).isEqualTo(0)
+        vm.onSignOutClear()
+        idle()
         assertThat(identity.custodyPurges).isEqualTo(1)
         assertThat(identity.seed).isNull()
         assertThat(tokens.current()).isNull()

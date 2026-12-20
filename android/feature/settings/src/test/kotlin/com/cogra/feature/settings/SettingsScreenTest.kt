@@ -587,8 +587,8 @@ class SettingsScreenTest {
                 "one — including CoGra — can bring them back.",
         )
         node("settings.dialog.title").assertIsFocused()
-        // HELD: the lock is the custody packet's slice S.
-        assertThat(compose.onAllNodesWithTag("settings.dialog.lock").fetchSemanticsNodes()).isEmpty()
+        // SignOutConfirm.md:11: the third answer, quiet, between the code and the erase.
+        compose.onNodeWithTag("settings.dialog.lock").assertTextEquals("Sign out, keep them locked")
     }
 
     @Test
