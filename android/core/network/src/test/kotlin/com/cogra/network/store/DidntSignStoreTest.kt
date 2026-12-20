@@ -663,8 +663,9 @@ class DidntSignStoreTest {
         store.add(A, new(DidntSignKind.COMMENT, "a reply", 15), DidntSignState.FAILED, null)
         store.add(A, new(DidntSignKind.POST, "newer post", 20), DidntSignState.FAILED, null)
         store.add(A, new(DidntSignKind.VOUCH, "a vouch", 5), DidntSignState.FAILED, null)
-        // Handed oldest first: the opposite of the rows' own order.
-        val expiries = store.entries(A).reversed().map {
+        // Handed scrambled, neither the rows' own order nor its reverse.
+        val rows = store.entries(A)
+        val expiries = listOf(rows[0], rows[2], rows[3], rows[1]).map {
             DidntSignExpiry(DidntSignRemoval(it.row.id, it.rev), it.row.kind, it.row.name)
         }
 
