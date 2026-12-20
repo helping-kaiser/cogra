@@ -709,10 +709,15 @@ nearest reason.
 Two removal marks, never interchangeable: `Removed by its author` —
 the line and the removal's date, nothing under it (jakob 2026-11-12:
 the thread standing around it shows what remains) — and `Removed under
-the platform's rules` —
-"A passed proposal removed it. The decision is public." Content swept
+the platform's rules` over a second line naming who removed it:
+"A passed proposal removed it. The decision is public." where a passed
+proposal did, `CoGra removed it for breaking the rules.` or `CoGra removed
+it on legal grounds.` where CoGra did, by the cause (jakob 2026-12-04). Content swept
 with its author's account deletion wears `Removed by its author` too
-(jakob 2026-10-07): the author chose the sweep.
+(jakob 2026-10-07): the author chose the sweep. Content swept with an
+account CoGra ended wears `Removed under the platform's rules` over one
+of CoGra's two second lines, never `Removed by its author` (jakob
+2026-12-04).
 
 The post's own confirm (`RemoveConfirm`; *carried over — blessed by use
 (jakob 2026-10-06)*) is titled `Remove this post?` over `The words and
