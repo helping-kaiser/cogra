@@ -386,7 +386,9 @@ table the dev front and `next.config.ts` settled:
 
 Each instance's proxy serves its own domain with the same file: the
 hostname, the ACME contact and, under `TLS=internal`, Caddy's
-`local_certs` arrive through `proxy.env`.
+`local_certs` arrive through `proxy.env`. Every HTTPS answer of the
+site carries `Strict-Transport-Security: max-age=31536000` (RFC 6797),
+for its own hostname only; the HTTP-to-HTTPS redirect carries none.
 
 **Media reads are the only store traffic from outside.** They reach
 the store's web endpoint, which serves anonymous `GET` and `HEAD` of a
