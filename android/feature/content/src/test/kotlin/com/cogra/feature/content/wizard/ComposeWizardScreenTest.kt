@@ -1106,6 +1106,18 @@ class ComposeWizardScreenTest {
         compose.onNodeWithTag("wizard_sign").assertIsNotEnabled()
     }
 
+    /** ComposeSealUploading.md:45: the rate limit's short line, Retry staying, Sign disabled. */
+    @Test
+    fun composeSealUploadingMd45ARateLimitedUploadReadsTheShortLimitLineWithRetry() {
+        val limited = withPicks.copy(step = WizardStep.Seal)
+            .withUpload("a", AssetUpload.Failed(UploadFailure.TRANSPORT, limited = true))
+            .withUpload("b", AssetUpload.Failed(UploadFailure.TRANSPORT, limited = true))
+        compose.setContent { Wizard(limited) }
+        compose.onNodeWithTag("wizard_seal_upload_failed")
+            .assertTextEquals("Limit reached for now. Signing waits for it. Retry")
+        compose.onNodeWithTag("wizard_sign").assertIsNotEnabled()
+    }
+
     /** A clip whose re-encode failed: the server took the bytes, then could not make them servable. */
     private val reencodeFailedClip = ComposeWizardState(
         mode = BodyMode.Media,

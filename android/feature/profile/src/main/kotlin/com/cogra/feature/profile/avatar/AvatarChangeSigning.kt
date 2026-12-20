@@ -6,9 +6,11 @@
 
 package com.cogra.feature.profile.avatar
 
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
+import com.cogra.domain.has
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
@@ -66,6 +68,10 @@ internal class AvatarChangeSigning(
         val picture = when (val held = upload()) {
             is AvatarUpload.Done -> held
             is AvatarUpload.Refused -> return ProfileChangeOutcome.PictureRefused.also { progress.kept(keptNow(null)) }
+            // AvatarSeal.md:91: the rate limit's stop reads its own line, Retry kept.
+            is AvatarUpload.Failed ->
+                return (if (held.limited) ProfileChangeOutcome.UploadLimited else ProfileChangeOutcome.UploadFailed)
+                    .also { progress.kept(keptNow(null)) }
             else -> return ProfileChangeOutcome.UploadFailed.also { progress.kept(keptNow(null)) }
         }
         var kept = keptNow(KeptAsset(picture.mediaId, picture.url, picture.known))
@@ -168,6 +174,12 @@ internal suspend fun uploaded(
 internal suspend fun sentUp(picture: ProcessedPicture, media: MediaRepository): AvatarUpload =
     when (val outcome = media.uploadMedia(picture)) {
         is Outcome.Success -> AvatarUpload.Done(outcome.value.id, outcome.value.known(), outcome.value.url)
-        is Outcome.Refused -> AvatarUpload.Refused(outcome.errors.firstOrNull()?.message ?: REFUSED)
+        // RATE_LIMITED past the bounded re-sends is a fault waiting mends, read off its
+        // code: the gate's limit line with Retry (AvatarSeal.md:85).
+        is Outcome.Refused -> if (outcome.has(ErrorCode.RATE_LIMITED)) {
+            AvatarUpload.Failed(TRANSPORT, limited = true)
+        } else {
+            AvatarUpload.Refused(outcome.errors.firstOrNull()?.message ?: REFUSED)
+        }
         is Outcome.Failed -> AvatarUpload.Failed(TRANSPORT)
     }

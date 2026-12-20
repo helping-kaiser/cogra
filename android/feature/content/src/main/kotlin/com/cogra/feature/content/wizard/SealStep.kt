@@ -296,6 +296,8 @@ private fun UploadGate(state: ComposeWizardState, onRetryUploads: () -> Unit) {
             // From two up the gate reads the plural, `2 pictures didn't
             // upload. Signing waits for them.` (round 22, ask 13 G).
             failed = state.picked.count { it.upload is AssetUpload.Failed },
+            // ComposeSealUploading.md:45: the rate limit's short line, Retry staying.
+            limited = state.uploadsLimited,
             modifier = Modifier.fillMaxWidth(),
             testTag = "wizard_seal_upload_failed",
         )

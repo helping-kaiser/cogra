@@ -68,6 +68,12 @@ abstract class ProfileEditHarness {
 
         override suspend fun myProfile(): Outcome<ProfileView?> = mine
 
+        /** Where the last change stands, one answer per read; empty means landed. */
+        val standings = ArrayDeque<Outcome<Boolean?>>()
+
+        override suspend fun myProfileLanded(): Outcome<Boolean?> =
+            standings.removeFirstOrNull() ?: Outcome.Success(true)
+
         var lastAvatar: MediaFieldUpdate? = null
 
         /** The prepare hangs until the test lets it through: a change still signing. */
@@ -117,8 +123,12 @@ abstract class ProfileEditHarness {
         var processed: ProcessedPicture? = ProcessedPicture(ByteArray(4), 100, 100)
         var lastCrop: CropSpec? = null
 
+        /** The framing hangs until the test lets it through: a picture not framed yet. */
+        var gate: CompletableDeferred<Unit>? = null
+
         override suspend fun process(uri: String, crop: CropSpec): ProcessedPicture? {
             lastCrop = crop
+            gate?.await()
             return processed
         }
     }
@@ -199,6 +209,7 @@ abstract class ProfileEditHarness {
         signedProfile,
         changes,
         identity,
+        TestScope(dispatcher),
     )
 
     /** Save asks the server to prepare and opens the seal; its commit signs. */

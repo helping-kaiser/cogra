@@ -110,6 +110,14 @@ enum class ProfileChangeOutcome {
     /** `This shouldn't have happened` — any other refusal. */
     Bug,
 
+    /**
+     * Refused at `input`: one change is in flight, or the update changes nothing
+     * (api-spec.md `PrepareProfileUpdateInput`). A read of the standing profile
+     * tells which; never the bug notice while the last change settles
+     * (ProfileEditSeal.md:91, Profile.md:133).
+     */
+    RefusedAtInput,
+
     /** CoGra reserves the display name: the edit's own field line, back on the form. */
     NameReserved,
 
@@ -121,6 +129,14 @@ enum class ProfileChangeOutcome {
      * held press drops and nothing is signed (AvatarSeal.md:21).
      */
     UploadFailed,
+
+    /**
+     * The server stopped the new picture's upload with RATE_LIMITED past the
+     * bounded re-sends while the press waited on it: the press drops, nothing is
+     * signed; after a Close the row reads `Limit reached for now.` with Retry
+     * (DidntSign.md:77, AvatarSeal.md:91).
+     */
+    UploadLimited,
 
     /**
      * The new picture was refused — by the server, or before it left — while
@@ -440,6 +456,8 @@ class ProfileChanges @Inject constructor(
             owner != null && superseded(owner, pressedAt) -> entry.taken()
             outcome == ProfileChangeOutcome.PictureRefused ->
                 entry.failed(DidntSignState.PICTURE_REFUSED, DidntSignRetry.None)
+            // DidntSign.md:77: the limit's line, and its Retry kept.
+            outcome == ProfileChangeOutcome.UploadLimited -> entry.failed(DidntSignState.UPLOAD_LIMITED, retry)
             noWordBack -> entry.failed(DidntSignState.NO_WORD_BACK, retry)
             else -> entry.failed(DidntSignState.FAILED, retry)
         }

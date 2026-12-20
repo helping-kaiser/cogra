@@ -1934,7 +1934,10 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   again in a little while.` (jakob 2026-12-11; the words jakob
   2026-12-15): the email change's request and resend once the account's
   mail limit is reached, its `Cancel the change` refused by a limit
-  (jakob 2026-12-16, point 8), the deletion's mail and its resend, a key
+  (jakob 2026-12-16, point 8), the deletion's mail and its resend, the
+  verification link's resend on `VerifyExpired` past the caller's own
+  attempt limit, never one tied to the address typed (round 88, seam
+  702), a key
   backup replaced from settings past the hour's limit, on the code screen
   above `I've written it down`, the old backup standing (jakob 2026-12-16,
   point 28; **drawn** on `RecoveryCode`'s `limited`), a device

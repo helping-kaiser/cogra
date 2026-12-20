@@ -7,8 +7,10 @@ import com.apollographql.apollo.exception.ApolloNetworkException
 import com.apollographql.apollo.network.http.HttpInterceptor
 import com.apollographql.apollo.network.http.HttpInterceptorChain
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.MediaAssetState
 import com.cogra.domain.Outcome
+import com.cogra.domain.has
 import com.cogra.domain.media.MediaDestination
 import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.media.ProcessedVideo
@@ -85,6 +87,9 @@ class MediaUploadTest {
     /** How many times each part is answered 429 before it goes through, and the `Retry-After` it names. */
     private var limitedFor = mutableMapOf<Int, Int>()
     private var retryAfter: String? = null
+
+    /** When set, `uploadMedia` answers the rate limit's errors-array entry. */
+    private var uploadMediaRateLimited = false
 
     /** When set, the part route answers 401 to every bearer but this one. */
     private var acceptedBearer: String? = null
@@ -218,6 +223,10 @@ class MediaUploadTest {
                    "refreshToken":"rotated-refresh","user":{"__typename":"User","id":"acct"}},
                    "userErrors":[]}}}"""
             }
+            // The attempt rate limit on the single-request route: an errors-array
+            // entry, as the server sends it (api-spec.md "Errors are tiered").
+            body.contains("uploadMedia") && uploadMediaRateLimited ->
+                """{"data":null,"errors":[{"message":"slow down","extensions":{"code":"RATE_LIMITED"}}]}"""
             body.contains("uploadMedia") ->
                 """{"data":{"uploadMedia":{"__typename":"UploadMediaPayload",
                    "media":${mediaJson(state = if (processingUpload) "PROCESSING" else "READY")},
@@ -377,9 +386,35 @@ class MediaUploadTest {
         val outcome = repo.uploadVideo(clip, MediaDestination.POST)
 
         assertThat(outcome).isInstanceOf(Outcome.Refused::class.java)
+        // The kind travels as a code, not a sentence (ComposeUploading.md:37).
+        assertThat((outcome as Outcome.Refused).has(ErrorCode.RATE_LIMITED)).isTrue()
         assertThat(partAttempts[1]).isEqualTo(UploadRetry.MAX_ATTEMPTS)
         assertThat(partAttempts[2]).isNull()
         assertThat(completeCalls).isEqualTo(0)
+    }
+
+    @Test
+    fun aPartRefusedForAnotherReasonIsNotReadAsTheRateLimit() = runTest {
+        tokens.save(AuthTokens("access", "refresh", "acct"))
+        refusalsFor[1] = 413
+        val (repo, clip) = repositoryFor(PART_SIZE + 10)
+
+        val outcome = repo.uploadVideo(clip, MediaDestination.POST)
+
+        assertThat(outcome).isInstanceOf(Outcome.Refused::class.java)
+        assertThat((outcome as Outcome.Refused).has(ErrorCode.RATE_LIMITED)).isFalse()
+    }
+
+    @Test
+    fun aSingleRequestPictureTheRateLimitRefusesCarriesTheCode() = runTest {
+        tokens.save(AuthTokens("access", "refresh", "acct"))
+        uploadMediaRateLimited = true
+        val (repo, _) = repositoryFor(10)
+
+        val outcome = repo.uploadMedia(ProcessedPicture(ByteArray(4) { it.toByte() }, 1, 1))
+
+        assertThat(outcome).isInstanceOf(Outcome.Refused::class.java)
+        assertThat((outcome as Outcome.Refused).has(ErrorCode.RATE_LIMITED)).isTrue()
     }
 
     @Test
@@ -392,6 +427,7 @@ class MediaUploadTest {
         val outcome = repo.uploadVideo(clip, MediaDestination.POST)
 
         assertThat(outcome).isInstanceOf(Outcome.Refused::class.java)
+        assertThat((outcome as Outcome.Refused).has(ErrorCode.RATE_LIMITED)).isTrue()
         assertThat(partAttempts[1]).isEqualTo(1)
     }
 
