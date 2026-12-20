@@ -240,5 +240,11 @@ systemctl enable --now "cogra-$inst-data-check.service"
 # from now on.
 systemctl enable "cogra-$inst-media-init.service" "cogra-$inst-media-held-init.service"
 systemctl enable --now "cogra-$inst-media-cleanup.timer"
+# The monthly drill follows the nightly backup: where the backup timer is
+# enabled (a target exists), the drill's timer is enabled too. Never the
+# other way: a timer the administrator disabled stays so.
+if systemctl is-enabled --quiet "cogra-$inst-backup.timer"; then
+  systemctl enable --now "cogra-$inst-restore-drill.timer"
+fi
 systemctl try-restart systemd-journald
 log "installed in $((SECONDS - start)) s; the generated units: /usr/lib/systemd/system-generators/podman-system-generator --dryrun"

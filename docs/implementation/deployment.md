@@ -149,6 +149,15 @@ prod's at the next daemon-reload. `install.sh` also refuses an
 instance file that shares a domain, address, data root, account,
 slice or subnet with another instance's.
 
+Run again on an installed instance, `install.sh` re-renders every file
+in place; a changed unit or mounted file (the Caddyfile, the stores'
+configuration) takes effect when its unit next restarts. `deploy.sh`
+restarts only web, ranker and the API, so a change to the proxy's or
+the database's unit or files needs `systemctl restart cogra-<i>-proxy`
+or `cogra-<i>-postgres` by the administrator, the database's in a
+deploy window (the API's connections drop). Where the backup timer is
+enabled, `install.sh` also enables the restore drill's timer.
+
 **Names.** Every name an instance owns carries it: units
 (`cogra-<i>-api.service`), containers (`cogra-<i>-api`), networks
 (`cogra-<i>-edge`, `cogra-<i>-internal`), secrets

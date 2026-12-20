@@ -1,7 +1,7 @@
 # The monthly restore drill (restore.sh drill; deployment.md "Restore
 # drill"): the latest snapshot into scratch containers, checked, torn down.
-# Rendered per instance by install.sh; its timer, like the backup's, is
-# installed but never enabled until a backup target exists.
+# Rendered per instance by install.sh, which enables its timer wherever
+# the backup timer is enabled; never before a backup target exists.
 # No Requires= on the instance's units: the drill reads only their images
 # and never starts or stops them; with the instance down it fails, and the
 # hook says so. After= the backup orders a drill queued beside a backup

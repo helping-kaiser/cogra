@@ -87,7 +87,14 @@ sudo /usr/local/libexec/cogra/<i>/backup.sh --tag first && sudo /usr/local/libex
 
 ## Every release
 
-After build and ship:
+After build and ship. `install.sh` re-renders every file; a changed
+unit or mounted file takes effect when its unit restarts, and
+`deploy.sh` restarts only web, ranker and the API: a release that
+changes the proxy's or the database's unit or files needs `sudo
+systemctl restart cogra-<i>-proxy` or `cogra-<i>-postgres` (the
+database's in a deploy window). `install.sh` enables the restore
+drill's timer wherever the backup timer is enabled, never the other
+way.
 
 ```bash
 sudo bash ~/cogra-<c>/deploy/scripts/install.sh staging && sudo bash ~/cogra-<c>/deploy/scripts/install.sh prod
