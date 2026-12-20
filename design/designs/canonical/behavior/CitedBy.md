@@ -27,3 +27,5 @@ WHEN tap a citing comment's row GIVEN the citing comment was removed -> its thre
 WHEN tap the scrim, swipe the sheet down, press system Back or press Escape -> the sheet closes AND the post stands open beneath it as it was
 
 ALWAYS postDetail.citedBySheet.empty alone reads Nothing cites this yet GIVEN the sheet's read finds nothing citing the post, as when the menu's row is tapped on a post nothing cites, or the count it was opened from has gone stale
+
+ALWAYS postDetail.citedBySheet holds no postDetail.citedBySheet.citation whose citing post or comment is a hidden person's GIVEN the post it lists for is the reader's own (jakob 2026-12-04, H6)
