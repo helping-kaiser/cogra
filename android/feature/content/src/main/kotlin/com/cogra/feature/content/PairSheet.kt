@@ -60,6 +60,7 @@ import com.cogra.core.designsystem.v2.atom.CograSheetHost
 import com.cogra.core.designsystem.v2.atom.CograSheetSurface
 import com.cogra.core.designsystem.v2.atom.Hairline
 import com.cogra.core.designsystem.v2.atom.SheetTitle
+import com.cogra.core.designsystem.v2.token.Space
 
 /** The foot's line on both boards: nothing signs here; the pair rides its own act at the seal. */
 const val PAIR_SHEET_FOOT = "Signed with the post, as its own action."
@@ -163,38 +164,50 @@ private fun PairSheet(
         CograSheetSurface(testTag = "${testTagPrefix}_sheet") {
             SheetTitle(text = title)
             PairReadout(reading(pick), "${testTagPrefix}_readout")
-            if (exact) {
-                PairSliders(
-                    value = pick,
-                    onValueChange = set,
-                    ranges = ranges,
-                    axes = axes,
-                    testTagPrefix = "${testTagPrefix}_exact",
-                )
-            } else {
-                PairField(
-                    value = pick,
-                    onValueChange = set,
-                    ranges = ranges,
-                    axes = axes,
-                    exactValuesLabel = "Set exact values for $title",
-                    onExactValues = { exact = true },
-                    testTag = "${testTagPrefix}_field",
-                )
+            // The field's block ends flush, so it pads its last edge to the 16dp
+            // that stand over the foot's hairline on every sheet: the surface's
+            // 12 and these 4 (BottomSheet.jsx:121-131; seam 702: RefPairEdit.jsx's
+            // inline 12 is the stale side).
+            Column(Modifier.padding(bottom = Space.x1).testTag("${testTagPrefix}_body")) {
+                if (exact) {
+                    PairSliders(
+                        value = pick,
+                        onValueChange = set,
+                        ranges = ranges,
+                        axes = axes,
+                        testTagPrefix = "${testTagPrefix}_exact",
+                    )
+                } else {
+                    PairField(
+                        value = pick,
+                        onValueChange = set,
+                        ranges = ranges,
+                        axes = axes,
+                        exactValuesLabel = "Set exact values for $title",
+                        onExactValues = { exact = true },
+                        testTag = "${testTagPrefix}_field",
+                    )
+                }
             }
-            Hairline()
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = PAIR_SHEET_FOOT,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                CograButton("Done", { onDone(pick) }, testTag = "${testTagPrefix}_done")
+            // THE FOOT: its hairline, then 10dp over the line and Done, as every
+            // pair board draws it (`borderTop`, `paddingTop: 10`; TagPadCompose,
+            // RefPair, RefPairEdit), so the controls stand 11 under the
+            // hairline's top (round 88, H8).
+            Column(Modifier.testTag("${testTagPrefix}_foot")) {
+                Hairline()
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = PAIR_SHEET_FOOT,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    CograButton("Done", { onDone(pick) }, testTag = "${testTagPrefix}_done")
+                }
             }
         }
     }

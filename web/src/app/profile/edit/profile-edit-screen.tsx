@@ -148,7 +148,7 @@ export function ProfileEditScreen({
 }) {
   const phase = useAuthPhase();
   const router = useRouter();
-  // EVERY WAY BACK IS A RETURN (Profile.md:109): the profile puts its list and
+  // EVERY WAY BACK IS A RETURN (Profile.md:121): the profile puts its list and
   // place back itself (`scroll-pin.ts`), so Next's scroll to the top is turned
   // off (`use-router.md`, "Disabling scroll to top") or it lands over the
   // restore.
@@ -205,6 +205,10 @@ export function ProfileEditScreen({
   const [pictureAnswered, setPictureAnswered] = useState(false);
   // What a gated change sets, learned by its run once the picture is up.
   const gatedSigned = useRef<SignedProfileChange | undefined>(undefined);
+  // What a gated change's first press prepared: every later press signs it again.
+  const gatedPrepared = useRef<{ readonly writes: readonly StagedWriteView[]; readonly expected: Expectation } | null>(
+    null,
+  );
   // The account's own id: the node a profile payload binds to.
   const [profileNode, setProfileNode] = useState<string | null>(null);
   // A picture on its crop screen, before Next hands it back to the row — or
@@ -312,6 +316,7 @@ export function ProfileEditScreen({
     if (avatar.kind === "picked" && running !== null && running.choice === avatar && !pictureAnswered) {
       setSubmitting(false);
       gatedSigned.current = undefined;
+      gatedPrepared.current = null;
       setSealing({
         kind: "gated",
         fields: {
@@ -344,7 +349,7 @@ export function ProfileEditScreen({
     };
     const prepared = await guard.run(() => prepareProfileUpdate(client, sent));
     if (prepared.kind === "refused" && !applicant && refusedAt(prepared.errors, "input")) {
-      // ONE CHANGE IN FLIGHT (ProfileEditSeal.md:87, Profile.md:109): a
+      // ONE CHANGE IN FLIGHT (ProfileEditSeal.md:87, Profile.md:133): a
       // refusal at `input` holds the edit where the profile reads unlanded,
       // never the bug notice. The same code also refuses an update that
       // changes nothing; a landed profile says that is what this was.
@@ -474,6 +479,12 @@ export function ProfileEditScreen({
       fields: SentFields,
       choice: ProfileMediaChoice,
     ): Promise<ProfileChangeOutcome> => {
+      // ONE PREPARATION PER CHANGE: once a press has prepared the change, every
+      // later press (after an unanswered one, or `Try again`) asks that same
+      // signing again, never a fresh preparation — which would spend a second
+      // rate-limit unit and sign anew.
+      const held = gatedPrepared.current;
+      if (held !== null) return prepared(progress, held.writes, held.expected);
       const owner = tokenStore.activeAccountId();
       const ownersStill = () => tokenStore.activeAccountId() === owner;
       const current = pictureUpload.current;
@@ -481,11 +492,39 @@ export function ProfileEditScreen({
       const answer = await current.answer;
       // ProfileEditSeal.md:25, :27: an upload failing under a held press
       // drops it, the gate reading the fault.
-      if (answer.kind !== "uploaded") return { kind: "dropped", refused: answer.refused };
+      if (answer.kind !== "uploaded") return { kind: "dropped", refused: answer.refused, limited: answer.limited === true };
       if (!ownersStill()) return { kind: "offline" };
       const sent = { ...fields, avatar: answer.selection };
       const answered = await guard.run(() => prepareProfileUpdate(client, sent));
-      if (answered.kind === "refused") return refusalOutcomeOf(answered.errors);
+      if (answered.kind === "refused") {
+        // A REFUSAL THE EDIT ANSWERS SENDS THE READER BACK TO IT (jakob
+        // 2026-12-17, point j): the gated press ends in the edit state Save
+        // reaches. A reserved name: the field's line, Save held
+        // (ProfileEdit.md:85). One change in flight: the edit held where the
+        // profile reads unlanded (ProfileEdit.md:101, Profile.md:133) — or, the
+        // standing unread, the edit's transport line, as Save has it. The
+        // write rule, and anything else, stays the seal's (ProfileEditSeal.md:49).
+        if (answered.errors.some((e) => e.code === "DISPLAY_NAME_RESERVED" && e.field?.[0] === "displayName")) {
+          setSealing(null);
+          setNameReserved(NAME_RESERVED_LINE);
+          setNameHeld(true);
+          return { kind: "dropped" };
+        }
+        if (!applicant && refusedAt(answered.errors, "input")) {
+          const reading = readingOf(await readStanding());
+          if (reading === "settling") {
+            setSealing(null);
+            holdSettling();
+            return { kind: "dropped" };
+          }
+          if (reading === "unread") {
+            setSealing(null);
+            setTransportFailed(true);
+            return { kind: "dropped" };
+          }
+        }
+        return refusalOutcomeOf(answered.errors);
+      }
       if (answered.kind === "failed") {
         // An INTERNAL is an answer: the not-through line, never the
         // unreachable one (NetworkError.md:13).
@@ -495,6 +534,7 @@ export function ProfileEditScreen({
       if (!ownersStill()) return { kind: "offline" };
       const expected = expectation([profileUpdate(profileExpectation(profileNode ?? "", sent, answer.ledger))]);
       gatedSigned.current = { profileId: profileNode, fields: { ...fields, avatar: answer.picture } };
+      gatedPrepared.current = { writes: answered.value, expected };
       return prepared(progress, answered.value, expected);
     };
     const gate: SealGate | null =

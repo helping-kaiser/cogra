@@ -14,8 +14,13 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.cogra.feature.content.POST_FROM_OWN_PROFILE
+import com.cogra.feature.content.POST_FROM_SEARCH
+import com.cogra.feature.content.StreamOrigin
 import com.cogra.feature.content.didntsign.DidntSignRoute
 import com.cogra.feature.content.edit.PostEditRoute
+import com.cogra.feature.content.postFromProfile
+import com.cogra.feature.content.postFromTag
 import com.cogra.feature.content.reply.CommentEditRoute
 import com.cogra.feature.content.reply.ReplyTarget
 import com.cogra.feature.content.reply.ReplyTargetKind
@@ -24,8 +29,11 @@ import com.cogra.feature.content.wizard.ComposeWizardRoute
 import com.cogra.feature.invites.InvitesNotice
 import com.cogra.feature.invites.InvitesRoute
 import com.cogra.feature.profile.FramedPicture
+import com.cogra.feature.profile.HISTORY_ORIGIN
 import com.cogra.feature.profile.INVITES_ORIGIN
+import com.cogra.feature.profile.NOTIFICATIONS_ORIGIN
 import com.cogra.feature.profile.ProfileEditRoute
+import com.cogra.feature.profile.SAVED_ORIGIN
 import com.cogra.feature.profile.avatar.AvatarFlowRoute
 import com.cogra.feature.stance.kept.KeptPicksRoute
 import com.cogra.feature.content.R as ContentR
@@ -136,9 +144,34 @@ internal fun NavController.openPostAfterOwnEdit(postId: String) {
         return
     }
     val fromThePostsPage = openedFromPostPage(postId)
+    val began = editBeganOn()
     report(contentSignedKey, true)
     popBackStack()
-    if (!fromThePostsPage) navigate(PostDetail(postId, edited = true))
+    if (!fromThePostsPage) navigate(PostDetail(postId, from = began, edited = true))
+}
+
+/**
+ * WHERE AN EDIT BEGAN, for the landing's way back (Reel.md:263; PostDetail.md:75,
+ * PostDetailVideo.md:67, jakob 2026-12-17): History's or Saved's own-post menu
+ * (seam 694 point 4; EditCompose.md:133, EditComposeVideo.md:53) — a tall
+ * clip's one-clip stream and any other post's page then read `Back to History`
+ * / `Back to Saved` — and by the same origin table Notifications, a profile
+ * (the reader's own or another's), a tag's page and a search. The feed and any
+ * other opener land with the plain arrow.
+ */
+private fun NavController.editBeganOn(): String? {
+    val entry = previousBackStackEntry ?: return null
+    val opener = entry.destination
+    return when {
+        opener.hasRoute<History>() -> HISTORY_ORIGIN
+        opener.hasRoute<Saved>() -> SAVED_ORIGIN
+        opener.hasRoute<Notifications>() -> NOTIFICATIONS_ORIGIN
+        opener.hasRoute<Profile>() ->
+            entry.toRoute<Profile>().handle?.let(::postFromProfile) ?: POST_FROM_OWN_PROFILE
+        opener.hasRoute<Topic>() -> postFromTag(entry.toRoute<Topic>().name)
+        opener.hasRoute<Explore>() -> POST_FROM_SEARCH
+        else -> null
+    }
 }
 
 /**
@@ -175,6 +208,7 @@ internal fun NavController.openReplyWizard(target: ReplyTarget) {
             snippet = target.snippet,
             authorHandle = target.authorHandle,
             avatarUrl = target.avatarUrl,
+            postId = target.postId,
         ),
     )
 }
@@ -247,6 +281,8 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
     // taken edit opens the post, the edit settling, whichever door
     // opened it (`openPostAfterOwnEdit`).
     val postId = checkNotNull(entry.toRoute<ComposePost>().postId)
+    val (restored, consumeRestored) = entry.navResult(actorRestoredKey)
+    val keyHere: KeyHereViewModel = hiltViewModel()
     PostEditRoute(
         postId = postId,
         onSaved = { navController.openPostAfterOwnEdit(postId) },
@@ -259,6 +295,11 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
         // The bug notice opens the report over the edit; back returns to the
         // edit with its changes as they were (ReportProblem.md:31).
         onReportProblem = { navController.navigate(ReportProblem) },
+        // A restore begun at the edit's key-absent seal returns to it, the
+        // edit intact (Restore.md:39, point e).
+        restored = restored,
+        keyOnDevice = keyHere::keyOnDevice,
+        onRestoreRead = consumeRestored,
     )
 }
 
@@ -278,6 +319,7 @@ private fun ShellScope.ReplyDestination(entry: NavBackStackEntry) {
     }
     val (restored, consumeRestored) = entry.navResult(actorRestoredKey)
     val keyHere: KeyHereViewModel = hiltViewModel()
+    val overPost = { entry.savedStateHandle.get<Boolean>(REPLY_RESTORED_HERE) == true }
     ReplyWizardRoute(
         target = ReplyTarget(
             id = route.targetId,
@@ -297,16 +339,13 @@ private fun ShellScope.ReplyDestination(entry: NavBackStackEntry) {
         // wizard's own target IS that branch's comment, so
         // the parent is known here and nowhere else.
         onSigned = {
-            navController.report(commentSignedKey, true)
-            navController.report(
-                commentParentKey,
-                route.targetId.takeIf { route.isComment },
-            )
-            navController.navigateUp()
+            navController.leaveReply(route, overPost())
+            navController.reportToCurrent(commentSignedKey, true)
+            navController.reportToCurrent(commentParentKey, route.targetId.takeIf { route.isComment })
         },
         // Leaving keeps nothing: comments have no drafts
         // (jakob 2026-09-01).
-        onLeave = { navController.navigateUp() },
+        onLeave = { navController.leaveReply(route, overPost()) },
         onRestoreKey = { navController.navigate(Restore) },
         keyBanner = keyBanner(node = null),
         // The bug notice opens the report over the seal; back returns to the
@@ -314,8 +353,49 @@ private fun ShellScope.ReplyDestination(entry: NavBackStackEntry) {
         onReportProblem = { navController.navigate(ReportProblem) },
         restored = restored,
         keyOnDevice = keyHere::keyOnDevice,
-        onRestoreRead = consumeRestored,
+        // A key restored here: the reply now stands over its post (ReplySealKeyAbsent.md:7).
+        onRestoreRead = {
+            entry.savedStateHandle[REPLY_RESTORED_HERE] = true
+            consumeRestored()
+        },
     )
+}
+
+/** The reply's entry holds this once a key was restored at its seal ([leaveReply]). */
+private const val REPLY_RESTORED_HERE = "reply_restored_here"
+
+/**
+ * THE REPLY'S WAYS OUT. As built, back to the page the thread was raised over.
+ * After a key was restored at its seal ([overPost]) the reply stands over its
+ * post instead, whatever page the thread was raised over (ReplySealKeyAbsent.md:7,
+ * Restore.md:39; jakob 2026-12-16, point 30): its ways out land on the post's
+ * own page with the thread up — on the answered comment for a reply to one —
+ * which hands a clip at least as tall as it is wide on to the stream holding
+ * it. A thread already raised over that post's page or its one clip stays.
+ */
+internal fun NavController.leaveReply(route: ReplyWizard, overPost: Boolean) {
+    popBackStack()
+    val postId = route.postId ?: return
+    if (!overPost || standsOverPost(postId)) return
+    navigate(
+        PostDetail(
+            postId,
+            commentId = route.targetId.takeIf { route.isComment },
+            threadUp = !route.isComment,
+        ),
+    )
+}
+
+/** The page now on top is [postId]'s own page, or the stream holding its one clip. */
+private fun NavController.standsOverPost(postId: String): Boolean {
+    val top = currentBackStackEntry ?: return false
+    return when {
+        top.destination.hasRoute<PostDetail>() -> top.toRoute<PostDetail>().postId == postId
+        top.destination.hasRoute<Reel>() -> top.toRoute<Reel>().let { reel ->
+            reel.postId == postId && StreamOrigin.of(reel.from) is StreamOrigin.Door
+        }
+        else -> false
+    }
 }
 
 @Composable

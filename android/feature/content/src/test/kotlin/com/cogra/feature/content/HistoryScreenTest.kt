@@ -422,6 +422,62 @@ class HistoryScreenTest {
         compose.onAllNodesWithTag("history.profilesDoor", useUnmergedTree = true).assertCountEquals(0)
     }
 
+    // HistorySearch.md:9, :17, :21, :31 (round 88, point f): what stands
+    // decides, not the filter. Under Everything, a kind the query alone
+    // reaches stands with no caption and no door.
+    @Test
+    fun aKindStandingAloneUnderEveryKindHasNoCaptionAndNoDoor() {
+        render(searched("m", personEntry))
+        compose.onNodeWithTag("history.profileCard:u-mira").assertIsDisplayed()
+        compose.onAllNodesWithTag("history.profilesLabel", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("history.profilesDoor", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun theTagsStandingAloneUnderEveryKindHaveNoCaptionAndNoDoor() {
+        render(searched("salt", tagEntry))
+        compose.onNodeWithTag("history.tagCard:saltmaps").assertIsDisplayed()
+        compose.onAllNodesWithTag("history.tagsLabel", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("history.tagsDoor", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    // HistorySearch.md:31: "the filter's other kinds standing nowhere" — the
+    // filter keeps Posts, but no post matches, so the people stand alone.
+    @Test
+    fun peopleAloneUnderAFilterWhoseOtherKindsMatchNothingHaveNoCaption() {
+        render(searched("m", personEntry, kinds = setOf(FeedKind.PROFILE, FeedKind.POST)))
+        compose.onAllNodesWithTag("history.profilesLabel", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("history.profilesDoor", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    // HistorySearch.md:3, :7: the content standing beside the people is
+    // another kind; the people's caption and door stand, and the content
+    // keeps no caption of its own (:23).
+    @Test
+    fun peopleBesideTheContentAloneKeepTheirCaptionAndDoor() {
+        render(searched("m", personEntry, postEntry, morePeople = true))
+        val order = tagsInOrder()
+        val label = order.indexOf("history.profilesLabel")
+        val door = order.indexOf("history.profilesDoor")
+        val post = order.indexOf("history.card:p1")
+        assertThat(listOf(label, order.indexOf("history.profileCard:u-mira"), door, post)).isInStrictOrder()
+        compose.onAllNodesWithTag("history.tagsLabel", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    // History.md:169 (round 88, H9): History's OWN list, no query, keeps the
+    // all-removed tag card's line in the glimpse's place, with no age.
+    @Test
+    fun historysOwnListKeepsTheAllRemovedTagCardsLine() {
+        val removed = TaggedGlimpse("p9", false, "Removed by its author", null, true, "tobias", yesterday)
+        val topic = TagCardTopic("h2", testModeratedField("millpond"), listOf(removed, removed.copy(id = "p8")))
+        val millpond = HistoryEntry(HistoryCard.Tag(topic), yesterday)
+        render(whole(postEntry, millpond))
+        compose.onNodeIn("history.tagCard:millpond", "history.tagCard.leftOut", useUnmergedTree = true)
+            .assertTextEquals("2 removed things aren't shown.")
+        compose.onAllNodesWithTag("history.tagCard.timestamp", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("history.tagCard.glimpse", useUnmergedTree = true).assertCountEquals(0)
+    }
+
     // HistoryFilter.md:3-13, :25 — the sheet: its title, the four kinds, no "?",
     // a chip stages without History moving, Reset in the corner, Done at the end.
     @Test

@@ -274,6 +274,7 @@ private fun ShellScope.feedKindDoors() = FeedKindDoors(
     onComposeWithTag = { name -> openComposer(ComposePost(tag = name)) },
     // A stream clip's tap opens the stream on it (Reel.md:3).
     onOpenStream = navController.openStream(StreamOrigin.Feed),
+    onOpenHeadRow = navController.headRowDoor(null),
 )
 
 @Composable
@@ -289,6 +290,7 @@ private fun ShellScope.PostDetailDestination(entry: NavBackStackEntry) {
         postId = detailRoute.postId,
         from = detailRoute.from,
         landOn = detailRoute.commentId,
+        threadUp = detailRoute.threadUp,
         aimReply = detailRoute.aimReply,
         published = detailRoute.published,
         edited = detailRoute.edited,
@@ -398,6 +400,7 @@ private fun ShellScope.topicCardsHost(entry: NavBackStackEntry, topic: String): 
         onOpenTopic = { name -> navController.navigate(Topic(name, from = topicFromTopic(topic))) },
         // A stream clip opens the stream over this tag's page, its clips the tag's own (TagPage.md:71).
         onOpenStream = navController.openStream(StreamOrigin.Tag(topic)),
+        onOpenHeadRow = navController.headRowDoor(postFromTag(topic)),
         onOpenCommentActor = navController.commentActorDoor(),
         onOpenCommentTopic = navController.commentTopicDoor(),
         onOpenCommentPost = navController.commentPostDoor(),
@@ -455,6 +458,7 @@ private fun ShellScope.ProfileDestination(entry: NavBackStackEntry) {
     // (ProfilePosts.md:47-49; Profile.md: `Back to your profile`).
     val postFrom = route.handle?.let(::postFromProfile) ?: POST_FROM_OWN_PROFILE
     val cardsHost = profileCardsHost(entry, postFrom)
+    val everything = StreamOrigin.Everything(own = postFrom == POST_FROM_OWN_PROFILE).token
     ProfileRoute(
         handle = route.handle,
         // The reader's own profile opened by handle, from any door, hands
@@ -471,14 +475,14 @@ private fun ShellScope.ProfileDestination(entry: NavBackStackEntry) {
         onEdit = { navController.navigate(ProfileEdit) },
         onOpenSettings = { navController.navigate(Settings) },
         onOpenInvites = { navController.navigate(Invites()) },
-        // THE EVERYTHING TAB'S CHRONICLE ROWS, HELD AS THEY STOOD (seam 684
-        // point 9): jakob turned the tab into a list the stream walks; until
-        // design's lane F names it, a row keeps opening the post's page.
-        onOpenPost = { id -> navController.navigate(PostDetail(id, from = postFrom, heldPage = true)) },
+        // THE EVERYTHING TAB IS A LIST THE STREAM WALKS (Reel.md:7, :19; lanes F
+        // and G): a card's clip at least as tall as it is wide opens the tab's
+        // stream, a card that opens a comment with the thread up on it.
+        onOpenPost = { id -> navController.navigate(PostDetail(id, from = postFrom, listStream = everything)) },
         // A chronicle card for a tag or a citation of a comment lands on the
         // comment in its thread (Profile.md:85, ProfileOther.md:93).
         onOpenComment = { postId, commentId ->
-            navController.navigate(PostDetail(postId, from = postFrom, commentId = commentId, heldPage = true))
+            navController.navigate(PostDetail(postId, from = postFrom, commentId = commentId, listStream = everything))
         },
         // The own-profile tab has no back arrow; another
         // actor's profile is a drill-in.
@@ -538,6 +542,7 @@ private fun ShellScope.profileCardsHost(entry: NavBackStackEntry, postFrom: Stri
         onOpenActor = { handle -> navController.navigate(Profile(handle)) },
         onOpenTopic = { name -> navController.navigate(Topic(name, from = topicFrom)) },
         onOpenStream = navController.openStream(StreamOrigin.Profile(own = postFrom == POST_FROM_OWN_PROFILE)),
+        onOpenHeadRow = navController.headRowDoor(postFrom),
         onOpenCommentActor = navController.commentActorDoor(),
         onOpenCommentTopic = navController.commentTopicDoor(),
         onOpenCommentPost = navController.commentPostDoor(),
@@ -613,6 +618,7 @@ private fun ShellScope.SavedDestination(entry: NavBackStackEntry) {
             onOpenActor = { handle -> navController.navigate(Profile(handle, from = SAVED_ORIGIN)) },
             onOpenTopic = { name -> navController.navigate(Topic(name, from = TOPIC_FROM_SAVED)) },
             onOpenStream = navController.openStream(StreamOrigin.Saved),
+            onOpenHeadRow = navController.headRowDoor(SAVED_ORIGIN),
             onOpenCommentActor = navController.commentActorDoor(),
             onOpenCommentTopic = navController.commentTopicDoor(),
             onOpenCommentPost = navController.commentPostDoor(),
@@ -649,6 +655,7 @@ private fun ShellScope.HistoryDestination(entry: NavBackStackEntry) {
                 onOpenActor = { handle -> navController.navigate(Profile(handle, from = HISTORY_ORIGIN)) },
                 onOpenTopic = { name -> navController.navigate(Topic(name, from = TOPIC_FROM_HISTORY)) },
                 onOpenStream = navController.openStream(StreamOrigin.History),
+                onOpenHeadRow = navController.headRowDoor(HISTORY_ORIGIN),
                 onOpenCommentActor = navController.commentActorDoor(),
                 onOpenCommentTopic = navController.commentTopicDoor(),
                 onOpenCommentPost = navController.commentPostDoor(),
@@ -689,3 +696,11 @@ internal fun NavController.commentPostDoor(): (String) -> Unit =
 /** The tag half of [commentActorDoor]. */
 internal fun NavController.commentTopicDoor(): (String) -> Unit =
     { name -> navigate(Topic(name, from = TOPIC_FROM_COMMENTS)) }
+
+/**
+ * A COMMENT'S HEAD ROW THAT NAMES A COMMENT (jakob 2026-12-16, point 15): the
+ * post's page lands on that comment; a clip at least as tall as it is wide
+ * opens the stream holding it with no thread up ([PostDetail.headRow]).
+ */
+internal fun NavController.headRowDoor(from: String?): (String, String) -> Unit =
+    { postId, commentId -> navigate(PostDetail(postId, from = from, commentId = commentId, headRow = true)) }

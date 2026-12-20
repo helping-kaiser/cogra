@@ -611,7 +611,13 @@ function LicenseSheet({
     >
       <div className="flex flex-col gap-2">
         <LicenseRows value={staged} onChange={setStaged} testIdPrefix="wizard" flat />
-        <div className="flex items-center gap-2 border-0 border-t border-solid border-outline-variant pt-2.5">
+        {/* 16 above the foot's hairline, as on every sheet (BottomSheet.jsx;
+            design's answer to seam 701: ComposeLicense's drawn 8 is stale):
+            the column's 8 and this row's own 8. */}
+        <div
+          data-testid="wizard-license-foot"
+          className="mt-2 flex items-center gap-2 border-0 border-t border-solid border-outline-variant pt-2.5"
+        >
           <span className="flex-1 text-body-small text-on-surface-variant">{licenseName(staged)}</span>
           <PillButton testId="wizard-license-done" onClick={() => onDone(staged)}>
             Done

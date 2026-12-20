@@ -442,6 +442,41 @@ class PostEditViewModelTest {
         assertThat(content.editCalls).isEqualTo(0)
     }
 
+    // Restore.md:39, EditCompose.md (its last line; jakob 2026-12-16, point e):
+    // a restore begun at the key-absent seal returns to that seal with the edit
+    // intact, Sign the edit standing again once the key is here.
+    @Test
+    fun backFromRestoreWithTheKeyTheSealSignsAgainTheEditIntact() = runTest(dispatcher) {
+        identity.seed = null
+        val vm = opened()
+        vm.onBodyChange("Reworded")
+        vm.signed()
+        assertThat(vm.state.value.keyAbsent).isTrue()
+
+        identity.seed = actor.seed()
+        vm.onBackFromRestore(keyOnDevice = true)
+
+        assertThat(vm.state.value.keyAbsent).isFalse()
+        assertThat(vm.state.value.body).isEqualTo("Reworded")
+        assertThat(content.editCalls).isEqualTo(0)
+        // The press signs the edit as it was, with no second ask.
+        vm.signed()
+        assertThat(content.editCalls).isEqualTo(1)
+        assertThat(content.lastEdit).contains("Reworded")
+    }
+
+    // A return from Restore without the key leaves the seal standing.
+    @Test
+    fun backFromRestoreWithoutTheKeyTheSealStands() = runTest(dispatcher) {
+        identity.seed = null
+        val vm = opened()
+        vm.onBodyChange("Reworded")
+        vm.signed()
+        vm.onBackFromRestore(keyOnDevice = false)
+        assertThat(vm.state.value.keyAbsent).isTrue()
+        assertThat(vm.state.value.body).isEqualTo("Reworded")
+    }
+
     @Test
     fun theWriteRuleRefusalTakesTheCommitsPlace() = runTest(dispatcher) {
         content.editOutcome = Outcome.Refused(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "balance")))

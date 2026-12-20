@@ -728,10 +728,14 @@ internal fun LicenseSheet(
             text = "License",
             trailing = { HelpDot(onHelp = onHelp, contentDescription = "License", testTag = "wizard_license_help") },
         )
+        // The axes block ends flush, so it pads its last edge to the 16dp that
+        // stand between the last content and the foot's hairline on every
+        // sheet (BottomSheet.jsx:121-131; seam 702: ComposeLicense.jsx's
+        // inline 8 is the stale side); the foot adds none.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = Space.x2),
+                .padding(top = Space.x2, bottom = Space.x4),
             verticalArrangement = Arrangement.spacedBy(Space.x2),
         ) {
             QuietNote(text = "Terms for anyone who reuses this.")
@@ -749,23 +753,23 @@ internal fun LicenseSheet(
                 onChoose = { staged = staged.copy(provenance = it) },
                 modifier = Modifier.testTag("wizard_license_record"),
             )
-            Column {
-                Hairline()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.x2),
-                ) {
-                    Text(
-                        text = staged.sealLabel(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    CograButton("Done", { onDone(staged) }, testTag = "wizard_license_done")
-                }
+        }
+        Column(Modifier.testTag("wizard_license_foot")) {
+            Hairline()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.x2),
+            ) {
+                Text(
+                    text = staged.sealLabel(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                CograButton("Done", { onDone(staged) }, testTag = "wizard_license_done")
             }
         }
     }

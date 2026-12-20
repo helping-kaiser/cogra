@@ -107,7 +107,16 @@ export type ProfileChangeOutcome =
    * `One picture didn't upload.` with no Retry where the server `refused`
    * the picture (AvatarSeal.md:79).
    */
-  | { readonly kind: "dropped"; readonly refused?: boolean };
+  | {
+      readonly kind: "dropped";
+      readonly refused?: boolean;
+      /**
+       * The server stopped the picture's upload with RATE_LIMITED past the
+       * client's bounded re-sends: on a closed seal the row reads `Limit
+       * reached for now.` with Retry (AvatarSeal.md:91, SigningAfterClose.md:61).
+       */
+      readonly limited?: boolean;
+    };
 
 /**
  * What one signing came to, for the seals' states: every write taken is the
@@ -461,7 +470,11 @@ export async function signProfileChange(
     // A newer change was pressed while this one signed: it never becomes a
     // row, whose Retry would sign it over the newer one.
     else if (by !== null && profileChangeSuperseded(by, signing.pressedAt)) await onEntry(signing, (entry) => entry.taken());
-    else if (answered.kind === "dropped" && answered.refused === true) {
+    else if (answered.kind === "dropped" && answered.limited === true) {
+      // DidntSign.md:77: the limit, waiting helping, so the row keeps the
+      // change's Retry — a fresh signing, nothing of it being staged (:33).
+      await onEntry(signing, async (entry) => entry.failed("uploadLimited", await retryOf(signing)));
+    } else if (answered.kind === "dropped" && answered.refused === true) {
       await onEntry(signing, (entry) => entry.failed("pictureRefused", { kind: "none" }));
     } else {
       const state = asked === "noWordBack" ? "noWordBack" : "failed";

@@ -9,6 +9,7 @@ import { SeenRecordSync } from "@/lib/history/seen-record-sync";
 import { DeviceLockKeeper } from "@/lib/identity/device-lock-keeper";
 import { AccountPreferencesSync } from "@/lib/settings/account-preferences-sync";
 import { GeekModeSync } from "@/lib/settings/geek-mode-sync";
+import { StatusBarSync } from "@/lib/settings/status-bar-sync";
 import { THEME_BOOT_SCRIPT } from "@/lib/settings/theme-boot";
 import { SessionProvider } from "@/lib/session/provider";
 import { AuthRuntimeProvider } from "@/lib/session/runtime";
@@ -58,6 +59,8 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        {/* Also writes the status bar's theme-color meta before the first
+            paint; `StatusBarSync` keeps it in step (`status-bar.ts`). */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       {/* THE DOCUMENT DOES NOT SCROLL — the shell's middle does (`shell.tsx`).
@@ -72,6 +75,7 @@ export default function RootLayout({
             <AuthRuntimeProvider>
               <AccountPreferencesSync />
               <GeekModeSync />
+              <StatusBarSync />
               <KeyboardInsetSync />
               <SeenRecordSync />
               <DeviceLockKeeper />

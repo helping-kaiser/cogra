@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
@@ -22,9 +23,12 @@ import com.cogra.app.HiltTestActivity
 import com.cogra.app.di.ScriptedAccountRepository
 import com.cogra.app.di.ScriptedContentRepository
 import com.cogra.app.di.ScriptedProfileRepository
+import com.cogra.core.designsystem.v2.media.VideoStage
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.AccountState
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.FieldStatus
+import com.cogra.domain.MediaAssetView
 import com.cogra.domain.Page
 import com.cogra.domain.UserProfile
 import com.cogra.domain.testing.FakeIdentityStore
@@ -32,6 +36,7 @@ import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.testComment
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
+import com.cogra.feature.content.StreamOrigin
 import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -44,6 +49,7 @@ import org.robolectric.RobolectricTestRunner
 import javax.inject.Inject
 import com.cogra.domain.PostDetail as PostDetailView
 
+@UnstableApi
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 class ThreadPlaceReturnTest {
@@ -145,6 +151,46 @@ class ThreadPlaceReturnTest {
 
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<PostDetail>()).isTrue()
         assertThat(firstVisibleCard()).isEqualTo(before)
+    }
+
+    // Reel.md:233 — THE STREAM'S THREAD, opened by a door landed on its last
+    // comment: once the reader has scrolled and left for a page, the way back
+    // stands where it was left, never on the landing again (applied once).
+    @Test
+    fun theStreamsThreadComesBackAsLeftNotOnItsLandingAgain() {
+        aLongThreadRaised()
+        // A post this device has not read yet, so the stream reads it as a clip.
+        val clip = testPost("r1").copy(
+            attachments = listOf(
+                MediaAssetView(
+                    id = "m-r1",
+                    url = "https://example.invalid/r1.mp4",
+                    altText = null,
+                    status = FieldStatus.NORMAL,
+                    aspectRatio = 9f / 16f,
+                    mimeType = "video/mp4",
+                    durationMs = 8_000,
+                ),
+            ),
+        )
+        content.details["r1"] = content.details.getValue("p1").copy(post = clip)
+        compose.runOnIdle {
+            navController.navigate(Reel("r1", from = StreamOrigin.Door(null).token, commentId = "c${COMMENTS - 1}"))
+        }
+        waitForTag("$CARD:c${COMMENTS - 1}")
+        compose.onNodeWithTag("comments_list").performScrollToIndex(SCROLLED_TO)
+        compose.waitForIdle()
+        val before = firstVisibleCard()
+        assertThat(before).isNotEqualTo("$CARD:c${COMMENTS - 1}")
+
+        openAVisibleCommentersProfile()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitForTag("comments_list")
+        compose.waitForIdle()
+
+        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<Reel>()).isTrue()
+        assertThat(firstVisibleCard()).isEqualTo(before)
+        VideoStage.release()
     }
 
     private companion object {

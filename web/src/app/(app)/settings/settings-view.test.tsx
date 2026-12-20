@@ -1084,7 +1084,7 @@ describe("signing out", () => {
     expect(await readExpiredCards("acct-1")).toHaveLength(1);
   });
 
-  it("sign_out_forgotten_with_a_backup_clears_without_asking", async () => {
+  it("sign_out_forgotten_with_a_backup_asks_sign_out_and_clear_then_clears_on_its_sign_out", async () => {
     server.use(okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }));
     const { identity, drafts, seals, forgetSeenRecord, tokens } = renderSettings({ ephemeral: true });
     window.localStorage.setItem("cogra.securityNotice.acct-1", "2026-08-10T09:30:00Z");
@@ -1104,6 +1104,15 @@ describe("signing out", () => {
     await addDidntSignRow("acct-2", DIDNT_SIGN_ROW);
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+    // SignOutClear.md:3: the dialog asks first; nothing ends and nothing is
+    // cleared before an answer.
+    expect(await screen.findByTestId("settings.dialog.title")).toHaveTextContent("Sign out and clear this browser?");
+    expect(tokens.accessToken()).toBe("access-1");
+    expect(await identity.actorKey()).not.toBeNull();
+    expect(await readExpiredCards("acct-1")).toHaveLength(1);
+    expect(drafts.clear).not.toHaveBeenCalled();
+    // :15: its Sign out clears it all.
+    fireEvent.click(screen.getByTestId("settings.dialog.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
     // The `Didn't sign` rows go with the backed key (DidntSign.md:67; seam 650
     // point 5), and no other account's.
@@ -1235,6 +1244,7 @@ describe("signing out", () => {
     const { deviceLock, tokens } = renderSettings({ ephemeral: true });
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+    fireEvent.click(await screen.findByTestId("settings.dialog.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
     expect(deviceLock.discard).toHaveBeenCalledWith("acct-1");
   });
@@ -1333,7 +1343,7 @@ describe("signing out", () => {
     "no key": { keyCheck: "settled", keyHere: false, backed: false },
   } as const satisfies Record<string, { keyCheck: KeyCheck; keyHere: boolean; backed: boolean }>;
   type KeyState = keyof typeof KEY_STATES;
-  type Path = "plain" | "purge" | "ask";
+  type Path = "plain" | "purge" | "clear" | "ask";
 
   /** The state table: {remember on/off} × {the key check's answer} → the path that runs. */
   const TABLE: ReadonlyArray<[remember: boolean, key: KeyState, path: Path]> = [
@@ -1345,12 +1355,13 @@ describe("signing out", () => {
     [true, "no key", "plain"],
     // A resolving check makes the tap wait; the answer then decides as always.
     [false, "resolving", "ask"],
-    [false, "resolving, then backed", "purge"],
+    [false, "resolving, then backed", "clear"],
     [false, "resolving, then no key", "purge"],
     [false, "unavailable", "ask"],
-    // A backup positively known clears whatever custody answered (Settings.md:183).
-    [false, "unavailable, backup known", "purge"],
-    [false, "backed", "purge"],
+    // A backup positively known asks the clearing question, every time, whatever
+    // custody answered short of "no key" (Settings.md:191, SignOutClear.md:3).
+    [false, "unavailable, backup known", "clear"],
+    [false, "backed", "clear"],
     [false, "unbacked", "ask"],
     [false, "no key", "purge"],
   ];
@@ -1383,9 +1394,18 @@ describe("signing out", () => {
       await releaseKeyCheck();
     }
     if (path === "ask") {
-      expect(await screen.findByTestId("settings.dialog")).toBeInTheDocument();
+      expect(await screen.findByTestId("settings.dialog.title")).toHaveTextContent("Sign out without a backup?");
       expect(await keyKept()).toBe(true);
       expect(tokens.accessToken()).toBe("access-1");
+    } else if (path === "clear") {
+      // Sign out and clear this browser? asks; nothing ends before its answer,
+      // and its Sign out clears (SignOutClear.md:3, :15).
+      expect(await screen.findByTestId("settings.dialog.title")).toHaveTextContent("Sign out and clear this browser?");
+      expect(await keyKept()).toBe(true);
+      expect(tokens.accessToken()).toBe("access-1");
+      fireEvent.click(screen.getByTestId("settings.dialog.leave"));
+      await waitFor(() => expect(tokens.accessToken()).toBeNull());
+      expect(await keyKept()).toBe(false);
     } else {
       await waitFor(() => expect(tokens.accessToken()).toBeNull());
       expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
@@ -1582,6 +1602,18 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
     unsubscribe();
     expect(dialogAtClear).toBe(true);
+  });
+
+  // SignOutConfirm.md:23 (the cards with the rows, jakob 2026-12-17): Erase
+  // them and sign out erases the did-not-land cards for good with the rows.
+  it("signoutconfirm_md_23_erase_them_and_sign_out_erases_the_did_not_land_cards", async () => {
+    const r = await openDialog();
+    keepExpiredCards("acct-1", [{ kind: "vouch", name: "@rafa", at: 1 }]);
+    await waitFor(async () => expect(await readExpiredCards("acct-1")).toHaveLength(1));
+    fireEvent.click(screen.getByTestId("settings.dialog.erase"));
+    await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+    await waitFor(async () => expect(await readExpiredCards("acct-1")).toEqual([]));
+    expect(r.deviceLock.ensureHeld).not.toHaveBeenCalled();
   });
 
   // EVERY WAY THE LOCK CAN FAIL STANDS IN THE DIALOG (NetworkError.md:67-69,
@@ -2040,6 +2072,7 @@ describe("the kept picks in settings", () => {
     const { tokens, drafts } = renderSettings({ ephemeral: true });
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+    fireEvent.click(await screen.findByTestId("settings.dialog.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
     expect(drafts.clear).toHaveBeenCalled();
     expect(await listKeptPicks("acct-1")).toEqual([]);
@@ -2055,6 +2088,93 @@ describe("the kept picks in settings", () => {
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     await screen.findByTestId("settings.dialog");
     expect(await listKeptPicks("acct-1")).toHaveLength(1);
+  });
+
+  // SIGN OUT AND CLEAR THIS BROWSER? (SignOutClear.md), raised by the Sign
+  // out row for a forget-on account whose key here is backed.
+  describe("the sign-out-and-clear dialog", () => {
+    async function raise() {
+      const rendered = renderSettings({ ephemeral: true });
+      await screen.findByTestId("settings.credentials.password.status");
+      await waitFor(() => expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", "true"));
+      fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+      await screen.findByTestId("settings.dialog");
+      return rendered;
+    }
+
+    it("signoutclear_md_5_opens_at_every_such_sign_out_and_clears_nothing_before_an_answer", async () => {
+      const { tokens, identity, drafts, deviceLock } = await raise();
+      expect(screen.getByTestId("settings.dialog.title")).toHaveTextContent("Sign out and clear this browser?");
+      expect(tokens.accessToken()).toBe("access-1");
+      expect(await identity.actorKey()).not.toBeNull();
+      expect(drafts.clear).not.toHaveBeenCalled();
+      expect(deviceLock.discard).not.toHaveBeenCalled();
+      // :19: Cancel closes onto settings, signed in, focus on the Sign out row.
+      fireEvent.click(screen.getByTestId("settings.dialog.cancel"));
+      await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+      expect(tokens.accessToken()).toBe("access-1");
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("settings.leaving.leave")));
+      // :5: the next sign-out asks again.
+      fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+      expect(await screen.findByTestId("settings.dialog.title")).toHaveTextContent("Sign out and clear this browser?");
+    });
+
+    it("signoutclear_md_21_23_the_scrim_and_back_close_it_signed_in_nothing_cleared", async () => {
+      const { tokens, identity } = await raise();
+      fireEvent.click(screen.getByTestId("settings.dialog"));
+      await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("settings.leaving.leave")));
+      fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+      const again = await screen.findByTestId("settings.dialog");
+      act(() => {
+        again.dispatchEvent(new Event("cancel", { cancelable: true }));
+      });
+      await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+      expect(tokens.accessToken()).toBe("access-1");
+      expect(await identity.actorKey()).not.toBeNull();
+    });
+
+    it("signoutclear_md_15_clears_and_signs_out_with_no_answer_at_all_no_line_no_retry_no_snackbar", async () => {
+      server.use(gqlLink.mutation("RevokeSession", () => HttpResponse.error()));
+      keepExpiredCards("acct-1", [{ kind: "vouch", name: "@rafa", at: 1 }]);
+      await waitFor(async () => expect(await readExpiredCards("acct-1")).toHaveLength(1));
+      const { tokens, identity, drafts, forgetSeenRecord } = await raise();
+      fireEvent.click(screen.getByTestId("settings.dialog.leave"));
+      await waitFor(() => expect(tokens.accessToken()).toBeNull());
+      expect(await identity.actorKey()).toBeNull();
+      expect(drafts.clear).toHaveBeenCalled();
+      expect(forgetSeenRecord).toHaveBeenCalledWith("acct-1");
+      await waitFor(async () => expect(await readExpiredCards("acct-1")).toEqual([]));
+      expect(screen.queryByTestId("settings.dialog.line")).not.toBeInTheDocument();
+      expect(screen.queryByText("Retry")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("settings-snackbar")?.textContent ?? "").toBe("");
+    });
+
+    it("signoutclear_md_17_a_slow_sign_out_reads_signing_out_in_its_own_place", async () => {
+      server.use(
+        gqlLink.mutation("RevokeSession", async () => {
+          await delay(400);
+          return HttpResponse.json({
+            data: {
+              revokeSession: { __typename: "RevokeSessionPayload", session: { __typename: "Session", id: "s1" }, userErrors: [] },
+            },
+          });
+        }),
+      );
+      const { tokens } = await raise();
+      fireEvent.click(screen.getByTestId("settings.dialog.leave"));
+      await waitFor(() => expect(byNode("settings.dialog.leave", "signing")).toHaveTextContent("Signing out…"));
+      await waitFor(() => expect(tokens.accessToken()).toBeNull());
+    });
+
+    it("signoutclear_md_7_never_opens_where_no_key_is_held", async () => {
+      server.use(okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }));
+      const { tokens } = renderSettings({ ephemeral: true, keyOnDevice: false });
+      await screen.findByTestId("settings.credentials.password.status");
+      fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+      await waitFor(() => expect(tokens.accessToken()).toBeNull());
+      expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+    });
   });
 });
 

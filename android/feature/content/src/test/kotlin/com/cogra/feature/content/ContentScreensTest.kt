@@ -1269,6 +1269,30 @@ class ContentScreensTest {
     }
 
     /**
+     * THE LIST RUNS INTO THE COMPOSER FOOT WITH NO GAP (`_shared.jsx`
+     * CommentsSheet, the master's sheet column at `gap: 0`; the tallest class
+     * stacks its children with no gap): from the list's end to the field
+     * stand only the foot's hairline and its own 12.
+     */
+    @Test
+    fun theThreadsListMeetsItsFootWithNoGap() {
+        renderDetail(
+            detailFixture(
+                loading = false,
+                post = testPost("p1"),
+                comments = List(30) { testComment("c$it") },
+            ),
+        )
+        openComments()
+
+        val list = compose.onNodeWithTag("comments_list").getUnclippedBoundsInRoot()
+        val foot = compose.onNodeWithTag("detail_add_comment").getUnclippedBoundsInRoot()
+
+        // The hairline (1) and the field's own 12 above it, nothing else.
+        assertThat((foot.top - list.bottom).value).isWithin(0.5f).of(13f)
+    }
+
+    /**
      * THE SHEET IS THE ONE COMMENTS SURFACE (jakob 2026-09-15): a feed
      * card's count raises the same thread the detail's does, and raises
      * it FULL-FUNCTION — the composer's door and every comment's own
@@ -3116,6 +3140,8 @@ class ContentScreensTest {
         val target = testPost("p1").asReplyTarget()
 
         assertThat(target.id).isEqualTo("p1")
+        // The post a restore returns over (ReplySealKeyAbsent.md:7).
+        assertThat(target.postId).isEqualTo("p1")
         assertThat(target.kind).isEqualTo(ReplyTargetKind.Post)
         assertThat(target.actLabel).endsWith("post")
     }
@@ -3127,9 +3153,10 @@ class ContentScreensTest {
      */
     @Test
     fun aCommentBecomesAPreTargetedTarget() {
-        val target = comment("c1").asReplyTarget()
+        val target = comment("c1").asReplyTarget(postId = "p1")
 
         assertThat(target.id).isEqualTo("c1")
+        assertThat(target.postId).isEqualTo("p1")
         assertThat(target.kind).isEqualTo(ReplyTargetKind.Comment)
         assertThat(target.actLabel).endsWith("comment")
         assertThat(target.title).isNotEmpty()

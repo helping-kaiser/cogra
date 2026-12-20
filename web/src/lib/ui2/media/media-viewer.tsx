@@ -65,6 +65,8 @@ import { isVideoAsset } from "./media-tile";
 import { GESTURE_ZONE } from "./video-transport";
 import { VideoPlayer } from "./video-player";
 import { SCREEN_LAYER } from "@/lib/ui2/screen-layer";
+import { STREAM_GROUND } from "@/lib/settings/status-bar";
+import { useForcedDarkStrip } from "@/lib/settings/status-bar-sync";
 
 /** How far a drag has to travel before it is a gesture rather than a tap. */
 const SWIPE_THRESHOLD = 48;
@@ -101,6 +103,12 @@ export function MediaViewer({
 }) {
   const [current, setCurrent] = useState(index);
   const layer = useCoversSurface(true, "suspend");
+  // THE STRIP SHOWS THE VIEWER'S BLACK while it stands (ViewerPicture.md:5,
+  // ViewerVideo.md:5, ViewerLandscape.md:11; jakob 2026-12-17): mounted is
+  // open, so every way of closing — the X, a swipe, Escape, the backdrop, a
+  // route change underneath — unmounts it and gives the app's colour back.
+  // The frame itself still stops below the bar.
+  useForcedDarkStrip();
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   // What had focus when the viewer opened. The dialog pattern returns focus
@@ -200,7 +208,7 @@ export function MediaViewer({
       // reaches this.
       onClick={onClose}
       className={`${SCREEN_LAYER} z-[60] overflow-hidden`}
-      style={{ background: "#000" }}
+      style={{ background: STREAM_GROUND }}
     >
       {/* THE STAGE. Absolutely inset, the frame fitted inside it — so what is
           drawn is bounded by the screen whatever shape the frame is. The
@@ -393,7 +401,7 @@ function ViewerStage({
               IT CARRIES THE CLIP ON, NEVER STARTS IT OVER. Opened on the
               detail clip, it is one clip shown bigger: "the clip
               stands at the position the detail's clip reached AND NEVER it
-              starts over" (ViewerVideo.md:5), in the detail clip's play state
+              starts over" (ViewerVideo.md:7), in the detail clip's play state
               (the ruled GAP-8 carry), while the detail clip stops and never
               plays behind it (PostDetailVideo.md:57). The detail clip's live
               element moves in here (`video-stage.ts`, the element pool) and

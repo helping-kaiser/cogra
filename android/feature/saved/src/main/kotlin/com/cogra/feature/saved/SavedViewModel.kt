@@ -38,6 +38,13 @@ data class SavedUiState(
      * list. The cursor pages on this search alone.
      */
     val narrowedBy: String? = null,
+    /**
+     * The held list is `See all profiles`' narrowing: [narrowedBy] over the
+     * saved people alone (SavedSearch.md:17). The cursor pages on it too.
+     */
+    val peopleAlone: Boolean = false,
+    /** More saved people match than the served section holds: the door (SavedSearch.md:7). */
+    val hasMorePeople: Boolean = false,
     /** Each veiled body the reader chose to look at, against its mark. */
     val reveals: Map<String, SensitiveMark> = emptyMap(),
 )
@@ -56,6 +63,23 @@ const val SAVED_SEARCH_MAX_CHARS = 640
 fun savedNarrowing(query: String): String? = query.trim().ifEmpty { null }
 
 /**
+ * What one read of the Saved list asks: the search ([query], null for the
+ * whole list) and whether it asks the saved people alone — `See all
+ * profiles`' narrowing (SavedSearch.md:17).
+ */
+private data class SavedAsk(val query: String?, val peopleAlone: Boolean = false)
+
+/**
+ * What the field's [query] asks after this ask: EMPTYING THE FIELD ENDS THE
+ * NARROWING TO THE PEOPLE (SavedSearch.md:21); any other query keeps it
+ * (SavedSearch.md:31, jakob 2026-12-17).
+ */
+private fun SavedAsk.askFor(query: String): SavedAsk {
+    val narrowing = savedNarrowing(query)
+    return SavedAsk(narrowing, peopleAlone = narrowing != null && peopleAlone)
+}
+
+/**
  * The Saved list's reads. The list on screen is the last read with the
  * reader's own acts laid over it ([SavedWrites]): the screen filters by the
  * overlay, so an unsave here, an Undo, and an unsave made elsewhere are all
@@ -67,6 +91,11 @@ fun savedNarrowing(query: String): String? = query.trim().ifEmpty { null }
  * typing rests [SAVED_SEARCH_DEBOUNCE_MILLIS] before the narrowed first page
  * is read; clearing it reads the whole list at once. The narrowed list comes
  * sectioned — people, then content — and stands in the order it is served.
+ *
+ * `See all profiles` ([seeAllProfiles]) narrows to the saved people alone,
+ * the query kept (SavedSearch.md:17). Emptying the field ends that narrowing
+ * (SavedSearch.md:21); a new query typed while narrowed keeps it until then
+ * (SavedSearch.md:31, Saved.md:155; jakob 2026-12-17).
  */
 @HiltViewModel
 class SavedViewModel @Inject constructor(
@@ -81,8 +110,8 @@ class SavedViewModel @Inject constructor(
     /** Which read is live: a newer one fires, and an older one's pages must not land. */
     private var request = 0
 
-    /** The search the live read asks — what a new keystroke is compared against. */
-    private var wanted: String? = null
+    /** What the live read asks — what a new keystroke is compared against. */
+    private var wanted = SavedAsk(null)
 
     /** The typing's pending read, cancelled by the next keystroke. */
     private var pendingSearch: Job? = null
@@ -107,10 +136,10 @@ class SavedViewModel @Inject constructor(
 
     fun profileShareUrl(handle: String): String = "$webOrigin/u/$handle"
 
-    /** The first page — on arrival, and on the reader's pull (Saved.md), under the query standing. */
+    /** The first page — on arrival, and on the reader's pull (Saved.md), under the query and narrowing standing. */
     fun refresh() {
         _state.update { it.copy(loading = true) }
-        read(savedNarrowing(_state.value.query), fresh = true)
+        read(wanted.askFor(_state.value.query), fresh = true)
     }
 
     /**
@@ -121,57 +150,71 @@ class SavedViewModel @Inject constructor(
     fun search(query: String) {
         _state.update { it.copy(query = query) }
         pendingSearch?.cancel()
-        val narrowing = savedNarrowing(query)
-        if (narrowing == wanted) return
-        if (narrowing == null) {
-            read(null, fresh = false)
+        val ask = wanted.askFor(query)
+        if (ask == wanted) return
+        if (ask.query == null) {
+            read(ask, fresh = false)
             return
         }
         pendingSearch = viewModelScope.launch {
             delay(SAVED_SEARCH_DEBOUNCE_MILLIS)
-            read(narrowing, fresh = false)
+            read(ask, fresh = false)
         }
     }
 
     /**
-     * The first page of [narrowing]'s list. A [fresh] read — arrival or the
-     * pull — also lets the overlay step aside for what the read now says
+     * `See all profiles` (SavedSearch.md:17): Saved narrows to the saved
+     * people the query matches, every one, the content standing away, and the
+     * field keeps the query. The door stands only under a query.
+     */
+    fun seeAllProfiles() {
+        val query = savedNarrowing(_state.value.query) ?: return
+        read(SavedAsk(query, peopleAlone = true), fresh = false)
+    }
+
+    /**
+     * The first page of [ask]'s list. A [fresh] read — arrival or the pull —
+     * also lets the overlay step aside for what the read now says
      * (RowSigning.md:17); a search's read only replaces the list.
      */
-    private fun read(narrowing: String?, fresh: Boolean) {
+    private fun read(ask: SavedAsk, fresh: Boolean) {
         pendingSearch?.cancel()
-        wanted = narrowing
+        wanted = ask
         val asked = ++request
+        val narrowing = ask.query
         if (narrowing != null && narrowing.codePointCount(0, narrowing.length) > SAVED_SEARCH_MAX_CHARS) {
             // PAST THE SERVER'S CAP NOTHING CAN MATCH: the list stands narrowed
             // to nothing rather than asking for a BAD_INPUT.
-            land(asked, narrowing, SavedPage(emptyList(), endCursor = null, hasNextPage = false), fresh)
+            land(asked, ask, SavedPage(emptyList(), endCursor = null, hasNextPage = false), fresh)
             return
         }
         viewModelScope.launch {
-            val outcome = repository.savedPage(query = narrowing, after = null)
+            val outcome = repository.savedPage(query = narrowing, after = null, peopleAlone = ask.peopleAlone)
             if (asked != request) return@launch
             val page = (outcome as? Outcome.Success)?.value
             if (page == null) {
                 // A search's list that did not arrive holds no stale matches:
                 // the transport line stands, and Retry reads it again.
                 _state.update {
+                    val same = narrowing == it.narrowedBy && ask.peopleAlone == it.peopleAlone
                     it.copy(
-                        entries = if (narrowing == it.narrowedBy) it.entries else emptyList(),
+                        entries = if (same) it.entries else emptyList(),
                         loading = false,
                         failed = true,
                         loadingMore = false,
                         moreFailed = false,
                         narrowedBy = narrowing,
+                        peopleAlone = ask.peopleAlone,
+                        hasMorePeople = if (same) it.hasMorePeople else false,
                     )
                 }
                 return@launch
             }
-            land(asked, narrowing, page, fresh)
+            land(asked, ask, page, fresh)
         }
     }
 
-    private fun land(asked: Int, narrowing: String?, page: SavedPage, fresh: Boolean) {
+    private fun land(asked: Int, ask: SavedAsk, page: SavedPage, fresh: Boolean) {
         if (asked != request) return
         // A FRESH LOAD: the cards' lines go (RowSigning.md:17), and the
         // overlay steps aside for what the read now says.
@@ -183,7 +226,9 @@ class SavedViewModel @Inject constructor(
                 endCursor = page.endCursor,
                 hasNextPage = page.hasNextPage,
                 query = it.query,
-                narrowedBy = narrowing,
+                narrowedBy = ask.query,
+                peopleAlone = ask.peopleAlone,
+                hasMorePeople = page.hasMorePeople,
                 reveals = it.reveals,
             )
         }
@@ -197,7 +242,8 @@ class SavedViewModel @Inject constructor(
         val asked = request
         _state.update { it.copy(loadingMore = true, moreFailed = false) }
         viewModelScope.launch {
-            val page = (repository.savedPage(query = current.narrowedBy, after = cursor) as? Outcome.Success)?.value
+            val outcome = repository.savedPage(current.narrowedBy, after = cursor, peopleAlone = current.peopleAlone)
+            val page = (outcome as? Outcome.Success)?.value
             // A newer read replaced the list: this page belongs to none on screen.
             if (asked != request) return@launch
             if (page == null) {
@@ -205,6 +251,8 @@ class SavedViewModel @Inject constructor(
                 _state.update { it.copy(loadingMore = false, moreFailed = true) }
                 return@launch
             }
+            // The people section and its door came with the first page; a later
+            // page only continues the list.
             _state.update { state ->
                 val held = state.entries.map { it.id }.toSet()
                 state.copy(

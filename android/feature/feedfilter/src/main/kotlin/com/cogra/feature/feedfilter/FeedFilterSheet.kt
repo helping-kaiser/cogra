@@ -186,12 +186,13 @@ fun FeedFilterSheet(
             ) {
                 if (titled) TitledLead(node, onHelp = { helpOpen = true })
                 // THE FOOT IS PINNED AND THE SECTIONS SCROLL (SettingsReading.md):
-                // the last section keeps its own gap above the hairline.
+                // 16dp stand between the last content and the foot's hairline,
+                // and they are the last `FilterSection`'s own; the column adds
+                // none (BottomSheet.jsx, the foot slot; round 88, H8).
                 Column(
                     Modifier
                         .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState())
-                        .padding(bottom = Space.x4),
+                        .verticalScroll(rememberScrollState()),
                 ) {
                     Sections(staged, onStage, node, words)
                 }

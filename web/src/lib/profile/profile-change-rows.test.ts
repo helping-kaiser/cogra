@@ -184,6 +184,18 @@ describe("at Close while the change signs", () => {
     expect(row.retry.kind === "unstaged" && (row.retry.payload.data as { asset: KeptAsset }).asset).toEqual(ASSET);
   });
 
+  // DidntSign.md:77, AvatarSeal.md:91, SigningAfterClose.md:61 (jakob 2026-12-17):
+  // the limit past the bounded re-sends, the seal closed: Limit reached for
+  // now. WITH the change's Retry, a fresh signing, nothing of it staged.
+  it("didntsign_md_77_the_upload_limited_after_close_reads_the_limit_with_retry", async () => {
+    const change = driven(PICTURE_ROW);
+    closeProfileChangeSeal();
+    await change.answer({ kind: "dropped", limited: true });
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row.state).toBe("uploadLimited");
+    expect(row.retry.kind).toBe("unstaged");
+  });
+
   it("the server refusing its picture: One picture didn't upload. with no Retry (DidntSign.md:53)", async () => {
     const change = driven(PICTURE_ROW);
     closeProfileChangeSeal();
