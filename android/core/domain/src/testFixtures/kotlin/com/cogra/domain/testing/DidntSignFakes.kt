@@ -126,7 +126,7 @@ class InMemoryDidntSignStore : DidntSignStore {
     }
 
     override suspend fun expire(account: String, expiries: List<DidntSignExpiry>, at: Long): List<DidntLandCard> {
-        val raised = mutableListOf<DidntLandCard>()
+        val answer = mutableListOf<DidntLandCard>()
         for (expiry in expiries) {
             val removal = expiry.removal
             val gone = held.value.any { h ->
@@ -138,9 +138,9 @@ class InMemoryDidntSignStore : DidntSignStore {
             ids += 1
             val card = DidntLandCard("card-$ids", expiry.kind, expiry.name, at)
             cards.update { it.raised(HeldCard(account, card)) }
-            raised += card
+            answer += card
         }
-        return raised
+        return answer
     }
 
     override suspend fun dismissCard(account: String, id: String) {

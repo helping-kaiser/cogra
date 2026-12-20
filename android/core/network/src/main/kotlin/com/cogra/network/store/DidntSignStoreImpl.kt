@@ -210,9 +210,9 @@ class DidntSignStoreImpl @Inject constructor(
         val key = didntSignKey(account)
         // Named before the edit: a transform may run again, and a card's id is never derived.
         val ids = expiries.map { newId() }
-        var raised = emptyList<DidntLandCard>()
+        var answer = emptyList<DidntLandCard>()
         store.edit {
-            raised = emptyList()
+            answer = emptyList()
             if (sealedAway(account)) return@edit
             val stored = decodeStored(get(key))
             val taken = expiries.withIndex().mapNotNull { (index, expiry) ->
@@ -226,9 +226,9 @@ class DidntSignStoreImpl @Inject constructor(
             val gone = taken.map { it.first }.toSet()
             val cards = taken.fold(stored.cards) { held, (_, card) -> held.raised(card) }
             put(key, encode(stored.copy(rows = stored.rows.filterNot { it.id in gone }, cards = cards)))
-            raised = taken.mapNotNull { it.second.toDomain() }
+            answer = taken.mapNotNull { it.second.toDomain() }
         }
-        return raised
+        return answer
     }
 
     // THE SAME RULE AS [remove]: no guard of its own. While the account is
