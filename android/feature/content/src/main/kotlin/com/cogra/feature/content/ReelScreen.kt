@@ -462,11 +462,12 @@ private fun StreamThreadSheet(
     thread: StreamThread,
     onDismiss: () -> Unit,
 ) {
-    // THE SHEET COMES BACK AS IT WAS LEFT (Reel.md:233; lane F point 4): the
+    // THE SHEET COMES BACK AS IT WAS LEFT (Reel.md:237; lane F point 4): the
     // door's landing holds only until the reader first leaves the thread for a
     // page; from then on the place it hands up on the way out is what returns,
     // at its offset and with every branch the reader unfolded.
     var left by rememberSaveable(post.id) { mutableStateOf(false) }
+    val landing = asks.forThread(left)
     DetailThread(
         postId = post.id,
         post = post,
@@ -487,11 +488,23 @@ private fun StreamThreadSheet(
         commentsReturn = thread.commentsReturn,
         onReturnConsumed = thread.onReturnConsumed,
         refreshToken = 0,
-        landOn = asks.landOn.takeUnless { left },
-        aimReply = asks.aimReply && !left,
+        landOn = landing.landOn,
+        aimReply = landing.aimReply,
         onRequireAccount = thread.onRequireAccount,
     )
 }
+
+/**
+ * The door's landing as the thread takes it: [landOn] and [aimReply] hold
+ * only until the reader first leaves the thread for a page ([left]); from then
+ * on the thread comes back as it was left (Reel.md:17, :237), never landed or
+ * aimed again — a re-applied aim would open the composer once more.
+ */
+internal fun StreamDoorAsks.forThread(left: Boolean): ThreadLanding =
+    ThreadLanding(landOn = landOn.takeUnless { left }, aimReply = aimReply && !left)
+
+/** What the thread lands on and whether its composer opens aimed there. */
+internal data class ThreadLanding(val landOn: String?, val aimReply: Boolean)
 
 /**
  * What a door asked of the stream holding its one clip: [landOn] the comment
