@@ -346,7 +346,8 @@ pair over S3, deletes every other key the provisioning imported (name
 keeps its old key, and the command says so. Run again after an
 interruption, it ends the same way. Typed secrets (`smtp-url`,
 `genesis-password`) take no `--random`, and the seed, the RPC secrets
-and the admin tokens must be 64 hex characters before anything stops.
+and the admin tokens must be 64 hex characters before anything stops;
+a typed value holding a carriage return is refused.
 `--replace` refuses `postgres-password` and
 `restic-password`, whose old value Postgres or the backup repository
 still holds, and `genesis-password` once the instance is bootstrapped
