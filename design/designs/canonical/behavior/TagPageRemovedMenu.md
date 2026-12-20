@@ -2,9 +2,9 @@
 
 WHEN tap a tagged post card's ⋮ on the tag's page GIVEN the post is someone else's and was removed -> tagPage.menuSheet rises over the tag's page AND the page stands unchanged beneath its wash
 
-ALWAYS tagPage.menuSheet reads Save or Unsave, then Cite in a new post, then Hide with the author's handle, then tagPage.menuSheet.citedBy, then Opinions on this, then License terms, then tagPage.menuSheet.report at the sheet tail, the reader's post menu whole GIVEN the post was removed, by its author or by a passed proposal
+ALWAYS tagPage.menuSheet reads Save or Unsave, then Cite in a new post, then Hide with the author's handle, then tagPage.menuSheet.citedBy, then Opinions on this, then License terms, then tagPage.menuSheet.report at the sheet tail, the reader's post menu whole GIVEN the post was removed, by its author, by a passed proposal or by CoGra
 
-ALWAYS the rows read the same whichever removed the post, its author or a passed proposal
+ALWAYS the rows read the same whichever removed the post, its author, a passed proposal or CoGra
 
 WHEN tap tagPage.menuSheet.save -> the removed post is kept as any post is kept AND the sheet closes
 

@@ -2,9 +2,9 @@
 
 WHEN tap the ⋮ of a removed post's card in Saved GIVEN the post is another's -> saved.menuSheet rises over Saved AND Saved stands unchanged beneath its wash
 
-ALWAYS saved.menuSheet reads Unsave, then Cite in a new post, then Hide with the author's handle, then saved.menuSheet.citedBy, then Opinions on this, then License terms, then saved.menuSheet.report at the sheet tail, the reader's post menu whole with the post kept GIVEN the post was removed, by its author or by a passed proposal
+ALWAYS saved.menuSheet reads Unsave, then Cite in a new post, then Hide with the author's handle, then saved.menuSheet.citedBy, then Opinions on this, then License terms, then saved.menuSheet.report at the sheet tail, the reader's post menu whole with the post kept GIVEN the post was removed, by its author, by a passed proposal or by CoGra
 
-ALWAYS the rows read the same whichever removed the post, its author or a passed proposal
+ALWAYS the rows read the same whichever removed the post, its author, a passed proposal or CoGra
 
 WHEN tap saved.menuSheet.save -> the sheet closes AND the card leaves Saved AND the cards behind it move up AND saved.snackbar reads Removed from Saved. with Undo
 
