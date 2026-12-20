@@ -340,9 +340,11 @@ running container whose environment secret is removed fails every
 succeeds until the secret exists again. A store never accepts a key id
 twice, so `secret.sh media-api-key --replace` (or `held-api-key`)
 makes a new key: with the API stopped it generates both halves, has
-the store's init import and grant them, deletes every other key the
-provisioning imported (name `cogra-api`), and starts the API; run again
-after an interruption, it ends the same way. Typed secrets (`smtp-url`,
+the store's init import and grant them, lists a bucket with the new
+pair over S3, deletes every other key the provisioning imported (name
+`cogra-api`), and starts the API; a store that refuses the new pair
+keeps its old key, and the command says so. Run again after an
+interruption, it ends the same way. Typed secrets (`smtp-url`,
 `genesis-password`) take no `--random`, and the seed, the RPC secrets
 and the admin tokens must be 64 hex characters before anything stops.
 `--replace` refuses `postgres-password` and
@@ -449,7 +451,9 @@ layout on a new store, the live and carried buckets, website access on
 the live bucket alone, and the API's own key, imported from its podman
 secrets with read and write on those two buckets and the owner
 permission denied: the key can neither create a bucket nor change
-one, so it cannot turn website access on or off. The image is a single
+one, so it cannot turn website access on or off. Its name, `cogra-api`,
+is reserved on both stores: a key rotation deletes every key of that
+name but the API's, so a key made by hand takes another name. The image is a single
 binary with no shell, so the provisioning is a host service that runs
 the store's binary through `podman exec` and calls its admin API with
 curl inside the store's network namespace; the admin token and the
