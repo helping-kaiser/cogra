@@ -142,6 +142,7 @@ class ProfileEditSealGateTest : ProfileEditHarness() {
         media.outcome = Outcome.Success(fakeUpload("m2"))
         vm.onAvatarUploadRetried()
         assertThat(vm.state.value.sealGate).isEqualTo(SealGate.Uploading)
+        dispatcher.scheduler.runCurrent()
         assertThat(media.calls).isEqualTo(2)
     }
 
