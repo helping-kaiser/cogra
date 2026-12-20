@@ -15,6 +15,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -227,6 +228,31 @@ class ReelListsNavigationTest {
         waitForTag("postDetail.threadSheet")
     }
 
+    /**
+     * ReplySettled.md:3, :9; ReplySeal.md:17: a reply SIGNED after the restore
+     * over a clip lands in the stream's thread. The page it leaves onto hands
+     * on to the stream, and what it signed goes along with it.
+     */
+    @Test
+    fun aReplySignedAfterTheRestoreLandsInTheClipsStreamThread() {
+        member()
+        val route = ReplyWizard("q1", isComment = false, "Title q1", "", "jakob", postId = "q1")
+        openReply(route)
+
+        // What the seal's Sign does once a key was restored there (ReplyDestination's onSigned).
+        compose.runOnIdle {
+            navController.leaveReply(route, overPost = true)
+            navController.reportToCurrent(commentSignedKey, true)
+            navController.reportToCurrent(commentParentKey, null)
+        }
+
+        waitUntil { onTop<Reel>() }
+        waitForTag("postDetail.threadSheet")
+        compose.waitUntil(timeoutMillis = 30_000) {
+            compose.onAllNodesWithText(SIGNED_LANDING).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     /** ReplySealKeyAbsent.md:7 — a restored reply to a wide post leaves over its page, the thread up. */
     @Test
     fun aReplyToAWidePostRestoredLeavesOverItsPageWithTheThreadUp() {
@@ -367,5 +393,8 @@ class ReelListsNavigationTest {
         const val PORTRAIT = 9f / 16f
         const val WIDE = 16f / 9f
         const val CHRONICLE_ROW = "chronicle_row_open"
+
+        // The thread's own word for a just-signed comment (content_post_saved).
+        const val SIGNED_LANDING = "Signed — landing on the graph"
     }
 }
