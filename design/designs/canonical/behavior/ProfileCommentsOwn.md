@@ -46,4 +46,4 @@ WHEN the pull's refresh does not arrive GIVEN the tab holds no comment -> profil
 
 WHEN tap profile.comments.refreshFault.retry -> the profile refreshes again AND profile.comments.refreshFault goes once the refresh arrives
 
-ALWAYS a comment of the reader's own removed under the platform's rules keeps its place, profile.comments.commentCard.removalMark.line reading Removed under the platform's rules with the removal's date, its ⋮ your own removed comment's menu as after your own removal
+ALWAYS a comment of the reader's own removed under the platform's rules, by a passed proposal or by CoGra, keeps its place, profile.comments.commentCard.removalMark.line reading Removed under the platform's rules with the removal's date, its ⋮ your own removed comment's menu as after your own removal
