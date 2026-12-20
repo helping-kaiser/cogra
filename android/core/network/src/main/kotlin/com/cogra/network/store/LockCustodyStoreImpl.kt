@@ -11,6 +11,8 @@
 // the account and the name, and removes the plaintext in the same edit. A
 // handful of the slot's own names stay plaintext through a lock, because the
 // lock itself needs them: the opt-in flag, the lock's id and the pending mark.
+// Two more stay as they were, unsealed (SignOutConfirm.md:21): the input mode
+// and the security notice ([UNSEALED_NAMES]).
 // The secret goes in the lock's edit. The key is locked with the rest, backed
 // or not: a lock keeps, it never erases (a session ended elsewhere, jakob
 // 2026-12-03); erasing is the person's own sign-out (`purgeCustodySet`).
@@ -53,9 +55,12 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
     private fun isControl(account: String, name: String) =
         name.removePrefix(slot(account)) in CONTROL_NAMES
 
-    /** The account's custody names as one transaction sees them — never the lock's own. */
+    private fun isKeptUnsealed(account: String, name: String) =
+        name.startsWith(slot(account)) && name.removePrefix(slot(account)) in UNSEALED_NAMES
+
+    /** The account's custody names as one transaction sees them — never the lock's own, never a mark kept unsealed. */
     private fun EncryptedStore.Editor.custodyNames(account: String): List<String> =
-        names(slot(account)).filterNot { isControl(account, it) } +
+        names(slot(account)).filterNot { isControl(account, it) || isKeptUnsealed(account, it) } +
             listOfNotNull(composeDraftKey(account).takeIf { it in this }) +
             listOfNotNull(keptPicksKey(account).takeIf { it in this }) +
             listOfNotNull(didntSignKey(account).takeIf { it in this }) +
@@ -197,7 +202,10 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
             opened += Triple(lockedName, name, plain)
         }
         for ((lockedName, name, plain) in opened) {
-            put(name, plain)
+            // A mark kept unsealed that an older build sealed: a plaintext
+            // value beside it was written after that lock, so it is the newer
+            // one and stays; the sealed copy only fills an absence.
+            if (!(isKeptUnsealed(account, name) && name in this)) put(name, plain)
             remove(lockedName)
         }
         return LockOpening.OPENED
@@ -251,5 +259,12 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
 
         /** The slot's names a lock leaves in plaintext: the lock itself needs them. */
         val CONTROL_NAMES = setOf(FORGET, LOCK_ID, LOCK_SECRET, LOCK_PENDING)
+
+        // Named as `IdentityStoreImpl` writes them (StoreImpls.kt `SECURITY_NOTICE`, `STANCE_INPUT_MODE`).
+        const val SECURITY_NOTICE = "security_notice"
+        const val STANCE_INPUT_MODE = "stance_input_mode"
+
+        /** The slot's marks a lock leaves as they were, unsealed (SignOutConfirm.md:21). */
+        val UNSEALED_NAMES = setOf(SECURITY_NOTICE, STANCE_INPUT_MODE)
     }
 }
