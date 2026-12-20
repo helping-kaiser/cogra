@@ -517,10 +517,15 @@ class DidntSignStoreTest {
         assertThat(store.expire(A, listOf(late), at = 21)).isEmpty()
         assertThat(w.encrypted.names("didnt_sign:")).isEmpty()
 
-        // B's pending lock: nothing is raised for B either.
+        // B's pending lock: its plaintext still stands, and nothing is raised for B, nor
+        // does an expiry take B's row (the lock's edit will seal it as it is).
         w.signIn(B)
+        val bRow = store.add(B, row("b reply", 10), DidntSignState.FAILED, null)
         w.custody.setLockPending(B, true)
         store.raiseCard(B, DidntSignKind.POST, "pending post", at = 22)
+        val bExpiry = DidntSignExpiry(DidntSignRemoval(bRow), DidntSignKind.COMMENT, "b reply")
+        assertThat(store.expire(B, listOf(bExpiry), at = 23)).isEmpty()
+        assertThat(store.names(B)).containsExactly("b reply")
         assertThat(store.watchCards().first()).isEmpty()
         w.custody.setLockPending(B, false)
 
