@@ -468,14 +468,14 @@ is reserved on both stores: a key rotation deletes every key of that
 name but the API's, so a key made by hand takes another name. The
 image is a single binary with no shell, so the provisioning is a host
 service that runs the store's binary through `podman exec` and calls
-its admin API with curl inside the store's network namespace; the admin token and the
-key reach curl on its standard input, never as an argument. Any step
-that fails fails the unit, which alerts and retries; the API's unit
-waits for the init's first run, not for its success, so after a failed
-first run the API starts and its media calls fail until a retry
-succeeds. What any host
-account can see on a command line: bucket names, container names and
-the CLI's subcommands. A key id once imported is never accepted again
+its admin API with curl inside the store's network namespace; the
+admin token and the key reach curl on its standard input, never as
+an argument. Any step that fails fails the unit, which alerts and
+retries; the API's unit waits for the init's first run, not for its
+success, so after a failed first run the API starts and its media
+calls fail until a retry succeeds. What any host account can see on
+a command line: bucket names, container names and the CLI's
+subcommands. A key id once imported is never accepted again
 by the same store; a store whose data directory was emptied has
 forgotten it, and the same secrets import again. The administrator
 runs `sudo podman exec <store> /garage …` over ssh (`bucket list`,
