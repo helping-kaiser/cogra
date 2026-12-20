@@ -5,7 +5,7 @@
 # restart the units that read it.
 # secret.sh media-api-key|held-api-key --replace: a new API key for that
 # store, both halves generated, imported, proven by one signed S3 call, the
-# old key deleted.
+# old key deleted; a refused pair puts the old one back.
 # secret.sh --generate-missing: create every secret whose value is a random
 # credential and that does not exist yet; prints only the names.
 #
@@ -150,6 +150,9 @@ if [ -n "$store" ] && [ "$replace" = yes ]; then
   [ -z "$bytes" ] || die "an API key is generated in Garage's form; give no --random"
   key_prefix=$P-${name%-api-key}
   old_id=$(secret_value "$key_prefix-api-key")
+  # Held for the way back when the store refuses the new pair; a shell
+  # variable only, never an argument or a log line.
+  old_secret=$(secret_value "$key_prefix-api-secret")
   new_id=GK$(openssl rand -hex 12)
   new_secret=$(openssl rand -hex 32)
   mapfile -t units < <({ readers "${name%-key}-key"; readers "${name%-key}-secret"; } | sort -u)
@@ -254,16 +257,25 @@ if [ -n "$store" ]; then
   admin_body "$out" | NEW_ID=$new_id jq -e 'any(.[]; .id == $ENV.NEW_ID)' >/dev/null \
     || die "$(ctr "$store") does not hold the new key $new_id after the import"
   # One signed S3 call with the new pair, as the API will make it (rclone
-  # reads both halves from the podman secrets), before any old key goes:
-  # a pair the store refuses leaves the old key in place to go back to.
+  # reads both halves from the podman secrets), before any old key goes.
+  # A listing proves read on one bucket; the init grants read and write
+  # together.
   load_env buckets.env
   case $store in
     media) probe_bucket=$MEDIA_BUCKET ;;
     media-held) probe_bucket=$MEDIA_HELD_BUCKET ;;
   esac
-  timed "signed S3 listing with the new key $new_id" \
-    rclone_run "$key_prefix" "$P-internal" "cogra-$store" -- lsf --max-depth 1 --s3-no-check-bucket "s:$probe_bucket" >/dev/null \
-    || die "$(ctr "$store") refuses a signed S3 call with the new key $new_id; no old key was deleted (${stale[*]:-none}). Run secret.sh $name --replace again once the store answers"
+  if ! timed "signed S3 listing with the new key $new_id" \
+    rclone_run "$key_prefix" "$P-internal" "cogra-$store" -- lsf --max-depth 1 --s3-no-check-bucket "s:$probe_bucket" >/dev/null; then
+    # The way back: the old pair into the secrets before the API starts
+    # again, so it returns on a key the store still holds.
+    { printf '%s' "$old_id" | podman secret create --replace "$key_prefix-api-key" - >/dev/null \
+      && printf '%s' "$old_secret" | podman secret create --replace "$key_prefix-api-secret" - >/dev/null; } \
+      || die "the signed S3 call with the new key $new_id failed, and putting the old pair $old_id back failed too: the API restarts on a pair the store may refuse"
+    rotation=reverted
+    die "the signed S3 call with the new key $new_id failed; the old pair $old_id is back in the API's secrets and no key was deleted. Run secret.sh $name --replace again once the cause is fixed; it also removes the unused key $new_id"
+  fi
+  unset old_secret
   for k in "${stale[@]}"; do
     out=$(garage_admin "$(ctr "$store")" "$key_prefix" POST "/v2/DeleteKey?id=$k") || die "cannot delete key $k from $(ctr "$store")"
     [ "$(admin_status "$out")" = 200 ] || die "deleting key $k from $(ctr "$store") answered $(admin_status "$out")"
