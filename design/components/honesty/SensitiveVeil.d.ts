@@ -68,14 +68,16 @@ export declare function sensitiveSourceLine(source?: "author" | "platform" | "bo
 
 export interface RedactedContentProps {
   /**
-   * "illegal" — removed for cause by a passing proposal. "author" — removed by
-   * choice (erasure §1). "account" — a whole account deleted by the person who
-   * had it (erasure §2). "chat" — a chat's version removed by the chat's own
+   * "illegal" — removed for cause by a passing proposal. "operatorRules" and
+   * "operatorLaw" — removed for cause by CoGra itself, for breaking the rules
+   * or on legal grounds: the same first line, the second naming CoGra and the
+   * cause. "author" — removed by choice (erasure §1). "account" — a whole
+   * account deleted by the person who had it (erasure §2). "chat" — a chat's version removed by the chat's own
    * passed decision (chats.md §8; a chat has no author). These must read
    * differently: collapsing them would let a moderation verdict hide behind an
    * author's decision, or the reverse.
    */
-  reason?: "illegal" | "author" | "account" | "chat";
+  reason?: "illegal" | "operatorRules" | "operatorLaw" | "author" | "account" | "chat";
   /** When it was removed, in the reader's words. */
   when?: string;
   /** Replaces the second line where a case needs its own wording. */

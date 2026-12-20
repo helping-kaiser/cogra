@@ -318,6 +318,17 @@ const REASONS = {
     line: "Removed under the platform's rules",
     detail: "A passed proposal removed it. The decision is public.",
   },
+  /* Removed for cause by CoGra itself, one reason per cause (jakob 2026-12-04,
+     R1): the house rules, or the law. The first line is the platform's, the
+     same as a passed proposal's; only the second line names who struck it. */
+  operatorRules: {
+    line: "Removed under the platform's rules",
+    detail: "CoGra removed it for breaking the rules.",
+  },
+  operatorLaw: {
+    line: "Removed under the platform's rules",
+    detail: "CoGra removed it on legal grounds.",
+  },
   /* Removed by choice (erasure §1). The docs are explicit that this must read
      differently from removed-for-cause — collapsing the two would let a
      moderation verdict hide behind an author's own decision, or the reverse.
