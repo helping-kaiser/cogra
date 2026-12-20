@@ -698,7 +698,9 @@ bring-up before the first invite, and monthly:
 `cogra-<i>-restore-drill.timer` runs it on the first of each month at
 05:00 (up to 15 minutes later), after the nightly pair, catching up
 after downtime, and is enabled with the backup timer once a target
-exists; a failed drill alerts like any unit. The drill writes the
+exists; a failed drill alerts like any unit. `install.sh` enables it
+wherever the backup timer is enabled, so masking it is how the drill is
+kept off. The drill writes the
 snapshot and a second copy of its media to the instance's data
 filesystem, so before restoring it requires twice the snapshot's
 restore size (`restic stats --mode restore-size`) plus 1 GiB free

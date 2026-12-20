@@ -93,8 +93,8 @@ unit or mounted file takes effect when its unit restarts, and
 changes the proxy's or the database's unit or files needs `sudo
 systemctl restart cogra-<i>-proxy` or `cogra-<i>-postgres` (the
 database's in a deploy window). `install.sh` enables the restore
-drill's timer wherever the backup timer is enabled, never the other
-way.
+drill's timer wherever the backup timer is enabled; `sudo systemctl
+mask cogra-<i>-restore-drill.timer` keeps the drill off.
 
 ```bash
 sudo bash ~/cogra-<c>/deploy/scripts/install.sh staging && sudo bash ~/cogra-<c>/deploy/scripts/install.sh prod
