@@ -105,6 +105,15 @@ fun ProfileEditRoute(
         }
     }
 
+    // ProfileEditSeal.md:87: an expiry on the open seal closes it as Close does, the
+    // feed carrying `Your profile change didn't land`; never the saved snackbar.
+    LaunchedEffect(state.expired) {
+        if (state.expired) {
+            viewModel.onExpiredConsumed()
+            onBack()
+        }
+    }
+
     // The system photo picker, so no media permission is ever requested
     // (developer.android.com/training/data-storage/shared/photopicker).
     // The pick opens the crop (`AvatarCrop`), whose Next returns here: from

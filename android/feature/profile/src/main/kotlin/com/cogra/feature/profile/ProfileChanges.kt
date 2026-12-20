@@ -428,7 +428,12 @@ class ProfileChanges @Inject constructor(
 
         /** Taken or expired, the entry goes; anything else, it becomes the change's row. */
         suspend fun settle(outcome: ProfileChangeOutcome) = ops.withLock {
-            if (!closed) return@withLock
+            if (!closed) {
+                // ON THE OPEN SEAL TOO an expiry is the feed's card, for the account that
+                // pressed, never a row and never the bug notice (ProfileEditSeal.md:87).
+                if (outcome == ProfileChangeOutcome.Expired) raiseOpenSealCard()
+                return@withLock
+            }
             val entry = entryOrNull() ?: return@withLock
             try {
                 when (outcome) {
@@ -441,6 +446,17 @@ class ProfileChanges @Inject constructor(
                 }
             } catch (_: IOException) {
                 // Left as an in-flight entry: the next start asks after it once.
+            }
+        }
+
+        /** The open seal's expiry: the card, under [owner] alone; a store that did not answer keeps none. */
+        private suspend fun raiseOpenSealCard() {
+            val account = owner ?: return
+            try {
+                // The profile change's card names nothing (ComposeExpired.md:13), so no seed is read for it.
+                rows.raiseCard(account, DidntSignKind.PROFILE_CHANGE, name = "")
+            } catch (_: IOException) {
+                // no card to keep; nothing was signed
             }
         }
 
