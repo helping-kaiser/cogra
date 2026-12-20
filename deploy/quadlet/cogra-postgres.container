@@ -34,8 +34,14 @@ SubGIDMap=@ACCOUNT@
 # Configuration").
 Exec=postgres -c log_error_verbosity=terse
 # Over TCP, so the probe sees the final server and not the init script's
-# socket-only one.
-HealthCmd=pg_isready -h 127.0.0.1 -p 5432
+# socket-only one. As the instance's role and database (-U, -d): without
+# them it connects as the exec user, root, and the server logs a failed
+# connection, `FATAL: role "root" does not exist`, at every probe, among
+# which a real failed login would go unseen (pg_isready(1): wrong values
+# make the server log a failed attempt). The shell form expands them inside the container from
+# postgres.env; `$$` is systemd's literal `$` (systemd.service(5),
+# "Command lines"), which Quadlet copies into ExecStart unchanged.
+HealthCmd=pg_isready -h 127.0.0.1 -p 5432 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
 HealthInterval=10s
 HealthTimeout=5s
 HealthRetries=5
