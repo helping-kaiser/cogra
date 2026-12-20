@@ -36,10 +36,26 @@ load_env buckets.env
 umask 077
 total_start=$SECONDS
 
-work=$(mktemp -d "$COGRA_DATA/restore.XXXXXX")
-to_mapped_root "$work"
 drill_names=("$P-drill-api" "$P-drill-media" "$P-drill-postgres")
 drill_secrets=("$P-drill-pg" "$P-drill-rpc-secret" "$P-drill-admin-token" "$P-drill-api-key" "$P-drill-api-secret" "$P-drill-seed")
+if [ "$mode" = drill ]; then
+  # A drill killed hard (SIGKILL, the OOM killer, a power loss) skips its
+  # EXIT trap. Under the lock no other restore runs, so whatever such a
+  # drill left is removed before this one starts.
+  left=$(podman ps -a --format '{{.Names}}' | grep -cxF -f <(printf '%s\n' "${drill_names[@]}") || true)
+  dirs=("$COGRA_DATA"/restore.*)
+  [ -e "${dirs[0]}" ] || dirs=()
+  if [ "$left" -gt 0 ] || [ "${#dirs[@]}" -gt 0 ] || podman network exists "$P-drill"; then
+    log "removing an earlier drill's leftovers: $left containers, ${#dirs[@]} work directories, its network and secrets"
+  fi
+  podman rm -f -i "${drill_names[@]}" >/dev/null 2>&1 || true
+  podman network rm -f "$P-drill" >/dev/null 2>&1 || true
+  podman secret rm "${drill_secrets[@]}" >/dev/null 2>&1 || true
+  rm -rf "${dirs[@]}"
+fi
+
+work=$(mktemp -d "$COGRA_DATA/restore.XXXXXX")
+to_mapped_root "$work"
 cleanup() {
   if [ "$mode" = drill ]; then
     podman rm -f -i "${drill_names[@]}" >/dev/null 2>&1 || true
