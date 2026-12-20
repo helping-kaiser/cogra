@@ -132,6 +132,7 @@ object VideoStage {
         // skip the cover on a clip that has not drawn anything yet.
         hasRendered = false
         stalled = false
+        failed = false
         val player = current?.player ?: build(context.applicationContext)
         // The source the preload manager has been reading when the clip is
         // in the list the reader is scrolling — its opening already in
@@ -371,7 +372,40 @@ object VideoStage {
      */
     fun buffering(url: String, buffering: Boolean) {
         if (holding?.url != url) return
-        stalled = buffering && hasRendered
+        stalled = buffering && hasRendered && !failed
+    }
+
+    /**
+     * The clip on stage cannot load: its player said so. Compose state, as
+     * [stalled] is, so the stream recomposes onto its `Retry` (Reel.md:169-173).
+     *
+     * Only the player's own word sets it — Media3's `onPlayerError`, after
+     * which the player stands idle with its error — never a time of the
+     * stream's own (Reel.md:165: "a clip cannot load once the player itself
+     * reports that it cannot, and never after a time of the stream's own").
+     */
+    var failed: Boolean by mutableStateOf(false)
+        private set
+
+    /** The player reported an error for [url]; counted only for the clip on stage. */
+    fun failedToLoad(url: String) {
+        if (holding?.url != url) return
+        failed = true
+        stalled = false
+    }
+
+    /**
+     * `reel.stage.retry`: the clip on stage is asked for again (Reel.md:173).
+     * A player idle with an error takes `prepare` as the retry — Media3's own
+     * way out of `STATE_IDLE` (developer.android.com/reference/androidx/media3/common/Player#prepare()) —
+     * and it plays in the cover's place once it loads, as the surface showing
+     * it still says to play. Nothing for a clip that has not failed.
+     */
+    fun retry(url: String) {
+        val current = holding ?: return
+        if (current.url != url || !failed) return
+        failed = false
+        current.player.prepare()
     }
 
     /**
@@ -388,6 +422,7 @@ object VideoStage {
         sourceOnStage = null
         hasRendered = false
         stalled = false
+        failed = false
         pendingSwap = null
     }
 
