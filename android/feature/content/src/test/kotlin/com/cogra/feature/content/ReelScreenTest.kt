@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.media3.common.Player
@@ -656,6 +658,20 @@ class ReelScreenTest {
         firstFrame("a")
 
         assertThat(stageActionLabel()).isEqualTo("Play")
+    }
+
+    /**
+     * `_shared.jsx` `REEL_WASH_BOTTOM`: the bottom wash rises 195 from the
+     * stage's foot (the bar's top edge), not the 260 it ran from the screen's.
+     */
+    @Test
+    fun theBottomWashRises195FromTheStagesFoot() {
+        render(start = "a")
+
+        val wash = compose.onNodeWithTag("reel.washBottom", useUnmergedTree = true)
+        wash.assertHeightIsEqualTo(195.dp)
+        val stage = compose.onNodeWithTag("reel.stage", useUnmergedTree = true).fetchSemanticsNode()
+        assertThat(wash.fetchSemanticsNode().boundsInRoot.bottom).isEqualTo(stage.boundsInRoot.bottom)
     }
 
     /** Reel.md:269 — before the clip's first picture the stage carries no such action. */
