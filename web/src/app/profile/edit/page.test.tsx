@@ -203,13 +203,38 @@ function pickFace() {
   return new File([new Uint8Array([1, 2, 3]) as BlobPart], "face.jpg", { type: "image/jpeg" });
 }
 
-/** Change picture → the picker hands a picture back → its crop screen → Next. */
+/**
+ * Watches for the next upload to reach the server. Next STARTS the picture's
+ * upload, but it is sent only once the encode has answered, and the shared
+ * `settleFetches` can wait only for a request already sent: a test that ends
+ * in between leaves the upload to be sent into the next test, or past the
+ * file's teardown, where its failure fired a wrong-realm TypeError (PR 942).
+ * So a test that starts an upload waits here for it to go out.
+ */
+function nextUploadSent(): () => Promise<void> {
+  let sent = false;
+  const listener = ({ request }: { request: Request }) => {
+    if (request.headers.get("content-type")?.startsWith("multipart/form-data")) sent = true;
+  };
+  server.events.on("request:start", listener);
+  return async () => {
+    try {
+      await waitFor(() => expect(sent, "the picture's upload was never sent").toBe(true));
+    } finally {
+      server.events.removeListener("request:start", listener);
+    }
+  };
+}
+
+/** Change picture → the picker hands a picture back → its crop screen → Next, and the upload it starts sent. */
 async function pickThroughCrop() {
+  const uploadSent = nextUploadSent();
   fireEvent.change(await screen.findByTestId("profile-edit-avatar-input"), {
     target: { files: [pickFace()] },
   });
   fireEvent.click(await screen.findByTestId("avatarCrop.next"));
   await screen.findByTestId("profile-edit");
+  await uploadSent();
 }
 
 // ProfileEdit.md: a wizard stage — the top pinned, the fields scrolling under
@@ -316,7 +341,7 @@ describe("the staged change, never the bytes", () => {
 describe("Change picture and the picture's crop screen", () => {
   it("opens the crop screen, never an inline crop, and keeps the fields as typed", async () => {
     installEncoder();
-    server.use(myProfileHandler());
+    server.use(myProfileHandler(), uploadHandler("m-9"));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
     fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "Typed first" } });
@@ -327,14 +352,16 @@ describe("Change picture and the picture's crop screen", () => {
     expect(screen.getByRole("heading", { name: "Your picture" })).toBeInTheDocument();
     expect(screen.getByRole("slider", { name: "Zoom" })).toBeInTheDocument();
 
+    const uploadSent = nextUploadSent();
     fireEvent.click(screen.getByTestId("avatarCrop.next"));
     expect(await screen.findByTestId("profileEdit.bio.input")).toHaveValue("Typed first");
+    await uploadSent();
   });
 
   it("brings the picture back to the edit on Next, and signs nothing until Save", async () => {
     installEncoder();
     const sign = vi.fn();
-    server.use(myProfileHandler(), gqlLink.mutation("PrepareProfileUpdate", () => {
+    server.use(myProfileHandler(), uploadHandler("m-9"), gqlLink.mutation("PrepareProfileUpdate", () => {
       sign();
       return HttpResponse.json({ data: { prepareProfileUpdate: null } });
     }));
@@ -431,7 +458,7 @@ describe("Change picture and the picture's crop screen", () => {
   // opens empty under the line, Next dimmed, the arrow back to the edit.
   it("opens the crop empty under the refusal for a picked video, and frames the next good pick", async () => {
     installEncoder();
-    server.use(myProfileHandler());
+    server.use(myProfileHandler(), uploadHandler("m-9"));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
     fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "Typed first" } });
@@ -455,9 +482,11 @@ describe("Change picture and the picture's crop screen", () => {
     fireEvent.change(screen.getByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
     expect(await screen.findByRole("slider", { name: "Zoom" })).toBeInTheDocument();
     expect(screen.queryByTestId("avatarCrop.refusal")).toBeNull();
+    const uploadSent = nextUploadSent();
     fireEvent.click(screen.getByTestId("avatarCrop.next"));
     await screen.findByTestId("profile-edit");
     expect(screen.getByTestId("profile-edit-avatar-preview").querySelector("img")).toHaveAttribute("src", "blob:preview");
+    await uploadSent();
   });
 
   it("opens the crop empty under the moving GIF's line", async () => {
@@ -1374,6 +1403,9 @@ describe("the seal's gate over the new picture's upload", () => {
     await waitFor(() => expect(upload.calls.count).toBe(2));
     await waitFor(() => expect(screen.getByTestId("profileEditSeal.gate")).toHaveAttribute("data-testid-key", "uploading"));
     expect(screen.getByTestId("profile-edit-seal-sign")).not.toBeDisabled();
+    // The retried upload is answered, not left held past the test (the shared
+    // settle would wait its full limit for it, then leave it in flight).
+    await upload.answer("up");
   });
 
   it("profile_edit_seal_md_95_a_rate_limited_upload_reads_the_limit_line_with_retry", async () => {
