@@ -3096,7 +3096,9 @@ function ComposeDetailsBody({
    `tag` chip's `refused` draws it on `EditCompose` and `CommentEdit`; the
    ring rides a box-less wrapper, so at `landed` the row is drawn as before
    (`{{tagRing}}`, `{{tagRefusedShown}}`). */
-const EDIT_TAG_RING = { display: "inline-flex", borderRadius: "var(--radius-full)", outline: "{{tagRing}}" };
+// The ring holds the pill to the row (`maxWidth`, `minWidth`), so a
+// 128-character tag is cut with "…" inside it, its × kept (long-text audit).
+const EDIT_TAG_RING = { display: "inline-flex", maxWidth: "100%", minWidth: 0, borderRadius: "var(--radius-full)", outline: "{{tagRing}}" };
 function editTagRefusedLine() {
   return (
     <div style={{ display: "{{tagRefusedShown}}" }}>

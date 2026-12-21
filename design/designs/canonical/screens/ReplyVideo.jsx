@@ -83,12 +83,16 @@ export function Screen() {
             (`EditComposeVideo`): with the refused clip drawn the composer runs
             taller than the phone, and the foot stays where it stands at rest. */}
         <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: 16, overflow: "hidden" }}>
-          <QuotedRow
-            title="The long way home — @ada"
-            snippet="The light does something at the third headland that I have never managed…"
-            name="Ada Okonkwo"
-            src="comment-camera.jpg"
-          />
+          {/* The quoted row is never squeezed by the clipped column, so a long
+              title cannot run over the words (long-text audit, site 11). */}
+          <div style={{ flex: "none" }}>
+            <QuotedRow
+              title="The long way home — @ada"
+              snippet="The light does something at the third headland that I have never managed…"
+              name="Ada Okonkwo"
+              src="comment-camera.jpg"
+            />
+          </div>
 
           <WordsBody rows={REPLY_WORDS_ROWS} cap={REPLY_WORDS_CAP} paragraphs={["Eighteen seconds of the same headland, if the light comes through at all."]} />
 
