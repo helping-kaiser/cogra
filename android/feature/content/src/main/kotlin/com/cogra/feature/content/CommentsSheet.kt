@@ -820,7 +820,8 @@ private fun CommentsFoot(
             .fillMaxWidth()
             // The node is the foot's own padded box (`CommentComposerFoot`).
             .dataNode(foot)
-            .padding(horizontal = Space.x4, vertical = Space.x3),
+            // `padding: "12px 16px 0"`: the sheet's own 24 stands under the foot.
+            .padding(start = Space.x4, top = Space.x3, end = Space.x4),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.x3),
     ) {

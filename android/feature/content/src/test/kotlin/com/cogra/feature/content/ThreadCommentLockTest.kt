@@ -130,6 +130,9 @@ class ThreadCommentLockTest {
         val door = compose.onNodeWithTag(DOOR).getUnclippedBoundsInRoot()
         assertThat(door.left - foot.left).isEqualTo(52.dp)
         assertThat(door.height).isEqualTo(66.dp)
+        // `CommentComposerFoot`'s `padding: "12px 16px 0"`: 12 over the field, none under it.
+        assertThat(door.top - foot.top).isEqualTo(12.dp)
+        assertThat(foot.bottom).isEqualTo(door.bottom)
     }
 
     // A member's foot wears no face (no profile read here); its field stands at the gutter.
