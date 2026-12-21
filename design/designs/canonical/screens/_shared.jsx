@@ -5199,7 +5199,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             says exactly what it opens.
 
             PRIVACY AND TERMS ARE DOORS ONTO PLAIN READING PAGES (jakob
-            2026-12-03, question 31 (a)): `Privacy` and `Terms`, a title, the
+            2026-12-03, question 31 (a)): `Privacy Policy` and `Terms`, a title, the
             text scrolling, Back — the shape drawn with placeholder paragraphs
             until jakob's text drops in. The join form's two doors open the
             same pages.
@@ -5218,7 +5218,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
           <SettingsRow label="What's new" value={RUNNING_VERSION} onOpen={() => {}} node="whatsNew" />
           <SettingsRow label="Report a problem" onOpen={() => {}} node="report" />
           <SettingsRow label="Contact" value={CONTACT_ADDRESS} onOpen={() => {}} node="contact" />
-          <SettingsRow label="Privacy" onOpen={() => {}} node="privacy" />
+          <SettingsRow label="Privacy Policy" onOpen={() => {}} node="privacy" />
           <SettingsRow label="Terms" onOpen={() => {}} node="terms" />
         </SettingsGroup>
 

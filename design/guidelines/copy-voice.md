@@ -2554,7 +2554,7 @@ stands, no footnote: the password form says the sign-out where the act is
 **About** — the support stack (jakob, 2026-10-01; every line here
 blessed the same day). Three
 rows join the group after `About CoGra`
-and before `Privacy` and `Terms`, each one string for app and web:
+and before `Privacy Policy` and `Terms`, each one string for app and web:
 
 - `What's new`, its value the version running here (`0.1.2`). It opens
   the release chronicle, titled by the row: each release's dateline

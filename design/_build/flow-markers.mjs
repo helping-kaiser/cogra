@@ -2171,7 +2171,7 @@ Object.assign(FLOW_MARKERS, {
     // taking the next four free numbers rather than the four they read at.
     { n: 19, find: ">Watch the intro again</span>", tag: "button" },
     { n: 20, find: ">About CoGra</span>", tag: "button" },
-    { n: 21, find: ">Privacy</span>", tag: "button" },
+    { n: 21, find: ">Privacy Policy</span>", tag: "button" },
     { n: 22, find: ">Terms</span>", tag: "button" },
     // The support stack (2026-10-01), three rows inside the About group,
     // numbered by the same identity rule — the next three free numbers.
