@@ -18,7 +18,7 @@ ALWAYS postDetail.citedBySheet.citation.name reads Removed under the platform's 
 
 ALWAYS postDetail.citedBySheet.citation.name keeps the citing thing's title or words GIVEN it is a deleted account's and still there
 
-WHEN tap a citing comment's row -> the thread opens on the post the comment answers
+WHEN tap a citing comment's row -> the thread opens on the post the comment answers, landed at the citing comment, scrolled to and highlighted as any deep-linked comment is (jakob 2026-12-21, point 32)
 
 WHEN tap a citing post's row GIVEN the citing post was removed -> the removed post's page opens, its mark standing there (jakob 2026-12-09, hand test H1)
 
