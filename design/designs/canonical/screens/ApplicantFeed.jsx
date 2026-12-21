@@ -81,7 +81,7 @@ export const PROPS = {
   verify: { editor: "enum", options: ["rest", "failed", "retrying"], default: "rest" },
   ...FEED_LOAD_CHIP,
 };
-export const VALS = `keyCardTitle: this.props.keyCard === "attach" ? "Attach your key" : "Create your key", keyCardBody: this.props.keyCard === "attach" ? (this.props.wording === "app" ? "Your key is in this app. It hasn't reached your application yet." : "Your key is on this browser. It hasn't reached your application yet.") : this.props.wording === "app" ? "Your application needs a key in this app before @mira can approve it." : "Your application needs a key on this browser before @mira can approve it.", keyCreateShown: this.props.keyCard === "attach" ? "none" : "contents", keyFaultShown: this.props.keyCard === "attach" ? "block" : "none", applicationCardsShown: this.props.application === "failed" ? "none" : "contents", applicationFaultShown: this.props.application === "failed" ? "block" : "none", verifyResendShown: this.props.verify === "rest" ? "contents" : "none", verifyFailedShown: this.props.verify === "failed" ? "block" : "none", verifyRetryingShown: this.props.verify === "retrying" ? "block" : "none", ${DIDNT_SIGN_CARD_VALS}, ${FEED_LOAD_VALS}`;
+export const VALS = `keyCardTitle: this.props.keyCard === "attach" ? "Attach your key" : "Create your key", keyBodyAttachAppShown: this.props.keyCard === "attach" && this.props.wording === "app" ? "inline" : "none", keyBodyAttachWebShown: this.props.keyCard === "attach" && this.props.wording !== "app" ? "inline" : "none", keyBodyCreateAppShown: this.props.keyCard !== "attach" && this.props.wording === "app" ? "inline" : "none", keyBodyCreateWebShown: this.props.keyCard !== "attach" && this.props.wording !== "app" ? "inline" : "none",keyCreateShown: this.props.keyCard === "attach" ? "none" : "contents", keyFaultShown: this.props.keyCard === "attach" ? "block" : "none", applicationCardsShown: this.props.application === "failed" ? "none" : "contents", applicationFaultShown: this.props.application === "failed" ? "block" : "none", verifyResendShown: this.props.verify === "rest" ? "contents" : "none", verifyFailedShown: this.props.verify === "failed" ? "block" : "none", verifyRetryingShown: this.props.verify === "retrying" ? "block" : "none", ${DIDNT_SIGN_CARD_VALS}, ${FEED_LOAD_VALS}`;
 
 export function Screen() {
   return (
@@ -145,7 +145,21 @@ export function Screen() {
             </div>
           </div>
         </TaskCard>
-        <TaskCard tone="notice" title="{{keyCardTitle}}" body="{{keyCardBody}}" node="keyCard">
+        {/* The body, drawn once per state so the card sees the inviter's
+            handle and keeps it one unit (the long-names law, case 3). */}
+        <TaskCard
+          tone="notice"
+          title="{{keyCardTitle}}"
+          body={
+            <>
+              <span style={{ display: "{{keyBodyAttachAppShown}}" }}>Your key is in this app. It hasn&apos;t reached your application yet.</span>
+              <span style={{ display: "{{keyBodyAttachWebShown}}" }}>Your key is on this browser. It hasn&apos;t reached your application yet.</span>
+              <span style={{ display: "{{keyBodyCreateAppShown}}" }}><NameInText text="Your application needs a key in this app before @mira can approve it." /></span>
+              <span style={{ display: "{{keyBodyCreateWebShown}}" }}><NameInText text="Your application needs a key on this browser before @mira can approve it." /></span>
+            </>
+          }
+          node="keyCard"
+        >
           <div style={{ display: "{{keyCreateShown}}" }}>
             <Button variant="inverse" selfStart node="create">
               Create my key
