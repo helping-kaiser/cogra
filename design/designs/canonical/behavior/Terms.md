@@ -1,6 +1,6 @@
 # Terms · `spec:design:behavior-terms`
 
-ALWAYS Terms is a plain reading page, terms.header with its back arrow and the title Terms, and terms.text under it
+ALWAYS Terms is a plain reading page, terms.header with its back arrow and the title CoGra Terms, and terms.text under it (jakob 2026-12-21, O-T5)
 
 ALWAYS terms.text is placeholder until jakob's text replaces it before release, a drawing aid and not copy
 

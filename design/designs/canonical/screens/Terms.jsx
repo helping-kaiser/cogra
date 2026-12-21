@@ -7,8 +7,11 @@
    drawing aid replaced before release by jakob's text; the shape is
    `LegalPageBody`, shared with `Privacy`.
 
+   THE TITLE IS THE LAUNCH DOCUMENTS' OWN, `CoGra Terms` (jakob 2026-12-21,
+   O-T5 and point 43): the rows and doors that lead here keep `Terms`.
+
    REGISTERED under the `terms` prefix, as `About`'s page is `about`. */
 export const NODE = "terms";
 export function Screen() {
-  return <LegalPageBody title="Terms" />;
+  return <LegalPageBody title="CoGra Terms" />;
 }

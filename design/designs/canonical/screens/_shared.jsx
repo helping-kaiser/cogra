@@ -4512,9 +4512,9 @@ function WhatsNewBody({ newer }) {
    text follows). `Terms` and `Privacy` are one shape: a plain reading page,
    the header's back arrow and the title, the text scrolling under the pinned
    header, nothing else — no "?", no bottom bar, a task page like every page
-   Settings opens (`About`, `WhatsNew`). The title is the Settings row's own
-   word; the join form's door reads `Privacy Policy` for the second (listed
-   for jakob, round 83). The board draws the settings origin, `Back to
+   Settings opens (`About`, `WhatsNew`). The titles are the documents' own,
+   `CoGra Terms` and `Privacy Policy` (jakob 2026-12-04, q5; 2026-12-21,
+   O-T5 and point 43); the doors that lead here keep their words. The board draws the settings origin, `Back to
    settings`, as `About` does; from the join form the arrow is a plain `Back`.
 
    THE PARAGRAPHS ARE PLACEHOLDER, NOT COPY: a drawing aid replaced before
