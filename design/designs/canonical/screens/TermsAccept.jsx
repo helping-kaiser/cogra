@@ -3,7 +3,9 @@
    a Terms version CoGra announced waits for their accept: from CoGra's row
    on Notifications (drawn here, its arrow `Back to Notifications`) or from
    a door the version locked (`FeedTermsLocked`'s `Read them`, its arrow
-   naming that door's surface).
+   naming that door's surface), or from the Terms row in settings: every
+   door while the version waits, and none once it is accepted (jakob
+   2026-12-21, T2).
 
    THE SAME READING PAGE, ONE ACTION AT ITS END. `LegalPageBody` with
    `consent`: the title `CoGra Terms`, the placeholder text, and `Accept`
@@ -13,8 +15,7 @@
    every door the version locked opens again.
 
    NOT DRAWN, NOT RULED (listed for jakob): what a press that does not go
-   through shows, and whether the page reached from Settings or a second
-   time from the row carries `Accept`.
+   through shows.
 
    REGISTERED under the `terms` prefix, as `Terms` is; `Accept` is
    `consent`, inside the `text` it ends. */

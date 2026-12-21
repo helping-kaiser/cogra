@@ -11,8 +11,8 @@
 
    DRAWN ONCE, on the feed: the bar's `New post` pressed, the snackbar over
    the member's own feed. The feed and its bar are `Feed`'s, as the member
-   sees them every day; how a locked door looks before it is pressed is not
-   ruled and is drawn as it always looks (listed for jakob).
+   sees them every day; a locked door looks as it always looks before it is
+   pressed, never dimmed (jakob 2026-12-21, T4).
 
    `Read them` opens the Terms page with its `Accept` (`TermsAccept`), its
    arrow `Back to feed`. The law for which doors lock is written once, in
