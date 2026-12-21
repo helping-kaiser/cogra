@@ -59,6 +59,56 @@
         ]
       }
     },
+    "AccountFrozen": {
+      "prefix": "frozen",
+      "keys": {
+        "frozen.export": "the gate chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+      },
+      "nodes": {
+        "frozen.export": [
+          "code"
+        ],
+        "frozen.export.current": [
+          "code"
+        ],
+        "frozen.export.current.input": [
+          "code"
+        ],
+        "frozen.export.current.label": [
+          "code"
+        ],
+        "frozen.export.hex": [],
+        "frozen.export.hex.copy": [],
+        "frozen.export.hex.label": [],
+        "frozen.export.hex.value": [],
+        "frozen.export.lead": [
+          "code"
+        ],
+        "frozen.export.pem": [],
+        "frozen.export.pem.copy": [],
+        "frozen.export.pem.label": [],
+        "frozen.export.pem.value": [],
+        "frozen.export.sealed": [
+          "code"
+        ],
+        "frozen.export.show": [
+          "code"
+        ],
+        "frozen.export.show.action": [
+          "code"
+        ],
+        "frozen.leave": [],
+        "frozen.line": []
+      }
+    },
+    "AccountFrozenHold": {
+      "prefix": "frozen",
+      "keys": {},
+      "nodes": {
+        "frozen.leave": [],
+        "frozen.line": []
+      }
+    },
     "AlwaysShowConfirm": {
       "prefix": "settings",
       "keys": {
@@ -4486,6 +4536,16 @@
           "member",
           "applicant"
         ],
+        "deleteAccount.export": [],
+        "deleteAccount.export.hex": [],
+        "deleteAccount.export.hex.copy": [],
+        "deleteAccount.export.hex.label": [],
+        "deleteAccount.export.hex.value": [],
+        "deleteAccount.export.lead": [],
+        "deleteAccount.export.pem": [],
+        "deleteAccount.export.pem.copy": [],
+        "deleteAccount.export.pem.label": [],
+        "deleteAccount.export.pem.value": [],
         "deleteAccount.goes": [],
         "deleteAccount.goes.label": [],
         "deleteAccount.header": [],
@@ -4661,6 +4721,16 @@
       "nodes": {
         "deleteAccount.body": [],
         "deleteAccount.cancel": [],
+        "deleteAccount.export": [],
+        "deleteAccount.export.hex": [],
+        "deleteAccount.export.hex.copy": [],
+        "deleteAccount.export.hex.label": [],
+        "deleteAccount.export.hex.value": [],
+        "deleteAccount.export.lead": [],
+        "deleteAccount.export.pem": [],
+        "deleteAccount.export.pem.copy": [],
+        "deleteAccount.export.pem.label": [],
+        "deleteAccount.export.pem.value": [],
         "deleteAccount.header": [],
         "deleteAccount.header.back": [],
         "deleteAccount.title": []
@@ -15443,6 +15513,7 @@
       "prefix": "profile",
       "keys": {
         "profile.chronicle.act": "the act's position in the chronicle, newest first, counted from 1 (the profile's chronicle)",
+        "profile.identity.removalMark": "the deletedBy chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
         "profile.tabRow": "the tab chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -15506,10 +15577,18 @@
         "profile.identity.figures.stancesTaken.label": [],
         "profile.identity.figures.stancesTaken.value": [],
         "profile.identity.name": [],
-        "profile.identity.removalMark": [],
-        "profile.identity.removalMark.detail": [],
-        "profile.identity.removalMark.line": [],
-        "profile.identity.removalMark.when": [],
+        "profile.identity.removalMark": [
+          "cogra"
+        ],
+        "profile.identity.removalMark.detail": [
+          "cogra"
+        ],
+        "profile.identity.removalMark.line": [
+          "cogra"
+        ],
+        "profile.identity.removalMark.when": [
+          "cogra"
+        ],
         "profile.posts": [],
         "profile.posts.card": [
           "d71c3a8e-5b29-4f60-9a14-2e8b7c05d913"
@@ -23993,6 +24072,66 @@
           "limited"
         ],
         "settings.dialog.erase": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.export": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.export.hex": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.export.hex.copy": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.export.hex.label": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.export.hex.value": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.export.lead": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.export.pem": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.export.pem.copy": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.export.pem.label": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.export.pem.value": [
           "signing",
           "failed",
           "refused",
