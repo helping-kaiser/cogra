@@ -53,12 +53,14 @@ export function QuotedRow({ title, snippet, name, src, mark, attach = false, nod
             lineHeight: "var(--text-label-large--line-height)",
             fontWeight: "var(--text-label-large--font-weight)",
             // TEXT THAT WRAPS (round 40): `The long way home — @…` wraps at its
-            // spaces; the handle is one unit (`nameInText`), whole or end-cut.
+            // spaces; the handle is one unit (`nameInText`), whole or end-cut,
+            // and so is the person's own name where the title carries it (a person
+            // origin on the score's trace).
             overflowWrap: "anywhere",
           }}
           data-node={node && "title"}
         >
-          {nameInText(title)}
+          {nameInText(title, name ? [name] : [])}
         </span>
         {snippet && (
           <span
