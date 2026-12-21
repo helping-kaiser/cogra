@@ -132,7 +132,12 @@ export function Screen() {
           </div>
         }
       >
-        <SheetTitle>{"{{refName}}"}</SheetTitle>
+        {/* The heading, drawn once per `target` value so the sheet sees the
+            author's handle and keeps it one unit (the long-names law, case 3). */}
+        <SheetTitle>
+          <span style={{ display: "{{liveShown}}" }}><NameInText text="The long way home — @ada" /></span>
+          <span style={{ display: "{{removedShown}}" }}>Post, Removed by its author</span>
+        </SheetTitle>
         {/* The landing line ends flush, so the column pads its last edge to
             the sheet's foot gap, 16 (`BottomSheet`). */}
         <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: "0 24px 16px" }}>
