@@ -1,7 +1,11 @@
 /* Join — arrival through the vouching handoff (readme §13, entry): Mira's
    borrowed view hands off here once the invite link checks out. Handle,
-   email, and password collected in one pass; Create account starts the
-   applicant days (ApplicantFeed). No back history from a deep link, so the
+   email, password and the date of birth collected in one pass; Create
+   account starts the applicant days (ApplicantFeed). The date of birth
+   closes the fields (`BirthDateFields`; jakob 2026-12-04, B1 and B2; the
+   words 2026-12-21): three empty typed fields, no preset, no hint, and a
+   date under the age is refused with `You can't create an account.` under
+   them, naming neither the age nor a date that would pass. No back history from a deep link, so the
    arrow is a link: to the invite-entry step for a link pasted there, and to
    the borrowed view for a link the arrival already held — the band and the
    guest gate open this form with it in hand (jakob 2026-10-01, audit K3.6).
@@ -41,21 +45,26 @@
    `JoinTermsLine` directly above `Create account`, `Terms` a door and no
    checkbox, and the Privacy Policy as its own linked notice at the foot —
    never inside the accept sentence. The reasons live on the helpers.
+   Directly above the Terms line stands `Everything you put on CoGra is
+   public, to everyone.` (`JoinPublicLine`; jakob 2026-12-04, J1), under
+   the failure line when one stands (jakob 2026-12-21, O-J1).
 
    REGISTERED under the `join` prefix (round 28, seam 254 A1), with
    `JoinErrors`: the header's "?" is `help` (`postEdit.header.help`), the
    inviter's picture `avatar`, then `title`, `body`, the fields `handle`,
    `email` and `password` (the credential family's names) and the password's
    repeat `confirm` (`RecoveryCode`'s name for the field that types a thing
-   back; round 38, jakob's J2: every new password is asked twice), the legal lines
+   back; round 38, jakob's J2: every new password is asked twice), the date
+   of birth `birthDate` (its `label`, the parts `day`, `month` and `year`,
+   and its `support`; round 89), the public line `public`, the legal lines
    `terms` and `privacy`, the commit `commit`, and the account
    switch `signInDoor` — a name that does not bar the sidecar's `Sign in`
    (round 23: a name never forbids its own words). */
 export const NODE = "join";
 /* THE `answer` CHIP'S `failed` IS A REGISTRATION THAT GOT NO ANSWER (round
    46; jakob 2026-11-12, 20): the fields keep what was typed, `That didn't
-   send. Try again.` stands first under them, then the Terms line, then
-   `Create account`, live — the retry. The failed fields and commit are drawn
+   send. Try again.` stands first under them, then the public line, then
+   the Terms line, then `Create account`, live — the retry. The failed fields and commit are drawn
    copies; the rest ones alone carry the names.
    `refused` is a registration the server refused naming no field (INTERNAL,
    or a BAD_INPUT with no field): `That didn't go through. Try again.` in the
@@ -105,26 +114,31 @@ export function Screen() {
           <TextField id="handle" label="Handle" kind="handle" value="" hint="3–30 characters: a–z, 0–9, _" node="handle" />
           <TextField id="email" label="Email" type="email" autoComplete="username" value="" node="email" />
           <PasswordField id="password" label="Password" autoComplete="new-password" enterKeyHint="next" value="" hint="At least 12 characters." node="password" />
-          <PasswordField id="password-repeat" label="Repeat password" autoComplete="new-password" value="" node="confirm" />
+          <PasswordField id="password-repeat" label="Repeat password" autoComplete="new-password" enterKeyHint="next" value="" node="confirm" />
+          <BirthDateFields id="birth" />
         </div>
         <div style={{ marginTop: 32, display: "{{failedShown}}", flexDirection: "column", gap: 16 }}>
           <TextField id="handle-failed" label="Handle" kind="handle" value="noor" hint="3–30 characters: a–z, 0–9, _" />
           <TextField id="email-failed" label="Email" type="email" autoComplete="username" value="noor@fieldmail.org" />
           <PasswordField id="password-failed" label="Password" autoComplete="new-password" enterKeyHint="next" value="fieldday-notes" hint="At least 12 characters." />
-          <PasswordField id="password-repeat-failed" label="Repeat password" autoComplete="new-password" value="fieldday-notes" />
+          <PasswordField id="password-repeat-failed" label="Repeat password" autoComplete="new-password" enterKeyHint="next" value="fieldday-notes" />
+          <BirthDateFields id="birth-failed" values={["07", "11", "1996"]} named={false} />
         </div>
 
         <div style={{ marginTop: 24, display: "flex", flexDirection: "column", gap: 8 }}>
-          {/* THE ORDER UNDER THE FIELDS (jakob 2026-11-12, 20): the failure
-              line, then the Terms line, then `Create account` — the fault in
-              `SignInError`'s slot above the commit stack, the accept sentence
-              still directly above the commit it accepts. */}
+          {/* THE ORDER UNDER THE FIELDS (jakob 2026-11-12, 20; 2026-12-21,
+              O-J1): the failure line, then `Everything you put on CoGra is
+              public, to everyone.`, then the Terms line, then `Create
+              account` — the fault in `SignInError`'s slot above the commit
+              stack, the accept sentence still directly above the commit it
+              accepts. */}
           <p role="alert" style={{ display: "{{failedShown}}", margin: 0, fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)", color: "var(--error)" }}>
             {"{{answerLine}}"}
           </p>
+          <JoinPublicLine />
           <JoinTermsLine />
           <div style={{ display: "{{restShown}}" }}>
-            <WaitingCommit id="join" label="Create account" reason="Waiting for a handle, your email and a password" node="commit" />
+            <WaitingCommit id="join" label="Create account" reason="Waiting for a handle, your email, a password and your date of birth" node="commit" />
           </div>
           <div style={{ display: "{{failedShown}}" }}>
             <Button style={{ width: "100%" }}>Create account</Button>

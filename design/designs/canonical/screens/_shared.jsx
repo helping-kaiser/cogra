@@ -470,6 +470,133 @@ function JoinPrivacyNotice() {
   );
 }
 
+/* EVERYTHING IS PUBLIC, SAID BEFORE THE ACCOUNT EXISTS (jakob 2026-12-04,
+   J1: "eeeeeverything you upload (profile info, post, comment, etc) is fully
+   public. to everyone."). One line in the commit stack, under the failure
+   line when one stands and directly above the Terms line (jakob 2026-12-21,
+   O-J1), in the legal lines' own quiet face: it is a fact the reader accepts
+   with the account, not a warning. Named `public` under the `join` prefix. */
+function JoinPublicLine() {
+  return (
+    <p
+      style={{
+        margin: 0,
+        textAlign: "center",
+        fontSize: "var(--text-body-small)",
+        fontWeight: "var(--text-body-small--font-weight)",
+        lineHeight: "var(--text-body-small--line-height)",
+        letterSpacing: "var(--text-body-small--letter-spacing)",
+        color: "var(--text-secondary)",
+      }}
+      data-node="public"
+    >
+      Everything you put on CoGra is public, to everyone.
+    </p>
+  );
+}
+
+/* THE DATE OF BIRTH (jakob 2026-12-04, B1 and B2; 2026-12-08, B3 and B4;
+   the words 2026-12-21, O-B1 to O-B3). Three empty typed fields, `Day` ·
+   `Month` · `Year` in that order, under the one label `Date of birth`: no
+   preset, no picker that opens on a date, and no hint, because nothing on
+   the form may name an age or a date that would pass (Play's neutral age
+   screen, whose own example is exactly these three fields).
+
+   ONE GROUP, ONE LINE. The three are a `<fieldset>` whose `<legend>` is the
+   label (the W3C's grouping of related controls; GOV.UK's date input is the
+   same anatomy), each part labelled by its own word. A refusal belongs to
+   the date, not to a part, so the group carries ONE supporting line under
+   the row, `FieldSupport`'s slot (the field family's), and every part takes
+   the error state with it: `You can't create an account.` for a date under
+   the age, `That date doesn't exist.` for one that is no date. The fields
+   keep what was typed and stay open to correction (B4); nothing of a
+   refusal is kept on the device (B3).
+
+   The parts take the numeric keyboard and the platform's own birthday fill
+   tokens (`bday-day`, `bday-month`, `bday-year`, HTML's autofill field
+   names); the year, wider for its four digits, is the form's last field, so
+   its return key is `go`.
+
+   REGISTERED under the `join` prefix as `birthDate`: the group's `label`,
+   the parts `day`, `month` and `year` (each with its `label` and `input`),
+   and the group's `support`. `named` false draws an unnamed copy (Join's
+   `answer` chip's rule: the copies carry no names). */
+const BIRTH_PARTS = [
+  { key: "day", label: "Day", grow: 1, fill: "bday-day", enter: "next" },
+  { key: "month", label: "Month", grow: 1, fill: "bday-month", enter: "next" },
+  { key: "year", label: "Year", grow: 2, fill: "bday-year", enter: "go" },
+];
+
+function BirthDateFields({ id = "birth", values = ["", "", ""], error, named = true }) {
+  const supportId = `${id}-support`;
+  const n = (name) => (named ? name : undefined);
+  const labelFace = {
+    fontSize: "var(--text-body-small)",
+    fontWeight: "var(--text-body-small--font-weight)",
+    lineHeight: "var(--text-body-small--line-height)",
+    letterSpacing: "var(--text-body-small--letter-spacing)",
+    color: error ? "var(--error)" : "var(--text-secondary)",
+  };
+  return (
+    <fieldset style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: "flex", flexDirection: "column", gap: "var(--space-1)" }} data-node={n("birthDate")}>
+      <legend
+        style={{
+          padding: 0,
+          marginBottom: "var(--space-1)",
+          fontSize: "var(--text-label-large)",
+          lineHeight: "var(--text-label-large--line-height)",
+          letterSpacing: "var(--text-label-large--letter-spacing)",
+          fontWeight: "var(--text-label-large--font-weight)",
+          color: error ? "var(--error)" : undefined,
+        }}
+        data-node={n("label")}
+      >
+        Date of birth
+      </legend>
+      <div style={{ display: "flex", gap: "var(--space-3)" }}>
+        {BIRTH_PARTS.map((part, i) => (
+          <div key={part.key} data-field={part.label} style={{ flex: `${part.grow} 1 0`, minWidth: 0, display: "flex", flexDirection: "column", gap: "var(--space-1)" }} data-node={n(part.key)}>
+            <label htmlFor={`${id}-${part.key}`} style={labelFace} data-node={n("label")}>
+              {part.label}
+            </label>
+            <input
+              id={`${id}-${part.key}`}
+              type="text"
+              inputMode="numeric"
+              autoComplete={part.fill}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint={part.enter}
+              value={values[i]}
+              onChange={() => {}}
+              aria-describedby={error ? supportId : undefined}
+              aria-invalid={error ? "true" : undefined}
+              style={{
+                borderRadius: "var(--radius-extra-small)",
+                border: error ? "1px solid var(--error)" : "1px solid var(--border-field)",
+                background: "transparent",
+                color: "var(--on-surface)",
+                padding: "8px 12px",
+                fontFamily: "var(--font-sans)",
+                fontSize: "var(--text-body-large)",
+                letterSpacing: "var(--text-body-large--letter-spacing)",
+                fontWeight: "var(--text-body-large--font-weight)",
+                lineHeight: "var(--text-body-large--line-height)",
+                minWidth: 0,
+                width: "100%",
+                boxSizing: "border-box",
+              }}
+              data-node={n("input")}
+            />
+          </div>
+        ))}
+      </div>
+      <FieldSupport id={supportId} error={error} node={n("support")} />
+    </fieldset>
+  );
+}
+
 /* The feed column: full-width rounded cards, 8px of surface as the seam. */
 /* THE KEPT PICK ON EVERY HOST (round 27, seam 252, item 1). The stance
    control's `pending` line — `Waiting for your key`, or `Waiting for your
