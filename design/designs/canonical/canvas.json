@@ -1667,6 +1667,15 @@
       "page": "feed"
     },
     {
+      "file": "ShowSensitiveConfirm.dc.html",
+      "title": "Feed · the window before a veiled post shows",
+      "x": 15360,
+      "y": 1060,
+      "w": 390,
+      "h": 844,
+      "page": "feed"
+    },
+    {
       "file": "FeedNothing.dc.html",
       "title": "Feed · everything off",
       "x": 1440,
@@ -2669,6 +2678,15 @@
       "file": "SignOutClear.dc.html",
       "title": "Settings · signing out and clearing this browser",
       "x": 8160,
+      "y": 2988,
+      "w": 390,
+      "h": 844,
+      "page": "profile"
+    },
+    {
+      "file": "AlwaysShowConfirm.dc.html",
+      "title": "Settings · the window before Always unveil turns on",
+      "x": 8640,
       "y": 2988,
       "w": 390,
       "h": 844,
