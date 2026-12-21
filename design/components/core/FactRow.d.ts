@@ -25,6 +25,8 @@ export interface FactRowProps {
   /** The row stands in a padded block, so a string `action`'s flow badge (canvas
    *  only) stands in that padding, clear of the word (`.cg-row-action`). */
   endsPaddedRow?: boolean;
+  /** The value is a one-line place, cut with "…": a value that is not the product's own words (Report a problem's `Running on`). */
+  cut?: boolean;
   /** Last row of the block — closes the `seal`'s box, drops the `ledger`'s rule. */
   last?: boolean;
   /** The data-node name its placer gives this row (design ⇄ impl seam 002; renders as attributes only). Given one, it also names its `label`, a value it wraps `value`, and a string action `action`; an unwrapped value or a node action is named by its own placer. */

@@ -4788,7 +4788,7 @@ function ReportProblemBody({ words, copied }) {
         <div style={{ marginTop: 24, display: "flex", flexDirection: "column" }} data-node="facts">
           <FactRow label="To" value={REPORT_ADDRESS} action={<ReportCopyGlyph node="copy" />} node="to" />
           <FactRow label="Version" value={RUNNING_VERSION} node="version" />
-          <FactRow label="Running on" value="Firefox on Ubuntu" node="runningOn" />
+          <FactRow label="Running on" value="Firefox on Ubuntu" cut node="runningOn" />
           <FactRow label="Time" value="01.10.2026, 14:32" last node="time" />
         </div>
 

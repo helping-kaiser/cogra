@@ -8286,7 +8286,7 @@ jakob's rulings closing the day's rounds, executed in one lane.
   2026-12-21, long-text audit, Q2). A kept draft's title on its card is
   one line, cut with "…" (jakob 2026-12-21, long-text audit, Q3). The
   profile's website is one line, cut with "…" (jakob 2026-12-21,
-  long-text audit, Q5).
+  long-text audit, Q5). Report a problem's `Running on` is one line, cut with "…" (`FactRow`'s `cut`; jakob 2026-12-21, Z1-1).
 - **The comment card's ⋮ is the comment's menu** (`CommentMenu`, or
   `CommentMenuOwn` on your own), never the post card's.
 - **The score hangs on the thing it scores.** At the top of the trace
