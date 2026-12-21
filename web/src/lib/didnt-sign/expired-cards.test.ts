@@ -105,6 +105,12 @@ describe("the one-slot cards", () => {
       throw new Error("no IndexedDB");
     });
     await expect(raiseExpiredCard("acct-1", "post", 1)).rejects.toThrow();
+    // A rejection, never a throw past the caller's `.catch`.
+    let read: Promise<unknown> = Promise.resolve();
+    expect(() => {
+      read = readExpiredCards("acct-1");
+    }).not.toThrow();
+    await expect(read).rejects.toThrow();
   });
 
   it("an account's slot is its own", async () => {

@@ -110,7 +110,7 @@ describe("profileChangeFates", () => {
   });
 });
 
-// ComposeExpired.md:19 (question 13) and ProfileEditSeal.md (question 14): the
+// ComposeExpired.md:19 (question 13) and ProfileEditSeal.md:87 (question 14): the
 // card arrives when it is raised, so the did-not-land cards stand newest
 // first; a newer change's card takes the older one's slot (one slot, the
 // phone app's rule).

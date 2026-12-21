@@ -88,26 +88,30 @@ function cardOf(value: unknown, account: string): ExpiredCard | null {
 }
 
 function transact<T>(mode: IDBTransactionMode, body: (store: IDBObjectStore) => () => T): Promise<T> {
-  return open(idbFactory()).then(
-    (db) =>
-      new Promise<T>((resolve, reject) => {
-        try {
-          const transaction = db.transaction(STORE, mode);
-          const result = body(transaction.objectStore(STORE));
-          transaction.oncomplete = () => {
+  // A browser without IndexedDB throws on the factory read: that is a
+  // rejection here too, never a throw past the caller's `.catch`.
+  return Promise.resolve()
+    .then(() => open(idbFactory()))
+    .then(
+      (db) =>
+        new Promise<T>((resolve, reject) => {
+          try {
+            const transaction = db.transaction(STORE, mode);
+            const result = body(transaction.objectStore(STORE));
+            transaction.oncomplete = () => {
+              db.close();
+              resolve(result());
+            };
+            transaction.onabort = () => {
+              db.close();
+              reject(transaction.error ?? new Error("the did-not-land transaction aborted"));
+            };
+          } catch (e) {
             db.close();
-            resolve(result());
-          };
-          transaction.onabort = () => {
-            db.close();
-            reject(transaction.error ?? new Error("the did-not-land transaction aborted"));
-          };
-        } catch (e) {
-          db.close();
-          reject(e);
-        }
-      }),
-  );
+            reject(e);
+          }
+        }),
+    );
 }
 
 /** The account's cards as the store holds them, read afresh. */
