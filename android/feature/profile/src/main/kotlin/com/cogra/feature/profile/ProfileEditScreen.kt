@@ -267,10 +267,7 @@ fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions
                             cap = MAX_DISPLAY_NAME_CHARS,
                             error = when {
                                 state.emptyName -> stringResource(R.string.profile_edit_empty_name)
-                                state.displayNameTooLong -> stringResource(
-                                    R.string.profile_edit_display_name_too_long,
-                                    MAX_DISPLAY_NAME_CHARS,
-                                )
+                                state.displayNameTooLong -> stringResource(R.string.profile_edit_display_name_too_long)
                                 state.nameReserved -> stringResource(R.string.profile_edit_name_reserved)
                                 else -> null
                             },
@@ -285,7 +282,7 @@ fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions
                             minLines = 3,
                             cap = MAX_BIO_CHARS,
                             error = if (state.bioTooLong) {
-                                stringResource(R.string.profile_edit_bio_too_long, MAX_BIO_CHARS)
+                                stringResource(R.string.profile_edit_bio_too_long)
                             } else {
                                 null
                             },
@@ -298,7 +295,7 @@ fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions
                             label = stringResource(R.string.profile_edit_website),
                             cap = MAX_WEBSITE_URL_CHARS,
                             error = if (state.websiteUrlTooLong) {
-                                stringResource(R.string.profile_edit_website_too_long, MAX_WEBSITE_URL_CHARS)
+                                stringResource(R.string.profile_edit_website_too_long)
                             } else {
                                 null
                             },
