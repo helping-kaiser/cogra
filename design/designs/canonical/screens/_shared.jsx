@@ -19,6 +19,7 @@ const {
   HIDE_ACTOR_LABEL,
   UNHIDE_ACTOR_LABEL,
   NameInText,
+  NameInLine,
   REDACTED_ACTOR_NAME,
   ProfileHeader,
   EmptyState,
@@ -7036,9 +7037,11 @@ function TagFeedCard({ id, name, through, tagged, score, bundle, composeOpacity,
         >
           {newest.title}
         </span>
-        <span style={FEED_LEAD_SMALL} data-node={node && "by"}>
-          @{newest.by.handle}
-          {rest.length > 0 && ` · and ${rest.length} more`}
+        {/* A ONE-LINE PLACE (the long-names law, case 2): the line never
+            wraps and ends in "…"; the handle is the part cut and `· and 2
+            more` keeps its room (`nameInLine`). */}
+        <span style={{ ...FEED_LEAD_SMALL, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} data-node={node && "by"}>
+          <NameInLine text={`@${newest.by.handle}${rest.length > 0 ? ` · and ${rest.length} more` : ""}`} />
         </span>
       </span>
     </span>

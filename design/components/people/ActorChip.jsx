@@ -307,3 +307,7 @@ export function nameInLine(text) {
     </span>
   );
 }
+/* The same, as an element, for the screens: `<NameInLine text={…} />`. */
+export function NameInLine({ text }) {
+  return <>{nameInLine(text)}</>;
+}
