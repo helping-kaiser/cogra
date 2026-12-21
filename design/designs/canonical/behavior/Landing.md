@@ -52,10 +52,10 @@ WHEN tap landing.invite GIVEN the invite link held no longer works -> JoinInvali
 
 ALWAYS landing.wordmark is no link (jakob 2026-12-21, L1-4)
 
-ALWAYS Landing decides the device from what the browser reports, on the server, and never asks the reader (jakob 2026-12-21, L1-5)
+WHEN Landing opens -> Landing decides the device from what the browser reports, on the server AND NEVER asks the reader (jakob 2026-12-21, L1-5)
 
-ALWAYS Landing carries no field, no form and no box to tick (jakob 2026-12-21, L1-10)
+WHEN Landing opens -> NEVER Landing carries a field, a form or a box to tick (jakob 2026-12-21, L1-10)
 
-ALWAYS Landing asks for nothing: no consent banner, no permission, no install prompt opened by itself, no sign-up (jakob 2026-12-21, L1-10)
+WHEN Landing opens -> NEVER Landing asks for anything: no consent banner, no permission, no install prompt opened by itself, no sign-up (jakob 2026-12-21, L1-10)
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size (jakob 2026-12-21, L1-11)
