@@ -705,15 +705,28 @@ exists; a failed drill alerts like any unit. `install.sh` enables it
 wherever the backup timer is enabled, so masking it is how the drill is
 kept off: its file in `/etc/systemd/system` replaced by a link to
 `/dev/null` (deploy/README.md), which `install.sh` leaves in place.
-The drill writes the snapshot and a second copy of its media to the
-instance's data filesystem, so before restoring it requires twice the
-snapshot's restore size (`restic stats --mode restore-size`) plus
-1 GiB free there and otherwise stops with one line. Its scratch Postgres, store
+Every copy the drill makes of the instance's data lives in one work
+directory, `<data root>/cogra/restore.*` on the instance's data
+filesystem: the restored snapshot, the scratch store's objects and the
+scratch database's files. Nothing of it goes to the root filesystem,
+and its containers are removed with their volumes. So before restoring
+it requires free there twice the snapshot's restore size (`restic stats
+--mode restore-size`), twice the live database's directory (the
+restored rows and the WAL their restore writes) and 1 GiB, and
+otherwise stops with one line. Its scratch Postgres, store
 and API carry no memory limit of their own: the instance's slice
-bounds them together with the running instance. A drill killed before
-its own cleanup leaves containers and a work directory, which the next
-drill removes first. A backup whose drill never ran counts as no
-backup.
+bounds them together with the running instance. The copies go when
+the drill ends, in every ending: a drill that passes or fails removes
+them itself; one killed or timed out has them removed by its unit's
+`ExecStopPost=` (`drill-cleanup.sh`, which systemd runs after every
+ending of the unit); one cut off by a power loss or a crash has them
+removed at the next boot by `cogra-<i>-drill-cleanup.service`, before
+any backup or drill. A drill started by hand that is killed leaves
+them until the next drill or boot. The cleanup takes the instance
+lock, so it never touches a running drill or restore. A drill's copy
+of the data therefore lives as long as the drill runs, and when the
+host loses power during one, until the host is up again. A backup
+whose drill never ran counts as no backup.
 
 ---
 
@@ -914,6 +927,7 @@ need no data filesystem.
 | `deploy.sh` | deploy and rollback; `--no-backup` to deploy without a target |
 | `backup.sh` | one backup pair; prints the snapshot id; `--init` once per repository |
 | `restore.sh` | the restore drill, and the production restore |
+| `drill-cleanup.sh` | removes what a drill left; run by the drill's unit after every run and at boot |
 | `alert.sh`, `disk-watch.sh`, `log-alert.sh` | monitoring |
 
 ---
