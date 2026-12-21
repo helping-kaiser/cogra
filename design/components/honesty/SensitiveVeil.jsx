@@ -367,6 +367,16 @@ const REASONS = {
     line: "Deleted by the person whose account it was",
     detail: "Their name and profile are gone. What they signed stays on the graph and still credits them.",
   },
+  /* A WHOLE ACCOUNT, deleted by CoGra (the launch round; jakob 2026-12-21,
+     point 7: "we don't pretend. if the account was deleted by us … then we
+     state that this account was deleted/redacted under the platforms
+     rules"). The account's own mark would name a choice the person never
+     made, so the line is the platform's, the second line as for any deleted
+     account. The line is a DRAFT, his to bless: the standing platform line. */
+  accountEnded: {
+    line: "Removed under the platform's rules",
+    detail: "Their name and profile are gone. What they signed stays on the graph and still credits them.",
+  },
   /* A CHAT'S VERSION, REMOVED BY THE CHAT (the chats governance round,
      2026-09-23; chats.md §8). A chat has no author, so no single hand empties
      one of its versions — a passed `decision:redact_version` does. Neither

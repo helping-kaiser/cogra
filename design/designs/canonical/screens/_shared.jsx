@@ -1853,6 +1853,12 @@ const DELETED_POST = {
 };
 const CONTENTS_CHIP = { contents: { editor: "enum", options: ["kept", "removed"], default: "kept" } };
 const CONTENTS_VALS = `contentsKept: this.props.contents === "removed" ? "none" : "contents", contentsRemoved: this.props.contents === "removed" ? "contents" : "none"`;
+/* WHO DELETED THE ACCOUNT (the launch round; jakob 2026-12-21, point 7):
+   `person`, the person whose account it was, the account's own mark; `cogra`,
+   an account CoGra deleted under the platform's rules, the platform's line in
+   the same place (a draft, his to bless). Drawn on `ProfileDeleted`. */
+const DELETED_BY_CHIP = { deletedBy: { editor: "enum", options: ["person", "cogra"], default: "person" } };
+const DELETED_BY_VALS = `deletedByPerson: this.props.deletedBy === "cogra" ? "none" : "contents", deletedByCogra: this.props.deletedBy === "cogra" ? "contents" : "none"`;
 /* The post menu a deleted account's card raises on its page (round 57,
    backlog 275): the card's rows with the license the card appends, before
    Report — the reader's post menu whole, Hide reading `Hide this account`. */
@@ -1860,7 +1866,7 @@ const DELETED_POST_MENU = [...DELETED_POST.menuItems.filter((row) => row !== REP
 /* `contents` fixes the `contents` chip's state for a board drawing one state
    alone (`ProfileDeletedPostMenu`, `ProfileDeletedRemovedMenu`); left as
    `chip`, both copies stand behind the chip. */
-function ProfileDeletedBody({ tab = "everything", contents = "chip" } = {}) {
+function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByChip = false } = {}) {
   /* The chronicle follows the `contents` chip too (round 58): swept, each
      post's and comment's act reads the mark's line where its words were, the
      opinion's act as it stands. */
@@ -1888,7 +1894,20 @@ function ProfileDeletedBody({ tab = "everything", contents = "chip" } = {}) {
             node="identity"
             handle="marlow"
             redacted
-            bio={<RedactedContent reason="account" when="3d" node="removalMark" />}
+            bio={
+              deletedByChip ? (
+                <>
+                  <div style={{ display: "{{deletedByPerson}}" }}>
+                    <RedactedContent reason="account" when="3d" node="removalMark" />
+                  </div>
+                  <div style={{ display: "{{deletedByCogra}}" }} data-node-chip="deletedBy" data-node-key="cogra">
+                    <RedactedContent reason="accountEnded" when="3d" node="removalMark" />
+                  </div>
+                </>
+              ) : (
+                <RedactedContent reason="account" when="3d" node="removalMark" />
+              )
+            }
             posts={7}
             stancesOn={6}
             stancesTaken={6}
