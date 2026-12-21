@@ -229,3 +229,5 @@ ALWAYS settings.credentials.email reads Confirming the code… in its second lin
 WHEN tap settings.credentials.password GIVEN its second line reads That didn't go through. -> the password change opens AND the line leaves the row AND the form stands at rest AND a refusal about one field, as a wrong current password, stands beside that field in the form's own field-error line
 
 WHEN tap settings.credentials.email GIVEN its second line reads That didn't go through. -> the form that failed opens again AND the line leaves the row AND the form stands at rest AND a refusal about one field, as a wrong current password, stands beside that field in the form's own field-error line
+
+ALWAYS the frozen screen's Sign out runs as Sign out here runs, and the legal-hold screen's Sign out ends the session and clears nothing from this device, whatever the don't-remember switch says, with no dialog, as AccountFrozenHold.md has it (jakob 2026-12-07, Zk5; jakob 2026-12-08, Zk7)
