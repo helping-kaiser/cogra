@@ -788,19 +788,6 @@ fun clipHasFrame(url: String): Boolean = VideoStage.holding?.url == url && Video
 @OptIn(UnstableApi::class)
 fun clipIsStalled(url: String): Boolean = VideoStage.holding?.url == url && VideoStage.stalled
 
-/**
- * Whether [url]'s clip cannot load — its player said so ([VideoStage.failed]),
- * read as Compose state so the stream recomposes onto its `Retry`.
- */
-@OptIn(UnstableApi::class)
-fun clipCannotLoad(url: String): Boolean = VideoStage.holding?.url == url && VideoStage.failed
-
-/** `reel.stage.retry`'s press: [url]'s clip is asked for again ([VideoStage.retry]). */
-@OptIn(UnstableApi::class)
-fun retryClip(url: String) {
-    VideoStage.retry(url)
-}
-
 /** Media3's buffering while the clip is meant to play: the web's `waiting`. */
 private fun Player.waitsForData(): Boolean = playbackState == Player.STATE_BUFFERING && playWhenReady
 

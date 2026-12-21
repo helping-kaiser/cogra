@@ -429,3 +429,16 @@ object VideoStage {
     /** What one press of a skip is worth, on every clip this stage plays. */
     const val SKIP_MS = 10_000L
 }
+
+/**
+ * Whether [url]'s clip cannot load — its player said so ([VideoStage.failed]),
+ * read as Compose state so the stream recomposes onto its `Retry`.
+ */
+@OptIn(UnstableApi::class)
+fun clipCannotLoad(url: String): Boolean = VideoStage.holding?.url == url && VideoStage.failed
+
+/** `reel.stage.retry`'s press: [url]'s clip is asked for again ([VideoStage.retry]). */
+@OptIn(UnstableApi::class)
+fun retryClip(url: String) {
+    VideoStage.retry(url)
+}
