@@ -113,3 +113,5 @@ ALWAYS the line under the picture's row reads Limit reached for now. in the plac
 ALWAYS Change and Undo stand GIVEN a new picture is staged, back from the crop, Remove picture staying hidden (jakob 2026-11-17, C3; jakob 2026-12-21, point 42)
 
 WHEN tap Undo GIVEN a new picture is staged -> the new picture is unstaged AND what stood before the pick returns as it stood, the picture, the monogram or a staged removal, with its own buttons AND NEVER anything is signed (jakob 2026-12-21, point 42)
+
+WHEN the reader leaves the edit, taps Remove it or picks a newer picture GIVEN a picked picture's upload still runs -> that upload is aborted (jakob 2026-12-21, seam 734)
