@@ -46,7 +46,7 @@ WHEN tap Show exact values GIVEN the switch is on -> the switch turns off AND th
 
 ALWAYS the Always unveil sensitive content switch is off GIVEN the account never chose otherwise
 
-WHEN tap Always unveil sensitive content GIVEN the switch is off -> the switch turns on AND sensitive content stands unveiled wherever the account reads, this device and every other
+WHEN tap Always unveil sensitive content GIVEN the switch is off -> AlwaysShowConfirm's window Always show sensitive content? opens over settings AND NEVER the switch turns on before an answer (jakob 2026-12-04, V1)
 
 WHEN tap Always unveil sensitive content GIVEN the switch is on -> the switch turns off AND sensitive content stays veiled until it is tapped
 
