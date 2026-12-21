@@ -117,7 +117,9 @@ its own** (jakob 2026-10-06; backlog item 38). Both
 clients render at phone width and that is what this system draws. A
 desktop visitor gets whatever the mobile-derived layout gives — not
 optimized, and accepted as such. The desktop variant is a design round of
-its own, later.
+its own, later. **One exception: the landing** (jakob 2026-12-21, B4) is
+drawn for a wide window too (`LandingWide`); the app behind it stays the
+phone column.
 
 **The canvas draws the whole app; each release builds its slice.**
 Designing feature by feature would move the same surfaces every time a new
@@ -512,6 +514,7 @@ inventing one:
 | In place — `More`, `View n replies`, a row leaving and the rows closing up, the veil's reveal, the face after `Set`, the snackbar coming and going | height and opacity at `--duration-short-4`, `--ease-standard`; nothing travels in from elsewhere |
 | `Back to top` | the platform's smooth scroll to the top |
 | The hold's ring | fills over the 500ms hold, linear — a reading of the time left, not a flourish |
+| The landing's walk answering a pointer or a tap (`Landing.md`; jakob 2026-12-21, B8) | the near dot's reach draws in from it at `--duration-medium-2`, its second step lighting `--duration-short-4` after; the reach drawn before withdraws toward its dot at `--duration-short-4`. The one movement outside clarifying where something came from; under reduced motion the reach stands at once |
 
 **A dismissal exits the edge it entered from**, never sideways.
 **Nothing inside an arriving screen animates** — no list entrance, no
@@ -1700,12 +1703,16 @@ To port to the product docs as an open-questions resolution.
 
 ### The entry flow — 2026-08-27
 
-The landing is the live public feed; every ceremonial step (invite
-entry, the vouch screen, the key ceremony, recovery code, sign-in,
-restore) is a full-focus task screen with a back arrow, never a
-bottom sheet. Canonical screens: `designs/canonical/`. During the
-dev phase the collapsing top and the sign-in screen carry an APK
-download line. **It is the web's alone** — the line offers a browser
+On the web, a signed-out visitor at the root meets the landing
+(`Landing`, `LandingWide`; jakob 2026-12-21, B2), and a signed-in one
+never does (B5); the app opens signed out on the sign-in, with no back
+arrow (B3, L11). The live public feed is one tap from either. Every
+ceremonial step (invite entry, the vouch screen, the key ceremony,
+recovery code, sign-in, restore) is a full-focus task screen with a
+back arrow, never a bottom sheet; on the web, Back from the sign-in and
+the invite door goes to the landing (L2). Canonical screens:
+`designs/canonical/`. During the dev phase the collapsing top, the
+sign-in screen and the landing carry an APK download line. **It is the web's alone** — the line offers a browser
 visitor the app they are not in, and the app itself never carries it.
 
 The recovery-code screen is a trap: no back affordance, and the only

@@ -1446,7 +1446,9 @@ layout unoptimized until this round runs. What parked into it:
 3. **The share fallback's desktop dress.** Copy-the-link with a *Link
    copied* snackbar is ruled and ships now, unoptimized like the rest.
 
-Nothing desktop-specific is built before this round.
+Nothing desktop-specific is built before this round, save the landing:
+jakob drew it for a wide window too (2026-12-21, B4; `LandingWide`), and
+the app behind it stays the phone column.
 
 ### 39 · The UI conformance audit's undrawn states · *design* · **the states are drawn** · **closed 2026-09-09**
 
@@ -8353,3 +8355,25 @@ the clip, and `reel.stage` carries one action for assistive technology, `Pause` 
 a keyboard reader who tabs to it sees no focus ring. Phone first, so filed, not drawn. Options then: a
 focus ring drawn around the stage while the hidden button holds focus, or the button made visible on
 focus only. Waits for: the web's keyboard pass.
+
+### 412 · Chrome's menu label in the landing's Android line · *design* · **filed 2026-12-21**
+
+Round 89, lane L1. The landing's `Or in Chrome: tap ⋮, then Install and create shortcut, then
+Install.` (blessed, jakob 2026-12-21, N1) names Chrome's menu entry, and Chrome has renamed it across
+versions. Before launch, check the label on a current Chrome for Android and bring the line to it.
+Waits for: the launch check.
+
+### 413 · Chrome's own install prompt on Android · *design* · **filed 2026-12-21**
+
+Round 89, lane L1 (jakob 2026-12-21, L15). On Android the landing gives words only for installing the
+web app; Chrome can offer its own install prompt, which the page could raise from a button. Not drawn
+now. Options then: a button in the Android block that raises Chrome's prompt where the browser offers
+it, the words staying for where it does not; or words only, as now. Waits for: a round after launch.
+
+### 414 · The landing's QR code, drawn for real · *design* · **filed 2026-12-21**
+
+Round 89, lane L1 (jakob 2026-12-21, L3, N5). `LandingWide` marks only the place and size of the QR
+code beside `Open cogra.me on your phone.`; the web build draws the real code of `https://cogra.me`
+with a standard library, at the board's size, on the page itself (never fetched from a service). At
+the hand test: scan it from the wide window with a phone and land on the landing. Waits for: the web
+build and the hand test.

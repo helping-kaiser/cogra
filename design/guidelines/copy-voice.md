@@ -157,7 +157,8 @@ hold for a reader who never turns the digits on. The tag table's
 thirteen objects are the same thing for the other family. **Never** in
 headings, buttons, marketing copy, empty states, or documentation of
 features. The `→` in `Just looking? Browse the feed →` is the only other
-glyph used as punctuation.
+glyph used as punctuation. The ⋯ and ⋮ in the landing's install steps are
+drawn icons, spoken `More`, never typed characters.
 
 ## Honesty phrasings to reuse verbatim
 
@@ -2417,6 +2418,32 @@ Every other line here is **carried over — blessed by use (jakob
   public, to everyone.` directly above the accept sentence, under the
   failure line when one stands (jakob 2026-12-21, O-J1), in the legal
   lines' quiet face (**blessed**).
+
+## The landing
+
+Drawn on `Landing` and `LandingWide` (jakob 2026-12-21). Every sentence
+on it is carried from where it already stands, save the install words.
+
+| Where | Words | Status |
+|---|---|---|
+| the wordmark | `cogra` | carried (the wordmark) |
+| the title | `Your feed follows your own steps` | carried (the onboarding's first card) |
+| the lead | `CoGra is a place to read and write in public, where what reaches you is decided by the people and the things you have pointed at — never by a system guessing what will keep you here.` | carried (About, `What this is`) |
+| the doors | `Sign in` · `Enter your invite` · `Just looking? Browse the feed →` | carried (`SignIn`, `InviteEntry`) |
+| the install block's title | `Add CoGra to your home screen` | carried (Settings' install row) |
+| the wide window's line | `Open cogra.me on your phone.` | *blessed (jakob 2026-12-21, N1)* |
+| the labels | `iPhone` · `Android` | *blessed (jakob 2026-12-21, N1)* |
+| the iPhone steps | `In Safari, tap ⋯, then Share.` · `Scroll down and tap Add to Home Screen.` · `Turn on Open as Web App, then tap Add.` | *blessed (jakob 2026-12-21, N1)* |
+| the download | `On Android? Download the app (APK)` | carried (`SignIn`) |
+| the Chrome line | `Or in Chrome: tap ⋮, then Install and create shortcut, then Install.` | *blessed (jakob 2026-12-21, N1)*; Chrome's menu label changes across versions, so it is checked before launch (backlog item 412) |
+| the four stops | `Your opinions have a shape`, `Everything here is public`, `Nothing is lost`, `Someone brings you in`, each with its onboarding card's body; the third carries the public card's body of 2026-12-04 (J1); the fourth carries About's sentence on getting in | carried (onboarding, About) |
+| the foot | `CoGra is invite-only.` · `About CoGra` | carried (`InviteEntry`, `About`) |
+
+**The device decides the order** (jakob 2026-12-21, N2, N3, L10): an
+iPhone reads its three steps first and the download as one quiet line
+under them; an Android phone reads the download first, then the Chrome
+line, and no iPhone steps; a visitor whose device is not known reads both,
+each under its label.
 
 ## The settings page
 
