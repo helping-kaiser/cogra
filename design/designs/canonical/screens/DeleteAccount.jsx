@@ -180,7 +180,7 @@ export function Screen() {
           <div style={{ marginTop: 24 }}>
             <QuietNote node="note">
               Nothing is deleted until you open that link. After that it runs in seven days, and you can
-              cancel from any device until it does.
+              cancel from any device until it does. Your recovery code stops working once the account is gone.
             </QuietNote>
           </div>
         </div>

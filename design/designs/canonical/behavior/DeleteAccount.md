@@ -65,3 +65,5 @@ ALWAYS deleteAccount.export.unkept reads This device won't keep it. under delete
 WHEN the phone's own unlock is cancelled GIVEN the board is open -> deleteAccount.export stands with deleteAccount.export.lead over a Show my key button in the key's place (jakob 2026-12-21, K6)
 
 WHEN press Show my key GIVEN the phone's own unlock was cancelled -> the phone's own unlock is asked again AND deleteAccount.export shows the key once it passes (jakob 2026-12-21, K6)
+
+ALWAYS deleteAccount.note ends with Your recovery code stops working once the account is gone. GIVEN User.deletionPath reads BY_LINK (jakob 2026-12-21, K5)
