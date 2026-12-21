@@ -57,3 +57,7 @@ WHEN press Copy the PEM block or Copy the raw hex GIVEN the dialog is open -> th
 WHEN the phone's own unlock is cancelled GIVEN the dialog is open -> settings.dialog.export stands with settings.dialog.export.lead over a Show my key button in the key's place (jakob 2026-12-21, K6)
 
 WHEN press Show my key GIVEN the phone's own unlock was cancelled -> the phone's own unlock is asked again AND settings.dialog.export shows the key once it passes (jakob 2026-12-21, K6)
+
+ALWAYS the stance pad's taught mark, the application card's put-away mark, the pending lock-lost notice and the multi-action confirm switch stay on this device as they were, unsealed, after Sign out, keep them locked, on the phone app as on the web (jakob 2026-12-21, point 35)
+
+ALWAYS the fact that this device's key is backed up is sealed with the key after Sign out, keep them locked, on the phone app (jakob 2026-12-21, point 35)
