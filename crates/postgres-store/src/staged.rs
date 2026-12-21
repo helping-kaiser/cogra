@@ -1027,7 +1027,7 @@ pub async fn revert_to_pre_sign(pool: &PgPool, id: Uuid) -> Result<(), StagedErr
 /// retry writes nothing twice.
 ///
 /// The caller runs this once the host has accepted the approval it marked
-/// sent ([`mark_approval_sent`]). The approval moment ([`mark_approved`])
+/// sent ([`mark_approval_sent`]). The approval moment (`mark_approved`)
 /// and the transition are one transaction, so no crash leaves an accepted
 /// approval on a write that still reads `awaiting_approval` with no send
 /// open. The moment is the host's fact and stands even when the
@@ -1306,7 +1306,7 @@ pub async fn stop_resending(
 
 /// Whether the write's approval has left for the host, as the row records
 /// it now: a send is open ([`mark_approval_sent`]), the host's acceptance
-/// is recorded ([`mark_approved`]), or the write has moved past the
+/// is recorded (`mark_approved`), or the write has moved past the
 /// approval. This is the fact a write in `awaiting_approval` cannot show
 /// on its state alone: between the mark and the recorded answer, and after
 /// an answer that never came, the column still reads `awaiting_approval`
@@ -1356,7 +1356,7 @@ async fn mark_approved_on(conn: &mut PgConnection, id: Uuid) -> Result<(), Stage
 
 /// Clears a relayed hold — only the witness that was relayed, so a retry
 /// that replaced it in the meantime keeps its own. The host accepted the
-/// relayed witness, so the write is marked approved ([`mark_approved`]).
+/// relayed witness, so the write is marked approved (`mark_approved`).
 /// A held witness is marked sent ([`mark_approval_sent`]) only when its
 /// relay calls the host; a hold alone sends nothing.
 pub async fn release_held_approval(
@@ -1687,7 +1687,7 @@ pub async fn expire_one(pool: &PgPool, id: Uuid, current_epoch: i64) -> Result<(
 /// server holds for its author until the landing however long that takes
 /// (auth.md "Application"). And a write whose approval may have reached
 /// the host — a send is open ([`mark_approval_sent`]) or the host's
-/// acceptance is recorded ([`mark_approved`]): an approved act has no
+/// acceptance is recorded (`mark_approved`): an approved act has no
 /// expiry at the host, so it may still be ordered, and only its landing
 /// or the host's answer to the same approval sent again settles it
 /// ([`approval_left`]). A definite refusal takes the send back

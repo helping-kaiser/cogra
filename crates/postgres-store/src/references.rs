@@ -219,7 +219,7 @@ pub struct ReferenceCountKey {
 /// statement for the whole batch.
 ///
 /// The grouped sums come back per (key, target) and pass through
-/// [`standing_claim`], the list's own rule, so a bundle netted to `(0,0)`
+/// `standing_claim`, the list's own rule, so a bundle netted to `(0,0)`
 /// is dropped here exactly as it is there. A key with no standing
 /// citation is absent from the result; it counts zero.
 pub async fn reference_counts(
