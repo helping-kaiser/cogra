@@ -67,3 +67,5 @@ ALWAYS the reader's own reply under a hidden person's comment leaves the thread 
 WHEN a door opens the thread at one comment, a shared link, a notification, a search result or a row or card on another surface that lands on it, GIVEN the comment is a hidden person's -> the comments sheet opens with that comment standing in the thread, scrolled to and highlighted as any deep-linked comment is (jakob 2026-12-04, H5, H8)
 
 WHEN a door opens the thread at one comment, a shared link, a notification, a search result or a row or card on another surface that lands on it, GIVEN the comment stands in the branch under a hidden person's comment -> the comments sheet opens with that branch standing in the thread, the hidden person's comment it hangs from included (jakob 2026-12-04, H8)
+
+ALWAYS the hidden person's other comments in the thread, and every reply under them, stand out of it GIVEN a door opened the thread at one of their comments or into the branch under one, only the reached comment or branch standing (jakob 2026-12-21, O-H1)
