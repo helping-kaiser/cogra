@@ -41,3 +41,5 @@ WHEN the first character is typed in Invite link -> Continue wakes AND its spoke
 WHEN press system Back -> the screen the header's back arrow links to opens, exactly as the arrow's press opens it AND NEVER Back walks the history instead
 
 WHEN press the header's back arrow GIVEN the screen stands in the app -> FeedBare opens
+
+ALWAYS the head's drawing and wordmark are hidden from assistive technology (jakob 2026-12-21, N6, L4)

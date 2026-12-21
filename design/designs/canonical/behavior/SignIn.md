@@ -95,3 +95,5 @@ WHEN press system Back GIVEN SignIn opened from the join layer over the signed-i
 WHEN press the header's back arrow GIVEN SignIn did not open from the join layer over the signed-in state, in the app -> FeedBare opens
 
 WHEN the app opens GIVEN the reader is signed out -> SignIn opens as the app's signed-out first screen, with no header arrow (jakob 2026-12-21, B3, L11)
+
+ALWAYS the head's drawing and wordmark are hidden from assistive technology (jakob 2026-12-21, N6, L4)

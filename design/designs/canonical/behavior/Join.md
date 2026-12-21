@@ -127,3 +127,5 @@ WHEN press Create account GIVEN Day, Month and Year name no date that exists -> 
 ALWAYS the date's line, You can't create an account. or That date doesn't exist., is the one line of all three date fields, under them, and no date field carries a line of its own
 
 WHEN Join opens again in the same session GIVEN the reader left it by Already have an account? Sign in or the back arrow -> the Day, Month and Year fields are empty, as the Password and Repeat password fields are (jakob 2026-12-21, E4)
+
+ALWAYS the head's drawing and wordmark are hidden from assistive technology (jakob 2026-12-21, N6, N7, L4)
