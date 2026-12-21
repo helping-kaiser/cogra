@@ -8378,3 +8378,12 @@ code beside `Open cogra.me on your phone.`; the web build draws the real code of
 with a standard library, at the board's size, on the page itself (never fetched from a service). At
 the hand test: scan it from the wide window with a phone and land on the landing. Waits for: the web
 build and the hand test.
+
+### 415 · Names that reach a name-aware master through a hole · *design* · **filed 2026-12-21**
+
+Round 89, lane Z1 (the long-text audit's latent sites). A chip hole hands the master plain text, so
+the master cannot keep a handle in it one unit: Notifications' `{{pieceLine}}` and `{{citeLine}}`,
+ProfileComments' `{{targetLine}}`, RankRecords' `{{recordFirst}}` and `{{recordLater}}`, and
+TagPickerRefused's `{{typed}}`. Each passes today only because its sample is short. The fix is the
+one sites 3, 9 and 12 took: one literal per chip state, shown by a display hole, so the master sees
+the name; no path moves. Waits for: a round that touches these boards.
