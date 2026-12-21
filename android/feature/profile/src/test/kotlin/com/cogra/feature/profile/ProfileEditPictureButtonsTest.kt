@@ -53,15 +53,17 @@ class ProfileEditPictureButtonsTest : ProfileEditHarness() {
         compose.setContent {
             ProfileEditScreen(
                 state = ProfileEditUiState(loading = false, displayName = "Sol Ferreira", avatar = avatar.value),
-                onDisplayNameChange = {},
-                onBioChange = {},
-                onWebsiteChange = {},
-                onPickAvatar = {},
-                onClearAvatar = { removes++ },
-                onSubmit = {},
-                onRetry = {},
-                onBack = {},
-                onUndoAvatarRemoval = { undos++ },
+                actions = ProfileEditFormActions(
+                    onDisplayNameChange = {},
+                    onBioChange = {},
+                    onWebsiteChange = {},
+                    onPickAvatar = {},
+                    onClearAvatar = { removes++ },
+                    onSubmit = {},
+                    onRetry = {},
+                    onBack = {},
+                    onUndoAvatarRemoval = { undos++ },
+                ),
             )
         }
     }

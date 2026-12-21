@@ -175,16 +175,18 @@ class ProfileEditPictureRowTest : ProfileEditHarness() {
                     displayName = "Sol",
                     avatar = ProfileImageState.Failed("content://pick/1", fault, CropSpec(1f)),
                 ),
-                onDisplayNameChange = {},
-                onBioChange = {},
-                onWebsiteChange = {},
-                onPickAvatar = {},
-                onClearAvatar = {},
-                onSubmit = {},
-                onRetry = {},
-                onBack = {},
-                onRetryAvatarUpload = onRetry,
-                onRemoveAvatarUpload = onRemove,
+                actions = ProfileEditFormActions(
+                    onDisplayNameChange = {},
+                    onBioChange = {},
+                    onWebsiteChange = {},
+                    onPickAvatar = {},
+                    onClearAvatar = {},
+                    onSubmit = {},
+                    onRetry = {},
+                    onBack = {},
+                    onRetryAvatarUpload = onRetry,
+                    onRemoveAvatarUpload = onRemove,
+                ),
             )
         }
     }

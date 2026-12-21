@@ -150,44 +150,56 @@ fun ProfileEditRoute(
     } else {
         ProfileEditScreen(
             state = state,
-            onDisplayNameChange = viewModel::onDisplayNameChange,
-            onBioChange = viewModel::onBioChange,
-            onWebsiteChange = viewModel::onWebsiteChange,
-            onPickAvatar = {
-                avatarPicker.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                )
-            },
-            onClearAvatar = viewModel::onAvatarCleared,
-            onSubmit = viewModel::onSubmit,
-            onRetry = viewModel::load,
-            onBack = onBack,
-            onRetryAvatarUpload = viewModel::onAvatarUploadRetried,
-            onRemoveAvatarUpload = viewModel::onAvatarUploadRemoved,
-            onUndoAvatarRemoval = viewModel::onAvatarRemovalUndone,
+            actions = formActions(
+                viewModel = viewModel,
+                onPickAvatar = {
+                    avatarPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                },
+                onBack = onBack,
+            ),
         )
     }
 }
 
+/** What the form's controls do; the route wires them to the ViewModel. */
+class ProfileEditFormActions(
+    val onDisplayNameChange: (String) -> Unit,
+    val onBioChange: (String) -> Unit,
+    val onWebsiteChange: (String) -> Unit,
+    val onPickAvatar: () -> Unit,
+    val onClearAvatar: () -> Unit,
+    val onSubmit: () -> Unit,
+    val onRetry: () -> Unit,
+    val onBack: () -> Unit,
+    /** `Retry` under the picture's row: the failed upload tries again (ProfileEdit.md:35). */
+    val onRetryAvatarUpload: () -> Unit = {},
+    /** `Remove it` under the picture's row: the picture as it stood returns (ProfileEdit.md:37). */
+    val onRemoveAvatarUpload: () -> Unit = {},
+    /** `Undo` where Remove stood: the removal is unstaged (ProfileEdit.md:23). */
+    val onUndoAvatarRemoval: () -> Unit = {},
+)
+
+/** The form's controls on [viewModel]; the picker and the way out are the route's own. */
+private fun formActions(viewModel: ProfileEditViewModel, onPickAvatar: () -> Unit, onBack: () -> Unit) =
+    ProfileEditFormActions(
+        onDisplayNameChange = viewModel::onDisplayNameChange,
+        onBioChange = viewModel::onBioChange,
+        onWebsiteChange = viewModel::onWebsiteChange,
+        onPickAvatar = onPickAvatar,
+        onClearAvatar = viewModel::onAvatarCleared,
+        onSubmit = viewModel::onSubmit,
+        onRetry = viewModel::load,
+        onBack = onBack,
+        onRetryAvatarUpload = viewModel::onAvatarUploadRetried,
+        onRemoveAvatarUpload = viewModel::onAvatarUploadRemoved,
+        onUndoAvatarRemoval = viewModel::onAvatarRemovalUndone,
+    )
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileEditScreen(
-    state: ProfileEditUiState,
-    onDisplayNameChange: (String) -> Unit,
-    onBioChange: (String) -> Unit,
-    onWebsiteChange: (String) -> Unit,
-    onPickAvatar: () -> Unit,
-    onClearAvatar: () -> Unit,
-    onSubmit: () -> Unit,
-    onRetry: () -> Unit,
-    onBack: () -> Unit,
-    /** `Retry` under the picture's row: the failed upload tries again (ProfileEdit.md:35). */
-    onRetryAvatarUpload: () -> Unit = {},
-    /** `Remove it` under the picture's row: the picture as it stood returns (ProfileEdit.md:37). */
-    onRemoveAvatarUpload: () -> Unit = {},
-    /** `Undo` where Remove stood: the removal is unstaged (ProfileEdit.md:23). */
-    onUndoAvatarRemoval: () -> Unit = {},
-) {
+fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions) {
     // AN EDIT STAGE PINS ITS TOP (design/readme.md "Browse collapses, task
     // pins", backlog item 98): the way back never leaves mid-task.
     Scaffold(
@@ -196,7 +208,7 @@ fun ProfileEditScreen(
                 colors = surfaceTopAppBarColors(),
                 title = { Text(stringResource(R.string.profile_edit_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("profile_edit_back")) {
+                    IconButton(onClick = actions.onBack, modifier = Modifier.testTag("profile_edit_back")) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.profile_back),
@@ -225,7 +237,7 @@ fun ProfileEditScreen(
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.testTag("profile_edit_transport_error"),
                     )
-                    TextButton(onClick = onRetry, modifier = Modifier.testTag("profile_edit_retry")) {
+                    TextButton(onClick = actions.onRetry, modifier = Modifier.testTag("profile_edit_retry")) {
                         Text(stringResource(R.string.profile_retry))
                     }
                 }
@@ -236,11 +248,11 @@ fun ProfileEditScreen(
                     // is the permanent fallback rather than an empty state.
                     ProfileImageRow(
                         image = state.avatar,
-                        onPick = onPickAvatar,
-                        onRemove = onClearAvatar,
-                        onUndoRemove = onUndoAvatarRemoval,
-                        onRetryUpload = onRetryAvatarUpload,
-                        onRemoveUpload = onRemoveAvatarUpload,
+                        onPick = actions.onPickAvatar,
+                        onRemove = actions.onClearAvatar,
+                        onUndoRemove = actions.onUndoAvatarRemoval,
+                        onRetryUpload = actions.onRetryAvatarUpload,
+                        onRemoveUpload = actions.onRemoveAvatarUpload,
                     ) {
                         CograAvatar(
                             name = state.displayName,
@@ -251,7 +263,7 @@ fun ProfileEditScreen(
                     }
                     CograTextField(
                         value = state.displayName,
-                        onValueChange = onDisplayNameChange,
+                        onValueChange = actions.onDisplayNameChange,
                         label = stringResource(R.string.profile_edit_display_name),
                         cap = MAX_DISPLAY_NAME_CHARS,
                         error = when {
@@ -267,7 +279,7 @@ fun ProfileEditScreen(
                     )
                     CograTextField(
                         value = state.bio,
-                        onValueChange = onBioChange,
+                        onValueChange = actions.onBioChange,
                         label = stringResource(R.string.profile_edit_bio),
                         singleLine = false,
                         minLines = 3,
@@ -281,7 +293,7 @@ fun ProfileEditScreen(
                     )
                     CograTextField(
                         value = state.websiteUrl,
-                        onValueChange = onWebsiteChange,
+                        onValueChange = actions.onWebsiteChange,
                         label = stringResource(R.string.profile_edit_website),
                         cap = MAX_WEBSITE_URL_CHARS,
                         error = if (state.websiteUrlTooLong) {
@@ -314,7 +326,7 @@ fun ProfileEditScreen(
                         // seal once that passes (ProfileEdit.md:53); the signing's
                         // own refusals and faults stand on the seal
                         // (ProfileEditSeal.md:47-61).
-                        onClick = onSubmit,
+                        onClick = actions.onSubmit,
                         // Visible and inert with nothing staged (ProfileEdit.md:41);
                         // a picture still on its way has no id to name, an
                         // over-cap field disables Save too (the counter law), and
