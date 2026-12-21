@@ -93,11 +93,7 @@ internal fun SignOutConfirm(
         fault != null -> fault.key
         else -> null
     }
-    val lockWord = when {
-        late && pressed == SignOutAnswer.LOCK -> R.string.settings_leaving_signing_out
-        fault == LockFault.NO_ANSWER || fault == LockFault.REFUSED -> R.string.retry
-        else -> R.string.sign_out_confirm_lock
-    }
+    val lockWord = lockWordOf(late, pressed, fault)
     val eraseWord = if (late && pressed == SignOutAnswer.ERASE) {
         R.string.settings_leaving_signing_out
     } else {
@@ -135,6 +131,16 @@ internal fun SignOutConfirm(
             )
         },
     )
+}
+
+/**
+ * The lock answer's word: `Signing out…` while it waits (SignOutConfirm.md:25), `Retry` after no
+ * answer or a refusal (`:27`, `:29`), its own word otherwise and on the limit (`:31`).
+ */
+private fun lockWordOf(late: Boolean, pressed: SignOutAnswer?, fault: LockFault?): Int = when {
+    late && pressed == SignOutAnswer.LOCK -> R.string.settings_leaving_signing_out
+    fault == LockFault.NO_ANSWER || fault == LockFault.REFUSED -> R.string.retry
+    else -> R.string.sign_out_confirm_lock
 }
 
 /** The dialog's chip key for a keep-locked fault (nodes.json `SignOutConfirm`, the answer chip). */
