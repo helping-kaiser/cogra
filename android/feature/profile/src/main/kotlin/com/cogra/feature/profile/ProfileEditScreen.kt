@@ -11,17 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,13 +36,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
-import com.cogra.core.designsystem.surfaceTopAppBarColors
+import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograTextField
 import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.HelpDot
+import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.compose.ActsFooter
 import com.cogra.core.designsystem.v2.compose.HelpTopic
@@ -202,19 +198,15 @@ private fun formActions(viewModel: ProfileEditViewModel, onPickAvatar: () -> Uni
 fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions) {
     // AN EDIT STAGE PINS ITS TOP (design/readme.md "Browse collapses, task
     // pins", backlog item 98): the way back never leaves mid-task.
+    // The house page header and the board's `8 24 24` under it (ProfileEdit.jsx).
     Scaffold(
+        modifier = Modifier.dataNodeSurface().dataNode(PROFILE_EDIT),
         topBar = {
-            TopAppBar(
-                colors = surfaceTopAppBarColors(),
-                title = { Text(stringResource(R.string.profile_edit_title)) },
-                navigationIcon = {
-                    IconButton(onClick = actions.onBack, modifier = Modifier.testTag("profile_edit_back")) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.profile_back),
-                        )
-                    }
-                },
+            PageHeader(
+                title = stringResource(R.string.profile_edit_title),
+                onBack = actions.onBack,
+                backContentDescription = stringResource(R.string.profile_back),
+                node = PROFILE_EDIT / "header",
             )
         },
     ) { padding ->
@@ -223,7 +215,7 @@ fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .padding(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when {
@@ -276,6 +268,7 @@ fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions
                             else -> null
                         },
                         testTag = "profile_edit_display_name",
+                        node = PROFILE_EDIT / "name",
                     )
                     CograTextField(
                         value = state.bio,
@@ -290,6 +283,7 @@ fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions
                             null
                         },
                         testTag = "profile_edit_bio",
+                        node = PROFILE_EDIT / "bio",
                     )
                     CograTextField(
                         value = state.websiteUrl,
@@ -302,6 +296,7 @@ fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions
                             null
                         },
                         testTag = "profile_edit_website",
+                        node = PROFILE_EDIT / "website",
                     )
                     // Nothing staged: the edit family's zero foot stands on Save,
                     // `Nothing to sign yet` in the quiet voice (ProfileEdit.md:43;
@@ -334,8 +329,7 @@ fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions
                         // at the preparation (:55, :83) — `canSubmit` only makes
                         // visible what the ViewModel's own submit gate refuses.
                         enabled = state.canSubmit,
-                        modifier = Modifier.fillMaxWidth(),
-                        testTag = "profile_edit_save",
+                        modifier = Modifier.fillMaxWidth().dataNode(PROFILE_EDIT / "save"),
                     )
                 }
             }

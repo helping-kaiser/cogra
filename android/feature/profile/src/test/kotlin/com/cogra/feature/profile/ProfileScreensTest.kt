@@ -568,10 +568,10 @@ class ProfileScreensTest {
     @Test
     fun theEditFormRendersItsFields() {
         renderEdit(ProfileEditUiState(loading = false, displayName = "Ada", bio = "Hi"))
-        compose.onNodeWithTag("profile_edit_display_name").assertExists()
-        compose.onNodeWithTag("profile_edit_bio").assertExists()
-        compose.onNodeWithTag("profile_edit_website").assertExists()
-        compose.onNodeWithTag("profile_edit_save").assertExists()
+        compose.onNodeWithTag("profileEdit.name.input").assertExists()
+        compose.onNodeWithTag("profileEdit.bio.input").assertExists()
+        compose.onNodeWithTag("profileEdit.website.input").assertExists()
+        compose.onNodeWithTag("profileEdit.save").assertExists()
     }
 
     // design/readme.md "Browse collapses, task pins" (backlog item 98): an
@@ -582,13 +582,13 @@ class ProfileScreensTest {
         renderEdit(ProfileEditUiState(loading = false, displayName = "Ada", bio = "Hi\n".repeat(30)))
         repeat(3) { compose.onRoot().performTouchInput { swipeUp() } }
         compose.waitForIdle()
-        compose.onNodeWithTag("profile_edit_back").assertIsDisplayed()
+        compose.onNodeWithTag("profileEdit.header.back").assertIsDisplayed()
     }
 
     @Test
     fun theEmptyNameErrorRenders() {
         renderEdit(ProfileEditUiState(loading = false, emptyName = true))
-        compose.onNodeWithTag("profile_edit_display_name").assertExists()
+        compose.onNodeWithTag("profileEdit.name.input").assertExists()
         // The supporting text rides the field's semantics; the save
         // still submits (the refusal is the ViewModel's).
     }
@@ -619,9 +619,9 @@ class ProfileScreensTest {
     fun aDisplayNameOverItsCapDisablesSave() {
         renderEdit(ProfileEditUiState(loading = false, displayName = "a".repeat(51)))
         compose.onNodeWithTag("profile_edit_display_name_count").assertTextEquals("1 over")
-        compose.onNodeWithTag("profile_edit_display_name_error")
+        compose.onNodeWithTag("profileEdit.name.support")
             .assertTextEquals("Too long — at most 50 characters.")
-        compose.onNodeWithTag("profile_edit_save").assertIsNotEnabled()
+        compose.onNodeWithTag("profileEdit.save").assertIsNotEnabled()
     }
 
     @Test
@@ -635,9 +635,9 @@ class ProfileScreensTest {
     fun aBioOverItsCapDisablesSave() {
         renderEdit(ProfileEditUiState(loading = false, bio = "a".repeat(501)))
         compose.onNodeWithTag("profile_edit_bio_count").assertTextEquals("1 over")
-        compose.onNodeWithTag("profile_edit_bio_error")
+        compose.onNodeWithTag("profileEdit.bio.support")
             .assertTextEquals("Too long — at most 500 characters.")
-        compose.onNodeWithTag("profile_edit_save").assertIsNotEnabled()
+        compose.onNodeWithTag("profileEdit.save").assertIsNotEnabled()
     }
 
     @Test
@@ -651,8 +651,8 @@ class ProfileScreensTest {
     fun aWebsiteUrlOverItsCapDisablesSave() {
         renderEdit(ProfileEditUiState(loading = false, websiteUrl = "a".repeat(2049)))
         compose.onNodeWithTag("profile_edit_website_count").assertTextEquals("1 over")
-        compose.onNodeWithTag("profile_edit_website_error")
+        compose.onNodeWithTag("profileEdit.website.support")
             .assertTextEquals("Too long — at most 2048 characters.")
-        compose.onNodeWithTag("profile_edit_save").assertIsNotEnabled()
+        compose.onNodeWithTag("profileEdit.save").assertIsNotEnabled()
     }
 }

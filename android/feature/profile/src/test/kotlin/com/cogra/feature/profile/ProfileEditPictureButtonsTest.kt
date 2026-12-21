@@ -148,6 +148,32 @@ class ProfileEditPictureButtonsTest : ProfileEditHarness() {
         absent("profileEdit.undo")
     }
 
+    // -- The page's frame (ProfileEdit.jsx: `PageHeader node="header"`, then `padding: 8px 24px 24px`) --
+
+    @Test
+    fun theFormWearsItsRegisteredNodes() {
+        render(ProfileImageState.Held(null))
+        listOf(
+            "profileEdit.header", "profileEdit.header.back", "profileEdit.header.title",
+            "profileEdit.name", "profileEdit.name.input", "profileEdit.name.label",
+            "profileEdit.bio", "profileEdit.bio.input", "profileEdit.bio.label",
+            "profileEdit.website", "profileEdit.website.input", "profileEdit.website.label",
+            "profileEdit.save",
+        ).forEach { compose.onNodeWithTag(it, useUnmergedTree = true).assertExists() }
+    }
+
+    @Test
+    fun thePictureRowStandsEightUnderTheHousePageHeader() {
+        render(ProfileImageState.Held(null))
+        val header = bounds("profileEdit.header")
+        val disc = bounds("profile_edit_avatar_preview")
+        with(compose.density) {
+            assertThat(header.height.toDp().value).isWithin(0.5f).of(48f)
+            assertThat((disc.top - header.bottom).toDp().value).isWithin(0.5f).of(8f)
+            assertThat(disc.left.toDp().value).isWithin(0.5f).of(24f)
+        }
+    }
+
     // -- The row's geometry (:17; ProfileEdit.jsx: disc 64, gap 16, buttons 8 apart, outlined sm) --
 
     @Test

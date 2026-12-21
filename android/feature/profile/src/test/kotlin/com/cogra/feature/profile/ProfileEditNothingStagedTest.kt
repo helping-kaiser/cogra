@@ -141,7 +141,7 @@ class ProfileEditNothingStagedTest : ProfileEditHarness() {
         var presses = 0
         render(ProfileEditUiState(loading = false, displayName = "Sol"), onSubmit = { presses += 1 })
         compose.onNodeWithTag("profileEdit.acts.line").performScrollTo().assertTextEquals("Nothing to sign yet")
-        compose.onNodeWithTag("profile_edit_save").performScrollTo().assertIsNotEnabled().performClick()
+        compose.onNodeWithTag("profileEdit.save").performScrollTo().assertIsNotEnabled().performClick()
         assertThat(presses).isEqualTo(0)
     }
 
@@ -149,13 +149,13 @@ class ProfileEditNothingStagedTest : ProfileEditHarness() {
     fun aStagedChangeTakesTheLineAwayAndSaveAnswers() {
         render(ProfileEditUiState(loading = false, displayName = "Sol", staged = setOf(ProfileField.Bio)))
         compose.onNodeWithTag("profileEdit.acts.line").assertDoesNotExist()
-        compose.onNodeWithTag("profile_edit_save").performScrollTo().assertIsEnabled()
+        compose.onNodeWithTag("profileEdit.save").performScrollTo().assertIsEnabled()
     }
 
     @Test
     fun aStagedRemovalTakesTheLineAwayToo() {
         render(ProfileEditUiState(loading = false, displayName = "Sol", avatar = ProfileImageState.Cleared))
         compose.onNodeWithTag("profileEdit.acts.line").assertDoesNotExist()
-        compose.onNodeWithTag("profile_edit_save").performScrollTo().assertIsEnabled()
+        compose.onNodeWithTag("profileEdit.save").performScrollTo().assertIsEnabled()
     }
 }
