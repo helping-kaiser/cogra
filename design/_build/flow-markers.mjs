@@ -2939,7 +2939,8 @@ Object.assign(FLOW_MARKERS, {
   ],
   VouchAskUnusable: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
-    { n: 2, find: ">See @noor&#x27;s profile</button>", tag: "button" },
+    // Found by its name: the label is `NameInLine`'s line (long-text audit).
+    { n: 2, find: 'data-node="vouchAsk.profileDoor"', tag: "button" },
   ],
   // The ask link that resolves to nobody (the fix round, jakob 2026-10-02):
   // the arrow is its one control.
