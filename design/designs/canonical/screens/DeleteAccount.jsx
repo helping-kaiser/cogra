@@ -58,12 +58,26 @@
    value draws `IMMEDIATE`, an applicant whose Registration was never sent, funded or not.
    `LOCKED` opens neither body: the settings row answers its own snackbar.
 
+   THE KEY STEP STANDS ABOVE THE COMMITMENT, on both paths (the launch
+   round; jakob 2026-12-07, points 1 and 2: "we try our very best that the
+   user does not loose his key when deleting the account"). `KeyStep`, the
+   step the sign-out dialog and the frozen screen carry, shows the key this
+   device holds, in `YourKey`'s two encodings with their copies, after the
+   choice and before the press. It never blocks: the commitment acts as it
+   reads whether or not the key was copied. The key is the person's; the
+   deletion takes the account, and the step is there so the key leaves with
+   them. Drawn once for both `reader` values, so it takes one unkeyed name,
+   `export`. The page grows past the phone frame with it, so the board is
+   drawn taller (`FRAME`, `History`'s precedent); the page scrolls (the
+   sidecar's scroll line).
+
    REGISTERED under the `deleteAccount` prefix (design ⇄ impl seam 080, the
    deletion packet), the family's surface. The one commitment is drawn once
    per `reader` value, one shown at a time, so its two copies take one path,
    `commit`, keyed by the chip's value (the chip-drawn duplicate rule); what
    only the member's case draws is named once and unkeyed. */
 export const NODE = "deleteAccount";
+export const FRAME = { width: 390, height: 1240 };
 export const PROPS = { reader: { editor: "enum", options: ["member", "applicant"], default: "member" } };
 export const VALS = `deleteBody: this.props.reader === "applicant" ? "Nothing has landed yet — deleting removes your application and your account right away." : "This takes your name off CoGra. What you signed stays on the graph, because it is other people's record as much as yours — what goes is everything that says it was you.", memberShown: this.props.reader === "applicant" ? "none" : "block", applicantShown: this.props.reader === "applicant" ? "block" : "none"`;
 
@@ -146,7 +160,13 @@ export function Screen() {
               The words and pictures go out of your posts and comments, each leaving its mark.
             </p>
           </div>
+        </div>
 
+        <div style={{ marginTop: 24 }}>
+          <KeyStep />
+        </div>
+
+        <div style={{ display: "{{memberShown}}" }}>
           <div style={{ marginTop: 24 }} data-node-chip="reader" data-node-key="member">
             <Button style={{ width: "100%" }} node="commit">Send the confirmation link</Button>
           </div>
