@@ -39,6 +39,36 @@
       "end": { "board": "FeedSheet", "via": 7, "case": "narrowed — the feed re-queries once" }
     },
     {
+      "name": "arrive-and-sign-in",
+      "description": "A signed-out visitor at the web's root meets the landing; Sign in opens the sign-in, and a member with their key on this device lands in their own feed.",
+      "start": { "board": "Landing" },
+      "waypoints": [
+        { "board": "Landing", "via": 1 }
+      ],
+      "end": { "board": "SignIn", "via": 6, "case": "member, key on this device" }
+    },
+    {
+      "name": "arrive-with-an-invite",
+      "description": "From the landing, Enter your invite opens the invite door; a link that checks out opens Join, and Create account begins the applicant days.",
+      "start": { "board": "Landing" },
+      "waypoints": [
+        { "board": "Landing", "via": 2 },
+        { "board": "InviteEntry", "via": 3, "case": "the link checks out" }
+      ],
+      "end": { "board": "Join", "via": 6, "case": "account created — applicant days begin" }
+    },
+    {
+      "name": "arrive-and-take-the-app",
+      "description": "The landing's install block hands an Android visitor the app's download.",
+      "start": { "board": "Landing" },
+      "end": { "board": "Landing", "via": 4 }
+    },
+    {
+      "name": "arrive-and-browse",
+      "description": "Just looking? Browse the feed takes a visitor from the landing into the bare public feed.",
+      "start": { "board": "Landing", "via": 3 }
+    },
+    {
       "name": "sign-in",
       "description": "Email and password on the sign-in screen land a member with their key on this device in their own feed.",
       "start": { "board": "SignIn" },

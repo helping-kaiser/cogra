@@ -35,6 +35,13 @@ const post = (at) => [
 ];
 
 const filter = { n: 1, find: 'what your feed shows"', tag: "button" };
+const landingDoors = [
+  { n: 1, find: ">Sign in</button>", tag: "button" },
+  { n: 2, find: ">Enter your invite</button>", tag: "button" },
+  { n: 3, find: ">Just looking? Browse the feed", tag: "button" },
+  { n: 4, find: ">On Android? Download the app (APK)", tag: "button" },
+  { n: 5, find: ">About CoGra</button>", tag: "button" },
+];
 const guestBand = [
   { n: 2, find: ">Sign in or join</button>", tag: "button" },
   { n: 3, find: ">On Android? Download the app (APK)</span>", tag: "span" },
@@ -2648,6 +2655,10 @@ Object.assign(FLOW_MARKERS, {
     { n: 13, find: 'data-field="Month"', tag: "div", all: true },
     { n: 14, find: 'data-field="Year"', tag: "div", all: true },
   ],
+  // The landing (round 89): its five doors, the same numbers at both widths.
+  // The walk is decoration and carries no number (jakob 2026-12-21, L4).
+  Landing: landingDoors,
+  LandingWide: landingDoors,
   SignIn: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
     { n: 2, find: 'data-field="Email"', tag: "div", all: true },

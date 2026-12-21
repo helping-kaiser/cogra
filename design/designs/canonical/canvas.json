@@ -28,6 +28,24 @@
       "page": "entry"
     },
     {
+      "file": "Landing.dc.html",
+      "title": "Landing · the web's root, signed out",
+      "x": 1440,
+      "y": 0,
+      "w": 390,
+      "h": 1854,
+      "page": "entry"
+    },
+    {
+      "file": "LandingWide.dc.html",
+      "title": "Landing · a wide window",
+      "x": 1920,
+      "y": 0,
+      "w": 1440,
+      "h": 1421,
+      "page": "entry"
+    },
+    {
       "file": "Theme.dc.html",
       "title": "Canvas theme",
       "x": -340,
@@ -2058,7 +2076,7 @@
       "x": -3320,
       "y": 0,
       "w": 2900,
-      "h": 7399,
+      "h": 7555,
       "page": "entry",
       "title": "Entry · flow map"
     },
@@ -3409,7 +3427,7 @@
       "x": -340,
       "y": 0,
       "w": 290,
-      "text": "ENTRY · Arrive & browse\n\nA guest feed is ranked from a borrowed vantage point: an invite link carries its inviter's view, a bare arrival borrows the genesis moderator's. The band names the borrowed view and carries the one join entry. The APK line rides the collapsing top (dev phase; a store link later).",
+      "text": "ENTRY · Arrive & browse\n\nA guest feed is ranked from a borrowed vantage point: an invite link carries its inviter's view, a bare arrival borrows the genesis moderator's. The band names the borrowed view and carries the one join entry. The APK line rides the collapsing top (dev phase; a store link later). On the web, a signed-out visitor first meets the landing: who CoGra is, the doors, and the two ways onto a phone; the app opens signed out on the sign-in.",
       "page": "entry"
     },
     {
