@@ -73,8 +73,8 @@ class SettingsSignOutDialogsTest {
         answer("settings.dialog.recovery").assertTextEquals("Make a recovery code")
         answer("settings.dialog.lock").assertTextEquals("Sign out, keep them locked")
         answer("settings.dialog.erase").assertTextEquals("Erase them and sign out")
-        val tags = arrayOf("settings.dialog.recovery", "settings.dialog.lock", "settings.dialog.erase")
-        assertThat(answerOrder(*tags)).containsExactly(*tags).inOrder()
+        val tags = listOf("settings.dialog.recovery", "settings.dialog.lock", "settings.dialog.erase")
+        assertThat(answerOrder(tags[2], tags[0], tags[1])).containsExactlyElementsIn(tags).inOrder()
         absent("settings.dialog.line")
     }
 
