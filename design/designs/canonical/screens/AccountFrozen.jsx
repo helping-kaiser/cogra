@@ -23,10 +23,13 @@
    person's, and a freeze is never lifted to hand it over, so it is shown
    here. Its lead is the frozen screen's own blessed sentence (point 17):
    `Your key is yours to keep. Copy it before you go.` The `gate` chip draws
-   its two drawn forms: `open`, the key shown (a browser that keeps the
+   its drawn forms: `open`, the key shown (a browser that keeps the
    seed, or Android after the phone's own unlock), and `code`, a browser
    whose seed is sealed behind its backup, `YourKeyGate`'s field and
-   `Show my key` in the step's place.
+   `Show my key` in the step's place. `cancelled` is Android after the
+   phone's own unlock was cancelled: the lead over `Show my key`, which asks
+   for the unlock again (jakob 2026-12-21, K6); the step stands so in all
+   four of its places, drawn here once.
 
    `SIGN OUT` is the screen's one commitment, filled, and it signs out as
    Settings' row does: the dialog for a key without a backup with its key
@@ -39,11 +42,11 @@
 
    REGISTERED under the `frozen` prefix, a name of the product's word; the
    implementation loop has no schema name for the freeze's kind yet (seam
-   612, 614): `line`, the step `export` (its `gate` = `code` copy keyed by
-   that value), the commitment `leave`. */
+   612, 614): `line`, the step `export` (its `gate` = `code` and
+   `cancelled` copies keyed by those values), the commitment `leave`. */
 export const NODE = "frozen";
-export const PROPS = { gate: { editor: "enum", options: ["open", "code"], default: "open" } };
-export const VALS = `openShown: this.props.gate === "code" ? "none" : "block", codeShown: this.props.gate === "code" ? "block" : "none"`;
+export const PROPS = { gate: { editor: "enum", options: ["open", "code", "cancelled"], default: "open" } };
+export const VALS = `openShown: this.props.gate === "open" ? "block" : "none", codeShown: this.props.gate === "code" ? "block" : "none", cancelledShown: this.props.gate === "cancelled" ? "block" : "none"`;
 export function Screen() {
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "32px 24px", overflow: "hidden" }}>
@@ -53,6 +56,9 @@ export function Screen() {
       </div>
       <div style={{ marginTop: 32, display: "{{codeShown}}" }} data-node-chip="gate" data-node-key="code">
         <KeyStep gate="code" id="frozen-gate" />
+      </div>
+      <div style={{ marginTop: 32, display: "{{cancelledShown}}" }} data-node-chip="gate" data-node-key="cancelled">
+        <KeyStep gate="cancelled" id="frozen-cancelled" />
       </div>
       <div style={{ marginTop: 32 }}>
         <Button style={{ width: "100%" }} node="leave">Sign out</Button>

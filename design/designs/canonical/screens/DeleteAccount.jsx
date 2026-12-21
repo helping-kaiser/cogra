@@ -71,6 +71,12 @@
    drawn taller (`FRAME`, `History`'s precedent); the page scrolls (the
    sidecar's scroll line).
 
+   ON A DEVICE THAT DOES NOT REMEMBER THE ACCOUNT the applicant's immediate
+   deletion removes this device's copy of the key, so the step says so under
+   its lead: `This device won't keep it.` (jakob 2026-12-21, K3). The
+   `forget` chip is the don't-remember switch; its `on` draws the line with
+   `reader` = `applicant` only, the one path that deletes at once.
+
    REGISTERED under the `deleteAccount` prefix (design ⇄ impl seam 080, the
    deletion packet), the family's surface. The one commitment is drawn once
    per `reader` value, one shown at a time, so its two copies take one path,
@@ -78,8 +84,8 @@
    only the member's case draws is named once and unkeyed. */
 export const NODE = "deleteAccount";
 export const FRAME = { width: 390, height: 1240 };
-export const PROPS = { reader: { editor: "enum", options: ["member", "applicant"], default: "member" } };
-export const VALS = `deleteBody: this.props.reader === "applicant" ? "Nothing has landed yet — deleting removes your application and your account right away." : "This takes your name off CoGra. What you signed stays on the graph, because it is other people's record as much as yours — what goes is everything that says it was you.", memberShown: this.props.reader === "applicant" ? "none" : "block", applicantShown: this.props.reader === "applicant" ? "block" : "none"`;
+export const PROPS = { reader: { editor: "enum", options: ["member", "applicant"], default: "member" }, forget: { editor: "enum", options: ["off", "on"], default: "off" } };
+export const VALS = `deleteBody: this.props.reader === "applicant" ? "Nothing has landed yet — deleting removes your application and your account right away." : "This takes your name off CoGra. What you signed stays on the graph, because it is other people's record as much as yours — what goes is everything that says it was you.", memberShown: this.props.reader === "applicant" ? "none" : "block", applicantShown: this.props.reader === "applicant" ? "block" : "none", unkeptShown: this.props.reader === "applicant" && this.props.forget === "on" ? "block" : "none"`;
 
 const INSET = {
   marginTop: 24,
@@ -163,7 +169,7 @@ export function Screen() {
         </div>
 
         <div style={{ marginTop: 24 }}>
-          <KeyStep />
+          <KeyStep unkept="{{unkeptShown}}" />
         </div>
 
         <div style={{ display: "{{memberShown}}" }}>

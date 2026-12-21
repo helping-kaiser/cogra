@@ -59,3 +59,9 @@ WHEN the board opens GIVEN a browser whose seed is sealed behind its backup -> d
 WHEN the phone's own unlock is cancelled GIVEN the board is open -> the request stays as it was with its commitment live AND NEVER the key is shown
 
 WHEN press Copy the PEM block or Copy the raw hex -> the copy lands and answers as YourKey's copies do AND NEVER anything is sent or deleted
+
+ALWAYS deleteAccount.export.unkept reads This device won't keep it. under deleteAccount.export.lead GIVEN User.deletionPath reads IMMEDIATE and the don't-remember switch is on (jakob 2026-12-21, K3)
+
+WHEN the phone's own unlock is cancelled GIVEN the board is open -> deleteAccount.export stands with deleteAccount.export.lead over a Show my key button in the key's place (jakob 2026-12-21, K6)
+
+WHEN press Show my key GIVEN the phone's own unlock was cancelled -> the phone's own unlock is asked again AND deleteAccount.export shows the key once it passes (jakob 2026-12-21, K6)

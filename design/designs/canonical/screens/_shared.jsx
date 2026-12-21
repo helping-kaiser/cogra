@@ -4854,11 +4854,18 @@ const DELETION_BAND_HOLES = { fault: "{{bandFaultShown}}", cancel: "{{bandCancel
    unlock first (a system prompt, not drawn). `code` draws a browser whose
    seed is sealed behind its backup: `YourKeyGate`'s sentence, field and
    `Show my key` in the step's place, the key shown once the code opens the
-   backup.
+   backup. `cancelled` draws Android after the phone's own unlock was
+   cancelled: the lead and `Show my key`, which asks for the unlock again
+   (jakob 2026-12-21, K6).
 
-   REGISTERED under the host's prefix as `node` (seam 002): `lead`, the two
-   blocks `pem` and `hex` with their `label`, `copy` and `value`; for the gate
-   `sealed`, the field `current` and the commit `show`. */
+   `unkept` draws the second line under the lead, `This device won't keep
+   it.`, for an applicant deleting at once on a device whose don't-remember
+   switch is on (jakob 2026-12-21, K3): `true`, or a display value the host's
+   chip sets.
+
+   REGISTERED under the host's prefix as `node` (seam 002): `lead`, `unkept`,
+   the two blocks `pem` and `hex` with their `label`, `copy` and `value`; for
+   the gate `sealed`, the field `current` and the commit `show`. */
 const KEY_STEP_PEM = "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIHq2ZP9c1sVe0mQ4bT8xLp3RkA6yNfW5jChD7uXsG2vB\n-----END PRIVATE KEY-----";
 const KEY_STEP_HEX = "7ab664ff5cd6c55ed264386d3f312e9dd1900eb235f5b98c2843eee5ec1b6bc1";
 const KEY_STEP_TEXT = (role) => ({
@@ -4909,13 +4916,20 @@ function KeyStepBlock({ label, value, copyLabel, node }) {
     </div>
   );
 }
-function KeyStep({ gate = "open", id = "key-step", node = "export" }) {
+function KeyStep({ gate = "open", id = "key-step", node = "export", unkept }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, textAlign: "left" }} data-node={node}>
       <p style={{ margin: 0, ...KEY_STEP_TEXT("body-medium"), color: "var(--text-secondary)" }} data-node="lead">
         Your key is yours to keep. Copy it before you go.
       </p>
-      {gate === "code" ? (
+      {unkept && (
+        <p style={{ margin: 0, display: unkept === true ? undefined : unkept, ...KEY_STEP_TEXT("body-medium"), color: "var(--text-secondary)" }} data-node="unkept">
+          This device won't keep it.
+        </p>
+      )}
+      {gate === "cancelled" ? (
+        <WaitingCommit id={`${id}-show`} label="Show my key" waiting={false} node="show" />
+      ) : gate === "code" ? (
         <>
           <p style={{ margin: 0, ...KEY_STEP_TEXT("body-medium"), color: "var(--text-secondary)" }} data-node="sealed">
             On this browser your key is sealed inside its backup.

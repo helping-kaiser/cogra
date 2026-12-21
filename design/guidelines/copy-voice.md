@@ -4112,11 +4112,16 @@ encodings with their copies (`PEM (PKCS#8)` · `Copy the PEM block`,
 never offered behind a door, and it never holds the commitment: going on
 without copying it is pressing the commitment (jakob 2026-12-07, points 1
 to 3). The lead is the frozen screen's blessed sentence (jakob 2026-12-21,
-point 17), one step with one lead wherever it stands (*carried to the
-deletion and the sign-out, review-pending*). The deletion takes the
+point 17), one step with one lead wherever it stands (jakob 2026-12-21,
+K4). The deletion takes the
 account; the key is the person's, and the step is there so it leaves with
 them. A browser whose seed is sealed behind its backup shows the gate in
-the step's place, `YourKeyGate`'s own words.
+the step's place, `YourKeyGate`'s own words. An applicant deleting at once
+on a device whose don't-remember switch is on reads a second line under
+the lead, `This device won't keep it.` (jakob 2026-12-21, K3). On Android,
+after the phone's own unlock was cancelled, the step stands with its lead
+over `Show my key`, which asks for the unlock again, in every place the
+step stands (jakob 2026-12-21, K6).
 
 **The mail state is the errand and the address.** `Check your mail` ·
 `We sent a link to sol@solferreira.art. Opening it confirms the deletion

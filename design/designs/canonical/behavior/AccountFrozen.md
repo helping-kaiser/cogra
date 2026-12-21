@@ -18,7 +18,7 @@ WHEN the phone's own unlock is cancelled GIVEN the frozen screen is open -> the 
 
 WHEN the frozen screen opens GIVEN a browser whose seed is sealed behind its backup -> frozen.export.sealed reads On this browser your key is sealed inside its backup. over frozen.export.current and frozen.export.show, as YourKeyGate reads AND NEVER the key is shown before the code opens the backup
 
-WHEN press Show my key -> it answers as YourKeyGate's Show my key answers, its wait and its lines included, AND frozen.export shows the key once the code opens the backup AND NEVER the account password opens it
+WHEN press Show my key GIVEN a browser whose seed is sealed behind its backup -> it answers as YourKeyGate's Show my key answers, its wait and its lines included, AND frozen.export shows the key once the code opens the backup AND NEVER the account password opens it
 
 ALWAYS the key step never holds Sign out, which acts as it reads whether or not the key was copied (jakob 2026-12-07, point 1)
 
@@ -37,3 +37,7 @@ WHEN the freeze ends GIVEN the frozen screen stands -> the app opens as it opens
 ALWAYS others see no change and no mark on a frozen account, its profile or its content (jakob 2026-12-04, Z2)
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
+
+WHEN the phone's own unlock is cancelled GIVEN the frozen screen is open -> frozen.export stands with frozen.export.lead over frozen.export.show reading Show my key in the key's place (jakob 2026-12-21, K6)
+
+WHEN press frozen.export.show GIVEN the phone's own unlock was cancelled -> the phone's own unlock is asked again AND frozen.export shows the key once it passes (jakob 2026-12-21, K6)

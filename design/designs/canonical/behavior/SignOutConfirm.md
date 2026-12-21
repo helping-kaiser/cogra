@@ -53,3 +53,7 @@ WHEN the dialog opens GIVEN Android -> the phone's own unlock is asked AND setti
 WHEN the phone's own unlock is cancelled GIVEN the dialog is open -> the dialog stays up with its three answers AND NEVER the key is shown AND NEVER the reader is signed out
 
 WHEN press Copy the PEM block or Copy the raw hex GIVEN the dialog is open -> the copy lands and answers as YourKey's copies do AND the dialog stays up AND the reader is still signed in
+
+WHEN the phone's own unlock is cancelled GIVEN the dialog is open -> settings.dialog.export stands with settings.dialog.export.lead over a Show my key button in the key's place (jakob 2026-12-21, K6)
+
+WHEN press Show my key GIVEN the phone's own unlock was cancelled -> the phone's own unlock is asked again AND settings.dialog.export shows the key once it passes (jakob 2026-12-21, K6)
