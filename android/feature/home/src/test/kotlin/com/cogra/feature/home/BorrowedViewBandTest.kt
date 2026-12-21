@@ -152,9 +152,9 @@ class BorrowedViewBandTest {
         assertThat(band.height).isEqualTo(maxOf(line.height, 32.dp) + 12.dp)
     }
 
-    /** The member's band keeps the place it stood in: inside the strip's inset. */
+    /** VouchBack.jsx draws the member's band as FeedBare draws the guest's: edge to edge, the avatar 24 in. */
     @Test
-    fun theMembersBandKeepsItsPlaceInTheStrip() {
+    fun theMembersBandEscapesTheStripAsVouchBackDrawsIt() {
         inTheBannerStrip(
             BorrowedViewUiState(
                 loading = false,
@@ -164,7 +164,10 @@ class BorrowedViewBandTest {
         )
         val avatar = compose.onNodeWithTag("feed.borrowedViewBand.avatar", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
-        assertThat(avatar.left).isEqualTo(BannerInset + 24.dp)
+        assertThat(avatar.left).isEqualTo(24.dp)
+        val band = compose.onNodeWithTag("feed.borrowedViewBand").getUnclippedBoundsInRoot()
+        assertThat(band.left).isEqualTo(0.dp)
+        assertThat(band.right).isEqualTo(STRIP)
     }
 
     /**
