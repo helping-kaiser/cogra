@@ -16,7 +16,9 @@
    and his reply under @sol's gone at once with nothing in their place, the
    comments behind moved up,
    and the snackbar `@tobias is hidden.` with `Undo`, which brings them back,
-   laid over the sheet where `ReplyEntry` lays its own.
+   laid over the sheet 16 above the foot's hairline, clear of the comment
+   field: the foot stands 103 high, so the offset is 119 (jakob 2026-12-21,
+   point 34), as 80 clears the bottom bar.
 
    IT IS DRAWN STACKED ON PURPOSE. The thread already lives in a sheet, so this
    menu is a sheet on a sheet, and that is the state the reader is actually in:
@@ -53,7 +55,7 @@ export function Screen() {
         </BottomSheet>
       </div>
       <div style={{ display: "{{hiddenShown}}", position: "relative", zIndex: 50 }}>
-        <Snackbar message="@tobias is hidden." action="Undo" offset={88} node="snackbar" />
+        <Snackbar message="@tobias is hidden." action="Undo" offset={119} node="snackbar" />
       </div>
     </>
   );
