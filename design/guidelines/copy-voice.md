@@ -4617,11 +4617,12 @@ lines*), recorded so the registry is whole:
   — the words are removed and a mark stays where they were. Nothing
   disappears quietly.`
 - `Money follows the reach you made` — `Money is planned here. Right now
-  nothing is paid, and nobody gets paid.` (jakob 2026-12-04) / `Advertising is pull, not push: a
-  campaign offers to pay for reach, and where that money lands is decided
-  the same way a feed is — by the graph, not by the bid. Nobody buys
-  their way into what you see.` / `Every figure opens onto what produced
-  it, down to the record that paid it.`
+  nothing is paid, and nobody gets paid.` (jakob 2026-12-04) / `Advertising will be pull, not
+  push: a campaign will offer to pay for reach, and where that money
+  lands will be decided the same way a feed is — by the graph, not by the
+  bid. Nobody will buy their way into what you see.` / `Every figure will
+  open onto what produced it, down to the record that paid it.` (the
+  future tense jakob 2026-12-21, O-M2; the words a draft for his blessing)
 - `Getting in, and being let in` — `CoGra is invite-only. Somebody already
   here vouches for you, and until they have, you are an applicant: you
   can read everything, and you can post and give opinions once you're
