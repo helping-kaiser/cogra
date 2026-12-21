@@ -2923,7 +2923,7 @@ function WordsBody({ paragraphs, cap, used, error, rows, node }) {
         {paragraphs.map((text, index) => (
           <p
             key={text}
-            style={{ margin: 0, fontSize: "var(--text-body-large)", fontWeight: "var(--text-body-large--font-weight)", lineHeight: "var(--text-body-large--line-height)", letterSpacing: "var(--text-body-large--letter-spacing)" }}
+            style={{ margin: 0, fontSize: "var(--text-body-large)", fontWeight: "var(--text-body-large--font-weight)", lineHeight: "var(--text-body-large--line-height)", letterSpacing: "var(--text-body-large--letter-spacing)", overflowWrap: "anywhere" }}
           >
             {text}
             {index === paragraphs.length - 1 && <Caret />}
