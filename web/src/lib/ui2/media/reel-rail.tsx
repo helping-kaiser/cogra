@@ -58,7 +58,10 @@ export function ReelRailItem({
       aria-label={label}
       onClick={onClick}
       {...testAttributes(node, testId)}
-      className="cg-state cg-focus flex cursor-pointer flex-col items-center rounded-full border-0 bg-transparent font-sans text-label-small"
+      // `cg-hit`: share and ⋮ draw 56 × 40, and "no target on the stream
+      // falls below 48dp" (design/readme.md, the reel round) — the target
+      // grows, never the ink.
+      className="cg-state cg-focus cg-hit flex cursor-pointer flex-col items-center rounded-full border-0 bg-transparent font-sans text-label-small"
       style={{ gap: 2, width: 56, padding: "6px 0", color: "#fff" }}
     >
       <Icon name={glyph} size={28} />
@@ -149,7 +152,8 @@ export function ReelRail({
           href={author.href}
           aria-label={author.displayName}
           {...testAttributes(part(node, "author"), `${testId}-author`)}
-          className="cg-focus block no-underline"
+          // The 44px disc answers to 48 through `cg-hit` (positioned for it).
+          className="cg-focus cg-hit relative block no-underline"
         >
           <MonogramAvatar name={author.displayName} src={author.src} size={44} />
         </Link>
