@@ -1149,10 +1149,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 4, find: ">Write words instead</button>", tag: "button" },
     { n: 5, find: ">Show all</button>", tag: "button" },
     { n: 7, find: 'aria-label="Remove this picture"', tag: "button", all: true },
-    { n: 8, find: ">Your photos app</span>", tag: "button" },
-    // Every tile of the roll is the same control repeated — one edge covers
-    // them, the way one edge covers a feed's repeated per-post affordances.
-    { n: 9, find: "position:relative;width:125px", tag: "div", all: true },
+    // The region's one button, the platform's own picker (round 89).
+    { n: 8, find: ">Choose from your gallery</button>", tag: "button" },
   ],
   ComposeCrop: [
     // The `opener` chip names both (round 52 act 3).
@@ -1205,10 +1203,12 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: 'aria-label="Leave — your draft is kept"', tag: "button" },
     { n: 3, find: ">Discard</button>", tag: "button" },
     { n: 4, find: ">Continue</button>", tag: "button" },
-    /* The roll's shield (the re-review, 2026-09-15): one control over a region
-       that is out of reach, so a tap on the pictures reaches the discard
-       instead of nothing. */
+    /* The region's shield (the re-review, 2026-09-15; the region since round
+       89): one control over a region that is out of reach, so a tap on it
+       reaches the discard instead of nothing. The dimmed button beneath the
+       shield wears the shield's number: a tap there lands on the shield. */
     { n: 5, find: 'aria-label="Answer your draft before starting a new post"', tag: "button" },
+    { n: 5, find: ">Choose from your gallery</button>", tag: "button" },
   ],
   /* The same stage with the shield's answer raised. Only the DIALOG's pair is
      stamped — the body beneath the scrim is inert and every one of its controls
@@ -1389,8 +1389,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 5, find: ">Show all</button>", tag: "button" },
     { n: 6, find: 'aria-label="Remove this picture"', tag: "button", all: true },
     { n: 7, find: ">Remove it</button>", tag: "button", all: true },
-    { n: 8, find: ">Your photos app</span>", tag: "button" },
-    { n: 9, find: "position:relative;width:125px", tag: "div", all: true },
+    { n: 8, find: ">Choose from your gallery</button>", tag: "button" },
   ],
   ComposeDescribe: [
     { n: 1, find: 'aria-label="Describing pictures"', tag: "button" },
