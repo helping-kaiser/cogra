@@ -706,10 +706,8 @@ class SettingsScreenTest {
         ).assertIsSelected()
         compose.onNode(hasTestTag("settings.licenseSheet.record.tier:1"), useUnmergedTree = true).assertIsSelected()
         node("settings.licenseSheet.title").assertIsFocused()
-        node("settings.licenseSheet.foot.summary").assertTextEquals(
-            "Credit commercially · Not logged — commercial uses credit you; everything else is free, " +
-                "and uses go unlogged.",
-        )
+        // The pair's name alone (copy-voice `licenseSummary`, jakob 2026-11-12).
+        node("settings.licenseSheet.foot.summary").assertTextEquals("Credit commercially · Not logged")
     }
 
     @Test
