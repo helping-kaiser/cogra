@@ -361,7 +361,6 @@ fun CommentsSheet(
     // sheet and never the composer (ReplyEntry.md:23): the app's guest gate,
     // else the surface's own join entry.
     val join = onRequireAccount ?: onSignInOrJoin
-    val reply: (CommentView) -> Unit = { c -> if (signedIn == false) join() else guard { depart { onReplyTo(c) } }() }
     val listState = rememberLazyListState()
     ThreadPlacement(state, listState, restoreTo, onRestored, onLanded)
     // WHICH CONFIRM OR READING STANDS OVER THE THREAD ([ThreadConfirm]): the menu
@@ -372,6 +371,7 @@ fun CommentsSheet(
     // is a door, as on every card (TopicsLine.jsx:202-212).
     var refsFor by remember { mutableStateOf<CommentView?>(null) }
     val depart = departing(listState, onDepart)
+    val reply: (CommentView) -> Unit = { c -> if (signedIn == false) join() else guard { depart { onReplyTo(c) } }() }
     // THE TALLEST CLASS, ASKED FOR BY NAME (`BottomSheet.jsx`'s `tallest`,
     // readme §13 "The sheets-and-video round" 2026-09-22): pinned AT the
     // ceiling rather than held under it, because a thread is the one
@@ -818,8 +818,9 @@ private fun CommentsFoot(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Space.x4, vertical = Space.x3)
-            .dataNode(foot),
+            // The node is the foot's own padded box (`CommentComposerFoot`).
+            .dataNode(foot)
+            .padding(horizontal = Space.x4, vertical = Space.x3),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.x3),
     ) {
