@@ -50,13 +50,15 @@ const lawOf = (board: string) =>
 /** Feed.md:17, :21 — the feed's no-answer line, copied from the sidecar. */
 const FEED_FAULT_LAW = "Can't reach the server — the feed can't load right now.";
 
-// The feed reads `?compose=` to say that the last post did not land, and
-// rewrites the URL when the notice is dismissed.
+// The feed moves a post card an earlier build carried in `?compose=` into the
+// cards' store and drops it from the URL. One router for the page's life, as
+// Next.js keeps it.
 const replace = vi.fn();
 const push = vi.fn();
+const router = { replace, push };
 let searchParams = new URLSearchParams();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace, push }),
+  useRouter: () => router,
   useSearchParams: () => searchParams,
 }));
 

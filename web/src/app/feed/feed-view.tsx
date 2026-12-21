@@ -100,6 +100,7 @@ import {
   composeNoticeAt,
   composeOutcomeOf,
   DidntSignCard,
+  isActCard,
   ProfileChangeNotice,
 } from "./compose-notice";
 import { sweepDidntSignRows, useDidntSignRows, writeFateOf } from "@/lib/didnt-sign/rows";
@@ -427,15 +428,16 @@ export function FeedView({
     if (reader === null || carried === null) return;
     void raiseExpiredCard(reader, "post", carriedAt ?? Date.now()).catch(() => {});
     router.replace("/feed", { scroll: false });
-    // `router` is stable for the page's life.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reader, carried, carriedAt]);
+  }, [reader, carried, carriedAt, router]);
   // EVERY DID-NOT-LAND CARD (ComposeExpired.md:3, :13, :17, :23): the post's
   // and the profile change's, one slot each, and every other family's, the
   // reader's own, each until its Dismiss (`expired-cards.ts`).
-  const notLanded = [...useExpiredCards(reader)].sort(
-    // Newest first (ComposeExpired.md:19); a post's before another's of the same moment.
-    (a, b) => b.at - a.at || Number(b.kind === "post") - Number(a.kind === "post"),
+  const expiredCards = useExpiredCards(reader);
+  const notLanded = useMemo(
+    () =>
+      // Newest first (ComposeExpired.md:19).
+      [...expiredCards].sort((a, b) => b.at - a.at),
+    [expiredCards],
   );
   // A TAKEN PROFILE CHANGE THAT NEVER LANDED (ProfileEdit.md:109) is asked
   // after here: one read per waiting write as the feed opens, none when none
@@ -1092,21 +1094,24 @@ export function FeedView({
               at the head of the list, full width like the posts under it —
               the post's, the profile change's and every other family's — each
               kept on the device until its Dismiss (`expired-cards.ts`). */}
-          {notLanded.map((card, index) => {
-            const kind = card.kind;
-            const dismiss = () => reader !== null && dismissExpiredCard(reader, card.id);
-            return (
-              <li key={card.id}>
-                {kind === "post" ? (
-                  <ComposeNotice place={index + 1} onDismiss={dismiss} />
-                ) : kind === "profileChange" ? (
-                  <ProfileChangeNotice place={index + 1} onDismiss={dismiss} />
-                ) : (
-                  <ActNotLandedNotice place={index + 1} card={{ ...card, kind }} onDismiss={dismiss} />
-                )}
-              </li>
-            );
-          })}
+          {notLanded.map((card, index) => (
+            <li key={card.id}>
+              {isActCard(card) ? (
+                <ActNotLandedNotice
+                  place={index + 1}
+                  card={card}
+                  onDismiss={() => reader !== null && dismissExpiredCard(reader, card.id)}
+                />
+              ) : card.kind === "post" ? (
+                <ComposeNotice place={index + 1} onDismiss={() => reader !== null && dismissExpiredCard(reader, card.id)} />
+              ) : (
+                <ProfileChangeNotice
+                  place={index + 1}
+                  onDismiss={() => reader !== null && dismissExpiredCard(reader, card.id)}
+                />
+              )}
+            </li>
+          ))}
           {/* THE DOOR TO `Didn't sign` IS THE LAST HEAD CARD (Feed.md:5;
               ApplicantFeed.md:3): after the security notice, the applicant's
               cards, the vouch card and the did-not-land cards, directly above

@@ -119,15 +119,20 @@ export function ProfileChangeNotice({ onDismiss, place = 1 }: { onDismiss: () =>
   );
 }
 
+/** The families whose card is one each, named by the act's row. */
+export type ActCardKind = Exclude<ExpiredCardKind, SingleCardKind>;
+
+/** Whether a card is one of the families named by the act's row, not a post's or a profile change's. */
+export function isActCard(card: ExpiredCard): card is ExpiredCard & { readonly kind: ActCardKind } {
+  return card.kind !== "post" && card.kind !== "profileChange";
+}
+
 /**
  * THE OTHER FAMILIES' WORDS (ComposeExpired.md:13; ComposeExpired.jsx's
  * `kind` chip, round 88): the title names the family, the body what the act
  * was about — the row's own name (DidntSign.md:7) — then `couldn't finish
  * settling. Nothing was spent.`
  */
-/** The families whose card is one each, named by the act's row. */
-export type ActCardKind = Exclude<ExpiredCardKind, SingleCardKind>;
-
 export function notLandedWords(kind: ActCardKind, name: string): { title: string; body: string } {
   const tail = "couldn't finish settling. Nothing was spent.";
   switch (kind) {
