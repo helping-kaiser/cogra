@@ -3898,6 +3898,15 @@ nothing, the rule line standing as at rest. And the picker is the only
 place a tag's name is typed — every composer's `+ Add a tag` opens it
 (N2).
 
+**A long one never covers another element** (jakob 2026-12-21, long-text
+audit). Text a person typed that wraps breaks an unbroken word anywhere,
+a handle, a display name or a tag in it staying one unit (jakob
+2026-12-21, long-text audit, Q1). A session's device label, a kept
+draft's title on its card and the profile's website each stand on one
+line, cut with "…" (jakob 2026-12-21, long-text audit, Q2, Q3, Q5). The
+rest is the readme's long-names law (§13, *A long name or handle takes
+one of three cases*).
+
 ## Notifications
 
 Drawn on `Notifications`, `NotificationsEmpty` and `FeedUnread`.

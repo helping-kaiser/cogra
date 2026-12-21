@@ -8262,7 +8262,7 @@ jakob's rulings closing the day's rounds, executed in one lane.
      same one unit, and so is a TAG (jakob 2026-11-23): `#saltmaps` in a
      snackbar, a dialog, the withdrawn line, a pad's sentence or the score
      trace's topic block moves whole and is cut past a full line, a dot
-     that ends it riding as punctuation. `overflow-wrap: anywhere` stays only for other unbroken
+     that ends it riding as punctuation. `overflow-wrap: anywhere` stays for every other unbroken
      tokens — an email in a settings status, a pasted URL. `DialogSurface`,
      `Snackbar`, `TaskCard`, `BorrowedViewBand`, `QuotedRow`'s title,
      `SettingsRow`'s status, the pads' and the intro's lines carry it, and
@@ -8276,6 +8276,17 @@ jakob's rulings closing the day's rounds, executed in one lane.
      The one-line law's lines also carry `StanceRow`'s name and handle,
      `ReelCaption`'s handle and title (round 48; the title jakob
      2026-11-23, E9) and the person card's lead (round 48).
+- **Long text a person typed never covers another element** (jakob
+  2026-12-21, long-text audit). Wrapping text a person typed, a post's
+  or a comment's words, a description, a bio, a title, a seal's summary,
+  breaks an unbroken word anywhere (`overflow-wrap: anywhere`), and a
+  handle, a display name or a tag in it stays one unit (jakob
+  2026-12-21, long-text audit, Q1). A session's device label in
+  Settings is one line, cut with "…" (`SettingsRow`'s `cut`; jakob
+  2026-12-21, long-text audit, Q2). A kept draft's title on its card is
+  one line, cut with "…" (jakob 2026-12-21, long-text audit, Q3). The
+  profile's website is one line, cut with "…" (jakob 2026-12-21,
+  long-text audit, Q5).
 - **The comment card's ⋮ is the comment's menu** (`CommentMenu`, or
   `CommentMenuOwn` on your own), never the post card's.
 - **The score hangs on the thing it scores.** At the top of the trace
