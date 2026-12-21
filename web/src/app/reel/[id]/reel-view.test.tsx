@@ -1233,12 +1233,24 @@ describe("the waits (G5, G21)", () => {
   };
   const loading = () => screen.queryByTestId(byNode("reel.stage.loading"));
   const retry = () => screen.queryByTestId(byNode("reel.stage.retry"));
+  // The real clock comes back in this block's own `afterEach`, never in an
+  // `onTestFinished`: vitest runs `onTestFinished` after every `afterEach`, so
+  // the file's settle wait (startMswServer's `afterEach`) ran on the fake clock.
+  // The stream's mount sends requests, and Node's fetch (undici) waits one
+  // `setTimeout(0)` turn before it reuses an idle kept-alive connection
+  // (`scheduleIdleSocketValidation`); on the fake clock that turn never came,
+  // so the request sat until the connection's 4 s keep-alive ran out, or for
+  // the whole settle wait. An inner `afterEach` runs before the file's.
+  let faked = false;
   const fakeTime = () => {
     vi.useFakeTimers();
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
+    faked = true;
   };
+  afterEach(() => {
+    if (!faked) return;
+    faked = false;
+    vi.useRealTimers();
+  });
 
   it("the_stream_never_hands_its_player_the_cover — black before the first picture (G21)", () => {
     mountStream({ rows: [withCover()] });
