@@ -461,6 +461,15 @@
       "page": "entry"
     },
     {
+      "file": "TermsAccept.dc.html",
+      "title": "Terms · the new version to accept",
+      "x": 3840,
+      "y": 7240,
+      "w": 390,
+      "h": 844,
+      "page": "entry"
+    },
+    {
       "file": "HelpDialog.dc.html",
       "title": "The ? dialog",
       "x": 0,
@@ -555,7 +564,7 @@
       "x": -3320,
       "y": 0,
       "w": 2900,
-      "h": 7282,
+      "h": 7308,
       "page": "entry",
       "title": "Entry · flow map"
     },

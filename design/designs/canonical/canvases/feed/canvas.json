@@ -1,6 +1,15 @@
 {
   "artboards": [
     {
+      "file": "FeedTermsLocked.dc.html",
+      "title": "Feed · the new Terms not yet accepted",
+      "x": 5280,
+      "y": 1060,
+      "w": 390,
+      "h": 844,
+      "page": "feed"
+    },
+    {
       "file": "ReplyEntry.dc.html",
       "title": "Comments · the thread",
       "x": 0,
