@@ -2,7 +2,7 @@
 
 ALWAYS TermsAccept is the Terms page, terms.header with its back arrow and the title CoGra Terms, terms.text under it, and terms.text.consent reading Accept at the end of terms.text (jakob 2026-12-04, T2; 2026-12-21, O-T2)
 
-ALWAYS terms.text.consent stands GIVEN the reader is a member who has not accepted the Terms version CoGra announced, and the page was opened from CoGra's Terms row on Notifications or from a door the version locked
+ALWAYS terms.text.consent stands GIVEN the reader is a member who has not accepted the Terms version CoGra announced, from whichever door the page was opened, CoGra's Terms row on Notifications, a door the version locked or the Terms row in settings (jakob 2026-12-21, T2)
 
 ALWAYS terms.text.consent stands after the last paragraph of terms.text and scrolls with it, never pinned, so the reader meets it having read down to it (jakob 2026-12-21, O-T2)
 
@@ -17,3 +17,7 @@ WHEN press terms.text.consent -> the version is accepted AND the reader returns 
 WHEN press terms.header.back -> the reader returns to where the page was opened from AND NEVER the version is accepted
 
 WHEN Accept is pressed early, in the 14 days before the version applies -> the version is accepted as on its day AND NEVER a door locks for that reader on the day it applies (jakob 2026-12-21, O-T4)
+
+ALWAYS terms.text.consent is absent GIVEN the reader has accepted the Terms version CoGra announced, whichever door opened the page (jakob 2026-12-21, T2)
+
+ALWAYS the back arrow reads Back to settings GIVEN the page was opened from the Terms row in settings (jakob 2026-12-21, T2)

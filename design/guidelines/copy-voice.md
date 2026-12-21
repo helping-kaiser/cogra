@@ -3976,7 +3976,11 @@ mark the face, the mark a system account wears: `CoGra updated the Terms.`
 over `Accept them by 04.01.2027.` (the day the version applies, 14 days
 after it is announced, in the house's day, month and year), and `CoGra
 updated the Privacy Policy.` with no second line (`Notifications`'
-`actor` chip, `cogra`).
+`actor` chip, `cogra`). The Terms row stays as it arrived, its second line
+included, after the version is accepted and after its day has passed
+(jakob 2026-12-21, T3). Both rows reach an applicant as they reach a
+member, and a changed version locks nothing for an applicant beyond what
+already stands locked (jakob 2026-12-21, T6).
 
 **A hidden person makes no row** (jakob 2026-12-04, H): while the reader
 hides someone, that person's rows stay out of the list and never light
@@ -4022,8 +4026,10 @@ stuff after all"). The doors that lead there keep their words: `Terms` and
 **A changed Terms version is accepted at the text's end** (jakob
 2026-12-04, T2; 2026-12-21, O-T2): `Accept`, after the last paragraph,
 never pinned; the reader goes back to where the page was opened from,
-where the snackbar says `Terms accepted.` A changed Privacy Policy asks
-nothing: its row opens the page.
+where the snackbar says `Terms accepted.` `Accept` stands from every door
+while the version waits, the Terms row in settings included, and is gone
+once the version is accepted (jakob 2026-12-21, T2). A changed Privacy
+Policy asks nothing: its row opens the page.
 
 **A door that signs, locked, says what unlocks it** (jakob 2026-12-04,
 T3; 2026-12-21, O-T3): from the day a version applies, a member who has
@@ -4032,7 +4038,9 @@ the new Terms to post.` with `Read them`, the verb the door's own, the
 one the applicant's line for the same door reads (*The applicant-foot
 family*). Saving, hiding, settings, signing out and deleting the account
 stay open. In the 14 days before, nothing in the app but CoGra's row
-tells of the version, and its `Accept` is open early (O-T4).
+tells of the version, and its `Accept` is open early (O-T4). A locked door
+wears no look of its own before it is pressed: it is not dimmed, and the
+snackbar is its whole answer (jakob 2026-12-21, T4).
 
 ## Deleting the account
 

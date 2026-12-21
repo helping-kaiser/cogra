@@ -95,3 +95,9 @@ ALWAYS CoGra's row for a changed Terms version arrives the day CoGra announces t
 WHEN tap CoGra's row for a changed Terms version GIVEN the reader has not accepted that version -> the Terms page opens with Accept at the end of its text AND its back arrow reads Back to Notifications (jakob 2026-12-04, T2; 2026-12-21, O-T2, O-T4)
 
 WHEN tap CoGra's row for a changed Privacy Policy -> the Privacy Policy page opens AND its back arrow reads Back to Notifications AND NEVER an accept step stands on it (jakob 2026-12-04, T1)
+
+ALWAYS CoGra's row for a changed Terms version stays as it arrived, its second line Accept them by and the day included, after the reader accepts the version and after the day has passed (jakob 2026-12-21, T3)
+
+WHEN tap CoGra's row for a changed Terms version GIVEN the reader has accepted that version -> the Terms page opens with no Accept at the end of its text AND its back arrow reads Back to Notifications (jakob 2026-12-21, T2, T3)
+
+ALWAYS CoGra's rows for a changed Terms version and a changed Privacy Policy reach an applicant as they reach a member (jakob 2026-12-21, T6)
