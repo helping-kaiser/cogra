@@ -941,8 +941,8 @@ describe("the pad, the sheet and the gates (Reel.md:63-77)", () => {
 
   const anchor = () => screen.getByTestId(byNode("reel.rail.stance.anchor"));
   const tap = () => {
-    fireEvent.pointerDown(anchor(), { pointerId: 9, clientX: 0, clientY: 0 });
-    fireEvent.pointerUp(anchor(), { pointerId: 9 });
+    fireEvent.pointerDown(anchor(), { pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerUp(anchor(), { pointerId: 1 });
     fireEvent.click(anchor());
   };
 
@@ -1123,14 +1123,14 @@ describe("the error snackbar (Reel.md, jakob 2026-12-09)", () => {
   it("a_swipe_takes_it_away_and_a_short_drag_does_not", async () => {
     const { stance } = await unsignedHold();
     const snackbar = screen.getByTestId(byNode("reel.snackbar", "unsigned"));
-    fireEvent.pointerDown(snackbar, { pointerId: 3, clientX: 100, clientY: 700 });
-    fireEvent.pointerMove(snackbar, { pointerId: 3, clientX: 120, clientY: 700 });
-    fireEvent.pointerUp(snackbar, { pointerId: 3, clientX: 120, clientY: 700 });
+    fireEvent.pointerDown(snackbar, { pointerId: 1, clientX: 100, clientY: 700 });
+    fireEvent.pointerMove(snackbar, { pointerId: 1, clientX: 120, clientY: 700 });
+    fireEvent.pointerUp(snackbar, { pointerId: 1, clientX: 120, clientY: 700 });
     expect(bar()).toBe(snackbar);
-    fireEvent.pointerDown(snackbar, { pointerId: 4, clientX: 100, clientY: 700 });
-    fireEvent.pointerMove(snackbar, { pointerId: 4, clientX: 180, clientY: 700 });
+    fireEvent.pointerDown(snackbar, { pointerId: 1, clientX: 100, clientY: 700 });
+    fireEvent.pointerMove(snackbar, { pointerId: 1, clientX: 180, clientY: 700 });
     expect(snackbar.style.transform).toBe("translateX(80px)");
-    fireEvent.pointerUp(snackbar, { pointerId: 4, clientX: 180, clientY: 700 });
+    fireEvent.pointerUp(snackbar, { pointerId: 1, clientX: 180, clientY: 700 });
     expect(bar()).toBeNull();
     // Left unanswered, nothing more happens on the web: the hold is not
     // signed (its row on Didn't sign is not built).

@@ -221,8 +221,8 @@ describe("TagFeedCard's Tag a new post with it", () => {
     // The face's own gesture, as `stance-control.test.tsx` drives it.
     const face = await screen.findByTestId("feed.tagCard.actionRow.stance.anchor");
     await act(async () => {
-      fireEvent.pointerDown(face, { pointerId: 9, clientX: 0, clientY: 0 });
-      fireEvent.pointerUp(face, { pointerId: 9 });
+      fireEvent.pointerDown(face, { pointerId: 1, clientX: 0, clientY: 0 });
+      fireEvent.pointerUp(face, { pointerId: 1 });
       fireEvent.click(face);
     });
     expect(await screen.findByTestId("join-prompt")).toHaveTextContent("Join the conversation");
