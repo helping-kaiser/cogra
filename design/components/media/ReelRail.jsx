@@ -122,7 +122,7 @@ export function ReelRailItem({ label, glyph, count, onClick, node }) {
       aria-label={label}
       onClick={onClick ?? (() => {})}
       data-node={node}
-      className="cg-state cg-focus"
+      className="cg-state cg-focus cg-hit"
       style={{
         display: "flex",
         flexDirection: "column",
@@ -166,7 +166,14 @@ export function ReelRail({
      `rail`, its author `author`, the system's opinion control `stance`, the
      glyph controls `comments`, `share` and `menu` (the card's own ⋮ name), the
      door `score`. A failure of the face's hold is no line here: the stream
-     says it in its error snackbar (jakob 2026-12-09). */
+     says it in its error snackbar (jakob 2026-12-09).
+
+     EVERY ITEM PRESSES 48, NONE IS DRAWN TALLER (readme §13, the slice-3
+     round: no target on the stream falls below 48dp). The author link (44),
+     share and the menu (40 high) carry `.cg-hit`, the unseen 48 target
+     centred on the drawn item, as the opinion anchor (56 by 44) does through
+     its button class (jakob 2026-12-21, point 41). The rail's 16 gaps leave
+     each target clear of its neighbours'. */
   return (
     <div
       data-node={node}
@@ -187,7 +194,8 @@ export function ReelRail({
           href={`/u/${author.handle}`}
           aria-label={author.displayName}
           onClick={onOpenProfile}
-          style={{ display: "block", textDecoration: "none" }}
+          className="cg-hit"
+          style={{ display: "block", position: "relative", textDecoration: "none" }}
           data-node={node && "author"}
         >
           <MonogramAvatar name={author.displayName} size={44} src={author.src} />
