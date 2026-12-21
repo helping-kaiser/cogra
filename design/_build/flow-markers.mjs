@@ -4018,6 +4018,25 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">Sign out</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
   ],
+  // The veil's window (jakob 2026-12-04, V1; 2026-12-21, O-V1 to O-V3):
+  // scanExempt like every dialog board, the feed beneath wired on its own
+  // board. The window's Show stands after the words-only veil's own Show in
+  // the markup, so it is the second; the `failed` copy's snackbar carries
+  // the Retry.
+  ShowSensitiveConfirm: [
+    { n: 1, find: ">Cancel</button>", tag: "button" },
+    { n: 2, find: ">Show</button>", tag: "button", skip: 1 },
+    { n: 3, find: ">Always show</button>", tag: "button" },
+    { n: 4, find: "background:var(--scrim-dialog)", tag: "div" },
+    { n: 5, find: ">Retry</button>", tag: "button" },
+  ],
+  // The switch's window (jakob 2026-12-04, V1): scanExempt like every
+  // dialog board; the settings page beneath is wired on `Settings`.
+  AlwaysShowConfirm: [
+    { n: 1, find: ">Cancel</button>", tag: "button" },
+    { n: 2, find: ">Turn on</button>", tag: "button" },
+    { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
+  ],
   // scanExempt like every dialog board: the settings page beneath is wired on
   // `Settings`. The erase is drawn once per backup chip value — one control
   // in two states, so one number.

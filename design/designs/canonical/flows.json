@@ -1310,15 +1310,21 @@
     },
     {
       "name": "reveal-a-sensitive-clip-in-the-stream",
-      "description": "A sensitive clip meets the stream veiled; tapping the veil reveals clip and caption together, and the clip joins the rotation and plays.",
+      "description": "A sensitive clip meets the stream veiled; tapping the veil asks first, and the window's Show reveals clip and caption together, the clip joining the rotation and playing.",
       "start": { "board": "ReelSensitive" },
-      "end": { "board": "ReelSensitive", "via": 9, "to": "Reel" }
+      "waypoints": [
+        { "board": "ReelSensitive", "via": 9, "to": "ShowSensitiveConfirm" }
+      ],
+      "end": { "board": "ShowSensitiveConfirm", "via": 2, "to": "Reel" }
     },
     {
       "name": "reveal-a-sensitive-video-post",
-      "description": "A sensitive video post opens unrevealed; Show on the card unveils the clip and the card together.",
+      "description": "A sensitive video post opens unrevealed; Show on the card asks first, and the window's Show unveils the clip and the card together.",
       "start": { "board": "PostDetailVideoSensitive" },
-      "end": { "board": "PostDetailVideoSensitive", "via": 5 }
+      "waypoints": [
+        { "board": "PostDetailVideoSensitive", "via": 5, "to": "ShowSensitiveConfirm" }
+      ],
+      "end": { "board": "ShowSensitiveConfirm", "via": 2, "to": "PostDetailVideo" }
     },
     {
       "name": "hide-someone-from-the-feed",
@@ -1624,9 +1630,24 @@
     },
     {
       "name": "reveal-a-sensitive-words-post",
-      "description": "A words-only post its author marked sensitive meets the feed veiled, the source line on the veil plate; Show unveils the words in place for the whole post, for the session.",
+      "description": "A words-only post its author marked sensitive meets the feed veiled, the source line on the veil plate; Show asks first, and the window's Show unveils the words in place for the whole post, for the session.",
       "start": { "board": "FeedWordsSensitive" },
-      "end": { "board": "FeedWordsSensitive", "via": 19 }
+      "waypoints": [
+        { "board": "FeedWordsSensitive", "via": 19, "to": "ShowSensitiveConfirm" }
+      ],
+      "end": { "board": "ShowSensitiveConfirm", "via": 2, "to": "Feed" }
+    },
+    {
+      "name": "always-show-sensitive-content-from-a-post",
+      "description": "A veiled post's window offers Always show: the post unveils and the account's switch turns on, so no window comes again.",
+      "start": { "board": "FeedWordsSensitive", "via": 19, "to": "ShowSensitiveConfirm" },
+      "end": { "board": "ShowSensitiveConfirm", "via": 3, "to": "Feed" }
+    },
+    {
+      "name": "turn-on-always-unveil",
+      "description": "Always unveil sensitive content, off, asks first in Settings; Turn on turns it on, and sensitive content stands unveiled wherever the account reads.",
+      "start": { "board": "Settings", "via": 27, "to": "AlwaysShowConfirm" },
+      "end": { "board": "AlwaysShowConfirm", "via": 2, "case": "the switch turns on — the choice follows the account to every device, and sensitive content stands unveiled wherever it reads" }
     }
   ]
 }
