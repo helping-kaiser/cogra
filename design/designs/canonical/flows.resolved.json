@@ -3234,11 +3234,11 @@
     },
     {
       "name": "discard-a-kept-draft",
-      "description": "Reaching past a kept draft to the dimmed roll is asking to discard it, and the dialog asks; Discard it brings the roll live and a fresh pick begins.",
+      "description": "Reaching past a kept draft to the dimmed pick region is asking to discard it, and the dialog asks; Discard it brings the region live and a fresh pick begins.",
       "status": "resolved",
       "steps": [
-        "start · ComposeDraft · 5 «the roll, behind its shield» → ComposeDraftDiscard — any tap on the dimmed pictures — reaching past the draft is asking to discard it, and the ask is the answer a blocked surface owes (jakob 2026-09-15)",
-        "end · ComposeDraftDiscard · 1 «Discard it» → ComposePick — the draft discarded — the roll comes live and a fresh pick begins, the card's own Discard said from the dialog"
+        "start · ComposeDraft · 5 «the pick region, behind its shield» → ComposeDraftDiscard — any tap on the dimmed pick region — reaching past the draft is asking to discard it, and the ask is the answer a blocked surface owes (jakob 2026-09-15)",
+        "end · ComposeDraftDiscard · 1 «Discard it» → ComposePick — the draft discarded — the pick region comes live and a fresh pick begins, the card's own Discard said from the dialog"
       ],
       "boards": [
         "ComposeDraft",
@@ -3265,7 +3265,7 @@
       "description": "Picks over the cap or in a format nothing here reads are named on the pick step with why; what was accepted goes on to the crop.",
       "status": "resolved",
       "steps": [
-        "start · ComposePick · 9 «grid tiles» → ComposePickedErrors — over its cap, or a format nothing here reads — the step says why",
+        "start · ComposePick · 8 «Choose from your gallery» → ComposePickedErrors — over its cap, a format nothing here reads, or a kind the body can't hold",
         "end · ComposePickedErrors · 3 «Next» → ComposeCrop — what was accepted goes on — the crop"
       ],
       "boards": [
@@ -3275,11 +3275,11 @@
       ]
     },
     {
-      "name": "pick-a-video-from-the-grid",
-      "description": "A video picked from the grid becomes the whole body and the step stops taking picks; a horizontal or square clip goes on to choose its face, and details and the seal follow.",
+      "name": "pick-a-video-from-the-gallery",
+      "description": "A video picked from the gallery becomes the whole body and the step stops taking picks; a horizontal or square clip goes on to choose its face, and details and the seal follow.",
       "status": "resolved",
       "steps": [
-        "start · ComposePick · 9 «grid tiles» → ComposePickVideo — a video — the whole body, the step stops taking picks",
+        "start · ComposePick · 8 «Choose from your gallery» → ComposePickVideo — a video — the whole body, the step stops taking picks",
         "ComposePickVideo · 3 «Next» → ComposeCover — horizontal or square — its face, the crop never enters the video path",
         "ComposeCover · 6 «Next» → ComposeDetailsVideo — details — the chosen cover beside the clip as its own tile, the door back here",
         "ComposeDetailsVideo · 9 «Next» → ComposeSeal",
@@ -4862,7 +4862,7 @@
         "cover-a-clip-with-a-picture-of-your-own",
         "give-a-vertical-clip-a-cover",
         "go-back-to-a-clip-wearing-its-cover",
-        "pick-a-video-from-the-grid",
+        "pick-a-video-from-the-gallery",
         "preview-the-clip-before-choosing-its-face",
         "publish-a-video"
       ],
@@ -4955,7 +4955,7 @@
         "cover-a-clip-the-device-cant-cut",
         "describe-a-video",
         "give-a-vertical-clip-a-cover",
-        "pick-a-video-from-the-grid",
+        "pick-a-video-from-the-gallery",
         "preview-the-clip-before-choosing-its-face",
         "publish-a-vertical-video",
         "publish-a-video"
@@ -5017,7 +5017,7 @@
         "edit-your-post",
         "give-a-vertical-clip-a-cover",
         "pick-a-kept-draft-back-up",
-        "pick-a-video-from-the-grid",
+        "pick-a-video-from-the-gallery",
         "publish-a-post",
         "publish-a-vertical-video",
         "publish-a-video",
@@ -5037,7 +5037,7 @@
         "edit-your-post",
         "give-a-vertical-clip-a-cover",
         "pick-a-kept-draft-back-up",
-        "pick-a-video-from-the-grid",
+        "pick-a-video-from-the-gallery",
         "publish-a-post",
         "publish-a-vertical-video",
         "publish-a-video",
@@ -5067,7 +5067,7 @@
         "cite-a-post",
         "discard-a-kept-draft",
         "mention-someone",
-        "pick-a-video-from-the-grid",
+        "pick-a-video-from-the-gallery",
         "pick-files-that-are-refused",
         "publish-a-post",
         "publish-a-vertical-video",
@@ -5080,7 +5080,7 @@
         "cite-a-post",
         "discard-a-kept-draft",
         "mention-someone",
-        "pick-a-video-from-the-grid",
+        "pick-a-video-from-the-gallery",
         "pick-files-that-are-refused",
         "publish-a-post",
         "publish-a-vertical-video",
@@ -5093,7 +5093,7 @@
     "ComposePickVideo": {
       "flows": [
         "cover-a-clip-the-device-cant-cut",
-        "pick-a-video-from-the-grid"
+        "pick-a-video-from-the-gallery"
       ],
       "endpoint": [
         "cover-a-clip-the-device-cant-cut"
@@ -5134,7 +5134,7 @@
         "keep-the-draft-when-signing-is-refused",
         "mark-a-post-sensitive",
         "pick-a-kept-draft-back-up",
-        "pick-a-video-from-the-grid",
+        "pick-a-video-from-the-gallery",
         "publish-a-post",
         "publish-a-vertical-video",
         "publish-a-video",
