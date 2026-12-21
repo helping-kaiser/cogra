@@ -11,7 +11,7 @@ import { Wordmark } from "./Wordmark.jsx";
    screen on the brand wash, the walk standing still on it and the wordmark
    at its left; the screen's header stands over it, and the form follows on
    a sheet laid over the wash's foot (`ENTRY_SHEET`). The wash is the
-   screen's one wash, a full-bleed region and never a card fill (readme §6,
+   screen's one wash, a full-bleed region and never a card fill (readme §13,
    *The entrance wears the wash*); the field's dots take one step more on it
    so they are still felt.
 
@@ -30,7 +30,7 @@ import { Wordmark } from "./Wordmark.jsx";
    draft's own two compositions set into the walk's 1000-wide field: the
    head is 1000 field units wide at 390, so a phone narrower than that
    slices the drawing's sides evenly and every lit dot stays inside down to
-   360. Nothing on a board moves (readme §6, *Motion*). */
+   360. Nothing in it moves (readme §4, *Motion*). */
 
 /* The full head's still: the draft's, drawn over a 390 × 300 wash. */
 export const ENTRY_WALK_FULL = {

@@ -1,4 +1,4 @@
-<!-- @dsCard group="Components" viewport="860x420" name="Brand" subtitle="The walk out of one orange dot, and the lowercase wordmark: CoGra's own picture, decoration only" -->
+<!-- @dsCard group="Components" viewport="1280x520" name="Brand" subtitle="The walk out of one orange dot, the lowercase wordmark, and the entrance's head: CoGra's own picture, decoration only" -->
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../../styles.css">
 <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
@@ -13,7 +13,7 @@ body{padding:16px;display:flex;gap:28px;align-items:flex-start;background:var(--
 </style>
 </head><body><div id="root"></div>
 <script type="text/babel">
-const { WalkDrawing, WALK_LANDING, Wordmark } = window.CoGraDesignSystem_9084ba;
+const { WalkDrawing, WALK_LANDING, Wordmark, EntryHead, ENTRY_SHEET, ENTRY_QUIET, MonogramAvatar } = window.CoGraDesignSystem_9084ba;
 function Demo(){return (
 <>
 <div className="col">
@@ -27,6 +27,18 @@ function Demo(){return (
   <WalkDrawing steps={WALK_LANDING} view={{ x: 20, y: -145, w: 960, h: 1350 }} width={256} height={360}/>
   <span className="lbl">Without its pick: something else stands at the pick's point</span>
   <WalkDrawing steps={WALK_LANDING} view={{ x: 60, y: 100, w: 880, h: 880 }} width={160} height={160} dotScale={1.6} pick={false}/>
+</div>
+<div className="col">
+  <span className="lbl">EntryHead, full: the entrance's upper part on the wash</span>
+  <div style={{ position: "relative", width: 390, height: 340, overflow: "hidden" }}>
+    <EntryHead strength="full"/>
+    <div style={{ ...ENTRY_SHEET, position: "absolute", left: 0, right: 0, top: 284, bottom: 0, marginTop: 0 }}/>
+  </div>
+  <span className="lbl">EntryHead, quiet: the walk out of the inviter's picture</span>
+  <div style={{ position: "relative", isolation: "isolate", width: 342, margin: "0 24px", paddingTop: ENTRY_QUIET.pick, height: 76, display: "flex", justifyContent: "center" }}>
+    <EntryHead strength="quiet"/>
+    <MonogramAvatar name="Mira Voss" size={64}/>
+  </div>
 </div>
 </>
 );}
