@@ -4,7 +4,7 @@
    (§11, *Dialogs*), at post scale over the seal.
 
    IT IS THE DRAFT DISCARD'S DIALOG, RAISED FROM THE SEAL. `DiscardConfirm` asks
-   at reply scale and `ComposeDraftDiscard` asks from the roll, where its words
+   at reply scale and `ComposeDraftDiscard` asks from the pick region, where its words
    are about picking pictures; neither says what discarding from the seal
    means, so this board says it — the whole post goes, with what it cited and
    tagged, and nothing was ever signed.

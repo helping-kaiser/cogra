@@ -1,6 +1,6 @@
 # ComposePickWeb · `spec:design:behavior-compose-pick-web`
 
-ALWAYS the pick step in a browser draws no device grid, one region with Choose from your files and a drop target in its place
+ALWAYS the pick step in a browser draws one region with Choose from your files and a drop target
 
 ALWAYS the first picture in the tray is the cover
 
