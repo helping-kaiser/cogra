@@ -124,7 +124,8 @@ fun CograButton(
      * Opt-in: a sheet foot's `Done`, which the boards stand 11 under the
      * hairline's top (`paddingTop: 10` under the 1px rule: FeedFilter.jsx:514,
      * ComposeLicense.jsx:39, RefPair.jsx:130, SettingsLicense.jsx:54), the switch
-     * `WaitingCommit` throws for its own commit. Every other caller keeps
+     * `WaitingCommit` throws for its own commit; [DialogSurface] throws it for
+     * its whole actions row. Every other caller keeps
      * Material's box until that sweep is measured.
      */
     drawnBox: Boolean = false,

@@ -1,12 +1,17 @@
 package com.cogra.core.designsystem.v2.atom
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.google.common.truth.Truth.assertThat
@@ -70,6 +75,71 @@ class DialogSurfaceTest {
         }
         // The pair is end-aligned, the filled answer in the right-hand slot.
         assertThat(keep.left).isAtLeast(remove.right)
+    }
+
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    /**
+     * The actions' drawn pills stand `space-6` (24) under the body and the surface's
+     * padding (24) under them (JoinPrompt.jsx `DialogSurface`: `marginTop: var(--space-6)`,
+     * `padding: var(--space-6)`), not Material's 48 reservation's 28.
+     */
+    @Test
+    fun theActionsStandTwentyFourUnderTheBodyAndAboveTheEdge() {
+        show(DataNode("postDetail.dialog"))
+        val body = bounds("postDetail.dialog.body")
+        val keep = bounds("keep")
+        val surface = bounds("postDetail.dialog")
+        with(compose.density) {
+            assertThat(keep.height.toDp().value).isWithin(0.5f).of(40f)
+            assertThat((keep.top - body.bottom).toDp().value).isWithin(0.5f).of(24f)
+            assertThat((surface.bottom - keep.bottom).toDp().value).isWithin(0.5f).of(24f)
+        }
+    }
+
+    /** A pair that wraps keeps the master's `gap: var(--space-2)` between its lines too. */
+    @Test
+    fun wrappedActionsStandEightApart() {
+        compose.setContent {
+            Cogra2PreviewTheme {
+                DialogSurface(
+                    title = "Sign out of this phone?",
+                    paragraphs = listOf("Body."),
+                    onScrimPress = {},
+                    actions = {
+                        // Each a full line, so the pair wraps whatever the text measures.
+                        CograButton("Make a recovery code", {}, Modifier.fillMaxWidth(), testTag = "a")
+                        CograButton("Sign out", {}, Modifier.fillMaxWidth(), kind = ButtonKind.Text, testTag = "b")
+                    },
+                )
+            }
+        }
+        val a = bounds("a")
+        val b = bounds("b")
+        with(compose.density) {
+            assertThat((b.top - a.bottom).toDp().value).isWithin(0.5f).of(8f)
+        }
+    }
+
+    /** The drawn box is the layout's; the 48 target stays, answered by Compose's pointer input. */
+    @Test
+    fun aPressJustAboveTheDrawnPillStillLands() {
+        var kept = 0
+        compose.setContent {
+            Cogra2PreviewTheme {
+                DialogSurface(
+                    title = "Remove this post?",
+                    paragraphs = listOf("First."),
+                    onScrimPress = {},
+                    actions = { CograButton("Keep it", { kept++ }, testTag = "keep") },
+                )
+            }
+        }
+        compose.onNodeWithTag("keep").performTouchInput {
+            click(Offset(centerX, with(compose.density) { -3.dp.toPx() }))
+        }
+        compose.waitForIdle()
+        assertThat(kept).isEqualTo(1)
     }
 
     @Test
