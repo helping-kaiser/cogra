@@ -22,6 +22,9 @@ export interface FactRowProps {
   /** `seal`: strong label, quiet value, rules enclosing the block.
    *  `ledger`: quiet label, right-aligned `on-surface` value, rules between. */
   emphasis?: "seal" | "ledger";
+  /** The row stands in a padded block, so a string `action`'s flow badge (canvas
+   *  only) stands in that padding, clear of the word (`.cg-row-action`). */
+  endsPaddedRow?: boolean;
   /** Last row of the block — closes the `seal`'s box, drops the `ledger`'s rule. */
   last?: boolean;
   /** The data-node name its placer gives this row (design ⇄ impl seam 002; renders as attributes only). Given one, it also names its `label`, a value it wraps `value`, and a string action `action`; an unwrapped value or a node action is named by its own placer. */

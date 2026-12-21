@@ -2466,7 +2466,7 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
         )}
 
         <div style={{ display: "flex", flexDirection: "column" }} data-node={n("facts")}>
-          <FactRow label="License" value={LICENSE_SUMMARY()} action="Change" node={n("license")} />
+          <FactRow label="License" value={LICENSE_SUMMARY()} action="Change" endsPaddedRow node={n("license")} />
           {/* One number: the post's own record is a Publish, whose one free
               parameter is the author's attachment — their backing; the second
               is pinned by the census (jakob 2026-10-16, PR-101). It starts at
@@ -2793,7 +2793,7 @@ function ReplySealBody({ cited = 0, tags = [], state, target = "post", keyAbsent
             action="Adjust"
             node={n("toward")}
           />
-          <FactRow label="License" value={LICENSE_SUMMARY()} action="Change" node={n("license")} />
+          <FactRow label="License" value={LICENSE_SUMMARY()} action="Change" endsPaddedRow node={n("license")} />
           <FactRow label="Sensitive" value="Not marked" action="Mark" last node={n("sensitive")} />
         </div>
 
@@ -4898,7 +4898,7 @@ function KeyStepBlock({ label, value, copyLabel, node }) {
         <span style={{ flex: 1, ...KEY_STEP_TEXT("label-large"), color: "var(--on-surface)" }} data-node="label">
           {label}
         </span>
-        <InlineAction ariaLabel={copyLabel} onClick={() => {}} node="copy">
+        <InlineAction ariaLabel={copyLabel} onClick={() => {}} className="cg-row-action" node="copy">
           Copy
         </InlineAction>
       </div>
@@ -5192,7 +5192,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
               status="Last used 2d"
               inert
               trailing={
-                <InlineAction onClick={() => {}} node="revoke">
+                <InlineAction onClick={() => {}} className="cg-row-action" node="revoke">
                   Revoke
                 </InlineAction>
               }
@@ -5222,7 +5222,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             inert
             cut
             trailing={
-              <InlineAction onClick={() => {}} node="revoke">
+              <InlineAction onClick={() => {}} className="cg-row-action" node="revoke">
                 Revoke
               </InlineAction>
             }

@@ -52,7 +52,7 @@ const EMPHASIS = {
    `label`, a value it wraps `value`, and a worded action `action`. A value the
    row hands through unwrapped — a stance readout in the seal — and an action
    given as a node are named by whoever placed them. */
-export function FactRow({ label, value, action, onAction, emphasis = "seal", last = false, node }) {
+export function FactRow({ label, value, action, onAction, emphasis = "seal", last = false, endsPaddedRow = false, node }) {
   const shape = EMPHASIS[emphasis] ?? EMPHASIS.seal;
   const type = {
     fontSize: "var(--text-body-medium)",
@@ -84,7 +84,7 @@ export function FactRow({ label, value, action, onAction, emphasis = "seal", las
       </span>
       {wrapped}
       {typeof action === "string" ? (
-        <InlineAction onClick={onAction} node={node && "action"}>
+        <InlineAction onClick={onAction} className={endsPaddedRow ? "cg-row-action" : undefined} node={node && "action"}>
           {action}
         </InlineAction>
       ) : (
