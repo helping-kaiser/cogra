@@ -3772,7 +3772,9 @@ has no kinds trigger. Its header's "?" opens `Searching`. A query
 nothing saved carries reads `Nothing you've saved carries that name.`,
 the line alone, over `Show everything`, which clears the query (*blessed
 jakob 2026-10-14*: `Search what you saved`,
-`Nothing you've saved carries that name.`).
+`Nothing you've saved carries that name.`). The same line answers a
+query that matches no saved person while Saved stands narrowed to the
+people (jakob 2026-12-21, point k).
 
 **Two empty states, each one line.** `Nothing saved yet.` and
 `Nothing here yet.` — an empty state says one thing (jakob
