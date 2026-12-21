@@ -5006,12 +5006,11 @@ make alone:
   handle ellipsized before `'s opinion`, or the face alone with no
   words, as the card anchor rests. The tag page leaves about 254px and
   fits handles to roughly twenty characters.
-- **The filter's topic door under a borrowed view.** The topic chips
-  become the vantage's topics, but `All your tags` opens the reader's
-  own list, and no page lists another account's topics. Keep, drop
-  under a borrowed view, or re-voice to a page still owed. Until ruled
-  the door stands as drawn. Note too that a guest now sees the
-  vantage's topic chips, where before a guest held none.
+- ~~**The filter's topic door under a borrowed view.**~~ Moot 2026-12-16:
+  the feed filter's tag section is retired with its `All your tags`
+  door (round 88, jakob 2026-12-16; its return is item 403). The topic
+  chips became the vantage's topics, but `All your tags` opened the
+  reader's own list, and no page lists another account's topics.
 - **Search and History under an applicant's borrowed view.** An
   applicant searches "as a member" (readme *Search, settled*); whether
   that rank is the vantage's is unwritten. If it is, `ExploreFilter`'s
@@ -5908,6 +5907,8 @@ is on screen, so it starts on its own first frame.` Each is jakob's: move
 (where a "?" exists, or a new one), cut, or keep.
 
 Closed by round 46 (jakob 2026-11-12, question 13, all as recommended): the clip's line is cut (`ComposeDetailsVideo`, `EditComposeVideo`, `ReplyVideoFailed`; `postEdit.cover.note` deleted); the Feed score note, YourKey's, History's and Saved's search line, the edits' two body lines and the tag picker's rule are kept and marked blessed in copy-voice; ChangeHandle's and ChangeEmail's lines are lane A's to cut.
+
+Amended by round 88 (jakob 2026-12-16, points 6a to 6c, reversing this item's History and Saved half): Saved and History each carry a "?" in the header (`saved.header.help`, `history.header.help`), and History's and Saved's search line leaves `HistoryNone` and `SavedNone`, which read their first sentence alone; the dialogs `Searching` and `History` say what search reads (copy-voice, *The "?" dialogs*). The other kept lines stand.
 
 ### 193 · Two cuts of one caption, and lines the pass left asymmetric · *design* · **filed 2026-11-12** · **closed 2026-11-12**
 
@@ -8159,7 +8160,7 @@ each of its 12 drawn rows (unchanged since before the round); lane F counted one
 `TagPage` and lane P one on `Profile` (`data-flow="9"` twice). The house rule is one number per element.
 Nothing changed. For the orchestrator.
 
-### 398 · What an expired `Didn't sign` row of a kind with no did-not-land card becomes · *design* · **filed 2026-12-11** · **ruled 2026-12-11**
+### 398 · What an expired `Didn't sign` row of a kind with no did-not-land card becomes · *design* · **filed 2026-12-11** · **ruled 2026-12-11** · **drawn 2026-12-16** · **closed 2026-12-16**
 
 Round 87, item 16 (G3). A post's or a profile change's `Didn't sign` row stands about an hour from the
 press of its act and then turns into its act's did-not-land card (`DidntSign.md`, jakob 2026-12-11
@@ -8176,6 +8177,16 @@ kept picks' batch) drawn and written into `DidntSign.md` and `ComposeExpired.md`
 vouch's, the walk-back's and the batch's card, which `ComposeExpired.md:13` words none for, are jakob's
 words to pick and are open. Until the drawing, no law line or board changes: the expired row of those
 kinds leaves, as built. Waits for: the next round, and jakob's three titles.
+Drawn in round 88 (lane D) on jakob's titles of 2026-12-16 (follow-up D): `ComposeExpired`'s `kind` chip
+draws the card of a comment, an edit, an opinion, a vouch, a walk-back and the kept picks' batch (and the
+profile change's, drawn nowhere before), each with `Dismiss` alone; `ComposeExpired.md` and `DidntSign.md`
+say that every expired row turns into its card. Done, save two bodies that are a PROPOSAL still jakob's:
+`Your walk-back on "The long way home" couldn't finish settling. Nothing was spent.` and `Your 4 kept picks
+couldn't finish settling. Nothing was spent.` (copy-voice, *A post that didn't land*). Waits for: his word on
+the two bodies.
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 19, as recommended): both bodies as
+proposed, and the picks' singular `Your kept pick couldn't finish settling. Nothing was spent.`
+(copy-voice, *A post that didn't land*; round 88, lane E).
 
 ### 399 · The records and steps of the families the trace does not name · *design* · **filed 2026-12-11**
 
@@ -8209,7 +8220,7 @@ reply's field rows. Whether the not-a-retry line (`Limit reached for now. Try ag
 or the signing limit's notice belongs there is a ruling. Nothing changed. For jakob, once the server can
 send it there.
 
-### 402 · The all-removed tag card on a History board · *design* · **filed 2026-12-15** · **ruled 2026-12-15**
+### 402 · The all-removed tag card on a History board · *design* · **filed 2026-12-15** · **ruled 2026-12-15** · **closed 2026-12-16**
 
 Round 87, lane G (seam 655). `feed.tagCard.leftOut` is registered on `FeedTagShapes`' `#oldpier`, but
 no History board draws a tag card whose every thing was removed, so `history.tagCard.leftOut` cannot be
@@ -8217,3 +8228,119 @@ registered (both clients draw the line on History; Android's `TagFeedCardTest.kt
 Ruled by jakob 2026-12-15: drawn in the next round, with backlog 398's six did-not-land cards. Lane G's
 suggestion for the place, `History · search`'s Tags section beside `#midsummer`, is a suggestion only;
 which tag and what count are jakob's. Waits for: the next round.
+
+Ruled by jakob 2026-12-16 (follow-up D, as recommended): `#oldpier`'s card, reading `2 removed things
+aren't shown.`, in `History · search`'s Tags section beside `#midsummer`. Round 88's lane B stopped the
+drawing: that section already holds three tags (`#moorings`, `#mudflats`, `#midsummer`) closed by
+`See all tags`, and its cap is three (`HistorySearch.md`), so a fourth card breaks the cap, while putting
+`#oldpier` in another card's place would drop that card's registered key. Waits for: jakob's pick of the
+way to stand it there (the options are in round 88's hand-off).
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 6, as recommended): `History · search`'s
+`leftOut` chip, at `card`, stands `#oldpier`'s all-removed card in `#mudflats`' place, both drawn, one shown at a
+time; `history.tagCard.leftOut` is registered (`HistorySearch.md`; round 88, lane E).
+
+### 403 · A feed over several tags · *design* · **filed 2026-12-16**
+
+Round 88, item 1 (jakob 2026-12-16, his hand-test line 8). The feed filter's tag section let one tag
+narrow the feed, which only repeats that tag's own page, so it is retired with its board. It returns as
+a feed over several tags the reader picks (chips or the full list), holding the things that carry at
+least one of them, its section then named `Tags`. `Your tags` stays, opened from Explore. The topic feed
+`docs/` describes (`hashtag.md`, `api-spec.md`'s `FeedRankFilter.topic`, `feed-ranking.md`) has no design
+surface until then. Waits for: after the MVP.
+
+### 404 · The "?" on the empty Saved and the empty History · *design* · **filed 2026-12-16** · **closed 2026-12-16**
+
+Round 88, item B3 (jakob 2026-12-16, point 6). Saved and History carry a "?" in the header on every
+board that draws their search field, 24 boards. `SavedEmpty` and `HistoryEmpty` draw no search field
+(`SavedEmpty.md`, `HistoryEmpty.md`), and the boards leave their header without the "?". Saved's dialog
+explains the search only; History's second paragraph says when a thing joins History, which an empty
+History could also use. Whether the empty pages carry the "?" is jakob's. Waits for: his word.
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 4, as recommended): the empty History
+carries `history.header.help` and opens the same dialog `History` (`HistoryEmpty.md`); the empty Saved
+carries none (round 88, lane E).
+
+### 405 · Two `Searching` dialogs with their own texts · *design* · **filed 2026-12-16** · **closed 2026-12-16**
+
+Round 88, item B3. jakob's ruled words for Saved's dialog (point 6, "all as rec") title it `Searching`
+and read Explore's first paragraph without `— what they made follows them`, and without Explore's
+second paragraph, which speaks of ranking. `HelpDot.prompt.md` says the "?" texts are reused verbatim,
+"never improvise a variant", and `check-help-notes.mjs` held one text per title; it now keys a title
+two hosts share by where it opens. Whether the two stay as ruled, Saved's is retitled, or the two
+share one text is jakob's. Waits for: his word.
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 7, as recommended): two texts under
+the one title `Searching`, Explore's and Saved's, each keyed by where it opens.
+
+### 406 · What the stream menu's opinions and `Cited by` rows read at zero · *design* · **filed 2026-12-16** · **closed 2026-12-16**
+
+Round 88, item C5 (point 5e). The two rows carry their counts in the post page's words
+(`6 opinions on this post`, `Cited by 4`). At zero the page's line stands nowhere
+(`PostDetail.md:35`, `:37`), while the menu row stays, the post's other door to the empty sheet
+(`ReelMenu.md:15`, `PostCard`'s prose). The two rules conflict, so the zero case is not written: the
+rows read as before, `Opinions on this` and `Cited by`. Options: (a) keep the bare words at zero;
+(b) `0 opinions on this post` and `Cited by 0`; (c) the rows go at zero, which drops the stream's
+only door to the empty sheets. Waits for: his word.
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 11, as recommended): (a), the rows
+read as they do, `Opinions on this` and `Cited by`, at zero; the menu row stays the post's door to the
+empty sheet while the page's line stands nowhere (`ReelMenu.md:15`, `PostDetail.md:35`).
+
+### 407 · The stream caption's More and tags line share 17px of target · *design* · **filed 2026-12-16** · **accepted for now 2026-12-16**
+
+Round 88, item C3. Measured at 360 wide, folded and unfolded: `reel.caption.more`'s 48px target
+(y 642 to 690) and `reel.caption.tagsLine`'s (673 to 721) overlap by 17px at 1x, by 9px at 2x;
+the tags line clears `reel.seekLine`'s target by 7px and the rail by 16px at 1x. The post page's
+two count lines overlap the same way and were accepted under WCAG 2.5.8's spacing exception
+(jakob 2026-10-05). Accepted for now (jakob 2026-12-16, round 88's review, point 12), to be looked at
+again if it feels bad on the phone when a tester actually taps one of the two. Still open: that look; the options
+then are 17px more between the opener and the line (the caption 17px taller) or the opener at the
+description's line end. The description's 18px window under a long title at 2x is gone: the
+unfolded caption scrolls its whole text, title and description together (point 13; round 88,
+lane F). Waits for: a tester's word.
+
+### 408 · An upload part refused by the rate limit · *design* · **filed 2026-12-16** · **closed 2026-12-16**
+
+Round 88, item D7 (impl seam 675, its web PR 932). An upload part answered `RATE_LIMITED` is sent
+again a bounded number of times (six sends, about 15 to 31 s on the web); past the bound the reader
+sees the ordinary failed-upload reading, `That video didn't upload.` with `Retry` (and `Remove it`),
+the law's reading for a failure a retry can change (`CommentEditVideo.md:19`, `CommentEdit.md:109`).
+copy-voice already says so ("An upload answered `RATE_LIMITED` is this fault", jakob 2026-11-19,
+told). No board draws a limit line for an upload. Options: (a) as built, the ordinary failed
+reading; (b) the not-a-retry limit's sentence, `Limit reached for now. Try again in a little while.`,
+in that line's place. Nothing changes until he says. Waits for: his word.
+Closed on jakob's answer of 2026-12-16 (round 88's review, point 25, NOT as recommended): the reader is told
+it is a limit, since an immediate retry changes nothing and waiting does. The failed-upload line reads
+`Limit reached for now. Try again in a little while.` in the fact's place, the row keeping `Retry` and
+`Remove it`, and a seal's gate reads it before `Signing waits for it.` with `Retry` (copy-voice, *A clip
+that didn't upload*; every upload host's sidecar; the `limited` / `upload-limited` chip values; round 88,
+lane E). Amended on jakob's answer of 2026-12-16 16:53 ("short form"): on the upload hosts the line reads
+`Limit reached for now.` and a seal's gate `Limit reached for now. Signing waits for it.`, `Retry` standing
+beside it; the long sentence stays on the not-a-retry hosts (round 88, lane G).
+
+### 409 · When a profile change's row leaves, and whether it leaves a card · *design* · **filed 2026-12-16**
+
+Round 88, lane E (jakob 2026-12-16, point 24). A profile change's `Didn't sign` row leaves at the press
+that signs the next profile change, never at its landing, and a row that leaves that way turns into no
+did-not-land card (`DidntSign.md:57`, as both clients build it). Ruled as built for now, in his words
+"if me or any other tester dislikes it we can change it": the other readings are the next change's
+landing as the moment, and a card for a row that leaves that way. Waits for: a tester's word.
+
+### 410 · The `Everything` tab's stream takes every post a card touches, for now · *design* · **filed 2026-12-16** · **ruled 2026-12-17**
+
+Round 88, lane G (jakob 2026-12-16: "i guess for now everything? it is the everything stream so
+everything that interacted with a reel should be taken. and yes every reel just once please."). The
+stream opened from a profile's `Everything` tab carries the clip of every post any of its cards touches,
+whatever the act, each clip once at its first card (`Reel.md`), and a card that opens a comment opens
+that stream with the comments sheet up. "For now" is his word: the list may narrow once the phone has
+been tried (to the posts the cards open as posts, or to the owner's own acts on them). Waits for: a
+tester's word.
+Confirmed on jakob's answer of 2026-12-17 (round 88's last points, c, as recommended): the posts an
+opinion, a walk-back, an un-tag or a withdrawn citation touches stay in, each post once; "for now"
+stands. Still waits for: a tester's word.
+
+### 411 · The stream's tap-to-pause has no visible keyboard focus on the web · *design* · **filed 2026-12-17**
+
+Round 88, lane I (the implementation loop's seam 695, point 5). The stream pauses and plays by a tap on
+the clip, and `reel.stage` carries one action for assistive technology, `Pause` or `Play`
+(`Reel.md:267`). The board draws no control for it, so the web carries a visually hidden native button:
+a keyboard reader who tabs to it sees no focus ring. Phone first, so filed, not drawn. Options then: a
+focus ring drawn around the stage while the hidden button holds focus, or the button made visible on
+focus only. Waits for: the web's keyboard pass.

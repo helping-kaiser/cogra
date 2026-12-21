@@ -108,7 +108,10 @@ internal fun gateNoun(media: UploadMedia, total: Int): String = when {
  * The gate's fault reading in words: the fact, then what the gate waits for —
  * `it` for one thing, `them` from two pictures up (copy-voice, ask 13 G).
  */
-internal fun gateFaultLines(media: UploadMedia, failed: Int): Pair<String, String> = when {
+internal fun gateFaultLines(media: UploadMedia, failed: Int, limited: Boolean = false): Pair<String, String> = when {
+    // The rate limit: one line whatever the media and the count
+    // (ComposeSealUploading.md:45, ReplySealUploadFailed.md:29).
+    limited -> UPLOAD_LIMIT_LINE to "Signing waits for it."
     media == UploadMedia.Video -> "The video didn't upload." to "Signing waits for it."
     // The cover being one picture, its fault keeps the one-picture line.
     media == UploadMedia.Cover -> failedPicturesLine(1) to "Signing waits for it."
@@ -124,7 +127,9 @@ internal fun gateFaultLines(media: UploadMedia, failed: Int): Pair<String, Strin
  * only, and this line says why. No `Remove it`: the seal reads back, and
  * what the post carries is changed one stage back. [failed] counts the
  * pictures that failed: from two up the line is the plural, `3 pictures
- * didn't upload. Signing waits for them.`
+ * didn't upload. Signing waits for them.` [limited] is every failure being
+ * the rate limit's: the gate reads `Limit reached for now. Signing waits for
+ * it.` with Retry (AvatarSeal.md:85, ComposeSealUploading.md:45).
  */
 @Composable
 fun UploadGateFailedLine(
@@ -132,6 +137,7 @@ fun UploadGateFailedLine(
     modifier: Modifier = Modifier,
     media: UploadMedia = UploadMedia.Pictures,
     failed: Int = 1,
+    limited: Boolean = false,
     testTag: String? = null,
     /**
      * The gate's data-node on a registered screen. Its fact, its consequence and
@@ -140,7 +146,7 @@ fun UploadGateFailedLine(
     node: DataNode? = null,
 ) {
     val retry = TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary))
-    val (message, consequence) = gateFaultLines(media, failed)
+    val (message, consequence) = gateFaultLines(media, failed, limited)
     val text = buildAnnotatedString {
         withStyle(SpanStyle(color = MaterialTheme.colorScheme.error)) { append(message) }
         append(" ")

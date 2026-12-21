@@ -224,7 +224,7 @@ export function backFor(from: string | null | undefined, cold: BackTarget = FEED
     return { href: `/invites${via}`, label: "Back to Invites" };
   }
   // The stream reads `Back to the stream` and returns into it at the clip the
-  // reader left (copy-voice.md:721-722; PostDetailVideo.md:33).
+  // reader left (copy-voice.md:1016-1018; PostDetailVideo.md:33).
   const clip = streamClipOf(from);
   if (clip !== null) return { href: streamHref(clip), label: "Back to the stream" };
   // A post's detail reads `Back to the post` (ProfileOther.md:73, its author

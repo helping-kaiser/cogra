@@ -18,7 +18,7 @@ WHEN tap feed.keyCard.restore -> the restore opens
 
 WHEN tap feed.keyCard.restore GIVEN a browser that cannot hold a key -> KeyCeremonyUnsupported opens in the restore's place AND NEVER the recovery code is typed
 
-WHEN the restore brings the key here -> feed.keyCard leaves
+WHEN the restore brings the key here -> feed.keyCard leaves AND the applicant's feed stands again, where the restore began (jakob 2026-12-16, point 9)
 
 WHEN tap feed.keyCard.remake -> the key ceremony opens
 

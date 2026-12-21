@@ -24,7 +24,7 @@ ALWAYS each record names the act it was, its place among the step's records, the
 
 ALWAYS every tag record reads Tagged it #saltmaps, the first and a later one alike, and an un-tag reads Un-tagged it #saltmaps, two tag records that read alike told apart by their ages and their pairs (jakob 2026-12-11, c2; jakob 2026-12-11, the later tag)
 
-ALWAYS a citation's step lists the records of the one citation that reaches the thing the step leads to, as Cited it in your comment, and never a record of another citation the same comment or post makes, a path following one act whole and never the legs of two (jakob 2026-12-11, records 4)
+ALWAYS a citation's step lists the records of the one citation that reaches the thing the step leads to, as Cited it in your comment, and never a record of another citation the same comment or post makes, a step following one act whole and never the legs of two (jakob 2026-12-11, records 4)
 
 ALWAYS a record row is inert
 

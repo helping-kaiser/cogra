@@ -8,7 +8,7 @@ import com.cogra.domain.testing.testPost
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
-/** The stream as held: order, the tapped start, the ends (`Reel.md:3`, `:41`-`:59`). */
+/** The stream as held: order, the tapped start, the ends (`Reel.md:3`, `:111`-`:129`). */
 class StreamSessionTest {
 
     private val feed = listOf(clip("a"), wide("b"), clip("c"), testPost("d"), clip("e"))

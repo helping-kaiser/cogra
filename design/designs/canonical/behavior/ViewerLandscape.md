@@ -8,7 +8,7 @@ ALWAYS the chrome is the upright viewer's own, nothing added and nothing taken a
 
 ALWAYS the transport's bar stays held clear of the screen's bottom edge
 
-ALWAYS the system status strip shows the viewer's black ground with light icons while the viewer stands, and the viewer adds no paint of its own to it
+ALWAYS the system status strip shows the viewer's black ground with light icons while the viewer stands, and the viewer adds no paint of its own to it (jakob 2026-12-17)
 
 WHEN tap play or pause -> the clip stops or starts where it is
 

@@ -50,6 +50,7 @@ class SearchRepositoryImpl @Inject constructor(
                 endCursor = page.pageInfo.endCursor,
                 hasNextPage = page.pageInfo.hasNextPage,
                 hasMorePeople = page.hasMorePeople,
+                hasMoreTags = page.hasMoreTags,
             )
         }
     }

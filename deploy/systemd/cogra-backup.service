@@ -1,12 +1,19 @@
-# Nightly backup pair (deploy/scripts/backup.sh; deployment.md "Backups").
+# The nightly backup pair (backup.sh; deployment.md "Backups"). Rendered per
+# instance by install.sh; its timer is installed but never enabled until a
+# backup target exists.
 [Unit]
-Description=CoGra backup pair (database, then media) to the off-box repository
-Requires=cogra-postgres.service cogra-media.service cogra-media-held.service
-After=cogra-postgres.service cogra-media.service cogra-media-held.service
-OnFailure=cogra-alert@%n.service
+Description=CoGra backup pair (@INST@): database, then media, to the off-box repository
+Requires=cogra-@INST@-postgres.service cogra-@INST@-media.service cogra-@INST@-media-held.service
+After=cogra-@INST@-postgres.service cogra-@INST@-media.service cogra-@INST@-media-held.service
+OnFailure=cogra-@INST@-alert@%n.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/lib/cogra/backup.sh --tag nightly
+Slice=@SLICE@
+# Waits for a drill, a deploy or a restore holding the instance lock
+# (lib.sh lock_instance): 30 minutes, many times the longest measured
+# holder (drill 35 s, deploy 48 s; deployment.md "Budgets").
+Environment=COGRA_LOCK_WAIT=1800
+ExecStart=@LIB@/backup.sh --tag nightly
 Nice=10
 IOSchedulingClass=idle

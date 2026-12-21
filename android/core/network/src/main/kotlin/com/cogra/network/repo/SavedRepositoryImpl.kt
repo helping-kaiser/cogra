@@ -21,6 +21,7 @@ import com.cogra.network.graphql.RemoveBookmarkMutation
 import com.cogra.network.graphql.SavedPageQuery
 import com.cogra.network.graphql.SetBookmarkMutation
 import com.cogra.network.graphql.fragment.CommentHeadFields
+import com.cogra.network.graphql.type.NodeKind
 import com.cogra.network.payloadOutcome
 import com.cogra.network.toDomain
 import java.time.Instant
@@ -47,8 +48,18 @@ class SavedRepositoryImpl @Inject constructor(
             }
     }
 
-    override suspend fun savedPage(query: String?, after: String?): Outcome<SavedPage?> = guard.run {
-        client.query(SavedPageQuery(query = Optional.presentIfNotNull(query), after = Optional.presentIfNotNull(after)))
+    override suspend fun savedPage(
+        query: String?,
+        after: String?,
+        peopleAlone: Boolean,
+    ): Outcome<SavedPage?> = guard.run {
+        client.query(
+            SavedPageQuery(
+                query = Optional.presentIfNotNull(query),
+                kinds = Optional.presentIfNotNull(if (peopleAlone) listOf(NodeKind.USER) else null),
+                after = Optional.presentIfNotNull(after),
+            ),
+        )
             .fetch()
             .map { data ->
                 val bookmarks = data.me?.bookmarks ?: return@map null
@@ -58,6 +69,7 @@ class SavedRepositoryImpl @Inject constructor(
                     },
                     endCursor = bookmarks.pageInfo.endCursor,
                     hasNextPage = bookmarks.pageInfo.hasNextPage,
+                    hasMorePeople = bookmarks.hasMorePeople,
                 )
             }
     }

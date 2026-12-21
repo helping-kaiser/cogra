@@ -14,7 +14,7 @@ import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
 import { ProfileEditScreen } from "./profile-edit-screen";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
-import { readSignedProfile } from "@/lib/profile/signed-profile";
+import { readSignedProfile, resetSignedProfileForTests } from "@/lib/profile/signed-profile";
 
 /** The screen with the signing key on this browser. */
 function ProfileEditPage() {
@@ -137,9 +137,10 @@ function preparing(refusals: readonly Refusal[]) {
 const ENCODED_DIGEST = createHash("sha256").update(new Uint8Array(8)).digest("hex");
 
 /** An upload the server records faithfully: it echoes the digest of the bytes sent. */
-function uploadHandler(id: string, uploadDigest: string = ENCODED_DIGEST) {
-  return gqlLink.mutation("UploadMedia", () =>
-    HttpResponse.json({
+function uploadHandler(id: string, uploadDigest: string = ENCODED_DIGEST, calls?: { count: number }) {
+  return gqlLink.mutation("UploadMedia", () => {
+    if (calls !== undefined) calls.count += 1;
+    return HttpResponse.json({
       data: {
         uploadMedia: {
           __typename: "UploadMediaPayload",
@@ -161,8 +162,8 @@ function uploadHandler(id: string, uploadDigest: string = ENCODED_DIGEST) {
           userErrors: [],
         },
       },
-    }),
-  );
+    });
+  });
 }
 
 /** jsdom has no canvas and no WebP encoder, so the encode is stubbed whole. */
@@ -194,19 +195,46 @@ function installEncoder() {
 beforeEach(() => {
   window.localStorage.clear();
   push.mockClear();
+  // A change one test signs is never the next test's head.
+  resetSignedProfileForTests();
 });
 
 function pickFace() {
   return new File([new Uint8Array([1, 2, 3]) as BlobPart], "face.jpg", { type: "image/jpeg" });
 }
 
-/** Change picture → the picker hands a picture back → its crop screen → Next. */
+/**
+ * Watches for the next upload to reach the server. Next STARTS the picture's
+ * upload, but it is sent only once the encode has answered, and the shared
+ * `settleFetches` can wait only for a request already sent: a test that ends
+ * in between leaves the upload to be sent into the next test, or past the
+ * file's teardown, where its failure fired a wrong-realm TypeError (PR 942).
+ * So a test that starts an upload waits here for it to go out.
+ */
+function nextUploadSent(): () => Promise<void> {
+  let sent = false;
+  const listener = ({ request }: { request: Request }) => {
+    if (request.headers.get("content-type")?.startsWith("multipart/form-data")) sent = true;
+  };
+  server.events.on("request:start", listener);
+  return async () => {
+    try {
+      await waitFor(() => expect(sent, "the picture's upload was never sent").toBe(true));
+    } finally {
+      server.events.removeListener("request:start", listener);
+    }
+  };
+}
+
+/** Change picture → the picker hands a picture back → its crop screen → Next, and the upload it starts sent. */
 async function pickThroughCrop() {
+  const uploadSent = nextUploadSent();
   fireEvent.change(await screen.findByTestId("profile-edit-avatar-input"), {
     target: { files: [pickFace()] },
   });
   fireEvent.click(await screen.findByTestId("avatarCrop.next"));
   await screen.findByTestId("profile-edit");
+  await uploadSent();
 }
 
 // ProfileEdit.md: a wizard stage — the top pinned, the fields scrolling under
@@ -216,7 +244,7 @@ describe("the profile edit as its board draws it", () => {
     server.use(myProfileHandler());
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
-    const name = await screen.findByTestId("profile-edit-display-name");
+    const name = await screen.findByTestId("profileEdit.name.input");
     const heading = screen.getByRole("heading", { name: "Edit profile" });
     expect(heading).toHaveFocus();
     expect(screen.getByLabelText("Back")).toBeInTheDocument();
@@ -246,7 +274,7 @@ describe("the staged change, never the bytes", () => {
     server.use(myProfileHandler());
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
-    await screen.findByTestId("profile-edit-display-name");
+    await screen.findByTestId("profileEdit.name.input");
     expect(screen.getByTestId("profileEdit.acts.line")).toHaveTextContent("Nothing to sign yet");
     // The line is a plain span at zero, no button (ActsFooter.jsx).
     expect(screen.getByTestId("profileEdit.acts.line").tagName).toBe("SPAN");
@@ -260,7 +288,7 @@ describe("the staged change, never the bytes", () => {
     server.use(myProfileHandler(), capturingUpdate(seen));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
-    const name = await screen.findByTestId("profile-edit-display-name");
+    const name = await screen.findByTestId("profileEdit.name.input");
     fireEvent.click(screen.getByTestId("profileEdit.save"));
     // An Enter in a field submits the form whatever the button says.
     fireEvent.submit(name.closest("form") as HTMLFormElement);
@@ -274,7 +302,7 @@ describe("the staged change, never the bytes", () => {
     server.use(myProfileHandler());
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
-    fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "Old bio!" } });
+    fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "Old bio!" } });
     expect(screen.queryByTestId("profileEdit.acts.line")).toBeNull();
     expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
   });
@@ -284,7 +312,7 @@ describe("the staged change, never the bytes", () => {
     server.use(myProfileHandler(), capturingUpdate(seen));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
-    const name = await screen.findByTestId("profile-edit-display-name");
+    const name = await screen.findByTestId("profileEdit.name.input");
     fireEvent.change(name, { target: { value: "Adaa" } });
     fireEvent.change(name, { target: { value: "Ada" } });
     expect(screen.queryByTestId("profileEdit.acts.line")).toBeNull();
@@ -299,10 +327,10 @@ describe("the staged change, never the bytes", () => {
     server.use(myProfileHandler({ avatar: asset("m-old") }));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
-    fireEvent.click(await screen.findByTestId("profile-edit-avatar-remove"));
+    fireEvent.click(await screen.findByTestId("profileEdit.remove"));
     expect(screen.queryByTestId("profileEdit.acts.line")).toBeNull();
     expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
-    fireEvent.click(screen.getByTestId("profile-edit-avatar-remove"));
+    fireEvent.click(screen.getByTestId("profileEdit.undo"));
     expect(screen.getByTestId("profileEdit.acts.line")).toHaveTextContent("Nothing to sign yet");
     expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
   });
@@ -313,10 +341,10 @@ describe("the staged change, never the bytes", () => {
 describe("Change picture and the picture's crop screen", () => {
   it("opens the crop screen, never an inline crop, and keeps the fields as typed", async () => {
     installEncoder();
-    server.use(myProfileHandler());
+    server.use(myProfileHandler(), uploadHandler("m-9"));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
-    fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "Typed first" } });
+    fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "Typed first" } });
     fireEvent.change(screen.getByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
 
     expect(await screen.findByTestId("avatarCrop")).toBeInTheDocument();
@@ -324,22 +352,24 @@ describe("Change picture and the picture's crop screen", () => {
     expect(screen.getByRole("heading", { name: "Your picture" })).toBeInTheDocument();
     expect(screen.getByRole("slider", { name: "Zoom" })).toBeInTheDocument();
 
+    const uploadSent = nextUploadSent();
     fireEvent.click(screen.getByTestId("avatarCrop.next"));
-    expect(await screen.findByTestId("profile-edit-bio")).toHaveValue("Typed first");
+    expect(await screen.findByTestId("profileEdit.bio.input")).toHaveValue("Typed first");
+    await uploadSent();
   });
 
   it("brings the picture back to the edit on Next, and signs nothing until Save", async () => {
     installEncoder();
     const sign = vi.fn();
-    server.use(myProfileHandler(), gqlLink.mutation("PrepareProfileUpdate", () => {
+    server.use(myProfileHandler(), uploadHandler("m-9"), gqlLink.mutation("PrepareProfileUpdate", () => {
       sign();
       return HttpResponse.json({ data: { prepareProfileUpdate: null } });
     }));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
     await pickThroughCrop();
-    // The row holds the new picture, and offers to undo the pick.
-    expect(screen.getByTestId("profile-edit-avatar-undo")).toHaveTextContent("Undo");
+    // The row holds the new picture beside its lone `Change picture` (ProfileEdit.md:21).
+    expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent("Change picture");
     expect(screen.getByTestId("profile-edit-avatar-preview").querySelector("img")).toHaveAttribute(
       "src",
       "blob:preview",
@@ -357,8 +387,8 @@ describe("Change picture and the picture's crop screen", () => {
     fireEvent.click(await screen.findByLabelText("Back to the edit"));
 
     await screen.findByTestId("profile-edit");
-    expect(screen.queryByTestId("profile-edit-avatar-undo")).not.toBeInTheDocument();
-    expect(screen.getByTestId("profile-edit-avatar-remove")).toHaveTextContent("Remove");
+    expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent("Change");
+    expect(screen.getByTestId("profileEdit.remove")).toHaveTextContent("Remove");
   });
 
   it("leaves the flow from the X, nothing signed", async () => {
@@ -404,28 +434,34 @@ describe("Change picture and the picture's crop screen", () => {
     await pickThroughCrop();
     fireEvent.click(screen.getByTestId("profileEdit.save"));
 
+    // The seal may open over the running upload; its press prepares then.
+    fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
     await waitFor(() => expect(seen.input).toHaveProperty("avatarMediaId", "m-9"));
     expect(drawn).toEqual([[0, 0, 1200, 1200, 0, 0, 1080, 1080]]);
   });
 
-  it("undoes a fresh pick back to the picture the profile carries", async () => {
+  // ProfileEdit.md:15, :21 (C3): with a new picture staged Remove never
+  // stands, and the board draws no Undo for the pick.
+  it("stands a fresh pick beside a lone Change picture, Remove hidden and no Undo", async () => {
     installEncoder();
-    server.use(myProfileHandler({ avatar: asset("m-old") }));
+    server.use(myProfileHandler({ avatar: asset("m-old") }), uploadHandler("m-9"));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
     await pickThroughCrop();
-    fireEvent.click(screen.getByTestId("profile-edit-avatar-undo"));
-    expect(screen.getByTestId("profile-edit-avatar-remove")).toHaveTextContent("Remove");
+    expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent("Change picture");
+    expect(screen.queryByTestId("profileEdit.remove")).toBeNull();
+    expect(screen.queryByTestId("profileEdit.undo")).toBeNull();
+    expect(screen.queryByRole("button", { name: /undo/i })).toBeNull();
   });
 
   // AvatarCrop.md:49-63 — the refusal holds for Change picture too: the crop
   // opens empty under the line, Next dimmed, the arrow back to the edit.
   it("opens the crop empty under the refusal for a picked video, and frames the next good pick", async () => {
     installEncoder();
-    server.use(myProfileHandler());
+    server.use(myProfileHandler(), uploadHandler("m-9"));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
-    fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "Typed first" } });
+    fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "Typed first" } });
     const clip = new File([new Uint8Array([0, 0, 0, 0x18]) as BlobPart], "clip.mp4", { type: "video/mp4" });
     fireEvent.change(screen.getByTestId("profile-edit-avatar-input"), { target: { files: [clip] } });
 
@@ -439,15 +475,18 @@ describe("Change picture and the picture's crop screen", () => {
 
     // The arrow is the way out; the edit comes back as it was, nothing picked.
     fireEvent.click(screen.getByLabelText("Back to the edit"));
-    expect(await screen.findByTestId("profile-edit-bio")).toHaveValue("Typed first");
-    expect(screen.queryByTestId("profile-edit-avatar-undo")).toBeNull();
+    expect(await screen.findByTestId("profileEdit.bio.input")).toHaveValue("Typed first");
+    expect(screen.getByTestId("profile-edit-avatar-preview").querySelector("img")).toBeNull();
 
     // Picking again: a picture this time stands in the circle.
     fireEvent.change(screen.getByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
     expect(await screen.findByRole("slider", { name: "Zoom" })).toBeInTheDocument();
     expect(screen.queryByTestId("avatarCrop.refusal")).toBeNull();
+    const uploadSent = nextUploadSent();
     fireEvent.click(screen.getByTestId("avatarCrop.next"));
-    expect(await screen.findByTestId("profile-edit-avatar-undo")).toHaveTextContent("Undo");
+    await screen.findByTestId("profile-edit");
+    expect(screen.getByTestId("profile-edit-avatar-preview").querySelector("img")).toHaveAttribute("src", "blob:preview");
+    await uploadSent();
   });
 
   it("opens the crop empty under the moving GIF's line", async () => {
@@ -474,9 +513,9 @@ describe("ProfileEditPage", () => {
       store: signedInStore(),
       writeSigner: fakeWriteSigner(),
     });
-    expect(await screen.findByTestId("profile-edit-display-name")).toHaveValue("Ada");
-    expect(screen.getByTestId("profile-edit-bio")).toHaveValue("Old bio");
-    expect(screen.getByTestId("profile-edit-website")).toHaveValue("");
+    expect(await screen.findByTestId("profileEdit.name.input")).toHaveValue("Ada");
+    expect(screen.getByTestId("profileEdit.bio.input")).toHaveValue("Old bio");
+    expect(screen.getByTestId("profileEdit.website.input")).toHaveValue("");
   });
 
   // Item 36.2: a display name is optional, so the empty-name check was a rule
@@ -489,7 +528,7 @@ describe("ProfileEditPage", () => {
       store: signedInStore(),
       writeSigner: fakeWriteSigner(),
     });
-    const name = await screen.findByTestId("profile-edit-display-name");
+    const name = await screen.findByTestId("profileEdit.name.input");
     fireEvent.change(name, { target: { value: "  " } });
     fireEvent.click(screen.getByTestId("profileEdit.save"));
 
@@ -525,7 +564,7 @@ describe("ProfileEditPage", () => {
     );
     const signer = fakeWriteSigner();
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
-    fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "" } });
+    fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "" } });
     fireEvent.click(screen.getByTestId("profileEdit.save"));
     fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
     expect(await screen.findByTestId("profile-edit-seal-key-absent")).toBeInTheDocument();
@@ -566,9 +605,9 @@ describe("ProfileEditPage", () => {
       { store: signedInStore(), writeSigner: signer },
     );
 
-    const bio = await screen.findByTestId("profile-edit-bio");
+    const bio = await screen.findByTestId("profileEdit.bio.input");
     fireEvent.change(bio, { target: { value: "" } });
-    fireEvent.change(screen.getByTestId("profile-edit-website"), {
+    fireEvent.change(screen.getByTestId("profileEdit.website.input"), {
       target: { value: "https://ada.example" },
     });
     fireEvent.click(screen.getByTestId("profileEdit.save"));
@@ -638,7 +677,7 @@ describe("ProfileEditPage", () => {
     const signer = fakeWriteSigner();
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
 
-    const name = (await screen.findByTestId("profile-edit-display-name")) as HTMLInputElement;
+    const name = (await screen.findByTestId("profileEdit.name.input")) as HTMLInputElement;
     fireEvent.change(name, { target: { value: "CoGra" } });
     fireEvent.click(screen.getByTestId("profileEdit.save"));
 
@@ -674,13 +713,13 @@ describe("ProfileEditPage", () => {
     server.use(myProfileHandler(), prepare.handler);
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
-    const name = await screen.findByTestId("profile-edit-display-name");
+    const name = await screen.findByTestId("profileEdit.name.input");
     fireEvent.change(name, { target: { value: "CoGra" } });
     fireEvent.click(screen.getByTestId("profileEdit.save"));
     await screen.findByText("That name isn't available.");
     expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
 
-    fireEvent.change(screen.getByTestId("profile-edit-bio"), { target: { value: "A new bio" } });
+    fireEvent.change(screen.getByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
     expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
     fireEvent.submit(name.closest("form") as HTMLFormElement);
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -699,7 +738,7 @@ describe("ProfileEditPage", () => {
     server.use(myProfileHandler(), prepare.handler);
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
-    const name = await screen.findByTestId("profile-edit-display-name");
+    const name = await screen.findByTestId("profileEdit.name.input");
     fireEvent.change(name, { target: { value: "CoGra" } });
     fireEvent.click(screen.getByTestId("profileEdit.save"));
     await screen.findByText("That name isn't available.");
@@ -720,7 +759,7 @@ describe("ProfileEditPage", () => {
       const signer = fakeWriteSigner();
       server.use(myProfileHandler(), prepare.handler);
       const view = renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
-      fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "A new bio" } });
+      fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
       fireEvent.click(screen.getByTestId("profileEdit.save"));
       await screen.findByTestId("profileEdit.refused");
       return { prepare, signer, view };
@@ -775,7 +814,7 @@ describe("ProfileEditPage", () => {
 
     it("answers no Enter while dimmed, asking the server nothing", async () => {
       const { prepare } = await refusedAtSave();
-      fireEvent.submit(screen.getByTestId("profile-edit-bio").closest("form") as HTMLFormElement);
+      fireEvent.submit(screen.getByTestId("profileEdit.bio.input").closest("form") as HTMLFormElement);
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(prepare.calls()).toBe(1);
       expect(screen.getByTestId("profileEdit.refused.line")).toBeInTheDocument();
@@ -783,7 +822,7 @@ describe("ProfileEditPage", () => {
 
     it("gives the next staged change one fresh try at Save", async () => {
       const { prepare } = await refusedAtSave();
-      fireEvent.change(screen.getByTestId("profile-edit-website"), { target: { value: "ada.example" } });
+      fireEvent.change(screen.getByTestId("profileEdit.website.input"), { target: { value: "ada.example" } });
       expect(screen.queryByTestId("profileEdit.refused")).toBeNull();
       expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
       fireEvent.click(screen.getByTestId("profileEdit.save"));
@@ -795,7 +834,7 @@ describe("ProfileEditPage", () => {
       const { prepare, view } = await refusedAtSave();
       view.unmount();
       renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
-      fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "A new bio" } });
+      fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
       expect(screen.queryByTestId("profileEdit.refused")).toBeNull();
       fireEvent.click(screen.getByTestId("profileEdit.save"));
       expect(await screen.findByTestId("profile-edit-seal-sign")).toBeInTheDocument();
@@ -805,18 +844,18 @@ describe("ProfileEditPage", () => {
     it("stays when the picture's removal is unstaged, and goes when it is staged again", async () => {
       server.use(myProfileHandler({ avatar: asset("m-old") }), preparing([writeRuleRefusal]).handler);
       renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
-      fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "A new bio" } });
-      fireEvent.click(screen.getByTestId("profile-edit-avatar-remove"));
+      fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
+      fireEvent.click(screen.getByTestId("profileEdit.remove"));
       fireEvent.click(screen.getByTestId("profileEdit.save"));
       await screen.findByTestId("profileEdit.refused");
 
       // Unstaging the removal stages nothing: the line and the dimmed Save stand.
-      fireEvent.click(screen.getByTestId("profile-edit-avatar-remove"));
+      fireEvent.click(screen.getByTestId("profileEdit.undo"));
       expect(screen.getByTestId("profileEdit.refused.line")).toBeInTheDocument();
       expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
 
       // Removing it again stages the picture's clearing: one fresh try.
-      fireEvent.click(screen.getByTestId("profile-edit-avatar-remove"));
+      fireEvent.click(screen.getByTestId("profileEdit.remove"));
       expect(screen.queryByTestId("profileEdit.refused")).toBeNull();
       expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
     });
@@ -833,7 +872,7 @@ describe("ProfileEditPage", () => {
         store: signedInStore(),
         writeSigner: fakeWriteSigner(),
       });
-      const name = await screen.findByTestId("profile-edit-display-name");
+      const name = await screen.findByTestId("profileEdit.name.input");
       // Cap 50, window max(20, 5) = 20 -> counter appears at 30 chars.
       fireEvent.change(name, { target: { value: "a".repeat(30) } });
       expect(await screen.findByText("20 left")).toBeInTheDocument();
@@ -845,7 +884,7 @@ describe("ProfileEditPage", () => {
         store: signedInStore(),
         writeSigner: fakeWriteSigner(),
       });
-      const name = await screen.findByTestId("profile-edit-display-name");
+      const name = await screen.findByTestId("profileEdit.name.input");
       fireEvent.change(name, { target: { value: "a".repeat(51) } });
       expect(await screen.findByText("1 over")).toBeInTheDocument();
       expect(screen.getByRole("alert")).toHaveTextContent("Too long — at most 50 characters.");
@@ -858,7 +897,7 @@ describe("ProfileEditPage", () => {
         store: signedInStore(),
         writeSigner: fakeWriteSigner(),
       });
-      const bio = await screen.findByTestId("profile-edit-bio");
+      const bio = await screen.findByTestId("profileEdit.bio.input");
       // Cap 500, window max(20, 50) = 50 -> counter appears at 450 chars.
       fireEvent.change(bio, { target: { value: "a".repeat(450) } });
       expect(await screen.findByText("50 left")).toBeInTheDocument();
@@ -870,7 +909,7 @@ describe("ProfileEditPage", () => {
         store: signedInStore(),
         writeSigner: fakeWriteSigner(),
       });
-      const bio = await screen.findByTestId("profile-edit-bio");
+      const bio = await screen.findByTestId("profileEdit.bio.input");
       fireEvent.change(bio, { target: { value: "a".repeat(501) } });
       expect(await screen.findByText("1 over")).toBeInTheDocument();
       expect(screen.getByRole("alert")).toHaveTextContent("Too long — at most 500 characters.");
@@ -883,7 +922,7 @@ describe("ProfileEditPage", () => {
         store: signedInStore(),
         writeSigner: fakeWriteSigner(),
       });
-      const website = await screen.findByTestId("profile-edit-website");
+      const website = await screen.findByTestId("profileEdit.website.input");
       // Cap 2048, window max(20, 205) = 205 -> counter appears at 1843 chars.
       fireEvent.change(website, { target: { value: "a".repeat(1843) } });
       expect(await screen.findByText("205 left")).toBeInTheDocument();
@@ -895,7 +934,7 @@ describe("ProfileEditPage", () => {
         store: signedInStore(),
         writeSigner: fakeWriteSigner(),
       });
-      const website = await screen.findByTestId("profile-edit-website");
+      const website = await screen.findByTestId("profileEdit.website.input");
       fireEvent.change(website, { target: { value: "a".repeat(2049) } });
       expect(await screen.findByText("1 over")).toBeInTheDocument();
       expect(screen.getByRole("alert")).toHaveTextContent("Too long — at most 2048 characters.");
@@ -909,7 +948,7 @@ describe("ProfileEditPage", () => {
         writeSigner: fakeWriteSigner(),
       });
       const name = (await screen.findByTestId(
-        "profile-edit-display-name",
+        "profileEdit.name.input",
       )) as HTMLInputElement;
       fireEvent.change(name, { target: { value: "a".repeat(60) } });
       expect(name.value).toHaveLength(60);
@@ -943,7 +982,7 @@ describe("ProfileEditPage", () => {
       store: signedInStore(),
       writeSigner: fakeWriteSigner(),
     });
-    fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "A new bio" } });
+    fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
     fireEvent.click(screen.getByTestId("profileEdit.save"));
     expect(await screen.findByTestId("profile-edit-refused")).toHaveTextContent(
       "Something in this wasn't accepted",
@@ -963,7 +1002,7 @@ describe("ProfileEditPage", () => {
         writeSigner: fakeWriteSigner(),
       });
 
-      fireEvent.change(await screen.findByTestId("profile-edit-bio"), {
+      fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), {
         target: { value: "A new bio" },
       });
       fireEvent.click(screen.getByTestId("profileEdit.save"));
@@ -980,7 +1019,7 @@ describe("ProfileEditPage", () => {
         writeSigner: fakeWriteSigner(),
       });
 
-      fireEvent.click(await screen.findByTestId("profile-edit-avatar-remove"));
+      fireEvent.click(await screen.findByTestId("profileEdit.remove"));
       fireEvent.click(screen.getByTestId("profileEdit.save"));
 
       await waitFor(() => expect(seen.input).toBeDefined());
@@ -994,12 +1033,10 @@ describe("ProfileEditPage", () => {
         writeSigner: fakeWriteSigner(),
       });
 
-      fireEvent.click(await screen.findByTestId("profile-edit-avatar-remove"));
-      expect(screen.getByText("Saving replaces it with your monogram.")).toBeInTheDocument();
-      fireEvent.click(screen.getByTestId("profile-edit-avatar-remove"));
-      expect(
-        screen.queryByText("Saving replaces it with your monogram."),
-      ).not.toBeInTheDocument();
+      fireEvent.click(await screen.findByTestId("profileEdit.remove"));
+      expect(screen.getByTestId("profileEdit.undo")).toHaveTextContent("Undo");
+      fireEvent.click(screen.getByTestId("profileEdit.undo"));
+      expect(screen.getByTestId("profileEdit.remove")).toHaveTextContent("Remove");
     });
 
     it("offers no removal where there is nothing to remove", async () => {
@@ -1010,9 +1047,9 @@ describe("ProfileEditPage", () => {
       });
 
       await screen.findByTestId("profile-edit-avatar-preview");
-      expect(screen.queryByTestId("profile-edit-avatar-remove")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("profileEdit.remove")).not.toBeInTheDocument();
       // ProfileEdit.jsx: the row's one drawn control, whatever the profile carries.
-      expect(screen.getByTestId("profile-edit-avatar-choose")).toHaveTextContent("Change picture");
+      expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent("Change picture");
     });
 
     // The third value, and the one the other two cannot stand in for: a picked
@@ -1031,8 +1068,10 @@ describe("ProfileEditPage", () => {
       await pickThroughCrop();
       fireEvent.click(screen.getByTestId("profileEdit.save"));
 
-      await waitFor(() => expect(seen.input).toHaveProperty("avatarMediaId", "m-9"));
+      // The seal opens over the running upload; the press waits for it, then
+      // prepares the change with the asset it came back as (ProfileEditSeal.md:23).
       fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+      await waitFor(() => expect(seen.input).toHaveProperty("avatarMediaId", "m-9"));
       await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
     });
 
@@ -1046,6 +1085,8 @@ describe("ProfileEditPage", () => {
       });
 
       await pickThroughCrop();
+      // The upload has answered before Save: its row stands, and Save says it.
+      await screen.findByTestId("profileEdit.uploadError");
       fireEvent.click(screen.getByTestId("profileEdit.save"));
 
       expect(await screen.findByText("The server couldn't finish that upload.")).toBeInTheDocument();
@@ -1100,7 +1141,7 @@ describe("ProfileEditPage", () => {
 
 // BN-EDIT-SETTLING: one profile or picture change is in flight at a time, so
 // while the last one has not landed the edit holds (ProfileEdit.md:101-107,
-// ProfileEditSeal.md:85).
+// ProfileEditSeal.md:87).
 describe("the profile edit holds while the last change settles (ProfileEdit.md:101-107)", () => {
   function standing(state: () => "LANDED" | "PENDING") {
     return gqlLink.query("MyProfileStanding", () =>
@@ -1125,7 +1166,7 @@ describe("the profile edit holds while the last change settles (ProfileEdit.md:1
     expect(line).toHaveTextContent("Your last change is still settling.");
     expect(screen.getByTestId("profileEdit.settling")).toHaveAttribute("role", "status");
     expect(line.className).not.toContain("text-error");
-    fireEvent.change(screen.getByTestId("profile-edit-bio"), { target: { value: "A new bio" } });
+    fireEvent.change(screen.getByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
     // In the place Nothing to sign yet takes, and Save visible and inert.
     expect(screen.queryByTestId("profileEdit.acts.line")).toBeNull();
     const save = screen.getByTestId("profileEdit.save");
@@ -1142,7 +1183,7 @@ describe("the profile edit holds while the last change settles (ProfileEdit.md:1
     server.use(myProfileHandler(), standing(() => state));
     draw(20);
     await screen.findByTestId("profileEdit.settling.line");
-    fireEvent.change(screen.getByTestId("profile-edit-bio"), { target: { value: "A new bio" } });
+    fireEvent.change(screen.getByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
     state = "LANDED";
     await waitFor(() => expect(screen.queryByTestId("profileEdit.settling")).toBeNull());
     expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
@@ -1175,11 +1216,515 @@ describe("the profile edit holds while the last change settles (ProfileEdit.md:1
       }),
     );
     draw();
-    fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "A new bio" } });
+    fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
     fireEvent.click(screen.getByTestId("profileEdit.save"));
     await screen.findByTestId("profileEdit.settling.line");
     expect(screen.queryByTestId("profile-edit-refused")).toBeNull();
     expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
-    expect(screen.getByTestId("profile-edit-bio")).toHaveValue("A new bio");
+    expect(screen.getByTestId("profileEdit.bio.input")).toHaveValue("A new bio");
+  });
+});
+
+// ProfileEdit.md:31, :33, :35, :111 (round 88 lane G, the row the web lacked):
+// the new picture goes up as it comes back from the crop, and its answer
+// stands under the picture's row as the other upload hosts' line does.
+describe("the new picture's upload row (ProfileEdit.md:31-35, :111)", () => {
+  function failingUpload(how: "fail" | "refuse" | "limit", calls: { count: number }) {
+    return gqlLink.mutation("UploadMedia", () => {
+      calls.count += 1;
+      if (how === "fail") return HttpResponse.error();
+      const code = how === "refuse" ? "BAD_INPUT" : "RATE_LIMITED";
+      return HttpResponse.json({
+        data: {
+          uploadMedia: {
+            __typename: "UploadMediaPayload",
+            media: null,
+            userErrors: [{ __typename: "UserError", code, message: "no", field: how === "refuse" ? ["file"] : null }],
+          },
+        },
+      });
+    });
+  }
+
+  it("profile_edit_md_31_35_a_failed_upload_reads_its_line_with_retry_and_remove_it_and_retry_sends_again", async () => {
+    installEncoder();
+    const calls = { count: 0 };
+    server.use(myProfileHandler(), failingUpload("fail", calls));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    const line = await screen.findByTestId("profileEdit.uploadError");
+    expect(screen.getByTestId("profileEdit.uploadError.message")).toHaveTextContent(/^One picture didn't upload\.$/);
+    expect(screen.getByTestId("profileEdit.uploadError.retry")).toBeInTheDocument();
+    expect(screen.getByTestId("profileEdit.uploadError.remove")).toHaveTextContent("Remove it");
+    expect(line).toBeInTheDocument();
+    expect(calls.count).toBe(1);
+    fireEvent.click(screen.getByTestId("profileEdit.uploadError.retry"));
+    await waitFor(() => expect(calls.count).toBe(2));
+    // Save still answers (:31).
+    expect(screen.getByTestId("profileEdit.save")).not.toBeDisabled();
+  });
+
+  it("profile_edit_md_33_a_refused_file_reads_the_fact_with_remove_it_alone", async () => {
+    installEncoder();
+    server.use(myProfileHandler(), failingUpload("refuse", { count: 0 }));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    await screen.findByTestId("profileEdit.uploadError");
+    expect(screen.getByTestId("profileEdit.uploadError.message")).toHaveTextContent(/^One picture didn't upload\.$/);
+    expect(screen.queryByTestId("profileEdit.uploadError.retry")).toBeNull();
+    fireEvent.click(screen.getByTestId("profileEdit.uploadError.remove"));
+    await waitFor(() => expect(screen.queryByTestId("profileEdit.uploadError")).toBeNull());
+  });
+
+  it("profile_edit_md_111_a_rate_limited_upload_reads_the_short_limit_line_with_retry_and_remove_it", async () => {
+    installEncoder();
+    server.use(myProfileHandler(), failingUpload("limit", { count: 0 }));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    await screen.findByTestId("profileEdit.uploadError");
+    expect(screen.getByTestId("profileEdit.uploadError.message")).toHaveTextContent(/^Limit reached for now\.$/);
+    expect(screen.getByTestId("profileEdit.uploadError.retry")).toBeInTheDocument();
+    expect(screen.getByTestId("profileEdit.uploadError.remove")).toBeInTheDocument();
+  });
+
+  it("saves with the upload the crop started, never sending the bytes twice", async () => {
+    installEncoder();
+    const seen: { input?: Record<string, unknown> } = {};
+    const uploads = { count: 0 };
+    server.use(myProfileHandler(), uploadHandler("m-9", undefined, uploads), capturingUpdate(seen));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+    await waitFor(() => expect(seen.input).toHaveProperty("avatarMediaId", "m-9"));
+    expect(uploads.count).toBe(1);
+  });
+});
+
+// THE SEAL OPENS OVER A PICTURE STILL GOING UP (ProfileEditSeal.md:23-29, :95;
+// the gate's option (a)): Save opens the seal at once, its gate reading the
+// running upload, and the change is prepared once the picture is up, at the
+// press — as the picture's own seal does. What is signed, and the order of
+// the signing calls, are the plain path's.
+describe("the seal's gate over the new picture's upload", () => {
+  type How = "up" | "fail" | "limit" | "refuse";
+  /** An upload that answers only when the test says how. */
+  function heldUpload(id: string) {
+    const waiting: ((how: How) => void)[] = [];
+    const calls = { count: 0 };
+    const handler = gqlLink.mutation("UploadMedia", async () => {
+      calls.count += 1;
+      const how = await new Promise<How>((resolve) => waiting.push(resolve));
+      if (how === "fail") return HttpResponse.error();
+      if (how === "limit" || how === "refuse") {
+        const code = how === "refuse" ? "BAD_INPUT" : "RATE_LIMITED";
+        return HttpResponse.json({
+          data: {
+            uploadMedia: {
+              __typename: "UploadMediaPayload",
+              media: null,
+              userErrors: [{ __typename: "UserError", code, message: "no", field: how === "refuse" ? ["file"] : null }],
+            },
+          },
+        });
+      }
+      return HttpResponse.json({
+        data: {
+          uploadMedia: {
+            __typename: "UploadMediaPayload",
+            media: {
+              __typename: "MediaAttachment",
+              id,
+              url: `https://media.test/${id}.webp`,
+              altText: null,
+              status: "NORMAL",
+              mimeType: "image/webp",
+              options: { __typename: "MediaOptions", aspectRatio: "1:1", durationMs: null },
+              coverMedia: null,
+              coverTaken: false,
+              state: "READY",
+              failureReason: null,
+              digest: ENCODED_DIGEST,
+              uploadDigest: ENCODED_DIGEST,
+            },
+            userErrors: [],
+          },
+        },
+      });
+    });
+    const answer = async (how: How) => {
+      await waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+      waiting.shift()!(how);
+    };
+    return { handler, calls, answer };
+  }
+
+  async function saveOverRunningUpload(upload: ReturnType<typeof heldUpload>, seen: { input?: Record<string, unknown> }) {
+    installEncoder();
+    server.use(myProfileHandler(), upload.handler, capturingUpdate(seen));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    await waitFor(() => expect(upload.calls.count).toBe(1));
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    return screen.findByTestId("profileEditSeal.gate");
+  }
+
+  it("profile_edit_seal_md_23_opens_over_the_running_upload_and_a_press_waits_then_prepares_and_signs", async () => {
+    const upload = heldUpload("m-9");
+    const seen: { input?: Record<string, unknown> } = {};
+    const gate = await saveOverRunningUpload(upload, seen);
+    expect(gate).toHaveAttribute("data-testid-key", "uploading");
+    expect(screen.getByTestId("profileEditSeal.gate.line")).toHaveTextContent(/Uploading 0 of 1/);
+    // Nothing is prepared before the picture is up.
+    expect(seen.input).toBeUndefined();
+    const sign = screen.getByTestId("profile-edit-seal-sign");
+    expect(sign).not.toBeDisabled();
+    fireEvent.click(sign);
+    // The press waits: still nothing prepared, nothing taken.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(seen.input).toBeUndefined();
+    expect(push).not.toHaveBeenCalledWith("/profile", { scroll: false });
+    await upload.answer("up");
+    await waitFor(() => expect(seen.input).toHaveProperty("avatarMediaId", "m-9"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+    // The bytes went up once: the seal's press took the crop's upload.
+    expect(upload.calls.count).toBe(1);
+  });
+
+  it("profile_edit_seal_md_25_29_a_failed_upload_reads_the_fault_with_retry_and_retry_runs_again", async () => {
+    const upload = heldUpload("m-9");
+    await saveOverRunningUpload(upload, {});
+    await upload.answer("fail");
+    expect(await screen.findByTestId("profileEditSeal.gate.message")).toHaveTextContent("One picture didn't upload.");
+    expect(screen.getByTestId("profileEditSeal.gate")).toHaveAttribute("data-testid-key", "upload-failed");
+    expect(screen.getByTestId("profileEditSeal.gate.wait")).toHaveTextContent("Signing waits for it.");
+    expect(screen.getByTestId("profile-edit-seal-sign")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("profileEditSeal.gate.retry"));
+    await waitFor(() => expect(upload.calls.count).toBe(2));
+    await waitFor(() => expect(screen.getByTestId("profileEditSeal.gate")).toHaveAttribute("data-testid-key", "uploading"));
+    expect(screen.getByTestId("profile-edit-seal-sign")).not.toBeDisabled();
+    // The retried upload is answered, not left held past the test (the shared
+    // settle would wait its full limit for it, then leave it in flight).
+    await upload.answer("up");
+  });
+
+  it("profile_edit_seal_md_95_a_rate_limited_upload_reads_the_limit_line_with_retry", async () => {
+    const upload = heldUpload("m-9");
+    await saveOverRunningUpload(upload, {});
+    await upload.answer("limit");
+    expect(await screen.findByTestId("profileEditSeal.gate.message")).toHaveTextContent(/^Limit reached for now\.$/);
+    expect(screen.getByTestId("profileEditSeal.gate.wait")).toHaveTextContent("Signing waits for it.");
+    expect(screen.getByTestId("profileEditSeal.gate.retry")).toHaveTextContent("Retry");
+    expect(screen.getByTestId("profile-edit-seal-sign")).toBeDisabled();
+  });
+
+  it("profile_edit_seal_md_27_a_refused_upload_reads_the_fact_alone_and_back_is_the_way_out", async () => {
+    const upload = heldUpload("m-9");
+    await saveOverRunningUpload(upload, {});
+    await upload.answer("refuse");
+    await waitFor(() => expect(screen.getByTestId("profileEditSeal.gate")).toHaveAttribute("data-testid-key", "upload-refused"));
+    expect(screen.queryByTestId("profileEditSeal.gate.retry")).toBeNull();
+    expect(screen.queryByTestId("profileEditSeal.gate.wait")).toBeNull();
+    expect(screen.getByTestId("profile-edit-seal-sign")).toBeDisabled();
+  });
+
+  // THE GATED PRESS'S LATE REFUSALS (jakob 2026-12-17, point j): a reserved
+  // name and a change in flight send the reader back to the edit as Save
+  // would; the write rule keeps the seal's notice (ProfileEditSeal.md:49).
+  function refusingPrepare(errors: { code: string; field: string[] | null }[], calls: { count: number }) {
+    return gqlLink.mutation("PrepareProfileUpdate", () => {
+      calls.count += 1;
+      return HttpResponse.json({
+        data: {
+          prepareProfileUpdate: {
+            __typename: "PreparePayload",
+            writes: null,
+            userErrors: errors.map((error) => ({ __typename: "UserError", message: "no", ...error })),
+          },
+        },
+      });
+    });
+  }
+
+  async function pressOverRunningUpload(prepare: ReturnType<typeof gqlLink.mutation>, extra: Parameters<typeof server.use> = []) {
+    const upload = heldUpload("m-9");
+    installEncoder();
+    const signer = fakeWriteSigner();
+    server.use(myProfileHandler(), upload.handler, prepare, ...extra);
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+    const name = (await screen.findByTestId("profileEdit.name.input")) as HTMLInputElement;
+    fireEvent.change(name, { target: { value: "CoGra" } });
+    await pickThroughCrop();
+    await waitFor(() => expect(upload.calls.count).toBe(1));
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await screen.findByTestId("profileEditSeal.gate");
+    fireEvent.click(screen.getByTestId("profile-edit-seal-sign"));
+    await upload.answer("up");
+    return { name, signer };
+  }
+
+  it("profile_edit_md_85_a_reserved_name_on_a_gated_press_returns_to_the_edit_with_its_line", async () => {
+    const calls = { count: 0 };
+    const { name, signer } = await pressOverRunningUpload(
+      refusingPrepare([{ code: "DISPLAY_NAME_RESERVED", field: ["displayName"] }], calls),
+    );
+    const line = await screen.findByText("That name isn't available.");
+    expect(line).toHaveAttribute("role", "alert");
+    expect(screen.queryByTestId("profile-edit-seal-sign")).toBeNull();
+    expect(screen.queryByTestId("profile-edit-seal-bug")).toBeNull();
+    expect(name.value).toBe("CoGra");
+    expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(calls.count).toBe(1);
+  });
+
+  it("profile_edit_md_101_a_change_in_flight_on_a_gated_press_returns_to_the_edit_held", async () => {
+    // Landed as the edit opens; another device's change is signed meanwhile,
+    // so the standing read after the refusal finds it unlanded.
+    const calls = { count: 0 };
+    const { signer } = await pressOverRunningUpload(refusingPrepare([{ code: "BAD_INPUT", field: ["input"] }], calls), [
+      gqlLink.query("MyProfileStanding", () =>
+        HttpResponse.json({
+          data: {
+            me: { __typename: "User", id: "u1", landing: { __typename: "Landing", state: calls.count > 0 ? "PENDING" : "LANDED" } },
+          },
+        }),
+      ),
+    ]);
+    await screen.findByTestId("profileEdit.settling.line");
+    expect(screen.queryByTestId("profile-edit-seal-sign")).toBeNull();
+    expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+  });
+
+  it("profile_edit_seal_md_49_the_write_rule_on_a_gated_press_keeps_the_seals_notice", async () => {
+    await pressOverRunningUpload(refusingPrepare([{ code: "WRITE_RULE_FAILED", field: null }], { count: 0 }));
+    expect(await screen.findByTestId("profile-edit-seal-write-rule")).toBeInTheDocument();
+    expect(screen.queryByTestId("profileEdit.save")).toBeNull();
+  });
+
+  // ONE PREPARATION PER CHANGE: a second press asks the same signing again,
+  // never a second preparation (one rate-limit unit, one signing).
+  it("prepares a gated change once over two presses, the second asking the same signing again", async () => {
+    const prepared = { count: 0 };
+    const counting = gqlLink.mutation("PrepareProfileUpdate", () => {
+      prepared.count += 1;
+      return HttpResponse.json({
+        data: {
+          prepareProfileUpdate: {
+            __typename: "PreparePayload",
+            writes: [
+              { __typename: "PreparedWrite", id: "w1", family: "REGISTRATION", canonicalProposal: "cHJvcG9zYWw=", gcAfterEpochs: 8 },
+            ],
+            userErrors: [],
+          },
+        },
+      });
+    });
+    const upload = heldUpload("m-9");
+    installEncoder();
+    let first = true;
+    const signer = fakeWriteSigner();
+    signer.signStaged = vi.fn(async (staged) => {
+      if (first) {
+        first = false;
+        return { kind: "failed" as const, id: staged.id, cause: new Error("offline") };
+      }
+      return { kind: "done" as const, id: staged.id, state: "RELAYING" as const };
+    });
+    server.use(myProfileHandler(), upload.handler, counting);
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+    await pickThroughCrop();
+    await waitFor(() => expect(upload.calls.count).toBe(1));
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+    await upload.answer("up");
+    fireEvent.click(await screen.findByTestId("profile-edit-seal-retry"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+    expect(prepared.count).toBe(1);
+    expect(signer.signStaged).toHaveBeenCalledTimes(2);
+    const ids = (signer.signStaged as ReturnType<typeof vi.fn>).mock.calls.map(([staged]) => (staged as { id: string }).id);
+    expect(ids[0]).toBe(ids[1]);
+  });
+
+  it("prepares at Save as before when the picture was already up", async () => {
+    const upload = heldUpload("m-9");
+    const seen: { input?: Record<string, unknown> } = {};
+    installEncoder();
+    server.use(myProfileHandler(), upload.handler, capturingUpdate(seen));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    await upload.answer("up");
+    // The row has the answer: nothing stands under the picture.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await waitFor(() => expect(seen.input).toHaveProperty("avatarMediaId", "m-9"));
+    await screen.findByTestId("profile-edit-seal-sign");
+    expect(screen.queryByTestId("profileEditSeal.gate")).toBeNull();
+  });
+});
+
+// THE STABLE-ID LAW (nodes.json `ProfileEdit`): the edit at rest wears every
+// registered path its board draws at rest, and nothing unregistered under the
+// screen's prefix. The states' own nodes (refused, settling, uploadError,
+// undo) are proved by their own tests above.
+describe("the edit and its registry (ProfileEdit.dc.html, nodes.json ProfileEdit)", () => {
+  it("wears the board's registered paths at rest", async () => {
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+    const registered = Object.keys(registry.screens.ProfileEdit!.nodes);
+    server.use(myProfileHandler({ avatar: asset("m-old") }));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await screen.findByTestId("profileEdit.name.input");
+
+    const atRest = registered.filter((path) => !/^profileEdit\.(refused|settling|uploadError|undo)\b/.test(path));
+    for (const path of atRest) expect(screen.queryByTestId(path), path).not.toBeNull();
+    const worn = [...document.querySelectorAll("[data-testid^='profileEdit.']")].map((e) => e.getAttribute("data-testid")!);
+    for (const path of worn) expect(registered, path).toContain(path);
+  });
+
+  it("names the staged removal's button undo, where Remove stood", async () => {
+    server.use(myProfileHandler({ avatar: asset("m-old") }));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    fireEvent.click(await screen.findByTestId("profileEdit.remove"));
+    expect(screen.getByTestId("profileEdit.undo")).toBeInTheDocument();
+    expect(screen.queryByTestId("profileEdit.remove")).toBeNull();
+  });
+});
+
+// THE PICTURE'S ROW (ProfileEdit.md:15-27; ProfileEdit.dc.html `state`
+// picture / removed; copy-voice, *The edit*): two outlined buttons side by
+// side in their short words, spoken in full; the removal staged and undone in
+// place, nothing signed before the seal's own commit.
+describe("the picture's row (ProfileEdit.md:15-27)", () => {
+  const removePicture = () => screen.getByRole("button", { name: "Remove picture" });
+  const undoRemoval = () => screen.getByRole("button", { name: "Undo removing the picture" });
+
+  it(":15, :17, :19 with a picture standing: Change and Remove, outlined, side by side, spoken in full", async () => {
+    server.use(myProfileHandler({ avatar: asset("m-old") }));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+
+    const change = await screen.findByRole("button", { name: "Change picture" });
+    expect(change).toHaveTextContent(/^Change$/);
+    expect(change).toBe(screen.getByTestId("profileEdit.picture"));
+    expect(removePicture()).toHaveTextContent(/^Remove$/);
+    expect(removePicture()).toBe(screen.getByTestId("profileEdit.remove"));
+    // The board's look: both outlined and small, one row that never wraps, 8 apart.
+    for (const button of [change, removePicture()]) {
+      expect(button).toHaveClass("border-outline", "text-primary", "min-h-8", "px-4");
+    }
+    const row = change.parentElement as HTMLElement;
+    expect(removePicture().parentElement).toBe(row);
+    expect(row).toHaveClass("flex", "flex-nowrap", "gap-2");
+    // Beside the picture, never under it.
+    expect(row.parentElement).toContainElement(screen.getByTestId("profile-edit-avatar-preview"));
+    expect(row.parentElement).toHaveClass("flex", "items-center");
+  });
+
+  it(":21 a lone button reads Change picture where no picture stands", async () => {
+    server.use(myProfileHandler());
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+
+    const change = await screen.findByTestId("profileEdit.picture");
+    expect(change).toHaveTextContent(/^Change picture$/);
+    expect(change).toHaveAccessibleName("Change picture");
+    expect(change.parentElement?.querySelectorAll("button")).toHaveLength(1);
+  });
+
+  it(":23 Remove stages the removal: the monogram at once, Undo where Remove stood, nothing signed", async () => {
+    const prepare = vi.fn();
+    const signer = fakeWriteSigner();
+    server.use(
+      myProfileHandler({ avatar: asset("m-old") }),
+      gqlLink.mutation("PrepareProfileUpdate", () => {
+        prepare();
+        return HttpResponse.json({ data: { prepareProfileUpdate: null } });
+      }),
+    );
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+
+    await screen.findByRole("button", { name: "Remove picture" });
+    const preview = screen.getByTestId("profile-edit-avatar-preview");
+    expect(preview.querySelector("img")).toHaveAttribute("src", "https://media.test/m-old.webp");
+    const slot = removePicture();
+    slot.focus();
+    fireEvent.click(slot);
+
+    expect(screen.getByTestId("profile-edit-avatar-preview").querySelector("img")).toBeNull();
+    // The same control, its word turned: focus stays where the press was.
+    expect(undoRemoval()).toBe(slot);
+    expect(slot).toHaveTextContent(/^Undo$/);
+    expect(slot).toHaveFocus();
+    expect(slot).toHaveAttribute("data-testid", "profileEdit.undo");
+    expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent(/^Change$/);
+    // No line explains it (the board draws none).
+    expect(screen.queryByText(/monogram/i)).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(prepare).not.toHaveBeenCalled();
+    expect(signer.sign).not.toHaveBeenCalled();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+  });
+
+  it(":25, :27 Undo unstages it: the picture as it stood, Remove again, the edit at rest, nothing signed", async () => {
+    const prepare = vi.fn();
+    const signer = fakeWriteSigner();
+    server.use(
+      myProfileHandler({ avatar: asset("m-old") }),
+      gqlLink.mutation("PrepareProfileUpdate", () => {
+        prepare();
+        return HttpResponse.json({ data: { prepareProfileUpdate: null } });
+      }),
+    );
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove picture" }));
+    const slot = undoRemoval();
+    slot.focus();
+    fireEvent.click(slot);
+
+    expect(removePicture()).toBe(slot);
+    expect(slot).toHaveTextContent(/^Remove$/);
+    expect(slot).toHaveFocus();
+    expect(screen.getByTestId("profile-edit-avatar-preview").querySelector("img")).toHaveAttribute(
+      "src",
+      "https://media.test/m-old.webp",
+    );
+    expect(screen.getByTestId("profileEdit.acts.line")).toHaveTextContent("Nothing to sign yet");
+    // Save, and an Enter in a field, answer nothing.
+    fireEvent.submit(screen.getByTestId("profileEdit.save").closest("form") as HTMLFormElement);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(prepare).not.toHaveBeenCalled();
+    expect(signer.sign).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("profile-edit-seal")).toBeNull();
+  });
+
+  it("a removal staged and undone leaves the staged profile as it stands: the picture never in the change", async () => {
+    const seen: { input?: Record<string, unknown> } = {};
+    server.use(myProfileHandler({ avatar: asset("m-old") }), capturingUpdate(seen));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove picture" }));
+    fireEvent.click(undoRemoval());
+    fireEvent.change(screen.getByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+
+    await waitFor(() => expect(seen.input).toBeDefined());
+    // Absent, not null: the picture the profile carries is left as it stands.
+    expect(seen.input).not.toHaveProperty("avatarMediaId");
+    expect(await screen.findByText("A new bio")).toBeInTheDocument();
+    expect(screen.queryByText(/picture removed/i)).toBeNull();
+  });
+
+  it(":15 a new picture over a staged removal stands alone under Change picture", async () => {
+    installEncoder();
+    server.use(myProfileHandler({ avatar: asset("m-old") }), uploadHandler("m-9"));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove picture" }));
+    await pickThroughCrop();
+    expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent(/^Change picture$/);
+    expect(screen.queryByTestId("profileEdit.remove")).toBeNull();
+    expect(screen.queryByTestId("profileEdit.undo")).toBeNull();
   });
 });

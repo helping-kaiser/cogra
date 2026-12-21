@@ -510,3 +510,18 @@ describe("RefPair — a staged citation's pair", () => {
     expect(route).toHaveTextContent(`Set exact values for ${TITLE}`);
   });
 });
+
+
+// 16 stand between the last content and the foot's hairline (BottomSheet.jsx:126-129):
+// the composer's sheet draws its foot in the column, whose gap 16 stands between
+// the field and the hairline (RefPair.jsx:99, :130), so the column's gap-4 does,
+// with no margin. RefPairEdit's own foot rides the slot (RefPairEdit.jsx:118-138).
+describe("the pair sheet's foot", () => {
+  it("bottom_sheet_master_16_above_the_hairline_on_ref_pair_edit", () => {
+    render(<Host family={CITATION_FAMILY} initial={{ pDirected: 0.1, pInterest: 0.1 }} title="t" />);
+    const foot = screen.getByTestId("sheet-done").parentElement!;
+    expect(foot.className).toMatch(/\bborder-t\b/);
+    expect(foot.className).not.toMatch(/\bm[ty]-/);
+    expect(foot.parentElement!.className).toMatch(/\bgap-4\b/);
+  });
+});

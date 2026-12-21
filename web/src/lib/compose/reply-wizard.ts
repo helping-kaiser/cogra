@@ -46,6 +46,7 @@ import {
   type Gate,
 } from "./comment-media";
 import {
+  allLimited,
   effectiveCover,
   sensitiveReasonProblem,
   type AssetUpload,
@@ -247,6 +248,17 @@ function moving(upload: AssetUpload): boolean {
  * `Uploading 0 of 1 — signing waits for the video.` until both have landed,
  * because the video cannot be created without the face it rides with.
  */
+/**
+ * Whether every failed upload the seal waits for met the rate limit: the gate
+ * then reads the limit sentence before `Signing waits for it.`
+ * (ReplySealUploadFailed.md, round 88 lane E, jakob 2026-12-16, point 25).
+ */
+export function sealLimited(state: ReplyState): boolean {
+  const face = isVideoReply(state) ? effectiveCover(state.cover, state.autoCover) : null;
+  const legs = face === null ? state.media.map((a) => a.upload) : [...state.media.map((a) => a.upload), face.upload];
+  return allLimited(legs);
+}
+
 export function sealUploads(state: ReplyState): SealUploads {
   if (isVideoReply(state)) {
     const face = effectiveCover(state.cover, state.autoCover);

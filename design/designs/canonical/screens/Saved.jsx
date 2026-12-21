@@ -66,16 +66,20 @@
    THE `comment` CHIP DRAWS A COMMENT'S MEDIA (round 65, seam 424;
    `CommentMediaCopies`), as on `History`: `pictures` and `clip` stand @ada's
    tag-page comment in the comment card's place and register
-   `commentCard.media` and its parts. */
+   `commentCard.media` and its parts.
+
+   THE "?" (jakob 2026-12-16, point 6): `header.help` at the header's
+   trailing edge opens `Searching`, how the search reads. The `help` chip's
+   `open` draws it open over the page (`SavedHelp`, `HELP_OPEN_CHIP`). */
 export const NODE = "saved";
 export const FRAME = { width: 390, height: 1370 };
-export const PROPS = { ...PICK_CHIP, ...COMMENT_MEDIA_CHIP };
-export const VALS = `${PICK_VALS}, ${COMMENT_MEDIA_VALS}`;
+export const PROPS = { ...PICK_CHIP, ...COMMENT_MEDIA_CHIP, ...HELP_OPEN_CHIP };
+export const VALS = `${PICK_VALS}, ${COMMENT_MEDIA_VALS}, ${HELP_OPEN_VALS}`;
 
 export function Screen() {
   return (
     <>
-      <PageHeader title="Saved" backHref="#" backLabel="Back to your profile" node="header" />
+      <PageHeader title="Saved" backHref="#" backLabel="Back to your profile" action={<SavedHelp />} node="header" />
       <div style={{ flex: "none" }}>
         <SearchBar placeholder="Search what you saved" ariaLabel="Search what you saved" node="searchField" />
       </div>
@@ -109,6 +113,7 @@ export function Screen() {
         <PostCard {...TOBIAS_POST} bundle={mkBundle(0.1, 0.1)} node="card" />
       </FeedList>
       <BottomNav active="profile" slots={ALL_SLOTS} inline node="bottomBar" />
+      <HelpOpen title={SAVED_HELP_TITLE} body={SAVED_HELP} />
     </>
   );
 }

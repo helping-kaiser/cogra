@@ -215,7 +215,7 @@ describe("DeleteAccount, the applicant's case (IMMEDIATE)", () => {
     const commit = await screen.findByTestId(byNode("deleteAccount.commit", "applicant"));
     fireEvent.click(commit);
     expect(commit).toHaveTextContent("Delete my account");
-    // DeleteAccount.md:37 — the applicant's own present participle, in its place.
+    // DeleteAccount.md:49 — the applicant's own present participle, in its place.
     await waitFor(() => expect(commit).toHaveTextContent("Deleting my account…"), { timeout: 500 });
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });

@@ -10,12 +10,12 @@ import { useRouter } from "next/navigation";
 import { useAuthPhase } from "@/lib/session/provider";
 import { YourTopicsView } from "./your-topics-view";
 
-export function YourTopicsGate({ from }: { from: string | null }) {
+export function YourTopicsGate() {
   const phase = useAuthPhase();
   const router = useRouter();
   useEffect(() => {
     if (phase === "signedOut") router.replace("/login");
   }, [phase, router]);
   if (phase !== "signedIn") return null;
-  return <YourTopicsView from={from} />;
+  return <YourTopicsView />;
 }

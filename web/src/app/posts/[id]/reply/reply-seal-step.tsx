@@ -74,10 +74,12 @@ import type { ReferenceDraft } from "@/lib/references/draft";
 import {
   replyActLabel,
   replySummary,
+  sealLimited,
   signedActions,
   type ReplyState,
   type SealUploads,
 } from "@/lib/compose/reply-wizard";
+import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 
 export type ReplySheet = "none" | "license" | "stance" | "tags" | "cited" | "pair" | "sensitive";
 
@@ -466,8 +468,13 @@ export function ReplySealStep({
               failed
               failedCount={uploads.failed}
               refused={uploads.refused}
+              // A rate-limited upload reads the limit sentence, the gate still
+              // saying signing waits for it (ReplySealUploadFailed.md, round 88
+              // lane E, jakob 2026-12-16, point 25).
               message={
-                uploads.video
+                sealLimited(state)
+                  ? UPLOAD_LIMITED
+                  : uploads.video
                   ? "The video didn't upload."
                   : uploads.failed === 1
                     ? "One picture didn't upload."
@@ -521,7 +528,9 @@ export function ReplySealStep({
             (`ComposeLicense.jsx:5-11`): the post seal's license sheet's
             component, not a second copy of it. */}
         <LicenseRows value={state.license} onChange={onLicense} testIdPrefix="reply" />
-        <div className="flex items-center gap-2 border-t border-outline-variant pt-2.5">
+        {/* 16 above the foot's hairline, as on every sheet (BottomSheet.jsx;
+            design's answer to seam 701): the body adds no space of its own. */}
+        <div data-testid="reply-license-foot" className="mt-4 flex items-center gap-2 border-t border-outline-variant pt-2.5">
           <span className="flex-1 text-label-small text-on-surface-variant">
             {licenseName(state.license)}
           </span>

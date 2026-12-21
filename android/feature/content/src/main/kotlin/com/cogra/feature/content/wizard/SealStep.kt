@@ -296,6 +296,8 @@ private fun UploadGate(state: ComposeWizardState, onRetryUploads: () -> Unit) {
             // From two up the gate reads the plural, `2 pictures didn't
             // upload. Signing waits for them.` (round 22, ask 13 G).
             failed = state.picked.count { it.upload is AssetUpload.Failed },
+            // ComposeSealUploading.md:45: the rate limit's short line, Retry staying.
+            limited = state.uploadsLimited,
             modifier = Modifier.fillMaxWidth(),
             testTag = "wizard_seal_upload_failed",
         )
@@ -724,15 +726,21 @@ internal fun LicenseSheet(
     CograSheetSurface(testTag = "wizard_license_sheet", gap = 0.dp) {
         SheetTitle(
             text = "License",
+            modifier = Modifier.testTag("wizard_license_title"),
             trailing = { HelpDot(onHelp = onHelp, contentDescription = "License", testTag = "wizard_license_help") },
         )
+        // The axes block ends flush, so it pads its last edge to the 16dp that
+        // stand between the last content and the foot's hairline on every
+        // sheet (BottomSheet.jsx:121-131; ComposeLicense.jsx pads its axes
+        // column 16 at the bottom); the foot adds none.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = Space.x2),
+                .padding(top = Space.x2, bottom = Space.x4),
             verticalArrangement = Arrangement.spacedBy(Space.x2),
         ) {
-            QuietNote(text = "Terms for anyone who reuses this.")
+            // No intro under the title: the "?" opens on what the terms are
+            // for (ComposeLicense.jsx:13-14; jakob 2026-11-12).
             LicenseAxisLabel(text = "Credit")
             LicenseAxis(
                 tiers = AttributionTiers,
@@ -747,23 +755,23 @@ internal fun LicenseSheet(
                 onChoose = { staged = staged.copy(provenance = it) },
                 modifier = Modifier.testTag("wizard_license_record"),
             )
-            Column {
-                Hairline()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.x2),
-                ) {
-                    Text(
-                        text = staged.sealLabel(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    CograButton("Done", { onDone(staged) }, testTag = "wizard_license_done")
-                }
+        }
+        Column(Modifier.testTag("wizard_license_foot")) {
+            Hairline()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.x2),
+            ) {
+                Text(
+                    text = staged.sealLabel(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                CograButton("Done", { onDone(staged) }, testTag = "wizard_license_done", drawnBox = true)
             }
         }
     }

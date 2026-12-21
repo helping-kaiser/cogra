@@ -1,5 +1,7 @@
 # PostDetailVideoSensitive · `spec:design:behavior-post-detail-video-sensitive`
 
+ALWAYS the veiled detail holds a clip wider than tall, a square or vertical clip's veiled post opening the veiled stream instead (ReelSensitive.md; jakob 2026-12-16, point 5h)
+
 WHEN a clip post's detail opens GIVEN the post is sensitive and unrevealed -> the clip veils in its own place above the card AND the card's body veils AND NEVER the clip plays
 
 ALWAYS the veiled clip stands above the card and scrolls with the page, never moved into the card

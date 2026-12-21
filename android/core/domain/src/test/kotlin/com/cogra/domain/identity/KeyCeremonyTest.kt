@@ -585,7 +585,7 @@ class KeyCeremonyTest {
         device: DeviceData,
         explore: FakeExploreDeviceStore = FakeExploreDeviceStore(),
         reportWords: ReportWords = ReportWords(),
-    ) = SignOut(sessions, identity, tokens, device, DeviceLock(custody, tokens, locks), explore, reportWords)
+    ) = SignOut(sessions, identity, tokens, device, DeviceLock(custody, tokens, locks), explore, reportWords, custody)
 
     private fun offlineSessions() = object : ThrowingSessionRepository() {
         override suspend fun revokeSession(id: String?): Outcome<Unit> =

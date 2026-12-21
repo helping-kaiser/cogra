@@ -24,7 +24,7 @@ import { NoticeLine, NoticePanel } from "@/lib/ui2/notice-panel";
 import { pillClassName, PillButton } from "@/lib/ui2/pill-button";
 import { buttonClassName } from "./button";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
-import { useRestoreQuery } from "./restore-origin";
+import { restoreQuery, useRestoreQuery } from "./restore-origin";
 
 export const KEY_ABSENT_TITLE = "Your key isn't on this browser";
 export const KEY_ABSENT_PAD_LINE =
@@ -94,12 +94,22 @@ export function EditKeyAbsentNotice({
   onHelp,
   onNotNow,
   testIdPrefix,
+  restoreFrom = null,
+  onRestore,
 }: {
   /** Opens `Your key`. */
   onHelp: () => void;
   /** The notice goes and the edit stands again with the changes as they were. */
   onNotNow: () => void;
   testIdPrefix: string;
+  /**
+   * Where the restore returns (Restore.md:39): the edit's own address, so a
+   * restored key comes back to this seal with the edit intact (CommentEdit.md,
+   * its last line). Null returns as before.
+   */
+  restoreFrom?: string | null;
+  /** Runs as the door is taken, before the page leaves: the edit holds its state. */
+  onRestore?: () => void;
 }) {
   return (
     <>
@@ -108,7 +118,12 @@ export function EditKeyAbsentNotice({
         help={{ label: "Your key", onOpen: onHelp, testId: `${testIdPrefix}-key-help` }}
         testId={`${testIdPrefix}-key-absent`}
       >
-        <Link href="/restore" data-testid={`${testIdPrefix}-restore`} className={pillClassName({ variant: "inverse", full: true })}>
+        <Link
+          href={restoreFrom === null ? RESTORE_ROUTE : `${RESTORE_ROUTE}${restoreQuery(restoreFrom)}`}
+          onClick={onRestore}
+          data-testid={`${testIdPrefix}-restore`}
+          className={pillClassName({ variant: "inverse", full: true })}
+        >
           Restore the key
         </Link>
       </NoticePanel>

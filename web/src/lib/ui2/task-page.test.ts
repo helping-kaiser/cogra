@@ -25,6 +25,7 @@ describe("NOT_A_RETRY_LIMIT_LINE", () => {
     ["DeleteAccountMail", 15],
     ["Join", 87],
     ["JoinErrors", 59],
+    ["VerifyExpired", 55],
   ] as const) {
     it(`is the sentence ${board}.md:${line} spells`, () => {
       expect(law(board, line)).toContain(`the line ${NOT_A_RETRY_LIMIT_LINE} stands`);

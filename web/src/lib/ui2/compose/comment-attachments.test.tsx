@@ -218,6 +218,33 @@ describe("the reply clip's failed re-encode", () => {
   });
 });
 
+// ReplyPictures.md, ReplyVideoFailed.md (round 88 lane E, jakob 2026-12-16,
+// point 25): an upload the server refused with RATE_LIMITED reads the limit
+// sentence in the failed fact's place, its Retry and Remove it staying.
+describe("a rate-limited upload", () => {
+  const LIMITED = {
+    kind: "failed" as const,
+    message: "Too many attempts — wait a moment and try again.",
+    retryable: true,
+    limited: true,
+  };
+
+  it("reply_pictures_md_reads_the_limit_sentence_with_retry_and_remove_it", () => {
+    show({ media: withUpload(media(1), "c0", LIMITED), previews: previews(1) });
+    expect(screen.getByTestId("comment-media-error-c0")).toHaveTextContent(
+      /^Limit reached for now\.RetryRemove it$/,
+    );
+  });
+
+  it("reply_video_failed_md_reads_the_limit_sentence_beside_the_clip_with_retry", () => {
+    show({ media: withUpload(videoMedia(), "v0", LIMITED), clipFace: "blob:frame-zero" });
+    expect(screen.getByTestId("comment-media-error-v0")).toHaveTextContent(
+      /^Limit reached for now\.Retry/,
+    );
+    expect(screen.getByTestId("comment-media-retry-v0")).toBeInTheDocument();
+  });
+});
+
 describe("the drop path", () => {
   it("takes pictures dropped anywhere on the composer", () => {
     const onPick = vi.fn();

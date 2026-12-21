@@ -11,7 +11,7 @@
     <string name="explore_topics_held">%1$d held</string>
     <string name="explore_recent">Recent</string>
 
-    <!-- Searching: the trigger, its "?" and the sheet (ExploreSearch.md:15-19; ExploreFilter.jsx). -->
+    <!-- Searching: the trigger, its "?" and the sheet (ExploreSearch.md:43-45; ExploreFilter.jsx). -->
     <string name="explore_filter_purpose">What the search shows</string>
     <string name="explore_help">How searching works</string>
     <string name="explore_filter_help">How the filter works</string>
@@ -40,16 +40,19 @@
     <string name="explore_tags_caption">Tags</string>
     <string name="explore_content_caption">Posts and comments</string>
     <string name="explore_see_all_profiles">See all profiles</string>
+    <!-- History's own words, closing the tags section (ExploreSearch.md:19). -->
+    <string name="explore_see_all_tags">See all tags</string>
     <string name="explore_sub_on">on %1$s</string>
     <string name="explore_sub_tagged_by">tagged by @%1$s</string>
     <string name="explore_sub_handle">\@%1$s</string>
-    <string name="explore_none">Nothing carries that name. Search reads names and titles, never bodies — fewer words reach further.</string>
+    <!-- ExploreNone.md:3: the line alone (the second sentence left in round 42). -->
+    <string name="explore_none">Nothing carries that name.</string>
     <string name="explore_unscoped">Found through people and tags — start with @handle or #tag.</string>
-    <!-- The read faults (ExploreSearch.md:59-63; design digest item 27). -->
+    <!-- The read faults (ExploreSearch.md:85-89; design digest item 27). -->
     <string name="explore_couldnt_load_more">Couldn\'t load more</string>
     <string name="explore_retry">Retry</string>
     <string name="explore_cant_reach">Can\'t reach the server. Check your connection and try again.</string>
-    <!-- The search's results, nothing loaded, over Retry (ExploreSearch.md:69). -->
+    <!-- The search's results, nothing loaded, over Retry (ExploreSearch.md:87). -->
     <string name="explore_results_cant_reach">Can\'t reach the server — results can\'t load right now.</string>
 
     <!-- Your topics (YourTopics.jsx; copy-voice, *The list is Your topics*). -->

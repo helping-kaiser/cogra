@@ -143,7 +143,10 @@ export function SettingsLicenseSheet({
           </div>
         }
       >
-        <div className="flex flex-col gap-2">
+        {/* The column ends on the master's 16 above the foot's hairline: a
+            block that ends flush pads its last edge to it (BottomSheet.jsx:
+            the slot adds no space of its own; SettingsLicense measured 16). */}
+        <div className="flex flex-col gap-2 pb-4">
           <QuietNote node={part(SHEET, "note")}>
             A post&apos;s terms settle when it is first signed, so changing this never reaches one
             you have already published.

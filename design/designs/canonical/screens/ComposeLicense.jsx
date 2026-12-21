@@ -30,21 +30,31 @@ export function Screen() {
     <>
       <ComposeSealBody />
 
-      <BottomSheet open ariaLabel="License terms" maxHeight="88%">
+      <BottomSheet
+        open
+        ariaLabel="License terms"
+        maxHeight="88%"
+        foot={
+          <div style={{ padding: "0 24px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, borderTop: "1px solid var(--border-hairline)", paddingTop: 10 }}>
+              <span style={{ flex: 1, fontSize: "var(--text-body-small)", fontWeight: "var(--text-body-small--font-weight)", lineHeight: "var(--text-body-small--line-height)", letterSpacing: "var(--text-body-small--letter-spacing)", color: "var(--text-secondary)" }}>
+                <LicenseSummary license={{ attribution: 1, provenance: 0 }} />
+              </span>
+              <Button>Done</Button>
+            </div>
+          </div>
+        }
+      >
         <SheetTitle trailing={<HelpDot ariaLabel="License" />}>License</SheetTitle>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "0 24px" }}>
+        {/* The axes end flush, so the column pads its last edge to the
+            sheet's foot gap, 16 (`BottomSheet`), as the account default's
+            sheet does. */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "0 24px 16px" }}>
           <LicenseAxisLabel>Credit</LicenseAxisLabel>
           <LicenseAxis axis="credit" name="license-attribution" tiers={ATTRIBUTION_TIERS} chosen={2} />
 
           <LicenseAxisLabel>Public record of use</LicenseAxisLabel>
           <LicenseAxis axis="record" name="license-provenance" tiers={PROVENANCE_TIERS} chosen={0} />
-
-          <div style={{ display: "flex", alignItems: "center", gap: 8, borderTop: "1px solid var(--border-hairline)", paddingTop: 10 }}>
-            <span style={{ flex: 1, fontSize: "var(--text-body-small)", fontWeight: "var(--text-body-small--font-weight)", lineHeight: "var(--text-body-small--line-height)", letterSpacing: "var(--text-body-small--letter-spacing)", color: "var(--text-secondary)" }}>
-              <LicenseSummary license={{ attribution: 1, provenance: 0 }} />
-            </span>
-            <Button>Done</Button>
-          </div>
         </div>
       </BottomSheet>
     </>

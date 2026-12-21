@@ -221,7 +221,8 @@ describe("CommentFeedCard's pointer door", () => {
 
     it(`opens the thread at the named comment from a reply's pointer (${shape} shape)`, () => {
       const door = pointer(shape, { target: answersComment("c0", "sol") });
-      expect(door).toHaveAttribute("href", "/posts/p1?comment=c0&from=u%3Asol");
+      // `head=1`: a clip post's stream opens with no sheet (Reel.md:13; point 15).
+      expect(door).toHaveAttribute("href", "/posts/p1?comment=c0&from=u%3Asol&head=1");
       expect(screen.getByRole("link", { name: "On @sol's comment" })).toBe(door);
     });
 

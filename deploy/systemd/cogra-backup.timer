@@ -1,5 +1,5 @@
 [Unit]
-Description=Nightly CoGra backup pair
+Description=Nightly CoGra backup pair (@INST@)
 
 [Timer]
 OnCalendar=*-*-* 03:30:00

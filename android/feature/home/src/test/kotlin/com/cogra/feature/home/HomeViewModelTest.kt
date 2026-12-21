@@ -77,6 +77,9 @@ private class ScriptedOnboarding : ThrowingOnboardingRepository() {
     var polls = 0
     var resendCalls = 0
 
+    /** Holds the resend's answer until the test lets it through. */
+    var resendGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
     override suspend fun applicationStatus(): Outcome<ApplicationStatus> {
         polls += 1
         return Outcome.Success(status)
@@ -84,6 +87,7 @@ private class ScriptedOnboarding : ThrowingOnboardingRepository() {
 
     override suspend fun resendVerificationEmail(email: String): Outcome<Unit> {
         resendCalls += 1
+        resendGate?.await()
         return resend
     }
 }
@@ -516,6 +520,44 @@ class HomeViewModelTest {
         assertThat(vm.state.value.resendOffline).isFalse()
         assertThat(vm.state.value.resent).isTrue()
         assertThat(onboarding.resendCalls).isEqualTo(2)
+    }
+
+    // ApplicantFeed.md:89, :91 (jakob 2026-12-16, point 18): the line's Retry still
+    // unanswered after 200ms reads `Resending the link…`, its Retry gone, until it
+    // answers as Resend the link does; the first press never reads so.
+    @Test
+    fun aRetryUnansweredPast200msReadsResendingUntilItAnswers() = homeTest {
+        account.profile = applicant()
+        onboarding.status = applicantStatus(applicationView(verified = false))
+        onboarding.resend = Outcome.Failed(java.io.IOException("offline"))
+        val vm = viewModel()
+        dispatcher.scheduler.runCurrent()
+        vm.onResendEmailChange("joiner@example.com")
+        onboarding.resendGate = kotlinx.coroutines.CompletableDeferred()
+        vm.onResend()
+        dispatcher.scheduler.advanceTimeBy(500)
+        dispatcher.scheduler.runCurrent()
+        // The first press is Resend the link's own: no quiet line.
+        assertThat(vm.state.value.resendWaiting).isFalse()
+        onboarding.resendGate?.complete(Unit)
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.state.value.resendOffline).isTrue()
+
+        onboarding.resendGate = kotlinx.coroutines.CompletableDeferred()
+        onboarding.resend = Outcome.Success(Unit)
+        vm.onResend()
+        dispatcher.scheduler.advanceTimeBy(199)
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.state.value.resendWaiting).isFalse()
+        assertThat(vm.state.value.resendOffline).isTrue()
+        dispatcher.scheduler.advanceTimeBy(2)
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.state.value.resendWaiting).isTrue()
+        onboarding.resendGate?.complete(Unit)
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.state.value.resendWaiting).isFalse()
+        assertThat(vm.state.value.resendOffline).isFalse()
+        assertThat(vm.state.value.resent).isTrue()
     }
 
     @Test

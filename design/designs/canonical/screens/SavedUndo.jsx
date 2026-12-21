@@ -43,7 +43,7 @@ export const NODE = "saved";
 export function Screen() {
   return (
     <>
-      <PageHeader title="Saved" backHref="#" backLabel="Back to your profile" node="header" />
+      <PageHeader title="Saved" backHref="#" backLabel="Back to your profile" action={<SavedHelp />} node="header" />
       <div style={{ flex: "none" }}>
         <SearchBar placeholder="Search what you saved" ariaLabel="Search what you saved" node="searchField" />
       </div>

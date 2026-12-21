@@ -49,4 +49,6 @@ LABEL org.opencontainers.image.title="cogra-web" \
 USER node
 EXPOSE 3000
 # Node itself, not npm, as the process: signals reach the server directly.
-ENTRYPOINT ["node", "node_modules/next/dist/bin/next", "start", "--hostname", "0.0.0.0", "--port", "3000"]
+# `::` listens on IPv6 and, through mapped addresses, IPv4: the host's
+# container networks are IPv6 only.
+ENTRYPOINT ["node", "node_modules/next/dist/bin/next", "start", "--hostname", "::", "--port", "3000"]

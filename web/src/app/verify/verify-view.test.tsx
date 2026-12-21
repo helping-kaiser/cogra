@@ -164,6 +164,7 @@ describe("VerifyView", () => {
     expect(JSON.stringify(sentTo)).toContain("noor@fieldmail.org");
   });
 
+  // VerifyExpired.md:27: no answer reaches the device.
   it("a_resend_without_an_answer_says_so_above_the_pair", async () => {
     server.use(verifyInvalid, gqlLink.mutation("ResendVerificationEmail", () => HttpResponse.error()));
     renderWithProviders(<VerifyView />);
@@ -172,6 +173,85 @@ describe("VerifyView", () => {
     fireEvent.click(screen.getByTestId("verify.resend"));
     expect(await screen.findByRole("alert")).toHaveTextContent("That didn't send. Try again.");
     expect(screen.queryByTestId("verify_resent")).not.toBeInTheDocument();
+  });
+
+  // VerifyExpired.md:29: the server answers INTERNAL. The screen stays, the
+  // not-through line stands above Resend the link, and Resend the link stays,
+  // the retry. Never the no-answer line of :27, never the sent line.
+  it("verify_expired_md_29_a_resend_answered_internal_reads_the_not_through_line_above_resend_which_stays", async () => {
+    let internal = true;
+    server.use(
+      verifyInvalid,
+      gqlLink.mutation("ResendVerificationEmail", () =>
+        internal
+          ? HttpResponse.json({ errors: [{ message: "boom", extensions: { code: "INTERNAL" } }] })
+          : HttpResponse.json({
+              data: { resendVerificationEmail: { __typename: "ResendVerificationEmailPayload", ok: true } },
+            }),
+      ),
+    );
+    renderWithProviders(<VerifyView />);
+    fireEvent.click(await screen.findByTestId("verify.resend"));
+    fireEvent.change(screen.getByTestId("resend_email"), { target: { value: "a@b.c" } });
+    fireEvent.click(screen.getByTestId("verify.resend"));
+    const line = await screen.findByRole("alert");
+    expect(line.textContent).toBe("That didn't go through. Try again.");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.queryByText("That didn't send. Try again.")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("verify_resent")).not.toBeInTheDocument();
+    expect(screen.getByText("This link doesn't work anymore")).toBeInTheDocument();
+    const resend = screen.getByTestId("verify.resend");
+    expect(line.compareDocumentPosition(resend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(resend).toHaveTextContent("Resend the link");
+    expect(resend).not.toHaveAttribute("aria-disabled");
+
+    // Resend the link is the retry: the next answered press clears the line.
+    internal = false;
+    fireEvent.click(resend);
+    expect(await screen.findByTestId("verify_resent")).toHaveTextContent(
+      "If that address has an account still waiting on its email, a fresh link is on its way.",
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  // VerifyExpired.md:55: the caller's own attempt limit spent (a transport-tier
+  // RATE_LIMITED) reads the limit's line above Resend the link, which stays;
+  // nothing is said about the address. A later answered press clears it.
+  it("a_resend_refused_by_the_attempt_limit_reads_the_limit_line_above_resend_which_stays", async () => {
+    let limited = true;
+    server.use(
+      verifyInvalid,
+      gqlLink.mutation("ResendVerificationEmail", () =>
+        limited
+          ? HttpResponse.json({ errors: [{ message: "too many attempts", extensions: { code: "RATE_LIMITED" } }] })
+          : HttpResponse.json({
+              data: { resendVerificationEmail: { __typename: "ResendVerificationEmailPayload", ok: true } },
+            }),
+      ),
+    );
+    renderWithProviders(<VerifyView />);
+    fireEvent.click(await screen.findByTestId("verify.resend"));
+    fireEvent.change(screen.getByTestId("resend_email"), { target: { value: "a@b.c" } });
+    fireEvent.click(screen.getByTestId("verify.resend"));
+    const line = await screen.findByRole("alert");
+    expect(line.textContent).toBe("Limit reached for now. Try again in a little while.");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.queryByText("That didn't send. Try again.")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("verify_resent")).not.toBeInTheDocument();
+    // The line stands above the pair; the button keeps its word and its press.
+    const resend = screen.getByTestId("verify.resend");
+    expect(line.compareDocumentPosition(resend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(resend).toHaveTextContent("Resend the link");
+    expect(resend).not.toHaveAttribute("aria-disabled");
+    expect(resend).not.toBeDisabled();
+    expect(screen.getByTestId("resend_email")).toHaveValue("a@b.c");
+
+    limited = false;
+    fireEvent.click(resend);
+    expect(await screen.findByTestId("verify_resent")).toHaveTextContent(
+      "If that address has an account still waiting on its email, a fresh link is on its way.",
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
 

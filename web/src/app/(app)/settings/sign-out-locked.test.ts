@@ -9,6 +9,7 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 
+import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { failed, refused, success, type Outcome } from "@/lib/api/outcome";
@@ -21,6 +22,12 @@ import { createDeviceLockEngine, type DeviceLockEngine } from "@/lib/identity/de
 import { createIdentityStore, type IdentityStore } from "@/lib/identity/store";
 import { createKeptPickStore, type KeptPickStore } from "@/lib/stance/kept-picks";
 import { createDidntSignStore } from "@/lib/didnt-sign/rows";
+import {
+  keepExpiredCards,
+  raiseExpiredCard,
+  readExpiredCards,
+  resetExpiredCardsForTests,
+} from "@/lib/didnt-sign/expired-cards";
 import { signOutKeepingLocked } from "./sign-out-locked";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -35,19 +42,37 @@ type World = {
   kept: KeptPickStore;
   engine: DeviceLockEngine;
   active: { account: string | null };
-  server: { online: boolean; refuseIssue: boolean; locks: Map<string, Uint8Array>; issued: number };
+  server: {
+    online: boolean;
+    refuseIssue: boolean;
+    /** An issue answered with this refusal code (FORBIDDEN) or fault (INTERNAL) instead. */
+    issueFault: "FORBIDDEN" | "INTERNAL" | null;
+    locks: Map<string, Uint8Array>;
+    issued: number;
+  };
 };
 
 function world(): World {
   const idb = new IDBFactory();
   const active = { account: A as string | null };
   const resolve = () => active.account;
-  const server = { online: true, refuseIssue: false, locks: new Map<string, Uint8Array>(), issued: 0 };
+  const server: World["server"] = {
+    online: true,
+    refuseIssue: false,
+    issueFault: null,
+    locks: new Map<string, Uint8Array>(),
+    issued: 0,
+  };
   const api = {
     async issue(): Promise<Outcome<IssuedLock>> {
-      if (!server.online) return failed(new Error("offline"));
+      // No answer reaches the device: fetch's network error (`answerLost`).
+      if (!server.online) return failed(new TypeError("Failed to fetch"));
       // The live-lock cap (32) answers RATE_LIMITED (api-spec `issueDeviceLock`).
       if (server.refuseIssue) return refused([{ code: "RATE_LIMITED", message: "cap", field: null }]);
+      if (server.issueFault === "FORBIDDEN") return refused([{ code: "FORBIDDEN", message: "no", field: null }]);
+      if (server.issueFault === "INTERNAL") {
+        return failed(new CombinedGraphQLErrors({ errors: [{ message: "boom", extensions: { code: "INTERNAL" } }] }));
+      }
       server.issued += 1;
       const id = crypto.randomUUID();
       const secret = randomBytes(32);
@@ -152,14 +177,26 @@ describe("Sign out, keep them locked — over the real engine", () => {
   });
 
   it.each([
-    ["offline", (w: World) => (w.server.online = false)],
-    ["refused (the cap of 32)", (w: World) => (w.server.refuseIssue = true)],
-  ])("with no lock held and none to be had (%s): stays signed in, nothing sealed, nothing erased", async (_n, fail) => {
+    // SignOutConfirm.md:27: no answer reaches the device.
+    ["offline", (w: World): void => {
+      w.server.online = false;
+    }, "noAnswer"],
+    // :31: the server will not issue the device lock.
+    ["the server's limit (the cap of 32)", (w: World): void => {
+      w.server.refuseIssue = true;
+    }, "limited"],
+    // :29: the server answers with a refusal.
+    ["refused (FORBIDDEN)", (w: World): void => {
+      w.server.issueFault = "FORBIDDEN";
+    }, "refused"],
+    ["an INTERNAL answered", (w: World): void => {
+      w.server.issueFault = "INTERNAL";
+    }, "refused"],
+  ] as const)("with no lock held and none to be had (%s): stays signed in, nothing sealed, nothing erased", async (_n, fail, fault) => {
     const seed = await onlyCopy(w, { holdLock: false });
     fail(w);
     const revoked: string[] = [];
-    // The engine answers `failed` for both; the page reads it as no answer (`sign-out-locked.ts`).
-    expect(await keepThemLocked(w, revoked)).toEqual({ kind: "stayed", fault: "noAnswer" });
+    expect(await keepThemLocked(w, revoked)).toEqual({ kind: "stayed", fault });
     expect(revoked).toEqual([]);
     expect(w.active.account).toBe(A);
     expect(await w.identity.lockedSet(A)).toBeNull();
@@ -200,3 +237,35 @@ describe("the Didn't sign rows under the real lock", () => {
     expect((await rows.records(A)).map((r) => r.name)).toEqual(["A post about rivers"]);
   });
 });
+
+// SignOutConfirm.md:19 and ComposeExpired.md:23 (the cards with the rows,
+// jakob 2026-12-17): every family's did-not-land card is sealed by the lock
+// and stands again from the sign-in that opens it, the same cards.
+describe("the did-not-land cards under the real lock", () => {
+  it("signoutconfirm_md_19_keep_them_locked_then_sign_in_again_stands_the_same_cards", async () => {
+    resetExpiredCardsForTests(() => w.idb);
+    await onlyCopy(w);
+    await raiseExpiredCard(A, "post", 1_000);
+    await raiseExpiredCard(A, "profileChange", 2_000);
+    keepExpiredCards(A, [{ kind: "comment", name: "The long way home", at: 3_000 }]);
+    await waitForCards(3);
+    const before = await readExpiredCards(A);
+
+    expect(await keepThemLocked(w)).toEqual({ kind: "signedOut" });
+    const locked = (await w.identity.lockedSet(A))!;
+    expect(locked.filter((r) => r.kind === "draft" && r.key.startsWith(`didntLand:${A}:`))).toHaveLength(3);
+    // Sealed: nothing of them is left in the clear.
+    expect(await readExpiredCards(A)).toEqual([]);
+
+    expect((await w.engine.signIn(A, PASSWORD, "token-A", true)).ready).toBe(true);
+    const byId = (cards: readonly { id: string }[]) => [...cards].sort((a, b) => a.id.localeCompare(b.id));
+    expect(byId(await readExpiredCards(A))).toEqual(byId(before));
+  });
+});
+
+async function waitForCards(count: number) {
+  for (let i = 0; i < 50 && (await readExpiredCards(A)).length !== count; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  expect(await readExpiredCards(A)).toHaveLength(count);
+}

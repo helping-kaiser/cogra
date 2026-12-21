@@ -115,15 +115,37 @@ describe("BottomNav", () => {
   // Selection shows in colour and in the filled icon cut — never an indicator
   // pill, and never colour alone: `aria-current` carries it for a reader who
   // sees none of it.
+  // BottomNav.jsx (jakob 2026-12-16): the lit slot's icon and word take
+  // `primary`, the unlit ones keep `onSurfaceVariant`.
   it("marks the active slot in colour and in the record", () => {
     const { rerender } = render(<BottomNav active="profile" signedIn />);
     expect(screen.getByTestId("nav-profile")).toHaveAttribute("aria-current", "page");
-    expect(screen.getByTestId("nav-profile").className).toContain("text-on-surface");
-    expect(screen.getByTestId("nav-feed")).not.toHaveAttribute("aria-current");
-    expect(screen.getByTestId("nav-feed").className).toContain("text-on-surface-variant");
+    expect(screen.getByTestId("nav-profile").className.split(" ")).toContain("text-primary");
+    expect(screen.getByTestId("nav-profile").className).not.toContain("text-on-surface");
+    for (const slot of ["feed", "search", "wallet"]) {
+      expect(screen.getByTestId(`nav-${slot}`), slot).not.toHaveAttribute("aria-current");
+      expect(screen.getByTestId(`nav-${slot}`).className.split(" "), slot).toContain("text-on-surface-variant");
+      expect(screen.getByTestId(`nav-${slot}`).className, slot).not.toContain("text-primary");
+    }
+    // The `+` keeps its own disc and glyph, never the lit tone.
+    expect(screen.getByTestId("nav-compose").className).not.toContain("text-primary");
 
     rerender(<BottomNav active={null} signedIn />);
     expect(screen.getByTestId("nav-profile")).not.toHaveAttribute("aria-current");
+  });
+
+  // BottomNav.jsx (jakob 2026-12-16): the lit slot's word is 700, the others
+  // keep the label's 500. The weight is read off the slot's own aria-current.
+  it("bottomnav_jsx_the_lit_slots_word_alone_is_bold", () => {
+    const css = readFileSync(join(process.cwd(), "src", "app", "tokens-2.css"), "utf8");
+    expect(css).toMatch(/\.cg-bar-slot\[aria-current="page"\] \.cg-bar-word \{\s*font-weight: 700;\s*\}/);
+    render(<BottomNav active="search" signedIn />);
+    const lit = screen.getByTestId("nav-search");
+    expect(lit.matches('.cg-bar-slot[aria-current="page"]')).toBe(true);
+    expect(lit.querySelector(".cg-bar-word")).toHaveTextContent("Explore");
+    for (const slot of ["feed", "wallet", "profile"]) {
+      expect(screen.getByTestId(`nav-${slot}`).matches('.cg-bar-slot[aria-current="page"]'), slot).toBe(false);
+    }
   });
 
   it("wears the state layer and the focus ring on every slot", () => {

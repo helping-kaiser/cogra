@@ -30,7 +30,7 @@ import {
   type CommentMedia,
 } from "@/lib/compose/comment-media";
 import type { PickRefusal } from "@/lib/compose/pick";
-import type { CoverAsset } from "@/lib/compose/wizard";
+import { UPLOAD_LIMITED, type CoverAsset } from "@/lib/compose/wizard";
 import { PICKABLE_VIDEO_TYPES } from "../media/video";
 import { PillButton } from "../pill-button";
 import { CoverRow } from "./cover-row";
@@ -190,7 +190,9 @@ export function CommentAttachments({
             data-testid={`${testIdPrefix}-media-error-${clip.id}`}
             className="m-0 flex flex-wrap items-center gap-2 text-label-small text-error"
           >
-            {upload.message}
+            {/* ReplyVideoFailed.md (round 88 lane E): the rate limit reads its
+                sentence in `That video didn't upload.`'s place. */}
+            {upload.limited === true ? UPLOAD_LIMITED : upload.message}
             {upload.retryable && (
               <PillButton
                 variant="text"
@@ -293,9 +295,13 @@ export function CommentAttachments({
           className="m-0 flex flex-wrap items-center gap-2 text-label-small text-error"
         >
           {asset.upload.kind === "failed"
-            ? asset.upload.retryable
-              ? PICTURE_DIDNT_UPLOAD
-              : asset.upload.message
+            ? asset.upload.limited === true
+              ? // The rate limit says so in the fact's place, Retry and
+                // Remove it staying (ReplyPictures.md, round 88 lane E).
+                UPLOAD_LIMITED
+              : asset.upload.retryable
+                ? PICTURE_DIDNT_UPLOAD
+                : asset.upload.message
             : ""}
           {asset.upload.kind === "failed" && asset.upload.retryable && (
             <PillButton

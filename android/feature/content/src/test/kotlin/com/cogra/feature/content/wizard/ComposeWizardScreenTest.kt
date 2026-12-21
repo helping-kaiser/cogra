@@ -245,6 +245,10 @@ class ComposeWizardScreenTest {
             search = com.cogra.domain.testing.ScriptedSearchRepository(),
             identity = identity,
             tokens = signedInSession(),
+            didntSign = com.cogra.domain.didntsign.DidntSignRows(
+                com.cogra.domain.testing.InMemoryDidntSignStore(),
+                com.cogra.domain.testing.ThrowingWriteRepository(),
+            ),
         )
     }
 
@@ -1103,6 +1107,18 @@ class ComposeWizardScreenTest {
             .withUpload("b", AssetUpload.Failed(UploadFailure.TRANSPORT))
         compose.setContent { Wizard(failed) }
         compose.onNodeWithTag("wizard_seal_upload_failed").assertIsDisplayed()
+        compose.onNodeWithTag("wizard_sign").assertIsNotEnabled()
+    }
+
+    /** ComposeSealUploading.md:45: the rate limit's short line, Retry staying, Sign disabled. */
+    @Test
+    fun composeSealUploadingMd45ARateLimitedUploadReadsTheShortLimitLineWithRetry() {
+        val limited = withPicks.copy(step = WizardStep.Seal)
+            .withUpload("a", AssetUpload.Failed(UploadFailure.TRANSPORT, limited = true))
+            .withUpload("b", AssetUpload.Failed(UploadFailure.TRANSPORT, limited = true))
+        compose.setContent { Wizard(limited) }
+        compose.onNodeWithTag("wizard_seal_upload_failed")
+            .assertTextEquals("Limit reached for now. Signing waits for it. Retry")
         compose.onNodeWithTag("wizard_sign").assertIsNotEnabled()
     }
 

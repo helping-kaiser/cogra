@@ -87,14 +87,18 @@ import { streamHref } from "@/lib/reel/stream-origin";
 import { menuSheetNodes } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { SearchBar } from "@/lib/ui2/search-bar";
+import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
+import { HelpDot } from "@/lib/ui2/help-dot";
 import { SectionLabel } from "@/lib/ui2/section-label";
 
 /** HistoryEmpty.md:3, verbatim. */
 export const HISTORY_EMPTY = "Nothing here yet.";
 
-/** HistoryNone.md:3, verbatim — a query nothing seen carries. */
-export const HISTORY_NONE_SEARCH =
-  "Nothing you've seen carries that name. Search reads names and titles, never bodies — fewer words reach further.";
+/** HistoryNone.md:3, verbatim — a query nothing seen carries: the line alone (round 88). */
+export const HISTORY_NONE_SEARCH = "Nothing you've seen carries that name.";
+
+/** History.md:119: the header's "?" is named by the dialog it opens. */
+export const HISTORY_HELP = "History";
 
 /** HistoryNone.md:5, verbatim — kinds that hold nothing seen. */
 export const HISTORY_NONE_KINDS = "Nothing you've seen is of that kind.";
@@ -195,7 +199,7 @@ export function HistoryScreen({
   const host = useScrollHost();
   const hidden = useHiddenSet();
   const { snack, notify, dismiss } = useHostSnack();
-  // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:109): the list as
+  // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:247): the list as
   // it stood when its clip opened the stream, and the place (`origin-memory.ts`).
   // An author hidden inside the stream leaves it, as a fresh read would cut them.
   const phase = useAuthPhase();
@@ -229,6 +233,7 @@ export function HistoryScreen({
   // comment count raises — over this page, as over the feed.
   const [menuPost, setMenuPost] = useState<PostView | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [help, setHelp] = useState(false);
   const [commentsPost, setCommentsPost] = useState<PostView | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [liveComments, setLiveComments] = useState<{ id: string; total: number } | null>(null);
@@ -366,15 +371,18 @@ export function HistoryScreen({
   const reading = kindsReading(kinds);
 
   // SECTIONS, ONLY UNDER A QUERY (HistorySearch.md:3-23, :35): the people
-  // first, then the tags, then the content, in the order served. A kind
-  // narrowed alone stands without its caption and its door.
-  const peopleAlone = narrowedByQuery && listAsk !== null && sameKinds(listAsk.kinds, ["profiles"]);
-  const tagsAlone = narrowedByQuery && listAsk !== null && sameKinds(listAsk.kinds, ["topics"]);
+  // first, then the tags, then the content, in the order served. WHAT STANDS
+  // DECIDES, never the filter (HistorySearch.md:3-21, :31; History.md:123,
+  // HistoryNone.md:15; jakob 2026-12-16, point f): a section's caption and
+  // door stand only where another kind stands beside it in the matches; a
+  // section standing alone has neither, whatever the filter named.
   const people = narrowedByQuery ? entries.filter((entry) => sectionOf(entry.node.__typename) === "people") : [];
   const tags = narrowedByQuery ? entries.filter((entry) => sectionOf(entry.node.__typename) === "tags") : [];
   const content = narrowedByQuery
     ? entries.filter((entry) => sectionOf(entry.node.__typename) === "content")
     : entries;
+  const peopleAlone = narrowedByQuery && people.length > 0 && tags.length === 0 && content.length === 0;
+  const tagsAlone = narrowedByQuery && tags.length > 0 && people.length === 0 && content.length === 0;
   // Whether a section's caption opens the list, standing right under the trigger.
   const captionLeads =
     (people.length > 0 && !peopleAlone) || (people.length === 0 && tags.length > 0 && !tagsAlone);
@@ -477,6 +485,14 @@ export function HistoryScreen({
             backScroll={false}
             backTestId="history-back"
             node={{ path: "history.header" }}
+            // THE PAGE'S ONE "?" (History.md:119, :121): at the header's trailing
+            // edge wherever the search field stands, and on the empty History too
+            // (HistoryEmpty.md:15, :17, jakob 2026-12-16, point 4).
+            action={
+              fielded || empty ? (
+                <HelpDot ariaLabel={HISTORY_HELP} onOpen={() => setHelp(true)} node={{ path: "history.header.help" }} />
+              ) : undefined
+            }
           />
           {fielded && (
             <div className="flex-none">
@@ -697,6 +713,10 @@ export function HistoryScreen({
         // HistoryPostMenu(Own): `history.menuSheet` and its rows.
         nodes={menuSheetNodes("history")}
         testId="history-menu"
+        // AN EDIT BEGUN HERE names this list on its landing: a clip at least as
+        // tall as it is wide lands on the one-clip stream whose back disc reads
+        // Back to History (Reel.md:23, :263; EditCompose.md:133, seam 694 point 4).
+        editFrom={FROM}
         notify={notify}
         // A REMOVED THING KEEPS ITS PLACE IN HISTORY, WEARING ITS MARK
         // (History.md:43): the reader's own removal from a card's ⋮ stands the
@@ -721,6 +741,7 @@ export function HistoryScreen({
           from={FROM}
         />
       )}
+      <HelpDialog open={help} onClose={() => setHelp(false)} topic={HELP_TOPICS.history} testId="history-help-dialog" />
     </main>
   );
 }

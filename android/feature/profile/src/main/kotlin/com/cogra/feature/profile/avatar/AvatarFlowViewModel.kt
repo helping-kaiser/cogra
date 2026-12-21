@@ -233,6 +233,8 @@ class AvatarFlowViewModel @Inject constructor(
 
     fun onSavedConsumed() = _state.update { it.copy(saved = false) }
 
+    fun onExpiredConsumed() = _state.update { it.copy(expired = false) }
+
     /**
      * The seal can go without Back or the X — a sign-out clears the whole stack
      * — and a pressed change still goes on, its answer the head's and the
@@ -256,15 +258,21 @@ private const val TRANSPORT_CANCELLED = "The upload could not reach the server."
 private fun AvatarFlowState.answered(outcome: ProfileChangeOutcome): AvatarFlowState = when (outcome) {
     ProfileChangeOutcome.Taken -> copy(signing = false, saved = true)
     // The held press drops; the gate says why, and Sign the change reads itself again (:21).
-    ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.PictureRefused -> copy(signing = false)
+    ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.UploadLimited, ProfileChangeOutcome.PictureRefused ->
+        copy(signing = false)
     ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)
     ProfileChangeOutcome.KeyAbsent -> copy(signing = false, fault = ProfileSealFault.KeyAbsent)
-    // A picture-only change sets no name: a refusal of one is no reading of this
-    // seal's. An expiry on the open seal keeps today's reading, the bug notice.
-    ProfileChangeOutcome.Bug, ProfileChangeOutcome.NameReserved, ProfileChangeOutcome.Expired ->
-        copy(signing = false, fault = ProfileSealFault.Bug)
+    // A picture-only change sets no name: a refusal of one is no reading of this seal's.
+    ProfileChangeOutcome.Bug, ProfileChangeOutcome.NameReserved -> copy(signing = false, fault = ProfileSealFault.Bug)
+    // An expiry on the open seal closes it, the feed's card standing for the account that
+    // pressed (`ProfileChanges`), NEVER the bug notice and NEVER a row (AvatarSeal.md:93).
+    ProfileChangeOutcome.Expired -> copy(signing = false, expired = true)
     // Another account is active: nothing was prepared or signed for it.
     ProfileChangeOutcome.Foreign -> copy(signing = false)
+    // One change in flight (ProfileEditSeal.md:91, Profile.md:133): back to the
+    // crop's own hold, never the bug notice (AvatarCrop.md:27-33); the press's
+    // caller starts the watch.
+    ProfileChangeOutcome.RefusedAtInput -> copy(signing = false, step = AvatarStep.Crop, settling = true)
 }

@@ -8,7 +8,7 @@ import {
   signOutPath,
 } from "./settings-logic";
 
-describe("signOutPath (Settings.md:123-127)", () => {
+describe("signOutPath (Settings.md:187-193)", () => {
   it("the switch off ends the session and keeps everything — whatever the key check answered", () => {
     for (const key of ["resolving", "present", "absent", "unavailable"] as const) {
       for (const backed of [false, true]) {
@@ -17,9 +17,11 @@ describe("signOutPath (Settings.md:123-127)", () => {
     }
   });
 
-  it("the switch on clears without asking when a backup is known — whatever the key check answered", () => {
-    for (const key of ["resolving", "present", "absent", "unavailable"] as const) {
-      expect(signOutPath({ forget: true, key, backed: true })).toBe("purge");
+  // Settings.md:191, SignOutClear.md:3: a backed key asks Sign out and clear
+  // this browser? first — a known backup with an unanswered check asks too.
+  it("the switch on asks the clearing question when a backup is known and the key is not known absent", () => {
+    for (const key of ["resolving", "present", "unavailable"] as const) {
+      expect(signOutPath({ forget: true, key, backed: true })).toBe("clear");
     }
   });
 

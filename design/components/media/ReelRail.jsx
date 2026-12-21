@@ -10,15 +10,16 @@ import { ExplainableNumber } from "../proposed/ExplainableNumber.jsx";
    THE ORDER IS RULED, top to bottom: author · opinion · comments · share ·
    score · ⋮. People lead, the way they lead on a card (§1) — the author is the
    one thing here that is not an act. Then the acts in the card's own order,
-   share arriving after them, then the score, the door to the post.
+   share arriving after them, then the score, the door to the trace,
+   `Why this reached you`, as on every host (round 88, jakob 2026-12-16).
 
    THE ⋮ IS THE POST'S MENU AND STANDS LOWEST (jakob 2026-11-13, M2; 2026-11-17:
    "three dots always sit at the end of these lists"): the same rows the
    card's ⋮ raises — the reader's post menu, or the own one on the reader's
    own clip — rising over the stream, the clip paused under it. Named as the
-   card's is, `More on this post`. Topics and the reference count stay absent
-   — they belong to the detail view the score opens. The column's bottom is
-   the placer's, so the column grows upward.
+   card's is, `More on this post`. Tags and the reference count are not on
+   the rail: they close the caption (`ReelCaption`, round 88). The column's
+   bottom is the placer's, so the column grows upward.
 
    IT READS OVER ANY FRAME. Every glyph is white at 28px with a soft shadow, and
    counts ride beneath their glyph. A token colour on photography is not a quiet

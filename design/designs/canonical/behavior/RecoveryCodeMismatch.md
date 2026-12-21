@@ -45,3 +45,5 @@ ALWAYS the page scrolls when its content outgrows the screen at any width or tex
 WHEN press the browser's back on the web -> the snackbar reads Type the code back to finish AND the screen stays, as Android Back answers
 
 WHEN press the browser's back again on the web after the snackbar answered the first press -> the browser may leave the screen AND the leaving makes nothing, no key and no code, as a closed tab (jakob 2026-12-09, hand test H9)
+
+WHEN press I've written it down GIVEN the code was replaced from settings and the server refuses its backup with RATE_LIMITED, the account's replacements for the hour spent -> the code stays on screen AND the line Limit reached for now. Try again in a little while. stands above I've written it down AND I've written it down stays AND the old backup stands exactly as it was AND NEVER the line reads That didn't go through. Try again. (jakob 2026-12-16, point 28)

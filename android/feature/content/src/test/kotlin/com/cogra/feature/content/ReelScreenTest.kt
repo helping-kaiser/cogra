@@ -4,13 +4,18 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -21,6 +26,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.cogra.core.designsystem.v2.media.AutoplaySuppression
@@ -32,8 +38,10 @@ import com.cogra.domain.FieldStatus
 import com.cogra.domain.MediaAssetView
 import com.cogra.domain.PostView
 import com.cogra.domain.score.Standing
+import com.cogra.domain.score.TraceThingKind
 import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
+import com.cogra.domain.testing.testTopicClaim
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Rule
@@ -62,7 +70,7 @@ class ReelScreenTest {
         VideoSound.reset()
     }
 
-    /** :41 — the stream opens on the tapped clip. */
+    /** :111 — the stream opens on the tapped clip. */
     @Test
     fun theStreamOpensOnTheTappedClip() {
         render(start = "b")
@@ -70,7 +78,7 @@ class ReelScreenTest {
         assertTitle("Clip b")
     }
 
-    /** :43 — a swipe up brings the next clip in the list's order. */
+    /** :113 — a swipe up brings the next clip in the list's order. */
     @Test
     fun aSwipeUpBringsTheNextClip() {
         render(start = "a")
@@ -80,7 +88,7 @@ class ReelScreenTest {
         assertTitle("Clip b")
     }
 
-    /** :45 — a swipe down brings the clip before, and the stream stays open. */
+    /** :115 — a swipe down brings the clip before, and the stream stays open. */
     @Test
     fun aSwipeDownBringsTheClipBefore() {
         render(start = "b")
@@ -91,7 +99,7 @@ class ReelScreenTest {
         assertThat(calls.back).isEqualTo(0)
     }
 
-    /** :47 — on the first clip a swipe down keeps it, never closes, never wraps. */
+    /** :117 — on the first clip a swipe down keeps it, never closes, never wraps. */
     @Test
     fun theFirstClipHoldsUnderASwipeDown() {
         render(start = "a")
@@ -102,7 +110,7 @@ class ReelScreenTest {
         assertThat(calls.back).isEqualTo(0)
     }
 
-    /** :59, :57 — on the last a swipe up keeps it, never wraps, and the last clip's line stands. */
+    /** :129, :127 — on the last a swipe up keeps it, never wraps, and the last clip's line stands. */
     @Test
     fun theLastClipHoldsAndSaysItIsTheLast() {
         render(start = "c")
@@ -114,7 +122,7 @@ class ReelScreenTest {
         assertTitle("Clip c")
     }
 
-    /** :57 — the line stands only where nothing follows. */
+    /** :127 — the line stands only where nothing follows. */
     @Test
     fun noLastClipLineStandsBeforeTheEnd() {
         render(start = "a")
@@ -123,7 +131,7 @@ class ReelScreenTest {
         notice().assertDoesNotExist()
     }
 
-    /** :57 GIVEN — while the feed has more, the last held clip is no end, and it asks for more (:61). */
+    /** :127 GIVEN — while the feed has more, the last held clip is no end, and it asks for more (:131). */
     @Test
     fun theLastHeldClipAsksTheFeedForMore() {
         render(start = "c", hasMore = true)
@@ -139,7 +147,7 @@ class ReelScreenTest {
         assertThat(calls.wantMore).isEqualTo(0)
     }
 
-    /** :49, :53 — the clip loops and the stream never moves on by itself. */
+    /** :119, :123 — the clip loops and the stream never moves on by itself. */
     @Test
     fun theClipLoopsAndTheStreamNeverMovesOnByItself() {
         render(start = "a")
@@ -152,7 +160,7 @@ class ReelScreenTest {
         assertTitle("Clip a")
     }
 
-    /** :11 — the stream wears the sound disc and the seek line, never a pause or the transport. */
+    /** :37 — the stream wears the sound disc and the seek line, never the full transport; it plays from the start. */
     @Test
     fun theStreamWearsTheSoundDiscAndTheSeekLineOnly() {
         render(start = "a")
@@ -164,7 +172,7 @@ class ReelScreenTest {
         assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
     }
 
-    /** :65, :69 — suppressed, the clip stands paused on its own frame with the play disc, never its cover. */
+    /** :135, :139 — suppressed, the clip stands paused on its own frame with the play disc, never its cover. */
     @Test
     fun underSuppressionTheClipStandsPausedWithThePlayDisc() {
         render(start = "a", suppressed = true)
@@ -176,7 +184,7 @@ class ReelScreenTest {
         assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
     }
 
-    /** :77 — the play disc plays the clip, and the sound disc takes its corner. */
+    /** :171 — the play disc plays the clip, and the sound disc takes its corner. */
     @Test
     fun thePlayDiscPlaysTheClip() {
         render(start = "a", suppressed = true)
@@ -188,7 +196,7 @@ class ReelScreenTest {
         compose.onNodeWithTag("reel.soundDisc", useUnmergedTree = true).assertExists()
     }
 
-    /** :67 — under suppression a swipe brings the next clip paused with the play disc too. */
+    /** :137 — under suppression a swipe brings the next clip paused with the play disc too. */
     @Test
     fun underSuppressionASwipedClipArrivesPaused() {
         render(start = "a", suppressed = true)
@@ -211,7 +219,7 @@ class ReelScreenTest {
         assertThat(calls.seen).containsExactly("a", "b").inOrder()
     }
 
-    /** :17 — the caption: the handle, the one-line title and the words. */
+    /** :57 — the caption: the handle, the one-line title and the words. */
     @Test
     fun theCaptionCarriesTheHandleTheTitleAndTheWords() {
         render(start = "a")
@@ -221,7 +229,7 @@ class ReelScreenTest {
         compose.onNodeWithTag("reel.caption.description", useUnmergedTree = true).assertExists()
     }
 
-    /** :105 — the author's avatar opens the author's profile. */
+    /** :235 — the author's avatar opens the author's profile. */
     @Test
     fun theAuthorOpensTheirProfile() {
         render(start = "a")
@@ -231,18 +239,34 @@ class ReelScreenTest {
         assertThat(calls.profiles).containsExactly("mira")
     }
 
-    /** :33 — the score is the door to the post, whichever face it wears. */
+    /** :103, :177 — the score is the door to the trace, whichever face it wears; a settling one makes no fetch. */
     @Test
-    fun theScoreIsTheDoorToThePost() {
+    fun theScoreIsTheDoorToTheTrace() {
         render(start = "b", standing = Standing.Settling)
         compose.onNodeWithTag("reel.rail.score.settling", useUnmergedTree = true).assertExists()
 
         tap("reel.rail.score:settling")
 
-        assertThat(calls.posts).containsExactly("b")
+        val opened = calls.traces.single()
+        assertThat(opened.targetId).isEqualTo("b")
+        assertThat(opened.kind).isEqualTo(TraceThingKind.POST)
+        assertThat(opened.settling).isTrue()
+        assertThat(opened.viewer).isNull()
+        assertThat(opened.cover.title).startsWith("Clip b")
     }
 
-    /** :31 — the rail's figure is the card's. */
+    /** :177 — a figure's trace is handed the view the figure was computed in (CD-SR1). */
+    @Test
+    fun aFiguresTraceCarriesItsView() {
+        render(start = "a", standing = Standing.Figure(15.2), traceViewer = "viewer-1")
+
+        tap("reel.rail.score:playing")
+
+        assertThat(calls.traces.single().viewer).isEqualTo("viewer-1")
+        assertThat(calls.traces.single().settling).isFalse()
+    }
+
+    /** :101 — the rail's figure is the card's. */
     @Test
     fun theScoreWearsTheCardsFigure() {
         render(start = "a", standing = Standing.Figure(15.2))
@@ -260,7 +284,7 @@ class ReelScreenTest {
         }
     }
 
-    /** :107, :111 — the way back reads Back to feed and closes the stream. */
+    /** :241, :245 — the way back reads Back to feed and closes the stream. */
     @Test
     fun theBackDiscClosesOntoTheFeed() {
         render(start = "a")
@@ -299,7 +323,7 @@ class ReelScreenTest {
     }
 
     /**
-     * Seam 525 point 2 (`Reel.md:57`, `:93`) — `Loading…` centred on the stage
+     * Seam 525 point 2 (`Reel.md:127`, `:217`) — `Loading…` centred on the stage
      * and the last clip's line at the caption's head, both at once.
      */
     @Test
@@ -315,7 +339,7 @@ class ReelScreenTest {
         assertThat(plate.center.y).isWithin(1f).of(stage.center.y)
     }
 
-    /** :61 — the next clips' load failed: the last held clip stays, its head reading Couldn't load more with Retry. */
+    /** :131 — the next clips' load failed: the last held clip stays, its head reading Couldn't load more with Retry. */
     @Test
     fun aFailedLoadStandsItsLineWithRetryOnTheLastHeldClip() {
         render(start = "c", hasMore = true, failed = true)
@@ -333,7 +357,7 @@ class ReelScreenTest {
         assertThat(calls.wantMore).isEqualTo(0)
     }
 
-    /** :63 — Retry asks the origin for the next clips again. */
+    /** :133 — Retry asks the origin for the next clips again. */
     @Test
     fun retryAsksTheNextClipsAgain() {
         render(start = "c", hasMore = true, failed = true)
@@ -344,7 +368,7 @@ class ReelScreenTest {
         assertThat(calls.retries).isEqualTo(1)
     }
 
-    /** :61, :93 — the line stands on the clip where the load failed, never on an earlier one. */
+    /** :131, :217 — the line stands on the clip where the load failed, never on an earlier one. */
     @Test
     fun theFaultLineStandsOnlyOnTheLastHeldClip() {
         render(start = "a", hasMore = true, failed = true)
@@ -353,7 +377,7 @@ class ReelScreenTest {
         notice().assertDoesNotExist()
     }
 
-    /** :111 — the back disc names the list the stream was opened from. */
+    /** :245 — the back disc names the list the stream was opened from. */
     @Test
     fun theBackDiscNamesEachOrigin() {
         mapOf(
@@ -429,13 +453,265 @@ class ReelScreenTest {
         compose.onNodeWithTag("reel.seekLine", useUnmergedTree = true).assertDoesNotExist()
     }
 
+    /** Reel.md:39 — a tap on the clip pauses it on its frame, the play disc in the sound disc's corner. */
+    @Test
+    fun aTapOnTheClipPausesItWithThePlayDisc() {
+        render(start = "a")
+        firstFrame("a")
+
+        tapStage()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("reel.soundDisc", useUnmergedTree = true).assertDoesNotExist()
+        assertTitle("Clip a")
+        assertThat(calls.back).isEqualTo(0)
+    }
+
+    /** Reel.md:41, :171 — a tap again, or the play disc, plays it on and the sound disc comes back. */
+    @Test
+    fun aTapAgainOrThePlayDiscPlaysOn() {
+        render(start = "a")
+        firstFrame("a")
+        tapStage()
+
+        tapStage()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+        compose.onNodeWithTag("reel.soundDisc", useUnmergedTree = true).assertExists()
+
+        tapStage()
+        tap("reel.playDisc")
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    /** Reel.md:41 — under suppressed autoplay the stage's tap plays the clip, as the disc does. */
+    @Test
+    fun underSuppressionTheStagesTapPlaysTheClip() {
+        render(start = "a", suppressed = true)
+        firstFrame("a")
+
+        tapStage()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+        compose.onNodeWithTag("reel.soundDisc", useUnmergedTree = true).assertExists()
+    }
+
+    /** Reel.md:45 — before the first picture a tap changes nothing. */
+    @Test
+    fun aTapBeforeTheFirstPictureChangesNothing() {
+        render(start = "a")
+
+        tapStage()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** Reel.md:47 — a swipe starts the next clip as any clip, and the pause never carries over, back included. */
+    @Test
+    fun aSwipeForgetsThePause() {
+        render(start = "a")
+        firstFrame("a")
+        tapStage()
+
+        swipe(up = true)
+        assertThat(VideoStage.holding?.url).isEqualTo(clipUrl("b"))
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+
+        swipe(up = false)
+        assertThat(VideoStage.holding?.url).isEqualTo(clipUrl("a"))
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+        assertThat(paused).isNull()
+    }
+
+    /** Reel.md:49, :85 — a playing clip stops under a sheet and plays on when it closes. */
+    @Test
+    fun aPlayingClipStopsUnderASheetAndPlaysOnAfter() {
+        render(start = "a")
+        firstFrame("a")
+
+        covered = true
+        compose.waitForIdle()
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+
+        covered = false
+        compose.waitForIdle()
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    /** Reel.md:169 — a clip the reader paused stays paused when a sheet over it closes. */
+    @Test
+    fun aPausedClipStaysPausedWhenASheetCloses() {
+        render(start = "a")
+        firstFrame("a")
+        tapStage()
+
+        covered = true
+        compose.waitForIdle()
+        covered = false
+        compose.waitForIdle()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertExists()
+    }
+
+    /** Reel.md:55 — a tap on the seek line's target seeks and never pauses. */
+    @Test
+    fun aTapOnTheSeekLinesTargetNeverPauses() {
+        render(start = "a")
+        firstFrame("a")
+
+        compose.onNodeWithTag("reel.stage", useUnmergedTree = true).performTouchInput {
+            click(Offset(centerX, bottom - 10f))
+        }
+        compose.waitForIdle()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    /** :77, :81 — the card's tags-and-references line closes the caption, its tags keyed by name. */
+    @Test
+    fun theTagsLineClosesTheCaption() {
+        render(start = "a", topics = listOf("stillwater", "coastroad"))
+
+        compose.onNodeWithTag("reel.caption.tagsLine", useUnmergedTree = true)
+            .assertContentDescriptionEquals("Tags and references")
+        compose.onNodeWithTag("reel.caption.tagsLine.tag:stillwater", useUnmergedTree = true).assertExists()
+        val line = compose.onNodeWithTag("reel.caption.tagsLine", useUnmergedTree = true).fetchSemanticsNode()
+        val words = compose.onNodeWithTag("reel.caption.description", useUnmergedTree = true).fetchSemanticsNode()
+        // Its 48dp target reaches above its 34dp of ink; the line itself stands below the words.
+        assertThat(line.boundsInRoot.center.y).isGreaterThan(words.boundsInRoot.bottom)
+    }
+
+    /** :79 — no tag and no reference: no line, as on the cards. */
+    @Test
+    fun noTagAndNoReferenceStandsNoLine() {
+        render(start = "a")
+
+        compose.onNodeWithTag("reel.caption.tagsLine", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** :83, :87 — the line raises postDetail.refsSheet over the stream, the clip stopped; a tag row leaves. */
+    @Test
+    fun theTagsLineRaisesTheSheetAndTheClipStops() {
+        render(start = "a", topics = listOf("stillwater"))
+        firstFrame("a")
+
+        tap("reel.caption.tagsLine")
+
+        compose.onNodeWithTag("postDetail.refsSheet").assertExists()
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+        assertTitle("Clip a")
+
+        compose.onNodeWithTag("postDetail.refsSheet.tag:stillwater", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        assertThat(calls.topics).containsExactly("stillwater")
+        compose.onNodeWithTag("postDetail.refsSheet").assertDoesNotExist()
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    /** :71 — a pick kept with the key elsewhere: `Waiting for your key`, directly above the title. */
+    @Test
+    fun aKeptPickWaitingForTheKeyStandsAboveTheTitle() {
+        render(start = "a", pending = StreamPending.KEY)
+
+        val line = compose.onNodeWithTag("reel.caption.pending", useUnmergedTree = true)
+        line.assertTextEquals("Waiting for your key")
+        val title = compose.onNodeWithTag("reel.caption.title", useUnmergedTree = true).fetchSemanticsNode()
+        val handle = compose.onNodeWithTag("reel.caption.handle", useUnmergedTree = true).fetchSemanticsNode()
+        assertThat(line.fetchSemanticsNode().boundsInRoot.bottom).isAtMost(title.boundsInRoot.top)
+        assertThat(line.fetchSemanticsNode().boundsInRoot.top).isAtLeast(handle.boundsInRoot.bottom)
+    }
+
+    /** :73, :75 — with the key here it waits for the review; with nothing kept no line stands. */
+    @Test
+    fun theWaitingLineReadsTheReviewOrNothing() {
+        render(start = "a", pending = StreamPending.REVIEW)
+        compose.onNodeWithTag("reel.caption.pending", useUnmergedTree = true)
+            .assertTextEquals("Waiting for your review")
+    }
+
+    @Test
+    fun nothingKeptStandsNoWaitingLine() {
+        render(start = "a")
+        compose.onNodeWithTag("reel.caption.pending", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** Reel.md:267 — the clip's one action reads Pause while it plays, Play while it stands paused. */
+    @Test
+    fun theClipsActionIsNamedPauseThenPlay() {
+        render(start = "a")
+        firstFrame("a")
+        assertThat(stageActionLabel()).isEqualTo("Pause")
+
+        compose.onNodeWithTag("reel.stage", useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+        assertThat(stageActionLabel()).isEqualTo("Play")
+    }
+
+    /** Reel.md:267 — under suppressed autoplay the paused clip's action reads Play. */
+    @Test
+    fun underSuppressionTheClipsActionReadsPlay() {
+        render(start = "a", suppressed = true)
+        firstFrame("a")
+
+        assertThat(stageActionLabel()).isEqualTo("Play")
+    }
+
+    /**
+     * `_shared.jsx` `REEL_WASH_BOTTOM`: the bottom wash rises 195 from the
+     * stage's foot (the bar's top edge), not the 260 it ran from the screen's.
+     */
+    @Test
+    fun theBottomWashRises195FromTheStagesFoot() {
+        render(start = "a")
+
+        val wash = compose.onNodeWithTag("reel.washBottom", useUnmergedTree = true)
+        wash.assertHeightIsEqualTo(195.dp)
+        val stage = compose.onNodeWithTag("reel.stage", useUnmergedTree = true).fetchSemanticsNode()
+        assertThat(wash.fetchSemanticsNode().boundsInRoot.bottom).isEqualTo(stage.boundsInRoot.bottom)
+    }
+
+    /** The stream's registered ids surface as resource-ids: its root says so (`dataNodeSurface`). */
+    @Test
+    fun theStreamSurfacesItsIds() {
+        render(start = "a")
+        compose.onNodeWithTag("reel", useUnmergedTree = true)
+            .assert(SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true))
+    }
+
+    /** Reel.md:269 — before the clip's first picture the stage carries no such action. */
+    @Test
+    fun beforeTheFirstPictureTheStageCarriesNoAction() {
+        render(start = "a")
+
+        assertThat(stageActionLabel()).isNull()
+    }
+
+    private fun stageActionLabel(): String? =
+        compose.onNodeWithTag("reel.stage", useUnmergedTree = true).fetchSemanticsNode()
+            .config.getOrNull(SemanticsActions.OnClick)?.label
+
+    private var paused by mutableStateOf<String?>(null)
+    private var covered by mutableStateOf(false)
+
+    private fun tapStage() {
+        compose.onNodeWithTag("reel.stage", useUnmergedTree = true).performTouchInput { click(center) }
+        compose.waitForIdle()
+    }
+
     private class Calls {
         var back = 0
         var wantMore = 0
         var retries = 0
         val seen = mutableListOf<String>()
         val profiles = mutableListOf<String>()
-        val posts = mutableListOf<String>()
+        val traces = mutableListOf<ScoreTap>()
+        val topics = mutableListOf<String>()
     }
 
     private fun render(
@@ -445,12 +721,21 @@ class ReelScreenTest {
         suppressed: Boolean = false,
         sensitive: Boolean = false,
         standing: Standing = Standing.Dash,
+        traceViewer: String? = null,
+        topics: List<String> = emptyList(),
+        pending: StreamPending? = null,
         failed: Boolean = false,
         origin: () -> StreamOrigin = { StreamOrigin.Feed },
     ) {
-        val clips = listOf("a", "b", "c").map { clip(it, sensitive) }
+        val clips = listOf("a", "b", "c").map { clip(it, sensitive).copy(topics = topics.map(::testTopicClaim)) }
         val session = StreamSession.open(clips, start, hasMore)
         compose.setContent {
+            val playback = StreamPlayback(
+                paused = paused,
+                onPause = { paused = it },
+                onPlay = { paused = pausedAfterPlay(paused, it) },
+                onStageClip = { paused = pausedAfterStage(paused, it) },
+            )
             CompositionLocalProvider(LocalAutoplaySuppression provides AutoplaySuppression { suppressed }) {
                 ReelScreen(
                     session = session,
@@ -459,15 +744,20 @@ class ReelScreenTest {
                     originFailed = failed,
                     onRetry = { calls.retries++ },
                     standing = { standing },
+                    traceViewer = traceViewer,
+                    pending = { pending },
                     revealed = { false },
                     onReveal = {},
                     onWantMore = { calls.wantMore++ },
                     onSeen = { calls.seen += it },
                     onSeenCheckpoint = {},
+                    playback = playback,
+                    covered = covered,
                     doors = ReelDoors(
                         onBack = { calls.back++ },
                         onOpenProfile = { calls.profiles += it },
-                        onOpenPost = { calls.posts += it },
+                        onOpenTrace = { calls.traces += it },
+                        onOpenTopic = { calls.topics += it },
                     ),
                 )
             }

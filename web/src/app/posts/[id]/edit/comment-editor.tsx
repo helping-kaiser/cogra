@@ -21,6 +21,8 @@
 // last lands; a failure drops it (CommentEdit.md, CommentEditVideo.md).
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { commentEditHoldKey, holdEditForRestore, peekHeldEdit, takeHeldEdit } from "@/lib/compose/edit-restore-hold";
+import type { AssetUpload } from "@/lib/compose/wizard";
 import { useApolloClient } from "@apollo/client/react";
 
 import type { CommentFieldsFragment } from "@/__generated__/graphql";
@@ -195,7 +197,74 @@ type CommentEditorProps = {
   store?: IdentityStore;
   /** Test injection: how often a held edit asks whether the last change landed. */
   settlingPollMs?: number;
+  /**
+   * The thread's own origin (`CommentsSheet` `from`), carried on the address
+   * a restore begun at the key-absent seal returns to.
+   */
+  threadFrom?: string | null;
+  /**
+   * The edit opens back from a restore begun at its key-absent seal: it takes
+   * the state it held (`edit-restore-hold.ts`), the changes as they were.
+   */
+  resume?: boolean;
 };
+
+/** What a comment's edit holds across a restore: enough to open it again over the thread. */
+export type HeldCommentEdit = {
+  readonly comment: CommentFieldsFragment;
+  readonly parentId: string | null;
+  readonly editing: unknown;
+};
+
+/** The query value the thread's address carries to open a held comment edit again. */
+export const RESUME_COMMENT_EDIT = "editing";
+
+/**
+ * The address a restore begun at a comment edit's key-absent seal returns to
+ * (Restore.md:39; CommentEdit.md, its last line; G5c): the post's own page,
+ * its thread landed on the comment, the editor opening again over it — the
+ * stream holding the clip for a clip at least as tall as it is wide, as every
+ * door to the post (`stream-door.ts`).
+ */
+export function commentEditReturn(postId: string, commentId: string, from: string | null): string {
+  const query = [
+    `comment=${encodeURIComponent(commentId)}`,
+    from === null || from === "" ? null : `from=${encodeURIComponent(from)}`,
+    `${RESUME_COMMENT_EDIT}=${encodeURIComponent(commentId)}`,
+  ].filter((part) => part !== null);
+  return `/posts/${encodeURIComponent(postId)}?${query.join("&")}`;
+}
+
+/**
+ * An upload that was moving when the page left did not finish under it: it
+ * goes up again; a finished one keeps its media (`draft-store.ts` `afterReload`).
+ */
+function uploadAgain<T extends { readonly upload: AssetUpload }>(asset: T): T;
+function uploadAgain<T extends { readonly upload: AssetUpload }>(asset: T | null): T | null;
+function uploadAgain<T extends { readonly upload: AssetUpload }>(asset: T | null): T | null {
+  if (asset === null) return null;
+  const { upload } = asset;
+  return upload.kind === "done" && upload.media !== undefined ? asset : { ...asset, upload: { kind: "waiting" } };
+}
+
+/** The held edit as it opens again: its unfinished uploads going up again. */
+function resumedEditing(editing: Editing): Editing {
+  return {
+    ...editing,
+    gallery: editing.gallery.map((picture) =>
+      picture.kind === "kept"
+        ? { ...picture, newCover: uploadAgain(picture.newCover) }
+        : picture.kind === "added"
+          ? { ...picture, asset: uploadAgain(picture.asset) }
+          : {
+              ...picture,
+              asset: uploadAgain(picture.asset),
+              newCover: uploadAgain(picture.newCover),
+              autoCover: uploadAgain(picture.autoCover),
+            },
+    ),
+  };
+}
 
 /**
  * THE EDIT OPENS ON THE WHOLE CITATION SET, OR NOT AT ALL. A comment's card
@@ -231,6 +300,8 @@ function LoadedCommentEditor({
   onRemoved,
   store = identityStore,
   settlingPollMs = SETTLING_POLL_MS,
+  threadFrom = null,
+  resume = false,
 }: Omit<CommentEditorProps, "comment"> & { comment: EditedComment }) {
   const client = useApolloClient();
   const guard = useAuthGuard();
@@ -252,7 +323,17 @@ function LoadedCommentEditor({
   const keyOnDevice = useKeyOnDevice(store);
   const [keyAbsent, setKeyAbsent] = useState(false);
 
-  const [editing, setEditing] = useState<Editing>(() => editingOf(comment));
+  // BACK FROM THE RESTORE BEGUN AT ITS KEY-ABSENT SEAL, the edit stands again
+  // with the changes as they were (CommentEdit.md, its last line; G5c): read
+  // on the first render, taken once it stands.
+  const holdKey = commentEditHoldKey(comment.id);
+  const [resumed] = useState(() => (resume ? peekHeldEdit<HeldCommentEdit>(holdKey) : null));
+  useEffect(() => {
+    if (resumed !== null) takeHeldEdit(holdKey);
+  }, [resumed, holdKey]);
+  const [editing, setEditing] = useState<Editing>(() =>
+    resumed === null ? editingOf(comment) : resumedEditing(resumed.editing as Editing),
+  );
   const [describing, setDescribing] = useState<string | null>(null);
   const [actsOpen, setActsOpen] = useState(false);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
@@ -983,6 +1064,12 @@ function LoadedCommentEditor({
         keyAbsent={keyAbsent}
         onKeyHelp={() => setHelp(HELP_TOPICS.yourKey)}
         onKeyNotNow={() => setKeyAbsent(false)}
+        // THE EDIT WAITS IN MEMORY FOR THE TRIP, never on the device
+        // (`edit-restore-hold.ts`), and the restore returns over the thread.
+        keyRestoreFrom={commentEditReturn(postId, comment.id, threadFrom)}
+        onKeyRestore={() =>
+          holdEditForRestore(holdKey, { comment, parentId, editing } satisfies HeldCommentEdit)
+        }
         onTryAgain={() => {
           setFault(null);
           void submit();

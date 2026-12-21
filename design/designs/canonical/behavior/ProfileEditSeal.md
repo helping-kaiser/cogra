@@ -66,6 +66,8 @@ WHEN Sign the change is pressed GIVEN the signing key is not on this device -> t
 
 WHEN tap the key-absent notice's Not now -> the seal comes back as it stood before the press AND nothing is kept or signed
 
+WHEN the key is restored GIVEN the restore began at this seal's key-absent notice -> the profile the change was begun from stands again AND NEVER the seal stands again (jakob 2026-12-16, point 9)
+
 WHEN press the header back arrow GIVEN Sign the change was not pressed -> the profile edit comes back, one stage behind
 
 WHEN press Back GIVEN Sign the change was not pressed -> the profile edit comes back, one stage behind
@@ -89,3 +91,11 @@ WHEN the staged change expires before its signing is taken GIVEN the seal was cl
 ALWAYS a change refused because the last one is still in flight never reads as the bug notice: one profile or picture change is in flight at a time
 
 ALWAYS the key notice says the standing card's own title and sentences, This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., as ComposeKeyAbsent's key gone draws them, with no ? and no Restore the key, and never Keep the draft, restore later, GIVEN the account can never sign again
+
+ALWAYS the gate line reads Limit reached for now. Signing waits for it. followed by Retry, in the place of One picture didn't upload. Signing waits for it., GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)
+
+WHEN the server refuses the change's preparation because the display name is one of CoGra's reserved names GIVEN Sign the change was pressed while the new picture's upload ran -> the profile edit comes back with the name still typed AND the Display name field's line reads That name isn't available., as ProfileEdit has it at Save AND NEVER the bug notice answers AND NEVER anything is signed (jakob 2026-12-17)
+
+WHEN the server refuses the change's preparation because the last profile or picture change is still in flight GIVEN Sign the change was pressed while the new picture's upload ran -> the profile edit comes back held as ProfileEdit has it while the last change has not landed, Save inert under profileEdit.settling.line reading Your last change is still settling. AND NEVER the bug notice answers AND NEVER anything is signed (jakob 2026-12-17)
+
+WHEN the server refuses the change's preparation by the write rule GIVEN Sign the change was pressed while the new picture's upload ran -> the notice You've reached the signing limit takes the place of Sign the change, as for any press AND NEVER the profile edit comes back for it (jakob 2026-12-17)

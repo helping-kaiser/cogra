@@ -33,3 +33,5 @@ WHEN press Next GIVEN every upload has landed -> the seal opens ungated
 WHEN press the header back arrow -> the crop comes back, one stage behind
 
 WHEN press the header X -> the whole flow is left for where the composer was opened from AND the draft is kept AND the uploads finish quietly AND NEVER a dialog asks
+
+ALWAYS the line under the row reads Limit reached for now. in the place of One picture didn't upload. or N pictures didn't upload., its Retry and Remove it or Remove them staying, GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)

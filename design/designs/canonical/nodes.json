@@ -97,7 +97,8 @@
         "feed.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.keyCard.attachFault": "the keyCard chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.loading": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
-        "feed.refreshFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+        "feed.refreshFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "feed.verifyCard.resendLine": "the verify chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "feed.applicationFault": [
@@ -229,6 +230,13 @@
         "feed.verifyCard.address": [],
         "feed.verifyCard.note": [],
         "feed.verifyCard.resend": [],
+        "feed.verifyCard.resendLine": [
+          "failed",
+          "retrying"
+        ],
+        "feed.verifyCard.resendLine.retry": [
+          "failed"
+        ],
         "feed.verifyCard.title": [],
         "feed.verifyCard.wrongAddress": []
       }
@@ -4038,7 +4046,8 @@
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
         "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
-        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
+        "feed.didntLand": "the card's position among the did-not-land cards at the feed's head, newest first, counted from 1, whatever their kinds (ComposeExpired)"
       },
       "nodes": {
         "feed.band": [],
@@ -4129,11 +4138,21 @@
         "feed.card.title": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
         ],
-        "feed.didntLand": [],
-        "feed.didntLand.body": [],
-        "feed.didntLand.dismiss": [],
-        "feed.didntLand.openDraft": [],
-        "feed.didntLand.title": [],
+        "feed.didntLand": [
+          "1"
+        ],
+        "feed.didntLand.body": [
+          "1"
+        ],
+        "feed.didntLand.dismiss": [
+          "1"
+        ],
+        "feed.didntLand.openDraft": [
+          "1"
+        ],
+        "feed.didntLand.title": [
+          "1"
+        ],
         "feed.snackbar": [],
         "feed.snackbar.message": []
       }
@@ -5483,7 +5502,8 @@
           "4",
           "5",
           "6",
-          "7"
+          "7",
+          "8"
         ],
         "explore.result.mark": [
           "1",
@@ -5492,7 +5512,8 @@
           "4",
           "5",
           "6",
-          "7"
+          "7",
+          "8"
         ],
         "explore.result.name": [
           "1",
@@ -5501,12 +5522,15 @@
           "4",
           "5",
           "6",
-          "7"
+          "7",
+          "8"
         ],
         "explore.result.rank": [
           "1",
           "2",
           "4",
+          "5",
+          "7",
           "6"
         ],
         "explore.result.sub": [
@@ -5515,6 +5539,7 @@
           "3"
         ],
         "explore.result.value": [
+          "8",
           "7"
         ],
         "explore.seam": [
@@ -5531,6 +5556,7 @@
         "explore.searchField.clear": [],
         "explore.searchField.glyph": [],
         "explore.searchField.input": [],
+        "explore.tagsDoor": [],
         "explore.tagsLabel": []
       }
     },
@@ -6552,6 +6578,8 @@
         ],
         "feed.deletionBand": [],
         "feed.deletionBand.cancel": [],
+        "feed.deletionBand.fault": [],
+        "feed.deletionBand.fault.retry": [],
         "feed.deletionBand.line": []
       }
     },
@@ -8923,8 +8951,7 @@
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.filterSheet.people.everyone": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.filterSheet.people.sign": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
-        "feed.filterSheet.people.yourPeople": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
-        "feed.filterSheet.tags.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "feed.filterSheet.people.yourPeople": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "feed.band": [],
@@ -9106,16 +9133,6 @@
         "feed.filterSheet.people.yourPeople.label": [
           "everyone",
           "your-people"
-        ],
-        "feed.filterSheet.tags": [],
-        "feed.filterSheet.tags.allTags": [],
-        "feed.filterSheet.tags.hint": [],
-        "feed.filterSheet.tags.label": [],
-        "feed.filterSheet.tags.tag": [
-          "saltmaps",
-          "coastroad",
-          "fieldnotes",
-          "tidetables"
         ]
       }
     },
@@ -9124,8 +9141,7 @@
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
         "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
-        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
-        "feed.filterSheet.tags.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
         "feed.band": [],
@@ -9275,17 +9291,7 @@
         "feed.filterSheet.people.yourPeople": [],
         "feed.filterSheet.people.yourPeople.dot": [],
         "feed.filterSheet.people.yourPeople.hint": [],
-        "feed.filterSheet.people.yourPeople.label": [],
-        "feed.filterSheet.tags": [],
-        "feed.filterSheet.tags.allTags": [],
-        "feed.filterSheet.tags.hint": [],
-        "feed.filterSheet.tags.label": [],
-        "feed.filterSheet.tags.tag": [
-          "saltmaps",
-          "coastroad",
-          "fieldnotes",
-          "tidetables"
-        ]
+        "feed.filterSheet.people.yourPeople.label": []
       }
     },
     "FeedTagShapes": {
@@ -9673,6 +9679,7 @@
         "history.filterTrigger": [],
         "history.header": [],
         "history.header.back": [],
+        "history.header.help": [],
         "history.header.title": [],
         "history.profileCard": [
           "cdbd41fc-faec-4c16-9813-7f718b8a0989"
@@ -9920,6 +9927,7 @@
         "history.filterTrigger": [],
         "history.header": [],
         "history.header.back": [],
+        "history.header.help": [],
         "history.header.title": [],
         "history.menuSheet": [],
         "history.menuSheet.cite": [],
@@ -10085,6 +10093,7 @@
         "history.filterTrigger": [],
         "history.header": [],
         "history.header.back": [],
+        "history.header.help": [],
         "history.header.title": [],
         "history.menuSheet": [],
         "history.menuSheet.cite": [],
@@ -10252,6 +10261,7 @@
         "history.filterTrigger": [],
         "history.header": [],
         "history.header.back": [],
+        "history.header.help": [],
         "history.header.title": [],
         "history.menuSheet": [],
         "history.menuSheet.cite": [],
@@ -10279,6 +10289,7 @@
         "history.empty.title": [],
         "history.header": [],
         "history.header.back": [],
+        "history.header.help": [],
         "history.header.title": []
       }
     },
@@ -10444,6 +10455,7 @@
         "history.filterTrigger": [],
         "history.header": [],
         "history.header.back": [],
+        "history.header.help": [],
         "history.header.title": [],
         "history.searchField": [],
         "history.searchField.glyph": [],
@@ -10604,6 +10616,7 @@
         "history.filterTrigger": [],
         "history.header": [],
         "history.header.back": [],
+        "history.header.help": [],
         "history.header.title": [],
         "history.searchField": [],
         "history.searchField.glyph": [],
@@ -10645,6 +10658,7 @@
         ],
         "history.header": [],
         "history.header.back": [],
+        "history.header.help": [],
         "history.header.title": [],
         "history.searchField": [
           "search",
@@ -10757,6 +10771,7 @@
         "history.filterTrigger": [],
         "history.header": [],
         "history.header.back": [],
+        "history.header.help": [],
         "history.header.title": [],
         "history.menuSheet": [],
         "history.menuSheet.cite": [],
@@ -10870,6 +10885,7 @@
         "history.filterTrigger": [],
         "history.header": [],
         "history.header.back": [],
+        "history.header.help": [],
         "history.header.title": [],
         "history.menuSheet": [],
         "history.menuSheet.cite": [],
@@ -10984,6 +11000,7 @@
         "history.filterTrigger": [],
         "history.header": [],
         "history.header.back": [],
+        "history.header.help": [],
         "history.header.title": [],
         "history.menuSheet": [],
         "history.menuSheet.dragHandle": [],
@@ -11134,6 +11151,7 @@
         "history.filterTrigger": [],
         "history.header": [],
         "history.header.back": [],
+        "history.header.help": [],
         "history.header.title": [],
         "history.menuSheet": [],
         "history.menuSheet.cite": [],
@@ -11272,6 +11290,7 @@
         "history.filterTrigger": [],
         "history.header": [],
         "history.header.back": [],
+        "history.header.help": [],
         "history.header.title": [],
         "history.menuSheet": [],
         "history.menuSheet.cite": [],
@@ -11356,6 +11375,7 @@
         "history.filterTrigger": [],
         "history.header": [],
         "history.header.back": [],
+        "history.header.help": [],
         "history.header.title": [],
         "history.profileCard": [
           "4919da08-40fc-47f5-8f62-bff07dd183f3",
@@ -11430,46 +11450,55 @@
         "history.tagCard": [
           "a8805dc4-c9d2-42fd-857d-e327f62371cf",
           "04853246-a072-47ad-b106-9899a119a09b",
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd",
           "bb6770d8-ed5c-406c-a974-b80a1013a85a"
         ],
         "history.tagCard.actionRow": [
           "a8805dc4-c9d2-42fd-857d-e327f62371cf",
           "04853246-a072-47ad-b106-9899a119a09b",
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd",
           "bb6770d8-ed5c-406c-a974-b80a1013a85a"
         ],
         "history.tagCard.actionRow.compose": [
           "a8805dc4-c9d2-42fd-857d-e327f62371cf",
           "04853246-a072-47ad-b106-9899a119a09b",
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd",
           "bb6770d8-ed5c-406c-a974-b80a1013a85a"
         ],
         "history.tagCard.actionRow.score": [
           "a8805dc4-c9d2-42fd-857d-e327f62371cf",
           "04853246-a072-47ad-b106-9899a119a09b",
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd",
           "bb6770d8-ed5c-406c-a974-b80a1013a85a"
         ],
         "history.tagCard.actionRow.score.value": [
           "a8805dc4-c9d2-42fd-857d-e327f62371cf",
           "04853246-a072-47ad-b106-9899a119a09b",
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd",
           "bb6770d8-ed5c-406c-a974-b80a1013a85a"
         ],
         "history.tagCard.actionRow.share": [
           "a8805dc4-c9d2-42fd-857d-e327f62371cf",
           "04853246-a072-47ad-b106-9899a119a09b",
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd",
           "bb6770d8-ed5c-406c-a974-b80a1013a85a"
         ],
         "history.tagCard.actionRow.stance": [
           "a8805dc4-c9d2-42fd-857d-e327f62371cf",
           "04853246-a072-47ad-b106-9899a119a09b",
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd",
           "bb6770d8-ed5c-406c-a974-b80a1013a85a"
         ],
         "history.tagCard.actionRow.stance.anchor": [
           "a8805dc4-c9d2-42fd-857d-e327f62371cf",
           "04853246-a072-47ad-b106-9899a119a09b",
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd",
           "bb6770d8-ed5c-406c-a974-b80a1013a85a"
         ],
         "history.tagCard.actionRow.stance.anchor.face": [
           "a8805dc4-c9d2-42fd-857d-e327f62371cf",
           "04853246-a072-47ad-b106-9899a119a09b",
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd",
           "bb6770d8-ed5c-406c-a974-b80a1013a85a"
         ],
         "history.tagCard.glimpse": [
@@ -11484,14 +11513,19 @@
           "a8805dc4-c9d2-42fd-857d-e327f62371cf",
           "04853246-a072-47ad-b106-9899a119a09b"
         ],
+        "history.tagCard.leftOut": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
         "history.tagCard.mark": [
           "a8805dc4-c9d2-42fd-857d-e327f62371cf",
           "04853246-a072-47ad-b106-9899a119a09b",
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd",
           "bb6770d8-ed5c-406c-a974-b80a1013a85a"
         ],
         "history.tagCard.name": [
           "a8805dc4-c9d2-42fd-857d-e327f62371cf",
           "04853246-a072-47ad-b106-9899a119a09b",
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd",
           "bb6770d8-ed5c-406c-a974-b80a1013a85a"
         ],
         "history.tagCard.nothing": [
@@ -11500,6 +11534,7 @@
         "history.tagCard.through": [
           "a8805dc4-c9d2-42fd-857d-e327f62371cf",
           "04853246-a072-47ad-b106-9899a119a09b",
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd",
           "bb6770d8-ed5c-406c-a974-b80a1013a85a"
         ],
         "history.tagCard.timestamp": [
@@ -17836,25 +17871,29 @@
           "copied",
           "copy-failed",
           "failed",
-          "refused"
+          "refused",
+          "limited"
         ],
         "recoveryCode.code.confirm": [
           "copied",
           "copy-failed",
           "failed",
-          "refused"
+          "refused",
+          "limited"
         ],
         "recoveryCode.code.confirm.input": [
           "copied",
           "copy-failed",
           "failed",
-          "refused"
+          "refused",
+          "limited"
         ],
         "recoveryCode.code.confirm.label": [
           "copied",
           "copy-failed",
           "failed",
-          "refused"
+          "refused",
+          "limited"
         ],
         "recoveryCode.code.copied": [
           "copied",
@@ -17864,29 +17903,34 @@
           "copied",
           "copy-failed",
           "failed",
-          "refused"
+          "refused",
+          "limited"
         ],
         "recoveryCode.code.done": [
           "copied",
           "copy-failed",
           "failed",
-          "refused"
+          "refused",
+          "limited"
         ],
         "recoveryCode.code.explainer": [
           "copied",
           "copy-failed",
           "failed",
-          "refused"
+          "refused",
+          "limited"
         ],
         "recoveryCode.code.fault": [
           "failed",
-          "refused"
+          "refused",
+          "limited"
         ],
         "recoveryCode.code.value": [
           "copied",
           "copy-failed",
           "failed",
-          "refused"
+          "refused",
+          "limited"
         ],
         "recoveryCode.header": [],
         "recoveryCode.snackbar": [],
@@ -17915,6 +17959,7 @@
       "prefix": "reel",
       "keys": {
         "reel.caption.notice": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "reel.caption.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "reel.rail.score": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.snackbar": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.stage.loading": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
@@ -17938,6 +17983,12 @@
         ],
         "reel.caption.notice.retry": [
           "fault"
+        ],
+        "reel.caption.pending": [],
+        "reel.caption.tagsLine": [],
+        "reel.caption.tagsLine.tag": [
+          "stillwater",
+          "coastroad"
         ],
         "reel.caption.title": [],
         "reel.playDisc": [],
@@ -18003,6 +18054,7 @@
       "prefix": "reel",
       "keys": {
         "reel.caption": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "reel.caption.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "reel.menuSheet.cite": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.menuSheet.citedBy": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.menuSheet.edit": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
@@ -18051,6 +18103,22 @@
           "own",
           "own-removing",
           "own-remove-failed"
+        ],
+        "reel.caption.tagsLine": [
+          "reader",
+          "own",
+          "own-removing",
+          "own-remove-failed"
+        ],
+        "reel.caption.tagsLine.tag": [
+          "reader/stillwater",
+          "reader/coastroad",
+          "own/stillwater",
+          "own/coastroad",
+          "own-removing/stillwater",
+          "own-removing/coastroad",
+          "own-remove-failed/stillwater",
+          "own-remove-failed/coastroad"
         ],
         "reel.caption.title": [
           "reader",
@@ -18207,7 +18275,9 @@
     },
     "ReelSensitive": {
       "prefix": "reel",
-      "keys": {},
+      "keys": {
+        "reel.caption.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+      },
       "nodes": {
         "reel.backDisc": [],
         "reel.bottomBar": [],
@@ -18221,6 +18291,11 @@
         "reel.caption.handle": [],
         "reel.caption.more": [],
         "reel.caption.show": [],
+        "reel.caption.tagsLine": [],
+        "reel.caption.tagsLine.tag": [
+          "stillwater",
+          "coastroad"
+        ],
         "reel.caption.title": [],
         "reel.rail": [],
         "reel.rail.author": [],
@@ -20429,6 +20504,7 @@
         ],
         "saved.header": [],
         "saved.header.back": [],
+        "saved.header.help": [],
         "saved.header.title": [],
         "saved.profileCard": [
           "cdbd41fc-faec-4c16-9813-7f718b8a0989"
@@ -20623,6 +20699,7 @@
         ],
         "saved.header": [],
         "saved.header.back": [],
+        "saved.header.help": [],
         "saved.header.title": [],
         "saved.menuSheet": [],
         "saved.menuSheet.cite": [],
@@ -20783,6 +20860,7 @@
         ],
         "saved.header": [],
         "saved.header.back": [],
+        "saved.header.help": [],
         "saved.header.title": [],
         "saved.menuSheet": [],
         "saved.menuSheet.cite": [],
@@ -20830,6 +20908,7 @@
         "saved.empty.title": [],
         "saved.header": [],
         "saved.header.back": [],
+        "saved.header.help": [],
         "saved.header.title": [],
         "saved.searchField": [],
         "saved.searchField.glyph": [],
@@ -20928,6 +21007,7 @@
         ],
         "saved.header": [],
         "saved.header.back": [],
+        "saved.header.help": [],
         "saved.header.title": [],
         "saved.menuSheet": [],
         "saved.menuSheet.cite": [],
@@ -21036,6 +21116,7 @@
         ],
         "saved.header": [],
         "saved.header.back": [],
+        "saved.header.help": [],
         "saved.header.title": [],
         "saved.menuSheet": [],
         "saved.menuSheet.cite": [],
@@ -21145,6 +21226,7 @@
         ],
         "saved.header": [],
         "saved.header.back": [],
+        "saved.header.help": [],
         "saved.header.title": [],
         "saved.menuSheet": [],
         "saved.menuSheet.dragHandle": [],
@@ -21290,6 +21372,7 @@
         ],
         "saved.header": [],
         "saved.header.back": [],
+        "saved.header.help": [],
         "saved.header.title": [],
         "saved.menuSheet": [],
         "saved.menuSheet.cite": [],
@@ -21423,6 +21506,7 @@
         ],
         "saved.header": [],
         "saved.header.back": [],
+        "saved.header.help": [],
         "saved.header.title": [],
         "saved.menuSheet": [],
         "saved.menuSheet.cite": [],
@@ -21505,6 +21589,7 @@
         ],
         "saved.header": [],
         "saved.header.back": [],
+        "saved.header.help": [],
         "saved.header.title": [],
         "saved.profileCard": [
           "cdbd41fc-faec-4c16-9813-7f718b8a0989",
@@ -21704,6 +21789,7 @@
         ],
         "saved.header": [],
         "saved.header.back": [],
+        "saved.header.help": [],
         "saved.header.title": [],
         "saved.profileCard": [
           "cdbd41fc-faec-4c16-9813-7f718b8a0989"
@@ -22031,6 +22117,8 @@
         "settings.credentials.password.status": [],
         "settings.deletionBand": [],
         "settings.deletionBand.cancel": [],
+        "settings.deletionBand.fault": [],
+        "settings.deletionBand.fault.retry": [],
         "settings.deletionBand.line": [],
         "settings.ending": [],
         "settings.ending.delete": [],

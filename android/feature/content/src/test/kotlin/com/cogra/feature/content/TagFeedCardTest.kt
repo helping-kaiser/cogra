@@ -116,9 +116,7 @@ class TagFeedCardTest {
     private fun removed(thing: TaggedGlimpse) = thing.copy(title = "Removed by its author", removed = true)
 
     // FeedTagShapes.md:29 (jakob 2026-12-11, A4 (b)): every thing removed, on the
-    // feed, the one host whose card is drawn and registered (`feed.tagCard.leftOut`).
-    // History's all-removed card is drawn next round (backlog 402), so its path is
-    // never pinned here.
+    // feed (`feed.tagCard.leftOut`); History's twin below.
     @Test
     fun aTagWhoseEveryThingWasRemovedReadsTheCountAndNoAge() {
         render(three.take(2).map(::removed), node = feedCard)
@@ -127,6 +125,17 @@ class TagFeedCardTest {
         compose.onAllNodesWithTag("feed.tagCard.timestamp", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("feed.tagCard.glimpse", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("feed.tagCard.nothing", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    // HistorySearch.md:51 (jakob 2026-12-16, point 6): History's all-removed card keeps
+    // its card, `history.tagCard.leftOut` in the glimpse's place, no age.
+    @Test
+    fun historysAllRemovedCardReadsItsLeftOutLine() {
+        render(three.take(2).map(::removed))
+        compose.onNodeIn(card, "history.tagCard.leftOut", useUnmergedTree = true)
+            .assertTextEquals("2 removed things aren't shown.")
+        compose.onAllNodesWithTag("history.tagCard.timestamp", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("history.tagCard.glimpse", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test

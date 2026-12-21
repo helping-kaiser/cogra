@@ -1,0 +1,30 @@
+# Garage, the held media store (deployment.md "The held store"): one node
+# holding the held bucket. The same settings as garage-media.toml, whose
+# comments give the reasons, except that nothing is served as a website:
+# the web endpoint listens inside the container only. Rendered per
+# instance by install.sh to /etc/cogra/<instance>/garage-held.toml.
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+
+replication_factor = 1
+db_engine = "sqlite"
+metadata_fsync = true
+data_fsync = true
+metadata_auto_snapshot_interval = "6h"
+
+rpc_bind_addr = "[::1]:3901"
+rpc_public_addr = "[::1]:3901"
+rpc_secret_file = "/run/secrets/rpc-secret"
+
+[s3_api]
+s3_region = "us-east-1"
+api_bind_addr = "[::]:3900"
+
+[s3_web]
+bind_addr = "[::1]:3902"
+root_domain = ".web.invalid"
+index = "index.html"
+
+[admin]
+api_bind_addr = "[::1]:3903"
+admin_token_file = "/run/secrets/admin-token"

@@ -262,7 +262,7 @@ describe("the held ranking", () => {
     expect(rowIds(feed)).toEqual([]);
   });
 
-  // THE POST-RANK PREDICATES (CD-4; FeedSheet.md:43): forms, Sensitive and
+  // THE POST-RANK PREDICATES (CD-4; FeedSheet.md:35): forms, Sensitive and
   // Removed read the hydrated row, at the derive.
   describe("the post-rank predicates", () => {
     async function firstIds(ids: string[], filter = FEED_FILTER_DEFAULT, extra: Partial<FeedIo> = {}) {

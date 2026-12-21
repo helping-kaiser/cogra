@@ -131,6 +131,12 @@ export class Stage {
   private coverSuspended = false;
   /** Clips that arrived playing and wait for their first measurement. */
   private readonly arrived = new Set<object>();
+  /**
+   * Clips the reader stopped by a tap on the stream (`holdStill`): nothing but
+   * the reader's own start plays them again — no election, no layer lifting,
+   * no page showing (Reel.md:41, :43, :173).
+   */
+  private readonly stilled = new Set<object>();
 
   constructor({
     visible,
@@ -170,6 +176,7 @@ export class Stage {
     if (place === undefined) return;
     this.observer?.unobserve(place.video);
     this.keys.delete(place.video);
+    this.stilled.delete(key);
     if (this.padPaused === key) this.padPaused = null;
     if (this.hiddenPlaying === key) this.hiddenPlaying = null;
     if (this.coverStopped === key) this.coverStopped = null;
@@ -359,10 +366,25 @@ export class Stage {
     this.arrived.delete(key);
     place.handStarted = true;
     place.qualifiedSinceTap = place.ratio >= GATE;
+    this.stilled.delete(key);
     this.padPaused = null;
     this.hiddenPlaying = null;
     this.coverStopped = null;
     this.start(key);
+  }
+
+  /**
+   * The reader stops this clip by a tap on the stream (Reel.md:41, jakob
+   * 2026-12-16, point 5f): it pauses on its own frame and keeps the stage,
+   * standing still as a seated clip does ({@link seat}), and it STAYS stopped
+   * — a sheet or the pad lifting, the page showing again, autoplay coming
+   * back: none of them starts it (Reel.md:173). Only the reader's own start,
+   * {@link handStart}, plays it on from that frame (:41).
+   */
+  holdStill(key: object): void {
+    if (!this.places.has(key)) return;
+    this.seat(key);
+    this.stilled.add(key);
   }
 
   /**
@@ -555,6 +577,7 @@ export class Stage {
     this.coverStopped = null;
     this.coverSuspended = false;
     this.arrived.clear();
+    this.stilled.clear();
     this.opened = false;
   }
 
@@ -609,6 +632,8 @@ export class Stage {
 
   /** The clip takes the stage: the player layer first, then the start. */
   private start(key: object): void {
+    // A clip the reader stopped is the reader's to start (`holdStill`).
+    if (this.stilled.has(key)) return;
     const video = this.heldElement(key);
     if (video === undefined) return;
     claim(key, video);

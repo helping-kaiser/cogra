@@ -41,6 +41,7 @@ import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import type { RegistrationFlow } from "@/lib/signing/registration-flow";
 import type { RegistrationProgress } from "@/lib/signing/registration-signer";
 import { byNode } from "@/test/data-node";
+import { raiseExpiredCard, readExpiredCards, resetExpiredCardsForTests } from "@/lib/didnt-sign/expired-cards";
 import { announceStanceSigned } from "@/lib/stance/signed-events";
 
 /** A behavior sidecar, read whole, so a test pins its words to the law's own bytes. */
@@ -49,13 +50,15 @@ const lawOf = (board: string) =>
 /** Feed.md:17, :21 — the feed's no-answer line, copied from the sidecar. */
 const FEED_FAULT_LAW = "Can't reach the server — the feed can't load right now.";
 
-// The feed reads `?compose=` to say that the last post did not land, and
-// rewrites the URL when the notice is dismissed.
+// The feed moves a post card an earlier build carried in `?compose=` into the
+// cards' store and drops it from the URL. One router for the page's life, as
+// Next.js keeps it.
 const replace = vi.fn();
 const push = vi.fn();
+const router = { replace, push };
 let searchParams = new URLSearchParams();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace, push }),
+  useRouter: () => router,
   useSearchParams: () => searchParams,
 }));
 
@@ -715,7 +718,7 @@ describe("FeedView", () => {
     renderWithProviders(<FeedView store={fakeIdentityStore({ keyOnDevice: true })} />, { store: signedInStore() });
     expect(await screen.findByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
     if (elsewhere) {
-      expect(await screen.findByTestId("feed.keyCard.restore")).toHaveAttribute("href", "/restore");
+      expect(await screen.findByTestId("feed.keyCard.restore")).toHaveAttribute("href", "/restore?from=%2Ffeed");
     } else {
       await waitFor(() => expect(screen.queryByTestId("feed.keyCard.restore")).not.toBeInTheDocument());
     }
@@ -730,12 +733,16 @@ describe("FeedView", () => {
 
     // The band subsumes the guest notice: it says whose view this is and
     // carries the one sign-in-or-join entry, riding the collapsing top.
-    const band = await screen.findByTestId("feed-borrowed-view");
+    // The guest's band is FeedBare's registered one: band, avatar, line and
+    // action wear their node paths.
+    const band = await screen.findByTestId("feed.borrowedViewBand");
     expect(screen.getByTestId("collapsing-top")).toContainElement(band);
-    expect(screen.getByTestId("feed-borrowed-view-line")).toHaveTextContent(
+    expect(band).toContainElement(screen.getByTestId("feed.borrowedViewBand.avatar"));
+    expect(screen.getByTestId("feed.borrowedViewBand.line")).toHaveTextContent(
       "Browsing from @genesis_mod's view — join to build your own.",
     );
-    fireEvent.click(screen.getByTestId("feed-borrowed-view-action"));
+    expect(screen.queryByTestId("feed-borrowed-view")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("feed.borrowedViewBand.action"));
     expect(push).toHaveBeenCalledWith("/login");
   });
 
@@ -1019,6 +1026,7 @@ describe("FeedView", () => {
     renderWithProviders(<FeedView />, { store: signedInStore() });
     expect(await screen.findByTestId(byNode("feed.empty"))).toBeInTheDocument();
     expect(screen.queryByTestId("feed-borrowed-view")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("feed.borrowedViewBand")).not.toBeInTheDocument();
   });
 
   it("carries no back arrow — the feed is a tab root for every viewer", async () => {
@@ -1142,7 +1150,7 @@ describe("FeedView", () => {
         keyAttached: true,
         keyOnDevice: false,
       });
-      expect(await screen.findByTestId("feed.keyCard.restore")).toHaveAttribute("href", "/restore");
+      expect(await screen.findByTestId("feed.keyCard.restore")).toHaveAttribute("href", "/restore?from=%2Ffeed");
     });
 
     // ApplicantFeed.jsx: the applicant's task cards are `FeedList`'s first
@@ -1804,7 +1812,7 @@ describe("FeedView", () => {
     });
 
     it("the empty line stands under the did-not-land card", async () => {
-      searchParams = new URLSearchParams("compose=expired");
+      await raiseExpiredCard("acct-1", "post", Date.now());
       server.use(...rankedFeed([]), meHandler());
       renderWithProviders(<FeedView />, { store: signedInStore() });
       const empty = await screen.findByTestId(byNode("feed.empty"));
@@ -2444,7 +2452,7 @@ describe("FeedView's stream door (RL-1)", () => {
   });
 });
 
-// ProfileEdit.md:103, ComposeExpired.md:13, :15: a taken profile change that
+// ProfileEdit.md:109, ComposeExpired.md:13, :15: a taken profile change that
 // never lands arrives in the feed as the did-not-land card of its family,
 // read off the waiting write's own `stagedWrite` as the feed opens.
 describe("a profile change that did not land", () => {
@@ -2493,9 +2501,11 @@ describe("a profile change that did not land", () => {
     expect(card.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(list).toContainElement(card);
 
-    fireEvent.click(within(card).getByTestId("compose-expired-profile-dismiss"));
+    fireEvent.click(within(card).getByTestId(byNode("feed.didntLand.dismiss")));
     await waitFor(() => expect(screen.queryByTestId("compose-expired-profile")).not.toBeInTheDocument());
     expect(window.localStorage.getItem("cogra.profileChangeFate.acct-1")).toBeNull();
+    // The card lived in the sealed cards' store, and its Dismiss empties it there.
+    await waitFor(async () => expect(await readExpiredCards("acct-1")).toEqual([]));
   });
 
   it.each(["RELAYING", "LANDED"])("stands nothing while its write reads %s", async (state) => {
@@ -2545,23 +2555,24 @@ describe("a profile change that did not land", () => {
   });
 
   it("stands both families together when a post and a profile change did not land", async () => {
-    searchParams = new URLSearchParams("compose=expired");
+    await raiseExpiredCard("acct-1", "post", 1_000);
     server.use(...rankedFeed([post("p1", "First")]), meHandler(), stagedWriteIs("EXPIRED"));
     profileChangeFates.watch("acct-1", ["w-profile"]);
     renderWithProviders(<FeedView />, { store: signedInStore() });
     const profile = await screen.findByTestId("compose-expired-profile");
     const postNotice = screen.getByTestId("compose-expired");
     expect(within(postNotice).getByRole("heading", { name: "Your post didn't land" })).toBeInTheDocument();
-    expect(postNotice.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(within(profile).getByTestId("compose-expired-profile-dismiss"));
+    // The profile change's card arrived as this feed opened: the newer, above.
+    expect(profile.compareDocumentPosition(postNotice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(within(profile).getByTestId(byNode("feed.didntLand.dismiss")));
     await waitFor(() => expect(screen.queryByTestId("compose-expired-profile")).not.toBeInTheDocument());
     expect(screen.getByTestId("compose-expired")).toBeInTheDocument();
   });
 
-  // ComposeExpired.md:17 ALWAYS the did-not-land cards stand newest first, as
+  // ComposeExpired.md:19 ALWAYS the did-not-land cards stand newest first, as
   // the rows on DidntSign stand, GIVEN two or more stand at once (jakob
   // 2026-12-04, question 13).
-  describe("newest first (ComposeExpired.md:17)", () => {
+  describe("newest first (ComposeExpired.md:19)", () => {
     it("the sidecar rules it", () => {
       expect(
         readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", "ComposeExpired.md"), "utf8"),
@@ -2570,6 +2581,8 @@ describe("a profile change that did not land", () => {
       );
     });
 
+    // An earlier build carried the post's card in the address and the profile
+    // change's in localStorage: both move into the cards' store once, arrival kept.
     it("a profile change that did not land after the post stands above the post's card", async () => {
       searchParams = new URLSearchParams("compose=expired&at=1000");
       server.use(...rankedFeed([post("p1", "First")]), meHandler());
@@ -2581,10 +2594,18 @@ describe("a profile change that did not land", () => {
       const profile = await screen.findByTestId("compose-expired-profile");
       const postNotice = screen.getByTestId("compose-expired");
       expect(profile.compareDocumentPosition(postNotice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(replace).toHaveBeenCalledWith("/feed", { scroll: false });
+      await waitFor(async () =>
+        expect((await readExpiredCards("acct-1")).map((card) => [card.kind, card.at]).sort()).toEqual([
+          ["post", 1000],
+          ["profileChange", 2000],
+        ]),
+      );
+      await waitFor(() => expect(window.localStorage.getItem("cogra.profileChangeFate.acct-1")).toBeNull());
     });
 
     it("a post that did not land after the profile change stands above the profile's card", async () => {
-      searchParams = new URLSearchParams("compose=expired&at=3000");
+      await raiseExpiredCard("acct-1", "post", 3000);
       server.use(...rankedFeed([post("p1", "First")]), meHandler());
       window.localStorage.setItem(
         "cogra.profileChangeFate.acct-1",
@@ -2595,6 +2616,31 @@ describe("a profile change that did not land", () => {
       const postNotice = screen.getByTestId("compose-expired");
       expect(postNotice.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
+  });
+
+  // ComposeExpired.md:11, :23: the post's card stands through a reload until
+  // its Dismiss, the account's own, kept where the lock seals the rows.
+  it("compose_expired_md_11_the_post_card_stands_through_a_reload_until_its_dismiss", async () => {
+    await raiseExpiredCard("acct-1", "post", 1_000);
+    server.use(...rankedFeed([post("p1", "First")]), meHandler());
+    const first = renderWithProviders(<FeedView />, { store: signedInStore() });
+    await screen.findByTestId("compose-expired");
+    first.unmount();
+    // A reload: nothing held in memory, the store read afresh.
+    resetExpiredCardsForTests();
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    const card = await screen.findByTestId("compose-expired");
+    fireEvent.click(within(card).getByTestId(byNode("feed.didntLand.dismiss")));
+    await waitFor(() => expect(screen.queryByTestId("compose-expired")).toBeNull());
+    await waitFor(async () => expect(await readExpiredCards("acct-1")).toEqual([]));
+  });
+
+  it("compose_expired_md_23_another_account's_post_card_stands_not_on_this_feed", async () => {
+    await raiseExpiredCard("acct-2", "post", 1_000);
+    server.use(...rankedFeed([post("p1", "First")]), meHandler());
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await screen.findByTestId(byNode("feed.card", "p1"));
+    expect(screen.queryByTestId("compose-expired")).toBeNull();
   });
 });
 
@@ -2713,7 +2759,7 @@ describe("the Didn't sign door card (Feed.md:3)", () => {
   });
 
   it("is the last head card: under the security notice, the applicant's cards and the did-not-land card, over the posts", async () => {
-    searchParams = new URLSearchParams("compose=expired");
+    await raiseExpiredCard("acct-1", "post", Date.now());
     await addDidntSignRow("acct-1", ROW);
     server.use(...rankedFeed([post("p1", "First")]), meHandler());
     renderWithProviders(<FeedView />, { store: signedInStore() });
@@ -2763,9 +2809,10 @@ describe("the Didn't sign door card (Feed.md:3)", () => {
     await addDidntSignRow("acct-1", staged("w-post", "post"));
     server.use(...rankedFeed([post("p1", "First")]), meHandler(), stagedWrites({ "w-post": null }));
     renderWithProviders(<FeedView />, { store: signedInStore() });
-    await waitFor(() =>
-      expect(replace).toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/), { scroll: false }),
-    );
+    // Into the post's own card, in the cards' store, never into the address.
+    expect(await screen.findByTestId("compose-expired")).toBeInTheDocument();
+    await waitFor(async () => expect((await readExpiredCards("acct-1")).map((card) => card.kind)).toEqual(["post"]));
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("asks the server nothing for a row with nothing staged, and keeps it inside its hour", async () => {
@@ -2807,5 +2854,57 @@ describe("the Didn't sign door card (Feed.md:3)", () => {
     expect(screen.getByTestId("feed-applicant-cards")).toContainElement(verify);
     expect(verify.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(card).toHaveTextContent("1 thing didn't sign.");
+  });
+});
+
+// ComposeExpired.md:13, :17, :19 (round 88 lane D): another family's card on
+// the feed, newest first beside the profile change's, until its Dismiss.
+describe("another family's did-not-land card", () => {
+  it("compose_expired_md_19_a_vouch_card_newer_than_the_profile_change_stands_above_it", async () => {
+    resetExpiredCardsForTests();
+    server.use(...rankedFeed([post("p1", "First")]), meHandler());
+    window.localStorage.setItem("cogra.profileChangeFate.acct-1", JSON.stringify({ watching: [], expiredAt: 2000 }));
+    window.localStorage.setItem(
+      "cogra.didntLand.acct-1",
+      JSON.stringify([{ id: "v1", kind: "vouch", name: "@rafa", at: 3000 }]),
+    );
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    const vouch = await screen.findByTestId("compose-expired-vouch");
+    expect(vouch).toHaveTextContent("Your vouch didn't land");
+    const profile = screen.getByTestId("compose-expired-profile");
+    expect(vouch.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(within(vouch).getByTestId(byNode("feed.didntLand.dismiss")));
+    await waitFor(() => expect(screen.queryByTestId("compose-expired-vouch")).toBeNull());
+    expect(window.localStorage.getItem("cogra.didntLand.acct-1")).toBeNull();
+  });
+
+  // ComposeExpired, KEY_RULES.didntLand (round 88 lane H, H4): each card and
+  // every node in it is keyed by its place among the cards, newest first,
+  // from 1, whatever the kinds: two of one kind are told apart.
+  it("compose_expired_key_rule_the_cards_are_keyed_by_place_newest_first_two_of_a_kind_apart", async () => {
+    resetExpiredCardsForTests();
+    server.use(...rankedFeed([post("p1", "First")]), meHandler());
+    window.localStorage.setItem("cogra.profileChangeFate.acct-1", JSON.stringify({ watching: [], expiredAt: 2000 }));
+    window.localStorage.setItem(
+      "cogra.didntLand.acct-1",
+      JSON.stringify([
+        { id: "v1", kind: "vouch", name: "@rafa", at: 1000 },
+        { id: "v2", kind: "vouch", name: "@ada", at: 3000 },
+      ]),
+    );
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await waitFor(() => expect(screen.getAllByTestId(byNode("feed.didntLand"))).toHaveLength(3));
+    const cards = screen.getAllByTestId(byNode("feed.didntLand"));
+    expect(cards.map((card) => card.getAttribute("data-testid-key"))).toEqual(["1", "2", "3"]);
+    // Newest first: @ada's vouch, the profile change, @rafa's vouch.
+    expect(cards[0]).toHaveTextContent("@ada");
+    expect(cards[1]).toHaveTextContent("profile change");
+    expect(cards[2]).toHaveTextContent("@rafa");
+    // Every node inside a card wears its card's key.
+    for (const [index, card] of cards.entries()) {
+      for (const tail of ["title", "body", "dismiss"]) {
+        expect(within(card).getByTestId(byNode(`feed.didntLand.${tail}`))).toHaveAttribute("data-testid-key", String(index + 1));
+      }
+    }
   });
 });

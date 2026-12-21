@@ -27,6 +27,7 @@ import {
   tagOrigin,
   tagPageHref,
 } from "@/lib/ui/back-origin";
+import { streamClipOf, streamFrom, streamHref, streamViaOf } from "@/lib/reel/stream-origin";
 import type { TraceCover } from "./cover";
 import type { TraceAnswer, TraceThingKind } from "./trace-model";
 
@@ -38,6 +39,11 @@ export type TraceOrigin =
   /** A tag's page; `from` is the page's own origin, which its way back hands it again. */
   | { readonly kind: "tag"; readonly name: string; readonly from?: string | null }
   | { readonly kind: "history" }
+  /**
+   * The stream's rail, on the clip `postId`; `via` is the origin token of the
+   * list the stream narrowed, kept for the stream's own way back (Reel.md:181).
+   */
+  | { readonly kind: "stream"; readonly postId: string; readonly via: string | null }
   | { readonly kind: "saved" }
   | { readonly kind: "profile" }
   /** Someone's profile; `from` is the profile's own origin, which its way back hands it again. */
@@ -54,6 +60,10 @@ export function traceBack(origin: TraceOrigin): { href: string; label: string } 
     }
     case "tag":
       return { href: tagPageHref(origin.name, origin.from ?? null), label: `Back to #${origin.name}` };
+    case "stream":
+      // "its back arrow reads Back to the stream" and back returns the stream
+      // on the same clip (Reel.md:181, :183; FeedEntry.md, point 5a).
+      return { href: streamHref(origin.postId), label: "Back to the stream" };
     case "history":
       return { href: "/history", label: "Back to History" };
     case "saved":
@@ -77,6 +87,8 @@ export function originParam(origin: TraceOrigin): string {
       return tagOrigin(origin.name, origin.from ?? null);
     case "person":
       return personOrigin(origin.handle, origin.from ?? null);
+    case "stream":
+      return streamFrom(origin.postId, origin.via);
     default:
       return origin.kind;
   }
@@ -85,6 +97,8 @@ export function originParam(origin: TraceOrigin): string {
 /** A `from` read back; anything unknown is the feed. */
 export function originOf(param: string | null): TraceOrigin {
   if (param === null) return { kind: "feed" };
+  const clip = streamClipOf(param);
+  if (clip !== null) return { kind: "stream", postId: clip, via: streamViaOf(param) };
   const post = parsePostOrigin(param);
   if (post !== null) return { kind: "post", postId: post.postId, via: post.via };
   const tag = parseTagOrigin(param);

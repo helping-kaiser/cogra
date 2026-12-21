@@ -53,8 +53,11 @@ import { useSlowAnswer, useWaitedPast, SLOW_NETWORK_MS } from "@/lib/ui2/waiting
 import { PINNED_PAGE } from "@/lib/ui2/screen-layer";
 import { TransportError } from "@/lib/ui/transport-error";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
+import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import type { DataNode } from "@/lib/ui/data-node";
 import { KEY_ABSENT_TITLE } from "@/lib/ui/key-absent-notice";
+import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
+import { restoreQuery } from "@/lib/ui/restore-origin";
 import {
   closeProfileChangeSeal,
   signProfileChange,
@@ -63,6 +66,9 @@ import {
   type SignedChange,
   type SigningProgress,
 } from "@/lib/profile/profile-change";
+
+/** The reader's own profile, where every profile change is begun. */
+const PROFILE_HOME = "/profile";
 
 export const SEAL_TITLE = "What you sign";
 export const SEAL_LEAVE = "Leave";
@@ -91,6 +97,13 @@ type Foot =
 /** The upload gate's reading, where the seal waits on its picture. */
 export type SealGate = {
   readonly reading: "uploading" | "upload-failed" | "upload-refused";
+  /**
+   * The failed reading met the rate limit: the gate reads the limit sentence
+   * before `Signing waits for it.`, Retry staying (AvatarSeal.md,
+   * ProfileEditSeal.md; round 88 lane E). The node keeps the failed key, as the
+   * boards draw the `upload-limited` state with the failed foot.
+   */
+  readonly limited?: boolean;
   /** The failed reading's Retry: the upload starts again. */
   readonly onRetry: () => void;
   /** The registered gate (`avatarSeal.gate`), keyed by the reading. */
@@ -222,7 +235,14 @@ export function ChangeSeal({
               help={{ label: "Your key", onOpen: () => setHelp("key"), testId: `${id}-key-help` }}
               testId={`${id}-key-absent`}
             >
-              <Link href="/restore" data-testid={`${id}-restore`} className={pillClassName({ variant: "inverse", full: true })}>
+              {/* THE RESTORE RETURNS TO THE PROFILE the change was begun from,
+                  never to this seal (AvatarSeal.md:61, ProfileEditSeal.md:69,
+                  Restore.md:39; jakob 2026-12-16, point 9). */}
+              <Link
+                href={`${RESTORE_ROUTE}${restoreQuery(PROFILE_HOME)}`}
+                data-testid={`${id}-restore`}
+                className={pillClassName({ variant: "inverse", full: true })}
+              >
                 Restore the key
               </Link>
             </NoticePanel>
@@ -303,7 +323,17 @@ function Gate({ gate, testId }: { gate: SealGate; testId: string }) {
   const node: DataNode | undefined = gate.node === undefined ? undefined : { path: gate.node, key: gate.reading };
   if (gate.reading === "upload-refused") return <UploadStatusLine done={0} total={1} refused testId={testId} node={node} />;
   if (gate.reading === "upload-failed") {
-    return <UploadStatusLine done={0} total={1} failed onRetry={gate.onRetry} testId={testId} node={node} />;
+    return (
+      <UploadStatusLine
+        done={0}
+        total={1}
+        failed
+        message={gate.limited === true ? UPLOAD_LIMITED : undefined}
+        onRetry={gate.onRetry}
+        testId={testId}
+        node={node}
+      />
+    );
   }
   return <UploadStatusLine done={0} total={1} media="pictures" testId={testId} node={node} />;
 }

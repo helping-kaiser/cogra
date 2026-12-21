@@ -1,6 +1,6 @@
 "use client";
 
-// The picture's own flow, the head's change badge's destination (Profile.md:47:
+// The picture's own flow, the head's change badge's destination (Profile.md:65:
 // "the picture's crop opens AND its Next leads to the picture's own seal"):
 // the crop (`AvatarCrop`), then the seal (`AvatarSeal`), then the signed
 // change. Changing the picture is frequent and mostly standalone
@@ -152,6 +152,8 @@ export function AvatarFlowScreen({
   // The framed picture's bytes once Next encoded them: the seal is open.
   const [encoded, setEncoded] = useState<EncodedPicture | null>(null);
   const [gate, setGate] = useState<GateReading>(null);
+  // The failed reading met the rate limit (AvatarSeal.md, round 88 lane E).
+  const [gateLimited, setGateLimited] = useState(false);
   // The upload the seal waits on; a Retry or a fresh Next replaces it.
   const upload = useRef<Upload | null>(null);
   // What the change sets once its picture is up: the asset is known only then.
@@ -192,7 +194,7 @@ export function AvatarFlowScreen({
 
   const leave = () => {
     releaseHeldPicture();
-    // A return: the profile restores its own place (Profile.md:109).
+    // A return: the profile restores its own place (Profile.md:121).
     router.push(OPENER, { scroll: false });
   };
 
@@ -205,6 +207,7 @@ export function AvatarFlowScreen({
       // Only the latest upload speaks for the gate.
       if (upload.current !== mine) return;
       setGate(answer.kind === "uploaded" ? null : answer.refused ? "upload-refused" : "upload-failed");
+      setGateLimited(answer.kind === "problem" && answer.limited === true);
     });
   };
 
@@ -241,8 +244,8 @@ export function AvatarFlowScreen({
       const answer = await current.answer;
       // AvatarSeal.md:21: an upload failing under a held press drops it; a
       // refusal by the server is the closed change's `One picture didn't
-      // upload.` row (AvatarSeal.md:77).
-      if (answer.kind !== "uploaded") return { kind: "dropped", refused: answer.refused };
+      // upload.` row (AvatarSeal.md:79).
+      if (answer.kind !== "uploaded") return { kind: "dropped", refused: answer.refused, limited: answer.limited === true };
       const known = answer.ledger.get(answer.selection.mediaId);
       if (known !== undefined) {
         progress.uploaded({ mediaId: answer.selection.mediaId, url: answer.picture.url, digest: known.digest, mime: known.mime });
@@ -278,7 +281,7 @@ export function AvatarFlowScreen({
         gate={
           gate === null
             ? null
-            : { reading: gate, onRetry: () => startUpload(encoded), node: "avatarSeal.gate" }
+            : { reading: gate, limited: gateLimited, onRetry: () => startUpload(encoded), node: "avatarSeal.gate" }
         }
         hasKey={async () => keyOnDevice !== false && (await store.actorKey()) !== null}
         sign={run}

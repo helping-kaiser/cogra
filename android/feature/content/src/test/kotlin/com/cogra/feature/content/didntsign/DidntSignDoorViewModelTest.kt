@@ -12,7 +12,6 @@ import com.cogra.domain.didntsign.DidntSignRetry
 import com.cogra.domain.didntsign.DidntSignRows
 import com.cogra.domain.didntsign.FeederContent
 import com.cogra.domain.didntsign.NewDidntSignRow
-import com.cogra.domain.didntsign.ProfileChangeNotLanded
 import com.cogra.domain.didntsign.UNSTAGED_ROW_WINDOW_MS
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.InMemoryDidntSignStore
@@ -44,9 +43,7 @@ class DidntSignDoorViewModelTest {
     private val rows = DidntSignRows(store, writes)
     private val viewer = ScriptedViewerStagedWrites()
     private val feeder = TestDidntSignFeeder()
-    private val notLanded = ProfileChangeNotLanded(tokens)
-
-    private fun door() = DidntSignDoorViewModel(rows, tokens, setOf(feeder), viewer, notLanded)
+    private fun door() = DidntSignDoorViewModel(rows, tokens, setOf(feeder), viewer)
 
     @Before
     fun setUp() {
@@ -110,22 +107,38 @@ class DidntSignDoorViewModelTest {
         rows.add(A, staged("Salt maps of the coast road"))
         writes.states["w-Salt maps of the coast road"] = WriteState.EXPIRED
         val door = door()
+        backgroundScope.launch { door.expiredPost.collect {} }
         advanceUntilIdle()
         assertThat(rows.rows(A)).isEmpty()
         assertThat(door.expiredPost.first()).isEqualTo("Salt maps of the coast road")
         door.dismissExpired()
+        advanceUntilIdle()
         assertThat(door.expiredPost.value).isNull()
+        // Dismissed for good: the store holds no card.
+        assertThat(store.cardsOf(A)).isEmpty()
     }
 
     @Test
-    fun anExpiredRowOfAKindAndroidDrawsNoCardForLeavesWithNoCard() = runTest(dispatcher) {
+    fun anExpiredRowOfAnotherFamilyTurnsIntoItsOwnCardNewestFirstUntilDismissed() = runTest(dispatcher) {
+        // ComposeExpired.md:13, :17, :19 (round 88): an expired comment, edit, opinion
+        // or vouch row leaves DidntSign and its act's card stands, newest first.
         signIn(A)
-        rows.add(A, staged("@rafa", DidntSignKind.VOUCH))
+        rows.add(A, staged("@rafa", DidntSignKind.VOUCH).copy(pressedAt = 10))
+        rows.add(A, staged("The long way home", DidntSignKind.COMMENT).copy(pressedAt = 20))
         writes.states["w-@rafa"] = null
+        writes.states["w-The long way home"] = null
         val door = door()
+        backgroundScope.launch { door.actsNotLanded.collect {} }
+        backgroundScope.launch { door.expiredPost.collect {} }
         advanceUntilIdle()
         assertThat(rows.rows(A)).isEmpty()
         assertThat(door.expiredPost.value).isNull()
+        val cards = door.actsNotLanded.value
+        assertThat(cards.map { it.kind }).containsExactly(DidntSignKind.COMMENT, DidntSignKind.VOUCH).inOrder()
+        assertThat(cards.map { it.name }).containsExactly("The long way home", "@rafa").inOrder()
+        door.dismissAct(cards.first())
+        advanceUntilIdle()
+        assertThat(door.actsNotLanded.value.map { it.kind }).containsExactly(DidntSignKind.VOUCH)
     }
 
     @Test
@@ -174,14 +187,16 @@ class DidntSignDoorViewModelTest {
         val before = System.currentTimeMillis()
         val door = door()
         backgroundScope.launch { door.profileChangeExpiredAt.collect {} }
+        backgroundScope.launch { door.expiredPostAt.collect {} }
         advanceUntilIdle()
         assertThat(door.expiredPostAt.value).isAtLeast(before)
 
-        notLanded.raise(A, at = 5_000)
+        rows.raiseCard(A, DidntSignKind.PROFILE_CHANGE, "", at = 5_000)
         advanceUntilIdle()
         assertThat(door.profileChangeExpiredAt.value).isEqualTo(5_000)
 
         door.dismissExpired()
+        advanceUntilIdle()
         assertThat(door.expiredPostAt.value).isNull()
         door.dismissProfileChange()
         advanceUntilIdle()
@@ -217,6 +232,63 @@ class DidntSignDoorViewModelTest {
 
         assertThat(rows.rows(A)).isEmpty()
         assertThat(door.profileChangeExpired.value).isTrue()
+    }
+
+    // ---------------------------- the cards stand from the store (ComposeExpired.md:23)
+
+    /** A fresh view model, what a process death or a new feed entry builds. Mutation: cards held in the view model. */
+    @Test
+    fun theCardsStandAgainInAFreshViewModel() = runTest(dispatcher) {
+        signIn(A)
+        rows.raiseCard(A, DidntSignKind.POST, "Salt maps of the coast road", at = 30)
+        rows.raiseCard(A, DidntSignKind.EDIT, "the long way home", at = 20)
+        rows.raiseCard(A, DidntSignKind.PROFILE_CHANGE, "", at = 10)
+
+        val again = door()
+        backgroundScope.launch { again.expiredPost.collect {} }
+        backgroundScope.launch { again.actsNotLanded.collect {} }
+        backgroundScope.launch { again.profileChangeExpiredAt.collect {} }
+        advanceUntilIdle()
+        assertThat(again.expiredPost.value).isEqualTo("Salt maps of the coast road")
+        assertThat(again.actsNotLanded.value.map { it.name }).containsExactly("the long way home")
+        assertThat(again.profileChangeExpiredAt.value).isEqualTo(10)
+    }
+
+    /** ComposeExpired.md:11. Mutation: a Dismiss in the view model alone. */
+    @Test
+    fun aDismissIsKeptAcrossAFreshViewModel() = runTest(dispatcher) {
+        signIn(A)
+        rows.raiseCard(A, DidntSignKind.OPINION, "a take", at = 10)
+        val door = door()
+        backgroundScope.launch { door.actsNotLanded.collect {} }
+        advanceUntilIdle()
+        door.dismissAct(door.actsNotLanded.value.single())
+        advanceUntilIdle()
+
+        val again = door()
+        backgroundScope.launch { again.actsNotLanded.collect {} }
+        advanceUntilIdle()
+        assertThat(again.actsNotLanded.value).isEmpty()
+    }
+
+    /** SignOutConfirm.md:41, ComposeExpired.md:23. Mutation: cards read for every account. */
+    @Test
+    fun theCardsFollowTheActiveAccount() = runTest(dispatcher) {
+        rows.raiseCard(A, DidntSignKind.POST, "A's post", at = 10)
+        rows.raiseCard(B, DidntSignKind.POST, "B's post", at = 10)
+        signIn(A)
+        val door = door()
+        backgroundScope.launch { door.expiredPost.collect {} }
+        advanceUntilIdle()
+        assertThat(door.expiredPost.value).isEqualTo("A's post")
+        signIn(B)
+        advanceUntilIdle()
+        assertThat(door.expiredPost.value).isEqualTo("B's post")
+        // B's Dismiss never takes A's card.
+        door.dismissExpired()
+        advanceUntilIdle()
+        assertThat(store.cardsOf(A).map { it.name }).containsExactly("A's post")
+        assertThat(store.cardsOf(B)).isEmpty()
     }
 
     private companion object {

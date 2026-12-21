@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { byNode } from "@/test/data-node";
 
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
@@ -203,7 +204,7 @@ describe("ApplicantStatus", () => {
     renderStatus(approval({ keyAttached: true, keyOnDevice: true }));
     await screen.findByText("Sent to noor@fieldmail.org");
     fireEvent.click(screen.getByTestId("feed.verifyCard.resend"));
-    const line = await screen.findByTestId("verify_resend_failed");
+    const line = await screen.findByTestId(byNode("feed.verifyCard.resendLine", "failed"));
     expect(line).toHaveTextContent(/^That didn't go through. Retry$/);
     expect(line.querySelector(".text-error")).toBeNull();
     expect(line.className).not.toContain("text-error");
@@ -216,11 +217,52 @@ describe("ApplicantStatus", () => {
       screen.getByTestId("feed.verifyCard.note").compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.queryByText("That didn't send. Try again.")).toBeNull();
-    fireEvent.click(screen.getByTestId("verify_resend_retry"));
+    fireEvent.click(screen.getByTestId(byNode("feed.verifyCard.resendLine.retry", "failed")));
     await waitFor(() => expect(calls).toBe(2));
     expect(await screen.findByTestId("feed.verifyCard.resend")).toHaveTextContent("Resend the link");
-    expect(screen.queryByTestId("verify_resend_failed")).toBeNull();
+    expect(screen.queryByTestId(byNode("feed.verifyCard.resendLine", "failed"))).toBeNull();
     expect(await screen.findByText("Sent — the link is on its way to noor@fieldmail.org.")).toBeInTheDocument();
+  });
+
+  // ApplicantFeed.md:89 (jakob 2026-12-16, point 18): a Retry still out past
+  // 200ms reads `Resending the link…` in the quiet voice, Retry gone until it
+  // answers, no spinner; :91 its answer is Resend the link's.
+  it("applicant_feed_md_89_a_retry_past_200ms_reads_resending_the_link_quietly_with_retry_gone", async () => {
+    let calls = 0;
+    let answer: () => void = () => {};
+    server.use(
+      accountWithEmail("noor@fieldmail.org"),
+      gqlLink.mutation("ResendVerificationEmail", async () => {
+        calls += 1;
+        if (calls === 1) return HttpResponse.error();
+        await new Promise<void>((resolve) => (answer = resolve));
+        return HttpResponse.error();
+      }),
+    );
+    renderStatus(approval({ keyAttached: true, keyOnDevice: true }));
+    await screen.findByText("Sent to noor@fieldmail.org");
+    fireEvent.click(screen.getByTestId("feed.verifyCard.resend"));
+    fireEvent.click(await screen.findByTestId(byNode("feed.verifyCard.resendLine.retry", "failed")));
+    const waiting = await screen.findByTestId(byNode("feed.verifyCard.resendLine", "retrying"), {}, { timeout: 2000 });
+    expect(waiting).toHaveTextContent(/^Resending the link…$/);
+    expect(waiting).toHaveAttribute("role", "status");
+    expect(waiting.className).toContain("text-on-surface-variant");
+    expect(screen.queryByTestId(byNode("feed.verifyCard.resendLine.retry", "failed"))).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    // It does not go through again: the failed line and its Retry stand again.
+    answer();
+    expect(await screen.findByTestId(byNode("feed.verifyCard.resendLine", "failed"))).toHaveTextContent(
+      /^That didn't go through. Retry$/,
+    );
+  });
+
+  it("the_registry_keys_the_resend_line_by_the_verify_chip", () => {
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+    const nodes = registry.screens.ApplicantFeed!.nodes;
+    expect(nodes["feed.verifyCard.resendLine"]).toEqual(expect.arrayContaining(["failed", "retrying"]));
+    expect(Object.keys(nodes)).toContain("feed.verifyCard.resendLine.retry");
   });
 
   it("offers the ceremony when no key exists anywhere", async () => {

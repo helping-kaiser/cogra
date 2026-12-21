@@ -87,6 +87,7 @@ class ProfileEditReservedNameTest {
         SignedProfile(session, TestScope(dispatcher)),
         testProfileChanges(session, TestScope(dispatcher)),
         identity,
+        TestScope(dispatcher),
     )
 
     /** Save asks the server to prepare; a seal that opens, its commit signs. */
@@ -217,18 +218,20 @@ class ProfileEditReservedNameTest {
                     nameReserved = true,
                     nameRefused = true,
                 ),
-                onDisplayNameChange = {},
-                onBioChange = {},
-                onWebsiteChange = {},
-                onPickAvatar = {},
-                onClearAvatar = {},
-                onSubmit = {},
-                onRetry = {},
-                onBack = {},
+                actions = ProfileEditFormActions(
+                    onDisplayNameChange = {},
+                    onBioChange = {},
+                    onWebsiteChange = {},
+                    onPickAvatar = {},
+                    onClearAvatar = {},
+                    onSubmit = {},
+                    onRetry = {},
+                    onBack = {},
+                ),
             )
         }
-        compose.onNodeWithTag("profile_edit_display_name_error").assertTextEquals("That name isn't available.")
-        compose.onNodeWithTag("profile_edit_save").assertIsNotEnabled()
+        compose.onNodeWithTag("profileEdit.name.support").assertTextEquals("That name isn't available.")
+        compose.onNodeWithTag("profileEdit.save").assertIsNotEnabled()
     }
 
     @Test
@@ -310,17 +313,19 @@ class ProfileEditReservedNameTest {
         compose.setContent {
             ProfileEditScreen(
                 state = ProfileEditUiState(loading = false, displayName = "CoGra", nameReserved = true),
-                onDisplayNameChange = {},
-                onBioChange = {},
-                onWebsiteChange = {},
-                onPickAvatar = {},
-                onClearAvatar = {},
-                onSubmit = {},
-                onRetry = {},
-                onBack = {},
+                actions = ProfileEditFormActions(
+                    onDisplayNameChange = {},
+                    onBioChange = {},
+                    onWebsiteChange = {},
+                    onPickAvatar = {},
+                    onClearAvatar = {},
+                    onSubmit = {},
+                    onRetry = {},
+                    onBack = {},
+                ),
             )
         }
-        compose.onNodeWithTag("profile_edit_display_name_error").assertTextEquals("That name isn't available.")
+        compose.onNodeWithTag("profileEdit.name.support").assertTextEquals("That name isn't available.")
         compose.onNodeWithTag("profile_edit_refused").assertDoesNotExist()
     }
 }

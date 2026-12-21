@@ -9,7 +9,7 @@
 # `release` (the registry CLI the deploy runs last). `l1-dev` stays out —
 # its dev money and clock surfaces have no place on a production host.
 #
-# The runtime is Ubuntu 24.04, the host's own release, for its ffmpeg: the
+# The runtime is Ubuntu 24.04 for its ffmpeg: the
 # ingest worker drives it, and Ubuntu's build carries the H.264 and AAC
 # encoders and the zscale/tonemap filters the startup probe asks for
 # (development.md "Prerequisites"). ca-certificates is not optional: the

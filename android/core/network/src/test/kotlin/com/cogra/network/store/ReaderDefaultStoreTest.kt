@@ -1,7 +1,7 @@
 // The reader's feed default on the device (SettingsReading.md: "ALWAYS the
 // reader's saved default stays on this device"; "ALWAYS every feed opens with
 // the reader's saved default"): per account, sealed, round-tripped axis for
-// axis, never holding a topic, followed across a sign-in, and erased with the
+// axis, followed across a sign-in, and erased with the
 // rest of the device's data.
 
 package com.cogra.network.store
@@ -12,7 +12,6 @@ import com.cogra.domain.feed.FeedFilter
 import com.cogra.domain.feed.FeedForm
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.feed.FeedOrder
-import com.cogra.domain.feed.FeedTopic
 import com.cogra.domain.feed.PeopleScope
 import com.cogra.domain.feed.PeopleSign
 import com.cogra.domain.feed.ReaderDefaults
@@ -57,7 +56,6 @@ class ReaderDefaultStoreTest {
 
     private val far = FeedFilter(
         kinds = setOf(FeedKind.POST, FeedKind.TAG),
-        topic = FeedTopic("t", "saltmaps"),
         forms = setOf(FeedForm.PHOTOS),
         order = FeedOrder.NEWEST,
         people = PeopleScope.YOUR_PEOPLE,
@@ -83,10 +81,10 @@ class ReaderDefaultStoreTest {
     }
 
     @Test
-    fun aSavedDefaultRoundTripsEveryAxisAndNeverHoldsATopic() = runTest {
+    fun aSavedDefaultRoundTripsEveryAxis() = runTest {
         signIn("u1")
         defaults.save(far)
-        assertThat(defaults.now()).isEqualTo(far.copy(topic = null))
+        assertThat(defaults.now()).isEqualTo(far)
     }
 
     @Test
@@ -96,7 +94,7 @@ class ReaderDefaultStoreTest {
         signIn("u2")
         assertThat(defaults.current.first()).isEqualTo(FeedFilter.DEFAULT)
         signIn("u1")
-        assertThat(defaults.current.first()).isEqualTo(far.copy(topic = null))
+        assertThat(defaults.current.first()).isEqualTo(far)
     }
 
     @Test
@@ -115,10 +113,10 @@ class ReaderDefaultStoreTest {
         assertThat(defaults.now()).isEqualTo(FeedFilter.DEFAULT)
     }
 
-    // FeedSheet.md, round 25: a Done's filter lasts on this device, topic and all,
-    // per account and the guest's apart, and never as the saved default.
+    // FeedSheet.md, round 25: a Done's filter lasts on this device, per account
+    // and the guest's apart, and never as the saved default.
     @Test
-    fun aCommittedFilterRoundTripsWithItsTopicPerAccountAndApartFromTheDefault() = runTest {
+    fun aCommittedFilterRoundTripsPerAccountAndApartFromTheDefault() = runTest {
         val committed = CommittedFilterStoreImpl(store)
         signIn("u1")
         committed.commit("u1", far)
@@ -132,6 +130,18 @@ class ReaderDefaultStoreTest {
         assertThat(committed.committed("u1")).isNull()
         DeviceDataImpl(store).eraseEverything()
         assertThat(store.names("feed_filter:")).isEmpty()
+    }
+
+    // `One tag` is retired (round 88): a filter an earlier build kept with its
+    // topic reads back without it, never as no value.
+    @Test
+    fun aValueKeptWithATopicByAnEarlierBuildReadsBackWithoutIt() = runTest {
+        val committed = CommittedFilterStoreImpl(store)
+        committed.commit("u1", far)
+        val kept = checkNotNull(store.get("feed_filter:u1")).decodeToString()
+        val withTopic = kept.dropLast(1) + ""","topicId":"t","topicName":"saltmaps"}"""
+        store.put("feed_filter:u1", withTopic.encodeToByteArray())
+        assertThat(committed.committed("u1")).isEqualTo(far)
     }
 
     @Test

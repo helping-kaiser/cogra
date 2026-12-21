@@ -114,8 +114,11 @@ class PartUploader(
     private suspend fun sendOne(uploadId: String, partNumber: Int, bytes: ByteArray): PartFailure? {
         var attempt = 1
         var refreshed = false
+        // The wait the rate limit named for the next send, when it named one.
+        var named: Long? = null
         while (true) {
-            val wait = UploadRetry.delayMs(attempt, random.nextDouble())
+            val wait = waitBefore(attempt, named)
+            named = null
             if (wait > 0) delay(wait)
 
             when (val result = attemptPart(uploadId, partNumber, bytes)) {
@@ -141,9 +144,34 @@ class PartUploader(
                 }
                 PartResult.Transient ->
                     if (!UploadRetry.retryable(attempt)) return PartFailure.TRANSPORT
+                // THE ATTEMPT RATE LIMIT (api-spec.md "Every operation is charged an
+                // attempt first"): the server stored nothing, and a unit frees within
+                // a second, so the SAME part is sent again — after the wait a
+                // `Retry-After` names, else the backoff — within the same bound a
+                // dropped link gets. Past it, or past a wait over the cap, the upload
+                // ends LIMITED, which every host reads as `Limit reached for now.`
+                // (ComposeUploading.md:37). web's twin is `part-uploader.ts`'s 429
+                // branch (PR #932) and its `limited` end.
+                is PartResult.Limited -> named = limitedWait(result, attempt) ?: return PartFailure.LIMITED
             }
             attempt += 1
         }
+    }
+
+    /** The wait before [attempt]: the one the rate limit named, else the backoff. */
+    private fun waitBefore(attempt: Int, named: Long?): Long =
+        named?.takeIf { it != NO_NAMED_WAIT } ?: UploadRetry.delayMs(attempt, random.nextDouble())
+
+    /**
+     * The wait before the next send of a part the rate limit turned away: the
+     * one it named, or the backoff ([NO_NAMED_WAIT]); null when the bound is spent
+     * or the named wait is over the cap.
+     */
+    private fun limitedWait(result: PartResult.Limited, attempt: Int): Long? {
+        val after = result.retryAfterMs
+        if (!UploadRetry.retryable(attempt)) return null
+        if (after != null && after > MAX_RETRY_AFTER_MS) return null
+        return after ?: NO_NAMED_WAIT
     }
 
     private sealed interface PartResult {
@@ -152,6 +180,9 @@ class PartUploader(
         data object Refused : PartResult
 
         data object Transient : PartResult
+
+        /** The rate limit turned the part away; [retryAfterMs] is the wait it named, if any. */
+        data class Limited(val retryAfterMs: Long?) : PartResult
 
         data object NoToken : PartResult
 
@@ -203,6 +234,8 @@ class PartUploader(
             when (val code = connection.responseCode) {
                 in 200..299 -> PartResult.Sent
                 UNAUTHORIZED -> PartResult.Unauthorized(access)
+                TOO_MANY_REQUESTS ->
+                    PartResult.Limited(retryAfterMs(connection.getHeaderField(RETRY_AFTER), System.currentTimeMillis()))
                 // Anything else below 500 is an answer about the
                 // request, and repeating it changes nothing.
                 in 400..499 -> PartResult.Refused
@@ -263,8 +296,32 @@ class PartUploader(
         const val OCTET_STREAM = "application/octet-stream"
 
         const val UNAUTHORIZED = 401
+        const val TOO_MANY_REQUESTS = 429
+        const val RETRY_AFTER = "Retry-After"
+
+        /** A named wait longer than this gives up at once (web's `MAX_RETRY_AFTER_MS`). */
+        const val MAX_RETRY_AFTER_MS = 30_000L
+
+        /** A 429 that named no wait: the next send takes the backoff. */
+        const val NO_NAMED_WAIT = -1L
         const val SERVER_ERROR = 500
 
         const val TAG = "PartUploader"
     }
 }
+
+/**
+ * A `Retry-After` value as milliseconds from [nowMs] (RFC 9110 §10.2.3): a
+ * count of delay-seconds or an HTTP-date; null when absent or unreadable, a
+ * date already past reading as no wait.
+ */
+internal fun retryAfterMs(value: String?, nowMs: Long): Long? {
+    val text = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    text.toLongOrNull()?.let { return if (it < 0) null else it * MS_PER_SECOND }
+    val at = runCatching {
+        java.time.ZonedDateTime.parse(text, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+    }.getOrNull() ?: return null
+    return (at.toInstant().toEpochMilli() - nowMs).coerceAtLeast(0L)
+}
+
+private const val MS_PER_SECOND = 1_000L

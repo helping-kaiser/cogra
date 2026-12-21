@@ -6,6 +6,12 @@
 // own screen while it is open. The button IS the 48px target and the ring
 // is drawn 32px inside it, as the master lays it out (`HelpDot.jsx`).
 //
+// ITS PADDING IS THE BOARD'S: 1px over 6px. The master sets none, so the
+// board's button keeps the browser's own button padding (measured on every
+// board that draws a "?", conformance harness 2026-12-16); Tailwind's
+// preflight resets a button to 0, so it is written here. The box is
+// border-box, so the 48px target and the centred 32px ring are unchanged.
+//
 // `inverse` is the board's word for the same dot standing on a TONAL PANEL
 // instead of the page: the ring takes the panel's own `currentColor` instead
 // of the page's border/primary pair, which on the page would be a second
@@ -37,7 +43,7 @@ export function HelpDot({
       aria-label={ariaLabel}
       aria-disabled={held || undefined}
       onClick={held ? undefined : onOpen}
-      className={`cg-state cg-focus grid size-12 flex-none cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 ${
+      className={`cg-state cg-focus grid size-12 flex-none cursor-pointer place-items-center rounded-full border-0 bg-transparent px-1.5 py-px ${
         variant === "inverse" ? "text-inherit" : ""
       }`}
     >

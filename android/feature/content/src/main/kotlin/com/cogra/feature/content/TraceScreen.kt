@@ -142,6 +142,8 @@ internal fun traceBackLabel(origin: TraceOrigin): String = when (origin) {
     TraceOrigin.Saved -> stringResource(R.string.content_back_saved)
     TraceOrigin.OwnProfile -> stringResource(R.string.content_trace_back_own_profile)
     is TraceOrigin.Profile -> stringResource(R.string.content_trace_back_profile)
+    // FeedEntry's `from` chip `stream` (FeedEntry.md, jakob 2026-12-16, point 5a).
+    TraceOrigin.Stream -> stringResource(R.string.content_back_stream)
 }
 
 @Composable

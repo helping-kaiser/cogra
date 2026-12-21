@@ -50,6 +50,7 @@ import com.cogra.app.R
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.token.StateTokens
+import com.cogra.core.designsystem.v2.token.TypeTokens
 
 @Composable
 fun CograBottomBar(
@@ -138,7 +139,8 @@ fun CograBottomBar(
 
 /**
  * A destination slot. Selection shows in COLOUR — `onSurfaceVariant` to
- * `onSurface` — and, on the profile's slot alone, in the filled cut; never
+ * `primary`, icon and word, the word at 700 (jakob 2026-12-16, round 88
+ * point 4) — and, on the profile's slot alone, in the filled cut; never
  * an indicator pill (`BottomNav.jsx`, `Icon.jsx`: every other glyph keeps
  * the one filled cut whatever its state). The colour is never alone,
  * because `ShortNavigationBarItem` announces the selection too.
@@ -169,7 +171,7 @@ private fun DestinationSlot(
         // 1.0× — the bar's own label style, `labelMedium` (M3's short bar
         // token) — so the bar holds today's height and the glyph its place.
         label = if (wordsShown) {
-            { Text(name) }
+            { Text(name, fontWeight = if (selected) TypeTokens.SelectedTabWeight else null) }
         } else {
             { Spacer(Modifier.height(heldWordLine())) }
         },
@@ -197,14 +199,14 @@ private fun barWordsShown(fontScale: Float): Boolean = fontScale <= BAR_WORDS_MA
 private fun heldWordLine(): Dp = MaterialTheme.typography.labelMedium.lineHeight.value.dp
 
 /**
- * The slots' colours by the master (`BottomNav.jsx`: `tone(selected)`):
- * M3's defaults would tint a selected slot `secondary` over a
+ * The slots' colours by the master (`BottomNav.jsx`: `tone(selected)`, the lit
+ * slot in `--primary`, round 88): M3's defaults would tint a selected slot `secondary` over a
  * `secondaryContainer` indicator pill, and the bar draws neither.
  */
 @Composable
 internal fun barItemColors(): NavigationItemColors = ShortNavigationBarItemDefaults.colors(
-    selectedIconColor = MaterialTheme.colorScheme.onSurface,
-    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+    selectedIconColor = MaterialTheme.colorScheme.primary,
+    selectedTextColor = MaterialTheme.colorScheme.primary,
     selectedIndicatorColor = Color.Transparent,
     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,

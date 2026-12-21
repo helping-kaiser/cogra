@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { SearchHit, SearchNode } from "@/lib/api/search-api";
-import { layoutResults, type ResultItem } from "./results";
+import { captionsStand, layoutResults, type ResultItem } from "./results";
 
-// The search's sections as Explore draws them (ExploreSearch.md:11, :13;
+// The search's sections as Explore draws them (ExploreSearch.md:11, :13, :27, :29;
 // ExplorePerson.md:3, :11, :13, :21): people under Profiles, then the topics
 // under Tags, then the content under Posts and comments, each caption once,
 // in the order served.
@@ -47,12 +47,16 @@ const comment = (id: string): SearchHit => ({
 const shape = (items: readonly ResultItem[]) =>
   items.map((item) => (item.type === "row" ? item.id : item.type === "seam" ? `seam:${item.section}` : item.type));
 
-const lay = (hits: readonly SearchHit[], kinds: Parameters<typeof layoutResults>[0]["kinds"] = [], hasMorePeople = false) =>
-  shape(layoutResults({ query: "sal", hits, kinds, order: "newest", hasMorePeople, now: 0 }));
+const lay = (hits: readonly SearchHit[], hasMorePeople = false, hasMoreTags = false) =>
+  shape(layoutResults({ query: "sal", hits, order: "newest", hasMorePeople, hasMoreTags, now: 0 }));
 
+// ONE RULE (round 88, jakob 2026-12-16, points 3 and 27): a caption stands
+// where more than one KIND stands in the results, posts and comments counting
+// as two; a single kind standing alone has none; WHAT STANDS decides, never
+// the filter (ExploreSearch.md:13, :27, :29; ExplorePerson.md:3, :21).
 describe("the search's sections", () => {
   it("explore_search_md_11_13_each_section_stands_under_its_caption_in_the_served_order", () => {
-    expect(lay([person("u1"), tag("saltmaps"), post("p1"), comment("c1")], [], true)).toEqual([
+    expect(lay([person("u1"), tag("saltmaps"), post("p1"), comment("c1")], true)).toEqual([
       "profilesLabel",
       "u1",
       "profilesDoor",
@@ -64,22 +68,42 @@ describe("the search's sections", () => {
     ]);
   });
 
-  it("explore_person_md_11_posts_and_comments_share_one_section_and_one_caption", () => {
+  it("explore_search_md_13_posts_and_comments_both_standing_keep_posts_and_comments", () => {
     expect(lay([post("p1"), comment("c1"), post("p2")])).toEqual(["contentLabel", "p1", "c1", "p2"]);
   });
 
-  it("explore_search_md_13_a_section_with_no_result_takes_no_caption", () => {
-    expect(lay([person("u1"), post("p1")])).toEqual(["profilesLabel", "u1", "contentLabel", "p1"]);
-    expect(lay([tag("saltmaps")])).toEqual(["tagsLabel", "t-saltmaps"]);
+  it("explore_search_md_29_posts_alone_or_comments_alone_stand_with_no_caption", () => {
+    expect(lay([post("p1"), post("p2")])).toEqual(["p1", "p2"]);
+    expect(lay([comment("c1"), comment("c2")])).toEqual(["c1", "c2"]);
   });
 
-  it("explore_person_md_21_profiles_alone_drops_only_the_peoples_caption_and_door", () => {
-    expect(lay([person("u1"), person("u2")], ["profiles"], true)).toEqual(["u1", "u2"]);
+  it("explore_search_md_27_tags_alone_stand_with_no_caption_and_no_door", () => {
+    expect(lay([tag("a"), tag("b"), tag("c"), tag("d")], false, true)).toEqual(["t-a", "t-b", "t-c", "t-d"]);
+  });
+
+  it("explore_person_md_21_people_alone_stand_with_no_caption_and_no_door", () => {
+    expect(lay([person("u1"), person("u2")], true)).toEqual(["u1", "u2"]);
+  });
+
+  it("explore_search_md_13_two_kinds_standing_stand_under_their_captions", () => {
+    expect(lay([person("u1"), tag("a")])).toEqual(["profilesLabel", "u1", "tagsLabel", "t-a"]);
+    expect(lay([tag("a"), post("p1")])).toEqual(["tagsLabel", "t-a", "contentLabel", "p1"]);
+    expect(lay([person("u1"), post("p1")])).toEqual(["profilesLabel", "u1", "contentLabel", "p1"]);
+  });
+
+  it("explore_search_md_13_captions_stand_reads_what_stands_never_the_filter", () => {
+    expect(captionsStand([])).toBe(false);
+    expect(captionsStand([post("p1"), post("p2")])).toBe(false);
+    expect(captionsStand([post("p1"), comment("c1")])).toBe(true);
+    expect(captionsStand([tag("a"), tag("b")])).toBe(false);
+    expect(captionsStand([person("u1")])).toBe(false);
+    expect(captionsStand([tag("a"), comment("c1")])).toBe(true);
   });
 
   // The search pages on one cursor across its sections (api-spec "Search"):
   // a page that ends inside a section continues it, so the next page's rows
-  // join that section under the caption already standing, never a second.
+  // join that section under the caption already standing, never a second
+  // (ExploreSearch.md:83).
   it("a_next_page_continuing_a_section_stands_under_the_caption_already_there", () => {
     const first = [tag("a"), tag("b")];
     const next = [tag("c"), post("p1"), post("p2")];
@@ -89,7 +113,7 @@ describe("the search's sections", () => {
 
   it("explore_search_md_15_under_ranked_the_seam_closes_the_head_inside_its_section_under_the_caption", () => {
     const hits: SearchHit[] = [{ ...tag("a"), score: 3.4 }, tag("b"), { ...post("p1"), score: 9.1 }, post("p2")];
-    expect(shape(layoutResults({ query: "sal", hits, kinds: [], order: "ranked", hasMorePeople: false, now: 0 }))).toEqual([
+    expect(shape(layoutResults({ query: "sal", hits, order: "ranked", hasMorePeople: false, now: 0 }))).toEqual([
       "tagsLabel",
       "t-a",
       "seam:tags",
@@ -98,6 +122,61 @@ describe("the search's sections", () => {
       "p1",
       "seam:content",
       "p2",
+    ]);
+  });
+});
+
+// THE TWO DOORS, twins (ExploreSearch.md:17-27; ExplorePerson.md:5-9, :21):
+// the cap of three and "more match" are the server's (`hasMoreTags`,
+// `hasMorePeople`); a door closes its section only where another section
+// stands beside it.
+describe("the sections' doors (explore.tagsDoor, explore.profilesDoor)", () => {
+  const tags = (hasMoreTags: boolean, order: "newest" | "ranked" = "newest", hits: SearchHit[] = [tag("a"), tag("b"), tag("c"), post("p1")]) =>
+    shape(layoutResults({ query: "s", hits, order, hasMorePeople: false, hasMoreTags, now: 0 }));
+
+  it("explore_search_md_19_the_tags_door_closes_the_tags_section_when_more_match_beside_another", () => {
+    expect(tags(true)).toEqual(["tagsLabel", "t-a", "t-b", "t-c", "tagsDoor", "contentLabel", "p1"]);
+  });
+
+  it("explore_search_md_21_no_tags_door_when_three_or_fewer_match", () => {
+    expect(tags(false)).toEqual(["tagsLabel", "t-a", "t-b", "t-c", "contentLabel", "p1"]);
+  });
+
+  // The server's open case (seam 685 point 2): a section the filter reached
+  // that matched nothing leaves the tags alone on screen. Whatever the answer
+  // says, a section standing alone takes no door (ExploreSearch.md:21, :27).
+  it("explore_search_md_21_27_no_tags_door_when_the_tags_stand_alone_even_if_the_answer_says_more", () => {
+    expect(tags(true, "newest", [tag("a"), tag("b"), tag("c")])).toEqual(["t-a", "t-b", "t-c"]);
+  });
+
+  it("explore_search_md_23_under_ranked_the_tags_seam_stands_before_the_door_and_a_tag_past_it_still_counts", () => {
+    const hits: SearchHit[] = [{ ...tag("a"), score: 3.4 }, tag("b"), tag("c"), { ...post("p1"), score: 9.1 }];
+    expect(tags(true, "ranked", hits)).toEqual(["tagsLabel", "t-a", "seam:tags", "t-b", "t-c", "tagsDoor", "contentLabel", "p1"]);
+  });
+
+  it("explore_person_md_7_9_the_people_door_stands_only_beside_another_section", () => {
+    expect(lay([person("u1"), person("u2"), person("u3"), post("p1")], true)).toEqual([
+      "profilesLabel",
+      "u1",
+      "u2",
+      "u3",
+      "profilesDoor",
+      "contentLabel",
+      "p1",
+    ]);
+    expect(lay([person("u1"), person("u2"), person("u3")], true)).toEqual(["u1", "u2", "u3"]);
+  });
+
+  it("the_two_doors_are_twins_each_closing_its_own_section", () => {
+    expect(lay([person("u1"), tag("a"), post("p1")], true, true)).toEqual([
+      "profilesLabel",
+      "u1",
+      "profilesDoor",
+      "tagsLabel",
+      "t-a",
+      "tagsDoor",
+      "contentLabel",
+      "p1",
     ]);
   });
 });
