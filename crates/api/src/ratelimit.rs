@@ -761,3 +761,74 @@ pub async fn gc_loop(pool: PgPool, interval_secs: u64) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(pairs: &[(&str, &str)]) -> anyhow::Result<RateLimitConfig> {
+        RateLimitConfig::from_lookup(|var| {
+            pairs
+                .iter()
+                .find(|(k, _)| *k == var)
+                .map(|(_, v)| (*v).to_owned())
+        })
+    }
+
+    /// Every variable the parse asks for, in its own order, so the
+    /// refusal below covers each one without a second list to drift.
+    fn every_override() -> Vec<String> {
+        let asked = std::cell::RefCell::new(Vec::new());
+        RateLimitConfig::from_lookup(|var| {
+            asked.borrow_mut().push(var.to_owned());
+            None
+        })
+        .expect("defaults");
+        asked.into_inner()
+    }
+
+    /// No override gives zero a meaning (development.md): a zero window
+    /// refuses everyone on its surface, a zero live cap issues no device
+    /// lock, and a zero code-try cap disables a code on its first wrong
+    /// try, so a zero or a negative figure refuses the start and names
+    /// the variable, as a word already does.
+    ///
+    /// A zero, negative or non-integer rate limit override refuses the start and names its variable.
+    /// ´claim:ratelimit:a-zero-figure-refuses-the-start´
+    #[test]
+    fn a_zero_or_negative_override_refuses_the_start() {
+        let vars = every_override();
+        assert_eq!(vars.len(), 25);
+        for var in &vars {
+            for raw in ["0", "-3", "many"] {
+                let err = match read(&[(var.as_str(), raw)]) {
+                    Ok(_) => panic!("{var}={raw} must refuse the start"),
+                    Err(err) => format!("{err:#}"),
+                };
+                assert!(err.contains(var.as_str()), "{var}={raw}: {err}");
+            }
+        }
+    }
+
+    /// A positive figure reads over its default, one is the smallest
+    /// accepted, and an unset variable keeps the default.
+    ///
+    /// A positive rate limit override reads over its default; an unset one keeps it.
+    /// ´claim:ratelimit:a-positive-figure-reads-over-the-default´
+    #[test]
+    fn a_positive_override_reads_over_the_default() {
+        let defaults = read(&[]).expect("defaults");
+        assert_eq!(defaults.signing.post.limit, 200);
+        assert_eq!(defaults.device_lock_live_cap, 32);
+        let set = read(&[
+            ("RATE_LIMIT_SIGN_POST", "7"),
+            ("RATE_LIMIT_DEVICE_LOCK_LIVE_CAP", "1"),
+            ("RATE_LIMIT_EMAIL_CHANGE_CODE_TRIES", "1"),
+        ])
+        .expect("set");
+        assert_eq!(set.signing.post.limit, 7);
+        assert_eq!(set.device_lock_live_cap, 1);
+        assert_eq!(set.email_change_code_tries, 1);
+        assert_eq!(set.signing.comment.limit, defaults.signing.comment.limit);
+    }
+}
