@@ -2059,8 +2059,10 @@ function ComposeDraftBody() {
         </h2>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <MediaThumb src="post-photo.jpg" size={40} />
-          <span style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-            <span style={{ fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)" }}>
+          {/* The draft's title is a row title: one line, cut with "…"
+              (jakob 2026-12-21, long-text audit, Q3). */}
+          <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+            <span style={{ fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               Salt maps of the coast road
             </span>
             <span style={{ fontSize: "var(--text-body-small)", fontWeight: "var(--text-body-small--font-weight)", lineHeight: "var(--text-body-small--line-height)", letterSpacing: "var(--text-body-small--letter-spacing)", color: "var(--text-secondary)" }}>
