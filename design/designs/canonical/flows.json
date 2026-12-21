@@ -1648,6 +1648,19 @@
       "description": "Always unveil sensitive content, off, asks first in Settings; Turn on turns it on, and sensitive content stands unveiled wherever the account reads.",
       "start": { "board": "Settings", "via": 27, "to": "AlwaysShowConfirm" },
       "end": { "board": "AlwaysShowConfirm", "via": 2, "case": "the switch turns on — the choice follows the account to every device, and sensitive content stands unveiled wherever it reads" }
+    },
+    {
+      "name": "accept-the-new-terms-from-notifications",
+      "description": "CoGra's row for a changed Terms version opens the Terms page; Accept at the text's end accepts it and the list comes back saying so.",
+      "start": { "board": "Notifications", "via": 19 },
+      "end": { "board": "TermsAccept", "via": 2, "to": "Notifications" }
+    },
+    {
+      "name": "accept-the-new-terms-from-a-locked-door",
+      "description": "A member who has not accepted the Terms in force presses New post: the snackbar's Read them opens the Terms page, and Accept brings the feed back with every door open.",
+      "start": { "board": "Feed", "via": 13, "to": "FeedTermsLocked" },
+      "waypoints": [{ "board": "FeedTermsLocked", "via": 1 }],
+      "end": { "board": "TermsAccept", "via": 2, "to": "Feed" }
     }
   ]
 }

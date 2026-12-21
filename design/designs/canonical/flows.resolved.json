@@ -4546,6 +4546,34 @@
         "Settings",
         "AlwaysShowConfirm"
       ]
+    },
+    {
+      "name": "accept-the-new-terms-from-notifications",
+      "description": "CoGra's row for a changed Terms version opens the Terms page; Accept at the text's end accepts it and the list comes back saying so.",
+      "status": "resolved",
+      "steps": [
+        "start · Notifications · 19 «CoGra's row · a changed Terms version» → TermsAccept — the Terms page with Accept at the end of its text, its arrow `Back to Notifications` — in the 14 days before the version applies too (jakob 2026-12-21, O-T1, O-T2, O-T4)",
+        "end · TermsAccept · 2 «Accept» → Notifications — opened from CoGra's row — the version is accepted and the list comes back, the snackbar there reading Terms accepted. (jakob 2026-12-21, O-T2)"
+      ],
+      "boards": [
+        "Notifications",
+        "TermsAccept"
+      ]
+    },
+    {
+      "name": "accept-the-new-terms-from-a-locked-door",
+      "description": "A member who has not accepted the Terms in force presses New post: the snackbar's Read them opens the Terms page, and Accept brings the feed back with every door open.",
+      "status": "resolved",
+      "steps": [
+        "start · Feed · 13 «nav · New post» → FeedTermsLocked — a member who has not accepted the Terms version in force — the snackbar answers Accept the new Terms to post. with Read them, and the composer never opens (jakob 2026-12-04, T3; 2026-12-21, O-T3)",
+        "FeedTermsLocked · 1 «Read them (the snackbar)» → TermsAccept — the Terms page with Accept at the end of its text, its arrow `Back to feed` (jakob 2026-12-21, O-T3)",
+        "end · TermsAccept · 2 «Accept» → Feed — opened from a door the version locked on the feed — the version is accepted and the feed comes back, the snackbar there reading Terms accepted., every door that signs open again (jakob 2026-12-21, O-T2, O-T3)"
+      ],
+      "boards": [
+        "Feed",
+        "FeedTermsLocked",
+        "TermsAccept"
+      ]
     }
   ],
   "boardsOnFlows": {
@@ -5469,6 +5497,7 @@
     },
     "Feed": {
       "flows": [
+        "accept-the-new-terms-from-a-locked-door",
         "always-show-sensitive-content-from-a-post",
         "close-the-filter-unchanged",
         "filter-the-feed-far-from-the-default",
@@ -5504,6 +5533,7 @@
         "watch-the-stream"
       ],
       "endpoint": [
+        "accept-the-new-terms-from-a-locked-door",
         "always-show-sensitive-content-from-a-post",
         "close-the-filter-unchanged",
         "filter-the-feed-far-from-the-default",
@@ -5812,6 +5842,12 @@
       "endpoint": [
         "close-the-filter-unchanged"
       ]
+    },
+    "FeedTermsLocked": {
+      "flows": [
+        "accept-the-new-terms-from-a-locked-door"
+      ],
+      "endpoint": []
     },
     "FeedUnread": {
       "flows": [
@@ -6204,6 +6240,7 @@
     },
     "Notifications": {
       "flows": [
+        "accept-the-new-terms-from-notifications",
         "ask-another-member-to-vouch",
         "open-what-is-waiting",
         "publish-a-post",
@@ -6212,6 +6249,7 @@
         "publish-words"
       ],
       "endpoint": [
+        "accept-the-new-terms-from-notifications",
         "ask-another-member-to-vouch",
         "open-what-is-waiting"
       ]
@@ -7767,6 +7805,13 @@
         "meet-a-tag-name-it-cant-take",
         "name-a-new-tag"
       ]
+    },
+    "TermsAccept": {
+      "flows": [
+        "accept-the-new-terms-from-a-locked-door",
+        "accept-the-new-terms-from-notifications"
+      ],
+      "endpoint": []
     },
     "Verified": {
       "flows": [
