@@ -8263,7 +8263,7 @@ jakob's rulings closing the day's rounds, executed in one lane.
      snackbar, a dialog, the withdrawn line, a pad's sentence or the score
      trace's topic block moves whole and is cut past a full line, a dot
      that ends it riding as punctuation. `overflow-wrap: anywhere` stays for every other unbroken
-     tokens — an email in a settings status, a pasted URL. `DialogSurface`,
+     token — an email in a settings status, a pasted URL, a long word in text a person typed (jakob 2026-12-21, long-text audit, Q1). `DialogSurface`,
      `Snackbar`, `TaskCard`, `BorrowedViewBand`, `QuotedRow`'s title,
      `SettingsRow`'s status, the pads' and the intro's lines carry it, and
      `VouchBack`'s card (round 48), the withdrawn line (round 63). The
