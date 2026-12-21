@@ -10,7 +10,7 @@ ALWAYS the cover's tile is named Change the cover
 
 WHEN tap the cover's tile -> the cover step opens with the chosen cover still chosen AND NEVER the step asks for it afresh
 
-ALWAYS the grid takes no picks GIVEN a clip is staged
+ALWAYS the pick region stands dimmed with nothing to press GIVEN a clip is staged (jakob 2026-12-21)
 
 WHEN tap the clip's remove control -> the clip leaves AND its cover goes with it AND the step takes picks again
 

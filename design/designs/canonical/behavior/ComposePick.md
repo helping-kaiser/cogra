@@ -10,15 +10,15 @@ ALWAYS leaving the composer before Sign and publish is pressed returns to the su
 
 ALWAYS publishing lands where the seal draws it, whichever door opened the composer
 
-ALWAYS the device grid stands newest first
+ALWAYS the pick step on Android draws one region under the tray with Choose from your gallery and no drop target (jakob 2026-12-04, 2026-12-21)
 
 ALWAYS the first picture in the tray is the cover
 
-WHEN tap an unpicked picture tile in the grid GIVEN the tray holds fewer than ten pictures and no video -> the picture is picked AND its tile's ring shows its place in the post
+WHEN press Choose from your gallery -> the platform's own picker opens AND what is picked there lands in the tray
 
-WHEN tap a picked picture tile in the grid -> the pick is undone AND the picture leaves the tray
+WHEN the pick step opens -> NEVER the platform's own picker opens by itself (jakob 2026-12-04)
 
-WHEN tap the first tile, Your photos app -> the device's own photos app opens AND what is picked there lands in the tray
+WHEN the platform's own picker is left with nothing picked -> the pick step stands as it was
 
 ALWAYS every tray thumbnail carries its remove control, the cover's included
 
@@ -26,7 +26,7 @@ WHEN tap a tray thumbnail's remove control -> the picture leaves the tray
 
 WHEN tap the cover's remove control -> the cover leaves the tray AND the picture now first is the cover
 
-WHEN tap a video tile GIVEN nothing is in the tray -> the video becomes the whole body AND the step stops taking picks
+WHEN a video is picked GIVEN nothing is in the tray -> the video becomes the whole body AND the step stops taking picks
 
 WHEN a picked file breaks a cap or is in a format nothing here reads -> the step says why in a line on its media row AND NEVER a dialog opens AND NEVER a snackbar carries the refusal
 
@@ -36,7 +36,7 @@ WHEN a video is picked GIVEN pictures are in the tray -> the video is refused wi
 
 WHEN a fresh batch of pictures and a video is picked GIVEN nothing is in the tray -> the pictures are kept AND the video is refused with A post carries pictures or one video, not both.
 
-WHEN a photos-app batch holds more than one video GIVEN nothing is in the tray and the batch holds no picture -> the batch's first video becomes the whole body AND each other video is refused with A post carries one video.
+WHEN a batch from the picker holds more than one video GIVEN nothing is in the tray and the batch holds no picture -> the batch's first video becomes the whole body AND each other video is refused with A post carries one video.
 
 WHEN an eleventh picture is picked -> it is refused with That's more than a post carries — up to ten pictures. AND NEVER a picture is dropped in silence
 
