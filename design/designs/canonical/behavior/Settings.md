@@ -140,7 +140,7 @@ WHEN tap Report a problem GIVEN words were kept from a visit left with Back -> t
 
 WHEN tap Report a problem GIVEN no words were kept -> the report opens with its field empty
 
-WHEN tap Contact -> the reader's own mail opens addressed to the contact address AND NEVER the report opens
+WHEN tap Contact -> the reader's own mail opens addressed to contact@cogra.me, the address Report a problem writes to as well (jakob 2026-12-21, O-M4) AND NEVER the report opens
 
 WHEN tap Privacy -> the Privacy page opens, its back arrow reading Back to settings
 

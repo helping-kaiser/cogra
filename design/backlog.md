@@ -3929,9 +3929,10 @@ stack*) drew the three rows and two boards. Still unruled:
   (`WhatsNewBehind`) and one snackbar per release on a cold open
   (`FeedNewerVersion`), both lines flagged for blessing (readme §13, *The
   curate rulings*). A more obvious vehicle is item 123.
-- **The addresses' swap.** `reports@cogra.local` and
-  `hello@cogra.local` (`_shared.jsx`, the support stack's fixtures)
-  swap for real addresses once CoGra is on a server, and the store
+- ~~**The addresses' swap.**~~ — closed 2026-12-21 (jakob, O-M4):
+  `Report a problem` and `Contact` both write to `contact@cogra.me`
+  (`_shared.jsx`, the support stack's fixtures).
+- **The store listing's swap.** The store
   listing `Update now` opens (`STORE_LISTING_URL`, the placeholder id
   `local.cogra.app`; readme §13, *The filter-and-olive round*) swaps for
   CoGra's real Play Store listing once the app is published.

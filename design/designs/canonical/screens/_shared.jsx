@@ -4348,14 +4348,14 @@ function LicenseAxis({ axis, name, tiers, chosen, node }) {
    read the running version, and three boards disagreeing about it would be
    the drift the constant exists to stop. The repo states 0.1.0; the boards
    draw two patch releases later so the chronicle has a history to show.
-   Both addresses are placeholders until CoGra is on a server, on `.local`,
-   the repo's own genesis-account domain: real-shaped, and undeliverable, so
-   nothing sent before the swap reaches a stranger.
+   Both rows lead to one address, `contact@cogra.me` (jakob 2026-12-21,
+   O-M4): a problem report is support's matter, and `reports@` is for
+   reports about content and people.
 
-   THE STORE LISTING IS A PLACEHOLDER THE SAME WAY (jakob 2026-10-02, F2).
+   THE STORE LISTING IS A PLACEHOLDER (jakob 2026-10-02, F2).
    `Update now` opens CoGra's Play Store listing, which does not exist until
-   the app is published; until then the id is the `.local` domain's own
-   reverse name — real-shaped, and no stranger's listing can hold it. It swaps
+   the app is published; until then the id is the repo's own `.local`
+   domain's reverse name — real-shaped, and no stranger's listing can hold it. It swaps
    for the real listing when CoGra is published (backlog item 118).
 
    THE RELEASES' PUBLIC PAGES ARE THE CHRONICLE'S DEEPER LEVEL (jakob
@@ -4363,8 +4363,8 @@ function LicenseAxis({ axis, name, tiers, chosen, node }) {
    `RELEASES_URL` + `/tag/v<version>` — that release's full notes and its
    code. Only the cards lead there; `Update now` leads to the download. */
 const RUNNING_VERSION = "0.1.2";
-const REPORT_ADDRESS = "reports@cogra.local";
-const CONTACT_ADDRESS = "hello@cogra.local";
+const REPORT_ADDRESS = "contact@cogra.me";
+const CONTACT_ADDRESS = "contact@cogra.me";
 const STORE_LISTING_URL = "https://play.google.com/store/apps/details?id=local.cogra.app";
 const RELEASES_URL = "https://github.com/helping-kaiser/cogra/releases";
 
@@ -5210,10 +5210,8 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             report (`ReportProblem`); and `Contact`, a plain mail door kept
             apart so reports stay reports. They sit after About CoGra and
             before the legal pair — the product's own words first, then the
-            ways to answer it, then the documents. The two addresses are
-            placeholders until CoGra is on a server, the APK path's way:
-            real-shaped values on the repo's own `.local` domain, swapped
-            when the addresses exist. */}
+            ways to answer it, then the documents. Both lead to
+            `contact@cogra.me` (jakob 2026-12-21, O-M4). */}
         <SettingsGroup label="About" node="about">
           <SettingsRow label="Watch the intro again" onOpen={() => {}} node="intro" />
           <SettingsRow label="About CoGra" onOpen={() => {}} node="aboutCogra" />

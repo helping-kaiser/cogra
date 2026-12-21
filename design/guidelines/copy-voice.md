@@ -2606,8 +2606,9 @@ and before `Privacy` and `Terms`, each one string for app and web:
 - `Contact`, its value the address it writes to — a plain mail door,
   kept apart from the report so reports stay structured.
 
-Both addresses (`reports@cogra.local`, `hello@cogra.local`) are
-placeholders until CoGra is on a server, and swap then.
+Both write to `contact@cogra.me` (jakob 2026-12-21, O-M4): a problem
+report is support's matter; `reports@` is for reports about content and
+people.
 
 *Carried over — blessed by use (jakob 2026-10-06):* the About group opens
 on `Watch the intro again`, which re-opens the intro (*The intro*,
