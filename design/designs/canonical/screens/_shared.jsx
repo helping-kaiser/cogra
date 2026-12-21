@@ -2508,7 +2508,7 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
         ) : state === "bug" ? (
           <>
             {/* Not a fault in `--error`, and not the write rule's notice: the
-                reader did nothing wrong and nothing was spent, so it is the
+                reader did nothing wrong and nothing was signed, so it is the
                 tertiary panel, and its words own the bug. */}
             <NoticePanel title={SEAL_BUG_TITLE}>
               <NoticeLine>{SEAL_BUG_FACT}</NoticeLine>

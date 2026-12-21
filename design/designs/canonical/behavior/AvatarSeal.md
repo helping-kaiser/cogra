@@ -44,13 +44,13 @@ ALWAYS the write-rule notice carries its own ? beside the header's ?, as every s
 
 WHEN tap the write-rule notice's ? -> the dialog Why signing waits opens, its second paragraph the pad's reading for a seal that keeps no draft, Nothing was signed. Try again in a little while.
 
-WHEN tap the write-rule notice's Not now -> the seal comes back as it stood before the press AND nothing is signed or spent
+WHEN tap the write-rule notice's Not now -> the seal comes back as it stood before the press AND nothing is signed
 
 WHEN the signing does not go through GIVEN the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> the line That didn't go through. Try again. takes the place of Sign the change AND an outlined Retry stands under it AND everything above the foot stays as it was
 
 WHEN the signer on the device refuses the change itself, with no server answer at all -> the line That didn't go through. Try again. takes the place of Sign the change AND an outlined Retry stands under it, as for an answered refusal
 
-WHEN the signing is refused GIVEN the refusal names a part of the change the crop should have stopped -> the notice This shouldn't have happened takes the place of Sign the change with Try again, Report a problem and Not now, as SealFaultBug draws it AND nothing is signed or spent
+WHEN the signing is refused GIVEN the refusal names a part of the change the crop should have stopped -> the notice This shouldn't have happened takes the place of Sign the change with Try again, Report a problem and Not now, as SealFaultBug draws it AND nothing is signed
 
 WHEN tap the bug notice's Not now -> the crop returns with the picture as it was AND NEVER anything is signed
 

@@ -1834,7 +1834,7 @@ discard (*The reply pack*, below). Signing exits to
 the post's own detail view wearing *Still settling*, with the
 snackbar "Signed — it's in the thread now, still settling." An act
 that expires unlanded gets a calm notice card in the shell: content
-left every reader's view, nothing was spent, the draft is saved.
+left every reader's view, nothing was signed, the draft is saved.
 
 **A comment is text plus optional media** (deliberately asymmetric
 to the post's XOR — an answer is words first), entered through the

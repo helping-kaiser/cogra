@@ -118,7 +118,7 @@ WHEN a vouch on an ask link is kept for the key -> it stands on Invites as a kep
 
 WHEN the key comes back GIVEN a vouch on an ask link was kept for the key -> the kept approval waits on Invites AND it signs through the approval pad AND NEVER it joins the kept picks' review
 
-WHEN a vouch on an ask link is kept because the asker is not fully registered yet -> it stands on Invites as a kept approval of its own AND NEVER anything is signed or spent AND NEVER it joins the kept picks
+WHEN a vouch on an ask link is kept because the asker is not fully registered yet -> it stands on Invites as a kept approval of its own AND NEVER anything is signed AND NEVER it joins the kept picks
 
 ALWAYS a kept approval stands as one row at the head of Applications, before every group, in the application row's anatomy GIVEN a vouch on an ask link was kept for the key or for the asker's registration
 

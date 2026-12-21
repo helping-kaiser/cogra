@@ -1,6 +1,6 @@
 # WriteRuleFailed · `spec:design:behavior-write-rule-failed`
 
-WHEN the write rule refuses the signing -> nothing is staged or spent AND the notice You've reached the signing limit takes the commit's place over Only so much can be signed in a short time. Nothing was signed — your draft is kept. AND Keep the draft, sign later stands under it
+WHEN the write rule refuses the signing -> nothing is staged AND the notice You've reached the signing limit takes the commit's place over Only so much can be signed in a short time. Nothing was signed — your draft is kept. AND Keep the draft, sign later stands under it
 
 ALWAYS every act the signature would commit is still read back in the acts card GIVEN the notice stands
 

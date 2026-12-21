@@ -6,7 +6,7 @@ ALWAYS the notice wears the tertiary container, never the error colour and never
 
 ALWAYS Try again is the notice's filled button and Report a problem and Discard the post are text buttons under the notice
 
-ALWAYS nothing is staged, signed or spent GIVEN the notice stands
+ALWAYS nothing is staged or signed GIVEN the notice stands
 
 ALWAYS every row of the acts card and every fact row reads back exactly as before GIVEN the notice stands
 
@@ -22,7 +22,7 @@ WHEN press Try again GIVEN the same refusal answers -> the notice stays as it wa
 
 WHEN press Try again GIVEN no answer reaches the seal -> the fault line and Retry take the commit's place
 
-WHEN press Try again GIVEN the write rule refuses -> the notice You've reached the signing limit takes the commit's place AND nothing is staged or spent AND the draft is kept
+WHEN press Try again GIVEN the write rule refuses -> the notice You've reached the signing limit takes the commit's place AND nothing is staged AND the draft is kept
 
 WHEN press Try again GIVEN the cited post turns out never to have landed -> that citation's row reads This post didn't land, so it can't be cited. followed by Remove it
 

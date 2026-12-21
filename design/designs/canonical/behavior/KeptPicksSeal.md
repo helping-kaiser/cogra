@@ -36,7 +36,7 @@ ALWAYS a target's card wears one Still settling, the card's own, its anchor's ne
 
 WHEN the signing does not go through GIVEN no answer reached the seal -> the fault line and Retry take the commit's place AND nothing is signed AND every pick stays kept
 
-WHEN the write rule refuses the batch -> nothing is staged or spent AND the notice's fact ends Nothing was signed — your picks are still kept. AND its way out reads Not now AND NEVER a pick is dropped
+WHEN the write rule refuses the batch -> nothing is staged AND the notice's fact ends Nothing was signed — your picks are still kept. AND its way out reads Not now AND NEVER a pick is dropped
 
 WHEN press Not now on the write rule's notice -> the kept picks' review stands again with every pick still in it
 

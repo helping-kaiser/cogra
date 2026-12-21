@@ -26,7 +26,7 @@ WHEN the signing is refused for one staged act GIVEN the act's target landed -> 
 
 WHEN tap Discard the reply under the notice This shouldn't have happened -> the discard dialog Discard this reply? opens over the seal with Nothing is kept. AND NEVER the reply is discarded unasked
 
-WHEN the write rule refuses the reply -> nothing is staged or spent AND the notice says the reply is still here AND NEVER Retry appears
+WHEN the write rule refuses the reply -> nothing is staged AND the notice says the reply is still here AND NEVER Retry appears
 
 ALWAYS the Reference row reads the one staged citation by its name over its pair, its remove control beside it, GIVEN one citation is staged
 

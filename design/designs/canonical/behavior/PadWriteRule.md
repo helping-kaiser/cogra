@@ -2,7 +2,7 @@
 
 WHEN the write rule refuses the pad's signing -> the pad stays open at the pick AND the field and the standing line stay where they were AND the notice You've reached the signing limit stands where the landing line and the commit row were, over Only so much can be signed in a short time. Nothing was signed. AND feed.card.actionRow.stance.pad.notNow stands under the notice
 
-ALWAYS nothing is staged, signed or spent GIVEN the notice stands
+ALWAYS nothing is staged or signed GIVEN the notice stands
 
 ALWAYS the notice wears the tertiary container, never the error colour and never the failure voice
 
@@ -18,10 +18,10 @@ WHEN tap the pad's ? -> the pad's four help lines replace its field in place AND
 
 WHEN drag on the pad field GIVEN the notice stands -> the pick moves AND the notice stays AND NEVER anything is signed
 
-WHEN tap feed.card.actionRow.stance.pad.notNow -> the pad closes AND nothing is signed or spent AND the pick is not kept AND the standing opinion is what it was
+WHEN tap feed.card.actionRow.stance.pad.notNow -> the pad closes AND nothing is signed AND the pick is not kept AND the standing opinion is what it was
 
-WHEN press outside the pad, press the system's Back or press Escape GIVEN the notice stands -> the pad closes AND nothing is signed or spent AND the pick is not kept
+WHEN press outside the pad, press the system's Back or press Escape GIVEN the notice stands -> the pad closes AND nothing is signed AND the pick is not kept
 
 WHEN the write rule refuses the alternates' signing GIVEN the reader's input is sliders or typed values -> the dialog stays up at the pick AND the readouts and the tracks stay where they were AND the same notice stands where the landing line and the row of actions were, with its own ? AND the notice's way out stands under it, worded as feed.card.actionRow.stance.pad.notNow AND NEVER a Retry, Sign it, Cancel or Walk it back stands
 
-WHEN tap the notice's way out in the alternates -> the dialog closes AND nothing is signed or spent AND the pick is not kept
+WHEN tap the notice's way out in the alternates -> the dialog closes AND nothing is signed AND the pick is not kept

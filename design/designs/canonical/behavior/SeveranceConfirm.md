@@ -44,7 +44,7 @@ WHEN the server answers that the attempt was not taken GIVEN Retry asked it afte
 
 WHEN press Close, tap the scrim, press the system's Back or press Escape GIVEN the walk-back's approval got no word back -> the dialog and the pad beneath it close AND the walk-back stands as a row on DidntSign in the same words, its Retry asking the server first AND NEVER the walk-back is cancelled
 
-WHEN the write rule refuses the walk-back -> the dialog stays up with its pair AND the line Signing limit reached for now. Nothing was signed. stands where the fault line would AND Walk it back dims AND NEVER a Retry stands AND NEVER anything is staged, signed or spent
+WHEN the write rule refuses the walk-back -> the dialog stays up with its pair AND the line Signing limit reached for now. Nothing was signed. stands where the fault line would AND Walk it back dims AND NEVER a Retry stands AND NEVER anything is staged or signed
 
 ALWAYS the write rule's line stands in the notice's olive band, the tertiary container's ground and its ink, at the dialog body's own size with no headline, no ? and no glyph, and is announced politely, never the error colour and never as an alert (jakob 2026-12-15)
 

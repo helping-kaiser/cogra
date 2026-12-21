@@ -919,28 +919,29 @@ recorded so the registry is whole.
   the coast road — 2 pictures.` (`ComposeSeal` and its family).
 - **A post that didn't land** (`ComposeExpired`) — under `Your post didn't
   land`, `"Salt maps of the coast road" couldn't finish settling. Nothing
-  was spent — your draft is saved.` with `Open the draft`. Every other
+  was signed — your draft is saved.` with `Open the draft` (`signed`, jakob
+  2026-12-21, F5). Every other
   family's notice keeps the shape and names itself (FC-G6): `Your opinion
   didn't land` over `Your opinion of @ada couldn't finish settling.
-  Nothing was spent.`; `Your comment didn't land` over `Your comment on
-  "The long way home" couldn't finish settling. Nothing was spent.`;
+  Nothing was signed.`; `Your comment didn't land` over `Your comment on
+  "The long way home" couldn't finish settling. Nothing was signed.`;
   `Your edit didn't land` over `Your edit of "Salt maps of the coast
-  road" couldn't finish settling. Nothing was spent.`; `Your tag didn't
+  road" couldn't finish settling. Nothing was signed.`; `Your tag didn't
   land` over `#saltmaps on "The long way home" couldn't finish settling.
-  Nothing was spent.`; `Your citation didn't land` over `Your citation of
-  "The long way home" couldn't finish settling. Nothing was spent.`;
+  Nothing was signed.`; `Your citation didn't land` over `Your citation of
+  "The long way home" couldn't finish settling. Nothing was signed.`;
   `Your profile change didn't land` over `Your profile change couldn't
-  finish settling. Nothing was spent.` (the title jakob 2026-11-30, 21;
+  finish settling. Nothing was signed.` (the title jakob 2026-11-30, 21;
   the body the family's own words) — each with `Dismiss` alone, no draft
   being promised (*new 2026-10-12, drafted — their wording jakob's at
   review*). A vouch, a walk-back and the kept picks' batch take the same
   shape (the titles jakob 2026-12-16; backlog 398): `Your vouch didn't
   land` over `Your vouch for @rafa couldn't finish settling. Nothing was
-  spent.`; `Your walk-back didn't land` over `Your walk-back on "The long
-  way home" couldn't finish settling. Nothing was spent.`; `Your picks
+  signed.`; `Your walk-back didn't land` over `Your walk-back on "The long
+  way home" couldn't finish settling. Nothing was signed.`; `Your picks
   didn't land` over `Your 4 kept picks couldn't finish settling. Nothing
-  was spent.`, one pick `Your kept pick couldn't finish settling. Nothing
-  was spent.` (the vouch's body the family's own words; the walk-back's
+  was signed.`, one pick `Your kept pick couldn't finish settling. Nothing
+  was signed.` (the vouch's body the family's own words; the walk-back's
   and the picks' bodies and the picks' singular jakob 2026-12-16). A `Didn't sign`
   row of any of these kinds that expires turns into its card
   (`ComposeExpired`'s `kind` chip draws each).
@@ -1754,7 +1755,7 @@ stands, and the rest of the surface stays readable.
   their refusals*).
 - **The surface** — a fault that leaves nothing to act on takes the
   whole screen (`ProfileNotFound`, `VerifyExpired`, `JoinInvalid`).
-- **A notice** — not a fault at all: nothing was staged or spent, so
+- **A notice** — not a fault at all: nothing was staged, so
   the tertiary panel stands in the commit's place and no Retry is
   offered (`WriteRuleFailed`). A refusal that is our bug takes the same
   panel in its own words, with `Try again` (`SealFaultBug`).
