@@ -733,12 +733,16 @@ describe("FeedView", () => {
 
     // The band subsumes the guest notice: it says whose view this is and
     // carries the one sign-in-or-join entry, riding the collapsing top.
-    const band = await screen.findByTestId("feed-borrowed-view");
+    // The guest's band is FeedBare's registered one: band, avatar, line and
+    // action wear their node paths.
+    const band = await screen.findByTestId("feed.borrowedViewBand");
     expect(screen.getByTestId("collapsing-top")).toContainElement(band);
-    expect(screen.getByTestId("feed-borrowed-view-line")).toHaveTextContent(
+    expect(band).toContainElement(screen.getByTestId("feed.borrowedViewBand.avatar"));
+    expect(screen.getByTestId("feed.borrowedViewBand.line")).toHaveTextContent(
       "Browsing from @genesis_mod's view — join to build your own.",
     );
-    fireEvent.click(screen.getByTestId("feed-borrowed-view-action"));
+    expect(screen.queryByTestId("feed-borrowed-view")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("feed.borrowedViewBand.action"));
     expect(push).toHaveBeenCalledWith("/login");
   });
 
@@ -1022,6 +1026,7 @@ describe("FeedView", () => {
     renderWithProviders(<FeedView />, { store: signedInStore() });
     expect(await screen.findByTestId(byNode("feed.empty"))).toBeInTheDocument();
     expect(screen.queryByTestId("feed-borrowed-view")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("feed.borrowedViewBand")).not.toBeInTheDocument();
   });
 
   it("carries no back arrow — the feed is a tab root for every viewer", async () => {

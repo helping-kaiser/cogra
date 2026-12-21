@@ -373,9 +373,9 @@ function BorrowedView({
   return (
     <BorrowedViewBand
       testId="feed-borrowed-view"
-      // The member's band is the one a registered board draws (VouchBack);
-      // the guest's and the applicant's keep their own ids.
-      node={memberReading ? { path: "feed.borrowedViewBand" } : undefined}
+      // The member's band (VouchBack) and the guest's (FeedBare) are drawn
+      // on registered boards; the applicant's is on none and keeps its ids.
+      node={memberReading || signedOut ? { path: "feed.borrowedViewBand" } : undefined}
       handle={handle}
       displayName={vantage.displayName.value}
       avatarUrl={"avatar" in vantage ? (vantage.avatar?.url ?? null) : null}
