@@ -7035,8 +7035,8 @@ const INVITES_EMPTY_LINE = {
   letterSpacing: "var(--text-body-medium--letter-spacing)",
   color: "var(--text-secondary)",
 };
-const SOL_INVITE_LINK = `https://cogra.social/join/${SOL_INVITE_ID}`;
-const SOL_INVITE_LINK_OPEN = "https://cogra.social/join/c47b19e0-3a52-4f68-b1d9-6e0a85f37c24";
+const SOL_INVITE_LINK = `https://cogra.me/join/${SOL_INVITE_ID}`;
+const SOL_INVITE_LINK_OPEN = "https://cogra.me/join/c47b19e0-3a52-4f68-b1d9-6e0a85f37c24";
 /* @rafa came through a single-use link sol issued before the fresh one. Using
    it used it up, so it keys his group and never stands under Live links: a
    link that no longer works is not live (Invites.md). */
@@ -7052,7 +7052,7 @@ const SOL_INVITE_OLDEST_ID = "e71a0c36-9f24-4d58-b3e2-1c8d5a7f4b90";
    be used up; an ask link points at a PERSON, so it does neither. It stands
    for as long as the person is waiting to be let in, and every member who
    opens it is answering the same standing question. */
-const ASK_LINK = "https://cogra.social/vouch/5d9e7a41-b062-4c38-8e5f-1a4703cbd926";
+const ASK_LINK = "https://cogra.me/vouch/5d9e7a41-b062-4c38-8e5f-1a4703cbd926";
 
 /* THE ROW'S OWN CLOSE: icon-only,
    `ContentRow`'s `action` slot, `text-secondary`, its name only in the
@@ -7686,7 +7686,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             <>
               <PayoutAddress
                 label="Single use · not used yet"
-                address={`https://cogra.social/join/${SOL_INVITE_OLDER_ID}`}
+                address={`https://cogra.me/join/${SOL_INVITE_OLDER_ID}`}
                 onCopy={() => {}}
                 copyLabel="Copy the link"
                 onChange={() => {}}
@@ -7703,7 +7703,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
               <div style={{ display: shown.linksRest, flexDirection: "column", gap: 8 }}>
                 <PayoutAddress
                   label="Many uses"
-                  address={`https://cogra.social/join/${SOL_INVITE_OLDEST_ID}`}
+                  address={`https://cogra.me/join/${SOL_INVITE_OLDEST_ID}`}
                   onCopy={() => {}}
                   copyLabel="Copy the link"
                   onChange={() => {}}
