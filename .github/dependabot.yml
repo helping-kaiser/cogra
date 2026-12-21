@@ -172,6 +172,11 @@ updates:
       # (bite APOLLO-43-MAPPING) — lift when the mapping is adapted.
       - dependency-name: "@apollo/client"
         versions: ["4.3.x"]
+      # jsdom 31.3.0 moved the internal file Vitest 5.1.2 reads a Blob's
+      # bytes from, so every upload test throws (vitest-dev/vitest issue
+      # 12288) — lift when a Vitest release reads the new location.
+      - dependency-name: jsdom
+        versions: [">=31.3.0"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
