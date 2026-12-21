@@ -121,45 +121,7 @@ fun SettingsRoute(
         onNoticeShown = onNoticeShown,
         clearingInView = clearingInView,
         onClearingShown = onClearingShown,
-        actions = SettingsActions(
-            onTheme = viewModel::onTheme,
-            onStanceInputMode = viewModel::onStanceInputMode,
-            onOpenLicense = viewModel::onOpenLicense,
-            onStageLicense = viewModel::onStageLicense,
-            onLicenseDone = viewModel::onLicenseDone,
-            onDismissLicense = viewModel::onDismissLicense,
-            onRetryLicense = viewModel::onRetryLicense,
-            onOpenReading = viewModel::onOpenReading,
-            onStageReading = viewModel::onStageReading,
-            onResetReading = viewModel::onResetReading,
-            onReadingDone = viewModel::onReadingDone,
-            onDismissReading = viewModel::onDismissReading,
-            onShowExactValues = viewModel::onShowExactValues,
-            onAlwaysUnveil = viewModel::onAlwaysUnveil,
-            onRetryUnveil = viewModel::onRetryUnveil,
-            onRevokeSession = viewModel::onRevokeSession,
-            onRevokeOthers = viewModel::onRevokeOthers,
-            onForgetOnSignOut = viewModel::onForgetOnSignOut,
-            onSignOut = viewModel::onSignOut,
-            onEraseAndSignOut = viewModel::onEraseAndSignOut,
-            onSignOutKeepLocked = viewModel::onSignOutKeepLocked,
-            onDismissSignOutConfirm = viewModel::onDismissSignOutConfirm,
-            onSignOutClear = viewModel::onSignOutClear,
-            onDismissSignOutClear = viewModel::onDismissSignOutClear,
-            onMakeRecoveryCode = {
-                viewModel.onMakeRecoveryCode()
-                doors.onOpenBackup()
-            },
-            onErase = viewModel::onErase,
-            onEraseEverything = viewModel::onEraseEverything,
-            onDismissEraseConfirm = viewModel::onDismissEraseConfirm,
-            onMakeRecoveryCodeFromErase = {
-                viewModel.onMakeRecoveryCodeFromErase()
-                doors.onOpenBackup()
-            },
-            onDeleteAccount = viewModel::onDeleteAccount,
-            onCancelDeletion = viewModel::onCancelDeletion,
-        ),
+        actions = settingsActions(viewModel, doors),
         doors = doors.copy(
             onContact = {
                 doors.onContact()
@@ -170,6 +132,47 @@ fun SettingsRoute(
         ),
     )
 }
+
+/** The page's answers, each wired to its ViewModel act (the two recovery-code answers open Backup too). */
+private fun settingsActions(viewModel: SettingsViewModel, doors: SettingsDoors) = SettingsActions(
+    onTheme = viewModel::onTheme,
+    onStanceInputMode = viewModel::onStanceInputMode,
+    onOpenLicense = viewModel::onOpenLicense,
+    onStageLicense = viewModel::onStageLicense,
+    onLicenseDone = viewModel::onLicenseDone,
+    onDismissLicense = viewModel::onDismissLicense,
+    onRetryLicense = viewModel::onRetryLicense,
+    onOpenReading = viewModel::onOpenReading,
+    onStageReading = viewModel::onStageReading,
+    onResetReading = viewModel::onResetReading,
+    onReadingDone = viewModel::onReadingDone,
+    onDismissReading = viewModel::onDismissReading,
+    onShowExactValues = viewModel::onShowExactValues,
+    onAlwaysUnveil = viewModel::onAlwaysUnveil,
+    onRetryUnveil = viewModel::onRetryUnveil,
+    onRevokeSession = viewModel::onRevokeSession,
+    onRevokeOthers = viewModel::onRevokeOthers,
+    onForgetOnSignOut = viewModel::onForgetOnSignOut,
+    onSignOut = viewModel::onSignOut,
+    onEraseAndSignOut = viewModel::onEraseAndSignOut,
+    onSignOutKeepLocked = viewModel::onSignOutKeepLocked,
+    onDismissSignOutConfirm = viewModel::onDismissSignOutConfirm,
+    onSignOutClear = viewModel::onSignOutClear,
+    onDismissSignOutClear = viewModel::onDismissSignOutClear,
+    onMakeRecoveryCode = {
+        viewModel.onMakeRecoveryCode()
+        doors.onOpenBackup()
+    },
+    onErase = viewModel::onErase,
+    onEraseEverything = viewModel::onEraseEverything,
+    onDismissEraseConfirm = viewModel::onDismissEraseConfirm,
+    onMakeRecoveryCodeFromErase = {
+        viewModel.onMakeRecoveryCodeFromErase()
+        doors.onOpenBackup()
+    },
+    onDeleteAccount = viewModel::onDeleteAccount,
+    onCancelDeletion = viewModel::onCancelDeletion,
+)
 
 /** The page's own acts, wired to the ViewModel by the route. */
 data class SettingsActions(
