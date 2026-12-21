@@ -31,6 +31,19 @@
    2026-12-09). And the way
    out of the dilemma leads: `Make a recovery code`, the safe answer, filled.
 
+   THE KEY STANDS ABOVE THE ANSWERS (the launch round; jakob 2026-12-07,
+   point 3: "still missing my choice of showing the user the key he is about
+   to loose"; jakob 2026-12-21, point 18 (a)). The dialog carries the key
+   step (`KeyStep`, the deletion's and the frozen screen's step too) between
+   its body and its answers, so the key is in view before any answer is
+   pressed: its lead, then the key in `YourKey`'s two encodings with their
+   copies. It never blocks: the three answers stay as they were, and
+   `Make a recovery code` still leads. The key here is always this device's
+   only copy of an unbacked key, so the browser asks nothing before showing
+   it and the phone asks its own unlock (`YourKey`'s gates). The step is
+   `export` under the dialog, one copy per `answer` value like every part of
+   it.
+
    THE REMOTE PATH HAS NO MOMENT TO ASK, AND NEVER ERASES (jakob 2026-12-03,
    "1. as rec."; auth.md, Sign-out). A session ended from elsewhere —
    `Sign out everywhere else` on another device, a session revoked there, a
@@ -80,6 +93,7 @@ function SignOutDialog({ line, lockLabel = "Sign out, keep them locked" }) {
       onScrimPress={() => {}}
       title="Sign out without a backup?"
       body={SIGN_OUT_BODY}
+      step={<KeyStep />}
       line={line}
       actions={
         <>

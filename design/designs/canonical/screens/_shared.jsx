@@ -4807,6 +4807,94 @@ const DELETION_CANCEL_CHIP = { cancel: { editor: "enum", options: ["rest", "fail
 const DELETION_CANCEL_VALS = `bandFaultShown: this.props.cancel === "failed" ? "block" : "none", bandCancelShown: this.props.cancel === "failed" ? "none" : "inline-block"`;
 const DELETION_BAND_HOLES = { fault: "{{bandFaultShown}}", cancel: "{{bandCancelShown}}" };
 
+/* THE KEY STEP (the launch round; jakob 2026-12-07: "we try our very best
+   that the user does not loose his key when deleting the account"). One step
+   wherever a key could be lost or left behind: the sign-out without a backup
+   (`SignOutConfirm`, above its three answers), the deletion's request and its
+   grace page (`DeleteAccount`, `DeleteAccountPending`) and the frozen screen
+   (`AccountFrozen`). The key is SHOWN, not offered behind a door, because a
+   door is missable (jakob 2026-12-07, point 3). The step never blocks: the
+   surface's own answers stay live beside it, and going on without copying
+   is pressing one of them. The key is the person's, in their custody; the
+   step only shows what this device already holds.
+
+   ITS LEAD is the frozen screen's blessed sentence (jakob 2026-12-21, point
+   17), one step and one lead everywhere: `Your key is yours to keep. Copy it
+   before you go.` Then the two encodings, each with its copy, in `YourKey`'s
+   labels and its copy names, so the export reads the same wherever it shows.
+
+   THE GATES ARE `YourKey`'S. `gate` = `open` draws the key shown: a browser
+   that still keeps the seed asks nothing, and Android asks the phone's own
+   unlock first (a system prompt, not drawn). `code` draws a browser whose
+   seed is sealed behind its backup: `YourKeyGate`'s sentence, field and
+   `Show my key` in the step's place, the key shown once the code opens the
+   backup.
+
+   REGISTERED under the host's prefix as `node` (seam 002): `lead`, the two
+   blocks `pem` and `hex` with their `label`, `copy` and `value`; for the gate
+   `sealed`, the field `current` and the commit `show`. */
+const KEY_STEP_PEM = "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIHq2ZP9c1sVe0mQ4bT8xLp3RkA6yNfW5jChD7uXsG2vB\n-----END PRIVATE KEY-----";
+const KEY_STEP_HEX = "7ab664ff5cd6c55ed264386d3f312e9dd1900eb235f5b98c2843eee5ec1b6bc1";
+const KEY_STEP_TEXT = (role) => ({
+  fontSize: `var(--text-${role})`,
+  lineHeight: `var(--text-${role}--line-height)`,
+  letterSpacing: `var(--text-${role}--letter-spacing)`,
+  fontWeight: `var(--text-${role}--font-weight)`,
+});
+function KeyStepBlock({ label, value, copyLabel, node }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }} data-node={node}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <span style={{ flex: 1, ...KEY_STEP_TEXT("label-large"), color: "var(--on-surface)" }} data-node="label">
+          {label}
+        </span>
+        <InlineAction ariaLabel={copyLabel} onClick={() => {}} node="copy">
+          Copy
+        </InlineAction>
+      </div>
+      <p
+        data-node="value"
+        style={{
+          margin: 0,
+          padding: "12px",
+          border: "1px solid var(--border-field)",
+          borderRadius: "var(--radius-extra-small)",
+          fontFamily: "var(--font-mono)",
+          ...KEY_STEP_TEXT("body-small"),
+          whiteSpace: "pre-wrap",
+          overflowWrap: "anywhere",
+          color: "var(--text-body)",
+        }}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
+function KeyStep({ gate = "open", id = "key-step", node = "export" }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12, textAlign: "left" }} data-node={node}>
+      <p style={{ margin: 0, ...KEY_STEP_TEXT("body-medium"), color: "var(--text-secondary)" }} data-node="lead">
+        Your key is yours to keep. Copy it before you go.
+      </p>
+      {gate === "code" ? (
+        <>
+          <p style={{ margin: 0, ...KEY_STEP_TEXT("body-medium"), color: "var(--text-secondary)" }} data-node="sealed">
+            On this browser your key is sealed inside its backup.
+          </p>
+          <TextField id={`${id}-code`} label="Current recovery code" mono enterKeyHint="go" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX" value="" node="current" />
+          <WaitingCommit id={`${id}-show`} label="Show my key" reason="Waiting for your recovery code" node="show" />
+        </>
+      ) : (
+        <>
+          <KeyStepBlock label="PEM (PKCS#8)" copyLabel="Copy the PEM block" value={KEY_STEP_PEM} node="pem" />
+          <KeyStepBlock label="Raw hex — Ed25519 private key" copyLabel="Copy the raw hex" value={KEY_STEP_HEX} node="hex" />
+        </>
+      )}
+    </div>
+  );
+}
+
 function SettingsBody({ handleChip = false, formsChip = false, helpChip = false, answersChip = false, backup = "made", forget = false, keptPicks = 0, emailPending = false, deleting = false, hidden = "3", recoveryStatus, backupFootnote, clearingFootnote, install } = {}) {
   return (
     <>

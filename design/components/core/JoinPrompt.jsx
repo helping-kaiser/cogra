@@ -101,11 +101,16 @@ const asParagraphs = (body) =>
    dialog scale; seam 248): one line in the failure register between the body
    and the actions — `That didn't send. Try again.` — while the commitment's
    own slot reads `Retry`. Its own slot rather than a body paragraph, so a
-   registered dialog names it `line` beside `title` and `body`. */
-export function DialogSurface({ children, ariaLabel, inline = false, onScrimPress, width = "var(--dialog-max-width)", title, body, line, actions, node }) {
+   registered dialog names it `line` beside `title` and `body`.
+
+   `step` IS A PART THAT IS NOT WORDS, between the body and the line: the key
+   step in `Sign out without a backup?` (the launch round; jakob 2026-12-21,
+   point 18), the key shown above the answers. It names itself, and a dialog
+   that carries one scrolls inside the inset when it outgrows the screen. */
+export function DialogSurface({ children, ariaLabel, inline = false, onScrimPress, width = "var(--dialog-max-width)", title, body, step, line, actions, node }) {
   const surfaceRef = React.useRef(null);
   useModalFocus(surfaceRef, !inline, onScrimPress);
-  const slotted = title !== undefined || body !== undefined || line !== undefined || actions !== undefined;
+  const slotted = title !== undefined || body !== undefined || step !== undefined || line !== undefined || actions !== undefined;
   const surface = (
     <div
       ref={surfaceRef}
@@ -126,6 +131,7 @@ export function DialogSurface({ children, ariaLabel, inline = false, onScrimPres
         padding: "var(--space-6)",
         textAlign: "left",
         outline: "none",
+        ...(step !== undefined ? { maxHeight: "calc(100vh - 2 * var(--dialog-inset))", overflowY: "auto" } : {}),
       }}
       data-node={node}
     >
@@ -133,6 +139,7 @@ export function DialogSurface({ children, ariaLabel, inline = false, onScrimPres
         <>
           {title !== undefined && <h2 style={DIALOG_TITLE_STYLE} data-node={node && "title"}>{nameInText(title)}</h2>}
           {body !== undefined && <div style={{ ...DIALOG_BODY_STYLE, marginTop: title !== undefined ? "var(--space-4)" : 0 }} data-node={node && "body"}>{asParagraphs(body)}</div>}
+          {step !== undefined && <div style={{ marginTop: title !== undefined || body !== undefined ? "var(--space-4)" : 0 }}>{step}</div>}
           {line !== undefined && (
             <p role="alert" style={{ ...DIALOG_LINE_STYLE, marginTop: title !== undefined || body !== undefined ? "var(--space-4)" : 0 }} data-node={node && "line"}>
               {nameInText(line)}
