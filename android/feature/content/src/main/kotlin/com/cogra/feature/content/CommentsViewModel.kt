@@ -3,13 +3,16 @@ package com.cogra.feature.content
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cogra.domain.AccountState
+import com.cogra.domain.ActorRef
 import com.cogra.domain.CommentView
 import com.cogra.domain.Outcome
 import com.cogra.domain.ReaderStanding
 import com.cogra.domain.content.SensitiveMark
 import com.cogra.domain.content.SensitiveReveals
+import com.cogra.domain.repo.AccountRepository
 import com.cogra.domain.repo.ContentRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -74,6 +77,12 @@ data class CommentsUiState(
      * unfolded down to the comment asked for — for the list to scroll to.
      */
     val landingAt: String? = null,
+    /**
+     * The borrowed view a signed-out reader reads through: its face leads the
+     * guest's foot (ReplyEntry.md:35). Null for a signed-in reader, and when
+     * the read failed or the server names none: then the foot stands without it.
+     */
+    val lender: ActorRef? = null,
 )
 
 /**
@@ -97,12 +106,34 @@ class CommentsViewModel @Inject constructor(
     private val reveals: SensitiveReveals,
     /** The reader's own account state; collected, so a live landing unlocks the doors. */
     private val standing: ReaderStanding,
+    /** Whose view a guest borrows, read for the foot's face. */
+    private val account: AccountRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CommentsUiState())
     val state = _state.asStateFlow()
 
     private var postId: String? = null
+
+    private var lenderRead: Job? = null
+
+    /**
+     * The session the surface resolved. Signed out, the borrowed view is read
+     * for the foot's face; signed in or resolving, the foot wears none.
+     */
+    fun onSession(signedIn: Boolean?) {
+        // A read still out from a guest moment must not land a face on a
+        // reader who has since signed in.
+        lenderRead?.cancel()
+        if (signedIn != false) {
+            _state.update { it.copy(lender = null) }
+            return
+        }
+        lenderRead = viewModelScope.launch {
+            val lender = (account.borrowedView() as? Outcome.Success)?.value
+            _state.update { it.copy(lender = lender) }
+        }
+    }
 
     init {
         viewModelScope.launch {

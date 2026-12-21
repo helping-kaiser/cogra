@@ -1,5 +1,7 @@
 package com.cogra.feature.content
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -25,7 +28,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,9 +42,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -70,6 +74,7 @@ import com.cogra.core.designsystem.v2.atom.CograSheetSurface
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.MenuRow
 import com.cogra.core.designsystem.v2.atom.SheetTitle
+import com.cogra.core.designsystem.v2.media.CograAvatar
 import com.cogra.core.designsystem.v2.media.LocalVideoSurfaceType
 import com.cogra.core.designsystem.v2.media.ScrollStageHost
 import com.cogra.core.designsystem.v2.media.ScrollStageRow
@@ -77,6 +82,7 @@ import com.cogra.core.designsystem.v2.media.SensitiveSource
 import com.cogra.core.designsystem.v2.media.VideoSurfaceType
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.core.designsystem.v2.token.StateTokens
+import com.cogra.domain.ActorRef
 import com.cogra.domain.CommentView
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.content.SensitiveMark
@@ -167,6 +173,7 @@ fun CommentsSheetRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(postId) { viewModel.start(postId) }
+    LaunchedEffect(signedIn) { viewModel.onSession(signedIn) }
     LaunchedEffect(postId, landOn) { landOn?.let(viewModel.landing::landOn) }
     AimedReply(postId, landOn, aimReply, viewModel.state, onReply)
     // In an effect, not the composition body: a recomposition that never
@@ -350,6 +357,11 @@ fun CommentsSheet(
     AnnounceCommentSigned(state.commentSigned, snackbar, onCommentSignedShown)
     // AN APPLICANT'S TWO DOORS INTO THE COMPOSER ANSWER IN PLACE ([rememberCommentGuard]).
     val guard = rememberCommentGuard(state.commentLocked, snackbar)
+    // A GUEST'S TWO DOORS INTO THE COMPOSER RAISE THE JOIN PROMPT over the
+    // sheet and never the composer (ReplyEntry.md:23): the app's guest gate,
+    // else the surface's own join entry.
+    val join = onRequireAccount ?: onSignInOrJoin
+    val reply: (CommentView) -> Unit = { c -> if (signedIn == false) join() else guard { depart { onReplyTo(c) } }() }
     val listState = rememberLazyListState()
     ThreadPlacement(state, listState, restoreTo, onRestored, onLanded)
     // WHICH CONFIRM OR READING STANDS OVER THE THREAD ([ThreadConfirm]): the menu
@@ -403,7 +415,7 @@ fun CommentsSheet(
                 signedIn = signedIn,
                 modifier = Modifier.weight(1f),
                 onLoadMoreComments = onLoadMoreComments,
-                onReplyTo = { c -> guard { depart { onReplyTo(c) } }() },
+                onReplyTo = reply,
                 onEditComment = { c -> depart { onEditComment(c) } },
                 onLoadMoreReplies = onLoadMoreReplies,
                 onReveal = onReveal,
@@ -423,7 +435,7 @@ fun CommentsSheet(
                 stanceControl = stanceControl,
             )
         }
-        CommentsFoot(signedIn, state.commentLocked, guard { depart(onAddComment) }, onSignInOrJoin)
+        CommentsFoot(signedIn, state.commentLocked, state.lender, guard { depart(onAddComment) }, join)
     }
     // OVER THE THREAD, the sheet beneath whole and inert (CommentRemoveConfirm.md:3):
     // the dialog is its own window, raised after the sheet's. Taken, only the
@@ -779,52 +791,92 @@ private fun MoreComments(state: CommentsUiState, onLoadMoreComments: () -> Unit)
  * composer itself. The full-focus wizard is where a comment is written, so
  * this row only opens it.
  *
- * The write affordance swaps, never merely disables: a member gets the
- * composer's door, an anonymous reader gets the join entry (android.md
- * "Screens"); while the phase resolves, neither.
+ * THE FOOT STANDS FOR EVERY READER (ReplyEntry.md:31), one drawing
+ * (`_shared.jsx` `CommentComposerFoot`): a member's press opens the composer,
+ * a guest's the join prompt and never the composer (:23). A guest's foot
+ * wears the borrowed view's face, as the guest band does (:35), at full
+ * strength (:33); the dimmed look is the applicant's alone (:27). While the
+ * phase resolves, no foot.
+ *
+ * The member's and the applicant's own face is not drawn: it would need a
+ * profile read this surface does not otherwise make (the web's foot omits it
+ * alike, `comments-sheet.tsx`).
  */
 @Composable
 private fun CommentsFoot(
     signedIn: Boolean?,
     /** An applicant's foot: the disabled opacity, still tappable (ReplyEntry.md:27). */
     locked: Boolean,
+    /** The borrowed view a guest reads through; its face leads a guest's foot. */
+    lender: ActorRef?,
     onAddComment: () -> Unit,
     onSignInOrJoin: () -> Unit,
 ) {
     if (signedIn == null) return
     HorizontalDivider()
-    if (signedIn) {
-        // It looks like the field the board draws and behaves like the button
-        // it is: a real text field would take focus and raise a keyboard for
-        // words that are typed on the next screen.
-        Surface(
-            onClick = onAddComment,
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Space.x4, vertical = Space.x3)
-                .alpha(if (locked) StateTokens.DISABLED else 1f)
-                .testTag("detail_add_comment"),
-        ) {
-            Text(
-                text = stringResource(R.string.content_comment_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+    val foot = THREAD_SHEET / "foot"
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Space.x4, vertical = Space.x3)
+            .dataNode(foot),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.x3),
+    ) {
+        if (!signedIn && lender != null) {
+            CograAvatar(
+                name = lender.displayName?.takeIf { it.isNotBlank() } ?: lender.handle,
+                size = FOOT_FACE,
+                url = lender.avatar?.url,
             )
         }
-    } else {
-        TextButton(
-            onClick = onSignInOrJoin,
+        AddCommentDoor(
+            onClick = if (signedIn) onAddComment else onSignInOrJoin,
+            node = foot / "addComment",
             modifier = Modifier
-                .padding(horizontal = Space.x2)
-                .testTag("detail_comment_signin"),
-        ) {
-            Text(stringResource(R.string.content_comment_signin))
-        }
+                .weight(1f)
+                .alpha(if (signedIn && locked) StateTokens.DISABLED else 1f),
+        )
     }
 }
+
+/**
+ * A button in the field's shape (`_shared.jsx` `FOOT_LABEL`, `FOOT_BOX`):
+ * `Add a comment` in label-large over the empty one-line box, a body-large
+ * line plus 18 on the extra-small rung with the field's outline. A real text
+ * field would take focus and raise a keyboard for words typed on the next
+ * screen.
+ */
+@Composable
+private fun AddCommentDoor(onClick: () -> Unit, node: DataNode, modifier: Modifier = Modifier) {
+    // The clickable merges the label into the door's one node: TalkBack reads
+    // "Add a comment, button", the box beside it unread.
+    Column(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.extraSmall)
+            .clickable(role = Role.Button, onClick = onClick)
+            .dataNode(node),
+        verticalArrangement = Arrangement.spacedBy(Space.x1),
+    ) {
+        Text(
+            text = stringResource(R.string.content_comment_hint),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(FOOT_BOX_HEIGHT)
+                .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraSmall),
+        )
+    }
+}
+
+/** `MonogramAvatar`'s `sm`: the face beside the foot's field. */
+private val FOOT_FACE = 24.dp
+
+/** `FOOT_BOX`: a body-large line (24) plus 18. */
+private val FOOT_BOX_HEIGHT = 42.dp
 
 /**
  * THE COMMENT'S ROWS (CommentMenu.md:7, CommentMenuOwn.md:3) — another's:
@@ -1231,8 +1283,9 @@ private fun CommentAffordances(
         // A comment carries the control too (design.md §6), naming its
         // target `this comment` (`CommentCard.jsx`).
         CommentStanceTarget { stanceControl(comment.id, "comment_${comment.id}", node / "stance") }
-        if (signedIn == true) {
-            // `ReplyEntry` 5 — the composer, pre-targeted.
+        if (signedIn != null) {
+            // `ReplyEntry` 5 — the composer, pre-targeted; a guest's raises the join
+            // prompt (:23), at full strength (:33).
             // `Button variant="text" size="sm"` (`CommentCard.jsx`).
             CograButton(
                 text = stringResource(R.string.content_comment_reply),

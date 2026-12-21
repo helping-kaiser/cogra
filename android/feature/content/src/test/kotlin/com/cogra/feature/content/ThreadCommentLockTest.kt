@@ -2,16 +2,21 @@ package com.cogra.feature.content
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.cogra.domain.AccountState
+import com.cogra.domain.ActorRef
 import com.cogra.domain.CommentPage
 import com.cogra.domain.Outcome
 import com.cogra.domain.Page
 import com.cogra.domain.ReaderStanding
 import com.cogra.domain.content.SensitiveReveals
+import com.cogra.domain.testing.ThrowingAccountRepository
 import com.cogra.domain.testing.ThrowingContentRepository
 import com.cogra.domain.testing.testComment
 import com.google.common.truth.Truth.assertThat
@@ -35,12 +40,18 @@ class ThreadCommentLockTest {
     val compose = createComposeRule()
 
     private var added = 0
+    private var joins = 0
     private val repliedTo = mutableListOf<String>()
 
     @Composable
-    private fun Thread(locked: Boolean, signedIn: Boolean? = true) {
+    private fun Thread(locked: Boolean, signedIn: Boolean? = true, lender: ActorRef? = null) {
         CommentsSheet(
-            state = CommentsUiState(loading = false, comments = listOf(testComment("c1")), commentLocked = locked),
+            state = CommentsUiState(
+                loading = false,
+                comments = listOf(testComment("c1")),
+                commentLocked = locked,
+                lender = lender,
+            ),
             viewerId = null,
             signedIn = signedIn,
             onDismiss = {},
@@ -56,7 +67,7 @@ class ThreadCommentLockTest {
             onOpenPost = {},
             onReference = {},
             onLicense = {},
-            onSignInOrJoin = {},
+            onSignInOrJoin = { joins++ },
         )
     }
 
@@ -70,7 +81,7 @@ class ThreadCommentLockTest {
     @Test
     fun anApplicantsAddACommentSaysTheLineAndOpensNothing() {
         compose.setContent { Thread(locked = true) }
-        compose.onNodeWithTag("detail_add_comment").performClick()
+        compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").performClick()
         waitForLine()
         assertThat(added).isEqualTo(0)
     }
@@ -88,7 +99,7 @@ class ThreadCommentLockTest {
     @Test
     fun aMembersDoorsStillOpenTheComposer() {
         compose.setContent { Thread(locked = false) }
-        compose.onNodeWithTag("detail_add_comment").performClick()
+        compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").performClick()
         compose.onNodeIn(threadCard("c1"), threadPart("actionRow.reply")).performClick()
         compose.waitForIdle()
         assertThat(added).isEqualTo(1)
@@ -96,12 +107,37 @@ class ThreadCommentLockTest {
         assertThat(compose.onAllNodesWithText(LINE, useUnmergedTree = true).fetchSemanticsNodes()).isEmpty()
     }
 
-    // A guest's foot keeps its join entry (ReplyEntry.md:23).
+    // ReplyEntry.md:31, :23 — the foot stands for a guest too; pressed, the
+    // join prompt opens AND NEVER the composer.
     @Test
-    fun aGuestsFootStillJoins() {
+    fun aGuestsFootIsTheSameDoorAndAsksToJoin() {
         compose.setContent { Thread(locked = false, signedIn = false) }
-        compose.onNodeWithTag("detail_comment_signin").assertExists()
-        compose.onNodeWithTag("detail_add_comment").assertDoesNotExist()
+        compose.onNodeWithTag(FOOT).assertExists()
+        compose.onNodeWithTag(DOOR).assertHasClickAction().performClick()
+        compose.waitForIdle()
+        assertThat(joins).isEqualTo(1)
+        assertThat(added).isEqualTo(0)
+    }
+
+    // ReplyEntry.md:35 — a guest's foot wears the borrowed view's face, so
+    // the field stands after it (`_shared.jsx` `CommentComposerFoot`: a 24
+    // face and a 12 gap, the field at 52 on a 16 gutter, 66 tall).
+    @Test
+    fun aGuestsFootWearsTheBorrowedFace() {
+        compose.setContent { Thread(locked = false, signedIn = false, lender = ActorRef("a1", "mira", "Mira Voss")) }
+        val foot = compose.onNodeWithTag(FOOT).getUnclippedBoundsInRoot()
+        val door = compose.onNodeWithTag(DOOR).getUnclippedBoundsInRoot()
+        assertThat(door.left - foot.left).isEqualTo(52.dp)
+        assertThat(door.height).isEqualTo(66.dp)
+    }
+
+    // A member's foot wears no face (no profile read here); its field stands at the gutter.
+    @Test
+    fun aMembersFootStandsAtTheGutter() {
+        compose.setContent { Thread(locked = false, lender = ActorRef("a1", "mira", "Mira Voss")) }
+        val foot = compose.onNodeWithTag(FOOT).getUnclippedBoundsInRoot()
+        val door = compose.onNodeWithTag(DOOR).getUnclippedBoundsInRoot()
+        assertThat(door.left - foot.left).isEqualTo(16.dp)
     }
 
     /** The thread's real holder, its reader standing as [state], answering one comment. */
@@ -117,7 +153,12 @@ class ThreadCommentLockTest {
                 CommentPage(page = Page(listOf(testComment("c1")), null, hasNextPage = false), total = 1),
             )
         }
-        return CommentsViewModel(content = content, reveals = SensitiveReveals(), standing = standing)
+        return CommentsViewModel(
+            content = content,
+            reveals = SensitiveReveals(),
+            standing = standing,
+            account = ThrowingAccountRepository(),
+        )
     }
 
     /** The sheet's route as it binds: the holder made, then started on the post, then the landing aimed. */
@@ -149,5 +190,7 @@ class ThreadCommentLockTest {
 
     private companion object {
         const val LINE = "You can comment once you're in."
+        const val FOOT = "postDetail.threadSheet.foot"
+        const val DOOR = "postDetail.threadSheet.foot.addComment"
     }
 }

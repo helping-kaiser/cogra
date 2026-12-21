@@ -984,20 +984,15 @@ class CograNavGraphTest {
             compose.onAllNodesWithTag("join_prompt").fetchSemanticsNodes().isEmpty()
         }
 
-        // The prompt rides the foot of the comments sheet, so it arrives with
-        // the thread the count raises.
+        // The foot stands for the guest too (ReplyEntry.md:31), with the
+        // thread the count raises; pressed, the join prompt opens over the
+        // sheet AND NEVER the composer (:23).
         compose.onNodeWithTag("postDetail.card.actionRow.comments").performClick()
-        waitForTag("detail_comment_signin")
-        // The composer is absent for the anonymous reader, swapped —
-        // never merely disabled.
-        assertThat(compose.onAllNodesWithTag("detail_comment_input").fetchSemanticsNodes()).isEmpty()
-
-        // The join entry pushes the login screen, so back returns to the
-        // post (web parity: the guest entries link to /login).
-        compose.onNodeWithTag("detail_comment_signin").performClick()
-        compose.waitForIdle()
-        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<Login>()).isTrue()
-        assertThat(navController.previousBackStackEntry?.destination?.hasRoute<PostDetail>()).isTrue()
+        waitForTag("postDetail.threadSheet.foot.addComment")
+        compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").performClick()
+        waitForTag("join_prompt")
+        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<PostDetail>()).isTrue()
+        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<ReplyWizard>()).isFalse()
     }
 
     @Test
