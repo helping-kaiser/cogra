@@ -798,7 +798,7 @@ pub async fn promote_staged_carriage(
 /// Stores an act's content pair and salt — permanent carriage, promoted
 /// from the staged row at confirm (layers.md §5). Idempotent on the act
 /// id: a re-promotion (mirror rebuild) keeps the first row. Marks the
-/// record (see [`mark_carried`]). Returns whether this call inserted the
+/// record (see `mark_carried`). Returns whether this call inserted the
 /// row, as opposed to finding one already there.
 pub async fn insert_act_payload(
     tx: &mut Transaction<'_, Postgres>,
@@ -863,7 +863,7 @@ pub async fn put_genesis_act_payload(
 /// over it then has no bytes to promote and must not invent any — zero
 /// bytes is the canonical empty payload, so an empty row would claim the
 /// act carried nothing. Idempotent on the act id, like the full promotion:
-/// a row already there is kept. Marks the record (see [`mark_carried`]).
+/// a row already there is kept. Marks the record (see `mark_carried`).
 ///
 /// `reduced_at` is the moment the redaction reaped the staged copy — when
 /// the payload actually left — not the landing's: the record's
