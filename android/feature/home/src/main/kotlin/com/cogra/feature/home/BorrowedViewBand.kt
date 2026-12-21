@@ -7,13 +7,16 @@ package com.cogra.feature.home
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.cogra.core.designsystem.BannerInset
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.v2.atom.BorrowedViewBand
+import com.cogra.core.designsystem.v2.atom.bleedHorizontally
 import com.cogra.domain.AccountState
 import com.cogra.domain.ActorRef
 import com.cogra.domain.Outcome
@@ -214,8 +217,11 @@ fun BorrowedViewBanner(
         },
         onAction = if (guest) onSignInOrJoin else null,
         testTag = "home_borrowed_view",
-        // The member's band is the one a registered board draws (VouchBack);
-        // the guest's and the applicant's keep their own tags.
-        node = if (member) DataNode("feed") / "borrowedViewBand" else null,
+        // The guest's band is FeedBare's and the member's VouchBack's, both
+        // registered; the applicant's is drawn on no board and keeps its tags.
+        node = if (guest || member) DataNode("feed") / "borrowedViewBand" else null,
+        // FeedBare draws the guest's band edge to edge on its own 24 gutter,
+        // so it escapes the banner strip's inset.
+        modifier = if (guest) Modifier.bleedHorizontally(BannerInset) else Modifier,
     )
 }

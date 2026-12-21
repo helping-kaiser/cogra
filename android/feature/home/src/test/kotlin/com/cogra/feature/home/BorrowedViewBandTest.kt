@@ -1,11 +1,19 @@
 package com.cogra.feature.home
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.cogra.core.designsystem.BannerInset
 import com.cogra.domain.AccountState
 import com.cogra.domain.ActorRef
 import com.google.common.truth.Truth.assertThat
@@ -13,6 +21,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import com.cogra.core.designsystem.R as DesignSystemR
 
 /**
@@ -23,7 +32,12 @@ import com.cogra.core.designsystem.R as DesignSystemR
  * system's own atom test.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h914dp")
 class BorrowedViewBandTest {
+
+    private companion object {
+        val STRIP = 411.dp
+    }
 
     @get:Rule
     val compose = createComposeRule()
@@ -55,10 +69,10 @@ class BorrowedViewBandTest {
             onSignInOrJoin = { joining = true },
         )
 
-        compose.onNodeWithTag("home_borrowed_view_line").assertTextEquals(
+        compose.onNodeWithTag("feed.borrowedViewBand.line").assertTextEquals(
             context.getString(DesignSystemR.string.borrowed_view_join, "genesis_mod"),
         )
-        compose.onNodeWithTag("home_borrowed_view_action").performClick()
+        compose.onNodeWithTag("feed.borrowedViewBand.action").performClick()
         assertThat(joining).isTrue()
     }
 
@@ -107,7 +121,49 @@ class BorrowedViewBandTest {
         compose.onNodeWithTag("feed.borrowedViewBand").assertExists()
         compose.onNodeWithTag("feed.borrowedViewBand.avatar", useUnmergedTree = true).assertExists()
         // The member's band carries no action.
-        compose.onNodeWithTag("home_borrowed_view_action").assertDoesNotExist()
+        compose.onNodeWithTag("feed.borrowedViewBand.action").assertDoesNotExist()
+    }
+
+    private fun inTheBannerStrip(state: BorrowedViewUiState) {
+        compose.setContent {
+            Box(Modifier.width(STRIP).padding(horizontal = BannerInset)) { BorrowedViewBanner(state) {} }
+        }
+    }
+
+    /**
+     * FeedBare draws the guest's band edge to edge, its avatar on the 24
+     * gutter and its `sm` text button 32 tall, so the band stands 44.
+     */
+    @Test
+    fun theGuestsBandEscapesTheStripAndStandsAsFeedBareDrawsIt() {
+        inTheBannerStrip(BorrowedViewUiState(loading = false, vantage = vantage, reading = BorrowedViewReading.JOIN))
+        val band = compose.onNodeWithTag("feed.borrowedViewBand").getUnclippedBoundsInRoot()
+        assertThat(band.left).isEqualTo(0.dp)
+        assertThat(band.right).isEqualTo(STRIP)
+        val avatar = compose.onNodeWithTag("feed.borrowedViewBand.avatar", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertThat(avatar.left).isEqualTo(24.dp)
+        compose.onNodeWithTag("feed.borrowedViewBand.action", useUnmergedTree = true).assertHeightIsEqualTo(32.dp)
+        // The row is the taller of its line and the 32 action, and the band's
+        // 12 under it: 44 on FeedBare, whose line wraps to 32 (text widths are
+        // the emulator's to measure, not Robolectric's).
+        val line = compose.onNodeWithTag("feed.borrowedViewBand.line").getUnclippedBoundsInRoot()
+        assertThat(band.height).isEqualTo(maxOf(line.height, 32.dp) + 12.dp)
+    }
+
+    /** The member's band keeps the place it stood in: inside the strip's inset. */
+    @Test
+    fun theMembersBandKeepsItsPlaceInTheStrip() {
+        inTheBannerStrip(
+            BorrowedViewUiState(
+                loading = false,
+                vantage = ActorRef(id = "a2", handle = "mira", displayName = "Mira Voss"),
+                reading = BorrowedViewReading.MEMBER,
+            ),
+        )
+        val avatar = compose.onNodeWithTag("feed.borrowedViewBand.avatar", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertThat(avatar.left).isEqualTo(BannerInset + 24.dp)
     }
 
     /**

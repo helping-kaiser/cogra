@@ -951,7 +951,7 @@ class CograNavGraphTest {
         // The band is the guest's one sign-in-or-join entry, and it says
         // whose view they are reading from.
         assertThat(
-            compose.onAllNodesWithTag("home_borrowed_view_action").fetchSemanticsNodes(),
+            compose.onAllNodesWithTag("feed.borrowedViewBand.action").fetchSemanticsNodes(),
         ).isNotEmpty()
     }
 
@@ -1042,7 +1042,7 @@ class CograNavGraphTest {
         render()
         waitForTag("login_browse")
         compose.onNodeWithTag("login_browse").performScrollTo().performClick()
-        waitForTag("home_borrowed_view_action")
+        waitForTag("feed.borrowedViewBand.action")
 
         signIn()
         compose.waitUntil(timeoutMillis = 30_000) {
