@@ -4768,3 +4768,29 @@ Object.assign(FLOW_MARKERS, {
     { n: 6, find: "Settled 12.07.2026", tag: "button" },
   ],
 });
+
+// The key step and the frozen account (round 89, the launch round): the key
+// step's two copies on the boards that carry it, appended so no via
+// renumbers; the two frozen screens.
+FLOW_MARKERS.SignOutConfirm.push(
+  { n: 5, find: 'aria-label="Copy the PEM block"', tag: "button" },
+  { n: 6, find: 'aria-label="Copy the raw hex"', tag: "button" },
+);
+FLOW_MARKERS.DeleteAccount.push(
+  { n: 5, find: 'aria-label="Copy the PEM block"', tag: "button" },
+  { n: 6, find: 'aria-label="Copy the raw hex"', tag: "button" },
+);
+FLOW_MARKERS.DeleteAccountPending.push(
+  { n: 3, find: 'aria-label="Copy the PEM block"', tag: "button" },
+  { n: 4, find: 'aria-label="Copy the raw hex"', tag: "button" },
+);
+Object.assign(FLOW_MARKERS, {
+  AccountFrozen: [
+    { n: 1, find: 'aria-label="Copy the PEM block"', tag: "button" },
+    { n: 2, find: 'aria-label="Copy the raw hex"', tag: "button" },
+    { n: 3, find: 'data-field="Current recovery code"', tag: "div" },
+    { n: 4, find: ">Show my key</button>", tag: "button" },
+    { n: 5, find: ">Sign out</button>", tag: "button" },
+  ],
+  AccountFrozenHold: [{ n: 1, find: ">Sign out</button>", tag: "button" }],
+});

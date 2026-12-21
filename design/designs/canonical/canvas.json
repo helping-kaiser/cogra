@@ -2482,7 +2482,7 @@
       "x": 1440,
       "y": 2988,
       "w": 390,
-      "h": 844,
+      "h": 1240,
       "page": "profile"
     },
     {
@@ -2687,6 +2687,24 @@
       "file": "SignOutConfirm.dc.html",
       "title": "Settings · signing out without a backup",
       "x": 4320,
+      "y": 2988,
+      "w": 390,
+      "h": 844,
+      "page": "profile"
+    },
+    {
+      "file": "AccountFrozen.dc.html",
+      "title": "Frozen account · the key step and Sign out",
+      "x": 9120,
+      "y": 2988,
+      "w": 390,
+      "h": 844,
+      "page": "profile"
+    },
+    {
+      "file": "AccountFrozenHold.dc.html",
+      "title": "Frozen account · a legal hold",
+      "x": 9600,
       "y": 2988,
       "w": 390,
       "h": 844,

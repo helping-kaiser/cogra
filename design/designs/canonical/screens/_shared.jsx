@@ -4841,6 +4841,18 @@ const KEY_STEP_TEXT = (role) => ({
   letterSpacing: `var(--text-${role}--letter-spacing)`,
   fontWeight: `var(--text-${role}--font-weight)`,
 });
+/* THE FROZEN LINE (jakob 2026-12-04, Z1; the address jakob 2026-12-21, point 1),
+   the whole statement of both frozen screens (`AccountFrozen`,
+   `AccountFrozenHold`): the same words for every kind of freeze, never a
+   reason. The address is `Contact`'s, the support mailbox, and it never
+   breaks across lines, its full stop kept with it. */
+function FrozenLine() {
+  return (
+    <p style={{ margin: 0, ...KEY_STEP_TEXT("body-large"), color: "var(--on-surface)" }} data-node="line">
+      This account is frozen. Write to <span style={{ whiteSpace: "nowrap" }}>{`${CONTACT_ADDRESS}.`}</span>
+    </p>
+  );
+}
 function KeyStepBlock({ label, value, copyLabel, node }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }} data-node={node}>
