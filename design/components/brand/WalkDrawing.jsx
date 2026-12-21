@@ -33,7 +33,7 @@ import React from "react";
    focus (jakob 2026-12-21, L4): nothing a reader needs lives in it. On the
    landing it answers a pointer and a tap — a pointed near dot draws its
    reach in — and that movement is the motion table's one named exception
-   (readme §6, *Motion*); a board draws the rest state, which is also what
+   (readme §4, *Motion*); a board draws the rest state, which is also what
    reduced motion keeps.
 
    COLOURS BY ROLE, light and dark: the pick `primary-container`, the near
@@ -42,7 +42,7 @@ import React from "react";
    third `tertiary-container`, the field `surface-container-highest` and
    `outline-variant` (dark: `surface-container-high` and
    `surface-container-highest`). The trails are drawing, not borders: the
-   hairline law (readme §6) governs a box's edge, not a dotted footpath. */
+   hairline law (readme §4) governs a box's edge, not a dotted footpath. */
 
 export const WALK_LANDING = {
   pick: { x: 392, y: 612, r: 21 },
