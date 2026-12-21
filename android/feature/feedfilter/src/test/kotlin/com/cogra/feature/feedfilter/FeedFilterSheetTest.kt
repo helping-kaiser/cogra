@@ -291,7 +291,7 @@ class FeedFilterSheetTest {
         show(node = settingsSheet, titled = true)
         tag("settings.feedSheet.title").assertIsDisplayed().assertIsFocused()
         tag("settings.feedSheet.title.help").assertIsDisplayed()
-        tag("settings.feedSheet.note").assertIsDisplayed()
+        compose.onAllNodesWithTag("settings.feedSheet.note", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("settings.feedSheet.help", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("settings.feedSheet.tags", useUnmergedTree = true).assertCountEquals(0)
         tag("settings.feedSheet.kinds.postsChip").assertIsDisplayed()

@@ -355,7 +355,7 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun theSheetOverSettingsIsTitledWithItsNoteAndItsDoneCommits() {
+    fun theSheetOverSettingsIsTitledWithNoNoteAndItsDoneCommits() {
         var done = 0
         render(
             SettingsUiState(account = account(), now = NOW, readingSheet = FeedFilter.DEFAULT),
@@ -367,7 +367,8 @@ class SettingsScreenTest {
             useUnmergedTree = true,
         ).assertExists()
         node("settings.feedSheet.title.help").assertExists()
-        node("settings.feedSheet.note").assertTextEquals("Every feed starts from this.")
+        // SettingsReading.jsx draws the title alone (the note was cut, round 42, A2).
+        node("settings.feedSheet.note").assertDoesNotExist()
         node("settings.feedSheet.foot.done").performClick()
         assertThat(done).isEqualTo(1)
     }

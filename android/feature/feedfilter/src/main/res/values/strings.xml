@@ -9,7 +9,6 @@
     <!-- A "?" is named by the dialog it opens (copy-voice). -->
     <string name="feedfilter_help">How the filter works</string>
     <!-- The settings sheet's note under its title (SettingsReading.jsx). -->
-    <string name="feedfilter_note">Every feed starts from this.</string>
 
     <string name="feedfilter_kinds">Kinds</string>
     <string name="feedfilter_forms">Kinds of post</string>

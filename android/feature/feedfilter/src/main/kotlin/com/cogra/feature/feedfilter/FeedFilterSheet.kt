@@ -72,7 +72,6 @@ import com.cogra.core.designsystem.v2.atom.FilterFoot
 import com.cogra.core.designsystem.v2.atom.FilterSection
 import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.HelpDot
-import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.SegmentedFilter
 import com.cogra.core.designsystem.v2.atom.SegmentedOption
 import com.cogra.core.designsystem.v2.atom.SheetTitle
@@ -156,7 +155,7 @@ private fun viewWords(borrowedHandle: String?): ViewWords = if (borrowedHandle =
  * next staged value. [onReset] stages the host's default — the reader's on
  * a feed, CoGra's in Settings — and [onDone] commits. [titled] is the
  * settings host's reading: titled `What your feed shows` with its "?" on the
- * title's row and the note under it, focus on the title at opening
+ * title's row, focus on the title at opening
  * (SettingsReading.md). The feed's sheet is untitled — its trigger is a thumb
  * away, still on screen — and wears its "?" in the corner.
  */
@@ -239,7 +238,7 @@ private fun sheetHeight(): Dp {
     return (window * SHEET_SHARE).coerceAtMost(sheetCeilingHeight())
 }
 
-/** The settings host's lead: the title with its "?" on its row, then the note, focus on the title. */
+/** The settings host's lead: the title with its "?" on its row, focus on it (SettingsReading.jsx: the title alone). */
 @Composable
 private fun TitledLead(node: DataNode, onHelp: () -> Unit) {
     val title = remember { FocusRequester() }
@@ -259,13 +258,6 @@ private fun TitledLead(node: DataNode, onHelp: () -> Unit) {
                 testTag = (node / "title" / "help").tag,
             )
         },
-    )
-    QuietNote(
-        text = stringResource(R.string.feedfilter_note),
-        modifier = Modifier
-            .padding(start = Space.x6, end = Space.x6, bottom = Space.x4)
-            .fillMaxWidth()
-            .dataNode(node / "note"),
     )
 }
 
