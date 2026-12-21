@@ -21,6 +21,9 @@ set -euo pipefail
 inst=${1:-}
 case $inst in
   ''|*[!a-z0-9-]*) echo "usage: install.sh INSTANCE (lowercase letters, digits, dashes)" >&2; exit 2 ;;
+  # An instance <i>-drill would own <i>'s restore-drill names
+  # (cogra-<i>-drill-*, restore.sh).
+  *-drill) echo "install.sh: an instance name may not end in -drill: the restore drill of ${inst%-drill} uses those names" >&2; exit 2 ;;
 esac
 src=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 [ -f "$src/quadlet/cogra-api.container" ] || { echo "install.sh: run from a checkout's deploy/scripts" >&2; exit 1; }
