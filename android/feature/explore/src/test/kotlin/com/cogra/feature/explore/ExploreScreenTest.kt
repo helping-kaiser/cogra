@@ -10,23 +10,30 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.v2.atom.BandBell
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.search.SearchFilter
@@ -148,6 +155,25 @@ class ExploreScreenTest {
         var cleared = 0
         render(member.copy(query = "salt"), ExploreActions(onClear = { cleared += 1 }))
         compose.onNodeWithTag("explore.searchField.clear", useUnmergedTree = true).performClick()
+        assertThat(cleared).isEqualTo(1)
+    }
+
+    // SearchBar.jsx (seam 248): the x is a 32 box pulled 8 into the pill's end
+    // padding, so its centre stands 24 in from the pill's end; its target is
+    // the unseen 48 (`cg-hit`), so a press 20 right of the box's centre, past
+    // its 16, still clears.
+    @Test
+    fun `the x is the drawn 32 box 24 in from the pill's end and answers at 48`() {
+        var cleared = 0
+        render(member.copy(query = "salt"), ExploreActions(onClear = { cleared += 1 }))
+        val pill = compose.onNodeWithTag("explore.searchField", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val x = compose.onNodeWithTag("explore.searchField.clear", useUnmergedTree = true)
+        x.assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(32.dp)
+        val box = x.getUnclippedBoundsInRoot()
+        assertThat(pill.right - (box.left + box.right) / 2).isEqualTo(24.dp)
+        val ink = x.fetchSemanticsNode().boundsInRoot
+        val reach = with(compose.density) { 20.dp.toPx() }
+        compose.onRoot().performTouchInput { click(Offset(ink.center.x + reach, ink.center.y)) }
         assertThat(cleared).isEqualTo(1)
     }
 
