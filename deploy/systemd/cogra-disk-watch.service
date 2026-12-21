@@ -1,8 +1,10 @@
-# The disk alarm (deploy/scripts/disk-watch.sh; deployment.md "Monitoring").
+# The disk alarm (disk-watch.sh; deployment.md "Monitoring"). Rendered per
+# instance by install.sh.
 [Unit]
-Description=CoGra disk watch
-OnFailure=cogra-alert@%n.service
+Description=CoGra disk watch (@INST@)
+OnFailure=cogra-@INST@-alert@%n.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/lib/cogra/disk-watch.sh
+Slice=@SLICE@
+ExecStart=@LIB@/disk-watch.sh

@@ -1,6 +1,12 @@
 # The edge network (deployment.md "Topology"): the proxy, the web server and
-# the API — the members that need a route out (ACME, SMTP, the breach
+# the API: the members that need a route out (ACME, SMTP, the breach
 # check) or take the proxy's traffic. Nothing on it is published but the
-# proxy's own ports.
+# proxy's own ports. IPv6 only, like the host: netavark masquerades the
+# subnet, so members leave through the host's address.
+# Rendered per instance by install.sh.
 [Network]
-NetworkName=cogra-edge
+NetworkName=cogra-@INST@-edge
+# One IPv6 subnet and no IPv6=true: `--ipv6` means dual stack
+# (podman-network-create(1)), and podman then adds an IPv4 subnet beside
+# the one given.
+Subnet=@EDGE_SUBNET@
