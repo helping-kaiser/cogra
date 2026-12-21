@@ -30,6 +30,7 @@ import { stanceBundle, stanceHandlers } from "@/test/stance";
 import { keepPick } from "@/lib/stance/kept-picks";
 import { PostView } from "./post-view";
 import { byNode } from "@/test/data-node";
+import { borrowedViewHandler } from "@/test/borrowed-view";
 import { commentsOrigin } from "@/lib/ui/back-origin";
 import { forgetThread } from "@/app/comments/thread-memory";
 import { bookmarkHandlers, bookmarkLog } from "@/test/saved";
@@ -3050,11 +3051,13 @@ describe("PostView", () => {
     await openComments();
     const add = await screen.findByTestId("comment-add");
     const reply = await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.actionRow.reply", "c1"));
-    for (const door of [add, reply]) {
+    // The foot dims its field part, the box the door fills (`CommentComposerFoot`'s `fieldOpacity`).
+    const field = screen.getByTestId("postDetail.threadSheet.foot.addComment");
+    for (const dimmed of [field, reply]) {
       // The token itself, not `disabled:`'s variant of it, which every Button carries.
-      expect(door.classList.contains("opacity-[var(--state-disabled)]")).toBe(true);
-      expect(door).not.toBeDisabled();
+      expect(dimmed.classList.contains("opacity-[var(--state-disabled)]")).toBe(true);
     }
+    for (const door of [add, reply]) expect(door).not.toBeDisabled();
   });
 
   // ...and a member's stand at full strength.
@@ -3066,9 +3069,128 @@ describe("PostView", () => {
       reader: "MEMBER",
     });
     await openComments();
-    const add = await screen.findByTestId("comment-add");
+    await screen.findByTestId("comment-add");
+    const field = screen.getByTestId("postDetail.threadSheet.foot.addComment");
     const reply = await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.actionRow.reply", "c1"));
-    for (const door of [add, reply]) expect(door.classList.contains("opacity-[var(--state-disabled)]")).toBe(false);
+    for (const door of [field, reply]) expect(door.classList.contains("opacity-[var(--state-disabled)]")).toBe(false);
+  });
+
+  // THE FOOT AS ITS BOARD DRAWS IT (`_shared.jsx` `CommentComposerFoot`,
+  // `FOOT_LABEL`, `FOOT_BOX`): a row under a hairline, `12 16 0`, gap 12; a
+  // face; then the door, the label-large words over an empty one-line box.
+  describe("the comments sheet's foot", () => {
+    function footParts() {
+      const foot = screen.getByTestId("postDetail.threadSheet.foot");
+      const field = screen.getByTestId("postDetail.threadSheet.foot.addComment");
+      const add = screen.getByTestId("comment-add");
+      const box = screen.getByTestId("comment-add-box");
+      return { foot, field, add, box };
+    }
+
+    function expectDrawnDoor() {
+      const { foot, field, add, box } = footParts();
+      expect(foot).toHaveClass("flex", "items-center", "gap-3", "border-t", "px-4", "pt-3");
+      expect(foot).toContainElement(field);
+      expect(field).toHaveClass("flex-1");
+      // The node is the door's own box: the door fills it.
+      expect(field).toContainElement(add);
+      expect(add).toHaveClass("w-full", "flex-col", "gap-1", "rounded-extra-small", "cg-state", "cg-focus");
+      // Named by its words alone; the empty box is never read.
+      expect(add).toHaveAccessibleName("Add a comment");
+      expect(add.tagName).toBe("BUTTON");
+      expect(add.firstElementChild).toHaveTextContent("Add a comment");
+      expect(add.firstElementChild).toHaveClass("text-label-large");
+      // The words stand OVER the box, never inside a bordered button.
+      expect(add).not.toHaveClass("border");
+      expect(add.lastElementChild).toBe(box);
+      expect(box).toHaveAttribute("aria-hidden", "true");
+      expect(box).toBeEmptyDOMElement();
+      expect(box).toHaveClass(
+        "h-[calc(var(--text-body-large--line-height)+18px)]",
+        "rounded-extra-small",
+        "border",
+        "border-outline",
+      );
+    }
+
+    /** The face before the field, if one stands. */
+    function face(): HTMLElement | null {
+      const { foot, field } = footParts();
+      const first = foot.firstElementChild as HTMLElement | null;
+      return first === field ? null : first;
+    }
+
+    // ReplyEntry.md:53 — a member's press opens the composer, and the field is
+    // full strength. The own face is not drawn: no read here carries it.
+    it("a_members_foot_is_the_door_alone_and_opens_the_composer", async () => {
+      server.use(...thread("u1", [{ id: "c1", body: "First!" }]));
+      renderWithProviders(<PostView postId="p1" />, {
+        store: storeFor("u2"),
+        writeSigner: fakeWriteSigner(),
+        reader: "MEMBER",
+      });
+      await openComments();
+      await screen.findByTestId("comment-add");
+      expectDrawnDoor();
+      expect(face()).toBeNull();
+      expect(footParts().field).not.toHaveClass("opacity-[var(--state-disabled)]");
+      fireEvent.click(footParts().add);
+      expect(await screen.findByTestId("reply-wizard")).toBeInTheDocument();
+    });
+
+    // ReplyEntry.md:27 — the applicant's field dims, the face (none drawn) does not
+    // carry it, and the door stays a live button.
+    it("an_applicants_foot_dims_the_field_and_stays_tappable", async () => {
+      server.use(...thread("u1", [{ id: "c1", body: "First!" }]));
+      renderWithProviders(<PostView postId="p1" />, {
+        store: storeFor("u2"),
+        writeSigner: fakeWriteSigner(),
+        reader: "APPLICANT",
+      });
+      await openComments();
+      await screen.findByTestId("comment-add");
+      expectDrawnDoor();
+      expect(face()).toBeNull();
+      const { field, add, foot } = footParts();
+      expect(field).toHaveClass("opacity-[var(--state-disabled)]");
+      expect(foot).not.toHaveClass("opacity-[var(--state-disabled)]");
+      expect(add).not.toHaveClass("opacity-[var(--state-disabled)]");
+      expect(add).not.toBeDisabled();
+      fireEvent.click(add);
+      expect(await screen.findByTestId("postDetail.snackbar")).toHaveTextContent("You can comment once you're in.");
+      expect(screen.queryByTestId("reply-wizard")).not.toBeInTheDocument();
+    });
+
+    // ReplyEntry.md:31, :33, :35, :23 — a guest's foot stands, at full
+    // strength, wearing the borrowed view's face; the press asks to join.
+    it("a_guests_foot_wears_the_borrowed_views_face_and_asks_to_join", async () => {
+      server.use(...thread("u1", [{ id: "c1", body: "First!" }]), borrowedViewHandler("miravoss"));
+      renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+      await openComments();
+      await screen.findByTestId("comment-add");
+      expectDrawnDoor();
+      await waitFor(() => expect(face()).not.toBeNull());
+      const disc = face() as HTMLElement;
+      expect(disc).toHaveClass("rounded-full");
+      expect(disc).toHaveStyle({ width: "24px", height: "24px" });
+      expect(disc).toHaveTextContent("M");
+      // The face is unnamed (the board's foot), and stands at full strength.
+      expect(disc).not.toHaveClass("opacity-[var(--state-disabled)]");
+      expect(footParts().field).not.toHaveClass("opacity-[var(--state-disabled)]");
+      fireEvent.click(footParts().add);
+      expect(await screen.findByTestId("join-prompt")).toBeInTheDocument();
+      expect(screen.queryByTestId("reply-wizard")).not.toBeInTheDocument();
+    });
+
+    // A borrowed view that does not answer names nobody: the door alone.
+    it("a_guests_foot_without_a_borrowed_view_is_the_door_alone", async () => {
+      server.use(...thread("u1", [{ id: "c1", body: "First!" }]), borrowedViewHandler(null));
+      renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+      await openComments();
+      await screen.findByTestId("comment-add");
+      expectDrawnDoor();
+      expect(face()).toBeNull();
+    });
   });
 
   // ApplicantFeed.md:45-53's face on the post's own detail (the shared
