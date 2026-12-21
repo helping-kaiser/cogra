@@ -36,12 +36,10 @@ WHEN Landing opens -> NEVER anything about the visitor is counted, tagged or rep
 
 ALWAYS landing.walk is decoration: hidden from assistive technology, its dots take no focus, and it answers a pointer and a tap only (jakob 2026-12-21, L4)
 
-ALWAYS landing.walk stands whole and still when Landing arrives, its first walk drawn out and every reach at rest
+ALWAYS landing.walk stands whole and still when Landing arrives, its first reach drawn out and every other reach at rest, as nothing inside an arriving screen animates
 
-WHEN a pointer or a tap reaches a near dot of landing.walk -> its reach draws in from it WITHIN --duration-medium-2 AND its second step lights --duration-short-4 after AND the reach drawn before withdraws toward its dot WITHIN --duration-short-4 (jakob 2026-12-21, B8)
+WHEN a pointer or a tap reaches a near dot of landing.walk -> its reach draws in from it, as drawn (jakob 2026-12-21, B8, L8) WITHIN --duration-medium-2 AND its second step lights --duration-short-4 after AND the reach drawn before withdraws toward its dot WITHIN --duration-short-4
 
 WHEN a pointer or a tap reaches a near dot of landing.walk GIVEN reduced motion is set -> its reach stands at once AND NEVER a trail travels or fades (jakob 2026-12-21, B8)
 
 ALWAYS one reach of landing.walk stands drawn out at a time (jakob 2026-12-21, L8)
-
-ALWAYS the page scrolls when its content outgrows the screen at any width or text size
