@@ -2,9 +2,9 @@
 
 ALWAYS Notifications is one flat list, newest first, with no grouping
 
-ALWAYS every row is one actor doing one thing at one moment, written as a sentence with the actor's handle as its subject, A deleted account in its place once the actor's account is gone
+ALWAYS every row is one actor doing one thing at one moment, written as a sentence with the actor's handle as its subject, A deleted account in its place once the actor's account is gone, and CoGra the subject of CoGra's own rows (jakob 2026-12-04, T1; 2026-12-21, O-T1)
 
-ALWAYS a row notifies only an act someone else made that reached something of the reader's, and nothing the reader did themselves
+ALWAYS a row notifies only an act someone else made that reached something of the reader's, and nothing the reader did themselves, CoGra's rows for a changed Terms version and a changed Privacy Policy the one exception (jakob 2026-12-04, T1; 2026-12-21, O-T1)
 
 ALWAYS an opinion on the reader's content never notifies, and only an opinion on the reader's profile does
 
@@ -18,7 +18,7 @@ ALWAYS an opinion on the reader's profile walked back to nothing notifies as its
 
 ALWAYS a comment's and a reply's row carries the words that arrived as its second line GIVEN that comment still stands
 
-ALWAYS a comment's and a reply's second line reads the removal mark's first line by who removed it, Removed by its author, or Removed under the platform's rules where a passed proposal removed it, GIVEN that comment was removed since
+ALWAYS a comment's and a reply's second line reads the removal mark's first line by who removed it, Removed by its author, or Removed under the platform's rules where a passed proposal or CoGra removed it, GIVEN that comment was removed since
 
 ALWAYS a mention's and a citation's row reads in with the title of the piece that carries it as its second line GIVEN a post carries it and still stands
 
@@ -79,3 +79,19 @@ WHEN tap notifications.list.fault.retry -> the list is read again AND notificati
 WHEN the next page does not arrive GIVEN rows stand -> the rows on screen stay AND notifications.list.moreFault reads Couldn't load more with notifications.list.moreFault.retry at its end, ending the list, in the list's quiet register AND NEVER the error colour
 
 WHEN tap notifications.list.moreFault.retry -> the next page is asked again AND the rows on screen stay
+
+ALWAYS a row whose actor the reader hides stays out of the list and never lights the bell, and comes back in its place once the reader unhides that person (jakob 2026-12-04, H; the notifications rule of the docs)
+
+ALWAYS a mention of the reader by a person the reader hides makes no row, the mention still standing on the post or comment that carries it (jakob 2026-12-04)
+
+ALWAYS CoGra's row for a changed Terms version reads CoGra updated the Terms. with Accept them by and the day the version applies as its second line, the date spelled day, month and year, as Accept them by 04.01.2027. (jakob 2026-12-04, T1; 2026-12-21, O-T1)
+
+ALWAYS CoGra's row for a changed Privacy Policy reads CoGra updated the Privacy Policy. and carries no second line (jakob 2026-12-04, T1; 2026-12-21, O-T1)
+
+ALWAYS CoGra's rows wear the CoGra mark where a picture would go, the brand's orange tile clipped round as a system account wears it, never a monogram (jakob 2026-11-23; 2026-12-21, O-T1)
+
+ALWAYS CoGra's row for a changed Terms version arrives the day CoGra announces the version, 14 days before it applies, and in those days it is the only thing in the app that tells of the version, every door staying open (jakob 2026-12-04, T1; 2026-12-21, O-T4)
+
+WHEN tap CoGra's row for a changed Terms version -> the Terms page opens with Accept at the end of its text AND its back arrow reads Back to Notifications (jakob 2026-12-04, T2; 2026-12-21, O-T2, O-T4)
+
+WHEN tap CoGra's row for a changed Privacy Policy -> the Privacy Policy page opens AND its back arrow reads Back to Notifications AND NEVER an accept step stands on it (jakob 2026-12-04, T1)
