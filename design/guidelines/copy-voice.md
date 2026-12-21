@@ -4055,6 +4055,17 @@ tells of the version, and its `Accept` is open early (O-T4). A locked door
 wears no look of its own before it is pressed: it is not dimmed, and the
 snackbar is its whole answer (jakob 2026-12-21, T4).
 
+**A door an applicant never meets reads its own verb** (jakob
+2026-12-21, T5): `Accept the new Terms to` then `edit.`, `remove it.`,
+`approve.`, `close it.`, `propose.` or `vote.`, the door's own; the five
+the applicant's lines carry stay as they read.
+
+**A failed `Accept` says why, directly above it** (jakob 2026-12-21,
+T1), the deletion's three lines by cause: no answer, `That didn't send.
+Try again.`; the server's error, `That didn't go through. Try again.`; the
+limit, `Limit reached for now. Try again in a little while.` The page
+stays as it was, and `Accept` stays, the retry.
+
 ## Deleting the account
 
 Drawn on `Settings`, `DeleteAccount`, `DeleteAccountMail`,
@@ -4106,6 +4117,8 @@ and `Reset`'s `Send reset link` said for the same mechanism. Not `Delete
 my account`, which would be a lie about a button that sends an email.
 Under it: `Nothing is deleted until you open that link. After that it
 runs in seven days, and you can cancel from any device until it does.`
+The note ends `Your recovery code stops working once the account is
+gone.` (jakob 2026-12-21, K5).
 
 **An applicant's case is immediate** (`DeleteAccount`'s reader chip,
 jakob 2026-10-02). Nothing has landed, so nothing waits: the body reads
