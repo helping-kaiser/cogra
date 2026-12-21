@@ -33,6 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 import java.time.Duration
 import java.time.Instant
 
@@ -620,7 +621,7 @@ class ProfileScreensTest {
         renderEdit(ProfileEditUiState(loading = false, displayName = "a".repeat(51)))
         compose.onNodeWithTag("profile_edit_display_name_count").assertTextEquals("1 over")
         compose.onNodeWithTag("profileEdit.name.support")
-            .assertTextEquals("Too long — at most 50 characters.")
+            .assertTextEquals(overCapLine("A display name"))
         compose.onNodeWithTag("profileEdit.save").assertIsNotEnabled()
     }
 
@@ -636,7 +637,7 @@ class ProfileScreensTest {
         renderEdit(ProfileEditUiState(loading = false, bio = "a".repeat(501)))
         compose.onNodeWithTag("profile_edit_bio_count").assertTextEquals("1 over")
         compose.onNodeWithTag("profileEdit.bio.support")
-            .assertTextEquals("Too long — at most 500 characters.")
+            .assertTextEquals(overCapLine("A bio"))
         compose.onNodeWithTag("profileEdit.save").assertIsNotEnabled()
     }
 
@@ -652,7 +653,17 @@ class ProfileScreensTest {
         renderEdit(ProfileEditUiState(loading = false, websiteUrl = "a".repeat(2049)))
         compose.onNodeWithTag("profile_edit_website_count").assertTextEquals("1 over")
         compose.onNodeWithTag("profileEdit.website.support")
-            .assertTextEquals("Too long — at most 2048 characters.")
+            .assertTextEquals(overCapLine("A website address"))
         compose.onNodeWithTag("profileEdit.save").assertIsNotEnabled()
     }
 }
+
+/**
+ * A profile field's over-cap refusal as copy-voice words it ("Every over-cap
+ * refusal is one construction": `A display name is at most 50 characters.`),
+ * read from the file, never retyped.
+ */
+private fun overCapLine(subject: String): String =
+    Regex("""`($subject is at most [\d,]+\s+characters\.)`""")
+        .find(File("../../../design/guidelines/copy-voice.md").readText())!!
+        .groupValues[1].replace(Regex("""\s+"""), " ")

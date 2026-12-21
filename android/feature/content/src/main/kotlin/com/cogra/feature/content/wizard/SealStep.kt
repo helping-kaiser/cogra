@@ -726,6 +726,7 @@ internal fun LicenseSheet(
     CograSheetSurface(testTag = "wizard_license_sheet", gap = 0.dp) {
         SheetTitle(
             text = "License",
+            modifier = Modifier.testTag("wizard_license_title"),
             trailing = { HelpDot(onHelp = onHelp, contentDescription = "License", testTag = "wizard_license_help") },
         )
         // The axes block ends flush, so it pads its last edge to the 16dp that
@@ -738,7 +739,8 @@ internal fun LicenseSheet(
                 .padding(top = Space.x2, bottom = Space.x4),
             verticalArrangement = Arrangement.spacedBy(Space.x2),
         ) {
-            QuietNote(text = "Terms for anyone who reuses this.")
+            // No intro under the title: the "?" opens on what the terms are
+            // for (ComposeLicense.jsx:13-14; jakob 2026-11-12).
             LicenseAxisLabel(text = "Credit")
             LicenseAxis(
                 tiers = AttributionTiers,

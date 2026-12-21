@@ -104,6 +104,26 @@ class DidntSignDoorTest {
     }
 
     @Test
+    fun reviewStandsAtItsDrawnBoxAndAPressAboveItLands() {
+        // _shared.jsx `DidntSignCard`: `Review` is `ComposeExpired`'s small
+        // filled action (`Button size="sm"`), 12 under the title, 16 + the
+        // ring's 2 over the card's edge.
+        var opened = 0
+        compose.setContent { DidntSignCard(count = 1, onReview = { opened++ }) }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val card = bounds("feed.didntSign")
+        val title = bounds("feed.didntSign.title")
+        val review = bounds("feed.didntSign.review")
+        assertThat((review.bottom - review.top).value).isWithin(0.5f).of(32f)
+        assertThat((review.top - title.bottom).value).isWithin(0.5f).of(12f)
+        assertThat((card.bottom - review.bottom).value).isWithin(0.5f).of(18f)
+        // The 48 target grows invisibly around the drawn 32 (cg-hit).
+        compose.onNodeWithTag("feed.didntSign.review", useUnmergedTree = true)
+            .performTouchInput { click(Offset(centerX, -3.dp.toPx())) }
+        assertThat(opened).isEqualTo(1)
+    }
+
+    @Test
     fun theCardIsTheLastHeadCardDirectlyAboveTheFeedsOwnLines() {
         // Feed.md:5, :13: after the security notice, the applicant's cards and
         // the vouch card (and the did-not-land card, ComposeExpired.md:17),

@@ -8,9 +8,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.cogra.core.designsystem.LocalShowExactValues
+import com.cogra.core.designsystem.R
 import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.compose.exactSpans
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
@@ -78,7 +80,7 @@ fun HelpDialog(
         },
         actions = {
             CograButton(
-                text = "Close",
+                text = stringResource(R.string.designsystem_help_close),
                 onClick = onClose,
                 testTag = testTag?.let { "${it}_close" },
             )

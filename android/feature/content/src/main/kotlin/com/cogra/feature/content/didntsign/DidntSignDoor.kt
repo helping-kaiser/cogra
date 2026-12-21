@@ -282,6 +282,7 @@ fun DidntSignCard(count: Int, onReview: () -> Unit) {
                 onClick = onReview,
                 size = ButtonSize.Compact,
                 testTag = (FEED_DIDNT_SIGN / "review").tag,
+                drawnBox = true,
             )
         }
     }
