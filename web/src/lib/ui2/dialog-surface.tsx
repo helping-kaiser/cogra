@@ -20,6 +20,20 @@ import { nameInText } from "@/lib/ui/names";
 
 import { useCoversSurface } from "./covering-layer";
 
+/**
+ * The surface's own box, shared with `HelpDialog`: `min(100vw − 2 × the dialog
+ * inset, the dialog's max width)`, the board's own sizing (JoinPrompt.jsx:
+ * `--dialog-inset` 32px, `--dialog-max-width` 20rem), padding inside it.
+ */
+export const DIALOG_SURFACE_BOX =
+  "cg-dialog-in m-auto w-[min(calc(100vw_-_4rem),20rem)] rounded-extra-large border-0 bg-surface-container-high p-6 text-left text-on-surface backdrop:bg-scrim/50";
+
+/** The body's ink and rhythm: the secondary ink, `space-4` between paragraphs. */
+export const DIALOG_SURFACE_BODY = "mt-4 flex flex-col gap-4 text-body-medium text-on-surface-variant [overflow-wrap:anywhere]";
+
+/** The answers' row, `space-6` under the body (JoinPrompt.jsx `DialogSurface`). */
+export const DIALOG_SURFACE_ACTIONS = "mt-6 flex flex-wrap items-center justify-end gap-2";
+
 export function DialogSurface({
   title,
   body,
@@ -85,10 +99,7 @@ export function DialogSurface({
         if (event.target === ref.current && !locked) onDismiss();
       }}
       {...testAttributes(node, testId)}
-      // `min(100vw − 2 × the dialog inset, the dialog's max width)`, the
-      // board's own sizing (JoinPrompt.jsx: `--dialog-inset` 32px,
-      // `--dialog-max-width` 20rem).
-      className="cg-dialog-in m-auto w-[min(calc(100vw_-_4rem),20rem)] rounded-extra-large border-0 bg-surface-container-high p-6 text-left text-on-surface backdrop:bg-scrim/50"
+      className={DIALOG_SURFACE_BOX}
     >
       <h2
         id="dialog-surface-title"
@@ -102,10 +113,7 @@ export function DialogSurface({
       {/* TEXT THAT WRAPS (JoinPrompt.jsx `DialogSurface`, round 40): the title
           and the body wrap at their spaces; a handle in them is one unit
           (`nameInText`), whole on a line or end-cut past one. */}
-      <div
-        className="mt-4 flex flex-col gap-4 text-body-medium text-on-surface-variant [overflow-wrap:anywhere]"
-        {...testAttributes(part(node, "body"))}
-      >
+      <div className={DIALOG_SURFACE_BODY} {...testAttributes(part(node, "body"))}>
         {body.map((paragraph, index) =>
           typeof paragraph === "string" ? (
             <p key={paragraph} className="m-0">
@@ -126,7 +134,7 @@ export function DialogSurface({
         </p>
       )}
       {children}
-      <div className="mt-6 flex flex-wrap items-center justify-end gap-2">{actions}</div>
+      <div className={DIALOG_SURFACE_ACTIONS}>{actions}</div>
     </dialog>
   );
 }

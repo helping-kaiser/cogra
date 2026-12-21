@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { DIALOG_SURFACE_BOX } from "./dialog-surface";
 import { HelpDialog, HELP_TOPICS } from "./help-dialog";
 
 describe("HelpDialog", () => {
@@ -69,6 +70,21 @@ describe("HelpDialog", () => {
     for (const topic of Object.values(HELP_TOPICS)) {
       expect(topic.paragraphs.length).toBeLessThanOrEqual(2);
     }
+  });
+
+  // History.dc.html / Saved.dc.html help=open draw `DialogSurface`
+  // (JoinPrompt.jsx): min(100vw − 2 × --dialog-inset, --dialog-max-width),
+  // the body in --text-secondary, the answers `margin-top: var(--space-6)`.
+  it("stands on the dialog surface's own box, body ink and answer row", () => {
+    render(<HelpDialog open onClose={vi.fn()} topic={HELP_TOPICS.history} />);
+    const dialog = screen.getByTestId("help-dialog");
+    for (const token of DIALOG_SURFACE_BOX.split(" ")) expect(dialog).toHaveClass(token);
+    expect(dialog).toHaveClass("w-[min(calc(100vw_-_4rem),20rem)]");
+    expect(dialog.className).not.toMatch(/max-w-\[22rem\]|3\.375rem/);
+    const body = screen.getByTestId("help-dialog-body");
+    expect(body).toHaveClass("text-on-surface-variant", "mt-4", "gap-4");
+    expect(body.querySelectorAll("p")).toHaveLength(2);
+    expect(screen.getByTestId("help-dialog-close").parentElement).toHaveClass("mt-6", "justify-end");
   });
 
   it("closes, and carries no other choice", () => {

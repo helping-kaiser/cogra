@@ -13,6 +13,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 import { attachmentWords } from "@/lib/ui/attachment-readout";
 import { useCoversSurface } from "./covering-layer";
+import { DIALOG_SURFACE_ACTIONS, DIALOG_SURFACE_BODY, DIALOG_SURFACE_BOX } from "./dialog-surface";
 import { PillButton } from "./pill-button";
 
 export type HelpTopic = {
@@ -58,20 +59,24 @@ export function HelpDialog({
       onClick={(event) => {
         if (event.target === ref.current) onClose();
       }}
-      className="cg-dialog-in m-auto w-[calc(100%-3.375rem)] max-w-[22rem] rounded-extra-large border-0 bg-surface-container-high p-6 text-on-surface backdrop:bg-scrim/50"
+      // THE DIALOG SURFACE'S OWN BOX AND RHYTHM (the History and Saved boards'
+      // help=open draw `DialogSurface`): the clamp, the body in the secondary
+      // ink, the answer `space-6` under it. Shared rather than copied, so the
+      // two can never drift apart again.
+      className={DIALOG_SURFACE_BOX}
     >
-      <div className="flex flex-col gap-4">
-        <h2 className="cg-selectable m-0 text-headline-small">{topic.title}</h2>
+      <h2 className="cg-selectable m-0 text-headline-small [overflow-wrap:anywhere]">{topic.title}</h2>
+      <div data-testid={`${testId}-body`} className={DIALOG_SURFACE_BODY}>
         {topic.paragraphs.map((paragraph, index) => (
-          <p key={index} className="cg-selectable m-0 text-body-medium">
+          <p key={index} className="cg-selectable m-0">
             {paragraph}
           </p>
         ))}
-        <div className="flex justify-end">
-          <PillButton testId={`${testId}-close`} onClick={onClose}>
-            Close
-          </PillButton>
-        </div>
+      </div>
+      <div className={DIALOG_SURFACE_ACTIONS}>
+        <PillButton testId={`${testId}-close`} onClick={onClose}>
+          Close
+        </PillButton>
       </div>
     </dialog>
   );
