@@ -4569,7 +4569,11 @@ const LEGAL_PLACEHOLDER_SECTIONS = [
   { heading: "Placeholder heading 3", paragraphs: [`${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER}`] },
 ];
 
-function LegalPageBody({ title, backLabel = "Back to settings", consent = false }) {
+/* `fault` IS A FAILED `Accept` (jakob 2026-12-21, T1): the line, by cause,
+   stands directly above `Accept`, the deletion's three lines in
+   `TransportError`'s house line, and `Accept` stays, the retry. `faultShown`
+   is the board's display value, so one line serves every chip state. */
+function LegalPageBody({ title, backLabel = "Back to settings", consent = false, fault, faultShown = "block" }) {
   return (
     <>
       <PageHeader title={title} backHref="/settings" backLabel={backLabel} node="header" />
@@ -4606,9 +4610,16 @@ function LegalPageBody({ title, backLabel = "Back to settings", consent = false 
           </section>
         ))}
         {consent && (
-          <Button style={{ width: "100%", marginTop: "var(--space-4)" }} node="consent">
-            Accept
-          </Button>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", marginTop: "var(--space-4)" }}>
+            {fault && (
+              <div style={{ display: faultShown }} data-node="fault">
+                <TransportError message={fault} />
+              </div>
+            )}
+            <Button style={{ width: "100%" }} node="consent">
+              Accept
+            </Button>
+          </div>
         )}
       </div>
     </>

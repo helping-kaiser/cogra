@@ -14,12 +14,20 @@
    page was opened from, the snackbar there saying `Terms accepted.`, and
    every door the version locked opens again.
 
-   NOT DRAWN, NOT RULED (listed for jakob): what a press that does not go
-   through shows.
+   A PRESS THAT DOES NOT GO THROUGH (jakob 2026-12-21, T1; the `answer`
+   chip, named as `Join`'s): the line stands directly above `Accept`, by
+   cause, the three lines the deletion's request already uses. `failed`,
+   no answer: `That didn't send. Try again.`; `refused`, the server's
+   error: `That didn't go through. Try again.`; `limited`, the limit:
+   `Limit reached for now. Try again in a little while.` The page stays as
+   it was and `Accept` stays, live: the press again is the retry.
 
    REGISTERED under the `terms` prefix, as `Terms` is; `Accept` is
-   `consent`, inside the `text` it ends. */
+   `consent`, inside the `text` it ends, and the failed press's line is
+   `fault`, one element whose words follow the chip. */
 export const NODE = "terms";
+export const PROPS = { answer: { editor: "enum", options: ["rest", "failed", "refused", "limited"], default: "rest" } };
+export const VALS = `faultShown: this.props.answer === "rest" ? "none" : "block", answerLine: this.props.answer === "refused" ? "That didn't go through. Try again." : this.props.answer === "limited" ? "Limit reached for now. Try again in a little while." : "That didn't send. Try again."`;
 export function Screen() {
-  return <LegalPageBody title="CoGra Terms" backLabel="Back to Notifications" consent />;
+  return <LegalPageBody title="CoGra Terms" backLabel="Back to Notifications" consent fault="{{answerLine}}" faultShown="{{faultShown}}" />;
 }

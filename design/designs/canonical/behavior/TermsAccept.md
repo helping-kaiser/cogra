@@ -21,3 +21,9 @@ WHEN Accept is pressed early, in the 14 days before the version applies -> the v
 ALWAYS terms.text.consent is absent GIVEN the reader has accepted the Terms version CoGra announced, whichever door opened the page (jakob 2026-12-21, T2)
 
 ALWAYS the back arrow reads Back to settings GIVEN the page was opened from the Terms row in settings (jakob 2026-12-21, T2)
+
+WHEN press terms.text.consent GIVEN no answer reaches the device -> terms.text.fault reads That didn't send. Try again. above terms.text.consent AND terms.text.consent stays, the retry AND NEVER the version is accepted (jakob 2026-12-21, T1)
+
+WHEN press terms.text.consent GIVEN the server answers INTERNAL -> terms.text.fault reads That didn't go through. Try again. above terms.text.consent AND terms.text.consent stays, the retry AND NEVER the version is accepted (jakob 2026-12-21, T1)
+
+WHEN press terms.text.consent GIVEN the server answers RATE_LIMITED -> terms.text.fault reads Limit reached for now. Try again in a little while. above terms.text.consent AND terms.text.consent stays AND NEVER the version is accepted (jakob 2026-12-21, T1)
