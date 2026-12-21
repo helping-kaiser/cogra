@@ -116,6 +116,7 @@ export function Screen() {
               lineHeight: "var(--text-body-medium--line-height)",
               letterSpacing: "var(--text-body-medium--letter-spacing)",
               color: "var(--text-secondary)",
+              maxWidth: "100%",
             }}
             data-node="body"
           >
