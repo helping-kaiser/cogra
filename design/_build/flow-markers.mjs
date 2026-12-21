@@ -2117,9 +2117,8 @@ Object.assign(FLOW_MARKERS, {
     // the same Undo after a new pick (jakob 2026-12-21, point 42).
     { n: 11, find: 'aria-label="{{undoName}}"', tag: "button" },
     { n: 8, find: ">Retry</button>", tag: "button" },
-    // Round 51: the refused upload's line (`upload-refused`) carries the same
-    // Remove it, one act.
-    { n: 9, find: ">Remove it</button>", tag: "button", all: true },
+    // 9 is retired: `Remove it` left the upload lines, Undo the one way back
+    // (jakob 2026-12-21, F4).
     { n: 10, find: 'aria-label="Why signing waits"', tag: "button" },
   ],
   ProfileEditSeal: [

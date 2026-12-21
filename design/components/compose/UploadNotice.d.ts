@@ -48,6 +48,8 @@ export interface UploadErrorLineProps {
   onRemove?: () => void;
   /** A re-cropped picture the post or comment already carries (round 53 act 2): `Undo` stands in `Remove it`'s place and drops the re-crop alone, the published picture standing. */
   onUndo?: () => void;
+  /** `false` drops `Remove it` (and `Undo`) where the screen's own Undo already unstages the pick (jakob 2026-12-21, F4). Default `true`. */
+  removable?: boolean;
   /** The data-node name its placer gives the line (design ⇄ impl seam 002; renders as attributes only). Given one, it also names `message`, `retry` and `remove` (or `undo`). */
   node?: string;
 }

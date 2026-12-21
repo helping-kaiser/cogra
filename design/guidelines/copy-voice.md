@@ -3179,8 +3179,11 @@ words, recorded so the registry is whole:
   While the last change settles, a change staged meanwhile is kept and
   the hold stands until it lands or its did-not-land card arrives
   (jakob 2026-12-03, questions 52 and 53). A new picture whose upload failed reads `One picture didn't
-  upload.` with `Retry · Remove it` under the picture's row
-  (`ComposeUploading`). The placements *blessed (jakob 2026-11-17)*.
+  upload.` with `Retry` under the picture's row
+  (`ComposeUploading`). The placements *blessed (jakob 2026-11-17)*. Its
+  `Remove it` is not there, nor beside a refused or limited upload:
+  `Undo` in the picture's row is the one way back from a new pick (jakob
+  2026-12-21, F4).
 - **The profile's seal** (`ProfileEditSeal`) — `Your profile`; the acts row
   `Profile` reading `A new picture, bio and website`, its count spoken
   `1 profile change`. The row's grammar (*blessed (jakob 2026-11-17)*): `A
