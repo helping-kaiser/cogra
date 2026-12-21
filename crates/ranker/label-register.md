@@ -50,6 +50,7 @@ label.
 | `test:unit:score-target-equals-the-entry`                                              | score_target_equals_the_entry                                              |
 | `test:unit:spot-check-accepts-honest-and-flags-tampered`                               | spot_check_accepts_honest_and_flags_tampered                               |
 | `test:unit:t-act-a-candidate-is-never-the-middle-of-its-own-whole-act`                 | t_act_a_candidate_is_never_the_middle_of_its_own_whole_act                 |
+| `test:unit:t-act-a-cited-post-opens-its-own-citation-and-comments`                     | t_act_a_cited_post_opens_its_own_citation_and_comments                     |
 | `test:unit:t-act-an-open-arrival-continues-along-the-nodes-own-acts`                   | t_act_an_open_arrival_continues_along_the_nodes_own_acts                   |
 | `test:unit:t-act-an-own-act-crosses-whole-or-not-at-all`                               | t_act_an_own_act_crosses_whole_or_not_at_all                               |
 | `test:unit:t-act-an-own-citation-never-surfaces-its-comment`                           | t_act_an_own_citation_never_surfaces_its_comment                           |
