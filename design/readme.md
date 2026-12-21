@@ -2306,6 +2306,12 @@ next to brands like Instagram):
   brand wash + ghost coin as one master (at most one per screen):
   first open, guest, and applicant are a person's first look at the
   money side and must not read as settings.
+- **The entrance wears the wash** (jakob 2026-12-21, N6) — `Sign in`
+  and `Enter your invite` stand their upper part on the brand wash, the
+  walk drawn still on it and the form on a sheet over it (`EntryHead`):
+  a person's first look at CoGra itself, which must not read as a form.
+  It is the screen's one wash, a region and never a card fill; `Join`
+  keeps the quiet head without the wash.
 - **The picked row carries no "Crop" or "Edit" links** (jakob, same
   day: "none") — the whole row is the affordance and opens the Show
   all sheet; re-cropping is the crop step's job, one Back away in the
