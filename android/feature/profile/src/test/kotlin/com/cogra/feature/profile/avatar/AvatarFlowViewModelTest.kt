@@ -27,7 +27,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.io.IOException
 
-
 /**
  * The profile-picture flow, end to end on the JVM.
  *

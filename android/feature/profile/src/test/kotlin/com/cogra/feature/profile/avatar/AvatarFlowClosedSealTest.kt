@@ -25,7 +25,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.io.IOException
 
-
 /**
  * The avatar flow once its seal is closed: the change goes on from the press
  * (AvatarSeal.md:31, :65-:73), and a closed change that did not go through is

@@ -43,7 +43,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 
-
 /**
  * The avatar flow's test harness: the scripted repositories, the session, the
  * signing holder and the helpers both of its test classes drive the flow with.
