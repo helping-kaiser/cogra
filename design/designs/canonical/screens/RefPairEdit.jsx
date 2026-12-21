@@ -47,7 +47,7 @@
    `ReferenceClaim.withdrawalCost` — how many counter-records withdrawing
    stages right now, served because the clipped pair beside it cannot answer
    how far past 1 the raw sums reach. A citation revised upward past 1 on
-   either axis says `Removing it signs 3 things, each paid separately.`; this
+   either axis says `Removing it signs 3 things.`; this
    one, a single mention, says the singular. The acts card and the footer
    count the same number.
 
@@ -120,7 +120,7 @@ export function Screen() {
             <div style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: "1px solid var(--border-hairline)", paddingTop: 10 }}>
               <span style={{ fontSize: "var(--text-body-small)", fontWeight: "var(--text-body-small--font-weight)", lineHeight: "var(--text-body-small--line-height)", letterSpacing: "var(--text-body-small--letter-spacing)", color: "var(--text-secondary)" }}>
                 {"{{signedWith}}"}{" "}
-                <span id="refpair-edit-removal-cost">Removing it signs 1 thing, paid on its own.</span>
+                <span id="refpair-edit-removal-cost">Removing it signs 1 thing.</span>
               </span>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "var(--space-2)" }}>
                 <Button variant="text" describedBy="refpair-edit-removal-cost" style={{ marginRight: "auto" }}>

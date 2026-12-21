@@ -596,14 +596,13 @@ code*).
   change to it stays on your public record.
 - **Changing your picture** (the profile-picture seal): Your profile
   is a public record, and changes to it are signed actions in your
-  name. / The signing is paid for, like your posts. The record that
-  you changed it stays, like every signed action. *(Blessed, jakob
+  name. / The record that you changed it stays, like every signed
+  action. *(Blessed, jakob
   2026-10-20.)*
 - **Changing your profile** (the profile edit's seal): Your profile is
   a public record, and changes to it are signed actions in your name. /
-  Everything you change here signs together, as one change, paid for
-  like your posts. The record that you changed it stays, like every
-  signed action. *(Blessed, jakob 2026-11-17.)*
+  Everything you change here signs together, as one change. The
+  record that you changed it stays, like every signed action. *(Blessed, jakob 2026-11-17.)*
 - **The filter** (the feed's and search's filter sheets; the seen
   sentence is the surface's own, jakob 2026-10-14): What you
   let in, and in what order — the kinds combine freely, ranked or
@@ -3480,8 +3479,8 @@ person, `It still counts among your opinions — @ada stays under Your
 people.`; on a topic, `It still counts among your opinions — #saltmaps
 stays on Your tags.` — *new 2026-10-28, blessed (jakob 2026-11-10)*) /
 `It shapes no one's feed, and nothing passes
-on through you.` / `Walk it back is different: its own act, confirmed
-and paid for, that leaves a clean slate.` (a topic's, `Disconnect is
+on through you.` / `Walk it back is different: its own act, confirmed,
+that leaves a clean slate.` (a topic's, `Disconnect is
 different: …`), then `Back to the pad`. While the reader still borrows a
 view, an unreachable or severed landing adds `You'd keep your borrowed
 view — no feed of your own yet.` (jakob's direction; `VouchBackPad`).
@@ -3656,9 +3655,9 @@ blessed (jakob 2026-10-05)*).
 citation` — the walk-away's slot, a text button. Over the foot, after
 the signed line:
 
-- `Removing it signs 1 thing, paid on its own.`
-- `Removing it signs 3 things, each paid separately.` — the walk-back's
-  own cost phrases, at the count `withdrawalCost` serves.
+- `Removing it signs 1 thing.`
+- `Removing it signs 3 things.` — the walk-back's own count lines, at
+  the count `withdrawalCost` serves.
 
 **A withdrawal reads back with its way back.** `Withdrawn: #coastroad`
 and `Withdrawn: Tide tables and the third headland — @juno`, one line
