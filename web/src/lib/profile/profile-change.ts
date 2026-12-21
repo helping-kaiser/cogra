@@ -475,7 +475,7 @@ export async function signProfileChange(
   // head wears what was signed until a read asked after it answers — laid
   // only while the tab is still the signing account's, whichever seal or
   // head is listening, and in the order the changes were signed.
-  // TAKEN IS NOT LANDED (ProfileEdit.md:103): the writes still relaying are
+  // TAKEN IS NOT LANDED (ProfileEdit.md:109): the writes still relaying are
   // kept for the signing account, whichever seal or head answers, so the feed
   // can say the change did not land if they expire.
   if (answered.kind === "taken" && answered.unlanded !== undefined && by !== null) {

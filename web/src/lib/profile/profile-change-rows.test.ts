@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { claimInFlightAsk, raiseExpiredCards, resetDidntSignSyncForTests } from "@/lib/didnt-sign/didnt-sign-sync";
+import { expiredCardsOf } from "@/lib/didnt-sign/expired-cards";
 import { registerDidntSignKind, resetDidntSignRetryForTests } from "@/lib/didnt-sign/retry";
 import {
   addDidntSignRow,
@@ -132,9 +133,7 @@ describe("at Close while the change signs", () => {
     closeProfileChangeSeal();
     await change.answer({ kind: "expired" });
     expect(await listDidntSignRows("acct-a")).toEqual([]);
-    expect(JSON.parse(window.localStorage.getItem("cogra.profileChangeFate.acct-a") ?? "{}").expiredAt).toEqual(
-      expect.any(Number),
-    );
+    expect(expiredCardsOf("acct-a").find((card) => card.kind === "profileChange")?.at).toEqual(expect.any(Number));
   });
 
   it("failing after its prepare answered: a Profile change row whose Retry is the same signing", async () => {
@@ -291,9 +290,7 @@ describe("a closed change that ends with no answer", () => {
     lend({ "w-1": "expired", "w-2": "unconfirmed" });
     await closedWith({ kind: "offline" });
     expect(await listDidntSignRows("acct-a")).toEqual([]);
-    expect(JSON.parse(window.localStorage.getItem("cogra.profileChangeFate.acct-a") ?? "{}").expiredAt).toEqual(
-      expect.any(Number),
-    );
+    expect(expiredCardsOf("acct-a").find((card) => card.kind === "profileChange")?.at).toEqual(expect.any(Number));
   });
 
   it("an answered refusal is never asked after: the plain row", async () => {
@@ -544,9 +541,7 @@ describe("reloaded while the closed change was still signing (seam 650 point 1)"
     const expired = await entriesAfterReload("acct-a", async () => "expired");
     raiseExpiredCards("acct-a", expired);
     expect(await listDidntSignRows("acct-a")).toEqual([]);
-    expect(JSON.parse(window.localStorage.getItem("cogra.profileChangeFate.acct-a") ?? "{}").expiredAt).toEqual(
-      expect.any(Number),
-    );
+    expect(expiredCardsOf("acct-a").find((card) => card.kind === "profileChange")?.at).toEqual(expect.any(Number));
   });
 });
 

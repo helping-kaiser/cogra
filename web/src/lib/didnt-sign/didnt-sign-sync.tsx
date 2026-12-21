@@ -15,7 +15,7 @@
 //   signed-in account, the first time it is seen in this page load, every
 //   in-flight entry no live runner holds is read once
 //   (`resolveDidntSignInFlight`): taken → it goes and nothing shows; expired
-//   → the kind's did-not-land card where one is drawn; otherwise it stands
+//   → the kind's did-not-land card; otherwise it stands
 //   as a row. Nothing is signed or sent by it — only a row's Retry does.
 // - LENDS THE PROFILE CHANGE ITS FATE READ (`registerProfileChangeFateReader`):
 //   a change closed on that ends with no answer is asked after once, so an
@@ -35,7 +35,6 @@ import {
   profileChangeSuperseded,
   registerProfileChangeFateReader,
 } from "@/lib/profile/profile-change";
-import { profileChangeFates } from "@/lib/profile/profile-change-fate";
 import { profileChangeFeeder, profileEditFeeder } from "@/lib/profile/profile-change-feeder";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
@@ -56,12 +55,12 @@ export function claimInFlightAsk(account: string): boolean {
   return true;
 }
 
-/** An expired act's did-not-land card, where its kind has one drawn. */
+/**
+ * An expired act's did-not-land card (SigningAfterClose.md:41;
+ * ComposeExpired.md:17): every family's, the post's and the profile change's
+ * in their one slot.
+ */
 export function raiseExpiredCards(account: string, expired: readonly ExpiredDidntSignRow[]): void {
-  // The profile change's card (ProfileEditSeal.md:87-89). A post's card is
-  // the post feeder's to raise (the feed's sweep carries it).
-  if (expired.some((row) => row.kind === "profileChange")) profileChangeFates.raise(account);
-  // Every other kind's card (ComposeExpired.md:17; round 88 lane D).
   keepExpiredCards(account, expired);
 }
 
