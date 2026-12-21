@@ -4338,8 +4338,8 @@ removed post`). Drawn on `FeedCommentShapes` (`answering`),
 `RefsSheet` (`target`), `CitedBy` (`citing`) and `Notifications`
 (`piece`).
 
-**A one-line place under a passed proposal** (round 80; the two removal
-marks above): where a passed proposal removed the thing, a reference or
+**A one-line place under a passed proposal or CoGra** (round 80; the two removal
+marks above): where a passed proposal or CoGra removed the thing (jakob 2026-12-21, point 36), a reference or
 citing row, a comment's head row and the chronicle's second line hold the
 platform's mark's first line, `Removed under the platform's rules`, where
 they hold `Removed by its author`, the way a removed message's quote holds

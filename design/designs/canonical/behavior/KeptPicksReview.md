@@ -14,7 +14,7 @@ ALWAYS a kept pick whose target was removed or redacted keeps its row, wearing t
 
 ALWAYS keptPicks.pick.name reads Removed by its author GIVEN the pick's target's author removed it
 
-ALWAYS keptPicks.pick.name reads Removed under the platform's rules, wrapping to a second line and the row growing, never cut GIVEN a passed proposal removed the pick's target
+ALWAYS keptPicks.pick.name reads Removed under the platform's rules, wrapping to a second line and the row growing, never cut GIVEN a passed proposal or CoGra removed the pick's target
 
 ALWAYS each kept pick's row reads its target's kind under the name: Post, Comment, Person or Tag
 

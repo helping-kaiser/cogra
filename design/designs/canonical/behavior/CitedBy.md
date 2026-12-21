@@ -14,7 +14,7 @@ ALWAYS postDetail.citedBySheet.citation carries the citing artifact's kind mark,
 
 ALWAYS postDetail.citedBySheet.citation.name reads Removed by its author, its mark's tile empty, and the row stays a door, still counted and in its place, GIVEN the citing post or comment was removed, a deleted account's swept one included
 
-ALWAYS postDetail.citedBySheet.citation.name reads Removed under the platform's rules in place of Removed by its author, the row otherwise as a removed one stands, GIVEN a passed proposal removed the citing post or comment
+ALWAYS postDetail.citedBySheet.citation.name reads Removed under the platform's rules in place of Removed by its author, the row otherwise as a removed one stands, GIVEN a passed proposal or CoGra removed the citing post or comment
 
 ALWAYS postDetail.citedBySheet.citation.name keeps the citing thing's title or words GIVEN it is a deleted account's and still there
 
