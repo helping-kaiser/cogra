@@ -47,6 +47,7 @@ import com.cogra.core.designsystem.v2.compose.LicenseAxis
 import com.cogra.core.designsystem.v2.compose.LicenseAxisLabel
 import com.cogra.core.designsystem.v2.compose.ProvenanceTiers
 import com.cogra.core.designsystem.v2.compose.licenseSummary
+import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.identity.LockFault
 
@@ -282,9 +283,11 @@ internal fun SettingsLicenseSheet(
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
     CograSheetHost(onDismissRequest = onDismiss) {
+        // `SheetTitle` stands 8 over the body (the master's `0 24 8`).
         CograSheetSurface(
             testTag = LicenseSheet.tag,
             handleTestTag = (LicenseSheet / "dragHandle").tag,
+            gap = Space.x2,
         ) {
             SheetTitle(
                 text = stringResource(R.string.license_sheet_title),
