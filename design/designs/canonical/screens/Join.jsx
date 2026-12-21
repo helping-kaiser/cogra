@@ -119,7 +119,7 @@ export function Screen() {
             }}
             data-node="body"
           >
-            CoGra is invite-only — a member vouches for you, and @mira's approval brings you in.
+            <NameInText text="CoGra is invite-only — a member vouches for you, and @mira's approval brings you in." />
           </p>
         </div>
 
