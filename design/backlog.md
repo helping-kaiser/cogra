@@ -5713,7 +5713,7 @@ cases (readme §13, *A long name or handle takes one of three cases*), the
 masters carry them and `NamesLong` draws them; what stays open on boards
 this round did not touch is backlog 183.
 
-### 174 · People you let in: a long list, a hidden person · *design* · **filed 2026-11-11** · **narrowed 2026-11-11**
+### 174 · People you let in: a long list, a hidden person · *design* · **filed 2026-11-11** · **narrowed 2026-11-11** · **closed 2026-12-21**
 
 Round 38. The section lists every person the reader ever vouched in, newest
 first, with no cap and no paging; and nothing says whether a person the
@@ -5724,7 +5724,10 @@ account out of feeds, not out of the reader's own records). Lean: page past
 the page size the lists share; a hidden person stays, as their row is the
 reader's own record. Round 40 answers the length: three, the newest, then
 `Show all`, which opens the rest in place (`Invites`' `letIn` chip, `more`
-and `more-opened`); whether a hidden person's row stands is still open.
+and `more-opened`).
+Closed on jakob's answer of 2026-12-21 (round 89's brief, point 31): a hidden
+person stays in People you let in, as their row is the reader's own record
+(`Invites.md`, its last line).
 
 ### 175 · Settings with the install row outgrows its board · *system* · **filed 2026-11-11** · **closed 2026-11-11**
 

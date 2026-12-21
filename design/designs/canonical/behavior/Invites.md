@@ -149,3 +149,5 @@ WHEN the Invites page's own address opens GIVEN the reader is an applicant or a 
 WHEN tap the back arrow -> the screen Invites was opened from comes back, in the state it was left
 
 ALWAYS the back arrow reads Back to your profile from the reader's own profile, Back to Notifications from Notifications, and Back to Kept picks from the kept picks' review or their seal
+
+ALWAYS a person the reader has hidden keeps their row in People you let in, the row being the reader's own record (jakob 2026-12-21, point 31; backlog 174)
