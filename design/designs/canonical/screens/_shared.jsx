@@ -6609,6 +6609,7 @@ const FEED_BIO = {
   fontWeight: "var(--text-body-medium--font-weight)",
   lineHeight: "var(--text-body-medium--line-height)",
   color: "var(--text-secondary)",
+  overflowWrap: "anywhere",
   display: "-webkit-box",
   WebkitLineClamp: 2,
   WebkitBoxOrient: "vertical",
@@ -6664,7 +6665,7 @@ function ProfileFeedCard({ person, src, bio, score, bundle, redacted = false, no
       main={
         bio && !redacted ? (
           <p style={FEED_BIO} data-node={node && "bio"}>
-            {bio}
+            <NameInText text={bio} />
           </p>
         ) : undefined
       }
