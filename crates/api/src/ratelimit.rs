@@ -401,6 +401,12 @@ impl RateLimitConfig {
     /// counts are env-tunable; window and backoff shapes change in code —
     /// a deliberate knob budget, not an omission.
     pub fn from_env() -> anyhow::Result<Self> {
+        Self::from_lookup(|var| std::env::var(var).ok())
+    }
+
+    /// [`Self::from_env`] over any lookup, so the parse is testable
+    /// without touching the process environment.
+    pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> anyhow::Result<Self> {
         let mut cfg = Self::default();
         for (var, limit) in [
             ("RATE_LIMIT_LOGIN_PER_IP", &mut cfg.login_ip.limit),
@@ -462,7 +468,7 @@ impl RateLimitConfig {
                 &mut cfg.signing.admission_funding.limit,
             ),
         ] {
-            if let Ok(raw) = std::env::var(var) {
+            if let Some(raw) = lookup(var) {
                 *limit = raw
                     .parse()
                     .with_context(|| format!("{var} must be an integer"))?;
