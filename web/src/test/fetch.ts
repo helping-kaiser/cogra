@@ -104,12 +104,22 @@ export function installTestFetch() {
  * Wait until every request already sent has its answer delivered and its
  * caller has had a turn to act on it — including any request that turn sends
  * (a ranking's answer asks for its window) — or until `limitMs` passes.
+ *
+ * A request still unanswered at the limit is given up: it leaves the set, so
+ * the wait it already cost its own test is not charged again to every test
+ * after it. One request that never answered (seen: one a fake-timer test of
+ * the stream's suite sent, under load) otherwise held the set for the rest of
+ * the file, and each later test waited the full limit for it: that suite ran
+ * 550 s instead of 20 s.
  */
 export async function settleFetches(limitMs = 5000): Promise<void> {
   const deadline = realNow() + limitMs;
   while (inFlight.size > 0) {
     const left = deadline - realNow();
-    if (left <= 0) return;
+    if (left <= 0) {
+      inFlight.clear();
+      return;
+    }
     await Promise.race([
       Promise.allSettled([...inFlight]),
       new Promise((resolve) => realSetTimeout(resolve, left)),
