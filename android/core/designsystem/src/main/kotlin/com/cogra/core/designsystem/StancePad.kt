@@ -133,6 +133,7 @@ import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
+import com.cogra.core.designsystem.v2.atom.hitTarget
 import com.cogra.core.designsystem.v2.media.CoverKind
 import com.cogra.core.designsystem.v2.media.CoversSurface
 import com.cogra.core.designsystem.v2.token.Space
@@ -410,6 +411,13 @@ private val TARGET_MIN = 48.dp
 /** The wide anchor's height (`wide` — the outline button's clothes, 40px). */
 private val WIDE_TARGET_MIN = 40.dp
 
+/** `OVER_MEDIA_ANCHOR` (StanceControl.jsx:239-243): the stream's anchor as drawn. */
+private val OVER_MEDIA_ANCHOR_WIDTH = 56.dp
+private val OVER_MEDIA_ANCHOR_HEIGHT = 44.dp
+
+/** The empty line face over media: `sentiment_neutral` at 28 (StanceControl.jsx:747-748). */
+private val OVER_MEDIA_FACE = 28.dp
+
 /**
  * The face an unauthored target wears (design.md §8.3). Deliberately a
  * face the readout table never produces, so an empty control can never
@@ -434,11 +442,46 @@ internal const val RESTING_FACE_ALPHA = 0.4f
 internal sealed interface EmptyFace {
     data object MutedEmoji : EmptyFace
 
-    data class Line(val ink: Color) : EmptyFace
+    data class Line(val ink: Color, val size: Dp = LINE_FACE_SIZE) : EmptyFace
 }
 
-internal fun emptyFaceFor(lineFaceInk: Color?): EmptyFace =
-    if (lineFaceInk == null) EmptyFace.MutedEmoji else EmptyFace.Line(lineFaceInk)
+internal fun emptyFaceFor(lineFaceInk: Color?, overMedia: Boolean = false): EmptyFace = when {
+    lineFaceInk == null -> EmptyFace.MutedEmoji
+    // `sentiment_neutral` at 28 over media, the comment bubble's size beside
+    // it (StanceControl.jsx:747-748); the card's and the vouch card's at 24.
+    overMedia -> EmptyFace.Line(lineFaceInk, OVER_MEDIA_FACE)
+    else -> EmptyFace.Line(lineFaceInk)
+}
+
+/**
+ * The anchor's box. Over media it keeps the drawn 56 x 44
+ * (`OVER_MEDIA_ANCHOR`, StanceControl.jsx:239-243) in the layout and answers
+ * at 48 through an unseen target centred on it ([hitTarget], the card
+ * header's precedent, readme 1243-1250; the stream's 48 floor met by the
+ * target, never the layout, readme 10086-10090; design seam 725). Its 2 above
+ * and 2 below fall in the rail's 16 gap (`ReelRail.jsx:180`). Elsewhere the
+ * resting target keeps the platform's minimum in its own layout.
+ *
+ * The tag rides the outer box, so the registered anchor measures what is drawn.
+ */
+private fun anchorBox(
+    interactive: Modifier,
+    tag: String,
+    wide: Boolean,
+    overMedia: Boolean,
+    outline: Color,
+): Modifier = if (overMedia) {
+    Modifier
+        .testTag(tag)
+        .hitTarget(interactive = interactive, drawnHeight = OVER_MEDIA_ANCHOR_HEIGHT)
+        .size(OVER_MEDIA_ANCHOR_WIDTH, OVER_MEDIA_ANCHOR_HEIGHT)
+} else {
+    Modifier
+        .sizeIn(minWidth = TARGET_MIN, minHeight = if (wide) WIDE_TARGET_MIN else TARGET_MIN)
+        .then(if (wide) Modifier.fillMaxWidth().border(1.dp, outline, CircleShape) else Modifier)
+        .then(interactive)
+        .testTag(tag)
+}
 
 /**
  * The muted face's `filter: grayscale(1)` (StanceControl.jsx:587): drawn
@@ -617,6 +660,13 @@ fun StanceControl(
      * by default, so every other host keeps the muted face.
      */
     lineFaceInk: Color? = null,
+    /**
+     * THE STREAM'S DRESS (`StanceControl.jsx` `overMedia`, `ReelRail.jsx`):
+     * the anchor laid out at the drawn 56 x 44 (`OVER_MEDIA_ANCHOR`) with an
+     * unseen 48 target centred on it, and the empty line face at 28. Off by
+     * default; every other host keeps its anchor and its face.
+     */
+    overMedia: Boolean = false,
     /** `Set it anyway` on the empty sign's ask: signs the one empty record. */
     onConfirmEmptySign: () -> Unit = {},
     /** `Keep it`, the scrim or Back on the empty sign's ask: the pad keeps its pick. */
@@ -707,60 +757,55 @@ fun StanceControl(
             // The anchor and, beside it in no room at all, the hold's wait as it is
             // spoken: one child of the column, so the column's gap is not spent.
             Box {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .sizeIn(minWidth = TARGET_MIN, minHeight = if (wide) WIDE_TARGET_MIN else TARGET_MIN)
-                        .then(
-                            if (wide) {
-                                Modifier
-                                    .fillMaxWidth()
-                                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                            } else {
-                                Modifier
+                // Colour never carries meaning alone, and a drag gesture always
+                // has a non-drag equivalent (design.md §10): the node reads as a
+                // button whose name says the opinion, double-tap opens the pad
+                // as a tap does, double-tap-and-hold signs the default as a hold
+                // does, and the alternates ride the custom action — the
+                // master's visually-hidden `Choose your opinion on …`.
+                val interactive = Modifier
+                    .clip(CircleShape)
+                    .stanceGesture(
+                        enabled = !state.busy,
+                        onHoldDefault = holdWithPulse,
+                        onOpenPad = onOpenPad,
+                        onHolding = { holding = it },
+                    )
+                    .semantics(mergeDescendants = true) {
+                        role = Role.Button
+                        contentDescription = description
+                        onClick {
+                            onOpenPad()
+                            true
+                        }
+                        onLongClick {
+                            held.markHeld()
+                            onHoldDefault()
+                            true
+                        }
+                        customActions = listOf(
+                            CustomAccessibilityAction(chooseLabel) {
+                                onOpenAlternates()
+                                true
                             },
                         )
-                        .clip(CircleShape)
-                        .stanceGesture(
-                            enabled = !state.busy,
-                            onHoldDefault = holdWithPulse,
-                            onOpenPad = onOpenPad,
-                            onHolding = { holding = it },
-                        )
-                        // Colour never carries meaning alone, and a drag gesture
-                        // always has a non-drag equivalent (design.md §10): the
-                        // node reads as a button whose name says the opinion,
-                        // double-tap opens the pad as a tap does, double-tap-and-
-                        // hold signs the default as a hold does, and the
-                        // alternates ride the custom action — the master's
-                        // visually-hidden `Choose your opinion on …`.
-                        .semantics(mergeDescendants = true) {
-                            role = Role.Button
-                            contentDescription = description
-                            onClick {
-                                onOpenPad()
-                                true
-                            }
-                            onLongClick {
-                                held.markHeld()
-                                onHoldDefault()
-                                true
-                            }
-                            customActions = listOf(
-                                CustomAccessibilityAction(chooseLabel) {
-                                    onOpenAlternates()
-                                    true
-                                },
-                            )
-                        }
-                        .testTag(anchor?.tag ?: "${testTagPrefix}_stance"),
+                    }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = anchorBox(
+                        interactive = interactive,
+                        tag = anchor?.tag ?: "${testTagPrefix}_stance",
+                        wide = wide,
+                        overMedia = overMedia,
+                        outline = MaterialTheme.colorScheme.outline,
+                    ),
                 ) {
                     StanceRestingFace(
                         standing = state.restingPoint,
                         face = state.restingAnchor(zeroWords),
                         testTagPrefix = testTagPrefix,
                         anchor = anchor,
-                        emptyFace = emptyFaceFor(lineFaceInk),
+                        emptyFace = emptyFaceFor(lineFaceInk, overMedia),
                         holding = holding,
                         ringClosed = holdWait,
                         wide = wide,
@@ -1715,7 +1760,11 @@ private fun StanceRestingFace(
             if (standing == null || face == null) {
                 val faceTag = anchor?.div("face")?.tag ?: "${testTagPrefix}_stance_empty_face"
                 when (emptyFace) {
-                    is EmptyFace.Line -> LineFace(ink = emptyFace.ink, modifier = Modifier.testTag(faceTag))
+                    is EmptyFace.Line -> LineFace(
+                        ink = emptyFace.ink,
+                        size = emptyFace.size,
+                        modifier = Modifier.testTag(faceTag),
+                    )
                     EmptyFace.MutedEmoji -> Text(
                         text = RESTING_FACE,
                         style = MaterialTheme.typography.titleLarge,

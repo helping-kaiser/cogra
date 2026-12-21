@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -281,10 +282,34 @@ class FeedFilterSheetTest {
     fun aBorrowedViewSpeaksTheVantagesName() {
         show(FeedFilter.DEFAULT.copy(people = PeopleScope.YOUR_PEOPLE), borrowedHandle = "mira")
         compose.onNodeWithText("@mira's people").assertIsDisplayed()
-        compose.onNodeWithText("The whole feed, as far as @mira's eyes reach.").assertIsDisplayed()
-        compose.onNodeWithText("Only the people @mira holds an opinion of — the same rank, narrowed to them.")
-            .assertIsDisplayed()
+        // FeedSheet.md:85 — the second row's line in the vantage's name.
+        compose.onNodeWithText("Only the people @mira holds an opinion of.").assertIsDisplayed()
         compose.onNodeWithText("Show what you've already seen").assertIsDisplayed()
+    }
+
+    // FeedFilter.jsx `FeedFilterSheet` / `FeedPeopleRows`, OrderSection.jsx:56
+    // (copy-voice *The filter's words*): the one section hint is Kinds of
+    // post's, and only while its forms are off; Everyone carries no line;
+    // Your people reads the master's short line. The settings sheet is the
+    // same sheet, its hints the feed's (SettingsReading.md:5).
+    @Test
+    fun theFeedSheetsOnlyHintsAreTheMastersOwn() = assertOnlyTheMastersHints(feedSheet, titled = false)
+
+    @Test
+    fun theSettingsSheetsOnlyHintsAreTheFeeds() = assertOnlyTheMastersHints(settingsSheet, titled = true)
+
+    private fun assertOnlyTheMastersHints(node: DataNode, titled: Boolean) {
+        show(node = node, titled = titled)
+        listOf("kinds", "forms", "order", "also", "people", "people.everyone").forEach {
+            compose.onAllNodesWithTag("${node.tag}.$it.hint", useUnmergedTree = true).assertCountEquals(0)
+        }
+        tag("${node.tag}.people.yourPeople.hint").assertTextEquals("Only the people you hold an opinion of.")
+    }
+
+    @Test
+    fun theFormsHintStandsOnlyWhileTheFormsAreOff() {
+        show(FeedFilter.DEFAULT.copy(kinds = setOf(FeedKind.PROFILE)))
+        tag("feed.filterSheet.forms.hint").assertTextEquals("Applies once posts or comments are in.")
     }
 }
 

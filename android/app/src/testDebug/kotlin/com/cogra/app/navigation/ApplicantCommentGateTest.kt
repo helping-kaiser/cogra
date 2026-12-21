@@ -132,8 +132,8 @@ class ApplicantCommentGateTest {
     fun anApplicantsAddACommentOverTheFeedSaysTheLine() {
         applicantOnTheFeed()
         compose.onNodeWithTag("feed.card.actionRow.comments").performClick()
-        waitForTag("detail_add_comment")
-        compose.onNodeWithTag("detail_add_comment").performClick()
+        waitForTag("postDetail.threadSheet.foot.addComment")
+        compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").performClick()
         waitForLine()
         compose.waitForIdle()
         assertThat(composerOnTheStack()).isFalse()
@@ -153,7 +153,7 @@ class ApplicantCommentGateTest {
         waitForLine()
         compose.waitForIdle()
         assertThat(composerOnTheStack()).isFalse()
-        compose.onNodeWithTag("detail_add_comment").performClick()
+        compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").performClick()
         compose.waitForIdle()
         assertThat(composerOnTheStack()).isFalse()
     }

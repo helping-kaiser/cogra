@@ -94,6 +94,8 @@ fun StanceControlRoute(
     onTaken: (() -> Unit)? = null,
     /** The vouch card's empty face is a line face in this ink; see [StanceControl]. */
     lineFaceInk: Color? = null,
+    /** The stream's dress; see [StanceControl]. */
+    overMedia: Boolean = false,
     /**
      * The opinion vouches its target in (approving, a vouch asked for): an
      * empty sign's ask warns that they start out cut off, and `Set it anyway`
@@ -165,6 +167,7 @@ fun StanceControlRoute(
         padNode = padNode,
         padOnly = padOnly,
         lineFaceInk = lineFaceInk,
+        overMedia = overMedia,
         onConfirmEmptySign = { viewModel.onConfirmEmptySign(target) },
         onDismissEmptySign = { viewModel.onDismissEmptySign(target) },
         vouchesIn = vouchesIn,

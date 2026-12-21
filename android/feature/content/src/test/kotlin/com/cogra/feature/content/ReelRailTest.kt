@@ -6,10 +6,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -120,6 +123,19 @@ class ReelRailTest {
         assertThat(rows())
             .containsExactly("save", "cite", "edit", "markSensitive", "remove", "citedBy", "opinions", "license")
             .inOrder()
+    }
+
+    /** The menu sheet is a window of its own, and it surfaces its registered ids itself. */
+    @Test
+    fun theMenuSheetSurfacesItsIds() {
+        render()
+
+        openMenu()
+        compose.onNode(
+            hasTestTag("reel.menuSheet.report") and
+                hasAnyAncestor(SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true)),
+            useUnmergedTree = true,
+        ).assertExists()
     }
 
     /** ReelMenu.md:17, :19 — the reading rows carry their totals in the post page's words. */

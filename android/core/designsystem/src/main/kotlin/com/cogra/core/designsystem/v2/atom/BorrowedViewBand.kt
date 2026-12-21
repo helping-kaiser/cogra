@@ -56,23 +56,24 @@ fun BorrowedViewBand(
     testTag: String? = null,
     /**
      * The registered band (`feed.borrowedViewBand`) on a screen whose board
-     * draws it: the band, its avatar and its line then wear the node's
-     * paths. The guest's action is drawn on no registered board, so it keeps
-     * its [testTag] tag.
+     * draws it (FeedBare's guest, VouchBack's member): the band, its avatar,
+     * its line and the guest's action then wear the node's paths.
      */
     node: DataNode? = null,
 ) {
     Row(
+        // The registered node is the band's own box, its gutter inside it
+        // (`BorrowedViewBand.jsx`: `data-node` on the padded row).
         modifier = modifier
-            .padding(horizontal = Layout.ScreenGutter)
-            .padding(bottom = Space.x3)
             .then(
                 when {
                     node != null -> Modifier.dataNode(node)
                     testTag != null -> Modifier.testTag(testTag)
                     else -> Modifier
                 },
-            ),
+            )
+            .padding(horizontal = Layout.ScreenGutter)
+            .padding(bottom = Space.x3),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.x2),
     ) {
@@ -96,12 +97,17 @@ fun BorrowedViewBand(
         )
         // A text button, not a filled one: the band names a fact and offers a
         // way on, and the loud surface on a read screen belongs to the
-        // compose action (§2.4).
+        // compose action (§2.4). `Button variant="text" size="sm"`
+        // (`BorrowedViewBand.jsx`): 32 drawn in the row, its 48 target unseen.
         if (actionLabel != null && onAction != null) {
-            InlineAction(
+            CograButton(
                 text = actionLabel,
                 onClick = onAction,
-                testTag = testTag?.let { "${it}_action" } ?: "borrowed_view_action",
+                kind = ButtonKind.Text,
+                size = ButtonSize.Compact,
+                singleLine = true,
+                drawnBox = true,
+                testTag = node?.div("action")?.tag ?: testTag?.let { "${it}_action" } ?: "borrowed_view_action",
             )
         }
     }

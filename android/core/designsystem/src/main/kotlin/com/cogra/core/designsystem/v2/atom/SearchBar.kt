@@ -66,8 +66,8 @@ private val SEARCH_BAR_HEIGHT = 48.dp
 /** The leading glyph (`SearchBar.jsx`: `Icon name="search" size={20}`). */
 private val SEARCH_GLYPH = 20.dp
 
-/** The ×'s target: 40dp of box inside the pill, as web's twin (`size-10`), pulled 8 into the pill's end padding. */
-private val CLEAR_TARGET = 40.dp
+/** The ×'s drawn box (`SearchBar.jsx`: `width: 32px; height: 32px`). */
+private val CLEAR_BOX = 32.dp
 
 @Composable
 fun SearchBar(
@@ -153,8 +153,11 @@ fun SearchBar(
 }
 
 /**
- * The trailing ×: 40dp of target pulled 8 into the pill's end padding, the
- * 20dp close glyph, named for what it does.
+ * The trailing × (`SearchBar.jsx`, seam 248): a 32dp box pulled 8 into the
+ * pill's end padding (`marginRight: -8px`), the 20dp close glyph at its
+ * centre, named for what it does. Its 48dp target is the design's `cg-hit`:
+ * unseen, centred on the box, taking no layout room ([hitTarget]); the tag
+ * rides the drawn box.
  */
 @Composable
 private fun ClearControl(onClear: () -> Unit, node: DataNode?) {
@@ -163,11 +166,16 @@ private fun ClearControl(onClear: () -> Unit, node: DataNode?) {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .offset(x = Space.x2)
-            .size(CLEAR_TARGET)
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClear)
-            .semantics { contentDescription = clear }
-            .testTag(node?.div("clear")?.tag ?: "search_bar_clear"),
+            .testTag(node?.div("clear")?.tag ?: "search_bar_clear")
+            .hitTarget(
+                interactive = Modifier
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onClear)
+                    .semantics { contentDescription = clear },
+                drawnWidth = CLEAR_BOX,
+                drawnHeight = CLEAR_BOX,
+            )
+            .size(CLEAR_BOX),
     ) {
         Icon(
             imageVector = Icons.Filled.Close,

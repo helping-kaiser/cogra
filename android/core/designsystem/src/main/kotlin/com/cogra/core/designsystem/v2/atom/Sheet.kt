@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.NameInText
+import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.cogra.core.designsystem.v2.token.Layout
 import com.cogra.core.designsystem.v2.token.Space
@@ -250,7 +251,9 @@ fun CograSheetHost(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        // The sheet is a window of its own, so the registered ids inside it
+        // surface only if it says so itself (`dataNodeSurface`).
+        modifier = modifier.dataNodeSurface(),
         sheetState = sheetState,
         containerColor = Color.Transparent,
         dragHandle = null,

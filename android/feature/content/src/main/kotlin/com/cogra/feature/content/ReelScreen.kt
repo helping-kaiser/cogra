@@ -74,6 +74,7 @@ import com.cogra.core.designsystem.DeclareBarGround
 import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.dataNode
+import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
@@ -606,7 +607,10 @@ internal fun ReelScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(StreamOverlay.Ground)
-                .dataNode(REEL),
+                .dataNode(REEL)
+                // The stream is a surface of its own (no Scaffold), so it says
+                // itself that its registered ids surface.
+                .dataNodeSurface(),
         ) {
             StreamPages(
                 pager = pager,
@@ -1070,7 +1074,7 @@ private const val COVER_RATIO = 4f / 5f
 /** The unloaded cover's test handle; the registry names no node for it. */
 internal const val STAGE_COVER_TAG = "reel_stage_cover"
 
-/** The two washes (`Reel.jsx:116-127`): chrome over photography needs its own contrast. */
+/** The two washes (`Reel.jsx:250-255`): chrome over photography needs its own contrast. */
 @Composable
 private fun BoxScope.Washes() {
     Box(
@@ -1297,9 +1301,12 @@ private val CAPTION_START = 16.dp
 private val CAPTION_END = 76.dp
 private val RAIL_END = 4.dp
 
-/** `height: 140` and `260` (`Reel.jsx:120,125`). */
+/**
+ * The top wash `height: 140` (`Reel.jsx:120`); the bottom one rises 195 from
+ * the stage's foot, the bar's top edge (`_shared.jsx` `REEL_WASH_BOTTOM`).
+ */
 private val WASH_TOP = 140.dp
-private val WASH_BOTTOM = 260.dp
+private val WASH_BOTTOM = 195.dp
 
 /** G5's wait before `Loading…` (seam 513 item 29). */
 private const val LOADING_AFTER_MS = 200L
