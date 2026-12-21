@@ -108,6 +108,9 @@ const {
   ReelPlate,
   ReelCaption,
   DetailClip,
+  WalkDrawing,
+  WALK_LANDING,
+  Wordmark,
   LICENSE_MENU_LABEL,
   LicenseTerms,
   ATTRIBUTION_TIERS,
@@ -8509,5 +8512,283 @@ function ComposeCropBody({ stage = { width: 390, height: 488 }, pictures = COMPO
         <Button style={{ width: "100%" }} node="next">Next</Button>
       </div>
     </>
+  );
+}
+
+/* THE LANDING (round 89, direction B "Your own steps", jakob 2026-12-21): the
+   web's root for a signed-out visitor, drawn by `Landing` (a phone, 390) and
+   `LandingWide` (a browser window, 1440), one surface under one prefix. The
+   drawing is the walk (`WalkDrawing`), the words are carried over (copy-voice,
+   *The landing*), and the install block is the one new thing: nobody misses
+   the app's download nor the way to put the web app on a phone (B1).
+
+   THE DEVICE ONLY REORDERS AND HIDES (N2, N3, L10). `device` is the phone
+   board's chip: `iphone` stands the iPhone's steps first and the download as
+   one quiet line under them; `android` stands the download first, a pill on
+   the ground colour (N4), then the Chrome line, and no iPhone steps; `any`
+   draws every way, the download first, the iPhone steps after it (they fall
+   just below the first screen on a phone, accepted, L7). Every element is
+   drawn in every value, so no path moves; the wide window is the same in
+   every case and shows both ways side by side under `Open cogra.me on your
+   phone.`, with the QR code's place beside that line (L3: the board marks the
+   place and the size; the web build draws the real code).
+
+   The landing's one filled control is `Sign in` (N4), on the loud surface as
+   the draft drew it beside the walk's pick: two oranges on one screen,
+   accepted (L17). Every number below is the draft's, its viewport units read
+   at 390 × 844 and 1440 × 900. */
+const LANDING_STEP_ROW = {
+  position: "relative",
+  padding: "0 0 8px 26px",
+  fontSize: "var(--text-body-medium)",
+  lineHeight: "var(--text-body-medium--line-height)",
+  letterSpacing: "var(--text-body-medium--letter-spacing)",
+  fontWeight: "var(--text-body-medium--font-weight)",
+  color: "var(--on-surface)",
+};
+const LANDING_KEY = { fontWeight: 600, color: "var(--on-surface)" };
+const LANDING_SMALL = {
+  margin: 0,
+  fontSize: "var(--text-body-medium)",
+  lineHeight: "var(--text-body-medium--line-height)",
+  letterSpacing: "var(--text-body-medium--letter-spacing)",
+  fontWeight: "var(--text-body-medium--font-weight)",
+  color: "var(--text-secondary)",
+};
+const LANDING_OS_NAME = {
+  margin: 0,
+  fontSize: "var(--text-label-medium)",
+  lineHeight: "var(--text-label-medium--line-height)",
+  letterSpacing: "var(--text-label-medium--letter-spacing)",
+  fontWeight: 500,
+  color: "var(--text-secondary)",
+};
+
+/* The ⋯ and ⋮ a step names are drawn icons, never typed glyphs (copy-voice,
+   *Emoji*): `more_vert` as it stands, or turned level for Safari's button,
+   spoken `More` inside the sentence. */
+function LandingMenuIcon({ level }) {
+  return (
+    <span role="img" aria-label="More" style={{ display: "inline-flex", verticalAlign: "-0.22em", color: "var(--on-surface)", transform: level ? "rotate(90deg)" : undefined }}>
+      <Icon name="more_vert" size={16} />
+    </span>
+  );
+}
+
+/* One stop of the steps' trail: the orange dot and, under all but the last,
+   the dotted `primary` walk to the next — the drawing's motif, so the block
+   reads as part of the page. */
+function LandingStep({ last, children }) {
+  return (
+    <li style={{ ...LANDING_STEP_ROW, paddingBottom: last ? 0 : 8 }}>
+      <span aria-hidden="true" style={{ position: "absolute", left: 3, top: 5, width: 10, height: 10, borderRadius: "var(--radius-full)", background: "var(--primary-container)" }} />
+      {!last && (
+        <svg aria-hidden="true" width="8" style={{ position: "absolute", left: 4, top: 20, height: "calc(100% - 20px)", overflow: "visible" }}>
+          <line x1="4" y1="0" x2="4" y2="100%" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="0 6" />
+        </svg>
+      )}
+      {children}
+    </li>
+  );
+}
+
+/* The four intro cards after the first, along a trail: card 2, card 3 with
+   its body as jakob ruled it (J1, 2026-12-04), card 4, and card 5's title
+   over About's sentence (the draft's pairing, L8). */
+const LANDING_INTRO = [
+  ["Your opinions have a shape", "Give one with the pad: how much you are for it, and how much of it you want reaching you."],
+  ["Everything here is public", "Your profile, posts, comments, opinions\u00a0— and chats. Anything on CoGra can be read, and cited, by anyone, with or without an account."],
+  ["Nothing is lost", "Posts and comments keep every layer they were built from. Pictures added, words changed\u00a0— the whole history stays readable."],
+  ["Someone brings you in", "Somebody already here vouches for you, and until they have, you are an applicant: you can read everything, and you can post and give opinions once you're in."],
+];
+
+/* The phone's view onto the walk: the strip is the draft's 24svh (203 at
+   844), and the window onto the field is opened until every lit dot stands
+   inside it, the olive third step included (L9). The wide window's column
+   is the draft's own view. */
+const LANDING_WALK_PHONE = { view: { x: -172, y: 130, w: 1364, h: 710 }, width: "100%", height: 203, dotScale: 2.04 };
+const LANDING_WALK_WIDE = { view: { x: 20, y: -145, w: 960, h: 1350 }, width: 640, height: 900, dotScale: 1 };
+
+function LandingPage({ wide = false }) {
+  const gutter = wide ? 94 : 24;
+  /* The phone's `device` chip, as holes; the wide window is one case. */
+  const hole = (name, wideValue) => (wide ? wideValue : `{{${name}}}`);
+  const title = (
+    <h1
+      style={{
+        margin: 0,
+        maxWidth: wide ? "10.5em" : "11em",
+        fontSize: wide ? "var(--text-display-large)" : "var(--text-headline-large)",
+        lineHeight: wide ? "var(--text-display-large--line-height)" : "var(--text-headline-large--line-height)",
+        letterSpacing: wide ? "var(--text-display-large--letter-spacing)" : "var(--text-headline-large--letter-spacing)",
+        fontWeight: wide ? "var(--text-display-large--font-weight)" : "var(--text-headline-large--font-weight)",
+        color: "var(--on-surface)",
+        textWrap: "balance",
+      }}
+      data-node="title"
+    >
+      Your feed follows your own steps
+    </h1>
+  );
+  const ios = (
+    <div style={{ display: hole("iosShown", "flex"), flexDirection: "column", gap: 8, order: hole("iosOrder", "0"), gridColumn: wide ? 1 : undefined, gridRow: wide ? 2 : undefined }} data-node="ios">
+      <p style={{ ...LANDING_OS_NAME, display: hole("labelShown", "block") }} data-node="label">iPhone</p>
+      <ol style={{ listStyle: "none", margin: 0, padding: 0 }} data-node="steps">
+        <LandingStep>
+          In Safari, tap <LandingMenuIcon level />, then <span style={LANDING_KEY}>Share</span>.
+        </LandingStep>
+        <LandingStep>
+          Scroll down and tap <span style={LANDING_KEY}>Add to Home Screen</span>.
+        </LandingStep>
+        <LandingStep last>
+          Turn on <span style={LANDING_KEY}>Open as Web App</span>, then tap <span style={LANDING_KEY}>Add</span>.
+        </LandingStep>
+      </ol>
+    </div>
+  );
+  const android = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, order: hole("androidOrder", "0"), gridColumn: wide ? 2 : undefined, gridRow: wide ? 2 : undefined, minWidth: 0 }} data-node="android">
+      <p style={{ ...LANDING_OS_NAME, display: hole("labelShown", "block") }} data-node="label">Android</p>
+      <Button
+        variant="text"
+        style={{ alignSelf: "flex-start", justifyContent: "flex-start", textAlign: "left", maxWidth: "100%", minHeight: hole("apkHeight", "48px"), background: hole("apkGround", "var(--surface)"), padding: hole("apkPadding", "10px 16px"), gap: 8 }}
+        node="apk"
+      >
+        On Android? Download the app (APK)
+        <Icon name="arrow_outward" size={18} />
+      </Button>
+      <p style={{ ...LANDING_SMALL, display: hole("chromeShown", "block") }} data-node="chrome">
+        Or in Chrome: tap <LandingMenuIcon />, then <span style={LANDING_KEY}>Install and create shortcut</span>, then <span style={LANDING_KEY}>Install</span>.
+      </p>
+    </div>
+  );
+  const install = (
+    <section
+      style={
+        wide
+          ? { marginTop: 32, maxWidth: 672, boxSizing: "border-box", padding: 24, borderRadius: "var(--radius-large)", background: "var(--landing-ground)", display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.15fr)", columnGap: 32, rowGap: 16, alignItems: "start" }
+          : { marginTop: 24, padding: 16, borderRadius: "var(--radius-large)", background: "var(--landing-ground)", display: "flex", flexDirection: "column", gap: 12 }
+      }
+      data-node="install"
+    >
+      {wide ? (
+        <div style={{ gridColumn: "1 / -1", gridRow: 1, display: "flex", alignItems: "flex-start", gap: 24 }}>
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
+            <h2 style={{ margin: 0, fontSize: "var(--text-title-medium)", lineHeight: "var(--text-title-medium--line-height)", letterSpacing: "var(--text-title-medium--letter-spacing)", fontWeight: 500, color: "var(--on-surface)" }} data-node="title">
+              Add CoGra to your home screen
+            </h2>
+            <p style={{ ...LANDING_SMALL, fontSize: "var(--text-body-large)", lineHeight: "var(--text-body-large--line-height)", letterSpacing: "var(--text-body-large--letter-spacing)" }} data-node="open">
+              Open cogra.me on your phone.
+            </p>
+          </div>
+          {/* The QR code's place and size (L3), in the tree's placeholder idiom
+              for a picture still to come — `CoverRow`'s dashed square with the
+              picture glyph — never a pattern that looks scannable. The web
+              build draws the real code of https://cogra.me here. */}
+          <div aria-hidden="true" style={{ width: 120, height: 120, flex: "none", boxSizing: "border-box", borderRadius: "var(--radius-small)", border: "1px dashed var(--border-field)", background: "var(--surface)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-secondary)" }} data-node="qr">
+            <Icon name="image" size={24} />
+          </div>
+        </div>
+      ) : (
+        <h2 style={{ margin: 0, order: 0, fontSize: "var(--text-title-medium)", lineHeight: "var(--text-title-medium--line-height)", letterSpacing: "var(--text-title-medium--letter-spacing)", fontWeight: 500, color: "var(--on-surface)" }} data-node="title">
+          Add CoGra to your home screen
+        </h2>
+      )}
+      {ios}
+      {android}
+    </section>
+  );
+  const lead = (
+    <div style={wide ? { gridColumn: 1, gridRow: 2, alignSelf: "center", padding: `48px 32px 126px ${gutter}px` } : { padding: "8px 24px 40px" }}>
+      {title}
+      <p
+        style={{
+          margin: `${wide ? 24 : 8}px 0 0`,
+          maxWidth: 480,
+          fontSize: "var(--text-body-large)",
+          lineHeight: "var(--text-body-large--line-height)",
+          letterSpacing: "var(--text-body-large--letter-spacing)",
+          fontWeight: "var(--text-body-large--font-weight)",
+          color: "var(--text-secondary)",
+          textWrap: "pretty",
+        }}
+        data-node="lead"
+      >
+        CoGra is a place to read and write in public, where what reaches you is decided by the people and the things you have pointed at&nbsp;— never by a system guessing what will keep you here.
+      </p>
+      <div style={{ marginTop: wide ? 40 : 24, display: "flex", flexWrap: "wrap", gap: 12 }}>
+        <Button style={{ background: "var(--surface-loud)", color: "var(--on-surface-loud)" }} node="signInDoor">
+          Sign in
+        </Button>
+        <Button variant="outline" node="invite">
+          Enter your invite
+        </Button>
+      </div>
+      <div style={{ marginTop: 8 }}>
+        <Button variant="text" style={{ padding: "9px 12px", marginLeft: -12 }} node="browse">
+          Just looking? Browse the feed →
+        </Button>
+      </div>
+      {install}
+    </div>
+  );
+  return (
+    <div className="cg-landing" style={{ display: "flex", flexDirection: "column", flex: "none" }}>
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `.cg-landing { --landing-ground: var(--surface-container); } [data-theme="dark"] .cg-landing { --landing-ground: var(--surface-container-high); }`,
+        }}
+      />
+      <header style={wide ? { display: "grid", gridTemplateColumns: "800px 640px", gridTemplateRows: "auto 1fr", minHeight: 900 } : { display: "flex", flexDirection: "column" }}>
+        <div style={wide ? { gridColumn: 1, gridRow: 1, padding: `32px 0 0 ${gutter}px` } : { padding: "24px 24px 0" }}>
+          <Wordmark size={32} label="cogra" node="wordmark" />
+        </div>
+        <WalkDrawing steps={WALK_LANDING} {...(wide ? LANDING_WALK_WIDE : LANDING_WALK_PHONE)} style={wide ? { gridColumn: 2, gridRow: "1 / span 2", alignSelf: "start" } : undefined} node="walk" />
+        {lead}
+      </header>
+      <main style={{ padding: wide ? `48px ${gutter}px 96px` : "48px 24px" }} data-node="intro">
+        <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: wide ? "repeat(4, minmax(0, 1fr))" : undefined, columnGap: wide ? 48 : undefined }}>
+          {LANDING_INTRO.map(([heading, body], i) => {
+            const last = i === LANDING_INTRO.length - 1;
+            return (
+              <li key={heading} style={{ position: "relative", padding: wide ? "40px 0 0" : `0 0 ${last ? 0 : 40}px 40px` }}>
+                {wide ? (
+                  <svg aria-hidden="true" height="24" style={{ position: "absolute", left: 0, top: 0, width: last ? 24 : "calc(100% + 48px)", overflow: "visible" }}>
+                    <circle cx="12" cy="12" r="7" fill="var(--primary-container)" />
+                    {!last && <line x1="36" y1="12" x2="100%" y2="12" stroke="var(--primary)" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="0 10" />}
+                  </svg>
+                ) : (
+                  <svg aria-hidden="true" width="24" style={{ position: "absolute", left: 0, top: 0, height: "100%", overflow: "visible" }}>
+                    <circle cx="12" cy="14" r="7" fill="var(--primary-container)" />
+                    {!last && <line x1="12" y1="38" x2="12" y2="100%" stroke="var(--primary)" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="0 10" />}
+                  </svg>
+                )}
+                <h2 style={{ margin: 0, fontSize: "var(--text-title-large)", lineHeight: "var(--text-title-large--line-height)", letterSpacing: "var(--text-title-large--letter-spacing)", fontWeight: "var(--text-title-large--font-weight)", color: "var(--on-surface)" }}>{heading}</h2>
+                <p style={{ margin: "8px 0 0", maxWidth: 544, fontSize: "var(--text-body-large)", lineHeight: "var(--text-body-large--line-height)", letterSpacing: "var(--text-body-large--letter-spacing)", fontWeight: "var(--text-body-large--font-weight)", color: "var(--text-secondary)", textWrap: "pretty" }}>{body}</p>
+              </li>
+            );
+          })}
+        </ol>
+      </main>
+      <footer
+        style={{
+          margin: `0 ${gutter}px`,
+          borderTop: "1px solid var(--border-hairline)",
+          padding: "24px 0 40px",
+          display: "flex",
+          flexDirection: wide ? "row" : "column",
+          alignItems: wide ? "center" : "flex-start",
+          gap: wide ? 32 : 8,
+        }}
+        data-node="foot"
+      >
+        <p style={{ ...LANDING_SMALL, padding: "12px 0", marginRight: wide ? "auto" : undefined }} data-node="inviteOnly">
+          CoGra is invite-only.
+        </p>
+        <Button variant="text" style={{ padding: "9px 12px", marginLeft: wide ? 0 : -12 }} node="about">
+          About CoGra
+        </Button>
+      </footer>
+    </div>
   );
 }

@@ -14,7 +14,8 @@ import React from "react";
    short of both dots — so the same set always draws the same picture. A
    field dot is dropped where it would cross the drawing's edge, stand on a
    trail or crowd a dot the walk can light; that too follows from the set and
-   the view.
+   the view. A reach dot the edge would cut is left out of the rest state the
+   same way.
 
    THE VIEW IS THE PLACER'S. `view` is the window onto the field (a viewBox),
    `width` × `height` the box it fills, `dotScale` how much larger every dot
@@ -203,8 +204,8 @@ export function WalkDrawing({ steps = WALK_LANDING, view, width, height, dotScal
           ))}
           {(steps.reach ?? []).flatMap((list, i) =>
             list.flatMap((s, j) => [
-              <circle key={`r-${i}-${j}`} cx={s.x} cy={s.y} r={f1(s.r * k)} fill="var(--walk-field)" />,
-              s.next ? <circle key={`rn-${i}-${j}`} cx={s.next.x} cy={s.next.y} r={f1(s.next.r * k)} fill="var(--walk-field-alt)" /> : null,
+              inside(s, s.r * k) ? <circle key={`r-${i}-${j}`} cx={s.x} cy={s.y} r={f1(s.r * k)} fill="var(--walk-field)" /> : null,
+              s.next && inside(s.next, s.next.r * k) ? <circle key={`rn-${i}-${j}`} cx={s.next.x} cy={s.next.y} r={f1(s.next.r * k)} fill="var(--walk-field-alt)" /> : null,
             ]),
           )}
           {steps.second.map((s, i) => (
