@@ -3,7 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { describe, expect, it } from "vitest";
 
-import { BorrowedViewDocument } from "@/__generated__/graphql";
+import { BorrowedViewDocument, type BorrowedViewQuery } from "@/__generated__/graphql";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { useBorrowedFace } from "./borrowed-face";
@@ -46,18 +46,17 @@ describe("useBorrowedFace", () => {
   it("answers from the read an earlier surface left, asking nothing", async () => {
     const asked = counted("other");
     const cache = new InMemoryCache();
-    cache.writeQuery({
-      query: BorrowedViewDocument,
-      data: {
-        borrowedView: {
-          __typename: "User",
-          id: "vantage-miravoss",
-          handle: "miravoss",
-          displayName: { __typename: "ModeratedText", value: "Mira Voss" },
-          avatar: null,
-        },
+    // As the wire answers it, typename included (the generated type leaves it out).
+    const left = {
+      borrowedView: {
+        __typename: "User",
+        id: "vantage-miravoss",
+        handle: "miravoss",
+        displayName: { __typename: "ModeratedText", value: "Mira Voss" },
+        avatar: null,
       },
-    });
+    } as unknown as BorrowedViewQuery;
+    cache.writeQuery({ query: BorrowedViewDocument, data: left });
     renderWithProviders(<Probe active />, { cache });
     expect(screen.getByTestId("face")).toHaveTextContent("miravoss");
     // Give a stray read every chance to go out before counting.
