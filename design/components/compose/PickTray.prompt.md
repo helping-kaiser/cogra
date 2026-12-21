@@ -15,7 +15,7 @@ The band under the pick step's caption: what has been picked, the way to manage 
 </PickTray>
 ```
 
-**The tray stops at its hairline.** What sits below it is the step's own — the device gallery on the phone, a dashed drop region on the web, an inert grid once a clip is staged, a list of refused files. Those are four different regions that happen to share a tray; do not push them into it.
+**The tray stops at its hairline.** What sits below it is the step's own — the region with its one button on the phone, the region with its drop line on the web, the region dimmed once a clip is staged, a list of refused files. Those are four different regions that happen to share a tray; do not push them into it.
 
 **Pass the thumbnails as children.** Each board asks `MediaThumb` for something different — a cover badge, a remove X, a video frame at 114×64 with its own remove label — so the tray owns the band and the caller owns the pictures.
 

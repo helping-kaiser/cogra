@@ -592,10 +592,13 @@ Two follow-ups the round surfaces, still open:
     `ComposeSensitive`) — check-flows verifies the attribute, not the
     paint. The badge belongs on the field's wrapper; `ComposeLicense`
     already stamps the row rather than its hidden radio.
-  - **The device-gallery grid now lives on three boards** —
+  - ~~**The device-gallery grid now lives on three boards**~~ —
     `ComposePick` live, `ComposePickVideo` dead, `ComposeDraft`
     dimmed — each screen-local by the rule that the grid exists on
     one step of one flow. Three is where that rule stops being true.
+    Closed by round 89 (jakob 2026-12-04, 2026-12-21): the grid left
+    with Android's pick step becoming the web's; the one region is the
+    master `PickRegion`, drawn by every pick board and the draft.
 - **Held rulings from the conformance round (2026-09-04)** — each a
   visible-change question the round parked rather than decided.
   Five are answered in the sources: ChipMini's tone (`Chip` gained
