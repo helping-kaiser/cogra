@@ -365,7 +365,7 @@
       "file": "ResetNewErrors.dc.html",
       "title": "Set a new password · the errors in place",
       "x": 2400,
-      "y": 6168,
+      "y": 6268,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -374,7 +374,7 @@
       "file": "InviteEntryError.dc.html",
       "title": "Enter your invite · that isn't a link",
       "x": 480,
-      "y": 6168,
+      "y": 6268,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -383,7 +383,7 @@
       "file": "VerifiedApp.dc.html",
       "title": "Email verified · in the app",
       "x": 960,
-      "y": 6168,
+      "y": 6268,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -392,7 +392,7 @@
       "file": "VerifyExpired.dc.html",
       "title": "Verification link · already used or expired",
       "x": 1440,
-      "y": 6168,
+      "y": 6268,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -401,7 +401,7 @@
       "file": "ResetExpired.dc.html",
       "title": "Reset link · already used or expired",
       "x": 1920,
-      "y": 6168,
+      "y": 6268,
       "w": 390,
       "h": 844,
       "page": "entry"
