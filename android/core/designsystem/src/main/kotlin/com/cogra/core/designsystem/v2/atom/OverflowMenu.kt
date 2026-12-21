@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.NameInLine
 import com.cogra.core.designsystem.dataNode
+import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.media.CoverKind
 import com.cogra.core.designsystem.v2.media.CoversSurface
 import com.cogra.core.designsystem.v2.token.Layout
@@ -131,6 +132,8 @@ fun CograOverflowMenu(
         val name = sheetLabel ?: contentDescription
         ModalBottomSheet(
             onDismissRequest = { open = false },
+            // A window of its own: its registered ids surface only by its own say.
+            modifier = Modifier.dataNodeSurface(),
             sheetState = state,
             containerColor = sheetContainerColor(
                 stacked,

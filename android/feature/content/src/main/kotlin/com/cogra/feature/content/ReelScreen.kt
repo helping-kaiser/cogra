@@ -74,6 +74,7 @@ import com.cogra.core.designsystem.DeclareBarGround
 import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.dataNode
+import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
@@ -606,7 +607,10 @@ internal fun ReelScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(StreamOverlay.Ground)
-                .dataNode(REEL),
+                .dataNode(REEL)
+                // The stream is a surface of its own (no Scaffold), so it says
+                // itself that its registered ids surface.
+                .dataNodeSurface(),
         ) {
             StreamPages(
                 pager = pager,

@@ -8,8 +8,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertTextEquals
@@ -22,9 +24,9 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.cogra.core.designsystem.v2.media.AutoplaySuppression
@@ -672,6 +674,14 @@ class ReelScreenTest {
         wash.assertHeightIsEqualTo(195.dp)
         val stage = compose.onNodeWithTag("reel.stage", useUnmergedTree = true).fetchSemanticsNode()
         assertThat(wash.fetchSemanticsNode().boundsInRoot.bottom).isEqualTo(stage.boundsInRoot.bottom)
+    }
+
+    /** The stream's registered ids surface as resource-ids: its root says so (`dataNodeSurface`). */
+    @Test
+    fun theStreamSurfacesItsIds() {
+        render(start = "a")
+        compose.onNodeWithTag("reel", useUnmergedTree = true)
+            .assert(SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true))
     }
 
     /** Reel.md:269 — before the clip's first picture the stage carries no such action. */
