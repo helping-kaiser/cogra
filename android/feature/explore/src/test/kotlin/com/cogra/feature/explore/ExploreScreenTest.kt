@@ -158,17 +158,18 @@ class ExploreScreenTest {
         assertThat(cleared).isEqualTo(1)
     }
 
-    // SearchBar.jsx (seam 248): the x is a 32 box pulled 8 into the pill's end
-    // padding, so its centre stands 24 in from the pill's end; its target is
-    // the unseen 48 (`cg-hit`), so a press 20 right of the box's centre, past
-    // its 16, still clears.
+    // SearchBar.jsx (seam 248): the x is a 32 box pulled 8 into the pill's 16 end
+    // padding, so its centre stands 24 in from the pill's end (a 40 box would
+    // stand it at 28); its target is the unseen 48 (`cg-hit`), which is what
+    // its node reports, centred on the box, and a press 20 right of the
+    // centre, past the drawn 16, still clears.
     @Test
     fun `the x is the drawn 32 box 24 in from the pill's end and answers at 48`() {
         var cleared = 0
         render(member.copy(query = "salt"), ExploreActions(onClear = { cleared += 1 }))
         val pill = compose.onNodeWithTag("explore.searchField", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val x = compose.onNodeWithTag("explore.searchField.clear", useUnmergedTree = true)
-        x.assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(32.dp)
+        x.assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
         val box = x.getUnclippedBoundsInRoot()
         assertThat(pill.right - (box.left + box.right) / 2).isEqualTo(24.dp)
         val ink = x.fetchSemanticsNode().boundsInRoot
