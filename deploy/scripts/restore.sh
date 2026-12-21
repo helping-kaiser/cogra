@@ -36,22 +36,12 @@ load_env buckets.env
 umask 077
 total_start=$SECONDS
 
-drill_names=("$P-drill-api" "$P-drill-media" "$P-drill-postgres")
-drill_secrets=("$P-drill-pg" "$P-drill-rpc-secret" "$P-drill-admin-token" "$P-drill-api-key" "$P-drill-api-secret" "$P-drill-seed")
 if [ "$mode" = drill ]; then
   # A drill killed hard (SIGKILL, the OOM killer, a power loss) skips its
-  # EXIT trap. Under the lock no other restore runs, so whatever such a
-  # drill left is removed before this one starts.
-  left=$(podman ps -a --format '{{.Names}}' | grep -cxF -f <(printf '%s\n' "${drill_names[@]}") || true)
-  dirs=("$COGRA_DATA"/restore.*)
-  [ -e "${dirs[0]}" ] || dirs=()
-  if [ "$left" -gt 0 ] || [ "${#dirs[@]}" -gt 0 ] || podman network exists "$P-drill"; then
-    log "removing an earlier drill's leftovers: $left containers, ${#dirs[@]} work directories, its network and secrets"
-  fi
-  podman rm -f -i "${drill_names[@]}" >/dev/null 2>&1 || true
-  podman network rm -f "$P-drill" >/dev/null 2>&1 || true
-  podman secret rm "${drill_secrets[@]}" >/dev/null 2>&1 || true
-  rm -rf "${dirs[@]}"
+  # EXIT trap; its unit's ExecStopPost= and the boot-time cleanup
+  # (drill-cleanup.sh) remove what it left, and so does this, before
+  # anything else, for a drill run by hand.
+  remove_drill_leftovers "an earlier drill's"
   # The drill runs the instance's own images: without its containers it
   # has nothing to run, so it says so before restoring anything.
   for c in "$(ctr postgres)" "$(ctr media)"; do
@@ -64,11 +54,10 @@ work=$(mktemp -d "$COGRA_DATA/restore.XXXXXX")
 to_mapped_root "$work"
 cleanup() {
   if [ "$mode" = drill ]; then
-    podman rm -f -i "${drill_names[@]}" >/dev/null 2>&1 || true
-    podman network rm -f "$P-drill" >/dev/null 2>&1 || true
-    podman secret rm "${drill_secrets[@]}" >/dev/null 2>&1 || true
+    remove_drill_leftovers
+  else
+    rm -rf "$work"
   fi
-  rm -rf "$work"
 }
 trap cleanup EXIT
 
@@ -85,21 +74,29 @@ else
   select=("$snapshot")
 fi
 if [ "$mode" = drill ]; then
-  # Room first: the drill puts the snapshot and a second copy of its media
-  # (the scratch store) on the instance's own data filesystem, beside the
-  # live database and stores. restic's `stats --mode restore-size` is the
-  # size a restore writes (restic docs, "Getting information about
-  # repository data"). The margin (default 1 GiB, COGRA_DRILL_MARGIN in
-  # bytes) is the room left for the live instance while the drill runs.
+  # Room first: the drill puts the snapshot, a second copy of its media
+  # (the scratch store) and the scratch database on the instance's own
+  # data filesystem, beside the live database and stores. restic's
+  # `stats --mode restore-size` is the size a restore writes (restic docs,
+  # "Getting information about repository data"). The scratch database
+  # holds the snapshot's rows, which are at most the live database's
+  # (a fresh restore carries no dead rows), plus the WAL the restore
+  # writes, at most as much again: twice the live database's directory.
+  # The margin (default 1 GiB, COGRA_DRILL_MARGIN in bytes) is the room
+  # left for the live instance while the drill runs.
   size=$(restic_run -- stats --json --mode restore-size "${select[@]}" | jq -r .total_size) \
     || die "cannot read the size of snapshot $snapshot"
   [[ $size =~ ^[0-9]+$ ]] || die "restic gave no restore size for snapshot $snapshot"
+  # du still totals when a file vanishes under it (the live server
+  # recycles WAL), but then exits 1.
+  db=$(du -sb "$COGRA_DATA/postgres" 2>/dev/null | cut -f 1 || true)
+  [[ $db =~ ^[0-9]+$ ]] || die "cannot read the size of $COGRA_DATA/postgres"
   margin=${COGRA_DRILL_MARGIN:-1073741824}
   [[ $margin =~ ^[0-9]+$ ]] || die "COGRA_DRILL_MARGIN is bytes, not $margin"
   free=$(df -B1 --output=avail "$COGRA_DATA" | tail -n 1 | tr -d ' ')
-  need=$((2 * size + margin))
+  need=$((2 * size + 2 * db + margin))
   [ "$free" -ge "$need" ] \
-    || die "the drill needs $((need >> 20)) MiB free on $DATA_ROOT (twice the snapshot's $((size >> 20)) MiB plus $((margin >> 20)) MiB), it has $((free >> 20)) MiB; nothing was restored"
+    || die "the drill needs $((need >> 20)) MiB free on $DATA_ROOT (twice the snapshot's $((size >> 20)) MiB, twice the live database's $((db >> 20)) MiB, plus $((margin >> 20)) MiB), it has $((free >> 20)) MiB; nothing was restored"
   log "room: $((free >> 20)) MiB free, $((need >> 20)) MiB needed"
 fi
 timed "restic restore" restic_run -v "$work:/restore:z" -- restore --quiet "${select[@]}" --target /restore
@@ -145,8 +142,15 @@ printf '%s' "$(openssl rand -hex 32)" | podman secret create "$P-drill-api-secre
 # API gets a throwaway one no session ever outlives.
 printf '%s' "$(openssl rand -hex 32)" | podman secret create "$P-drill-seed" - >/dev/null
 
+# The scratch database in the work directory, as the live one sits in the
+# data root: the image declares /var/lib/postgresql a volume, and unmounted
+# it would become an anonymous volume on the root filesystem. 0755 as
+# install.sh makes the live one: the entrypoint creates PGDATA below it as
+# container root, then runs as its own user, which must pass through.
+install -d -m 0755 -o "$MAPPED_UID" -g "$MAPPED_GID" "$work/postgres"
 "${run[@]}" -d --name "$P-drill-postgres" \
   --secret "$P-drill-pg,type=env,target=POSTGRES_PASSWORD" \
+  -v "$work/postgres:/var/lib/postgresql:z" \
   -e POSTGRES_USER=cogra -e POSTGRES_DB=cogra "$pg_image" >/dev/null
 # The scratch store: the live store's image and configuration, its data in
 # the work directory; all three buckets on it, no website access.
@@ -194,8 +198,9 @@ timed "held bucket restore" mirror_bucket "$P-drill" "$MEDIA_HELD_BUCKET" "$rest
   "$api_image" >/dev/null
 wait_for "scratch api" podman exec "$P-drill-api" /usr/local/bin/http-health 8080 /health
 
-# Check 1: the API reads the restored database.
-health=$("${run[@]}" --rm "$pg_image" \
+# Check 1: the API reads the restored database. Named, so a drill killed
+# during it leaves nothing nameless.
+health=$("${run[@]}" --rm --name "$P-drill-check" "$pg_image" \
   wget -qO- --header 'Content-Type: application/json' \
   --post-data '{"query":"{ health { backendVersion postgresConnected mirrorEpoch } }"}' \
   "http://$P-drill-api:8080/graphql")

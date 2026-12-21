@@ -21,6 +21,9 @@ set -euo pipefail
 inst=${1:-}
 case $inst in
   ''|*[!a-z0-9-]*) echo "usage: install.sh INSTANCE (lowercase letters, digits, dashes)" >&2; exit 2 ;;
+  # An instance <i>-drill would own <i>'s restore-drill names
+  # (cogra-<i>-drill-*, restore.sh).
+  *-drill) echo "install.sh: an instance name may not end in -drill: the restore drill of ${inst%-drill} uses those names" >&2; exit 2 ;;
 esac
 src=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 [ -f "$src/quadlet/cogra-api.container" ] || { echo "install.sh: run from a checkout's deploy/scripts" >&2; exit 1; }
@@ -187,7 +190,7 @@ done
 #    service without a policy of its own.
 install -d -m 0755 /usr/local/libexec/cogra "$lib"
 place "$src/scripts/lib.sh" "$lib/lib.sh" 0644
-for script in alert backup bootstrap deploy disk-watch log-alert restore secret; do
+for script in alert backup bootstrap deploy disk-watch drill-cleanup log-alert restore secret; do
   place "$src/scripts/$script.sh" "$lib/$script.sh" 0755
 done
 # The stores' provisioning runs on the host beside lib.sh, which it sources.
@@ -242,6 +245,10 @@ systemctl daemon-reload
 # The boot-time check of the data filesystem: it is what tells the owner
 # when the data is missing.
 systemctl enable --now "cogra-$inst-data-check.service"
+# The boot-time removal of what a drill cut off by a power loss left:
+# enabled, not started (a drill that ends while the host runs is cleaned
+# by its own unit).
+systemctl enable "cogra-$inst-drill-cleanup.service"
 # The stores' provisioning (host services, so not enabled by the Quadlet
 # generator), enabled, not started: the stores start with the instance
 # (deploy.sh, or the next boot). The abandoned-upload cleanup's timer runs
