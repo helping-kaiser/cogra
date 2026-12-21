@@ -16,13 +16,13 @@ ALWAYS Remove picture stands beside Change picture GIVEN a picture stands and no
 
 ALWAYS the picture's buttons stand side by side on one line beside the picture, never one above the other
 
-ALWAYS the two buttons read Change and Remove, or Change and Undo, GIVEN two stand, their spoken names Change picture, Remove picture and Undo removing the picture
+ALWAYS the two buttons read Change and Remove, or Change and Undo, GIVEN two stand, their spoken names Change picture, Remove picture, and Undo removing the picture after a removal or Undo after a new pick (jakob 2026-12-21, point 42)
 
 ALWAYS a lone button reads Change picture
 
 WHEN tap Remove picture -> the removal is staged AND the monogram returns on the edit at once AND Undo stands where Remove stood AND NEVER anything is signed before the seal's own commit
 
-WHEN tap Undo -> the removal is unstaged AND the picture returns as it stood AND Remove stands again
+WHEN tap Undo GIVEN a removal is staged -> the removal is unstaged AND the picture returns as it stood AND Remove stands again
 
 WHEN tap Undo GIVEN nothing else is staged -> the edit is at rest again AND the line Nothing to sign yet stands on Save AND Save is inert
 
@@ -109,3 +109,7 @@ WHEN the last change never lands, its did-not-land card arriving, GIVEN the edit
 WHEN a change that was taken never lands -> the did-not-land card Your profile change didn't land arrives in the feed, ComposeExpired's family
 
 ALWAYS the line under the picture's row reads Limit reached for now. in the place of One picture didn't upload., its Retry and Remove it staying, GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)
+
+ALWAYS Change and Undo stand GIVEN a new picture is staged, back from the crop, Remove picture staying hidden (jakob 2026-11-17, C3; jakob 2026-12-21, point 42)
+
+WHEN tap Undo GIVEN a new picture is staged -> the new picture is unstaged AND what stood before the pick returns as it stood, the picture, the monogram or a staged removal, with its own buttons AND NEVER anything is signed (jakob 2026-12-21, point 42)

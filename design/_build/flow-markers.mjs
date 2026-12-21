@@ -2106,8 +2106,9 @@ Object.assign(FLOW_MARKERS, {
     // Round 50: the picture's removal, its failed upload's two ways out and
     // the write rule's "?" on Save (the `state` chip).
     { n: 7, find: 'aria-label="Remove picture"', tag: "button" },
-    // Act 3 (jakob 2026-11-17, C2): a staged removal's Undo, where Remove stood.
-    { n: 11, find: 'aria-label="Undo removing the picture"', tag: "button" },
+    // Act 3 (jakob 2026-11-17, C2): a staged removal's Undo, where Remove stood;
+    // the same Undo after a new pick (jakob 2026-12-21, point 42).
+    { n: 11, find: 'aria-label="{{undoName}}"', tag: "button" },
     { n: 8, find: ">Retry</button>", tag: "button" },
     // Round 51: the refused upload's line (`upload-refused`) carries the same
     // Remove it, one act.
