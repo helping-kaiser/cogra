@@ -8387,3 +8387,12 @@ ProfileComments' `{{targetLine}}`, RankRecords' `{{recordFirst}}` and `{{recordL
 TagPickerRefused's `{{typed}}`. Each passes today only because its sample is short. The fix is the
 one sites 3, 9 and 12 took: one literal per chip state, shown by a display hole, so the master sees
 the name; no path moves. Waits for: a round that touches these boards.
+
+### 416 · The post-MVP chat's `Nothing was spent.` · *design* · **filed 2026-12-21**
+
+Round 89, lane Z3 (jakob 2026-12-21, G's point 3 of round 89's eight: the chat's notice changes when
+that screen is next worked on; nothing now). Board **A chat · still settling, and a message that
+didn't land** (`designs/postmvp/screens/ChatThreadPending.jsx`, its `DidntLand` notice in postmvp
+`_shared.jsx`, and copy-voice's *Pending and didn't land*): `“{the words}” couldn't finish settling.
+Nothing was spent.` follows ComposeExpired's notice, which reads `Nothing was signed.` (F5). Waits
+for: the round that next works on the chats.
