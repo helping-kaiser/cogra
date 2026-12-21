@@ -129,7 +129,7 @@ export function Screen() {
             <span style={CAPTION} data-node="label">What goes</span>
             <p style={LINE}>Your profile — display name, bio and picture.</p>
             <p style={LINE}>The link between you and this account. Nothing left here points back to you.</p>
-            <p style={LINE}>Your sessions, and what this account kept for you alone: saved items, hidden accounts, what you have read.</p>
+            <p style={LINE}>Your sessions, and what this account kept for you alone: saved items, hidden accounts, what you have read, your notifications.</p>
           </div>
 
           <div style={INSET} data-node="stays">

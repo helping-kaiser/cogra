@@ -4030,7 +4030,7 @@ as yours — what goes is everything that says it was you.`
 - `What goes` — `Your profile — display name, bio and picture.` ·
   `The link between you and this account. Nothing left here points back
   to you.` · `Your sessions, and what this account kept for you alone:
-  saved items, hidden accounts, what you have read.`
+  saved items, hidden accounts, what you have read, your notifications.`
 - `What stays` — `Everything you signed, and everything others signed
   about you. Your posts still route and still credit their author; what
   is removed leaves a mark saying so.` *(The wallet bullet — "Your

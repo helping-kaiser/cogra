@@ -6,7 +6,7 @@ ALWAYS the request screen carries the back arrow and no bottom bar
 
 WHEN the board opens GIVEN User.deletionPath reads BY_LINK -> the body reads This takes your name off CoGra. What you signed stays on the graph, because it is other people's record as much as yours — what goes is everything that says it was you. AND What goes and What stays stand as a pair under it AND Also remove what I posted stands unticked AND Send the confirmation link stands as the one commitment AND NEVER Delete my account stands
 
-ALWAYS What goes names the profile, the link between the reader and the account, and the sessions with what the account kept for the reader alone GIVEN User.deletionPath reads BY_LINK
+ALWAYS What goes names the profile, the link between the reader and the account, and the sessions with what the account kept for the reader alone, its notifications among it, GIVEN User.deletionPath reads BY_LINK (jakob 2026-12-04, question 36; jakob 2026-12-21, point 21)
 
 ALWAYS What stays names everything the reader signed and everything others signed about them GIVEN User.deletionPath reads BY_LINK
 
