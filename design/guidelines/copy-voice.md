@@ -1435,6 +1435,21 @@ doesn't know which field is wrong.
   `ResetNew` and `ChangePassword` sidecars carry it. The field's label,
   `Repeat password`, stands under the new password's own, masked like it,
   with no hint. (*New 2026-11-11, blessed (jakob 2026-11-11, J2).*)
+- `You can't create an account.` — Join's date of birth, the server's
+  answer to a date under the age: the one line under the three date
+  fields, which keep what was typed and can be corrected. It names
+  neither the age nor a date that would pass, and nothing else on the
+  form does either; no sentence on Join speaks of being 18. **Drawn** on
+  `JoinErrors`' `date` chip at `refused`. (*jakob 2026-12-04, B2;
+  2026-12-08, B4; its place 2026-12-21, O-B2.*)
+- `That date doesn't exist.` — Join's date of birth, a local failure on
+  the press for a date that is no date (31 February), the same one line
+  under the three fields. **Drawn** on `JoinErrors`' `date` chip at
+  `nonexistent`. (*jakob 2026-12-21, O-B3.*)
+
+The date's labels: `Date of birth` over the three typed fields `Day` ·
+`Month` · `Year`, empty, with no preset and no hint (*jakob 2026-12-04,
+B1; the words 2026-12-21, O-B1*).
 
 **Local format failures** — each answers on the press, under its own
 field:
@@ -1489,7 +1504,8 @@ blessed (jakob 2026-10-05)*):
 - `Waiting for your invite link` — `InviteEntry`, `JoinInvalid`.
 - `Waiting for your email` — `Reset`.
 - `Waiting for your recovery code` — `YourKeyGate`, `Restore`.
-- `Waiting for a handle, your email and a password` — `Join`.
+- `Waiting for a handle, your email, a password and your date of birth`
+  — `Join` (jakob 2026-12-21, O-B3).
 - `Waiting for a new password` — `ResetNew`.
 
 `Report a problem` carries none: its `Send by email` only prefills a
@@ -2397,6 +2413,12 @@ Every other line here is **carried over — blessed by use (jakob
   notice at the form's foot, never inside the accept sentence: `How CoGra
   handles your data: the Privacy Policy.` (*new 2026-10-09, the notice
   drafted — its wording jakob's at review*).
+
+- **Everything is public, said before the account exists** (`Join`,
+  `JoinErrors`; jakob 2026-12-04, J1) — `Everything you put on CoGra is
+  public, to everyone.` directly above the accept sentence, under the
+  failure line when one stands (jakob 2026-12-21, O-J1), in the legal
+  lines' quiet face (**blessed**).
 
 ## The settings page
 

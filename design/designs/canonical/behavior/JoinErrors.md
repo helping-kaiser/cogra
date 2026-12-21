@@ -78,6 +78,22 @@ ALWAYS the line By creating your account you accept the Terms. stands directly a
 
 ALWAYS the notice How CoGra handles your data: the Privacy Policy. stands at the form's foot, its own line with Privacy Policy a door, and never inside the accept sentence
 
-ALWAYS Create account stands disabled with no line above it and its spoken description reads Waiting for a handle, your email and a password GIVEN Handle, Email, Password or Repeat password is empty
+ALWAYS Create account stands disabled with no line above it and its spoken description reads Waiting for a handle, your email, a password and your date of birth GIVEN Handle, Email, Password, Repeat password, Day, Month or Year is empty
 
-WHEN all four fields hold a character -> Create account wakes AND its spoken description Waiting for a handle, your email and a password goes
+WHEN all seven fields hold a character -> Create account wakes AND its spoken description Waiting for a handle, your email, a password and your date of birth goes
+
+ALWAYS the line Everything you put on CoGra is public, to everyone. stands directly above the Terms line, with or without a failure line above it (jakob 2026-12-04, J1; 2026-12-21, O-J1)
+
+ALWAYS the field Date of birth stands last among the fields, under Repeat password: three empty typed fields, Day, Month and Year in that order, with no preset and no hint (jakob 2026-12-04, B1; the words jakob 2026-12-21)
+
+ALWAYS nothing on the form names an age or a date that would pass, the refusal included, and no sentence on the form speaks of being 18 (jakob 2026-12-04, B2 and question 35)
+
+WHEN the registration is refused because the date of birth is under 18 -> the line You can't create an account. stands under the three date fields AND the three fields take the error state AND they keep what was typed and can be corrected AND NEVER an account is made (jakob 2026-12-04, B2; 2026-12-08, B4; 2026-12-21, O-B2)
+
+ALWAYS a refused date of birth is kept nowhere on the device, and the form can be filled in again at once (jakob 2026-12-08, B3: no hold)
+
+WHEN press Create account GIVEN Day, Month and Year name no date that exists -> the line That date doesn't exist. stands under the three date fields AND the three fields take the error state (jakob 2026-12-21, O-B3)
+
+ALWAYS the date's line, You can't create an account. or That date doesn't exist., is the one line of all three date fields, under them, and no date field carries a line of its own
+
+ALWAYS the board's date chip draws the date's two refusals one at a time: refused reads You can't create an account. under a date under the age, nonexistent reads That date doesn't exist. under a date that is no date, the three fields in the error state and keeping what was typed
