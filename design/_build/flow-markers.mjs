@@ -2641,6 +2641,11 @@ Object.assign(FLOW_MARKERS, {
     // sentence's Terms above the commit, the privacy notice at the foot.
     { n: 9, find: ">Terms</a>", tag: "a" },
     { n: 10, find: ">Privacy Policy</a>", tag: "a" },
+    // The date of birth's three typed fields (round 89; jakob 2026-12-04,
+    // B1), each its own control, on the rest form and its `failed` copy.
+    { n: 12, find: 'data-field="Day"', tag: "div", all: true },
+    { n: 13, find: 'data-field="Month"', tag: "div", all: true },
+    { n: 14, find: 'data-field="Year"', tag: "div", all: true },
   ],
   SignIn: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
@@ -2704,6 +2709,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 9, find: ">Privacy Policy</a>", tag: "a" },
     // Round 46 (seam 316): the header's "?", Join's own — the next free number.
     { n: 11, find: 'aria-label="About CoGra"', tag: "button" },
+    // Round 89: the date of birth's three fields, as on Join; the `date`
+    // chip's two groups are the same controls, so the same numbers.
+    { n: 12, find: 'data-field="Day"', tag: "div", all: true },
+    { n: 13, find: 'data-field="Month"', tag: "div", all: true },
+    { n: 14, find: 'data-field="Year"', tag: "div", all: true },
   ],
   SignInError: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
