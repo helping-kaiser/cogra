@@ -75,12 +75,14 @@ export interface RedactedContentProps {
    * "operatorLaw" — removed for cause by CoGra itself, for breaking the rules
    * or on legal grounds: the same first line, the second naming CoGra and the
    * cause. "author" — removed by choice (erasure §1). "account" — a whole
-   * account deleted by the person who had it (erasure §2). "chat" — a chat's version removed by the chat's own
+   * account deleted by the person who had it (erasure §2). "accountEnded" — a
+   * whole account CoGra deleted under the platform's rules (jakob 2026-12-21,
+   * point 7, K1). "chat" — a chat's version removed by the chat's own
    * passed decision (chats.md §8; a chat has no author). These must read
    * differently: collapsing them would let a moderation verdict hide behind an
    * author's decision, or the reverse.
    */
-  reason?: "illegal" | "operatorRules" | "operatorLaw" | "author" | "account" | "chat";
+  reason?: "illegal" | "operatorRules" | "operatorLaw" | "author" | "account" | "accountEnded" | "chat";
   /** When it was removed, in the reader's words. */
   when?: string;
   /** Replaces the second line where a case needs its own wording. */

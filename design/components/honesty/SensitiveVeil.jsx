@@ -372,9 +372,10 @@ const REASONS = {
      state that this account was deleted/redacted under the platforms
      rules"). The account's own mark would name a choice the person never
      made, so the line is the platform's, the second line as for any deleted
-     account. The line is a DRAFT, his to bless: the standing platform line. */
+     account. The line is his (jakob 2026-12-21, K1): the account's verb,
+     the twin of the person's own mark. */
   accountEnded: {
-    line: "Removed under the platform's rules",
+    line: "Deleted under the platform's rules",
     detail: "Their name and profile are gone. What they signed stays on the graph and still credits them.",
   },
   /* A CHAT'S VERSION, REMOVED BY THE CHAT (the chats governance round,

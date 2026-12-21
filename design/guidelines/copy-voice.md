@@ -4169,12 +4169,13 @@ never pretends otherwise.
 don't pretend. if the account was deleted by us … then we state that this
 account was deleted/redacted under the platforms rules"). Its profile
 keeps the deleted account's page, `Deleted account` in the name slot, and
-the mark in the bio's place reads the platform's line, `Removed under the
-platform's rules`, over the same second line, `Their name and profile are
-gone. What they signed stays on the graph and still credits them.`
-(*draft, the standing platform line; jakob's to bless*). Here the mark is
-the platform's verdict, because it is one: the person's own mark would
-name a choice they never made. **drawn** on `ProfileDeleted`'s
+the mark in the bio's place reads `Deleted under the platform's rules`
+(jakob 2026-12-21, K1), over the same second line, `Their name and
+profile are gone. What they signed stays on the graph and still credits
+them.` The verb is the account's, the twin of `Deleted by the person whose
+account it was`; the mark is the platform's verdict, because it is one:
+the person's own mark would name a choice they never made. **drawn** on
+`ProfileDeleted`'s
 `deletedBy` = `cogra`.
 
 ## The frozen account

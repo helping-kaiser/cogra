@@ -70,8 +70,8 @@
    AN ACCOUNT COGRA DELETED SAYS SO (the launch round; jakob 2026-12-21,
    point 7: "we don't pretend"). The `deletedBy` chip's `cogra` draws it: the
    same page, the mark in the bio's place reading the platform's line,
-   `Removed under the platform's rules`, over the same second line (a draft,
-   his to bless). Its content wears the platform's mark with CoGra's second
+   `Deleted under the platform's rules`, over the same second line (jakob
+   2026-12-21, K1). Its content wears the platform's mark with CoGra's second
    line by the cause it was ended for (point 37); the chip draws the
    profile's line only, and the `contents` chip stays the person's own sweep.
 

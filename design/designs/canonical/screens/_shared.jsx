@@ -1862,7 +1862,8 @@ const CONTENTS_VALS = `contentsKept: this.props.contents === "removed" ? "none" 
 /* WHO DELETED THE ACCOUNT (the launch round; jakob 2026-12-21, point 7):
    `person`, the person whose account it was, the account's own mark; `cogra`,
    an account CoGra deleted under the platform's rules, the platform's line in
-   the same place (a draft, his to bless). Drawn on `ProfileDeleted`. */
+   the same place, `Deleted under the platform's rules` (jakob 2026-12-21,
+   K1). Drawn on `ProfileDeleted`. */
 const DELETED_BY_CHIP = { deletedBy: { editor: "enum", options: ["person", "cogra"], default: "person" } };
 const DELETED_BY_VALS = `deletedByPerson: this.props.deletedBy === "cogra" ? "none" : "contents", deletedByCogra: this.props.deletedBy === "cogra" ? "contents" : "none"`;
 /* The post menu a deleted account's card raises on its page (round 57,
