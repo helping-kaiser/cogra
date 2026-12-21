@@ -482,6 +482,7 @@ internal fun ComposeWizardScreen(
                                     pairSheet = true,
                                     staged = true,
                                     node = COMPOSE_DETAILS / "references",
+                                    pairSheetNode = COMPOSE_DETAILS / "pairSheet",
                                     onOpenPicker = referencePicker::onOpenReferencePicker,
                                 )
                             },
