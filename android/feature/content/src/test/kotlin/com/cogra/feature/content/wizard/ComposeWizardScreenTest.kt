@@ -245,6 +245,10 @@ class ComposeWizardScreenTest {
             search = com.cogra.domain.testing.ScriptedSearchRepository(),
             identity = identity,
             tokens = signedInSession(),
+            didntSign = com.cogra.domain.didntsign.DidntSignRows(
+                com.cogra.domain.testing.InMemoryDidntSignStore(),
+                com.cogra.domain.testing.ThrowingWriteRepository(),
+            ),
         )
     }
 

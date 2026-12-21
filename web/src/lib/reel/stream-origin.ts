@@ -1,6 +1,6 @@
 // THE STREAM AS AN ORIGIN: where a door out of the stream says the reader came
 // from, so the destination's way back reads `Back to the stream` and returns
-// into it at the clip the reader left (copy-voice.md:721-722; readme §13, the
+// into it at the clip the reader left (copy-voice.md:1016-1018; readme §13, the
 // navigation-and-sheets round's noun table; PostDetailVideo.md:33).
 //
 // The origin names the CLIP, `stream:<post id>`, because the stream is held by

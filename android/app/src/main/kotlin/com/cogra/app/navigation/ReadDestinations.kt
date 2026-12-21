@@ -179,7 +179,6 @@ private fun ShellScope.IntroOverFeed(entry: NavBackStackEntry) {
 private fun ShellScope.FeedDestination(entry: NavBackStackEntry) {
     val (signedResult, consumeSigned) = entry.navResult(contentSignedKey)
     val (actorRestored, consumeRestored) = entry.navResult(actorRestoredKey)
-    val (expiredLabel, consumeExpired) = entry.navResult(contentExpiredKey)
     // THE COMMENTS SHEET IS RAISED HERE TOO, so the feed reads
     // the thread's return exactly as the detail does: the
     // return belongs to the sheet, not to the surface under it.
@@ -200,12 +199,7 @@ private fun ShellScope.FeedDestination(entry: NavBackStackEntry) {
         commentsReturn = thread.value,
         onCommentsReturnConsumed = thread.onConsumed,
         onCommentsDepart = thread.onDepart,
-        expiredLabel = expiredLabel,
-        onExpiredDismissed = consumeExpired,
-        onOpenDraft = {
-            consumeExpired()
-            openComposer(ComposePost())
-        },
+        onOpenDraft = { openComposer(ComposePost()) },
         applicant = applicant,
         onOpenPost = { id -> navController.navigate(PostDetail(id)) },
         // The profile names its way back by the door it came through.

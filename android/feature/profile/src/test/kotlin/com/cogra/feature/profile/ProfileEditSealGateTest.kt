@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.lifecycle.ViewModelStore
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
@@ -256,6 +257,49 @@ class ProfileEditSealGateTest : ProfileEditHarness() {
         assertThat(row.retry).isEqualTo(DidntSignRetry.None)
         assertThat(kept).isNull()
         assertThat(media.calls).isEqualTo(0)
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+    }
+
+    /**
+     * (3) The picture is framed AFTER the press, then the edit is cleared (the seal's
+     * Close pops the entry), then the upload fails: the held press goes on, so its
+     * row keeps the bytes it was pressed with, the fields and the picture, with
+     * Retry (DidntSign.md:33, :77). Mutation: `onCleared` forgetting the framed
+     * bytes while a press is held turns this red.
+     */
+    @Test
+    fun framedAfterThePressThenClearedAFailedUploadStillLeavesARowWhoseRetryHoldsTheBytes() = runTest(dispatcher) {
+        val framing = CompletableDeferred<Unit>()
+        processor.gate = framing
+        val upload = CompletableDeferred<Unit>()
+        media.gate = upload
+        media.outcome = Outcome.Failed(IOException("offline"))
+        val store = ViewModelStore()
+        val vm = storedViewModel(store)
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onBioChange("Hello")
+        vm.onAvatarPicked("content://pick/1")
+        dispatcher.scheduler.runCurrent()
+        vm.onSubmit()
+        dispatcher.scheduler.runCurrent()
+        vm.seal.onSign()
+        dispatcher.scheduler.runCurrent()
+
+        // The encode answers after the press; the upload is still held.
+        framing.complete(Unit)
+        dispatcher.scheduler.runCurrent()
+        // The seal's Close pops the entry: the view model is cleared while the press is held.
+        store.clear()
+        dispatcher.scheduler.runCurrent()
+
+        upload.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val (row, kept) = keptRow()
+        assertThat(row.state).isEqualTo(DidntSignState.FAILED)
+        assertThat(row.retry).isInstanceOf(DidntSignRetry.Unstaged::class.java)
+        assertThat(kept?.picture).isEqualTo(processor.processed)
+        assertThat(kept?.sent?.bio).isEqualTo("Hello")
         assertThat(profiles.prepareCalls).isEqualTo(0)
     }
 

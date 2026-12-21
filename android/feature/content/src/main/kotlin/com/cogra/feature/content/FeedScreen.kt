@@ -207,13 +207,7 @@ fun FeedRoute(
      * feed (the borrowed-view band, the vouch card) read again with it.
      */
     onPulled: () -> Unit = {},
-    /**
-     * A post the wizard staged whose acts were collected before they
-     * landed: the label names it, and null means there is nothing to
-     * say (`ComposeExpired`).
-     */
-    expiredLabel: String? = null,
-    onExpiredDismissed: () -> Unit = {},
+    /** `Open the draft` on the post's did-not-land card (ComposeExpired.md:5). */
     onOpenDraft: () -> Unit = {},
     /** The reader is an applicant, who cannot post (Feed.md:31). */
     applicant: Boolean = false,
@@ -253,16 +247,13 @@ fun FeedRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val didntSignCount by didntSign.count.collectAsStateWithLifecycle()
-    // A post the sweep found expired wears the wizard's own card (`ComposeExpired`)
-    // when the wizard has not handed one over itself.
+    // THE DID-NOT-LAND CARDS COME FROM THE ROWS' STORE (ComposeExpired.md:23): the
+    // wizard's and the sweep's alike, the active account's alone, each with its arrival.
     val sweptPost by didntSign.expiredPost.collectAsStateWithLifecycle()
     val sweptPostAt by didntSign.expiredPostAt.collectAsStateWithLifecycle()
     val profileChangeExpired by didntSign.profileChangeExpired.collectAsStateWithLifecycle()
     val profileChangeExpiredAt by didntSign.profileChangeExpiredAt.collectAsStateWithLifecycle()
     val actsNotLanded by didntSign.actsNotLanded.collectAsStateWithLifecycle()
-    // The wizard's card arrives with this page: its arrival, kept through a
-    // configuration change, orders it among the did-not-land cards (ComposeExpired.md:17).
-    val handedAt = rememberSaveable(expiredLabel) { System.currentTimeMillis() }
     val context = LocalContext.current
     val returns = HostReturn(commentsReturn, onCommentsReturnConsumed, rememberCommentReread())
     FeedRouteEffects(viewModel, refreshSignal, onRefreshSignalConsumed)
@@ -300,10 +291,10 @@ fun FeedRoute(
             reselectSignal = reselectSignal,
             onShare = { postId -> context.sharePost(viewModel.shares.post(postId)) },
             state = state,
-            expiredLabel = expiredLabel ?: sweptPost,
-            expiredAt = if (expiredLabel != null) handedAt else sweptPostAt,
+            expiredLabel = sweptPost,
+            expiredAt = sweptPostAt,
             didntLandAt = profileChangeExpiredAt,
-            onExpiredDismissed = then(onExpiredDismissed, didntSign::dismissExpired),
+            onExpiredDismissed = didntSign::dismissExpired,
             onOpenDraft = then(didntSign::dismissExpired, onOpenDraft),
             didntLandCard = { position ->
                 if (profileChangeExpired) {

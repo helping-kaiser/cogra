@@ -13,6 +13,8 @@ import com.cogra.domain.compose.ComposeDraftStore
 import com.cogra.domain.compose.DraftShape
 import com.cogra.domain.compose.SealedDraftStore
 import com.cogra.domain.compose.fateOf
+import com.cogra.domain.didntsign.DidntSignKind
+import com.cogra.domain.didntsign.DidntSignRows
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.DeviceMedia
 import com.cogra.domain.media.DeviceMediaSource
@@ -98,6 +100,8 @@ class ComposeWizardViewModel @Inject constructor(
     private val identity: IdentityStore,
     /** Whose press it is: a signing runs only for the account that pressed. */
     private val tokens: TokenStore,
+    /** Where an expired post's `Your post didn't land` card is kept, with the rows (ComposeExpired.md:23). */
+    private val didntSign: DidntSignRows,
 ) : ViewModel() {
 
     /**
@@ -995,10 +999,18 @@ class ComposeWizardViewModel @Inject constructor(
             // A staged act collected before it landed: nothing was spent,
             // and the draft is what the notice promises.
             results.any { it.expired() } -> {
+                // THE CARD IS THE PRESSING ACCOUNT'S ALONE (ComposeExpired.md:3, :23): the
+                // attempt settled here was made by that press (`PostSealSigning.signFresh`)
+                // or asked again only for its own account (`askedAgain`, Foreign stands),
+                // so it names the owner. With none named, no card is written, never under
+                // whichever account is active now.
+                val owner = signing.attempt?.owner
+                val label = _state.value.draftLabel()
                 // An expired batch is no signing to ask again: the kept draft carries none.
                 signing.attempt = null
                 keepDraft()
-                _state.update { it.copy(submitting = false, outcome = WizardOutcome.Expired(it.draftLabel())) }
+                owner?.let { raisePostCard(it, label) }
+                _state.update { it.copy(submitting = false, outcome = WizardOutcome.Expired) }
             }
             else -> {
                 // The draft keeps the attempt, so the Retry asks THIS signing again.
@@ -1072,6 +1084,19 @@ class ComposeWizardViewModel @Inject constructor(
     }
 
     private fun ComposeWizardState.draftLabel(): String = title.ifBlank { sealSummary }
+
+    /**
+     * `Your post didn't land` for [owner], kept with its rows (ComposeExpired.md:3,
+     * :23). A store that did not answer loses the card, never the draft: the
+     * reader still lands on the feed.
+     */
+    private suspend fun raisePostCard(owner: String, label: String) {
+        try {
+            didntSign.raiseCard(owner, DidntSignKind.POST, label)
+        } catch (_: IOException) {
+            // nothing more to keep; the draft was kept above
+        }
+    }
 
     /** The press answered without leaving the seal: [fault] takes the commit's place. */
     private fun fail(fault: SealFault) = _state.update { it.copy(submitting = false, heldPress = false, fault = fault) }

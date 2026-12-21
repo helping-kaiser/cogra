@@ -67,7 +67,6 @@ import com.cogra.domain.didntsign.DidntSignState
 import com.cogra.domain.didntsign.InFlightDidntSign
 import com.cogra.domain.didntsign.InFlightVerdict
 import com.cogra.domain.didntsign.NewDidntSignRow
-import com.cogra.domain.didntsign.ProfileChangeNotLanded
 import com.cogra.domain.didntsign.closedOfflineVerdict
 import com.cogra.domain.repo.ProfileRepository
 import com.cogra.domain.store.TokenStore
@@ -210,7 +209,6 @@ class ProfileChanges @Inject constructor(
     private val tokens: TokenStore,
     @ApplicationScope private val scope: CoroutineScope,
     private val rows: DidntSignRows,
-    private val notLanded: ProfileChangeNotLanded,
 ) {
     private class Held(val owner: String?, val line: ProfileChangeLine)
 
@@ -430,20 +428,35 @@ class ProfileChanges @Inject constructor(
 
         /** Taken or expired, the entry goes; anything else, it becomes the change's row. */
         suspend fun settle(outcome: ProfileChangeOutcome) = ops.withLock {
-            if (!closed) return@withLock
+            if (!closed) {
+                // ON THE OPEN SEAL TOO an expiry is the feed's card, for the account that
+                // pressed, never a row and never the bug notice (ProfileEditSeal.md:87).
+                if (outcome == ProfileChangeOutcome.Expired) raiseOpenSealCard()
+                return@withLock
+            }
             val entry = entryOrNull() ?: return@withLock
             try {
                 when (outcome) {
                     ProfileChangeOutcome.Taken -> entry.taken()
-                    // The feed's card for the signing account, never a row (ProfileEditSeal.md:87).
-                    ProfileChangeOutcome.Expired -> {
-                        entry.taken()
-                        owner?.let { notLanded.raise(it) }
-                    }
+                    // The feed's card for the signing account, never a row (ProfileEditSeal.md:87):
+                    // the entry, written under the account that pressed, leaves and its card
+                    // arrives in ONE edit (ComposeExpired.md:23), so no death comes between.
+                    ProfileChangeOutcome.Expired -> entry.expired()
                     else -> becomeRow(outcome, entry)
                 }
             } catch (_: IOException) {
                 // Left as an in-flight entry: the next start asks after it once.
+            }
+        }
+
+        /** The open seal's expiry: the card, under [owner] alone; a store that did not answer keeps none. */
+        private suspend fun raiseOpenSealCard() {
+            val account = owner ?: return
+            try {
+                // The profile change's card names nothing (ComposeExpired.md:13), so no seed is read for it.
+                rows.raiseCard(account, DidntSignKind.PROFILE_CHANGE, name = "")
+            } catch (_: IOException) {
+                // no card to keep; nothing was signed
             }
         }
 

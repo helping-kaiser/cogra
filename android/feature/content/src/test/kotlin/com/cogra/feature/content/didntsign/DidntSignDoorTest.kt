@@ -178,7 +178,7 @@ class DidntSignDoorTest {
         var shown by mutableStateOf(words.first())
         var dismissed = 0
         compose.setContent {
-            ActDidntLandCard(ActNotLanded(shown.kind, shown.name, 1L), onDismiss = { dismissed++ })
+            ActDidntLandCard(ActNotLanded("card-1", shown.kind, shown.name, 1L), onDismiss = { dismissed++ })
         }
         for (family in words) {
             shown = family

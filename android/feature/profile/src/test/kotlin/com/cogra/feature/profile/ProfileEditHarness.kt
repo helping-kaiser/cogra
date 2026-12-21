@@ -12,8 +12,9 @@ import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.ProfileView
 import com.cogra.domain.StagedWriteView
 import com.cogra.domain.WriteState
+import com.cogra.domain.didntsign.DidntLandCard
+import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.domain.didntsign.DidntSignRows
-import com.cogra.domain.didntsign.ProfileChangeNotLanded
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.profile.SignedProfile
@@ -192,8 +193,15 @@ abstract class ProfileEditHarness {
     /** The `Didn't sign` rows a closed change writes, over an in-memory store with the real one's laws. */
     protected val didntSignStore = InMemoryDidntSignStore()
     protected val rows = DidntSignRows(didntSignStore, writes)
-    protected val notLanded = ProfileChangeNotLanded(session)
-    protected val changes = ProfileChanges(session, TestScope(dispatcher), rows, notLanded)
+    protected val changes = ProfileChanges(session, TestScope(dispatcher), rows)
+
+    /**
+     * The active account's `Your profile change didn't land`, as the rows' store holds it
+     * (ComposeExpired.md:23), or null while none stands under that account.
+     */
+    protected suspend fun profileChangeCard(): DidntLandCard? = session.current()?.accountId?.let { account ->
+        didntSignStore.cardsOf(account).firstOrNull { it.kind == DidntSignKind.PROFILE_CHANGE }
+    }
 
     /** The account's rows as custody holds them now (in-flight entries are no rows). */
     protected suspend fun rowsOf(account: String = TEST_PROFILE_ID) = rows.rows(account)

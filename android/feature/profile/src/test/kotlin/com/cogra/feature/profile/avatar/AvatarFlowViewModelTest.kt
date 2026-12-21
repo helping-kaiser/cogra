@@ -19,7 +19,6 @@ import com.cogra.domain.didntsign.DidntSignRows
 import com.cogra.domain.didntsign.DidntSignState
 import com.cogra.domain.didntsign.FeederContent
 import com.cogra.domain.didntsign.NewDidntSignRow
-import com.cogra.domain.didntsign.ProfileChangeNotLanded
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.CropWindow
 import com.cogra.domain.media.ProcessedPicture
@@ -155,7 +154,7 @@ class AvatarFlowViewModelTest {
     private val signedProfile = SignedProfile(session, TestScope(dispatcher))
     private val didntSignStore = InMemoryDidntSignStore()
     private val rows = DidntSignRows(didntSignStore, ThrowingWriteRepository())
-    private val changes = ProfileChanges(session, TestScope(dispatcher), rows, ProfileChangeNotLanded(session))
+    private val changes = ProfileChanges(session, TestScope(dispatcher), rows)
 
     private fun viewModel() = AvatarFlowViewModel(
         profiles,

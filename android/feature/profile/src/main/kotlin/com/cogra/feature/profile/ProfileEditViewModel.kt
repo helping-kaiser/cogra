@@ -173,6 +173,11 @@ data class ProfileEditUiState(
     val preparing: Boolean = false,
     /** One-shot: the change was taken while the seal stood; the caller pops back and confirms. */
     val saved: Boolean = false,
+    /**
+     * One-shot: the change expired on the open seal; the seal closes with no snackbar and
+     * the feed's card stands (ProfileEditSeal.md:87). The caller leaves as Close leaves.
+     */
+    val expired: Boolean = false,
     /** The profile as it stands, read at the edit's opening: what a closed change's row is named by. */
     val standing: ProfileChangeSeed? = null,
     /** The account's own picture as the edit read it: what `Remove it` under a failed new one returns to. */
@@ -359,6 +364,8 @@ class ProfileEditViewModel @Inject constructor(
     }
 
     fun onSavedConsumed() = _state.update { it.copy(saved = false) }
+
+    fun onExpiredConsumed() = _state.update { it.copy(expired = false) }
 
     private var settlingWatch: Job? = null
 
@@ -647,9 +654,14 @@ class ProfileEditViewModel @Inject constructor(
      * rotation never reaches here: the entry's ViewModel outlives it.
      */
     override fun onCleared() {
-        // Unpressed, the picture's upload has nobody to answer and stops with the edit.
-        if (_state.value.signing) changes.close() else pictureUpload?.cancel()
-        pictureFramed = null
+        if (_state.value.signing) {
+            // A held press goes on after the edit is gone: its row keeps the framed bytes it was pressed with.
+            changes.close()
+        } else {
+            // Unpressed, the picture's upload has nobody to answer and stops with the edit.
+            pictureUpload?.cancel()
+            pictureFramed = null
+        }
     }
 
     internal companion object {
@@ -758,9 +770,10 @@ private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileE
     ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)
-    // An expiry on the open seal keeps today's reading, the bug notice: the
-    // seal's own expiry state (ProfileEditSeal.md:85) is not built here.
-    ProfileChangeOutcome.Bug, ProfileChangeOutcome.Expired -> copy(signing = false, fault = ProfileSealFault.Bug)
+    // An expiry on the open seal closes it, the feed's card standing for the account
+    // that pressed (`ProfileChanges`), NEVER the bug notice (ProfileEditSeal.md:87).
+    ProfileChangeOutcome.Expired -> copy(signing = false, expired = true)
+    ProfileChangeOutcome.Bug -> copy(signing = false, fault = ProfileSealFault.Bug)
     // Another account is active: nothing was prepared or signed for it.
     ProfileChangeOutcome.Foreign -> copy(signing = false)
     // One change in flight, read at the press: back to the edit under the settling line,
