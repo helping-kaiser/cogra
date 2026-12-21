@@ -68,6 +68,13 @@ StopTimeout=30
 
 [Service]
 Slice=@SLICE@
+# A stop before the binary's handlers are in place (its first second, or
+# migrations) ends it by SIGTERM's default action, so the container exits
+# 143 (128 + SIGTERM) and would count as a failure and alert. 143 is the
+# stop doing its work (systemd.service(5), SuccessExitStatus=); a crash,
+# a health-check kill (SIGKILL, 137) and a failed start (podman's 125)
+# still fail the unit and alert.
+SuccessExitStatus=143
 Restart=always
 RestartSec=5
 TimeoutStartSec=900
