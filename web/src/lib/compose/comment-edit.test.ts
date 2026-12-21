@@ -15,6 +15,7 @@ import {
   failureRetryable,
   VIDEO_UPLOAD_FAILED,
   failedClipRowLineOf,
+  galleryFailedLine,
   withAutoCover,
   withClip,
   galleryChanged,
@@ -371,6 +372,28 @@ describe("a clip picked at the edit (CommentEdit.md:23, CommentEditVideo)", () =
     expect(failedLineOf(reencode)).toBe("The video didn't upload.");
     expect(editBlocked(reencode, "Words")).toBe("The video didn't upload.");
     expect(failureRetryable(reencode)).toBe(false);
+  });
+
+  // CommentEditVideo.md, CommentEdit.md, EditCompose.md (round 88 lane E, jakob
+  // 2026-12-16, point 25): an upload the server refused with RATE_LIMITED reads
+  // the limit sentence in the failed fact's place, row and gate alike.
+  it("reads the limit sentence for a rate-limited clip, cover or picture, row and gate", () => {
+    const LIMITED = { kind: "failed" as const, message: "Too many attempts — wait a moment and try again.", retryable: true, limited: true };
+    const limitedClip = withUpload(withClip([], pickedClip()), "clip", LIMITED);
+    expect(failedClipRowLineOf(limitedClip)).toBe("Limit reached for now.");
+    expect(failedLineOf(limitedClip)).toBe("Limit reached for now.");
+    expect(failureRetryable(limitedClip)).toBe(true);
+    const limitedFace = withNewCover(
+      withUpload(withClip([], pickedClip()), "clip", { kind: "done", mediaId: "v9" }),
+      "clip",
+      newFace(LIMITED),
+    );
+    expect(failedLineOf(limitedFace)).toBe("Limit reached for now.");
+    const limitedPictures = withUpload(addTo([], picked(2)), "new-0", LIMITED);
+    expect(galleryFailedLine(limitedPictures)).toBe("Limit reached for now.");
+    // A failure that is not the limit keeps the board's fact.
+    const plain = withUpload(addTo([], picked(2)), "new-0", { kind: "failed", message: "Couldn't reach the server.", retryable: true });
+    expect(galleryFailedLine(plain)).toBe("One picture didn't upload.");
   });
 
   it("leaves whole, and the comment is its words again", () => {

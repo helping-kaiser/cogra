@@ -8,8 +8,8 @@
  * detail view and in the fullscreen viewer.
  *
  * `SeekLine` — the same timeline thinned to a hairline riding above the bottom
- * bar, with no glyphs beside it. The stream's only transport: a play/pause
- * there would answer a question nobody scrolling a stream is asking.
+ * bar, with no glyphs beside it. The stream's only drawn transport: its pause
+ * is a tap on the clip (round 88, jakob 2026-12-16), never a control beside it.
  *
  * Both auto-hide with the rest of the chrome; a tap on the video reveals them.
  */

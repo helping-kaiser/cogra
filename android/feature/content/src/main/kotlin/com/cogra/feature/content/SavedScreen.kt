@@ -26,12 +26,15 @@
 //
 // SEARCH ON TOP: the one search law, run by the server over the whole saved
 // set (`bookmarks(query:)`, seam 220) — the screen never narrows or re-sorts
-// what it holds, so a narrowed list stands as served: people, then content. A
-// search that finds nothing is SavedNone; a reader who has kept nothing meets
-// SavedEmpty, which draws no field.
+// what it holds, so a narrowed list stands as served: people, then content,
+// `Profiles` and `See all profiles` standing only where content stands beside
+// the people (SavedSearch.md:3-9, :19). A search that finds nothing is
+// SavedNone; a reader who has kept nothing meets SavedEmpty, which draws no
+// field.
 //
-// A HIDDEN ACCOUNT'S THINGS STAY: the hidden list is the feed's, not this
-// one's (ruling 49d), so the hidden set only lends the menus their Hide row.
+// A HIDDEN ACCOUNT'S THINGS AND PROFILE STAY (Saved.md:81): the hidden list is
+// the feed's, not this one's (ruling 49d), so the hidden set only lends the
+// menus their Hide row, and nothing here drops a card by it.
 
 package com.cogra.feature.content
 
@@ -72,6 +75,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.CollapsingTop
@@ -83,8 +87,15 @@ import com.cogra.core.designsystem.collapsingTop
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.rememberCollapsingTop
+import com.cogra.core.designsystem.v2.atom.ButtonKind
+import com.cogra.core.designsystem.v2.atom.ButtonSize
+import com.cogra.core.designsystem.v2.atom.CograRowButton
+import com.cogra.core.designsystem.v2.atom.HelpDialog
+import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.SearchBar
+import com.cogra.core.designsystem.v2.atom.SectionLabel
+import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.media.CoveringLayers
 import com.cogra.core.designsystem.v2.media.LocalCoveringLayers
 import com.cogra.core.designsystem.v2.media.ScrollStageHost
@@ -190,6 +201,7 @@ fun SavedRoute(
             onLoadMore = viewModel::loadMore,
             onRetryMore = viewModel::retryMore,
             onSearch = viewModel::search,
+            onSeeAllProfiles = viewModel::seeAllProfiles,
             onBack = onBack,
             doors = doors,
             hooks = CardHooks(
@@ -239,10 +251,31 @@ private fun SavedUiState.postOf(id: String): PostView? =
 fun keptEntries(entries: List<SavedEntry>, overlay: SavedOverlay): List<SavedEntry> =
     entries.filter { overlay.kept(it.id, it.bookmarkedAt) != null || overlay.failure(it.id) == ComfortKind.RESTORE }
 
+/** One row of Saved's column. */
+internal sealed interface SavedRow {
+    val key: String
+
+    /** `Profiles` over the people standing beside the content (SavedSearch.md:3). */
+    data object Caption : SavedRow {
+        override val key: String get() = "caption-people"
+    }
+
+    /** `See all profiles`, closing the capped people section (SavedSearch.md:7). */
+    data object Door : SavedRow {
+        override val key: String get() = "door-people"
+    }
+
+    data class Card(val entry: SavedEntry) : SavedRow {
+        override val key: String get() = entry.id
+    }
+}
+
 /** What Saved stands as: the cards, in the order served, and which state the page is in. */
 internal data class SavedView(
     /** The held list less the reader's own unsaves — the server's order, never re-sorted. */
     val shown: List<SavedEntry>,
+    /** The column: [shown] as cards, under a query in sections by what stands ([savedRows]). */
+    val rows: List<SavedRow>,
     /** SAVEDEMPTY: nothing kept and no query standing. */
     val empty: Boolean,
     /** SAVEDNONE: the server's narrowed list holds nothing (or nothing the reader still keeps). */
@@ -262,7 +295,29 @@ internal fun savedView(state: SavedUiState, overlay: SavedOverlay): SavedView {
     // query still standing keeps it, so `Show everything` is the way back.
     val empty = settled && shown.isEmpty() && !searching
     val none = settled && narrowed && shown.isEmpty() && !state.loadingMore
-    return SavedView(shown, empty, none, fielded = !empty && (shown.isNotEmpty() || searching))
+    val rows = savedRows(shown, state)
+    return SavedView(shown, rows, empty, none, fielded = !empty && (shown.isNotEmpty() || searching))
+}
+
+/**
+ * SAVED'S SEARCH FOLLOWS WHAT STANDS (SavedSearch.md:3-9, :19; Saved.md:111):
+ * under a query the people lead, then the content, which never takes a
+ * caption (:11). The `Profiles` caption and the `See all profiles` door stand
+ * only where content stands beside the people on screen — never by what was
+ * asked; the people standing alone (narrowed to them, or no saved thing
+ * matching beside them) have neither. The door also needs the server's word
+ * that more match: it served three (`BookmarkConnection.hasMorePeople`).
+ */
+private fun savedRows(shown: List<SavedEntry>, state: SavedUiState): List<SavedRow> {
+    if (state.narrowedBy == null) return shown.map { SavedRow.Card(it) }
+    val (people, content) = shown.partition { it.card is SavedCard.Person }
+    val beside = people.isNotEmpty() && content.isNotEmpty()
+    return buildList {
+        if (beside) add(SavedRow.Caption)
+        people.forEach { add(SavedRow.Card(it)) }
+        if (beside && state.hasMorePeople) add(SavedRow.Door)
+        content.forEach { add(SavedRow.Card(it)) }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -282,6 +337,8 @@ fun SavedScreen(
     reportSheet: ReportSheetSlot = { _, _, _ -> },
     /** What came back from a comment edit or reply signed off this page, and the one-comment re-read ([EditReturn]). */
     returns: HostReturn = HostReturn(),
+    /** `See all profiles`: Saved narrows to the people alone, the query kept (SavedSearch.md:17). */
+    onSeeAllProfiles: () -> Unit = {},
 ) {
     val overlay = writes.overlayState()
     val snackbar = LocalSnackbarHostState.current
@@ -295,7 +352,7 @@ fun SavedScreen(
     var reportFor by remember { mutableStateOf<ReportAsk?>(null) }
     val editReturn = rememberEditReturn(returns, threadOpen = commentsFor != null)
     val notify = rememberSavedNotify(snackbar)
-    LoadNextAtTheTail(listState, state.hasNextPage, state.moreFailed, view.shown.size, onLoadMore)
+    LoadNextAtTheTail(listState, state.hasNextPage, state.moreFailed, view.rows.size, onLoadMore)
     val actions = CardActions(hooks, doors, state.reveals, { commentsFor = it }, { reportFor = it }, editReturn)
     CompositionLocalProvider(LocalCoveringLayers provides layers, LocalSavedHost provides savedHost) {
         SavedScaffold(
@@ -308,6 +365,7 @@ fun SavedScreen(
             onRefresh = onRefresh,
             onRetryMore = onRetryMore,
             onSearch = onSearch,
+            onSeeAllProfiles = onSeeAllProfiles,
             onBack = onBack,
         )
         commentsFor?.let { postId -> commentsSheet(postId) { commentsFor = null } }
@@ -335,6 +393,7 @@ private fun SavedScaffold(
     onRefresh: () -> Unit,
     onRetryMore: () -> Unit,
     onSearch: (String) -> Unit,
+    onSeeAllProfiles: () -> Unit,
     onBack: () -> Unit,
 ) {
     val collapsingTop = rememberCollapsingTop()
@@ -358,6 +417,7 @@ private fun SavedScaffold(
                     onRefresh = onRefresh,
                     onRetryMore = onRetryMore,
                     onShowEverything = { onSearch("") },
+                    onSeeAllProfiles = onSeeAllProfiles,
                 )
                 // THE WAY BACK UP (Saved.md): with the band from three screens
                 // down; it goes up, animated, and never re-reads.
@@ -382,12 +442,34 @@ private fun SavedTopBar(
 ) {
     CollapsingTopBand(collapsingTop) {
         Column {
+            // THE PAGE'S ONE "?" (Saved.md:107-109, jakob 2026-12-16): where the
+            // search field stands, never on SavedEmpty; it opens `Searching`.
+            var helpOpen by rememberSaveable { mutableStateOf(false) }
             PageHeader(
                 title = stringResource(SavedR.string.saved_title),
                 onBack = onBack,
                 backContentDescription = stringResource(SavedR.string.saved_back),
+                action = if (fielded) {
+                    {
+                        HelpDot(
+                            onHelp = { helpOpen = true },
+                            contentDescription = stringResource(R.string.content_saved_help),
+                            testTag = (SAVED / "header" / "help").tag,
+                        )
+                    }
+                } else {
+                    null
+                },
                 node = SAVED / "header",
             )
+            if (helpOpen) {
+                HelpDialog(
+                    title = HelpTopic.SearchingSaved.title,
+                    paragraphs = HelpTopic.SearchingSaved.paragraphs,
+                    onClose = { helpOpen = false },
+                    testTag = "saved_help_dialog",
+                )
+            }
             if (fielded) {
                 SearchBar(
                     query = query,
@@ -413,6 +495,7 @@ private fun SavedContent(
     onRefresh: () -> Unit,
     onRetryMore: () -> Unit,
     onShowEverything: () -> Unit,
+    onSeeAllProfiles: () -> Unit,
 ) {
     when {
         state.loading && state.entries.isEmpty() -> Text(
@@ -429,16 +512,28 @@ private fun SavedContent(
         // THE FEED'S ONE STAGE (Saved.md): at most one clip plays, and the
         // stage re-elects at the list's hard top, by the feed's law.
         else -> ScrollStageHost(listState, suspended = suspended, hardTopReelects = true) {
+            // A caption leading the column stands right under the field, as
+            // History's does; the list's own 8dp top otherwise.
+            val captionLeads = view.rows.firstOrNull() is SavedRow.Caption
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().testTag("saved_list"),
-                contentPadding = PaddingValues(top = Space.x2, bottom = Space.x4),
+                contentPadding = PaddingValues(top = if (captionLeads) 0.dp else Space.x2, bottom = Space.x4),
                 verticalArrangement = Arrangement.spacedBy(Space.x2),
             ) {
-                items(view.shown, key = { it.id }) { entry ->
-                    ScrollStageRow(entry.id) {
-                        Box(Modifier.focusRequester(focus.card(entry.id)).focusable()) {
-                            SavedCardFor(entry, actions)
+                items(view.rows, key = { it.key }) { row ->
+                    when (row) {
+                        SavedRow.Caption -> SectionLabel(
+                            text = stringResource(R.string.content_saved_profiles),
+                            node = SAVED / "profilesLabel",
+                        )
+
+                        SavedRow.Door -> SavedProfilesDoor(onSeeAllProfiles)
+
+                        is SavedRow.Card -> ScrollStageRow(row.entry.id) {
+                            Box(Modifier.focusRequester(focus.card(row.entry.id)).focusable()) {
+                                SavedCardFor(row.entry, actions)
+                            }
                         }
                     }
                 }
@@ -447,6 +542,21 @@ private fun SavedContent(
                 }
             }
         }
+    }
+}
+
+/** `See all profiles` (SavedSearch.md:7, :17), drawn as History's and Explore's doors are. */
+@Composable
+private fun SavedProfilesDoor(onSeeAllProfiles: () -> Unit) {
+    Row(Modifier.padding(horizontal = Space.x2)) {
+        // Drawn at the `sm` 32dp and answering at 48 without growing the row.
+        CograRowButton(
+            text = stringResource(R.string.content_saved_see_all_profiles),
+            onClick = onSeeAllProfiles,
+            kind = ButtonKind.Text,
+            size = ButtonSize.Compact,
+            testTag = (SAVED / "profilesDoor").tag,
+        )
     }
 }
 

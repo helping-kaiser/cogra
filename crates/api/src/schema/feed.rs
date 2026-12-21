@@ -513,7 +513,7 @@ pub struct FeedRankFilter {
     /// §9.3). An empty list ranks nothing.
     pub kinds: Option<Vec<NodeKind>>,
     /// A topic (Hashtag id). Only content reaching the viewer over Tag
-    /// records toward it is a candidate (FeedTopic; hashtag.md §5).
+    /// records toward it is a candidate (the topic feed, hashtag.md §5).
     pub topic: Option<Uuid>,
 }
 

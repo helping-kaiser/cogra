@@ -46,6 +46,10 @@ WHEN tap saved.card.media GIVEN it is not a portrait or square clip -> the post 
 
 WHEN saved.profileCard is tapped -> that person's profile opens AND its back arrow reads Back to Saved
 
+WHEN tap saved.card.authorChip on one of the reader's own posts -> NEVER anything changes AND NEVER a ripple answers the tap AND NEVER the card opens (jakob 2026-12-16, his hand-test line 30)
+
+WHEN tap saved.commentCard.authorChip on one of the reader's own comments -> NEVER anything changes AND NEVER a ripple answers the tap AND NEVER the card opens (jakob 2026-12-16, his hand-test line 30)
+
 WHEN a card's Feed score is tapped -> the score's trace opens AND its back arrow reads Back to Saved
 
 WHEN tap Unsave on a card's ⋮ -> the sheet closes AND the card leaves the list AND the cards behind it move up AND saved.snackbar reads Removed from Saved. with Undo on saved.snackbar.action AND NEVER a dialog asks AND NEVER anything marks the space the card was in
@@ -100,7 +104,11 @@ ALWAYS saved.commentCard.media.frame.soundDisc is absent GIVEN saved.commentCard
 
 ALWAYS saved.searchField reads Search what you saved at rest
 
-WHEN the reader types in saved.searchField -> Saved narrows to what matches AND the matches stand in sections, the people first and then the content, each section newest first by when the reader saved each thing
+ALWAYS saved.header.help, a "?" named How searching works, stands at the header's trailing edge, the page's one "?" (jakob 2026-12-16, point 6)
+
+WHEN tap saved.header.help -> the dialog Searching opens over Saved with Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles. and Close
+
+WHEN the reader types in saved.searchField -> Saved narrows to what matches AND the matches stand in sections, the people first and then the content, each section newest first by when the reader saved each thing, a caption, a cap and a door standing only where another kind stands beside the people, as SavedSearch has it (jakob 2026-12-16, point f)
 
 ALWAYS saved.searchField matches by the one search rule Explore uses: names and titles, and never a body, a description or a bio
 
@@ -143,3 +151,5 @@ ALWAYS saved.card.actionRow.stance.pending and saved.commentCard.actionRow.stanc
 WHEN the edit of a comment of the reader's own, opened from its menu on Saved, is signed -> Saved comes back as it was left AND the comment's card settles in place wearing Still settling AND NEVER the thread opens
 
 ALWAYS saved.searchField.input fills its row, whatever the query's length, and a board's width for it is its sample text's
+
+WHEN the reader types in saved.searchField GIVEN Saved stands narrowed to the people by saved.profilesDoor -> Saved stays narrowed to the people the query matches until saved.searchField is emptied, as SavedSearch has it, AND NEVER the matches stand in sections (jakob 2026-12-17)

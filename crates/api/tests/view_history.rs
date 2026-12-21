@@ -1028,8 +1028,13 @@ async fn a_narrowed_history_caps_its_people_at_three(pool: PgPool) {
     assert_eq!(content["hasMorePeople"], false);
 
     let cue = history_query(&rig, &token, json!({ "query": "@salt" })).await;
-    assert_eq!(ids(&cue), newest_first[..3].to_vec());
-    assert_eq!(cue["hasMorePeople"], true);
+    assert_eq!(
+        ids(&cue),
+        newest_first,
+        "they made nothing seen: alone, whole"
+    );
+    assert_eq!(cue["hasMorePeople"], false);
+    assert_eq!(cue["totalCount"], 5);
 }
 
 /// Three matching people or fewer stand whole, with no door.
@@ -1103,11 +1108,161 @@ async fn a_narrowed_history_caps_its_topics_at_three(pool: PgPool) {
     assert_eq!(content["hasMoreTags"], false);
 
     let cue = history_query(&rig, &token, json!({ "query": "#salt" })).await;
-    assert_eq!(ids(&cue), newest_first[..3].to_vec());
-    assert_eq!(cue["hasMoreTags"], true);
+    assert_eq!(
+        ids(&cue),
+        newest_first,
+        "nothing seen carries them: alone, whole"
+    );
+    assert_eq!(cue["hasMoreTags"], false);
+    assert_eq!(cue["totalCount"], 5);
 
     let plain = history_query(&rig, &token, json!({ "first": 5 })).await;
     assert_eq!(plain["hasMoreTags"], false, "no query narrows nothing");
+}
+
+/// What stands in History decides, not the kinds asked and not what
+/// matches elsewhere (HistorySearch.md, jakob 2026-12-16, point f): seen
+/// topics or seen people with nothing seen of another kind matching
+/// beside them stand alone, every one, with no door — even while an
+/// unseen post matches the query — and the same holds for Tags or
+/// Profiles with Posts asked. People and topics each stand beside the
+/// other, so both are capped. Once the post is seen, each is capped
+/// beside it, on every page alike.
+///
+/// A narrowed History list caps a section only where a seen thing of another kind matching the query stands beside it.
+/// ´claim:history:a-seen-section-standing-alone-is-served-whole´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_seen_section_standing_alone_is_served_whole(pool: PgPool) {
+    let rig = rig(pool);
+    let (_, token) = reader(&rig, "reader").await;
+    let kel = person(&rig.pool, "kel").await;
+    let mut topics = Vec::new();
+    for n in 0..4 {
+        topics.push(tag(&rig.pool, &format!("salt{n}")).await);
+    }
+    mark(&rig, &token, &topics).await;
+    let maps = post(&rig.pool, kel, 1, "Salt maps").await;
+
+    for variables in [
+        json!({ "query": "salt" }),
+        json!({ "query": "salt", "kinds": ["HASHTAG", "POST"] }),
+    ] {
+        let alone = history_query(&rig, &token, variables.clone()).await;
+        assert_eq!(ids(&alone).len(), 4, "{variables}");
+        assert_eq!(alone["hasMoreTags"], false, "{variables}");
+        assert_eq!(alone["totalCount"], 4, "{variables}");
+    }
+    let first = history_query(&rig, &token, json!({ "query": "salt", "first": 2 })).await;
+    let rest = history_query(
+        &rig,
+        &token,
+        json!({ "query": "salt", "first": 10, "after": first["pageInfo"]["endCursor"] }),
+    )
+    .await;
+    assert_eq!(ids(&rest).len(), 2, "the second page holds the rest");
+    assert_eq!(rest["hasMoreTags"], false, "no page flips the answer");
+
+    let mut people = Vec::new();
+    for n in 0..4 {
+        people.push(person(&rig.pool, &format!("saltp{n}")).await);
+    }
+    mark(&rig, &token, &people).await;
+    let people_alone = history_query(
+        &rig,
+        &token,
+        json!({ "query": "salt", "kinds": ["USER", "POST"] }),
+    )
+    .await;
+    assert_eq!(ids(&people_alone).len(), 4);
+    assert_eq!(people_alone["hasMorePeople"], false);
+    let both = history_query(&rig, &token, json!({ "query": "salt" })).await;
+    assert_eq!(ids(&both).len(), 6, "people and topics beside each other");
+    assert_eq!(both["hasMorePeople"], true);
+    assert_eq!(both["hasMoreTags"], true);
+    assert_eq!(both["totalCount"], 6);
+
+    mark(&rig, &token, &[maps]).await;
+    let tags = history_query(
+        &rig,
+        &token,
+        json!({ "query": "salt", "kinds": ["HASHTAG", "POST"] }),
+    )
+    .await;
+    assert_eq!(ids(&tags).len(), 4, "three topics, then the post");
+    assert_eq!(ids(&tags)[3], maps);
+    assert_eq!(tags["hasMoreTags"], true);
+    assert_eq!(tags["totalCount"], 4);
+}
+
+/// A hidden account in History's search, under "what stands"
+/// (History.md:49 "a hidden account's posts and comments stay out of
+/// History while the account is hidden, and its own history.profileCard
+/// stays"; HistorySearch.md:7, :15). Its seen post that matches stands
+/// nowhere, so seen topics with only that post beside them stand alone,
+/// whole. Its own profile stays: it matches, stands beside the topics so
+/// they are capped, and counts toward the people's three.
+///
+/// In History's search a hidden account's posts never stand beside a section, while its own profile stands and counts.
+/// ´claim:history:a-hidden-account-stands-by-its-profile-alone´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_hidden_account_stands_by_its_profile_alone(pool: PgPool) {
+    let rig = rig(pool);
+    let (me, token) = reader(&rig, "reader").await;
+    let mut topics = Vec::new();
+    for n in 0..4 {
+        topics.push(tag(&rig.pool, &format!("salt{n}")).await);
+    }
+    mark(&rig, &token, &topics).await;
+    let kel = person(&rig.pool, "kel").await;
+    let kels = post(&rig.pool, kel, 1, "Salt maps").await;
+    mark(&rig, &token, &[kels]).await;
+    hide(&rig.pool, me, kel).await;
+
+    let alone = history_query(&rig, &token, json!({ "query": "salt" })).await;
+    assert_eq!(
+        ids(&alone).len(),
+        4,
+        "the hidden account's post stands nowhere"
+    );
+    assert_eq!(alone["hasMoreTags"], false);
+    assert_eq!(alone["totalCount"], 4);
+
+    let hidden = person(&rig.pool, "saltsol").await;
+    mark(&rig, &token, &[hidden]).await;
+    hide(&rig.pool, me, hidden).await;
+    let beside = history_query(&rig, &token, json!({ "query": "salt" })).await;
+    assert_eq!(ids(&beside)[0], hidden, "its own profile stays and matches");
+    assert_eq!(ids(&beside).len(), 4, "the profile, then three topics");
+    assert_eq!(
+        beside["hasMoreTags"], true,
+        "the profile stands beside the topics"
+    );
+    assert_eq!(beside["totalCount"], 4);
+
+    let mut people = vec![hidden];
+    for n in 0..3 {
+        let p = person(&rig.pool, &format!("saltp{n}")).await;
+        mark(&rig, &token, &[p]).await;
+        people.push(p);
+    }
+    let capped = history_query(&rig, &token, json!({ "query": "salt" })).await;
+    assert_eq!(
+        capped["hasMorePeople"], true,
+        "the hidden profile counts toward the three"
+    );
+    let whole = history_query(
+        &rig,
+        &token,
+        json!({ "query": "salt", "kinds": ["USER", "POST"] }),
+    )
+    .await;
+    assert_eq!(
+        ids(&whole).len(),
+        4,
+        "beside a hidden post the people stand alone"
+    );
+    assert!(ids(&whole).contains(&hidden));
+    assert_eq!(whole["hasMorePeople"], false);
 }
 
 /// Three matching topics or fewer stand whole, with no door; a fourth

@@ -159,7 +159,7 @@ fragment PostFields on Post {
   # THE NODE'S MARK (api-spec.md `Post.removal`): when and by whom the
   # payload went. The card's RedactedContent reads it — `by` picks the mark,
   # `at` is its `when` — and the feed's device-side Removed filter keys on
-  # it (FeedSheet.md:43). Null on a node whose payload stands.
+  # it (FeedSheet.md:35). Null on a node whose payload stands.
   removal {
     at
     by

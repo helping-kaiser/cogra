@@ -7,7 +7,10 @@ import { describe, expect, it } from "vitest";
 
 import { CENTERED } from "@/lib/ui2/media/crop";
 import { PUBLIC_DOMAIN } from "@/lib/license";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 import {
+  allLimited,
+  UPLOAD_LIMITED,
   advanceGate,
   attachmentClaims,
   BODY_MAX_CHARS,
@@ -958,5 +961,28 @@ describe("the shape-keyed video steps", () => {
     expect(filled.assets[0]!.clipRatio).toBe(9 / 16);
     const again = run(filled, { type: "clipRatio", id: "v0", clipRatio: 16 / 9 });
     expect(again.assets[0]!.clipRatio).toBe(9 / 16);
+  });
+});
+
+// Round 88 lanes E and G (jakob 2026-12-16, point 25): a rate-limited upload
+// reads the short limit form in the failed fact's place.
+describe("a rate-limited upload", () => {
+  const failed = (limited?: boolean) =>
+    ({ kind: "failed", message: "x", retryable: true, ...(limited === undefined ? {} : { limited }) }) as const;
+
+  // Round 88 lane G (jakob 2026-12-16, point 25, in its short form): the upload
+  // hosts read the short form; the long not-a-retry line stays where it was.
+  it("reads the short limit form, the long not-a-retry line unchanged", () => {
+    expect(UPLOAD_LIMITED).toBe("Limit reached for now.");
+    expect(NOT_A_RETRY_LIMIT_LINE).toBe("Limit reached for now. Try again in a little while.");
+  });
+
+  it("counts as limited only where every failed upload met the limit", () => {
+    expect(allLimited([failed(true)])).toBe(true);
+    expect(allLimited([failed(true), { kind: "done", mediaId: "m" }])).toBe(true);
+    expect(allLimited([failed(true), failed()])).toBe(false);
+    expect(allLimited([failed()])).toBe(false);
+    expect(allLimited([{ kind: "uploading" }])).toBe(false);
+    expect(allLimited([])).toBe(false);
   });
 });

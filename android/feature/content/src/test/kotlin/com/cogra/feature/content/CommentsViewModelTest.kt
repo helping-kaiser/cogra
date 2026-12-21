@@ -1,11 +1,13 @@
 package com.cogra.feature.content
 
 import com.cogra.domain.AccountState
+import com.cogra.domain.ActorRef
 import com.cogra.domain.CommentPage
 import com.cogra.domain.CommentView
 import com.cogra.domain.Outcome
 import com.cogra.domain.Page
 import com.cogra.domain.content.SensitiveReveals
+import com.cogra.domain.testing.ThrowingAccountRepository
 import com.cogra.domain.testing.ThrowingContentRepository
 import com.cogra.domain.testing.testComment
 import com.google.common.truth.Truth.assertThat
@@ -80,7 +82,18 @@ class CommentsViewModelTest {
         }
     }
 
-    private fun viewModel() = CommentsViewModel(content = content, reveals = reveals, standing = standing)
+    private val account = object : ThrowingAccountRepository() {
+        var lender: ActorRef? = ActorRef("a1", "mira", "Mira Voss")
+        var reads = 0
+
+        override suspend fun borrowedView(): Outcome<ActorRef?> {
+            reads += 1
+            return Outcome.Success(lender)
+        }
+    }
+
+    private fun viewModel() =
+        CommentsViewModel(content = content, reveals = reveals, standing = standing, account = account)
 
     @Before
     fun setUp() {
@@ -90,6 +103,44 @@ class CommentsViewModelTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    /** ReplyEntry.md:35 — signed out, the foot's face is the borrowed view's, read once. */
+    @Test
+    fun aGuestsSessionReadsTheBorrowedFace() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onSession(false)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.lender?.handle).isEqualTo("mira")
+        assertThat(account.reads).isEqualTo(1)
+    }
+
+    /** Signed in or resolving, the foot wears no borrowed face and nothing is read. */
+    @Test
+    fun aSignedInOrResolvingSessionWearsNoBorrowedFace() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onSession(false)
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onSession(true)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.lender).isNull()
+
+        vm.onSession(null)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.lender).isNull()
+        assertThat(account.reads).isEqualTo(1)
+    }
+
+    /** A guest read still out when the reader signs in lands no face. */
+    @Test
+    fun aSignInMidReadLandsNoFace() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onSession(false)
+        vm.onSession(true)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.lender).isNull()
     }
 
     /**

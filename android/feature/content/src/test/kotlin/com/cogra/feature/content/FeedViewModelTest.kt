@@ -1,5 +1,5 @@
 // The ranked feed's ViewModel half of ranked-feed-api §14.3 (RF-5): one
-// ranking per open/pull/kinds-or-topic Done, every other change a local
+// ranking per open/pull/kinds Done, every other change a local
 // re-derive, the seen cut read fresh from the device's record at each
 // derive and never under a scroll, and the staleness law (PR-55). The
 // packet's underscore names render here in this module's camelCase idiom
@@ -26,7 +26,6 @@ import com.cogra.domain.feed.FeedOrder
 import com.cogra.domain.feed.FeedRankArgs
 import com.cogra.domain.feed.FeedRanking
 import com.cogra.domain.feed.FeedRepository
-import com.cogra.domain.feed.FeedTopic
 import com.cogra.domain.feed.FeedViewer
 import com.cogra.domain.feed.PeopleMark
 import com.cogra.domain.feed.PeopleScope
@@ -47,7 +46,6 @@ import com.cogra.domain.testing.InMemoryReaderDefaultStore
 import com.cogra.domain.testing.RecordingHiddenRepository
 import com.cogra.domain.testing.RecordingViewHistoryRepository
 import com.cogra.domain.testing.ScriptedFeedRepository
-import com.cogra.domain.testing.ScriptedHeldTopicsRepository
 import com.cogra.domain.testing.ScriptedSeenHistory
 import com.cogra.domain.testing.ThrowingAccountRepository
 import com.cogra.domain.testing.entry
@@ -92,7 +90,6 @@ class FeedViewModelTest {
 
     /** The reader defaults this device holds, per account; none unless a test saves one. */
     private val defaults = InMemoryReaderDefaultStore()
-    private val heldTopics = ScriptedHeldTopicsRepository()
     private val removedMarks = RemovedMarks()
     private val committedFilters = InMemoryCommittedFilterStore()
 
@@ -118,7 +115,6 @@ class FeedViewModelTest {
         seenTracker,
         hidden,
         ReaderDefaults(defaults, session),
-        heldTopics,
         removedMarks,
         CommittedFeedFilter(committedFilters, session),
         standings,
@@ -146,7 +142,7 @@ class FeedViewModelTest {
         val vm = viewModel()
         settle()
 
-        assertThat(feed.rankings).containsExactly("u1" to FeedRankArgs(setOf(FeedKind.POST), null))
+        assertThat(feed.rankings).containsExactly("u1" to FeedRankArgs(setOf(FeedKind.POST)))
         assertThat(vm.state.value.loading).isFalse()
         assertThat(vm.ids()).containsExactly("p1", "p2").inOrder()
     }
@@ -252,20 +248,20 @@ class FeedViewModelTest {
     }
 
     @Test
-    fun doneWithAKindsOrTopicChangeRanksOnce() = runTest(dispatcher) {
+    fun doneWithAKindsChangeRanksOnce() = runTest(dispatcher) {
         feed.answer = Outcome.Success(rankingOf("p1"))
         val vm = viewModel()
         settle()
 
         vm.applyFilter(FeedFilter(kinds = setOf(FeedKind.POST, FeedKind.COMMENT)))
         settle()
-        vm.applyFilter(vm.state.value.filter.copy(topic = FeedTopic("h1", "saltmaps")))
+        vm.applyFilter(vm.state.value.filter.copy(kinds = setOf(FeedKind.COMMENT)))
         settle()
 
         assertThat(feed.rankings.map { it.second }).containsExactly(
-            FeedRankArgs(setOf(FeedKind.POST), null),
-            FeedRankArgs(setOf(FeedKind.POST, FeedKind.COMMENT), null),
-            FeedRankArgs(setOf(FeedKind.POST, FeedKind.COMMENT), "h1"),
+            FeedRankArgs(setOf(FeedKind.POST)),
+            FeedRankArgs(setOf(FeedKind.POST, FeedKind.COMMENT)),
+            FeedRankArgs(setOf(FeedKind.COMMENT)),
         ).inOrder()
     }
 
@@ -289,7 +285,7 @@ class FeedViewModelTest {
         settle()
 
         feed.answer = Outcome.Success(rankingOf("t1", "t2", "t3"))
-        vm.applyFilter(FeedFilter(topic = FeedTopic("h1", "saltmaps"), order = FeedOrder.NEWEST))
+        vm.applyFilter(FeedFilter(kinds = setOf(FeedKind.POST, FeedKind.COMMENT), order = FeedOrder.NEWEST))
         settle()
 
         assertThat(feed.rankings).hasSize(2)

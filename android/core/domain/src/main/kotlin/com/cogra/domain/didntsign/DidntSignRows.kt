@@ -34,14 +34,29 @@ interface InFlightDidntSign {
     /** The act was taken: the entry goes and nothing shows. */
     suspend fun taken()
 
+    /**
+     * The act expired unlanded: the entry goes and its did-not-land card arrives,
+     * in ONE store edit (ComposeExpired.md:13; ProfileEditSeal.md:87), so no
+     * process death can come between them. Nothing while the account is locked
+     * or its lock pending: the entry stays with the sealed set, for the reopen.
+     */
+    suspend fun expired(at: Long = System.currentTimeMillis())
+
     /** The act did not go through: the entry becomes a row. */
     suspend fun failed(state: DidntSignState = DidntSignState.FAILED, retry: DidntSignRetry? = null)
 }
 
+@Suppress("TooManyFunctions") // the rows' store, their sweep and reopen, and the one fate read both lookups share
 class DidntSignRows @Inject constructor(
     private val store: DidntSignStore,
     private val writes: WriteRepository,
 ) {
+    /**
+     * What the server says of each of [writeIds] now, one read each, in order: the
+     * close-time and Retry lookups of DidntSign.md:39-41, :57, :65 (round 88).
+     */
+    suspend fun fates(writeIds: List<String>): List<WriteFate> = writeIds.map { writeFateOf(writes.stagedWrite(it)) }
+
     /** The process an in-flight entry is marked with; a test plays a restart by changing it. */
     internal var process: String = PROCESS
 
@@ -69,6 +84,19 @@ class DidntSignRows @Inject constructor(
     /** Removes a row whose act was taken. */
     suspend fun remove(account: String, id: String) = store.remove(account, listOf(DidntSignRemoval(id)))
 
+    /** The signed-in account's did-not-land cards, newest first, live (ComposeExpired.md:19, :23). */
+    fun watchCards(): Flow<List<DidntLandCard>> = store.watchCards()
+
+    /**
+     * An act that expired with its surface open raises its card for [account],
+     * the account that pressed it (ComposeExpired.md:3, :23).
+     */
+    suspend fun raiseCard(account: String, kind: DidntSignKind, name: String, at: Long = System.currentTimeMillis()) =
+        store.raiseCard(account, kind, name, at)
+
+    /** `feed.didntLand.dismiss` (ComposeExpired.md:11): the card leaves for good. */
+    suspend fun dismissCard(account: String, id: String) = store.dismissCard(account, id)
+
     /**
      * A newer act of [kind] was pressed at [at] (the profile change, jakob
      * 2026-12-15): every older entry of the kind leaves, and from now on none
@@ -94,6 +122,10 @@ class DidntSignRows @Inject constructor(
 
             override suspend fun taken() = store.remove(account, listOf(DidntSignRemoval(id)))
 
+            override suspend fun expired(at: Long) {
+                store.expire(account, listOf(DidntSignExpiry(DidntSignRemoval(id), row.kind, row.name)), at)
+            }
+
             override suspend fun failed(state: DidntSignState, retry: DidntSignRetry?) =
                 store.update(account, id, state = state, retry = retry, settled = true)
         }
@@ -102,8 +134,10 @@ class DidntSignRows @Inject constructor(
     /**
      * The app opened again (seam 650 point 1): every in-flight entry an
      * earlier process left is asked after ONCE and becomes what the server
-     * says. Nothing is signed or sent. Answers the entries that expired, for
-     * their did-not-land cards.
+     * says. Nothing is signed or sent. An expired post or profile change leaves
+     * and raises its did-not-land card in ONE edit (SigningAfterClose.md:41);
+     * an expired entry of another kind leaves with no card, as before (Q2,
+     * open with the owner). Answers the cards raised.
      */
     suspend fun resolveInFlight(account: String, now: Long = System.currentTimeMillis()): List<ExpiredDidntSignRow> {
         // Superseded by a newer act of its kind: it never becomes a row, and no card.
@@ -111,13 +145,14 @@ class DidntSignRows @Inject constructor(
             account,
             store.entries(account).filter { it.row.state == DidntSignState.IN_FLIGHT && it.process != process },
         )
-        val expired = mutableListOf<ExpiredDidntSignRow>()
+        val expiring = mutableListOf<DidntSignExpiry>()
         for (entry in left) {
             when (val verdict = inFlightVerdict(writes.fatesOf(entry.row))) {
                 InFlightVerdict.TAKEN -> gone += DidntSignRemoval(entry.row.id, entry.rev)
-                InFlightVerdict.EXPIRED -> {
+                InFlightVerdict.EXPIRED -> if (entry.row.kind in REOPEN_CARD_KINDS) {
+                    expiring += entry.expiry()
+                } else {
                     gone += DidntSignRemoval(entry.row.id, entry.rev)
-                    expired += ExpiredDidntSignRow(entry.row.kind, entry.row.name, now)
                 }
                 InFlightVerdict.NO_WORD_BACK -> store.update(
                     account,
@@ -134,16 +169,17 @@ class DidntSignRows @Inject constructor(
             }
         }
         if (gone.isNotEmpty()) store.remove(account, gone)
-        return expired
+        return store.expire(account, expiring, now).map(DidntLandCard::asExpired)
     }
 
     /**
      * The sweep on feed open (DidntSign.md:61, seam 650 point 3): a row a newer
      * act of its kind superseded leaves first, with no read and no card; every
      * other row is asked after — one read per staged write, none for a row with nothing
-     * staged — and a taken row leaves, an expired one leaves and is answered
-     * for its did-not-land card. A read that did not answer decides nothing,
-     * and a row changed while the sweep read stays for the next one.
+     * staged — and a taken row leaves, an expired one leaves and raises its
+     * did-not-land card in ONE edit (ComposeExpired.md:17). A read that did not
+     * answer decides nothing, and a row changed while the sweep read stays for
+     * the next one, raising no card. Answers the cards raised.
      * In-flight entries are no rows: [resolveInFlight] is theirs.
      */
     suspend fun sweep(
@@ -158,7 +194,7 @@ class DidntSignRows @Inject constructor(
             account,
             store.entries(account).filter { it.row.state != DidntSignState.IN_FLIGHT },
         )
-        val expired = mutableListOf<ExpiredDidntSignRow>()
+        val expiring = mutableListOf<DidntSignExpiry>()
         val pending = reads?.let { OnceRead(it.pending) }
         for (entry in live) {
             val clock = sweepVerdict(entry.row, writes.fatesOf(entry.row), now)
@@ -171,14 +207,12 @@ class DidntSignRows @Inject constructor(
             when (verdict) {
                 SweepVerdict.STAY -> Unit
                 SweepVerdict.TAKEN -> gone += DidntSignRemoval(entry.row.id, entry.rev)
-                SweepVerdict.EXPIRED -> {
-                    gone += DidntSignRemoval(entry.row.id, entry.rev)
-                    expired += ExpiredDidntSignRow(entry.row.kind, entry.row.name, now)
-                }
+                SweepVerdict.EXPIRED -> expiring += entry.expiry()
             }
         }
         if (gone.isNotEmpty()) store.remove(account, gone)
-        return expired
+        // The row leaves and its card arrives in ONE edit: no process death between them.
+        return store.expire(account, expiring, now).map(DidntLandCard::asExpired)
     }
 
     /**
@@ -233,3 +267,15 @@ private suspend fun DidntSignStore.splitSuperseded(
     val (gone, live) = entries.partition { superseded(account, it.row.kind, it.row.pressedAt) }
     return live to gone.mapTo(mutableListOf()) { DidntSignRemoval(it.row.id, it.rev) }
 }
+
+/**
+ * The kinds whose in-flight entry, found expired on opening again, stands as
+ * its card (SigningAfterClose.md:41: "the act is a post or a profile change").
+ */
+private val REOPEN_CARD_KINDS = setOf(DidntSignKind.POST, DidntSignKind.PROFILE_CHANGE)
+
+/** This entry's expiry: it leaves only while it is still the revision read, and its card is its row's. */
+private fun DidntSignEntry.expiry() = DidntSignExpiry(DidntSignRemoval(row.id, rev), row.kind, row.name)
+
+/** A raised card, as the answer the callers and their tests read. */
+private fun DidntLandCard.asExpired() = ExpiredDidntSignRow(kind, name, at)

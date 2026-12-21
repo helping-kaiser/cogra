@@ -267,10 +267,10 @@ export function BottomSheet({
    */
   tallest?: boolean;
   /**
-   * A HEIGHT OF ITS OWN, held under the ceiling like every class: the filter
-   * sheets' `88%` (FeedSheet.md:3, SettingsReading.md: "it stands at 88% of
-   * the screen's height") — `FeedFilterSheet` takes `height: "88%"` when it
-   * is given a foot, so the foot is pinned and the sections scroll above it.
+   * A HEIGHT OF ITS OWN, held under the ceiling like every class. The filter
+   * sheets take `maxHeight` instead: as tall as their content, never over 88%
+   * (FeedSheet.md:3, SettingsReading.md:7), the foot pinned and the sections
+   * scrolling above it where they outrun that height.
    */
   height?: string;
   /**
@@ -499,10 +499,12 @@ export function BottomSheet({
           // before the body starts scrolling, which is what puts the scroll
           // INSIDE the growing field rather than under the whole sheet. The
           // scroll stays as the fallback for content that cannot shrink.
-          // A FOOT STANDS 8 UNDER THE BODY (SettingsLicense: the foot in the
-          // padded column at its `gap:8px`); the 24 under the foot is the
+          // THE FOOT'S SLOT ADDS NO SPACE OF ITS OWN (`BottomSheet.jsx`: "16px
+          // stand between the last content and the foot's hairline, on every
+          // sheet"; BottomSheet.prompt.md:15): the content ends on its own 16,
+          // so the body sits flush on the foot. The 24 under the foot is the
           // surface's padding, as it is under a foot-less body.
-          className={`flex min-h-0 flex-1 flex-col overflow-y-auto${rows ? "" : " px-6"}${foot === undefined ? "" : " pb-2"}`}
+          className={`flex min-h-0 flex-1 flex-col overflow-y-auto${rows ? "" : " px-6"}`}
           style={foot === undefined ? BODY_THROUGH_PADDING : undefined}
         >
           {/* What the sheet holds stands ON the sheet: a stage inside it is

@@ -4,7 +4,7 @@ WHEN the key leaves while the reply is written -> the reply's seal keeps every r
 
 ALWAYS the key notice carries its own ? naming the key, beside the header's ?
 
-WHEN tap Restore the key -> the restore opens AND a restored key returns to this seal with the reply intact
+WHEN tap Restore the key -> the restore opens AND a restored key returns to this seal with the reply intact, over postDetail.threadSheet up over the post's own detail view, or over the stream holding its one clip for a clip at least as tall as it is wide (Reel.md), whatever page the thread was raised over when the restore began (jakob 2026-12-16, point 30)
 
 WHEN tap Restore the key GIVEN a browser that cannot hold a key -> KeyCeremonyUnsupported opens in the restore's place AND NEVER the recovery code is typed
 

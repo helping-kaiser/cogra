@@ -151,6 +151,7 @@ type Entry = { node: Record<string, unknown>; bookmarkedAt: string };
 function page(
   entries: readonly Entry[],
   next: { hasNextPage: boolean; endCursor: string | null } = { hasNextPage: false, endCursor: null },
+  hasMorePeople = false,
 ) {
   return {
     me: {
@@ -165,6 +166,7 @@ function page(
           node: entry.node,
         })),
         pageInfo: { __typename: "PageInfo", ...next },
+        hasMorePeople,
       },
     },
   };
@@ -193,7 +195,7 @@ function serve(entries: readonly Entry[]) {
 }
 
 /** One `SavedPage` read, as the screen sent it. */
-type Read = { query: string | null; after: string | null };
+type Read = { query: string | null; after: string | null; kinds: string[] | null };
 
 /**
  * Saved's server, narrowing by `query` the way the test says it answers —
@@ -208,6 +210,7 @@ function serveSaved(answer: (read: Read) => ReturnType<typeof page> | null) {
       const read = {
         query: (variables.query as string | null | undefined) ?? null,
         after: (variables.after as string | null | undefined) ?? null,
+        kinds: (variables.kinds as string[] | null | undefined) ?? null,
       };
       reads.push(read);
       if (read.query === "slow") await delay(150);
@@ -667,6 +670,18 @@ describe("SavedScreen — the card menus' rows (SavedPostMenu.md, FeedProfileMen
     ]);
   });
 
+  // Reel.md:23, :263; EditCompose.md:133 (seam 694 point 4): an edit begun
+  // here carries Saved as where it began, so its landing names it.
+  it("reel_md_263_edit_from_your_own_posts_menu_carries_saved_as_where_it_began", async () => {
+    const mine = { ...postNode("p1", "Mine", SAVED[0]), author: author("me", "me", "Me") };
+    serve([{ node: mine, bookmarkedAt: SAVED[0] }]);
+    renderWithProviders(<SavedScreen />, { store: signedIn() });
+    await screen.findByTestId("saved-list");
+    const edit = postMenu().find((row) => row.getAttribute("data-testid") === "saved.menuSheet.edit")!;
+    fireEvent.click(edit);
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/compose?post=p1&from=saved"));
+  });
+
   it("your_own_comment_cards_menu_carries_no_hide_and_no_report", async () => {
     // SavedCommentMenuOwn.md:5.
     const mine = { ...commentNode("c1", SAVED[1]), author: author("me", "me", "Me") };
@@ -764,7 +779,7 @@ describe("SavedScreen — search what you saved", () => {
     renderWithProviders(<SavedScreen />, { store: signedIn() });
     await screen.findByTestId("saved-list");
     expect(cards()).toEqual(ALL);
-    expect(reads).toEqual([{ query: null, after: null }]);
+    expect(reads).toEqual([{ query: null, after: null, kinds: null }]);
   });
 
   it("the_query_goes_to_the_server_trimmed_once_typing_settles", async () => {
@@ -845,7 +860,7 @@ describe("SavedScreen — search what you saved", () => {
     await waitFor(() => expect(cards()).toEqual(["saved.card:p1"]));
     intersect(true);
     await waitFor(() => expect(cards()).toEqual(["saved.card:p1", "saved.card:p9"]));
-    expect(reads.at(-1)).toEqual({ query: "long", after: "n1" });
+    expect(reads.at(-1)).toEqual({ query: "long", after: "n1", kinds: null });
     scroller.remove();
   });
 
@@ -879,6 +894,53 @@ describe("SavedScreen — search what you saved", () => {
     expect(reads.map((read) => read.query)).toEqual([null, "brackish cartography", null]);
   });
 
+  // SavedSearch.md:3-11, :17, :19, :21 (round 88 lane G, jakob 2026-12-16,
+  // point f): WHAT STANDS DECIDES. People beside another kind stand under
+  // Profiles, closed by See all profiles where more match; the door narrows to
+  // the people alone, every match, the query kept; the people standing alone
+  // carry no caption and no door; the content never takes a caption.
+  it("saved_search_md_3_17_19_profiles_and_its_door_stand_only_beside_another_kind", async () => {
+    const PERSON = THREE[2]!;
+    const reads = serveSaved(({ query, kinds }) => {
+      if (query === null) return page(THREE);
+      if (kinds?.join() === "USER") return page([PERSON]);
+      return page([PERSON, THREE[0]!], undefined, true);
+    });
+    renderWithProviders(<SavedScreen searchDebounceMs={0} />, { store: signedIn() });
+    await screen.findByTestId("saved-list");
+    expect(screen.queryByTestId("saved.profilesLabel")).toBeNull();
+    search("mira");
+    const label = await screen.findByTestId("saved.profilesLabel");
+    expect(label).toHaveTextContent(/^Profiles$/);
+    const door = screen.getByTestId("saved.profilesDoor");
+    expect(door).toHaveTextContent(/^See all profiles$/);
+    expect(cards()).toEqual(["saved.profileCard:u3", "saved.card:p1"]);
+    const person = screen.getByTestId(byNode("saved.profileCard", "u3"));
+    const post = screen.getByTestId(byNode("saved.card", "p1"));
+    expect(label.compareDocumentPosition(person) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(person.compareDocumentPosition(door) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(door.compareDocumentPosition(post) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(door);
+    await waitFor(() => expect(reads.at(-1)).toEqual({ query: "mira", after: null, kinds: ["USER"] }));
+    await waitFor(() => expect(cards()).toEqual(["saved.profileCard:u3"]));
+    expect(screen.getByRole("searchbox", { name: SEARCH_WHAT_YOU_SAVED })).toHaveValue("mira");
+    expect(screen.queryByTestId("saved.profilesLabel")).toBeNull();
+    expect(screen.queryByTestId("saved.profilesDoor")).toBeNull();
+    // Emptied, Saved stands whole again, the narrowing gone (:21).
+    search("");
+    await waitFor(() => expect(reads.at(-1)).toEqual({ query: null, after: null, kinds: null }));
+  });
+
+  it("saved_search_md_19_people_standing_alone_carry_no_caption_and_no_door", async () => {
+    serveSaved(({ query }) => (query === null ? page(THREE) : page([THREE[2]!], undefined, true)));
+    renderWithProviders(<SavedScreen searchDebounceMs={0} />, { store: signedIn() });
+    await screen.findByTestId("saved-list");
+    search("mira");
+    await waitFor(() => expect(cards()).toEqual(["saved.profileCard:u3"]));
+    expect(screen.queryByTestId("saved.profilesLabel")).toBeNull();
+    expect(screen.queryByTestId("saved.profilesDoor")).toBeNull();
+  });
+
   it("a_query_whose_read_fails_stands_the_fault_and_retry_asks_it_again", async () => {
     let failing = true;
     const reads = serveSaved(({ query }) => {
@@ -908,6 +970,34 @@ describe("SavedScreen — states", () => {
     expect(screen.getByTestId("saved.empty.title").className).not.toContain("text-error");
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     expect(screen.queryByTestId("saved.searchField")).not.toBeInTheDocument();
+    // No "?" on SavedEmpty: it draws no search field (seam-names B3; backlog 404).
+    expect(screen.queryByTestId("saved.header.help")).not.toBeInTheDocument();
+  });
+
+  // Saved.md:107, :109 (round 88, jakob 2026-12-16): the header's one "?",
+  // named How searching works, opens the dialog Searching with Saved's one
+  // paragraph and Close.
+  it("saved_md_107_109_the_header_help_opens_searching_with_its_paragraph_and_close", async () => {
+    serve(THREE);
+    renderWithProviders(<SavedScreen />, { store: signedIn() });
+    await screen.findByTestId("saved-list");
+    const help = screen.getByTestId("saved.header.help");
+    expect(help).toHaveAccessibleName("How searching works");
+    expect(within(screen.getByTestId("saved.header")).getByTestId("saved.header.help")).toBe(help);
+    expect(screen.getAllByRole("button", { name: /^How searching works$/ })).toHaveLength(1);
+    fireEvent.click(help);
+    const dialog = await screen.findByTestId("saved-help-dialog");
+    expect(within(dialog).getByRole("heading")).toHaveTextContent(/^Searching$/);
+    const paragraphs = [...dialog.querySelectorAll("p")].map((p) => p.textContent);
+    expect(paragraphs).toEqual([
+      "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles.",
+    ]);
+    expect(within(dialog).getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+
+  // SavedNone.md:3 (round 88): the line alone.
+  it("saved_none_md_3_reads_its_line_alone", () => {
+    expect(SAVED_NONE).toBe("Nothing you've saved carries that name.");
   });
 
   // THE NODE IS EmptyState's OWN BOX (EmptyState.jsx: `data-node` on the div
@@ -1094,7 +1184,7 @@ describe("the stream from Saved", () => {
     forgetStream();
   });
 
-  // Reel.md:109: "WHEN press reel.backDisc GIVEN the stream was opened from
+  // Reel.md:247: "WHEN press reel.backDisc GIVEN the stream was opened from
   // anywhere else -> the stream closes onto where it was opened, the state the
   // reader left exactly" — the pages loaded and the place, as the feed's memory.
   it("back_from_the_stream_lands_on_saved_as_the_reader_left_it_its_pages_and_its_place", async () => {
@@ -1147,7 +1237,7 @@ describe("the stream from Saved", () => {
     // Held one return long: the next arrival reads Saved afresh, at its top.
     mount();
     await waitFor(() => expect(reads.length).toBeGreaterThanOrEqual(3));
-    expect(reads[2]).toEqual({ query: null, after: null });
+    expect(reads[2]).toEqual({ query: null, after: null, kinds: null });
     expect(scroller.scrollTop).toBe(0);
     scroller.remove();
     forgetStream();

@@ -1,4 +1,4 @@
-// What a `Didn't sign` row's Retry signs (DidntSign.md:33-39, :57-59; seam
+// What a `Didn't sign` row's Retry signs (DidntSign.md:33-39, :61-63; seam
 // 650 point 2): the same signing through `signAgain` and nothing else, or a
 // feeder's fresh signing only when nothing of the first try is alive.
 
@@ -70,7 +70,7 @@ const UNSTAGED: DidntSignRetry = { kind: "unstaged", payload: { feeder: "fake", 
 
 afterEach(() => resetDidntSignRetryForTests());
 
-describe("a staged row's Retry (DidntSign.md:33, :59)", () => {
+describe("a staged row's Retry (DidntSign.md:33, :63)", () => {
   const staged: DidntSignRetry = { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTATION };
 
   it("asks signAgain with the stored ids and expectation and nothing else", async () => {
@@ -109,11 +109,11 @@ describe("a staged row's Retry (DidntSign.md:33, :59)", () => {
   });
 });
 
-// DidntSign.md:57 and :39, as design reads them (seam 671): a Retry is the
+// DidntSign.md:61 and :39, as design reads them (seam 671): a Retry is the
 // approval sent again, so one that gets no word back reads :57's sentence;
 // :39's That didn't sign. is for a failure that is known. A signing that ended
 // with no answer is asked after once by its writes' fates.
-describe("a Retry that ends with no answer (DidntSign.md:57, seam 671)", () => {
+describe("a Retry that ends with no answer (DidntSign.md:61, seam 671)", () => {
   const staged: DidntSignRetry = { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTATION };
   const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new Error("offline") });
   const fates = (table: Record<string, "taken" | "unconfirmed" | "open" | "unknown" | "expired">) => {
@@ -193,7 +193,7 @@ describe("a Retry that ends with no answer (DidntSign.md:57, seam 671)", () => {
 // The lookup itself cannot reach the server (design's reading, seam 673): a
 // row that already reads no word back holds an approval KNOWN to have left
 // with no answer, and a failed lookup changes nothing known, so it keeps
-// DidntSign.md:57's sentence. Where the approval is not known to have left,
+// DidntSign.md:61's sentence. Where the approval is not known to have left,
 // :39 stands, as before: the signer's result does not say which leg failed.
 describe("a Retry whose lookup of the fates fails too (seam 673)", () => {
   const staged: DidntSignRetry = { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTATION };
@@ -373,7 +373,7 @@ describe("a row with nothing staged: the fresh-signing guard (seam 650 point 2)"
     expect(f.signAfresh).toHaveBeenCalledTimes(2);
   });
 
-  it("the refused picture's row has no Retry at all (DidntSign.md:51)", async () => {
+  it("the refused picture's row has no Retry at all (DidntSign.md:53)", async () => {
     const d = deps();
     expect(hasRetry(rowWith({ kind: "none" }))).toBe(false);
     expect(await retryDidntSignRow(rowWith({ kind: "none" }), d.value)).toBe("failedAgain");

@@ -1,6 +1,6 @@
 // THE TRIGGER'S READING (FeedFilter.jsx `feedFilterSummary`; copy-voice *The
-// filter pill's state words*; FeedNarrowed.md, FeedTopic.md, FeedFar.md,
-// FeedNothing.md, FeedSheet.md:65-73). web's twin is
+// filter pill's state words*; FeedNarrowed.md, FeedFar.md,
+// FeedNothing.md, FeedSheet.md:63-71). web's twin is
 // `web/src/lib/feed/feed-filter.ts`.
 //
 // The words are the master's own, so they live beside the filter they read
@@ -115,10 +115,10 @@ fun peopleWord(borrowedHandle: String?): String =
  * `2 kinds`, `All kinds`, `Nothing`. Every other axis speaks only where it
  * departs from [against] — THE READER'S DEFAULT (CD-6), never the app's
  * constant — and speaks its STATE, never the direction, so a departure back
- * toward the app's default reads like any other: the topic first, then the
- * people, the forms, the order, the seen toggle, and the also-group. Spelled
- * while they fit the band's [budget]; past it, the extras collapse to a count
- * after the head, which never collapses (`Posts · 3 changes`).
+ * toward the app's default reads like any other: the people first, then the
+ * forms, the order, the seen toggle, and the also-group. Spelled while they
+ * fit the band's [budget]; past it, the extras collapse to a count after the
+ * head, which never collapses (`Posts · 3 changes`).
  */
 fun feedFilterSummary(
     value: FeedFilter,
@@ -134,8 +134,6 @@ fun feedFilterSummary(
         else -> "${kinds.size} kinds"
     }
     val extras = buildList {
-        // The topic leads the extras (FeedTopic.md:3), by the tag's own name.
-        value.topic?.let { add("#${it.name}") }
         addAll(peopleExtras(value, against, borrowedHandle))
         formsExtra(value, against)?.let { add(it) }
         if (value.order != against.order) add(value.order.label.lowercase())
@@ -161,7 +159,7 @@ private fun formsExtra(value: FeedFilter, against: FeedFilter): String? = when {
 
 /**
  * The people: a state departs when the row or, under Your people, the sign
- * does. Either adds nothing to the word (FeedSheet.md:71); a departure back
+ * does. Either adds nothing to the word (FeedSheet.md:69); a departure back
  * to Everyone from a Your-people default reads `everyone`, the axis's state.
  */
 private fun peopleExtras(value: FeedFilter, against: FeedFilter, borrowedHandle: String?): List<String> {

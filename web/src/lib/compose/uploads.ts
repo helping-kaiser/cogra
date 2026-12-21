@@ -69,6 +69,20 @@ export const ECHO_MISMATCH = "The server couldn't finish that upload.";
 /** What an upload leg is carrying, as its refusal names it. */
 type Subject = keyof typeof SERVER_REFUSED;
 
+/**
+ * Whether the server's refusal was the rate limit (round 88 lane E, jakob
+ * 2026-12-16, point 25): a failed step then carries `limited`, and its row and
+ * gate read the limit sentence in place of the failed-upload fact.
+ */
+function rateLimited(errors: readonly UserError[]): boolean {
+  return errors.some((error) => error.code === "RATE_LIMITED");
+}
+
+/** The failed step's `limited` mark, present only where the rate limit refused it. */
+function limitedMark(errors: readonly UserError[]): { readonly limited?: true } {
+  return rateLimited(errors) ? { limited: true } : {};
+}
+
 function refusalFor(errors: readonly UserError[], subject: string): string {
   const first = errors[0];
   return first === undefined
@@ -113,7 +127,7 @@ async function awaitReady(
     await sleep(MEDIA_POLL_DELAY_MS);
     const read = await guard.run(() => fetchMediaAttachmentStatus(client, media.id));
     if (read.kind === "refused") {
-      step({ kind: "failed", message: refusalFor(read.errors, subject), retryable: true });
+      step({ kind: "failed", message: refusalFor(read.errors, subject), retryable: true, ...limitedMark(read.errors) });
       return;
     }
     if (read.kind === "failed" || read.value === null) {
@@ -245,6 +259,7 @@ export async function runUpload(
       kind: "failed",
       message: refusalFor(uploaded.errors, "picture"),
       retryable: true,
+      ...limitedMark(uploaded.errors),
     });
     return;
   }
@@ -341,8 +356,9 @@ export async function runVideoUpload(
       poster.kind === "refused"
         ? refusalFor(poster.errors, "cover")
         : "Couldn't reach the server.";
-    onCover({ kind: "failed", message, retryable: true });
-    onVideo({ kind: "failed", message: "The cover didn't upload.", retryable: true });
+    const limited = poster.kind === "refused" && rateLimited(poster.errors) ? { limited: true } : {};
+    onCover({ kind: "failed", message, retryable: true, ...limited });
+    onVideo({ kind: "failed", message: "The cover didn't upload.", retryable: true, ...limited });
     return;
   }
   // A still is stored as it arrived, so the cover is READY at once and its
@@ -458,8 +474,11 @@ async function sendVideo(
       kind: "failed",
       message: refusalFor(uploaded.errors, "video"),
       retryable: true,
+      ...limitedMark(uploaded.errors),
     });
     return;
   }
-  onVideo({ kind: "failed", message: transportMessage(uploaded), retryable: true });
+  // A parts run that kept meeting the rate limit past its bounded re-sends.
+  const partsLimited = uploaded.cause instanceof UploadPartsError && uploaded.cause.limited;
+  onVideo({ kind: "failed", message: transportMessage(uploaded), retryable: true, ...(partsLimited ? { limited: true } : {}) });
 }

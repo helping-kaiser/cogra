@@ -38,8 +38,10 @@ fun AvatarFlowRoute(
 
     // Only the badge's crop opens the picture's own seal, so only it holds
     // while the last change settles; the edit's crop just returns the framing.
+    // A press refused because one change is in flight lands back on the crop
+    // holding (ProfileEditSeal.md:91), which asks after it again.
     val fromEdit = onFramed != null
-    LaunchedEffect(fromEdit) {
+    LaunchedEffect(fromEdit, state.settling) {
         if (!fromEdit) viewModel.watchSettling()
     }
 
@@ -47,6 +49,16 @@ fun AvatarFlowRoute(
         if (state.saved) {
             viewModel.onSavedConsumed()
             onSigned()
+        }
+    }
+
+    // AvatarSeal.md:93: an expiry on the open seal closes it as Close does, the
+    // feed carrying `Your profile change didn't land`; never the saved snackbar.
+    LaunchedEffect(state.expired) {
+        if (state.expired) {
+            viewModel.onExpiredConsumed()
+            viewModel.seal.onLeave()
+            onLeave()
         }
     }
 

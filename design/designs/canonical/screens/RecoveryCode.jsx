@@ -42,10 +42,18 @@
    snackbar `Type the code back to finish`, 16px off the foot of a page
    with no bar (`SettingsUnhidden`'s), the screen staying — the page's
    `snackbar`. Each answer of the card is a chip copy of `code`, keyed by
-   its value; `rest` keeps the names unkeyed. */
+   its value; `rest` keeps the names unkeyed.
+
+   `limited` (jakob 2026-12-16, point 28; his "Yes, refuse" to the
+   implementation loop the same day): a code replaced from settings whose
+   new backup the server refuses with `RATE_LIMITED`, the sixth replacement
+   within the hour, reads the not-a-retry line `Limit reached for now. Try
+   again in a little while.` in the fault's place, never the generic `That
+   didn't go through. Try again.`; the old backup stands, the code stays on
+   screen and `I've written it down` stays. */
 export const NODE = "recoveryCode";
-export const PROPS = { state: { editor: "enum", options: ["rest", "copied", "copy-failed", "failed", "refused", "back"], default: "rest" } };
-export const VALS = `restShown: ["rest", "back"].includes(this.props.state) ? "block" : "none", copiedShown: this.props.state === "copied" ? "block" : "none", copyFailedShown: this.props.state === "copy-failed" ? "block" : "none", failedShown: this.props.state === "failed" ? "block" : "none", refusedShown: this.props.state === "refused" ? "block" : "none", backShown: this.props.state === "back" ? "contents" : "none"`;
+export const PROPS = { state: { editor: "enum", options: ["rest", "copied", "copy-failed", "failed", "refused", "limited", "back"], default: "rest" } };
+export const VALS = `restShown: ["rest", "back"].includes(this.props.state) ? "block" : "none", copiedShown: this.props.state === "copied" ? "block" : "none", copyFailedShown: this.props.state === "copy-failed" ? "block" : "none", failedShown: this.props.state === "failed" ? "block" : "none", refusedShown: this.props.state === "refused" ? "block" : "none", limitedShown: this.props.state === "limited" ? "block" : "none", backShown: this.props.state === "back" ? "contents" : "none"`;
 const RECOVERY_CODE_FIXTURE = "7Q3ZD-XK9P2-M4TVE-0RH8N-1WYB6C";
 const RECOVERY_CODE_EXPLAINER = "This is the only way to restore your key. It is shown once and never stored — keep it offline, written down, somewhere safe.";
 export function Screen() {
@@ -90,6 +98,11 @@ export function Screen() {
           <div style={{ display: "{{refusedShown}}" }} data-node-chip="state" data-node-key="refused">
             <Card node="code">
               <RecoveryCode code={RECOVERY_CODE_FIXTURE} explainer={RECOVERY_CODE_EXPLAINER} defaultTypedBack={RECOVERY_CODE_FIXTURE} fault="That didn't go through. Try again." node="code" />
+            </Card>
+          </div>
+          <div style={{ display: "{{limitedShown}}" }} data-node-chip="state" data-node-key="limited">
+            <Card node="code">
+              <RecoveryCode code={RECOVERY_CODE_FIXTURE} explainer={RECOVERY_CODE_EXPLAINER} defaultTypedBack={RECOVERY_CODE_FIXTURE} fault="Limit reached for now. Try again in a little while." node="code" />
             </Card>
           </div>
         </div>

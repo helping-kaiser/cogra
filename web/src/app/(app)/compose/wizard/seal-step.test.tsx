@@ -145,7 +145,7 @@ describe("SealStep", () => {
         references: [citation("p-1", "One"), citation("p-2", "Two"), citation("p-3", "Three")],
       });
       // The door's name folds the count in — "Manage the N citations", and at
-      // one "Manage the 1 citation" (copy-voice.md:409-419).
+      // one "Manage the 1 citation" (copy-voice.md:1044-1054).
       const door = screen.getByRole("button", { name: "Manage the 3 citations" });
       expect(door).toBe(screen.getByTestId("wizard-open-cited"));
       // No chevron, no trailing word: the accessible name is the only thing
@@ -664,6 +664,30 @@ describe("SealStep", () => {
     expect(onRetryUploads).toHaveBeenCalledOnce();
   });
 
+  // ComposeSealUploading.md (round 88 lane G, jakob 2026-12-16, point 25, every
+  // seal's gate): a rate-limited upload reads the short limit line, the gate
+  // still saying signing waits for it, with Retry.
+  it("compose_seal_uploading_md_a_rate_limited_upload_reads_the_short_limit_line_with_retry", () => {
+    const crop = { x: 0, y: 0, zoom: 1, area: null, areaPercent: null };
+    const { onRetryUploads } = renderStep({
+      mode: "media",
+      assets: [
+        {
+          id: "a",
+          file: new Blob(["a"]),
+          crop,
+          altText: "",
+          upload: { kind: "failed", message: "x", retryable: true, limited: true },
+        },
+      ],
+    });
+    const line = screen.getByTestId("wizard-seal-blocked");
+    expect(line).toHaveTextContent(/^Limit reached for now\. Signing waits for it\. Retry$/);
+    expect(screen.getByTestId("wizard-sign")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("wizard-seal-blocked-retry"));
+    expect(onRetryUploads).toHaveBeenCalledOnce();
+  });
+
   // ComposeSealUploading.md:17, :27 — a clip whose re-encode failed reads as a
   // file the server refused: the fact alone in the error ink, no wait, no Retry.
   it("reads The video didn't upload. alone, without Retry, for a clip whose re-encode failed", () => {
@@ -803,5 +827,22 @@ describe("SealStep", () => {
     expect(onLicense).not.toHaveBeenCalled();
     fireEvent.click(sheet.getByTestId("wizard-license-done"));
     expect(onLicense).toHaveBeenCalledWith({ ...PUBLIC_DOMAIN, attribution: 1 });
+  });
+});
+
+
+// ComposeLicense passes its summary and Done as the sheet's foot, and the axes'
+// column pads its last edge to the 16 above the hairline (ComposeLicense.jsx:37-52;
+// BottomSheet.jsx:126-129).
+describe("the license sheet's foot", () => {
+  it("bottom_sheet_master_16_above_the_hairline_on_compose_license", () => {
+    renderStep({ license: PUBLIC_DOMAIN }, "license");
+    const foot = screen.getByTestId("wizard-license-foot");
+    expect(foot.className).toMatch(/\bborder-t\b/);
+    expect(foot.className).not.toMatch(/\bm[ty]-/);
+    // Pinned in the slot, outside the scrolling body.
+    expect(screen.getByTestId("wizard-license-sheet-body")).not.toContainElement(foot);
+    const column = screen.getByTestId("wizard-license-attribution-1").closest(".flex-col.gap-2");
+    expect(column!.className).toMatch(/\bpb-4\b/);
   });
 });

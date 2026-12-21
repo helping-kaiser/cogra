@@ -833,7 +833,7 @@ declared L2 signals:
 - **Topic** — content carrying Tag records toward Types the viewer
   holds Affinity for; the follow gesture is Affinity, the feed
   effect is this read-side rule (§4: Types are sinks — never
-  transit amplifiers).
+  transit amplifiers). The API serves it; no client offers it.
 - **Guild** — a community feed that may read *its own* honor
   ledger, membership-gated; the single sanctioned honor read into
   any feed. Honor never enters the default feed or economics.

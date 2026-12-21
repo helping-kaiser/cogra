@@ -52,14 +52,21 @@ let tokens = 0;
  * reverts: an unsave that did not go through must not stand announcing a
  * removal that never happened (Saved.md, SG-9).
  */
-export function useHostSnack(): {
+export function useHostSnack(
+  /** A line the host opens already saying (the stream's create landing, Reel.md:13). */
+  initial: string | null = null,
+): {
   snack: HostSnack | null;
   notify: Notify;
   dismiss: () => void;
 } {
   const writes = useSavedWrites();
   const hidden = useHiddenSet();
-  const [snack, setSnack] = useState<HostSnack | null>(null);
+  const [snack, setSnack] = useState<HostSnack | null>(() => {
+    if (initial === null) return null;
+    tokens += 1;
+    return { message: initial, token: tokens };
+  });
   useEffect(
     () => writes.onRevert((node) => setSnack((current) => (current?.cause === node ? null : current))),
     [writes],

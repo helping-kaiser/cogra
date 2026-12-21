@@ -1,0 +1,14 @@
+[Unit]
+Description=Monthly CoGra restore drill (@INST@)
+
+[Timer]
+# The first of each month at 05:00, at most 15 minutes later: after the
+# nightly backup pair and its prune (03:30 plus at most 15 minutes, a few
+# minutes' run), before the six-hourly media cleanup at 06:20.
+OnCalendar=*-*-01 05:00:00
+RandomizedDelaySec=15m
+# A month whose drill the box was down for is caught up at the next boot.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

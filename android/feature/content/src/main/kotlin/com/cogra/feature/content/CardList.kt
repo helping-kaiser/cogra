@@ -64,6 +64,13 @@ data class CardDoors(
      * (PostDetail.md:75). Null routes it through [onOpenPost].
      */
     val onOpenCommentPost: ((String) -> Unit)? = null,
+    /**
+     * A comment's head row that names a comment (jakob 2026-12-16, point 15): the
+     * post's page lands on that comment, but a clip at least as tall as it is wide
+     * opens the stream holding it WITHOUT the thread. Null routes it through
+     * [onOpenComment].
+     */
+    val onOpenHeadRow: ((postId: String, commentId: String) -> Unit)? = null,
 )
 
 /** What a card's share hands over: the thing's own address. */
@@ -137,7 +144,9 @@ internal fun ListThread(
         viewerId = viewerId,
         signedIn = signedIn,
         onDismiss = onDismiss,
-        onReply = { request -> (request.comment?.asReplyTarget() ?: post?.asReplyTarget())?.let(onReply) },
+        onReply = { request ->
+            (request.comment?.asReplyTarget(request.postId) ?: post?.asReplyTarget())?.let(onReply)
+        },
         onEditComment = { commentId -> onEditComment(commentId, post?.title?.value.orEmpty()) },
         // Every person and tag door out of the thread names the comments on the way back.
         onOpenActor = doors.onOpenCommentActor ?: doors.onOpenActor,
@@ -244,7 +253,9 @@ internal fun ListCommentCard(
 internal fun openPointer(target: CommentTarget?, threadPostId: String?, doors: CardDoors) {
     when (target) {
         is CommentTarget.Post -> doors.onOpenPost(target.id)
-        is CommentTarget.Comment -> threadPostId?.let { doors.onOpenComment(it, target.id, false) }
+        is CommentTarget.Comment -> threadPostId?.let { post ->
+            doors.onOpenHeadRow?.invoke(post, target.id) ?: doors.onOpenComment(post, target.id, false)
+        }
         null -> Unit
     }
 }

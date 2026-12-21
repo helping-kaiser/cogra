@@ -50,7 +50,8 @@ class SettingsRowFaultsViewModelTest {
     private val sensitive = SensitiveContentChoice()
     private val deviceData = FakeDeviceData(tokens, identity, device)
     private val locks = FakeDeviceLockRepository().apply { sessionAccount = "u1" }
-    private val deviceLock = DeviceLock(FakeLockCustodyStore(), tokens, locks)
+    private val custody = FakeLockCustodyStore()
+    private val deviceLock = DeviceLock(custody, tokens, locks)
 
     @Before
     fun setUp() {
@@ -65,7 +66,7 @@ class SettingsRowFaultsViewModelTest {
     private fun viewModel() = SettingsViewModel(
         settings,
         sessions,
-        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore(), ReportWords()),
+        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore(), ReportWords(), custody),
         identity,
         device,
         sensitive,

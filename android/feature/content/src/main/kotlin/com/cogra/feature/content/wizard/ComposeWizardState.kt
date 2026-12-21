@@ -171,12 +171,30 @@ sealed interface AssetUpload {
      * round trip once, so asking again sends the identical bytes into
      * the identical answer. The way out is picking a different file, not
      * a retry link that is certain to fail the same way twice.
+     *
+     * [limited] is the server's RATE_LIMITED past the client's bounded
+     * re-sends, read off the refusal's code ([failedUpload]): a fault that
+     * waiting mends, so [reason] is [UploadFailure.TRANSPORT] and Retry
+     * stays, and every host reads `Limit reached for now.` in the place of
+     * its didn't-upload fact (ComposeUploading.md:37, jakob 2026-12-16,
+     * point 25, in its short form).
      */
     data class Failed(
         val reason: UploadFailure,
         val serverMessage: String? = null,
         val retryable: Boolean = true,
+        val limited: Boolean = false,
     ) : AssetUpload
+}
+
+/**
+ * Every failure in this set is the rate limit's: a seal's gate then reads
+ * `Limit reached for now. Signing waits for it.` with Retry
+ * (ComposeSealUploading.md:45). A mixed set keeps the board's fact.
+ */
+internal fun List<PickedAsset>.uploadsLimited(): Boolean {
+    val failures = mapNotNull { it.upload as? AssetUpload.Failed }
+    return failures.isNotEmpty() && failures.all { it.limited }
 }
 
 /**
@@ -309,9 +327,10 @@ sealed interface WizardOutcome {
 
     /**
      * A staged act was garbage-collected before it landed: nothing was
-     * spent, and the draft is kept (`ComposeExpired`).
+     * spent, and the draft is kept (`ComposeExpired`). Its feed card was
+     * written with the pressing account's rows, so the route only leaves.
      */
-    data class Expired(val label: String) : WizardOutcome
+    data object Expired : WizardOutcome
 
     /** The author left without publishing; the draft is kept. */
     data object DraftKept : WizardOutcome
@@ -549,6 +568,9 @@ data class ComposeWizardState(
 
     /** Every failure is one no retry can change: the seal's gate reads the fact alone. */
     val uploadsRefused: Boolean get() = picked.uploadsRefused()
+
+    /** Every failure is the rate limit's: the gate reads the short limit line (ComposeSealUploading.md:45). */
+    val uploadsLimited: Boolean get() = picked.uploadsLimited()
 
     /**
      * Every pick has an id: the gallery can be attached as it stands.

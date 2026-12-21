@@ -4,6 +4,10 @@ WHEN the clip on reel.stage is sensitive and unrevealed -> the stream stands ful
 
 ALWAYS a veiled clip has no playback and no sound-control presence
 
+ALWAYS a veiled clip's post opens this veiled stream from every door that would open the stream on it, the stream holding one clip included (jakob 2026-12-16, point 5d)
+
+ALWAYS a tap on the veiled clip is reel.stage.veil's, the reveal, and never the stream's pause (jakob 2026-12-16, point 5f)
+
 ALWAYS the stream and its veil stand below the system status strip, which shows the stream's dark ground with light icons, the stream adding no paint of its own to it
 
 ALWAYS the veiled clip stands whole at its own shape, centred on the stream's black, as on an unveiled clip
@@ -24,9 +28,13 @@ ALWAYS reel.stage.veil reads Sensitive — tap to view over the source line nami
 
 ALWAYS reel.caption.handle and reel.caption.title stay readable and reel.caption.description veils, reel.caption.show beside it
 
+ALWAYS reel.caption.tagsLine stays readable while reel.caption.description veils, as reel.caption.title does (jakob 2026-12-16, point 5c)
+
+WHEN tap reel.caption.tagsLine -> postDetail.refsSheet rises over the veiled clip, as on the unveiled stream (Reel.md) AND NEVER the clip unveils
+
 ALWAYS reel.rail's acts stay live over the veil
 
-ALWAYS reel.rail.score wears the faces it wears on an unveiled clip — the figure, the bare glyph over Still settling, the dash — and stays the door to the post
+ALWAYS reel.rail.score wears the faces it wears on an unveiled clip — the figure, the bare glyph over Still settling, the dash — and stays the door to the trace, Why this reached you (jakob 2026-12-16, point 5a)
 
 WHEN tap reel.stage.veil GIVEN the device allows autoplay -> the clip and reel.caption unveil together AND the clip joins the stage's rotation AND it plays
 
@@ -40,11 +48,9 @@ WHEN the hold's signing does not go through, gets no word back or is refused by 
 
 ALWAYS a reveal holds for every move inside the app until the app is fully closed or the media is hard reset
 
-WHEN tap reel.rail.score -> the veiled clip squishes to the head of the post's detail AND the post rises beneath it still unrevealed AND NEVER a page slides in over the stream
+WHEN tap reel.rail.score -> the trace, Why this reached you, opens in the stream's stack, as on the unveiled stream (Reel.md) AND its back arrow reads Back to the stream AND NEVER the clip unveils (jakob 2026-12-16, point 5a)
 
-ALWAYS the way back into the stream from the veiled clip's detail is its back arrow, Back to the stream, or system Back, GIVEN the clip is still veiled there
-
-WHEN tap the detail's clip GIVEN the reader revealed it on the detail -> the clip expands back into the stream AND it stands there revealed
+ALWAYS the way back into the stream from the trace is its back arrow, Back to the stream, or system Back, the clip standing veiled as the reader left it
 
 WHEN tap reel.rail.stance.anchor -> the same pad opens over the veiled clip
 
@@ -56,4 +62,4 @@ WHEN press reel.backDisc GIVEN the stream was opened from the feed it narrowed -
 
 WHEN press reel.backDisc GIVEN the stream was opened from anywhere else -> the stream closes onto where it was opened, the state the reader left exactly
 
-ALWAYS reel.backDisc reads Back to feed from the feed it narrowed, Back to Saved from Saved, Back to History from History, Back to the profile from a card on another's profile, Back to your profile from a card on the reader's own and Back to #<thattag> from a tag's page
+ALWAYS reel.backDisc reads Back to feed from the feed it narrowed, Back to Saved from Saved, Back to History from History, Back to the profile from a card on another's profile, Back to your profile from a card on the reader's own, Back to #<thattag> from a tag's page and Back to the search from Explore's search results (jakob 2026-12-16, point 9)

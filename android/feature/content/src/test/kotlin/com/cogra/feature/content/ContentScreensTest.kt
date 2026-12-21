@@ -1198,11 +1198,11 @@ class ContentScreensTest {
         )
         compose.onNodeWithTag("postDetail.threadSheet").assertDoesNotExist()
         compose.onNodeWithTag(threadCard("c1")).assertDoesNotExist()
-        compose.onNodeWithTag("detail_add_comment").assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").assertDoesNotExist()
         openComments()
         compose.onNodeWithTag("postDetail.threadSheet").assertExists()
         compose.onNodeWithTag(threadCard("c1")).assertExists()
-        compose.onNodeWithTag("detail_add_comment").assertExists()
+        compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").assertExists()
     }
 
     /**
@@ -1261,11 +1261,35 @@ class ContentScreensTest {
 
         val sheet = compose.onNodeWithTag("postDetail.threadSheet").getUnclippedBoundsInRoot()
         val list = compose.onNodeWithTag("comments_list").getUnclippedBoundsInRoot()
-        val foot = compose.onNodeWithTag("detail_add_comment").getUnclippedBoundsInRoot()
+        val foot = compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").getUnclippedBoundsInRoot()
 
-        compose.onNodeWithTag("detail_add_comment").assertIsDisplayed()
+        compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").assertIsDisplayed()
         assertThat(list.bottom.value).isAtMost(foot.top.value)
         assertThat(foot.bottom.value).isAtMost(sheet.bottom.value)
+    }
+
+    /**
+     * THE LIST RUNS INTO THE COMPOSER FOOT WITH NO GAP (`_shared.jsx`
+     * CommentsSheet, the master's sheet column at `gap: 0`; the tallest class
+     * stacks its children with no gap): from the list's end to the field
+     * stand only the foot's hairline and its own 12.
+     */
+    @Test
+    fun theThreadsListMeetsItsFootWithNoGap() {
+        renderDetail(
+            detailFixture(
+                loading = false,
+                post = testPost("p1"),
+                comments = List(30) { testComment("c$it") },
+            ),
+        )
+        openComments()
+
+        val list = compose.onNodeWithTag("comments_list").getUnclippedBoundsInRoot()
+        val foot = compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").getUnclippedBoundsInRoot()
+
+        // The hairline (1) and the field's own 12 above it, nothing else.
+        assertThat((foot.top - list.bottom).value).isWithin(0.5f).of(13f)
     }
 
     /**
@@ -1299,7 +1323,7 @@ class ContentScreensTest {
         compose.onNodeWithTag("postDetail.threadSheet").assertExists()
         compose.onNodeWithTag(threadCard("c1")).assertExists()
         // Full-function: the composer's door and the comment's own ⋮.
-        compose.onNodeWithTag("detail_add_comment").assertExists()
+        compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").assertExists()
         compose.onNodeIn(threadCard("c1"), threadPart("menu")).assertExists()
         compose.onNodeIn(threadCard("c1"), threadPart("actionRow.reply")).assertExists()
     }
@@ -1374,7 +1398,7 @@ class ContentScreensTest {
         assertThat(departures).hasSize(1)
         assertThat(replied).isEqualTo(1)
 
-        compose.onNodeWithTag("detail_add_comment").performClick()
+        compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").performClick()
         compose.waitForIdle()
         assertThat(departures).hasSize(2)
     }
@@ -1880,33 +1904,36 @@ class ContentScreensTest {
         )
         openComments()
         // Pinned at the sheet's foot, so it never has to be scrolled to.
-        compose.onNodeWithTag("detail_add_comment").performClick()
+        compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").performClick()
         assertThat(opened).isTrue()
     }
 
+    /** ReplyEntry.md:31, :23 — a guest's foot is the same door, and it asks to join. */
     @Test
-    fun theCommentComposerSwapsForTheSignInEntryForAGuest() {
+    fun aGuestsFootIsTheSameDoorAndAsksToJoin() {
         var joining = false
+        var opened = false
         renderDetail(
             detailFixture(loading = false, post = testPost("p1")),
             signedIn = false,
+            onAddComment = { opened = true },
             onSignInOrJoin = { joining = true },
         )
         openComments()
-        compose.onNodeWithTag("detail_add_comment").assertDoesNotExist()
-        compose.onNodeWithTag("detail_comment_signin").performClick()
+        compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").performClick()
         assertThat(joining).isTrue()
+        assertThat(opened).isFalse()
     }
 
     @Test
-    fun aResolvingPhaseShowsNeitherCommentAffordance() {
+    fun aResolvingPhaseShowsNoFoot() {
         renderDetail(
             detailFixture(loading = false, post = testPost("p1")),
             signedIn = null,
         )
         openComments()
-        compose.onNodeWithTag("detail_add_comment").assertDoesNotExist()
-        compose.onNodeWithTag("detail_comment_signin").assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.threadSheet.foot").assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").assertDoesNotExist()
     }
 
     @Test
@@ -2105,16 +2132,21 @@ class ContentScreensTest {
         compose.onNodeWithTag(threadCard("r1")).assertExists()
     }
 
+    /** ReplyEntry.md:33, :23 — a guest's Reply stands, and pressed it asks to join, never the composer. */
     @Test
-    fun theReplyAffordanceIsSignedInOnly() {
+    fun aGuestsReplyStandsAndAsksToJoin() {
         val state = detailFixture(
             loading = false,
             post = testPost("p1"),
             comments = listOf(comment("c1")),
         )
-        renderDetail(state, signedIn = false)
+        var joining = false
+        val repliedTo = mutableListOf<String>()
+        renderDetail(state, signedIn = false, onSignInOrJoin = { joining = true }, onReplyTo = { repliedTo += it.id })
         openComments()
-        compose.onNodeIn(threadCard("c1"), threadPart("actionRow.reply")).assertDoesNotExist()
+        compose.onNodeIn(threadCard("c1"), threadPart("actionRow.reply")).performClick()
+        assertThat(joining).isTrue()
+        assertThat(repliedTo).isEmpty()
     }
 
     /**
@@ -3116,6 +3148,8 @@ class ContentScreensTest {
         val target = testPost("p1").asReplyTarget()
 
         assertThat(target.id).isEqualTo("p1")
+        // The post a restore returns over (ReplySealKeyAbsent.md:7).
+        assertThat(target.postId).isEqualTo("p1")
         assertThat(target.kind).isEqualTo(ReplyTargetKind.Post)
         assertThat(target.actLabel).endsWith("post")
     }
@@ -3127,9 +3161,10 @@ class ContentScreensTest {
      */
     @Test
     fun aCommentBecomesAPreTargetedTarget() {
-        val target = comment("c1").asReplyTarget()
+        val target = comment("c1").asReplyTarget(postId = "p1")
 
         assertThat(target.id).isEqualTo("c1")
+        assertThat(target.postId).isEqualTo("p1")
         assertThat(target.kind).isEqualTo(ReplyTargetKind.Comment)
         assertThat(target.actLabel).endsWith("comment")
         assertThat(target.title).isNotEmpty()

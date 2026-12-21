@@ -10,7 +10,7 @@
 //   (FeedFilter.jsx: "Applies once posts or comments are in"). Words alone are
 //   `text`, a clip anywhere makes it `video`, pictures make it `photos`.
 // - SENSITIVE to a post and a comment whose body is veiled
-//   (`bodyIsSensitive`). Off, the feed admits none (FeedSheet.md:43); on, they
+//   (`bodyIsSensitive`). Off, the feed admits none (FeedSheet.md:35); on, they
 //   stand veiled the Settings way ("How sensitive content is veiled is set in
 //   Settings.").
 // - REMOVED to a post and a comment whose payload went (`payloadIsRedacted`,

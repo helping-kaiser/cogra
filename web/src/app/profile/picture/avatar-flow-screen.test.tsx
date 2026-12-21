@@ -1,4 +1,4 @@
-// The picture's own flow from the head's change badge (Profile.md:47):
+// The picture's own flow from the head's change badge (Profile.md:65):
 // AvatarCrop → AvatarSeal → the signed change, staged picture-only.
 
 import { createHash } from "node:crypto";
@@ -400,14 +400,25 @@ describe("the picture's seal in its flow", () => {
 
 /** An upload the test answers when it chooses: ok, a failure, or the server's refusal. */
 function heldUpload() {
-  let answer: (how: "ok" | "fail" | "refuse") => void = () => {};
+  let answer: (how: "ok" | "fail" | "refuse" | "limit") => void = () => {};
   const calls = { count: 0 };
   const handler = gqlLink.mutation("UploadMedia", async () => {
     calls.count += 1;
-    const how = await new Promise<"ok" | "fail" | "refuse">((resolve) => {
+    const how = await new Promise<"ok" | "fail" | "refuse" | "limit">((resolve) => {
       answer = resolve;
     });
     if (how === "fail") return HttpResponse.error();
+    if (how === "limit") {
+      return HttpResponse.json({
+        data: {
+          uploadMedia: {
+            __typename: "UploadMediaPayload",
+            media: null,
+            userErrors: [{ __typename: "UserError", code: "RATE_LIMITED", message: "too many uploads", field: null }],
+          },
+        },
+      });
+    }
     if (how === "refuse") {
       return HttpResponse.json({
         data: {
@@ -443,7 +454,7 @@ function heldUpload() {
       },
     });
   });
-  return { handler, calls, answer: (how: "ok" | "fail" | "refuse") => answer(how) };
+  return { handler, calls, answer: (how: "ok" | "fail" | "refuse" | "limit") => answer(how) };
 }
 
 // AvatarSeal.md:13-23 — the seal opens at once, its upload behind the gate;
@@ -484,6 +495,19 @@ describe("the picture's seal waits on its upload", () => {
     expect(seen.input).toEqual({ avatarMediaId: "m-9" });
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
     expect(readSignedProfile("u1")).toEqual({ avatar: { id: "m-9", url: "https://media.test/m-9.webp" } });
+  });
+
+  // AvatarSeal.md (round 88 lane E, jakob 2026-12-16, point 25): an upload the
+  // server refused with RATE_LIMITED reads the limit sentence in the gate,
+  // `Signing waits for it.` and Retry staying, the failed foot's key kept.
+  it("avatar_seal_md_a_rate_limited_upload_reads_the_limit_sentence_with_retry", async () => {
+    const { upload } = await toGate();
+    upload.answer("limit");
+    const gate = await screen.findByTestId("avatarSeal.gate.message");
+    expect(gate).toHaveTextContent(/^Limit reached for now\.$/);
+    expect(screen.getByTestId("avatarSeal.gate.wait")).toHaveTextContent("Signing waits for it.");
+    expect(screen.getByTestId("avatarSeal.gate")).toHaveAttribute("data-testid-key", "upload-failed");
+    expect(screen.getByTestId("avatarSeal.gate.retry")).toHaveTextContent("Retry");
   });
 
   it("reads the gate's fault with Retry and disables the commit when the upload fails, no Remove it (:15, :19)", async () => {

@@ -1,5 +1,5 @@
 // Where a trace was opened from, and how deep the reader is (graph.json's
-// origin table; readme.md:8446-8450; copy-voice.md:856-858).
+// origin table; readme.md:8446-8450; copy-voice.md:1178-1180).
 
 import { describe, expect, it } from "vitest";
 

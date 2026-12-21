@@ -2,7 +2,7 @@
 
 WHEN tap reel.rail.menu -> reel.menuSheet rises over the stream AND the clip pauses AND the stream stands beneath its wash, the clip, reel.rail and reel.caption in view
 
-WHEN reel.menuSheet closes GIVEN no row left the stream -> the clip plays on from where it paused
+WHEN reel.menuSheet closes GIVEN no row left the stream and the clip was playing when the sheet rose -> the clip plays on from where it paused
 
 ALWAYS reel.menuSheet reads Save or Unsave, then Cite in a new post, then Hide with the author's handle, then reel.menuSheet.citedBy, then Opinions on this, then License terms, then reel.menuSheet.report at the sheet tail, the reader's post menu's own rows, GIVEN the clip is someone else's
 
@@ -13,6 +13,14 @@ ALWAYS the stream adds no row to the post's menu and takes none away
 ALWAYS reel.menuSheet carries no Share row at any width, reel.rail.share keeping the post's share on the rail
 
 ALWAYS Opinions on this and reel.menuSheet.citedBy stand in reel.menuSheet whatever their counts
+
+ALWAYS reel.menuSheet.opinions reads its count in postDetail.card.opinions's words, 1 opinion on this post or N opinions on this post, GIVEN an opinion is held on the post (jakob 2026-12-16, point 5e)
+
+ALWAYS reel.menuSheet.citedBy carries its count after its word, in postDetail.card.citedBy's form, GIVEN something cites the post (jakob 2026-12-16, point 5e)
+
+ALWAYS reel.menuSheet.opinions reads Opinions on this, with no count, GIVEN no opinion is held on the post (jakob 2026-12-16, point 11)
+
+ALWAYS reel.menuSheet.citedBy carries its word alone, with no count, GIVEN nothing cites the post (jakob 2026-12-16, point 11)
 
 WHEN tap reel.menuSheet.save GIVEN the post is not kept -> the post is kept AND the sheet closes AND the snackbar reads Saved.
 
@@ -29,6 +37,8 @@ WHEN tap reel.menuSheet.license -> the menu closes AND the post's terms come up 
 WHEN tap reel.menuSheet.report -> the menu closes AND the report confirm rises over the stream, its title reading Report this post? AND NEVER anything is sent yet
 
 WHEN tap reel.menuSheet.edit or Mark as sensitive -> the post's edit opens
+
+WHEN the edit opened from reel.menuSheet is signed -> the stream comes back as it was left, on the edited clip, reel.rail.score in its settling face AND NEVER a second stream opens, as Reel.md has it (jakob 2026-12-16, point 29)
 
 WHEN tap reel.menuSheet.hide -> the sheet closes AND that person's clips leave the stream at once, whatever list it was opened from, the one on screen too AND the next clip takes the screen AND the snackbar reads the hide with Undo AND NEVER a confirm step appears
 

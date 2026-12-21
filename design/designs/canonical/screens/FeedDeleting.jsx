@@ -24,13 +24,22 @@
 
    REGISTERED under the feed's own prefix (design ⇄ impl seam 080, the
    deletion packet), named as `Feed` names it; the band is `deletionBand`,
-   beside the CoGra band rather than inside it, as it stands. */
+   beside the CoGra band rather than inside it, as it stands.
+
+   THE `cancel` CHIP (jakob 2026-12-16, point 17, B): `failed` draws the band
+   after a `Cancel` that did not go through. The sentence keeps its line and
+   its deadline; under it, on a line of its own, `That didn't go through.`
+   with `Retry` at its end, typed as the key card's `attachFault` (a card's
+   line for an act on it); `Cancel` is gone while it stands. The line is
+   `deletionBand.fault`. */
 export const NODE = "feed";
+export const PROPS = DELETION_CANCEL_CHIP;
+export const VALS = DELETION_CANCEL_VALS;
 export function Screen() {
   return (
     <>
       <CograBand trailing={<FeedFilter node="filterTrigger" />} node="band">
-        <DeletionBand days={6} node="deletionBand" />
+        <DeletionBand days={6} {...DELETION_BAND_HOLES} node="deletionBand" />
       </CograBand>
       <FeedList>
         <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} node="card" />

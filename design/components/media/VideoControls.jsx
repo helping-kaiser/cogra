@@ -287,8 +287,9 @@ export function VideoTransport({
 }
 
 /* THE STREAM'S RUNG: a hairline dragged to seek, and the only transport the
-   stream has — a play/pause there would answer a question nobody scrolling a
-   stream is asking. It sits ABOVE the bottom bar, never on the screen's own
+   stream draws — its pause is a tap on the clip (round 88; jakob 2026-12-16,
+   point 5f), never a control beside it, and this line is the timeline he
+   meant (follow-up A). It sits ABOVE the bottom bar, never on the screen's own
    edge, where Android's gesture zone would swallow it. Its target is 48px,
    risen from the track (`hitAbove`), and the surface keeps the caption clear
    of it — no target on the stream falls below 48dp. */

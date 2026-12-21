@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 describe("the reader's default", () => {
-  it("is CoGra's where the reader has set none (FeedSheet.md:59)", () => {
+  it("is CoGra's where the reader has set none (FeedSheet.md:49)", () => {
     expect(readReaderDefault("acct-1")).toEqual(FEED_FILTER_DEFAULT);
   });
 
@@ -24,11 +24,6 @@ describe("the reader's default", () => {
     expect(readReaderDefault("acct-1")).toEqual(theirs);
     expect(readReaderDefault("acct-2")).toEqual(FEED_FILTER_DEFAULT);
     expect(window.localStorage.getItem("cogra.feed.default.acct-1")).not.toBeNull();
-  });
-
-  it("never holds a topic", () => {
-    writeReaderDefault("acct-1", { ...FEED_FILTER_DEFAULT, topic: { id: "t", name: "rust" } });
-    expect(readReaderDefault("acct-1").topic).toBeNull();
   });
 
   it("falls back to CoGra's on a stored value this build cannot read", () => {

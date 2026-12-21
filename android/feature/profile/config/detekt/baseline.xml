@@ -2,10 +2,15 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
+    <ID>CyclomaticComplexMethod:AvatarChangeSigning.kt:AvatarChangeSigning$suspend fun sign: ProfileChangeOutcome</ID>
+    <ID>CyclomaticComplexMethod:ProfileChangeFeeder.kt:ProfileChangeFeeder$private suspend fun signEdit: ProfileChangeOutcome</ID>
+    <ID>CyclomaticComplexMethod:ProfileEditViewModel.kt:ProfileEditViewModel.SealCommit$fun onSign</ID>
     <ID>CyclomaticComplexMethod:ProfileScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun ProfileScreen</ID>
     <ID>LongMethod:AvatarFlowScreen.kt:@Composable private fun ColumnScope.SealStage</ID>
     <ID>LongMethod:ProfileEditScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun ProfileEditScreen</ID>
     <ID>LongMethod:ProfileScreen.kt:@Composable private fun ProfileHeader</ID>
     <ID>LongMethod:ProfileScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun ProfileScreen</ID>
+    <ID>TooManyFunctions:ProfileEditViewModel.kt:ProfileEditViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:ProfileEditViewModel.kt:com.cogra.feature.profile.ProfileEditViewModel.kt</ID>
   </CurrentIssues>
 </SmellBaseline>

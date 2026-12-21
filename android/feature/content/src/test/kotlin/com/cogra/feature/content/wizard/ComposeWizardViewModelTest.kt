@@ -75,6 +75,13 @@ class ComposeWizardViewModelTest {
     private val identity = FakeIdentityStore().apply { seed = actor.seed() }
     private val sealer = SealingWriteRepository(actor)
 
+    /** Where an expired post's card is kept, with the rows (ComposeExpired.md:23). */
+    private val didntSignStore = com.cogra.domain.testing.InMemoryDidntSignStore()
+    private val didntSignRows = com.cogra.domain.didntsign.DidntSignRows(
+        didntSignStore,
+        com.cogra.domain.testing.ThrowingWriteRepository(),
+    )
+
     private val content = object : ThrowingContentRepository() {
         var outcome: Outcome<PreparedContentView>? = null
         var lastContent: String? = null
@@ -332,6 +339,7 @@ class ComposeWizardViewModelTest {
         search = com.cogra.domain.testing.ScriptedSearchRepository(),
         identity = identity,
         tokens = com.cogra.domain.testing.signedInSession(),
+        didntSign = didntSignRows,
     )
 
     /** SettingsLicense.md: "a new post starts from the account's default license". */
@@ -969,6 +977,7 @@ class ComposeWizardViewModelTest {
             search = com.cogra.domain.testing.ScriptedSearchRepository(),
             identity = identity,
             tokens = com.cogra.domain.testing.signedInSession(),
+            didntSign = didntSignRows,
         )
         vm.signWords()
         assertThat(vm.state.value.outcome).isEqualTo(WizardOutcome.Landed(TEST_NODE_ID))
@@ -1000,12 +1009,16 @@ class ComposeWizardViewModelTest {
         vm.onSign()
         dispatcher.scheduler.advanceUntilIdle()
 
-        val outcome = vm.state.value.outcome
-        assertThat(outcome).isInstanceOf(WizardOutcome.Expired::class.java)
-        assertThat((outcome as WizardOutcome.Expired).label)
-            .isEqualTo("Salt maps of the coast road")
+        assertThat(vm.state.value.outcome).isEqualTo(WizardOutcome.Expired)
         // The promise the notice makes: the draft is there.
         assertThat(drafts.held?.body).isEqualTo("Salt maps")
+        // ComposeExpired.md:3, :23: the card is kept with the pressing account's rows,
+        // under that account alone. Mutation: a card held in navigation state again,
+        // or written under whichever account is active at the answer.
+        val card = didntSignStore.cardsOf(com.cogra.domain.testing.TEST_ACCOUNT_ID).single()
+        assertThat(card.kind).isEqualTo(com.cogra.domain.didntsign.DidntSignKind.POST)
+        assertThat(card.name).isEqualTo("Salt maps of the coast road")
+        assertThat(didntSignStore.cardsOf("another-account")).isEmpty()
     }
 
     @Test
@@ -1161,6 +1174,30 @@ class ComposeWizardViewModelTest {
         assertThat(vm.state.value.keyAbsent).isTrue()
         assertThat(vm.state.value.outcome).isNull()
         assertThat(drafts.held?.body).isEqualTo("Salt maps")
+    }
+
+    // Restore.md:39 (jakob 2026-12-16, point 20): back from Restore with the key, the
+    // seal's Sign stands again, the draft intact; without it, the card stays.
+    @Test
+    fun backFromRestoreWithTheKeyTheSealSignsAgainTheDraftIntact() = runTest(dispatcher) {
+        identity.seed = null
+        val vm = viewModel()
+        vm.start()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onModeChange(BodyMode.Words)
+        vm.onBodyChange("Salt maps")
+        vm.onNext()
+        vm.onNext()
+        vm.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.keyAbsent).isTrue()
+
+        vm.onBackFromRestore(keyOnDevice = false)
+        assertThat(vm.state.value.keyAbsent).isTrue()
+        vm.onBackFromRestore(keyOnDevice = true)
+        assertThat(vm.state.value.keyAbsent).isFalse()
+        assertThat(vm.state.value.body).isEqualTo("Salt maps")
+        assertThat(vm.state.value.outcome).isNull()
     }
 
     // -- The draft offer --

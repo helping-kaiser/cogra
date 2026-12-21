@@ -28,7 +28,7 @@ product already inlines, so web and Android match. A glyph marked
 
 | Glyph | Where | Call |
 |---|---|---|
-| `dynamic_feed` | bottom bar, feed slot (one drawing for both selection states; selection shows in colour); the chronicle's posts tab | `<Icon name="dynamic_feed" />` |
+| `dynamic_feed` | bottom bar, feed slot (one drawing for both selection states; selection shows in the colour and the word's weight); the chronicle's posts tab | `<Icon name="dynamic_feed" />` |
 | `person` | bottom bar, profile slot, selected | `<Icon name="person" />` |
 | `person` outlined | bottom bar, profile slot, unselected | `<Icon name="person_outline" />` |
 | `add` | bottom bar, the compose action; a picker row's add | `<Icon name="add" />` |
@@ -94,7 +94,8 @@ glyphs.
 - 24×24, `currentColor`. Colour comes from the parent's text colour.
 - **Reach for `Icon`, never for raw path data or a second icon set.**
   `dynamic_feed` has one drawing in the classic set — Android's Filled
-  and Outlined variants share it, and selection shows in colour. Two
+  and Outlined variants share it, and selection shows in the colour and
+  the word's weight. Two
   glyphs carry two cuts, each on a control whose state is its fill:
   `person` (the bar's selected slot) and `lock` (the post-MVP chat
   foot's encryption toggle).

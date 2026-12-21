@@ -16,8 +16,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -48,16 +51,21 @@ import com.cogra.domain.ProfileView
 import com.cogra.domain.Removal
 import com.cogra.domain.RemovalAgent
 import com.cogra.domain.TopicClaimView
+import com.cogra.domain.hidden.HiddenEntry
+import com.cogra.domain.hidden.HiddenPerson
+import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.saved.CommentTarget
 import com.cogra.domain.saved.SavedCard
 import com.cogra.domain.saved.SavedEntry
 import com.cogra.domain.saved.SavedWrites
 import com.cogra.domain.testing.FakeTokenStore
+import com.cogra.domain.testing.RecordingHiddenRepository
 import com.cogra.domain.testing.RecordingSavedRepository
 import com.cogra.feature.saved.SavedUiState
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -178,6 +186,9 @@ class SavedScreenTest {
         typed: String = "",
         narrowedBy: String? = null,
         hooks: CardHooks = CardHooks(),
+        morePeople: Boolean = false,
+        peopleAlone: Boolean = false,
+        hidden: HiddenSet? = null,
     ) {
         val host = SnackbarHostState()
         compose.setContent {
@@ -190,7 +201,11 @@ class SavedScreenTest {
                         hasNextPage = hasNextPage,
                         query = query,
                         narrowedBy = narrowedBy,
+                        peopleAlone = peopleAlone,
+                        hasMorePeople = morePeople,
                     ),
+                    hidden = hidden,
+                    onSeeAllProfiles = { searched += "see-all-profiles" },
                     writes = writes,
                     onRefresh = {},
                     onLoadMore = {},
@@ -331,12 +346,118 @@ class SavedScreenTest {
         assertThat(shown(personCard)).isTrue()
     }
 
+    /** A hidden set that holds ada (the post's author) and mira (the saved person). */
+    private fun hiding(): HiddenSet {
+        val repository = RecordingHiddenRepository().apply {
+            served = Outcome.Success(
+                listOf(
+                    HiddenEntry(HiddenPerson("u1", "ada", "Ada", null, false), daysAgo(1)),
+                    HiddenEntry(HiddenPerson("u3", "mira", "Mira Voss", null, false), daysAgo(1)),
+                ),
+            )
+        }
+        val tokens = FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", "u-me") }
+        return HiddenSet(repository, tokens, CoroutineScope(Dispatchers.Unconfined)).also {
+            runBlocking { it.refetch() }
+            check(it.view.value.hides("u1", "p1"))
+        }
+    }
+
+    // Saved.md:81: a hidden account's things and profile stay in Saved, with
+    // the device's hidden set holding both authors.
     @Test
     fun `a hidden account's things and profile stay in saved`() {
-        // Nothing here reads the hidden set to narrow: the list is the read.
-        render(all)
+        render(all, hidden = hiding())
         assertThat(shown(postCard)).isTrue()
         assertThat(shown(personCard)).isTrue()
+    }
+
+    // Saved.md:81 under a query: the hidden person stands and counts, so the
+    // `Profiles` caption stands beside the hidden author's post.
+    @Test
+    fun `in a search a hidden account's profile and things stand and count`() {
+        render(listOf(person(), post), typed = "@m", narrowedBy = "@m", morePeople = true, hidden = hiding())
+        assertThat(shown(personCard)).isTrue()
+        assertThat(shown(postCard)).isTrue()
+        assertThat(shown("saved.profilesLabel")).isTrue()
+        assertThat(shown("saved.profilesDoor")).isTrue()
+    }
+
+    // SavedSearch.md:3, :7, :11: the people beside the content stand first
+    // under Profiles, closed by See all profiles where more match; the content
+    // follows with no caption of its own.
+    @Test
+    fun `under a query the people beside the content stand under Profiles and their door`() {
+        render(listOf(person(), post, comment), typed = "@m", narrowedBy = "@m", morePeople = true)
+        compose.onNodeWithTag("saved.profilesLabel", useUnmergedTree = true).assertTextEquals("Profiles")
+        compose.onNodeWithTag("saved.profilesDoor").assertTextEquals("See all profiles")
+        assertThat(top("saved.profilesLabel")).isLessThan(top(personCard))
+        assertThat(top(personCard)).isLessThan(top("saved.profilesDoor"))
+        assertThat(top("saved.profilesDoor")).isLessThan(top(postCard))
+        assertThat(compose.onAllNodesWithText("Profiles").fetchSemanticsNodes()).hasSize(1)
+    }
+
+    // SavedSearch.md:17: the door narrows to the people alone, the query kept.
+    @Test
+    fun `see all profiles hands the narrowing to the read`() {
+        render(listOf(person(), post), typed = "@m", narrowedBy = "@m", morePeople = true)
+        compose.onNodeWithTag("saved.profilesDoor", useUnmergedTree = true).performClick()
+        assertThat(searched).containsExactly("see-all-profiles")
+    }
+
+    // SavedSearch.md:9: three saved people or fewer match: no door.
+    @Test
+    fun `no door stands when no more people match`() {
+        render(listOf(person(), post), typed = "@m", narrowedBy = "@m")
+        assertThat(shown("saved.profilesLabel")).isTrue()
+        assertThat(shown("saved.profilesDoor")).isFalse()
+    }
+
+    // SavedSearch.md:9, :19: the people standing alone, no saved thing
+    // matching beside them, have no caption and no door.
+    @Test
+    fun `the people standing alone carry no caption and no door`() {
+        render(listOf(person()), typed = "@m", narrowedBy = "@m")
+        assertThat(shown(personCard)).isTrue()
+        assertThat(shown("saved.profilesLabel")).isFalse()
+        assertThat(shown("saved.profilesDoor")).isFalse()
+    }
+
+    // SavedSearch.md:19: narrowed to the people, they stand alone, every one.
+    @Test
+    fun `narrowed to the people they stand with no caption and no door`() {
+        render(listOf(person()), typed = "@m", narrowedBy = "@m", peopleAlone = true, morePeople = true)
+        assertThat(shown("saved.profilesLabel")).isFalse()
+        assertThat(shown("saved.profilesDoor")).isFalse()
+    }
+
+    // SavedSearch.md:11: the content alone takes no caption.
+    @Test
+    fun `the content standing alone takes no caption`() {
+        render(listOf(post, comment), typed = "long", narrowedBy = "long")
+        assertThat(shown("saved.profilesLabel")).isFalse()
+    }
+
+    // Saved.md:111: the captions follow the cards on screen — an unsave that
+    // leaves the people alone takes the caption and the door away.
+    @Test
+    fun `an unsave that leaves the people alone takes the caption and the door away`() {
+        render(listOf(person(), post), typed = "@m", narrowedBy = "@m", morePeople = true)
+        assertThat(shown("saved.profilesLabel")).isTrue()
+        compose.onNodeIn(postCard, "saved.card.menu").performClick()
+        compose.onNodeWithTag("saved.menuSheet.save").performClick()
+        compose.waitForIdle()
+        assertThat(shown(postCard)).isFalse()
+        assertThat(shown("saved.profilesLabel")).isFalse()
+        assertThat(shown("saved.profilesDoor")).isFalse()
+    }
+
+    // SavedSearch.md:21: the whole list stands with no section caption.
+    @Test
+    fun `the whole list carries no caption`() {
+        render(all, morePeople = true)
+        assertThat(shown("saved.profilesLabel")).isFalse()
+        assertThat(shown("saved.profilesDoor")).isFalse()
     }
 
     @Test
@@ -421,8 +542,9 @@ class SavedScreenTest {
     @Test
     fun `saved none stands when the narrowed list holds nothing and show everything clears the query`() {
         render(emptyList(), typed = "brackish cartography", narrowedBy = "brackish cartography")
-        compose.onNodeWithText("Nothing you've saved carries that name.", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("fewer words reach further.", substring = true).assertIsDisplayed()
+        // SavedNone.md:3 (round 88, point 6c): the line alone.
+        compose.onNodeWithText("Nothing you've saved carries that name.").assertIsDisplayed()
+        compose.onAllNodesWithText("fewer words reach further.", substring = true).assertCountEquals(0)
         // The field keeps the reader's query.
         compose.onNodeWithTag("saved.searchField.input").assertIsDisplayed()
         compose.onNodeWithTag("saved.empty.action").performClick()
@@ -448,9 +570,31 @@ class SavedScreenTest {
         assertThat(shown("saved.empty")).isFalse()
     }
 
+    // Saved.md:107-109 (jakob 2026-12-16, point 6): the page's one "?", named How
+    // searching works, at the header's trailing edge; it opens Searching with one
+    // paragraph and Close.
+    @Test
+    fun `saved's help opens Searching with its paragraph and Close`() {
+        render(listOf(post))
+        compose.onNodeWithTag("saved.header.help").assertContentDescriptionEquals("How searching works")
+            .performClick()
+        compose.onNodeWithText("Searching").assertIsDisplayed()
+        compose.onNodeWithText(
+            "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. " +
+                "Start with # to find tags and what carries them. You can put a word after a handle or a tag. " +
+                "The search then stays with what that person made, or with what carries that tag, and looks " +
+                "for the word in the titles.",
+        ).assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
+        compose.onAllNodesWithText("Searching").assertCountEquals(0)
+        assertThat(box("saved.header.help").left).isGreaterThan(box("saved.header.back").right)
+    }
+
     @Test
     fun `saved empty names the save in words and draws no field`() {
         render(emptyList())
+        // No "?" where no search field stands (backlog 404).
+        assertThat(shown("saved.header.help")).isFalse()
         compose.onNodeWithText(
             "Nothing saved yet. A post, a comment or a person can be saved from its own menu, and it waits here.",
         ).assertIsDisplayed()

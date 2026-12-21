@@ -62,11 +62,13 @@ import kotlinx.coroutines.launch
  * without dimming (RecoveryCode.md:31); [notSent] stands the line `That
  * didn't send. Try again.` above it, and the button stays, the retry (:39);
  * [notThrough] does the same with `That didn't go through. Try again.` for
- * a server that answered with a refusal (:41).
+ * a server that answered with a refusal (:41); [limited], the not-a-retry
+ * `Limit reached for now. Try again in a little while.` for a refusal by the
+ * rate limit (:67; RecoveryCodeMismatch.md:49; jakob 2026-12-16, point 28).
  *
  * Test tags: `recovery_code`, `recovery_code_copy`,
  * `recovery_code_copied`, `recovery_code_typed_back`,
- * `recovery_code_not_sent`, `recovery_code_not_through`,
+ * `recovery_code_not_sent`, `recovery_code_not_through`, `recovery_code_limited`,
  * `recovery_code_saved`.
  */
 @Composable
@@ -80,6 +82,7 @@ fun RecoveryCodeConfirm(
     confirming: Boolean = false,
     notSent: Boolean = false,
     notThrough: Boolean = false,
+    limited: Boolean = false,
 ) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -141,8 +144,7 @@ fun RecoveryCodeConfirm(
             // to being right (design/components/forms/RecoveryCode.jsx).
             diverged = diverged(typedBack),
         )
-        if (notSent) ErrorLine(R.string.recovery_code_not_sent, testTag = "recovery_code_not_sent")
-        if (notThrough) ErrorLine(R.string.recovery_code_not_through, testTag = "recovery_code_not_through")
+        PressLine(notSent, notThrough, limited)
         Button(
             onClick = { if (!confirming) onConfirmed() },
             enabled = matches(typedBack),
@@ -228,4 +230,12 @@ private fun sensitiveClip(code: String): ClipEntry {
         putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
     }
     return ClipEntry(clip)
+}
+
+/** The line above `I've written it down` for how its press ended (RecoveryCode.md:39, :41, :67). */
+@Composable
+private fun PressLine(notSent: Boolean, notThrough: Boolean, limited: Boolean) {
+    if (notSent) ErrorLine(R.string.recovery_code_not_sent, testTag = "recovery_code_not_sent")
+    if (notThrough) ErrorLine(R.string.recovery_code_not_through, testTag = "recovery_code_not_through")
+    if (limited) ErrorLine(R.string.limit_reached_for_now, testTag = "recovery_code_limited")
 }

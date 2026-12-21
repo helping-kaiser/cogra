@@ -42,7 +42,7 @@ export async function fetchFeedRanking(
   const fetched = await fetchOutcome(() =>
     client.query({
       query: FeedRankingDocument,
-      variables: { viewer, kinds: [...args.kinds], topic: args.topic },
+      variables: { viewer, kinds: [...args.kinds] },
       fetchPolicy: "network-only",
     }),
   );

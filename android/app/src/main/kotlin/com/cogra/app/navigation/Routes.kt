@@ -117,6 +117,24 @@ data class PostDetail(
      * the first read is the reader's ask, so it lands over a held copy.
      */
     val edited: Boolean = false,
+    /**
+     * THE DOOR IS A POST OF A LIST THE STREAM WALKS (Reel.md:7): Explore's post
+     * results and a profile's `Everything` cards. For a clip at least as tall as
+     * it is wide the page hands on to THAT list's stream (a [StreamOrigin]
+     * token), never the one holding one clip; null hands on to the one clip.
+     */
+    val listStream: String? = null,
+    /**
+     * The door is a comment's head row naming a comment (jakob 2026-12-16,
+     * point 15): the post's page lands on that comment, but the stream a clip
+     * hands on to opens without the thread.
+     */
+    val headRow: Boolean = false,
+    /**
+     * The thread stands raised over the post, landed on nothing: a reply's
+     * restore returning over the post (ReplySealKeyAbsent.md:7, Restore.md:39).
+     */
+    val threadUp: Boolean = false,
 )
 
 /**
@@ -124,10 +142,25 @@ data class PostDetail(
  * through the list it was opened from, which stands directly below it in the
  * same tab's stack. [from] names that list, a [StreamOrigin.token]: the feed,
  * Saved, History, a profile's posts (the reader's own or another's) or a tag's
- * page (`Reel.md:3`, `:111`).
+ * page (`Reel.md:3`, `:245`).
+ *
+ * A DOOR IN NO SUCH LIST opens the stream holding that one clip
+ * ([StreamOrigin.Door], `Reel.md:5`, `:7`), carrying what the post's page was
+ * asked for: [commentId] raises the thread over the clip landed on it and
+ * [aimReply] aims its composer (`:11`); [published] and [edited] are the
+ * landing after the reader created or edited the post (`:13`, `:15`, `:163`).
  */
 @Serializable
-data class Reel(val postId: String, val from: String = StreamOrigin.Feed.token)
+data class Reel(
+    val postId: String,
+    val from: String = StreamOrigin.Feed.token,
+    val commentId: String? = null,
+    val aimReply: Boolean = false,
+    val published: Boolean = false,
+    val edited: Boolean = false,
+    /** The thread stands up from the first frame, landed on nothing ([PostDetail.threadUp]). */
+    val threadUp: Boolean = false,
+)
 
 /**
  * The reply wizard, pinned to what it answers (graph.json `ReplyEntry`
@@ -145,6 +178,11 @@ data class ReplyWizard(
     val snippet: String,
     val authorHandle: String,
     val avatarUrl: String? = null,
+    /**
+     * The post whose thread the reply answers in: a restore begun at the seal
+     * returns over that post (ReplySealKeyAbsent.md:7). Null where unknown.
+     */
+    val postId: String? = null,
 )
 
 /** `CommentEdit` on an own comment (graph.json `ReplyMedia` 6). */

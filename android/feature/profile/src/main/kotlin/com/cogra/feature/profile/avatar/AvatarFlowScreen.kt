@@ -102,7 +102,12 @@ fun AvatarFlowScreen(
                 helpTitle = CHANGING_YOUR_PICTURE,
                 helpParagraphs = CHANGING_YOUR_PICTURE_TEXT,
             ),
-            status = ProfileSealStatus(signing = state.signing, fault = state.fault, gate = state.gate),
+            status = ProfileSealStatus(
+                signing = state.signing,
+                fault = state.fault,
+                gate = state.gate,
+                gateLimited = state.gateLimited,
+            ),
             actions = ProfileSealActions(
                 onSign = onSign,
                 onBack = onBack,

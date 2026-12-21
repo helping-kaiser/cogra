@@ -31,3 +31,15 @@ internal fun List<PostView>.streamClips(): List<PostView> = filter { it.isStream
 
 /** Width over height of a square: the widest shape the stream carries. */
 private const val SQUARE = 1f
+
+/**
+ * THE CARD'S OWN TAP — its words: a stream clip's opens the list's stream on it,
+ * as its media does, its post having no page of its own (`Reel.md:5`); the card
+ * stands in a list whose media opens the stream, so the one-clip GIVEN of `:7`
+ * does not hold (design, round 88 lane C). Every other card's tap opens its
+ * post, and so does every card in a list that hands no [onOpenStream].
+ */
+internal fun wordsDoor(post: PostView, onOpenStream: ((String) -> Unit)?, onClick: () -> Unit): () -> Unit {
+    val stream = onOpenStream?.takeIf { post.isStreamClip() } ?: return onClick
+    return { stream(post.id) }
+}

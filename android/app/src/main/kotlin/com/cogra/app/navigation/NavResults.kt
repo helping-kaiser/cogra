@@ -48,6 +48,13 @@ internal val settingsClearingKey = NavResultKey("settings_clearing", false)
 internal val contentSignedKey = NavResultKey("content_signed", false)
 
 /**
+ * The PostEdit→Reel result key: the post the reader edited from the stream's
+ * menu, its edit taken — the stream comes back as it was left on that clip,
+ * its score settling, no second stream (ReelMenu.md:41; Reel.md:23).
+ */
+internal val streamEditedKey = NavResultKey<String?>("stream_edited", null)
+
+/**
  * The (ReplyWizard|CommentEdit)→thread result key: a comment or an edit
  * signed, so the thread re-reads and says so once.
  *
@@ -85,13 +92,6 @@ internal val commentsPlaceKey = NavResultKey<IntArray?>("comments_place", null)
 
 private fun IntArray?.asCommentsScroll(): CommentsScroll? =
     this?.takeIf { it.size == 2 }?.let { CommentsScroll(it[0], it[1]) }
-
-/**
- * The Wizard→Feed result key: a staged act was collected before it
- * landed. The value is the post's own label, so the feed's calm notice
- * can name what did not land (`ComposeExpired`).
- */
-internal val contentExpiredKey = NavResultKey<String?>("content_expired", null)
 
 /**
  * The VouchAsk→Invites result key: what Invites says on arrival from an ask

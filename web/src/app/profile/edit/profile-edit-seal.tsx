@@ -13,9 +13,8 @@
 
 import type { ReactNode } from "react";
 
-import type { ProfileChangeOutcome, ProfileChangeRowSeed, SigningProgress } from "@/lib/profile/profile-change";
-import type { SignedProfileChange } from "@/lib/profile/signed-profile";
-import { ChangeSeal, type ChangeSealReading } from "../change-seal";
+import type { ProfileChangeOutcome, ProfileChangeRowSeed, SignedChange, SigningProgress } from "@/lib/profile/profile-change";
+import { ChangeSeal, type ChangeSealReading, type SealGate } from "../change-seal";
 
 export {
   BUG_FACT,
@@ -52,8 +51,13 @@ export function ProfileEditSeal({
   sign: (progress: SigningProgress) => Promise<ProfileChangeOutcome>;
   /** What the change's row on `Didn't sign` names and keeps, should it be closed and not go through. */
   row?: ProfileChangeRowSeed;
-  /** What the change sets, for the profile's head once it is taken. */
-  signed?: SignedProfileChange;
+  /**
+   * What the change sets, for the profile's head once it is taken — or a
+   * reading of it, for a change whose picture went up behind the gate.
+   */
+  signed?: SignedChange;
+  /** The upload gate, while the new picture is not up yet (ProfileEditSeal.md:23-29, :95). */
+  gate?: SealGate | null;
   onTaken: () => void;
   /** One stage back, to the edit as it was left. */
   onBack: () => void;

@@ -50,10 +50,6 @@ import com.cogra.core.designsystem.v2.token.ThemePreviews
  * @param enabled false draws the master's `disabled` chip (`Chip.jsx`: the
  *   locked look, `--state-disabled`) and takes no tap — the forms of post
  *   while neither posts nor comments are in (FeedFilter.jsx `postsish`).
- * @param cut keeps the chip inside its row (`Chip.jsx` `cut`, round 62): a
- *   label too long for the row — a 128-character tag in the filter sheet's
- *   `One tag` — ends in "…" on one line; one that fits draws as before. The
- *   node still speaks the whole label.
  */
 @Composable
 fun CograChip(
@@ -64,7 +60,6 @@ fun CograChip(
     onRemove: (() -> Unit)? = null,
     testTag: String? = null,
     enabled: Boolean = true,
-    cut: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val container = if (selected) {
@@ -107,8 +102,7 @@ fun CograChip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val labelTag = if (testTag != null) Modifier.testTag("${testTag}_label") else Modifier
-        // Weighted when cut, so the × beside it is measured first and keeps its room.
-        ChipLabel(label, ink, cut, if (cut) Modifier.weight(1f, fill = false).then(labelTag) else labelTag)
+        ChipLabel(label, ink, labelTag)
         if (onRemove != null) {
             Icon(
                 imageVector = Icons.Filled.Close,
@@ -125,15 +119,14 @@ fun CograChip(
     }
 }
 
-/** A filter chip's label: whole, or [cut] to one line ending in "…" (`Chip.jsx` `cut`). */
+/** A filter chip's label, whole. */
 @Composable
-private fun ChipLabel(label: String, ink: Color, cut: Boolean, modifier: Modifier) {
+private fun ChipLabel(label: String, ink: Color, modifier: Modifier) {
     Text(
         text = label,
         style = MaterialTheme.typography.labelLarge,
         color = ink,
-        maxLines = if (cut) 1 else Int.MAX_VALUE,
-        overflow = if (cut) TextOverflow.Ellipsis else TextOverflow.Clip,
+        overflow = TextOverflow.Clip,
         modifier = modifier,
     )
 }

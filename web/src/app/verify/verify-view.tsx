@@ -24,6 +24,7 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { resendVerificationEmail, verifyEmail } from "@/lib/api/onboarding-api";
 import { hasCode } from "@/lib/api/outcome";
+import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { fetchSettingsAccount } from "@/lib/api/settings-api";
 import { useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
@@ -33,7 +34,7 @@ import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
 import { FormTextField } from "@/lib/ui2/form-fields";
 import { LinkCheckFault, linkFaultOf, type LinkFault } from "@/lib/ui2/link-check-fault";
-import { NO_ANSWER, TaskPage } from "@/lib/ui2/task-page";
+import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, TaskPage } from "@/lib/ui2/task-page";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 /** The verification family's registration — Verified and VerifyExpired (`nodes.json`, prefix `verify`). */
@@ -191,7 +192,18 @@ function VerifyExpired() {
     const outcome = await resendVerificationEmail(client, to);
     setBusy(false);
     if (outcome.kind === "failed") {
-      setFault(NO_ANSWER);
+      // No answer reaching the device reads the no-answer line
+      // (VerifyExpired.md:27); the server answering INTERNAL reads the
+      // not-through line (VerifyExpired.md:29), as copy-voice's one rule for
+      // a refused or failed act words every answered fault.
+      setFault(answeredFaultLine(outcome.cause) ?? NO_ANSWER);
+      return;
+    }
+    // The caller's own attempt limit spent (the transport-tier RATE_LIMITED,
+    // auth.md "The attempt rate limit"): its line stands above Resend the link,
+    // which stays, and nothing is said about the address (VerifyExpired.md:55).
+    if (hasCode(outcome, "RATE_LIMITED")) {
+      setFault(NOT_A_RETRY_LIMIT_LINE);
       return;
     }
     setSent(

@@ -580,7 +580,7 @@ internal fun isSensitive(
     content.status == FieldStatus.SENSITIVE ||
     description?.status == FieldStatus.SENSITIVE
 
-private fun FieldStatus.hidden(): Boolean =
+internal fun FieldStatus.hidden(): Boolean =
     this == FieldStatus.REDACTED || this == FieldStatus.UNKNOWN
 
 /** [part]'s registered tag on a registered card, else the [fallback] the unregistered surfaces bind to. */

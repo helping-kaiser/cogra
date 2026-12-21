@@ -1,7 +1,7 @@
 // The feed's filter as the reader meets it, compiled from the sidecars' lines:
 // the band's trigger (Feed.md / FeedCover.md `feed.band.filterTrigger`;
-// FeedNarrowed.md, FeedTopic.md, FeedSheet.md:65-79), the sheet over the feed
-// and its Done (FeedSheet.md:81-87), FeedNothing (FeedNothing.md), and the
+// FeedNarrowed.md, FeedSheet.md:63-71, :83), the sheet over the feed
+// and its Done (FeedSheet.md:95-107), FeedNothing (FeedNothing.md), and the
 // other kinds' cards in the list (FeedKinds.md). Mutations are the host's
 // callbacks; the reader default is device-only, so nothing here is sent.
 
@@ -24,7 +24,6 @@ import com.cogra.domain.feed.FeedCard
 import com.cogra.domain.feed.FeedFilter
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.feed.FeedOrder
-import com.cogra.domain.feed.FeedTopic
 import com.cogra.domain.feed.PeopleScope
 import com.cogra.domain.feed.PeopleSign
 import com.cogra.domain.history.TagCardTopic
@@ -48,7 +47,6 @@ class FeedFilterScreenTest {
 
     private val applied = mutableListOf<FeedFilter>()
     private var postsAgain = 0
-    private var opened = 0
 
     private fun render(state: FeedUiState) {
         compose.setContent {
@@ -62,7 +60,6 @@ class FeedFilterScreenTest {
                 filter = FeedFilterCallbacks(
                     onApply = { applied += it },
                     onShowPostsAgain = { postsAgain++ },
-                    onSheetOpened = { opened++ },
                 ),
             )
         }
@@ -75,7 +72,7 @@ class FeedFilterScreenTest {
     private fun spoken(name: String) =
         SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(name))
 
-    // ── THE TRIGGER (FeedNarrowed.md, FeedTopic.md, FeedSheet.md) ────────
+    // ── THE TRIGGER (FeedNarrowed.md, FeedSheet.md) ────────
 
     @Test
     fun theTriggerReadsPostsAtTheDefaultAndCarriesNoGlyph() {
@@ -84,7 +81,7 @@ class FeedFilterScreenTest {
         compose.onNodeWithText("Posts").assertIsDisplayed()
     }
 
-    // FeedSheet.md:79 — "the trigger's spoken name is its reading followed by what your feed shows".
+    // FeedSheet.md:83 — "the trigger's spoken name is its reading followed by what your feed shows".
     @Test
     fun theTriggersSpokenNameIsItsReadingThenItsPurpose() {
         render(FeedUiState(loading = false))
@@ -95,14 +92,8 @@ class FeedFilterScreenTest {
     fun theTriggerSpeaksTheDeviationsFromTheReadersDefault() {
         val readers = FeedFilter.DEFAULT.copy(order = FeedOrder.NEWEST)
         render(FeedUiState(loading = false, filter = FeedFilter.DEFAULT, readerDefault = readers))
-        // Back toward the app's default reads like any other deviation (FeedSheet.md:67).
+        // Back toward the app's default reads like any other deviation (FeedSheet.md:65).
         compose.onNodeWithText("Posts · ranked").assertIsDisplayed()
-    }
-
-    @Test
-    fun theTriggerNamesTheTopicLeadingTheExtras() {
-        render(FeedUiState(loading = false, filter = FeedFilter.DEFAULT.copy(topic = FeedTopic("t", "saltmaps"))))
-        compose.onNodeWithText("Posts · #saltmaps").assertIsDisplayed()
     }
 
     @Test
@@ -121,10 +112,9 @@ class FeedFilterScreenTest {
         trigger.performClick()
         node("feed.filterSheet").assertIsDisplayed()
         node("feed.filterSheet.order.picker.newestOption").assertIsSelected()
-        assertThat(opened).isEqualTo(1)
     }
 
-    // FeedSheet.md:37 + :81 — taps stage, the feed never moves before Done; Done
+    // FeedSheet.md:29 + :95 — taps stage, the feed never moves before Done; Done
     // with changes hands the staged filter over once and says the new name.
     @Test
     fun doneWithChangesCommitsOnceSaysTheNewNameAndReturnsFocus() {
@@ -143,7 +133,7 @@ class FeedFilterScreenTest {
         compose.onNode(spoken("Posts, what your feed shows")).assertIsFocused()
     }
 
-    // FeedSheet.md:83 — "WHEN tap Done GIVEN … nothing changed -> … NEVER the feed re-queries".
+    // FeedSheet.md:103 — "WHEN tap Done GIVEN … nothing changed -> … NEVER the feed re-queries".
     @Test
     fun doneUnchangedCommitsNothingAndSaysNothing() {
         render(FeedUiState(loading = false))
@@ -153,7 +143,7 @@ class FeedFilterScreenTest {
         node(FEED_FILTER_STATUS).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
     }
 
-    // FeedSheet.md:63 — "WHEN tap Reset -> the sheet stages the reader's default AND NEVER the feed re-queries".
+    // FeedSheet.md:53 — "WHEN tap Reset -> the sheet stages the reader's default AND NEVER the feed re-queries".
     @Test
     fun resetStagesTheReadersDefaultNeverCoGras() {
         val readers = FeedFilter.DEFAULT.copy(order = FeedOrder.NEWEST)
@@ -166,11 +156,13 @@ class FeedFilterScreenTest {
         assertThat(applied).containsExactly(readers)
     }
 
+    // `One tag` is retired (round 88): the feed's sheet carries no tag section.
     @Test
-    fun theFeedsSheetCarriesTheHeldForTopicsLast() {
-        render(FeedUiState(loading = false, heldTopics = listOf(FeedTopic("t1", "saltmaps"))))
+    fun theFeedsSheetCarriesNoTagSection() {
+        render(FeedUiState(loading = false))
         trigger.performClick()
-        node("feed.filterSheet.tags.tag:saltmaps").assertIsDisplayed()
+        node("feed.filterSheet.people").assertExists()
+        compose.onAllNodesWithTag("feed.filterSheet.tags", useUnmergedTree = true).assertCountEquals(0)
     }
 
     // ── FEEDNOTHING (FeedNothing.md) ─────────────────────────────────────

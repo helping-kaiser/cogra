@@ -464,7 +464,7 @@ private fun TimelineSlider(
  * THE STREAM'S SEEK LINE (`VideoControls.jsx:295-297` `SeekLine`, the
  * timeline `thin` and `hitAbove`): a 3dp line of ink with no knob, and a 48dp
  * target RISING from the track — "its touch target is 48dp, rising from the
- * track, with reel.caption standing clear above that target" (`Reel.md:15`).
+ * track, with reel.caption standing clear above that target" (`Reel.md:55`).
  * The ink sits at the target's bottom edge and does not move.
  *
  * A press or a drag anywhere on the target seeks by the same x, through

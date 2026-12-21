@@ -98,7 +98,7 @@ class DeletionScreensTest {
 
     @Test
     fun `the_applicants_delete_in_flight_reads_deleting_my_account`() {
-        // ER-G12, DeleteAccount.md:37 — past the participle delay, in its own place.
+        // ER-G12, DeleteAccount.md:49 — past the participle delay, in its own place.
         request(DeleteAccountUiState(case = DeleteAccountCase.APPLICANT, inFlight = true))
         compose.mainClock.advanceTimeBy(500)
         button("deleteAccount.commit:applicant").assertTextEquals("Deleting my account…")

@@ -140,7 +140,7 @@ describe("the commit", () => {
     expect(screen.getByTestId("head")).toHaveTextContent("signing");
     // Its answer, after Close, is no longer the seal's: the head's wait goes
     // and a failure is a row on `Didn't sign`, never a line on the head
-    // (ProfileEditSeal.md:81; `profile-change-rows.test.ts`).
+    // (ProfileEditSeal.md:83; `profile-change-rows.test.ts`).
     await act(async () => pending.answer({ kind: "offline" }));
     expect(screen.getByTestId("head")).not.toHaveTextContent("signing");
     expect(screen.getByTestId("head")).not.toHaveTextContent("failed");
@@ -222,7 +222,7 @@ describe("what a press can come to", () => {
     draw({ sign: run, hasKey: async () => false });
     await press();
     expect(screen.getByTestId("profile-edit-seal-key-absent")).toBeInTheDocument();
-    expect(screen.getByTestId("profile-edit-seal-restore")).toHaveAttribute("href", "/restore");
+    expect(screen.getByTestId("profile-edit-seal-restore")).toHaveAttribute("href", "/restore?from=%2Fprofile");
     expect(screen.queryByText("Keep the draft, restore later")).not.toBeInTheDocument();
     expect(run).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("profile-edit-seal-not-now"));

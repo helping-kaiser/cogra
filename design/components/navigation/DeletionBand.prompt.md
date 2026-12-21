@@ -16,3 +16,5 @@ It rides the non-shrinking top block directly under the surface's header — ins
 Pass `days` as whole days left; the line spells the number out rather than using the ages ladder's `6d`, because a forward-looking sentence is the one place that vocabulary can be read as "ago". `content` switches the line to name what the request opted into removing; nothing else about the band changes.
 
 Never colour it `--error`. The reader asked for this and it is proceeding as asked — the band says what state the account is in, which is what the shell's own `surface-bar` fill is for. Do not draw it before the emailed link is confirmed: until then nothing is scheduled, and a countdown would be counting down to nothing.
+
+A `Cancel` that did not go through keeps the band and its sentence whole: pass `fault` and the band stands `That didn't go through.` with `Retry` on a line of its own under the sentence, `Cancel` gone while it stands (jakob 2026-12-16, point 17). The line is a card's line for an act on it (`SigningPending`'s `row`), never the error colour on the band itself.

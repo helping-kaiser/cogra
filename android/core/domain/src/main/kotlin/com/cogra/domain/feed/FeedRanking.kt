@@ -72,17 +72,17 @@ data class FeedRanking(
     }
 }
 
-/** What the ranker is asked: the sheet's two pod-side axes, nothing else (§4.1). */
-data class FeedRankArgs(
-    val kinds: Set<FeedKind>,
-    /** A Hashtag id, or null for no topic. */
-    val topic: String?,
-)
+/**
+ * What the ranker is asked: the sheet's one pod-side axis, the kinds (§4.1).
+ * The API keeps `FeedRankFilter.topic`; no client sends it (`One tag` is
+ * retired, round 88).
+ */
+data class FeedRankArgs(val kinds: Set<FeedKind>)
 
 /** The feed's ranking and hydration over the contract. */
 interface FeedRepository {
     /**
-     * `feedRanking(viewer, filter: {kinds, topic})` at the newest epoch.
+     * `feedRanking(viewer, filter: {kinds})` at the newest epoch.
      * Success(null) when [viewer] resolves to no rankable actor. Rows of a
      * kind this build cannot name are dropped, never a crash.
      */

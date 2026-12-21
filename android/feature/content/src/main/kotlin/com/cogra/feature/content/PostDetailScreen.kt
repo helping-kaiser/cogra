@@ -166,6 +166,8 @@ fun PostDetailRoute(
     from: String? = null,
     /** A comment to land on: the thread opens over the post, scrolled to it. */
     landOn: String? = null,
+    /** The thread stands raised over the post from the first frame, landed on nothing ([PostDetailScreen]). */
+    threadUp: Boolean = false,
     /** The landing opens the reply composer aimed at that comment (a comment card's glyph). */
     aimReply: Boolean = false,
     /** Just signed here (`ComposeLanded`): the snackbar says so once. */
@@ -232,20 +234,26 @@ fun PostDetailRoute(
             saved = rememberSavedWrites(),
             hidden = rememberHiddenSet(),
             onRequireAccount = onRequireAccount,
-            backDescription = originBack(from),
+            backDescription = postOriginBack(from),
             landOn = landOn,
-            // FROM THE STREAM, THE CLIP'S TAP GOES BACK INTO IT at the clip the
-            // reader left (PostDetailVideo.md:33): the stream is the entry under
-            // this one, its place held.
-            onClipTap = onBack.takeIf { from == POST_FROM_STREAM },
+            threadUp = threadUp,
             // THE READER'S OWN LANDING COUNTS FOR NOTHING (jakob 2026-12-16, PageLanding.kt).
             seen = rememberPageSeenReports(viewModel, ownEditReturned = refreshSignal),
         )
     }
 }
 
-/** The `from` the stream's score door opens a post with (`Back to the stream`, PostDetailVideo.md:33). */
+/**
+ * The `from` a post opened from `postDetail.refsSheet` over the stream carries
+ * (`Back to the stream`, PostDetail.md:75).
+ */
 const val POST_FROM_STREAM = "stream"
+
+/**
+ * The `from` a post opened from a post's own `postDetail.refsSheet` or
+ * `postDetail.citedBySheet` carries (`Back to the post`; Reel.md:247).
+ */
+const val POST_FROM_POST = "post"
 
 /** The `from` a post opened inside the comments sheet carries (`Back to the comments`, PostDetail.md:75). */
 const val POST_FROM_COMMENTS = "comments"
@@ -256,12 +264,29 @@ const val POST_FROM_SEARCH = "search"
 /** The `from` the reader's own profile opens a post with (`Back to your profile`, ProfilePosts.md:49). */
 const val POST_FROM_OWN_PROFILE = "profile"
 
+/**
+ * The `from` a card on a tag's page opens a post or a comment with (`Back to
+ * #name`, PostDetail.md:75: "a comment card on a list taking its list's own
+ * label"; Reel.md:259 for the stream holding one clip).
+ */
+fun postFromTag(name: String): String = "$POST_FROM_TAG_PREFIX$name"
+
+private const val POST_FROM_TAG_PREFIX = "tag:"
+
 /** The `from` another's profile opens a post with (`Back to the profile`, ProfilePosts.md:47): web's `u:<handle>`. */
 fun postFromProfile(handle: String): String = "u:$handle"
 
-/** The origin-naming table (`Back to Saved`, `Back to Notifications`); null for the plain arrow. */
+/**
+ * The origin-naming table (`Back to Saved`, `Back to Notifications`); null for
+ * the plain arrow. The stream holding one clip names where its door stood by
+ * the same table (Reel.md:247). The page that opens as the landing after an
+ * edit begun elsewhere than `postDetail.menuSheet` names where the edit began
+ * by it too, `Back to History` or `Back to Saved` among them: the edit's return
+ * hands that screen's `from` to the landing (PostDetail.md:75,
+ * PostDetailVideo.md:67; jakob 2026-12-17).
+ */
 @Composable
-private fun originBack(from: String?): String? = when {
+internal fun postOriginBack(from: String?): String? = when {
     from == "saved" -> stringResource(R.string.content_back_saved)
     from == "history" -> stringResource(R.string.content_back_history)
     from == "notifications" -> stringResource(R.string.content_back_notifications)
@@ -270,7 +295,10 @@ private fun originBack(from: String?): String? = when {
     from == POST_FROM_OWN_PROFILE -> stringResource(R.string.content_back_own_profile)
     from == POST_FROM_STREAM -> stringResource(R.string.content_back_stream)
     from == POST_FROM_COMMENTS -> stringResource(R.string.content_back_comments)
+    from == POST_FROM_POST -> stringResource(R.string.content_trace_back_post)
     from != null && from.startsWith("u:") -> stringResource(R.string.content_back_profile)
+    from != null && from.startsWith(POST_FROM_TAG_PREFIX) ->
+        stringResource(R.string.content_reel_back_tag, from.removePrefix(POST_FROM_TAG_PREFIX))
     else -> null
 }
 
@@ -280,7 +308,7 @@ private fun backLabel(named: String?): String = named ?: stringResource(R.string
 
 /** The thread the detail raises over the post: the same sheet the feed raises. */
 @Composable
-private fun DetailThread(
+internal fun DetailThread(
     postId: String,
     post: PostView?,
     viewerId: String?,
@@ -307,7 +335,7 @@ private fun DetailThread(
         signedIn = signedIn,
         onDismiss = onDismiss,
         onReply = { request ->
-            val target = request.comment?.asReplyTarget() ?: post?.asReplyTarget()
+            val target = request.comment?.asReplyTarget(request.postId) ?: post?.asReplyTarget()
             target?.let(onReply)
         },
         onEditComment = { commentId -> onEditComment(commentId, post?.title?.value.orEmpty()) },
@@ -409,6 +437,12 @@ fun PostDetailScreen(
      */
     landOn: String? = null,
     /**
+     * The thread stands raised over the post from the first frame with no
+     * comment to land on: a reply's restore returning over the post
+     * (ReplySealKeyAbsent.md:7, Restore.md:39).
+     */
+    threadUp: Boolean = false,
+    /**
      * The reader's hidden set, which the menu hides through; null stands its
      * Hide row inert. HIDING KEEPS THE READER ON THE POST (ReaderPostMenu.md:15):
      * the person leaves the feed, never this page.
@@ -419,12 +453,6 @@ fun PostDetailScreen(
      * Still settling and says so once on its snackbar.
      */
     published: Boolean = false,
-    /**
-     * Where the clip's own tap goes in place of the fullscreen viewer: back
-     * into the stream the reader came from (PostDetailVideo.md:33). Null
-     * opens the viewer, as from anywhere else (:35).
-     */
-    onClipTap: (() -> Unit)? = null,
     /** Where the post block, once seen on this page, is reported (History.md:5). */
     seen: PageSeenReports = PageSeenReports(),
 ) {
@@ -459,7 +487,7 @@ fun PostDetailScreen(
     // their own destinations, so the thread is left and re-entered rather than
     // covered — and every way out of them comes back to it (`ReplyCompose` and
     // `CommentEdit` both cancel and advance to the thread).
-    var commentsOpen by rememberSaveable { mutableStateOf(landOn != null) }
+    var commentsOpen by rememberSaveable { mutableStateOf(landOn != null || threadUp) }
     // THE PLATFORM'S SHARE SHEET IS A SHEET OVER THE POST TOO
     // (PostDetailVideo.md:41): it rises with the tap that hands the post over,
     // and it is down again when this screen is resumed — the chooser is
@@ -612,7 +640,6 @@ fun PostDetailScreen(
                                 onShare = share,
                                 stanceControl = stanceControl,
                                 saved = savedHost,
-                                onClipTap = onClipTap,
                                 seen = seen,
                             )
                         }
@@ -840,8 +867,6 @@ private fun PostDetailBody(
     onShare: (String) -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
     saved: SavedHost?,
-    /** The clip's tap back into the stream, where the reader came from it; null opens the viewer. */
-    onClipTap: (() -> Unit)?,
     seen: PageSeenReports,
 ) {
     // A removed post keeps its skeleton and loses everything the payload
@@ -854,7 +879,10 @@ private fun PostDetailBody(
     // route" (`MediaViewer.jsx:26`) — a layer over this screen, so this screen
     // owns whether it is up.
     var viewerAt by rememberSaveable { mutableStateOf<Int?>(null) }
-    val openClip = onClipTap ?: { viewerAt = 0 }
+    // THE CLIP'S TAP OPENS THE VIEWER, wherever the page was opened from: the
+    // page holds a clip wider than tall, never one the stream carries
+    // (PostDetailVideo.md, jakob 2026-12-16, point 5h).
+    val openClip = { viewerAt = 0 }
     val attachments = remember(post.attachments) { post.attachments.map { it.toItem() } }
     // ONE SCOPE FOR THE WHOLE POST (jakob 2026-09-24, the detail-clip veil
     // ruling; `SensitiveScope` in design/components/honesty/SensitiveVeil.jsx):
@@ -1236,6 +1264,7 @@ internal val POST_DETAIL = DataNode("postDetail")
  */
 internal fun PostView.asReplyTarget(): ReplyTarget = ReplyTarget(
     id = id,
+    postId = id,
     kind = ReplyTargetKind.Post,
     title = title.value.orEmpty(),
     snippet = content.value.orEmpty().clipForCard(),
@@ -1250,8 +1279,9 @@ internal fun PostView.asReplyTarget(): ReplyTarget = ReplyTarget(
  * card's two lines are then the answer's subject and its context, the
  * way a post's title and body are.
  */
-internal fun CommentView.asReplyTarget(): ReplyTarget = ReplyTarget(
+internal fun CommentView.asReplyTarget(postId: String? = null): ReplyTarget = ReplyTarget(
     id = id,
+    postId = postId,
     kind = ReplyTargetKind.Comment,
     title = content.value.orEmpty().clipForCard(TARGET_TITLE_CHARS),
     snippet = content.value.orEmpty().clipForCard(),
@@ -1349,7 +1379,7 @@ private fun rememberPageSeenReports(
  * saved, so a return to this page down the back stack never says it twice.
  */
 @Composable
-private fun LandedSnackbar(published: Boolean, notify: (String) -> Unit) {
+internal fun LandedSnackbar(published: Boolean, notify: (String) -> Unit) {
     var said by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(published) {
         if (published && !said) {

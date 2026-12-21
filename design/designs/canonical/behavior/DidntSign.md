@@ -28,7 +28,7 @@ WHEN tap didntSign.unsigned.retry GIVEN the row is a hold on the stream that got
 
 ALWAYS a signed act that expired unlanded keeps its did-not-land card on the feed and never becomes a row here
 
-ALWAYS a post's or a profile change's row stands about an hour from the press of its act, as a prepared act lives, whether or not anything of it reached the server, and then turns into its act's did-not-land card on the feed (ComposeExpired) (jakob 2026-12-11)
+ALWAYS a row stands about an hour from the press of its act, as a prepared act lives, whether or not anything of it reached the server, and then turns into its act's did-not-land card on the feed (ComposeExpired), a post's and a profile change's (jakob 2026-12-11) as a comment's, an edit's, an opinion's, a vouch's, a walk-back's and the kept picks' batch's (jakob 2026-12-11, backlog 398)
 
 WHEN tap didntSign.unsigned.retry GIVEN the act did not work, an answered refusal or no answer before its approval left, so nothing of it can have been taken -> the act is signed again by the same signing, and by a fresh one only when nothing of the first try is alive on the server (jakob 2026-12-11) AND NEVER anything else is signed
 
@@ -36,7 +36,9 @@ WHEN the row's signing has not answered 200ms after didntSign.unsigned.retry -> 
 
 WHEN the row's signing is taken -> the row leaves this page AND the act wears its ordinary wait where it lands AND the snackbar confirms as the act's own landing does AND NEVER a snackbar of the page's own is shown
 
-WHEN the row's signing does not go through again -> the row stays AND didntSign.unsigned.state reads That didn't sign. in the failure voice AND didntSign.unsigned.retry stands at the row's end again AND NEVER the snackbar carries the failure
+WHEN the row's signing does not go through again GIVEN it is known not to have gone through, refused by the server or failed before its approval left the device -> the row stays AND didntSign.unsigned.state reads That didn't sign. in the failure voice AND didntSign.unsigned.retry stands at the row's end again AND NEVER the snackbar carries the failure
+
+WHEN the row's signing gets no word back on its approval after didntSign.unsigned.retry -> the row stays AND didntSign.unsigned.state reads Can't reach the server — this may or may not have gone through., as every approval with no word back reads here AND didntSign.unsigned.retry stands at the row's end again AND NEVER didntSign.unsigned.state reads That didn't sign.
 
 WHEN tap a post's didntSign.unsigned row outside its Retry -> the post's draft opens at its seal AND the row stays until its signing is taken
 
@@ -52,16 +54,24 @@ ALWAYS the profile change's row reads One picture didn't upload. in didntSign.un
 
 WHEN tap the profile change's didntSign.unsigned row GIVEN its picture was refused -> Edit profile opens AND the row leaves at the next profile change
 
+ALWAYS every profile change's row leaves at the next profile change, whatever it reads, on both clients (jakob 2026-12-15), the next change meaning the press of its signing, never its landing, and a row that leaves that way turns into no did-not-land card (jakob 2026-12-16, point 24)
+
 WHEN tap didntSign.unsigned.retry GIVEN the pick did not sign because its dialog was never asked -> the pad opens at the pick on its target where that thing lives, a post's detail, a person's profile, a tag's page or a comment in its thread, landed on, by the doors the profile's activity uses (Profile) (jakob 2026-12-11), with the dialog it owes over it AND NEVER the pick is signed without the dialog
 
 ALWAYS didntSign.unsigned.state reads Can't reach the server — this may or may not have gone through. GIVEN the act's approval got no word back, before or after its surface closed (jakob 2026-12-11)
 
 WHEN tap didntSign.unsigned.retry GIVEN the row's approval got no word back -> the server is asked what became of the attempt before anything is signed AND the row leaves as taken if it was taken AND NEVER a second act is signed
 
-ALWAYS no control gives a row up; a row leaves when its act is taken, when a post's or a profile change's row turns into its did-not-land card (jakob 2026-12-11), or when its key is erased or cleared from this device, and it is sealed with the key under Sign out, keep them locked (jakob 2026-12-09)
+WHEN the server cannot be reached to ask what became of the attempt GIVEN the row's approval left the device and got no word back, the question asked at the close or as the first step of didntSign.unsigned.retry -> didntSign.unsigned.state reads Can't reach the server — this may or may not have gone through. AND didntSign.unsigned.retry stands at the row's end AND NEVER anything is signed AND NEVER didntSign.unsigned.state reads That didn't sign. (jakob 2026-12-16, point 23)
+
+ALWAYS no control gives a row up; a row leaves when its act is taken, when it turns into its act's did-not-land card (jakob 2026-12-11), when a profile change's row meets the next profile change (jakob 2026-12-15), or when its key is erased or cleared from this device, and it is sealed with the key under Sign out, keep them locked (jakob 2026-12-09), as the did-not-land card a row has turned into is
 
 WHEN the last row leaves -> didntSign.empty reads Nothing here yet. AND the header's back arrow is the way out
 
 WHEN press the header back -> the page closes to where it was opened from AND NEVER a row is signed AND NEVER a row is dropped
 
 ALWAYS the door to this page is the feed head's card, standing as long as a row is here
+
+WHEN tap a kept pick's anchor GIVEN the kept picks' batch stands as a didntSign.unsigned row -> the kept picks' review opens, the review and the row standing side by side, AND whichever of the review's seal and the row's didntSign.unsigned.retry lands first takes the other with it, the row leaving this page or the review emptying AND NEVER the anchor leads to this page (jakob 2026-12-16, point 26)
+
+ALWAYS a row reads Limit reached for now. in didntSign.unsigned.state and carries didntSign.unsigned.retry, in the place where a refused upload's row reads One picture didn't upload. with no didntSign.unsigned.retry, GIVEN the server stopped an upload of its act with RATE_LIMITED past the client's bounded re-sends after its seal was closed, a post's or any other act's (jakob 2026-12-17)

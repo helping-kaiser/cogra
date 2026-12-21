@@ -17,3 +17,5 @@ WHEN the unsave's snackbar has stood 4s without Undo -> the snackbar clears AND 
 WHEN tap the back arrow -> the reader's own profile comes back, in the state it was left
 
 ALWAYS the back arrow reads Back to your profile
+
+ALWAYS the empty Saved carries no "?" in its header, Saved's dialog being about search, which the empty Saved does not draw (jakob 2026-12-16, point 4)

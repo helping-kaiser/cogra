@@ -18,7 +18,6 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -80,10 +79,32 @@ class ProfileChangeRowsTest : ProfileEditHarness() {
 
         assertThat(entriesOf()).isEmpty()
         assertThat(line()).isNull()
-        assertThat(notLanded.standing.first()).isNotNull()
+        assertThat(profileChangeCard()).isNotNull()
         // Never another account's card.
         switchTo("account-b")
-        assertThat(notLanded.standing.first()).isNull()
+        assertThat(profileChangeCard()).isNull()
+    }
+
+    /**
+     * ProfileEditSeal.md:87: an expiry on the OPEN seal closes it and the feed's card
+     * stands, NEVER the bug notice and NEVER a row. Mutation: Expired read as Bug again,
+     * or the open seal's settle returning before the card.
+     */
+    @Test
+    fun anExpiryOnTheOpenSealClosesItAndRaisesTheCardNeverTheBugNotice() = runTest(dispatcher) {
+        writes.submitOutcome = Outcome.Refused(listOf(UserError(ErrorCode.STAGED_WRITE_EXPIRED, "gone")))
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onBioChange("Hello")
+        vm.save()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.expired).isTrue()
+        assertThat(vm.state.value.fault).isNull()
+        assertThat(entriesOf()).isEmpty()
+        assertThat(profileChangeCard()).isNotNull()
+        switchTo("account-b")
+        assertThat(profileChangeCard()).isNull()
     }
 
     @Test
@@ -96,6 +117,35 @@ class ProfileChangeRowsTest : ProfileEditHarness() {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertThat(line()).isNull()
+        assertThat(rowsOf().single().state).isEqualTo(DidntSignState.FAILED)
+    }
+
+    // DidntSign.md:57, :65 (jakob 2026-12-11; round 88): a closed change whose
+    // approval left and got no word back is asked after once; the row reads so.
+    @Test
+    fun aClosedChangeWhoseApprovalGotNoWordBackIsARowReadingSo() = runTest(dispatcher) {
+        writes.approvalLost = true
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.closedWhileItSigns()
+        writes.submitGate?.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(line()).isNull()
+        assertThat(rowsOf().single().state).isEqualTo(DidntSignState.NO_WORD_BACK)
+    }
+
+    // A closed change that failed before its approval left is known not to have gone
+    // through: the write still waits on the server, the plain row (DidntSign.md:39).
+    @Test
+    fun aClosedChangeWhoseSubmitGotNoAnswerIsAPlainRow() = runTest(dispatcher) {
+        writes.submitOutcome = Outcome.Failed(IOException("offline"))
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.closedWhileItSigns()
+        writes.submitGate?.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
         assertThat(rowsOf().single().state).isEqualTo(DidntSignState.FAILED)
     }
 
@@ -133,7 +183,7 @@ class ProfileChangeRowsTest : ProfileEditHarness() {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertThat(entriesOf()).isEmpty()
-        assertThat(notLanded.standing.first()).isNull()
+        assertThat(profileChangeCard()).isNull()
     }
 
     /**

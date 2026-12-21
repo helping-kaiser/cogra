@@ -1,6 +1,7 @@
 /** The app's bottom bar: the frame every read surface wears. */
 export interface BottomNavProps {
-  /** The selected destination, or null on a surface that is neither tab root. */
+  /** The selected destination, or null on a surface that is neither tab root.
+   *  The lit slot's icon and word stand in `primary`, its word bold (700). */
   active?: "feed" | "search" | "profile" | "wallet" | null;
   /**
    * Which slots exist. V1.0 carries all five (`ALL_SLOTS`); the default is the

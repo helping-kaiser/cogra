@@ -10,14 +10,26 @@
 //
 // - each section's caption, `Profiles`, `Tags` and `Posts and comments`
 //   (ExplorePerson.md:3, :11, :13; ExploreSearch.md:13, under either order),
-//   the people's caption and its `See all profiles` door (ExplorePerson.md:5-9)
-//   left out when Profiles alone is the filter's kind (:21);
+//   only while more than one KIND stands in the results, posts and comments
+//   counting as two: a single kind standing alone has none (ExplorePerson.md:21;
+//   ExploreSearch.md:27, :29). WHAT STANDS DECIDES, never the filter (jakob
+//   2026-12-16, points 3 and 27): Tags and Comments chosen for plain text show
+//   the tags alone, uncaptioned;
 // - under RANKED, the seam before the first row the ranker could not score,
 //   in each section — the sections stand under ranking too, each its ranked
-//   head and then its own rest behind the seam (api-spec "Order");
+//   head and then its own rest behind the seam (ExploreSearch.md:15);
 // - each row's right edge: the viewer-relative rank beside the graph glyph
-//   while scored (ExploreSearch.md:13), else its age in the one ladder for a
-//   post or a comment (:9, :75), and nothing for a tag or a person (:11, :77).
+//   while scored (ExploreSearch.md:39), else its age in the one ladder for a
+//   post or a comment (:35, :101), and nothing for a tag or a person (:37, :103);
+// - each capped section's door, the twin pair: explore.profilesDoor closes the
+//   people (ExplorePerson.md:5-9, :15) and explore.tagsDoor the tags
+//   (ExploreSearch.md:17-25), each where more match AND another section stands
+//   beside it, never for a section standing alone (ExplorePerson.md:21;
+//   ExploreSearch.md:27), the section's seam standing before it. THE CAP IS
+//   THE SERVER'S: it serves at most three people and three tags beside another
+//   section and says whether more match (`SearchConnection.hasMorePeople` /
+//   `hasMoreTags`); the client only closes the section with the door, and only
+//   where another section stands on screen.
 
 import type { FeedKindValue } from "@/lib/feed/feed-filter";
 import type { SearchHit, SearchNode } from "@/lib/api/search-api";
@@ -41,6 +53,9 @@ export const CONTENT_LABEL = "Posts and comments";
 
 /** ExplorePerson.md:7. */
 export const SEE_ALL_PROFILES = "See all profiles";
+
+/** ExploreSearch.md:19 — History's own words for its tags door (HistorySearch.md:15). */
+export const SEE_ALL_TAGS = "See all tags";
 
 /** The seam's words (copy-voice.md, Explore's carried-over words). */
 export const BEYOND_YOUR_REACH = "Beyond your reach — newest first";
@@ -77,6 +92,7 @@ export type ResultItem =
   | { readonly type: "tagsLabel" }
   | { readonly type: "contentLabel" }
   | { readonly type: "profilesDoor" }
+  | { readonly type: "tagsDoor" }
   | { readonly type: "seam"; readonly section: Section };
 
 /** A leading `@` or `#` and the word it names (api-spec "Cues"); elsewhere they are text. */
@@ -91,7 +107,7 @@ export function cueOf(query: string): Cue | null {
 }
 
 /**
- * Comments are served only under a cue (ExploreSearch.md:29), so with
+ * Comments are served only under a cue (ExploreSearch.md:53), so with
  * Comments on and no `@handle` or `#tag`, the search-scope line stands
  * (ExploreUnscoped.md:3-7).
  */
@@ -119,7 +135,7 @@ function withFrom(path: string, query: string | null = null): string {
   return `${path}?${query === null ? "" : `${query}&`}from=${SEARCH_ORIGIN}`;
 }
 
-/** A post's cover, unless its media is classified: then the text tile (ExploreSearch.md:49). */
+/** A post's cover, unless its media is classified: then the text tile (ExploreSearch.md:73). */
 function coverOf(node: Extract<SearchNode, { __typename: "Post" }>): string | null {
   if (node.attachmentsStatus !== "NORMAL") return null;
   const first = node.attachments[0];
@@ -195,7 +211,7 @@ function rowOf(hit: SearchHit, position: number, context: RowContext): ResultRow
         ...base,
         kind: "topic",
         name,
-        // Reached through a person cue, a tag says by whom (ExploreSearch.md:43).
+        // Reached through a person cue, a tag says by whom (ExploreSearch.md:67).
         sub: cue?.sigil === "@" && cue.name !== "" ? `tagged by @${cue.name}` : null,
         src: null,
         value: null,
@@ -208,21 +224,46 @@ function rowOf(hit: SearchHit, position: number, context: RowContext): ResultRow
 export type ResultsLayout = {
   readonly query: string;
   readonly hits: readonly SearchHit[];
-  readonly kinds: readonly FeedKindValue[];
   readonly order: SearchOrder;
   readonly hasMorePeople: boolean;
+  /** The tags section is capped and more match (ExploreSearch.md:19); absent, false. */
+  readonly hasMoreTags?: boolean;
   readonly now?: number;
 };
 
+/** The kind a row is (ExploreSearch.md:13): posts and comments are two kinds. */
+function kindOfNode(node: SearchNode): ResultKind {
+  switch (node.__typename) {
+    case "Post":
+      return "post";
+    case "Comment":
+      return "comment";
+    case "User":
+      return "person";
+    case "Hashtag":
+      return "topic";
+  }
+}
+
 /**
- * The caption a section opens under. Every section stands under its own
- * (ExploreSearch.md:13), the people's alone falling away where Profiles alone
- * is the filter's kind, the list then being only people (ExplorePerson.md:21).
+ * Whether more than one KIND stands in the results (ExploreSearch.md:13;
+ * ExplorePerson.md:3, :21), posts and comments counting as two: WHAT STANDS
+ * decides, never the filter (jakob 2026-12-16, points 3 and 27).
  */
-function captionOf(section: Section, profilesAlone: boolean): ResultItem | null {
+export function captionsStand(hits: readonly SearchHit[]): boolean {
+  return new Set(hits.map((hit) => kindOfNode(hit.node))).size > 1;
+}
+
+/**
+ * The caption a section opens under, while more than one kind stands
+ * (ExploreSearch.md:13); a single kind standing alone has none — people
+ * (ExplorePerson.md:21), tags (ExploreSearch.md:27), posts or comments (:29).
+ */
+function captionOf(section: Section, captioned: boolean): ResultItem | null {
+  if (!captioned) return null;
   switch (section) {
     case "people":
-      return profilesAlone ? null : { type: "profilesLabel" };
+      return { type: "profilesLabel" };
     case "tags":
       return { type: "tagsLabel" };
     case "content":
@@ -234,23 +275,36 @@ function captionOf(section: Section, profilesAlone: boolean): ResultItem | null 
 export function layoutResults({
   query,
   hits,
-  kinds,
   order,
   hasMorePeople,
+  hasMoreTags = false,
   now = Date.now(),
 }: ResultsLayout): ResultItem[] {
   const context: RowContext = { query, order, now };
-  const profilesAlone = kinds.length === 1 && kinds[0] === "profiles";
+  const captioned = captionsStand(hits);
+  // Whether another section stands beside a capped one: the cap and its door
+  // stand only there, a section standing alone holding everything it matched
+  // (ExplorePerson.md:5-9; ExploreSearch.md:17-21, :27).
+  const beside = new Set(hits.map((hit) => sectionOf(hit.node))).size > 1;
   const items: ResultItem[] = [];
+  // A capped section closes with its door, where more match and another
+  // section stands beside it — the people's explore.profilesDoor
+  // (ExplorePerson.md:7) and the tags' explore.tagsDoor (ExploreSearch.md:19)
+  // — after its last row, so a section's seam stands before it
+  // (ExplorePerson.md:15; ExploreSearch.md:23).
+  const close = (section: Section | null) => {
+    if (!beside) return;
+    if (section === "people" && hasMorePeople) items.push({ type: "profilesDoor" });
+    if (section === "tags" && hasMoreTags) items.push({ type: "tagsDoor" });
+  };
   let position = 0;
   let previous: Section | null = null;
   let seamed = false;
   for (const hit of hits) {
     const section = sectionOf(hit.node);
     if (section !== previous) {
-      // The people section closes with its door, where more match (:7).
-      if (previous === "people" && hasMorePeople && !profilesAlone) items.push({ type: "profilesDoor" });
-      const caption = captionOf(section, profilesAlone);
+      close(previous);
+      const caption = captionOf(section, captioned);
       if (caption !== null) items.push(caption);
       previous = section;
       seamed = false;
@@ -262,6 +316,6 @@ export function layoutResults({
     position += 1;
     items.push(rowOf(hit, position, context));
   }
-  if (previous === "people" && hasMorePeople && !profilesAlone) items.push({ type: "profilesDoor" });
+  close(previous);
   return items;
 }

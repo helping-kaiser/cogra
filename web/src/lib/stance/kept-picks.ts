@@ -203,6 +203,8 @@ let idbFactory: () => IDBFactory = () => indexedDB;
 let store: KeptPickStore = createKeptPickStore({ idb: () => idbFactory() });
 const cache = new Map<string, readonly KeptPick[]>();
 const inFlight = new Map<string, Promise<void>>();
+/** Bumped whenever the custody under the cache is replaced (a test's reset). */
+let generation = 0;
 const listeners = new Set<() => void>();
 let channel: BroadcastChannel | null = null;
 
@@ -265,13 +267,17 @@ export function listKeptPicks(account: string): Promise<KeptPick[]> {
 export function refreshKeptPicks(account: string): Promise<void> {
   const running = inFlight.get(account);
   if (running !== undefined) return running;
+  const begun = generation;
   const run = (async () => {
     try {
       await adoptLegacy(account);
-      cache.set(account, await store.list(account));
+      const picks = await store.list(account);
+      // A read begun against a custody since replaced answers for nobody.
+      if (begun !== generation) return;
+      cache.set(account, picks);
     } catch {
       // custody unreachable: nothing is known to be kept
-      cache.set(account, cache.get(account) ?? []);
+      if (begun === generation) cache.set(account, cache.get(account) ?? []);
     } finally {
       inFlight.delete(account);
     }
@@ -355,6 +361,7 @@ export function keptOpinions(picks: readonly KeptPick[] | null): readonly KeptPi
 export function resetKeptPicksForTests(factory: () => IDBFactory): void {
   idbFactory = factory;
   store = createKeptPickStore({ idb: () => idbFactory() });
+  generation += 1;
   cache.clear();
   inFlight.clear();
   channel?.close();

@@ -13,18 +13,15 @@
 //    unreachable server never blocks a sign-out, auth.md "Sign-out");
 // 3. LOCK: the engine clears the tokens and seals the set in one section.
 
-import type { DeviceLockEngine } from "@/lib/identity/device-lock";
+import type { DeviceLockEngine, HoldAnswer, HoldFault } from "@/lib/identity/device-lock";
 
 /**
- * Why the reader is still here (NetworkError.md:67-69; copy-voice
- * `RATE_LIMITED`): no answer, an answered refusal, or the server's limit on
- * locks. The engine's hold answers only `held` or `failed`
- * (`device-lock.ts:257-268`), so no answer and a refusal from the server read
- * alike, as no answer, and the limit cannot be told yet; a refusal the
- * device makes itself — a store or key that will not work — reads as an
- * answered refusal (NetworkError.md:7).
+ * Why the reader is still here (SignOutConfirm.md:27, :29, :31): no answer,
+ * an answered refusal, or the server's limit on locks — the engine's own
+ * reading of its hold (`hold`). A refusal the device makes itself — a store
+ * or key that will not work — reads as an answered refusal (NetworkError.md:7).
  */
-export type LockFault = "noAnswer" | "refused" | "limited";
+export type LockFault = HoldFault;
 
 /** Whether the reader left: signed out with the set sealed, or still signed in with nothing touched. */
 export type LockedSignOut = { kind: "signedOut" } | { kind: "stayed"; fault: LockFault };
@@ -36,18 +33,18 @@ export async function signOutKeepingLocked({
   clearTokens,
 }: {
   account: string;
-  lock: Pick<DeviceLockEngine, "ensureHeld" | "lock">;
+  lock: Pick<DeviceLockEngine, "hold" | "lock">;
   /** The session's own revocation; its failure never stops the sign-out. */
   revoke: () => Promise<unknown>;
   clearTokens: () => void;
 }): Promise<LockedSignOut> {
-  let held: "held" | "failed";
+  let held: HoldAnswer;
   try {
-    held = await lock.ensureHeld(account);
+    held = await lock.hold(account);
   } catch {
     return { kind: "stayed", fault: "refused" };
   }
-  if (held !== "held") return { kind: "stayed", fault: "noAnswer" };
+  if (held.kind !== "held") return { kind: "stayed", fault: held.fault };
   try {
     await revoke();
   } catch {

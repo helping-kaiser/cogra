@@ -9,8 +9,11 @@
 
    PEOPLE FIRST, CAPPED AT THREE (one law for every sectioned surface;
    jakob 2026-11-11). The people take a section under the house's quiet caption
-   (`SectionLabel`, `People`), at most three — the most recently first seen
+   (`SectionLabel`, `Profiles`), at most three — the most recently first seen
    among the matches — and `See all profiles` closes it when more match.
+   What stands decides, as on Explore (jakob 2026-12-16, point f): the
+   caption, the cap and the door stand only where another kind stands
+   beside the section; a kind standing alone has none and holds every match.
    History HAS a kind filter, so its door opens the narrowing that already
    exists: the history's filter at Profiles alone, the trigger reading
    `Profiles`, the query kept (law rule 4).
@@ -35,14 +38,26 @@
    REGISTERED under the `history` prefix (design ⇄ impl seam 062/063), every
    node named as `History` names it; the caption is `profilesLabel` and the
    door `profilesDoor`, as `ExplorePerson` names them; the tags' are `tagsLabel`
-   and `tagsDoor`. */
+   and `tagsDoor`.
+
+   THE `leftOut` CHIP (jakob 2026-12-16, point 6; backlog 402): `card` stands
+   `#millpond`, a tag whose every tagged thing was removed, in `#mudflats`'
+   place, its glimpse reading `2 removed things aren't shown.` (`TagFeedCard`'s
+   `leftOut`, the feed's `FeedTagShapes` card), so the section keeps its
+   three and its door. Both cards stay drawn, one shown at a time, each keyed
+   by its own tag's id, so the line registers as `tagCard.leftOut`. The tag
+   is named with an m-word, as the search for `m` would find it (jakob
+   2026-12-16, point d); its id, the registered key, is the one the feed's
+   `#oldpier` card carries, kept as registered. */
 export const NODE = "history";
 export const FRAME = { width: 390, height: 1740 };
+export const PROPS = { leftOut: { editor: "enum", options: ["none", "card"], default: "none" } };
+export const VALS = `mudflatsShown: this.props.leftOut === "card" ? "none" : "contents", millpondShown: this.props.leftOut === "card" ? "contents" : "none"`;
 
 export function Screen() {
   return (
     <>
-      <PageHeader title="History" backHref="#" backLabel="Back to your profile" node="header" />
+      <PageHeader title="History" backHref="#" backLabel="Back to your profile" action={<HistoryHelp />} node="header" />
       <div style={{ flex: "none" }}>
         <SearchBar query="m" ariaLabel="Search your history" node="searchField" />
         <div style={{ display: "flex", alignItems: "center", padding: "0 16px 8px 16px" }}>
@@ -67,7 +82,15 @@ export function Screen() {
         </div>
         <SectionLabel node="tagsLabel">Tags</SectionLabel>
         <TagFeedCard id="a8805dc4-c9d2-42fd-857d-e327f62371cf" name="#moorings" through={["ada", "tobias"]} tagged={SALTMAPS_TAGGED} score="7.40" node="tagCard" />
-        <TagFeedCard id="04853246-a072-47ad-b106-9899a119a09b" name="#mudflats" through={["mira"]} tagged={[SALTMAPS_TAGGED[0]]} score="5.20" node="tagCard" />
+        {/* The `leftOut` chip's `card` stands #millpond, a tag whose every
+            tagged thing was removed, in #mudflats' place: the all-removed
+            tag's face, `2 removed things aren't shown.` as `leftOut`. */}
+        <div style={{ display: "{{mudflatsShown}}" }}>
+          <TagFeedCard id="04853246-a072-47ad-b106-9899a119a09b" name="#mudflats" through={["mira"]} tagged={[SALTMAPS_TAGGED[0]]} score="5.20" node="tagCard" />
+        </div>
+        <div style={{ display: "{{millpondShown}}" }}>
+          <TagFeedCard id="87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd" name="#millpond" through={["tobias", "sol"]} tagged={[]} leftOut={2} score="1.40" node="tagCard" />
+        </div>
         {/* #midsummer is a tag nothing carries right now (seam 248): the card
             keeps its why-line, and `Nothing carries this tag right now.` stands
             in the glimpse's place as `nothing` — the empty tag's face. */}

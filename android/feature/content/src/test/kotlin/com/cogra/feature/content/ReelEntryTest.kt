@@ -66,6 +66,34 @@ class ReelEntryTest {
         compose.onNodeWithContentDescription(OPEN_THE_STREAM).assertDoesNotExist()
     }
 
+    /** `Reel.md:5` — a stream clip's card WORDS open the list's stream too: its post has no page (round 88 lane C). */
+    @Test
+    fun aStreamClipCardsWordsOpenTheStream() {
+        val opened = render(clip(ratio = 9f / 16f))
+
+        compose.onNodeWithTag("feed.card:$POST").performSemanticsAction(SemanticsActions.OnClick)
+
+        assertThat(opened.stream).containsExactly(POST)
+        assertThat(opened.post).isEmpty()
+    }
+
+    /** A wide clip's card words open the post as before. */
+    @Test
+    fun aWideClipsCardWordsOpenItsPost() {
+        val opened = render(clip(ratio = 16f / 9f))
+        compose.onNodeWithTag("feed.card:$POST").performSemanticsAction(SemanticsActions.OnClick)
+        assertThat(opened.post).containsExactly(POST)
+    }
+
+    /** A list that hands no stream door keeps its card's words opening the post. */
+    @Test
+    fun withNoStreamDoorACardsWordsOpenItsPost() {
+        val noStream = render(clip(ratio = 9f / 16f), streams = false)
+        compose.onNodeWithTag("feed.card:$POST").performSemanticsAction(SemanticsActions.OnClick)
+        assertThat(noStream.post).containsExactly(POST)
+        assertThat(noStream.stream).isEmpty()
+    }
+
     /** The door is named for where it goes, never by the clip's alt text (FeedShapes.md:15). */
     @Test
     fun theStreamsDoorIsNeverNamedByTheAltText() {
