@@ -195,6 +195,63 @@
       ]
     },
     {
+      "name": "arrive-and-sign-in",
+      "description": "A signed-out visitor at the web's root meets the landing; Sign in opens the sign-in, and a member with their key on this device lands in their own feed.",
+      "status": "resolved",
+      "steps": [
+        "start · Landing",
+        "Landing · 1 «Sign in» → SignIn",
+        "end · SignIn · 6 «Sign in» → Feed — member, key on this device"
+      ],
+      "boards": [
+        "Landing",
+        "SignIn",
+        "Feed"
+      ]
+    },
+    {
+      "name": "arrive-with-an-invite",
+      "description": "From the landing, Enter your invite opens the invite door; a link that checks out opens Join, and Create account begins the applicant days.",
+      "status": "resolved",
+      "steps": [
+        "start · Landing",
+        "Landing · 2 «Enter your invite» → InviteEntry — no invite link held",
+        "InviteEntry · 3 «Continue» → Join — the link checks out",
+        "end · Join · 6 «Create account» → ApplicantFeed — account created — applicant days begin"
+      ],
+      "boards": [
+        "Landing",
+        "InviteEntry",
+        "Join",
+        "ApplicantFeed"
+      ]
+    },
+    {
+      "name": "arrive-and-take-the-app",
+      "description": "The landing's install block hands an Android visitor the app's download.",
+      "status": "resolved",
+      "steps": [
+        "start · Landing",
+        "end · Landing · 4 «Download the app (APK)» → os — the browser downloads the APK"
+      ],
+      "boards": [
+        "Landing"
+      ]
+    },
+    {
+      "name": "arrive-and-browse",
+      "description": "Just looking? Browse the feed takes a visitor from the landing into the bare public feed.",
+      "status": "resolved",
+      "steps": [
+        "start · Landing · 3 «Just looking? Browse the feed» → FeedBare",
+        "end · arrival at FeedBare"
+      ],
+      "boards": [
+        "Landing",
+        "FeedBare"
+      ]
+    },
+    {
       "name": "sign-in",
       "description": "Email and password on the sign-in screen land a member with their key on this device in their own feed.",
       "status": "resolved",
@@ -4600,6 +4657,7 @@
     "ApplicantFeed": {
       "flows": [
         "arrive-through-an-invite-link",
+        "arrive-with-an-invite",
         "correct-an-applicants-address",
         "fix-the-join-forms-errors",
         "follow-a-citation",
@@ -4620,6 +4678,7 @@
       ],
       "endpoint": [
         "arrive-through-an-invite-link",
+        "arrive-with-an-invite",
         "correct-an-applicants-address",
         "fix-the-join-forms-errors",
         "guest-turns-applicant",
@@ -5499,6 +5558,7 @@
       "flows": [
         "accept-the-new-terms-from-a-locked-door",
         "always-show-sensitive-content-from-a-post",
+        "arrive-and-sign-in",
         "close-the-filter-unchanged",
         "filter-the-feed-far-from-the-default",
         "filter-the-feed-to-nothing",
@@ -5535,6 +5595,7 @@
       "endpoint": [
         "accept-the-new-terms-from-a-locked-door",
         "always-show-sensitive-content-from-a-post",
+        "arrive-and-sign-in",
         "close-the-filter-unchanged",
         "filter-the-feed-far-from-the-default",
         "filter-the-feed-to-nothing",
@@ -5561,6 +5622,7 @@
     "FeedBare": {
       "flows": [
         "a-guest-meets-the-join-ask",
+        "arrive-and-browse",
         "follow-a-citation",
         "guest-turns-applicant",
         "open-a-posts-pictures",
@@ -5569,7 +5631,8 @@
         "watch-the-stream"
       ],
       "endpoint": [
-        "a-guest-meets-the-join-ask"
+        "a-guest-meets-the-join-ask",
+        "arrive-and-browse"
       ]
     },
     "FeedCommentMenu": {
@@ -6042,6 +6105,7 @@
     },
     "InviteEntry": {
       "flows": [
+        "arrive-with-an-invite",
         "fix-the-join-forms-errors",
         "guest-turns-applicant",
         "join-with-an-invite",
@@ -6100,6 +6164,7 @@
       "flows": [
         "arrive-through-a-dead-invite-link",
         "arrive-through-an-invite-link",
+        "arrive-with-an-invite",
         "fix-the-join-forms-errors",
         "guest-turns-applicant",
         "join-with-an-invite",
@@ -6207,6 +6272,20 @@
       ],
       "endpoint": [
         "sign-in-where-no-backup-can-restore"
+      ]
+    },
+    "Landing": {
+      "flows": [
+        "arrive-and-browse",
+        "arrive-and-sign-in",
+        "arrive-and-take-the-app",
+        "arrive-with-an-invite"
+      ],
+      "endpoint": [
+        "arrive-and-browse",
+        "arrive-and-sign-in",
+        "arrive-and-take-the-app",
+        "arrive-with-an-invite"
       ]
     },
     "Main": {
@@ -7597,6 +7676,7 @@
     "SignIn": {
       "flows": [
         "a-guest-meets-the-join-ask",
+        "arrive-and-sign-in",
         "guest-turns-applicant",
         "meet-the-security-notice",
         "open-the-new-address-link-signed-out",
