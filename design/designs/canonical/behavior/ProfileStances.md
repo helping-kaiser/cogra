@@ -53,3 +53,7 @@ ALWAYS a profile opened from profileStances.list.row keeps lit the slot the opin
 WHEN scroll down -> profileStances.header and profileStances.tabRow collapse with the page AND they return on the way up
 
 WHEN pull down GIVEN the page stands all the way at its top -> the page refreshes AND the platform's own refresh indicator shows
+
+ALWAYS the Received tab holds no profileStances.list.row for a person the reader has hidden GIVEN the page is the reader's own (jakob 2026-12-04, H6; jakob 2026-12-21, O-H2)
+
+ALWAYS the Given tab keeps its row for a person the reader has hidden, the opinion being the reader's own act, GIVEN the page is the reader's own (jakob 2026-12-21, O-H2)
