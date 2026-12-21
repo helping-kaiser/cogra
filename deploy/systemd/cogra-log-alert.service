@@ -1,8 +1,10 @@
-# New ERROR lines from the app units (deploy/scripts/log-alert.sh).
+# New ERROR lines from the instance's app units (log-alert.sh). Rendered per
+# instance by install.sh.
 [Unit]
-Description=CoGra error-log alert
-OnFailure=cogra-alert@%n.service
+Description=CoGra error-log alert (@INST@)
+OnFailure=cogra-@INST@-alert@%n.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/lib/cogra/log-alert.sh
+Slice=@SLICE@
+ExecStart=@LIB@/log-alert.sh

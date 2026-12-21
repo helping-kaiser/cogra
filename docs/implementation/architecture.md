@@ -541,8 +541,9 @@ environment); CI pins the same engine version, so dev and CI test
 against the same store. The L1 substrate sits behind the §5
 boundary in every environment.
 
-Production is one host running each service as its own container
-under systemd (Quadlet units), with Caddy as the sole ingress: it
+Production is two instances, prod and staging, on one host today,
+each service of each as its own container under systemd (Quadlet
+units), with the instance's Caddy as its sole ingress: it
 terminates TLS, routes `/graphql` and uploads to the API, serves
 `/media` from the live bucket for reads only, and hands everything
 else to the web server. Postgres and the media stores sit on an
@@ -551,7 +552,7 @@ runs as a store instance of its own
 ([deployment.md](deployment.md)).
 
 The **media service** runs beside it as its own container — MinIO
-in development, any S3-compatible store in production — with its
+in development, Garage in production — with its
 own volume and its own lifecycle. The API reaches it through a
 `BlobStore` trait that speaks the S3 object protocol rather than
 a filesystem, because that is the boundary that survives the

@@ -1,0 +1,9 @@
+[Unit]
+Description=CoGra media stores, abandoned uploads (@INST@), every six hours
+
+[Timer]
+OnCalendar=00/6:20
+Persistent=true
+
+[Install]
+WantedBy=timers.target

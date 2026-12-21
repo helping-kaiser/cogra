@@ -1,0 +1,48 @@
+# Garage, the live media store (deployment.md "Media stores"): one node
+# holding the live and the carried bucket. Rendered per instance by
+# install.sh to /etc/cogra/<instance>/garage-media.toml and mounted
+# read-only at /etc/garage.toml, where the daemon and its CLI
+# (`podman exec <store> /garage ...`) both read it. No secret in this
+# file: the RPC secret and the admin token are podman secrets, mounted as
+# 0600 files (Garage refuses a secret file others can read).
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+
+# Durability on one node, as Garage's configuration reference documents
+# (garagehq.deuxfleurs.fr/documentation/reference-manual/configuration/).
+# replication_factor 1 means "no redundancy": the store holds one copy of
+# every object; the redundancy is the mirrored disks under the data root
+# and the off-box backup. LMDB "is prone to database corruption after an
+# unclean shutdown", and one node has no peer to rebuild its metadata
+# from, so the metadata lives in sqlite (the quick start's engine), with
+# fsync on for the metadata and the data blocks, and a snapshot of the
+# metadata every six hours (the two newest kept, in meta/snapshots).
+replication_factor = 1
+db_engine = "sqlite"
+metadata_fsync = true
+data_fsync = true
+metadata_auto_snapshot_interval = "6h"
+
+# RPC and the admin API listen inside the container only: their one
+# client is the CLI and the provisioning, both through `podman exec`.
+rpc_bind_addr = "[::1]:3901"
+rpc_public_addr = "[::1]:3901"
+rpc_secret_file = "/run/secrets/rpc-secret"
+
+[s3_api]
+# The API's signing region (MEDIA_REGION in api.env): Garage refuses a
+# request signed for any other.
+s3_region = "us-east-1"
+api_bind_addr = "[::]:3900"
+
+[s3_web]
+# The proxy's /media route: anonymous GET and HEAD of a bucket with
+# website access, the bucket named by the Host header. Only the live
+# bucket has it (media-provision.sh).
+bind_addr = "[::]:3902"
+root_domain = ".web.invalid"
+index = "index.html"
+
+[admin]
+api_bind_addr = "[::1]:3903"
+admin_token_file = "/run/secrets/admin-token"
