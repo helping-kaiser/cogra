@@ -2982,7 +2982,12 @@ reads `This app holds the only copy of your key. Signing out leaves
 your key, your draft and any opinions you kept pending here, locked
 until you sign in again. Erase them instead, and no one —
 including CoGra — can bring them back.` (*blessed (jakob
-2026-10-07; the custody clause jakob 2026-10-09)*).
+2026-10-07; the custody clause jakob 2026-10-09)*). Between the body and
+the answers stands the key step, the key itself shown before it can be
+locked or erased (jakob 2026-12-07, point 3; jakob 2026-12-21, point 18):
+`Your key is yours to keep. Copy it before you go.` over the key in
+`YourKey`'s two encodings with their copies, the deletion's step (below);
+the three answers keep their words and `Make a recovery code` still leads.
 
 **Signing out and clearing this browser** (`SignOutClear`, the
 don't-remember switch on and a backed key on the device, asked at every
@@ -4067,6 +4072,21 @@ also the check against a session that is not theirs; a typed handle or a
 re-entered password on top would be ceremony, and ceremony here reads as
 the product trying to talk them out of it.
 
+**The key step stands above the commitment** (jakob 2026-12-07: "we try
+our very best that the user does not loose his key when deleting the
+account"), on both paths and on the grace page: `Your key is yours to
+keep. Copy it before you go.` over the key itself in `YourKey`'s two
+encodings with their copies (`PEM (PKCS#8)` · `Copy the PEM block`,
+`Raw hex — Ed25519 private key` · `Copy the raw hex`). The key is shown,
+never offered behind a door, and it never holds the commitment: going on
+without copying it is pressing the commitment (jakob 2026-12-07, points 1
+to 3). The lead is the frozen screen's blessed sentence (jakob 2026-12-21,
+point 17), one step with one lead wherever it stands (*carried to the
+deletion and the sign-out, review-pending*). The deletion takes the
+account; the key is the person's, and the step is there so it leaves with
+them. A browser whose seed is sealed behind its backup shows the gate in
+the step's place, `YourKeyGate`'s own words.
+
 **The mail state is the errand and the address.** `Check your mail` ·
 `We sent a link to sol@solferreira.art. Opening it confirms the deletion
 and starts the seven days.` · `Resend the link`. No expiry is claimed: the
@@ -4125,6 +4145,33 @@ gone. What they signed stays on the graph and still credits them.`
 the platform's verdict, because it is one: the person's own mark would
 name a choice they never made. **drawn** on `ProfileDeleted`'s
 `deletedBy` = `cogra`.
+
+## The frozen account
+
+A freeze is the operator's, and it deletes nothing. The holder signs in as
+always and meets one screen, with no title, no header and no bar (jakob
+2026-12-07, Zk1; jakob 2026-12-21, point 17):
+
+- the frozen line, `This account is frozen. Write to contact@cogra.me.`
+  (jakob 2026-12-04, Z1; the address jakob 2026-12-21, point 1: a freeze
+  is support's matter, so the contact mailbox), the address never broken
+  across lines;
+- the key step, `Your key is yours to keep. Copy it before you go.` over
+  the key itself (**blessed**, jakob 2026-12-21, point 17), on every
+  freeze that is not a legal hold, a freeze for being under 18 or under
+  the house rules included;
+- `Sign out`, which signs out as Settings' row does.
+
+**A legal hold reads the same line, and says nothing more** (jakob
+2026-12-08, Zk6): `This account is frozen. Write to contact@cogra.me.`
+and `Sign out`, never a reason and no key step. Its `Sign out` clears
+nothing from the device and asks nothing (Zk7).
+
+**The screen follows the account.** When a freeze becomes a legal hold, or
+the other way, or ends, the screen simply changes: no snackbar, no dialog
+(jakob 2026-12-21, point 17). Others see no change and no mark on a frozen
+account (jakob 2026-12-04, Z2). **drawn** on `AccountFrozen` (its `gate`
+chip for a browser's sealed key) and `AccountFrozenHold`.
 
 ## The deleted actor's face
 
