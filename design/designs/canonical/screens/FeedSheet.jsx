@@ -1,14 +1,12 @@
 /* The feed's filter sheet, open — the whole control lives here: four kinds that
    combine, forms of post, the Order section with the seen toggle (shared with
-   search), what else is admitted, the one topic that does not combine, and the
+   search), what else is admitted, who it reads from, and the
    foot — `Reset` in its corner, `Done` at its end. It stages: the feed behind
    the sheet is visual only and does not move until Done commits, when it
    re-queries once; the scrim, a swipe down, system Back and Escape discard
-   (the sheet law, readme §4, *Sheets*).
-
-   THE TOPICS CLOSE THE BODY (jakob 2026-10-02). They are the section that
-   grows with the reader's own tags, so they sit last and never push a fixed
-   section below the unscrolled view.
+   (the sheet law, readme §4, *Sheets*). The sheet sizes to its sections, up
+   to 88% (`fit`), so its foot stands 16px under the last of them, as the
+   settings sheet's does (jakob 2026-12-16, point 1).
 
    `Reset` STAGES THE READER'S DEFAULT (jakob 2026-10-02, pass C 10): the
    app's until they set their own in Settings, theirs after — and the pill
@@ -28,13 +26,6 @@
    THE FOUR ARE THE KINDS V1.0 SERVES (readme §13, the V1.0 scope cut,
    2026-09-25): Posts, Comments, Profiles, Tags. A kind list follows the
    staging rule, so no chip stands for a kind the release does not carry.
-
-   THE TOPIC FEED IS A SECTION OF THIS SHEET (jakob, 2026-09-14: "a topic feed
-   is just another feed setting"). It is not a tab, not a second feed, and not a
-   surface — it is the narrowing a reader already knows how to reach, in the
-   control they already use for every other narrowing. The chips are the topics
-   held FOR; the way to everything held, including the ones held against, is the
-   text button under them.
 
    "ALSO SHOW" CARRIES THREE CHIPS, AND `Still settling` IS ON (jakob
    2026-10-12, seam 137). Content authored and not yet landed is woven in
@@ -67,10 +58,9 @@ export function Screen() {
       <BottomNav active="feed" slots={ALL_SLOTS} inline node="bottomBar" />
       <FeedFilterSheet
         open
-        topics={FEED_TOPICS}
-        onOpenTopics={() => {}}
         peopleRows={<PeopleCopies node="filterSheet" />}
         foot={<FilterFoot node="foot" />}
+        fit
         node="filterSheet"
       />
     </>

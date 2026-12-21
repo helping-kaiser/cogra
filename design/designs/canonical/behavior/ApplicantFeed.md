@@ -60,7 +60,7 @@ WHEN the last owed step is done -> the waiting card takes the task cards' place
 
 WHEN tap Resend the link -> the verification mail goes out again AND feed.verifyCard stays AND the snackbar reads Sent — the link is on its way to noor@fieldmail.org. with the address the card prints
 
-WHEN tap Resend the link GIVEN the reader is offline -> feed.verifyCard stays AND the line That didn't go through. stands last on feed.verifyCard with Retry at its end in the place of Resend the link, in the card's own ink AND NEVER the line takes the error colour AND NEVER the snackbar carries the failure (jakob 2026-12-11; jakob 2026-12-15)
+WHEN tap Resend the link GIVEN the reader is offline -> feed.verifyCard stays AND feed.verifyCard.resendLine reads That didn't go through., last on feed.verifyCard with feed.verifyCard.resendLine.retry at its end in the place of Resend the link, in the card's own ink AND NEVER the line takes the error colour AND NEVER the snackbar carries the failure (jakob 2026-12-11; jakob 2026-12-15)
 
 WHEN tap feed.verifyCard.wrongAddress -> the applicant's email change opens
 
@@ -85,3 +85,7 @@ WHEN tap Profile on the bar -> the applicant's own profile opens
 WHEN the reader first enters this feed GIVEN the intro's seen flag is unset -> the intro opens over the feed at its first card
 
 ALWAYS the newer-version snackbar announces on this feed as on the member's, once per release on a cold open
+
+WHEN the resend has not answered 200ms after feed.verifyCard.resendLine.retry -> feed.verifyCard.resendLine reads Resending the link… in the quiet voice, as a didntSign.unsigned row's Retry waits, AND feed.verifyCard.resendLine.retry goes until it answers AND NEVER a spinner appears (jakob 2026-12-16, point 18)
+
+WHEN tap feed.verifyCard.resendLine.retry -> the verification mail is asked again AND it answers as Resend the link does, the snackbar naming the address once it lands

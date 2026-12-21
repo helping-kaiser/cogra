@@ -22,7 +22,7 @@ WHEN press Remove it -> the citation leaves the staged set AND its row goes AND 
 
 WHEN press Sign and publish GIVEN the refused citation is still staged -> the same row line comes back AND NEVER anything is signed
 
-WHEN press Sign and publish GIVEN the refused citation was removed and the signing is taken -> the post's own detail view opens wearing Still settling
+WHEN press Sign and publish GIVEN the refused citation was removed and the signing is taken -> the post's own detail view opens wearing Still settling, or the stream holding its one clip for a clip at least as tall as it is wide (Reel.md) AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a and 2b)
 
 WHEN press Sign and publish GIVEN the refused citation was removed and the signing key is not on this device -> the key notice takes the commit's place AND nothing is staged or signed
 

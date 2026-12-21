@@ -50,7 +50,16 @@ import {
 } from "@/lib/api/profile-api";
 import { answeredFaultLine, firstRefusalMessage } from "@/lib/ui/error-messages";
 import { profileExpectation, type MediaLedger } from "@/lib/compose/payload-expectation";
-import { uploadProfilePicture } from "@/lib/profile/avatar-upload";
+import {
+  encodeProfilePicture,
+  uploadEncodedPicture,
+  uploadProfilePicture,
+  type EncodedPicture,
+  type PictureProblem,
+  type PictureUpload,
+} from "@/lib/profile/avatar-upload";
+import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
+import { UploadErrorLine } from "@/lib/ui2/compose/upload-notice";
 import {
   BIO_MAX_CHARS,
   DISPLAY_NAME_MAX_CHARS,
@@ -74,7 +83,16 @@ import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import type { StagedWriteView } from "@/lib/api/writes-api";
 import type { Expectation } from "@/lib/signing/intent";
-import { outcomeOf, PROFILE_SIGNED, useProfileChange } from "@/lib/profile/profile-change";
+import {
+  outcomeOf,
+  PROFILE_SIGNED,
+  refusalOutcomeOf,
+  useProfileChange,
+  type ProfileChangeOutcome,
+  type SigningProgress,
+} from "@/lib/profile/profile-change";
+import { tokenStore } from "@/lib/session/token-store";
+import type { SealGate } from "../change-seal";
 import { fetchMyProfileStanding } from "@/lib/api/edit-standing-api";
 import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
 import { useReaderIsApplicant } from "@/lib/session/reader-state";
@@ -106,12 +124,26 @@ const NODE: DataNode = { path: "profileEdit" };
 const REFUSED: DataNode = part(NODE, "refused");
 
 /** The prepared change the seal holds and signs. */
-type Sealing = {
-  readonly writes: readonly StagedWriteView[];
-  readonly expected: Expectation;
-  readonly summary: string;
-  readonly signed: SignedProfileChange;
-};
+/** The text fields as Save sends them; the picture rides beside them. */
+type SentFields = { readonly displayName: string; readonly bio: string | null; readonly websiteUrl: string | null };
+
+type Sealing =
+  | {
+      readonly kind: "prepared";
+      readonly writes: readonly StagedWriteView[];
+      readonly expected: Expectation;
+      readonly summary: string;
+      readonly signed: SignedProfileChange;
+    }
+  | {
+      // THE SEAL OPENED WHILE THE PICTURE STILL GOES UP (ProfileEditSeal.md:23):
+      // the change is prepared once the picture is up, at the press, as the
+      // picture's own seal prepares its change (`avatar-flow-screen.tsx`).
+      readonly kind: "gated";
+      readonly fields: SentFields;
+      readonly choice: ProfileMediaChoice;
+      readonly summary: string;
+    };
 
 export function ProfileEditScreen({
   store = identityStore,
@@ -123,7 +155,7 @@ export function ProfileEditScreen({
 }) {
   const phase = useAuthPhase();
   const router = useRouter();
-  // EVERY WAY BACK IS A RETURN (Profile.md:109): the profile puts its list and
+  // EVERY WAY BACK IS A RETURN (Profile.md:121): the profile puts its list and
   // place back itself (`scroll-pin.ts`), so Next's scroll to the top is turned
   // off (`use-router.md`, "Disabling scroll to top") or it lands over the
   // restore.
@@ -170,6 +202,27 @@ export function ProfileEditScreen({
   const [handle, setHandle] = useState("");
   const [standingName, setStandingName] = useState("");
   const [avatar, setAvatar] = useState<ProfileMediaChoice>(UNCHANGED);
+  // THE NEW PICTURE GOES UP AS IT COMES BACK FROM THE CROP (ProfileEdit.md:31,
+  // :33, :35, :111): its answer stands under the picture's row as it lands,
+  // and Save takes the same upload rather than sending the bytes again.
+  // `encoded` holds THIS attempt's framed bytes once the encode answered: what
+  // a closed gated change's row keeps (DidntSign.md:51), gone with the attempt
+  // when a newer pick or Remove replaces it.
+  const pictureUpload = useRef<{
+    readonly choice: ProfileMediaChoice;
+    encoded: EncodedPicture | null;
+    readonly answer: Promise<PictureUpload>;
+  } | null>(null);
+  const [pictureProblem, setPictureProblem] = useState<PictureProblem | null>(null);
+  // Whether the latest picture upload has answered: until it does, a Save
+  // opens the seal with its gate reading the upload (ProfileEditSeal.md:23).
+  const [pictureAnswered, setPictureAnswered] = useState(false);
+  // What a gated change sets, learned by its run once the picture is up.
+  const gatedSigned = useRef<SignedProfileChange | undefined>(undefined);
+  // What a gated change's first press prepared: every later press signs it again.
+  const gatedPrepared = useRef<{ readonly writes: readonly StagedWriteView[]; readonly expected: Expectation } | null>(
+    null,
+  );
   // The account's own id: the node a profile payload binds to.
   const [profileNode, setProfileNode] = useState<string | null>(null);
   // A picture on its crop screen, before Next hands it back to the row — or
@@ -252,7 +305,8 @@ export function ProfileEditScreen({
     const none: MediaLedger = new Map();
     if (choice.kind === "unchanged") return { selection: "unchanged", ledger: none };
     if (choice.kind === "cleared") return { selection: { clear: true }, ledger: none, picture: null };
-    const uploaded = await uploadProfilePicture(client, guard, choice);
+    const running = pictureUpload.current;
+    const uploaded = running !== null && running.choice === choice ? await running.answer : await uploadProfilePicture(client, guard, choice);
     return uploaded.kind === "uploaded"
       ? { selection: uploaded.selection, ledger: uploaded.ledger, picture: uploaded.picture }
       : { selection: "unchanged", ledger: none, error: uploaded.message };
@@ -268,6 +322,27 @@ export function ProfileEditScreen({
     setRefusedMessage(null);
     setNameReserved(null);
     setTransportFailed(false);
+
+    // THE SEAL OPENS WHILE THE PICTURE STILL GOES UP (ProfileEditSeal.md:23):
+    // its gate reads the running upload, and a press waits for the picture,
+    // then prepares and signs (`avatar-flow-screen.tsx` does the same).
+    const running = pictureUpload.current;
+    if (avatar.kind === "picked" && running !== null && running.choice === avatar && !pictureAnswered) {
+      setSubmitting(false);
+      gatedSigned.current = undefined;
+      gatedPrepared.current = null;
+      setSealing({
+        kind: "gated",
+        fields: {
+          displayName: displayName.trim(),
+          bio: bio.trim() === "" ? null : bio,
+          websiteUrl: websiteUrl.trim() === "" ? null : websiteUrl.trim(),
+        },
+        choice: avatar,
+        summary: changeSummary(staged, avatar),
+      });
+      return;
+    }
 
     // The pictures go up BEFORE the record is prepared: an update naming an
     // asset id that does not exist yet would be refused, and a refusal at that
@@ -288,7 +363,7 @@ export function ProfileEditScreen({
     };
     const prepared = await guard.run(() => prepareProfileUpdate(client, sent));
     if (prepared.kind === "refused" && !applicant && refusedAt(prepared.errors, "input")) {
-      // ONE CHANGE IN FLIGHT (ProfileEditSeal.md:85, Profile.md:109): a
+      // ONE CHANGE IN FLIGHT (ProfileEditSeal.md:87, Profile.md:133): a
       // refusal at `input` holds the edit where the profile reads unlanded,
       // never the bug notice. The same code also refuses an update that
       // changes nothing; a landed profile says that is what this was.
@@ -338,6 +413,7 @@ export function ProfileEditScreen({
     setSubmitting(false);
     // The change's seal opens; nothing is signed before its own commit.
     setSealing({
+      kind: "prepared",
       writes: prepared.value,
       expected: expectation([profileUpdate(profile)]),
       summary: changeSummary(staged, avatar),
@@ -374,32 +450,166 @@ export function ProfileEditScreen({
     if (field !== undefined) setStaged((was) => ({ ...was, [field]: true }));
     setWriteRule(false);
   };
+  /** Starts the picked picture's upload; only the latest answer speaks for the row. */
+  const startPictureUpload = (choice: ProfileMediaChoice) => {
+    // A newer pick, Remove or the gate's Retry: the bytes held for the
+    // attempt before it are no row's to keep.
+    if (pictureUpload.current !== null) pictureUpload.current.encoded = null;
+    if (choice.kind !== "picked") {
+      pictureUpload.current = null;
+      setPictureProblem(null);
+      return;
+    }
+    // The two legs of `uploadProfilePicture`, run apart so the bytes are held
+    // between them.
+    const mine: NonNullable<typeof pictureUpload.current> = {
+      choice,
+      encoded: null,
+      answer: encodeProfilePicture(choice).then((encoded) => {
+        if (encoded.kind !== "encoded") return encoded;
+        if (pictureUpload.current === mine) mine.encoded = encoded;
+        return uploadEncodedPicture(client, guard, encoded);
+      }),
+    };
+    pictureUpload.current = mine;
+    setPictureProblem(null);
+    setPictureAnswered(false);
+    void mine.answer.then((answer) => {
+      if (pictureUpload.current !== mine) return;
+      setPictureProblem(answer.kind === "problem" ? answer : null);
+      setPictureAnswered(true);
+    });
+  };
   const chooseAvatar = (next: ProfileMediaChoice) => {
     setAvatar(next);
     if (next.kind !== "unchanged") stage();
+    startPictureUpload(next);
   };
 
   // THE CHANGE'S SEAL stands in the edit's place; the edit waits as it was
   // left, one stage behind.
   if (sealing !== null) {
+    const prepared = async (progress: SigningProgress, writes: readonly StagedWriteView[], expected: Expectation) => {
+      // Staged before the signing: a closed change's row asks this same
+      // signing again, never a fresh one.
+      progress.staged(
+        writes.map((write) => write.id),
+        expected,
+      );
+      return outcomeOf(await signer.sign(writes, expected));
+    };
+    // A GATED CHANGE, SIGNED: the picture once it is up, then prepared and
+    // signed for the account that pressed — checked again before every leg,
+    // as the picture's own seal does (`avatar-flow-screen.tsx`).
+    const gated = async (
+      progress: SigningProgress,
+      fields: SentFields,
+      choice: ProfileMediaChoice,
+    ): Promise<ProfileChangeOutcome> => {
+      // ONE PREPARATION PER CHANGE: once a press has prepared the change, every
+      // later press (after an unanswered one, or `Try again`) asks that same
+      // signing again, never a fresh preparation — which would spend a second
+      // rate-limit unit and sign anew.
+      const held = gatedPrepared.current;
+      if (held !== null) return prepared(progress, held.writes, held.expected);
+      const owner = tokenStore.activeAccountId();
+      const ownersStill = () => tokenStore.activeAccountId() === owner;
+      const current = pictureUpload.current;
+      if (current === null || current.choice !== choice) return { kind: "dropped" };
+      const answer = await current.answer;
+      // ProfileEditSeal.md:25, :27: an upload failing under a held press
+      // drops it, the gate reading the fault.
+      if (answer.kind !== "uploaded") return { kind: "dropped", refused: answer.refused, limited: answer.limited === true };
+      // The picture is up: a closed change's row keeps its asset, so its
+      // Retry never uploads it again (as `avatar-flow-screen.tsx` does).
+      const known = answer.ledger.get(answer.selection.mediaId);
+      if (known !== undefined) {
+        progress.uploaded({ mediaId: answer.selection.mediaId, url: answer.picture.url, digest: known.digest, mime: known.mime });
+      }
+      if (!ownersStill()) return { kind: "offline" };
+      const sent = { ...fields, avatar: answer.selection };
+      const answered = await guard.run(() => prepareProfileUpdate(client, sent));
+      if (answered.kind === "refused") {
+        // A REFUSAL THE EDIT ANSWERS SENDS THE READER BACK TO IT (jakob
+        // 2026-12-17, point j): the gated press ends in the edit state Save
+        // reaches. A reserved name: the field's line, Save held
+        // (ProfileEdit.md:85). One change in flight: the edit held where the
+        // profile reads unlanded (ProfileEdit.md:101, Profile.md:133) — or, the
+        // standing unread, the edit's transport line, as Save has it. The
+        // write rule, and anything else, stays the seal's (ProfileEditSeal.md:49).
+        if (answered.errors.some((e) => e.code === "DISPLAY_NAME_RESERVED" && e.field?.[0] === "displayName")) {
+          setSealing(null);
+          setNameReserved(NAME_RESERVED_LINE);
+          setNameHeld(true);
+          return { kind: "dropped" };
+        }
+        if (!applicant && refusedAt(answered.errors, "input")) {
+          const reading = readingOf(await readStanding());
+          if (reading === "settling") {
+            setSealing(null);
+            holdSettling();
+            return { kind: "dropped" };
+          }
+          if (reading === "unread") {
+            setSealing(null);
+            setTransportFailed(true);
+            return { kind: "dropped" };
+          }
+        }
+        return refusalOutcomeOf(answered.errors);
+      }
+      if (answered.kind === "failed") {
+        // An INTERNAL is an answer: the not-through line, never the
+        // unreachable one (NetworkError.md:13).
+        const line = answeredFaultLine(answered.cause);
+        return line === null ? { kind: "offline" } : { kind: "notThrough", line };
+      }
+      if (!ownersStill()) return { kind: "offline" };
+      const expected = expectation([profileUpdate(profileExpectation(profileNode ?? "", sent, answer.ledger))]);
+      gatedSigned.current = { profileId: profileNode, fields: { ...fields, avatar: answer.picture } };
+      gatedPrepared.current = { writes: answered.value, expected };
+      return prepared(progress, answered.value, expected);
+    };
+    const gate: SealGate | null =
+      sealing.kind !== "gated"
+        ? null
+        : !pictureAnswered
+          ? { reading: "uploading", onRetry: () => startPictureUpload(sealing.choice), node: "profileEditSeal.gate" }
+          : pictureProblem === null
+            ? null
+            : {
+                reading: pictureProblem.refused ? "upload-refused" : "upload-failed",
+                limited: pictureProblem.limited === true,
+                onRetry: () => startPictureUpload(sealing.choice),
+                node: "profileEditSeal.gate",
+              };
     return (
       <ProfileEditSeal
         avatar={<PictureDisc name={displayName} currentUrl={avatarUrl} choice={avatar} testId="profile-edit-seal-avatar" />}
         change={sealing.summary}
+        gate={gate}
         hasKey={async () => keyOnDevice !== false && (await store.actorKey()) !== null}
-        sign={async (progress) => {
-          // Staged before the seal opened: a closed change's row asks this
-          // same signing again, never a fresh one.
-          progress.staged(
-            sealing.writes.map((write) => write.id),
-            sealing.expected,
-          );
-          return outcomeOf(await signer.sign(sealing.writes, sealing.expected));
-        }}
-        signed={sealing.signed}
+        sign={(progress) =>
+          sealing.kind === "prepared"
+            ? prepared(progress, sealing.writes, sealing.expected)
+            : gated(progress, sealing.fields, sealing.choice)
+        }
+        signed={sealing.kind === "prepared" ? sealing.signed : () => gatedSigned.current}
         row={{
           name: standingName,
           mark: { kind: "person", handle, avatarUrl },
+          // THE GATED CHANGE, nothing of it staged before the press: its row
+          // keeps the fields as pressed WITH the bytes of the attempt the
+          // press waits on, and before those bytes are held it keeps nothing
+          // and has no Retry (ProfileEditSeal.md:21; DidntSign.md:33, :77).
+          ...(sealing.kind === "gated" && {
+            keptEdit: async () => {
+              const attempt = pictureUpload.current;
+              if (attempt === null || attempt.choice !== sealing.choice || attempt.encoded === null) return null;
+              const { blob, uploadDigest } = attempt.encoded;
+              return { profileNode, fields: sealing.fields, bytes: await blob.arrayBuffer(), mime: blob.type, uploadDigest };
+            },
+          }),
         }}
         onTaken={() => {
           carrySnackbar(PROFILE_SIGNED);
@@ -457,6 +667,7 @@ export function ProfileEditScreen({
         backLabel="Back"
         onBack={backToProfile}
         testId="profile-edit-header"
+        node={part(NODE, "header")}
         focusTitle
       />
       {loading && (
@@ -491,7 +702,22 @@ export function ProfileEditScreen({
                 });
               }}
               testIdPrefix="profile-edit"
+              node={NODE}
             />
+            {pictureProblem !== null && avatar.kind === "picked" && (
+              // THE PICTURE'S ROW LINE (ProfileEdit.md:31, :33, :35, :111), the
+              // other upload hosts' own line: a failure a retry can change
+              // reads One picture didn't upload. with Retry and Remove it; a
+              // file the server refused, the fact with Remove it alone; the
+              // rate limit, the short limit line with both. Save still answers.
+              <UploadErrorLine
+                message={pictureProblem.limited === true ? UPLOAD_LIMITED : "One picture didn't upload."}
+                onRetry={pictureProblem.refused ? undefined : () => startPictureUpload(avatar)}
+                onRemove={() => chooseAvatar(UNCHANGED)}
+                testId="profile-edit-upload-error"
+                node={{ path: "profileEdit.uploadError" }}
+              />
+            )}
             <TextField
               label="Display name"
               optional
@@ -504,6 +730,7 @@ export function ProfileEditScreen({
                 setNameHeld(false);
               }}
               testId="profile-edit-display-name"
+              node={part(NODE, "name")}
               cap={DISPLAY_NAME_MAX_CHARS}
               error={displayNameTooLong ?? nameReserved ?? undefined}
             />
@@ -518,6 +745,7 @@ export function ProfileEditScreen({
               multiline
               rows={3}
               testId="profile-edit-bio"
+              node={part(NODE, "bio")}
               cap={BIO_MAX_CHARS}
               error={bioTooLong ?? undefined}
             />
@@ -530,6 +758,7 @@ export function ProfileEditScreen({
                 stage("websiteUrl");
               }}
               testId="profile-edit-website"
+              node={part(NODE, "website")}
               cap={WEBSITE_URL_MAX_CHARS}
               error={websiteUrlTooLong ?? undefined}
             />

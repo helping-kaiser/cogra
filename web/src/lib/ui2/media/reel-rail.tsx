@@ -5,9 +5,9 @@
 // the clip.
 //
 // THE ORDER IS RULED, top to bottom: author · opinion · comments · share ·
-// score · ⋮ (Reel.md:25; ReelRail.jsx:10-21). People lead; then the acts in the
+// score · ⋮ (Reel.md:99; ReelRail.jsx:10-21). People lead; then the acts in the
 // card's own order, then the score, the door to the post. THE ⋮ IS THE POST'S
-// MENU AND STANDS LOWEST, "as the dots end every such list" (Reel.md:27), named
+// MENU AND STANDS LOWEST, "as the dots end every such list" (Reel.md:101), named
 // as the card's is, `More on this post`. Topics and the reference count stay
 // absent: they belong to the detail the score opens.
 //
@@ -15,7 +15,7 @@
 // the column (ReelRail.jsx:17-41, the measured K13 look), so nothing here takes
 // a role colour — on photography "quiet" and "invisible" are the same thing.
 //
-// THE SCORE DOOR HAS THREE FACES AND IS ALWAYS A DOOR (Reel.md:21-29;
+// THE SCORE DOOR HAS THREE FACES AND IS ALWAYS A DOOR (Reel.md:23-31;
 // ReelRail.prompt.md:19): the figure the card wears, the dash where the latest
 // fetch of the post found no paths, and — still settling — the bare glyph with
 // `Still settling` under it. The rail never does arithmetic: it is handed the
@@ -32,7 +32,7 @@ import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 /** The rail's one shadow (ReelRail.jsx:47 — `RAIL_SHADOW`). */
 export const RAIL_SHADOW = "drop-shadow(0 1px 6px rgba(0,0,0,0.75))";
 
-/** `Still settling` — the pending mark under the bare score glyph (Reel.md:25). */
+/** `Still settling` — the pending mark under the bare score glyph (Reel.md:109). */
 export const STILL_SETTLING = "Still settling";
 
 /** One rail control: a 28px glyph, its count beneath (ReelRail.jsx `ReelRailItem`). */
@@ -58,7 +58,10 @@ export function ReelRailItem({
       aria-label={label}
       onClick={onClick}
       {...testAttributes(node, testId)}
-      className="cg-state cg-focus flex cursor-pointer flex-col items-center rounded-full border-0 bg-transparent font-sans text-label-small"
+      // `cg-hit`: share and ⋮ draw 56 × 40, and "no target on the stream
+      // falls below 48dp" (design/readme.md, the reel round) — the target
+      // grows, never the ink.
+      className="cg-state cg-focus cg-hit flex cursor-pointer flex-col items-center rounded-full border-0 bg-transparent font-sans text-label-small"
       style={{ gap: 2, width: 56, padding: "6px 0", color: "#fff" }}
     >
       <Icon name={glyph} size={28} />
@@ -149,7 +152,8 @@ export function ReelRail({
           href={author.href}
           aria-label={author.displayName}
           {...testAttributes(part(node, "author"), `${testId}-author`)}
-          className="cg-focus block no-underline"
+          // The 44px disc answers to 48 through `cg-hit` (positioned for it).
+          className="cg-focus cg-hit relative block no-underline"
         >
           <MonogramAvatar name={author.displayName} src={author.src} size={44} />
         </Link>

@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FeedPostFragmentDoc, type FeedPostFragment } from "@/__generated__/graphql";
 import { readCachedPost } from "@/lib/api/content-api";
+import { forgetHeldEdits } from "@/lib/compose/edit-restore-hold";
 import { createTokenStore } from "@/lib/session/token-store";
 import { postBackingHandler } from "@/test/backing";
 import { byNode } from "@/test/data-node";
@@ -173,12 +174,18 @@ function serve(data: ReturnType<typeof editablePost>, { backing = 0.1 as number 
 }
 
 function draw(
-  options: { keyOnDevice?: boolean; signer?: ReturnType<typeof fakeWriteSigner>; settlingPollMs?: number } = {},
+  options: {
+    keyOnDevice?: boolean;
+    signer?: ReturnType<typeof fakeWriteSigner>;
+    settlingPollMs?: number;
+    from?: string;
+  } = {},
 ) {
   const signer = options.signer ?? fakeWriteSigner();
   renderWithProviders(
     <PostEditRoute
       postId="p1"
+      from={options.from ?? null}
       store={fakeIdentityStore({ keyOnDevice: options.keyOnDevice ?? true })}
       settlingPollMs={options.settlingPollMs}
     />,
@@ -228,6 +235,26 @@ describe("PostEditRoute — the guard is the acts batch (EditComposeUnchanged)",
     fireEvent.click(sign());
     expect(prepared).toBe(false);
     expect(signer.signStaged).not.toHaveBeenCalled();
+  });
+
+  // Reel.md, ReelMenu.md (jakob 2026-12-16, point 29): an edit begun from the
+  // stream's menu returns to that stream on that clip, no second stream; one
+  // begun elsewhere lands with its way back naming where it began.
+  it.each([
+    ["stream:p1/saved", "/reel/p1"],
+    ["tag:coast", "/posts/p1?edited=1&from=tag%3Acoast"],
+    // History's and Saved's own-post menus (seam 694 point 4): the page hands
+    // a clip on to the one-clip stream, which names them (reel-view.test).
+    ["history", "/posts/p1?edited=1&from=history"],
+    ["saved", "/posts/p1?edited=1&from=saved"],
+  ])("reel_md_point_29_an_edit_begun_at_%s_lands_at_%s", async (from, landing) => {
+    serve(editablePost());
+    server.use(gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })));
+    draw({ from });
+    const title = await screen.findByTestId("postEdit.title.input");
+    fireEvent.change(title, { target: { value: "Old title, edited" } });
+    fireEvent.click(sign());
+    await waitFor(() => expect(push).toHaveBeenCalledWith(landing));
   });
 
   it("a_typed_then_reverted_title_still_signs", async () => {
@@ -983,6 +1010,51 @@ describe("PostEditRoute — signing", () => {
     fireEvent.click(sign());
     expect(await screen.findByTestId("home_restore")).toBeInTheDocument();
     expect(prepared).toBe(false);
+  });
+
+  // Restore.md:39; EditCompose.md, EditWords.md (the last line of each; round
+  // 88 lane G, jakob 2026-12-16, point e): a restore begun at the edit's
+  // key-absent seal returns to that seal with the edit intact. The door carries
+  // the edit's own address marked `resume=1`, and the edit holds its state in
+  // the page's memory, nothing written to the device.
+  it("restore_md_39_a_restore_begun_at_the_edit_seal_returns_to_it_with_the_edit_intact", async () => {
+    forgetHeldEdits();
+    serve(editablePost());
+    draw({ keyOnDevice: false });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "Kept across the restore." } });
+    fireEvent.click(sign());
+    const door = await screen.findByTestId("home_restore");
+    expect(door).toHaveAttribute("href", `/restore?from=${encodeURIComponent("/compose?post=p1&resume=1")}`);
+    const stored = window.localStorage.length;
+    fireEvent.click(door);
+    expect(window.localStorage.length).toBe(stored);
+    cleanup();
+    // The restore returns to the edit, marked: the batch as it was.
+    renderWithProviders(
+      <PostEditRoute postId="p1" resume store={fakeIdentityStore({ keyOnDevice: true })} />,
+      { store: signedInStore(), writeSigner: fakeWriteSigner() },
+    );
+    expect(await screen.findByTestId("postEdit.body.words.input")).toHaveValue("Kept across the restore.");
+    expect(screen.queryByTestId("home_restore")).toBeNull();
+    expect(sign()).toBeEnabled();
+  });
+
+  it("restore_md_39_an_opening_without_the_return_mark_reads_the_post_afresh_and_drops_the_hold", async () => {
+    forgetHeldEdits();
+    serve(editablePost());
+    draw({ keyOnDevice: false });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "Abandoned." } });
+    fireEvent.click(sign());
+    fireEvent.click(await screen.findByTestId("home_restore"));
+    cleanup();
+    draw();
+    expect(await screen.findByTestId("postEdit.body.words.input")).not.toHaveValue("Abandoned.");
+    cleanup();
+    renderWithProviders(
+      <PostEditRoute postId="p1" resume store={fakeIdentityStore({ keyOnDevice: true })} />,
+      { store: signedInStore(), writeSigner: fakeWriteSigner() },
+    );
+    expect(await screen.findByTestId("postEdit.body.words.input")).not.toHaveValue("Abandoned.");
   });
 
   // W-HUSK-COMPARE-ATTACHED: the key-absent seal stands for a slot key the

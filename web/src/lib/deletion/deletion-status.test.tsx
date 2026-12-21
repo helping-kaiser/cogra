@@ -1,8 +1,13 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { deviceLockOf } from "@/lib/session/browser-guard";
+import { takeSessionEnded } from "@/lib/session/ended-session";
 import { createTokenStore } from "@/lib/session/token-store";
 import { BorrowedViewBand } from "@/lib/ui/borrowed-view-band";
 import { CograBand } from "@/lib/ui/cogra-band";
@@ -119,14 +124,15 @@ describe("the deletion band", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
-  // FeedDeleting.md:21, SettingsDeleting.md:17 (jakob 2026-12-11, 2026-12-15):
-  // offline, the band stays, the deletion stands, and `That didn't go through.`
-  // stands last on the band in the failure voice with Retry at its end IN THE
-  // PLACE OF Cancel; never the snackbar. The band's own line stays beside it.
+  // FeedDeleting.md:21, :25, SettingsDeleting.md:17, :19 (layout B, jakob
+  // 2026-12-16, point 17): offline, the band stays, the deletion stands, its
+  // sentence keeps its own line, and under it, on a line of its own,
+  // `.deletionBand.fault` reads `That didn't go through.` in the failure voice
+  // with `.fault.retry` at its end; Cancel is gone; never the snackbar.
   it.each([
     ["feed", () => <CograBand deletionBandNode={{ path: "feed.deletionBand" }} />],
     ["settings", () => <PageHeader title="Settings" deletionBand={{ path: "settings.deletionBand" }} />],
-  ] as const)("cancel_with_no_answer_stands_the_line_last_on_the_%s_band_with_retry_in_cancels_place", async (host, draw) => {
+  ] as const)("deleting_md_cancel_with_no_answer_stands_the_fault_under_the_sentence_on_the_%s_band", async (host, draw) => {
     let calls = 0;
     server.use(
       standing(grace(6)),
@@ -138,20 +144,59 @@ describe("the deletion band", () => {
     );
     renderUnder(draw());
     fireEvent.click(await screen.findByTestId(`${host}.deletionBand.cancel`));
-    const line = await screen.findByTestId("deletion-band-failed");
+    const line = await screen.findByTestId(`${host}.deletionBand.fault`);
     expect(line).toHaveTextContent(/^That didn't go through. Retry$/);
     expect(line).toHaveAttribute("role", "alert");
+    // The key card's attachFault row: label-small, the failure voice.
+    expect(line.className).toContain("text-label-small");
     expect(within(line).getByText("That didn't go through.")).toHaveClass("text-error");
     const band = screen.getByTestId(`${host}.deletionBand`);
-    expect(band.lastElementChild).toBe(line);
-    // In Cancel's place: one row, the band's line first, no Cancel while the line stands.
+    // The row wraps; the sentence first, whole, and the fault on a line of its own under it.
+    expect(band.className).toContain("flex-wrap");
     expect(band.children).toHaveLength(2);
     expect(band.firstElementChild).toBe(screen.getByTestId(`${host}.deletionBand.line`));
+    expect(band.lastElementChild).toContainElement(line);
+    expect((band.lastElementChild as HTMLElement).className).toContain("basis-full");
     expect(screen.queryByTestId(`${host}.deletionBand.cancel`)).toBeNull();
     expect(within(band).queryByText("Cancel")).toBeNull();
     expect(screen.queryByTestId("deletion-snackbar")).toBeNull();
-    fireEvent.click(screen.getByTestId("deletion-band-retry"));
+    // FeedDeleting.md:25, SettingsDeleting.md:19: Retry asks the cancel again, the line staying when it fails again.
+    fireEvent.click(screen.getByTestId(`${host}.deletionBand.fault.retry`));
     await waitFor(() => expect(calls).toBe(2));
+    expect(await screen.findByTestId(`${host}.deletionBand.fault`)).toBeInTheDocument();
+  });
+});
+
+describe("the fault's Retry (FeedDeleting.md:25, SettingsDeleting.md:19)", () => {
+  it("deleting_md_25_a_retry_that_lands_answers_as_cancel_does_the_band_going", async () => {
+    let calls = 0;
+    server.use(
+      standing(grace(6)),
+      gqlLink.mutation("CancelAccountDeletion", () => {
+        calls += 1;
+        if (calls === 1) return HttpResponse.error();
+        return HttpResponse.json({
+          data: { cancelAccountDeletion: { __typename: "AccountDeletionPayload", accountDeletion: null, userErrors: [] } },
+        });
+      }),
+    );
+    renderUnder(<CograBand deletionBandNode={{ path: "feed.deletionBand" }} />);
+    fireEvent.click(await screen.findByTestId("feed.deletionBand.cancel"));
+    fireEvent.click(await screen.findByTestId("feed.deletionBand.fault.retry"));
+    expect(await screen.findByTestId("deletion-snackbar")).toHaveTextContent("Canceled — your account stays.");
+    expect(screen.queryByTestId("feed.deletionBand")).not.toBeInTheDocument();
+  });
+
+  it("the_registry_names_the_fault_and_its_retry_on_both_boards", () => {
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+    expect(Object.keys(registry.screens.FeedDeleting!.nodes)).toEqual(
+      expect.arrayContaining(["feed.deletionBand.fault", "feed.deletionBand.fault.retry"]),
+    );
+    expect(Object.keys(registry.screens.SettingsDeleting!.nodes)).toEqual(
+      expect.arrayContaining(["settings.deletionBand.fault", "settings.deletionBand.fault.retry"]),
+    );
   });
 });
 
@@ -284,5 +329,32 @@ describe("leaving after an applicant's deletion", () => {
     expect(store.hasSession()).toBe(false);
     expect(screen.getByTestId("deletion-snackbar")).toHaveTextContent("Your account is deleted.");
     expect(replace).not.toHaveBeenCalledWith("/login");
+  });
+});
+
+// DeleteAccount.md:33, :37 (the phone app's `endLocalSession.end()`): an
+// immediate deletion leaves this browser as a session ended elsewhere leaves
+// it — the device lock's remote ending, which seals a flagged account's
+// custody (the did-not-land cards with the rows) under its held lock and
+// erases nothing — and the landing says the account is deleted, never that
+// the session ended.
+describe("the device after an applicant's deletion", () => {
+  it("deleteaccount_md_33_37_ends_the_session_as_a_remote_end_erasing_nothing", async () => {
+    server.use(standing(null, "IMMEDIATE"));
+    const { store, client } = renderUnder(<Leave />);
+    const engine = deviceLockOf(client);
+    const ended = vi.spyOn(engine, "endLocalSession");
+    const discarded = vi.spyOn(engine, "discard");
+    fireEvent.click(screen.getByRole("button", { name: "leave" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(BARE_VIEW));
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect(ended.mock.calls[0]![0]).toBe("acct-1");
+    // The tokens went inside the remote ending, by its own hand.
+    expect(store.hasSession()).toBe(false);
+    // Nothing purged: no lock discarded (the purge's first step).
+    expect(discarded).not.toHaveBeenCalled();
+    // The landing's reason is the deletion's, not a session ended elsewhere.
+    expect(takeSessionEnded()).toBe(false);
+    expect(screen.getByTestId("deletion-snackbar")).toHaveTextContent("Your account is deleted.");
   });
 });

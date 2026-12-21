@@ -62,10 +62,16 @@
      Save stays visible and inert and `Your last change is still settling.`
      stands in the place `Nothing to sign yet` and `Signing limit reached
      for now.` take, in the same quiet register, announced as a status — never
-     the bug notice. Named `settling` and its `line`. */
+     the bug notice. Named `settling` and its `line`.
+
+   THE `state` CHIP'S `upload-limited` (jakob 2026-12-16, point 25, in its short form): the
+   new picture's upload refused by the rate limit, past the client's bounded
+   re-sends, reads `Limit reached for now.` in
+   the fault's place, `Retry` and `Remove it` staying, as at
+   `upload-failed`: waiting helps where an immediate retry does not. */
 export const NODE = "profileEdit";
-export const PROPS = { state: { editor: "enum", options: ["rest", "picture", "changed", "removed", "upload-failed", "upload-refused", "refused", "name-reserved", "settling"], default: "rest" } };
-export const VALS = `nameShown: this.props.state === "name-reserved" ? "none" : "contents", nameReservedShown: this.props.state === "name-reserved" ? "contents" : "none", monoShown: this.props.state === "picture" || this.props.state === "upload-failed" || this.props.state === "upload-refused" ? "none" : "flex", photoShown: this.props.state === "picture" || this.props.state === "upload-failed" || this.props.state === "upload-refused" ? "flex" : "none", uploadRefusedShown: this.props.state === "upload-refused" ? "block" : "none", removeShown: this.props.state === "picture" ? "inline-flex" : "none", undoShown: this.props.state === "removed" ? "inline-flex" : "none", changeLabel: this.props.state === "picture" || this.props.state === "removed" ? "Change" : "Change picture", uploadFailedShown: this.props.state === "upload-failed" ? "block" : "none", nothingShown: this.props.state === "rest" || this.props.state === "picture" ? "flex" : "none", refusedShown: this.props.state === "refused" ? "flex" : "none", settlingShown: this.props.state === "settling" ? "flex" : "none", saveOpacity: this.props.state === "rest" || this.props.state === "picture" || this.props.state === "refused" || this.props.state === "name-reserved" || this.props.state === "settling" ? "var(--state-disabled)" : "1", saveCursor: this.props.state === "rest" || this.props.state === "picture" || this.props.state === "refused" || this.props.state === "name-reserved" || this.props.state === "settling" ? "default" : "pointer"`;
+export const PROPS = { state: { editor: "enum", options: ["rest", "picture", "changed", "removed", "upload-failed", "upload-limited", "upload-refused", "refused", "name-reserved", "settling"], default: "rest" } };
+export const VALS = `nameShown: this.props.state === "name-reserved" ? "none" : "contents", nameReservedShown: this.props.state === "name-reserved" ? "contents" : "none", monoShown: this.props.state === "picture" || (this.props.state === "upload-failed" || this.props.state === "upload-limited") || this.props.state === "upload-refused" ? "none" : "flex", photoShown: this.props.state === "picture" || (this.props.state === "upload-failed" || this.props.state === "upload-limited") || this.props.state === "upload-refused" ? "flex" : "none", uploadRefusedShown: this.props.state === "upload-refused" ? "block" : "none", removeShown: this.props.state === "picture" ? "inline-flex" : "none", undoShown: this.props.state === "removed" ? "inline-flex" : "none", changeLabel: this.props.state === "picture" || this.props.state === "removed" ? "Change" : "Change picture", uploadFailedShown: (this.props.state === "upload-failed" || this.props.state === "upload-limited") ? "block" : "none", nothingShown: this.props.state === "rest" || this.props.state === "picture" ? "flex" : "none", refusedShown: this.props.state === "refused" ? "flex" : "none", settlingShown: this.props.state === "settling" ? "flex" : "none", saveOpacity: this.props.state === "rest" || this.props.state === "picture" || this.props.state === "refused" || this.props.state === "name-reserved" || this.props.state === "settling" ? "var(--state-disabled)" : "1", saveCursor: this.props.state === "rest" || this.props.state === "picture" || this.props.state === "refused" || this.props.state === "name-reserved" || this.props.state === "settling" ? "default" : "pointer", uploadFaultMessage: this.props.state === "upload-limited" ? "Limit reached for now." : "One picture didn't upload."`;
 
 const QUIET_LINE = {
   margin: 0,
@@ -96,7 +102,7 @@ export function Screen() {
             </div>
           </div>
           <div style={{ display: "{{uploadFailedShown}}" }}>
-            <UploadErrorLine onRetry={() => {}} onRemove={() => {}} node="uploadError" />
+            <UploadErrorLine message="{{uploadFaultMessage}}" onRetry={() => {}} onRemove={() => {}} node="uploadError" />
           </div>
           <div style={{ display: "{{uploadRefusedShown}}" }}>
             <UploadErrorLine onRemove={() => {}} />

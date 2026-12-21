@@ -10,9 +10,23 @@ ALWAYS what the ranker cannot score stands behind a visible seam, newest first G
 
 ALWAYS the results stand in the search's sections, people, then topics, then content, under either order
 
-ALWAYS each section stands under its caption, explore.tagsLabel reading Tags over the topics and explore.contentLabel reading Posts and comments over the content, under either order
+ALWAYS each section stands under its caption, explore.tagsLabel reading Tags over the tags and explore.contentLabel reading Posts and comments over the content, under either order, GIVEN more than one kind stands in the results, Posts and Comments counting as two, whatever the filter names (jakob 2026-12-16, points 3 and 27)
 
-ALWAYS each section stands its own ranked head and then its own rest, and explore.seam closes the head of each section that has a rest, one per section, keyed people, topics or content GIVEN the order is Ranked
+ALWAYS each section stands its own ranked head and then its own rest, and explore.seam closes the head of each section that has a rest, one per section, keyed people, tags or content GIVEN the order is Ranked
+
+ALWAYS the tags section holds at most three tags, the first three by the search's order, GIVEN another section stands beside it (jakob 2026-12-16; standing beside another, point 27)
+
+ALWAYS explore.tagsDoor reads See all tags and closes the tags section GIVEN more than three tags match and another section stands beside it
+
+ALWAYS no explore.tagsDoor stands GIVEN three tags or fewer match, or the tags stand alone
+
+ALWAYS a tag past the tags' seam still counts toward the section's three, and the seam stands before explore.tagsDoor
+
+WHEN tap explore.tagsDoor -> Tags alone becomes the search filter's kind AND the search re-queries once AND explore.filterTrigger reads Tags
+
+ALWAYS the tags stand alone, every one the query matches, with no explore.tagsLabel and no explore.tagsDoor, GIVEN no other kind stands in the results, Tags alone being the filter's kind or the filter's other kinds standing nowhere, as plain text with Tags and Comments chosen shows the tags alone (jakob 2026-12-16, points 3 and 27)
+
+ALWAYS the content stands with no explore.contentLabel GIVEN one kind alone stands in the results, posts or comments, as plain text with Posts and Comments chosen shows the posts alone, comments being found only under an @handle or #tag (jakob 2026-12-16, points 3 and 27)
 
 ALWAYS explore.searchField.clear stands at the field's end, spoken Clear search, GIVEN a query stands in explore.searchField
 
@@ -62,9 +76,13 @@ ALWAYS a removed thing never matches
 
 ALWAYS still-settling content is searchable, and its row shows nothing extra
 
+WHEN tap a post result whose clip is at least as tall as it is wide -> the stream opens on that clip, the search's post results narrowed to their portrait and square clips in the results' order, as Reel.md carries them, AND reel.backDisc reads Back to the search (jakob 2026-12-16, point 9)
+
 WHEN a keystroke refines the query -> the rows on screen stay readable until the answer AND NEVER Loading… shows within 200ms
 
 WHEN the refine has not answered 200ms after the keystroke -> Loading… shows, by the loading ladder
+
+WHEN the reader scrolls to the end of the content's loaded rows GIVEN more content matches -> the next rows join the content section in place, one continuous list AND NEVER a second explore.contentLabel, a door or a page control stands (jakob 2026-12-16)
 
 WHEN a refine fails GIVEN rows are on screen -> the rows stay AND Couldn't load more with Retry stands at the head of the results
 

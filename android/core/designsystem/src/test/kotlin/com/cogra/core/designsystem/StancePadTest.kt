@@ -21,11 +21,13 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -35,6 +37,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -52,6 +55,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 private const val TAG = "post"
+private const val HOST = "host"
 
 /** The pick's exact pair — painted only in geek mode, read unmerged inside its block. */
 private fun ComposeContentTestRule.exactPair() =
@@ -115,32 +119,36 @@ class StancePadTest {
         geek: Boolean = false,
         wide: Boolean = false,
         vouchesIn: Boolean = false,
+        overMedia: Boolean = false,
     ) {
         compose.setContent {
             CompositionLocalProvider(LocalShowExactValues provides geek) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    StanceControl(
-                        state = state,
-                        onConfirmEmptySign = { emptySigned++ },
-                        onDismissEmptySign = { emptyKept++ },
-                        vouchesIn = vouchesIn,
-                        lineFaceInk = lineFaceInk,
-                        onHoldDefault = { holdSigned++ },
-                        onOpenPad = { opened++ },
-                        onPick = { picks += it },
-                        onCommit = { committed++ },
-                        onDismissPad = { dismissed++ },
-                        onOpenAlternates = { alternatesOpened++ },
-                        onOpenSeverance = { severOpened++ },
-                        onConfirmSeverance = {},
-                        onDismissSeverance = {},
-                        onConfirmationShown = { confirmationsShown++ },
-                        testTagPrefix = TAG,
-                        axes = axes,
-                        zeroWords = zeroWords,
-                        targetLabel = targetLabel,
-                        wide = wide,
-                    )
+                    Box(Modifier.testTag(HOST)) {
+                        StanceControl(
+                            state = state,
+                            onConfirmEmptySign = { emptySigned++ },
+                            onDismissEmptySign = { emptyKept++ },
+                            vouchesIn = vouchesIn,
+                            lineFaceInk = lineFaceInk,
+                            onHoldDefault = { holdSigned++ },
+                            onOpenPad = { opened++ },
+                            onPick = { picks += it },
+                            onCommit = { committed++ },
+                            onDismissPad = { dismissed++ },
+                            onOpenAlternates = { alternatesOpened++ },
+                            onOpenSeverance = { severOpened++ },
+                            onConfirmSeverance = {},
+                            onDismissSeverance = {},
+                            onConfirmationShown = { confirmationsShown++ },
+                            testTagPrefix = TAG,
+                            axes = axes,
+                            zeroWords = zeroWords,
+                            targetLabel = targetLabel,
+                            wide = wide,
+                            overMedia = overMedia,
+                        )
+                    }
                 }
             }
         }
@@ -302,6 +310,69 @@ class StancePadTest {
         show(StanceControlState(standing = null), lineFaceInk = Color(0xFF3A4A1B))
         compose.onNodeWithTag("${TAG}_stance_empty_face", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("🫥", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    // StanceControl.jsx:747-748 — over media the empty face is `sentiment_neutral` at 28.
+    @Test
+    fun overMediaTheEmptyFaceIs28() {
+        show(StanceControlState(standing = null), lineFaceInk = Color.White, overMedia = true)
+        compose.onNodeWithTag("${TAG}_stance_empty_face", useUnmergedTree = true)
+            .assertWidthIsEqualTo(28.dp)
+            .assertHeightIsEqualTo(28.dp)
+    }
+
+    // StanceControl.jsx:753-754 — the card's (and the vouch card's) line face stays 24, its anchor 48.
+    @Test
+    fun offMediaTheLineFaceStays24AndTheAnchor48() {
+        show(StanceControlState(standing = null), lineFaceInk = Color(0xFF3A4A1B))
+        compose.onNodeWithTag("${TAG}_stance_empty_face", useUnmergedTree = true)
+            .assertWidthIsEqualTo(24.dp)
+            .assertHeightIsEqualTo(24.dp)
+        compose.onNodeWithTag("${TAG}_stance", useUnmergedTree = true)
+            .assertWidthIsEqualTo(48.dp)
+            .assertHeightIsEqualTo(48.dp)
+    }
+
+    // StanceControl.jsx:239-243 `OVER_MEDIA_ANCHOR` with design seam 725: laid
+    // out 56 x 44 as drawn (the control's whole layout over media), the 48
+    // target unseen around it; the anchor's accessibility node reports the
+    // target, 56 x 48, centred on the drawn box.
+    @Test
+    fun overMediaTheAnchorIsLaidOutAsDrawn56By44AndSpokenAt48() {
+        show(StanceControlState(standing = null), lineFaceInk = Color.White, overMedia = true)
+        val host = compose.onNodeWithTag(HOST).assertWidthIsEqualTo(56.dp).assertHeightIsEqualTo(44.dp)
+        val anchor = compose.onNodeWithTag("${TAG}_stance", useUnmergedTree = true)
+            .assertWidthIsEqualTo(56.dp)
+            .assertHeightIsEqualTo(48.dp)
+        val drawn = host.fetchSemanticsNode().boundsInRoot
+        assertThat(anchor.fetchSemanticsNode().boundsInRoot.center).isEqualTo(drawn.center)
+    }
+
+    // readme 367-368, 10086-10090 (seam 725): the target answers at 48, so a
+    // press 1dp above and 1dp below the drawn box still opens the pad.
+    @Test
+    fun overMediaAPressJustOutsideTheDrawnBoxStillOpensThePad() {
+        show(StanceControlState(standing = null), lineFaceInk = Color.White, overMedia = true)
+        val box = compose.onNodeWithTag(HOST).fetchSemanticsNode().boundsInRoot
+        val step = with(compose.density) { 1.dp.toPx() }
+        compose.onRoot().performTouchInput { click(Offset(box.center.x, box.top - step)) }
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput { click(Offset(box.center.x, box.bottom + step)) }
+        compose.waitForIdle()
+        assertThat(opened).isEqualTo(2)
+    }
+
+    // ...and 3dp out, past the 48, it does not.
+    @Test
+    fun overMediaAPressPastThe48DoesNotOpenThePad() {
+        show(StanceControlState(standing = null), lineFaceInk = Color.White, overMedia = true)
+        val box = compose.onNodeWithTag(HOST).fetchSemanticsNode().boundsInRoot
+        val step = with(compose.density) { 3.dp.toPx() }
+        compose.onRoot().performTouchInput { click(Offset(box.center.x, box.top - step)) }
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput { click(Offset(box.center.x, box.bottom + step)) }
+        compose.waitForIdle()
+        assertThat(opened).isEqualTo(0)
     }
 
     @Test

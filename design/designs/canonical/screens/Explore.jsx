@@ -27,8 +27,6 @@
    reader may hold three topics or thirty — and a list of unknown length inlined
    here would push the recents under the fold and turn the tab into a list page.
    The tab's job is to find something; what you already hold is a destination.
-   The feed filter needs it to BE one as well: its topic narrowing carries a way
-   to the full list, and a door needs somewhere to lead.
 
    IT SITS BETWEEN THE HERO AND THE RECENTS, which is the page's own order —
    the Sky is everyone's graph, Your tags is the reader's own shelf, Recent

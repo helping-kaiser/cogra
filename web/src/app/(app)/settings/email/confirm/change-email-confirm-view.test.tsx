@@ -395,6 +395,40 @@ describe("ChangeEmailConfirm", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  // ChangeEmailConfirm.md:60, :62 (jakob 2026-12-16, point 8): a server
+  // refusal stands as the line above Confirm the code, never the snackbar;
+  // any other refusal reads the house line, `Try again.` included (:58,
+  // jakob 2026-12-16, point 22).
+  it.each([
+    ["RATE_LIMITED", /^Limit reached for now\. Try again in a little while\.$/],
+    ["NOT_FOUND", /^That didn't go through\. Try again\.$/],
+    ["INTERNAL", /^That didn't go through\. Try again\.$/],
+  ])("change_email_confirm_md_56_58_cancel_refused_with_%s_reads_its_line_above_confirm", async (code, words) => {
+    server.use(
+      gqlLink.mutation("CancelEmailChange", () =>
+        HttpResponse.json({
+          data: {
+            cancelEmailChange: {
+              __typename: "CancelEmailChangePayload",
+              user: null,
+              userErrors: [{ __typename: "UserError", code, field: null, message: "no" }],
+            },
+          },
+        }),
+      ),
+    );
+    rendered();
+    await screen.findByTestId("changeEmail.code.input");
+    fireEvent.click(screen.getByTestId("changeEmail.cancel"));
+    const line = await screen.findByTestId("commit-fault");
+    expect(line).toHaveTextContent(words);
+    expect(
+      line.compareDocumentPosition(screen.getByTestId("changeEmail.commit.action")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByTestId("change-email-snackbar-region")).toBeEmptyDOMElement();
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("back_keeps_the_change_live", async () => {
     rendered();
     expect(await screen.findByTestId("changeEmail.header.back")).toHaveAttribute("href", "/settings");

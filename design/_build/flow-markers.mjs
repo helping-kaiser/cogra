@@ -328,9 +328,9 @@ Object.assign(FLOW_MARKERS, {
      row taking the comment row's 5 — the one row each board has that the
      other has not. */
   ExplorePerson: [
-    { n: 11, find: ">saltmaps<", tag: "button" },
+    { n: 11, find: ">saltmaps<", tag: "button", all: true },
     ...searchShell(">sal<", 6),
-    { n: 4, find: "Salt maps of the coast road", tag: "button" },
+    { n: 4, find: "Salt maps of the coast road", tag: "button", all: true },
     { n: 5, find: ">Sal Torres<", tag: "button" },
     { n: 5, find: ">Ines Salas<", tag: "button" },
     { n: 5, find: ">Salome Ward<", tag: "button" },
@@ -339,8 +339,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 12, find: ">See all profiles</button>", tag: "button" },
     // Seam 248: the topics' and the content's rests, numbered as their kinds
     // are, and the field's clear ×, the next free number.
-    { n: 11, find: ">saltcrust<", tag: "button" },
-    { n: 4, find: "Two hives moved inland", tag: "button" },
+    { n: 11, find: ">saltcrust<", tag: "button", all: true },
+    // The tags' third (round 88, lane E) and their door, the next free number.
+    { n: 11, find: ">saltmarsh<", tag: "button" },
+    { n: 14, find: ">See all tags</button>", tag: "button" },
+    { n: 4, find: "Two hives moved inland", tag: "button", all: true },
     { n: 13, find: 'aria-label="Clear search"', tag: "button" },
   ],
   ExploreFilter: [
@@ -373,11 +376,10 @@ Object.assign(FLOW_MARKERS, {
     // The door to DidntSign (round 71, the `didntSign` chip).
     { n: 19, find: ">Review</button>", tag: "button" },
   ],
-  /* The sheet's chips all share via 2, the topic chips included (the topic
-     round): every chip in here stages in place, which is one act whatever it
-     narrows, and WHICH feed the reader lands on is what via 8 — `Done`, the
-     commit (the sheet law) — enumerates. The door to the full list and the
-     commit each take the next free number. */
+  /* The sheet's chips all share via 2: every chip in here stages in place,
+     which is one act whatever it narrows, and WHICH feed the reader lands on
+     is what via 7 — `Done`, the commit (the sheet law) — enumerates. The
+     commit takes the next free number. */
   FeedSheet: [
     { n: 1, find: 'aria-label="How the filter works"', tag: "button" },
     { n: 2, find: 'role="switch"', tag: "button", all: true },
@@ -385,15 +387,14 @@ Object.assign(FLOW_MARKERS, {
     { n: 4, find: "already seen", tag: "label" },
     { n: 5, find: ">Reset</button>", tag: "button" },
     { n: 6, find: 'class="cg-scrim-in"', tag: "div" },
-    { n: 7, find: ">All your tags</button>", tag: "button" },
-    { n: 8, find: ">Done</button>", tag: "button" },
+    { n: 7, find: ">Done</button>", tag: "button" },
     // The People rows (ruling 77): one choice, two rows, one number — on
     // both of the `people` chip's copies.
-    { n: 9, find: 'data-people="everyone"', tag: "label", all: true },
-    { n: 9, find: 'data-people="yourPeople"', tag: "label", all: true },
+    { n: 8, find: 'data-people="everyone"', tag: "label", all: true },
+    { n: 8, find: 'data-people="yourPeople"', tag: "label", all: true },
     // The sign row under Your people (item 7): one choice, three words, the
     // next free number. Drawn on the chip's `your-people` copy.
-    { n: 10, find: 'data-sign="', tag: "label", all: true },
+    { n: 9, find: 'data-sign="', tag: "label", all: true },
   ],
   // Round 48 (seam 323-2): `FeedSheet` with no kind that has forms — the same
   // numbers, the sign row not drawn.
@@ -404,19 +405,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 4, find: "already seen", tag: "label" },
     { n: 5, find: ">Reset</button>", tag: "button" },
     { n: 6, find: 'class="cg-scrim-in"', tag: "div" },
-    { n: 7, find: ">All your tags</button>", tag: "button" },
-    { n: 8, find: ">Done</button>", tag: "button" },
-    { n: 9, find: 'data-people="', tag: "label", all: true },
-  ],
-  /* The feed narrowed to one topic. Neither card carries a reference, so the
-     numbering closes over the slot `FeedNarrowed` keeps for one. */
-  FeedTopic: [
-    { n: 1, find: 'what your feed shows"', tag: "button" },
-    ...signedPost({ author: 2, menu: 3, more: 5, topic: 6, stance: 7, score: 8 }),
-    { n: 4, find: "scroll-snap-type:x mandatory", tag: "div" },
-    { n: 9, find: 'aria-label="2 comments"', tag: "button" },
-    { n: 9, find: 'aria-label="1 comment"', tag: "button" },
-    ...nav(10),
+    { n: 7, find: ">Done</button>", tag: "button" },
+    { n: 8, find: 'data-people="', tag: "label", all: true },
   ],
   FeedNarrowed: [
     { n: 1, find: 'what your feed shows"', tag: "button" },
@@ -1685,6 +1675,9 @@ Object.assign(FLOW_MARKERS, {
     // The error snackbar's close control, drawn in each of its three copies
     // (the `device` chip's desktop shows it): one control, one number.
     { n: 22, find: 'aria-label="Close"', tag: "button", all: true },
+    // The caption's tags line (round 88, point 5c): the detail's one control,
+    // opening the post's tags-and-references sheet over the stream.
+    { n: 23, find: 'aria-label="Tags and references"', tag: "button" },
   ],
   ReelSensitive: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "button" },
@@ -1699,6 +1692,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 9, find: 'aria-label="Sensitive — tap to view.', tag: "button" },
     ...nav(10),
     { n: 15, find: 'aria-label="More on this post"', tag: "button" },
+    // The caption's tags line (round 88, point 5c), readable over the veil.
+    { n: 16, find: 'aria-label="Tags and references"', tag: "button" },
   ],
   // The stream's ⋮ open (round 49, M2): scanExempt like every menu board, the
   // `whose` chip's two copies of the sheet sharing one number per row.
@@ -1707,7 +1702,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">Cite in a new post</button>", tag: "button", all: true },
     { n: 3, find: ">Hide @mira</button>", tag: "button" },
     { n: 4, find: ">Cited by</button>", tag: "button", all: true },
-    { n: 5, find: ">Opinions on this</button>", tag: "button", all: true },
+    // The row carries the page's count words (round 88, point 5e).
+    { n: 5, find: ">6 opinions on this post</button>", tag: "button", all: true },
     { n: 6, find: ">License terms</button>", tag: "button", all: true },
     { n: 7, find: ">Report</button>", tag: "button" },
     { n: 8, find: 'class="cg-scrim-in"', tag: "div" },
@@ -1763,7 +1759,8 @@ Object.assign(FLOW_MARKERS, {
   PostDetailVideo: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
     { n: 2, find: 'aria-label="More on this post"', tag: "button" },
-    { n: 3, find: "aspect-ratio:4 / 5", tag: "div" },
+    // The landscape clip's 16:9 frame (round 88, point 5h).
+    { n: 3, find: "aspect-ratio:16 / 9", tag: "div" },
     { n: 4, find: 'aria-label="Pause"', tag: "button" },
     { n: 5, find: 'aria-label="Seek"', tag: "div" },
     { n: 6, find: 'aria-label="Turn sound on"', tag: "button" },
@@ -1772,7 +1769,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 9, find: 'aria-label="Give your opinion on this post"', tag: "button" },
     { n: 9, find: ">Choose your opinion on this post</button>", tag: "button" },
     { n: 10, find: ">Feed score</span>", tag: "button" },
-    { n: 11, find: 'aria-label="2 comments"', tag: "button" },
+    { n: 11, find: 'aria-label="1 comment"', tag: "button" },
     { n: 12, find: 'aria-label="Share this post"', tag: "button" },
     ...nav(13),
     { n: 18, find: 'aria-label="Back ten seconds"', tag: "button" },
@@ -1791,7 +1788,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 8, find: 'aria-label="Give your opinion on this post"', tag: "button" },
     { n: 8, find: ">Choose your opinion on this post</button>", tag: "button" },
     { n: 9, find: ">Feed score</span>", tag: "button" },
-    { n: 10, find: 'aria-label="2 comments"', tag: "button" },
+    { n: 10, find: 'aria-label="1 comment"', tag: "button" },
     { n: 11, find: 'aria-label="Share this post"', tag: "button" },
     ...nav(12),
   ],
@@ -2292,6 +2289,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 15, find: ">Low tide is kinder to the rubbings", tag: "a", all: true },
     { n: 16, find: 'aria-label="Reply to @ada"', tag: "button", all: true },
     { n: 24, find: 'aria-label="Turn sound on"', tag: "button" },
+    // The header's "?" (round 88, jakob 2026-12-16, point 6): the next free
+    // numbers, its dialog's Close and scrim after it, `TagPage`'s pattern.
+    { n: 25, find: 'aria-label="How searching works"', tag: "button" },
+    { n: 26, find: ">Close</button>", tag: "button" },
+    { n: 27, find: "background:var(--scrim-dialog)", tag: "div" },
   ],
   /* Saved a moment after an unsave: the top viewport of the same page with
      the post that went gone — the field, the comment, the person and the
@@ -2322,6 +2324,8 @@ Object.assign(FLOW_MARKERS, {
     ...nav(17),
     // The @tobias comment's count (round 64), as `Saved`'s 8: the next free number.
     { n: 22, find: ">· 1 reference<", tag: "button" },
+    // The header's "?" (round 88): the next free number.
+    { n: 23, find: 'aria-label="How searching works"', tag: "button" },
   ],
   /* Saved searched to people (round 14, sectioned search): the arrow, the
      field, then the people section top-down — each card's own controls one
@@ -2346,6 +2350,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 10, find: 'aria-label="More on this post"', tag: "button" },
     { n: 11, find: 'aria-label="1 comment"', tag: "button" },
     ...nav(12),
+    // The header's "?" (round 88): the next free number.
+    { n: 17, find: 'aria-label="How searching works"', tag: "button" },
   ],
   SavedEmpty: [{ n: 1, find: 'aria-label="Back to your profile"', tag: "a" }, ...nav(2)],
   /* Saved searched to nothing (the Saved redesign): the arrow, the field
@@ -2355,6 +2361,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">brackish cartography<", tag: "div" },
     { n: 3, find: ">Show everything</button>", tag: "button" },
     ...nav(4),
+    // The header's "?" (round 88): the next free number.
+    { n: 9, find: 'aria-label="How searching works"', tag: "button" },
   ],
   /* History as a feed (the History redesign, 2026-10-05): the header's arrow,
      the search field and the trigger, then the cards in reading order down
@@ -2402,6 +2410,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 7, find: ">Low tide is kinder to the rubbings", tag: "a", all: true },
     { n: 10, find: 'aria-label="Reply to @ada"', tag: "button", all: true },
     { n: 28, find: 'aria-label="Turn sound on"', tag: "button" },
+    // The header's "?" (round 88, jakob 2026-12-16, point 6): the next free
+    // numbers, its dialog's Close and scrim after it, `TagPage`'s pattern.
+    { n: 29, find: 'aria-label="History"', tag: "button" },
+    { n: 30, find: ">Close</button>", tag: "button" },
+    { n: 31, find: "background:var(--scrim-dialog)", tag: "div" },
   ],
   /* History a moment after a hide (item 83): the top viewport of the same
      page — the header trio, the day divider, the comment card and the post
@@ -2431,6 +2444,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 17, find: 'aria-label="3 comments"', tag: "button" },
     { n: 18, find: ">Undo</button>", tag: "button" },
     ...nav(19),
+    // The header's "?" (round 88): the next free number.
+    { n: 24, find: 'aria-label="History"', tag: "button" },
   ],
   /* History searched to people (round 14, sectioned search): `SavedSearch`'s
      construction, the trigger taking 3 after the field. */
@@ -2455,6 +2470,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 11, find: ">Low tide at six tomorrow", tag: "a", all: true },
     // #midsummer's empty face (seam 248): the card's door is its one line.
     { n: 11, find: ">Nothing carries this tag right now.", tag: "a" },
+    // #millpond's all-removed face (round 88, the `leftOut` chip's `card`): its one line.
+    { n: 11, find: ">2 removed things aren", tag: "a" },
     { n: 12, find: 'aria-label="Give your opinion on #', tag: "button", all: true },
     { n: 12, find: ">Choose your opinion on #", tag: "button", all: true },
     { n: 13, find: 'aria-label="Tag a new post with it"', tag: "button", all: true },
@@ -2462,8 +2479,15 @@ Object.assign(FLOW_MARKERS, {
     { n: 15, find: 'aria-label="More on this post"', tag: "button" },
     { n: 16, find: 'aria-label="1 comment"', tag: "button" },
     ...nav(17),
+    // The header's "?" (round 88): the next free number.
+    { n: 22, find: 'aria-label="History"', tag: "button" },
   ],
-  HistoryEmpty: [{ n: 1, find: 'aria-label="Back to your profile"', tag: "a" }, ...nav(2)],
+  HistoryEmpty: [
+    { n: 1, find: 'aria-label="Back to your profile"', tag: "a" },
+    ...nav(2),
+    // The header's "?" (round 88, lane E): the next free number.
+    { n: 7, find: 'aria-label="History"', tag: "button" },
+  ],
   /* History narrowed to nothing (the final brief, 2026-10-05). The `cause`
      chip draws the field, the trigger and the empty state twice, one shown
      at a time — the same control in each, so one number each. */
@@ -2474,6 +2498,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 3, find: 'what your history shows"', tag: "button", all: true },
     { n: 4, find: ">Show everything</button>", tag: "button", all: true },
     ...nav(5),
+    // The header's "?" (round 88): the next free number.
+    { n: 10, find: 'aria-label="History"', tag: "button" },
   ],
   // The history's filter sheet. scanExempt like the feed's and search's, so
   // only the sheet's own controls and its scrim carry numbers.
@@ -2819,7 +2845,12 @@ Object.assign(FLOW_MARKERS, {
 FLOW_MARKERS.ApplicantFeed.push({ n: 21, find: ">Wrong address?</button>", tag: "button" });
 // Round 66: the `keyCard` chip's failed attach — `Retry` in `Create my key`'s
 // place, the next free number.
-FLOW_MARKERS.ApplicantFeed.push({ n: 22, find: ">Retry</button>", tag: "button" });
+// Round 88 (lane E): the verify card's failed resend draws its own Retry
+// first in the page, so the attach's is the second.
+FLOW_MARKERS.ApplicantFeed.push({ n: 22, find: ">Retry</button>", tag: "button", skip: 1 });
+// Round 88 (lane E): the `verify` chip's failed resend — `Retry` in the
+// button's place, the next free number.
+FLOW_MARKERS.ApplicantFeed.push({ n: 27, find: 'data-node="feed.verifyCard.resendLine.retry"', tag: "button" });
 // Round 70: the `vouchCard` chip's failed `Got it` — `Retry` in `Got it`'s
 // place, the next free number.
 FLOW_MARKERS.VouchBack.push({ n: 21, find: ">Retry</button>", tag: "button" });
@@ -2912,6 +2943,8 @@ Object.assign(FLOW_MARKERS, {
   SettingsDeleting: [
     { n: 1, find: ">Cancel</button>", tag: "button" },
     { n: 2, find: ">Delete account</span>", tag: "button" },
+    // The band's refused Cancel (round 88, lane E; the cancel chip's failed): its Retry.
+    { n: 3, find: 'data-node="settings.deletionBand.fault.retry"', tag: "button" },
   ],
   DeleteAccountPending: [
     { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
@@ -3310,7 +3343,8 @@ Object.assign(FLOW_MARKERS, {
      row IS its content — a label naming it "a path" would say less than the
      trace already does. */
   FeedEntry: [
-    { n: 1, find: `aria-label="Back to feed"`, tag: "a" },
+    // The way back is the `from` chip's hole (round 88), as ProfileOther's is.
+    { n: 1, find: 'aria-label="{{backLabel}}"', tag: "a" },
     { n: 2, find: ">Through ", tag: "button", all: true },
     ...nav(4),
   ],
@@ -3405,6 +3439,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 10, find: 'aria-label="1 comment"', tag: "button" },
     ...nav(11),
     { n: 19, find: ">Cancel</button>", tag: "button" },
+    // The band's refused Cancel (round 88, lane E; the cancel chip's failed): its Retry.
+    { n: 20, find: 'data-node="feed.deletionBand.fault.retry"', tag: "button" },
   ],
   DeleteAccountCanceled: [
     { n: 1, find: 'what your feed shows"', tag: "button" },
@@ -3515,7 +3551,7 @@ const BAND_CHATS = {
   ApplicantRejected: 15, ApplicantLanding: 15, ApplicantFellThrough: 15,
   VouchBack: 18, KeyElsewhere: 17, ComposeExpired: 18, Explore: 8,
   Feed: 16, FeedUnread: 16, FeedScrolled: 16, FeedDeleting: 16, DeleteAccountCanceled: 16,
-  FeedNarrowed: 16, FeedNothing: 8, FeedFar: 16, FeedHidden: 15, FeedTopic: 15,
+  FeedNarrowed: 16, FeedNothing: 8, FeedFar: 16, FeedHidden: 15,
   FeedGallery: 15, FeedCover: 17, FeedWordsSensitive: 16,
   WalletComingSoon: 6,
 };
@@ -3534,7 +3570,7 @@ const BAND_BELL = {
   ApplicantRejected: 18, ApplicantLanding: 18, ApplicantFellThrough: 18,
   ComposeExpired: 20, Explore: 9,
   Feed: 18, FeedScrolled: 18, FeedDeleting: 18, DeleteAccountCanceled: 18,
-  FeedNarrowed: 18, FeedNothing: 9, FeedFar: 18, FeedGallery: 17, FeedHidden: 17, FeedTopic: 17,
+  FeedNarrowed: 18, FeedNothing: 9, FeedFar: 18, FeedGallery: 17, FeedHidden: 17,
   FeedCover: 19, FeedWordsSensitive: 18,
   WalletComingSoon: 7,
   Profile: 15, ProfileApplicant: 15,
@@ -3551,7 +3587,7 @@ const CARD_SHARE = {
   Main: 19, FeedBare: 19, ApplicantFeed: 19, ApplicantWaiting: 16, VouchBack: 19,
   ApplicantRejected: 16, ApplicantLanding: 16, ApplicantFellThrough: 16,
   KeyElsewhere: 18, Feed: 17, FeedUnread: 17, FeedDeleting: 17, DeleteAccountCanceled: 17,
-  FeedNarrowed: 17, FeedScrolled: 17, FeedFar: 17, FeedGallery: 16, FeedHidden: 16, FeedTopic: 16,
+  FeedNarrowed: 17, FeedScrolled: 17, FeedFar: 17, FeedGallery: 16, FeedHidden: 16,
   FeedCover: 18, ComposeExpired: 19, ComposeLanded: 14, Removed: 11, ProfilePosts: 21, FeedWordsSensitive: 17,
 };
 for (const [board, n] of Object.entries(CARD_SHARE)) {

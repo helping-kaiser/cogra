@@ -58,6 +58,7 @@ import com.cogra.feature.content.wizard.RefusedPick
 import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.UploadFailure
 import com.cogra.feature.content.wizard.attachmentFieldIndex
+import com.cogra.feature.content.wizard.failedUpload
 import com.cogra.feature.content.wizard.refusesTheWholeAct
 import com.cogra.feature.content.wizard.refusesVideo
 import com.cogra.feature.content.wizard.screenPicture
@@ -100,8 +101,8 @@ class ReplyWizardViewModel @Inject constructor(
     search: SearchRepository,
     /** The staged writes' states, read when a Retry asks the same signing again. */
     stagedWrites: WriteRepository,
-    /** Where a retired attempt's material is forgotten (`SameSigning`). */
-    identity: IdentityStore,
+    /** Where a retired attempt's material is forgotten (`SameSigning`), and whether the key is here. */
+    private val identity: IdentityStore,
     /** Whose press it is: a signing runs only for the account that pressed. */
     private val tokens: TokenStore,
 ) : ViewModel() {
@@ -344,6 +345,7 @@ class ReplyWizardViewModel @Inject constructor(
         // is why the seal can be the gated one (`ComposeSealUploading`).
         if (current.isVideoComment) startVideoUpload()
         _state.value = next
+        if (next.step == ReplyStep.Seal) readKeyAsTheSealOpens()
     }
 
     /**
@@ -431,10 +433,7 @@ class ReplyWizardViewModel @Inject constructor(
                 clearTranscodedCacheUnlessRetryable(resolved, processed.path)
             }
             is Outcome.Refused -> _state.update {
-                it.withUpload(
-                    uri,
-                    AssetUpload.Failed(UploadFailure.REFUSED_VIDEO, outcome.errors.firstOrNull()?.message),
-                )
+                it.withUpload(uri, outcome.failedUpload(UploadFailure.REFUSED_VIDEO))
             }
             is Outcome.Failed -> _state.update {
                 it.withUpload(uri, AssetUpload.Failed(UploadFailure.TRANSPORT))
@@ -493,12 +492,7 @@ class ReplyWizardViewModel @Inject constructor(
                 }
             }
             is Outcome.Refused -> {
-                _state.update {
-                    it.withUpload(
-                        clip.uri,
-                        AssetUpload.Failed(UploadFailure.REFUSED_COVER, outcome.errors.firstOrNull()?.message),
-                    )
-                }
+                _state.update { it.withUpload(clip.uri, outcome.failedUpload(UploadFailure.REFUSED_COVER)) }
                 null
             }
             is Outcome.Failed -> {
@@ -718,6 +712,10 @@ class ReplyWizardViewModel @Inject constructor(
             val owner = tokens.current()?.accountId ?: return@launch stand()
             // A remembered attempt is never asked under another account; it stands for its own.
             if (attempt?.let { it.owner != owner } == true) return@launch stand()
+            // THE KEY-ABSENT SEAL (ComposeKeyAbsent.md:11): nothing is staged or signed without the key.
+            if (identity.actorSeed() == null) {
+                return@launch _state.update { it.copy(submitting = false, keyAbsent = true) }
+            }
             val tags = current.tagSection.tags.map { it.toClaim() }
             val references = current.referenceSection.references.map { it.toClaim() }
             val graphIds = graphIdsFor(target.id, references) ?: return@launch
@@ -740,6 +738,20 @@ class ReplyWizardViewModel @Inject constructor(
                 _state.update { it.copy(submitting = false, keyAbsent = true) }
             }
         }
+    }
+
+    /** ComposeKeyAbsent.md:7: the key's presence is read as the seal opens; absent, no Sign stands. */
+    private fun readKeyAsTheSealOpens() {
+        viewModelScope.launch { if (identity.actorSeed() == null) _state.update { it.copy(keyAbsent = true) } }
+    }
+
+    /**
+     * BACK FROM RESTORE (Restore.md:39; jakob 2026-12-16, point 20): with the key
+     * on this device again the seal's Sign stands, the reply as it was.
+     * Nothing is signed here.
+     */
+    fun onBackFromRestore(keyOnDevice: Boolean) {
+        if (keyOnDevice) _state.update { it.copy(keyAbsent = false) }
     }
 
     /** The reply's prepare: the request the seal sends, staged as one batch. */

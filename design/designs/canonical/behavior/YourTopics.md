@@ -16,6 +16,12 @@ ALWAYS yourTags.heldTag offers no removal of its own
 
 ALWAYS Your tags carries no bottom bar
 
+ALWAYS yourTags.header.back reads Back to Explore, Explore's door being the one way into Your tags (jakob 2026-12-16)
+
+WHEN tap yourTags.header.back -> Explore comes back, in the state it was left
+
+ALWAYS yourTags.header.back leads to Explore GIVEN the page was entered with no history behind it
+
 ALWAYS the word follow appears nowhere on Your tags
 
 ALWAYS yourTags.empty alone reads No tags yet GIVEN the reader holds no topic

@@ -46,7 +46,7 @@ WHEN tap the × of a tag picked in this same edit -> the pick is unstaged AND th
 
 WHEN tap Undo on a Withdrawn: line -> the withdrawal is unstaged AND the chip returns to the row as it stood AND the line goes AND the footer counts one fewer
 
-WHEN press Sign the edit GIVEN the signing is taken -> the post opens with the edit settling AND its body is words
+WHEN press Sign the edit GIVEN the signing is taken -> the post opens with the edit settling AND its body is words AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a and 2b)
 
 WHEN the signing has not answered 5s after the press -> the line Still signing — the network is slow right now. stands under the acts footer AND NEVER a progress indicator appears
 
@@ -85,3 +85,5 @@ WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id becau
 WHEN the last edit lands GIVEN the edit stands open -> postEdit.settling goes AND Sign the edit answers as the batch says
 
 WHEN the last edit never lands, its did-not-land card arriving, GIVEN the edit stands open -> postEdit.settling goes AND Sign the edit answers as the batch says
+
+WHEN the key is restored GIVEN the restore began at the key-absent seal Sign the edit opened -> that seal stands again with the edit intact, as EditCompose's does (jakob 2026-12-16, point e)

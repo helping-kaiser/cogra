@@ -82,23 +82,24 @@ class DeletionBandTest {
         assertThat(canceled).isTrue()
     }
 
-    // FeedDeleting.md:21 (jakob 2026-12-15): offline, the line stands last on the band in
-    // the failure voice, Retry in the place of Cancel, asking the Cancel again.
+    // FeedDeleting.md:21, :25 (layout B, jakob 2026-12-16 point 17): offline, the sentence
+    // keeps its own line; under it feed.deletionBand.fault in the failure voice with
+    // .fault.retry asking the Cancel again; Cancel is gone.
     @Test
     fun aCancelWithNoAnswerStandsTheLineLastWithRetryInCancelsPlace() {
         var canceled = 0
         band(6, inHours = false, content = false, cancelFailed = true) { canceled++ }
         compose.onNodeWithTag("feed.deletionBand.cancel").assertDoesNotExist()
         val line = compose.onNode(
-            hasText("That didn't go through.") and hasAnyAncestor(hasTestTag("feed.deletionBand_fault")),
+            hasText("That didn't go through.") and hasAnyAncestor(hasTestTag("feed.deletionBand.fault")),
             useUnmergedTree = true,
         )
         assertThat(line.laidOutStyle().color).isEqualTo(errorInk)
         val top = { tag: String ->
             compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
         }
-        assertThat(top("feed.deletionBand.line")).isLessThan(top("feed.deletionBand_fault"))
-        compose.onNodeWithTag("feed.deletionBand_fault_retry", useUnmergedTree = true)
+        assertThat(top("feed.deletionBand.line")).isLessThan(top("feed.deletionBand.fault"))
+        compose.onNodeWithTag("feed.deletionBand.fault.retry", useUnmergedTree = true)
             .assertTextEquals("Retry")
             .performClick()
         assertThat(canceled).isEqualTo(1)

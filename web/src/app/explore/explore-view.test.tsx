@@ -5,10 +5,13 @@
 // (`crates/api/tests/search.rs`); the screen's duty is to ask with the
 // reader's query and filter and to draw the answer as served.
 
+import { forgetStream, heldStream, streamBack } from "@/lib/reel/stream-session";
+import { streamRoot } from "@/app/reel/[id]/reel-view";
+import { reelPost } from "@/test/reel";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readRecents, recentNodeKey, rememberSearch, RECENTS_KEPT, withRecent } from "@/lib/search/recents";
 import { detailRoot } from "@/app/shell";
@@ -27,9 +30,10 @@ import {
   SKY_TITLE,
 } from "./explore-view";
 
+const routerPush = vi.fn();
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ push: routerPush, replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
 }));
 
 const server = startMswServer();
@@ -92,7 +96,10 @@ function tag(name: string) {
 
 type Hit = { node: Record<string, unknown>; score?: number | null };
 
-function answer(hits: readonly Hit[], { hasNextPage = false, hasMorePeople = false } = {}) {
+function answer(
+  hits: readonly Hit[],
+  { hasNextPage = false, hasMorePeople = false, hasMoreTags = false } = {},
+) {
   return {
     search: {
       __typename: "SearchConnection",
@@ -104,6 +111,7 @@ function answer(hits: readonly Hit[], { hasNextPage = false, hasMorePeople = fal
       })),
       pageInfo: { __typename: "PageInfo", hasNextPage, endCursor: hasNextPage ? "next" : null },
       hasMorePeople,
+      hasMoreTags,
     },
   };
 }
@@ -705,7 +713,15 @@ describe("Explore searching", () => {
     renderExplore();
     type("salt");
     fireEvent.click(screen.getByRole("button", { name: HOW_SEARCHING_WORKS }));
-    expect(await screen.findByTestId("explore-help-dialog")).toBeInTheDocument();
+    const dialog = await screen.findByTestId("explore-help-dialog");
+    // copy-voice, *Searching* (the Explore tab's results): titled Searching,
+    // its first paragraph carrying the handle-or-tag sentence (jakob
+    // 2026-12-16, wording 1), its second unchanged.
+    expect(within(dialog).getByRole("heading")).toHaveTextContent(/^Searching$/);
+    expect(dialog).toHaveTextContent(
+      "Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles.",
+    );
+    expect(dialog).toHaveTextContent("Your searches stay on this device.");
   });
 });
 
@@ -974,12 +990,94 @@ describe("people in the results", () => {
     },
   );
 
+  // ExploreSearch.md:13, :27, :29 (round 88, jakob 2026-12-16, points 3 and
+  // 27): a caption stands where more than one KIND stands in the results,
+  // posts and comments counting as two; WHAT STANDS decides, never the filter
+  // (the combinations table, `r88/E/for-jakob.md`).
+  it.each([
+    // Plain text, Tags + Comments chosen: comments come only under a cue, so the
+    // tags stand alone: no caption, no door, even if the answer says more.
+    {
+      kinds: ["topics", "comments"],
+      query: "sal",
+      hits: [{ node: tag("saltmaps") }, { node: tag("saltcrust") }],
+      captions: [] as string[],
+    },
+    // `@sol`-style cue, Posts + Comments: both kinds stand and keep the caption.
+    {
+      kinds: ["posts", "comments"],
+      query: "#sal",
+      hits: [{ node: post("p1", "Salt maps") }, { node: comment("c1", "The wax-stick ones", "Salt flats") }],
+      captions: ["explore.contentLabel"],
+    },
+    // Plain text, Posts + Comments: the posts alone stand, uncaptioned.
+    {
+      kinds: ["posts", "comments"],
+      query: "sal",
+      hits: [{ node: post("p1", "Salt maps") }, { node: post("p2", "Salt flats") }],
+      captions: [] as string[],
+    },
+  ])("explore_search_md_13_27_29_what_stands_decides_the_captions ($kinds, $query)", async ({ kinds, query, hits, captions }) => {
+    window.localStorage.setItem("cogra.explore.filter.me", JSON.stringify({ kinds, order: "newest" }));
+    serveSearch(() => answer(hits, { hasMoreTags: true }));
+    renderExplore();
+    type(query);
+    await waitFor(() => expect(rowNames()).toHaveLength(2));
+    for (const label of ["explore.profilesLabel", "explore.tagsLabel", "explore.contentLabel"]) {
+      if (captions.includes(label)) expect(screen.getByTestId(byNode(label)), label).toBeInTheDocument();
+      else expect(screen.queryByTestId(byNode(label)), label).toBeNull();
+    }
+    expect(screen.queryByTestId(byNode("explore.tagsDoor"))).toBeNull();
+  });
+
   it("explore_person_md_9_no_door_when_three_or_fewer_match", async () => {
     serveSearch(() => answer(PEOPLE, { hasMorePeople: false }));
     renderExplore();
     type("sal");
     await waitFor(() => expect(rowNames()).toHaveLength(4));
     expect(screen.queryByTestId(byNode("explore.profilesDoor"))).toBeNull();
+  });
+
+  // ExploreSearch.md:17-27 (round 88, jakob 2026-12-16): the tags section's
+  // door, the profiles door's twin. The server caps the tags at three beside
+  // another section and says more match (`hasMoreTags`); the door closes the
+  // section, and its tap narrows to Tags alone with one re-query, the trigger
+  // reading Tags and every tag standing with no caption and no door.
+  it("explore_search_md_19_25_27_see_all_tags_narrows_to_tags_alone_once", async () => {
+    const THREE_TAGS = [{ node: tag("saltmaps") }, { node: tag("saltcrust") }, { node: tag("saltflats") }];
+    const ALL_TAGS = [...THREE_TAGS, { node: tag("saltmarsh") }, { node: tag("saltpans") }];
+    const asks = serveSearch((ask) =>
+      ask.kinds?.join() === "HASHTAG"
+        ? answer(ALL_TAGS)
+        : answer([...THREE_TAGS, { node: post("p1", "Salt maps") }], { hasMoreTags: true }),
+    );
+    renderExplore();
+    type("sal");
+    await waitFor(() => expect(rowNames()).toHaveLength(4));
+    const door = screen.getByTestId(byNode("explore.tagsDoor"));
+    expect(door).toHaveTextContent(/^See all tags$/);
+    // After the last tag, before the content's caption.
+    const third = screen.getByTestId(byNode("explore.result", "3"));
+    expect(third.compareDocumentPosition(door) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(door.compareDocumentPosition(screen.getByTestId(byNode("explore.contentLabel"))) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(door);
+    await waitFor(() => expect(asks).toHaveLength(2));
+    expect(asks[1]).toMatchObject({ kinds: ["HASHTAG"], query: "sal" });
+    await waitFor(() => expect(rowNames()).toHaveLength(5));
+    expect(screen.getByTestId(byNode("explore.filterTrigger"))).toHaveTextContent("Tags");
+    expect(screen.queryByTestId(byNode("explore.tagsLabel"))).toBeNull();
+    expect(screen.queryByTestId(byNode("explore.tagsDoor"))).toBeNull();
+    // One re-query, never a second.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(asks).toHaveLength(2);
+  });
+
+  it("explore_search_md_21_no_see_all_tags_when_three_or_fewer_match", async () => {
+    serveSearch(() => answer([{ node: tag("saltmaps") }, { node: post("p1", "Salt maps") }]));
+    renderExplore();
+    type("sal");
+    await waitFor(() => expect(rowNames()).toHaveLength(2));
+    expect(screen.queryByTestId(byNode("explore.tagsDoor"))).toBeNull();
   });
 
   it("explore_person_md_13_15_the_door_narrows_to_profiles_alone_once", async () => {
@@ -1022,5 +1120,83 @@ describe("people in the results", () => {
     expect(detailRoot(new URL(own.getAttribute("href")!, "http://localhost").searchParams.get("from"))).toBe(
       "search",
     );
+  });
+});
+
+
+// Reel.md:3, :5 and the list-doors line; ExploreSearch.md, ExplorePerson.md
+// (jakob 2026-12-16, point 9): the search's post results are a list the
+// stream walks, a comment result never a member, its way back the search.
+describe("a post result opens the list's stream", () => {
+  beforeEach(() => {
+    routerPush.mockClear();
+    forgetStream();
+  });
+  afterEach(() => forgetStream());
+
+  /** The cards the stream reads for the post results (`feed(orderedIds)`). */
+  function serveCards(shapes: Record<string, string>) {
+    server.use(
+      gqlLink.query("Feed", ({ variables }) =>
+        HttpResponse.json({
+          data: {
+            feed: {
+              __typename: "FeedConnection",
+              edges: (variables.orderedIds as string[])
+                .filter((id) => id in shapes)
+                .map((id) => ({ __typename: "FeedEdge", node: reelPost(id, shapes[id]) })),
+            },
+          },
+        }),
+      ),
+    );
+  }
+
+  it("explore_search_md_a_vertical_post_result_opens_the_results_stream_back_to_the_search", async () => {
+    serveCards({ p1: "9:16", p2: "16:9", p3: "1:1", p4: "9:16" });
+    serveSearch((ask) =>
+      ask.after === null
+        ? answer(
+            [
+              { node: post("p1", "First") },
+              { node: comment("c1", "a comment", "Root") },
+              { node: post("p2", "Wide") },
+              { node: post("p3", "Square") },
+            ],
+            { hasNextPage: true },
+          )
+        : answer([{ node: post("p4", "Later") }]),
+    );
+    renderExplore({ initialQuery: "#coast" });
+    await screen.findByText("First");
+    // The cards are read as the results arrive.
+    await waitFor(() => {
+      fireEvent.click(screen.getByText("First"));
+      expect(routerPush).toHaveBeenCalledWith("/reel/p1");
+    });
+    const held = heldStream()!;
+    expect(held.snapshot.origin).toEqual({ kind: "search" });
+    // The post results' square and vertical clips, in the results' order: no comment, no wide clip.
+    expect(held.snapshot.clips.map((clip) => clip.id)).toEqual(["p1", "p3"]);
+    expect(streamBack(held.snapshot.origin)).toEqual({ href: "/explore", label: "Back to the search" });
+    // The bar lights Explore, the root the list stands in.
+    expect(streamRoot(held.snapshot.origin)).toBe("search");
+    // Its next clips are the search's next page.
+    held.next();
+    held.next();
+    await waitFor(() => expect(held.snapshot.clips.map((clip) => clip.id)).toEqual(["p1", "p3", "p4"]));
+  });
+
+  it("a_wide_post_result_keeps_its_own_link_to_the_post", async () => {
+    serveCards({ p2: "16:9" });
+    serveSearch(() => answer([{ node: post("p2", "Wide") }]));
+    renderExplore({ initialQuery: "#coast" });
+    await screen.findByText("Wide");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    fireEvent.click(screen.getByText("Wide"));
+    expect(routerPush).not.toHaveBeenCalledWith(expect.stringMatching(/^\/reel\//));
+    expect(heldStream()).toBeNull();
   });
 });

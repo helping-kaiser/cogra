@@ -8,7 +8,7 @@ import com.cogra.domain.testing.testPost
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
-/** Which posts the stream carries (`Reel.md:3`, `:55`; seam 511 G1). */
+/** Which posts the stream carries (`Reel.md:3`, `:125`; seam 511 G1). */
 class StreamClipTest {
 
     @Test

@@ -79,6 +79,8 @@ data class ReplyTarget(
     val snippet: String,
     val authorHandle: String,
     val avatarUrl: String? = null,
+    /** The post whose thread the reply stands in, which a restore returns over (ReplySealKeyAbsent.md:7). */
+    val postId: String? = null,
 ) {
     /**
      * The seal's act row: "Reply to @ada's post" on the canonical board,

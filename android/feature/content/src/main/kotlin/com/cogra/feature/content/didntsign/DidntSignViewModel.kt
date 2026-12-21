@@ -48,6 +48,9 @@ enum class DidntSignLine(@param:StringRes val words: Int) {
 
     /** The server refused the change's picture after its seal was closed (DidntSign.md:51). */
     PICTURE_REFUSED(R.string.content_didnt_sign_picture_refused),
+
+    /** The rate limit stopped an upload after its seal was closed; Retry stays (DidntSign.md:77). */
+    UPLOAD_LIMITED(R.string.content_didnt_sign_upload_limited),
 }
 
 /** One row as the page draws it. */
@@ -89,6 +92,7 @@ fun lineOf(state: DidntSignState): DidntSignLine? = when (state) {
     DidntSignState.FAILED_AGAIN -> DidntSignLine.FAILED_AGAIN
     DidntSignState.NO_WORD_BACK -> DidntSignLine.NO_WORD_BACK
     DidntSignState.PICTURE_REFUSED -> DidntSignLine.PICTURE_REFUSED
+    DidntSignState.UPLOAD_LIMITED -> DidntSignLine.UPLOAD_LIMITED
     DidntSignState.FAILED, DidntSignState.IN_FLIGHT -> null
 }
 

@@ -18,10 +18,10 @@
 # the whole list; a narrowed list is sectioned, people then content, and
 # pages on cursors of its own, so every page of one list carries the
 # same `query` its first page did.
-query SavedPage($after: String, $query: String, $includePending: Boolean! = true) {
+query SavedPage($after: String, $query: String, $kinds: [NodeKind!], $includePending: Boolean! = true) {
   me {
     id
-    bookmarks(query: $query, first: 20, after: $after) {
+    bookmarks(query: $query, kinds: $kinds, first: 20, after: $after) {
       edges {
         cursor
         bookmarkedAt
@@ -116,6 +116,9 @@ query SavedPage($after: String, $query: String, $includePending: Boolean! = true
         hasNextPage
         endCursor
       }
+      # The See all profiles door: more people match than the capped section
+      # serves, beside another kind (SavedSearch.md:7; api-spec "Search", Saved).
+      hasMorePeople
     }
   }
 }

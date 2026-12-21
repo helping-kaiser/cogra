@@ -5,13 +5,18 @@
 import { HttpResponse, http } from "msw/http";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { resetRequestCountForTests, takeRunaway } from "./fetch";
+import { resetRequestCountForTests, settleFetches, takeRunaway } from "./fetch";
 import { startMswServer } from "./msw";
 
 const PING = "http://localhost/ping";
+const NEVER = "http://localhost/never";
 
 // A page that always says there is another one — the endless fixture.
-startMswServer(http.get(PING, () => HttpResponse.json({ hasMore: true })));
+startMswServer(
+  http.get(PING, () => HttpResponse.json({ hasMore: true })),
+  // An answer that never comes.
+  http.get(NEVER, () => new Promise<never>(() => undefined)),
+);
 
 afterEach(() => resetRequestCountForTests());
 
@@ -43,5 +48,19 @@ describe("the test fetch's runaway guard", () => {
     resetRequestCountForTests(5);
     for (let i = 0; i < 5; i += 1) await fetch(PING);
     expect(takeRunaway()).toBeNull();
+  });
+});
+
+// The settle wait (fetch.ts, 2): a request still unanswered at the limit is
+// given up, so it costs its own test the wait once and never the tests after.
+describe("the test fetch's settle wait", () => {
+  it("a request that never answers is waited for once, never again by the next settle", async () => {
+    void fetch(NEVER).catch(() => undefined);
+    const first = performance.now();
+    await settleFetches(200);
+    expect(performance.now() - first).toBeGreaterThanOrEqual(190);
+    const second = performance.now();
+    await settleFetches(2000);
+    expect(performance.now() - second).toBeLessThan(500);
   });
 });

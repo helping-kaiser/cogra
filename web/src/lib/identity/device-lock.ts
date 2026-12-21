@@ -44,7 +44,7 @@
 // plaintext only in the same transaction that writes its ciphertext.
 
 import type { Outcome } from "@/lib/api/outcome";
-import { hasCode } from "@/lib/api/outcome";
+import { answerLost, hasCode } from "@/lib/api/outcome";
 import type { IssuedLock } from "@/lib/api/device-lock-api";
 import { importLockSecret, openLockRecord, sealLockRecord } from "@/lib/crypto/device-lock";
 import {
@@ -102,6 +102,12 @@ export type LocalSessionEnd =
   /** No lock was held (PR-61's residual): everything stays, refused until the next sign-in. */
   | "refused";
 
+/** Why HOLD left no lock held: the three readings of `Sign out, keep them locked` (SignOutConfirm.md:27, :29, :31). */
+export type HoldFault = "noAnswer" | "refused" | "limited";
+
+/** HOLD's answer with its reason (the phone app's `HoldAnswer`). */
+export type HoldAnswer = { readonly kind: "held" } | { readonly kind: "notHeld"; readonly fault: HoldFault };
+
 export type UnlockOutcome =
   /** The slot was not locked. */
   | { readonly kind: "none" }
@@ -115,6 +121,13 @@ export type UnlockOutcome =
 export type DeviceLockEngine = {
   /** HOLD (§3.4): a forget-on slot obtains a lock unless it holds one. */
   ensureHeld(account: string, accessToken?: string): Promise<"held" | "failed">;
+  /**
+   * HOLD, answering why no lock is held when none is (SignOutConfirm.md:27,
+   * :29, :31): no answer reaching the device, the server's RATE_LIMITED (its
+   * issue limit or the live-lock cap), or any other refusal, a locked slot
+   * and a hold the store did not take counting as refusals.
+   */
+  hold(account: string, accessToken?: string): Promise<HoldAnswer>;
   /** Ends the opt-in: the server half discarded (best effort), the local half dropped. */
   discard(account: string, accessToken?: string): Promise<void>;
   /** LOCK (§3.5). `clearTokens` is its step 2. Answers false when no lock was held. */
@@ -283,16 +296,28 @@ export function createDeviceLockEngine(deps: DeviceLockDeps): DeviceLockEngine {
     },
 
     async ensureHeld(account, accessToken) {
-      if ((await identity.heldLock(account)) !== null) return "held";
+      return (await engine.hold(account, accessToken)).kind === "held" ? "held" : "failed";
+    },
+
+    async hold(account, accessToken) {
+      if ((await identity.heldLock(account)) !== null) return { kind: "held" };
       // A slot that is locked is never re-keyed: a fresh lock there would
       // leave the locked set with no id to release it by.
-      if ((await identity.lockedSet(account)) !== null) return "failed";
+      if ((await identity.lockedSet(account)) !== null) return { kind: "notHeld", fault: "refused" };
       const issued = await api.issue(accessToken);
-      if (issued.kind !== "success") return "failed";
+      if (issued.kind === "refused") {
+        return { kind: "notHeld", fault: hasCode(issued, "RATE_LIMITED") ? "limited" : "refused" };
+      }
+      // A failure is no answer only when no response was read (`answerLost`);
+      // an INTERNAL, a server error or a secret this client cannot read was
+      // answered (NetworkError.md:5).
+      if (issued.kind === "failed") return { kind: "notHeld", fault: answerLost(issued) ? "noAnswer" : "refused" };
       const key = await importLockSecret(issued.value.secret);
       issued.value.secret.fill(0);
       // The issue's await is a window in which another tab may hold and lock.
-      return (await holdInSection(account, { id: issued.value.id, key }, accessToken)) ? "held" : "failed";
+      return (await holdInSection(account, { id: issued.value.id, key }, accessToken))
+        ? { kind: "held" }
+        : { kind: "notHeld", fault: "refused" };
     },
 
     async discard(account, accessToken) {

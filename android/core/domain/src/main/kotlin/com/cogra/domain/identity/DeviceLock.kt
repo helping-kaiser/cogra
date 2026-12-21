@@ -77,18 +77,30 @@ class DeviceLock @Inject constructor(
     private val locks: DeviceLockRepository,
 ) {
 
-    /** HOLD (§3.4): a forget-on slot obtains a lock unless it holds one. True once one is held. */
-    suspend fun ensureHeld(account: String, accessToken: String? = null): Boolean {
-        if (custody.heldLock(account) != null) return true
+    /**
+     * HOLD (§3.4), answering why no lock is held when none is: the reading
+     * `Sign out, keep them locked` gives its reader (SignOutConfirm.md:27, :29,
+     * :31). No answer is `Outcome.Failed`; the server's `RATE_LIMITED` is the
+     * limit; any other refusal, a locked slot and a hold the store did not
+     * take are refusals.
+     */
+    suspend fun hold(account: String, accessToken: String? = null): HoldAnswer {
+        if (custody.heldLock(account) != null) return HoldAnswer.Held
         // A locked slot is never re-keyed: a fresh lock there would leave the
         // locked set with no id to release it by.
-        if (custody.isLocked(account)) return false
-        val issued = locks.issue(accessToken) as? Outcome.Success ?: return false
+        if (custody.isLocked(account)) return HoldAnswer.NotHeld(HoldAnswer.Reason.REFUSED)
+        val issued = when (val issue = locks.issue(accessToken)) {
+            is Outcome.Success -> issue.value
+            is Outcome.Failed -> return HoldAnswer.NotHeld(HoldAnswer.Reason.NO_ANSWER)
+            is Outcome.Refused -> return HoldAnswer.NotHeld(
+                if (issue.has(ErrorCode.RATE_LIMITED)) HoldAnswer.Reason.LIMITED else HoldAnswer.Reason.REFUSED,
+            )
+        }
         // The checks above are stale once the issue answers: the store decides
         // again inside its edit, and the lock it does not hold is discarded.
-        val hold = custody.holdLock(account, HeldLock(issued.value.id, issued.value.secret))
+        val hold = custody.holdLock(account, HeldLock(issued.id, issued.secret))
         hold.unused?.let { discardServerHalf(it, accessToken) }
-        return hold.held
+        return if (hold.held) HoldAnswer.Held else HoldAnswer.NotHeld(HoldAnswer.Reason.REFUSED)
     }
 
     /**
@@ -211,3 +223,7 @@ class DeviceLock @Inject constructor(
         locks.discard(id, accessToken)
     }
 }
+
+/** HOLD (§3.4): a forget-on slot obtains a lock unless it holds one. True once one is held. */
+suspend fun DeviceLock.ensureHeld(account: String, accessToken: String? = null): Boolean =
+    hold(account, accessToken) == HoldAnswer.Held

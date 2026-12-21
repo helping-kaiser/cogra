@@ -43,7 +43,7 @@ export function InlineAction({
   /**
    * The word's ink: `primary`, or `inherit` for a word that takes its line's
    * own — the stream's plate, where a failure says itself in the plate's
-   * white, words and `Retry` alike (ReelRail.jsx `ReelPlate`; Reel.md:135).
+   * white, words and `Retry` alike (ReelRail.jsx `ReelPlate`; Reel.md:139).
    */
   tone?: "primary" | "inherit";
 }) {

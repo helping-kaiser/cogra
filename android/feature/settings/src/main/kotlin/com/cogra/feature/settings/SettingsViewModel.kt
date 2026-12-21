@@ -14,6 +14,8 @@ import com.cogra.domain.deletion.DeletionStanding
 import com.cogra.domain.feed.FeedFilter
 import com.cogra.domain.feed.ReaderDefaults
 import com.cogra.domain.identity.DeviceLock
+import com.cogra.domain.identity.LockFault
+import com.cogra.domain.identity.LockedSignOut
 import com.cogra.domain.identity.SignOut
 import com.cogra.domain.repo.SessionRepository
 import com.cogra.domain.settings.PendingEmailChange
@@ -71,6 +73,12 @@ data class SettingsUiState(
     val revokeOthersFailed: Boolean = false,
     val signingOut: Boolean = false,
     val signOutConfirmOpen: Boolean = false,
+    /** `SignOutClear` stands over the page: a backed key's forget-on sign-out asks first (Settings.md:191). */
+    val signOutClearOpen: Boolean = false,
+    /** Which of SignOutConfirm's answers runs: only its own place reads `Signing out…` (SignOutConfirm.md:25). */
+    val signOutPressed: SignOutAnswer? = null,
+    /** `Sign out, keep them locked` did not go through: its line stands (SignOutConfirm.md:27, :29, :31). */
+    val lockFault: LockFault? = null,
     /** `EraseConfirm` stands over the page; nothing is erased before an answer. */
     val eraseConfirmOpen: Boolean = false,
     /**
@@ -156,6 +164,9 @@ sealed interface SettingsEvent {
     /** The Delete account row opens [door]. */
     data class OpenDeletion(val door: DeletionDoor) : SettingsEvent
 }
+
+/** SignOutConfirm's two answers that sign out (SignOutConfirm.md:19, :23). */
+enum class SignOutAnswer { LOCK, ERASE }
 
 /** Which screen the Delete account row opens. */
 enum class DeletionDoor {
@@ -288,7 +299,7 @@ class SettingsViewModel @Inject constructor(
     /** Done: the sheet closes and the staged filter is saved as the reader's own default, on this device. */
     fun onReadingDone() {
         val staged = _state.value.readingSheet ?: return
-        _state.update { it.copy(readingSheet = null, readerDefault = staged.copy(topic = null)) }
+        _state.update { it.copy(readingSheet = null, readerDefault = staged) }
         viewModelScope.launch { readerDefaults.save(staged) }
     }
 
@@ -477,12 +488,13 @@ class SettingsViewModel @Inject constructor(
     // ---------------------------------------------------------- sign out
 
     /**
-     * The three branches (Settings.md :123-127): remembered → the session
-     * ends and the key stays; forgotten with a backup positively known,
-     * or no key on this phone → the custody set is cleared, no dialog;
-     * forgotten with the key here and no KNOWN backup → ask first. An
-     * unknown backup state (the read did not answer) asks too: a
-     * needless dialog costs a tap, a wrong erase costs the only key
+     * The four branches (Settings.md:187-193): remembered → the session ends
+     * and the key stays; forgotten with no key on this phone → the custody
+     * set is cleared, no dialog; forgotten with a backup positively known →
+     * `Sign out and clear this app?` asks first, every time (SignOutClear.md:3,
+     * :5); forgotten with the key here and no KNOWN backup → `Sign out without
+     * a backup?`. An unknown backup state (the read did not answer) takes the
+     * last: a needless dialog costs a tap, a wrong erase costs the only key
      * (custody packet §8, "unknown → ask").
      */
     fun onSignOut() {
@@ -494,10 +506,49 @@ class SettingsViewModel @Inject constructor(
             }
             val keyHere = identity.actorSeed() != null
             val backedUp = _state.value.account?.keyBackupCreatedAt != null
-            if (!keyHere || backedUp) {
-                endSession()
-            } else {
-                _state.update { it.copy(signOutConfirmOpen = true) }
+            when {
+                !keyHere -> endSession()
+                backedUp -> _state.update { it.copy(signOutClearOpen = true) }
+                else -> _state.update { it.copy(signOutConfirmOpen = true, lockFault = null) }
+            }
+        }
+    }
+
+    /**
+     * SignOutClear's `Sign out` (SignOutClear.md:15): the forget-on sign-out —
+     * the key, the draft, the kept picks, the DidntSign rows, the did-not-land
+     * cards and the seen list's copy cleared, whatever the server answers. The
+     * dialog holds while it runs, `Signing out…` past 200ms (`:17`); a second
+     * press is no second sign-out.
+     */
+    fun onSignOutClear() {
+        if (_state.value.signingOut) return
+        viewModelScope.launch { endSession() }
+    }
+
+    /** Cancel, the scrim or Back (SignOutClear.md:19-23): still signed in, nothing cleared, focus back on Sign out. */
+    fun onDismissSignOutClear() {
+        _state.update { it.copy(signOutClearOpen = false) }
+        viewModelScope.launch { _events.send(SettingsEvent.FocusSignOut) }
+    }
+
+    /**
+     * `Sign out, keep them locked` (SignOutConfirm.md:19): the set sealed and
+     * the session ended ([SignOut.signOutKeepingLocked]); the token clear
+     * flips the auth phase and the graph lands on sign-in. On a fault the
+     * dialog stays up with its three answers and the fault's line, nothing
+     * touched (`:27`, `:29`, `:31`). Only this answer reads `Signing out…`
+     * while it waits (`:25`).
+     */
+    fun onSignOutKeepLocked() {
+        if (_state.value.signingOut) return
+        _state.update { it.copy(signingOut = true, signOutPressed = SignOutAnswer.LOCK, lockFault = null) }
+        viewModelScope.launch {
+            when (val out = signOut.signOutKeepingLocked()) {
+                LockedSignOut.SignedOut -> Unit
+                is LockedSignOut.Stayed -> _state.update {
+                    it.copy(signingOut = false, signOutPressed = null, lockFault = out.fault)
+                }
             }
         }
     }
@@ -510,12 +561,13 @@ class SettingsViewModel @Inject constructor(
      */
     fun onEraseAndSignOut() {
         if (_state.value.signingOut) return
+        _state.update { it.copy(signOutPressed = SignOutAnswer.ERASE) }
         viewModelScope.launch { endSession() }
     }
 
     /** Scrim or Back: still signed in, nothing erased, focus back on Sign out. */
     fun onDismissSignOutConfirm() {
-        _state.update { it.copy(signOutConfirmOpen = false) }
+        _state.update { it.copy(signOutConfirmOpen = false, lockFault = null) }
         viewModelScope.launch { _events.send(SettingsEvent.FocusSignOut) }
     }
 

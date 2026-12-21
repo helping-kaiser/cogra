@@ -15,12 +15,17 @@
 
    REGISTERED under the `history` prefix (design ⇄ impl seam 062/063, the
    History packet), named as `SavedEmpty` names its page; the empty line is
-   `empty`. */
+   `empty`.
+
+   THE "?" (jakob 2026-12-16, point 4): `header.help`, History's own, opens
+   the same dialog `History` as on `History`, since its second paragraph says
+   when a thing joins the list. `SavedEmpty` carries none: Saved's dialog is
+   about search alone, and the empty Saved draws no search. */
 export const NODE = "history";
 export function Screen() {
   return (
     <>
-      <PageHeader title="History" backHref="#" backLabel="Back to your profile" node="header" />
+      <PageHeader title="History" backHref="#" backLabel="Back to your profile" action={<HistoryHelp />} node="header" />
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", padding: "8px 24px" }}>
         <EmptyState title="Nothing here yet." node="empty" />
       </div>

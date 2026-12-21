@@ -15,8 +15,6 @@ import {
   type FeedFilterValue,
 } from "./feed-filter";
 
-const RUST = { id: "ht-rust", name: "rust" };
-
 const staged = (change: Partial<FeedFilterValue>): FeedFilterValue => ({
   ...FEED_FILTER_DEFAULT,
   ...change,
@@ -31,18 +29,18 @@ describe("the feed filter", () => {
       order: "ranked",
       seen: false,
       also: ["settling"],
-      topic: null,
       people: "everyone",
       peopleSign: "either",
     });
   });
 
-  it("sends the ranker its kinds and topic and nothing else", () => {
+  // Round 88 (jakob 2026-12-16): the filter has no topic, so the ranker is
+  // asked with its kinds alone, never `FeedRankFilter.topic`.
+  it("sends the ranker its kinds and nothing else", () => {
     expect(rankArgumentsOf(staged({ kinds: ["posts", "comments", "profiles", "topics"] }))).toEqual({
       kinds: ["POST", "COMMENT", "USER", "HASHTAG"],
-      topic: null,
     });
-    expect(rankArgumentsOf(staged({ topic: RUST })).topic).toBe("ht-rust");
+    expect(Object.keys(FEED_FILTER_DEFAULT)).not.toContain("topic");
   });
 
   it("reads every device axis off the value", () => {
@@ -74,9 +72,8 @@ describe("the feed filter", () => {
     ).toBe("nothing");
   });
 
-  it("done_with_a_kinds_or_topic_change_ranks_once", () => {
+  it("done_with_a_kinds_change_ranks_once", () => {
     expect(doneEffectOf(FEED_FILTER_DEFAULT, staged({ kinds: ["comments"] }))).toBe("rank");
-    expect(doneEffectOf(FEED_FILTER_DEFAULT, staged({ topic: RUST }))).toBe("rank");
   });
 
   it("done_with_only_device_side_changes_never_ranks_and_rederives", () => {
@@ -107,7 +104,7 @@ describe("the feed filter", () => {
 });
 
 // THE TRIGGER'S READING, compiled from the sidecars' trigger lines
-// (FeedNarrowed.md, FeedTopic.md, FeedFar.md, FeedNothing.md, FeedSheet.md).
+// (FeedNarrowed.md, FeedFar.md, FeedNothing.md, FeedSheet.md).
 describe("the trigger's reading", () => {
   it("reads Posts at the default with no default of the reader's own (FeedNarrowed.md:3)", () => {
     expect(feedFilterSummary(FEED_FILTER_DEFAULT)).toBe("Posts");
@@ -128,18 +125,6 @@ describe("the trigger's reading", () => {
     expect(feedFilterSummary(staged({ also: [] }))).toBe("Posts · settled only");
   });
 
-  it("names the topic by the tag's own name, leading the extras (FeedTopic.md:3)", () => {
-    expect(feedFilterSummary(staged({ topic: { id: "t", name: "saltmaps" } }))).toBe("Posts · #saltmaps");
-    expect(feedFilterSummary(staged({ topic: { id: "t", name: "saltmaps" }, order: "newest" }))).toBe(
-      "Posts · 2 changes",
-    );
-  });
-
-  it("collapses a topic too wide for the pill with the extras, the kinds kept (FeedTopic.md:5-7)", () => {
-    const wide = staged({ topic: { id: "t", name: "a".repeat(60) }, order: "newest" });
-    expect(feedFilterSummary(wide)).toBe("Posts · 2 changes");
-  });
-
   it("names one kind or counts the kinds that are on (FeedFar.md:3-5)", () => {
     expect(feedFilterSummary(staged({ kinds: ["comments"] }))).toBe("Comments");
     expect(feedFilterSummary(staged({ kinds: ["posts", "comments"] }))).toBe("2 kinds");
@@ -158,7 +143,7 @@ describe("the trigger's reading", () => {
     expect(feedFilterSummary(staged({ kinds: [] }))).toBe("Nothing");
   });
 
-  it("reads your people, for — and collapses against past the budget (FeedSheet.md:71; PR-42)", () => {
+  it("reads your people, for — and collapses against past the budget (FeedSheet.md:69; PR-42)", () => {
     expect(feedFilterSummary(staged({ people: "yourPeople" }))).toBe("Posts · your people");
     expect(feedFilterSummary(staged({ people: "yourPeople", peopleSign: "for" }))).toBe("Posts · your people, for");
     expect(feedFilterSummary(staged({ people: "yourPeople", peopleSign: "against" }))).toBe("Posts · 1 change");
@@ -174,7 +159,7 @@ describe("the trigger's reading", () => {
     );
   });
 
-  it("speaks only the deviations from the READER's default, back toward the app's included (FeedSheet.md:65-69)", () => {
+  it("speaks only the deviations from the READER's default, back toward the app's included (FeedSheet.md:63-67)", () => {
     const readers = staged({ order: "newest", seen: true, also: ["settling", "sensitive"] });
     expect(feedFilterSummary(readers, readers)).toBe("Posts");
     // The app's own default, read against that reader's: each axis's state.

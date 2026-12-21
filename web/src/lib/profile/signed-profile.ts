@@ -22,7 +22,7 @@
 // profile, and the store never outlives a read asked after the change.
 //
 // ONLY A CHANGE TAKEN is laid: one still signing, or one that did not go
-// through, leaves the head as it was (ProfileEditSeal.md:75-79, Profile.md:103).
+// through, leaves the head as it was (ProfileEditSeal.md:77-81, Profile.md:103).
 // A handle Settings changed is laid the same way, once the server took it.
 //
 // THE CHANGE IS THE SIGNING ACCOUNT'S: several accounts share a tab (auth.md

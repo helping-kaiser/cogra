@@ -306,7 +306,7 @@ describe("ProfileComments — the comments view (ProfileComments.md)", () => {
     await openCommentsTab();
     const href = (path: string, key: string) => screen.getByTestId(byNode(path, key)).getAttribute("href");
     expect(href("profile.comments.commentCard.target", "c2")).toBe("/posts/p1?from=u%3Aada");
-    expect(href("profile.comments.commentCard.target", "c1")).toBe("/posts/p1?comment=c0&from=u%3Aada");
+    expect(href("profile.comments.commentCard.target", "c1")).toBe("/posts/p1?comment=c0&from=u%3Aada&head=1");
     await waitFor(() =>
       expect(screen.getByTestId(byNode("profile.comments.commentCard.actionRow.reply", "c2"))).toHaveTextContent("Reply"),
     );

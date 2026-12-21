@@ -203,6 +203,14 @@
     <string name="sign_out_confirm_body">This app holds the only copy of your key. Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.</string>
     <string name="sign_out_confirm_recovery">Make a recovery code</string>
     <string name="sign_out_confirm_erase">Erase them and sign out</string>
+    <string name="sign_out_confirm_lock">Sign out, keep them locked</string>
+    <string name="sign_out_confirm_line_failed">That didn\'t send. Try again.</string>
+    <string name="sign_out_confirm_line_refused">That didn\'t go through. Try again.</string>
+    <string name="sign_out_confirm_line_limited">Limit reached for now. Try again in a little while.</string>
+    <string name="sign_out_clear_title">Sign out and clear this app?</string>
+    <string name="sign_out_clear_body">Your key, your draft, any opinions you kept pending and what you\'ve seen are cleared from this app. To act with this account here again you\'ll need your recovery code.</string>
+    <string name="sign_out_clear_cancel">Cancel</string>
+    <string name="sign_out_clear_leave">Sign out</string>
 
     <!-- SettingsLicense -->
     <string name="license_sheet_title">Default license</string>
@@ -275,6 +283,8 @@
     <string name="confirm_email_note">Until both sides land your account keeps the address it has, and a reset still goes there.</string>
     <string name="confirm_email_code_done">Done on this side — now open the link at %1$s</string>
     <string name="confirm_email_cancel">Cancel the change</string>
+    <!-- Cancel the change refused, not by a limit (ChangeEmailConfirm.md:58; jakob 2026-12-16, points 8 and 22). -->
+    <string name="confirm_email_cancel_refused">That didn\'t go through. Try again.</string>
     <string name="confirm_email_wrong_code">That code doesn\'t check out.</string>
     <string name="confirm_email_code_disabled">Too many tries — for safety we have disabled your current code. Resend sends a fresh one.</string>
     <string name="confirm_email_ran_out">This change ran out before both sides landed. Your email stays as it is — start again from settings.</string>

@@ -29,7 +29,7 @@ describe("the key card", () => {
     expect(card.className).toContain("cg-task-ring-notice");
     expect(card.className).toContain("text-on-tertiary-container");
     const restore = screen.getByTestId("home_restore");
-    expect(restore).toHaveAttribute("href", "/restore");
+    expect(restore).toHaveAttribute("href", "/restore?from=%2Ffeed");
     expect(restore.className).toContain("bg-on-tertiary-container");
   });
 

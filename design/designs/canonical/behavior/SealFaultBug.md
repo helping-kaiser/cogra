@@ -16,7 +16,7 @@ ALWAYS the header's ? is the only ? on the seal GIVEN the notice stands
 
 WHEN the reader goes a stage back and returns, or changes a fact, GIVEN the notice stood on the seal -> the seal shows its plain commit AND NEVER the notice stands again before the next press
 
-WHEN press Try again GIVEN the signing goes through this time -> the post's own detail view opens wearing Still settling
+WHEN press Try again GIVEN the signing goes through this time -> the post's own detail view opens wearing Still settling, or the stream holding its one clip for a clip at least as tall as it is wide (Reel.md) AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a and 2b)
 
 WHEN press Try again GIVEN the same refusal answers -> the notice stays as it was
 

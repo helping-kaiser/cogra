@@ -7,14 +7,17 @@ import com.apollographql.apollo.exception.ApolloNetworkException
 import com.apollographql.apollo.network.http.HttpInterceptor
 import com.apollographql.apollo.network.http.HttpInterceptorChain
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.MediaAssetState
 import com.cogra.domain.Outcome
+import com.cogra.domain.has
 import com.cogra.domain.media.MediaDestination
 import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.media.ProcessedVideo
 import com.cogra.domain.media.PublishedPlacement
 import com.cogra.domain.media.UploadEchoMismatchException
 import com.cogra.domain.media.UploadProgress
+import com.cogra.domain.media.UploadRetry
 import com.cogra.network.auth.AuthGuard
 import com.cogra.network.auth.BearerInterceptor
 import com.cogra.network.auth.SessionGate
@@ -80,6 +83,13 @@ class MediaUploadTest {
     /** Part numbers to fail, and how many times before letting through. */
     private var failuresFor = mutableMapOf<Int, Int>()
     private var refusalsFor = mutableMapOf<Int, Int>()
+
+    /** How many times each part is answered 429 before it goes through, and the `Retry-After` it names. */
+    private var limitedFor = mutableMapOf<Int, Int>()
+    private var retryAfter: String? = null
+
+    /** When set, `uploadMedia` answers the rate limit's errors-array entry. */
+    private var uploadMediaRateLimited = false
 
     /** When set, the part route answers 401 to every bearer but this one. */
     private var acceptedBearer: String? = null
@@ -168,6 +178,12 @@ class MediaUploadTest {
         // mock server can produce deterministically — the socket-policy
         // shim in mockwebserver 5's legacy package does not.
         if (seen <= owed) return MockResponse().setResponseCode(503)
+        // The attempt rate limit: a JSON refusal, nothing stored (api-spec.md).
+        if (seen <= (limitedFor[number] ?: 0)) {
+            return MockResponse().setResponseCode(429)
+                .setBody("""{"code":"RATE_LIMITED","message":"slow down","field":null}""")
+                .apply { retryAfter?.let { addHeader("Retry-After", it) } }
+        }
         // The store resolves the bearer itself: any other token is a 401.
         acceptedBearer?.let { accepted ->
             if (request.getHeader("Authorization") != "Bearer $accepted") {
@@ -207,6 +223,10 @@ class MediaUploadTest {
                    "refreshToken":"rotated-refresh","user":{"__typename":"User","id":"acct"}},
                    "userErrors":[]}}}"""
             }
+            // The attempt rate limit on the single-request route: an errors-array
+            // entry, as the server sends it (api-spec.md "Errors are tiered").
+            body.contains("uploadMedia") && uploadMediaRateLimited ->
+                """{"data":null,"errors":[{"message":"slow down","extensions":{"code":"RATE_LIMITED"}}]}"""
             body.contains("uploadMedia") ->
                 """{"data":{"uploadMedia":{"__typename":"UploadMediaPayload",
                    "media":${mediaJson(state = if (processingUpload) "PROCESSING" else "READY")},
@@ -325,6 +345,90 @@ class MediaUploadTest {
         // A refusal is not retried, and completion is never asked for.
         assertThat(partAttempts[1]).isEqualTo(1)
         assertThat(completeCalls).isEqualTo(0)
+    }
+
+    // The attempt rate limit (w-429, PR #932 on the web): a part answered 429 is the
+    // SAME part sent again within the dropped link's bound; past it, refused as before.
+    @Test
+    fun aPartMetByTheRateLimitIsSentAgainAndTheUploadLands() = runTest {
+        tokens.save(AuthTokens("access", "refresh", "acct"))
+        limitedFor[1] = 2
+        val (repo, clip) = repositoryFor(PART_SIZE + 10)
+
+        val outcome = repo.uploadVideo(clip, MediaDestination.POST)
+
+        assertThat(outcome).isInstanceOf(Outcome.Success::class.java)
+        assertThat(partAttempts[1]).isEqualTo(3)
+        assertThat(partAttempts[2]).isEqualTo(1)
+        assertThat(beginCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun aRetryAfterIsWaitedOutBeforeThePartGoesAgain() = runTest {
+        tokens.save(AuthTokens("access", "refresh", "acct"))
+        limitedFor[1] = 1
+        retryAfter = "7"
+        val (repo, clip) = repositoryFor(PART_SIZE + 10)
+        val start = testScheduler.currentTime
+
+        val outcome = repo.uploadVideo(clip, MediaDestination.POST)
+
+        assertThat(outcome).isInstanceOf(Outcome.Success::class.java)
+        assertThat(testScheduler.currentTime - start).isAtLeast(7_000L)
+    }
+
+    @Test
+    fun aPartTheRateLimitKeepsRefusingStopsAtTheBoundAsARefusal() = runTest {
+        tokens.save(AuthTokens("access", "refresh", "acct"))
+        limitedFor[1] = 99
+        val (repo, clip) = repositoryFor(PART_SIZE + 10)
+
+        val outcome = repo.uploadVideo(clip, MediaDestination.POST)
+
+        assertThat(outcome).isInstanceOf(Outcome.Refused::class.java)
+        // The kind travels as a code, not a sentence (ComposeUploading.md:37).
+        assertThat((outcome as Outcome.Refused).has(ErrorCode.RATE_LIMITED)).isTrue()
+        assertThat(partAttempts[1]).isEqualTo(UploadRetry.MAX_ATTEMPTS)
+        assertThat(partAttempts[2]).isNull()
+        assertThat(completeCalls).isEqualTo(0)
+    }
+
+    @Test
+    fun aPartRefusedForAnotherReasonIsNotReadAsTheRateLimit() = runTest {
+        tokens.save(AuthTokens("access", "refresh", "acct"))
+        refusalsFor[1] = 413
+        val (repo, clip) = repositoryFor(PART_SIZE + 10)
+
+        val outcome = repo.uploadVideo(clip, MediaDestination.POST)
+
+        assertThat(outcome).isInstanceOf(Outcome.Refused::class.java)
+        assertThat((outcome as Outcome.Refused).has(ErrorCode.RATE_LIMITED)).isFalse()
+    }
+
+    @Test
+    fun aSingleRequestPictureTheRateLimitRefusesCarriesTheCode() = runTest {
+        tokens.save(AuthTokens("access", "refresh", "acct"))
+        uploadMediaRateLimited = true
+        val (repo, _) = repositoryFor(10)
+
+        val outcome = repo.uploadMedia(ProcessedPicture(ByteArray(4) { it.toByte() }, 1, 1))
+
+        assertThat(outcome).isInstanceOf(Outcome.Refused::class.java)
+        assertThat((outcome as Outcome.Refused).has(ErrorCode.RATE_LIMITED)).isTrue()
+    }
+
+    @Test
+    fun aRetryAfterOverTheCapGivesUpAtOnce() = runTest {
+        tokens.save(AuthTokens("access", "refresh", "acct"))
+        limitedFor[1] = 99
+        retryAfter = "120"
+        val (repo, clip) = repositoryFor(PART_SIZE + 10)
+
+        val outcome = repo.uploadVideo(clip, MediaDestination.POST)
+
+        assertThat(outcome).isInstanceOf(Outcome.Refused::class.java)
+        assertThat((outcome as Outcome.Refused).has(ErrorCode.RATE_LIMITED)).isTrue()
+        assertThat(partAttempts[1]).isEqualTo(1)
     }
 
     /**

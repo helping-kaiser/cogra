@@ -41,6 +41,10 @@ import type { WriteResult } from "@/lib/signing/write-signer";
 import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
+import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
+import { holdReplyForRestore, heldReplyState, spendHeldReply } from "@/lib/compose/reply-hold";
+import { restoreQuery } from "@/lib/ui/restore-origin";
+import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { useStageHistory } from "@/lib/compose/stage-history";
@@ -106,11 +110,17 @@ type Captured = {
 
 export function ReplyWizard({
   target,
+  postId = null,
   onLeave,
   onSigned,
   store = identityStore,
 }: {
   target: ReplyTarget;
+  /**
+   * The post whose thread the reply is written in: the restore begun at the
+   * seal returns to that post's own page with this reply (`reply-hold.ts`).
+   */
+  postId?: string | null;
   /** The thread, unchanged — the arrow off the first stage and the X both. */
   onLeave: () => void;
   /** The thread, with the new comment settling under its pending marker. */
@@ -122,6 +132,8 @@ export function ReplyWizard({
   const guard = useAuthGuard();
   const signer = useWriteSigner();
   const keyOnDevice = useKeyOnDevice(store);
+  /** A press that came before the key read answered, waiting on it (ComposeKeyAbsent.md:11). */
+  const [awaitingKey, setAwaitingKey] = useState(false);
 
   // A modal dialog over the surface that raised it, so it announces itself as
   // one: the stage beneath it is suspended while it is up (Feed.md:31,
@@ -129,7 +141,15 @@ export function ReplyWizard({
   // as it is mounted.
   useCoversSurface(true, "suspend");
 
-  const [state, setState] = useState<ReplyState>(() => emptyReply(target));
+  // A REPLY BACK FROM THE RESTORE BEGUN AT ITS SEAL opens as it was left,
+  // at its seal (Restore.md:39, ReplySealKeyAbsent.md:7; jakob 2026-12-16):
+  // read once on the first render, then spent.
+  const reader = useActiveAccountId();
+  const [resumed] = useState(() => (postId === null ? null : heldReplyState(reader, postId)));
+  useEffect(() => {
+    if (resumed !== null && postId !== null) spendHeldReply(reader, postId);
+  }, [resumed, reader, postId]);
+  const [state, setState] = useState<ReplyState>(() => resumed ?? emptyReply(target));
   const dispatch = useCallback(
     (action: ReplyAction) => setState((current) => replyReducer(current, action)),
     [],
@@ -455,6 +475,10 @@ export function ReplyWizard({
   // ---- signing -------------------------------------------------------------
 
   const submit = async () => {
+    if (keyOnDevice !== true) {
+      setAwaitingKey(keyOnDevice === null);
+      return;
+    }
     setBusy(true);
     setHeld(false);
     setTagErrors({});
@@ -622,6 +646,23 @@ export function ReplyWizard({
     // trigger, and the upload counts are what release it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [held, uploads.pending, uploads.failed]);
+
+  // NOTHING IS STAGED WHILE THE KEY IS NOT HERE (ComposeKeyAbsent.md:11): a
+  // press that comes while the key read is still resolving waits for it,
+  // staging nothing (`submit` sets `awaitingKey`). Once the read answers,
+  // present, the press goes on as it came; absent, the seal's key notice
+  // stands (`keyOnDevice === false`) and nothing was staged. Released as the
+  // held press is, outside the effect's own run.
+  useEffect(() => {
+    if (!awaitingKey || keyOnDevice === null) return;
+    const release = setTimeout(() => {
+      setAwaitingKey(false);
+      if (keyOnDevice) void submit();
+    }, 0);
+    return () => clearTimeout(release);
+    // `submit` reads the state it is handed this render; the answer is the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [awaitingKey, keyOnDevice]);
 
   const sign = () => {
     if (signing) return;
@@ -816,7 +857,15 @@ export function ReplyWizard({
               onReport={openReport}
               onBack={back}
               onDiscard={leave}
-              onRestoreKey={() => router.push("/restore")}
+              onRestoreKey={() => {
+                // THE REPLY WAITS IN MEMORY FOR THE TRIP, never on the device
+                // (`reply-hold.ts`), and the restore returns to the post's own
+                // page, where the thread rises with this wizard at its seal.
+                if (reader !== null && postId !== null) holdReplyForRestore(reader, postId, state);
+                router.push(
+                  postId === null ? RESTORE_ROUTE : `${RESTORE_ROUTE}${restoreQuery(`/posts/${encodeURIComponent(postId)}`)}`,
+                );
+              }}
             />
           )}
         </>

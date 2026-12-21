@@ -1,66 +1,29 @@
 package com.cogra.feature.profile.avatar
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelStore
-import com.cogra.crypto.ActorKey
-import com.cogra.domain.AuthTokens
 import com.cogra.domain.ErrorCode
-import com.cogra.domain.MediaAssetView
 import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
-import com.cogra.domain.PreparedWriteView
-import com.cogra.domain.ProfileView
 import com.cogra.domain.UserError
 import com.cogra.domain.didntsign.DidntSignKind
-import com.cogra.domain.didntsign.DidntSignMark
-import com.cogra.domain.didntsign.DidntSignRetry
-import com.cogra.domain.didntsign.DidntSignRows
-import com.cogra.domain.didntsign.DidntSignState
-import com.cogra.domain.didntsign.FeederContent
-import com.cogra.domain.didntsign.NewDidntSignRow
-import com.cogra.domain.didntsign.ProfileChangeNotLanded
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.CropWindow
 import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.profile.Setting
 import com.cogra.domain.profile.SignedPicture
-import com.cogra.domain.profile.SignedProfile
 import com.cogra.domain.profile.SignedProfileFields
-import com.cogra.domain.profile.over
 import com.cogra.domain.signing.SentProfile
-import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.known
-import com.cogra.domain.testing.FakeIdentityStore
-import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.domain.testing.InMemoryDidntSignStore
-import com.cogra.domain.testing.SealingWriteRepository
 import com.cogra.domain.testing.TEST_PROFILE_ID
-import com.cogra.domain.testing.ThrowingMediaProcessor
-import com.cogra.domain.testing.ThrowingMediaRepository
-import com.cogra.domain.testing.ThrowingProfileRepository
-import com.cogra.domain.testing.ThrowingWriteRepository
 import com.cogra.domain.testing.faithfulProfileUpdate
 import com.cogra.domain.testing.fakeUpload
 import com.cogra.domain.testing.testProfile
 import com.cogra.feature.profile.ProfileChangeLine
-import com.cogra.feature.profile.ProfileChanges
 import com.cogra.feature.profile.ProfileSealFault
 import com.cogra.feature.profile.SealGate
-import com.cogra.feature.profile.keptOf
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
 import org.junit.Test
 import java.io.IOException
 
@@ -73,119 +36,7 @@ import java.io.IOException
  * AvatarSeal.md line by line.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class AvatarFlowViewModelTest {
-
-    private val dispatcher = StandardTestDispatcher()
-    private val actor = ActorKey.generate()
-    private val identity = FakeIdentityStore().apply { seed = actor.seed() }
-    private val sealer = SealingWriteRepository(actor)
-
-    private class ScriptedProfiles(private val sealer: SealingWriteRepository) :
-        ThrowingProfileRepository() {
-        var mine: Outcome<ProfileView?> = Outcome.Success(
-            testProfile(
-                id = TEST_PROFILE_ID,
-                handle = "jakob",
-                displayName = "Jakob",
-                bio = "Old bio",
-                websiteUrl = "https://example.test",
-            ),
-        )
-        var prepareOutcome: Outcome<List<PreparedWriteView>>? = null
-        var lastUpdate: Triple<String, String?, String?>? = null
-        var lastAvatar: MediaFieldUpdate? = null
-        var prepareCalls = 0
-
-        override suspend fun myProfile(): Outcome<ProfileView?> = mine
-
-        /** Where the last change stands, one answer per read; empty means landed. */
-        val standings = ArrayDeque<Outcome<Boolean?>>()
-        var standingReads = 0
-
-        override suspend fun myProfileLanded(): Outcome<Boolean?> {
-            standingReads += 1
-            return standings.removeFirstOrNull() ?: Outcome.Success(true)
-        }
-
-        override suspend fun prepareProfileUpdate(
-            displayName: String,
-            bio: String?,
-            websiteUrl: String?,
-            avatar: MediaFieldUpdate,
-        ): Outcome<List<PreparedWriteView>> {
-            prepareCalls += 1
-            lastUpdate = Triple(displayName, bio, websiteUrl)
-            lastAvatar = avatar
-            return prepareOutcome ?: Outcome.Success(
-                sealer.stageFaithful(
-                    faithfulProfileUpdate(TEST_PROFILE_ID, SentProfile(displayName, bio, websiteUrl, avatar)),
-                ),
-            )
-        }
-    }
-
-    private class ScriptedMedia : ThrowingMediaRepository() {
-        var outcome: Outcome<MediaAssetView> = Outcome.Success(fakeUpload("m1"))
-        var calls = 0
-
-        /** The upload hangs until the test lets it through: a picture still on its way. */
-        var gate: CompletableDeferred<Unit>? = null
-
-        override suspend fun uploadMedia(picture: ProcessedPicture): Outcome<MediaAssetView> {
-            calls += 1
-            gate?.await()
-            return outcome
-        }
-    }
-
-    private class ScriptedProcessor : ThrowingMediaProcessor() {
-        var processed: ProcessedPicture? = ProcessedPicture(ByteArray(4), 100, 100)
-        var lastCrop: CropSpec? = null
-
-        override suspend fun process(uri: String, crop: CropSpec): ProcessedPicture? {
-            lastCrop = crop
-            return processed
-        }
-    }
-
-    private val profiles = ScriptedProfiles(sealer)
-    private val media = ScriptedMedia()
-    private val processor = ScriptedProcessor()
-    private val session = FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", TEST_PROFILE_ID) }
-    private val signedProfile = SignedProfile(session, TestScope(dispatcher))
-    private val didntSignStore = InMemoryDidntSignStore()
-    private val rows = DidntSignRows(didntSignStore, ThrowingWriteRepository())
-    private val changes = ProfileChanges(session, TestScope(dispatcher), rows, ProfileChangeNotLanded(session))
-
-    private fun viewModel() = AvatarFlowViewModel(
-        profiles,
-        media,
-        processor,
-        WriteSigner(sealer, identity),
-        signedProfile,
-        identity,
-        changes,
-        TestScope(dispatcher),
-    )
-
-    /** Picked, cropped, and stepped on to the seal — the happy path's setup. */
-    private fun startedAtSeal(crop: CropSpec? = null, vm: AvatarFlowViewModel = viewModel()): AvatarFlowViewModel {
-        vm.onPicked("content://pick/1")
-        crop?.let { vm.onCropCommitted(it) }
-        vm.onNext()
-        dispatcher.scheduler.advanceUntilIdle()
-        return vm
-    }
-
-    private suspend fun line() = changes.line.first()
-
-    private fun laid() = signedProfile.laid.value.over(TEST_PROFILE_ID)
-
-    @Before
-    fun setDispatcher() = Dispatchers.setMain(dispatcher)
-
-    @After
-    fun resetDispatcher() = Dispatchers.resetMain()
+class AvatarFlowViewModelTest : AvatarFlowHarness() {
 
     // -- The badge's crop holds while the last change settles (AvatarCrop.md:27-33) --
 
@@ -362,6 +213,40 @@ class AvatarFlowViewModelTest {
 
         assertThat(vm.state.value.upload).isEqualTo(AvatarUpload.Refused("too large"))
         assertThat(vm.state.value.gate).isEqualTo(SealGate.Refused)
+        assertThat(vm.state.value.canSign).isFalse()
+    }
+
+    /**
+     * ProfileEditSeal.md:91, Profile.md:133: a press refused because one change is
+     * in flight goes back to the crop's own hold, never the bug notice
+     * (AvatarCrop.md:27-33).
+     */
+    @Test
+    fun aPressRefusedInFlightGoesBackToTheCropsHold() = runTest(dispatcher) {
+        profiles.prepareOutcome =
+            Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "one update in flight", listOf("input"))))
+        val vm = startedAtSeal()
+
+        vm.seal.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.step).isEqualTo(AvatarStep.Crop)
+        assertThat(vm.state.value.settling).isTrue()
+        assertThat(vm.state.value.fault).isNull()
+    }
+
+    /**
+     * AvatarSeal.md:85: RATE_LIMITED past the bounded re-sends is the failed
+     * reading marked limited, read off the code, never its words: Retry stays.
+     */
+    @Test
+    fun aRateLimitedUploadIsTheFailedReadingMarkedLimited() = runTest(dispatcher) {
+        media.outcome = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "too many attempts")))
+        val vm = startedAtSeal()
+
+        assertThat((vm.state.value.upload as AvatarUpload.Failed).limited).isTrue()
+        assertThat(vm.state.value.gate).isEqualTo(SealGate.Failed)
+        assertThat(vm.state.value.gateLimited).isTrue()
         assertThat(vm.state.value.canSign).isFalse()
     }
 
@@ -580,6 +465,50 @@ class AvatarFlowViewModelTest {
         assertThat(laid()).isNull()
     }
 
+    /**
+     * AvatarSeal.md:93 — the staged change expires before its signing is taken, the seal
+     * open: the seal closes (the one-shot `expired`), the feed's card stands, NEVER the
+     * bug notice and NEVER a row. Mutation: Expired read as Bug again.
+     */
+    @Test
+    fun anExpiryOnTheOpenSealClosesItAndRaisesTheCardNeverTheBugNotice() = runTest(dispatcher) {
+        submitOutcome = Outcome.Refused(listOf(UserError(ErrorCode.STAGED_WRITE_EXPIRED, "gone")))
+        val vm = startedAtSeal()
+
+        vm.seal.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.expired).isTrue()
+        assertThat(vm.state.value.fault).isNull()
+        assertThat(vm.state.value.saved).isFalse()
+        assertThat(didntSignStore.entries(TEST_PROFILE_ID)).isEmpty()
+        assertThat(didntSignStore.cardsOf(TEST_PROFILE_ID).map { it.kind })
+            .containsExactly(DidntSignKind.PROFILE_CHANGE)
+
+        vm.onExpiredConsumed()
+        assertThat(vm.state.value.expired).isFalse()
+    }
+
+    /**
+     * AvatarSeal.md:95 — the seal closed while it signed, then the change expired: the
+     * line under the head goes, the head stands as it was (nothing laid), the card stands,
+     * NEVER a row. Pins the closed-seal path in `ProfileChanges` as it stands; nothing changed.
+     */
+    @Test
+    fun anExpiryAfterCloseClearsTheLineKeepsTheHeadAndRaisesTheCardNeverARow() = runTest(dispatcher) {
+        submitOutcome = Outcome.Refused(listOf(UserError(ErrorCode.STAGED_WRITE_EXPIRED, "gone")))
+        closedWhileUploading()
+        assertThat(line()).isEqualTo(ProfileChangeLine.Signing)
+
+        answerTheUpload()
+
+        assertThat(line()).isNull()
+        assertThat(laid()).isNull()
+        assertThat(didntSignStore.entries(TEST_PROFILE_ID)).isEmpty()
+        assertThat(didntSignStore.cardsOf(TEST_PROFILE_ID).map { it.kind })
+            .containsExactly(DidntSignKind.PROFILE_CHANGE)
+    }
+
     @Test
     fun theSavedFlagIsAOneShot() = runTest(dispatcher) {
         val vm = startedAtSeal()
@@ -622,227 +551,5 @@ class AvatarFlowViewModelTest {
 
         assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.NotThrough)
         assertThat(signedProfile.laid.value).isNull()
-    }
-
-    // -- CLOSE FROM THE PRESS: THE CHANGE GOES ON (AvatarSeal.md:31, :65-:73) --
-
-    /** The ViewModel in a store, cleared the way a popped back-stack entry clears it. */
-    private fun stored(store: ViewModelStore): AvatarFlowViewModel =
-        ViewModelProvider(
-            store,
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = viewModel() as T
-            },
-        )[AvatarFlowViewModel::class.java]
-
-    @Test
-    fun closedWhileItWaitsOnTheUploadTheChangeGoesOnAndLands() = runTest(dispatcher) {
-        media.gate = CompletableDeferred()
-        val landed = mutableListOf<Unit>()
-        backgroundScope.launch { changes.landed.collect { landed += it } }
-        val store = ViewModelStore()
-        val vm = startedAtSeal(vm = stored(store))
-        vm.seal.onSign()
-        dispatcher.scheduler.advanceUntilIdle()
-
-        // Back from the press closes the seal: the route leaves, and the entry is cleared.
-        assertThat(vm.onBack()).isFalse()
-        store.clear()
-        assertThat(line()).isEqualTo(ProfileChangeLine.Signing)
-
-        media.gate?.complete(Unit)
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(profiles.prepareCalls).isEqualTo(1)
-        assertThat(laid()?.avatar).isEqualTo(Setting(SignedPicture("m1", "https://media/m1")))
-        assertThat(line()).isNull()
-        assertThat(landed).hasSize(1)
-    }
-
-    // -- A CLOSED CHANGE THAT DID NOT GO THROUGH IS A ROW (AvatarSeal.md:73-77) --
-
-    /** Pressed, then closed while the upload still runs: the seal is gone, the act goes on. */
-    private fun closedWhileUploading(outcome: Outcome<MediaAssetView> = Outcome.Success(fakeUpload("m1"))) {
-        media.gate = CompletableDeferred()
-        media.outcome = outcome
-        val store = ViewModelStore()
-        val vm = startedAtSeal(vm = stored(store))
-        vm.seal.onSign()
-        dispatcher.scheduler.advanceUntilIdle()
-        vm.seal.onLeave()
-        store.clear()
-        dispatcher.scheduler.advanceUntilIdle()
-    }
-
-    private fun answerTheUpload() {
-        media.gate?.complete(Unit)
-        dispatcher.scheduler.advanceUntilIdle()
-        media.gate = null
-    }
-
-    /** Seam 650 point 1: written down at Close, before any answer — an entry, never a row. */
-    @Test
-    fun closeWritesTheInFlightEntryAtOnceBeforeAnyAnswerAndNoRow() = runTest(dispatcher) {
-        closedWhileUploading()
-        val entry = didntSignStore.entries(TEST_PROFILE_ID).single().row
-        assertThat(entry.state).isEqualTo(DidntSignState.IN_FLIGHT)
-        assertThat(entry.kind).isEqualTo(DidntSignKind.PROFILE_CHANGE)
-        assertThat(entry.name).isEqualTo("Jakob")
-        assertThat(entry.mark).isEqualTo(DidntSignMark.Person("jakob", null))
-        assertThat(rows.rows(TEST_PROFILE_ID)).isEmpty()
-        assertThat(line()).isEqualTo(ProfileChangeLine.Signing)
-        // Nothing prepared or signed before the answer.
-        assertThat(profiles.prepareCalls).isEqualTo(0)
-    }
-
-    /** Airplane mode after Close (:73): no line under the head, the old head kept, a row. */
-    @Test
-    fun aClosedChangeThatDidNotSignIsARowAndNoLineStandsUnderTheHead() = runTest(dispatcher) {
-        profiles.prepareOutcome = Outcome.Failed(IOException("down"))
-        closedWhileUploading()
-        answerTheUpload()
-
-        assertThat(line()).isNull()
-        assertThat(signedProfile.laid.value).isNull()
-        val row = rows.rows(TEST_PROFILE_ID).single()
-        assertThat(row.state).isEqualTo(DidntSignState.FAILED)
-        // Nothing staged: it keeps what a fresh signing needs — the asset up, the
-        // fields it re-stated for the prepare (seam 650 point 2).
-        assertThat(row.retry).isInstanceOf(DidntSignRetry.Unstaged::class.java)
-        val kept = keptOf(row)
-        assertThat(kept?.asset?.mediaId).isEqualTo("m1")
-        assertThat(kept?.sent?.bio).isEqualTo("Old bio")
-    }
-
-    /** The picture never went up after Close: the row keeps the framed bytes for one upload more. */
-    @Test
-    fun aPictureThatNeverWentUpAfterCloseIsARowKeepingItsFramedBytes() = runTest(dispatcher) {
-        closedWhileUploading(Outcome.Failed(IOException("down")))
-        answerTheUpload()
-
-        val row = rows.rows(TEST_PROFILE_ID).single()
-        assertThat(row.state).isEqualTo(DidntSignState.FAILED)
-        val kept = keptOf(row)
-        assertThat(kept?.picture).isEqualTo(ProcessedPicture(ByteArray(4), 100, 100))
-        assertThat(kept?.asset).isNull()
-        assertThat(profiles.prepareCalls).isEqualTo(0)
-    }
-
-    /** The server refused the picture after Close (:77; DidntSign.md:51). */
-    @Test
-    fun aPictureRefusedAfterCloseIsOnePictureDidntUploadWithNoRetryAndNothingSigned() = runTest(dispatcher) {
-        closedWhileUploading(Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "nope", null))))
-        answerTheUpload()
-
-        val row = rows.rows(TEST_PROFILE_ID).single()
-        assertThat(row.state).isEqualTo(DidntSignState.PICTURE_REFUSED)
-        assertThat(row.retry).isEqualTo(DidntSignRetry.None)
-        assertThat(media.calls).isEqualTo(1)
-        assertThat(profiles.prepareCalls).isEqualTo(0)
-        assertThat(signedProfile.laid.value).isNull()
-        assertThat(line()).isNull()
-    }
-
-    /**
-     * jakob 2026-12-15: EVERY older profile change row of the account leaves
-     * at a newer change's press — every state and Retry, and an entry still in
-     * flight — since its Retry would sign the old over the new. Another
-     * account's rows and another kind's rows stay; the newer change's own row
-     * stands.
-     */
-    @Test
-    fun everyOlderProfileChangeRowLeavesAtTheNextChangesPressAndNoOtherRow() = runTest(dispatcher) {
-        closedWhileUploading(Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "nope", null))))
-        answerTheUpload()
-        assertThat(rows.rows(TEST_PROFILE_ID).map { it.state }).containsExactly(DidntSignState.PICTURE_REFUSED)
-        val unstaged = DidntSignRetry.Unstaged(FeederContent("profileChange", 1, byteArrayOf(1)))
-        val staged = DidntSignRetry.Staged(listOf("w-old"), FeederContent("profileChange", 1, byteArrayOf(2)))
-        rows.add(TEST_PROFILE_ID, refusedPictureRow().copy(retry = unstaged), DidntSignState.FAILED)
-        rows.add(TEST_PROFILE_ID, refusedPictureRow().copy(retry = staged), DidntSignState.FAILED_AGAIN)
-        rows.add(TEST_PROFILE_ID, refusedPictureRow().copy(retry = staged), DidntSignState.NO_WORD_BACK)
-        rows.markInFlight(TEST_PROFILE_ID, refusedPictureRow().copy(retry = unstaged))
-        val post = refusedPictureRow().copy(kind = DidntSignKind.POST, mark = DidntSignMark.Cover(null))
-        rows.add(TEST_PROFILE_ID, post)
-        rows.add("account-b", refusedPictureRow(), DidntSignState.PICTURE_REFUSED)
-
-        // The next change: pressed, closed, not through.
-        profiles.prepareOutcome = Outcome.Failed(IOException("down"))
-        closedWhileUploading()
-        answerTheUpload()
-
-        // Every older profile change entry left; the new change's row and the
-        // post's row stand; another account's row is never touched.
-        val left = didntSignStore.entries(TEST_PROFILE_ID).map { it.row }
-        assertThat(left.map { it.kind to it.state }).containsExactly(
-            DidntSignKind.PROFILE_CHANGE to DidntSignState.FAILED,
-            DidntSignKind.POST to DidntSignState.FAILED,
-        )
-        assertThat(left.single { it.kind == DidntSignKind.PROFILE_CHANGE }.pressedAt).isGreaterThan(1L)
-        assertThat(rows.rows("account-b").map { it.state }).containsExactly(DidntSignState.PICTURE_REFUSED)
-    }
-
-    /** DidntSign.md:19: a failure while the seal is still open keeps the seal's own line. */
-    @Test
-    fun aFailureWhileTheSealIsOpenStaysOnTheSealAndWritesNothingDown() = runTest(dispatcher) {
-        profiles.prepareOutcome = Outcome.Failed(IOException("down"))
-        val vm = startedAtSeal()
-        vm.seal.onSign()
-        dispatcher.scheduler.advanceUntilIdle()
-
-        assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.Offline)
-        assertThat(didntSignStore.entries(TEST_PROFILE_ID)).isEmpty()
-        assertThat(line()).isNull()
-    }
-
-    private fun refusedPictureRow() = NewDidntSignRow(
-        DidntSignKind.PROFILE_CHANGE,
-        "Bea",
-        DidntSignMark.Person("bea", null),
-        pressedAt = 1L,
-        retry = DidntSignRetry.None,
-    )
-
-    @Test
-    fun aSealLeftUnpressedSignsNothing() = runTest(dispatcher) {
-        media.gate = CompletableDeferred()
-        val store = ViewModelStore()
-        startedAtSeal(vm = stored(store))
-        store.clear()
-        media.gate?.complete(Unit)
-        dispatcher.scheduler.advanceUntilIdle()
-
-        assertThat(profiles.prepareCalls).isEqualTo(0)
-        assertThat(line()).isNull()
-    }
-
-    // -- THE KEY NOT ON THIS DEVICE (AvatarSeal.md:53-:55): never a crash --
-
-    @Test
-    fun aPressWithoutTheKeyIsTheKeyNoticeAndPreparesNothing() = runTest(dispatcher) {
-        val vm = startedAtSeal()
-        identity.seed = null
-        vm.seal.onSign()
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.KeyAbsent)
-        assertThat(profiles.prepareCalls).isEqualTo(0)
-        assertThat(signedProfile.laid.value).isNull()
-
-        vm.seal.onNotNow()
-        assertThat(vm.state.value.fault).isNull()
-        assertThat(vm.state.value.step).isEqualTo(AvatarStep.Seal)
-    }
-
-    /** The key goes while the upload runs: the signer finds none, and nothing is signed. */
-    @Test
-    fun aKeyGoneBeforeTheSigningIsTheKeyNoticeNotACrash() = runTest(dispatcher) {
-        media.gate = CompletableDeferred()
-        val vm = startedAtSeal()
-        vm.seal.onSign()
-        dispatcher.scheduler.advanceUntilIdle()
-        identity.seed = null
-        media.gate?.complete(Unit)
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.KeyAbsent)
-        assertThat(sealer.staged.values.map { it.state.name }).doesNotContain("RELAYING")
     }
 }

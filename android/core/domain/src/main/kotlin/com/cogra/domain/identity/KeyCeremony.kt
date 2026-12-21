@@ -527,6 +527,31 @@ class EndLocalSession @Inject constructor(
     }
 }
 
+/** Why the reader is still signed in after `Sign out, keep them locked` (SignOutConfirm.md:27, :29, :31). */
+enum class LockFault {
+    /** `:27`: no answer reached the device — "That didn't send. Try again." */
+    NO_ANSWER,
+
+    /** `:29`: a refusal — "That didn't go through. Try again." */
+    REFUSED,
+
+    /** `:31`: the server will not issue the lock — "Limit reached for now. Try again in a little while." */
+    LIMITED,
+}
+
+/** What `Sign out, keep them locked` came to: signed out with the set sealed, or still here with nothing touched. */
+sealed interface LockedSignOut {
+    data object SignedOut : LockedSignOut
+
+    data class Stayed(val fault: LockFault) : LockedSignOut
+}
+
+private fun HoldAnswer.Reason.asFault(): LockFault = when (this) {
+    HoldAnswer.Reason.NO_ANSWER -> LockFault.NO_ANSWER
+    HoldAnswer.Reason.REFUSED -> LockFault.REFUSED
+    HoldAnswer.Reason.LIMITED -> LockFault.LIMITED
+}
+
 /**
  * The explicit sign-out (Settings.md "Sign out"): revoke the current
  * session server-side (best effort — a dead network must not trap the
@@ -548,6 +573,7 @@ class SignOut @Inject constructor(
     private val deviceLock: DeviceLock,
     private val explore: ExploreDeviceStore,
     private val reportWords: ReportWords,
+    private val custody: LockCustodyStore,
 ) {
     suspend fun signOut() {
         val forget = identity.forgetOnSignOut()
@@ -571,6 +597,42 @@ class SignOut @Inject constructor(
 
     private suspend fun discardLock() {
         tokens.current()?.accountId?.let { deviceLock.discard(it) }
+    }
+
+    /**
+     * `Sign out, keep them locked` (SignOutConfirm.md:19): the session ends and
+     * the key, the draft, any picks kept pending, the rows on DidntSign and the
+     * did-not-land cards stay on this device, sealed until this account signs
+     * in here again. The order:
+     * 1. the lock HELD first — normally it already is, else one is obtained
+     *    now ([DeviceLock.hold]). Without one nothing can be sealed, so the
+     *    reader stays signed in and NOTHING is touched: no revoke, no token
+     *    clear, nothing forgotten, the reason read back as the dialog's line
+     *    (`:27`, `:29`, `:31`);
+     * 2. the leaving account's recent searches go, as with every sign-out
+     *    (Explore.md:31);
+     * 3. the session revoked, best effort, while a token still names it;
+     * 4. LOCK ([DeviceLock.lock]): the tokens cleared and the set sealed. A
+     *    lock that answers false (the held lock gone between 1 and 4) has
+     *    still cleared the tokens: the reader is signed out with the material
+     *    kept and nothing erased, as [EndLocalSession]'s REFUSED branch;
+     * 5. the seen record dropped — a cache of the server's view log, never
+     *    part of a lock (PR-69).
+     *
+     * The words typed into Report a problem stay as they were (`:21`). Nothing
+     * here logs a lock id or a secret.
+     */
+    suspend fun signOutKeepingLocked(): LockedSignOut {
+        val account = tokens.current()?.accountId ?: return LockedSignOut.Stayed(LockFault.REFUSED)
+        when (val hold = deviceLock.hold(account)) {
+            HoldAnswer.Held -> Unit
+            is HoldAnswer.NotHeld -> return LockedSignOut.Stayed(hold.reason.asFault())
+        }
+        explore.forgetRecents(account)
+        sessions.revokeSession(null)
+        deviceLock.lock(account)
+        custody.forgetSeenRecord(account)
+        return LockedSignOut.SignedOut
     }
 
     /**

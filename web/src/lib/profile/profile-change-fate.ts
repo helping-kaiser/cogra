@@ -1,7 +1,7 @@
 "use client";
 
 // What became of a profile change after it was taken — the feed's source for
-// `Your profile change didn't land` (ProfileEdit.md:103: "WHEN a change that
+// `Your profile change didn't land` (ProfileEdit.md:109: "WHEN a change that
 // was taken never lands -> the did-not-land card Your profile change didn't
 // land arrives in the feed, ComposeExpired's family"; ComposeExpired.md:13).
 //
@@ -17,19 +17,26 @@
 // ASKED WHEN THE FEED OPENS, where the card arrives: one read per waiting
 // write, nothing at all when none waits, and a read that does not answer
 // decides nothing. A change that landed is dropped; one that expired is
-// dropped and leaves the notice standing until its Dismiss.
+// dropped and raises its card.
 //
-// KEPT ON THIS DEVICE FOR THE SIGNING ACCOUNT (auth.md "Multi-account device
-// custody"): under `cogra.profileChangeFate.<account>` — the `cogra.` prefix
-// Settings' erase clears — read only while that account is active, so it
-// stands through a reload until Dismiss, and goes with a forgetting account's
-// device material at sign-out, as the security notice does
+// THE CARD IS NOT KEPT HERE. It stands in the did-not-land cards' store
+// (`didnt-sign/expired-cards.ts`), sealed with the rows under `Sign out, keep
+// them locked` (SignOutConfirm.md:19; ComposeExpired.md:23), in the profile
+// change's one slot, the newest arrival taking it. Only the WATCH is kept
+// here: the ids of the writes still waiting, under
+// `cogra.profileChangeFate.<account>` — the `cogra.` prefix Settings' erase
+// clears — read only while that account is active, gone with a forgetting
+// account's device material at sign-out, as the security notice is
 // (`session/security-notices.ts`). A browser that refuses storage keeps it
 // for the page (`safe-storage.ts`).
-
-import { useSyncExternalStore } from "react";
+//
+// A CARD AN EARLIER BUILD KEPT HERE (`expiredAt`, or `expired: true` with no
+// time) moves into the cards' store once (`migrate`, run as the feed opens):
+// written there first, and only then dropped from here, so it is never lost.
+// Until then every write here carries it along untouched.
 
 import type { StagedFate } from "@/lib/compose/sealed-draft";
+import { raiseExpiredCard } from "@/lib/didnt-sign/expired-cards";
 import { safeStorage, type SafeStorage } from "@/lib/safe-storage";
 import { tokenStore, type TokenStore } from "@/lib/session/token-store";
 
@@ -38,41 +45,33 @@ export type ProfileChangeFates = {
   watch(account: string, writes: readonly string[]): void;
   /**
    * Asks after every waiting change of the active account: a landed one is
-   * dropped, an expired one is dropped and raises the notice, anything still
+   * dropped, an expired one is dropped and raises the card, anything still
    * open (or unanswered) waits.
    */
   settle(fate: (writeId: string) => Promise<StagedFate>): Promise<void>;
   /**
-   * Raises `account`'s notice for a change that expired before its signing
+   * Raises `account`'s card for a change that expired before its signing
    * was taken (ProfileEditSeal.md, jakob 2026-12-04 question 14).
    */
   raise(account: string): void;
-  /** Whether the active account's notice stands. */
-  expired(): boolean;
-  /**
-   * When the active account's notice arrived (ms since the epoch), so the
-   * did-not-land cards stand newest first (ComposeExpired.md:17); null with none.
-   */
-  expiredAt(): number | null;
-  /** `Dismiss`: the notice leaves the feed. */
-  dismiss(): void;
-  /** Drops `account`'s watch and notice with its other device material. */
+  /** Moves a card an earlier build kept here into the cards' store, once. */
+  migrate(account: string): Promise<void>;
+  /** Drops `account`'s watch (and any card an earlier build kept here) with its other device material. */
   forget(account: string): void;
-  subscribe(listener: () => void): () => void;
 };
 
 type Kept = {
   /** One entry per taken change: the ids of its writes that had not landed. */
   readonly watching: readonly (readonly string[])[];
-  /** When the notice arrived; null while none stands. */
-  readonly expiredAt: number | null;
+  /** A card an earlier build kept here, not yet moved: when it arrived. */
+  readonly legacyAt: number | null;
 };
 
 const PREFIX = "cogra.profileChangeFate.";
 const keyOf = (account: string) => `${PREFIX}${account}`;
-const EMPTY: Kept = { watching: [], expiredAt: null };
+const EMPTY: Kept = { watching: [], legacyAt: null };
 
-/** A shape this build does not read is nothing waiting, never a notice. */
+/** A shape this build does not read is nothing waiting, never a card. */
 function parse(stored: string | null): Kept {
   if (stored === null || stored === "") return EMPTY;
   try {
@@ -85,9 +84,9 @@ function parse(stored: string | null): Kept {
             Array.isArray(change) && change.length > 0 && change.every((id) => typeof id === "string"),
         )
       : [];
-    // A notice kept by an earlier build carries no time: it is the oldest.
+    // A card kept by an earlier build with no time is the oldest.
     const at = typeof expiredAt === "number" && Number.isFinite(expiredAt) ? expiredAt : expired === true ? 0 : null;
-    return { watching: changes, expiredAt: at };
+    return { watching: changes, legacyAt: at };
   } catch {
     return EMPTY;
   }
@@ -107,22 +106,26 @@ export function createProfileChangeFates({
   storage = safeStorage(),
   accounts = tokenStore,
   now = Date.now,
+  raiseCard = (account, at) => raiseExpiredCard(account, "profileChange", at),
 }: {
   storage?: SafeStorage;
-  accounts?: Pick<TokenStore, "activeAccountId" | "subscribe">;
+  accounts?: Pick<TokenStore, "activeAccountId">;
   now?: () => number;
+  /** Puts `account`'s profile change card in its slot; resolves once the store holds it. */
+  raiseCard?: (account: string, at: number) => Promise<void>;
 } = {}): ProfileChangeFates {
-  const listeners = new Set<() => void>();
-  const notify = () => [...listeners].forEach((listener) => listener());
-
   const read = (account: string) => parse(storage.getItem(keyOf(account)));
   const write = (account: string, kept: Kept) => {
-    if (kept.watching.length === 0 && kept.expiredAt === null) storage.removeItem(keyOf(account));
-    else storage.setItem(keyOf(account), JSON.stringify(kept));
-    notify();
+    if (kept.watching.length === 0 && kept.legacyAt === null) storage.removeItem(keyOf(account));
+    else {
+      // The earlier build's field name, so a card not yet moved stays readable to it.
+      const legacy = kept.legacyAt === null ? {} : { expiredAt: kept.legacyAt };
+      storage.setItem(keyOf(account), JSON.stringify({ watching: kept.watching, ...legacy }));
+    }
   };
-  /** A notice already standing keeps its arrival; a new one arrives now. */
-  const arrived = (kept: Kept) => kept.expiredAt ?? now();
+  const raise = (account: string) => {
+    void raiseCard(account, now()).catch(() => {});
+  };
 
   return {
     watch(account, writes) {
@@ -145,63 +148,24 @@ export function createProfileChangeFates({
       // Read again before writing: a change taken while the reads were out is
       // kept, never overwritten by the list as it stood before them.
       const current = read(account);
-      write(account, {
-        watching: current.watching.filter((change) => !decided.has(change[0] ?? "")),
-        expiredAt: [...decided.values()].includes("expired") ? arrived(current) : current.expiredAt,
-      });
+      write(account, { ...current, watching: current.watching.filter((change) => !decided.has(change[0] ?? "")) });
+      if ([...decided.values()].includes("expired")) raise(account);
     },
 
-    raise(account) {
-      const kept = read(account);
-      write(account, { ...kept, expiredAt: arrived(kept) });
-    },
+    raise,
 
-    expired() {
-      const account = accounts.activeAccountId();
-      return account !== null && read(account).expiredAt !== null;
-    },
-
-    expiredAt() {
-      const account = accounts.activeAccountId();
-      return account === null ? null : read(account).expiredAt;
-    },
-
-    dismiss() {
-      const account = accounts.activeAccountId();
-      if (account === null) return;
-      write(account, { ...read(account), expiredAt: null });
+    async migrate(account) {
+      const { legacyAt } = read(account);
+      if (legacyAt === null) return;
+      await raiseCard(account, legacyAt);
+      // Read again: a change watched while the card was written stays.
+      write(account, { ...read(account), legacyAt: null });
     },
 
     forget(account) {
       storage.removeItem(keyOf(account));
-      notify();
-    },
-
-    subscribe(listener) {
-      listeners.add(listener);
-      const unsubscribeAccounts = accounts.subscribe(listener);
-      // Fires only in the OTHER tabs; a null key is a wholesale clear.
-      const onStorage = (event: StorageEvent) => {
-        if (event.key === null || event.key.startsWith(PREFIX)) listener();
-      };
-      if (typeof window !== "undefined") window.addEventListener("storage", onStorage);
-      return () => {
-        listeners.delete(listener);
-        unsubscribeAccounts();
-        if (typeof window !== "undefined") window.removeEventListener("storage", onStorage);
-      };
     },
   };
 }
 
 export const profileChangeFates: ProfileChangeFates = createProfileChangeFates();
-
-/** Whether the active account's `Your profile change didn't land` stands. */
-export function useProfileChangeExpired(fates: ProfileChangeFates = profileChangeFates): boolean {
-  return useSyncExternalStore(fates.subscribe, fates.expired, () => false);
-}
-
-/** When the active account's `Your profile change didn't land` arrived; null with none. */
-export function useProfileChangeExpiredAt(fates: ProfileChangeFates = profileChangeFates): number | null {
-  return useSyncExternalStore(fates.subscribe, fates.expiredAt, () => null);
-}

@@ -28,11 +28,13 @@ import com.cogra.feature.saved.viewState
  * posts in the list's own order, every kind but posts left out (the stream
  * narrows them further to its clips); [hasMore] the origin holds rows past
  * what it read; [loading] a further page is on its way; [failed] the last
- * further page did not come (`Reel.md:61`); [onRetry] asks it again (`:63`).
+ * further page did not come (`Reel.md:131`); [onRetry] asks it again (`:133`).
  * A clip standing on the stage is seen whatever the origin (seam 511 G9);
  * [onSeen] and [onSeenCheckpoint] are only for an origin whose list cuts what
  * it reports — the feed's tail — and null leaves the report to the stream's
- * own call on the app's one seen tracker ([ReelViewModel.onSeen]).
+ * own call on the app's one seen tracker ([ReelViewModel.onSeen]). [waiting]:
+ * the one clip a door's stream holds is still being read, so nothing is
+ * offered yet ([rememberDoorStream]).
  */
 class StreamSource(
     val posts: List<PostView>,
@@ -43,11 +45,12 @@ class StreamSource(
     val onRetry: () -> Unit = onLoadMore,
     val onSeen: ((postId: String) -> Unit)? = null,
     val onSeenCheckpoint: (() -> Unit)? = null,
+    val waiting: Boolean = false,
 )
 
 /**
  * Where a stream was opened from: the list it narrows, and so the way back's
- * name (`Reel.md:111`). Carried on the route as [token].
+ * name (`Reel.md:245`). Carried on the route as [token].
  */
 sealed interface StreamOrigin {
     val token: String
@@ -77,17 +80,55 @@ sealed interface StreamOrigin {
         override val token = "$TAG_PREFIX$name"
     }
 
+    /**
+     * EXPLORE'S POST RESULTS (`Reel.md:5`, lane F): the search's post results in
+     * the results' order, its next pages the search's own: `Back to the search`.
+     */
+    data object Search : StreamOrigin {
+        override val token = "search"
+    }
+
+    /**
+     * A PROFILE'S `Everything` TAB (`Reel.md:7`, lanes F and G): the post every
+     * card opens, once each at its first card, in the chronicle's order;
+     * `Back to your profile` on the reader's own, `Back to the profile` on another's.
+     */
+    data class Everything(val own: Boolean) : StreamOrigin {
+        override val token = if (own) OWN_EVERYTHING else EVERYTHING
+    }
+
+    /**
+     * A DOOR IN NO LIST WHOSE MEDIA OPENS THE STREAM (`Reel.md:7`): a
+     * notification, a reference or citing row, a comment's head row or card, a
+     * comment's target, the landing after creating or editing. The stream holds
+     * that one clip (`:9`), and `reel.backDisc` names where the door stood by
+     * the post detail's origin table, [from] the `from` the post's page would
+     * have carried — `Back to feed` with none (`:247`).
+     */
+    data class Door(val from: String?) : StreamOrigin {
+        override val token = if (from == null) DOOR else "$DOOR_PREFIX$from"
+    }
+
     companion object {
         private const val PROFILE = "profile"
         private const val OWN_PROFILE = "own-profile"
         private const val TAG_PREFIX = "tag:"
+        private const val DOOR = "door"
+        private const val DOOR_PREFIX = "door:"
+        private const val EVERYTHING = "everything"
+        private const val OWN_EVERYTHING = "own-everything"
 
         /**
          * The origin a route's token names; one no origin carries names the
-         * feed, the stream's home root (`Reel.md:23`).
+         * feed, the stream's home root (`Reel.md:93`).
          */
         fun of(token: String): StreamOrigin = when {
+            token == DOOR -> Door(null)
+            token.startsWith(DOOR_PREFIX) -> Door(token.removePrefix(DOOR_PREFIX))
             token == Saved.token -> Saved
+            token == Search.token -> Search
+            token == EVERYTHING -> Everything(own = false)
+            token == OWN_EVERYTHING -> Everything(own = true)
             token == History.token -> History
             token == PROFILE -> Profile(own = false)
             token == OWN_PROFILE -> Profile(own = true)
@@ -97,7 +138,7 @@ sealed interface StreamOrigin {
     }
 }
 
-/** `reel.backDisc`'s name: the list the stream was opened from (`Reel.md:111`, `:113`). */
+/** `reel.backDisc`'s name: where the stream was opened from (`Reel.md:245`, `:247`). */
 @Composable
 internal fun StreamOrigin.backLabel(): String = when (this) {
     StreamOrigin.Feed -> stringResource(R.string.content_reel_back_feed)
@@ -107,6 +148,11 @@ internal fun StreamOrigin.backLabel(): String = when (this) {
         if (own) R.string.content_back_own_profile else R.string.content_back_profile,
     )
     is StreamOrigin.Tag -> stringResource(R.string.content_reel_back_tag, name)
+    StreamOrigin.Search -> stringResource(R.string.content_back_search)
+    is StreamOrigin.Everything -> stringResource(
+        if (own) R.string.content_back_own_profile else R.string.content_back_profile,
+    )
+    is StreamOrigin.Door -> postOriginBack(from) ?: stringResource(R.string.content_reel_back_feed)
 }
 
 /**

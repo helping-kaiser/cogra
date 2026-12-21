@@ -93,6 +93,7 @@ export const KEY_RULES = {
   commentCard: "the comment's id, the lowercase UUID the wire carries (CommentCard)",
   dateline: "the release's version, lowercased, each run of other characters one - (What's new's datelines)",
   day: "the divider's words, lowercased, each run of other characters one - (History's day dividers)",
+  didntLand: "the card's position among the did-not-land cards at the feed's head, newest first, counted from 1, whatever their kinds (ComposeExpired)",
   entry: "the saved thing's title, or an untitled post's stand-in (a words post's first line, a media post's kind and author's handle: Pictures by @ada, A video by @ada), lowercased, each run of other characters one - (Saved)",
   expiryOption: "the expiry's length as its row prints it, lowercased, each run of other characters one - (the invite's expiry chooser)",
   frame: "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",

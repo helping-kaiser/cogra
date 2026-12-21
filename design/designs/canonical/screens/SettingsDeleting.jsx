@@ -19,10 +19,16 @@
 
    REGISTERED under the `settings` prefix (design ⇄ impl seam 080, the
    deletion packet): the body names its parts as on `Settings`, and the band
-   under the header is `deletionBand`. */
+   under the header is `deletionBand`.
+
+   THE `cancel` CHIP (jakob 2026-12-16, point 17, B): `failed` draws the
+   band after a `Cancel` that did not go through, as `FeedDeleting`'s does,
+   its line `deletionBand.fault`. */
 export const NODE = "settings";
 export const FRAME = { width: 390, height: 2966 };
+export const PROPS = DELETION_CANCEL_CHIP;
+export const VALS = DELETION_CANCEL_VALS;
 
 export function Screen() {
-  return <SettingsBody deleting />;
+  return <SettingsBody deleting="chip" />;
 }

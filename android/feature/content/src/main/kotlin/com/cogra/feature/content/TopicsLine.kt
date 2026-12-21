@@ -41,6 +41,7 @@ import com.cogra.core.designsystem.TopicChipHeight
 import com.cogra.core.designsystem.TopicChipHorizontalOverhead
 import com.cogra.core.designsystem.v2.atom.hitTarget
 import com.cogra.core.designsystem.v2.token.Space
+import com.cogra.core.designsystem.v2.token.StreamOverlay
 import com.cogra.domain.TopicClaimView
 import com.cogra.feature.content.R
 
@@ -86,6 +87,12 @@ internal fun TopicsLine(
      * then wear the registered paths in place of the [testTagPrefix] tags.
      */
     node: DataNode? = null,
+    /**
+     * Over the stream's clip (`reel.caption.tagsLine`, Reel.md:77): the chips
+     * keep their pills and the counts take the caption's white (round 88,
+     * lane C3, `TopicsLine`'s `overMedia`).
+     */
+    overMedia: Boolean = false,
 ) {
     if (topics.isEmpty() && referenceCount == 0) return
     val names = topics.map { it.hashtag.name.value.orEmpty() }
@@ -136,7 +143,12 @@ internal fun TopicsLine(
                 )
             }
             counts?.let {
-                TopicsCounts(it, onOpenReferences, node?.div("counts")?.tag ?: "${testTagPrefix}_topics_counts")
+                TopicsCounts(
+                    text = it,
+                    onOpen = onOpenReferences,
+                    testTag = node?.div("counts")?.tag ?: "${testTagPrefix}_topics_counts",
+                    overMedia = overMedia,
+                )
             }
         }
     }
@@ -171,11 +183,11 @@ private fun LineChip(
  * [onOpen] it opens the sheet, grown to 48dp without moving its ink.
  */
 @Composable
-private fun TopicsCounts(text: String, onOpen: (() -> Unit)?, testTag: String) {
+private fun TopicsCounts(text: String, onOpen: (() -> Unit)?, testTag: String, overMedia: Boolean) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (overMedia) StreamOverlay.Ink else MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         softWrap = false,
         modifier = Modifier

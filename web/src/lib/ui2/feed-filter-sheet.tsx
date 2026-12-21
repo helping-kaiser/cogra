@@ -3,12 +3,12 @@
 // THE FEED FILTER SHEET (design/components/navigation/FeedFilter.jsx
 // `FeedFilterSheet`, `FeedPeopleRows`; FeedSheet.md, SettingsReading.md): the
 // whole filter — four kinds that combine, forms of post, the one order with
-// the seen toggle, what else is admitted, whose people, and the one topic
-// that does not combine — with `Reset` and `Done` in its foot.
+// the seen toggle, what else is admitted, and whose people — with `Reset` and
+// `Done` in its foot.
 //
 // ONE SHEET, TWO HOSTS. The feed opens it from the band's trigger; Settings'
-// What your feed shows row opens it to set the reader's default, titled,
-// with no topic section (a default never holds one). The sections, hints and
+// What your feed shows row opens it to set the reader's default, titled.
+// The sections, hints and
 // foot are the same on both (SettingsReading.md: "the sheet is the feed's own
 // filter sheet, its sections and hints the feed's"); only the host decides
 // what `Reset` stages and what `Done` does.
@@ -18,9 +18,10 @@
 // behind the sheet moves. The scrim, a swipe down, Back and Escape close it
 // through `onClose`, which the host reads as "drop what is staged".
 //
-// IT STANDS AT 88% WITH ITS FOOT PINNED (FeedSheet.md:3; SettingsReading.md):
-// four kinds and four sections outrun the sheet, so the sections scroll and
-// the one control that must always be reachable stays under them.
+// IT STANDS AS TALL AS ITS CONTENT, NEVER TALLER THAN 88%, ITS FOOT PINNED
+// (FeedSheet.md:3, SettingsReading.md:7; jakob 2026-12-16, point 1): where the
+// sections outrun that height they scroll, and the one control that must
+// always be reachable stays under them.
 
 import { Fragment, type RefObject } from "react";
 
@@ -33,10 +34,8 @@ import {
   kindChipName,
   toggled,
   type FeedFilterValue,
-  type FeedTopic,
 } from "@/lib/feed/feed-filter";
 import type { FeedPeople, FeedPeopleSign } from "@/lib/feed/derive";
-import { Button } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { BottomSheet, SHEET_RAISED } from "./bottom-sheet";
 import { Chip } from "./chip";
@@ -57,11 +56,9 @@ export const HOW_THE_FILTER_WORKS = "How the filter works";
  * (jakob 2026-11-12; FeedFilter.jsx).
  */
 const FORMS_HINT_OFF = "Applies once posts or comments are in.";
-const TOPIC_LABEL = "One tag";
-const ALL_YOUR_TOPICS = "All your tags";
 
 /**
- * Whose words the people rows and the topic hint speak in: the reader's own,
+ * Whose words the people rows speak in: the reader's own,
  * or — on a feed that borrows a view — the borrowed account's (FeedSheet.md,
  * "GIVEN the feed borrows a view"). Show what you've already seen, the kinds,
  * the forms, Also show, Reset and the "?" keep the reader's own first person
@@ -73,7 +70,6 @@ export function viewWords(borrowedHandle: string | null) {
       yourPeople: "Your people",
       yourPeopleHint: "Only the people you hold an opinion of.",
       signName: "Which of your people",
-      topicHint: "Tags you hold and are for.",
     };
   }
   const at = `@${borrowedHandle}`;
@@ -81,7 +77,6 @@ export function viewWords(borrowedHandle: string | null) {
     yourPeople: `${at}'s people`,
     yourPeopleHint: `Only the people ${at} holds an opinion of.`,
     signName: `Which of ${at}'s people`,
-    topicHint: `Tags ${at} holds and is for.`,
   };
 }
 
@@ -219,8 +214,6 @@ export function FeedFilterSheet({
   onDone,
   onClose,
   onHelp,
-  topics = [],
-  onOpenTopics,
   borrowedHandle = null,
   titled = false,
   bodyRef,
@@ -237,10 +230,6 @@ export function FeedFilterSheet({
   /** The scrim, a swipe down, Back or Escape: the host drops what is staged. */
   onClose: () => void;
   onHelp: () => void;
-  /** The topics the reader holds and is for; none draws no topic section. */
-  topics?: readonly FeedTopic[];
-  /** `All your topics`, the door to everything held (Your topics); the host navigates. */
-  onOpenTopics?: () => void;
   borrowedHandle?: string | null;
   /**
    * The settings host's reading: titled `What your feed shows` with its "?"
@@ -254,7 +243,6 @@ export function FeedFilterSheet({
   node?: DataNode;
   testId: string;
 }) {
-  const words = viewWords(borrowedHandle);
   const set = (patch: Partial<FeedFilterValue>) => onStage({ ...staged, ...patch });
   const postsish = staged.kinds.some((kind) => kind === "posts" || kind === "comments");
   const help = (
@@ -268,10 +256,9 @@ export function FeedFilterSheet({
       titleHidden={!titled}
       titleTrailing={titled ? help : undefined}
       focusTitle={titled}
-      // 88% OF THE SCREEN, WHOLE (FeedSheet.md:3; BottomSheet.jsx: a height
-      // class is the surface's whole height, the grip strip and the bottom
-      // inset inside it — 805 of 915 at the harness's viewport).
-      height={SHEET_RAISED}
+      // AS TALL AS ITS CONTENT, NEVER OVER 88% (FeedSheet.md:3; BottomSheet.jsx
+      // `fit`: the 88% class as the ceiling, not the height).
+      maxHeight={SHEET_RAISED}
       rows
       bodyRef={bodyRef}
       node={node}
@@ -292,7 +279,7 @@ export function FeedFilterSheet({
             testId={`${testId}-kind-${kind.value}`}
             node={part(node, `kinds.${kindChipName(kind.value)}`)}
             selected={staged.kinds.includes(kind.value)}
-            // The last kind chip never refuses (FeedSheet.md:75): nothing is
+            // The last kind chip never refuses (FeedSheet.md:79): nothing is
             // what a feed with every kind off shows, and it says so.
             onClick={() => set({ kinds: toggled(FEED_KINDS, staged.kinds, kind.value) })}
           >
@@ -335,8 +322,8 @@ export function FeedFilterSheet({
           </Chip>
         ))}
       </FilterSection>
-      {/* WHO THE FEED READS FROM (ruling 77; the sign row, item 7): with the
-          scope narrowers at the body's tail, the topic section staying last. */}
+      {/* WHO THE FEED READS FROM (ruling 77; the sign row, item 7): the scope
+          narrower, last in the body. */}
       <FilterSection label="People" node={part(node, "people")}>
         <PeopleRows
           people={staged.people}
@@ -348,42 +335,6 @@ export function FeedFilterSheet({
           radioName={`${testId}-people`}
         />
       </FilterSection>
-      {/* ONE TOPIC, LAST (FeedSheet.md:29-35, :53): only the topics held FOR,
-          at most one on — a second pick replaces the first, the held one's
-          tap clears it — and the door out to everything held under them. */}
-      {topics.length > 0 && (
-        <FilterSection label={TOPIC_LABEL} hint={words.topicHint} node={part(node, "tags")}>
-          {topics.map((topic) => (
-            <Chip
-              key={topic.id}
-              testId={`${testId}-topic-${topic.name}`}
-              node={node === undefined ? undefined : { path: `${node.path}.tags.tag`, key: topic.name }}
-              selected={staged.topic?.id === topic.id}
-              onClick={() => set({ topic: staged.topic?.id === topic.id ? null : topic })}
-              // A tag is one line at most: a name too long for the sheet ends
-              // in "…" and the chip stays inside it (Chip.jsx `cut`, round 62).
-              cut
-            >
-              {`#${topic.name}`}
-            </Chip>
-          ))}
-          <div className="basis-full">
-            {/* `All your topics` opens Your topics (FeedSheet → YourTopics):
-                everything held, the ones held against included, where a topic
-                is walked back. The host navigates and brings this sheet back
-                as it was left. */}
-            <Button
-              testId={`${testId}-all-topics`}
-              node={part(node, "tags.allTags")}
-              variant="text"
-              size="sm"
-              onClick={onOpenTopics ?? (() => {})}
-            >
-              {ALL_YOUR_TOPICS}
-            </Button>
-          </div>
-        </FilterSection>
-      )}
     </BottomSheet>
   );
 }

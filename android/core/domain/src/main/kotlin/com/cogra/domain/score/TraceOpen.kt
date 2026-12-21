@@ -31,7 +31,17 @@ sealed interface TraceOrigin {
     /** Another's profile's posts. */
     data class Profile(val handle: String) : TraceOrigin
 
-    /** How a route carries it: `feed`, `post:<id>`, `tag:<name>`, `history`, `saved`, `profile`, `u:<handle>`. */
+    /**
+     * The stream's rail (`reel.rail.score`): the trace opens in the stream's
+     * stack, its back arrow `Back to the stream` (Reel.md:177; FeedEntry's
+     * `from` chip, jakob 2026-12-16, point 5a).
+     */
+    data object Stream : TraceOrigin
+
+    /**
+     * How a route carries it: `feed`, `post:<id>`, `tag:<name>`, `history`,
+     * `saved`, `profile`, `u:<handle>`, `stream`.
+     */
     val param: String
         get() = when (this) {
             Feed -> "feed"
@@ -41,6 +51,7 @@ sealed interface TraceOrigin {
             Saved -> "saved"
             OwnProfile -> "profile"
             is Profile -> "u:$handle"
+            Stream -> "stream"
         }
 
     companion object {
@@ -53,6 +64,7 @@ sealed interface TraceOrigin {
             param == "history" -> History
             param == "saved" -> Saved
             param == "profile" -> OwnProfile
+            param == "stream" -> Stream
             else -> Feed
         }
     }

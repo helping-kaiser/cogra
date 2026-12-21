@@ -2,13 +2,12 @@
 // `FeedFilterSheet`, `FeedPeopleRows`; OrderSection.jsx; FeedSheet.md,
 // SettingsReading.md): the whole filter — four kinds that combine, forms of
 // post, the one order with the seen toggle, what else is admitted, whose
-// people, and the one topic that does not combine — with `Reset` and `Done`
-// in its foot. web's twin is `web/src/lib/ui2/feed-filter-sheet.tsx`.
+// people — with `Reset` and `Done` in its foot (`One tag` is retired, round
+// 88). web's twin is `web/src/lib/ui2/feed-filter-sheet.tsx`.
 //
 // ONE SHEET, TWO HOSTS. The feed opens it from the band's trigger; Settings'
-// What your feed shows row opens it to set the reader's default, titled, with
-// no topic section (a default never holds one). The sections, hints and foot
-// are the same on both (SettingsReading.md: "the sheet is the feed's own
+// What your feed shows row opens it to set the reader's default, titled. The
+// sections, hints and foot are the same on both (SettingsReading.md: "the sheet is the feed's own
 // filter sheet, its sections and hints the feed's"); only the host decides
 // what `Reset` stages and what `Done` does.
 //
@@ -17,9 +16,10 @@
 // behind the sheet moves. The scrim, a swipe down and Back close it through
 // `onDismiss`, which the host reads as "drop what is staged".
 //
-// IT STANDS AT 88% WITH ITS FOOT PINNED (FeedSheet.md:3; SettingsReading.md):
-// four kinds and four sections outrun the sheet, so the sections scroll and
-// the one control that must always be reachable stays under them.
+// IT STANDS AS TALL AS ITS CONTENT, NEVER OVER 88%, ITS FOOT PINNED (FeedSheet.md:3;
+// SettingsReading.md:7; jakob 2026-12-16, point 1): where the sections outrun
+// that height they scroll, and the one control that must always be reachable
+// stays under them.
 
 package com.cogra.feature.feedfilter
 
@@ -31,7 +31,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -65,9 +65,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
-import com.cogra.core.designsystem.v2.atom.ButtonKind
-import com.cogra.core.designsystem.v2.atom.ButtonSize
-import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograChip
 import com.cogra.core.designsystem.v2.atom.CograSheetHost
 import com.cogra.core.designsystem.v2.atom.CograSheetSurface
@@ -75,7 +72,6 @@ import com.cogra.core.designsystem.v2.atom.FilterFoot
 import com.cogra.core.designsystem.v2.atom.FilterSection
 import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.HelpDot
-import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.SegmentedFilter
 import com.cogra.core.designsystem.v2.atom.SegmentedOption
 import com.cogra.core.designsystem.v2.atom.SheetTitle
@@ -89,12 +85,11 @@ import com.cogra.domain.feed.FeedFilter
 import com.cogra.domain.feed.FeedForm
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.feed.FeedOrder
-import com.cogra.domain.feed.FeedTopic
 import com.cogra.domain.feed.PeopleScope
 import com.cogra.domain.feed.PeopleSign
 import com.cogra.domain.feed.label
 
-/** The sheet's height share of the screen (FeedSheet.md:3: "it stands at 88% of the screen's height"). */
+/** The sheet's tallest share of the screen (FeedSheet.md:3: "never taller than 88% of the screen's height"). */
 private const val SHEET_SHARE = 0.88f
 
 /** The people rows' dot (`FeedPeopleRows`: 18px, a 5px ring chosen, a hairline not). */
@@ -104,6 +99,12 @@ private val DOT_CHOSEN_RING = 5.dp
 /** The rows' words stand past the dot's column (18 + 10), and so does the sign row. */
 private val DOT_GAP = 10.dp
 private val ROWS_GAP = 6.dp
+
+/** A people row stands at least this tall (`FeedPeopleRows`: `minHeight: 24`). */
+private val ROW_MIN = 24.dp
+
+/** The sign row stands this far under the rows (`FeedPeopleRows`: the outer column's `gap: 14`). */
+private val SIGN_GAP = 14.dp
 
 /** The sign row's indent: past the dot's column, so it aligns with the rows' words. */
 private val SIGN_INDENT = DOT + DOT_GAP
@@ -122,7 +123,7 @@ fun FeedKind.chipValue(): String = when (this) {
 private fun FeedForm.chipValue(): String = name.lowercase()
 
 /**
- * Whose words the people rows, the order hint and the topic hint speak in:
+ * Whose words the people rows speak in:
  * the reader's own, or — on a feed that borrows a view — the borrowed
  * account's (FeedSheet.md, "GIVEN the feed borrows a view"). Show what
  * you've already seen, the kinds, the forms, Also show, Reset and the "?"
@@ -130,31 +131,22 @@ private fun FeedForm.chipValue(): String = name.lowercase()
  */
 private data class ViewWords(
     val yourPeople: String,
-    val everyoneHint: String,
     val yourPeopleHint: String,
     val signName: String,
-    val orderHint: String,
-    val topicHint: String,
 )
 
 @Composable
 private fun viewWords(borrowedHandle: String?): ViewWords = if (borrowedHandle == null) {
     ViewWords(
         yourPeople = stringResource(R.string.feedfilter_your_people),
-        everyoneHint = stringResource(R.string.feedfilter_everyone_hint),
         yourPeopleHint = stringResource(R.string.feedfilter_your_people_hint),
         signName = stringResource(R.string.feedfilter_sign_name),
-        orderHint = stringResource(R.string.feedfilter_order_hint),
-        topicHint = stringResource(R.string.feedfilter_topic_hint),
     )
 } else {
     ViewWords(
         yourPeople = stringResource(R.string.feedfilter_your_people_borrowed, borrowedHandle),
-        everyoneHint = stringResource(R.string.feedfilter_everyone_hint_borrowed, borrowedHandle),
         yourPeopleHint = stringResource(R.string.feedfilter_your_people_hint_borrowed, borrowedHandle),
         signName = stringResource(R.string.feedfilter_sign_name_borrowed, borrowedHandle),
-        orderHint = stringResource(R.string.feedfilter_order_hint_borrowed, borrowedHandle),
-        topicHint = stringResource(R.string.feedfilter_topic_hint_borrowed, borrowedHandle),
     )
 }
 
@@ -163,12 +155,9 @@ private fun viewWords(borrowedHandle: String?): ViewWords = if (borrowedHandle =
  * next staged value. [onReset] stages the host's default — the reader's on
  * a feed, CoGra's in Settings — and [onDone] commits. [titled] is the
  * settings host's reading: titled `What your feed shows` with its "?" on the
- * title's row and the note under it, focus on the title at opening
+ * title's row, focus on the title at opening
  * (SettingsReading.md). The feed's sheet is untitled — its trigger is a thumb
- * away, still on screen — and wears its "?" in the corner. [topics] are the
- * topics the reader holds and is for; none draws no topic section.
- * [onOpenTopics] is `All your topics`, the door to everything held; null
- * stands it inert.
+ * away, still on screen — and wears its "?" in the corner.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -180,8 +169,6 @@ fun FeedFilterSheet(
     onDismiss: () -> Unit,
     node: DataNode,
     titled: Boolean = false,
-    topics: List<FeedTopic> = emptyList(),
-    onOpenTopics: (() -> Unit)? = null,
     borrowedHandle: String? = null,
 ) {
     var helpOpen by remember { mutableStateOf(false) }
@@ -191,21 +178,22 @@ fun FeedFilterSheet(
         // "?" stands inside the sheet's box as the board draws it.
         Box(Modifier.dataNode(node)) {
             CograSheetSurface(
-                modifier = Modifier.height(sheetHeight()),
+                modifier = Modifier.heightIn(max = sheetHeight()),
                 handleTestTag = (node / "dragHandle").tag,
                 edgeToEdge = true,
                 gap = 0.dp,
             ) {
                 if (titled) TitledLead(node, onHelp = { helpOpen = true })
                 // THE FOOT IS PINNED AND THE SECTIONS SCROLL (SettingsReading.md):
-                // the last section keeps its own gap above the hairline.
+                // 16dp stand between the last content and the foot's hairline,
+                // and they are the last `FilterSection`'s own; the column adds
+                // none (BottomSheet.jsx, the foot slot; round 88, H8).
                 Column(
                     Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(bottom = Space.x4),
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
                 ) {
-                    Sections(staged, onStage, node, words, topics.takeUnless { titled }.orEmpty(), onOpenTopics)
+                    Sections(staged, onStage, node, words)
                 }
                 FilterFoot(
                     resetLabel = stringResource(R.string.feedfilter_reset),
@@ -238,10 +226,11 @@ fun FeedFilterSheet(
 }
 
 /**
- * TRUE 88% OF THE SCREEN (FeedSheet.md:3; design round 25: a sheet's height
- * class is its whole height — `BottomSheet` is border-box, its padding inside
- * the 88%). This surface's padding sits inside its height too, so the share is
- * the whole sheet; the sheet ceiling still caps it (readme §13).
+ * THE TALLEST THE SHEET STANDS, TRUE 88% OF THE SCREEN (FeedSheet.md:3; design
+ * round 25: a sheet's height class is its whole height — `BottomSheet` is
+ * border-box, its padding inside the 88%). This surface's padding sits inside
+ * its height too, so the share is the whole sheet; the sheet ceiling still
+ * caps it (readme §13). Below it the sheet is as tall as its content.
  */
 @Composable
 private fun sheetHeight(): Dp {
@@ -249,7 +238,7 @@ private fun sheetHeight(): Dp {
     return (window * SHEET_SHARE).coerceAtMost(sheetCeilingHeight())
 }
 
-/** The settings host's lead: the title with its "?" on its row, then the note, focus on the title. */
+/** The settings host's lead: the title with its "?" on its row, focus on it (SettingsReading.jsx: the title alone). */
 @Composable
 private fun TitledLead(node: DataNode, onHelp: () -> Unit) {
     val title = remember { FocusRequester() }
@@ -270,13 +259,6 @@ private fun TitledLead(node: DataNode, onHelp: () -> Unit) {
             )
         },
     )
-    QuietNote(
-        text = stringResource(R.string.feedfilter_note),
-        modifier = Modifier
-            .padding(start = Space.x6, end = Space.x6, bottom = Space.x4)
-            .fillMaxWidth()
-            .dataNode(node / "note"),
-    )
 }
 
 @Composable
@@ -285,17 +267,14 @@ private fun Sections(
     onStage: (FeedFilter) -> Unit,
     node: DataNode,
     words: ViewWords,
-    topics: List<FeedTopic>,
-    onOpenTopics: (() -> Unit)?,
 ) {
     val kinds = node / "kinds"
     FilterSection(
         label = stringResource(R.string.feedfilter_kinds),
-        hint = stringResource(R.string.feedfilter_kinds_hint),
         node = kinds,
     ) {
         FEED_KINDS.forEach { kind ->
-            // The last kind chip never refuses (FeedSheet.md:75): nothing is
+            // The last kind chip never refuses (FeedSheet.md:79): nothing is
             // what a feed with every kind off shows, and it says so.
             CograChip(
                 label = kind.label,
@@ -310,7 +289,7 @@ private fun Sections(
     val forms = node / "forms"
     FilterSection(
         label = stringResource(R.string.feedfilter_forms),
-        hint = stringResource(if (postsish) R.string.feedfilter_forms_hint_on else R.string.feedfilter_forms_hint_off),
+        hint = if (postsish) null else stringResource(R.string.feedfilter_forms_hint_off),
         node = forms,
     ) {
         FeedForm.entries.forEach { form ->
@@ -323,31 +302,26 @@ private fun Sections(
             )
         }
     }
-    OrderSection(staged, onStage, node / "order", words.orderHint)
+    OrderSection(staged, onStage, node / "order")
     AlsoSection(staged, onStage, node / "also")
-    // WHO THE FEED READS FROM (ruling 77; the sign row, item 7): with the
-    // scope narrowers at the body's tail, the topic section staying last.
+    // WHO THE FEED READS FROM (ruling 77; the sign row, item 7): the scope
+    // narrowers close the body (`One tag` is retired, round 88).
     val people = node / "people"
     FilterSection(
         label = stringResource(R.string.feedfilter_people),
-        hint = stringResource(R.string.feedfilter_people_hint),
         node = people,
     ) {
         PeopleRows(staged, onStage, people, words)
     }
-    // ONE TOPIC, LAST (FeedSheet.md:29-35, :53): only the topics held FOR, at
-    // most one on — a second pick replaces the first, the held one's tap
-    // clears it — and the door out to everything held under them.
-    if (topics.isNotEmpty()) TopicSection(staged, onStage, node / "tags", words.topicHint, topics, onOpenTopics)
 }
 
 private fun <T> Set<T>.toggled(value: T): Set<T> = if (value in this) this - value else this + value
 
 /** `OrderSection`: Ranked or Newest, and Show what you've already seen under it. */
 @Composable
-private fun OrderSection(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node: DataNode, hint: String) {
+private fun OrderSection(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node: DataNode) {
     val label = stringResource(R.string.feedfilter_order)
-    FilterSection(label = label, hint = hint, node = node) {
+    FilterSection(label = label, node = node) {
         SegmentedFilter(
             options = listOf(
                 SegmentedOption(FeedOrder.RANKED, FeedOrder.RANKED.label, "rankedOption"),
@@ -361,7 +335,9 @@ private fun OrderSection(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node
         val seen = node / "seen"
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.x3),
+            // The master's 20 box and `space-3` set the label 32 in; Material's
+            // checkbox lays out 24 (its own 2 a side), so 8 after it lands there.
+            horizontalArrangement = Arrangement.spacedBy(Space.x2),
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = Layout.TouchTargetMin)
@@ -388,7 +364,6 @@ private fun OrderSection(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node
 private fun AlsoSection(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node: DataNode) {
     FilterSection(
         label = stringResource(R.string.feedfilter_also),
-        hint = stringResource(R.string.feedfilter_also_hint),
         node = node,
     ) {
         CograChip(
@@ -429,7 +404,7 @@ private fun AlsoSection(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node:
 private fun PeopleRows(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node: DataNode, words: ViewWords) {
     val state = if (staged.people == PeopleScope.EVERYONE) "everyone" else "your-people"
     // ONE BLOCK, AS THE BOARD DRAWS IT (`_shared.jsx` PeopleCopies wraps the
-    // rows and the sign row in one box): the sign row stands 6 under the rows.
+    // rows and the sign row in one box): the sign row stands 14 under the rows.
     Column(Modifier.fillMaxWidth()) {
         val people = stringResource(R.string.feedfilter_people)
         Column(
@@ -438,7 +413,7 @@ private fun PeopleRows(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node: 
         ) {
             PeopleRow(
                 label = stringResource(R.string.feedfilter_everyone),
-                hint = words.everyoneHint,
+                hint = null,
                 chosen = staged.people == PeopleScope.EVERYONE,
                 onChoose = { onStage(staged.copy(people = PeopleScope.EVERYONE)) },
                 node = (node / "everyone").keyed(state),
@@ -468,7 +443,8 @@ private fun PeopleRows(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node: 
 @Composable
 private fun PeopleRow(
     label: String,
-    hint: String,
+    /** The row's line under its label; Everyone has none (`FeedFilter.jsx` `FeedPeopleRows`). */
+    hint: String?,
     chosen: Boolean,
     onChoose: () -> Unit,
     node: DataNode,
@@ -478,6 +454,7 @@ private fun PeopleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = ROW_MIN)
             .selectable(selected = chosen, role = Role.RadioButton, onClick = onChoose)
             .dataNode(node),
         horizontalArrangement = Arrangement.spacedBy(DOT_GAP),
@@ -501,19 +478,21 @@ private fun PeopleRow(
                 color = colors.onSurface,
                 modifier = Modifier.fillMaxWidth().dataNode(parts / "label"),
             )
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().dataNode(parts / "hint"),
-            )
+            if (hint != null) {
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().dataNode(parts / "hint"),
+                )
+            }
         }
     }
 }
 
 /**
- * The sign row (FeedSheet.md:19-25): aligned with the rows' words, past the
- * dot's column, and 6 under the row above; each word's 48 target grows
+ * The sign row (FeedSheet.md:19-25): across the column, its words aligned with
+ * the rows' words past the dot's column, and 14 under the rows; each word's 48 target grows
  * invisibly up and down without reaching the rows (ruling 92). Its spoken
  * name is `Which of your people` (`Which of @mira's people` on a borrowed view).
  */
@@ -522,10 +501,12 @@ private fun SignRow(sign: PeopleSign, onSign: (PeopleSign) -> Unit, name: String
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
-            .padding(start = SIGN_INDENT, top = ROWS_GAP)
+            .padding(top = SIGN_GAP)
+            .fillMaxWidth()
             .selectableGroup()
             .semantics { contentDescription = name }
-            .dataNode(node),
+            .dataNode(node)
+            .padding(start = SIGN_INDENT),
         horizontalArrangement = Arrangement.spacedBy(ROWS_GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -551,42 +532,6 @@ private fun SignRow(sign: PeopleSign, onSign: (PeopleSign) -> Unit, name: String
                         drawnHeight = SIGN_LINE,
                     )
                     .dataNode(parts / option.name.lowercase()),
-            )
-        }
-    }
-}
-
-@Composable
-private fun TopicSection(
-    staged: FeedFilter,
-    onStage: (FeedFilter) -> Unit,
-    node: DataNode,
-    hint: String,
-    topics: List<FeedTopic>,
-    onOpenTopics: (() -> Unit)?,
-) {
-    FilterSection(label = stringResource(R.string.feedfilter_topic), hint = hint, node = node) {
-        topics.forEach { topic ->
-            val on = staged.topic?.id == topic.id
-            CograChip(
-                label = "#${topic.name}",
-                selected = on,
-                onClick = { onStage(staged.copy(topic = if (on) null else topic)) },
-                testTag = (node / "tag").keyed(topic.name).tag,
-                // A tag too long for the sheet ends in "…" and the chip stays
-                // inside it (`Chip.jsx` `cut`, round 62).
-                cut = true,
-            )
-        }
-        Box(Modifier.fillMaxWidth()) {
-            // `All your topics` opens the reader's own Your topics — everything
-            // held, the topics held against included (FeedSheet.md).
-            CograButton(
-                text = stringResource(R.string.feedfilter_all_topics),
-                onClick = onOpenTopics ?: {},
-                kind = ButtonKind.Text,
-                size = ButtonSize.Compact,
-                testTag = (node / "allTags").tag,
             )
         }
     }

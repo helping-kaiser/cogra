@@ -3,13 +3,15 @@
 // and nothing here ever reaches the wire:
 //
 // - THE READER'S DEFAULT (SettingsReading.md: "ALWAYS the reader's saved
-//   default stays on this device"), per account; a default never holds a topic.
+//   default stays on this device"), per account.
 // - THE COMMITTED FILTER (FeedSheet.md, round 25: "a filter committed with
 //   Done lasts on this device … through a reload, a restart and a cold launch
-//   alike"), per account, a guest's under `guest`; it holds the topic.
+//   alike"), per account, a guest's under `guest`.
 //
 // A value this build cannot read back is no value at all, never a fault: the
-// feed opens on the next one down — the default, then CoGra's.
+// feed opens on the next one down — the default, then CoGra's. A value an
+// earlier build kept with a topic reads back without it: `One tag` is retired
+// (round 88), and the reading skips the keys it no longer knows.
 
 package com.cogra.network.store
 
@@ -18,7 +20,6 @@ import com.cogra.domain.feed.FeedFilter
 import com.cogra.domain.feed.FeedForm
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.feed.FeedOrder
-import com.cogra.domain.feed.FeedTopic
 import com.cogra.domain.feed.PeopleScope
 import com.cogra.domain.feed.PeopleSign
 import com.cogra.domain.feed.ReaderDefaultStore
@@ -40,7 +41,7 @@ class ReaderDefaultStoreImpl @Inject constructor(
         store.watch(nameOf(account)).map { decodeFeedFilter(it) }.distinctUntilChanged()
 
     override suspend fun save(account: String, filter: FeedFilter) {
-        store.put(nameOf(account), encodeFeedFilter(filter.copy(topic = null)))
+        store.put(nameOf(account), encodeFeedFilter(filter))
     }
 
     private companion object {
@@ -81,9 +82,10 @@ private data class StoredFeedFilter(
     val settling: Boolean,
     val people: String,
     val peopleSign: String,
-    val topicId: String? = null,
-    val topicName: String? = null,
 )
+
+/** Reads past keys an earlier build wrote and this one no longer knows (the retired topic). */
+private val storedJson = Json { ignoreUnknownKeys = true }
 
 private fun encodeFeedFilter(filter: FeedFilter): ByteArray = Json.encodeToString(
     StoredFeedFilter(
@@ -96,24 +98,20 @@ private fun encodeFeedFilter(filter: FeedFilter): ByteArray = Json.encodeToStrin
         settling = filter.stillSettling,
         people = filter.people.name,
         peopleSign = filter.peopleSign.name,
-        topicId = filter.topic?.id,
-        topicName = filter.topic?.name,
     ),
 ).encodeToByteArray()
 
 private fun decodeFeedFilter(bytes: ByteArray?): FeedFilter? {
     if (bytes == null) return null
     val stored = try {
-        Json.decodeFromString<StoredFeedFilter>(bytes.decodeToString())
+        storedJson.decodeFromString<StoredFeedFilter>(bytes.decodeToString())
     } catch (_: SerializationException) {
         return null
     } catch (_: IllegalArgumentException) {
         return null
     }
-    val topic = stored.topicId?.let { id -> stored.topicName?.let { name -> FeedTopic(id, name) } }
     return FeedFilter(
         kinds = stored.kinds.mapNotNull { name -> FeedKind.entries.firstOrNull { it.name == name } }.toSet(),
-        topic = topic,
         forms = stored.forms.mapNotNull { name -> FeedForm.entries.firstOrNull { it.name == name } }.toSet(),
         order = FeedOrder.entries.firstOrNull { it.name == stored.order } ?: return null,
         people = PeopleScope.entries.firstOrNull { it.name == stored.people } ?: return null,

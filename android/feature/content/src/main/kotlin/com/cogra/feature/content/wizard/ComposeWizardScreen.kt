@@ -71,7 +71,7 @@ fun ComposeWizardRoute(
     /** A tag card's `Tag a new post with it` (History.md:63): the tag rides staged among the post's tags. */
     stagedTag: String? = null,
     onSigned: (nodeId: String) -> Unit,
-    onExpired: (label: String) -> Unit,
+    onExpired: () -> Unit,
     onLeave: () -> Unit,
     onRestoreKey: () -> Unit,
     /** The already-published marker's door: the post it names opens over the composer, the draft kept. */
@@ -87,9 +87,21 @@ fun ComposeWizardRoute(
     deletionBand: @Composable () -> Unit = {},
     /** The seal's bug notice `Report a problem` (SealFaultBug.md): opens the report over the wizard. */
     onReportProblem: () -> Unit = {},
+    /** Back from Restore with the key (Restore.md:39), until [onRestoreRead]; [keyOnDevice] reads it again. */
+    restored: Boolean = false,
+    keyOnDevice: suspend () -> Boolean = { false },
+    onRestoreRead: () -> Unit = {},
     viewModel: ComposeWizardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // A RESTORE BEGUN AT THE SEAL RETURNS TO IT, THE DRAFT INTACT (Restore.md:39;
+    // jakob 2026-12-16, point 20): the key read again, Sign stands once it is here.
+    LaunchedEffect(restored) {
+        if (restored) {
+            viewModel.onBackFromRestore(keyOnDevice())
+            onRestoreRead()
+        }
+    }
 
     LaunchedEffect(Unit) { viewModel.start(referenceTargetId, stagedTag) }
 
@@ -104,9 +116,9 @@ fun ComposeWizardRoute(
                 viewModel.onOutcomeConsumed()
                 onSigned(outcome.nodeId)
             }
-            is WizardOutcome.Expired -> {
+            WizardOutcome.Expired -> {
                 viewModel.onOutcomeConsumed()
-                onExpired(outcome.label)
+                onExpired()
             }
             WizardOutcome.DraftKept, WizardOutcome.Discarded -> {
                 viewModel.onOutcomeConsumed()
@@ -470,6 +482,7 @@ internal fun ComposeWizardScreen(
                                     pairSheet = true,
                                     staged = true,
                                     node = COMPOSE_DETAILS / "references",
+                                    pairSheetNode = COMPOSE_DETAILS / "pairSheet",
                                     onOpenPicker = referencePicker::onOpenReferencePicker,
                                 )
                             },

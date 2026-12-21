@@ -67,6 +67,8 @@ data class ExploreResults(
     val hasMorePeople: Boolean,
     val query: String,
     val filter: SearchFilter,
+    /** More tags match than the section serves (ExploreSearch.md:19); read from the first page, kept as more load. */
+    val hasMoreTags: Boolean = false,
 )
 
 data class ExploreUiState(
@@ -249,8 +251,11 @@ class ExploreViewModel @Inject constructor(
         refine()
     }
 
-    /** `See all profiles` (ExplorePerson.md:13): Profiles alone becomes the filter's kind. */
+    /** `See all profiles` (ExplorePerson.md:19): Profiles alone becomes the filter's kind. */
     fun allProfiles() = commit(_state.value.filter.copy(kinds = setOf(FeedKind.PROFILE)))
+
+    /** `See all tags` (ExploreSearch.md:25): Tags alone becomes the filter's kind, one re-query. */
+    fun allTags() = commit(_state.value.filter.copy(kinds = setOf(FeedKind.TAG)))
 
     /** Retry, after a failed refine or a failed first read. */
     fun retry() = refine()
@@ -349,6 +354,7 @@ class ExploreViewModel @Inject constructor(
                             hasMorePeople = outcome.value.hasMorePeople,
                             query = text,
                             filter = filter,
+                            hasMoreTags = outcome.value.hasMoreTags,
                         ),
                     )
                     else -> settled.copy(failed = true)

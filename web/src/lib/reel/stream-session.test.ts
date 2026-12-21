@@ -72,7 +72,7 @@ describe("what the stream carries (Reel.md:3)", () => {
   });
 });
 
-describe("the swipe grammar (Reel.md:31-43)", () => {
+describe("the swipe grammar (Reel.md:33-45)", () => {
   const three = () => openStream({ origin: { kind: "feed" }, rows: [post("a"), post("b"), post("c")], startId: "a" });
 
   it("swipe up brings the next clip in the same list", () => {
@@ -120,7 +120,7 @@ describe("the swipe grammar (Reel.md:31-43)", () => {
   });
 });
 
-describe("past the clips loaded (Reel.md:45-47; the fill rule)", () => {
+describe("past the clips loaded (Reel.md:47-49; the fill rule)", () => {
   it("a_window_with_no_stream_clip_loads_the_next", async () => {
     const origin = pages([
       { rows: [post("w1", "16:9"), post("p1", "photo")], hasMore: true },
@@ -170,7 +170,7 @@ describe("past the clips loaded (Reel.md:45-47; the fill rule)", () => {
     expect(atTheEnd(stream.snapshot)).toBe(true);
   });
 
-  it("a clip leaving the screen takes the stream's line with it (Reel.md:69)", async () => {
+  it("a clip leaving the screen takes the stream's line with it (Reel.md:71)", async () => {
     const origin = pages(["fault"]);
     const stream = openStream({ origin: { kind: "feed" }, rows: [post("a"), post("b")], startId: "b", more: origin.load, hasMore: true });
     await flush();
@@ -267,7 +267,7 @@ describe("the hold across the detail, and the cold link (BD-R2; readme §13, the
   });
 });
 
-describe("the way back's noun (Reel.md:79)", () => {
+describe("the way back's noun (Reel.md:83)", () => {
   it("back_from_a_history_stream_reads_back_to_history, and the profiles read theirs", () => {
     expect(streamBack({ kind: "feed" })).toEqual({ href: "/feed", label: "Back to feed" });
     expect(streamBack({ kind: "history" })).toEqual({ href: "/history", label: "Back to History" });
@@ -275,7 +275,7 @@ describe("the way back's noun (Reel.md:79)", () => {
     expect(streamBack({ kind: "profile", handle: "me", own: true })).toEqual({ href: "/profile", label: "Back to your profile" });
   });
 
-  // "Back to your profile from the reader's own" (Reel.md:85) — your own
+  // "Back to your profile from the reader's own" (Reel.md:89) — your own
   // reached by its handle too, a feed chip's or a search result's, whose way
   // back returns to it in the stack it was opened in.
   it("back_from_your_own_profile_reached_by_handle_reads_back_to_your_profile", () => {

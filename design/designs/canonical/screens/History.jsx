@@ -5,9 +5,11 @@
 
    THE HISTORY IS THE SEEN-LIST. It is the list slice-3 ranking filters the
    feed by, so that seeing a thing twice in the feed is a deliberate choice —
-   and nothing else: the page surfaces exactly that list. A content is SEEN
-   when it was fully in the viewport (a post also when its own page opens,
-   jakob 2026-12-09), and only the FIRST seeing counts (jakob
+   and nothing else: the page surfaces exactly that list. Seen means the
+   content was fully in the viewport, or a post's own page opened, the first
+   time only, never the page that opens after the reader creates or edits the
+   post, never the card of the reader's own post just signed with its seal closed at the feed's head, and never a comment read in a post's thread (jakob 2026-12-09,
+   2026-12-16): only the FIRST seeing counts (jakob
    2026-10-05: "re-seeing must never be counted.. once a content is in the
    list it is in the list"). The seen-list is the app's own state: seeing
    never reaches the graph, where only the reader's manual gestures become
@@ -75,16 +77,21 @@
    THE `comment` CHIP DRAWS A COMMENT'S MEDIA (round 65, seam 424;
    `CommentMediaCopies`): `pictures` and `clip` stand @ada's tag-page comment
    in the first comment card's place, with the thread's two pictures and with
-   its clip, and register `commentCard.media` and its parts. */
+   its clip, and register `commentCard.media` and its parts.
+
+   THE "?" (jakob 2026-12-16, point 6): `header.help` at the header's
+   trailing edge opens `History`, two paragraphs, how the search reads and
+   when a thing joins History. The `help` chip's `open` draws it open over
+   the page (`HistoryHelp`, `HELP_OPEN_CHIP`). */
 export const NODE = "history";
 export const FRAME = { width: 390, height: 1720 };
-export const PROPS = { ...PICK_CHIP, ...COMMENT_MEDIA_CHIP };
-export const VALS = `${PICK_VALS}, ${COMMENT_MEDIA_VALS}`;
+export const PROPS = { ...PICK_CHIP, ...COMMENT_MEDIA_CHIP, ...HELP_OPEN_CHIP };
+export const VALS = `${PICK_VALS}, ${COMMENT_MEDIA_VALS}, ${HELP_OPEN_VALS}`;
 
 export function Screen() {
   return (
     <>
-      <PageHeader title="History" backHref="#" backLabel="Back to your profile" node="header" />
+      <PageHeader title="History" backHref="#" backLabel="Back to your profile" action={<HistoryHelp />} node="header" />
       <div style={{ flex: "none" }}>
         <SearchBar placeholder="Search your history" ariaLabel="Search your history" node="searchField" />
         <div style={{ display: "flex", alignItems: "center", padding: "0 16px 8px 16px" }}>
@@ -133,6 +140,7 @@ export function Screen() {
         <PostCard {...TOBIAS_POST} timestamp="3d" bundle={mkBundle(0.1, 0.1)} node="card" />
       </FeedList>
       <BottomNav active="profile" slots={ALL_SLOTS} inline node="bottomBar" />
+      <HelpOpen title={HISTORY_HELP_TITLE} body={HISTORY_HELP} />
     </>
   );
 }

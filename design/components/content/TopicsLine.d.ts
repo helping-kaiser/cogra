@@ -17,6 +17,10 @@ export interface TopicsLineProps {
   onOpen?: () => void;
   /** Without `onOpen`: chips navigate, and only the counts open the sheet. */
   onOpenReferences?: () => void;
+  /** Over a clip (the stream's caption, round 88): the count in the caption's white and shadow; the chips keep their pills. */
+  overMedia?: boolean;
+  /** The line's width at the 390 frame for the chip fold, 358 (a card) by default; the stream's caption passes its 298. */
+  budget?: number;
   /** The data-node name its placer gives this line (design ⇄ impl seam 002; renders as attributes only). Given one, it also names its parts: `tag` per chip, keyed by the tag's name; `counts`. */
   node?: string;
 }

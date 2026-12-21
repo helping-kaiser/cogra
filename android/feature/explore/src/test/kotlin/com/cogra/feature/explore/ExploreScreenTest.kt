@@ -10,22 +10,30 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.v2.atom.BandBell
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.search.SearchFilter
@@ -70,8 +78,15 @@ class ExploreScreenTest {
         }
     }
 
-    private fun results(query: String, filter: SearchFilter, vararg hits: SearchHit, hasMorePeople: Boolean = false) =
-        ExploreResults(hits.toList(), null, false, hasMorePeople, query, filter)
+    private fun results(
+        query: String,
+        filter: SearchFilter,
+        vararg hits: SearchHit,
+        hasMorePeople: Boolean = false,
+        hasMoreTags: Boolean = false,
+    ) = ExploreResults(hits.toList(), null, false, hasMorePeople, query, filter, hasMoreTags)
+
+    private fun tag(id: String, name: String, score: Double? = null) = SearchHit(SearchNode.Tag(id, name), score)
 
     private fun post(id: String, title: String, score: Double? = null) =
         SearchHit(SearchNode.Post(id, title, now.minusSeconds(2 * 3600), null), score)
@@ -140,6 +155,26 @@ class ExploreScreenTest {
         var cleared = 0
         render(member.copy(query = "salt"), ExploreActions(onClear = { cleared += 1 }))
         compose.onNodeWithTag("explore.searchField.clear", useUnmergedTree = true).performClick()
+        assertThat(cleared).isEqualTo(1)
+    }
+
+    // SearchBar.jsx (seam 248): the x is a 32 box pulled 8 into the pill's 16 end
+    // padding, so its centre stands 24 in from the pill's end (a 40 box would
+    // stand it at 28); its target is the unseen 48 (`cg-hit`), which is what
+    // its node reports, centred on the box, and a press 20 right of the
+    // centre, past the drawn 16, still clears.
+    @Test
+    fun `the x is the drawn 32 box 24 in from the pill's end and answers at 48`() {
+        var cleared = 0
+        render(member.copy(query = "salt"), ExploreActions(onClear = { cleared += 1 }))
+        val pill = compose.onNodeWithTag("explore.searchField", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val x = compose.onNodeWithTag("explore.searchField.clear", useUnmergedTree = true)
+        x.assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+        val box = x.getUnclippedBoundsInRoot()
+        assertThat(pill.right - (box.left + box.right) / 2).isEqualTo(24.dp)
+        val ink = x.fetchSemanticsNode().boundsInRoot
+        val reach = with(compose.density) { 20.dp.toPx() }
+        compose.onRoot().performTouchInput { click(Offset(ink.center.x + reach, ink.center.y)) }
         assertThat(cleared).isEqualTo(1)
     }
 
@@ -262,7 +297,7 @@ class ExploreScreenTest {
 
     @Test
     fun `a failed read with nothing loaded says the house line with Retry`() {
-        // ExploreSearch.md:69 — the noun form, and NEVER the line says try again.
+        // ExploreSearch.md:87 — the noun form, and NEVER the line says try again.
         render(member.copy(query = "salt", failed = true))
         compose.onNodeWithText("Can't reach the server — results can't load right now.", useUnmergedTree = true)
             .assertExists()
@@ -344,10 +379,9 @@ class ExploreScreenTest {
         val filter = SearchFilter()
         render(member.copy(query = "brackish cartography", results = results("brackish cartography", filter)))
         compose.onNodeWithTag("explore.empty.title", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText(
-            "Nothing carries that name. Search reads names and titles, never bodies — fewer words reach further.",
-            useUnmergedTree = true,
-        ).assertExists()
+        // ExploreNone.md:3: the line alone.
+        compose.onNodeWithTag("explore.empty.title", useUnmergedTree = true)
+            .assertTextEquals("Nothing carries that name.")
     }
 
     @Test
@@ -359,10 +393,7 @@ class ExploreScreenTest {
         compose.onAllNodesWithTag("explore.result:1", useUnmergedTree = true).fetchSemanticsNodes().let {
             assertThat(it).isEmpty()
         }
-        compose.onNodeWithText(
-            "Nothing carries that name. Search reads names and titles, never bodies — fewer words reach further.",
-            useUnmergedTree = true,
-        ).assertDoesNotExist()
+        compose.onNodeWithText("Nothing carries that name.", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -396,13 +427,58 @@ class ExploreScreenTest {
         )
         assertThat(top("explore.profilesLabel")).isLessThan(top("explore.result:1"))
         assertThat(top("explore.profilesDoor")).isLessThan(top("explore.result:4"))
-        // ExploreSearch.md:11 — the content stands under its own caption.
+        // ExploreSearch.md:13 — the content stands under its own caption.
         assertThat(top("explore.profilesDoor")).isLessThan(top("explore.contentLabel"))
         assertThat(top("explore.contentLabel")).isLessThan(top("explore.result:4"))
         compose.onNodeWithTag("explore.contentLabel").assertTextEquals("Posts and comments")
         compose.onNodeWithText("@saltorres", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("explore.profilesDoor").performClick()
         assertThat(all).isEqualTo(1)
+    }
+
+    // ExploreSearch.md:17-27 (jakob 2026-12-16): See all tags closes the tags section
+    // where more match and another section stands beside, the profiles door's twin;
+    // its tap makes Tags alone the kind. The door is `explore.tagsDoor` (round 88 lane E).
+    @Test
+    fun `See all tags closes the tags section and asks for Tags alone`() {
+        var all = 0
+        val filter = SearchFilter()
+        render(
+            member.copy(
+                query = "sal",
+                results = results(
+                    "sal",
+                    filter,
+                    tag("t1", "saltmaps", 3.0),
+                    tag("t2", "salt", 2.0),
+                    tag("t3", "saltflats", 1.0),
+                    post("p1", "Salt maps", 9.1),
+                    hasMoreTags = true,
+                ),
+            ),
+            ExploreActions(onAllTags = { all += 1 }),
+        )
+        assertThat(top("explore.result:3")).isLessThan(top(TAGS_DOOR))
+        assertThat(top(TAGS_DOOR)).isLessThan(top("explore.contentLabel"))
+        compose.onNodeWithTag(TAGS_DOOR).assertTextEquals("See all tags").performClick()
+        assertThat(all).isEqualTo(1)
+    }
+
+    // ExploreSearch.md:27 (jakob 2026-12-16, points 3 and 27): tags standing alone stand
+    // with no caption and no door, whatever the filter names.
+    @Test
+    fun `tags standing alone stand with no caption and no door`() {
+        val filter = SearchFilter(kinds = setOf(FeedKind.TAG))
+        render(
+            member.copy(
+                query = "sal",
+                filter = filter,
+                results = results("sal", filter, tag("t1", "saltmaps", 3.0), hasMoreTags = true),
+            ),
+        )
+        compose.onNodeWithTag("explore.result:1", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithTag(TAGS_DOOR, useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("explore.tagsLabel", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test
@@ -467,6 +543,8 @@ class ExploreScreenTest {
         compose.onNodeWithTag("explore.filterSheet.order", useUnmergedTree = true).assertDoesNotExist()
     }
 
+    // Round 88 (jakob 2026-12-16, point 6): the dialog is titled Searching and its
+    // first paragraph gains the word-after-a-cue sentence; the "?" keeps its name.
     @Test
     fun `the results' help names its dialog`() {
         render(member.copy(query = "salt"))
@@ -474,5 +552,15 @@ class ExploreScreenTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("How searching works")))
         compose.onNodeWithTag("explore.help", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("explore_help_dialog").assertExists()
+        compose.onNodeWithText("Searching").assertExists()
+        compose.onNodeWithText(
+            "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle — " +
+                "what they made follows them. Start with # to find tags and what carries them. You can put a word " +
+                "after a handle or a tag. The search then stays with what that person made, or with what carries " +
+                "that tag, and looks for the word in the titles.",
+        ).assertExists()
     }
 }
+
+/** `See all tags` (ExploreSearch.md:19; `explore.tagsDoor`, round 88 lane E). */
+private const val TAGS_DOOR = "explore.tagsDoor"

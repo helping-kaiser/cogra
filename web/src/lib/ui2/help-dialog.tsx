@@ -13,6 +13,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 import { attachmentWords } from "@/lib/ui/attachment-readout";
 import { useCoversSurface } from "./covering-layer";
+import { DIALOG_SURFACE_ACTIONS, DIALOG_SURFACE_BODY, DIALOG_SURFACE_BOX } from "./dialog-surface";
 import { PillButton } from "./pill-button";
 
 export type HelpTopic = {
@@ -37,13 +38,24 @@ export function HelpDialog({
   testId?: string;
 }) {
   const ref = useRef<HTMLDialogElement | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
   // A dialog over a surface suspends its stage (Feed.md:31, `covering-layer.tsx`).
   useCoversSurface(open, "suspend");
 
+  // FOCUS IS THE PLATFORM'S MODAL DIALOG (HelpDialog.md:15-19; HTML,
+  // "dialog focusing steps" and "close the dialog"): `showModal()` makes the
+  // page beneath inert, so focus stays inside, and remembers what held focus,
+  // so `close()` hands it back to the "?". Focus lands on the title, not on
+  // Close: the title is a focusable area (`tabIndex -1`, never in the Tab
+  // order), and it is focused here as `DialogSurface` does, whatever engine
+  // picks the first focusable area.
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      dialog.showModal();
+      titleRef.current?.focus();
+    }
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
@@ -58,20 +70,37 @@ export function HelpDialog({
       onClick={(event) => {
         if (event.target === ref.current) onClose();
       }}
-      className="cg-dialog-in m-auto w-[calc(100%-3.375rem)] max-w-[22rem] rounded-extra-large border-0 bg-surface-container-high p-6 text-on-surface backdrop:bg-scrim/50"
+      // THE DIALOG SURFACE'S OWN BOX AND RHYTHM (the History and Saved boards'
+      // help=open draw `DialogSurface`): the clamp, the body in the secondary
+      // ink, the answer `space-6` under it. Shared rather than copied, so the
+      // two can never drift apart again.
+      //
+      // A TEXT TALLER THAN THE SCREEN SCROLLS IN THE BODY (HelpDialog.md:11):
+      // the open dialog is a column capped by the platform's modal max-height,
+      // the body its one scroller, so the title and Close stay in view. `open:`
+      // only: a flex display on the closed dialog would show it.
+      className={`${DIALOG_SURFACE_BOX} overflow-hidden open:flex open:flex-col`}
     >
-      <div className="flex flex-col gap-4">
-        <h2 className="cg-selectable m-0 text-headline-small">{topic.title}</h2>
+      {/* The ring is not drawn on the title (the boards draw none); a screen
+          reader hears the dialog's name, then the heading it lands on. */}
+      <h2
+        ref={titleRef}
+        tabIndex={-1}
+        className="cg-selectable m-0 shrink-0 text-headline-small outline-none [overflow-wrap:anywhere]"
+      >
+        {topic.title}
+      </h2>
+      <div data-testid={`${testId}-body`} className={`${DIALOG_SURFACE_BODY} min-h-0 overflow-y-auto`}>
         {topic.paragraphs.map((paragraph, index) => (
-          <p key={index} className="cg-selectable m-0 text-body-medium">
+          <p key={index} className="cg-selectable m-0">
             {paragraph}
           </p>
         ))}
-        <div className="flex justify-end">
-          <PillButton testId={`${testId}-close`} onClick={onClose}>
-            Close
-          </PillButton>
-        </div>
+      </div>
+      <div className={`${DIALOG_SURFACE_ACTIONS} shrink-0`}>
+        <PillButton testId={`${testId}-close`} onClick={onClose}>
+          Close
+        </PillButton>
       </div>
     </dialog>
   );
@@ -248,13 +277,32 @@ export const HELP_TOPICS = {
       "Your recovery code brings it here. A pick you keep waits on this browser until then, and you review every kept pick before it's signed.",
     ],
   },
-  // Explore's results' "?" (copy-voice, *Searching*; re-voiced for the
-  // unified sigil law, blessed jakob 2026-10-16).
+  // Explore's results' "?", named `How searching works`, over the *Searching*
+  // dialog (copy-voice, *Searching* (the Explore tab's results); re-voiced for
+  // the unified sigil law, blessed jakob 2026-10-16; the handle or tag
+  // sentence, jakob 2026-12-16, wording 1).
   searching: {
-    title: "How searching works",
+    title: "Searching",
     paragraphs: [
-      "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle — what they made follows them. Start with # to find tags and what carries them.",
+      "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle — what they made follows them. Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles.",
       "Results put what's closest to you first — the numbers are your view, no one else's. Below the line, what's still beyond your reach, newest first. Your searches stay on this device.",
+    ],
+  },
+  // Saved's header "?", named `How searching works` (Saved.md:107, :109;
+  // copy-voice, *Searching* (Saved's header), blessed jakob 2026-12-16).
+  searchingSaved: {
+    title: "Searching",
+    paragraphs: [
+      "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles.",
+    ],
+  },
+  // History's header "?", named `History` (History.md:119, :121; copy-voice,
+  // *History* (History's header), blessed jakob 2026-12-16).
+  history: {
+    title: "History",
+    paragraphs: [
+      "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles.",
+      "A post or comment joins your history once you have seen it whole on a list, a post also when you open its page. Comments read inside a post's thread do not.",
     ],
   },
   // The feed filter sheet's "?" — the feed's and Settings' What your feed shows
