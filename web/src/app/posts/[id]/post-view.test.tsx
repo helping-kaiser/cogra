@@ -2296,7 +2296,7 @@ describe("PostView", () => {
     const pushedBefore = routerPush.mock.calls.length;
     fireEvent.click(
       door === "add"
-        ? screen.getByTestId("comment-add")
+        ? screen.getByTestId("postDetail.threadSheet.foot.addComment")
         : screen.getByTestId(byNode("postDetail.threadSheet.commentCard.actionRow.reply", "c1")),
     );
     const ask = await screen.findByTestId("join-prompt");
@@ -2982,7 +2982,7 @@ describe("PostView", () => {
     expect(sheet).toContainElement(await screen.findByTestId("post-comment-c1"));
     // The foot rides the sheet for every reader (ReplyEntry.md:31) — this one
     // has no session, and it is still Add a comment.
-    expect(sheet).toContainElement(screen.getByTestId("comment-add"));
+    expect(sheet).toContainElement(screen.getByTestId("postDetail.threadSheet.foot.addComment"));
   });
 
   // A drawer the reader opened is a drawer the reader can drop, and the post
@@ -3011,7 +3011,7 @@ describe("PostView", () => {
       writeSigner: fakeWriteSigner(),
     });
     const sheet = await openComments();
-    fireEvent.click(await screen.findByTestId("comment-add"));
+    fireEvent.click(await screen.findByTestId("postDetail.threadSheet.foot.addComment"));
     expect(await screen.findByTestId("reply-wizard")).toBeInTheDocument();
     await waitFor(() => expect(sheet).not.toBeVisible());
     fireEvent.click(screen.getByTestId("header-back"));
@@ -3031,7 +3031,7 @@ describe("PostView", () => {
     await openComments();
     fireEvent.click(
       door === "add"
-        ? await screen.findByTestId("comment-add")
+        ? await screen.findByTestId("postDetail.threadSheet.foot.addComment")
         : await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.actionRow.reply", "c1")),
     );
     expect(await screen.findByTestId("postDetail.snackbar")).toHaveTextContent("You can comment once you're in.");
@@ -3049,10 +3049,10 @@ describe("PostView", () => {
       reader: "APPLICANT",
     });
     await openComments();
-    const add = await screen.findByTestId("comment-add");
+    const add = await screen.findByTestId("postDetail.threadSheet.foot.addComment");
     const reply = await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.actionRow.reply", "c1"));
     // The foot dims its field part, the box the door fills (`CommentComposerFoot`'s `fieldOpacity`).
-    const field = screen.getByTestId("postDetail.threadSheet.foot.addComment");
+    const field = screen.getByTestId("comment-add-field");
     for (const dimmed of [field, reply]) {
       // The token itself, not `disabled:`'s variant of it, which every Button carries.
       expect(dimmed.classList.contains("opacity-[var(--state-disabled)]")).toBe(true);
@@ -3069,8 +3069,8 @@ describe("PostView", () => {
       reader: "MEMBER",
     });
     await openComments();
-    await screen.findByTestId("comment-add");
-    const field = screen.getByTestId("postDetail.threadSheet.foot.addComment");
+    await screen.findByTestId("postDetail.threadSheet.foot.addComment");
+    const field = screen.getByTestId("comment-add-field");
     const reply = await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.actionRow.reply", "c1"));
     for (const door of [field, reply]) expect(door.classList.contains("opacity-[var(--state-disabled)]")).toBe(false);
   });
@@ -3081,8 +3081,8 @@ describe("PostView", () => {
   describe("the comments sheet's foot", () => {
     function footParts() {
       const foot = screen.getByTestId("postDetail.threadSheet.foot");
-      const field = screen.getByTestId("postDetail.threadSheet.foot.addComment");
-      const add = screen.getByTestId("comment-add");
+      const field = screen.getByTestId("comment-add-field");
+      const add = screen.getByTestId("postDetail.threadSheet.foot.addComment");
       const box = screen.getByTestId("comment-add-box");
       return { foot, field, add, box };
     }
@@ -3131,7 +3131,7 @@ describe("PostView", () => {
         reader: "MEMBER",
       });
       await openComments();
-      await screen.findByTestId("comment-add");
+      await screen.findByTestId("postDetail.threadSheet.foot.addComment");
       expectDrawnDoor();
       // Long enough for a stray borrowed-view read to answer and draw.
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -3151,7 +3151,7 @@ describe("PostView", () => {
         reader: "APPLICANT",
       });
       await openComments();
-      await screen.findByTestId("comment-add");
+      await screen.findByTestId("postDetail.threadSheet.foot.addComment");
       expectDrawnDoor();
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(face()).toBeNull();
@@ -3171,7 +3171,7 @@ describe("PostView", () => {
       server.use(...thread("u1", [{ id: "c1", body: "First!" }]), borrowedViewHandler("miravoss"));
       renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
       await openComments();
-      await screen.findByTestId("comment-add");
+      await screen.findByTestId("postDetail.threadSheet.foot.addComment");
       expectDrawnDoor();
       await waitFor(() => expect(face()).not.toBeNull());
       const disc = face() as HTMLElement;
@@ -3206,7 +3206,7 @@ describe("PostView", () => {
       );
       renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
       await openComments();
-      await screen.findByTestId("comment-add");
+      await screen.findByTestId("postDetail.threadSheet.foot.addComment");
       await waitFor(() => expect(face()).not.toBeNull());
       const picture = (face() as HTMLElement).querySelector("img");
       expect(picture).not.toBeNull();
@@ -3218,7 +3218,7 @@ describe("PostView", () => {
       server.use(...thread("u1", [{ id: "c1", body: "First!" }]), borrowedViewHandler(null));
       renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
       await openComments();
-      await screen.findByTestId("comment-add");
+      await screen.findByTestId("postDetail.threadSheet.foot.addComment");
       expectDrawnDoor();
       expect(face()).toBeNull();
     });
@@ -3449,7 +3449,7 @@ describe("PostView", () => {
       const sheet = await openComments();
       const body = await scrollThreadTo(240);
 
-      fireEvent.click(await screen.findByTestId("comment-add"));
+      fireEvent.click(await screen.findByTestId("postDetail.threadSheet.foot.addComment"));
       await screen.findByTestId("reply-wizard");
       await waitFor(() => expect(sheet).not.toBeVisible());
       body.scrollTop = 0;

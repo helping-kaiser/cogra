@@ -1331,18 +1331,18 @@ export function CommentsSheet({
                 )}
                 {/* An applicant's door stands at the disabled opacity, still
                     tappable (ReplyEntry.md:27); the board dims the field and
-                    not the face. The node rides this box, which is the
-                    button's own, so the door keeps its test id. */}
+                    not the face. */}
                 <div
-                  {...testAttributes(part(node, "foot.addComment"))}
+                  data-testid="comment-add-field"
                   className={`min-w-0 flex-1${applicant ? " opacity-[var(--state-disabled)]" : ""}`}
                 >
                   {/* A BUTTON IN THE FIELD'S SHAPE (the K13 round): nothing is
                       typed here, so the door is named by its words and drawn as
-                      a one-line field draws, the label over the empty box. */}
+                      a one-line field draws, the label over the empty box. The
+                      board registers the button itself as `foot.addComment`. */}
                   <button
                     type="button"
-                    data-testid="comment-add"
+                    {...testAttributes(part(node, "foot.addComment"), "comment-add")}
                     onClick={() => openComposer(postTarget(post))}
                     className="cg-state cg-focus flex w-full flex-col gap-1 rounded-extra-small text-left text-on-surface"
                   >
