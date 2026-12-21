@@ -118,7 +118,7 @@ fun FeedKind.chipValue(): String = when (this) {
 private fun FeedForm.chipValue(): String = name.lowercase()
 
 /**
- * Whose words the people rows and the order hint speak in:
+ * Whose words the people rows speak in:
  * the reader's own, or — on a feed that borrows a view — the borrowed
  * account's (FeedSheet.md, "GIVEN the feed borrows a view"). Show what
  * you've already seen, the kinds, the forms, Also show, Reset and the "?"
@@ -126,28 +126,22 @@ private fun FeedForm.chipValue(): String = name.lowercase()
  */
 private data class ViewWords(
     val yourPeople: String,
-    val everyoneHint: String,
     val yourPeopleHint: String,
     val signName: String,
-    val orderHint: String,
 )
 
 @Composable
 private fun viewWords(borrowedHandle: String?): ViewWords = if (borrowedHandle == null) {
     ViewWords(
         yourPeople = stringResource(R.string.feedfilter_your_people),
-        everyoneHint = stringResource(R.string.feedfilter_everyone_hint),
         yourPeopleHint = stringResource(R.string.feedfilter_your_people_hint),
         signName = stringResource(R.string.feedfilter_sign_name),
-        orderHint = stringResource(R.string.feedfilter_order_hint),
     )
 } else {
     ViewWords(
         yourPeople = stringResource(R.string.feedfilter_your_people_borrowed, borrowedHandle),
-        everyoneHint = stringResource(R.string.feedfilter_everyone_hint_borrowed, borrowedHandle),
         yourPeopleHint = stringResource(R.string.feedfilter_your_people_hint_borrowed, borrowedHandle),
         signName = stringResource(R.string.feedfilter_sign_name_borrowed, borrowedHandle),
-        orderHint = stringResource(R.string.feedfilter_order_hint_borrowed, borrowedHandle),
     )
 }
 
@@ -279,7 +273,6 @@ private fun Sections(
     val kinds = node / "kinds"
     FilterSection(
         label = stringResource(R.string.feedfilter_kinds),
-        hint = stringResource(R.string.feedfilter_kinds_hint),
         node = kinds,
     ) {
         FEED_KINDS.forEach { kind ->
@@ -298,7 +291,7 @@ private fun Sections(
     val forms = node / "forms"
     FilterSection(
         label = stringResource(R.string.feedfilter_forms),
-        hint = stringResource(if (postsish) R.string.feedfilter_forms_hint_on else R.string.feedfilter_forms_hint_off),
+        hint = if (postsish) null else stringResource(R.string.feedfilter_forms_hint_off),
         node = forms,
     ) {
         FeedForm.entries.forEach { form ->
@@ -311,14 +304,13 @@ private fun Sections(
             )
         }
     }
-    OrderSection(staged, onStage, node / "order", words.orderHint)
+    OrderSection(staged, onStage, node / "order")
     AlsoSection(staged, onStage, node / "also")
     // WHO THE FEED READS FROM (ruling 77; the sign row, item 7): the scope
     // narrowers close the body (`One tag` is retired, round 88).
     val people = node / "people"
     FilterSection(
         label = stringResource(R.string.feedfilter_people),
-        hint = stringResource(R.string.feedfilter_people_hint),
         node = people,
     ) {
         PeopleRows(staged, onStage, people, words)
@@ -329,9 +321,9 @@ private fun <T> Set<T>.toggled(value: T): Set<T> = if (value in this) this - val
 
 /** `OrderSection`: Ranked or Newest, and Show what you've already seen under it. */
 @Composable
-private fun OrderSection(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node: DataNode, hint: String) {
+private fun OrderSection(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node: DataNode) {
     val label = stringResource(R.string.feedfilter_order)
-    FilterSection(label = label, hint = hint, node = node) {
+    FilterSection(label = label, node = node) {
         SegmentedFilter(
             options = listOf(
                 SegmentedOption(FeedOrder.RANKED, FeedOrder.RANKED.label, "rankedOption"),
@@ -372,7 +364,6 @@ private fun OrderSection(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node
 private fun AlsoSection(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node: DataNode) {
     FilterSection(
         label = stringResource(R.string.feedfilter_also),
-        hint = stringResource(R.string.feedfilter_also_hint),
         node = node,
     ) {
         CograChip(
@@ -422,7 +413,7 @@ private fun PeopleRows(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node: 
         ) {
             PeopleRow(
                 label = stringResource(R.string.feedfilter_everyone),
-                hint = words.everyoneHint,
+                hint = null,
                 chosen = staged.people == PeopleScope.EVERYONE,
                 onChoose = { onStage(staged.copy(people = PeopleScope.EVERYONE)) },
                 node = (node / "everyone").keyed(state),
@@ -452,7 +443,8 @@ private fun PeopleRows(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node: 
 @Composable
 private fun PeopleRow(
     label: String,
-    hint: String,
+    /** The row's line under its label; Everyone has none (`FeedFilter.jsx` `FeedPeopleRows`). */
+    hint: String?,
     chosen: Boolean,
     onChoose: () -> Unit,
     node: DataNode,
@@ -485,12 +477,14 @@ private fun PeopleRow(
                 color = colors.onSurface,
                 modifier = Modifier.fillMaxWidth().dataNode(parts / "label"),
             )
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().dataNode(parts / "hint"),
-            )
+            if (hint != null) {
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().dataNode(parts / "hint"),
+                )
+            }
         }
     }
 }
