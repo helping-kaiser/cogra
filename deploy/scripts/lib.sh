@@ -96,6 +96,33 @@ lock_instance() {
   fi
 }
 
+# What a restore drill creates (restore.sh): containers, a network and
+# secrets named cogra-<instance>-drill-*, and its work directory
+# DATA_ROOT/cogra/restore.*, which holds the restored snapshot, the scratch
+# store and the scratch database. The caller holds the instance lock, so
+# no drill or production restore is running: whatever is found is a
+# leftover (a production restore's work directory is only a restored
+# copy, so it goes too). --volumes: an image may declare a volume, and an
+# anonymous one would outlive its container (podman-rm(1)).
+#   remove_drill_leftovers [what to call them in the log]
+DRILL_CONTAINERS=("$P-drill-api" "$P-drill-media" "$P-drill-postgres" "$P-drill-check")
+DRILL_SECRETS=("$P-drill-pg" "$P-drill-rpc-secret" "$P-drill-admin-token" "$P-drill-api-key" "$P-drill-api-secret" "$P-drill-seed")
+remove_drill_leftovers() {
+  local left dirs secrets s
+  left=$(podman ps -a --format '{{.Names}}' | grep -cxF -f <(printf '%s\n' "${DRILL_CONTAINERS[@]}") || true)
+  secrets=$(podman secret ls --format '{{.Name}}' | grep -cxF -f <(printf '%s\n' "${DRILL_SECRETS[@]}") || true)
+  dirs=("$COGRA_DATA"/restore.*)
+  [ -e "${dirs[0]}" ] || dirs=()
+  if [ -n "${1:-}" ] && { [ "$left" -gt 0 ] || [ "$secrets" -gt 0 ] || [ "${#dirs[@]}" -gt 0 ] || podman network exists "$P-drill"; }; then
+    log "removing $1 leftovers: $left containers, ${#dirs[@]} work directories, $secrets secrets, its network if any"
+  fi
+  podman rm -f -i --volumes "${DRILL_CONTAINERS[@]}" >/dev/null 2>&1 || true
+  podman network rm -f "$P-drill" >/dev/null 2>&1 || true
+  # One at a time: a drill killed halfway made only some of them.
+  for s in "${DRILL_SECRETS[@]}"; do podman secret rm "$s" >/dev/null 2>&1 || true; done
+  rm -rf "${dirs[@]}"
+}
+
 # Runs a step and logs its wall time: every action reports its duration
 # (deployment.md "Budgets").
 # It returns the step's own status: inside $(...) bash does not apply -e,

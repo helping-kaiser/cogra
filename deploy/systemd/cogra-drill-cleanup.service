@@ -1,0 +1,20 @@
+# At boot, what a restore drill cut off by a power loss or a crash left
+# (drill-cleanup.sh; deployment.md "Restore drill"): its containers,
+# network, secrets and work directory, which holds a restored copy of the
+# instance's data. A drill that ends while the host runs is cleaned by its
+# own unit (ExecStopPost=); this covers the ending no process outlives.
+# Before the drill and the backup, whose timers catch up at boot. Rendered
+# per instance by install.sh, which enables it.
+[Unit]
+Description=CoGra restore drill cleanup at boot (@INST@)
+RequiresMountsFor=@DATA_ROOT@
+Before=cogra-@INST@-restore-drill.service cogra-@INST@-backup.service
+OnFailure=cogra-@INST@-alert@%n.service
+
+[Service]
+Type=oneshot
+Slice=@SLICE@
+ExecStart=@LIB@/drill-cleanup.sh
+
+[Install]
+WantedBy=multi-user.target

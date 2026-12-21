@@ -19,5 +19,9 @@ Slice=@SLICE@
 # As the backup's: wait up to 30 minutes for the instance lock.
 Environment=COGRA_LOCK_WAIT=1800
 ExecStart=@LIB@/restore.sh drill latest
+# After every run, also one that was killed, timed out or failed to start
+# (systemd.service(5), ExecStopPost=): what a drill left goes now, not at
+# the next drill. Under the instance lock (drill-cleanup.sh).
+ExecStopPost=@LIB@/drill-cleanup.sh
 Nice=10
 IOSchedulingClass=idle
