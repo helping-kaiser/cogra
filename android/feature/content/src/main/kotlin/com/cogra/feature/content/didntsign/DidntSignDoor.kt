@@ -206,6 +206,7 @@ fun ProfileChangeDidntLandCard(onDismiss: () -> Unit, position: Int = 1) {
                 kind = ButtonKind.Text,
                 size = ButtonSize.Compact,
                 testTag = (FEED_DIDNT_LAND / "dismiss").tag,
+                drawnBox = true,
             )
         }
     }
@@ -243,6 +244,7 @@ fun ActDidntLandCard(card: ActNotLanded, onDismiss: () -> Unit, position: Int = 
                 kind = ButtonKind.Text,
                 size = ButtonSize.Compact,
                 testTag = (FEED_DIDNT_LAND / "dismiss").tag,
+                drawnBox = true,
             )
         }
     }

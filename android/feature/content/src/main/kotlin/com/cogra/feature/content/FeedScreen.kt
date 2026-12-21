@@ -1462,7 +1462,8 @@ private fun ExpiredCard(
     // `TaskCard` (`_shared.jsx`): a `Card` — surface-card, the medium rung,
     // padding 16, gap 12 — wearing the task ring OUTSIDE its padding; the
     // title in title-medium beside the mark, the body in body-medium
-    // secondary, the two `sm` answers at the end. The feed card's ground,
+    // secondary, the two `sm` answers at the end at their drawn 32, the 48
+    // target growing invisibly around them (cg-hit). The feed card's ground,
     // not the olive: it says how things stand, nothing is the reader's to do.
     Column(
         modifier = Modifier
@@ -1503,12 +1504,14 @@ private fun ExpiredCard(
                 kind = ButtonKind.Text,
                 size = ButtonSize.Compact,
                 testTag = (node / "dismiss").tag,
+                drawnBox = true,
             )
             CograButton(
                 text = stringResource(R.string.content_expired_open),
                 onClick = onOpenDraft,
                 size = ButtonSize.Compact,
                 testTag = (node / "openDraft").tag,
+                drawnBox = true,
             )
         }
     }
