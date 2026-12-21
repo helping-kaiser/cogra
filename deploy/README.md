@@ -1,6 +1,6 @@
 # The production tree · `guide:repo:deploy`
 
-Everything that runs CoGra on its production host: the images, the
+Everything that runs CoGra on a production host: the images, the
 Quadlet units, the proxy, the env and instance templates, the host
 firewall, and the operator scripts. One tree serves both instances,
 `prod` and `staging`: `scripts/install.sh <instance>` renders a copy
