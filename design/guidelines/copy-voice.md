@@ -861,7 +861,8 @@ the post's complete new content state, so it may flip the kind outright
 — every picture replaced by words, or the words by a gallery.
 
 The edit's Sensitive row binds only the author's own mark, never the
-moderator's verdict, so a post the platform veiled and its author did
+moderator's verdict and never CoGra's mark (jakob 2026-12-04, S2: the
+author cannot take it off), so a post the platform veiled and its author did
 not reads `Not marked` with one quiet line under the row:
 
 - `Also veiled by the platform's verdict` — blessed (jakob 2026-10-02) (jakob
@@ -4405,7 +4406,11 @@ every card and detail already draws:
   compact veil over a single clip reveals with `Show`
   (`PostDetailVideoSensitive`, `ReelSensitive`). The words-only veil
   carries the same source line on its plate (jakob 2026-10-06, the check
-  round's 5) — no new words.
+  round's 5) — no new words. A mark CoGra set is the platform's verdict
+  with CoGra's line in the reason's place: `The platform's verdict —
+  Marked sensitive by CoGra.` (jakob 2026-12-04, S1; 2026-12-21, O-S1
+  (a); the long dash is the line's own). Drawn as `LadderStates`'
+  `source` = `operator`.
 - **Both marks at once** (round 27, seam 252) — *blessed (jakob
   2026-11-10)*. Where the author's warning and the platform's
   verdict both stand, the line names both, the author's first with its

@@ -35,3 +35,7 @@ ALWAYS the platform's mark reads Removed under the platform's rules over CoGra r
 ALWAYS the platform's mark reads Removed under the platform's rules over CoGra removed it on legal grounds. and the removal's date under that, as the author's mark carries it, GIVEN CoGra removed the post on legal grounds (jakob 2026-12-04, R1)
 
 ALWAYS a post swept with an account CoGra ended wears the platform's mark, Removed under the platform's rules over CoGra's second line for the cause the account was ended for, CoGra removed it for breaking the rules. or CoGra removed it on legal grounds., and the removal's date under that, never Removed by its author (jakob 2026-12-04, Z3; 2026-12-21, point 37)
+
+ALWAYS the veil's source line reads The platform's verdict — Marked sensitive by CoGra. GIVEN CoGra marked the post sensitive, CoGra's line standing in the reason's place (jakob 2026-12-04, S1; 2026-12-21, O-S1 (a))
+
+ALWAYS a sensitive mark CoGra set stays whatever the post's author does, the edit's Sensitive row binding only the author's own mark, as for every platform verdict (jakob 2026-12-04, S2)

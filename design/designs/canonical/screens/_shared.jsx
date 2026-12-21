@@ -94,6 +94,7 @@ const {
   NoticeLine,
   SensitiveVeil,
   SensitiveScope,
+  COGRA_SENSITIVE_REASON,
   RedactedContent,
   MediaDisc,
   VideoTransport,

@@ -8,9 +8,12 @@
    line first and the verdict in the edit's blessed words after it: `The
    author's warning — One rubbing includes a dead seabird. Also veiled by the
    platform's verdict`. The server names the case (`sensitiveSource`, the
-   contract ask); until it does, a client reads the author's line alone. */
-export const PROPS = { source: { editor: "enum", options: ["author", "platform", "both"], default: "author" } };
-export const VALS = `authorShown: this.props.source === "author" ? "contents" : "none", platformShown: this.props.source === "platform" ? "contents" : "none", bothShown: this.props.source === "both" ? "contents" : "none"`;
+   contract ask); until it does, a client reads the author's line alone.
+   `operator` — a mark CoGra set, which is the platform's verdict with CoGra's
+   line in the reason's place: `The platform's verdict — Marked sensitive by
+   CoGra.` (jakob 2026-12-04, S1; 2026-12-21, O-S1 (a)). */
+export const PROPS = { source: { editor: "enum", options: ["author", "platform", "both", "operator"], default: "author" } };
+export const VALS = `authorShown: this.props.source === "author" ? "contents" : "none", platformShown: this.props.source === "platform" ? "contents" : "none", bothShown: this.props.source === "both" ? "contents" : "none", operatorShown: this.props.source === "operator" ? "contents" : "none"`;
 
 const REASON = "One rubbing includes a dead seabird.";
 const VEILED = (sensitive) => (
@@ -37,6 +40,7 @@ export function Screen() {
         <div style={{ display: "{{authorShown}}" }}>{VEILED({ reason: REASON })}</div>
         <div style={{ display: "{{platformShown}}" }}>{VEILED({ source: "platform" })}</div>
         <div style={{ display: "{{bothShown}}" }}>{VEILED({ reason: REASON, source: "both" })}</div>
+        <div style={{ display: "{{operatorShown}}" }}>{VEILED({ reason: COGRA_SENSITIVE_REASON, source: "platform" })}</div>
         {/* A redacted record keeps the reader's whole card menu (jakob
             2026-11-12, the re-ask's eleventh, and his word on the license):
             the record can still be saved and cited — it never left the graph —

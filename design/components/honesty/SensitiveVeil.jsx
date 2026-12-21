@@ -76,6 +76,15 @@ const SOURCES = {
   platform: "The platform's verdict",
 };
 
+/* COGRA'S OWN MARK (jakob 2026-12-04, S1 and S2; 2026-12-21, O-S1 (a)). A
+   sensitive mark CoGra set is the platform's verdict, so the source line stays
+   `The platform's verdict` and CoGra's line stands in the reason's place:
+   `The platform's verdict — Marked sensitive by CoGra.`. Where the author's
+   warning stands too, it follows `Also veiled by the platform's verdict` the
+   same way, as the verdict's reason. Being the platform's verdict, the edit's
+   Sensitive row never binds it, so its author cannot take it off. */
+export const COGRA_SENSITIVE_REASON = "Marked sensitive by CoGra.";
+
 /* BOTH MARKS STAND (round 27, seam 252, item 7). The two states are
    independent (moderation.md, *Two independent states*): neither clears the
    other, and the veil is their OR. Naming only the author's would let the

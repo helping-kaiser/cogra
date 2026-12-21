@@ -64,6 +64,9 @@ export interface SensitiveVeilProps {
 export declare function SensitiveVeil(props: SensitiveVeilProps): JSX.Element;
 
 /** The veil's source line: whose mark, then the reason; both marks read the author's first, then the verdict's. */
+/** CoGra's own sensitive mark, read as the platform's verdict's reason: `The platform's verdict — Marked sensitive by CoGra.` (jakob 2026-12-04, S1; 2026-12-21, O-S1 (a)). The edit's Sensitive row never binds it (S2). */
+export declare const COGRA_SENSITIVE_REASON: "Marked sensitive by CoGra.";
+
 export declare function sensitiveSourceLine(source?: "author" | "platform" | "both", reason?: string, verdictReason?: string): string;
 
 export interface RedactedContentProps {
