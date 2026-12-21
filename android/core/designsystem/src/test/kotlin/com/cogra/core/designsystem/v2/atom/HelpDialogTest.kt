@@ -120,6 +120,11 @@ class HelpDialogTest {
         val range = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy))
             .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
         assertThat(range.maxValue()).isEqualTo(0f)
+        // Close stands `space-6` under the last paragraph (the board), never
+        // pushed down by a body stretched to the screen.
+        val last = compose.onNode(hasText(short.last())).fetchSemanticsNode().boundsInRoot
+        val gap = with(compose.density) { (bounds("help_close").top - last.bottom).toDp().value }
+        assertThat(gap).isWithin(0.5f).of(24f)
     }
 
     /**

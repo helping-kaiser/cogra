@@ -81,6 +81,9 @@ fun HelpDialog(
                 text = "Close",
                 onClick = onClose,
                 testTag = testTag?.let { "${it}_close" },
+                // The drawn pill stands `space-6` under the body, as the board draws it;
+                // its 48 target is kept by the pointer input, not by a reservation.
+                drawnBox = true,
             )
         },
     )
