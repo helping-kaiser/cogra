@@ -28,7 +28,7 @@ ALWAYS landing.install.android.apk stands first as a pill on the ground colour a
 
 ALWAYS every way stands under its label, landing.install.android first and landing.install.ios after it, and the iPhone steps may fall below the first screen GIVEN a phone whose kind is not known (jakob 2026-12-21, N2, L7)
 
-ALWAYS landing.install reads landing.install.open under its title with landing.install.qr beside it, and stands landing.install.ios and landing.install.android side by side GIVEN a wide window, as LandingWide draws it (jakob 2026-12-21, N1, N2, N5)
+ALWAYS landing.install reads landing.install.open under its title with landing.install.qr beside it, and stands landing.install.ios and landing.install.android side by side GIVEN a window 900 or wider, as LandingWide draws it (jakob 2026-12-21, N1, N2, N5; the width jakob 2026-12-21, L1-6)
 
 ALWAYS landing.install.qr is a code of https://cogra.me and nothing else, drawn by the web build; the board marks only its place and size (jakob 2026-12-21, L3)
 
@@ -43,3 +43,19 @@ WHEN a pointer or a tap reaches a near dot of landing.walk -> its reach draws in
 WHEN a pointer or a tap reaches a near dot of landing.walk GIVEN reduced motion is set -> its reach stands at once AND NEVER a trail travels or fades (jakob 2026-12-21, B8)
 
 ALWAYS one reach of landing.walk stands drawn out at a time (jakob 2026-12-21, L8)
+
+WHEN the web's root is opened GIVEN the session is not yet read -> an empty frame stands until it is read AND NEVER Landing shows first to a reader who turns out signed in (jakob 2026-12-21, L1-1)
+
+WHEN tap landing.invite GIVEN a live invite link is held -> Join opens with the link in hand AND NEVER the invite door is shown (jakob 2026-12-21, L1-2)
+
+WHEN tap landing.invite GIVEN the invite link held no longer works -> JoinInvalid opens (jakob 2026-12-21, L1-2)
+
+ALWAYS landing.wordmark is no link (jakob 2026-12-21, L1-4)
+
+ALWAYS Landing decides the device from what the browser reports, on the server, and never asks the reader (jakob 2026-12-21, L1-5)
+
+ALWAYS Landing carries no field, no form and no box to tick (jakob 2026-12-21, L1-10)
+
+ALWAYS Landing asks for nothing: no consent banner, no permission, no install prompt opened by itself, no sign-up (jakob 2026-12-21, L1-10)
+
+ALWAYS the page scrolls when its content outgrows the screen at any width or text size (jakob 2026-12-21, L1-11)

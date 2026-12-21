@@ -1,6 +1,6 @@
 # SignIn · `spec:design:behavior-sign-in`
 
-ALWAYS the header's arrow reads Back and is a link, never history, to Landing on the web and to the bare view in the app GIVEN SignIn did not open from the join layer over the signed-in state and does not stand as the app's signed-out first screen
+ALWAYS the header's arrow reads Back and is a link, never history, to Landing on the web and to the bare view in the app GIVEN SignIn did not open from the join layer over the signed-in state and does not stand as the signed-out first screen of the app or of the web app opened from the home screen (jakob 2026-12-21, point 21)
 
 WHEN press the header's back arrow GIVEN SignIn did not open from the join layer over the signed-in state, on the web -> Landing opens (jakob 2026-12-21, L2)
 
@@ -97,3 +97,5 @@ WHEN press the header's back arrow GIVEN SignIn did not open from the join layer
 WHEN the app opens GIVEN the reader is signed out -> SignIn opens as the app's signed-out first screen, with no header arrow (jakob 2026-12-21, B3, L11)
 
 ALWAYS the head's drawing and wordmark are hidden from assistive technology (jakob 2026-12-21, N6, L4)
+
+WHEN the web app is opened from the home screen GIVEN the reader is signed out -> SignIn opens as its signed-out first screen, with no header arrow, as the app's does (jakob 2026-12-21, L1, point 21)

@@ -450,12 +450,12 @@
     { "from": "KeyElsewhere", "via": 19, "kind": "advance", "label": "notifications", "to": [{ "board": "Notifications" }, { "board": "NotificationsEmpty", "case": "nothing has arrived yet" }] },
 
     { "from": "Landing", "via": 1, "kind": "advance", "label": "Sign in", "to": [{ "board": "SignIn" }] },
-    { "from": "Landing", "via": 2, "kind": "advance", "label": "Enter your invite", "to": [{ "board": "InviteEntry", "case": "no invite link held" }] },
+    { "from": "Landing", "via": 2, "kind": "advance", "label": "Enter your invite", "to": [{ "board": "InviteEntry", "case": "no invite link held" }, { "board": "Join", "case": "a live invite link held — Join opens with the link in hand, the invite door never shown, as on SignIn (jakob 2026-12-21, L1-2)" }, { "board": "JoinInvalid", "case": "the invite link held no longer works, as on SignIn (jakob 2026-12-21, L1-2)" }] },
     { "from": "Landing", "via": 3, "kind": "advance", "label": "Just looking? Browse the feed", "to": [{ "board": "FeedBare" }] },
     { "from": "Landing", "via": 4, "kind": "advance", "label": "Download the app (APK)", "to": [{ "terminal": "os", "case": "the browser downloads the APK" }] },
     { "from": "Landing", "via": 5, "kind": "advance", "label": "About CoGra", "to": [{ "board": "About" }] },
     { "from": "LandingWide", "via": 1, "kind": "advance", "label": "Sign in", "to": [{ "board": "SignIn" }] },
-    { "from": "LandingWide", "via": 2, "kind": "advance", "label": "Enter your invite", "to": [{ "board": "InviteEntry", "case": "no invite link held" }] },
+    { "from": "LandingWide", "via": 2, "kind": "advance", "label": "Enter your invite", "to": [{ "board": "InviteEntry", "case": "no invite link held" }, { "board": "Join", "case": "a live invite link held — Join opens with the link in hand, the invite door never shown, as on SignIn (jakob 2026-12-21, L1-2)" }, { "board": "JoinInvalid", "case": "the invite link held no longer works, as on SignIn (jakob 2026-12-21, L1-2)" }] },
     { "from": "LandingWide", "via": 3, "kind": "advance", "label": "Just looking? Browse the feed", "to": [{ "board": "FeedBare" }] },
     { "from": "LandingWide", "via": 4, "kind": "advance", "label": "Download the app (APK)", "to": [{ "terminal": "os", "case": "the browser downloads the APK" }] },
     { "from": "LandingWide", "via": 5, "kind": "advance", "label": "About CoGra", "to": [{ "board": "About" }] },
@@ -487,7 +487,7 @@
     { "from": "Join", "via": 9, "kind": "detour", "label": "Terms", "to": [{ "board": "Terms", "case": "the door in the accept sentence (ruling 76); the page's arrow is a plain `Back` from here and returns the form with every field as it was left" }] },
     { "from": "Join", "via": 10, "kind": "detour", "label": "Privacy Policy", "to": [{ "board": "Privacy", "case": "the notice's door at the form's foot (ruling 76); the page's arrow is a plain `Back` from here and returns the form with every field as it was left" }] },
 
-    { "from": "About", "via": 1, "kind": "back", "label": "back arrow", "to": [{ "terminal": "back", "case": "back where it was opened — history, and the label names that origin (readme §13, *The nav-noun sweep*): `Back to settings` from settings, the state the board draws; the join form's help dot opens it too, and from there the arrow is a plain `Back` — the funnel exception, its screens carry no origin nouns — and returns the form with every field as it was left" }] },
+    { "from": "About", "via": 1, "kind": "back", "label": "back arrow", "to": [{ "terminal": "back", "case": "back where it was opened — history, and the label names that origin (readme §13, *The nav-noun sweep*): `Back to settings` from settings, the state the board draws; the join form's help dot opens it too, and from there the arrow is a plain `Back` — the funnel exception, its screens carry no origin nouns — and returns the form with every field as it was left" }, { "board": "Landing", "case": "opened from the landing: the arrow is a plain `Back` and the landing returns (jakob 2026-12-21, L1-3)" }] },
     { "from": "About", "via": 2, "kind": "detour", "label": "topic row", "to": [{ "terminal": "self", "case": "the topic unfolds, and folds again — each answers on its own, so opening a second leaves the first open" }] },
 
     { "from": "Terms", "via": 1, "kind": "back", "label": "back arrow", "to": [{ "terminal": "back", "case": "back where it was opened, as `About`'s arrow: `Back to settings` from settings, the state the board draws; from the join form's Terms door a plain `Back`, returning the form with every field as it was left" }] },
@@ -511,7 +511,7 @@
     { "from": "JoinErrors", "via": 8, "kind": "detour", "label": "Terms", "to": [{ "board": "Terms", "case": "as on Join: a plain `Back` returns the form with every field as it was left" }] },
     { "from": "JoinErrors", "via": 9, "kind": "detour", "label": "Privacy Policy", "to": [{ "board": "Privacy", "case": "as on Join: a plain `Back` returns the form with every field as it was left" }] },
 
-    { "from": "JoinInvalid", "via": 1, "kind": "back", "label": "back", "to": [{ "board": "FeedBare", "case": "the arrow is a link, not history — from a root of the funnel, up is the public front door" }] },
+    { "from": "JoinInvalid", "via": 1, "kind": "back", "label": "back", "to": [{ "board": "Landing", "case": "on the web: the arrow is a link, not history — up from a root of the funnel is the landing (jakob 2026-12-21, L1-19)" }, { "board": "FeedBare", "case": "in the app: the arrow is a link, not history — from a root of the funnel, up is the public front door" }] },
     { "from": "JoinInvalid", "via": 2, "kind": "advance", "label": "invite link field", "to": [{ "terminal": "self", "case": "typing" }] },
     { "from": "JoinInvalid", "via": 3, "kind": "advance", "label": "Continue", "to": [{ "board": "Join", "case": "a different link checks out" }, { "board": "JoinInvalid", "case": "still unusable" }, { "terminal": "self", "case": "offline — the form answers in its own slot (E5): That didn't send. Try again. stands above Continue, what was entered stays, and Continue is the retry" }] },
     { "from": "JoinInvalid", "via": 4, "kind": "advance", "label": "Already have an account? Sign in", "to": [{ "board": "SignIn" }] },
