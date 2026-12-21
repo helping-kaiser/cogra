@@ -54,6 +54,8 @@ import { byNode } from "@/test/data-node";
 import { fakeClampLayout } from "@/test/fake-clamp-layout";
 import { intersectEach, setsPageVisibility, suppressesAutoplay, turnsTheScreen, whenObserved } from "@/test/media-env";
 import { hiddenHandlers, hiddenLog, type HiddenLog } from "@/test/hidden";
+import { fakeIdentityStore } from "@/test/identity";
+import type { IdentityStore } from "@/lib/identity/store";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { reelPost } from "@/test/reel";
@@ -133,15 +135,18 @@ function mountStream({
   origin = { kind: "feed" } as StreamOrigin,
   signedIn = false,
   stance = createStubStanceData(),
+  identity,
 }: {
   rows?: ReturnType<typeof reelPost>[];
   startId?: string;
   origin?: StreamOrigin;
   signedIn?: boolean;
   stance?: ReturnType<typeof createStubStanceData>;
+  /** The key custody the thread's seal reads; the page's own by default. */
+  identity?: IdentityStore;
 } = {}) {
   openStream({ origin, rows, startId });
-  return renderWithProviders(<ReelView postId={startId} />, {
+  return renderWithProviders(<ReelView postId={startId} store={identity} />, {
     store: signedIn ? signedInStore() : createTokenStore(),
     stanceData: stance,
   });
@@ -2598,7 +2603,11 @@ describe("a reply back from the restore begun at its seal, on the stream", () =>
       step: "seal",
       words: "Kept across the restore.",
     });
-    mountStream({ signedIn: true });
+    // A restored key returns to this seal (ReplySealKeyAbsent.md:7): the key
+    // is on this browser. The page's default store holds none, so its read
+    // landed as key-absent, whose notice takes the footer's place, Back with
+    // it (:3), and the press raced that read.
+    mountStream({ signedIn: true, identity: fakeIdentityStore({ keyOnDevice: true }) });
     expect(await screen.findByTestId("reply-seal")).toBeInTheDocument();
     expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("reply-back"));
