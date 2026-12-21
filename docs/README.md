@@ -150,8 +150,9 @@ an `instances/` doc is a sign the mechanism belongs in
   tables.
 - [development](implementation/development.md) — local setup,
   tools, workflows.
-- [deployment](implementation/deployment.md) — production on one
-  host, two instances: Quadlet units, Caddy as the sole ingress, the
+- [deployment](implementation/deployment.md) — production as two
+  instances, today on one host: Quadlet units, Caddy as the sole
+  ingress, the
   host firewall, secrets, the
   backup pair and restore drill, deploy and rollback, the bring-up
   checklist.
