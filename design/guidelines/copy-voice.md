@@ -4155,7 +4155,7 @@ on a device whose don't-remember switch is on reads a second line under
 the lead, `This device won't keep it.` (jakob 2026-12-21, K3). On Android,
 after the phone's own unlock was cancelled, the step stands with its lead
 over `Show my key`, which asks for the unlock again, in every place the
-step stands (jakob 2026-12-21, K6).
+step stands (jakob 2026-12-21, K6), outlined, so the filled action under the step stays the one filled button (jakob 2026-12-21, G3).
 
 **The mail state is the errand and the address.** `Check your mail` ·
 `We sent a link to sol@solferreira.art. Opening it confirms the deletion

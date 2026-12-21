@@ -38,6 +38,6 @@ ALWAYS others see no change and no mark on a frozen account, its profile or its 
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
 
-WHEN the phone's own unlock is cancelled GIVEN the frozen screen is open -> frozen.export stands with frozen.export.lead over frozen.export.show reading Show my key in the key's place (jakob 2026-12-21, K6)
+WHEN the phone's own unlock is cancelled GIVEN the frozen screen is open -> frozen.export stands with frozen.export.lead over frozen.export.show reading Show my key in the key's place, outlined, so frozen.leave stays the one filled button (jakob 2026-12-21, K6, G3)
 
 WHEN press frozen.export.show GIVEN the phone's own unlock was cancelled -> the phone's own unlock is asked again AND frozen.export shows the key once it passes (jakob 2026-12-21, K6)

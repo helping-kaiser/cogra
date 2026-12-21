@@ -28,6 +28,6 @@ WHEN the phone's own unlock is cancelled GIVEN the grace page is open -> the pag
 
 WHEN press Copy the PEM block or Copy the raw hex -> the copy lands and answers as YourKey's copies do AND the deletion still stands
 
-WHEN the phone's own unlock is cancelled GIVEN the grace page is open -> deleteAccount.export stands with deleteAccount.export.lead over a Show my key button in the key's place (jakob 2026-12-21, K6)
+WHEN the phone's own unlock is cancelled GIVEN the grace page is open -> deleteAccount.export stands with deleteAccount.export.lead over a Show my key button in the key's place, outlined, so Cancel under it stays the one filled button (jakob 2026-12-21, K6, G3)
 
 WHEN press Show my key GIVEN the phone's own unlock was cancelled -> the phone's own unlock is asked again AND deleteAccount.export shows the key once it passes (jakob 2026-12-21, K6)

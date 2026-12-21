@@ -54,7 +54,7 @@ WHEN the phone's own unlock is cancelled GIVEN the dialog is open -> the dialog 
 
 WHEN press Copy the PEM block or Copy the raw hex GIVEN the dialog is open -> the copy lands and answers as YourKey's copies do AND the dialog stays up AND the reader is still signed in
 
-WHEN the phone's own unlock is cancelled GIVEN the dialog is open -> settings.dialog.export stands with settings.dialog.export.lead over a Show my key button in the key's place (jakob 2026-12-21, K6)
+WHEN the phone's own unlock is cancelled GIVEN the dialog is open -> settings.dialog.export stands with settings.dialog.export.lead over a Show my key button in the key's place, outlined, so Make a recovery code stays the one filled button (jakob 2026-12-21, K6, G3)
 
 WHEN press Show my key GIVEN the phone's own unlock was cancelled -> the phone's own unlock is asked again AND settings.dialog.export shows the key once it passes (jakob 2026-12-21, K6)
 

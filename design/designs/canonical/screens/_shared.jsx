@@ -4641,12 +4641,13 @@ function LegalPageBody({ title, backLabel = "Back to settings", consent = false,
    is blessed (jakob 2026-10-05; copy-voice, *Commits that wait*).
 
    `waiting` false draws the live commit alone, for a state whose fields are
-   filled.
+   filled. `variant` passes to the button, `outline` for the cancelled key
+   step's `Show my key` (jakob 2026-12-21, G3).
 
    `node` names the commit where a registered board places it (design ⇄ impl
    seam 002): the button is its `action`. The spoken description is no node —
    nothing of it is drawn. */
-function WaitingCommit({ id, label, reason, waiting = true, node }) {
+function WaitingCommit({ id, label, reason, waiting = true, variant, node }) {
   return (
     <div style={{ display: "flex", flexDirection: "column" }} data-node={node}>
       {waiting && reason && (
@@ -4654,7 +4655,7 @@ function WaitingCommit({ id, label, reason, waiting = true, node }) {
           {reason}
         </span>
       )}
-      <Button style={{ width: "100%" }} disabled={waiting} describedBy={waiting && reason ? `${id}-waits` : undefined} node={node && "action"}>
+      <Button style={{ width: "100%" }} variant={variant} disabled={waiting} describedBy={waiting && reason ? `${id}-waits` : undefined} node={node && "action"}>
         {label}
       </Button>
     </div>
@@ -4872,7 +4873,8 @@ const DELETION_BAND_HOLES = { fault: "{{bandFaultShown}}", cancel: "{{bandCancel
    `Show my key` in the step's place, the key shown once the code opens the
    backup. `cancelled` draws Android after the phone's own unlock was
    cancelled: the lead and `Show my key`, which asks for the unlock again
-   (jakob 2026-12-21, K6).
+   (jakob 2026-12-21, K6), outlined, so the filled action under the step
+   stays the one filled button (jakob 2026-12-21, G3).
 
    `unkept` draws the second line under the lead, `This device won't keep
    it.`, for an applicant deleting at once on a device whose don't-remember
@@ -4944,7 +4946,7 @@ function KeyStep({ gate = "open", id = "key-step", node = "export", unkept }) {
         </p>
       )}
       {gate === "cancelled" ? (
-        <WaitingCommit id={`${id}-show`} label="Show my key" waiting={false} node="show" />
+        <WaitingCommit id={`${id}-show`} label="Show my key" waiting={false} variant="outline" node="show" />
       ) : gate === "code" ? (
         <>
           <p style={{ margin: 0, ...KEY_STEP_TEXT("body-medium"), color: "var(--text-secondary)" }} data-node="sealed">

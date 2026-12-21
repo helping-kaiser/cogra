@@ -28,7 +28,8 @@
    whose seed is sealed behind its backup, `YourKeyGate`'s field and
    `Show my key` in the step's place. `cancelled` is Android after the
    phone's own unlock was cancelled: the lead over `Show my key`, which asks
-   for the unlock again (jakob 2026-12-21, K6); the step stands so in all
+   for the unlock again (jakob 2026-12-21, K6), outlined, so `Sign out` stays
+   the one filled button (jakob 2026-12-21, G3); the step stands so in all
    four of its places, drawn here once.
 
    `SIGN OUT` is the screen's one commitment, filled, and it signs out as

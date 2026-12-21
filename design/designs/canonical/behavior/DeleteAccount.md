@@ -62,7 +62,7 @@ WHEN press Copy the PEM block or Copy the raw hex -> the copy lands and answers 
 
 ALWAYS deleteAccount.export.unkept reads This device won't keep it. under deleteAccount.export.lead GIVEN User.deletionPath reads IMMEDIATE and the don't-remember switch is on (jakob 2026-12-21, K3)
 
-WHEN the phone's own unlock is cancelled GIVEN the board is open -> deleteAccount.export stands with deleteAccount.export.lead over a Show my key button in the key's place (jakob 2026-12-21, K6)
+WHEN the phone's own unlock is cancelled GIVEN the board is open -> deleteAccount.export stands with deleteAccount.export.lead over a Show my key button in the key's place, outlined, so the commitment under it stays the one filled button (jakob 2026-12-21, K6, G3)
 
 WHEN press Show my key GIVEN the phone's own unlock was cancelled -> the phone's own unlock is asked again AND deleteAccount.export shows the key once it passes (jakob 2026-12-21, K6)
 
