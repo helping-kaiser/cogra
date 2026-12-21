@@ -167,7 +167,7 @@ it("reads a device's own refusal of the bytes as not through", () => {
   });
 });
 
-// ProfileEdit.md:103: a taken change can still expire, so the writes still
+// ProfileEdit.md:109: a taken change can still expire, so the writes still
 // relaying are kept for the signing account and the feed asks after them.
 describe("a taken change's writes still open", () => {
   const signInAs = (accountId: string) =>
