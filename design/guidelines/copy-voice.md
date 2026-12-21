@@ -157,8 +157,9 @@ hold for a reader who never turns the digits on. The tag table's
 thirteen objects are the same thing for the other family. **Never** in
 headings, buttons, marketing copy, empty states, or documentation of
 features. The `→` in `Just looking? Browse the feed →` is the only other
-glyph used as punctuation. The ⋯ and ⋮ in the landing's install steps are
-drawn icons, spoken `More`, never typed characters.
+glyph used as punctuation. The ⋯ and ⋮ in the install steps (the
+landing's and the Settings install help's) are drawn icons, spoken `More`,
+never typed characters.
 
 ## Honesty phrasings to reuse verbatim
 
@@ -2558,10 +2559,13 @@ group in a browser that can install the web app and is not running it
 installed: `Add CoGra to your home screen`, one line and a chevron. Where
 the browser asks by itself (Android Chrome) the tap raises its own prompt;
 where it installs only by hand (iOS Safari) the tap raises the help
-dialog's shape, titled by the row, with one paragraph: `In Safari, tap
-Share, then Add to Home Screen.` and `Close` (`SettingsInstallHelp`). The
-android app never shows the row. (*New 2026-11-11, round 39, blessed
-(jakob 2026-11-11, I1); its group stays Clearing data (I2).*)
+dialog's shape, titled by the row, with one paragraph of the landing's
+three iPhone steps: `In Safari, tap ⋯, then Share. Scroll down and tap Add
+to Home Screen. Turn on Open as Web App, then tap Add.` and `Close`
+(`SettingsInstallHelp`). The android app never shows the row. (*New
+2026-11-11, round 39, blessed (jakob 2026-11-11, I1); its group stays
+Clearing data (I2); the paragraph's three steps blessed (jakob
+2026-12-21, N1 and N8; one paragraph, L14).*)
 
 **Sessions** keeps `Revoke` and `Sign out everywhere else`, and says the
 delay before it happens rather than only after:
