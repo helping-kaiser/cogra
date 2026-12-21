@@ -1868,30 +1868,22 @@ function ReplyDraft({ target = "post" } = {}) {
    `--ring-task`, the same brand edge a `TaskCard` wears in a feed, because it
    is the same fact: this card is the product addressing the reader, and it is
    the one thing on the screen that can be acted on. The dim beneath it stays at
-   its blessed 0.55 — the ruling asked for a louder draft, not a fainter roll,
-   and both clients already hold that number.
+   its blessed 0.55 — the ruling asked for a louder draft, not a fainter
+   region, and both clients already hold that number.
 
-   AND A TAP ON THE ROLL ANSWERS (jakob: "i guess clicking the images should
-   also start the discard process (open the popup).. else people might just
-   click the images and wonder why nothing happens"). Inert content that
-   swallows taps is the failure the ruling names, so the roll carries a shield:
-   one transparent control over the whole region, named for what it will say,
-   raising the draft's own pair as a dialog. It is a CONTROL and not a handler
-   on a dead region, so the keyboard and a screen reader reach the same answer
-   the thumb does — and the tiles underneath stay unreachable, which is what
-   keeps the draft's pair the only pair on the board. */
-const DRAFT_TILE = { position: "relative", width: 125, height: 125 };
-const DRAFT_FILL = { width: "100%", height: "100%", objectFit: "cover", display: "block" };
-const DRAFT_SHADES = [
-  "var(--surface-container-low)",
-  "var(--surface-container)",
-  "var(--surface-container-high)",
-  "var(--surface-container-highest)",
-  "var(--surface-container)",
-  "var(--surface-container-highest)",
-  "var(--surface-container-low)",
-];
+   WHAT DIMS IS THE PICK STEP'S REGION (jakob 2026-12-21), `PickRegion` held:
+   the region as the fresh step draws it, its button included, at 0.55.
 
+   AND A TAP ON THE REGION ANSWERS (jakob 2026-09-15: "i guess clicking the
+   images should also start the discard process (open the popup).. else people
+   might just click the images and wonder why nothing happens"; carried to the
+   region 2026-12-21). Inert content that swallows taps is the failure the
+   ruling names, so the region carries a shield: one transparent control over
+   the whole of it, named for what it will say, raising the draft's own pair as
+   a dialog. It is a CONTROL and not a handler on a dead region, so the keyboard
+   and a screen reader reach the same answer the thumb does — and the button
+   underneath stays unreachable, which is what keeps the draft's pair the only
+   pair on the board. */
 function ComposeDraftBody() {
   return (
     <>
@@ -1927,19 +1919,9 @@ function ComposeDraftBody() {
         </div>
       </Card>
 
-      {/* The roll, waiting: dimmed and out of reach, with the shield over it. */}
-      <div style={{ position: "relative", flex: 1, display: "flex", overflow: "hidden" }}>
-        <div style={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 3, padding: "4px 4px 0", overflow: "hidden", alignContent: "flex-start", opacity: 0.55 }}>
-          <div style={{ ...DRAFT_TILE, overflow: "hidden" }}>
-            <img src="post-photo.jpg" alt="" style={DRAFT_FILL} />
-          </div>
-          <div style={{ ...DRAFT_TILE, overflow: "hidden" }}>
-            <img src="inviter.jpg" alt="" style={DRAFT_FILL} />
-          </div>
-          {DRAFT_SHADES.map((background, index) => (
-            <div key={index} style={{ ...DRAFT_TILE, background }} />
-          ))}
-        </div>
+      {/* The pick region, waiting: dimmed and out of reach, with the shield over it. */}
+      <div style={{ position: "relative", flex: 1, display: "flex", flexDirection: "column" }}>
+        <PickRegion look="held" foot={24} />
         <button
           type="button"
           aria-label="Answer your draft before starting a new post"
@@ -7870,166 +7852,54 @@ function IntroPostCard({ title, timestamp = "2h", author = ADA, src = "post-phot
   );
 }
 
-/* ── THE PICK STEP'S LIVE GALLERY (seam 245, ask 13 I) ──────────────────────
-   The device-gallery grid that takes picks — the photos-app door in the first
-   cell, the roll after it, each tile's ring carrying its place in the post.
-   `ComposePick` draws it under the tray, and `ComposePickedErrors` keeps it
-   under the refusals: the step still takes picks once a refusal is removed, so
-   the grid never hides while refusals stand. `rings` is the place of each of
-   the roll's ten picture tiles, in order; the clip tile is never picked here.
-   Drawn once so the two boards cannot disagree about the roll. */
-/* The picked pair carry their position in the post; the rest wait with an
-   empty ring. A ring is drawn white because what it sits on is a photograph. */
-function PickRing({ index }) {
-  const chosen = typeof index === "number";
+/* ── THE PICK STEP'S REGION (round 89; jakob 2026-12-04, 2026-12-21) ─────────
+   The web's step, on the phone: one calm region under the tray, its add disc
+   and one button, `Choose from your gallery`, which opens the platform's own
+   photo picker; what is picked there lands in the tray. The picker never
+   opens by itself, so a words post never starts by closing a sheet, and a
+   person who leaves the picker with nothing lands back on this region. The
+   web's drop line has no twin here: a phone has no drop, so the button stands
+   alone. `ComposePickWeb` draws the browser's region with the same box and
+   disc.
+
+   ONE REGION IN THREE LOOKS, drawn once so the boards cannot disagree:
+   - `live`: `ComposePick`, and `ComposePickedErrors` under its refusals,
+     where the step still takes picks;
+   - `held`: under a kept draft's card, the region with its button at the
+     draft's blessed 0.55 (`ComposeDraftBody` lays the shield over it);
+   - `spent`: a clip staged, the region dimmed at 0.45 with nothing to press,
+     its button gone as the web's region loses its own (`ComposePickVideo`,
+     `ComposePickVideoCover`).
+   `foot` is the space under the region: on the pick boards `WizardFooter`
+   follows it, and the draft's body ends on it. */
+const PICK_REGION = {
+  flex: 1,
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 12,
+  border: "1px dashed var(--border-field)",
+  borderRadius: "var(--radius-medium)",
+  padding: 24,
+};
+const PICK_REGION_OPACITY = { live: undefined, held: 0.55, spent: 0.45 };
+
+function PickRegionDisc() {
   return (
-    <span
-      style={{
-        position: "absolute",
-        right: 6,
-        top: 6,
-        width: 20,
-        height: 20,
-        boxSizing: "border-box",
-        borderRadius: "var(--radius-full)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        border: chosen ? undefined : "1px solid #ffffff",
-        background: chosen ? "var(--primary)" : undefined,
-        color: chosen ? "var(--on-primary)" : undefined,
-        fontSize: "var(--text-label-small)",
-        letterSpacing: "var(--text-label-small--letter-spacing)",
-        lineHeight: "var(--text-label-small--line-height)",
-        fontWeight: "var(--text-label-small--font-weight)",
-      }}
-    >
-      {chosen ? index : null}
+    <span style={{ display: "inline-flex", width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: "var(--radius-full)", background: "var(--surface-container-high)", color: "var(--text-secondary)" }}>
+      <Icon name="add" />
     </span>
   );
 }
 
-const PICK_TILE = { position: "relative", width: 125, height: 125 };
-const PICK_FILL = { width: "100%", height: "100%", objectFit: "cover", display: "block" };
-/* Four rungs of the container ramp, in the roll's own order — a stand-in for
-   photographs the board does not have, monotonic so the grid reads as varied
-   rather than patterned. */
-const PICK_SHADES = [
-  "var(--surface-container)",
-  "var(--surface-container-high)",
-  "var(--surface-container-highest)",
-  "var(--surface-container)",
-  "var(--surface-container-highest)",
-  "var(--surface-container-low)",
-  "var(--surface-container-high)",
-  "var(--surface-container-low)",
-];
-
-function PickGrid({ rings = [] }) {
+function PickRegion({ look = "live", foot = 4 }) {
   return (
-    <div style={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 3, padding: "4px 4px 0", overflow: "hidden", alignContent: "flex-start" }}>
-      <button
-        type="button"
-        className="cg-state cg-focus"
-        style={{
-          width: 125,
-          height: 125,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 4,
-          border: "1px dashed var(--border-field)",
-          background: "none",
-          boxSizing: "border-box",
-          cursor: "pointer",
-          padding: 0,
-          fontFamily: "var(--font-sans)",
-          fontSize: "var(--text-label-small)",
-          lineHeight: "var(--text-label-small--line-height)",
-          fontWeight: "var(--text-label-small--font-weight)",
-          letterSpacing: "var(--text-label-small--letter-spacing)",
-          color: "var(--primary)",
-        }}
-      >
-        <Icon name="image" />
-        <span style={{ textAlign: "center" }}>Your photos app</span>
-      </button>
-
-      <div style={{ ...PICK_TILE, overflow: "hidden" }}>
-        <img src="post-photo.jpg" alt="" style={PICK_FILL} />
-        <PickRing index={rings[0]} />
+    <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: `16px 24px ${foot}px` }}>
+      <div style={{ ...PICK_REGION, opacity: PICK_REGION_OPACITY[look] }}>
+        <PickRegionDisc />
+        {look !== "spent" && <Button variant="outline">Choose from your gallery</Button>}
       </div>
-      <div style={{ ...PICK_TILE, overflow: "hidden" }}>
-        <img src="inviter.jpg" alt="" style={PICK_FILL} />
-        <PickRing index={rings[1]} />
-      </div>
-
-      <div style={{ ...PICK_TILE, background: "var(--surface-container-low)" }}>
-        <PickRing />
-        <span
-          style={{
-            position: "absolute",
-            left: 6,
-            bottom: 6,
-            padding: "1px 6px",
-            borderRadius: "var(--radius-extra-small)",
-            background: "var(--surface-snackbar, rgba(0,0,0,0.55))",
-            color: "var(--on-surface-snackbar, #ffffff)",
-            fontSize: "var(--text-label-small)",
-            lineHeight: "var(--text-label-small--line-height)",
-            fontWeight: "var(--text-label-small--font-weight)",
-            letterSpacing: "var(--text-label-small--letter-spacing)",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 3,
-          }}
-        >
-          <Icon name="play_arrow" size={10} />
-          0:42
-        </span>
-      </div>
-
-      {PICK_SHADES.map((background, index) => (
-        <div key={index} style={{ ...PICK_TILE, background }}>
-          <PickRing index={rings[index + 2]} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/* ── THE PICK STEP'S INERT GALLERY (the video conform round) ───────────────
-   The device-gallery grid with the picking turned off: no selection rings,
-   nothing to tap, because a post carries pictures OR one video and the clip
-   is already in. Both staged-clip boards draw it — the step is the same step
-   before and after a cover exists — so the markup lives here rather than
-   twice. */
-function DeadGrid() {
-  const shades = [
-    "var(--surface-container-highest)",
-    "var(--surface-container-high)",
-    "var(--surface-container-highest)",
-    "var(--surface-container)",
-    "var(--surface-container-high)",
-    "var(--surface-container-highest)",
-    "var(--surface-container-high)",
-    "var(--surface-container)",
-  ];
-  return (
-    <div style={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 3, padding: "4px 4px 0", overflow: "hidden", alignContent: "flex-start", opacity: 0.45 }}>
-      <div style={{ position: "relative", width: 125, height: 125, overflow: "hidden", outline: "1px solid var(--border-hairline)", outlineOffset: -1 }}>
-        <img src="post-photo.jpg" alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-      </div>
-      <div style={{ position: "relative", width: 125, height: 125, overflow: "hidden", outline: "1px solid var(--border-hairline)", outlineOffset: -1 }}>
-        <img src="inviter.jpg" alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-      </div>
-      <div style={{ position: "relative", width: 125, height: 125, overflow: "hidden", outline: "1px solid var(--border-hairline)", outlineOffset: -1 }}>
-        <img src="gallery-market.jpg" alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-      </div>
-      {shades.map((bg, index) => (
-        <div key={index} style={{ width: 125, height: 125, background: bg, outline: "1px solid var(--border-hairline)", outlineOffset: -1 }} />
-      ))}
     </div>
   );
 }
