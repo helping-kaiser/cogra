@@ -23,6 +23,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { part, type DataNode } from "@/lib/ui/data-node";
 import { PillButton } from "@/lib/ui2/pill-button";
 import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { cropPreviewStyle } from "@/lib/ui2/media/crop-preview";
@@ -46,7 +47,15 @@ export function ProfileMediaField({
   onChoice,
   onPick,
   testIdPrefix,
+  node,
 }: {
+  /**
+   * The registered screen (`profileEdit`): `Change picture` is its `picture`,
+   * the removal's button its `remove` and, once a removal is staged, its
+   * `undo` (ProfileEdit.dc.html). The fresh pick's `Undo` is on no board and
+   * keeps its own id.
+   */
+  node?: DataNode;
   /** For the monogram the avatar falls back to. */
   name: string;
   /** What the profile carries today, or null where it carries nothing. */
@@ -65,6 +74,7 @@ export function ProfileMediaField({
         <PictureDisc name={name} currentUrl={currentUrl} choice={choice} testId={`${testIdPrefix}-avatar-preview`} />
         <PillButton
           testId={`${testIdPrefix}-avatar-choose`}
+          node={part(node, "picture")}
           variant="outlined"
           size="sm"
           onClick={() => input.current?.click()}
@@ -81,6 +91,7 @@ export function ProfileMediaField({
             // throw away the picture the profile already carries.
             <PillButton
               testId={`${testIdPrefix}-avatar-remove`}
+              node={part(node, choice.kind === "cleared" ? "undo" : "remove")}
               variant="text"
               size="sm"
               onClick={() => onChoice(choice.kind === "cleared" ? UNCHANGED : { kind: "cleared" })}

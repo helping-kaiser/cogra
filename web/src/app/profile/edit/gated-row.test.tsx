@@ -179,7 +179,7 @@ async function pressAndClose(upload: ReturnType<typeof heldUpload>, { framed = t
     store: signedInStore(),
     writeSigner: signer,
   });
-  const name = (await screen.findByTestId("profile-edit-display-name")) as HTMLInputElement;
+  const name = (await screen.findByTestId("profileEdit.name.input")) as HTMLInputElement;
   fireEvent.change(name, { target: { value: "CoGra" } });
   fireEvent.change(await screen.findByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
   fireEvent.click(await screen.findByTestId("avatarCrop.next"));

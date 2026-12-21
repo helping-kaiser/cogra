@@ -667,6 +667,7 @@ export function ProfileEditScreen({
         backLabel="Back"
         onBack={backToProfile}
         testId="profile-edit-header"
+        node={part(NODE, "header")}
         focusTitle
       />
       {loading && (
@@ -701,6 +702,7 @@ export function ProfileEditScreen({
                 });
               }}
               testIdPrefix="profile-edit"
+              node={NODE}
             />
             {pictureProblem !== null && avatar.kind === "picked" && (
               // THE PICTURE'S ROW LINE (ProfileEdit.md:31, :33, :35, :111), the
@@ -728,6 +730,7 @@ export function ProfileEditScreen({
                 setNameHeld(false);
               }}
               testId="profile-edit-display-name"
+              node={part(NODE, "name")}
               cap={DISPLAY_NAME_MAX_CHARS}
               error={displayNameTooLong ?? nameReserved ?? undefined}
             />
@@ -742,6 +745,7 @@ export function ProfileEditScreen({
               multiline
               rows={3}
               testId="profile-edit-bio"
+              node={part(NODE, "bio")}
               cap={BIO_MAX_CHARS}
               error={bioTooLong ?? undefined}
             />
@@ -754,6 +758,7 @@ export function ProfileEditScreen({
                 stage("websiteUrl");
               }}
               testId="profile-edit-website"
+              node={part(NODE, "website")}
               cap={WEBSITE_URL_MAX_CHARS}
               error={websiteUrlTooLong ?? undefined}
             />
