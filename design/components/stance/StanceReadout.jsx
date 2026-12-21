@@ -150,7 +150,7 @@ export const STANCE_SEVERANCE_WORDS = {
 
 /* THE WRITE RULE'S WORDS, AT THE STANCE FAMILY'S SCALES (copy-voice, *Faults
    by code*). The seal's panel says the draft is kept; nothing in this family
-   keeps a draft, so its fact stops at what was not signed or spent. One
+   keeps a draft, so its fact stops at what was not signed. One
    object, because the pad, the alternates, the row and the two dialogs
    raised over the pad all say the same refusal, and a sentence kept in two
    files is a sentence that drifts:
@@ -166,10 +166,10 @@ export const STANCE_SEVERANCE_WORDS = {
      ask 15). */
 export const WRITE_RULE_WORDS = {
   title: "You've reached the signing limit",
-  padFact: "Only so much can be signed in a short time. Nothing was signed or spent.",
+  padFact: "Only so much can be signed in a short time. Nothing was signed.",
   help: "Why signing waits",
   row: "Signing limit reached for now.",
-  dialog: "Signing limit reached for now. Nothing was signed or spent.",
+  dialog: "Signing limit reached for now. Nothing was signed.",
 };
 
 /** A family's severance words, or the default family's. */

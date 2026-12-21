@@ -55,7 +55,7 @@
    its own `Walk it back` met the write rule: the pre-check staged nothing and spent
    nothing, so this is a notice, not a fault, and it answers in the row's
    words — `Signing limit reached for now.` — with the one fact the cost line
-   above it makes a reader ask: `Nothing was signed or spent.` It stands where
+   above it makes a reader ask: `Nothing was signed.` It stands where
    the fault line would, in the notice's olive band (`NoticeBand`, jakob
    2026-12-15), so it is not missed among the dialog's other lines. NO RETRY: asking again at once meets the same answer, so `Walk it
    back` dims — the dialog's second true refusal, beside a bundle already at

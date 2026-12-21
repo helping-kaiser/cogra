@@ -394,6 +394,6 @@ whole batch, goes on. The hold has no exit once it fires.
 commit's slot, and the write rule's notice takes the landing line's and
 the action row's place, with `Not now`. A write rule's no inside the
 walk-back or the empty sign is the row's words where the fault line
-stands — `Signing limit reached for now. Nothing was signed or spent.` — in
+stands — `Signing limit reached for now. Nothing was signed.` — in
 the notice's olive band in small (`NoticeBand`; jakob 2026-12-15), the act
 dimmed, no Retry (ask 15).

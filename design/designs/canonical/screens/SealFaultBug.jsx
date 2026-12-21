@@ -11,7 +11,7 @@
    telling on itself. It is the tertiary `NoticePanel` — the honesty idiom,
    for a state where nothing was staged, signed or spent — and its words own
    the fault plainly: `This shouldn't have happened`, then that it is a fault
-   on our side, that nothing was signed or spent, and that telling us helps.
+   on our side, that nothing was signed, and that telling us helps.
 
    THREE WAYS OUT, AS RULED. `Try again`, filled in `Button`'s `inverse`, the
    panel's own act: unlike a refusal by rule, a bug can be transient — what

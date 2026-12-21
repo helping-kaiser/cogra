@@ -54,7 +54,7 @@ WHEN tap Save GIVEN a change is staged -> the server is asked to prepare the cha
 
 WHEN the server refuses the preparation at Save by the write rule -> the line Signing limit reached for now. stands on Save in the quiet voice with its ? AND Save dims AND NEVER the seal opens AND NEVER Retry appears AND NEVER the line takes the failure voice (jakob 2026-11-17, 2026-12-10)
 
-WHEN tap the ? beside Signing limit reached for now. -> the dialog Why signing waits opens, its second paragraph the pad's reading for a surface that keeps no draft, Nothing was signed or spent. Try again in a little while.
+WHEN tap the ? beside Signing limit reached for now. -> the dialog Why signing waits opens, its second paragraph the pad's reading for a surface that keeps no draft, Nothing was signed. Try again in a little while.
 
 ALWAYS the write rule's line on the edit is announced politely, as a status
 

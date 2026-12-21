@@ -1,6 +1,6 @@
 # SealFaultBug · `spec:design:behavior-seal-fault-bug`
 
-WHEN the signing is refused for one staged act GIVEN the act's target landed -> the notice This shouldn't have happened takes the commit's place over That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it. AND Try again stands in the notice AND Report a problem and Discard the post stand under it
+WHEN the signing is refused for one staged act GIVEN the act's target landed -> the notice This shouldn't have happened takes the commit's place over That's a fault on our side, not yours. Nothing was signed, and telling us helps us fix it. AND Try again stands in the notice AND Report a problem and Discard the post stand under it
 
 ALWAYS the notice wears the tertiary container, never the error colour and never the failure voice
 

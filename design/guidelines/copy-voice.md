@@ -473,23 +473,22 @@ noun):
 - **Why signing waits** (the signing limit's notice — the seal, the
   stance pad and Edit profile's Save): There's a limit to how many signed actions can
   go through in a short time — it keeps the network safe from flooding.
-  You've hit it for now. / Nothing was signed or spent, and your draft
+  You've hit it for now. / Nothing was signed, and your draft
   is kept. Try again in a little while. *(Blessed, jakob 2026-10-01 —
   the stopper exception's first dialog. One dialog, its draft clause
   true per surface: on the pad, which keeps no draft, the second
-  paragraph reads `Nothing was signed or spent. Try again in a little
+  paragraph reads `Nothing was signed. Try again in a little
   while.`; from a reply's seal, which keeps none either, `Nothing was
-  signed or spent, and your reply is still here. Try again in a little
-  while.`; from the kept picks' seal, `Nothing was signed or spent, and
+  signed, and your reply is still here. Try again in a little
+  while.`; from the kept picks' seal, `Nothing was signed, and
   your picks are still kept. Try again in a little while.` (blessed,
-  jakob 2026-10-05); from a comment edit, `Nothing was signed or spent,
+  jakob 2026-10-05); from a comment edit, `Nothing was signed,
   and your edit is still here. Try again in a little while.` (the edit's
   blessed ending in the reply's sentence, jakob 2026-10-05).
   Payer-neutral by the v1.0.0 scope cut. The title and the first
   paragraph are the signing limit's, and every refusal by the write rule
   opens them until the server names its cause (jakob 2026-12-11). With a
-  known waiting time the second paragraph reads `Nothing was signed or
-  spent, and your draft is kept. You can sign again in about 20
+  known waiting time the second paragraph reads `Nothing was signed, and your draft is kept. You can sign again in about 20
   minutes.`, the figure `in about 3 hours` for a daily limit, its first
   clause true per surface as above (jakob 2026-12-11); copy-only, waiting
   for a waiting time on the wire.)*
@@ -2043,29 +2042,27 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   2026-12-11). A voucher's limit of 20 funded admissions a day is a rate
   limit too, so the approval pad reads the same words (jakob 2026-12-11).
   On a seal it is `You've reached the signing limit` over
-  `Only so much can be signed in a short time. Nothing was signed or
-  spent — your draft is kept.`, with `Keep the draft, sign later` under
+  `Only so much can be signed in a short time. Nothing was signed — your draft is kept.`, with `Keep the draft, sign later` under
   it, and the panel's own "?" opening `Why signing waits` (*The "?"
   dialogs*). **Drawn** on `WriteRuleFailed`. Reached from a reply's seal,
   which keeps no draft (readme §13, *The reply pack*), the fact's last
-  clause swaps to what is true there: `Nothing was signed or spent — your
+  clause swaps to what is true there: `Nothing was signed — your
   reply is still here.`, and the way out under the panel reads `Not now`,
   back to the reply's seal with the words still there (jakob 2026-10-01).
-  Reached from the kept picks' seal, the same mirror: `Nothing was signed
-  or spent — your picks are still kept.` and `Not now`, back to the
+  Reached from the kept picks' seal, the same mirror: `Nothing was signed — your picks are still kept.` and `Not now`, back to the
   review (jakob 2026-10-02; *blessed (jakob 2026-10-02)*). Reached from a
   comment edit, which keeps no draft either, the reply's mirror:
-  `Nothing was signed or spent — your edit is still here.` and `Not now`,
+  `Nothing was signed — your edit is still here.` and `Not now`,
   back to the edit with the changes as they were (jakob 2026-10-05; the
   ending *blessed (jakob 2026-10-05)*). Reached from a post edit — which
   keeps no draft since the discard round — the same mirror: `Nothing was
-  signed or spent — your edit is still here.` and `Not now`, back to the
+  signed — your edit is still here.` and `Not now`, back to the
   edit with the batch as it was (*blessed (jakob 2026-10-16)*). The
   profile and picture seals keep no draft: their fact ends `Nothing was
-  signed or spent.` The words name no payer (the v1.0.0 scope cut). On a
+  signed.` The words name no payer (the v1.0.0 scope cut). On a
   pad the same panel stands where the landing line and Set were, in
   `PadKeyAbsent`'s shape: `You've reached the signing limit` over `Only
-  so much can be signed in a short time. Nothing was signed or spent.` —
+  so much can be signed in a short time. Nothing was signed.` —
   a pad has no draft — with the same "?" and `Not now` under it; the pick
   is not kept. **Drawn** on `PadWriteRule`; the alternates' dialog carries
   the same panel and `Not now` where its landing line and action row were
@@ -2074,7 +2071,7 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   failure voice, with no Retry. **Drawn** on `RowWriteRule`. In a dialog
   raised over the pad — the walk-back, the empty sign — the row's words
   take the fault line's place with the fact the cost line above raises,
-  `Signing limit reached for now. Nothing was signed or spent.`, in the
+  `Signing limit reached for now. Nothing was signed.`, in the
   notice's olive band in small (the tertiary container and its ink, no
   title, no "?"; jakob 2026-12-15), announced politely; the act dims and
   no Retry is offered (seam 245, ask 15). **Drawn** on
@@ -2087,7 +2084,7 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   waiting time on the wire: the signing limit answers `WRITE_RULE_FAILED`
   and carries none today. With a known time the notice's fact reads
   `Only so much can be signed in a short time. You can sign again in
-  about 20 minutes. Nothing was signed or spent — your draft is kept.`,
+  about 20 minutes. Nothing was signed — your draft is kept.`,
   the figure `in about 3 hours` for a daily limit, the last clause
   swapping per surface as above, and the "?"'s second paragraph takes the
   time (*The "?" dialogs*). The one-line places stay without it (jakob
@@ -2096,7 +2093,9 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   2026-12-11). These words apply only once the server names "cannot
   cover" as its own answer; until then every refusal by the write rule
   reads the signing limit's. "Budget" names the Layer 1 side alone, and
-  "limit" CoGra's (jakob 2026-12-11).
+  "limit" CoGra's (jakob 2026-12-11). Its lines alone say `Nothing was
+  signed or spent`: for now spending is only on the budget (jakob
+  2026-12-21, O-M1).
   - A notice: `Your budget can't cover this` over `Each signed action is
     paid for, and your budget doesn't hold enough for this one. Nothing
     was signed or spent — your draft is kept.`
@@ -2126,7 +2125,7 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   - **Any other refusal** — a bug the picking stage should have
     blocked. A notice in the commit's place, never the failure voice:
     `This shouldn't have happened` over `That's a fault on our side,
-    not yours. Nothing was signed or spent, and telling us helps us fix
+    not yours. Nothing was signed, and telling us helps us fix
     it.`, `Try again` in the panel, then `Report a problem` and `Discard
     the post` under it; the post-scale ask is `Discard this post?` · `The
     draft goes, with its pictures, tags and citations. Nothing was
@@ -2150,7 +2149,7 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
     so the page says the bug notice's first line alone, `This shouldn't
     have happened`, with one action, `Reload` (jakob 2026-11-11, T11).
     The notice's other sentences stay off it: a crash cannot promise
-    that nothing was signed or spent, and the page has no report door.
+    that nothing was signed, and the page has no report door.
     **Drawn** on `AppCrash`. (*New 2026-11-11, blessed (jakob
     2026-11-11).*)
 
@@ -2925,8 +2924,7 @@ The kept-picks rulings (jakob 2026-10-02) add these, each *new
   kind in the family's landing words: `This takes you back to zero.` (a
   person or a post), `This leaves you with no opinion towards it.` (a
   topic).
-- The write rule at this scale: the fact ends `Nothing was signed or
-  spent — your picks are still kept.`, and the way out reads `Not now`.
+- The write rule at this scale: the fact ends `Nothing was signed — your picks are still kept.`, and the way out reads `Not now`.
 - **A target with nothing to be named by is named by its kind** (seam
   248; *new 2026-10-29, blessed (jakob 2026-11-10)*): `A post`, `A comment`, `A person` — the row's name where the
   target's read got no answer, the review's and the seal's alike, and
@@ -3097,7 +3095,7 @@ feedback the surface draws:
   already, and the act is still finding its place in the order.
 - The profile and picture seals keep no draft, so the write rule's
   notice there takes the pad's reading (jakob 2026-10-05): `Nothing was
-  signed or spent.`, with `Not now` back to the seal — never `your draft
+  signed.`, with `Not now` back to the seal — never `your draft
   is kept` or `Keep the draft, sign later`. Their key-absent notice takes
   the same way out: `Not now` back to the seal, nothing kept — never `Keep
   the draft, restore later` (jakob 2026-10-05).

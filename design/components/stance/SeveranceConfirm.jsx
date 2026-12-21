@@ -67,7 +67,7 @@ export function SeveranceConfirm({
      answers in the write rule's register: where the fault line would stand,
      the row's words in the notice's olive band (`NoticeBand`, jakob
      2026-12-15), `role="status"`, with the one fact the cost line above
-     makes a reader ask — nothing was signed or spent
+     makes a reader ask — nothing was signed
      (`WRITE_RULE_WORDS.dialog`). NO RETRY: asking again at once
      meets the same answer, so the act dims — the second true refusal this
      dialog has, beside a bundle already at nothing — and `Keep it` is the

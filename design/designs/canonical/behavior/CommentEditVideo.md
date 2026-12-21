@@ -86,7 +86,7 @@ WHEN press Remove it under the clip and its cover -> the new cover leaves the ba
 
 WHEN the last upload lands GIVEN Sign the edit was not pressed -> the upload line goes AND Sign the edit stays as it was
 
-WHEN the write rule refuses the edit -> nothing is staged or spent AND the notice's fact ends Nothing was signed or spent — your edit is still here. AND the way out under the notice reads Not now AND NEVER the notice says a draft is kept AND NEVER Retry appears
+WHEN the write rule refuses the edit -> nothing is staged or spent AND the notice's fact ends Nothing was signed — your edit is still here. AND the way out under the notice reads Not now AND NEVER the notice says a draft is kept AND NEVER Retry appears
 
 WHEN press Not now on the write rule's notice -> the notice goes AND the comment edit stands again with the changes as they were
 
