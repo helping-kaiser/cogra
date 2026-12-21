@@ -2209,6 +2209,108 @@ describe("the kept picks in settings", () => {
   });
 });
 
+// FOCUS BACK ON THE SIGN OUT ROW UNDER A REAL MODAL (SignOutClear.md:19, :21;
+// SignOutConfirm.md:33). jsdom draws no top layer, so a row under an open
+// modal dialog takes focus as if nothing covered it. This block models the one
+// platform rule the return depends on (HTML Standard, `showModal()`: the page
+// outside the blocking modal dialog is inert, and an inert element is not a
+// focusable area, so `focus()` on it does nothing). The dialog's removing
+// steps take it out of the top layer, so a disconnected dialog blocks nothing.
+// What it still cannot prove: real top-layer rendering, the platform's own
+// focus restore, or a real pointer on the scrim. The browser check does that.
+describe("focus back on the Sign out row under a modal dialog", () => {
+  function modelModalInertness() {
+    const modal = new Set<HTMLDialogElement>();
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) {
+      this.open = true;
+      modal.add(this);
+    });
+    const close = HTMLDialogElement.prototype.close;
+    const closeSpy = vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function (this: HTMLDialogElement, value?: string) {
+      modal.delete(this);
+      close.call(this, value);
+    });
+    const focus = HTMLElement.prototype.focus;
+    const focusSpy = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, options?: FocusOptions) {
+      const blocking = [...modal].find((dialog) => dialog.isConnected && dialog.open);
+      if (blocking !== undefined && !blocking.contains(this)) return;
+      focus.call(this, options);
+    });
+    return () => {
+      showModal.mockRestore();
+      closeSpy.mockRestore();
+      focusSpy.mockRestore();
+    };
+  }
+
+  let restore: () => void = () => {};
+  beforeEach(() => {
+    restore = modelModalInertness();
+    return () => restore();
+  });
+
+  const row = () => screen.getByTestId("settings.leaving.leave");
+  const gone = () => waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+  const cancelEvent = () =>
+    act(() => {
+      screen.getByTestId("settings.dialog").dispatchEvent(new Event("cancel", { cancelable: true }));
+    });
+
+  async function raiseClear() {
+    const rendered = renderSettings({ ephemeral: true });
+    await screen.findByTestId("settings.credentials.password.status");
+    await waitFor(() => expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", "true"));
+    fireEvent.click(row());
+    expect(await screen.findByTestId("settings.dialog.title")).toHaveTextContent("Sign out and clear this browser?");
+    return rendered;
+  }
+
+  async function raiseConfirm() {
+    server.use(accountHandler({ keyBackupCreatedAt: null }));
+    const rendered = renderSettings({ ephemeral: true });
+    await screen.findByTestId("settings.backup.recovery.status");
+    fireEvent.click(row());
+    expect(await screen.findByTestId("settings.dialog.title")).toHaveTextContent("Sign out without a backup?");
+    return rendered;
+  }
+
+  it("signoutclear_md_19_cancel_returns_focus_to_sign_out", async () => {
+    const { tokens } = await raiseClear();
+    // The model holds: the row under the open dialog takes no focus.
+    row().focus();
+    expect(document.activeElement).not.toBe(row());
+    fireEvent.click(screen.getByTestId("settings.dialog.cancel"));
+    await gone();
+    expect(document.activeElement).toBe(row());
+    expect(tokens.accessToken()).toBe("access-1");
+  });
+
+  it("signoutclear_md_21_scrim_and_escape_return_focus_to_sign_out", async () => {
+    await raiseClear();
+    fireEvent.click(screen.getByTestId("settings.dialog"));
+    await gone();
+    expect(document.activeElement).toBe(row());
+    fireEvent.click(row());
+    await screen.findByTestId("settings.dialog");
+    cancelEvent();
+    await gone();
+    expect(document.activeElement).toBe(row());
+  });
+
+  it("signoutconfirm_md_33_scrim_and_escape_return_focus_to_sign_out", async () => {
+    const { tokens } = await raiseConfirm();
+    fireEvent.click(screen.getByTestId("settings.dialog"));
+    await gone();
+    expect(document.activeElement).toBe(row());
+    fireEvent.click(row());
+    await screen.findByTestId("settings.dialog");
+    cancelEvent();
+    await gone();
+    expect(document.activeElement).toBe(row());
+    expect(tokens.accessToken()).toBe("access-1");
+  });
+});
+
 // WHAT YOUR FEED SHOWS (SettingsReading.md), compiled line for line: the
 // Reading row opens the feed's own filter sheet, titled, over Settings; Done
 // saves the reader's default ON THIS DEVICE and the row reads it back.
