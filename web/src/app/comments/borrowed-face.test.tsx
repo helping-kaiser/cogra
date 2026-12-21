@@ -1,6 +1,7 @@
 import { InMemoryCache } from "@apollo/client";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import { BorrowedViewDocument, type BorrowedViewQuery } from "@/__generated__/graphql";
@@ -75,6 +76,25 @@ describe("useBorrowedFace", () => {
     const asked = counted(null);
     renderWithProviders(<Probe active />);
     await waitFor(() => expect(asked.n).toBe(1));
+    expect(screen.getByTestId("face")).toHaveTextContent("none");
+  });
+
+  it("lets the face go once the reader signs in under a mounted sheet", async () => {
+    counted("miravoss");
+    function Flip() {
+      const [active, setActive] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setActive(false)}>
+            sign in
+          </button>
+          <Probe active={active} />
+        </>
+      );
+    }
+    renderWithProviders(<Flip />);
+    await waitFor(() => expect(screen.getByTestId("face")).toHaveTextContent("miravoss"));
+    fireEvent.click(screen.getByRole("button", { name: "sign in" }));
     expect(screen.getByTestId("face")).toHaveTextContent("none");
   });
 
