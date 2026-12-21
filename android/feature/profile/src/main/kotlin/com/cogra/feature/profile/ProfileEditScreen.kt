@@ -465,6 +465,7 @@ private fun ProfileImageRow(
     preview: @Composable () -> Unit,
 ) {
     val second = pictureSecond(image)
+    val changeSpoken = stringResource(R.string.profile_edit_picture_change_spoken)
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -476,16 +477,24 @@ private fun ProfileImageRow(
             preview()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PictureButton(
-                    text = if (second == null) CHANGE_PICTURE else "Change",
-                    spoken = CHANGE_PICTURE,
+                    text = if (second == null) changeSpoken else stringResource(R.string.profile_edit_picture_change),
+                    spoken = changeSpoken,
                     node = PROFILE_EDIT / "picture",
                     onClick = onPick,
                 )
                 when (second) {
-                    PictureSecond.Remove ->
-                        PictureButton("Remove", "Remove picture", PROFILE_EDIT / "remove", onRemove)
-                    PictureSecond.Undo ->
-                        PictureButton("Undo", "Undo removing the picture", PROFILE_EDIT / "undo", onUndoRemove)
+                    PictureSecond.Remove -> PictureButton(
+                        text = stringResource(R.string.profile_edit_picture_remove),
+                        spoken = stringResource(R.string.profile_edit_picture_remove_spoken),
+                        node = PROFILE_EDIT / "remove",
+                        onClick = onRemove,
+                    )
+                    PictureSecond.Undo -> PictureButton(
+                        text = stringResource(R.string.profile_edit_picture_undo),
+                        spoken = stringResource(R.string.profile_edit_picture_undo_spoken),
+                        node = PROFILE_EDIT / "undo",
+                        onClick = onUndoRemove,
+                    )
                     null -> Unit
                 }
             }
@@ -495,8 +504,6 @@ private fun ProfileImageRow(
         }
     }
 }
-
-private const val CHANGE_PICTURE = "Change picture"
 
 /** One of the row's buttons: `Button variant="outline" size="sm"`, its word spoken in full. */
 @Composable

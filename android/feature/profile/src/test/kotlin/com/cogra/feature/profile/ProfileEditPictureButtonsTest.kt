@@ -1,5 +1,6 @@
 package com.cogra.feature.profile
 
+import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
@@ -75,6 +77,25 @@ class ProfileEditPictureButtonsTest : ProfileEditHarness() {
         compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
     private fun absent(tag: String) = compose.onNodeWithTag(tag).assertDoesNotExist()
+
+    // -- The words are the module's string resources, not literals in the code --
+
+    @Test
+    fun theRowsWordsAreStringResources() {
+        val res = ApplicationProvider.getApplicationContext<Context>()
+        assertThat(
+            listOf(
+                R.string.profile_edit_picture_change,
+                R.string.profile_edit_picture_change_spoken,
+                R.string.profile_edit_picture_remove,
+                R.string.profile_edit_picture_remove_spoken,
+                R.string.profile_edit_picture_undo,
+                R.string.profile_edit_picture_undo_spoken,
+            ).map(res::getString),
+        ).containsExactly(
+            "Change", "Change picture", "Remove", "Remove picture", "Undo", "Undo removing the picture",
+        ).inOrder()
+    }
 
     // -- Which buttons stand (:15, :19, :21) --
 
