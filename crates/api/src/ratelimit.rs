@@ -400,6 +400,10 @@ impl RateLimitConfig {
     /// Reads the RATE_LIMIT_* overrides on top of the defaults. Only the
     /// counts are env-tunable; window and backoff shapes change in code —
     /// a deliberate knob budget, not an omission.
+    ///
+    /// Every count must be a positive integer, or the start refuses with
+    /// the variable named: no count gives zero a meaning, and a zero
+    /// window would refuse everyone on its surface without a word.
     pub fn from_env() -> anyhow::Result<Self> {
         Self::from_lookup(|var| std::env::var(var).ok())
     }
@@ -469,9 +473,12 @@ impl RateLimitConfig {
             ),
         ] {
             if let Some(raw) = lookup(var) {
-                *limit = raw
+                let value: i32 = raw
+                    .trim()
                     .parse()
-                    .with_context(|| format!("{var} must be an integer"))?;
+                    .with_context(|| format!("{var} must be a positive integer"))?;
+                anyhow::ensure!(value > 0, "{var} must be a positive integer, got {value}");
+                *limit = value;
             }
         }
         Ok(cfg)
