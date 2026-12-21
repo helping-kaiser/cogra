@@ -1,8 +1,10 @@
 # Deployment · `spec:implementation:deployment`
 
-How CoGra runs in production: one rented host carrying two instances,
-**prod** and **staging**, each one container per service under
-systemd with its own Caddy as the only door in. The artifacts live in
+How CoGra runs in production: as **instances**, each one container
+per service under systemd with its own Caddy as the only door in.
+There are two, **prod** and **staging**, and today one rented host
+carries both: the present arrangement, not a constraint, since the
+two share nothing but the host. The artifacts live in
 [`deploy/`](../../deploy/README.md); this doc is their reasoning and
 the procedures that use them — deploy, rollback, backup, restore,
 and the bring-up checklist that turns a rented box into an instance.
@@ -126,7 +128,8 @@ whenever systemd has the requirement loaded.
 | Data root | `/var/srv/prod` | `/var/srv/test` |
 
 Each has its own proxy, database, stores, secrets and container
-networks. **One unit set serves both.** The repository holds one set
+networks; the host, which carries both today, is all they share.
+**One unit set serves both.** The repository holds one set
 of units, scripts and templates carrying `@TOKEN@`s; `install.sh
 <instance>` reads the instance's file
 ([Configuration](#configuration)) and renders a complete copy for
@@ -716,7 +719,7 @@ are made; D-4 to D-8 are open.
 
 | | Decision | Unlocks |
 |---|---|---|
-| D-1 | The host: one rented server running Fedora CoreOS, carrying both instances, each on a data filesystem of its own | B-1 onward |
+| D-1 | The first host: one rented server running Fedora CoreOS, carrying both instances for now, each on a data filesystem of its own | B-1 onward |
 | D-2 | The domain: one name per instance, with its DNS | B-4: TLS, mail authentication, App Links, the APK's baked origin |
 | D-3 | Outbound mail: an SMTP submission service | B-13, `smtp-url` |
 | D-4 | The media store: keep the pinned MinIO, Garage, or provider object storage | the store units as written, or their replacement |
