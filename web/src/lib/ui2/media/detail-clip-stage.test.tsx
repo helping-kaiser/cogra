@@ -896,8 +896,9 @@ describe("the thread when its sheet drops (SF-1 flag 7)", () => {
 
 // WHERE THE OTHER LINES ARE PINNED (one test per line, one owner):
 // - :31 "the transport chrome stays up on Android" — Android's, not the web's.
-// - :33 "came from the stream" — no stream exists to come from (the Reel
-//   packet, feed-card-rework BX-2); every reader comes from "anywhere else".
+// - the clip's tap opens the viewer for every reader: the detail holds a clip
+//   wider than tall only, so no stream hands it a clip (PostDetailVideo.md,
+//   round 88 point 5h); the viewer's half is pinned by `continuity.test.tsx`.
 // - :53 card → detail at the card's frame — `continuity.test.tsx` (D11) and
 //   `element-carry.test.tsx` (the carried element).
 // - :55 back → the card at the detail's frame — `continuity.test.tsx` (D12).

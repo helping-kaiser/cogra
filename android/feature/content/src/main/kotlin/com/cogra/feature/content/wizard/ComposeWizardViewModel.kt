@@ -13,6 +13,8 @@ import com.cogra.domain.compose.ComposeDraftStore
 import com.cogra.domain.compose.DraftShape
 import com.cogra.domain.compose.SealedDraftStore
 import com.cogra.domain.compose.fateOf
+import com.cogra.domain.didntsign.DidntSignKind
+import com.cogra.domain.didntsign.DidntSignRows
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.DeviceMedia
 import com.cogra.domain.media.DeviceMediaSource
@@ -94,10 +96,12 @@ class ComposeWizardViewModel @Inject constructor(
     private val settings: SettingsRepository,
     /** The one search read the tag picker's index rides (`#prefix` over topics). */
     search: SearchRepository,
-    /** Where a retired attempt's material is forgotten (`SameSigning`). */
-    identity: IdentityStore,
+    /** Where a retired attempt's material is forgotten (`SameSigning`), and whether the key is here. */
+    private val identity: IdentityStore,
     /** Whose press it is: a signing runs only for the account that pressed. */
     private val tokens: TokenStore,
+    /** Where an expired post's `Your post didn't land` card is kept, with the rows (ComposeExpired.md:23). */
+    private val didntSign: DidntSignRows,
 ) : ViewModel() {
 
     /**
@@ -620,6 +624,7 @@ class ComposeWizardViewModel @Inject constructor(
         // off the state, and a vertical clip only takes its first frame
         // as it is routed past the cover step.
         _state.value = next
+        if (next.step == WizardStep.Seal) readKeyAsTheSealOpens()
         if (current.step == WizardStep.Crop) startUploads(cropSpecsFor(current))
         // The video path spends the same stage on the wire: its face is
         // settled by the time details opens — chosen on the cover step,
@@ -929,6 +934,8 @@ class ComposeWizardViewModel @Inject constructor(
             val owner = tokens.current()?.accountId ?: return@launch stand()
             // A remembered attempt is never asked under another account; it stands for its own.
             if (signing.attempt?.let { it.owner != owner } == true) return@launch stand()
+            // THE KEY-ABSENT SEAL (ComposeKeyAbsent.md:11): nothing is staged or signed without the key.
+            if (identity.actorSeed() == null) return@launch keyAbsent()
             val tags = current.tagSection.tags.map { it.toClaim() }
             val references = current.referenceSection.references.map { it.toClaim() }
             val graphIds = citedGraphIds(references) ?: return@launch
@@ -952,6 +959,20 @@ class ComposeWizardViewModel @Inject constructor(
 
     /** `ComposeKeyAbsent`: the write waits on the reader restoring the key, not on time passing. */
     private fun keyAbsent() = _state.update { it.copy(submitting = false, keyAbsent = true) }
+
+    /** ComposeKeyAbsent.md:7: the key's presence is read as the seal opens; absent, no Sign stands. */
+    private fun readKeyAsTheSealOpens() {
+        viewModelScope.launch { if (identity.actorSeed() == null) keyAbsent() }
+    }
+
+    /**
+     * BACK FROM RESTORE (Restore.md:39; jakob 2026-12-16, point 20): with the key
+     * on this device again the seal's Sign stands, the draft as it was.
+     * Nothing is signed here.
+     */
+    fun onBackFromRestore(keyOnDevice: Boolean) {
+        if (keyOnDevice) _state.update { it.copy(keyAbsent = false) }
+    }
 
     /** What the signing's answer makes of the seal: the post, the expiry notice, or a fault. */
     private suspend fun settle(
@@ -978,10 +999,18 @@ class ComposeWizardViewModel @Inject constructor(
             // A staged act collected before it landed: nothing was spent,
             // and the draft is what the notice promises.
             results.any { it.expired() } -> {
+                // THE CARD IS THE PRESSING ACCOUNT'S ALONE (ComposeExpired.md:3, :23): the
+                // attempt settled here was made by that press (`PostSealSigning.signFresh`)
+                // or asked again only for its own account (`askedAgain`, Foreign stands),
+                // so it names the owner. With none named, no card is written, never under
+                // whichever account is active now.
+                val owner = signing.attempt?.owner
+                val label = _state.value.draftLabel()
                 // An expired batch is no signing to ask again: the kept draft carries none.
                 signing.attempt = null
                 keepDraft()
-                _state.update { it.copy(submitting = false, outcome = WizardOutcome.Expired(it.draftLabel())) }
+                owner?.let { raisePostCard(it, label) }
+                _state.update { it.copy(submitting = false, outcome = WizardOutcome.Expired) }
             }
             else -> {
                 // The draft keeps the attempt, so the Retry asks THIS signing again.
@@ -1055,6 +1084,19 @@ class ComposeWizardViewModel @Inject constructor(
     }
 
     private fun ComposeWizardState.draftLabel(): String = title.ifBlank { sealSummary }
+
+    /**
+     * `Your post didn't land` for [owner], kept with its rows (ComposeExpired.md:3,
+     * :23). A store that did not answer loses the card, never the draft: the
+     * reader still lands on the feed.
+     */
+    private suspend fun raisePostCard(owner: String, label: String) {
+        try {
+            didntSign.raiseCard(owner, DidntSignKind.POST, label)
+        } catch (_: IOException) {
+            // nothing more to keep; the draft was kept above
+        }
+    }
 
     /** The press answered without leaving the seal: [fault] takes the commit's place. */
     private fun fail(fault: SealFault) = _state.update { it.copy(submitting = false, heldPress = false, fault = fault) }

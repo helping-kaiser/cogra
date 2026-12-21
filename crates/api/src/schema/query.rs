@@ -650,10 +650,12 @@ impl Query {
     /// ranker container orders each section's matches inside `viewer`'s
     /// slice, exact matches first, and the section's rest follow behind
     /// the seam, newest first; ranking never runs in the backend process
-    /// (feed-ranking.md §11). `order: RANKED` needs `viewer`. While the
-    /// served kinds stand people beside another kind, the people section
-    /// serves its first three in that order, and `hasMorePeople` says
-    /// whether more match; `kinds: [USER]` serves them all. Served
+    /// (feed-ranking.md §11). `order: RANKED` needs `viewer`. While
+    /// another section stands beside the people — one of its rows
+    /// matches — the people section serves its first three in that
+    /// order, and `hasMorePeople` says whether more match; people
+    /// standing alone are served whole. The topics section is capped the
+    /// same way behind `hasMoreTags`. Served
     /// kinds grow with the slices: USER, POST, HASHTAG for plain text;
     /// COMMENT is always a valid kind but is served only under a cue —
     /// for plain text it contributes no rows, never an error. A `kinds`
@@ -713,7 +715,7 @@ impl Query {
                 search::MAX_QUERY_CHARS
             ))
         })?;
-        let empty = || search_page(Vec::new(), had_cursor, backward, false, None, None);
+        let empty = || search_page(Vec::new(), had_cursor, backward, false, None, None, None);
         let Some(request) = search_request(ctx, parsed, kinds.as_deref()).await? else {
             return Ok(empty());
         };
@@ -728,8 +730,17 @@ impl Query {
         } else {
             people_cap(pool, &request, None).await?
         };
+        let past_topics = !backward
+            && cursor
+                .is_some_and(|c| search_store::section_of(c.tier) > search_store::SECTION_TOPICS);
+        let topics = if past_topics {
+            None
+        } else {
+            topics_cap(pool, &request, None).await?
+        };
         let window = search_store::Window {
             people: cap.as_ref().map(|cap| cap.served.as_slice()),
+            topics: topics.as_ref().map(|cap| cap.served.as_slice()),
             ..search_store::Window::default()
         };
         let mut hits = request
@@ -751,6 +762,7 @@ impl Query {
             has_more,
             Some(request),
             cap.map(|cap| cap.more),
+            topics.map(|cap| cap.more),
         ))
     }
 
@@ -1054,7 +1066,8 @@ pub(super) struct PeopleCap {
 /// with `list`, that reader's list's (newest save, or newest first
 /// seeing): its first [`search::PEOPLE_SECTION_CAP`] people, and whether
 /// more match. None when the cap does not apply: the request serves no
-/// people, or nothing beside them.
+/// people, or nothing beside them, or more than three match but no other
+/// section stands beside them ([`others_stand`]).
 pub(super) async fn people_cap(
     pool: &PgPool,
     request: &search_store::SearchRequest,
@@ -1079,8 +1092,12 @@ pub(super) async fn people_cap(
             search::PEOPLE_SECTION_CAP as i64 + 1,
         )
         .await?;
+    let more = hits.len() > search::PEOPLE_SECTION_CAP;
+    if more && !others_stand(pool, request.without_people(), list).await? {
+        return Ok(None);
+    }
     Ok(Some(PeopleCap {
-        more: hits.len() > search::PEOPLE_SECTION_CAP,
+        more,
         served: hits
             .into_iter()
             .take(search::PEOPLE_SECTION_CAP)
@@ -1089,18 +1106,20 @@ pub(super) async fn people_cap(
     }))
 }
 
-/// A capped topics section — History's alone: the topics it serves, in
-/// order, and whether more match behind its "See all tags" door.
+/// A capped topics section — search's and History's: the topics it
+/// serves, in order, and whether more match behind its "See all tags"
+/// door.
 pub(super) struct TopicsCap {
     pub(super) served: Vec<Uuid>,
     pub(super) more: bool,
 }
 
-/// The capped topics section of `request` in the matcher's own order,
-/// read from `list`'s (newest first seeing): its first
+/// The capped topics section of `request` in the matcher's own order —
+/// with `list`, History's (newest first seeing): its first
 /// [`search::TOPICS_SECTION_CAP`] topics, and whether more match. None
 /// when the cap does not apply: the request serves no topics, or nothing
-/// beside them.
+/// beside them, or more than three match but no other section stands
+/// beside them ([`others_stand`]).
 pub(super) async fn topics_cap(
     pool: &PgPool,
     request: &search_store::SearchRequest,
@@ -1125,8 +1144,12 @@ pub(super) async fn topics_cap(
             search::TOPICS_SECTION_CAP as i64 + 1,
         )
         .await?;
+    let more = hits.len() > search::TOPICS_SECTION_CAP;
+    if more && !others_stand(pool, request.without_topics(), list).await? {
+        return Ok(None);
+    }
     Ok(Some(TopicsCap {
-        more: hits.len() > search::TOPICS_SECTION_CAP,
+        more,
         served: hits
             .into_iter()
             .take(search::TOPICS_SECTION_CAP)
@@ -1135,9 +1158,37 @@ pub(super) async fn topics_cap(
     }))
 }
 
+/// Whether the result stands another section beside the capped one:
+/// `others` — the request without that section — matches at least one
+/// row, inside `list` when a reader's list is searched. An existence read
+/// (`LIMIT 1`), never a count; the answer is the query's, not the page's,
+/// so it holds on every page of one query and under either order, a
+/// ranked result holding every match too. The law of search, Saved and
+/// History alike: the cap and its door stand only where another section
+/// stands beside them (ExploreSearch.md, ExplorePerson.md,
+/// SavedSearch.md, HistorySearch.md).
+pub(super) async fn others_stand(
+    pool: &PgPool,
+    others: Option<search_store::SearchRequest>,
+    list: Option<search_store::ReaderList>,
+) -> Result<bool, sqlx::Error> {
+    let Some(others) = others else {
+        return Ok(false);
+    };
+    let window = search_store::Window {
+        list,
+        ..search_store::Window::default()
+    };
+    Ok(!others
+        .find_in(pool, window, None, false, 1)
+        .await?
+        .is_empty())
+}
+
 /// How many nodes `request` serves across every page: every match, less
-/// the people a capped people section leaves behind its door and, on
-/// History, the topics a capped topics section does — the count under
+/// the people a capped people section leaves behind its door and, off
+/// Saved, the topics a capped topics section does — a section capped only
+/// where another stands beside it ([`others_stand`]) — the count under
 /// exactly the predicate the pages ran.
 pub(super) async fn served_count(
     pool: &PgPool,
@@ -1149,16 +1200,20 @@ pub(super) async fn served_count(
         .people_only()
         .filter(|_| request.serves_people_beside_others())
     {
-        let matched = people.count(pool, list).await?;
-        served -= (matched - search::PEOPLE_SECTION_CAP as i64).max(0);
+        let behind = (people.count(pool, list).await? - search::PEOPLE_SECTION_CAP as i64).max(0);
+        if behind > 0 && others_stand(pool, request.without_people(), list).await? {
+            served -= behind;
+        }
     }
-    if matches!(list, Some(search_store::ReaderList::History(_)))
+    if !matches!(list, Some(search_store::ReaderList::Saved(_)))
         && let Some(topics) = request
             .topics_only()
             .filter(|_| request.serves_topics_beside_others())
     {
-        let matched = topics.count(pool, list).await?;
-        served -= (matched - search::TOPICS_SECTION_CAP as i64).max(0);
+        let behind = (topics.count(pool, list).await? - search::TOPICS_SECTION_CAP as i64).max(0);
+        if behind > 0 && others_stand(pool, request.without_topics(), list).await? {
+            served -= behind;
+        }
     }
     Ok(served)
 }
@@ -1219,8 +1274,8 @@ pub(super) async fn hydrate(
 /// A search page from hydrated hits. `had_cursor` and `has_more` decide
 /// the page flags the way every keyset connection does: walking forward,
 /// a cursor means a previous page and the extra row a next one; walking
-/// backward, the other way round. `more_people` is the people cap's
-/// answer when the page already read it.
+/// backward, the other way round. `more_people` and `more_topics` are the
+/// people and topics caps' answers when the page already read them.
 fn search_page(
     page: Vec<(search_store::SearchHit, SearchResult)>,
     had_cursor: bool,
@@ -1228,6 +1283,7 @@ fn search_page(
     has_more: bool,
     request: Option<search_store::SearchRequest>,
     more_people: Option<bool>,
+    more_topics: Option<bool>,
 ) -> SearchConnection {
     let (has_previous, has_next) = if backward {
         (has_more, had_cursor)
@@ -1240,6 +1296,7 @@ fn search_page(
         SearchConnectionFields {
             request,
             more_people,
+            more_topics,
         },
     );
     connection

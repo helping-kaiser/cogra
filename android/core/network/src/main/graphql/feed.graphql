@@ -7,8 +7,10 @@
 # person behind it, and its place in both woven orders. Nothing else rides
 # (§4.13's tight row shapes). Reads are anonymous-capable: a guest ranks the
 # view it borrows.
-query FeedRanking($viewer: UUID!, $kinds: [NodeKind!], $topic: UUID) {
-  feedRanking(viewer: $viewer, filter: { kinds: $kinds, topic: $topic }) {
+# The filter sends its kinds alone: `One tag` is retired (round 88), so the
+# client never sends `FeedRankFilter.topic`, which the API keeps.
+query FeedRanking($viewer: UUID!, $kinds: [NodeKind!]) {
+  feedRanking(viewer: $viewer, filter: { kinds: $kinds }) {
     asOfEpoch
     entries {
       targetId

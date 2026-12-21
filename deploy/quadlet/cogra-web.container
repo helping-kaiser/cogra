@@ -1,37 +1,48 @@
 # The web app (deployment.md "Topology"): `next start` behind the proxy.
 # Its server-side renders reach GraphQL through the proxy's in-cluster
-# listener (GRAPHQL_URL in web.env), never the API directly — see the
-# Caddyfile's :8081 block for why.
+# listener (GRAPHQL_URL in web.env), never the API directly: see the
+# Caddyfile's :8081 block for why. Rendered per instance by install.sh.
 [Unit]
-Description=CoGra web
-OnFailure=cogra-alert@%n.service
-Wants=cogra-api.service
-After=cogra-api.service
+Description=CoGra web (@INST@)
+OnFailure=cogra-@INST@-alert@%n.service
+Wants=cogra-@INST@-api.service
+After=cogra-@INST@-api.service
 
 [Container]
-ContainerName=cogra-web
-Image=localhost/cogra-web:deployed
+ContainerName=cogra-@INST@-web
+Image=localhost/cogra-web:deployed-@INST@
 Pull=never
-EnvironmentFile=/etc/cogra/web.env
-Network=cogra-edge.network
+EnvironmentFile=@ETC@/web.env
+Network=cogra-@INST@-edge.network
+NetworkAlias=cogra-web
+SubUIDMap=@ACCOUNT@
+SubGIDMap=@ACCOUNT@
 HealthCmd=node /app/healthcheck.mjs
 HealthInterval=10s
 HealthTimeout=10s
 HealthRetries=3
 HealthStartPeriod=60s
 HealthOnFailure=kill
+Notify=healthy
 # A real init as PID 1 reaps whatever Node's children leave behind.
 RunInit=true
 NoNewPrivileges=true
 DropCapability=ALL
 PidsLimit=2048
-PodmanArgs=--memory=2g --stop-timeout=20
+Memory=2g
+StopTimeout=20
 
 [Service]
+Slice=@SLICE@
+# Node takes SIGTERM's default action, so every stop (a deploy, a restart)
+# ends the container with 143 (128 + SIGTERM) and would count as a failure
+# and alert. 143 is the stop doing its work (systemd.service(5),
+# SuccessExitStatus=); a crash, a health-check kill (SIGKILL, 137) and a
+# failed start (podman's 125) still fail the unit and alert.
+SuccessExitStatus=143
 Restart=always
 RestartSec=5
 TimeoutStartSec=300
-ExecStartPost=/usr/bin/podman wait --condition=healthy cogra-web
 
 [Install]
 WantedBy=multi-user.target

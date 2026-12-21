@@ -11,6 +11,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { expiredCardsOf } from "@/lib/didnt-sign/expired-cards";
 import { createTokenStore } from "@/lib/session/token-store";
 import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
@@ -29,9 +30,10 @@ import { ComposeWizard } from "./wizard-view";
 import { byAnyTestId, byNode } from "@/test/data-node";
 
 const push = vi.fn();
+const replace = vi.fn();
 let searchParams = new URLSearchParams();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, replace }),
   useSearchParams: () => searchParams,
 }));
 
@@ -169,6 +171,7 @@ beforeEach(async () => {
   installEncoder();
   searchParams = new URLSearchParams();
   push.mockClear();
+  replace.mockClear();
   // Every stage rides a history entry, and jsdom's history outlives a test:
   // the last test's traversals are let finish, and its marks are cleared, so
   // this one opens on a plain entry the way a real visit does.
@@ -557,16 +560,17 @@ describe("the compose wizard", () => {
     fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
     fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
 
-    // ComposeUploading.md: the board's own line on the details screen, with
-    // the retry beside it — a failure that can be tried again is said the
-    // same way whatever the network answered.
+    // ComposeUploading.md: the details screen's line, with the retry beside
+    // it. The server's RATE_LIMITED reads the limit sentence in the fact's
+    // place (round 88 lane E, jakob 2026-12-16, point 25), never the server's
+    // own words; the seal's gate reads it too (ComposeSealUploading.md, lane G).
     expect(await screen.findByTestId("wizard-upload-error")).toHaveTextContent(
-      "One picture didn't upload.",
+      "Limit reached for now.",
     );
     expect(screen.queryByText(/Too many attempts/)).toBeNull();
     fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
     expect(await screen.findByTestId("wizard-seal-blocked")).toHaveTextContent(
-      "One picture didn't upload",
+      "Limit reached for now. Signing waits for it.",
     );
     expect(screen.getByTestId("wizard-sign")).toBeDisabled();
 
@@ -737,8 +741,11 @@ describe("the compose wizard", () => {
     fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
     fireEvent.click(await screen.findByTestId("wizard-sign"));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/)));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
     // The notice's promise, made true here rather than in its own copy.
+    // Its card stands in the account's did-not-land cards, sealed with the rows
+    // (ComposeExpired.md:3, :23), never in the address.
+    expect(expiredCardsOf("acct-1").map((card) => card.kind)).toEqual(["post"]);
     expect(drafts.held()?.words).toBe("words");
   });
 
@@ -752,6 +759,49 @@ describe("the compose wizard", () => {
     expect(await screen.findByTestId("wizard-key-absent")).toBeInTheDocument();
     expect(screen.queryByTestId("wizard-sign")).not.toBeInTheDocument();
     expect(screen.getByTestId("wizard-keep-draft")).toBeInTheDocument();
+  });
+
+  // Restore.md:39, ComposeKeyAbsent.md:17 (jakob 2026-12-16, point 20): a
+  // restore begun at the seal returns to that seal with the draft intact.
+  describe("a restore begun at the seal (Restore.md:39)", () => {
+    it("restore_md_39_the_door_writes_the_draft_first_and_carries_this_composers_address", async () => {
+      searchParams = new URLSearchParams("from=saved&reference=p-quoted");
+      const drafts = fakeDrafts();
+      render(drafts, false);
+      fireEvent.click(await screen.findByTestId("wizard-to-words"));
+      fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "words" } });
+      fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+      fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+      // Typed and left at once: the 200ms save has not run yet.
+      fireEvent.click(await screen.findByTestId("wizard-restore-key"));
+      await waitFor(() => expect(push).toHaveBeenCalled());
+      const href = push.mock.calls.at(-1)![0] as string;
+      expect(href.startsWith("/restore?from=")).toBe(true);
+      const back = new URL(new URL(href, "http://x").searchParams.get("from")!, "http://x");
+      expect(back.pathname).toBe("/compose");
+      expect(back.searchParams.get("resume")).toBe("1");
+      expect(back.searchParams.get("from")).toBe("saved");
+      expect(back.searchParams.get("reference")).toBe("p-quoted");
+      // The draft was written before the page left, the seal its step.
+      expect(drafts.held()?.words).toBe("words");
+      expect(drafts.held()?.step).toBe("seal");
+    });
+
+    it("compose_key_absent_md_17_the_return_stands_at_the_seal_with_the_draft_and_no_offer", async () => {
+      searchParams = new URLSearchParams("from=saved&resume=1");
+      const held: WizardState = { ...emptyWizard(), mode: "words", words: "an unfinished thought", title: "Salt maps", step: "seal" };
+      render(fakeDrafts(held), true);
+      expect(await screen.findByTestId("wizard-sign")).toBeInTheDocument();
+      expect(screen.queryByTestId("wizard-draft-card")).toBeNull();
+      // The return is spent: the address keeps its door, without resume.
+      await waitFor(() => expect(replace).toHaveBeenCalledWith("/compose?from=saved", { scroll: false }));
+    });
+
+    it("an_ordinary_opening_still_offers_the_draft", async () => {
+      const held: WizardState = { ...emptyWizard(), mode: "words", words: "an unfinished thought", title: "Salt maps", step: "seal" };
+      render(fakeDrafts(held), true);
+      expect(await screen.findByTestId("wizard-draft-card")).toBeInTheDocument();
+    });
   });
 
   // W-HUSK-COMPARE-ATTACHED, ComposeKeyAbsent (KeyElsewhere.md: the seal asks
@@ -2185,7 +2235,7 @@ describe("Retry after a signing that did not answer", () => {
 
     expect(await screen.findByTestId("wizard-retry")).toBeInTheDocument();
     expect(screen.getByTestId("wizard-transport-error")).toBeInTheDocument();
-    expect(push).not.toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/));
+    expect(push).not.toHaveBeenCalledWith("/feed");
     expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: ["w1a", "w1b"] }));
 
     fireEvent.click(screen.getByTestId("wizard-retry"));
@@ -2212,7 +2262,7 @@ describe("Retry after a signing that did not answer", () => {
     fireEvent.click(await screen.findByTestId("wizard-retry"));
     await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
     expect(await screen.findByTestId("wizard-retry")).toBeInTheDocument();
-    expect(push).not.toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/));
+    expect(push).not.toHaveBeenCalledWith("/feed");
     expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ writes: ["w1a", "w1b"] }));
 
     fireEvent.click(screen.getByTestId("wizard-retry"));
@@ -2228,12 +2278,12 @@ describe("Retry after a signing that did not answer", () => {
     mount(drafts, fakeWriteSigner({ signStaged: async (write) => expiredOne(write.id) }));
     await signWords("Low tide.");
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/)));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
     expect(drafts.held()?.attempt).toBeNull();
     expect(drafts.held()?.words).toBe("Low tide.");
   });
 
-  // ComposeExpired.md:19 WHEN a staged post and a tag staged in its batch
+  // ComposeExpired.md:21 WHEN a staged post and a tag staged in its batch
   // both expire unlanded -> only the notice Your post didn't land stands AND
   // NEVER the notice Your tag didn't land stands for that tag (question 15).
   it("a post and the tag in its batch both expiring raise the post's notice alone", async () => {
@@ -2261,7 +2311,7 @@ describe("Retry after a signing that did not answer", () => {
     );
     mount(fakeDrafts(), fakeWriteSigner({ signStaged: async (write) => expiredOne(write.id) }));
     await signWords("Low tide.");
-    await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/)));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
     expect(push).toHaveBeenCalledTimes(1);
   });
 
@@ -2359,5 +2409,81 @@ describe("Retry after a signing that did not answer", () => {
     release();
     await waitFor(() => expect(signStaged).toHaveBeenCalledTimes(1));
     expect(attemptSaves[0]!.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: ["w1"] }));
+  });
+});
+
+// ComposeKeyAbsent.md:11: nothing is staged while the key is not on this
+// device. A press that comes while the key read is still resolving waits for
+// it: absent, the key notice stands and nothing was staged; present, the press
+// stages once, as it came.
+describe("a press before the key read answers", () => {
+  function renderWithLateKey(keyed: boolean) {
+    const base = fakeIdentityStore({ keyOnDevice: keyed });
+    let answer: () => void = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const store = { ...base, actorKey: async () => (await answered, base.actorKey()) };
+    renderWithProviders(
+      <ComposeWizard
+        store={store}
+        drafts={fakeDrafts()}
+        seals={createSealedDraftStore({ activeAccountId: () => "acct-1" })}
+      />,
+      { store: signedInStore(), writeSigner: fakeWriteSigner() },
+    );
+    return answer;
+  }
+
+  async function pressSignEarly() {
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "words" } });
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    // The read has not answered: the commit stands as it always has.
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
+  }
+
+  function countPrepares() {
+    const count = { n: 0 };
+    server.use(
+      gqlLink.mutation("PreparePost", () => {
+        count.n += 1;
+        return HttpResponse.json({ data: null, errors: [{ message: "down", extensions: { code: "INTERNAL" } }] });
+      }),
+    );
+    return count;
+  }
+
+  it("compose_key_absent_md_11_an_early_press_stages_nothing_when_the_key_is_absent", async () => {
+    const prepares = countPrepares();
+    const answer = renderWithLateKey(false);
+    await pressSignEarly();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(prepares.n).toBe(0);
+    answer();
+    expect(await screen.findByTestId("wizard-key-absent")).toBeInTheDocument();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(prepares.n).toBe(0);
+  });
+
+  it("compose_key_absent_md_11_an_early_press_with_the_key_present_stages_once_when_it_answers", async () => {
+    const prepares = countPrepares();
+    const answer = renderWithLateKey(true);
+    await pressSignEarly();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(prepares.n).toBe(0);
+    answer();
+    await waitFor(() => expect(prepares.n).toBe(1));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(prepares.n).toBe(1);
   });
 });

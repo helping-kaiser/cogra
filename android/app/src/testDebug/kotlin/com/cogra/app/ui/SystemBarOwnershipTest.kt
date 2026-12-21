@@ -17,8 +17,9 @@ class SystemBarOwnershipTest {
     private val owner = "core/designsystem/src/main/kotlin/com/cogra/core/designsystem/SystemBarOwner.kt"
 
     /**
-     * The media viewer's dialog is a SEPARATE window: it copies the app window's
-     * reading onto itself and clears its own paint, and never sets the app window's.
+     * The media viewer's dialog is a SEPARATE window: it wears the declared
+     * ground's reading on itself and clears its own paint, and never sets the
+     * app window's (the app window's comes from its declaration, via the owner).
      */
     private val dialogWindowMirror =
         "core/designsystem/src/main/kotlin/com/cogra/core/designsystem/v2/media/MediaViewer.kt"

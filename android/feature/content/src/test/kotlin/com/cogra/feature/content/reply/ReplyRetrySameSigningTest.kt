@@ -133,6 +133,54 @@ class ReplyRetrySameSigningTest {
         settle()
     }
 
+    // ComposeKeyAbsent.md:7, :11: with the key absent the seal opens key-absent, no Sign
+    // standing, and a press stages nothing; a key gone between the seal and the press
+    // stages nothing either.
+    @Test
+    fun withTheKeyAbsentTheSealOpensKeyAbsentAndNothingIsStaged() = runTest(dispatcher) {
+        identity.seed = null
+        val vm = viewModel().apply {
+            onBodyChange("Well answered")
+            onNext()
+        }
+        settle()
+        assertThat(vm.state.value.keyAbsent).isTrue()
+        vm.onSign()
+        settle()
+        assertThat(content.calls).isEqualTo(0)
+        assertThat(host.submitted).isEmpty()
+    }
+
+    @Test
+    fun aKeyGoneBetweenTheSealAndThePressStagesNothing() = runTest(dispatcher) {
+        val vm = viewModel().apply {
+            onBodyChange("Well answered")
+            onNext()
+        }
+        settle()
+        assertThat(vm.state.value.keyAbsent).isFalse()
+        identity.seed = null
+        vm.onSign()
+        settle()
+        assertThat(vm.state.value.keyAbsent).isTrue()
+        assertThat(content.calls).isEqualTo(0)
+    }
+
+    // Restore.md:39 (jakob 2026-12-16, point 20): back from Restore with the key, the
+    // reply's seal signs again, the reply intact; without it, the card stays.
+    @Test
+    fun backFromRestoreWithTheKeyTheSealSignsAgainTheReplyIntact() = runTest(dispatcher) {
+        identity.seed = null
+        val vm = signedOnce()
+        assertThat(vm.state.value.keyAbsent).isTrue()
+
+        vm.onBackFromRestore(keyOnDevice = false)
+        assertThat(vm.state.value.keyAbsent).isTrue()
+        vm.onBackFromRestore(keyOnDevice = true)
+        assertThat(vm.state.value.keyAbsent).isFalse()
+        assertThat(vm.state.value.body).isEqualTo("Well answered")
+    }
+
     /** The seal's Retry: Sign comment pressed again from the fault line. */
     private fun ReplyWizardViewModel.retry() {
         onSign()

@@ -61,7 +61,7 @@ import { licenseName, type License } from "@/lib/license";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import type { TagDraft } from "@/lib/topics/draft";
 import type { WizardState } from "@/lib/compose/wizard";
-import { isVideoPost, signedActions } from "@/lib/compose/wizard";
+import { allLimited, isVideoPost, signedActions, UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import type { SealFault } from "@/lib/compose/seal-fault";
 
 export type SealSheet = "none" | "license" | "stance" | "sensitive" | "cited" | "tags";
@@ -414,8 +414,13 @@ export function SealStep({
               failedCount={video ? 1 : failed}
               failed
               refused={refused}
+              // A rate-limited upload reads the short limit line, the gate still
+              // saying signing waits for it (ComposeSealUploading.md; round 88
+              // lane G, jakob 2026-12-16, point 25, every seal's gate).
               message={
-                video
+                allLimited(state.assets.map((asset) => asset.upload))
+                  ? UPLOAD_LIMITED
+                  : video
                   ? "The video didn't upload."
                   : failed === 1
                     ? "One picture didn't upload."
@@ -603,15 +608,25 @@ function LicenseSheet({
       testId="wizard-license-sheet"
       // ComposeLicense: the raised 88% class.
       maxHeight={SHEET_RAISED}
-    >
-      <div className="flex flex-col gap-2">
-        <LicenseRows value={staged} onChange={setStaged} testIdPrefix="wizard" flat />
-        <div className="flex items-center gap-2 border-0 border-t border-solid border-outline-variant pt-2.5">
+      // The summary and Done ride the sheet's foot slot, pinned under the
+      // axes (ComposeLicense.jsx:37-47).
+      foot={
+        <div
+          data-testid="wizard-license-foot"
+          className="mx-6 flex items-center gap-2 border-0 border-t border-solid border-outline-variant pt-2.5"
+        >
           <span className="flex-1 text-body-small text-on-surface-variant">{licenseName(staged)}</span>
           <PillButton testId="wizard-license-done" onClick={() => onDone(staged)}>
             Done
           </PillButton>
         </div>
+      }
+    >
+      {/* The axes end flush, so the column pads its last edge to the sheet's
+          16 above the foot's hairline (ComposeLicense.jsx:49-52;
+          BottomSheet.jsx:126-129). */}
+      <div className="flex flex-col gap-2 pb-4">
+        <LicenseRows value={staged} onChange={setStaged} testIdPrefix="wizard" flat />
       </div>
     </BottomSheet>
   );

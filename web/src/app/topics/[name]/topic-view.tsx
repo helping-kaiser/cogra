@@ -115,7 +115,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   const phase = useAuthPhase();
   const account = useActiveAccountId();
   const reader = phase === "signedIn" ? account : null;
-  // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:109): the page as
+  // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:113): the page as
   // it stood when its clip opened the stream, and the place (`origin-memory.ts`)
   // — this tag's page, opened from the same origin.
   const origin = useOriginPlace<TagRead>(`tag:${name}:${from ?? ""}`, reader, host);
@@ -511,6 +511,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
           filters nobody at the tap, so no row moves. A removal taken from the
           author's own menu stands the card as its mark in place (RM-G9). */}
       <PostMenuHost
+        editFrom={doorFrom}
         post={menuPost}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}

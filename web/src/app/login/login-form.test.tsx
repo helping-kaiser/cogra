@@ -83,6 +83,7 @@ function fakeLeg(
       return answers[Math.min(press++, answers.length - 1)]!;
     }),
     ensureHeld: unused,
+    hold: unused,
     discard: unused,
     lock: unused,
     endLocalSession: unused,

@@ -21,7 +21,7 @@ export function Screen() {
         <PostCard {...TOBIAS_POST} bundle={mkBundle(0.1, 0.1)} node="card" />
       </FeedList>
       <BottomNav active="feed" slots={ALL_SLOTS} inline node="bottomBar" />
-      <FeedFilterSheet open value={FORMS_OFF} topics={FEED_TOPICS} onOpenTopics={() => {}} foot={<FilterFoot node="foot" />} node="filterSheet" />
+      <FeedFilterSheet open value={FORMS_OFF} foot={<FilterFoot node="foot" />} fit node="filterSheet" />
     </>
   );
 }

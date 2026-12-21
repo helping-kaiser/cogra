@@ -123,6 +123,7 @@ export function ProfilePostsList({
         </ul>
       </StageHost>
       <PostMenuHost
+        editFrom={from}
         post={menuPost}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}

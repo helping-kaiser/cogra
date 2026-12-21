@@ -4,13 +4,14 @@ import "@testing-library/jest-dom/vitest";
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { cleanup } from "@testing-library/react";
-import { afterEach, beforeEach } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 
 import { resetSeenRecordForTests } from "@/lib/history/seen-record";
 import { safeStorage } from "@/lib/safe-storage";
 import { resetSeenSyncForTests } from "@/lib/history/seen-sync";
 import { resetKeptPicksForTests } from "@/lib/stance/kept-picks";
 import { resetDidntSignForTests } from "@/lib/didnt-sign/rows";
+import { resetExpiredCardsForTests } from "@/lib/didnt-sign/expired-cards";
 import { resetSettlingForTests } from "@/lib/stance/settling";
 import { resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { resetProfileChangeForTests } from "@/lib/profile/profile-change";
@@ -23,7 +24,7 @@ import { resetElementPoolForTests } from "@/lib/ui2/media/video-stage";
 import { setDefaultXhrForTests } from "@/lib/api/bounded-fetch";
 
 import { installTestFetch, resetRequestCountForTests, takeRunaway } from "./fetch";
-import { FetchBackedXhr } from "./fetch-xhr";
+import { beginPageForTests, endPageForTests, FetchBackedXhr } from "./fetch-xhr";
 import { installMediaEnvironment, resetMediaEnvironmentForTests } from "./media-env";
 
 afterEach(cleanup);
@@ -60,6 +61,8 @@ beforeEach(() => {
   // The `Didn't sign` rows ride the same tier: a row one test wrote must not
   // stand behind the next test's feed card.
   resetDidntSignForTests(() => custody);
+  // So do the did-not-land cards a row turned into (`expired-cards.ts`).
+  resetExpiredCardsForTests(() => custody);
   resetSettlingForTests();
   resetCarriedSnackbarForTests();
   // A profile change one test left signing must not stand under the next head.
@@ -165,6 +168,12 @@ beforeEach(() => resetRequestCountForTests());
 beforeEach(() =>
   setDefaultXhrForTests(() => new FetchBackedXhr() as unknown as XMLHttpRequest),
 );
+// A request still running when the file ends goes with its page, firing
+// nothing into a torn-down environment (fetch-xhr.ts). A setup file's
+// `afterAll` is registered first, so under Vitest's default `stack` hook order
+// it runs last, after the file's own (Vitest docs, `sequence.hooks`).
+beforeAll(beginPageForTests);
+afterAll(endPageForTests);
 afterEach(() => {
   const runaway = takeRunaway();
   if (runaway !== null) throw new Error(runaway);

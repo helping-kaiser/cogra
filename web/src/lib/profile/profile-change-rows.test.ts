@@ -1,5 +1,5 @@
 // A closed profile change and its `Didn't sign` row (SigningAfterClose.md:47-55;
-// ProfileEditSeal.md:79-83; AvatarSeal.md:71-77; DidntSign.md:51-53; jakob
+// ProfileEditSeal.md:81-85; AvatarSeal.md:73-79; DidntSign.md:53-55; jakob
 // 2026-12-11, seam 650 points 1-2): written down at Close, kept up to date as
 // the signing goes on, resolved when it ends — never a row while the seal is
 // open, never lost to a reload, never re-sent by itself.
@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { claimInFlightAsk, raiseExpiredCards, resetDidntSignSyncForTests } from "@/lib/didnt-sign/didnt-sign-sync";
+import { expiredCardsOf } from "@/lib/didnt-sign/expired-cards";
 import { registerDidntSignKind, resetDidntSignRetryForTests } from "@/lib/didnt-sign/retry";
 import {
   addDidntSignRow,
@@ -22,11 +23,15 @@ import {
 import { tokenStore } from "@/lib/session/token-store";
 import type { Expectation } from "@/lib/signing/intent";
 import { resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
+import { readSignedProfile, resetSignedProfileForTests } from "./signed-profile";
 
 import {
   closeProfileChangeSeal,
   noteProfileChangeTakenFromRow,
+  noteProfileEditSignedAfresh,
   PROFILE_CHANGE_FEEDER,
+  PROFILE_EDIT_FEEDER,
+  PROFILE_EDIT_KEPT_VERSION,
   profileChangeSuperseded,
   profileChangeRowsSettledForTests,
   readProfileChange,
@@ -123,14 +128,12 @@ describe("at Close while the change signs", () => {
     expect(await listDidntSignRows("acct-a")).toEqual([]);
   });
 
-  it("expired: the entry goes, no row — the feed's card is the change's (ProfileEditSeal.md:87)", async () => {
+  it("expired: the entry goes, no row — the feed's card is the change's (ProfileEditSeal.md:89)", async () => {
     const change = driven(PICTURE_ROW);
     closeProfileChangeSeal();
     await change.answer({ kind: "expired" });
     expect(await listDidntSignRows("acct-a")).toEqual([]);
-    expect(JSON.parse(window.localStorage.getItem("cogra.profileChangeFate.acct-a") ?? "{}").expiredAt).toEqual(
-      expect.any(Number),
-    );
+    expect(expiredCardsOf("acct-a").find((card) => card.kind === "profileChange")?.at).toEqual(expect.any(Number));
   });
 
   it("failing after its prepare answered: a Profile change row whose Retry is the same signing", async () => {
@@ -184,7 +187,19 @@ describe("at Close while the change signs", () => {
     expect(row.retry.kind === "unstaged" && (row.retry.payload.data as { asset: KeptAsset }).asset).toEqual(ASSET);
   });
 
-  it("the server refusing its picture: One picture didn't upload. with no Retry (DidntSign.md:51)", async () => {
+  // DidntSign.md:77, AvatarSeal.md:91, SigningAfterClose.md:61 (jakob 2026-12-17):
+  // the limit past the bounded re-sends, the seal closed: Limit reached for
+  // now. WITH the change's Retry, a fresh signing, nothing of it staged.
+  it("didntsign_md_77_the_upload_limited_after_close_reads_the_limit_with_retry", async () => {
+    const change = driven(PICTURE_ROW);
+    closeProfileChangeSeal();
+    await change.answer({ kind: "dropped", limited: true });
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row.state).toBe("uploadLimited");
+    expect(row.retry.kind).toBe("unstaged");
+  });
+
+  it("the server refusing its picture: One picture didn't upload. with no Retry (DidntSign.md:53)", async () => {
     const change = driven(PICTURE_ROW);
     closeProfileChangeSeal();
     await change.answer({ kind: "dropped", refused: true });
@@ -195,7 +210,7 @@ describe("at Close while the change signs", () => {
 
 });
 
-// DidntSign.md:57 (jakob 2026-12-11): the row reads `Can't reach the server —
+// DidntSign.md:61 (jakob 2026-12-11): the row reads `Can't reach the server —
 // this may or may not have gone through.` GIVEN the act's approval got no word
 // back, before or after its surface closed. A closed change that ends with no
 // answer is asked after ONCE, its staged writes' fates read; nothing is signed
@@ -271,13 +286,11 @@ describe("a closed change that ends with no answer", () => {
     ]);
   });
 
-  it("expired meanwhile: no row, the feed's card (ProfileEditSeal.md:87)", async () => {
+  it("expired meanwhile: no row, the feed's card (ProfileEditSeal.md:89)", async () => {
     lend({ "w-1": "expired", "w-2": "unconfirmed" });
     await closedWith({ kind: "offline" });
     expect(await listDidntSignRows("acct-a")).toEqual([]);
-    expect(JSON.parse(window.localStorage.getItem("cogra.profileChangeFate.acct-a") ?? "{}").expiredAt).toEqual(
-      expect.any(Number),
-    );
+    expect(expiredCardsOf("acct-a").find((card) => card.kind === "profileChange")?.at).toEqual(expect.any(Number));
   });
 
   it("an answered refusal is never asked after: the plain row", async () => {
@@ -320,7 +333,7 @@ const UNSTAGED: DidntSignRetry = {
   payload: { feeder: PROFILE_CHANGE_FEEDER, version: 1, data: { profileNode: null } },
 };
 
-describe("a newer profile change takes every older one's row with it (jakob 2026-12-15; DidntSign.md:53)", () => {
+describe("a newer profile change takes every older one's row with it (jakob 2026-12-15; DidntSign.md:55)", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("at its press: every older profile change of the account leaves — every state, staged or not, entries in flight too — and nothing else", async () => {
@@ -332,7 +345,7 @@ describe("a newer profile change takes every older one's row with it (jakob 2026
     await markDidntSignInFlight("acct-a", { kind: "profileChange", name: "Ada", mark: PICTURE_ROW.mark, pressedAt: 5, retry: UNSTAGED });
     await addDidntSignRow("acct-a", { kind: "post", name: "A post", mark: { kind: "cover", url: null }, pressedAt: 6, retry: UNSTAGED });
     // The round-87 rows of other kinds and states: a walk-back, and a post
-    // refused for its citation (DidntSign.md:15, :43). Never this drop's.
+    // refused for its citation (DidntSign.md:15, :45). Never this drop's.
     await addDidntSignRow("acct-a", {
       kind: "walkBack",
       name: "A walk-back",
@@ -528,9 +541,7 @@ describe("reloaded while the closed change was still signing (seam 650 point 1)"
     const expired = await entriesAfterReload("acct-a", async () => "expired");
     raiseExpiredCards("acct-a", expired);
     expect(await listDidntSignRows("acct-a")).toEqual([]);
-    expect(JSON.parse(window.localStorage.getItem("cogra.profileChangeFate.acct-a") ?? "{}").expiredAt).toEqual(
-      expect.any(Number),
-    );
+    expect(expiredCardsOf("acct-a").find((card) => card.kind === "profileChange")?.at).toEqual(expect.any(Number));
   });
 });
 
@@ -545,5 +556,110 @@ describe("another account sees nothing of it (SignOutConfirm.md:41)", () => {
     expect(await resolveDidntSignInFlight("acct-b", async () => "open")).toEqual([]);
     expect(await listDidntSignRows("acct-b")).toEqual([]);
     expect(await listDidntSignRows("acct-a")).toHaveLength(1);
+  });
+});
+
+// THE GATED EDIT'S ROW (ProfileEditSeal.md:21; DidntSign.md:33, :53, :77): it
+// keeps the fields pressed WITH the picture's bytes under its own feeder, or
+// nothing at all — never a Retry that signs the fields alone.
+describe("the gated edit's row", () => {
+  const FIELDS = { displayName: "CoGra", bio: "Curious.", websiteUrl: null };
+  const gatedRow = (bytes: ArrayBuffer | null): ProfileChangeRowSeed => ({
+    ...EDIT_ROW,
+    keptEdit: async () =>
+      bytes === null ? null : { profileNode: "prof-ada", fields: FIELDS, bytes, mime: "image/webp", uploadDigest: "bb" },
+  });
+
+  it("didntsign_md_77_gated_edit_closed_limited_keeps_fields_and_bytes", async () => {
+    const change = driven(gatedRow(BYTES));
+    closeProfileChangeSeal();
+    await change.answer({ kind: "dropped", limited: true });
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row.state).toBe("uploadLimited");
+    expect(row.retry).toEqual({
+      kind: "unstaged",
+      payload: {
+        feeder: PROFILE_EDIT_FEEDER,
+        version: PROFILE_EDIT_KEPT_VERSION,
+        // Custody's structured clone may hand back another realm's buffer.
+        data: { profileNode: "prof-ada", fields: FIELDS, bytes: expect.anything(), mime: "image/webp", uploadDigest: "bb", asset: null },
+      },
+    });
+    const data = row.retry.kind === "unstaged" ? (row.retry.payload.data as { bytes: ArrayBuffer }) : null;
+    expect(Array.from(new Uint8Array(data?.bytes ?? new ArrayBuffer(0)))).toEqual([7, 7, 7]);
+  });
+
+  it("didntsign_md_33_gated_edit_closed_failed_upload_has_retry", async () => {
+    const change = driven(gatedRow(BYTES));
+    closeProfileChangeSeal();
+    await change.answer({ kind: "dropped" });
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row.state).toBe("failed");
+    expect(row.retry.kind === "unstaged" && row.retry.payload.feeder).toBe(PROFILE_EDIT_FEEDER);
+  });
+
+  it("didntsign_md_53_gated_edit_closed_refused_no_retry", async () => {
+    const change = driven(gatedRow(BYTES));
+    closeProfileChangeSeal();
+    await change.answer({ kind: "dropped", refused: true });
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row.state).toBe("pictureRefused");
+    expect(row.retry).toEqual({ kind: "none" });
+  });
+
+  it("gated_edit_closed_after_upload_keeps_asset", async () => {
+    const change = driven(gatedRow(BYTES));
+    closeProfileChangeSeal();
+    change.progress().uploaded(ASSET);
+    await change.answer({ kind: "offline" });
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row.retry.kind === "unstaged" && (row.retry.payload.data as { asset: KeptAsset }).asset).toEqual(ASSET);
+  });
+
+  it("gated_edit_staged_retry_is_the_batch: once staged, the row asks that same signing, never the kept content", async () => {
+    const change = driven(gatedRow(BYTES));
+    closeProfileChangeSeal();
+    change.progress().uploaded(ASSET);
+    change.progress().staged(["w-edit"], EXPECTED);
+    await change.answer({ kind: "offline" });
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row.retry).toEqual({ kind: "staged", writeIds: ["w-edit"], expectation: EXPECTED });
+  });
+
+  it("orchestrator_rule_gated_edit_closed_before_framing_has_no_retry", async () => {
+    const change = driven(gatedRow(null));
+    closeProfileChangeSeal();
+    await change.answer({ kind: "dropped", limited: true });
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row.retry).toEqual({ kind: "none" });
+  });
+
+  it("orchestrator_rule_gated_edit_with_empty_bytes_has_no_retry", async () => {
+    const change = driven(gatedRow(new ArrayBuffer(0)));
+    closeProfileChangeSeal();
+    await change.answer({ kind: "dropped" });
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row.retry).toEqual({ kind: "none" });
+  });
+});
+
+// DidntSign.md:37 / ProfileEditSeal.md:45: the edit's row taken from its
+// Retry wears the whole change at once, its fields and its new picture.
+describe("the gated edit signed afresh from its row", () => {
+  afterEach(() => resetSignedProfileForTests());
+
+  it("lays its fields and its picture on the head, and keeps its writes for the feed's card", () => {
+    noteProfileEditSignedAfresh(
+      "acct-a",
+      { profileNode: "prof-ada", fields: { displayName: "CoGra", bio: "Curious.", websiteUrl: null }, asset: ASSET },
+      ["w-edit"],
+    );
+    expect(readSignedProfile("prof-ada")).toEqual({
+      displayName: "CoGra",
+      bio: "Curious.",
+      websiteUrl: null,
+      avatar: { id: ASSET.mediaId, url: ASSET.url },
+    });
+    expect(JSON.parse(window.localStorage.getItem("cogra.profileChangeFate.acct-a") ?? "{}").watching).toEqual([["w-edit"]]);
   });
 });

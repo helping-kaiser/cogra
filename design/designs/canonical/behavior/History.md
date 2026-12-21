@@ -2,15 +2,19 @@
 
 ALWAYS History is the reader's seen-list, the list slice-3 ranking filters the feed by, and holds nothing else
 
-ALWAYS a content joins History the first time it was fully in the viewport, and a post also the first time its own page opens, for every post, the reader's own and others' alike (jakob 2026-12-09)
+ALWAYS a content joins History the first time it was fully in the viewport, and a post also the first time its own page opens, for every post, the reader's own and others' alike (jakob 2026-12-09), save a comment read in postDetail.threadSheet, the page that opens after the reader created or edited the post, and the card of the reader's own post standing at the feed's head once its signing was taken with its seal closed (jakob 2026-12-16, point 8)
 
-ALWAYS the reader's own posts and comments join History as anything else does, and their cards' ⋮ opens the own menus
+WHEN a post's own page opens as the landing after the reader created the post or signed an edit of it -> NEVER the opening counts as a seeing AND NEVER the post joins History by it AND NEVER the post stands under feed.seenSeparator by it (jakob 2026-12-16, points 2a and 2b)
+
+ALWAYS the reader's own posts and comments join History as anything else does, save the landing after the reader's own act and the card of a post just signed with its seal closed at the feed's head, and their cards' ⋮ opens the own menus
 
 ALWAYS the menu of the reader's own post or comment holds Edit, and no card carries an Edit button
 
 ALWAYS only the top-layer content joins History: a post as itself, and never its author's avatar or handle, its citations or its tags
 
 ALWAYS reading a post's comments never adds the commenters' profiles to History
+
+ALWAYS a comment joins History only as a card standing whole on a list, and a comment read in postDetail.threadSheet, the post's comment section, never joins it (jakob 2026-12-16, point 7)
 
 WHEN a profile opens -> the profile joins History AND its posts join only once the reader scrolls each fully into the viewport
 
@@ -72,6 +76,10 @@ WHEN tap history.card.media GIVEN it is not a portrait or square clip -> the pos
 
 WHEN history.profileCard is tapped -> that person's profile opens AND its back arrow reads Back to History
 
+WHEN tap history.card.authorChip on one of the reader's own posts -> NEVER anything changes AND NEVER a ripple answers the tap AND NEVER the card opens (jakob 2026-12-16, his hand-test line 30)
+
+WHEN tap history.commentCard.authorChip on one of the reader's own comments -> NEVER anything changes AND NEVER a ripple answers the tap AND NEVER the card opens (jakob 2026-12-16, his hand-test line 30)
+
 WHEN history.tagCard is tapped -> the tag's page opens AND its back arrow reads Back to History
 
 ALWAYS no history.tagCard.through stands GIVEN the tag reaches the reader through no one
@@ -108,7 +116,11 @@ ALWAYS history.commentCard.media.frame.soundDisc is absent GIVEN history.comment
 
 ALWAYS history.searchField reads Search your history at rest
 
-WHEN the reader types in history.searchField -> History narrows to what matches AND the matches stand in sections, the people first, then the tags, and then the content, each section ordered by the time the reader first saw each thing, newest first
+ALWAYS history.header.help, a "?" named History, stands at the header's trailing edge, the page's one "?" (jakob 2026-12-16, point 6)
+
+WHEN tap history.header.help -> the dialog History opens over History with Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles. then A post or comment joins your history once you have seen it whole on a list, a post also when you open its page. Comments read inside a post's thread do not. and Close
+
+WHEN the reader types in history.searchField -> History narrows to what matches AND the matches stand in sections, the people first, then the tags, and then the content, each section ordered by the time the reader first saw each thing, newest first, a caption, a cap and a door standing only where another kind stands beside the section, as HistorySearch has it (jakob 2026-12-16, point f)
 
 ALWAYS history.searchField matches by the one search rule Explore uses: names and titles, and never a body, a description or a bio
 
@@ -153,3 +165,5 @@ ALWAYS history.card.actionRow.stance.pending and history.commentCard.actionRow.s
 ALWAYS history.card.actionRow.stance.pending and history.commentCard.actionRow.stance.pending read Waiting for your review, in the row-line slots under history.card.actionRow and history.commentCard.actionRow GIVEN the key is on this device and the kept picks' review was left unsigned
 
 ALWAYS history.searchField.input fills its row, whatever the query's length, and a board's width for it is its sample text's
+
+ALWAYS a seen tag whose every tagged thing was removed keeps its card and its why-line on History's list as on its search, history.tagCard.leftOut reading {n} removed things aren't shown., in the singular 1 removed thing isn't shown., in the glimpse's place in the quiet register, its number the count, names no removed thing, and shows no age, as feed.tagCard.leftOut reads (jakob 2026-12-16, point 6; FeedTagShapes.md:29)

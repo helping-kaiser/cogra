@@ -1,6 +1,6 @@
 # Restore · `spec:design:behavior-restore`
 
-WHEN press Restore the key on a key-absent card, the applicant's landing, the composer's seal, the reply's notice or its seal, the key-absent pad, the backup settings or Your key GIVEN this browser has WebCrypto Ed25519 -> Restore opens
+WHEN press Restore the key on a key-absent card, the applicant's landing, the composer's seal, the reply's notice or its seal, the profile's seals, the key-absent pad, the backup settings or Your key GIVEN this browser has WebCrypto Ed25519 -> Restore opens
 
 WHEN press Restore the key GIVEN this browser lacks WebCrypto Ed25519 -> KeyCeremonyUnsupported opens in the restore's place AND NEVER Restore opens
 
@@ -36,7 +36,7 @@ WHEN press Restore the key GIVEN the server answers INTERNAL -> the field keeps 
 
 WHEN the device lock is refused GIVEN Don't remember this account on this device is ticked -> the field keeps what was typed AND the line Limit reached for now. Try again in a little while. stands above Restore the key AND NEVER the restore completes without its lock AND NEVER Retry appears
 
-WHEN the key is restored -> the reader returns where restore began AND the snackbar reads Your key is on this browser now. on the web and Your key is in this app now. in the app
+WHEN the key is restored -> the reader returns where restore began, a profile seal's restore to the profile the change was begun from (jakob 2026-12-16, point 9), a restore begun at the composer's seal or the reply's seal to that seal with the draft or the reply intact (jakob 2026-12-16, point 20), the reply's seal over postDetail.threadSheet up over the post's own detail view, or over the stream holding its one clip for a clip at least as tall as it is wide, whatever page the thread was raised over (jakob 2026-12-16, point 30), a restore begun at the key-absent seal of a post's edit or a comment's edit to that seal with the edit intact (jakob 2026-12-16, point e), AND the snackbar reads Your key is on this browser now. on the web and Your key is in this app now. in the app
 
 WHEN the key is restored -> the key-absent state that sent the reader is gone AND the settings row that opened restore shows its key-present board AND the feed's key card leaves AND a draft that waited on the key goes on to be signed
 

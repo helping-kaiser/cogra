@@ -263,6 +263,7 @@ class StoresTest {
         DeviceLock(LockCustodyStoreImpl(encrypted), tokens, FakeDeviceLockRepository()),
         ExploreDeviceStoreImpl(encrypted),
         ReportWords(),
+        LockCustodyStoreImpl(encrypted),
     )
 
     /**

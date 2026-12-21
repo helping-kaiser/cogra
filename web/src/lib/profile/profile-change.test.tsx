@@ -18,6 +18,7 @@ import {
   type ProfileChangeState,
 } from "./profile-change";
 import { readSignedProfile, resetSignedProfileForTests } from "./signed-profile";
+import { expiredCardsOf } from "@/lib/didnt-sign/expired-cards";
 
 function Readout() {
   const change: ProfileChangeState | null = useProfileChange();
@@ -167,7 +168,7 @@ it("reads a device's own refusal of the bytes as not through", () => {
   });
 });
 
-// ProfileEdit.md:103: a taken change can still expire, so the writes still
+// ProfileEdit.md:109: a taken change can still expire, so the writes still
 // relaying are kept for the signing account and the feed asks after them.
 describe("a taken change's writes still open", () => {
   const signInAs = (accountId: string) =>
@@ -224,7 +225,7 @@ describe("a change that expires before its signing is taken", () => {
   };
   const signInAs = (accountId: string) =>
     tokenStore.save({ accessToken: `access-${accountId}`, refreshToken: `refresh-${accountId}`, accountId });
-  const notice = () => JSON.parse(window.localStorage.getItem("cogra.profileChangeFate.a") ?? "{}").expiredAt;
+  const notice = () => expiredCardsOf("a").find((card) => card.kind === "profileChange")?.at;
 
   beforeEach(() => {
     window.localStorage.clear();

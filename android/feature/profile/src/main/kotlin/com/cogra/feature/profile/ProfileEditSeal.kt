@@ -41,7 +41,13 @@ internal fun ProfileEditSealStage(state: ProfileEditUiState, actions: ProfileSea
             helpTitle = CHANGING_YOUR_PROFILE,
             helpParagraphs = CHANGING_YOUR_PROFILE_TEXT,
         ),
-        status = ProfileSealStatus(signing = state.signing, fault = state.fault),
+        // The gate over the foot while the seal waits on the new picture (:23-29, :95).
+        status = ProfileSealStatus(
+            signing = state.signing,
+            fault = state.fault,
+            gate = state.sealGate,
+            gateLimited = state.sealGateLimited,
+        ),
         actions = actions,
     ) {
         // The picture the change leaves; the monogram where it removes it (:11).

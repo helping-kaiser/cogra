@@ -119,8 +119,10 @@ import com.cogra.domain.saved.SavedWrites
 import com.cogra.domain.score.TraceThingKind
 import com.cogra.domain.stance.StanceTarget
 import com.cogra.feature.content.R
+import com.cogra.feature.content.didntsign.ActDidntLandCard
 import com.cogra.feature.content.didntsign.DidntSignCard
 import com.cogra.feature.content.didntsign.DidntSignDoorViewModel
+import com.cogra.feature.content.didntsign.FEED_DIDNT_LAND
 import com.cogra.feature.content.didntsign.ProfileChangeDidntLandCard
 import com.cogra.feature.content.edit.rememberSlowAnswer
 import com.cogra.feature.content.reply.ReplyTarget
@@ -205,13 +207,7 @@ fun FeedRoute(
      * feed (the borrowed-view band, the vouch card) read again with it.
      */
     onPulled: () -> Unit = {},
-    /**
-     * A post the wizard staged whose acts were collected before they
-     * landed: the label names it, and null means there is nothing to
-     * say (`ComposeExpired`).
-     */
-    expiredLabel: String? = null,
-    onExpiredDismissed: () -> Unit = {},
+    /** `Open the draft` on the post's did-not-land card (ComposeExpired.md:5). */
     onOpenDraft: () -> Unit = {},
     /** The reader is an applicant, who cannot post (Feed.md:31). */
     applicant: Boolean = false,
@@ -251,15 +247,13 @@ fun FeedRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val didntSignCount by didntSign.count.collectAsStateWithLifecycle()
-    // A post the sweep found expired wears the wizard's own card (`ComposeExpired`)
-    // when the wizard has not handed one over itself.
+    // THE DID-NOT-LAND CARDS COME FROM THE ROWS' STORE (ComposeExpired.md:23): the
+    // wizard's and the sweep's alike, the active account's alone, each with its arrival.
     val sweptPost by didntSign.expiredPost.collectAsStateWithLifecycle()
     val sweptPostAt by didntSign.expiredPostAt.collectAsStateWithLifecycle()
     val profileChangeExpired by didntSign.profileChangeExpired.collectAsStateWithLifecycle()
     val profileChangeExpiredAt by didntSign.profileChangeExpiredAt.collectAsStateWithLifecycle()
-    // The wizard's card arrives with this page: its arrival, kept through a
-    // configuration change, orders it among the did-not-land cards (ComposeExpired.md:17).
-    val handedAt = rememberSaveable(expiredLabel) { System.currentTimeMillis() }
+    val actsNotLanded by didntSign.actsNotLanded.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val returns = HostReturn(commentsReturn, onCommentsReturnConsumed, rememberCommentReread())
     FeedRouteEffects(viewModel, refreshSignal, onRefreshSignalConsumed)
@@ -297,13 +291,20 @@ fun FeedRoute(
             reselectSignal = reselectSignal,
             onShare = { postId -> context.sharePost(viewModel.shares.post(postId)) },
             state = state,
-            expiredLabel = expiredLabel ?: sweptPost,
-            expiredAt = if (expiredLabel != null) handedAt else sweptPostAt,
+            expiredLabel = sweptPost,
+            expiredAt = sweptPostAt,
             didntLandAt = profileChangeExpiredAt,
-            onExpiredDismissed = then(onExpiredDismissed, didntSign::dismissExpired),
+            onExpiredDismissed = didntSign::dismissExpired,
             onOpenDraft = then(didntSign::dismissExpired, onOpenDraft),
-            didntLandCard = {
-                if (profileChangeExpired) ProfileChangeDidntLandCard(onDismiss = didntSign::dismissProfileChange)
+            didntLandCard = { position ->
+                if (profileChangeExpired) {
+                    ProfileChangeDidntLandCard(onDismiss = didntSign::dismissProfileChange, position = position)
+                }
+            },
+            didntLandCards = actsNotLanded.map { act ->
+                DidntLandSlot(act.at) { position ->
+                    ActDidntLandCard(act, onDismiss = { didntSign.dismissAct(act) }, position = position)
+                }
             },
             didntSignCard = { DidntSignCard(count = didntSignCount, onReview = onOpenDidntSign) },
             applicant = applicant,
@@ -359,17 +360,15 @@ data class FeedKindDoors(
     val onOpenComment: ((postId: String, commentId: String, aimReply: Boolean) -> Unit)? = null,
     /** A tag card's `Tag a new post with it` (FeedKinds.md): the composer at its first stage, the tag staged. */
     val onComposeWithTag: (String) -> Unit = {},
-    /** The filter sheet's `All your topics`: the reader's own Your topics. */
-    val onOpenTopics: (() -> Unit)? = null,
     /** A stream clip's media tap (`Reel.md:3`): the stream opened on that post; null opens the post. */
     val onOpenStream: ((postId: String) -> Unit)? = null,
+    /** A comment's head row naming a comment ([CardDoors.onOpenHeadRow]); null lands as [onOpenComment]. */
+    val onOpenHeadRow: ((postId: String, commentId: String) -> Unit)? = null,
 )
 
 private fun filterCallbacks(viewModel: FeedViewModel, doors: FeedKindDoors) = FeedFilterCallbacks(
     onApply = viewModel::applyFilter,
     onShowPostsAgain = viewModel::showPostsAgain,
-    onSheetOpened = viewModel::onSheetOpened,
-    onOpenTopics = doors.onOpenTopics,
 )
 
 private fun kindHooks(
@@ -385,18 +384,16 @@ private fun kindHooks(
     onShareTopic = { name -> share(viewModel.shares.topic(name)) },
     topicStance = feedTopicStanceControl,
     onOpenStream = doors.onOpenStream,
+    onOpenHeadRow = doors.onOpenHeadRow,
 )
 
 /**
- * The band's filter and its sheet, hoisted ([FeedViewModel]): Done's commit,
- * FeedNothing's way back, the sheet's opening (its topics are read then), and
- * `All your topics`.
+ * The band's filter and its sheet, hoisted ([FeedViewModel]): Done's commit
+ * and FeedNothing's way back.
  */
 data class FeedFilterCallbacks(
     val onApply: (FeedFilter) -> Unit = {},
     val onShowPostsAgain: () -> Unit = {},
-    val onSheetOpened: () -> Unit = {},
-    val onOpenTopics: (() -> Unit)? = null,
 )
 
 /** What the other kinds' cards are handed beyond the feed's doors: their shares, the tag's composer and stance. */
@@ -411,6 +408,8 @@ data class FeedKindHooks(
     val topicStance: @Composable (name: String, node: DataNode) -> Unit = { _, _ -> },
     /** A post card's stream clip tap: the stream opened on it ([FeedKindDoors.onOpenStream]). */
     val onOpenStream: ((postId: String) -> Unit)? = null,
+    /** A comment's head row naming a comment ([FeedKindDoors.onOpenHeadRow]). */
+    val onOpenHeadRow: ((postId: String, commentId: String) -> Unit)? = null,
 )
 
 /** The tag card's Affinity control on the feed (FeedTagShapes.md: the face is the reader's own Affinity). */
@@ -519,8 +518,10 @@ fun FeedScreen(
     expiredLabel: String? = null,
     onExpiredDismissed: () -> Unit = {},
     onOpenDraft: () -> Unit = {},
-    /** The did-not-land cards of the acts that are not posts (ComposeExpired.md:13). */
-    didntLandCard: @Composable () -> Unit = {},
+    /** The profile change's did-not-land card (ComposeExpired.md:13), handed its place among the cards. */
+    didntLandCard: @Composable (position: Int) -> Unit = {},
+    /** The other families' did-not-land cards, each with its arrival (ComposeExpired.md:13, :17). */
+    didntLandCards: List<DidntLandSlot> = emptyList(),
     /**
      * When each did-not-land card arrived (ms since the epoch): the post's
      * and the profile change's. They stand newest first (ComposeExpired.md:17);
@@ -672,7 +673,13 @@ fun FeedScreen(
             onReveal = onReveal,
             stanceControl = stanceControl,
         ),
-        doors = CardDoors(onOpenPost, kinds.onOpenComment, onOpenActor, onOpenTopic),
+        doors = CardDoors(
+            onOpenPost,
+            kinds.onOpenComment,
+            onOpenActor,
+            onOpenTopic,
+            onOpenHeadRow = kinds.onOpenHeadRow,
+        ),
         reveals = state.reveals,
         onOpenComments = { commentsFor = it },
         onReport = { reportFor = it },
@@ -703,7 +710,7 @@ fun FeedScreen(
                                 FilterTrigger(
                                     reading = readingOf(state.filter),
                                     purpose = purpose,
-                                    onOpen = { sheet.open(state.filter, filter.onSheetOpened) },
+                                    onOpen = { sheet.open(state.filter) },
                                     expanded = sheet.isOpen,
                                     node = band / "filterTrigger",
                                     modifier = Modifier.focusRequester(sheet.trigger),
@@ -730,7 +737,7 @@ fun FeedScreen(
             val pull = rememberPullAnswer(state.loading)
             PullToRefreshBox(
                 isRefreshing = pull.refreshing,
-                // A PULL INSIDE THE FILTER SHEET NEVER REFRESHES THE FEED (FeedSheet.md:77).
+                // A PULL INSIDE THE FILTER SHEET NEVER REFRESHES THE FEED (FeedSheet.md:81).
                 onRefresh = sheet.gated(pull.asked(onRefresh)),
                 modifier = Modifier
                     .padding(padding)
@@ -758,9 +765,9 @@ fun FeedScreen(
                             expiredLabel,
                             onExpiredDismissed,
                             onOpenDraft,
-                            didntLandCard,
+                            didntLandSlots = listOf(DidntLandSlot(didntLandAt, didntLandCard)) + didntLandCards,
                             didntSignCard,
-                            postCardLeads = postDidNotLandLeads(expiredAt, didntLandAt),
+                            postAt = expiredAt,
                         )
                     }
                     when {
@@ -923,16 +930,15 @@ internal class FeedFilterHost {
     val trigger = FocusRequester()
 
     /** The trigger's tap: the sheet stands over the feed, staged from what it shows. */
-    fun open(shown: FeedFilter, onOpened: () -> Unit) {
+    fun open(shown: FeedFilter) {
         staged = shown
         isOpen = true
-        onOpened()
     }
 
     /**
-     * DONE (FeedSheet.md:81-85; CD-1) with [done], or a discard with null: the
+     * DONE (FeedSheet.md:95-103; CD-1) with [done], or a discard with null: the
      * sheet closes; with changes the feed takes them — one ranking where Kinds
-     * or the topic changed, a local re-derive otherwise — and one polite status
+     * changed, a local re-derive otherwise — and one polite status
      * says the trigger's new [name]; unchanged, nothing is asked and nothing is
      * said. Focus returns to the trigger either way.
      */
@@ -948,7 +954,7 @@ internal class FeedFilterHost {
     /** Whether a layer covers the feed: the raised thread or this sheet. */
     fun covers(commentsFor: String?): Boolean = commentsFor != null || isOpen
 
-    /** A PULL INSIDE THE FILTER SHEET NEVER REFRESHES THE FEED (FeedSheet.md:77). */
+    /** A PULL INSIDE THE FILTER SHEET NEVER REFRESHES THE FEED (FeedSheet.md:81). */
     fun gated(refresh: () -> Unit): () -> Unit = { if (!isOpen) refresh() }
 }
 
@@ -972,14 +978,12 @@ private fun FeedFilterLayer(
         FeedFilterSheet(
             staged = sheet.staged,
             onStage = { sheet.staged = it },
-            // Reset stages the READER'S default (FeedSheet.md:63), never CoGra's.
+            // Reset stages the READER'S default (FeedSheet.md:53), never CoGra's.
             onReset = { sheet.staged = state.readerDefault },
             onDone = { close(sheet.staged) },
             // The scrim, a swipe down and Back drop what is staged (:85-87).
             onDismiss = { close(null) },
             node = FILTER_SHEET,
-            topics = state.heldTopics,
-            onOpenTopics = filter.onOpenTopics,
             borrowedHandle = state.borrowedHandle,
         )
     }
@@ -994,7 +998,7 @@ private fun FeedFilterLayer(
     )
 }
 
-/** The polite status a Done with changes leaves (FeedSheet.md:81). */
+/** The polite status a Done with changes leaves (FeedSheet.md:95). */
 internal const val FEED_FILTER_STATUS = "feed_filter_status"
 
 /** The feed's filter sheet (`feed.filterSheet`, registered by design round 25). */
@@ -1023,19 +1027,19 @@ private fun FeedHead(
     expiredLabel: String?,
     onExpiredDismissed: () -> Unit,
     onOpenDraft: () -> Unit,
-    didntLandCard: @Composable () -> Unit,
+    didntLandSlots: List<DidntLandSlot>,
     didntSignCard: @Composable () -> Unit,
-    /** The post's did-not-land card is the newer one and stands first ([postDidNotLandLeads]). */
-    postCardLeads: Boolean = true,
+    /** When the post's did-not-land card arrived ([postDidNotLandLeads]). */
+    postAt: Long?,
 ) {
     // "Your post didn't land." The canonical `ComposeExpired` board puts
     // this at the top of the feed the author returns to, rather than in
     // the composer they have already left: a `TaskCard` in the FeedList,
     // full width, as the vouch card stands.
-    val postCard: @Composable () -> Unit = {
+    val postCard: @Composable (position: Int) -> Unit = { position ->
         expiredLabel?.let { label ->
             SeamedSlot {
-                ExpiredCard(label = label, onDismiss = onExpiredDismissed, onOpenDraft = onOpenDraft)
+                ExpiredCard(label, onExpiredDismissed, onOpenDraft, FEED_DIDNT_LAND.keyed("$position"))
             }
         }
     }
@@ -1046,13 +1050,27 @@ private fun FeedHead(
         // The vouch card is a feed card, full-width, above the posts (`VouchBack.jsx`).
         SeamedSlot { vouchCard() }
         // THE DID-NOT-LAND CARDS STAND NEWEST FIRST, whichever kind
-        // (ComposeExpired.md:17, jakob 2026-12-04 question 13).
-        if (postCardLeads) postCard()
-        SeamedSlot { didntLandCard() }
-        if (!postCardLeads) postCard()
+        // (ComposeExpired.md:19, jakob 2026-12-04 question 13): the others newest
+        // first, the post's before the first of them it is newer than.
+        // A slot with no arrival stands nothing (none raised). EACH CARD IS KEYED BY ITS
+        // PLACE, newest first, counted from 1, whatever its kind (ComposeExpired, round 88
+        // lane H): two cards may share a kind, so the kind could not tell them apart.
+        val slots = didntLandSlots.filter { it.at != null }.sortedByDescending { it.at }
+        val postBefore = slots.indexOfFirst { postDidNotLandLeads(postAt, it.at) }.takeIf { it >= 0 } ?: slots.size
+        val postStands = expiredLabel != null
+        var position = 0
+        slots.forEachIndexed { index, slot ->
+            if (index == postBefore && postStands) postCard(++position)
+            val place = ++position
+            SeamedSlot { slot.content(place) }
+        }
+        if (postBefore == slots.size && postStands) postCard(++position)
         SeamedSlot { didntSignCard() }
     }
 }
+
+/** A did-not-land card that is not the post's, and when it arrived (null while none stands). */
+data class DidntLandSlot(val at: Long?, val content: @Composable (position: Int) -> Unit)
 
 /**
  * Whether the post's did-not-land card stands above the profile change's:
@@ -1438,16 +1456,19 @@ private fun ExpiredCard(
     label: String,
     onDismiss: () -> Unit,
     onOpenDraft: () -> Unit,
+    /** `feed.didntLand` keyed by its place among the cards (ComposeExpired, round 88). */
+    node: DataNode,
 ) {
     // `TaskCard` (`_shared.jsx`): a `Card` — surface-card, the medium rung,
     // padding 16, gap 12 — wearing the task ring OUTSIDE its padding; the
     // title in title-medium beside the mark, the body in body-medium
-    // secondary, the two `sm` answers at the end. The feed card's ground,
+    // secondary, the two `sm` answers at the end at their drawn 32, the 48
+    // target growing invisibly around them (cg-hit). The feed card's ground,
     // not the olive: it says how things stand, nothing is the reader's to do.
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("feed_expired")
+            .dataNode(node)
             .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .taskRing(taskRingColors(), MaterialTheme.shapes.medium)
@@ -1463,7 +1484,7 @@ private fun ExpiredCard(
                 text = stringResource(R.string.content_expired_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f).semantics { heading() },
+                modifier = Modifier.weight(1f).semantics { heading() }.dataNode(node / "title"),
             )
             CograMark(size = 20.dp)
         }
@@ -1471,6 +1492,7 @@ private fun ExpiredCard(
             text = stringResource(R.string.content_expired_body, label),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.dataNode(node / "body"),
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1481,13 +1503,15 @@ private fun ExpiredCard(
                 onClick = onDismiss,
                 kind = ButtonKind.Text,
                 size = ButtonSize.Compact,
-                testTag = "feed_expired_dismiss",
+                testTag = (node / "dismiss").tag,
+                drawnBox = true,
             )
             CograButton(
                 text = stringResource(R.string.content_expired_open),
                 onClick = onOpenDraft,
                 size = ButtonSize.Compact,
-                testTag = "feed_expired_open",
+                testTag = (node / "openDraft").tag,
+                drawnBox = true,
             )
         }
     }
@@ -1622,7 +1646,7 @@ internal fun PostCard(
         shape = cardShape(placement.attach),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(onClick = wordsDoor(shown, onOpenStream, onClick))
             .dataNode(card.keyed(shown.id)),
     ) {
         Column(

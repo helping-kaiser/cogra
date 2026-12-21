@@ -250,6 +250,19 @@ class PostEditAddPathsScreenTest {
         compose.onNode(isNode("postEdit.sign")).assertIsNotEnabled()
     }
 
+    /** EditComposeVideo.md:133: the rate limit's short line under the cover, Retry and Remove it staying. */
+    @Test
+    fun aRateLimitedFaceReadsTheShortLimitLineUnderTheCoverRow() {
+        val gallery = EditGallery.of(listOf(clip)).withNewCover(
+            PickedAsset("face.jpg", upload = AssetUpload.Failed(UploadFailure.TRANSPORT, limited = true)),
+        )
+        render(edit(gallery))
+
+        compose.onNodeWithTag("post_edit_cover_error").performScrollTo()
+            .assertTextEquals("Limit reached for now. Retry · Remove it")
+        compose.onNode(isNode("postEdit.gate")).assertTextEquals("Limit reached for now. Signing waits for it. Retry")
+    }
+
     // -- The crops (ComposeCrop.md, CoverCrop.md) --
 
     @Test

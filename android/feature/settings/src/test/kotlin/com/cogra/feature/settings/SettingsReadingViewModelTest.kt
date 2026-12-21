@@ -49,7 +49,8 @@ class SettingsReadingViewModelTest {
     private val sessions = ScriptedSessions()
     private val deviceData = FakeDeviceData(tokens, identity, device)
     private val locks = FakeDeviceLockRepository().apply { sessionAccount = "u1" }
-    private val deviceLock = DeviceLock(FakeLockCustodyStore(), tokens, locks)
+    private val custody = FakeLockCustodyStore()
+    private val deviceLock = DeviceLock(custody, tokens, locks)
     private val readerDefaults = InMemoryReaderDefaultStore()
 
     @Before
@@ -67,7 +68,7 @@ class SettingsReadingViewModelTest {
     private fun viewModel() = SettingsViewModel(
         ScriptedSettings(),
         sessions,
-        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore(), ReportWords()),
+        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore(), ReportWords(), custody),
         identity,
         device,
         SensitiveContentChoice(),

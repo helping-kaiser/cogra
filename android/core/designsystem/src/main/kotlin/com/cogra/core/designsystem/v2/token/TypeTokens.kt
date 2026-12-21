@@ -21,6 +21,9 @@ object TypeTokens {
      */
     val SystemVoiceWeight = FontWeight.Normal
 
+    /** The bottom bar's lit slot's word: its label role at 700 (`BottomNav.jsx:159-160`). */
+    val SelectedTabWeight = FontWeight.Bold
+
     /** The failed tile's `!`: `label-medium` at 700 (`MediaThumb.jsx:266-268`). */
     val FailedMarkWeight = FontWeight.Bold
 

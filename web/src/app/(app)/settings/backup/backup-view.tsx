@@ -36,7 +36,7 @@ import { NoticeLine, NoticePanel } from "@/lib/ui2/notice-panel";
 import { pillClassName } from "@/lib/ui2/pill-button";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { RecoveryCodeScreen } from "@/lib/ui2/recovery-code-screen";
-import { NO_ANSWER, TaskPage } from "@/lib/ui2/task-page";
+import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, TaskPage } from "@/lib/ui2/task-page";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
 import { WaitingCommit, useSlowAnswer } from "@/lib/ui2/waiting-commit";
@@ -162,6 +162,13 @@ export function BackupView({
           // The upload is THIS press (SettingsBackup.md:31): until it is
           // answered, the old backup and the seed stand as they were.
           const uploaded = await newCode.upload();
+          // THE ACCOUNT'S REPLACEMENTS FOR THE HOUR ARE SPENT (RecoveryCode.md:67,
+          // RecoveryCodeMismatch.md:49, SettingsBackup.md:47; jakob 2026-12-16,
+          // point 28): the not-a-retry limit line above I've written it down,
+          // never the not-through one; the code stays and the old backup stands.
+          if (uploaded.kind === "refused" && uploaded.errors.some((error) => error.code === "RATE_LIMITED")) {
+            return NOT_A_RETRY_LIMIT_LINE;
+          }
           if (uploaded.kind !== "uploaded") return pressFaultLine(uploaded);
           setNewCode(null);
           router.push("/settings?done=backup");

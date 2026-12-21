@@ -52,6 +52,13 @@ const TAKEN =
   "That address now belongs to another account. Your email stays as it is — if the address frees up before the change runs out, confirming again applies it.";
 
 /** The Resend snackbar, by which sides were owed before the press. */
+/**
+ * `Cancel the change` refused by the server for anything but a limit: the
+ * house form, `Try again.` included (ChangeEmailConfirm.md:58; jakob 2026-12-16,
+ * points 8 and 22).
+ */
+export const CANCEL_REFUSED = NOT_THROUGH;
+
 export function resendMessage(email: string, pending: PendingEmailChange): string {
   const codeOwed = pending.requiresCode && !pending.codeConfirmed;
   const linkOwed = !pending.linkConfirmed;
@@ -195,13 +202,17 @@ export function ChangeEmailConfirmView() {
       router.push("/settings?done=canceled");
       return;
     }
-    // ChangeEmailConfirm.md:54 (jakob 2026-12-15): offline, the line stands
-    // above Confirm the code, where Resend's offline line stands, and the
-    // change still stands; never the snackbar.
+    // EVERY REFUSAL STANDS AS THE LINE ABOVE Confirm the code, and the change
+    // still stands; never the snackbar (ChangeEmailConfirm.md:54, :56, :58;
+    // jakob 2026-12-15 and 2026-12-16, point 8): offline, Resend's offline
+    // line; the server's RATE_LIMITED, the limit sentence where Resend's limit
+    // line stands; any other refusal, `That didn't go through. Try again.`.
     if (outcome.kind === "failed") {
       setFault(NO_ANSWER);
+    } else if (hasCode(outcome, "RATE_LIMITED")) {
+      setFault(NOT_A_RETRY_LIMIT_LINE);
     } else {
-      setSnackbar(NO_ANSWER);
+      setFault(CANCEL_REFUSED);
     }
   };
 

@@ -43,3 +43,5 @@ ALWAYS the page scrolls when its content outgrows the screen at any width or tex
 ALWAYS Create a new recovery code stands disabled with no line above it and its spoken description reads Waiting for your current recovery code GIVEN Current recovery code is empty
 
 WHEN the first character is typed in Current recovery code -> Create a new recovery code wakes AND its spoken description Waiting for your current recovery code goes
+
+WHEN the new code is typed back on the code screen GIVEN the server refuses its backup with RATE_LIMITED -> the code screen reads Limit reached for now. Try again in a little while. above I've written it down, as RecoveryCode has it, AND the old backup stands exactly as it was AND the old code keeps working (jakob 2026-12-16, point 28)

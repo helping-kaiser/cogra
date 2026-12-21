@@ -1,8 +1,11 @@
-/* A VIDEO POST'S DETAIL VIEW — and what the squish morph leaves behind (readme
-   §13, the reel round). Reached two ways, and it is the same screen both times:
-   the score element on the stream's rail, where the clip SHRINKS to the top
-   still playing and the body rises beneath it; or the ordinary tap on a clip
-   wider than tall, from any card.
+/* A VIDEO POST'S DETAIL VIEW (readme §13, the reel round), for a clip WIDER
+   THAN TALL only (round 88; jakob 2026-12-16, point 5h): a square or vertical
+   clip's post has no page of its own, every door to it opening the stream on
+   the clip. Reached by the ordinary tap on a landscape clip from any card, and
+   by every other door to such a post. The board draws @tobias's canoe
+   crossing, the tree's landscape clip at 16:9 (`TOBIAS_CANOE_POST`, the clip
+   `FeedShapes` and the rotated viewer carry), with the opinions @mira's clip
+   held, so the page's opinions line stands to be drawn.
 
    THE CLIP STANDS ABOVE THE CARD, not inside it — which is why the author chip
    leads the card rather than the screen. On every other surface the chip sits
@@ -19,17 +22,18 @@
    a tap on the video reveals it — drawn revealed, because a board of the hidden
    state is a board of a video.
 
-   TAPPING THE CLIP: back to the stream if that is where the reader came from,
-   the reader's place in it held; otherwise the fullscreen viewer. One gesture,
-   two returns, and both of them are back to watching. */
+   TAPPING THE CLIP opens the fullscreen viewer, as the transport's own toggle
+   does, and turning the phone to landscape does it too. */
+const CANOE_DETAIL_POST = { ...TOBIAS_CANOE_POST, media: [CLIP_CANOE], opinions: MIRA_CLIP_POST.opinions };
+
 export function Screen() {
-  const { media, ...post } = MIRA_CLIP_POST;
+  const { media, ...post } = CANOE_DETAIL_POST;
   return (
     <>
       <DetailHeader items={READER_POST_MENU} />
       <DetailColumn>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <DetailClip item={media[0]} elapsed="0:14" duration="0:41" progress={0.34} />
+          <DetailClip item={media[0]} elapsed="0:26" duration="1:12" progress={0.36} />
           <PostCard {...post} variant="detail" onOpenOpinions={() => {}} />
         </div>
       </DetailColumn>

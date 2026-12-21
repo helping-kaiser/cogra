@@ -295,6 +295,62 @@ class VideoStageTest {
         assertThat(VideoStage.stalled).isFalse()
     }
 
+    /** Reel.md:165. */
+    @Test
+    fun aClipCannotLoadOnceItsPlayerSaysSoAndOnlyForTheClipOnStage() {
+        // Only the player's own word, and only of the clip on stage: a surface
+        // for another clip cannot fail this one.
+        VideoStage.claim(context, clip, Any())
+        VideoStage.failedToLoad(other)
+        assertThat(VideoStage.failed).isFalse()
+
+        VideoStage.failedToLoad(clip)
+        assertThat(VideoStage.failed).isTrue()
+        assertThat(clipCannotLoad(clip)).isTrue()
+        assertThat(clipCannotLoad(other)).isFalse()
+    }
+
+    /** Reel.md:165, :159. */
+    @Test
+    fun aClipThatCannotLoadIsNoStall() {
+        // A failed clip shows its Retry, never `Loading…` over a frozen frame.
+        VideoStage.claim(context, clip, Any())
+        VideoStage.rendered(clip)
+        VideoStage.buffering(clip, true)
+
+        VideoStage.failedToLoad(clip)
+        assertThat(VideoStage.stalled).isFalse()
+        VideoStage.buffering(clip, true)
+        assertThat(VideoStage.stalled).isFalse()
+    }
+
+    /** Reel.md:173. */
+    @Test
+    fun retryAsksForTheClipAgain() {
+        VideoStage.claim(context, clip, Any())
+        VideoStage.failedToLoad(clip)
+
+        retryClip(other)
+        assertThat(VideoStage.failed).isTrue()
+
+        retryClip(clip)
+        assertThat(VideoStage.failed).isFalse()
+        assertThat(clipCannotLoad(clip)).isFalse()
+    }
+
+    @Test
+    fun aFailureEndsWithItsClip() {
+        // The next clip has its own load to try; release forgets it as well.
+        VideoStage.claim(context, clip, Any())
+        VideoStage.failedToLoad(clip)
+        VideoStage.claim(context, other, Any())
+        assertThat(VideoStage.failed).isFalse()
+
+        VideoStage.failedToLoad(other)
+        VideoStage.release()
+        assertThat(VideoStage.failed).isFalse()
+    }
+
     @Test
     fun aSurfaceForAnotherClipCannotLiftTheCover() {
         // Every surface bound to the one player hears its frames; only a

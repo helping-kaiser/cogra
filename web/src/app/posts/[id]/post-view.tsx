@@ -55,7 +55,9 @@ import { useHostSnack } from "@/lib/saved/save-row";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TransportError, type TransportFault } from "@/lib/ui/transport-error";
 import { backFor, postOrigin } from "@/lib/ui/back-origin";
-import { streamClipOf, streamHref } from "@/lib/reel/stream-origin";
+import { isStreamClip } from "@/lib/reel/stream-clip";
+import { streamDoorHref } from "@/lib/reel/stream-door";
+import { hasHeldReply } from "@/lib/compose/reply-hold";
 
 import { freezeReducer, type Freeze } from "./detail-freeze";
 import { NewerVersionLine } from "./newer-version-line";
@@ -80,6 +82,8 @@ export function PostView({
   store = identityStore,
   from = null,
   landOn = null,
+  headRow = false,
+  resumeEdit = null,
   aimReply = false,
   published = null,
   edited = null,
@@ -94,6 +98,14 @@ export function PostView({
    * (jakob 2026-10-01; Saved.md "tap a comment's row").
    */
   landOn?: string | null;
+  /**
+   * The door is a comment's head row: on a clip at least as tall as it is
+   * wide the stream holding it opens WITHOUT the comments sheet (Reel.md:13;
+   * jakob 2026-12-16, point 15). The page itself still lands on the comment.
+   */
+  headRow?: boolean;
+  /** A comment's edit opens again over the thread, back from its restore (G5c). */
+  resumeEdit?: string | null;
   /** The landing opens the reply composer aimed at that comment (a card's comment glyph). */
   aimReply?: boolean;
   /** The wizard's `published` query value: the landing right after publishing. */
@@ -105,9 +117,6 @@ export function PostView({
   // a Saved row's destination reads `Back to Saved`, a notification's `Back to
   // Notifications`.
   const back = backFor(from);
-  // The stream this detail was opened from, by its score's door — the clip
-  // the reader left there (`stream-origin.ts`).
-  const fromStream = streamClipOf(from);
   const router = useRouter();
   const client = useApolloClient();
   const host = useScrollHost();
@@ -155,14 +164,22 @@ export function PostView({
   // the reader left rises at once, as they left it — no landing, no read.
   const viewerId = useActiveAccountId();
   const [resumed] = useState(() => recallThread({ reader: viewerId, postId, landOn, from }));
+  // Spent by the thread this page raises; a post handed on to the stream
+  // leaves it for the stream's own thread to rise as it was left (Reel.md).
+  const handsOn = post !== null && isStreamClip(post);
   useEffect(() => {
-    if (resumed !== null) spendThread(resumed);
-  }, [resumed]);
+    if (resumed !== null && !handsOn) spendThread(resumed);
+  }, [resumed, handsOn]);
   const landTo = resumed === null ? landOn : null;
   const [landing, setLanding] = useState<"none" | "asking" | "resolves" | "missing" | "unread">(
     landTo === null ? "none" : "asking",
   );
-  const [commentsOpen, setCommentsOpen] = useState(resumed !== null);
+  // ...AND A REPLY BACK FROM THE RESTORE BEGUN AT ITS SEAL stands its thread
+  // up with the reply's wizard over it, whatever page the thread was raised
+  // over (Restore.md:39, ReplySealKeyAbsent.md:7; jakob 2026-12-16).
+  const [commentsOpen, setCommentsOpen] = useState(
+    resumed !== null || hasHeldReply(viewerId, postId) || resumeEdit !== null,
+  );
   useEffect(() => {
     if (landTo === null) return;
     let cancelled = false;
@@ -294,13 +311,21 @@ export function PostView({
   // of History until the reader meets it again. Latched at mount: the visit stays
   // the landing after its query value is dropped (the snackbar's dismissal for
   // `published`; at once for `edited`, below).
-  const [ownLanding] = useState(() => justPublished(published) || edited === EDITED);
+  const [landedAs] = useState<"published" | "edited" | null>(() =>
+    justPublished(published) ? "published" : edited === EDITED ? "edited" : null,
+  );
+  const ownLanding = landedAs !== null;
   const tracked = post !== null && !ownLanding;
   // The edit's value is dropped from the address at once, so a Back to this
-  // entry, or a reload, is a meeting like any other.
+  // entry, or a reload, is a meeting like any other. WHERE THE EDIT BEGAN
+  // stays (`from`): the back arrow names it, Back to History or Back to Saved
+  // among them, and an edit begun from this page's own menu carries the
+  // page's own origin, so the page comes back with its own label
+  // (PostDetail.md:75, PostDetailVideo.md:67; jakob 2026-12-17).
   useEffect(() => {
-    if (edited === EDITED) router.replace(`/posts/${postId}`, { scroll: false });
-  }, [edited, postId, router]);
+    if (edited !== EDITED) return;
+    router.replace(`/posts/${postId}${from === null ? "" : `?from=${encodeURIComponent(from)}`}`, { scroll: false });
+  }, [edited, postId, router, from]);
   const pageRef = useRef<HTMLElement>(null);
   useSeenTracker({
     root: host,
@@ -308,6 +333,33 @@ export function PostView({
     ids: tracked ? [post.id] : [],
     suspended: commentsOpen || menuOpen || opinionsOpen || citedByOpen || viewerAt !== null,
   });
+
+  // A POST WHOSE CLIP IS AT LEAST AS TALL AS IT IS WIDE HAS NO PAGE OF ITS
+  // OWN (Reel.md:5; jakob 2026-12-16, point 5d): every door that would open
+  // this page opens the stream on that clip instead, holding that one clip,
+  // its way back where the door stood (:7, :247), the thread up and landed
+  // where the door asked for it (:11), the landing's rule kept (:13, :15). The
+  // page knows once it holds the post — painted from the cache or read — and
+  // hands the door's asks on (`stream-door.ts`); a landscape clip, pictures
+  // and words keep the page (PostDetailVideo.md). A comment the door named
+  // answers first, so a comment that resolves to nothing stays this page's
+  // whole screen (CommentNotFound.md:3).
+  const toStream = post !== null && isStreamClip(post) && landing !== "asking" && landing !== "missing";
+  useEffect(() => {
+    if (!toStream) return;
+    // The landing as latched at mount: the edit's query value is dropped from
+    // the address at once (above), and the stream must still know it.
+    router.replace(
+      streamDoorHref(postId, {
+        from,
+        comment: headRow ? null : landOn,
+        reply: headRow ? false : aimReply,
+        editing: resumeEdit,
+        published: landedAs === "published",
+        edited: landedAs === "edited",
+      }),
+    );
+  }, [toStream, router, postId, from, landOn, aimReply, landedAs, headRow, resumeEdit]);
 
   // The header rides every branch — a dead end (not found, transport
   // fault) is exactly where the back arrow matters most.
@@ -367,6 +419,7 @@ export function PostView({
       </div>
     </main>
   );
+  if (toStream) return null;
   if (landing === "missing") {
     return nothingHere("This comment doesn't exist.", "postDetail.commentNotFound");
   }
@@ -533,11 +586,6 @@ export function PostView({
               // via 19 and via 3; PostDetailVideo.md:35/37). The clip is the
               // post's one attachment, so the viewer opens on it.
               onOpenViewer={() => setViewerAt(0)}
-              // CAME FROM THE STREAM, the clip's tap expands back into it at
-              // the clip the reader left (PostDetailVideo.md:33; BD-R2).
-              onReturnToStream={
-                fromStream === null ? undefined : () => router.push(streamHref(fromStream))
-              }
               testId="post-detail-clip"
             />
           </BodyRegion>
@@ -597,10 +645,13 @@ export function PostView({
         from={from}
         overDetail
         resume={resumed}
+        resumeEdit={resumeEdit}
       />
       {/* THE POST'S MENU AND WHAT ITS ROWS RAISE, over this page
           (ReaderPostMenu, ReportConfirm), the removed post's among them. */}
       <PostMenuHost
+        // An edit begun here lands on this page with its own way back.
+        editFrom={from}
         post={post}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}

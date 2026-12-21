@@ -43,10 +43,13 @@ describe("a media tap's route", () => {
     // The clip is inside the stream's door, never the post's.
     expect(door.querySelector("video")).not.toBeNull();
     expect(screen.getByTestId("card-link")).not.toContainElement(door.querySelector("video"));
-    // The words keep the card's door to the post.
-    expect(screen.getByTestId("card-link")).toHaveAttribute("href", "/posts/p1");
+    // The words open the same list's stream on the clip: the post has no
+    // page of its own (Reel.md:5; round 88 point 5d).
+    expect(screen.getByTestId("card-link")).toHaveAttribute("href", "/reel/p1");
     fireEvent.click(door);
     expect(onOpen).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId("card-link"));
+    expect(onOpen).toHaveBeenCalledTimes(2);
   });
 
   it("the_stream_door_is_named_open_the_stream, never by the clip's alt text (FeedShapes.md; round 26)", () => {

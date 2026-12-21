@@ -27,7 +27,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -72,7 +71,7 @@
         "WalletComingSoon"
       ],
       "steps": [
-        "start · «nav · New post» — to ComposePick on 64 boards → ComposePick",
+        "start · «nav · New post» — to ComposePick on 63 boards → ComposePick",
         "ComposePick · 3 «Next» → ComposeCrop — pictures — the crop",
         "ComposeCrop · 3 «Next» → ComposeDetails — pictures — details next",
         "ComposeDetails · 10 «Next» → ComposeSeal",
@@ -104,7 +103,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -188,7 +186,7 @@
       "status": "resolved",
       "steps": [
         "start · Feed · 1 «Posts (filter chip)» → FeedSheet",
-        "end · FeedSheet · 8 «Done» → FeedNarrowed — narrowed — the feed re-queries once"
+        "end · FeedSheet · 7 «Done» → FeedNarrowed — narrowed — the feed re-queries once"
       ],
       "boards": [
         "Feed",
@@ -227,7 +225,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -258,7 +255,7 @@
         "VouchBack"
       ],
       "steps": [
-        "start · «comment count» on 42 boards → ReplyEntry",
+        "start · «comment count» on 41 boards → ReplyEntry",
         "ReplyEntry · 7 «Add a comment» → ReplyCompose — the full-focus composer, parent pinned",
         "ReplyCompose · 3 «Next» → ReplySeal",
         "end · ReplySeal · 9 «Sign comment» → ReplySettled — signed — the thread reopened where it was left, the reply settling on its parent"
@@ -281,7 +278,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -577,7 +573,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "PostDetail",
@@ -601,7 +596,7 @@
         "VouchBack"
       ],
       "steps": [
-        "start · «stance face» — to VouchBackPad on 34 boards → VouchBackPad",
+        "start · «stance face» — to VouchBackPad on 33 boards → VouchBackPad",
         "end · VouchBackPad · 4 «Set» → back — signed — the stance lands, back where the pad bloomed"
       ],
       "boards": [
@@ -618,7 +613,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "PostDetail",
@@ -661,7 +655,7 @@
       "status": "resolved",
       "steps": [
         "start · Feed · 1 «Posts (filter chip)» → FeedSheet",
-        "end · FeedSheet · 8 «Done» → FeedNothing — everything off — the feed re-queries once"
+        "end · FeedSheet · 7 «Done» → FeedNothing — everything off — the feed re-queries once"
       ],
       "boards": [
         "Feed",
@@ -675,7 +669,7 @@
       "status": "resolved",
       "steps": [
         "start · Feed · 1 «Posts (filter chip)» → FeedSheet",
-        "end · FeedSheet · 8 «Done» → FeedFar — far from the default — the feed re-queries once"
+        "end · FeedSheet · 7 «Done» → FeedFar — far from the default — the feed re-queries once"
       ],
       "boards": [
         "Feed",
@@ -831,7 +825,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -876,7 +869,7 @@
         "WalletComingSoon"
       ],
       "steps": [
-        "start · «nav · New post» — to ComposePick on 64 boards → ComposePick",
+        "start · «nav · New post» — to ComposePick on 63 boards → ComposePick",
         "ComposePick · 4 «Write words instead» → ComposeWords — the body empty — the words stage, no ask",
         "ComposeWords · 3 «Next» → ComposeDetailsWords — the words path skips crop and cover — details without the media row or a description",
         "ComposeDetailsWords · 8 «Next» → ComposeSeal — the words path never waits on uploads",
@@ -908,7 +901,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -979,7 +971,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -1024,7 +1015,7 @@
         "WalletComingSoon"
       ],
       "steps": [
-        "start · «nav · New post» — to ComposePick on 64 boards → ComposePick",
+        "start · «nav · New post» — to ComposePick on 63 boards → ComposePick",
         "ComposePick · 3 «Next» → ComposeCover — a horizontal or square video — its face",
         "ComposeCover · 6 «Next» → ComposeDetailsVideo — details — the chosen cover beside the clip as its own tile, the door back here",
         "ComposeDetailsVideo · 9 «Next» → ComposeSeal",
@@ -1056,7 +1047,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -1127,7 +1117,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -1172,7 +1161,7 @@
         "WalletComingSoon"
       ],
       "steps": [
-        "start · «nav · New post» — to ComposePick on 64 boards → ComposePick",
+        "start · «nav · New post» — to ComposePick on 63 boards → ComposePick",
         "ComposePick · 3 «Next» → ComposeDetailsVideo — a vertical video — no cover step, the door waits on details",
         "ComposeDetailsVideo · 9 «Next» → ComposeSeal",
         "end · ComposeSeal · 7 «Sign and publish» → ComposeLanded — signed — the detail view, still settling"
@@ -1202,7 +1191,6 @@
         "FeedNarrowed",
         "FeedNothing",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -1648,7 +1636,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -1673,7 +1660,7 @@
         "VouchBack"
       ],
       "steps": [
-        "start · «author chip» — to ProfileOther on 42 boards → ProfileOther",
+        "start · «author chip» — to ProfileOther on 41 boards → ProfileOther",
         "end · arrival at ProfileOther"
       ],
       "boards": [
@@ -1697,7 +1684,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -1852,19 +1838,6 @@
         "ProfilePosts",
         "Saved",
         "VouchBack"
-      ]
-    },
-    {
-      "name": "reel-to-detail",
-      "description": "The score element on the stream's rail is the detail door: the clip squishes to the head of the post's detail, still playing, and the post rises beneath it — tapping the clip there expands it back into the stream, the reader's place held.",
-      "status": "resolved",
-      "steps": [
-        "start · Reel · 7 «Feed score» → PostDetailVideo — the detail door, whichever face it wears — the figure, the dash, settling's bare glyph — the clip squishes to the head of the post's detail, the post rises beneath",
-        "end · arrival at PostDetailVideo"
-      ],
-      "boards": [
-        "Reel",
-        "PostDetailVideo"
       ]
     },
     {
@@ -2124,7 +2097,7 @@
     },
     {
       "name": "trace-a-score-to-its-records",
-      "description": "The Feed score, on every ranked card of every kind, opens why the thing reached this reader: the paths from their own opinions to it, strongest first. A path opens its steps, a step opens what carries it, and behind that step stand the signed records themselves — the floor of the whole claim, and a reading journey that concludes on reaching them. The stream's score is excepted: on the rail it is the detail door and not this one.",
+      "description": "The Feed score, on every ranked card of every kind, opens why the thing reached this reader: the paths from their own opinions to it, strongest first. A path opens its steps, a step opens what carries it, and behind that step stand the signed records themselves — the floor of the whole claim, and a reading journey that concludes on reaching them. The stream's score opens it too, its way back reading Back to the stream (round 88).",
       "status": "resolved",
       "startsOn": [
         "ApplicantFeed",
@@ -2146,7 +2119,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -2165,6 +2137,8 @@
         "ProfileOtherHidden",
         "ProfilePosts",
         "ProfilePostsOwn",
+        "Reel",
+        "ReelSensitive",
         "Removed",
         "RemovedOther",
         "Saved",
@@ -2176,7 +2150,7 @@
         "VouchBack"
       ],
       "steps": [
-        "start · «Feed score» — to FeedEntry on 47 boards → FeedEntry",
+        "start · «Feed score» — to FeedEntry on 48 boards → FeedEntry",
         "FeedEntry · 2 «a path row» → RankPath — the path, its steps and what it adds",
         "RankPath · 2 «a step row» → RankHop — the step, what carries it, and the records behind it",
         "RankHop · 2 «Show them» → RankRecords — the signed records the step folds",
@@ -2206,7 +2180,6 @@
         "FeedNarrowed",
         "FeedRemoved",
         "FeedScrolled",
-        "FeedTopic",
         "FeedUnread",
         "FeedWordsSensitive",
         "History",
@@ -2225,6 +2198,8 @@
         "ProfileOtherHidden",
         "ProfilePosts",
         "ProfilePostsOwn",
+        "Reel",
+        "ReelSensitive",
         "Removed",
         "RemovedOther",
         "Saved",
@@ -2290,11 +2265,11 @@
     },
     {
       "name": "sign-back-in-after-the-session-ran-out",
-      "description": "A session that ran out mid-use lands on the sign-in form; signing in again returns a member to the feed, the draft and any picks still kept.",
+      "description": "A session that ran out mid-use lands on the sign-in form; signing in again returns a member to the feed, the draft, any picks, the rows on Didn't sign and the did-not-land cards still kept.",
       "status": "resolved",
       "steps": [
         "start · SignInExpired",
-        "end · SignInExpired · 6 «Sign in» → Feed — member, key on this device — the draft and any picks still kept"
+        "end · SignInExpired · 6 «Sign in» → Feed — member, key on this device — the draft, any picks, the rows on Didn't sign and the did-not-land cards still kept"
       ],
       "boards": [
         "SignInExpired",
@@ -3078,11 +3053,11 @@
     },
     {
       "name": "sign-out-without-a-backup",
-      "description": "Sign out where this device holds the only copy of an unbacked key asks first; Sign out, keep them locked ends the session with the key, the draft, any kept picks and the rows on Didn't sign sealed on this device until the account signs in here again.",
+      "description": "Sign out where this device holds the only copy of an unbacked key asks first; Sign out, keep them locked ends the session with the key, the draft, any kept picks, the rows on Didn't sign and the did-not-land cards sealed on this device until the account signs in here again.",
       "status": "resolved",
       "steps": [
         "start · Settings · 16 «Sign out» → SignOutConfirm — not remembered, and this device holds the only copy of an unbacked key — it asks first",
-        "end · SignOutConfirm · 2 «Sign out, keep them locked» → SignIn — the session ends; the unbacked key, the draft, any picks kept pending and the rows on Didn't sign stay on this device, sealed until this account signs in here again, online, with its current credentials"
+        "end · SignOutConfirm · 2 «Sign out, keep them locked» → SignIn — the session ends; the unbacked key, the draft, any picks kept pending, the rows on Didn't sign and the did-not-land cards stay on this device, sealed until this account signs in here again, online, with its current credentials"
       ],
       "boards": [
         "Settings",
@@ -3092,11 +3067,11 @@
     },
     {
       "name": "sign-out-and-clear",
-      "description": "Sign out on a device set to forget the account, holding a backed key, asks first, every time; Sign out ends the session and clears the key, the draft, any kept picks, the rows on Didn't sign and the seen list's copy from this device.",
+      "description": "Sign out on a device set to forget the account, holding a backed key, asks first, every time; Sign out ends the session and clears the key, the draft, any kept picks, the rows on Didn't sign, the did-not-land cards and the seen list's copy from this device.",
       "status": "resolved",
       "steps": [
         "start · Settings · 16 «Sign out» → SignOutClear — not remembered, and this device holds a backed key — it asks first, every time (jakob 2026-12-09)",
-        "end · SignOutClear · 2 «Sign out» → SignIn — the session ends; the key, the draft, any picks kept pending, the rows on Didn't sign and the seen list's copy are cleared from this device, whatever the server answers"
+        "end · SignOutClear · 2 «Sign out» → SignIn — the session ends; the key, the draft, any picks kept pending, the rows on Didn't sign, the did-not-land cards and the seen list's copy are cleared from this device, whatever the server answers"
       ],
       "boards": [
         "Settings",
@@ -3177,7 +3152,7 @@
       "status": "resolved",
       "steps": [
         "start · ComposeSeal · 7 «Sign and publish» → ComposeKeyAbsent — key elsewhere",
-        "ComposeKeyAbsent · 5 «Restore the key» → Restore",
+        "ComposeKeyAbsent · 5 «Restore the key» → Restore — restored — back to this seal, the draft intact",
         "end · Restore · 4 «Restore the key» → back — key restored — returns where restore began"
       ],
       "boards": [
@@ -3621,7 +3596,7 @@
       "status": "resolved",
       "steps": [
         "start · ReplySeal · 9 «Sign comment» → ReplySealKeyAbsent — key elsewhere — the key left while the reply was written; the reply-scale fallback, restore or discard",
-        "ReplySealKeyAbsent · 2 «Restore the key» → Restore — restored — back to this seal, the reply intact",
+        "ReplySealKeyAbsent · 2 «Restore the key» → Restore — restored — back to this seal, the reply intact, over the thread up over the post's page or its clip's stream, whatever page the thread was raised over (round 88, jakob 2026-12-16, point 30)",
         "end · Restore · 4 «Restore the key» → back — key restored — returns where restore began"
       ],
       "boards": [
@@ -3818,26 +3793,12 @@
       ]
     },
     {
-      "name": "narrow-the-feed-to-one-topic",
-      "description": "The filter narrowed to a single topic re-queries the feed once, and the trigger spells the topic out.",
-      "status": "resolved",
-      "steps": [
-        "start · Feed · 1 «Posts (filter chip)» → FeedSheet",
-        "end · FeedSheet · 8 «Done» → FeedTopic — narrowed to one topic — the feed re-queries once"
-      ],
-      "boards": [
-        "Feed",
-        "FeedSheet",
-        "FeedTopic"
-      ]
-    },
-    {
       "name": "let-every-kind-into-the-feed",
       "description": "All four kinds switched on bring comments, profiles and tags among the posts — the feed re-queries once.",
       "status": "resolved",
       "steps": [
         "start · Feed · 1 «Posts (filter chip)» → FeedSheet",
-        "end · FeedSheet · 8 «Done» → FeedKinds — all four kinds on — comments, profiles and tags among the posts; the feed re-queries once"
+        "end · FeedSheet · 7 «Done» → FeedKinds — all four kinds on — comments, profiles and tags among the posts; the feed re-queries once"
       ],
       "boards": [
         "Feed",
@@ -5478,7 +5439,6 @@
         "let-every-kind-into-the-feed",
         "meet-the-write-rule-on-the-pad",
         "narrow-the-feed",
-        "narrow-the-feed-to-one-topic",
         "open-a-posts-pictures",
         "open-a-topic",
         "open-the-wallet",
@@ -5511,7 +5471,6 @@
         "let-every-kind-into-the-feed",
         "meet-the-write-rule-on-the-pad",
         "narrow-the-feed",
-        "narrow-the-feed-to-one-topic",
         "open-a-topic",
         "open-the-wallet",
         "read-a-posts-license",
@@ -5804,27 +5763,10 @@
         "filter-the-feed-far-from-the-default",
         "filter-the-feed-to-nothing",
         "let-every-kind-into-the-feed",
-        "narrow-the-feed",
-        "narrow-the-feed-to-one-topic"
+        "narrow-the-feed"
       ],
       "endpoint": [
         "close-the-filter-unchanged"
-      ]
-    },
-    "FeedTopic": {
-      "flows": [
-        "narrow-the-feed-to-one-topic",
-        "publish-a-post",
-        "publish-a-vertical-video",
-        "publish-a-video",
-        "publish-words",
-        "reply-to-a-post",
-        "take-a-stance-on-a-post",
-        "trace-a-score-to-its-records",
-        "visit-an-author"
-      ],
-      "endpoint": [
-        "narrow-the-feed-to-one-topic"
       ]
     },
     "FeedUnread": {
@@ -6368,7 +6310,6 @@
         "publish-a-vertical-video",
         "publish-a-video",
         "publish-words",
-        "reel-to-detail",
         "reply-to-a-post",
         "reveal-a-sensitive-video-post",
         "take-a-stance-on-a-post",
@@ -6377,7 +6318,6 @@
         "watch-a-clip-full-screen"
       ],
       "endpoint": [
-        "reel-to-detail",
         "reveal-a-sensitive-video-post",
         "watch-a-clip-full-screen"
       ]
@@ -6862,15 +6802,14 @@
         "publish-a-vertical-video",
         "publish-a-video",
         "publish-words",
-        "reel-to-detail",
         "reply-to-a-post",
         "reveal-a-sensitive-clip-in-the-stream",
         "take-a-stance-on-a-post",
+        "trace-a-score-to-its-records",
         "visit-an-author",
         "watch-the-stream"
       ],
       "endpoint": [
-        "reel-to-detail",
         "reveal-a-sensitive-clip-in-the-stream",
         "watch-the-stream"
       ]
@@ -6890,6 +6829,7 @@
         "reply-to-a-post",
         "reveal-a-sensitive-clip-in-the-stream",
         "take-a-stance-on-a-post",
+        "trace-a-score-to-its-records",
         "visit-an-author"
       ],
       "endpoint": [

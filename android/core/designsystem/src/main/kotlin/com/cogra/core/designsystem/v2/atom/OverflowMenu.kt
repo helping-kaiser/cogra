@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.NameInLine
 import com.cogra.core.designsystem.dataNode
+import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.media.CoverKind
 import com.cogra.core.designsystem.v2.media.CoversSurface
 import com.cogra.core.designsystem.v2.token.Layout
@@ -105,6 +106,11 @@ fun CograOverflowMenu(
      * trigger's [contentDescription], as the master's own sheet does.
      */
     sheetLabel: String? = null,
+    /**
+     * A trigger the host draws itself (the stream's rail glyph, `ReelRail.jsx`
+     * `menu`), handed the way to open the sheet; null draws the house ⋮.
+     */
+    trigger: (@Composable (open: () -> Unit) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
     var open by remember { mutableStateOf(false) }
@@ -115,7 +121,11 @@ fun CograOverflowMenu(
         pulled -> PULLED_INK
         else -> null
     }
-    OverflowTrigger(ink, contentDescription, testTag, modifier) { open = true }
+    if (trigger != null) {
+        trigger { open = true }
+    } else {
+        OverflowTrigger(ink, contentDescription, testTag, modifier) { open = true }
+    }
 
     if (open) {
         val state = rememberModalBottomSheetState()
@@ -143,7 +153,7 @@ fun CograOverflowMenu(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag(sheetNode?.tag ?: "${testTag}_sheet")
-                    .semantics { paneTitle = name }
+                    .sheetPane(name)
                     .padding(bottom = Space.x6),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
@@ -256,3 +266,10 @@ private val ROW_INK: Dp = 40.dp
 
 private val GRIP_WIDTH: Dp = 32.dp
 private val GRIP_HEIGHT: Dp = 4.dp
+
+/**
+ * The overflow sheet's content root: named for the screen reader by the
+ * trigger's own name, and — the sheet being a window of its own — saying
+ * itself that its registered ids surface ([dataNodeSurface]).
+ */
+private fun Modifier.sheetPane(name: String): Modifier = semantics { paneTitle = name }.dataNodeSurface()

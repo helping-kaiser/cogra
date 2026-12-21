@@ -286,17 +286,17 @@ describe("BottomSheet", () => {
       expect(body.className).not.toMatch(/\bpb-/);
     });
 
-    // W-SHEET-FOOT-GAP (SettingsLicense: the foot stands in the padded
-    // column at its `gap:8px`); the 24 under the foot is the surface's.
-    it("gaps a foot at 8 and leaves the 24 under it to the surface", () => {
+    // THE SLOT ADDS NO SPACE OF ITS OWN (BottomSheet.jsx:121-131,
+    // BottomSheet.prompt.md:15): the body sits flush on every foot, the content
+    // ending on its own 16; the 24 under the foot is the surface's.
+    it("sits the body flush on a foot and leaves the 24 under it to the surface", () => {
       render(
         <BottomSheet open onClose={() => {}} title="Default license" foot={<div data-testid="foot">Done</div>}>
           <p>Body</p>
         </BottomSheet>,
       );
       const body = screen.getByTestId("bottom-sheet-body");
-      expect(body.className.split(" ")).toContain("pb-2");
-      expect(body.className).not.toMatch(/\bpb-3\b/);
+      expect(body.className).not.toMatch(/\bpb-/);
       expect(body.style.marginBottom).toBe("");
       expect(screen.getByTestId("foot").parentElement?.className).not.toMatch(/\bpb-/);
     });

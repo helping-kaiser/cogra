@@ -27,10 +27,12 @@ import { CENTERED } from "@/lib/ui2/media/crop";
 import { COMMENT_ATTACHMENT_CAP } from "./comment-media";
 import { commentBodyProblem } from "./reply-wizard";
 import {
+  allLimited,
   effectiveCover,
   serverRefusedClip,
   type CoverAsset,
   type PickedAsset,
+  UPLOAD_LIMITED,
 } from "./wizard";
 
 /** A placement the edit opened with. */
@@ -327,6 +329,9 @@ function failedClipOf(gallery: EditGallery): PickedAsset | undefined {
  * being one picture (CommentEditVideo.md).
  */
 export function failedLineOf(gallery: EditGallery): string {
+  // The rate limit reads its own sentence in the fact's place (round 88 lane
+  // E, jakob 2026-12-16, point 25); the gate still says signing waits for it.
+  if (allLimited(editUploads(gallery).map((asset) => asset.upload))) return UPLOAD_LIMITED;
   const clip = failedClipOf(gallery);
   if (clip !== undefined && clip.upload.kind === "failed") {
     return clip.upload.retryable || serverRefusedClip(clip.upload)
@@ -344,6 +349,7 @@ export function failedLineOf(gallery: EditGallery): string {
 export function failedClipRowLineOf(gallery: EditGallery): string | null {
   const clip = failedClipOf(gallery);
   if (clip === undefined || clip.upload.kind !== "failed") return null;
+  if (clip.upload.limited === true) return UPLOAD_LIMITED;
   return clip.upload.retryable ? VIDEO_ROW_FAILED : clip.upload.message;
 }
 
@@ -418,6 +424,17 @@ export function uploadsPending(gallery: EditGallery): number {
 
 export function uploadsFailed(gallery: EditGallery): number {
   return editUploads(gallery).filter((asset) => asset.upload.kind === "failed").length;
+}
+
+/**
+ * The failed-upload line of an edit's gallery: the limit sentence where every
+ * failed upload met the rate limit (round 88 lane E, jakob 2026-12-16, point
+ * 25), else the pictures' count line.
+ */
+export function galleryFailedLine(gallery: EditGallery): string {
+  return allLimited(editUploads(gallery).map((asset) => asset.upload))
+    ? UPLOAD_LIMITED
+    : failedUploadLine(uploadsFailed(gallery));
 }
 
 /** `Uploading N of M`: of the uploads the edit took, how many have landed. */

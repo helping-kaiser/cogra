@@ -4,17 +4,17 @@
 // The shape is the drawn sheet's (design/components/navigation/FeedFilter.jsx
 // `FEED_FILTER_DEFAULT`), axis for axis, so the sheet hands this module
 // exactly what the board's component holds. The value is the record's word;
-// labels are the sheet's. The one departure is the topic: the board keys it by
-// the tag's name, and the wire by the Hashtag's id, so the value carries both
-// — the id the ranker is asked with, the name the trigger speaks.
+// labels are the sheet's.
 //
-// TWO KINDS OF AXIS (ranked-feed packet §5.1; PR-49). `kinds` and `topic`
-// change what the ranker must compute, so they ride `feedRanking(filter:)`.
-// Every other axis — order, people and sign, seen, Still settling, and the
-// forms / sensitive / removed predicates — is applied on the device to the
-// held answer. That split is what decides a Done (CD-1): a Done that touched
-// `kinds` or `topic` ranks once; one that touched only device axes re-derives
-// from the answer already held and asks the server nothing.
+// TWO KINDS OF AXIS (ranked-feed packet §5.1; PR-49). `kinds` changes what the
+// ranker must compute, so it rides `feedRanking(filter:)`. Every other axis —
+// order, people and sign, seen, Still settling, and the forms / sensitive /
+// removed predicates — is applied on the device to the held answer. That split
+// is what decides a Done (CD-1; FeedSheet.md, "GIVEN the staged filter changes
+// Kinds"): a Done that touched `kinds` ranks once; one that touched only
+// device axes re-derives from the answer already held and asks the server
+// nothing. The ranker's topic argument (`FeedRankFilter.topic`) is never sent:
+// the filter has no topic (round 88, jakob 2026-12-16).
 
 import type { NodeKind } from "@/__generated__/graphql";
 import type { DeviceCuts, FeedOrder, FeedPeople, FeedPeopleSign } from "./derive";
@@ -23,13 +23,6 @@ export type FeedKindValue = "posts" | "comments" | "profiles" | "topics";
 export type FeedFormValue = "text" | "photos" | "video";
 export type FeedAlsoValue = "sensitive" | "removed" | "settling";
 
-/** The one topic the feed is narrowed to: the Hashtag's id and its own name. */
-export type FeedTopic = {
-  readonly id: string;
-  /** The tag's name without its `#`. */
-  readonly name: string;
-};
-
 export type FeedFilterValue = {
   readonly kinds: readonly FeedKindValue[];
   readonly forms: readonly FeedFormValue[];
@@ -37,15 +30,13 @@ export type FeedFilterValue = {
   /** Show what you've already seen. */
   readonly seen: boolean;
   readonly also: readonly FeedAlsoValue[];
-  /** At most one topic. A reader's default never holds one. */
-  readonly topic: FeedTopic | null;
   readonly people: FeedPeople;
   /** Kept while `people` is Everyone, for Your people's return (FeedSheet.md:27). */
   readonly peopleSign: FeedPeopleSign;
 };
 
 /**
- * CoGra's own default (FeedFilter.jsx `FEED_FILTER_DEFAULT`; FeedSheet.md:43):
+ * CoGra's own default (FeedFilter.jsx `FEED_FILTER_DEFAULT`; FeedSheet.md:35):
  * Posts, every form, RANKED, seen rows below the line, Still settling woven
  * in (PR-35), Sensitive and Removed off, everyone, Either.
  *
@@ -58,7 +49,6 @@ export const FEED_FILTER_DEFAULT: FeedFilterValue = {
   order: "ranked",
   seen: false,
   also: ["settling"],
-  topic: null,
   people: "everyone",
   peopleSign: "either",
 };
@@ -129,15 +119,12 @@ export const KIND_OF: Record<FeedKindValue, NodeKind> = {
 /** What `feedRanking(filter:)` carries: the ranker's arguments and nothing else. */
 export type RankArguments = {
   readonly kinds: readonly NodeKind[];
-  /** The topic's Hashtag id. */
-  readonly topic: string | null;
 };
 
 export function rankArgumentsOf(filter: FeedFilterValue): RankArguments {
   return {
     // In the sheet's own order, so one filter is always one request.
     kinds: FEED_KINDS.filter((kind) => filter.kinds.includes(kind.value)).map((kind) => KIND_OF[kind.value]),
-    topic: filter.topic?.id ?? null,
   };
 }
 
@@ -158,7 +145,7 @@ function sameSet<T>(a: readonly T[], b: readonly T[]): boolean {
 
 /** Whether two values ask the ranker the same question. */
 export function sameRankArguments(a: FeedFilterValue, b: FeedFilterValue): boolean {
-  return sameSet(a.kinds, b.kinds) && (a.topic?.id ?? null) === (b.topic?.id ?? null);
+  return sameSet(a.kinds, b.kinds);
 }
 
 /** Whether two values hold the same filter, axis by axis. */
@@ -175,8 +162,8 @@ export function sameFilter(a: FeedFilterValue, b: FeedFilterValue): boolean {
 }
 
 /**
- * What a Done does (CD-1, split by PR-49): nothing changed → nothing
- * (FeedSheet.md:83); `kinds` or `topic` changed → one ranking, then the
+ * What a Done does (CD-1, split by PR-49): nothing changed → nothing; `kinds`
+ * changed → one ranking, then the
  * derive (a mixed Done included); only device axes changed → a local
  * re-derive from the held answer, with no call and no new pin.
  */
@@ -252,14 +239,14 @@ export function peopleWord(borrowedHandle: string | null): string {
 
 /**
  * THE TRIGGER'S READING (FeedFilter.jsx `feedFilterSummary`; copy-voice *The
- * filter pill's state words*; FeedNarrowed.md, FeedTopic.md, FeedFar.md,
- * FeedNothing.md, FeedSheet.md:65-73).
+ * filter pill's state words*; FeedNarrowed.md, FeedFar.md, FeedNothing.md,
+ * FeedSheet.md).
  *
  * The head is the kinds, always: one kind's name, `2 kinds`, `All kinds`,
  * `Nothing`. Every other axis speaks only where it departs from `against` —
  * THE READER'S DEFAULT (CD-6), never the app's constant — and speaks its
  * STATE, never the direction, so a departure back toward the app's default
- * reads like any other: the topic first, then the people, the forms, the
+ * reads like any other: the people first, then the forms, the
  * order, the seen toggle, and the also-group. Spelled while they fit the
  * band's 154px; past it, the extras collapse to a count after the head, which
  * never collapses (`Posts · 3 changes`).
@@ -280,11 +267,8 @@ export function feedFilterSummary(
           ? "All kinds"
           : `${kinds.length} kinds`;
   const extras: string[] = [];
-  // The topic leads the extras (FeedTopic.md:3), by the tag's own name, hash
-  // and all. A default never holds one, so it has no back word.
-  if (value.topic !== null) extras.push(`#${value.topic.name}`);
   // The people: a state departs when the row or, under Your people, the
-  // sign does. Either adds nothing to the word (FeedSheet.md:71).
+  // sign does. Either adds nothing to the word (FeedSheet.md:69).
   const peopleDeparts =
     value.people !== against.people ||
     (value.people === "yourPeople" && value.peopleSign !== against.peopleSign);

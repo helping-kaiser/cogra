@@ -1,0 +1,26 @@
+# Provisioning of the live store (media-provision.sh live): the layout on a
+# new store, the live and carried buckets, website access on the live one,
+# and the API's own key. Idempotent; it runs at every boot before the API.
+# A host service, not a container: the store's image has no shell, so the
+# script drives the store's binary through `podman exec`.
+# Not ordered after the store: the store reports healthy only once it has a
+# layout, and on a new store the layout is this unit's first step; the
+# script waits for the store's CLI to answer instead.
+# Rendered per instance by install.sh, which enables it.
+[Unit]
+Description=CoGra media store provisioning, live (@INST@)
+OnFailure=cogra-@INST@-alert@%n.service
+Wants=cogra-@INST@-media.service
+RequiresMountsFor=@DATA_ROOT@
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Slice=@SLICE@
+ExecStart=@LIB@/media-provision.sh live
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

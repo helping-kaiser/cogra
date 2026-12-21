@@ -33,18 +33,18 @@ export const EMAIL_ROUTES: Record<EmailDestination, string> = {
 };
 
 /** What pressing Sign out does (Settings.md:123-127). */
-export type SignOutPath = "plain" | "purge" | "ask";
+export type SignOutPath = "plain" | "purge" | "clear" | "ask";
 
 /**
- * The switch off ends the session and keeps everything. The switch on clears
- * the key, the draft and any kept picks — without asking when this browser
- * does not hold the only copy of an unbacked key, and asking first when it
- * does. A backup this browser cannot confirm counts as none: asking costs one
- * dialog, and not asking can erase the only copy (sign-out-custody §8). The
- * same holds for the key itself: without a known backup, only a check that
- * answered "no key here" clears without asking — one still resolving, or one
- * custody could not answer, asks. A backup positively known clears whatever
- * the check says: this browser cannot hold the only copy then (Settings.md:183).
+ * The switch off ends the session and keeps everything (Settings.md:187). The
+ * switch on clears the key, the draft and any kept picks: without asking when
+ * the check answered "no key here" (:189); after `Sign out and clear this
+ * browser?` when a backup is known (:191, SignOutClear.md:3, every time); and
+ * after `Sign out without a backup?` otherwise (:193). A backup this browser
+ * cannot confirm counts as none: asking costs one dialog, and not asking can
+ * erase the only copy (sign-out-custody §8). A known backup with a check still
+ * resolving, or one custody could not answer, asks the clearing question:
+ * asking costs a tap, and not asking would clear without a word.
  */
 export function signOutPath({
   forget,
@@ -58,7 +58,10 @@ export function signOutPath({
   backed: boolean;
 }): SignOutPath {
   if (!forget) return "plain";
-  if (key === "absent" || backed) return "purge";
+  // No key here: the session ends and the rest clears, no dialog (Settings.md:189).
+  if (key === "absent") return "purge";
+  // A backed key: Sign out and clear this browser? asks first, every time (Settings.md:191, SignOutClear.md:3).
+  if (backed) return "clear";
   return "ask";
 }
 

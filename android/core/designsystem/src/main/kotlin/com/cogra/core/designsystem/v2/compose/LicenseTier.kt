@@ -19,19 +19,19 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.ChoiceDot
 
-/** One published reading of a license axis (`LicenseChooser.jsx`'s tiers). */
-data class LicenseTier(val value: Double, val label: String, val hint: String)
+/** One published reading of a license axis (`LicenseChooser.jsx`'s tiers); its hint only where the board draws one. */
+data class LicenseTier(val value: Double, val label: String, val hint: String? = null)
 
 /** `ATTRIBUTION_TIERS`, verbatim (`design/components/forms/LicenseChooser.jsx`). */
 val AttributionTiers = listOf(
-    LicenseTier(0.0, "No credit", "Nobody owes you a name."),
+    LicenseTier(0.0, "No credit"),
     LicenseTier(0.5, "Credit commercially", "Commercial uses credit you; everything else is free."),
-    LicenseTier(1.0, "Credit always", "Every use credits you."),
+    LicenseTier(1.0, "Credit always"),
 )
 
 /** `PROVENANCE_TIERS`, verbatim (`design/components/forms/LicenseChooser.jsx`). */
 val ProvenanceTiers = listOf(
-    LicenseTier(0.0, "Not logged", "Uses go unlogged."),
+    LicenseTier(0.0, "Not logged"),
     LicenseTier(0.5, "Log commercial use", "Commercial uses are logged publicly and stay open to audit."),
     LicenseTier(1.0, "Log every use", "Every use is logged publicly and stays open to audit."),
 )
@@ -48,18 +48,11 @@ fun licenseName(attribution: Double, provenance: Double): String {
 }
 
 /**
- * The author's reading of a pair, ONE joining rule (copy-voice
- * `licenseSummary`, blessed 2026-10-02): the name, ` — `, the credit hint
- * and the record hint joined by `, and`, each lowercased at its head with
- * its full stop dropped, closed by one full stop —
- * `Public domain — nobody owes you a name, and uses go unlogged.`
+ * The author's reading of a pair is its name alone (copy-voice
+ * `licenseSummary`; jakob 2026-11-12): what the seal's License row, the
+ * license sheets' foot and the settings default all read.
  */
-fun licenseSummary(attribution: Double, provenance: Double): String {
-    val credit = AttributionTiers.firstOrNull { it.value == attribution } ?: return ""
-    val record = ProvenanceTiers.firstOrNull { it.value == provenance } ?: return ""
-    fun clause(hint: String) = hint.replaceFirstChar { it.lowercaseChar() }.removeSuffix(".")
-    return "${licenseName(attribution, provenance)} — ${clause(credit.hint)}, and ${clause(record.hint)}."
-}
+fun licenseSummary(attribution: Double, provenance: Double): String = licenseName(attribution, provenance)
 
 /** An axis's caption (`LicenseAxisLabel`): `labelSmall` on `onSurfaceVariant`. */
 @Composable
@@ -125,12 +118,14 @@ fun LicenseAxis(
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.dataNode(tierNode?.div("label")),
                     )
-                    Text(
-                        text = tier.hint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.dataNode(tierNode?.div("hint")),
-                    )
+                    tier.hint?.let { hint ->
+                        Text(
+                            text = hint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.dataNode(tierNode?.div("hint")),
+                        )
+                    }
                 }
             }
         }

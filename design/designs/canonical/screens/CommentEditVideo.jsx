@@ -77,10 +77,17 @@
    and the gate naming what is still uploading in the two lines that exist —
    first `Uploading 0 of 2 — signing waits for the video.`, then, the clip
    landed, `Uploading 1 of 2 — signing waits for the cover.` The board draws
-   the first. No note stands under the clip and its cover. */
+   the first. No note stands under the clip and its cover.
+
+   THE `clip` CHIP'S `limited` (jakob 2026-12-16, point 25, in its short form): the clip's
+   upload refused by the rate limit, past the client's bounded re-sends,
+   reads `Limit reached for now.` in the
+   fault's place, under the clip with `Retry` and `Remove it` and on the gate
+   before `Signing waits for it.` with `Retry`, as at `failed`: waiting helps
+   where an immediate retry does not. */
 export const NODE = "commentEdit";
 export const PROPS = {
-  clip: { editor: "enum", options: ["kept", "picked", "picked-cover", "failed", "refused", "second"], default: "kept" },
+  clip: { editor: "enum", options: ["kept", "picked", "picked-cover", "failed", "limited", "refused", "second"], default: "kept" },
   upload: { editor: "enum", options: ["none", "uploading"], default: "none" },
   signing: { editor: "enum", options: ["none", "signing"], default: "none" },
   fault: { editor: "enum", options: ["none", "unsent", "refused"], default: "none" },
@@ -101,7 +108,7 @@ export const PROPS = {
    upload.`, in the error ink (`UploadStatusLine`'s `refused`), no wait line
    and no `Retry`; `Sign the edit` stays disabled until `Remove it` takes the
    clip out. */
-export const VALS = `keptShown: this.props.clip === "kept" ? "flex" : "none", pickedShown: this.props.clip === "picked" ? "flex" : "none", bothShown: this.props.clip === "picked-cover" ? "flex" : "none", failedShown: this.props.clip === "failed" ? "flex" : "none", refusedShown: this.props.clip === "refused" ? "flex" : "none", secondShown: this.props.clip === "second" ? "flex" : "none", signRestShown: this.props.signing === "signing" || this.props.clip === "failed" || this.props.clip === "refused" || this.props.fault !== "none" ? "none" : "block", signBusyShown: this.props.signing === "signing" && this.props.clip !== "failed" && this.props.clip !== "refused" && this.props.fault === "none" ? "block" : "none", signFailedShown: this.props.clip === "failed" && this.props.fault === "none" ? "block" : "none", signRefusedShown: this.props.clip === "refused" && this.props.fault === "none" ? "block" : "none", gateRefusedShown: this.props.clip === "refused" && this.props.fault === "none" ? "flex" : "none", gateShown: this.props.clip === "kept" && this.props.upload === "uploading" ? "flex" : "none", gateLineShown: this.props.clip === "kept" && this.props.upload === "uploading" && this.props.fault === "none" ? "flex" : "none", gatePickedShown: this.props.clip === "picked" && this.props.fault === "none" ? "flex" : "none", gateBothShown: this.props.clip === "picked-cover" && this.props.fault === "none" ? "flex" : "none", gateSecondShown: this.props.clip === "second" && this.props.fault === "none" ? "flex" : "none", gateFailedShown: this.props.clip === "failed" && this.props.fault === "none" ? "flex" : "none", restShown: this.props.clip === "kept" && this.props.upload === "uploading" ? "none" : "flex", faultUnsentShown: this.props.fault === "unsent" ? "flex" : "none", faultRefusedShown: this.props.fault === "refused" ? "flex" : "none"`;
+export const VALS = `keptShown: this.props.clip === "kept" ? "flex" : "none", pickedShown: this.props.clip === "picked" ? "flex" : "none", bothShown: this.props.clip === "picked-cover" ? "flex" : "none", failedShown: (this.props.clip === "failed" || this.props.clip === "limited") ? "flex" : "none", refusedShown: this.props.clip === "refused" ? "flex" : "none", secondShown: this.props.clip === "second" ? "flex" : "none", signRestShown: this.props.signing === "signing" || (this.props.clip === "failed" || this.props.clip === "limited") || this.props.clip === "refused" || this.props.fault !== "none" ? "none" : "block", signBusyShown: this.props.signing === "signing" && this.props.clip !== "failed" && this.props.clip !== "refused" && this.props.fault === "none" ? "block" : "none", signFailedShown: (this.props.clip === "failed" || this.props.clip === "limited") && this.props.fault === "none" ? "block" : "none", signRefusedShown: this.props.clip === "refused" && this.props.fault === "none" ? "block" : "none", gateRefusedShown: this.props.clip === "refused" && this.props.fault === "none" ? "flex" : "none", gateShown: this.props.clip === "kept" && this.props.upload === "uploading" ? "flex" : "none", gateLineShown: this.props.clip === "kept" && this.props.upload === "uploading" && this.props.fault === "none" ? "flex" : "none", gatePickedShown: this.props.clip === "picked" && this.props.fault === "none" ? "flex" : "none", gateBothShown: this.props.clip === "picked-cover" && this.props.fault === "none" ? "flex" : "none", gateSecondShown: this.props.clip === "second" && this.props.fault === "none" ? "flex" : "none", gateFailedShown: (this.props.clip === "failed" || this.props.clip === "limited") && this.props.fault === "none" ? "flex" : "none", restShown: this.props.clip === "kept" && this.props.upload === "uploading" ? "none" : "flex", faultUnsentShown: this.props.fault === "unsent" ? "flex" : "none", faultRefusedShown: this.props.fault === "refused" ? "flex" : "none", clipRowFaultMessage: this.props.clip === "limited" ? "Limit reached for now." : "That video didn't upload.", clipGateFaultMessage: this.props.clip === "limited" ? "Limit reached for now." : "The video didn't upload."`;
 
 /* The fault is round 51's `editFault` (`_shared.jsx`), the one helper every
    edit's foot draws it with. */
@@ -152,7 +159,7 @@ export function Screen() {
                 <MediaThumb src="clip-lakeside.jpg" alt="" size={56} fit="contain" video failed node="thumb" />
                 <CoverTile height={56} labelBeside node="cover" />
               </div>
-              <UploadErrorLine message="That video didn't upload." onRetry={() => {}} onRemove={() => {}} node="uploadError" />
+              <UploadErrorLine message="{{clipRowFaultMessage}}" onRetry={() => {}} onRemove={() => {}} node="uploadError" />
               <DescribeCounter subject="video" described={0} total={1} onDescribe={() => {}} node="describeRow" />
             </div>
             <div style={{ display: "{{refusedShown}}", flexDirection: "column", gap: 6 }} {...chipCopy("clip", "refused")}>
@@ -210,7 +217,7 @@ export function Screen() {
           <UploadStatusLine done={0} total={1} media="video" node="gate" />
         </div>
         <div style={{ display: "{{gateFailedShown}}", flexDirection: "column" }} {...chipCopy("clip", "failed")}>
-          <UploadStatusLine failed message="The video didn't upload." onRetry={() => {}} node="gate" />
+          <UploadStatusLine failed message="{{clipGateFaultMessage}}" onRetry={() => {}} node="gate" />
         </div>
         <div style={{ display: "{{gateRefusedShown}}", flexDirection: "column" }} {...chipCopy("clip", "refused")}>
           <UploadStatusLine refused message="The video didn't upload." node="gate" />

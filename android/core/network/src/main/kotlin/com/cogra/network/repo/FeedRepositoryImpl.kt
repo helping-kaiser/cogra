@@ -53,7 +53,6 @@ class FeedRepositoryImpl @Inject constructor(
                 // Sent explicitly, in a stable order: "null means Posts
                 // only" is the server's default, never this client's.
                 kinds = Optional.present(FeedKind.entries.filter { it in args.kinds }.map { it.toWire() }),
-                topic = Optional.presentIfNotNull(args.topic),
             ),
         )
             .fetch()

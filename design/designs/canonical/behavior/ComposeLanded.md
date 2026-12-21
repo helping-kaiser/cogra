@@ -1,6 +1,6 @@
 # ComposeLanded · `spec:design:behavior-compose-landed`
 
-WHEN the post's signing is taken -> the post's own detail view opens wearing Still settling AND the snackbar reads Signed — it's in the thread now, still settling.
+WHEN the post's signing is taken -> the post's own detail view opens wearing Still settling, or the stream holding its one clip for a clip at least as tall as it is wide (Reel.md) AND the snackbar reads Signed — it's in the thread now, still settling. AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a and 2b)
 
 ALWAYS the post's score reads a dash GIVEN the post is still settling
 

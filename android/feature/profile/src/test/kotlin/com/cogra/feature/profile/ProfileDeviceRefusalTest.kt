@@ -20,7 +20,7 @@ import org.robolectric.RobolectricTestRunner
 /**
  * "A refusal the signer on the device makes itself, no server answer at all,
  * reads as an answered refusal: `That didn't go through. Try again.`"
- * (design/guidelines/copy-voice.md:1611-1613). The bug notice is for a refusal
+ * (design/guidelines/copy-voice.md:1745-1747). The bug notice is for a refusal
  * nobody can name; this one the device names. Driven end to end: the device
  * refuses bytes that are not what the form sent, and the seal reads the line.
  */

@@ -1388,9 +1388,9 @@ type User implements Node & Actor {
    so a match is found wherever it stands in the list. Narrowed, the
    list is sectioned as search is — people, then content — newest save
    first inside a section, and paged on its own cursors; a blank or null
-   `query` narrows nothing. While the narrowed list can stand content
-   beside its people, the people section serves only its three newest
-   saves, and `hasMorePeople` says whether more match — the See all
+   `query` narrows nothing. While saved content matching the query
+   stands beside its people, the people section serves only its three
+   newest saves, and `hasMorePeople` says whether more match — the See all
    profiles door, which is the same query with only USER in `kinds`.
    `kinds` narrows the list to those kinds, with or without a query
    (null or empty = every kind Saved holds: USER, POST, COMMENT; another
@@ -1408,9 +1408,10 @@ type User implements Node & Actor {
    so a match is found wherever it stands in the list. Narrowed, the
    list is sectioned as search is — people, then topics, then content
    — newest first seeing first inside a section, and paged on its own
-   cursors; a blank or null `query` narrows nothing. While the
-   narrowed list can stand another kind beside its people, the people
-   section serves only the three people first seen most recently, and
+   cursors; a blank or null `query` narrows nothing. While a seen
+   thing of another kind matching the query stands beside its people,
+   the people section serves only the three people first seen most
+   recently, and
    `hasMorePeople` says whether more match — the See all profiles
    door, which is the same query with only USER in `kinds`. The
    topics section is capped the same way, to the three topics first
@@ -3054,10 +3055,12 @@ type Query {
    section's matches inside `viewer`'s slice, exact matches first, and
    the section's rest follow behind the seam, newest first; ranking
    never runs in the backend process (feed-ranking.md §11).
-   `order: RANKED` needs `viewer`. While the served kinds stand people
-   beside another kind, the people section serves its first three in
-   that order, and `hasMorePeople` says whether more match;
-   `kinds: [USER]` serves them all. Served kinds grow with the slices:
+   `order: RANKED` needs `viewer`. While another section stands beside
+   the people — one of its rows matches — the people section serves
+   its first three in that order, and `hasMorePeople` says whether
+   more match; people standing alone are served whole. The topics
+   section is capped the same way behind `hasMoreTags`. Served kinds
+   grow with the slices:
    USER, POST, HASHTAG for plain text; COMMENT is always a valid kind
    but is served only under a cue — for plain text it contributes no
    rows, never an error. A `kinds` filter drops sections and keeps the
@@ -3138,7 +3141,8 @@ read-side compositions the ranker and frontend build over the same
 slice surface — a named feed is presented as what it is and never as
 the neutral rank
 ([feed-ranking.md §10](../primitive/feed-ranking.md#10-the-default-feed-and-named-feeds));
-the topic feed narrows the candidates through `FeedRankFilter.topic`.
+the topic feed narrows the candidates through `FeedRankFilter.topic`,
+which no client sends: the clients' feed filter has no topic.
 
 ```graphql
 "The viewer's relevant subgraph for ranking: the slice's node set and
@@ -3212,7 +3216,7 @@ input FeedRankFilter {
    §9.3). An empty list ranks nothing."
   kinds: [NodeKind!]
   "A topic (Hashtag id). Only content reaching the viewer over Tag
-   records toward it is a candidate (FeedTopic; hashtag.md §5)."
+   records toward it is a candidate (the topic feed, hashtag.md §5)."
   topic: UUID
 }
 
@@ -3439,21 +3443,32 @@ pinned epoch, carried inside the opaque cursor, so the order never
 reshuffles across pages. The no-AI rule applies to search ranking as
 much as to feeds. `chatSearch` is always newest first.
 
-**The people section.** While the served kinds stand people beside
-another kind, the people section serves at most three people — the
-first three by the result's own order: exact match first, then newest
-under `NEWEST`; the ranked people first, then the rest behind the seam
-under `RANKED`. The connection's `hasMorePeople` says whether more
-match: the See all profiles door, which re-queries with only `USER`
-in `kinds`, where every match is served, uncapped. `totalCount`
-counts what the pages serve, so a capped section counts three. A cue
-naming many handles would otherwise stand an endless people list
-before any content.
+**The people section.** While another section stands beside the
+people — at least one of its rows matches the query — the people
+section serves at most three people — the first three by the result's
+own order: exact match first, then newest under `NEWEST`; the ranked
+people first, then the rest behind the seam under `RANKED`. The
+connection's `hasMorePeople` says whether more match: the See all
+profiles door, which re-queries with only `USER` in `kinds`. People
+standing alone — `USER` alone, or the other kinds matching nothing —
+are served whole, with `hasMorePeople` false. What stands decides,
+not the `kinds` named: plain text with `USER` and `POST` where no post
+matches serves every person. `totalCount` counts what the pages serve,
+so a capped section counts three. A cue naming many handles would
+otherwise stand an endless people list before any content.
+
+**The topics section.** The topics section is capped the same way,
+while another section stands beside it, at the first three by the
+result's own order, a topic behind the seam counting toward the
+three. The connection's `hasMoreTags` says whether more match: the
+See all tags door, which re-queries with only `HASHTAG` in `kinds`.
+Topics standing alone are served whole, with `hasMoreTags` false.
 
 **Saved.** `User.bookmarks(query:)` narrows the reader's Saved list
 by the same law over the saved set: people, then content, newest
 save first inside a section; the people section is capped as above,
-to its three newest saves, and `kinds` narrows as search's does. A
+at its three newest saves, while saved content matching the query
+stands beside it, and `kinds` narrows as search's does. A
 topic is never saved, so a topic cue narrows Saved to the saved
 content carrying a matched topic. A narrowed list pages on cursors of
 its own, and its `totalCount` counts the narrowed list. The matcher's
@@ -3464,15 +3479,12 @@ statement bounded by the reader's own saves.
 **History.** `User.viewHistory(query:)` narrows the reader's
 seen-list by the same law over the seen set: people, then topics,
 then content, newest first seeing first inside a section; the people
-section is capped as above, to the three people first seen most
-recently, and `kinds` narrows as search's does. While the narrowed
-list can stand another kind beside its topics, the topics section is
-capped the same way, to the three topics first seen most recently;
-the connection's `hasMoreTags` says whether more match — the See all
-tags door, which re-queries with only `HASHTAG` in `kinds`, where
-every match is served, uncapped. Saved has no topics section and
-search does not cap its own. The seen-list's own
-narrowing holds: a hidden actor's posts and comments match nothing
+and topics sections are capped as above, at the three first seen most
+recently, while a seen thing of another kind matching the query
+stands beside them, and `kinds` narrows as search's does. The
+connection's `hasMoreTags` says whether more topics match — the See
+all tags door, which re-queries with only `HASHTAG` in `kinds`.
+Saved has no topics section. The seen-list's own narrowing holds: a hidden actor's posts and comments match nothing
 while the actor is hidden, and their profile still does. A narrowed
 list pages on cursors of its own, its `totalCount` counts the
 narrowed list, and every narrowed page costs one statement bounded by
@@ -3504,6 +3516,9 @@ type SearchConnection {
   "Whether more people match than the people section serves — the
    See all profiles door (Search, The people section)."
   hasMorePeople: Boolean!
+  "Whether more topics match than the topics section serves — the
+   See all tags door (Search, The topics section)."
+  hasMoreTags: Boolean!
 }
 type SearchEdge {
   cursor: String!

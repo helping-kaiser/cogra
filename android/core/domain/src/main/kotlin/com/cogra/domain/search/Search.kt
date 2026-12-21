@@ -39,6 +39,8 @@ data class SearchPage(
     val hasNextPage: Boolean,
     /** More people match than the people section serves: the `See all profiles` door. */
     val hasMorePeople: Boolean,
+    /** More tags match than the tags section serves: the `See all tags` door (ExploreSearch.md:19). */
+    val hasMoreTags: Boolean = false,
 )
 
 /** One result and the viewer's score of it — null past a seam and under NEWEST. */

@@ -35,21 +35,14 @@ enum class FeedForm {
 }
 
 /**
- * The one topic the feed is narrowed to (FeedTopic.md): the Hashtag's id the
- * ranker is asked with, and the tag's own name, without `#`, the trigger speaks.
- */
-data class FeedTopic(val id: String, val name: String)
-
-/**
- * The feed filter's axes this client applies (FeedSheet.md:5-51; defaults
- * `FEED_FILTER_DEFAULT`, FeedFilter.jsx:96). [kinds] and [topic] are the
- * ranker's arguments; every other axis is a device cut over the held answer.
+ * The feed filter's axes this client applies (FeedSheet.md:5-43; defaults
+ * `FEED_FILTER_DEFAULT`, FeedFilter.jsx:96). [kinds] is the ranker's one
+ * argument (the filter holds no topic: `One tag` is retired, round 88);
+ * every other axis is a device cut over the held answer.
  * The default constructor IS CoGra's own default.
  */
 data class FeedFilter(
     val kinds: Set<FeedKind> = setOf(FeedKind.POST),
-    /** At most one topic. A reader's default never holds one. */
-    val topic: FeedTopic? = null,
     /** Kinds of post: a post or comment of a form switched off is cut (CD-4). */
     val forms: Set<FeedForm> = FeedForm.entries.toSet(),
     val order: FeedOrder = FeedOrder.RANKED,
@@ -58,30 +51,30 @@ data class FeedFilter(
     val peopleSign: PeopleSign = PeopleSign.EITHER,
     /** Show what you've already seen: off stands the device's seen record under `feed.seenSeparator`. */
     val showSeen: Boolean = false,
-    /** Also show: Sensitive — off, the feed admits no veiled body (FeedSheet.md:43). */
+    /** Also show: Sensitive — off, the feed admits no veiled body (FeedSheet.md:35). */
     val showSensitive: Boolean = false,
-    /** Also show: Removed — off, the feed admits no body whose payload went (FeedSheet.md:43). */
+    /** Also show: Removed — off, the feed admits no body whose payload went (FeedSheet.md:35). */
     val showRemoved: Boolean = false,
     /** Also show: Still settling — on by default, final (PR-35). */
     val stillSettling: Boolean = true,
 ) {
-    val rankArgs: FeedRankArgs get() = FeedRankArgs(kinds, topic?.id)
+    val rankArgs: FeedRankArgs get() = FeedRankArgs(kinds)
 
     companion object {
-        /** CoGra's own default (`FEED_FILTER_DEFAULT`; FeedSheet.md:43). */
+        /** CoGra's own default (`FEED_FILTER_DEFAULT`; FeedSheet.md:35). */
         val DEFAULT = FeedFilter()
     }
 }
 
 /** What a Done does with the staged filter (CD-1). */
 enum class FilterChange {
-    /** Nothing changed: no call, no derive (FeedSheet.md:83). */
+    /** Nothing changed: no call, no derive (FeedSheet.md:103). */
     NONE,
 
     /** Only device-side axes changed: a local re-derive — no call, no new pin. */
     DERIVE,
 
-    /** Kinds or topic changed (alone or mixed): one `feedRanking`, then the derive. */
+    /** Kinds changed (alone or mixed): one `feedRanking`, then the derive (FeedSheet.md, round 88). */
     FETCH,
 }
 
@@ -97,7 +90,7 @@ data class FeedRow(
     val targetId: String,
     val kind: FeedKind,
     val mark: PeopleMark?,
-    /** The pod's figure for a landed row; null for a settling row (FeedSheet.md:49). */
+    /** The pod's figure for a landed row; null for a settling row (FeedSheet.md:41). */
     val score: Double?,
 ) {
     val settling: Boolean get() = score == null

@@ -17,13 +17,11 @@ import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.feed.FeedRanking
 import com.cogra.domain.feed.FeedRepository
 import com.cogra.domain.feed.FeedRow
-import com.cogra.domain.feed.FeedTopic
 import com.cogra.domain.feed.FeedViewer
 import com.cogra.domain.feed.FilterChange
 import com.cogra.domain.feed.MAX_CARDS_WINDOW
 import com.cogra.domain.feed.ReaderDefaults
 import com.cogra.domain.feed.changeTo
-import com.cogra.domain.feed.heldFor
 import com.cogra.domain.feed.derive
 import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.hidden.HiddenStatus
@@ -31,7 +29,6 @@ import com.cogra.domain.history.SeenRecord
 import com.cogra.domain.history.SeenTracker
 import com.cogra.domain.removal.RemovedMarks
 import com.cogra.domain.score.FeedStandings
-import com.cogra.domain.topics.HeldTopicsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -49,7 +46,7 @@ import javax.inject.Inject
 internal const val FEED_PAGE_SIZE = 20
 
 data class FeedUiState(
-    /** A ranking is in flight: the first fetch, a pull, or a Done that changed kinds or topic. */
+    /** A ranking is in flight: the first fetch, a pull, or a Done that changed the kinds. */
     val loading: Boolean = true,
     /** The cards: the derived list's hydrated head, in its order, every kind as its own card. */
     val cards: List<FeedCard> = emptyList(),
@@ -73,8 +70,6 @@ data class FeedUiState(
     val readerDefault: FeedFilter = FeedFilter.DEFAULT,
     /** Whose view the feed borrows, for the sheet's and the trigger's words; null on the reader's own. */
     val borrowedHandle: String? = null,
-    /** The topics the reader holds and is for — the sheet's One topic chips, read at each opening. */
-    val heldTopics: List<FeedTopic> = emptyList(),
     /**
      * The held answer, UNCUT: the frozen order every derive reads, and the
      * off-feed lookup source (CD-9). Replaced only by a fetch — a local
@@ -139,7 +134,6 @@ class FeedViewModel @Inject constructor(
     private val seenTracker: SeenTracker,
     private val hidden: HiddenSet,
     private val readerDefaults: ReaderDefaults,
-    private val topics: HeldTopicsRepository,
     private val removedMarks: RemovedMarks,
     private val committed: CommittedFeedFilter,
     private val standings: FeedStandings,
@@ -255,8 +249,8 @@ class FeedViewModel @Inject constructor(
     }
 
     /**
-     * The sheet's Done (CD-1): no change asks nothing; a change to kinds or
-     * topic ranks once and derives; any other change is a local re-derive
+     * The sheet's Done (CD-1): no change asks nothing; a change to the kinds
+     * ranks once and derives; any other change is a local re-derive
      * from the held answer, with the seen cut read fresh.
      */
     fun applyFilter(staged: FeedFilter) {
@@ -282,24 +276,6 @@ class FeedViewModel @Inject constructor(
         // Back on the default, nothing committed stands: the feed follows the
         // saved default again as Settings changes it.
         viewModelScope.launch { committed.forget() }
-    }
-
-    /**
-     * THE SHEET OPENED: the topics held for are read at each opening, so one
-     * the reader took up elsewhere is there. A borrowed view's are the
-     * borrowed account's, which no read serves (`heldTopics` is the viewer's
-     * own), so the section stands only on the reader's own feed; a read that
-     * fails stands no section rather than a stale one.
-     */
-    fun onSheetOpened() {
-        if (_state.value.borrowedHandle != null) {
-            _state.update { it.copy(heldTopics = emptyList()) }
-            return
-        }
-        viewModelScope.launch {
-            val read = topics.heldFor()
-            _state.update { it.copy(heldTopics = (read as? Outcome.Success)?.value.orEmpty()) }
-        }
     }
 
     /**

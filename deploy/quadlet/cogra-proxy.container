@@ -1,35 +1,45 @@
-# The reverse proxy (deployment.md "Routing"): the sole ingress, so the
-# API's RightmostXForwardedFor reading of the client address is sound.
-# The only published ports on the host: 80 (ACME and the redirect) and 443
-# over TCP and UDP (HTTP/3).
+# The reverse proxy (deployment.md "Routing"): the instance's sole ingress,
+# so the API's RightmostXForwardedFor reading of the client address is
+# sound. It publishes 80 (ACME and the redirect) and 443 over TCP and UDP
+# (HTTP/3) on the instance's own address only, so two instances' proxies
+# share the host without sharing a socket. Rendered per instance by
+# install.sh.
 [Unit]
-Description=CoGra proxy
-OnFailure=cogra-alert@%n.service
-Wants=cogra-web.service cogra-api.service
-After=cogra-web.service cogra-api.service cogra-media.service
+Description=CoGra proxy (@INST@)
+OnFailure=cogra-@INST@-alert@%n.service
+Wants=cogra-@INST@-web.service cogra-@INST@-api.service
+After=cogra-@INST@-web.service cogra-@INST@-api.service cogra-@INST@-media.service
+RequiresMountsFor=@DATA_ROOT@
 
 [Container]
-ContainerName=cogra-proxy
+ContainerName=cogra-@INST@-proxy
 Image=docker.io/library/caddy:2.11.7-alpine
 Pull=never
-EnvironmentFile=/etc/cogra/buckets.env
-EnvironmentFile=/etc/cogra/proxy.env
-Volume=/etc/cogra/Caddyfile:/etc/caddy/Caddyfile:ro
-Volume=/etc/cogra/well-known:/srv/well-known:ro
-Volume=cogra-caddy-data.volume:/data
-Volume=cogra-caddy-config.volume:/config
-Network=cogra-edge.network
-Network=cogra-internal.network
-PublishPort=80:80
-PublishPort=443:443
-PublishPort=443:443/udp
+EnvironmentFile=@ETC@/buckets.env
+EnvironmentFile=@ETC@/proxy.env
+Volume=@ETC@/Caddyfile:/etc/caddy/Caddyfile:ro,z
+Volume=@ETC@/well-known:/srv/well-known:ro,z
+# The ACME account, the certificates and Caddy's autosaved config: the
+# instance's own state, on the instance's filesystem.
+Volume=@DATA@/caddy-data:/data:z
+Volume=@DATA@/caddy-config:/config:z
+Network=cogra-@INST@-edge.network
+Network=cogra-@INST@-internal.network
+NetworkAlias=cogra-proxy
+SubUIDMap=@ACCOUNT@
+SubGIDMap=@ACCOUNT@
+PublishPort=[@ADDR@]:80:80
+PublishPort=[@ADDR@]:443:443
+PublishPort=[@ADDR@]:443:443/udp
 NoNewPrivileges=true
 DropCapability=ALL
 AddCapability=CAP_NET_BIND_SERVICE
 PidsLimit=1024
-PodmanArgs=--memory=512m --stop-timeout=10
+Memory=512m
+StopTimeout=10
 
 [Service]
+Slice=@SLICE@
 Restart=always
 RestartSec=5
 TimeoutStartSec=300

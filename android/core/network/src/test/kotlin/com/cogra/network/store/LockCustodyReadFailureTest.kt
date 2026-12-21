@@ -8,6 +8,7 @@ package com.cogra.network.store
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.cogra.domain.identity.SignInLeg
+import com.cogra.domain.identity.ensureHeld
 import com.cogra.domain.store.LockOpening
 import com.cogra.domain.store.StoredLockId
 import com.google.common.truth.Truth.assertThat

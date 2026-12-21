@@ -223,6 +223,19 @@ describe("a fresh signing from the row", () => {
     expect(d.sign).not.toHaveBeenCalled();
   });
 
+  // DidntSign.md:77: a Retry whose upload meets the limit again keeps the row
+  // limited, its Retry kept, nothing prepared or signed.
+  it("didntsign_md_77_a_retry_meeting_the_limit_again_keeps_the_row_limited_with_its_retry", async () => {
+    const { deps: d } = deps({
+      upload: vi.fn(async (): Promise<PictureUpload> => ({ kind: "problem", message: "Limit reached for now.", refused: false, limited: true })),
+    });
+    const row = rowOf(kept(null));
+    expect(await signAfresh(profileChangeFeeder(d), row)).toBe("waiting");
+    expect(d.keep).toHaveBeenCalledWith("acct-a", "row-1", { state: "uploadLimited", retry: row.retry });
+    expect(d.prepare).not.toHaveBeenCalled();
+    expect(d.sign).not.toHaveBeenCalled();
+  });
+
   it("an upload that fails again: not through, nothing kept, prepared or signed", async () => {
     const { deps: d } = deps({
       upload: vi.fn(async (): Promise<PictureUpload> => ({ kind: "problem", message: "no", refused: false })),
@@ -240,7 +253,7 @@ describe("a fresh signing from the row", () => {
     expect(d.sign).not.toHaveBeenCalled();
   });
 
-  // DidntSign.md:57 (seam 671): a fresh signing that ends with no answer is
+  // DidntSign.md:61 (seam 671): a fresh signing that ends with no answer is
   // `unanswered`, so the page asks its staged writes' fates; a refusal is not.
   it("a signing with no answer is unanswered; a refused one is not through", async () => {
     const lost = deps({

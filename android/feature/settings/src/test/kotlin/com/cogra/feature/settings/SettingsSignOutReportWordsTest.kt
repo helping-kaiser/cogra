@@ -1,7 +1,7 @@
 // The report's kept words through Settings' sign-out answers (seam 504 D2):
 // they are the typing account's, so a remembered sign-out keeps them, hidden
 // until the account is back, and `Erase them and sign out` erases them with
-// the draft (SignOutConfirm.md:21) — the leaving account's, no one else's.
+// the draft (SignOutConfirm.md:23) — the leaving account's, no one else's.
 
 package com.cogra.feature.settings
 
@@ -46,7 +46,8 @@ class SettingsSignOutReportWordsTest {
     private val sessions = ScriptedSessions()
     private val deviceData = FakeDeviceData(tokens, identity, device)
     private val locks = FakeDeviceLockRepository().apply { sessionAccount = "u1" }
-    private val deviceLock = DeviceLock(FakeLockCustodyStore(), tokens, locks)
+    private val custody = FakeLockCustodyStore()
+    private val deviceLock = DeviceLock(custody, tokens, locks)
     private val reportWords = ReportWords().apply {
         keep("u1", "The seal said no.")
         keep("u2", "Another account's.")
@@ -67,7 +68,7 @@ class SettingsSignOutReportWordsTest {
     private fun viewModel() = SettingsViewModel(
         settings,
         sessions,
-        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore(), reportWords),
+        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore(), reportWords, custody),
         identity,
         device,
         SensitiveContentChoice(),

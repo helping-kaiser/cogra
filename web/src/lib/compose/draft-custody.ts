@@ -12,7 +12,7 @@
 // kept picks (`stance/kept-picks.ts`; auth.md "Sign-out": a backed account's
 // "draft and kept picks are locked, since they are the only copies of
 // unpublished content"). So do the `Didn't sign` rows
-// (`didnt-sign/rows.ts`; DidntSign.md:61: "sealed with the key under Sign
+// (`didnt-sign/rows.ts`; DidntSign.md:67: "sealed with the key under Sign
 // out, keep them locked").
 //
 // Every call names its account: a lock runs after the tokens were cleared,
@@ -29,7 +29,15 @@ export type DraftRow = { readonly key: string; readonly value: unknown };
 
 /** Every range of the account's custody beside its draft row, one list for all three reads. */
 function custodyRanges(account: string): IDBKeyRange[] {
-  return [accountRange(account), carriedRange(account), keptRange(account), didntSignRange(account)];
+  return [
+    accountRange(account),
+    carriedRange(account),
+    keptRange(account),
+    didntSignRange(account),
+    // The did-not-land cards the rows turned into, sealed with them
+    // (`didnt-sign/expired-cards.ts` `didntLandRange`, the same bounds).
+    IDBKeyRange.bound(`didntLand:${account}:`, `didntLand:${account}:￿`),
+  ];
 }
 
 function transact<T>(

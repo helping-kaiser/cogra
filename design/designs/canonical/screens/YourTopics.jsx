@@ -12,14 +12,11 @@
    SO A NEGATIVE ASSOCIATION STANDS HERE TOO (`#wellness`, below). It is a
    signed public record like any other and the reader made it deliberately; a
    list that quietly dropped it would be the one place their own act stopped
-   being visible to them. Its one difference is invisible from this page: the
-   topic feed admits positive association only, so a topic held against never
-   narrows anything. That is a fact about the FEED, and the feed's own filter is
-   where it shows — a mark here would be a second vocabulary for a rule the
-   reader meets in one place.
+   being visible to them. It wears no mark of its own.
 
-   IT IS A SUBPAGE OF EXPLORE, so the arrow is a LINK back to it rather than
-   history, and there is NO BOTTOM BAR — `TagPage`'s arrangement exactly, and
+   IT IS A SUBPAGE OF EXPLORE, Explore's door the one way in, so its back arrow
+   returns to Explore as it was left and reads `Back to Explore`, a cold entry
+   landing there too; and there is NO BOTTOM BAR — `TagPage`'s arrangement, and
    for the same settings-round rule: a surface a reader arrives at, reads, and
    leaves is not a tab.
 

@@ -36,6 +36,7 @@ import com.cogra.core.designsystem.v2.atom.WizardHeader
 import com.cogra.core.designsystem.v2.compose.DescribeCounter
 import com.cogra.core.designsystem.v2.compose.DescribeSubject
 import com.cogra.core.designsystem.v2.compose.HelpTopic
+import com.cogra.core.designsystem.v2.compose.UPLOAD_LIMIT_LINE
 import com.cogra.core.designsystem.v2.compose.UploadErrorLine
 import com.cogra.core.designsystem.v2.compose.UploadGateFailedLine
 import com.cogra.core.designsystem.v2.compose.UploadGateRefusedLine
@@ -63,10 +64,12 @@ import com.cogra.feature.content.wizard.RefusedPick
 import com.cogra.feature.content.wizard.WRITE_RULE_TITLE
 import com.cogra.feature.content.wizard.WizardBody
 import com.cogra.feature.content.wizard.WizardFooter
+import com.cogra.feature.content.wizard.faultLine
 import com.cogra.feature.content.wizard.formatDuration
 import com.cogra.feature.content.wizard.pickedPictures
 import com.cogra.feature.content.wizard.text
 import com.cogra.feature.content.wizard.toFraming
+import com.cogra.feature.content.wizard.uploadsLimited
 import com.cogra.feature.content.wizard.uploadsRefused
 
 /**
@@ -224,9 +227,11 @@ internal fun CoverField(
                 )
             }
         }
-        if (gallery.newCover?.upload is AssetUpload.Failed) {
+        (gallery.newCover?.upload as? AssetUpload.Failed)?.let { failure ->
             UploadErrorLine(
-                message = failedPicturesLine(1),
+                // EditComposeVideo.md:133, CommentEditVideo.md:131: the rate
+                // limit's short line in the cover's fact's place.
+                message = failure.faultLine(failedPicturesLine(1)),
                 onRetry = onRetry,
                 onRemove = onRemoveCover,
                 testTag = "${testTagPrefix}_cover_error",
@@ -266,6 +271,8 @@ internal fun EditUploadGate(
             onRetry = onRetry,
             media = media,
             failed = gallery.uploadsFailed,
+            // EditCompose.md:195, CommentEdit.md:197: the rate limit's short line.
+            limited = gallery.uploads.uploadsLimited(),
             modifier = Modifier.fillMaxWidth(),
             testTag = testTag,
             node = if (keyByState) node?.keyed("failed") else node,
@@ -301,7 +308,9 @@ internal fun EditUploadErrorLine(
     val failed = failures.size
     if (failed == 0) return
     UploadErrorLine(
-        message = failedPicturesLine(failed),
+        // EditCompose.md:195, CommentEdit.md:197: where the rate limit stopped
+        // every one, the short limit line stands in the count's place.
+        message = if (failures.all { it.limited }) UPLOAD_LIMIT_LINE else failedPicturesLine(failed),
         onRetry = onRetry.takeIf { failures.any { it.retryable } },
         onRemove = onRemove,
         removeLabel = removeFailedLabel(failed),

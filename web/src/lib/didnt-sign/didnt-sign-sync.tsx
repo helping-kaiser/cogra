@@ -4,7 +4,8 @@
 // beside the other syncs (`seen-record-sync.tsx`):
 //
 // - REGISTERS what each feeder's rows do on the page: the profile change's
-//   fresh signing (`profile-change-feeder.ts`) and its kind's landing — the
+//   fresh signings (`profile-change-feeder.ts`: the picture's own change and
+//   the gated edit's fields with its picture) and their kind's landing — the
 //   snackbar "as the act's own landing does" (DidntSign.md:37;
 //   AvatarSeal.md:37, `Signed — your profile shows it now, still settling.`)
 //   and the profile reading itself again. Registered here, not on the page,
@@ -14,33 +15,34 @@
 //   signed-in account, the first time it is seen in this page load, every
 //   in-flight entry no live runner holds is read once
 //   (`resolveDidntSignInFlight`): taken → it goes and nothing shows; expired
-//   → the kind's did-not-land card where one is drawn; otherwise it stands
+//   → the kind's did-not-land card; otherwise it stands
 //   as a row. Nothing is signed or sent by it — only a row's Retry does.
 // - LENDS THE PROFILE CHANGE ITS FATE READ (`registerProfileChangeFateReader`):
 //   a change closed on that ends with no answer is asked after once, so an
-//   approval that left with no word back reads as one (DidntSign.md:57).
+//   approval that left with no word back reads as one (DidntSign.md:61).
 
 import { useEffect } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
-import { prepareAvatarChange } from "@/lib/api/profile-api";
+import { prepareAvatarChange, prepareProfileUpdate } from "@/lib/api/profile-api";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { uploadEncodedPicture } from "@/lib/profile/avatar-upload";
 import {
   noteProfileChangeSignedAfresh,
   noteProfileChangeTakenFromRow,
+  noteProfileEditSignedAfresh,
   PROFILE_SIGNED,
   profileChangeSuperseded,
   registerProfileChangeFateReader,
 } from "@/lib/profile/profile-change";
-import { profileChangeFates } from "@/lib/profile/profile-change-fate";
-import { profileChangeFeeder } from "@/lib/profile/profile-change-feeder";
+import { profileChangeFeeder, profileEditFeeder } from "@/lib/profile/profile-change-feeder";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { tokenStore } from "@/lib/session/token-store";
 import { useWriteSigner } from "@/lib/signing/provider";
 
 import { registerDidntSignFeeder, registerDidntSignKind } from "./retry";
+import { keepExpiredCards } from "./expired-cards";
 import { resolveDidntSignInFlight, updateDidntSignRow, writeFateOf, type ExpiredDidntSignRow } from "./rows";
 
 /** The accounts whose left in-flight entries this page load already asked after. */
@@ -53,12 +55,13 @@ export function claimInFlightAsk(account: string): boolean {
   return true;
 }
 
-/** An expired act's did-not-land card, where its kind has one drawn. */
+/**
+ * An expired act's did-not-land card (SigningAfterClose.md:41;
+ * ComposeExpired.md:17): every family's, the post's and the profile change's
+ * in their one slot.
+ */
 export function raiseExpiredCards(account: string, expired: readonly ExpiredDidntSignRow[]): void {
-  // The profile change's card (ProfileEditSeal.md:85-87). A post's card is
-  // the post feeder's to raise (the feed's sweep carries it); no other kind
-  // has one drawn.
-  if (expired.some((row) => row.kind === "profileChange")) profileChangeFates.raise(account);
+  keepExpiredCards(account, expired);
 }
 
 export function DidntSignSync() {
@@ -80,6 +83,18 @@ export function DidntSignSync() {
         taken: noteProfileChangeSignedAfresh,
       }),
     );
+    // The gated profile edit's rows: its fields and its picture, signed together.
+    const editFeeder = registerDidntSignFeeder(
+      profileEditFeeder({
+        activeAccount: () => tokenStore.activeAccountId(),
+        upload: (picture) => uploadEncodedPicture(client, guard, picture),
+        prepare: (sent) => guard.run(() => prepareProfileUpdate(client, sent)),
+        sign: (writes, expected) => signer.sign(writes, expected),
+        keep: (owner, rowId, patch) => updateDidntSignRow(owner, rowId, patch),
+        superseded: (owner, row) => profileChangeSuperseded(owner, row.pressedAt),
+        taken: noteProfileEditSignedAfresh,
+      }),
+    );
     const fates = registerProfileChangeFateReader(async (id) =>
       writeFateOf(await guard.run(() => fetchStagedWrite(client, id))),
     );
@@ -90,6 +105,7 @@ export function DidntSignSync() {
     });
     return () => {
       feeder();
+      editFeeder();
       fates();
       kind();
     };

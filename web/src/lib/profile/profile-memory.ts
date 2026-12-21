@@ -4,7 +4,7 @@
 //
 // "WHEN press reel.backDisc GIVEN the stream was opened from anywhere else ->
 // the stream closes onto where it was opened, the state the reader left
-// exactly" (Reel.md:83), and "WHEN tap the back arrow -> the reader returns to
+// exactly" (Reel.md:87), and "WHEN tap the back arrow -> the reader returns to
 // where they came from, in the state they left it" (ProfilePosts.md:79,
 // ProfileComments.md:83, ProfileOther.md:105): the profile's posts view is one
 // of the lists the stream opens from (Reel.md:3), and every view's cards open

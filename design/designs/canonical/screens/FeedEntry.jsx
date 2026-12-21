@@ -42,17 +42,24 @@
    every figure under 0.005 in two significant digits, the weakest at the
    six-decimal edge (+0.000030, +0.000020); `tiny-negative` −0.00042, the
    weakest paths cut at six decimals (−0.000006, −0.000003, −0.000001). The drawn figures still
-   add up to the flag. `ExplainableNumber` holds the rule. */
+   add up to the flag. `ExplainableNumber` holds the rule.
+
+   ENTERED FROM THE STREAM (round 88; jakob 2026-12-16, point 5a; the `from`
+   chip). The stream's score opens this page as every other host's does, so
+   its way back names the stream: `stream` draws `Back to the stream`, and
+   back returns the stream on the same clip at the frame it had reached. The
+   other origins (a profile's, the post's) are the law's lines alone. */
 export const NODE = "feedEntry";
 export const PROPS = {
   view: { editor: "enum", options: ["own", "borrowed"], default: "own" },
   score: { editor: "enum", options: ["usual", "tiny", "tiny-negative"], default: "usual" },
+  from: { editor: "enum", options: ["feed", "stream"], default: "feed" },
 };
-export const VALS = `traceNote: this.props.view === "borrowed" ? "Every path here starts with an opinion @mira gave." : "Every path here starts with an opinion you gave.", ownPaths: this.props.view === "borrowed" ? "none" : "contents", borrowedPaths: this.props.view === "borrowed" ? "contents" : "none", flagScore: this.props.score === "tiny" ? "+0.0031" : this.props.score === "tiny-negative" ? "−0.00042" : "+15.20", path1: this.props.score === "tiny" ? "+0.0018" : this.props.score === "tiny-negative" ? "−0.00031" : "+6.80", path2: this.props.score === "tiny" ? "+0.00079" : this.props.score === "tiny-negative" ? "−0.000080" : "+4.20", path3: this.props.score === "tiny" ? "+0.00034" : this.props.score === "tiny-negative" ? "−0.000020" : "+2.60", path4: this.props.score === "tiny" ? "+0.00012" : this.props.score === "tiny-negative" ? "−0.000006" : "+1.10", path5: this.props.score === "tiny" ? "+0.000030" : this.props.score === "tiny-negative" ? "−0.000003" : "+0.30", path6: this.props.score === "tiny" ? "+0.000020" : this.props.score === "tiny-negative" ? "−0.000001" : "+0.20"`;
+export const VALS = `backLabel: this.props.from === "stream" ? "Back to the stream" : "Back to feed", traceNote: this.props.view === "borrowed" ? "Every path here starts with an opinion @mira gave." : "Every path here starts with an opinion you gave.", ownPaths: this.props.view === "borrowed" ? "none" : "contents", borrowedPaths: this.props.view === "borrowed" ? "contents" : "none", flagScore: this.props.score === "tiny" ? "+0.0031" : this.props.score === "tiny-negative" ? "−0.00042" : "+15.20", path1: this.props.score === "tiny" ? "+0.0018" : this.props.score === "tiny-negative" ? "−0.00031" : "+6.80", path2: this.props.score === "tiny" ? "+0.00079" : this.props.score === "tiny-negative" ? "−0.000080" : "+4.20", path3: this.props.score === "tiny" ? "+0.00034" : this.props.score === "tiny-negative" ? "−0.000020" : "+2.60", path4: this.props.score === "tiny" ? "+0.00012" : this.props.score === "tiny-negative" ? "−0.000006" : "+1.10", path5: this.props.score === "tiny" ? "+0.000030" : this.props.score === "tiny-negative" ? "−0.000003" : "+0.30", path6: this.props.score === "tiny" ? "+0.000020" : this.props.score === "tiny-negative" ? "−0.000001" : "+0.20"`;
 export function Screen() {
   return (
     <>
-      <PageHeader title="Why this reached you" backHref="#" backLabel="Back to feed" node="header" />
+      <PageHeader title="Why this reached you" backHref="#" backLabel="{{backLabel}}" node="header" />
       <ScoreColumn>
         <ScoreOrigin score="{{flagScore}}" />
         <QuietNote node="note">{"{{traceNote}}"}</QuietNote>

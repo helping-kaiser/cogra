@@ -32,9 +32,14 @@ import { Icon } from "./Icon.jsx";
    rules govern its re-entry.
 
    64px short navigation bar on `surfaceContainer`, hairline `outlineVariant` top
-   border, safe-area padding at the bottom. Selection shows in COLOUR
-   (`onSurfaceVariant` → `onSurface`) and in the filled icon cut — never an
-   indicator pill.
+   border, safe-area padding at the bottom. THE LIT SLOT STANDS IN THE COGRA
+   COLOUR AND A BOLD WORD (jakob 2026-12-16): its icon and word move from
+   `onSurfaceVariant` to `primary`, its word from the label's 500 to 700, and
+   the profile slot takes the filled icon cut — never an indicator pill, and
+   the bar keeps its height. A change of ink alone reads too faint (`onSurface`
+   against `onSurfaceVariant` is 1.83:1 light, 1.32:1 dark), and the weight
+   carries the state where a hue does not. The unlit slots stay
+   `onSurfaceVariant` at 500, and the `+` stays the one loud surface.
 
    AN APPLICANT'S NEW POST IS LOCKED, NOT GONE (PR-103, round 16; auth.md's
    locked look, the comment foot's twin): the centre slot stands at the
@@ -82,7 +87,7 @@ export function BottomNav({ active = "feed", slots = DEFAULT_SLOTS, onSelect, in
     whiteSpace: "nowrap",
     textAlign: "center",
   };
-  const tone = (selected) => (selected ? "var(--on-surface)" : "var(--text-secondary)");
+  const tone = (selected) => (selected ? "var(--primary)" : "var(--text-secondary)");
   return (
     <nav
       aria-label="Main"
@@ -151,8 +156,10 @@ export function BottomNav({ active = "feed", slots = DEFAULT_SLOTS, onSelect, in
             data-node={slotNode}
           >
             <Icon name={glyph} />
-            {/* The word, the part a client drops above 1.3×. */}
-            <span aria-hidden="true">{LABELS[slot]}</span>
+            {/* The word, the part a client drops above 1.3×; the lit slot's in bold. */}
+            <span aria-hidden="true" style={selected ? { fontWeight: 700 } : undefined}>
+              {LABELS[slot]}
+            </span>
           </button>
         );
       })}

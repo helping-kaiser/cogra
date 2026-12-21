@@ -419,9 +419,9 @@ class IdentityStoreImpl @Inject constructor(
         const val PENDING_BLOB = "pending_backup_blob"
         const val STANCE_PAD_TAUGHT = "stance_pad_taught"
         const val APPLICATION_CARD_PUT_AWAY = "application_card_put_away"
-        const val SECURITY_NOTICE = "security_notice"
+        const val SECURITY_NOTICE = LockCustodyStoreImpl.SECURITY_NOTICE
         const val LOCK_LOST_NOTICE = "lock_lost_notice"
-        const val STANCE_INPUT_MODE = "stance_input_mode"
+        const val STANCE_INPUT_MODE = LockCustodyStoreImpl.STANCE_INPUT_MODE
         const val CONFIRM_MULTI_ACTION = "confirm_multi_action_submits"
         const val FORGET = "forget_on_sign_out"
         const val ZERO: Byte = 0

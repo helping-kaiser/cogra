@@ -35,6 +35,9 @@ enum class DidntSignKind {
     COMMENT,
     EDIT,
     OPINION,
+
+    /** A walk-back (DidntSign.md:15, round 87): no feeder writes one on Android yet. */
+    WALK_BACK,
     VOUCH,
     PROFILE_CHANGE,
     KEPT_BATCH,
@@ -42,7 +45,7 @@ enum class DidntSignKind {
 
 /**
  * The kind's word in `didntSign.unsigned.kind` (DidntSign.md:7: "the kind one
- * of Post, Comment, Edit, Opinion, Vouch or Profile change"). The kept batch
+ * of Post, Comment, Edit, Opinion, Walk-back, Vouch or Profile change"). The kept batch
  * has none in the law: its row reads its age alone on the board (ds-plan G5).
  */
 val DidntSignKind.word: String?
@@ -51,6 +54,7 @@ val DidntSignKind.word: String?
         DidntSignKind.COMMENT -> "Comment"
         DidntSignKind.EDIT -> "Edit"
         DidntSignKind.OPINION -> "Opinion"
+        DidntSignKind.WALK_BACK -> "Walk-back"
         DidntSignKind.VOUCH -> "Vouch"
         DidntSignKind.PROFILE_CHANGE -> "Profile change"
         DidntSignKind.KEPT_BATCH -> null
@@ -74,9 +78,10 @@ sealed interface DidntSignMark {
  * Where the entry stands. [IN_FLIGHT] is no row yet — an act closed while it
  * signs, written down at Close — and is never listed nor counted by the door
  * card. The rest are `didntSign.unsigned.state`'s causes (DidntSign.md:39,
- * :51, :57); `Signing…` is the page's own wait, never stored.
+ * :51, :57, :77 — [UPLOAD_LIMITED], an upload the rate limit stopped, with
+ * Retry); `Signing…` is the page's own wait, never stored.
  */
-enum class DidntSignState { IN_FLIGHT, FAILED, FAILED_AGAIN, NO_WORD_BACK, PICTURE_REFUSED }
+enum class DidntSignState { IN_FLIGHT, FAILED, FAILED_AGAIN, NO_WORD_BACK, PICTURE_REFUSED, UPLOAD_LIMITED }
 
 /**
  * A feeder's own bytes, read back only by the feeder that wrote them: what a
@@ -145,9 +150,32 @@ data class DidntSignEntry(val row: DidntSignRow, val rev: Long, val process: Str
 data class DidntSignRemoval(val id: String, val rev: Long? = null)
 
 /**
+ * One did-not-land card on the feed (ComposeExpired.md:3, :13): its family,
+ * what the act was about (a post's label, a row's name; a profile change's card
+ * shows none), and when it arrived (ms since the epoch). [id] is random, named by
+ * the store, never derived from the account or a key.
+ */
+data class DidntLandCard(val id: String, val kind: DidntSignKind, val name: String, val at: Long)
+
+/**
+ * An entry that expired unlanded: it leaves as [removal] says, and its act's
+ * card arrives as [kind] and [name] (ComposeExpired.md:17; DidntSign.md:31).
+ */
+data class DidntSignExpiry(val removal: DidntSignRemoval, val kind: DidntSignKind, val name: String)
+
+/**
+ * The kinds that stand as ONE card per account, a later one taking the
+ * earlier one's place: the post's and the profile change's, as both clients
+ * have it (`Open the draft` opens the one draft). Every other family's cards
+ * stand side by side.
+ */
+val SINGLE_CARD_KINDS: Set<DidntSignKind> = setOf(DidntSignKind.POST, DidntSignKind.PROFILE_CHANGE)
+
+/**
  * The rows at rest (`core:network`'s `DidntSignStoreImpl`). Every write names
  * its account; [watch] follows the signed-in account.
  */
+@Suppress("TooManyFunctions") // the rows and the cards they turn into share one value, so one store
 interface DidntSignStore {
     /** The signed-in account's rows — never an in-flight entry — newest first, live; empty for nobody. */
     fun watch(): Flow<List<DidntSignRow>>
@@ -189,6 +217,42 @@ interface DidntSignStore {
 
     /** The account's newest press of [kind] that superseded the older ones; null where none was kept. */
     suspend fun newestPress(account: String, kind: DidntSignKind): Long?
+
+    /*
+     * THE DID-NOT-LAND CARDS (ComposeExpired.md:23, jakob 2026-12-17) ride the
+     * rows' own value: sealed with them under Sign out, keep them locked, back
+     * with them at the account's next sign-in, cleared and erased with them,
+     * and never read under another account.
+     */
+
+    /**
+     * The signed-in account's cards, newest first, a post's before another's of
+     * the same moment, then the later raised first; empty for nobody.
+     */
+    fun watchCards(): Flow<List<DidntLandCard>>
+
+    /**
+     * Raises [kind]'s card for [account] in one transaction ([SINGLE_CARD_KINDS]
+     * replace that kind's earlier card). Nothing while the account is locked or
+     * its lock pending, as [add] (jakob 2026-12-15): no card stands in plaintext
+     * beside a locked set.
+     */
+    suspend fun raiseCard(account: String, kind: DidntSignKind, name: String, at: Long)
+
+    /**
+     * Entries that expired turn into their cards in ONE transaction: each whose
+     * removal still matches takes its entry away and raises its card; one
+     * changed meanwhile stays and raises none. Nothing at all while the account
+     * is locked or its lock pending: the entries stay with the sealed set.
+     * Answers the cards raised.
+     */
+    suspend fun expire(account: String, expiries: List<DidntSignExpiry>, at: Long): List<DidntLandCard>
+
+    /**
+     * `feed.didntLand.dismiss` (ComposeExpired.md:11): the card leaves for good,
+     * under the same rule as [remove].
+     */
+    suspend fun dismissCard(account: String, id: String)
 }
 
 /**
@@ -212,6 +276,12 @@ fun writeFateOf(outcome: Outcome<StagedWriteView?>): WriteFate = when (outcome) 
     else -> WriteFate.UNKNOWN
 }
 
+/**
+ * The name a kept picks' batch row carries: `4 kept picks`, `1 kept pick`
+ * (DidntSign.md:13). web's twin is `keptPicksName` in `lib/stance/kept-batch.ts`.
+ */
+fun keptPicksName(count: Int): String = if (count == 1) "1 kept pick" else "$count kept picks"
+
 /** A row that left because its act expired: the feed's did-not-land card is its, where one is drawn. */
 data class ExpiredDidntSignRow(val kind: DidntSignKind, val name: String, val at: Long)
 
@@ -222,9 +292,6 @@ data class ExpiredDidntSignRow(val kind: DidntSignKind, val name: String, val at
  */
 const val UNSTAGED_ROW_WINDOW_MS: Long = 1200L * 3000L
 
-/** The kinds whose row turns into its did-not-land card about an hour from its press (DidntSign.md:31). */
-private val HOURLY_KINDS = setOf(DidntSignKind.POST, DidntSignKind.PROFILE_CHANGE)
-
 /** The sweep's verdict on one row. */
 enum class SweepVerdict { TAKEN, EXPIRED, STAY }
 
@@ -233,9 +300,9 @@ enum class SweepVerdict { TAKEN, EXPIRED, STAY }
  * writes is the server's to decide — taken once every write is, expired once
  * any is; one with nothing staged leaves after the prepared act's window.
  *
- * A POST'S OR A PROFILE CHANGE'S ROW stands about an hour from its press
- * whether or not anything of it reached the server, then turns into its
- * did-not-land card (DidntSign.md:31, jakob 2026-12-11): past the window a
+ * EVERY ROW stands about an hour from its press whether or not anything of
+ * it reached the server, then turns into its act's did-not-land card
+ * (DidntSign.md:31, jakob 2026-12-11, backlog 398; round 88): past the window a
  * staged row whose writes still wait (open, or an approval with no word back)
  * expires too. A write the server took, or one the read could not reach, keeps
  * the row for the server to decide, so a landed act never reads as lost.
@@ -249,10 +316,27 @@ fun sweepVerdict(row: DidntSignRow, fates: List<WriteFate>, now: Long): SweepVer
     else -> SweepVerdict.STAY
 }
 
-/** A post's or a profile change's staged row past its hour, its every write still waiting. */
+/** A staged row past its hour, its every write still waiting. */
 private fun waitedPastTheHour(row: DidntSignRow, fates: List<WriteFate>, now: Long): Boolean {
-    if (row.kind !in HOURLY_KINDS || now - row.pressedAt < UNSTAGED_ROW_WINDOW_MS) return false
+    if (now - row.pressedAt < UNSTAGED_ROW_WINDOW_MS) return false
     return fates.isNotEmpty() && fates.all { it == WriteFate.OPEN || it == WriteFate.UNCONFIRMED }
+}
+
+/**
+ * What a change closed while it signed becomes when its signing ended with no
+ * answer (DidntSign.md:39, :57, :65; round 88): its staged writes asked after
+ * once. Every write taken is the act landing; any expired is the card; any
+ * approval with no word back is the no-word-back row; anything else, a write
+ * still awaiting approval or a read that did not answer, stays a plain
+ * failure — never the reopen's [inFlightVerdict], which reads an unanswered
+ * read as no word back. web's twin is `closedOfflineVerdict`.
+ */
+fun closedOfflineVerdict(fates: List<WriteFate>): InFlightVerdict = when {
+    fates.isEmpty() -> InFlightVerdict.FAILED
+    fates.all { it == WriteFate.TAKEN } -> InFlightVerdict.TAKEN
+    fates.any { it == WriteFate.EXPIRED } -> InFlightVerdict.EXPIRED
+    fates.any { it == WriteFate.UNCONFIRMED } -> InFlightVerdict.NO_WORD_BACK
+    else -> InFlightVerdict.FAILED
 }
 
 /** What an in-flight entry left by an earlier process becomes. */

@@ -106,7 +106,8 @@ describe("uploadVideo", () => {
   const passthrough: AuthGuard = { run: (block) => block(), prime: async () => {}, refresh: async () => false };
 
   /** A parts run with no network: what it was asked for, and what it answers. */
-  function uploader(failure: string | null = null) {
+  function uploader(sentence: string | null = null) {
+    const failure = sentence === null ? null : { message: sentence, limited: false };
     const seen: {
       uploadId?: string;
       blob?: Blob;
@@ -300,6 +301,7 @@ describe("uploadVideo", () => {
     // "Couldn't reach the server" would be a lie: the server answered.
     expect(outcome.cause).toBeInstanceOf(UploadPartsError);
     expect((outcome.cause as Error).message).toBe("The server would not take that video.");
+    expect((outcome.cause as UploadPartsError).limited).toBe(false);
     // The session is dead the moment the parts are abandoned.
     expect(aborted).toBe("sess-1");
   });

@@ -35,6 +35,8 @@ export interface SigningPendingProps {
   wrap?: boolean;
   /** The row line's Retry. Omit where retrying cannot change the answer. */
   onRetry?: () => void;
+  /** The data-node name its placer gives the row line's `Retry` (design ⇄ impl seam 002; renders as an attribute only). */
+  retryNode?: string;
 }
 
 export declare function SigningPending(props: SigningPendingProps): JSX.Element;

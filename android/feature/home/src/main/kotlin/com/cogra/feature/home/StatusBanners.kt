@@ -489,15 +489,26 @@ private fun VerifyCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.dataNode(node?.div("note")),
         )
-        if (state.resendOffline) {
-            // No answer: the house line with Retry at its end in the place of
-            // Resend the link, last on the card, in the card's own ink — never
-            // the error colour, never the snackbar (ApplicantFeed.md:63).
-            Box(Modifier.fillMaxWidth()) {
+        val line = node?.div("resendLine")
+        if (state.resendWaiting) {
+            // The line's Retry unanswered past 200ms: `Resending the link…` in the
+            // quiet voice, its Retry gone, no spinner (ApplicantFeed.md:89).
+            Box(Modifier.fillMaxWidth().dataNode(line?.keyed("retrying"))) {
+                RowLine(
+                    state = RowLineState.Waiting(stringResource(R.string.home_verify_resending)),
+                    testTag = "verify_resend_waiting",
+                )
+            }
+        } else if (state.resendOffline) {
+            // No answer: `feed.verifyCard.resendLine` with its Retry at its end in the
+            // place of Resend the link, last on the card, in the card's own ink —
+            // never the error colour, never the snackbar (ApplicantFeed.md:63).
+            Box(Modifier.fillMaxWidth().dataNode(line?.keyed("failed"))) {
                 RowLine(
                     state = RowLineState.DidntGoThrough(onRetry = onResend),
                     testTag = "verify_resend_fault",
                     ink = MaterialTheme.colorScheme.onTertiaryContainer,
+                    retryTag = line?.div("retry")?.keyed("failed")?.tag ?: "verify_resend_fault_retry",
                 )
             }
         } else {
