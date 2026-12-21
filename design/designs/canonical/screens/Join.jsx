@@ -61,6 +61,11 @@
    switch `signInDoor` — a name that does not bar the sidecar's `Sign in`
    (round 23: a name never forbids its own words). */
 export const NODE = "join";
+/* THE WHOLE FORM IS DRAWN (round 89): with the date of birth and the public
+   line the form outgrows a 844px phone and scrolls (the sidecar's own rule),
+   so the board is drawn tall enough to show the scroll whole, down to the
+   privacy notice, as History draws its whole list. */
+export const FRAME = { width: 390, height: 960 };
 /* THE `answer` CHIP'S `failed` IS A REGISTRATION THAT GOT NO ANSWER (round
    46; jakob 2026-11-12, 20): the fields keep what was typed, `That didn't
    send. Try again.` stands first under them, then the public line, then
@@ -137,7 +142,7 @@ export function Screen() {
           </p>
           <JoinPublicLine />
           <JoinTermsLine />
-          <div style={{ display: "{{restShown}}" }}>
+          <div style={{ display: "{{restShown}}", flexDirection: "column" }}>
             <WaitingCommit id="join" label="Create account" reason="Waiting for a handle, your email, a password and your date of birth" node="commit" />
           </div>
           <div style={{ display: "{{failedShown}}" }}>

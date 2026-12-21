@@ -21,6 +21,11 @@
    commit is `WaitingCommit` with nothing to wait for, so it keeps `Join`'s
    `commit.action`. */
 export const NODE = "join";
+/* THE WHOLE FORM IS DRAWN (round 89): with the date of birth and the public
+   line the form outgrows a 844px phone and scrolls (the sidecar's own rule),
+   so the board is drawn tall enough to show the scroll whole, down to the
+   privacy notice, as History draws its whole list. */
+export const FRAME = { width: 390, height: 972 };
 export const PROPS = { date: { editor: "enum", options: ["refused", "nonexistent"], default: "refused" } };
 export const VALS = `refusedShown: this.props.date === "refused" ? "flex" : "none", nonexistentShown: this.props.date === "nonexistent" ? "flex" : "none"`;
 export function Screen() {
