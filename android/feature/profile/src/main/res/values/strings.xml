@@ -117,10 +117,6 @@
     <string name="profile_edit_bio">Bio</string>
     <string name="profile_edit_website">Website</string>
     <string name="profile_edit_save">Save</string>
-    <string name="profile_edit_avatar">Picture</string>
-    <string name="profile_edit_image_choose">Choose a picture</string>
-    <string name="profile_edit_image_clear">Back to %1$s</string>
-    <string name="profile_edit_image_sending">Sending…</string>
     <string name="profile_edit_empty_name">A display name is required.</string>
     <string name="profile_edit_display_name_too_long">Too long — at most %1$d characters.</string>
     <string name="profile_edit_bio_too_long">Too long — at most %1$d characters.</string>
