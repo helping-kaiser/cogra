@@ -8,7 +8,8 @@
    applicant's line for the same door reads (post, comment, give your
    opinion, invite, vouch); a door an applicant never meets reads its
    own, `edit.`, `remove it.`, `approve.`, `close it.`, `propose.` or
-   `vote.` (jakob 2026-12-21, T5). Saving, hiding, settings, signing out and
+   `vote.` (jakob 2026-12-21, T5); the walk-back reads `walk it back.` and
+   `Disconnect` reads `disconnect.` (jakob 2026-12-21, Z2-2). Saving, hiding, settings, signing out and
    deleting the account stay open; reading stays as it is for everyone.
 
    DRAWN ONCE, on the feed: the bar's `New post` pressed, the snackbar over

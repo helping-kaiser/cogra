@@ -2,7 +2,7 @@
 
 WHEN a door that signs is pressed GIVEN the reader is a member who has not accepted the Terms version in force -> the snackbar of the surface the door stands on, else the shell's, reads Accept the new Terms to, then the door's verb, with Read them AND NEVER the act opens, stages or signs (jakob 2026-12-04, T3; 2026-12-21, O-T3)
 
-ALWAYS the door's verb is the one the applicant's line for the same door reads, post, comment, give your opinion, invite or vouch, as Accept the new Terms to post. for a door into the composer (jakob 2026-12-21, O-T3), and for a door an applicant never meets it reads edit. for a door that edits, remove it. for a door that removes, approve. for a door that approves an application, close it. for a door that closes an application, propose. for a door that makes a proposal and vote. for a door that casts a vote, each with its full stop (jakob 2026-12-21, T5)
+ALWAYS the door's verb is the one the applicant's line for the same door reads, post, comment, give your opinion, invite or vouch, as Accept the new Terms to post. for a door into the composer (jakob 2026-12-21, O-T3), and for a door an applicant never meets it reads edit. for a door that edits, remove it. for a door that removes, approve. for a door that approves an application, close it. for a door that closes an application, propose. for a door that makes a proposal and vote. for a door that casts a vote, each with its full stop (jakob 2026-12-21, T5), and walk it back. for the walk-back and disconnect. for Disconnect, each with its full stop (jakob 2026-12-21, Z2-2)
 
 ALWAYS reading, saving, hiding, settings, signing out and deleting the account stay open to a member who has not accepted the Terms version in force (jakob 2026-12-04; 2026-12-21, O-T3)
 

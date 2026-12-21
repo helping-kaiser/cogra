@@ -4058,7 +4058,7 @@ snackbar is its whole answer (jakob 2026-12-21, T4).
 **A door an applicant never meets reads its own verb** (jakob
 2026-12-21, T5): `Accept the new Terms to` then `edit.`, `remove it.`,
 `approve.`, `close it.`, `propose.` or `vote.`, the door's own; the five
-the applicant's lines carry stay as they read.
+the applicant's lines carry stay as they read. The walk-back reads `walk it back.` and `Disconnect` reads `disconnect.` (jakob 2026-12-21, Z2-2).
 
 **A failed `Accept` says why, directly above it** (jakob 2026-12-21,
 T1), the deletion's three lines by cause: no answer, `That didn't send.
