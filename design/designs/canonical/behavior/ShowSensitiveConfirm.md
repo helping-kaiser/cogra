@@ -25,3 +25,5 @@ WHEN tap the scrim or press system Back or Escape GIVEN the dialog is open -> th
 WHEN a guest taps a veil's Show or a media veil's face -> the ask Join the conversation opens as GuestGate.md has it, unchanged, AND NEVER this window opens AND NEVER the post unveils (jakob 2026-12-04, V3; 2026-12-21, O-V2 (a))
 
 ALWAYS no window opens for a reader whose Always unveil sensitive content is on, nothing being veiled for them
+
+ALWAYS feed.dialog.cancel, feed.dialog.show and feed.dialog.always stand one per row, end-aligned, in that order, as every dialog with three answers stands them (jakob 2026-12-21, V-a)

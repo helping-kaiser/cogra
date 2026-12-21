@@ -1389,7 +1389,10 @@ takes `title`, `body` and `actions` and lays them out by M3's dialog
 spec: the title in `headline-small`, the body in `body-medium` on
 `onSurfaceVariant` (M3's supporting text), 16px from title to body and
 24px from body to actions, and the actions at the default button size,
-aligned to the end. A board passes words and buttons, never a layout,
+aligned to the end. Three answers stand one per row, end-aligned, in
+their order (M3's stacked actions; jakob 2026-12-21, V-a): they never fit
+the house width side by side, and two on a row with one under them reads
+as an accident. A board passes words and buttons, never a layout,
 so no two dialogs can drift apart. **The scrim and system Back take the safe
 answer** — cancel, keep, stay: the dialog closes and nothing is done —
 never the destructive act.

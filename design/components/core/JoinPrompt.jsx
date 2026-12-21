@@ -106,7 +106,17 @@ const asParagraphs = (body) =>
    `step` IS A PART THAT IS NOT WORDS, between the body and the line: the key
    step in `Sign out without a backup?` (the launch round; jakob 2026-12-21,
    point 18), the key shown above the answers. It names itself, and a dialog
-   that carries one scrolls inside the inset when it outgrows the screen. */
+   that carries one scrolls inside the inset when it outgrows the screen.
+
+   THREE ANSWERS STAND ONE PER ROW, end-aligned, in their order (round 89,
+   the veil's window; jakob 2026-12-21, V-a: one row if it fits, "if it does
+   not work ok.. then make it nice looking anyway"). Three answers never fit
+   the house width side by side, and a wrap that leaves two on a row and one
+   under them reads as an accident; M3's stacked actions are the platform's
+   form for answers that do not fit. The house's other three-answer dialogs
+   (`SignOutConfirm`, `EraseConfirm`) already fell one per row. Two answers
+   keep the row and its wrap. */
+const stacked = (actions) => React.Children.count(actions?.props?.children ?? actions) >= 3;
 export function DialogSurface({ children, ariaLabel, inline = false, onScrimPress, width = "var(--dialog-max-width)", title, body, step, line, actions, node }) {
   const surfaceRef = React.useRef(null);
   useModalFocus(surfaceRef, !inline, onScrimPress);
@@ -146,7 +156,7 @@ export function DialogSurface({ children, ariaLabel, inline = false, onScrimPres
             </p>
           )}
           {actions !== undefined && (
-            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: "var(--space-2)", marginTop: "var(--space-6)" }}>{actions}</div>
+            <div style={stacked(actions) ? { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "var(--space-2)", marginTop: "var(--space-6)" } : { display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: "var(--space-2)", marginTop: "var(--space-6)" }}>{actions}</div>
           )}
         </>
       ) : (

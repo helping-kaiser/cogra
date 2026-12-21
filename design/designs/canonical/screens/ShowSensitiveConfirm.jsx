@@ -9,7 +9,10 @@
    order, and no `?` beside it (V5). `Show` is the filled answer (O-V1): it is
    the act the reader asked for. The window is the same wherever the veil
    stands, the feed's card, the video detail or the stream's black: one
-   dialog, the house's, in the app's theme.
+   dialog, the house's, in the app's theme. The three answers do not fit one
+   row at the house width (329 px against 272 at 390 and 248 at 360), so
+   they stand one per row, end-aligned, in their order, the shell's form for
+   every three-answer dialog (jakob 2026-12-21, V-a).
 
    WHAT EACH ANSWER DOES. `Show` unveils this post as one tap did before:
    every veil in it, for the rest of the session. `Always show` unveils it
