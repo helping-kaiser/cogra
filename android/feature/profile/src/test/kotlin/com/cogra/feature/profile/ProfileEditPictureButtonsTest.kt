@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.cogra.domain.ErrorCode
@@ -171,6 +172,20 @@ class ProfileEditPictureButtonsTest : ProfileEditHarness() {
             assertThat(header.height.toDp().value).isWithin(0.5f).of(48f)
             assertThat((disc.top - header.bottom).toDp().value).isWithin(0.5f).of(8f)
             assertThat(disc.left.toDp().value).isWithin(0.5f).of(24f)
+        }
+    }
+
+    // ProfileEdit.md:3 "its Save pinned in the foot"; ProfileEdit.jsx: a `flex: 1`
+    // spacer over the zero foot and Save, the column's 24 under it.
+    @Test
+    fun saveAndItsZeroFootStandPinnedInTheFoot() {
+        render(ProfileImageState.Held(null))
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val acts = bounds("profileEdit.acts")
+        val save = bounds("profileEdit.save")
+        with(compose.density) {
+            assertThat((root.bottom - save.bottom).toDp().value).isWithin(0.5f).of(24f)
+            assertThat((save.top - acts.bottom).toDp().value).isWithin(0.5f).of(16f)
         }
     }
 
