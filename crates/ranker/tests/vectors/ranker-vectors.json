@@ -9110,6 +9110,697 @@
         ],
         "viewer": "id/prof:v"
       }
+    },
+    {
+      "case": "a cited post opens its own citation and its comments",
+      "entries": [
+        {
+          "genesisEpochAge": 9,
+          "kind": "USER",
+          "paths": [
+            {
+              "contributionBits": "3fbe510a8d2f518b",
+              "hops": [
+                {
+                  "author": "v",
+                  "family": "OPINION",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:v:1:opinion"
+                  ],
+                  "role": "BINARY",
+                  "source": "prof:v",
+                  "target": "prof:y",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                }
+              ],
+              "magnitudeBits": "3fc2a97b345fa2ff",
+              "nodes": [
+                "prof:v",
+                "prof:y"
+              ],
+              "recencyBits": "3fe9fdf8bcce533e",
+              "sign": 1
+            }
+          ],
+          "scoreBits": "3fbe510a8d2f518b",
+          "targetGraphId": "prof:y",
+          "targetId": "id/prof:y"
+        },
+        {
+          "genesisEpochAge": 9,
+          "kind": "POST",
+          "paths": [
+            {
+              "contributionBits": "3f91ae26a8431a9c",
+              "hops": [
+                {
+                  "author": "v",
+                  "family": "OPINION",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:v:1:opinion"
+                  ],
+                  "role": "BINARY",
+                  "source": "prof:v",
+                  "target": "prof:y",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                },
+                {
+                  "author": "y",
+                  "family": "PUBLISH",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:y:1:publish"
+                  ],
+                  "role": "BINARY",
+                  "source": "prof:y",
+                  "target": "mint:act:y:1:publish",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                }
+              ],
+              "magnitudeBits": "3f95c458743e48fb",
+              "nodes": [
+                "prof:v",
+                "prof:y",
+                "mint:act:y:1:publish"
+              ],
+              "recencyBits": "3fe9fdf8bcce533e",
+              "sign": 1
+            }
+          ],
+          "scoreBits": "3f91ae26a8431a9c",
+          "targetGraphId": "mint:act:y:1:publish",
+          "targetId": "id/mint:act:y:1:publish"
+        },
+        {
+          "genesisEpochAge": 9,
+          "kind": "POST",
+          "paths": [
+            {
+              "contributionBits": "3f649f331a459c01",
+              "hops": [
+                {
+                  "author": "v",
+                  "family": "OPINION",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:v:1:opinion"
+                  ],
+                  "role": "BINARY",
+                  "source": "prof:v",
+                  "target": "prof:y",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                },
+                {
+                  "author": "y",
+                  "family": "PUBLISH",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:y:1:publish"
+                  ],
+                  "role": "BINARY",
+                  "source": "prof:y",
+                  "target": "mint:act:y:1:publish",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                },
+                {
+                  "author": "y",
+                  "family": "REFERENCE",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:y:2:reference"
+                  ],
+                  "role": "T",
+                  "source": "mint:act:y:1:publish",
+                  "target": "mint:act:cq:1:publish",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                }
+              ],
+              "magnitudeBits": "3f69637505ba1ca2",
+              "nodes": [
+                "prof:v",
+                "prof:y",
+                "mint:act:y:1:publish",
+                "mint:act:cq:1:publish"
+              ],
+              "recencyBits": "3fe9fdf8bcce533e",
+              "sign": 1
+            }
+          ],
+          "scoreBits": "3f649f331a459c01",
+          "targetGraphId": "mint:act:cq:1:publish",
+          "targetId": "id/mint:act:cq:1:publish"
+        },
+        {
+          "genesisEpochAge": 9,
+          "kind": "POST",
+          "paths": [
+            {
+              "contributionBits": "3f380d89d4ad5222",
+              "hops": [
+                {
+                  "author": "v",
+                  "family": "OPINION",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:v:1:opinion"
+                  ],
+                  "role": "BINARY",
+                  "source": "prof:v",
+                  "target": "prof:y",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                },
+                {
+                  "author": "y",
+                  "family": "PUBLISH",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:y:1:publish"
+                  ],
+                  "role": "BINARY",
+                  "source": "prof:y",
+                  "target": "mint:act:y:1:publish",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                },
+                {
+                  "author": "y",
+                  "family": "REFERENCE",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:y:2:reference"
+                  ],
+                  "role": "T",
+                  "source": "mint:act:y:1:publish",
+                  "target": "mint:act:cq:1:publish",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                },
+                {
+                  "author": "cq",
+                  "family": "REFERENCE",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:cq:2:reference"
+                  ],
+                  "role": "T",
+                  "source": "mint:act:cq:1:publish",
+                  "target": "mint:act:cr:1:publish",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                }
+              ],
+              "magnitudeBits": "3f3d9cd1aa2c7788",
+              "nodes": [
+                "prof:v",
+                "prof:y",
+                "mint:act:y:1:publish",
+                "mint:act:cq:1:publish",
+                "mint:act:cr:1:publish"
+              ],
+              "recencyBits": "3fe9fdf8bcce533e",
+              "sign": 1
+            }
+          ],
+          "scoreBits": "3f380d89d4ad5222",
+          "targetGraphId": "mint:act:cr:1:publish",
+          "targetId": "id/mint:act:cr:1:publish"
+        },
+        {
+          "genesisEpochAge": 9,
+          "kind": "COMMENT",
+          "paths": [
+            {
+              "contributionBits": "3f158378433b5f11",
+              "hops": [
+                {
+                  "author": "v",
+                  "family": "OPINION",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:v:1:opinion"
+                  ],
+                  "role": "BINARY",
+                  "source": "prof:v",
+                  "target": "prof:y",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                },
+                {
+                  "author": "y",
+                  "family": "PUBLISH",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:y:1:publish"
+                  ],
+                  "role": "BINARY",
+                  "source": "prof:y",
+                  "target": "mint:act:y:1:publish",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                },
+                {
+                  "author": "y",
+                  "family": "REFERENCE",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:y:2:reference"
+                  ],
+                  "role": "T",
+                  "source": "mint:act:y:1:publish",
+                  "target": "mint:act:cq:1:publish",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                },
+                {
+                  "author": "c",
+                  "family": "REVIEW",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:c:1:review"
+                  ],
+                  "role": "T",
+                  "source": "mint:act:cq:1:publish",
+                  "target": "mint:act:c:1:review",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fa0b11bf149ab27"
+                }
+              ],
+              "magnitudeBits": "3f1a7c7d9afde92a",
+              "nodes": [
+                "prof:v",
+                "prof:y",
+                "mint:act:y:1:publish",
+                "mint:act:cq:1:publish",
+                "mint:act:c:1:review"
+              ],
+              "recencyBits": "3fe9fdf8bcce533e",
+              "sign": 1
+            }
+          ],
+          "scoreBits": "3f158378433b5f11",
+          "targetGraphId": "mint:act:c:1:review",
+          "targetId": "id/mint:act:c:1:review"
+        },
+        {
+          "genesisEpochAge": 9,
+          "kind": "COMMENT",
+          "paths": [
+            {
+              "contributionBits": "3f158378433b5f11",
+              "hops": [
+                {
+                  "author": "v",
+                  "family": "OPINION",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:v:1:opinion"
+                  ],
+                  "role": "BINARY",
+                  "source": "prof:v",
+                  "target": "prof:y",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                },
+                {
+                  "author": "y",
+                  "family": "PUBLISH",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:y:1:publish"
+                  ],
+                  "role": "BINARY",
+                  "source": "prof:y",
+                  "target": "mint:act:y:1:publish",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                },
+                {
+                  "author": "y",
+                  "family": "REFERENCE",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:y:2:reference"
+                  ],
+                  "role": "T",
+                  "source": "mint:act:y:1:publish",
+                  "target": "mint:act:cq:1:publish",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fc2a97b345fa2ff"
+                },
+                {
+                  "author": "cq",
+                  "family": "REVIEW",
+                  "pDirectedBits": "3ff0000000000000",
+                  "pInterestBits": "3ff0000000000000",
+                  "records": [
+                    "act:cq:3:review"
+                  ],
+                  "role": "T",
+                  "source": "mint:act:cq:1:publish",
+                  "target": "mint:act:cq:3:review",
+                  "tauBits": "3fe0000000000000",
+                  "weightBits": "3fa0b11bf149ab27"
+                }
+              ],
+              "magnitudeBits": "3f1a7c7d9afde92a",
+              "nodes": [
+                "prof:v",
+                "prof:y",
+                "mint:act:y:1:publish",
+                "mint:act:cq:1:publish",
+                "mint:act:cq:3:review"
+              ],
+              "recencyBits": "3fe9fdf8bcce533e",
+              "sign": 1
+            }
+          ],
+          "scoreBits": "3f158378433b5f11",
+          "targetGraphId": "mint:act:cq:3:review",
+          "targetId": "id/mint:act:cq:3:review"
+        }
+      ],
+      "k": 8,
+      "kinds": [
+        "USER",
+        "COLLECTIVE",
+        "POST",
+        "COMMENT",
+        "CHAT",
+        "CHAT_MESSAGE",
+        "ITEM",
+        "HASHTAG",
+        "PROPOSAL",
+        "CAMPAIGN",
+        "OFFER"
+      ],
+      "slice": {
+        "asOfEpoch": 10,
+        "nodes": [
+          {
+            "genesis": {
+              "landingEpoch": 1,
+              "position": 13
+            },
+            "graphId": "mint:act:c:1:review",
+            "id": "id/mint:act:c:1:review",
+            "kind": "COMMENT"
+          },
+          {
+            "genesis": {
+              "landingEpoch": 1,
+              "position": 7
+            },
+            "graphId": "mint:act:cq:1:publish",
+            "id": "id/mint:act:cq:1:publish",
+            "kind": "POST"
+          },
+          {
+            "genesis": {
+              "landingEpoch": 1,
+              "position": 12
+            },
+            "graphId": "mint:act:cq:3:review",
+            "id": "id/mint:act:cq:3:review",
+            "kind": "COMMENT"
+          },
+          {
+            "genesis": {
+              "landingEpoch": 1,
+              "position": 8
+            },
+            "graphId": "mint:act:cr:1:publish",
+            "id": "id/mint:act:cr:1:publish",
+            "kind": "POST"
+          },
+          {
+            "genesis": {
+              "landingEpoch": 1,
+              "position": 6
+            },
+            "graphId": "mint:act:y:1:publish",
+            "id": "id/mint:act:y:1:publish",
+            "kind": "POST"
+          },
+          {
+            "genesis": {
+              "landingEpoch": 1,
+              "position": 5
+            },
+            "graphId": "prof:c",
+            "id": "id/prof:c",
+            "kind": "USER"
+          },
+          {
+            "genesis": {
+              "landingEpoch": 1,
+              "position": 3
+            },
+            "graphId": "prof:cq",
+            "id": "id/prof:cq",
+            "kind": "USER"
+          },
+          {
+            "genesis": {
+              "landingEpoch": 1,
+              "position": 4
+            },
+            "graphId": "prof:cr",
+            "id": "id/prof:cr",
+            "kind": "USER"
+          },
+          {
+            "genesis": {
+              "landingEpoch": 1,
+              "position": 1
+            },
+            "graphId": "prof:v",
+            "id": "id/prof:v",
+            "kind": "USER"
+          },
+          {
+            "genesis": {
+              "landingEpoch": 1,
+              "position": 2
+            },
+            "graphId": "prof:y",
+            "id": "id/prof:y",
+            "kind": "USER"
+          }
+        ],
+        "records": [
+          {
+            "author": "y",
+            "family": "PUBLISH",
+            "key": {
+              "landingEpoch": 1,
+              "position": 6
+            },
+            "legs": [
+              {
+                "pDirectedBits": "3ff0000000000000",
+                "pInterestBits": "3ff0000000000000",
+                "role": "BINARY",
+                "source": "addr:y",
+                "target": "mint:act:y:1:publish",
+                "tauBits": "3fe0000000000000"
+              }
+            ],
+            "recordId": "act:y:1:publish"
+          },
+          {
+            "author": "cq",
+            "family": "PUBLISH",
+            "key": {
+              "landingEpoch": 1,
+              "position": 7
+            },
+            "legs": [
+              {
+                "pDirectedBits": "3ff0000000000000",
+                "pInterestBits": "3ff0000000000000",
+                "role": "BINARY",
+                "source": "addr:cq",
+                "target": "mint:act:cq:1:publish",
+                "tauBits": "3fe0000000000000"
+              }
+            ],
+            "recordId": "act:cq:1:publish"
+          },
+          {
+            "author": "cr",
+            "family": "PUBLISH",
+            "key": {
+              "landingEpoch": 1,
+              "position": 8
+            },
+            "legs": [
+              {
+                "pDirectedBits": "3ff0000000000000",
+                "pInterestBits": "3ff0000000000000",
+                "role": "BINARY",
+                "source": "addr:cr",
+                "target": "mint:act:cr:1:publish",
+                "tauBits": "3fe0000000000000"
+              }
+            ],
+            "recordId": "act:cr:1:publish"
+          },
+          {
+            "author": "v",
+            "family": "OPINION",
+            "key": {
+              "landingEpoch": 1,
+              "position": 9
+            },
+            "legs": [
+              {
+                "pDirectedBits": "3ff0000000000000",
+                "pInterestBits": "3ff0000000000000",
+                "role": "BINARY",
+                "source": "addr:v",
+                "target": "prof:y",
+                "tauBits": "3fe0000000000000"
+              }
+            ],
+            "recordId": "act:v:1:opinion"
+          },
+          {
+            "author": "y",
+            "family": "REFERENCE",
+            "key": {
+              "landingEpoch": 1,
+              "position": 10
+            },
+            "legs": [
+              {
+                "pDirectedBits": "3ff0000000000000",
+                "pInterestBits": "3ff0000000000000",
+                "role": "A",
+                "source": "addr:y",
+                "target": "mint:act:y:1:publish",
+                "tauBits": "3fe0000000000000"
+              },
+              {
+                "pDirectedBits": "3ff0000000000000",
+                "pInterestBits": "3ff0000000000000",
+                "role": "T",
+                "source": "mint:act:y:1:publish",
+                "target": "mint:act:cq:1:publish",
+                "tauBits": "3fe0000000000000"
+              }
+            ],
+            "recordId": "act:y:2:reference"
+          },
+          {
+            "author": "cq",
+            "family": "REFERENCE",
+            "key": {
+              "landingEpoch": 1,
+              "position": 11
+            },
+            "legs": [
+              {
+                "pDirectedBits": "3ff0000000000000",
+                "pInterestBits": "3ff0000000000000",
+                "role": "A",
+                "source": "addr:cq",
+                "target": "mint:act:cq:1:publish",
+                "tauBits": "3fe0000000000000"
+              },
+              {
+                "pDirectedBits": "3ff0000000000000",
+                "pInterestBits": "3ff0000000000000",
+                "role": "T",
+                "source": "mint:act:cq:1:publish",
+                "target": "mint:act:cr:1:publish",
+                "tauBits": "3fe0000000000000"
+              }
+            ],
+            "recordId": "act:cq:2:reference"
+          },
+          {
+            "author": "cq",
+            "family": "REVIEW",
+            "key": {
+              "landingEpoch": 1,
+              "position": 12
+            },
+            "legs": [
+              {
+                "pDirectedBits": "3ff0000000000000",
+                "pInterestBits": "3ff0000000000000",
+                "role": "A",
+                "source": "addr:cq",
+                "target": "mint:act:cq:1:publish",
+                "tauBits": "3fe0000000000000"
+              },
+              {
+                "pDirectedBits": "3ff0000000000000",
+                "pInterestBits": "3ff0000000000000",
+                "role": "T",
+                "source": "mint:act:cq:1:publish",
+                "target": "mint:act:cq:3:review",
+                "tauBits": "3fe0000000000000"
+              }
+            ],
+            "recordId": "act:cq:3:review"
+          },
+          {
+            "author": "c",
+            "family": "REVIEW",
+            "key": {
+              "landingEpoch": 1,
+              "position": 13
+            },
+            "legs": [
+              {
+                "pDirectedBits": "3ff0000000000000",
+                "pInterestBits": "3ff0000000000000",
+                "role": "A",
+                "source": "addr:c",
+                "target": "mint:act:cq:1:publish",
+                "tauBits": "3fe0000000000000"
+              },
+              {
+                "pDirectedBits": "3ff0000000000000",
+                "pInterestBits": "3ff0000000000000",
+                "role": "T",
+                "source": "mint:act:cq:1:publish",
+                "target": "mint:act:c:1:review",
+                "tauBits": "3fe0000000000000"
+              }
+            ],
+            "recordId": "act:c:1:review"
+          }
+        ],
+        "viewer": "id/prof:v"
+      }
     }
   ],
   "ranking": [
