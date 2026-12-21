@@ -28,14 +28,17 @@ import { nameInLine } from "../people/ActorChip.jsx";
    centred glyph in a 48px target puts the arrow exactly on the 24px screen
    gutter without depending on anyone. */
 
-export function PageHeader({ title, backHref, backLabel, onBack, action, node }) {
+export function PageHeader({ title, backHref, backLabel, onBack, action, named = false, node }) {
   /* Only a title that names a handle or a tag yields its room to the action:
      a plain title keeps its whole width, as it always has (the seals' "What
      you sign" beside the widest trailing group). A tag's page is titled by the
      tag (`#saltmaps`), and a 128-character name is cut here on one line with
      "…" like any name in a one-line place (jakob 2026-11-23, point 3 (b)); the
-     tag page stands the whole name under the header (`TagPage`). */
-  const namesSomeone = typeof title === "string" && (/(?<![\w@])@[A-Za-z0-9_]/.test(title) || /(?<![\w#])#\S/.test(title));
+     tag page stands the whole name under the header (`TagPage`). A title a
+     board's chip draws once per state cannot be read here, so its placer says
+     it names someone (`named`) and passes each state's words through
+     `NameInLine` itself (`ProfileStances`). */
+  const namesSomeone = named || (typeof title === "string" && (/(?<![\w@])@[A-Za-z0-9_]/.test(title) || /(?<![\w#])#\S/.test(title)));
   return (
     <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-3)", minHeight: "48px", padding: "0 var(--space-3)" }} data-node={node}>
       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", ...(namesSomeone ? { minWidth: 0 } : null) }}>
