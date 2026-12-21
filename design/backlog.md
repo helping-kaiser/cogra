@@ -8014,7 +8014,7 @@ and its kin keeping their names [lean: one rule for every card]; (b) a comment's
 Waits for: jakob.
 Closed by jakob 2026-12-07, point 5 (a): `CommentCard` has `PostCard`'s slot under its action row; the kept pick's marker stands first in it (still named `stance.pending`) and every row line under it, the face level with the other actions (`History`, `Saved`, `ReplyEntry` under `pick`); the thread draws the removal closed on there (`CommentRemoveConfirm`'s `closedRemoving`, `closedFailed`) (round 83 part h).
 
-### 383 · The key shown before it is lost: the sign-out without a backup and the deletion's key step · *design* · **filed 2026-12-07**
+### 383 · The key shown before it is lost: the sign-out without a backup and the deletion's key step · *design* · **filed 2026-12-07** · **closed 2026-12-21**
 
 jakob 2026-12-07, points 3 (a) and 2, and his look at `Settings · signing out without a backup` ("still
 missing my choice of showing the user the key he is about to loose"). Two surfaces, one step: the
@@ -8023,8 +8023,9 @@ locked or erased, not only a door to `Show my key`; and the deletion shows the k
 process itself and on the seven days' waiting screens (`DeleteAccount`, `DeleteAccountPending`). Drawn in
 the launch round with the deletion's key step, one step for both (new words: proposals on the boards).
 Waits for: the launch round.
+Closed by the launch round (jakob 2026-12-07, points 1 to 3; jakob 2026-12-21, points 17 to 19): one step, `KeyStep`, shows the key itself in `YourKey`'s two encodings, led by `Your key is yours to keep. Copy it before you go.`, above the three answers of `Sign out without a backup?` (`SignOutConfirm`), above the commitment of the deletion's request on both paths (`DeleteAccount`), on the grace page (`DeleteAccountPending`) and on the frozen screen (`AccountFrozen`); it never holds an answer, and the band and the settings row carry nothing new (round 89).
 
-### 384 · What an applicant's deletion does to this device, and the deletion's export step · *design* · **filed 2026-12-07**
+### 384 · What an applicant's deletion does to this device, and the deletion's export step · *design* · **filed 2026-12-07** · **narrowed 2026-12-21**
 
 jakob 2026-12-07, points 10 ("as rec"), 1 (a) and 2. After an applicant's press of `Delete my account`, a
 "don't remember" device removes the account's key, draft and picks, and a remembered account's key stays,
@@ -8033,6 +8034,7 @@ always shown and never blocks, going on without the key being an explicit second
 in the deletion process and on the seven days' screens (item 383). `DeleteAccount.md:33` (`NEVER anything
 is erased from this device`) and `:35` change with it in the launch round; round 83 leaves both as they
 stand. Waits for: the launch round.
+Narrowed by the launch round (jakob 2026-12-07, point 10; jakob 2026-12-21, point 20): `DeleteAccount.md:33` and `:37` say that a don't-remember device removes its copy of the key, the draft, the kept picks, the rows on `Didn't sign` and the did-not-land cards at an applicant's press, and a device that remembers the account keeps them; the export step stands above `Delete my account` and never holds it (round 89). Stays open for the words of the step's line that this device will not keep the key, which no ruling gives yet. Waits for: jakob.
 
 ### 385 · A Revoke that did not go through has no picture on Invites · *design* · **filed 2026-12-08** · **closed 2026-12-09**
 
