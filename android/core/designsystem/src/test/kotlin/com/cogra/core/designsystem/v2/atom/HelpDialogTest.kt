@@ -70,7 +70,8 @@ class HelpDialogTest {
         }
     }
 
-    private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    private fun bounds(tag: String) =
+        compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
     /** The board draws it on `DialogSurface`: `min(100vw − 2 × 32, 320)` at 411. */
     @Test

@@ -138,16 +138,7 @@ fun DialogSurface(
                 Column(
                     modifier = Modifier
                         .padding(top = Space.x4)
-                        .then(
-                            // Weighted without fill: a body that fits keeps its
-                            // own height; a taller one takes what the title and
-                            // the actions leave and scrolls inside it.
-                            if (scrollBody) {
-                                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
-                            } else {
-                                Modifier
-                            },
-                        )
+                        .then(bodyScroll(scrollBody))
                         .dataNode(node?.div("body")),
                     verticalArrangement = Arrangement.spacedBy(Space.x4),
                 ) {
@@ -166,6 +157,15 @@ fun DialogSurface(
         }
     }
 }
+
+/**
+ * The body's scroll, where the dialog asks for one: weighted without fill, a
+ * body that fits keeps its own height, and a taller one takes what the title
+ * and the actions leave and scrolls inside it.
+ */
+@Composable
+private fun ColumnScope.bodyScroll(on: Boolean): Modifier =
+    if (on) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier
 
 /** A body paragraph: `body-medium` in the secondary ink, a name in it kept whole (NamesLong.md). */
 @Composable

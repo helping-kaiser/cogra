@@ -66,9 +66,11 @@ class ProfileEditPictureButtonsTest : ProfileEditHarness() {
         }
     }
 
-    private fun spoken(name: String) = SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(name))
+    private fun spoken(name: String) =
+        SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(name))
 
-    private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    private fun bounds(tag: String) =
+        compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
     private fun absent(tag: String) = compose.onNodeWithTag(tag).assertDoesNotExist()
 
