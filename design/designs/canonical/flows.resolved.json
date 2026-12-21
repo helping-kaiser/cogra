@@ -2387,7 +2387,7 @@
       "status": "resolved",
       "steps": [
         "start · InviteEntry · 3 «Continue» → Join — the link checks out",
-        "Join · 6 «Create account» → JoinErrors — handle taken / invalid input",
+        "Join · 6 «Create account» → JoinErrors — handle taken / invalid input / a date of birth refused or one that doesn't exist",
         "end · JoinErrors · 6 «Create account» → ApplicantFeed — account created — applicant days begin"
       ],
       "boards": [
