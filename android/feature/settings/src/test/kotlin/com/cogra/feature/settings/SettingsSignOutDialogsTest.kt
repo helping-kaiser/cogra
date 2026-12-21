@@ -54,9 +54,14 @@ class SettingsSignOutDialogsTest {
         signOutPressed = pressed,
     )
 
-    /** The answers in their row, left to right as laid out. */
+    /** The answers in reading order: they wrap in an end-aligned row, so row first, then left to right. */
     private fun answerOrder(vararg tags: String): List<String> =
-        tags.sortedBy { node(it).fetchSemanticsNode().boundsInRoot.left }
+        tags.sortedWith(
+            compareBy(
+                { node(it).fetchSemanticsNode().boundsInRoot.top },
+                { node(it).fetchSemanticsNode().boundsInRoot.left },
+            ),
+        )
 
     // ---------------------------------------------------------- SignOutConfirm
 
@@ -200,6 +205,23 @@ class SettingsSignOutDialogsTest {
 
         assertThat(dismissed).isEqualTo(1)
         assertThat(left).isEqualTo(1)
+    }
+
+    /** SignOutClear.md:17 — while `Sign out` waits, neither answer takes a press. */
+    @Test
+    fun aWaitingClearTakesNoPress() {
+        var left = 0
+        var dismissed = 0
+        render(
+            clearing(signingOut = true),
+            SettingsActions(onSignOutClear = { left++ }, onDismissSignOutClear = { dismissed++ }),
+        )
+
+        node("settings.dialog.leave").performClick()
+        node("settings.dialog.cancel").performClick()
+
+        assertThat(left).isEqualTo(0)
+        assertThat(dismissed).isEqualTo(0)
     }
 
     /** SignOutClear.md:17 — past 200ms `Sign out` reads `Signing out…`, the dialog keyed `signing`. */

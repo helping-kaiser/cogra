@@ -129,9 +129,11 @@ class SettingsSignOutAnswersViewModelTest {
         idle()
 
         vm.onSignOutClear()
+        idle()
         vm.onSignOutClear()
         idle()
 
+        assertThat(sessions.revoked).hasSize(1)
         assertThat(identity.custodyPurges).isEqualTo(1)
         assertThat(identity.seed).isNull()
         assertThat(tokens.current()).isNull()
