@@ -1,4 +1,5 @@
 import React from "react";
+import { nameInText } from "../people/ActorChip.jsx";
 
 /* The quiet note (item 17, the conformance round): one line in the smallest
    type the system has, telling the reader something true about the surface
@@ -23,8 +24,12 @@ import React from "react";
    and folding a `textAlign` or a `padding` prop in here would make this the
    place layout decisions get made. */
 
+/* WHAT THE NOTE CARRIES THAT A PERSON TYPED WRAPS (jakob 2026-12-21, long-text
+   audit, Q1): a title, an e-mail address or a description in it breaks an
+   unbroken word anywhere, and a handle or a tag in it is one unit
+   (`nameInText`), so a long one never runs past the column. */
 export function QuietNote({ children, node }) {
   return (
-    <p style={{ margin: 0, fontSize: "var(--text-label-small)", lineHeight: "var(--text-label-small--line-height)", letterSpacing: "var(--text-label-small--letter-spacing)", fontWeight: "var(--text-label-small--font-weight)", color: "var(--text-secondary)" }} data-node={node}>{children}</p>
+    <p style={{ margin: 0, fontSize: "var(--text-label-small)", lineHeight: "var(--text-label-small--line-height)", letterSpacing: "var(--text-label-small--letter-spacing)", fontWeight: "var(--text-label-small--font-weight)", color: "var(--text-secondary)", overflowWrap: "anywhere" }} data-node={node}>{nameInText(children)}</p>
   );
 }
