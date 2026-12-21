@@ -341,8 +341,8 @@ describe("Change picture and the picture's crop screen", () => {
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
     await pickThroughCrop();
-    // The row holds the new picture, and offers to undo the pick.
-    expect(screen.getByTestId("profile-edit-avatar-undo")).toHaveTextContent("Undo");
+    // The row holds the new picture beside its lone `Change picture` (ProfileEdit.md:21).
+    expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent("Change picture");
     expect(screen.getByTestId("profile-edit-avatar-preview").querySelector("img")).toHaveAttribute(
       "src",
       "blob:preview",
@@ -360,7 +360,7 @@ describe("Change picture and the picture's crop screen", () => {
     fireEvent.click(await screen.findByLabelText("Back to the edit"));
 
     await screen.findByTestId("profile-edit");
-    expect(screen.queryByTestId("profile-edit-avatar-undo")).not.toBeInTheDocument();
+    expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent("Change");
     expect(screen.getByTestId("profileEdit.remove")).toHaveTextContent("Remove");
   });
 
@@ -413,14 +413,18 @@ describe("Change picture and the picture's crop screen", () => {
     expect(drawn).toEqual([[0, 0, 1200, 1200, 0, 0, 1080, 1080]]);
   });
 
-  it("undoes a fresh pick back to the picture the profile carries", async () => {
+  // ProfileEdit.md:15, :21 (C3): with a new picture staged Remove never
+  // stands, and the board draws no Undo for the pick.
+  it("stands a fresh pick beside a lone Change picture, Remove hidden and no Undo", async () => {
     installEncoder();
-    server.use(myProfileHandler({ avatar: asset("m-old") }));
+    server.use(myProfileHandler({ avatar: asset("m-old") }), uploadHandler("m-9"));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
     await pickThroughCrop();
-    fireEvent.click(screen.getByTestId("profile-edit-avatar-undo"));
-    expect(screen.getByTestId("profileEdit.remove")).toHaveTextContent("Remove");
+    expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent("Change picture");
+    expect(screen.queryByTestId("profileEdit.remove")).toBeNull();
+    expect(screen.queryByTestId("profileEdit.undo")).toBeNull();
+    expect(screen.queryByRole("button", { name: /undo/i })).toBeNull();
   });
 
   // AvatarCrop.md:49-63 — the refusal holds for Change picture too: the crop
@@ -445,14 +449,15 @@ describe("Change picture and the picture's crop screen", () => {
     // The arrow is the way out; the edit comes back as it was, nothing picked.
     fireEvent.click(screen.getByLabelText("Back to the edit"));
     expect(await screen.findByTestId("profileEdit.bio.input")).toHaveValue("Typed first");
-    expect(screen.queryByTestId("profile-edit-avatar-undo")).toBeNull();
+    expect(screen.getByTestId("profile-edit-avatar-preview").querySelector("img")).toBeNull();
 
     // Picking again: a picture this time stands in the circle.
     fireEvent.change(screen.getByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
     expect(await screen.findByRole("slider", { name: "Zoom" })).toBeInTheDocument();
     expect(screen.queryByTestId("avatarCrop.refusal")).toBeNull();
     fireEvent.click(screen.getByTestId("avatarCrop.next"));
-    expect(await screen.findByTestId("profile-edit-avatar-undo")).toHaveTextContent("Undo");
+    await screen.findByTestId("profile-edit");
+    expect(screen.getByTestId("profile-edit-avatar-preview").querySelector("img")).toHaveAttribute("src", "blob:preview");
   });
 
   it("opens the crop empty under the moving GIF's line", async () => {
@@ -1000,11 +1005,9 @@ describe("ProfileEditPage", () => {
       });
 
       fireEvent.click(await screen.findByTestId("profileEdit.remove"));
-      expect(screen.getByText("Saving replaces it with your monogram.")).toBeInTheDocument();
+      expect(screen.getByTestId("profileEdit.undo")).toHaveTextContent("Undo");
       fireEvent.click(screen.getByTestId("profileEdit.undo"));
-      expect(
-        screen.queryByText("Saving replaces it with your monogram."),
-      ).not.toBeInTheDocument();
+      expect(screen.getByTestId("profileEdit.remove")).toHaveTextContent("Remove");
     });
 
     it("offers no removal where there is nothing to remove", async () => {
@@ -1555,5 +1558,141 @@ describe("the edit and its registry (ProfileEdit.dc.html, nodes.json ProfileEdit
     fireEvent.click(await screen.findByTestId("profileEdit.remove"));
     expect(screen.getByTestId("profileEdit.undo")).toBeInTheDocument();
     expect(screen.queryByTestId("profileEdit.remove")).toBeNull();
+  });
+});
+
+// THE PICTURE'S ROW (ProfileEdit.md:15-27; ProfileEdit.dc.html `state`
+// picture / removed; copy-voice, *The edit*): two outlined buttons side by
+// side in their short words, spoken in full; the removal staged and undone in
+// place, nothing signed before the seal's own commit.
+describe("the picture's row (ProfileEdit.md:15-27)", () => {
+  const removePicture = () => screen.getByRole("button", { name: "Remove picture" });
+  const undoRemoval = () => screen.getByRole("button", { name: "Undo removing the picture" });
+
+  it(":15, :17, :19 with a picture standing: Change and Remove, outlined, side by side, spoken in full", async () => {
+    server.use(myProfileHandler({ avatar: asset("m-old") }));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+
+    const change = await screen.findByRole("button", { name: "Change picture" });
+    expect(change).toHaveTextContent(/^Change$/);
+    expect(change).toBe(screen.getByTestId("profileEdit.picture"));
+    expect(removePicture()).toHaveTextContent(/^Remove$/);
+    expect(removePicture()).toBe(screen.getByTestId("profileEdit.remove"));
+    // The board's look: both outlined and small, one row that never wraps, 8 apart.
+    for (const button of [change, removePicture()]) {
+      expect(button).toHaveClass("border-outline", "text-primary", "min-h-8", "px-4");
+    }
+    const row = change.parentElement as HTMLElement;
+    expect(removePicture().parentElement).toBe(row);
+    expect(row).toHaveClass("flex", "flex-nowrap", "gap-2");
+    // Beside the picture, never under it.
+    expect(row.parentElement).toContainElement(screen.getByTestId("profile-edit-avatar-preview"));
+    expect(row.parentElement).toHaveClass("flex", "items-center");
+  });
+
+  it(":21 a lone button reads Change picture where no picture stands", async () => {
+    server.use(myProfileHandler());
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+
+    const change = await screen.findByTestId("profileEdit.picture");
+    expect(change).toHaveTextContent(/^Change picture$/);
+    expect(change).toHaveAccessibleName("Change picture");
+    expect(change.parentElement?.querySelectorAll("button")).toHaveLength(1);
+  });
+
+  it(":23 Remove stages the removal: the monogram at once, Undo where Remove stood, nothing signed", async () => {
+    const prepare = vi.fn();
+    const signer = fakeWriteSigner();
+    server.use(
+      myProfileHandler({ avatar: asset("m-old") }),
+      gqlLink.mutation("PrepareProfileUpdate", () => {
+        prepare();
+        return HttpResponse.json({ data: { prepareProfileUpdate: null } });
+      }),
+    );
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+
+    await screen.findByRole("button", { name: "Remove picture" });
+    const preview = screen.getByTestId("profile-edit-avatar-preview");
+    expect(preview.querySelector("img")).toHaveAttribute("src", "https://media.test/m-old.webp");
+    const slot = removePicture();
+    slot.focus();
+    fireEvent.click(slot);
+
+    expect(screen.getByTestId("profile-edit-avatar-preview").querySelector("img")).toBeNull();
+    // The same control, its word turned: focus stays where the press was.
+    expect(undoRemoval()).toBe(slot);
+    expect(slot).toHaveTextContent(/^Undo$/);
+    expect(slot).toHaveFocus();
+    expect(slot).toHaveAttribute("data-testid", "profileEdit.undo");
+    expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent(/^Change$/);
+    // No line explains it (the board draws none).
+    expect(screen.queryByText(/monogram/i)).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(prepare).not.toHaveBeenCalled();
+    expect(signer.sign).not.toHaveBeenCalled();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+  });
+
+  it(":25, :27 Undo unstages it: the picture as it stood, Remove again, the edit at rest, nothing signed", async () => {
+    const prepare = vi.fn();
+    const signer = fakeWriteSigner();
+    server.use(
+      myProfileHandler({ avatar: asset("m-old") }),
+      gqlLink.mutation("PrepareProfileUpdate", () => {
+        prepare();
+        return HttpResponse.json({ data: { prepareProfileUpdate: null } });
+      }),
+    );
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove picture" }));
+    const slot = undoRemoval();
+    slot.focus();
+    fireEvent.click(slot);
+
+    expect(removePicture()).toBe(slot);
+    expect(slot).toHaveTextContent(/^Remove$/);
+    expect(slot).toHaveFocus();
+    expect(screen.getByTestId("profile-edit-avatar-preview").querySelector("img")).toHaveAttribute(
+      "src",
+      "https://media.test/m-old.webp",
+    );
+    expect(screen.getByTestId("profileEdit.acts.line")).toHaveTextContent("Nothing to sign yet");
+    // Save, and an Enter in a field, answer nothing.
+    fireEvent.submit(screen.getByTestId("profileEdit.save").closest("form") as HTMLFormElement);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(prepare).not.toHaveBeenCalled();
+    expect(signer.sign).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("profile-edit-seal")).toBeNull();
+  });
+
+  it("a removal staged and undone leaves the staged profile as it stands: the picture never in the change", async () => {
+    const seen: { input?: Record<string, unknown> } = {};
+    server.use(myProfileHandler({ avatar: asset("m-old") }), capturingUpdate(seen));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove picture" }));
+    fireEvent.click(undoRemoval());
+    fireEvent.change(screen.getByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+
+    await waitFor(() => expect(seen.input).toBeDefined());
+    // Absent, not null: the picture the profile carries is left as it stands.
+    expect(seen.input).not.toHaveProperty("avatarMediaId");
+    expect(await screen.findByText("A new bio")).toBeInTheDocument();
+    expect(screen.queryByText(/picture removed/i)).toBeNull();
+  });
+
+  it(":15 a new picture over a staged removal stands alone under Change picture", async () => {
+    installEncoder();
+    server.use(myProfileHandler({ avatar: asset("m-old") }), uploadHandler("m-9"));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove picture" }));
+    await pickThroughCrop();
+    expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent(/^Change picture$/);
+    expect(screen.queryByTestId("profileEdit.remove")).toBeNull();
+    expect(screen.queryByTestId("profileEdit.undo")).toBeNull();
   });
 });

@@ -13,13 +13,13 @@
 // reports a value it was not given, and the three states are named rather than
 // inferred from an empty string.
 //
-// REMOVE AND UNDO ARE NOT DRAWN, AND STAY (seam 325, G-A1: kept as today, open
-// at design). The board's row holds the picture and `Change picture` only;
-// clearing a picture is a capability the API offers and the web always had, so
-// it is not cut here. It stands where it disturbs the board least: one quiet
-// text button AFTER `Change picture` in the same row — `Remove` while the
-// profile carries a picture, `Keep it` once removed, `Undo` for a fresh pick —
-// and the removal's one line under the row.
+// THE ROW'S BUTTONS (ProfileEdit.md:15-25; ProfileEdit.dc.html `state`
+// picture / removed; copy-voice, *The edit*): outlined and small, side by
+// side on one line beside the picture. While a picture stands and nothing
+// new is staged, `Change` · `Remove`; once the removal is staged, `Change` ·
+// `Undo` where Remove stood; else `Change picture` alone, a fresh pick
+// included (C3: no board draws a way back from it but its upload line's
+// `Remove it` and leaving the edit). The short words are spoken in full.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -52,8 +52,7 @@ export function ProfileMediaField({
   /**
    * The registered screen (`profileEdit`): `Change picture` is its `picture`,
    * the removal's button its `remove` and, once a removal is staged, its
-   * `undo` (ProfileEdit.dc.html). The fresh pick's `Undo` is on no board and
-   * keeps its own id.
+   * `undo` (ProfileEdit.dc.html).
    */
   node?: DataNode;
   /** For the monogram the avatar falls back to. */
@@ -67,39 +66,41 @@ export function ProfileMediaField({
   testIdPrefix: string;
 }) {
   const input = useRef<HTMLInputElement | null>(null);
+  // The second button, if one stands: Remove while the standing picture is
+  // untouched, Undo once its removal is staged, none for a fresh pick or no
+  // picture at all (ProfileEdit.md:15, :21, :23).
+  const second = choice.kind === "cleared" ? "undo" : choice.kind === "unchanged" && currentUrl !== null ? "remove" : null;
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-4">
         <PictureDisc name={name} currentUrl={currentUrl} choice={choice} testId={`${testIdPrefix}-avatar-preview`} />
-        <PillButton
-          testId={`${testIdPrefix}-avatar-choose`}
-          node={part(node, "picture")}
-          variant="outlined"
-          size="sm"
-          onClick={() => input.current?.click()}
-        >
-          Change picture
-        </PillButton>
-        {choice.kind === "picked" ? (
-          <PillButton testId={`${testIdPrefix}-avatar-undo`} variant="text" size="sm" onClick={() => onChoice(UNCHANGED)}>
-            Undo
+        <div className="flex flex-nowrap gap-2">
+          <PillButton
+            testId={`${testIdPrefix}-avatar-choose`}
+            node={part(node, "picture")}
+            variant="outlined"
+            size="sm"
+            label="Change picture"
+            onClick={() => input.current?.click()}
+          >
+            {second === null ? "Change picture" : "Change"}
           </PillButton>
-        ) : (
-          (currentUrl !== null || choice.kind === "cleared") && (
-            // A fresh pick is undone rather than cleared: clearing would ALSO
-            // throw away the picture the profile already carries.
+          {second !== null && (
+            // ONE BUTTON, ITS WORD TURNING (:23, :25): Undo stands where Remove
+            // stood, so a press keeps focus on the same control.
             <PillButton
               testId={`${testIdPrefix}-avatar-remove`}
-              node={part(node, choice.kind === "cleared" ? "undo" : "remove")}
-              variant="text"
+              node={part(node, second)}
+              variant="outlined"
               size="sm"
-              onClick={() => onChoice(choice.kind === "cleared" ? UNCHANGED : { kind: "cleared" })}
+              label={second === "remove" ? "Remove picture" : "Undo removing the picture"}
+              onClick={() => onChoice(second === "remove" ? { kind: "cleared" } : UNCHANGED)}
             >
-              {choice.kind === "cleared" ? "Keep it" : "Remove"}
+              {second === "remove" ? "Remove" : "Undo"}
             </PillButton>
-          )
-        )}
+          )}
+        </div>
       </div>
 
       <input
@@ -114,10 +115,6 @@ export function ProfileMediaField({
         }}
         className="sr-only"
       />
-
-      {choice.kind === "cleared" && (
-        <p className="m-0 text-label-small text-on-surface-variant">Saving replaces it with your monogram.</p>
-      )}
     </div>
   );
 }
