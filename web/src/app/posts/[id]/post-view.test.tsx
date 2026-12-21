@@ -3123,7 +3123,8 @@ describe("PostView", () => {
     // ReplyEntry.md:53 — a member's press opens the composer, and the field is
     // full strength. The own face is not drawn: no read here carries it.
     it("a_members_foot_is_the_door_alone_and_opens_the_composer", async () => {
-      server.use(...thread("u1", [{ id: "c1", body: "First!" }]));
+      // A borrowed view stands to be read, and still a member's foot never wears it.
+      server.use(...thread("u1", [{ id: "c1", body: "First!" }]), borrowedViewHandler("miravoss"));
       renderWithProviders(<PostView postId="p1" />, {
         store: storeFor("u2"),
         writeSigner: fakeWriteSigner(),
@@ -3132,6 +3133,8 @@ describe("PostView", () => {
       await openComments();
       await screen.findByTestId("comment-add");
       expectDrawnDoor();
+      // Long enough for a stray borrowed-view read to answer and draw.
+      await new Promise((resolve) => setTimeout(resolve, 50));
       expect(face()).toBeNull();
       expect(footParts().field).not.toHaveClass("opacity-[var(--state-disabled)]");
       fireEvent.click(footParts().add);
@@ -3141,7 +3144,7 @@ describe("PostView", () => {
     // ReplyEntry.md:27 — the applicant's field dims, the face (none drawn) does not
     // carry it, and the door stays a live button.
     it("an_applicants_foot_dims_the_field_and_stays_tappable", async () => {
-      server.use(...thread("u1", [{ id: "c1", body: "First!" }]));
+      server.use(...thread("u1", [{ id: "c1", body: "First!" }]), borrowedViewHandler("miravoss"));
       renderWithProviders(<PostView postId="p1" />, {
         store: storeFor("u2"),
         writeSigner: fakeWriteSigner(),
@@ -3150,6 +3153,7 @@ describe("PostView", () => {
       await openComments();
       await screen.findByTestId("comment-add");
       expectDrawnDoor();
+      await new Promise((resolve) => setTimeout(resolve, 50));
       expect(face()).toBeNull();
       const { field, add, foot } = footParts();
       expect(field).toHaveClass("opacity-[var(--state-disabled)]");
@@ -3180,6 +3184,33 @@ describe("PostView", () => {
       fireEvent.click(footParts().add);
       expect(await screen.findByTestId("join-prompt")).toBeInTheDocument();
       expect(screen.queryByTestId("reply-wizard")).not.toBeInTheDocument();
+    });
+
+    // The face is the lender's picture where they have one, as the band wears it.
+    it("a_guests_foot_wears_the_lenders_picture", async () => {
+      server.use(
+        ...thread("u1", [{ id: "c1", body: "First!" }]),
+        gqlLink.query("BorrowedView", () =>
+          HttpResponse.json({
+            data: {
+              borrowedView: {
+                __typename: "User",
+                id: "vantage-miravoss",
+                handle: "miravoss",
+                displayName: { __typename: "ModeratedText", value: "Mira Voss" },
+                avatar: { __typename: "MediaAttachment", url: "http://media.test/mira.jpg" },
+              },
+            },
+          }),
+        ),
+      );
+      renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+      await openComments();
+      await screen.findByTestId("comment-add");
+      await waitFor(() => expect(face()).not.toBeNull());
+      const picture = (face() as HTMLElement).querySelector("img");
+      expect(picture).not.toBeNull();
+      expect(picture?.getAttribute("src")).toBe("http://media.test/mira.jpg");
     });
 
     // A borrowed view that does not answer names nobody: the door alone.
