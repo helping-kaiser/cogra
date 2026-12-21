@@ -14609,14 +14609,14 @@ The implementation loop found one more gap (seam 711). Lane K wrote it:
 The round writes the launch as jakob ruled it between 2026-12-04 and
 2026-12-11 (the launch documents' raw files beside his words), set out in
 one specification on 2026-12-20, and his answers of 2026-12-21 to every
-point it left open and to the points the lanes raised on the way. Fourteen
+point it left open and to the points the lanes raised on the way. Fifteen
 lanes wrote in series on one branch: M the money words; H a hidden person
 in the threads; R1 the platform's mark; P the pick step on Android; R2 the
 veils and CoGra's marks; E Join; T changed Terms, the Privacy Policy and
 Notifications; F the follow-ups; K the key step, the frozen account and the
 deletion; L1 the landing; L2 the entrance's look; G his evening answers;
 Z1 the long-text audit's fixes; Z2 the last three word sets and this
-record. A read-only audit of long typed text ran between G and Z1. Each
+record; Z3 his late answers. A read-only audit of long typed text ran between G and Z1. Each
 entry states what stands at the round's end; where a later lane changed
 an earlier lane's words, the later words are the ones given.
 
@@ -14911,6 +14911,30 @@ and wrote this record:
   open and seals the backed-up fact with the key (point 35).
 - **Registry (lane Z2):** `terms.text.fault` added, nothing lost; 273
   boards, 10911 board-paths, 2625 distinct paths, 683 rule entries.
+
+Lane Z3 placed jakob's late answers of 2026-12-21 to the round's eight
+open points, all as recommended:
+
+- The veil window keeps its three answers one per row, as drawn (point 1).
+- An applicant who opens the Terms page reads `Accept` at the end of its
+  text, as a member does, from whichever door opened it; nothing more
+  locks for an applicant (G2).
+- After a cancelled phone unlock the key step's `Show my key` is
+  outlined, so the filled action under it stays the one filled button:
+  `Sign out` on the frozen screen (drawn), the commitment on the deletion
+  pages, `Make a recovery code` in the sign-out dialog (G3).
+- The post-MVP chat's `Nothing was spent.` changes when the chats are next
+  worked on; backlog 416 holds it (point 4).
+- Report a problem's `Running on` is one line, cut with "…" (`FactRow`'s
+  `cut`) (Z1-1).
+- The flow badges that still sit on their word stay (point 6).
+- Deleting by mail link, the note ends `Your recovery code stops working
+  once the account is gone.` only when the account has a recovery code
+  (`DeleteAccount`'s `backup` chip) (K5; Z2-1).
+- After `Accept the new Terms to`, the walk-back reads `walk it back.` and
+  `Disconnect` reads `disconnect.` (Z2-2).
+- **Registry (lane Z3):** unchanged, nothing lost; 273 boards, 10911
+  board-paths, 2625 distinct paths, 683 rule entries.
 
 
 ## 14. The canvases
