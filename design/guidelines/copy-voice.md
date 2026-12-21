@@ -4418,7 +4418,7 @@ every card and detail already draws:
   warning — One rubbing includes a dead seabird. Also veiled by the
   platform's verdict`, the verdict's own reason after an em dash where it
   carries one. Naming one alone would let the other hide behind it
-  (`LadderStates`' `source` chip draws all three).
+  (`LadderStates`' `source` chip draws all three, and CoGra's mark as `operator`).
 - **A folded body** opens with `More` (`Feed` and every card whose body
   is clamped).
 - **The tags line** (`TopicsLine`) states in words what its chips do not
