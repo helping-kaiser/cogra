@@ -6,7 +6,9 @@
    one snackbar line and an action to the accept step: `Accept the new Terms
    to post.` with `Read them`. The verb is the door's own, the one the
    applicant's line for the same door reads (post, comment, give your
-   opinion, invite, vouch). Saving, hiding, settings, signing out and
+   opinion, invite, vouch); a door an applicant never meets reads its
+   own, `edit.`, `remove it.`, `approve.`, `close it.`, `propose.` or
+   `vote.` (jakob 2026-12-21, T5). Saving, hiding, settings, signing out and
    deleting the account stay open; reading stays as it is for everyone.
 
    DRAWN ONCE, on the feed: the bar's `New post` pressed, the snackbar over
