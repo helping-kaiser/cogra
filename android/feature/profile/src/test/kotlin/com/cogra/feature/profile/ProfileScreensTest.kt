@@ -551,14 +551,16 @@ class ProfileScreensTest {
         compose.setContent {
             ProfileEditScreen(
                 state = state,
-                onDisplayNameChange = {},
-                onBioChange = {},
-                onWebsiteChange = {},
-                onPickAvatar = {},
-                onClearAvatar = {},
-                onSubmit = onSubmit,
-                onRetry = {},
-                onBack = {},
+                actions = ProfileEditFormActions(
+                    onDisplayNameChange = {},
+                    onBioChange = {},
+                    onWebsiteChange = {},
+                    onPickAvatar = {},
+                    onClearAvatar = {},
+                    onSubmit = onSubmit,
+                    onRetry = {},
+                    onBack = {},
+                ),
             )
         }
     }

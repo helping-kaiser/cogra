@@ -438,6 +438,15 @@ class ProfileEditViewModel @Inject constructor(
     fun onAvatarCleared() = _state.update { it.copy(avatar = ProfileImageState.Cleared).restaged(true) }
 
     /**
+     * `Undo` where Remove stood: the removal is unstaged and the picture returns
+     * as it stood (ProfileEdit.md:23). An undoing is never a newly staged
+     * change, so the write rule's line stays where it stands (:63).
+     */
+    fun onAvatarRemovalUndone() = _state.update {
+        if (it.avatar == ProfileImageState.Cleared) it.copy(avatar = ProfileImageState.Held(it.heldAvatarUrl)) else it
+    }
+
+    /**
      * `Retry` under the picture's row: the failed upload tries again, framed as
      * it came back from the crop (ProfileEdit.md:35). A refused picture has no
      * Retry to press (:33).

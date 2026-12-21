@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -87,6 +89,14 @@ fun DialogSurface(
      * the title then reads as the heading it is and takes focus.
      */
     titleFocus: FocusRequester? = null,
+    /**
+     * Where the dialog's body scrolls alone once its text is taller than the
+     * screen, the title and the actions standing fixed (HelpDialog.md: "the
+     * dialog's body scrolls while its title and Close stay fixed").
+     */
+    scrollBody: Boolean = false,
+    /** How one paragraph is drawn; the house default keeps a name in it whole. */
+    paragraph: @Composable (String) -> Unit = { DialogParagraph(it) },
 ) {
     BasicAlertDialog(
         onDismissRequest = onScrimPress,
@@ -128,16 +138,11 @@ fun DialogSurface(
                 Column(
                     modifier = Modifier
                         .padding(top = Space.x4)
+                        .then(bodyScroll(scrollBody))
                         .dataNode(node?.div("body")),
                     verticalArrangement = Arrangement.spacedBy(Space.x4),
                 ) {
-                    paragraphs.forEach { paragraph ->
-                        NameInText(
-                            text = paragraph,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    paragraphs.forEach { paragraph(it) }
                     extra()
                 }
                 FlowRow(
@@ -151,6 +156,26 @@ fun DialogSurface(
             }
         }
     }
+}
+
+/**
+ * The body's scroll, where the dialog asks for one: weighted without fill, a
+ * body that fits keeps its own height, and a taller one takes what the title
+ * and the actions leave and scrolls inside it.
+ */
+@Composable
+private fun ColumnScope.bodyScroll(on: Boolean): Modifier =
+    if (on) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier
+
+/** A body paragraph: `body-medium` in the secondary ink, a name in it kept whole (NamesLong.md). */
+@Composable
+fun DialogParagraph(text: String, modifier: Modifier = Modifier) {
+    NameInText(
+        text = text,
+        modifier = modifier,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /**

@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -41,6 +42,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.surfaceTopAppBarColors
+import com.cogra.core.designsystem.v2.atom.ButtonKind
+import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograTextField
 import com.cogra.core.designsystem.v2.atom.HelpDialog
@@ -147,41 +150,56 @@ fun ProfileEditRoute(
     } else {
         ProfileEditScreen(
             state = state,
-            onDisplayNameChange = viewModel::onDisplayNameChange,
-            onBioChange = viewModel::onBioChange,
-            onWebsiteChange = viewModel::onWebsiteChange,
-            onPickAvatar = {
-                avatarPicker.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                )
-            },
-            onClearAvatar = viewModel::onAvatarCleared,
-            onSubmit = viewModel::onSubmit,
-            onRetry = viewModel::load,
-            onBack = onBack,
-            onRetryAvatarUpload = viewModel::onAvatarUploadRetried,
-            onRemoveAvatarUpload = viewModel::onAvatarUploadRemoved,
+            actions = formActions(
+                viewModel = viewModel,
+                onPickAvatar = {
+                    avatarPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                },
+                onBack = onBack,
+            ),
         )
     }
 }
 
+/** What the form's controls do; the route wires them to the ViewModel. */
+class ProfileEditFormActions(
+    val onDisplayNameChange: (String) -> Unit,
+    val onBioChange: (String) -> Unit,
+    val onWebsiteChange: (String) -> Unit,
+    val onPickAvatar: () -> Unit,
+    val onClearAvatar: () -> Unit,
+    val onSubmit: () -> Unit,
+    val onRetry: () -> Unit,
+    val onBack: () -> Unit,
+    /** `Retry` under the picture's row: the failed upload tries again (ProfileEdit.md:35). */
+    val onRetryAvatarUpload: () -> Unit = {},
+    /** `Remove it` under the picture's row: the picture as it stood returns (ProfileEdit.md:37). */
+    val onRemoveAvatarUpload: () -> Unit = {},
+    /** `Undo` where Remove stood: the removal is unstaged (ProfileEdit.md:23). */
+    val onUndoAvatarRemoval: () -> Unit = {},
+)
+
+/** The form's controls on [viewModel]; the picker and the way out are the route's own. */
+private fun formActions(viewModel: ProfileEditViewModel, onPickAvatar: () -> Unit, onBack: () -> Unit) =
+    ProfileEditFormActions(
+        onDisplayNameChange = viewModel::onDisplayNameChange,
+        onBioChange = viewModel::onBioChange,
+        onWebsiteChange = viewModel::onWebsiteChange,
+        onPickAvatar = onPickAvatar,
+        onClearAvatar = viewModel::onAvatarCleared,
+        onSubmit = viewModel::onSubmit,
+        onRetry = viewModel::load,
+        onBack = onBack,
+        onRetryAvatarUpload = viewModel::onAvatarUploadRetried,
+        onRemoveAvatarUpload = viewModel::onAvatarUploadRemoved,
+        onUndoAvatarRemoval = viewModel::onAvatarRemovalUndone,
+    )
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileEditScreen(
-    state: ProfileEditUiState,
-    onDisplayNameChange: (String) -> Unit,
-    onBioChange: (String) -> Unit,
-    onWebsiteChange: (String) -> Unit,
-    onPickAvatar: () -> Unit,
-    onClearAvatar: () -> Unit,
-    onSubmit: () -> Unit,
-    onRetry: () -> Unit,
-    onBack: () -> Unit,
-    /** `Retry` under the picture's row: the failed upload tries again (ProfileEdit.md:35). */
-    onRetryAvatarUpload: () -> Unit = {},
-    /** `Remove it` under the picture's row: the picture as it stood returns (ProfileEdit.md:37). */
-    onRemoveAvatarUpload: () -> Unit = {},
-) {
+fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions) {
     // AN EDIT STAGE PINS ITS TOP (design/readme.md "Browse collapses, task
     // pins", backlog item 98): the way back never leaves mid-task.
     Scaffold(
@@ -190,7 +208,7 @@ fun ProfileEditScreen(
                 colors = surfaceTopAppBarColors(),
                 title = { Text(stringResource(R.string.profile_edit_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("profile_edit_back")) {
+                    IconButton(onClick = actions.onBack, modifier = Modifier.testTag("profile_edit_back")) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.profile_back),
@@ -219,7 +237,7 @@ fun ProfileEditScreen(
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.testTag("profile_edit_transport_error"),
                     )
-                    TextButton(onClick = onRetry, modifier = Modifier.testTag("profile_edit_retry")) {
+                    TextButton(onClick = actions.onRetry, modifier = Modifier.testTag("profile_edit_retry")) {
                         Text(stringResource(R.string.profile_retry))
                     }
                 }
@@ -229,25 +247,23 @@ fun ProfileEditScreen(
                     // differs — a circle-masked square — and the monogram
                     // is the permanent fallback rather than an empty state.
                     ProfileImageRow(
-                        label = stringResource(R.string.profile_edit_avatar),
                         image = state.avatar,
-                        name = state.displayName,
-                        onPick = onPickAvatar,
-                        onClear = onClearAvatar,
-                        onRetryUpload = onRetryAvatarUpload,
-                        onRemoveUpload = onRemoveAvatarUpload,
-                        testTagPrefix = "profile_edit_avatar",
+                        onPick = actions.onPickAvatar,
+                        onRemove = actions.onClearAvatar,
+                        onUndoRemove = actions.onUndoAvatarRemoval,
+                        onRetryUpload = actions.onRetryAvatarUpload,
+                        onRemoveUpload = actions.onRemoveAvatarUpload,
                     ) {
                         CograAvatar(
                             name = state.displayName,
-                            size = 72.dp,
+                            size = PICTURE_SIZE,
                             url = state.avatar.previewUrl,
                             testTag = "profile_edit_avatar_preview",
                         )
                     }
                     CograTextField(
                         value = state.displayName,
-                        onValueChange = onDisplayNameChange,
+                        onValueChange = actions.onDisplayNameChange,
                         label = stringResource(R.string.profile_edit_display_name),
                         cap = MAX_DISPLAY_NAME_CHARS,
                         error = when {
@@ -263,7 +279,7 @@ fun ProfileEditScreen(
                     )
                     CograTextField(
                         value = state.bio,
-                        onValueChange = onBioChange,
+                        onValueChange = actions.onBioChange,
                         label = stringResource(R.string.profile_edit_bio),
                         singleLine = false,
                         minLines = 3,
@@ -277,7 +293,7 @@ fun ProfileEditScreen(
                     )
                     CograTextField(
                         value = state.websiteUrl,
-                        onValueChange = onWebsiteChange,
+                        onValueChange = actions.onWebsiteChange,
                         label = stringResource(R.string.profile_edit_website),
                         cap = MAX_WEBSITE_URL_CHARS,
                         error = if (state.websiteUrlTooLong) {
@@ -310,7 +326,7 @@ fun ProfileEditScreen(
                         // seal once that passes (ProfileEdit.md:53); the signing's
                         // own refusals and faults stand on the seal
                         // (ProfileEditSeal.md:47-61).
-                        onClick = onSubmit,
+                        onClick = actions.onSubmit,
                         // Visible and inert with nothing staged (ProfileEdit.md:41);
                         // a picture still on its way has no id to name, an
                         // over-cap field disables Save too (the counter law), and
@@ -406,55 +422,94 @@ private fun SettlingAtSave() {
 /** The write rule's line on Save (ProfileEdit.md:55; copy-voice). */
 internal const val WRITE_RULE_AT_SAVE = "Signing limit reached for now."
 
+/** The row's disc (ProfileEdit.jsx `MonogramAvatar size={64}`). */
+internal val PICTURE_SIZE = 64.dp
+
+/** The gap between the disc and its buttons (ProfileEdit.jsx, the row's `gap: 16`). */
+private val PICTURE_GAP = 16.dp
+
+/** The button beside Change, if one stands (ProfileEdit.md:15, :21, :23). */
+internal enum class PictureSecond { Remove, Undo }
+
 /**
- * One picture with the two things you can do to it: replace it, or go
- * back to the monogram.
+ * Remove while a picture stands and nothing new is staged; Undo once its
+ * removal is staged; none for no picture or a new one (a fresh pick
+ * included: C3, seam 728, jakob's ruling).
+ */
+internal fun pictureSecond(image: ProfileImageState): PictureSecond? = when (image) {
+    ProfileImageState.Cleared -> PictureSecond.Undo
+    is ProfileImageState.Held -> PictureSecond.Remove.takeIf { image.url != null }
+    else -> null
+}
+
+/**
+ * THE PICTURE'S ROW (ProfileEdit.md:13-25; ProfileEdit.dc.html `state` rest /
+ * picture / removed): the 64 disc, then its buttons side by side on one line,
+ * outlined and small. `Change picture` alone; `Change` · `Remove` while a
+ * picture stands untouched; `Change` · `Undo` once its removal is staged, Undo
+ * where Remove stood. The short words are spoken in full. Remove only stages:
+ * the monogram returns at once and nothing is signed before the seal (:21).
  *
- * The clear is a distinct control rather than "pick nothing" because
- * the contract distinguishes the two (D13) and a reader has to be able
- * to say which one they meant.
+ * The removal is a control of its own rather than "pick nothing" because the
+ * contract distinguishes the two (D13). The failed upload's line stands under
+ * the row (:29-37).
  */
 @Composable
 private fun ProfileImageRow(
-    label: String,
     image: ProfileImageState,
-    name: String,
     onPick: () -> Unit,
-    onClear: () -> Unit,
+    onRemove: () -> Unit,
+    onUndoRemove: () -> Unit,
     onRetryUpload: () -> Unit,
     onRemoveUpload: () -> Unit,
-    testTagPrefix: String,
     preview: @Composable () -> Unit,
 ) {
+    val second = pictureSecond(image)
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(text = label, style = MaterialTheme.typography.labelLarge)
-        preview()
-        when (image) {
-            is ProfileImageState.Picked -> Text(
-                text = stringResource(R.string.profile_edit_image_sending),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("${testTagPrefix}_sending"),
-            )
-            is ProfileImageState.Failed -> PictureUploadError(
-                fault = image.fault,
-                onRetry = onRetryUpload,
-                onRemove = onRemoveUpload,
-            )
-            else -> Unit
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onPick, modifier = Modifier.testTag("${testTagPrefix}_pick")) {
-                Text(stringResource(R.string.profile_edit_image_choose))
-            }
-            if (image.previewUrl != null) {
-                TextButton(onClick = onClear, modifier = Modifier.testTag("${testTagPrefix}_clear")) {
-                    Text(stringResource(R.string.profile_edit_image_clear, name.firstOrNull()?.uppercase() ?: "?"))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PICTURE_GAP),
+        ) {
+            preview()
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PictureButton(
+                    text = if (second == null) CHANGE_PICTURE else "Change",
+                    spoken = CHANGE_PICTURE,
+                    node = PROFILE_EDIT / "picture",
+                    onClick = onPick,
+                )
+                when (second) {
+                    PictureSecond.Remove ->
+                        PictureButton("Remove", "Remove picture", PROFILE_EDIT / "remove", onRemove)
+                    PictureSecond.Undo ->
+                        PictureButton("Undo", "Undo removing the picture", PROFILE_EDIT / "undo", onUndoRemove)
+                    null -> Unit
                 }
             }
         }
+        if (image is ProfileImageState.Failed) {
+            PictureUploadError(fault = image.fault, onRetry = onRetryUpload, onRemove = onRemoveUpload)
+        }
     }
+}
+
+private const val CHANGE_PICTURE = "Change picture"
+
+/** One of the row's buttons: `Button variant="outline" size="sm"`, its word spoken in full. */
+@Composable
+private fun PictureButton(text: String, spoken: String, node: DataNode, onClick: () -> Unit) {
+    CograButton(
+        text = text,
+        onClick = onClick,
+        kind = ButtonKind.Outlined,
+        size = ButtonSize.Compact,
+        singleLine = true,
+        drawnBox = true,
+        modifier = Modifier
+            .semantics { contentDescription = spoken }
+            .dataNode(node),
+    )
 }

@@ -920,12 +920,12 @@ class CograNavGraphTest {
             edit.savedStateHandle["framed_picture_uri"] = "content://picked"
         }
 
-        // The edit holds the picture on its way up — sending, or refused as
-        // unreadable by the real pipeline — and nothing is signed before Save.
+        // The edit holds the picture on its way up — staged, so the zero foot
+        // leaves Save, or refused as unreadable by the real pipeline — and
+        // nothing is signed before Save.
         compose.waitUntil(timeoutMillis = 30_000) {
-            compose.onAllNodes(
-                hasTestTag("profile_edit_avatar_sending") or hasTestTag("profileEdit.uploadError"),
-            ).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasTestTag("profile_edit_acts")).fetchSemanticsNodes().isEmpty() ||
+                compose.onAllNodes(hasTestTag("profileEdit.uploadError")).fetchSemanticsNodes().isNotEmpty()
         }
         assertThat(profiles.updates).isEmpty()
         // The result is taken, so a recomposition cannot hand it over twice.

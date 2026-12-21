@@ -798,9 +798,10 @@ private fun MoreComments(state: CommentsUiState, onLoadMoreComments: () -> Unit)
  * strength (:33); the dimmed look is the applicant's alone (:27). While the
  * phase resolves, no foot.
  *
- * The member's and the applicant's own face is not drawn: it would need a
- * profile read this surface does not otherwise make (the web's foot omits it
- * alike, `comments-sheet.tsx`).
+ * The member's and the applicant's own face is not drawn: the app holds no
+ * picture of its own reader (the shell's `Me` read answers the handle and the
+ * name, never the avatar), so the face would need a read this surface does
+ * not otherwise make (the web's foot omits it alike, `comments-sheet.tsx`).
  */
 @Composable
 private fun CommentsFoot(

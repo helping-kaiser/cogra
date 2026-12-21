@@ -218,14 +218,16 @@ class ProfileEditReservedNameTest {
                     nameReserved = true,
                     nameRefused = true,
                 ),
-                onDisplayNameChange = {},
-                onBioChange = {},
-                onWebsiteChange = {},
-                onPickAvatar = {},
-                onClearAvatar = {},
-                onSubmit = {},
-                onRetry = {},
-                onBack = {},
+                actions = ProfileEditFormActions(
+                    onDisplayNameChange = {},
+                    onBioChange = {},
+                    onWebsiteChange = {},
+                    onPickAvatar = {},
+                    onClearAvatar = {},
+                    onSubmit = {},
+                    onRetry = {},
+                    onBack = {},
+                ),
             )
         }
         compose.onNodeWithTag("profile_edit_display_name_error").assertTextEquals("That name isn't available.")
@@ -311,14 +313,16 @@ class ProfileEditReservedNameTest {
         compose.setContent {
             ProfileEditScreen(
                 state = ProfileEditUiState(loading = false, displayName = "CoGra", nameReserved = true),
-                onDisplayNameChange = {},
-                onBioChange = {},
-                onWebsiteChange = {},
-                onPickAvatar = {},
-                onClearAvatar = {},
-                onSubmit = {},
-                onRetry = {},
-                onBack = {},
+                actions = ProfileEditFormActions(
+                    onDisplayNameChange = {},
+                    onBioChange = {},
+                    onWebsiteChange = {},
+                    onPickAvatar = {},
+                    onClearAvatar = {},
+                    onSubmit = {},
+                    onRetry = {},
+                    onBack = {},
+                ),
             )
         }
         compose.onNodeWithTag("profile_edit_display_name_error").assertTextEquals("That name isn't available.")

@@ -190,14 +190,16 @@ class ProfileEditSettlingTest : ProfileEditHarness() {
                     staged = setOf(ProfileField.Bio),
                     settling = true,
                 ),
-                onDisplayNameChange = {},
-                onBioChange = {},
-                onWebsiteChange = {},
-                onPickAvatar = {},
-                onClearAvatar = {},
-                onSubmit = {},
-                onRetry = {},
-                onBack = {},
+                actions = ProfileEditFormActions(
+                    onDisplayNameChange = {},
+                    onBioChange = {},
+                    onWebsiteChange = {},
+                    onPickAvatar = {},
+                    onClearAvatar = {},
+                    onSubmit = {},
+                    onRetry = {},
+                    onBack = {},
+                ),
             )
         }
         compose.onNodeWithTag("profileEdit.settling.line").performScrollTo()
