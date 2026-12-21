@@ -878,11 +878,12 @@ recorded so the registry is whole.
   line by the pick door (`ComposeWords`, `EditWords`).
 - **The draft's card** (`ComposeDraft`) — `Your draft is here`, its
   media read back as `2 pictures — kept on this device`, `Continue`
-  beside `Discard`, the roll under the card.
-- **The pick** — no prompt line: the roll is the instruction
-  (`ComposePick` and its family); the roll's door `Your photos app`, the
-  tray's `Show all`; on the web `Choose from your files` and `…or drop
-  them here.` (`ComposePickWeb`), the reply's `…or drop pictures or a
+  beside `Discard`, the pick region under the card.
+- **The pick** — no prompt line: the region is the instruction
+  (`ComposePick` and its family); on Android the region's one button
+  `Choose from your gallery`, standing alone (jakob 2026-12-04,
+  2026-12-21), the tray's `Show all`; on the web `Choose from your
+  files` and `…or drop them here.` (`ComposePickWeb`), the reply's `…or drop pictures or a
   video here.` (`ReplyPicturesWeb`). A clip that came with its face reads
   `A video is the whole post.`
   (`ComposePickVideoCover`).
@@ -4903,12 +4904,12 @@ code; what a reader is told is what they are left with.
 
 ## The draft's discard
 
-**The blocked roll's answer** (`ComposeDraftDiscard`, jakob 2026-09-15).
-Under an unanswered draft the picture roll is dimmed and out of reach; a
-tap on it used to reach nothing, and now it raises this:
+**The blocked region's answer** (`ComposeDraftDiscard`, jakob 2026-09-15,
+2026-12-21). Under an unanswered draft the pick region is dimmed and out
+of reach; a tap on it raises this:
 
 - Title `Discard your draft?` — the question the tap actually asked.
-  Reaching for the roll is reaching past the draft.
+  Reaching for the region is reaching past the draft.
 - `Picking pictures starts a new post.` It says why the tap did nothing;
   the title names the loss.
 - `Discard it` (quiet) and `Keep the draft` (filled) — `DiscardConfirm`'s
@@ -4916,9 +4917,9 @@ tap on it used to reach nothing, and now it raises this:
   scrim has a bare `Discard` of its own, inert under the wash, and two
   buttons reading one word on one screen is the ambiguity a dialog is
   there to remove.
-- The shield over the roll is named `Answer your draft before starting a
+- The shield over the region is named `Answer your draft before starting a
   new post` — what a screen reader meets where a sighted reader meets a
-  dimmed grid.
+  dimmed region.
 
 **The comment edit's ask** (`DiscardConfirm`, jakob 2026-10-02). The
 edit asks only when it changed since it opened, and its title says what

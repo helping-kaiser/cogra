@@ -4,7 +4,7 @@
  * every pick board, above the tray.
  */
 export interface PickPromptProps {
-  /** Optional; the pick steps pass none (jakob 2026-11-12): the roll is the instruction. */
+  /** Optional; the pick steps pass none (jakob 2026-11-12): the region is the instruction. */
   caption?: string;
   /** The way out of the media path: "Write words instead". */
   escapeLabel: string;
