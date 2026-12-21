@@ -5179,11 +5179,12 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
           footnote="A device you sign out can stay signed in for up to 15 minutes."
           node="sessions"
         >
-          <SettingsRow label="Firefox on Ubuntu" status="This browser" inert node="session" nodeKey="1" />
+          <SettingsRow label="Firefox on Ubuntu" status="This browser" inert cut node="session" nodeKey="1" />
           <div>
           <div style={{ display: answersChip ? "{{sessionRestShown}}" : "block" }}>
             <SettingsRow
               label="Pixel 8"
+              cut
               status="Last used 2d"
               inert
               trailing={
@@ -5204,6 +5205,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             <div style={{ display: "{{sessionFailedShown}}" }}>
               <SettingsRow
                 label="Pixel 8"
+                cut
                 status={<>Last used 2d<br /><span role="alert" style={{ color: "var(--text-failure)" }}>That didn&apos;t go through.</span>{" "}<InlineAction size="sm" onClick={() => {}}>Retry</InlineAction></>}
                 inert
               />
@@ -5214,6 +5216,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             label="Unnamed device"
             status="Last used 12.08.2026"
             inert
+            cut
             trailing={
               <InlineAction onClick={() => {}} node="revoke">
                 Revoke
