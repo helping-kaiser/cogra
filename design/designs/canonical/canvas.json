@@ -2064,9 +2064,9 @@
     },
     {
       "file": "MapFeed.dc.html",
-      "x": -9700,
+      "x": -9990,
       "y": 0,
-      "w": 9280,
+      "w": 9570,
       "h": 7093,
       "page": "feed",
       "title": "Feed & Search · flow map"
@@ -2085,7 +2085,7 @@
       "x": -2450,
       "y": 0,
       "w": 2030,
-      "h": 6720,
+      "h": 6863,
       "page": "media",
       "title": "Media · flow map"
     },
@@ -2130,7 +2130,7 @@
       "x": -6510,
       "y": 0,
       "w": 6090,
-      "h": 11548,
+      "h": 11600,
       "page": "profile",
       "title": "Profile · flow map"
     },

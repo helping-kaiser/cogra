@@ -320,7 +320,7 @@
       "x": -6510,
       "y": 0,
       "w": 6090,
-      "h": 11548,
+      "h": 11600,
       "page": "profile",
       "title": "Profile · flow map"
     },
@@ -724,6 +724,15 @@
       "file": "SignOutClear.dc.html",
       "title": "Settings · signing out and clearing this browser",
       "x": 8160,
+      "y": 2988,
+      "w": 390,
+      "h": 844,
+      "page": "profile"
+    },
+    {
+      "file": "AlwaysShowConfirm.dc.html",
+      "title": "Settings · the window before Always unveil turns on",
+      "x": 8640,
       "y": 2988,
       "w": 390,
       "h": 844,

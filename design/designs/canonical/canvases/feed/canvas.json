@@ -514,6 +514,15 @@
       "page": "feed"
     },
     {
+      "file": "ShowSensitiveConfirm.dc.html",
+      "title": "Feed · the window before a veiled post shows",
+      "x": 15360,
+      "y": 1060,
+      "w": 390,
+      "h": 844,
+      "page": "feed"
+    },
+    {
       "file": "FeedNothing.dc.html",
       "title": "Feed · everything off",
       "x": 1440,
@@ -623,9 +632,9 @@
     },
     {
       "file": "MapFeed.dc.html",
-      "x": -9700,
+      "x": -9990,
       "y": 0,
-      "w": 9280,
+      "w": 9570,
       "h": 7093,
       "page": "feed",
       "title": "Feed & Search · flow map"

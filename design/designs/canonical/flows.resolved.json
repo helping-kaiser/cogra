@@ -3872,27 +3872,31 @@
     },
     {
       "name": "reveal-a-sensitive-clip-in-the-stream",
-      "description": "A sensitive clip meets the stream veiled; tapping the veil reveals clip and caption together, and the clip joins the rotation and plays.",
+      "description": "A sensitive clip meets the stream veiled; tapping the veil asks first, and the window's Show reveals clip and caption together, the clip joining the rotation and playing.",
       "status": "resolved",
       "steps": [
         "start · ReelSensitive",
-        "end · ReelSensitive · 9 «the clip's veil face» → Reel — tap — the reveal: clip and caption unveil together, one SensitiveScope answering for both; the clip joins the rotation and plays"
+        "ReelSensitive · 9 «the clip's veil face» → ShowSensitiveConfirm — tap, a member with Always unveil sensitive content off — the window asks over the stream, the clip still veiled beneath it, and nothing unveils before an answer (jakob 2026-12-04, V1)",
+        "end · ShowSensitiveConfirm · 2 «Show» → Reel — raised over the stream's veil — clip and caption unveil together, one SensitiveScope answering for both; the clip joins the rotation and plays, or stands paused on its own frame where the device suppresses autoplay"
       ],
       "boards": [
         "ReelSensitive",
+        "ShowSensitiveConfirm",
         "Reel"
       ]
     },
     {
       "name": "reveal-a-sensitive-video-post",
-      "description": "A sensitive video post opens unrevealed; Show on the card unveils the clip and the card together.",
+      "description": "A sensitive video post opens unrevealed; Show on the card asks first, and the window's Show unveils the clip and the card together.",
       "status": "resolved",
       "steps": [
         "start · PostDetailVideoSensitive",
-        "end · PostDetailVideoSensitive · 5 «the card's veil (Show)» → PostDetailVideo — the reveal — clip and card unveil together, one SensitiveScope answering for both"
+        "PostDetailVideoSensitive · 5 «the card's veil (Show)» → ShowSensitiveConfirm — a member with Always unveil sensitive content off — the window asks over the detail, and nothing unveils before an answer (jakob 2026-12-04, V1)",
+        "end · ShowSensitiveConfirm · 2 «Show» → PostDetailVideo — raised over the video detail's veil — clip and card unveil together, one SensitiveScope answering for both"
       ],
       "boards": [
         "PostDetailVideoSensitive",
+        "ShowSensitiveConfirm",
         "PostDetailVideo"
       ]
     },
@@ -4503,14 +4507,44 @@
     },
     {
       "name": "reveal-a-sensitive-words-post",
-      "description": "A words-only post its author marked sensitive meets the feed veiled, the source line on the veil plate; Show unveils the words in place for the whole post, for the session.",
+      "description": "A words-only post its author marked sensitive meets the feed veiled, the source line on the veil plate; Show asks first, and the window's Show unveils the words in place for the whole post, for the session.",
       "status": "resolved",
       "steps": [
         "start · FeedWordsSensitive",
-        "end · FeedWordsSensitive · 19 «Show (the words-only veil)» → self — the words unveil in place, the source line under them goes, and the reveal answers for the whole post for the session"
+        "FeedWordsSensitive · 19 «Show (the words-only veil)» → ShowSensitiveConfirm — a member with Always unveil sensitive content off — the window asks first, and nothing unveils before an answer (jakob 2026-12-04, V1)",
+        "end · ShowSensitiveConfirm · 2 «Show» → Feed — raised over a feed card's veil — the window closes and the whole post unveils in place, every veil in it, for the rest of the session"
       ],
       "boards": [
-        "FeedWordsSensitive"
+        "FeedWordsSensitive",
+        "ShowSensitiveConfirm",
+        "Feed"
+      ]
+    },
+    {
+      "name": "always-show-sensitive-content-from-a-post",
+      "description": "A veiled post's window offers Always show: the post unveils and the account's switch turns on, so no window comes again.",
+      "status": "resolved",
+      "steps": [
+        "start · FeedWordsSensitive · 19 «Show (the words-only veil)» → ShowSensitiveConfirm — a member with Always unveil sensitive content off — the window asks first, and nothing unveils before an answer (jakob 2026-12-04, V1)",
+        "end · ShowSensitiveConfirm · 3 «Always show» → Feed — raised over a feed card's veil — the post unveils as Show unveils it, and the account's Always unveil sensitive content turns on, so no window comes again (jakob 2026-12-08, V2 (b))"
+      ],
+      "boards": [
+        "FeedWordsSensitive",
+        "ShowSensitiveConfirm",
+        "Feed"
+      ]
+    },
+    {
+      "name": "turn-on-always-unveil",
+      "description": "Always unveil sensitive content, off, asks first in Settings; Turn on turns it on, and sensitive content stands unveiled wherever the account reads.",
+      "status": "resolved",
+      "steps": [
+        "start · Settings · 27 «Always unveil sensitive content» → AlwaysShowConfirm — the switch is off — the window asks first, and nothing turns on before an answer (jakob 2026-12-04, V1)",
+        "end · AlwaysShowConfirm · 2 «Turn on» → Settings — the switch turns on — the choice follows the account to every device, and sensitive content stands unveiled wherever it reads"
+      ],
+      "boards": [
+        "Settings",
+        "AlwaysShowConfirm"
       ]
     }
   ],
@@ -4522,6 +4556,12 @@
       "endpoint": [
         "read-about-cogra"
       ]
+    },
+    "AlwaysShowConfirm": {
+      "flows": [
+        "turn-on-always-unveil"
+      ],
+      "endpoint": []
     },
     "ApplicantEmail": {
       "flows": [
@@ -5429,6 +5469,7 @@
     },
     "Feed": {
       "flows": [
+        "always-show-sensitive-content-from-a-post",
         "close-the-filter-unchanged",
         "filter-the-feed-far-from-the-default",
         "filter-the-feed-to-nothing",
@@ -5449,6 +5490,7 @@
         "read-a-posts-license",
         "reply-to-a-post",
         "retry-a-stance-that-didnt-sign",
+        "reveal-a-sensitive-words-post",
         "sign-back-in-after-the-session-ran-out",
         "sign-in",
         "sign-in-after-a-wrong-password",
@@ -5462,6 +5504,7 @@
         "watch-the-stream"
       ],
       "endpoint": [
+        "always-show-sensitive-content-from-a-post",
         "close-the-filter-unchanged",
         "filter-the-feed-far-from-the-default",
         "filter-the-feed-to-nothing",
@@ -5475,6 +5518,7 @@
         "open-the-wallet",
         "read-a-posts-license",
         "retry-a-stance-that-didnt-sign",
+        "reveal-a-sensitive-words-post",
         "sign-back-in-after-the-session-ran-out",
         "sign-in",
         "sign-in-after-a-wrong-password",
@@ -5790,6 +5834,7 @@
     },
     "FeedWordsSensitive": {
       "flows": [
+        "always-show-sensitive-content-from-a-post",
         "follow-a-citation",
         "open-a-posts-pictures",
         "publish-a-post",
@@ -5804,6 +5849,7 @@
         "watch-the-stream"
       ],
       "endpoint": [
+        "always-show-sensitive-content-from-a-post",
         "reveal-a-sensitive-words-post"
       ]
     },
@@ -7385,6 +7431,7 @@
         "sign-out",
         "sign-out-and-clear",
         "sign-out-without-a-backup",
+        "turn-on-always-unveil",
         "unhide-an-account",
         "watch-the-intro-again"
       ],
@@ -7415,6 +7462,7 @@
         "sign-out",
         "sign-out-and-clear",
         "sign-out-without-a-backup",
+        "turn-on-always-unveil",
         "unhide-an-account",
         "watch-the-intro-again"
       ]
@@ -7498,6 +7546,15 @@
         "disconnect-from-a-topic",
         "walk-back-an-opinion"
       ]
+    },
+    "ShowSensitiveConfirm": {
+      "flows": [
+        "always-show-sensitive-content-from-a-post",
+        "reveal-a-sensitive-clip-in-the-stream",
+        "reveal-a-sensitive-video-post",
+        "reveal-a-sensitive-words-post"
+      ],
+      "endpoint": []
     },
     "SignIn": {
       "flows": [
