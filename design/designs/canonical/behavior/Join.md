@@ -108,7 +108,7 @@ WHEN tap Terms -> the Terms page opens, its back arrow a plain Back, AND the for
 
 WHEN tap Privacy Policy -> the Privacy page opens, its back arrow a plain Back, AND the form keeps every field as it was left on the way back
 
-ALWAYS Create account stands disabled with no line above it and its spoken description reads Waiting for a handle, your email, a password and your date of birth GIVEN Handle, Email, Password, Repeat password, Day, Month or Year is empty
+ALWAYS Create account stands disabled with no failure line above it and its spoken description reads Waiting for a handle, your email, a password and your date of birth GIVEN Handle, Email, Password, Repeat password, Day, Month or Year is empty
 
 WHEN all seven fields hold a character -> Create account wakes AND its spoken description Waiting for a handle, your email, a password and your date of birth goes
 
