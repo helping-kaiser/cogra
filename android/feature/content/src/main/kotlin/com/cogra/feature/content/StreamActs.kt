@@ -197,6 +197,7 @@ internal fun RailStance(post: PostView, node: DataNode, onFault: (StanceFault) -
             testTagPrefix = "reel_${post.id}",
             node = node,
             lineFaceInk = StreamOverlay.Ink,
+            overMedia = true,
         )
     }
 }

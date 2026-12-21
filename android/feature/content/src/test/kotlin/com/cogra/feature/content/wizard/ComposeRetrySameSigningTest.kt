@@ -124,6 +124,10 @@ class ComposeRetrySameSigningTest {
         search = ScriptedSearchRepository(),
         identity = identity,
         tokens = session,
+        didntSign = com.cogra.domain.didntsign.DidntSignRows(
+            com.cogra.domain.testing.InMemoryDidntSignStore(),
+            com.cogra.domain.testing.ThrowingWriteRepository(),
+        ),
     )
 
     @Before

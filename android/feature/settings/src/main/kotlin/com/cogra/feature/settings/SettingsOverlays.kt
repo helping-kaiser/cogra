@@ -1,6 +1,6 @@
-// What opens over the settings page: the sign-out ask (`SignOutConfirm`)
-// and the default license sheet (`SettingsLicense`). Both register under
-// the page's own `settings` prefix.
+// What opens over the settings page: the two sign-out asks (`SignOutConfirm`,
+// `SignOutClear`) and the default license sheet (`SettingsLicense`). All
+// register under the page's own `settings` prefix.
 
 package com.cogra.feature.settings
 
@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
@@ -46,7 +47,9 @@ import com.cogra.core.designsystem.v2.compose.LicenseAxis
 import com.cogra.core.designsystem.v2.compose.LicenseAxisLabel
 import com.cogra.core.designsystem.v2.compose.ProvenanceTiers
 import com.cogra.core.designsystem.v2.compose.licenseSummary
+import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.LicenseChoice
+import com.cogra.domain.identity.LockFault
 
 private val Dialog = DataNode("settings") / "dialog"
 private val LicenseSheet = DataNode("settings") / "licenseSheet"
@@ -55,39 +58,60 @@ private val LicenseSheet = DataNode("settings") / "licenseSheet"
  * `SignOutConfirm` — asked only when the don't-remember switch is on and
  * this phone holds the only copy of an unbacked key. Focus lands on the
  * title and stays inside (the dialog window traps it); the scrim and
- * system Back close it, still signed in.
+ * system Back close it, still signed in (SignOutConfirm.md:13, :33, :35).
  *
- * `Sign out, keep them locked` is HELD: it is the sign-out custody
- * packet's slice S (`settings.dialog.lock`), and shipping its label
- * without the lock behind it would promise a seal that does not exist.
+ * THREE ANSWERS, the board's order (`:11`): `Make a recovery code` filled
+ * and leading, then `Sign out, keep them locked` and `Erase them and sign
+ * out`, both quiet.
  *
- * THE PRESSED ANSWER WAITS IN ITS OWN PLACE (SignOutConfirm.md, jakob
- * 2026-12-04, question 12): while [signingOut], the dialog holds — the
- * scrim, Back and every answer wait — and past 200ms `Erase them and sign
- * out` reads `Signing out…`, the Settings row's word for the same act, never
- * a spinner; the dialog then wears the `signing` key.
+ * THE PRESSED ANSWER WAITS IN ITS OWN PLACE (`:25`; jakob 2026-12-04,
+ * question 12): while [signingOut], the dialog holds — the scrim, Back and
+ * every answer wait — and past 200ms the [pressed] answer alone reads
+ * `Signing out…`, the Settings row's word for the same act, never a
+ * spinner; the dialog then wears the `signing` key.
+ *
+ * A KEEP-LOCKED FAULT STANDS IN THE DIALOG (`:27`, `:29`, `:31`): its line
+ * in the master's `line` slot between the body and the answers, the dialog
+ * keyed `failed`, `refused` or `limited`; on no answer or a refusal the
+ * lock answer reads `Retry`, on the limit it keeps its word.
  */
 @Composable
 internal fun SignOutConfirm(
     onMakeRecoveryCode: () -> Unit,
+    onLock: () -> Unit,
     onErase: () -> Unit,
     onDismiss: () -> Unit,
     signingOut: Boolean = false,
+    pressed: SignOutAnswer? = null,
+    fault: LockFault? = null,
 ) {
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
     val late = rememberParticiple(signingOut)
     val held = { answer: () -> Unit -> { if (!signingOut) answer() } }
+    val key = when {
+        late -> SIGNING
+        fault != null -> fault.key
+        else -> null
+    }
+    val lockWord = lockWordOf(late, pressed, fault)
+    val eraseWord = if (late && pressed == SignOutAnswer.ERASE) {
+        R.string.settings_leaving_signing_out
+    } else {
+        R.string.sign_out_confirm_erase
+    }
     // The house dialog (`DialogSurface`): 320 wide, border-box, the title the
     // whole headline-small role.
     DialogSurface(
         title = stringResource(R.string.sign_out_confirm_title),
         paragraphs = listOf(stringResource(R.string.sign_out_confirm_body)),
         onScrimPress = held(onDismiss),
-        node = if (late) Dialog.keyed(SIGNING) else Dialog,
+        node = if (key != null) Dialog.keyed(key) else Dialog,
         titleFocus = titleFocus,
-        // The board's order, which is the reading order: the filled answer
-        // leads and the quiet one follows (SignOutConfirm.md :7).
+        extra = {
+            // No line while the pressed answer waits (the `signing` chip draws none).
+            if (fault != null && !late) ErrorLine(fault.line, (Dialog / "line").tag)
+        },
         actions = {
             CograButton(
                 text = stringResource(R.string.sign_out_confirm_recovery),
@@ -95,12 +119,83 @@ internal fun SignOutConfirm(
                 modifier = Modifier.dataNode(Dialog / "recovery"),
             )
             CograButton(
-                text = stringResource(
-                    if (late) R.string.settings_leaving_signing_out else R.string.sign_out_confirm_erase,
-                ),
+                text = stringResource(lockWord),
+                onClick = held(onLock),
+                kind = ButtonKind.Text,
+                modifier = Modifier.dataNode(Dialog / "lock"),
+            )
+            CograButton(
+                text = stringResource(eraseWord),
                 onClick = held(onErase),
                 kind = ButtonKind.Text,
                 modifier = Modifier.dataNode(Dialog / "erase"),
+            )
+        },
+    )
+}
+
+/**
+ * The lock answer's word: `Signing out…` while it waits (SignOutConfirm.md:25), `Retry` after no
+ * answer or a refusal (`:27`, `:29`), its own word otherwise and on the limit (`:31`).
+ */
+private fun lockWordOf(late: Boolean, pressed: SignOutAnswer?, fault: LockFault?): Int = when {
+    late && pressed == SignOutAnswer.LOCK -> R.string.settings_leaving_signing_out
+    fault == LockFault.NO_ANSWER || fault == LockFault.REFUSED -> R.string.retry
+    else -> R.string.sign_out_confirm_lock
+}
+
+/** The dialog's chip key for a keep-locked fault (nodes.json `SignOutConfirm`, the answer chip). */
+private val LockFault.key: String
+    get() = when (this) {
+        LockFault.NO_ANSWER -> "failed"
+        LockFault.REFUSED -> "refused"
+        LockFault.LIMITED -> "limited"
+    }
+
+/** The fault's line (SignOutConfirm.md:27, :29, :31). */
+private val LockFault.line: Int
+    get() = when (this) {
+        LockFault.NO_ANSWER -> R.string.sign_out_confirm_line_failed
+        LockFault.REFUSED -> R.string.sign_out_confirm_line_refused
+        LockFault.LIMITED -> R.string.sign_out_confirm_line_limited
+    }
+
+/**
+ * `SignOutClear` — `Sign out and clear this app?`, raised at every sign-out
+ * with the don't-remember switch on while this phone holds a backed key
+ * (SignOutClear.md:3, :5; Settings.md:191). Nothing is cleared before an
+ * answer. `Cancel` quiet on the left, `Sign out` filled on the right
+ * (`:11`); focus lands on the title and stays inside (`:13`). `Sign out`
+ * ends the session and clears this app whatever the server answers (`:15`),
+ * and past 200ms reads `Signing out…` in its own place, the dialog keyed
+ * `signing` (`:17`). Cancel, the scrim and Back close it, still signed in,
+ * nothing cleared (`:19`-`:23`).
+ */
+@Composable
+internal fun SignOutClear(onLeave: () -> Unit, onDismiss: () -> Unit, signingOut: Boolean = false) {
+    val titleFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
+    val late = rememberParticiple(signingOut)
+    val held = { answer: () -> Unit -> { if (!signingOut) answer() } }
+    DialogSurface(
+        title = stringResource(R.string.sign_out_clear_title),
+        paragraphs = listOf(stringResource(R.string.sign_out_clear_body)),
+        onScrimPress = held(onDismiss),
+        node = if (late) Dialog.keyed(SIGNING) else Dialog,
+        titleFocus = titleFocus,
+        actions = {
+            CograButton(
+                text = stringResource(R.string.sign_out_clear_cancel),
+                onClick = held(onDismiss),
+                kind = ButtonKind.Text,
+                modifier = Modifier.dataNode(Dialog / "cancel"),
+            )
+            CograButton(
+                text = stringResource(
+                    if (late) R.string.settings_leaving_signing_out else R.string.sign_out_clear_leave,
+                ),
+                onClick = held(onLeave),
+                modifier = Modifier.dataNode(Dialog / "leave"),
             )
         },
     )
@@ -188,9 +283,11 @@ internal fun SettingsLicenseSheet(
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
     CograSheetHost(onDismissRequest = onDismiss) {
+        // `SheetTitle` stands 8 over the body (the master's `0 24 8`).
         CograSheetSurface(
             testTag = LicenseSheet.tag,
             handleTestTag = (LicenseSheet / "dragHandle").tag,
+            gap = Space.x2,
         ) {
             SheetTitle(
                 text = stringResource(R.string.license_sheet_title),
@@ -291,6 +388,7 @@ private fun LicenseSheetFoot(staged: LicenseChoice, onDone: () -> Unit) {
                 text = stringResource(R.string.done),
                 onClick = onDone,
                 modifier = Modifier.dataNode(LicenseSheet / "foot" / "done"),
+                drawnBox = true,
             )
         }
     }

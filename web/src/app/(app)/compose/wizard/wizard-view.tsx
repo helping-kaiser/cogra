@@ -40,6 +40,8 @@ import { untypedTargetView } from "@/lib/references/normalize";
 import { newTagDraft } from "@/lib/topics/draft";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
+import { raiseExpiredCard } from "@/lib/didnt-sign/expired-cards";
+import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { fetchGraphIds } from "@/lib/api/graph-ids-api";
@@ -155,6 +157,8 @@ export function ComposeWizard({
   const router = useRouter();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
+  /** The account whose post this is: its did-not-land card stands under it alone (SignOutConfirm.md:41). */
+  const account = useActiveAccountId();
   const keyOnDevice = useKeyOnDevice(store);
   /** A press that came before the key read answered, waiting on it (ComposeKeyAbsent.md:11). */
   const [awaitingKey, setAwaitingKey] = useState(false);
@@ -936,9 +940,11 @@ export function ComposeWizard({
       // An expired batch is no signing to ask again: the kept draft carries none.
       await drafts.save({ ...state, attempt: null });
       setState((current) => ({ ...current, attempt: null }));
-      // `at` is when the notice arrives, so the did-not-land cards stand
-      // newest first through a reload (ComposeExpired.md:19).
-      router.push(`/feed?compose=expired&at=${Date.now()}`);
+      // The card stands in the account's did-not-land cards, arriving now so
+      // the cards stand newest first (ComposeExpired.md:3, :19), sealed with
+      // the rows at a keep-locked sign-out (:23); the feed draws it.
+      if (account !== null) await raiseExpiredCard(account, "post", Date.now()).catch(() => {});
+      router.push("/feed");
       return;
     }
     // The draft keeps the attempt, so the Retry below asks THIS signing again.

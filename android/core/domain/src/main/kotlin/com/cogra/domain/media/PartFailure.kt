@@ -17,6 +17,15 @@ enum class PartFailure {
     /** The store answered, and the answer was no. */
     REFUSED,
 
+    /**
+     * The attempt rate limit kept turning a part away past the bounded
+     * re-sends (api-spec.md "Every operation is charged an attempt first"):
+     * waiting helps where an immediate retry does not, so the hosts read
+     * `Limit reached for now.` (ComposeUploading.md:37, jakob 2026-12-16,
+     * point 25, in its short form).
+     */
+    LIMITED,
+
     /** The bytes never landed: the connection, or a spent retry budget. */
     TRANSPORT,
 

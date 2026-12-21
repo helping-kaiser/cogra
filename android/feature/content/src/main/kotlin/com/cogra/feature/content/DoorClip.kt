@@ -127,7 +127,8 @@ fun StreamUnreadClip(origin: StreamOrigin, onBack: () -> Unit, onRetry: () -> Un
             onClick = onRetry,
             kind = ButtonKind.Outlined,
             size = ButtonSize.Compact,
-            testTag = (UNREAD_REEL / "stage" / "retry").tag,
+            // The bare face: no cover stands where no read could name the clip.
+            testTag = (UNREAD_REEL / "stage" / "retry").keyed("unloaded-bare").tag,
             modifier = Modifier.align(Alignment.Center),
         )
         MediaDisc(

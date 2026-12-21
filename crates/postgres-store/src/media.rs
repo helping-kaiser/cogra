@@ -1066,7 +1066,7 @@ pub async fn resolve_assets(
 /// upload became.
 ///
 /// It answers under the id it was asked by, with that row's own upload
-/// digest, exactly as [`upload_of`] does: the client attaches the id its
+/// digest, exactly as `upload_of` does: the client attaches the id its
 /// upload was handed, and the manifest then witnesses the bytes that
 /// upload sent.
 pub async fn by_id(pool: &PgPool, id: Uuid) -> Result<Option<MediaAttachment>, sqlx::Error> {

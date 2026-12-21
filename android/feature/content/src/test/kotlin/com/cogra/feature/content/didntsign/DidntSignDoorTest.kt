@@ -11,9 +11,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.feature.content.FeedScreen
@@ -101,6 +104,26 @@ class DidntSignDoorTest {
     }
 
     @Test
+    fun reviewStandsAtItsDrawnBoxAndAPressAboveItLands() {
+        // _shared.jsx `DidntSignCard`: `Review` is `ComposeExpired`'s small
+        // filled action (`Button size="sm"`), 12 under the title, 16 + the
+        // ring's 2 over the card's edge.
+        var opened = 0
+        compose.setContent { DidntSignCard(count = 1, onReview = { opened++ }) }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val card = bounds("feed.didntSign")
+        val title = bounds("feed.didntSign.title")
+        val review = bounds("feed.didntSign.review")
+        assertThat((review.bottom - review.top).value).isWithin(0.5f).of(32f)
+        assertThat((review.top - title.bottom).value).isWithin(0.5f).of(12f)
+        assertThat((card.bottom - review.bottom).value).isWithin(0.5f).of(18f)
+        // The 48 target grows invisibly around the drawn 32 (cg-hit).
+        compose.onNodeWithTag("feed.didntSign.review", useUnmergedTree = true)
+            .performTouchInput { click(Offset(centerX, -3.dp.toPx())) }
+        assertThat(opened).isEqualTo(1)
+    }
+
+    @Test
     fun theCardIsTheLastHeadCardDirectlyAboveTheFeedsOwnLines() {
         // Feed.md:5, :13: after the security notice, the applicant's cards and
         // the vouch card (and the did-not-land card, ComposeExpired.md:17),
@@ -125,6 +148,54 @@ class DidntSignDoorTest {
         assertThat(top("feed.didntLand:1")).isAtLeast(bottom("vouch"))
         assertThat(top("feed.didntSign")).isAtLeast(bottom("feed.didntLand:1"))
         assertThat(top("feed.empty")).isAtLeast(bottom("feed.didntSign"))
+    }
+
+    // -- The did-not-land cards' answers (ComposeExpired.jsx, `TaskCard` in _shared.jsx) --
+
+    /** The `sm` answers stand at their drawn 32, 12 under the body, 16 + the ring's 2 over the card's edge. */
+    private fun assertTheAnswersStandAtTheirDrawnBox() {
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val card = bounds("feed.didntLand:1")
+        val body = bounds("feed.didntLand.body")
+        val dismiss = bounds("feed.didntLand.dismiss")
+        assertThat((dismiss.bottom - dismiss.top).value).isWithin(0.5f).of(32f)
+        assertThat((dismiss.top - body.bottom).value).isWithin(0.5f).of(12f)
+        assertThat((card.bottom - dismiss.bottom).value).isWithin(0.5f).of(18f)
+    }
+
+    @Test
+    fun thePostsCardStandsItsAnswersAtTheirDrawnBox() {
+        compose.setContent {
+            FeedScreen(
+                state = FeedUiState(loading = false),
+                onRefresh = {},
+                onLoadMore = {},
+                onOpenPost = {},
+                onOpenActor = {},
+                onOpenTopic = {},
+                expiredLabel = "Salt maps",
+            )
+        }
+        assertTheAnswersStandAtTheirDrawnBox()
+    }
+
+    @Test
+    fun theProfileChangesCardStandsDismissAtItsDrawnBoxAndAPressAboveItLands() {
+        var dismissed = 0
+        compose.setContent { ProfileChangeDidntLandCard(onDismiss = { dismissed++ }) }
+        assertTheAnswersStandAtTheirDrawnBox()
+        // The 48 target grows invisibly around the drawn 32 (cg-hit).
+        compose.onNodeWithTag("feed.didntLand.dismiss", useUnmergedTree = true)
+            .performTouchInput { click(Offset(centerX, -3.dp.toPx())) }
+        assertThat(dismissed).isEqualTo(1)
+    }
+
+    @Test
+    fun aFamilysCardStandsDismissAtItsDrawnBox() {
+        compose.setContent {
+            ActDidntLandCard(ActNotLanded("a", DidntSignKind.COMMENT, "The long way home", 1L), onDismiss = {})
+        }
+        assertTheAnswersStandAtTheirDrawnBox()
     }
 
     // -- `Your profile change didn't land` (ComposeExpired.md:13, :15) --
@@ -178,7 +249,7 @@ class DidntSignDoorTest {
         var shown by mutableStateOf(words.first())
         var dismissed = 0
         compose.setContent {
-            ActDidntLandCard(ActNotLanded(shown.kind, shown.name, 1L), onDismiss = { dismissed++ })
+            ActDidntLandCard(ActNotLanded("card-1", shown.kind, shown.name, 1L), onDismiss = { dismissed++ })
         }
         for (family in words) {
             shown = family

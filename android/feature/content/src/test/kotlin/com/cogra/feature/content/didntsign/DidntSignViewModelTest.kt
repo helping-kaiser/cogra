@@ -125,6 +125,24 @@ class DidntSignViewModelTest {
         assertThat(byName.filterKeys { it != "picture" }.values.map { it.retry }).containsExactly(true, true, true)
     }
 
+    /**
+     * DidntSign.md:77: an upload the rate limit stopped after the seal closed reads
+     * `Limit reached for now.` and keeps its Retry, in the place where a refused
+     * picture reads its fact without one; it opens nothing.
+     */
+    @Test
+    fun aLimitStoppedUploadsRowReadsTheLimitWithRetryAndNoDoor() = runTest(dispatcher) {
+        add("limited", state = DidntSignState.UPLOAD_LIMITED, pressedAt = 2)
+        add("picture", retry = DidntSignRetry.None, state = DidntSignState.PICTURE_REFUSED, pressedAt = 1)
+        val byName = page().state.value.rows!!.associateBy { it.name }
+
+        assertThat(byName.getValue("limited").line).isEqualTo(DidntSignLine.UPLOAD_LIMITED)
+        assertThat(byName.getValue("limited").retry).isTrue()
+        assertThat(byName.getValue("limited").door).isNull()
+        assertThat(byName.getValue("picture").line).isEqualTo(DidntSignLine.PICTURE_REFUSED)
+        assertThat(byName.getValue("picture").retry).isFalse()
+    }
+
     @Test
     fun aRowWhoseFeederThisBuildLacksCarriesNoRetry() = runTest(dispatcher) {
         add("orphan", retry = DidntSignRetry.Unstaged(FeederContent("profile", 1, byteArrayOf(1))))

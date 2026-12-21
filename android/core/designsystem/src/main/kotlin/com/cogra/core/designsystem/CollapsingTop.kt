@@ -137,7 +137,7 @@ fun rememberCollapsingTop(): CollapsingTop {
 @Composable
 fun CollapsingTopBanner(
     top: CollapsingTop,
-    horizontalPadding: Dp = 16.dp,
+    horizontalPadding: Dp = BannerInset,
     content: @Composable () -> Unit,
 ) {
     AnimatedVisibility(
@@ -205,3 +205,6 @@ private fun BottomSeamed(content: @Composable () -> Unit) {
 }
 
 private val BANNER_SEAM = 8.dp
+
+/** The banner strip's side inset, for a full-width band riding it to escape ([CollapsingTopBanner]). */
+val BannerInset = 16.dp

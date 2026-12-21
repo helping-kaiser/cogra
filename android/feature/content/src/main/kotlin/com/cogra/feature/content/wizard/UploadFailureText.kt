@@ -6,16 +6,25 @@ package com.cogra.feature.content.wizard
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.cogra.core.designsystem.v2.compose.UPLOAD_LIMIT_LINE
 import com.cogra.feature.content.R
 
 /**
  * The line to show for a failed upload.
  *
  * The server's own words win where it gave any: a refusal that names
- * the file is more use than our own general sentence.
+ * the file is more use than our own general sentence. The rate limit reads
+ * its own short line before either (ComposeUploading.md:37).
  */
 @Composable
-fun AssetUpload.Failed.text(): String = serverMessage ?: reason.text()
+fun AssetUpload.Failed.text(): String = if (limited) UPLOAD_LIMIT_LINE else serverMessage ?: reason.text()
+
+/**
+ * A fault's row line: the limit line where the rate limit stopped it, else
+ * the board's fact ([fact]: `One picture didn't upload.`, `That video didn't
+ * upload.`), Retry standing beside it either way (ComposeUploading.md:37).
+ */
+fun AssetUpload.Failed.faultLine(fact: String): String = if (limited) UPLOAD_LIMIT_LINE else fact
 
 /**
  * The describe sheet's refusal past its 1,000 characters (copy-voice, the caps

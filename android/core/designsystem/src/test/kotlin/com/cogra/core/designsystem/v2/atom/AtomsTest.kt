@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -339,6 +340,36 @@ class AtomsTest {
         compose.onNodeWithTag("borrowed_line")
             .assertTextEquals("Browsing from @mira's view — join to build your own.")
         compose.onNodeWithTag("borrowed_action").assertExists()
+    }
+
+    // BorrowedViewBand.jsx at FeedBare: the band on its own 24 gutter, the
+    // registered node on every part, the guest's action a `text` `sm` button
+    // 32 tall, the row centred on it and the band's 12 under it: 44 tall.
+    @Test
+    fun theGuestsBandStandsAsFeedBareDrawsIt() {
+        val band = DataNode("feed.borrowedViewBand")
+        compose.setContent {
+            Cogra2PreviewTheme {
+                Column(Modifier.width(390.dp)) {
+                    BorrowedViewBand(
+                        handle = "genesis_mod",
+                        line = "Browsing from @genesis_mod's view — join to build your own.",
+                        actionLabel = "Sign in or join",
+                        onAction = {},
+                        node = band,
+                    )
+                }
+            }
+        }
+        val whole = compose.onNodeWithTag(band.tag).getUnclippedBoundsInRoot()
+        val avatar = compose.onNodeWithTag((band / "avatar").tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val action = compose.onNodeWithTag((band / "action").tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertThat(whole.left).isEqualTo(0.dp)
+        assertThat(avatar.left - whole.left).isEqualTo(24.dp)
+        assertThat(whole.right - action.right).isEqualTo(24.dp)
+        assertThat(action.height).isEqualTo(32.dp)
+        val line = compose.onNodeWithTag((band / "line").tag).getUnclippedBoundsInRoot()
+        assertThat(whole.height).isEqualTo(maxOf(line.height, 32.dp) + 12.dp)
     }
 
     @Test

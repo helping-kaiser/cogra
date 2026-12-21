@@ -22,7 +22,8 @@
 // `Settings` registration), sessions keyed by position, this device first.
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { useApolloClient } from "@apollo/client/react";
 
 import {
@@ -166,6 +167,20 @@ function hardNavigate(url: string) {
   window.location.replace(url);
 }
 
+/**
+ * Close a dialog, THEN hand focus back to the row that raised it. Under an open
+ * modal `<dialog>` the page is inert (HTML Standard, `showModal()`: everything
+ * outside the blocking modal dialog is inert), so `focus()` on the row while the
+ * dialog still stands does nothing; and React removes the dialog rather than
+ * calling `close()`, so the platform's own focus restore never runs. `flushSync`
+ * commits the close first (react.dev, `flushSync`; "Manipulating the DOM with
+ * Refs"), and the row is focusable again by the next line.
+ */
+function closeThenFocus(close: () => void, row: RefObject<HTMLElement | null>) {
+  flushSync(close);
+  row.current?.focus();
+}
+
 export function SettingsView({
   store = identityStore,
   drafts = composeDraftStore,
@@ -195,7 +210,7 @@ export function SettingsView({
   forgetSeenRecord?: (account: string) => Promise<void>;
   erase?: () => Promise<void>;
   leave?: (url: string) => void;
-  deviceLock?: Pick<DeviceLockEngine, "ensureHeld" | "discard" | "lock">;
+  deviceLock?: Pick<DeviceLockEngine, "ensureHeld" | "hold" | "discard" | "lock">;
 } = {}) {
   const client = useApolloClient();
   const guard = useAuthGuard();
@@ -497,10 +512,10 @@ export function SettingsView({
     // A pending security notice is a device-local flag, purged with the rest
     // (auth.md "Sign-out"); a remembered account's sign-out keeps it.
     if (accountId !== null) securityNotices.forget(accountId);
-    // The profile change's watch and its did-not-land notice are the same
-    // device-local tier (`profile/profile-change-fate.ts`).
+    // The profile change's watch is the same device-local tier
+    // (`profile/profile-change-fate.ts`).
     if (accountId !== null) profileChangeFates.forget(accountId);
-    // So do the other families' did-not-land cards (`didnt-sign/expired-cards.ts`).
+    // So do the did-not-land cards, every family's (`didnt-sign/expired-cards.ts`).
     if (accountId !== null) {
       try {
         await forgetExpiredCards(accountId);
@@ -1108,10 +1123,7 @@ export function SettingsView({
             void endSession(true).then(() => setClearOpen(false));
           }}
           // :19-:23: still signed in, nothing cleared, focus back on Sign out.
-          onDismiss={() => {
-            setClearOpen(false);
-            signOutRow.current?.focus();
-          }}
+          onDismiss={() => closeThenFocus(() => setClearOpen(false), signOutRow)}
         />
       )}
 
@@ -1136,10 +1148,8 @@ export function SettingsView({
               setSignOutPressed(null);
             });
           }}
-          onDismiss={() => {
-            setConfirmOpen(false);
-            signOutRow.current?.focus();
-          }}
+          // :33: closes onto settings, focus back on the Sign out row.
+          onDismiss={() => closeThenFocus(() => setConfirmOpen(false), signOutRow)}
         />
       )}
 

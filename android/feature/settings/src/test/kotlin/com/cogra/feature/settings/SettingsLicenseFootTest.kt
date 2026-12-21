@@ -1,6 +1,6 @@
 // The default license sheet's foot (SettingsLicense; BottomSheet.jsx:121-131,
 // BottomSheet.prompt.md:15; round 88, H8): the record axis, the last content,
-// stands 16dp over the foot's hairline, and the foot's drawn Done stands 15dp
+// stands 16dp over the foot's hairline, and the foot's drawn Done stands 11dp
 // under the hairline's top (the constant below). Layout boxes only.
 
 package com.cogra.feature.settings
@@ -46,10 +46,9 @@ class SettingsLicenseFootTest {
 }
 
 /**
- * Where a foot's drawn Done stands under the hairline's top: the hairline's 1
- * and the foot's 10 make the 11 the boards measure to the controls' row, and
- * the 40dp ink sits 4 lower inside the 48dp touch target that row lays out
- * (Material's `minimumInteractiveComponentSize`). Round 88, H8: the boards'
- * 11 to the drawn control is a design-system finding, not built here.
+ * Where a foot's drawn Done stands under the hairline's top, as the boards
+ * draw it: the hairline's 1 and the foot's 10 (`paddingTop: 10`). The foot's
+ * buttons stand their drawn box in the row (`CograButton(drawnBox = true)`),
+ * their 48dp target kept by Compose's touch bounds.
  */
-private const val DRAWN_CONTROLS_UNDER_HAIRLINE = 15f
+private const val DRAWN_CONTROLS_UNDER_HAIRLINE = 11f

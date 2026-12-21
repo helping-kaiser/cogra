@@ -58,6 +58,7 @@ import com.cogra.feature.content.wizard.RefusedPick
 import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.UploadFailure
 import com.cogra.feature.content.wizard.attachmentFieldIndex
+import com.cogra.feature.content.wizard.failedUpload
 import com.cogra.feature.content.wizard.refusesTheWholeAct
 import com.cogra.feature.content.wizard.refusesVideo
 import com.cogra.feature.content.wizard.screenPicture
@@ -432,10 +433,7 @@ class ReplyWizardViewModel @Inject constructor(
                 clearTranscodedCacheUnlessRetryable(resolved, processed.path)
             }
             is Outcome.Refused -> _state.update {
-                it.withUpload(
-                    uri,
-                    AssetUpload.Failed(UploadFailure.REFUSED_VIDEO, outcome.errors.firstOrNull()?.message),
-                )
+                it.withUpload(uri, outcome.failedUpload(UploadFailure.REFUSED_VIDEO))
             }
             is Outcome.Failed -> _state.update {
                 it.withUpload(uri, AssetUpload.Failed(UploadFailure.TRANSPORT))
@@ -494,12 +492,7 @@ class ReplyWizardViewModel @Inject constructor(
                 }
             }
             is Outcome.Refused -> {
-                _state.update {
-                    it.withUpload(
-                        clip.uri,
-                        AssetUpload.Failed(UploadFailure.REFUSED_COVER, outcome.errors.firstOrNull()?.message),
-                    )
-                }
+                _state.update { it.withUpload(clip.uri, outcome.failedUpload(UploadFailure.REFUSED_COVER)) }
                 null
             }
             is Outcome.Failed -> {

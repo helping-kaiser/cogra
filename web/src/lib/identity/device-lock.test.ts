@@ -15,7 +15,8 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { CombinedGraphQLErrors } from "@apollo/client/errors";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { failed, refused, success, type Outcome } from "@/lib/api/outcome";
 import type { IssuedLock } from "@/lib/api/device-lock-api";
@@ -28,7 +29,7 @@ import { createSealedDraftStore, type SealedDraftStore } from "@/lib/compose/sea
 import { emptyWizard, type WizardState } from "@/lib/compose/wizard";
 import { createCarriedExpectationStore } from "@/lib/signing/carried";
 import { createKeptPickStore } from "@/lib/stance/kept-picks";
-import { createDeviceLockEngine, type DeviceLockEngine } from "./device-lock";
+import { createDeviceLockEngine, type DeviceLockEngine, type HoldFault } from "./device-lock";
 import { createIdentityStore, type IdentityStore } from "./store";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -43,7 +44,11 @@ function fakeServer() {
     [B, PASSWORD],
   ]);
   const calls = { issue: 0, release: 0, discard: 0 };
-  const state = { online: true };
+  // `issueAnswer`, when set, is what the next issues answer instead (a refusal, a fault).
+  const state: { online: boolean; issueAnswer: (() => Outcome<IssuedLock>) | null } = {
+    online: true,
+    issueAnswer: null,
+  };
   // A token names its account; the tab's own session is whoever is active.
   const accountOf = (token: string | undefined, active: () => string | null) =>
     token === undefined ? active() : token.replace(/^token-/, "");
@@ -52,6 +57,7 @@ function fakeServer() {
     return {
       async issue(token?: string): Promise<Outcome<IssuedLock>> {
         calls.issue += 1;
+        if (state.issueAnswer !== null) return state.issueAnswer();
         if (!state.online) return failed(new Error("offline"));
         const account = accountOf(token, active);
         if (account === null) return failed(new Error("no session"));
@@ -209,6 +215,66 @@ describe("the holding invariant (§3.4)", () => {
     await w.engine.ensureHeld(A);
     await w.engine.ensureHeld(A);
     expect(w.server.calls.issue).toBe(1);
+  });
+});
+
+// HOLD'S READING (SignOutConfirm.md:27, :29, :31; NetworkError.md:5): why no
+// lock is held, for `Sign out, keep them locked`'s line. `ensureHeld` is the
+// same hold, answered as held or failed.
+describe("the hold's reading of a lock not held", () => {
+  const graphQLError = (code: string) =>
+    new CombinedGraphQLErrors({ errors: [{ message: code, extensions: { code } }] });
+
+  const answers: [string, () => Outcome<IssuedLock>, HoldFault][] = [
+    ["the server's RATE_LIMITED (issue limit or live-lock cap)", () => refused([{ code: "RATE_LIMITED", message: "cap", field: null }]), "limited"],
+    ["another refusal", () => refused([{ code: "FORBIDDEN", message: "no", field: null }]), "refused"],
+    ["a network error", () => failed(new TypeError("Failed to fetch")), "noAnswer"],
+    ["a timeout", () => failed(new DOMException("timed out", "TimeoutError")), "noAnswer"],
+    ["an INTERNAL answered", () => failed(graphQLError("INTERNAL")), "refused"],
+    ["a secret this client cannot read", () => failed(new Error("null result without userErrors")), "refused"],
+  ];
+
+  it.each(answers)("an issue answered with %s reads its fault, and nothing is held", async (_name, answer, fault) => {
+    w.server.state.issueAnswer = answer;
+    expect(await w.engine.hold(A)).toEqual({ kind: "notHeld", fault });
+    expect(await w.identity.heldLock(A)).toBeNull();
+    expect(await w.identity.lockIdOf(A)).toBeNull();
+  });
+
+  it.each(answers)("ensureHeld answers failed exactly where hold does not hold: %s", async (_name, answer) => {
+    w.server.state.issueAnswer = answer;
+    expect(await w.engine.ensureHeld(A)).toBe("failed");
+  });
+
+  it("a held lock reads held with no issue call", async () => {
+    expect(await w.engine.hold(A)).toEqual({ kind: "held" });
+    expect(w.server.calls.issue).toBe(1);
+    expect(await w.engine.hold(A)).toEqual({ kind: "held" });
+    expect(await w.engine.ensureHeld(A)).toBe("held");
+    expect(w.server.calls.issue).toBe(1);
+  });
+
+  it("a locked slot reads refused, with no issue call", async () => {
+    await signedInForget(w);
+    await w.engine.lock(A, clearTokens(w));
+    const issued = w.server.calls.issue;
+    expect(await w.engine.hold(A)).toEqual({ kind: "notHeld", fault: "refused" });
+    expect(await w.engine.ensureHeld(A)).toBe("failed");
+    expect(w.server.calls.issue).toBe(issued);
+  });
+
+  it("logs nothing on any fault", async () => {
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => {}),
+    );
+    for (const [, answer] of answers) {
+      w.server.state.issueAnswer = answer;
+      await w.engine.hold(A);
+    }
+    for (const spy of spies) {
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    }
   });
 });
 

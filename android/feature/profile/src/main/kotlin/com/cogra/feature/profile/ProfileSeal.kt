@@ -145,6 +145,12 @@ internal class ProfileSealStatus(
     val signing: Boolean,
     val fault: ProfileSealFault?,
     val gate: SealGate? = null,
+    /**
+     * The failed gate's upload was stopped by the rate limit: it reads `Limit
+     * reached for now. Signing waits for it.` with Retry, keyed as the failed
+     * reading it stands in for (AvatarSeal.md:85, ProfileEditSeal.md:95).
+     */
+    val gateLimited: Boolean = false,
 )
 
 /** What the seal's controls do; the route wires them to the ViewModel. */
@@ -383,7 +389,7 @@ private fun RestingFoot(
         verticalArrangement = Arrangement.spacedBy(Space.x4),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        UploadGate(reading.node, status.gate, actions.onRetryUpload)
+        UploadGate(reading.node, status.gate, status.gateLimited, actions.onRetryUpload)
         Column(
             verticalArrangement = Arrangement.spacedBy(Space.x2),
             modifier = Modifier.fillMaxWidth().dataNode((reading.node / "foot").keyed(key)),
@@ -407,11 +413,16 @@ private fun RestingFoot(
 
 /** The gate's three readings (`UploadStatusLine`), each keyed by the board's chip value. */
 @Composable
-private fun UploadGate(node: DataNode, gate: SealGate?, onRetry: () -> Unit) {
+private fun UploadGate(node: DataNode, gate: SealGate?, limited: Boolean, onRetry: () -> Unit) {
     val gateNode = gate?.let { (node / "gate").keyed(it.key) }
     when (gate) {
         SealGate.Uploading -> UploadStatusLine(done = 0, total = 1, modifier = Modifier.fillMaxWidth(), node = gateNode)
-        SealGate.Failed -> UploadGateFailedLine(onRetry = onRetry, modifier = Modifier.fillMaxWidth(), node = gateNode)
+        SealGate.Failed -> UploadGateFailedLine(
+            onRetry = onRetry,
+            limited = limited,
+            modifier = Modifier.fillMaxWidth(),
+            node = gateNode,
+        )
         SealGate.Refused -> UploadGateRefusedLine(modifier = Modifier.fillMaxWidth(), node = gateNode)
         null -> Unit
     }

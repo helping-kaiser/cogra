@@ -188,9 +188,12 @@ fun FilterFoot(
                 onClick = onReset,
                 kind = ButtonKind.Text,
                 testTag = node?.let { (it / "reset").tag },
+                // Both stand their drawn box, so the row is the controls' 40 and
+                // Done stands 11 under the hairline's top (FeedFilter.jsx:514).
+                drawnBox = true,
             )
             Spacer(Modifier.weight(1f))
-            CograButton(text = doneLabel, onClick = onDone, testTag = node?.let { (it / "done").tag })
+            CograButton(text = doneLabel, onClick = onDone, testTag = node?.let { (it / "done").tag }, drawnBox = true)
         }
     }
 }

@@ -8,7 +8,7 @@
 
 use common::l1::Family;
 use common::l1::client::ActorKey;
-use common::l1::handshake::{FIRST_EPOCH, Micro, Proposal, StructuralBody};
+use common::l1::handshake::{Micro, Proposal, StructuralBody};
 use common::l1::identifier::{ActId, NodeId};
 use common::l1::proposal::{PreSigned, SealedAct, content_commitment, content_pre_digest};
 use l1_standin::StandIn;
@@ -212,7 +212,10 @@ async fn ingest_or_refuse(boundary: &StandInBoundary, pool: &PgPool) -> Result<(
 /// Re-running is safe. The mirror is caught up first, so the two-sided
 /// gate reads current state; when no service rows exist to key the L1
 /// check on, any ingested record at all means an L1 history exists that
-/// those rows should have described. The CoGra-side half is skipped when
+/// those rows should have described. An ingested epoch alone does not:
+/// the epoch clock closes empty epochs before any genesis, and the
+/// genesis records are the instance's first accepted records whatever
+/// epoch they land in. The CoGra-side half is skipped when
 /// it already stands, and the genesis burn is credited at most once
 /// across re-runs by the zero-burn guard (`never_burned`); each cast
 /// address also gets its settled funding row, so the admission guard
@@ -246,7 +249,7 @@ pub async fn run(
         .and_then(|publisher| publisher.realization_address);
     let l1_half = match publisher_address {
         Some(address) => mirror::has_record_by(pool, &address, Family::Publish).await?,
-        None => mirror::last_ingested_epoch(pool).await? >= FIRST_EPOCH,
+        None => mirror::count_records(pool, &mirror::RecordFilter::default()).await? > 0,
     };
 
     match (l2_half, l1_half) {

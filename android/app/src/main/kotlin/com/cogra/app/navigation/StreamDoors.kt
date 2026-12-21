@@ -50,8 +50,19 @@ internal fun ShellScope.handsOnToTheStream(
     if (handsOn) {
         LaunchedEffect(entry.id) {
             if (navController.currentBackStackEntry?.id != entry.id) return@LaunchedEffect
+            // A REPLY SIGNED ON ITS WAY HERE STILL LANDS (ReplySettled.md:3, :5,
+            // :9; ReplySeal.md:17): a reply whose key was restored at its seal
+            // leaves onto this page ([leaveReply]) and reports what it signed to
+            // it, and the page leaves the stack as it hands on. The stream's
+            // thread is the one that reopens, so the report goes with it.
+            val signed = entry.savedStateHandle.get<Boolean>(commentSignedKey.name) == true
+            val parent = entry.savedStateHandle.get<String>(commentParentKey.name)
             navController.navigate(route.asStream()) {
                 popUpTo<PostDetail> { inclusive = true }
+            }
+            if (signed) {
+                navController.reportToCurrent(commentSignedKey, true)
+                navController.reportToCurrent(commentParentKey, parent)
             }
         }
     }

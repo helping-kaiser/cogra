@@ -54,6 +54,8 @@ import { byNode } from "@/test/data-node";
 import { fakeClampLayout } from "@/test/fake-clamp-layout";
 import { intersectEach, setsPageVisibility, suppressesAutoplay, turnsTheScreen, whenObserved } from "@/test/media-env";
 import { hiddenHandlers, hiddenLog, type HiddenLog } from "@/test/hidden";
+import { fakeIdentityStore } from "@/test/identity";
+import type { IdentityStore } from "@/lib/identity/store";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { reelPost } from "@/test/reel";
@@ -133,15 +135,18 @@ function mountStream({
   origin = { kind: "feed" } as StreamOrigin,
   signedIn = false,
   stance = createStubStanceData(),
+  identity,
 }: {
   rows?: ReturnType<typeof reelPost>[];
   startId?: string;
   origin?: StreamOrigin;
   signedIn?: boolean;
   stance?: ReturnType<typeof createStubStanceData>;
+  /** The key custody the thread's seal reads; the page's own by default. */
+  identity?: IdentityStore;
 } = {}) {
   openStream({ origin, rows, startId });
-  return renderWithProviders(<ReelView postId={startId} />, {
+  return renderWithProviders(<ReelView postId={startId} store={identity} />, {
     store: signedIn ? signedInStore() : createTokenStore(),
     stanceData: stance,
   });
@@ -936,8 +941,8 @@ describe("the pad, the sheet and the gates (Reel.md:63-77)", () => {
 
   const anchor = () => screen.getByTestId(byNode("reel.rail.stance.anchor"));
   const tap = () => {
-    fireEvent.pointerDown(anchor(), { pointerId: 9, clientX: 0, clientY: 0 });
-    fireEvent.pointerUp(anchor(), { pointerId: 9 });
+    fireEvent.pointerDown(anchor(), { pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerUp(anchor(), { pointerId: 1 });
     fireEvent.click(anchor());
   };
 
@@ -1118,14 +1123,14 @@ describe("the error snackbar (Reel.md, jakob 2026-12-09)", () => {
   it("a_swipe_takes_it_away_and_a_short_drag_does_not", async () => {
     const { stance } = await unsignedHold();
     const snackbar = screen.getByTestId(byNode("reel.snackbar", "unsigned"));
-    fireEvent.pointerDown(snackbar, { pointerId: 3, clientX: 100, clientY: 700 });
-    fireEvent.pointerMove(snackbar, { pointerId: 3, clientX: 120, clientY: 700 });
-    fireEvent.pointerUp(snackbar, { pointerId: 3, clientX: 120, clientY: 700 });
+    fireEvent.pointerDown(snackbar, { pointerId: 1, clientX: 100, clientY: 700 });
+    fireEvent.pointerMove(snackbar, { pointerId: 1, clientX: 120, clientY: 700 });
+    fireEvent.pointerUp(snackbar, { pointerId: 1, clientX: 120, clientY: 700 });
     expect(bar()).toBe(snackbar);
-    fireEvent.pointerDown(snackbar, { pointerId: 4, clientX: 100, clientY: 700 });
-    fireEvent.pointerMove(snackbar, { pointerId: 4, clientX: 180, clientY: 700 });
+    fireEvent.pointerDown(snackbar, { pointerId: 1, clientX: 100, clientY: 700 });
+    fireEvent.pointerMove(snackbar, { pointerId: 1, clientX: 180, clientY: 700 });
     expect(snackbar.style.transform).toBe("translateX(80px)");
-    fireEvent.pointerUp(snackbar, { pointerId: 4, clientX: 180, clientY: 700 });
+    fireEvent.pointerUp(snackbar, { pointerId: 1, clientX: 180, clientY: 700 });
     expect(bar()).toBeNull();
     // Left unanswered, nothing more happens on the web: the hold is not
     // signed (its row on Didn't sign is not built).
@@ -1233,12 +1238,24 @@ describe("the waits (G5, G21)", () => {
   };
   const loading = () => screen.queryByTestId(byNode("reel.stage.loading"));
   const retry = () => screen.queryByTestId(byNode("reel.stage.retry"));
+  // The real clock comes back in this block's own `afterEach`, never in an
+  // `onTestFinished`: vitest runs `onTestFinished` after every `afterEach`, so
+  // the file's settle wait (startMswServer's `afterEach`) ran on the fake clock.
+  // The stream's mount sends requests, and Node's fetch (undici) waits one
+  // `setTimeout(0)` turn before it reuses an idle kept-alive connection
+  // (`scheduleIdleSocketValidation`); on the fake clock that turn never came,
+  // so the request sat until the connection's 4 s keep-alive ran out, or for
+  // the whole settle wait. An inner `afterEach` runs before the file's.
+  let faked = false;
   const fakeTime = () => {
     vi.useFakeTimers();
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
+    faked = true;
   };
+  afterEach(() => {
+    if (!faked) return;
+    faked = false;
+    vi.useRealTimers();
+  });
 
   it("the_stream_never_hands_its_player_the_cover — black before the first picture (G21)", () => {
     mountStream({ rows: [withCover()] });
@@ -2586,7 +2603,11 @@ describe("a reply back from the restore begun at its seal, on the stream", () =>
       step: "seal",
       words: "Kept across the restore.",
     });
-    mountStream({ signedIn: true });
+    // A restored key returns to this seal (ReplySealKeyAbsent.md:7): the key
+    // is on this browser. The page's default store holds none, so its read
+    // landed as key-absent, whose notice takes the footer's place, Back with
+    // it (:3), and the press raced that read.
+    mountStream({ signedIn: true, identity: fakeIdentityStore({ keyOnDevice: true }) });
     expect(await screen.findByTestId("reply-seal")).toBeInTheDocument();
     expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("reply-back"));

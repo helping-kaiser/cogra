@@ -175,7 +175,6 @@
     <string name="content_submit">Sign and publish</string>
     <string name="content_save_edit">Sign the edit</string>
     <string name="content_post_saved">Signed — landing on the graph</string>
-    <string name="content_comment_signin">Sign in or join to comment</string>
     <string name="content_comment_hint">Add a comment</string>
     <!-- An applicant's Add a comment and Reply on the thread (ReplyEntry.md:25;
          copy-voice.md, the applicant-foot family) — the profile's Reply says
@@ -267,7 +266,7 @@
     <string name="content_error_title_too_long">A title is at most 100 characters.</string>
     <string name="content_error_description_too_long">A description is at most 500 characters.</string>
     <string name="content_error_body_too_long">A post\'s words are at most 5,000 characters.</string>
-    <string name="content_error_comment_body_too_long">Too long — at most %1$d characters.</string>
+    <string name="content_error_comment_body_too_long">A comment is at most 2,000 characters.</string>
     <string name="content_error_sensitive_reason_too_long">A reason is at most 140 characters.</string>
     <string name="content_error_alt_text_too_long_picture">A picture\'s description is at most 1,000 characters.</string>
     <string name="content_error_alt_text_too_long_video">A video\'s description is at most 1,000 characters.</string>
@@ -349,6 +348,10 @@
     <!-- A row's state lines (DidntSign.md:51, :57); `Signing…`, `That didn't sign.` and `Retry` are the row line's own. -->
     <string name="content_didnt_sign_no_word_back">Can\'t reach the server — this may or may not have gone through.</string>
     <string name="content_didnt_sign_picture_refused">One picture didn\'t upload.</string>
+    <!-- An upload the rate limit stopped after the seal closed: the upload hosts'
+         short limit line, with Retry (DidntSign.md:77; lane G's string, never
+         `limit_reached_for_now`). -->
+    <string name="content_didnt_sign_upload_limited">Limit reached for now.</string>
 
     <!-- What a failed upload says. Blessed verbatim in
          design/guidelines/copy-voice.md "Refused files": each line names

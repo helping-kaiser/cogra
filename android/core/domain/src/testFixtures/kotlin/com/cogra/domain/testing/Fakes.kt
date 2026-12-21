@@ -405,6 +405,9 @@ class FakeDeviceLockRepository : DeviceLockRepository {
     var issues = 0
     var releases = 0
     var discards = 0
+
+    /** When set, the server refuses every issue with this code (`RATE_LIMITED` past its limit or cap). */
+    var issueRefusal: ErrorCode? = null
     private var next = 0
 
     private fun accountOf(token: String?): String? = token?.removePrefix("token-") ?: sessionAccount
@@ -414,6 +417,7 @@ class FakeDeviceLockRepository : DeviceLockRepository {
     override suspend fun issue(accessToken: String?): Outcome<IssuedLock> {
         issues++
         if (!online) return offline
+        issueRefusal?.let { return Outcome.Refused(listOf(UserError(it, "no", emptyList()))) }
         val account = accountOf(accessToken) ?: return offline
         val id = "lock-${next++}"
         val secret = ByteArray(32) { (next * 7 + it).toByte() }

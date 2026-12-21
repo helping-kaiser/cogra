@@ -6,9 +6,12 @@
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { listDidntSignRows } from "@/lib/didnt-sign/rows";
+import { feederOf, hasRetry } from "@/lib/didnt-sign/retry";
+import { listDidntSignRows, type DidntSignRow } from "@/lib/didnt-sign/rows";
 import {
   closeProfileChangeSeal,
+  PROFILE_EDIT_FEEDER,
+  PROFILE_EDIT_KEPT_VERSION,
   profileChangeRowsSettledForTests,
   resetProfileChangeForTests,
   signProfileChange,
@@ -90,5 +93,61 @@ describe("DidntSignSync's fate read for the profile change", () => {
     expect(asked).toEqual([]);
     const [row] = await listDidntSignRows("acct-a");
     expect(row.state).toBe("failed");
+  });
+});
+
+// THE GATED EDIT'S FEEDER (`profileEdit`, ProfileEditSeal.md:21; DidntSign.md
+// :33): registered beside the picture's, its Retry prepares the fields as
+// pressed WITH the kept picture, through the edit's own preparation.
+describe("DidntSignSync registers the gated edit's feeder", () => {
+  const FIELDS = { displayName: "CoGra", bio: "Curious.", websiteUrl: null };
+  const row: DidntSignRow = {
+    id: "row-1",
+    kind: "profileChange",
+    name: "Ada",
+    mark: { kind: "person", handle: "ada", avatarUrl: null },
+    pressedAt: Date.now(),
+    state: "failed",
+    retry: {
+      kind: "unstaged",
+      payload: {
+        feeder: PROFILE_EDIT_FEEDER,
+        version: PROFILE_EDIT_KEPT_VERSION,
+        data: {
+          profileNode: "u1",
+          fields: FIELDS,
+          bytes: new Uint8Array([1, 2, 3]).buffer,
+          mime: "image/webp",
+          uploadDigest: "bb",
+          asset: { mediaId: "m-9", url: "https://media.test/m-9.webp", digest: "aa", mime: "image/webp" },
+        },
+      },
+    },
+  };
+
+  it("mounted, the edit's row has its Retry, which prepares the fields with the picture; unmounted, none", async () => {
+    const seen: Record<string, unknown>[] = [];
+    server.use(
+      gqlLink.mutation("PrepareProfileUpdate", ({ variables }) => {
+        seen.push((variables as { input: Record<string, unknown> }).input);
+        return HttpResponse.json({
+          data: {
+            prepareProfileUpdate: {
+              __typename: "PreparePayload",
+              writes: null,
+              userErrors: [{ __typename: "UserError", code: "DISPLAY_NAME_RESERVED", message: "no", field: ["displayName"] }],
+            },
+          },
+        });
+      }),
+    );
+    const { unmount } = renderWithProviders(<DidntSignSync />);
+    expect(hasRetry(row)).toBe(true);
+    const answer = await feederOf(row)!.signAfresh(row, { account: "acct-a", staged: async () => {} });
+    // Refused for its input: nothing signed, the row's Retry stays (option (i)).
+    expect(answer).toBe("failedAgain");
+    expect(seen).toEqual([{ ...FIELDS, avatarMediaId: "m-9" }]);
+    unmount();
+    expect(hasRetry(row)).toBe(false);
   });
 });

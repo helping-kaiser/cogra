@@ -14573,6 +14573,17 @@ Lane J wrote them:
 - **Registry (lane J):** no path, key or rule entry added or lost; 265
   boards, 10605 board-paths, 2545 distinct paths, 677 rule entries.
 
+The implementation loop found one more gap (seam 711). Lane K wrote it:
+
+- **A picture change that expires** on `AvatarSeal` reads as the profile
+  edit's does: the seal closes and the card `Your profile change didn't
+  land` stands, never the bug notice, never a row on `Didn't sign`; after
+  `Close`, the line under the head goes. Two lines appended to the
+  sidecar, the twins of `ProfileEditSeal`'s; a reading of jakob's
+  2026-12-04 word (question 14) by the twin (round 88, seam 711).
+- **Registry (lane K):** no path, key or rule entry added or lost; 265
+  boards, 10605 board-paths, 2545 distinct paths, 677 rule entries.
+
 
 ## 14. The canvases
 

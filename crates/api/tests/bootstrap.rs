@@ -1011,6 +1011,50 @@ async fn missing_l2_half_with_l1_records_is_unrepairable(pool: PgPool) {
     assert!(matches!(err, BootstrapError::Unrepairable(_)));
 }
 
+/// A clocked stand-in closes an epoch on every tick, empty or not, and the
+/// API ingests each one, so a fresh instance whose API has already run
+/// carries a cursor past the first epoch with no record behind it. Those
+/// epochs are no L1 history: the bootstrap lands the genesis after them,
+/// and the Genesis Moderator's Registration is still the instance's first
+/// accepted record.
+///
+/// Epochs the clock closed empty are no L1 history: a fresh instance whose API already ran bootstraps as fresh.
+/// ´claim:bootstrap:empty-epochs-are-no-genesis´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_clocked_instance_with_only_empty_epochs_bootstraps_fresh(pool: PgPool) {
+    let host = StandIn::new(
+        pool.clone(),
+        StandInConfig {
+            epoch_clock_secs: Some(3),
+            ..StandInConfig::default()
+        },
+    );
+    for _ in 0..2 {
+        let package = host.close_epoch().await.expect("an idle tick closes");
+        assert!(package.records.is_empty());
+    }
+    api::ingest::ingest_pending(
+        &StandInBoundary(host.clone()),
+        &pool,
+        api::ingest::DEFAULT_GC_AFTER_EPOCHS,
+    )
+    .await
+    .expect("the API's ingestion catches up");
+    assert_eq!(mirror::last_ingested_epoch(&pool).await.expect("cursor"), 2);
+
+    let outcome = run(&host, &pool, input()).await.expect("bootstraps");
+    assert_eq!(outcome, BootstrapOutcome::Fresh);
+    assert!(genesis::system_actors_present(&pool).await.expect("gate"));
+    assert_eq!(mirror::last_ingested_epoch(&pool).await.expect("cursor"), 3);
+    let ids = mirror::record_ids_in_epoch(&pool, 3).await.expect("ids");
+    assert_eq!(ids.len(), 8);
+    let operator_address = address_of(&pool, "operator").await;
+    assert_eq!(ids[0], format!("act:{operator_address}:0:registration"));
+
+    let rerun = run(&host, &pool, input()).await.expect("second run");
+    assert_eq!(rerun, BootstrapOutcome::AlreadyComplete);
+}
+
 /// The credentials verify like any login, and the uploaded blob is a
 /// standard key-backup blob: the printed code opens it, and inside is the
 /// custodied genesis seed — recovered here by re-parsing the code's

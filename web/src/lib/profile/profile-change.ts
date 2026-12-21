@@ -197,6 +197,25 @@ export type ProfileChangeKept = {
   readonly asset: KeptAsset | null;
 };
 
+/** The feeder name the gated profile edit's rows carry: its fields ride with its picture. */
+export const PROFILE_EDIT_FEEDER = "profileEdit";
+/** The shape of what the edit's rows keep; a row of another shape has no Retry. */
+export const PROFILE_EDIT_KEPT_VERSION = 1;
+
+/** The edit's text fields exactly as its press sent them to the prepare. */
+export type ProfileEditFields = {
+  readonly displayName: string;
+  readonly bio: string | null;
+  readonly websiteUrl: string | null;
+};
+
+/**
+ * What a gated profile edit's row keeps while nothing of it is staged: the
+ * picture's framed bytes AND the fields pressed with it, signed together by
+ * a Retry or not at all (ProfileEditSeal.md:21; DidntSign.md:33, :51).
+ */
+export type ProfileEditKept = ProfileChangeKept & { readonly fields: ProfileEditFields };
+
 /** What the change's row names and keeps, handed by its seal at the press. */
 export type ProfileChangeRowSeed = {
   /** `didntSign.unsigned.name`: the reader's own name. */
@@ -209,6 +228,13 @@ export type ProfileChangeRowSeed = {
    * its seal opens (the edit's seal).
    */
   readonly kept?: () => Promise<Omit<ProfileChangeKept, "asset">>;
+  /**
+   * The gated edit's content for a fresh signing: its fields and its picture's
+   * framed bytes, or null while the bytes of the attempt it waits on are not
+   * held — then the row keeps nothing and has no Retry, never one that would
+   * sign the fields alone (ProfileEditSeal.md:21).
+   */
+  readonly keptEdit?: () => Promise<Omit<ProfileEditKept, "asset"> | null>;
 };
 
 /** What a signing tells the store as it goes, so a closed change is written down as it stands. */
@@ -294,6 +320,19 @@ function subscribe(listener: () => void): () => void {
 /** What the row's Retry signs, as far as the signing has come. */
 async function retryOf(signing: Signing): Promise<DidntSignRetry> {
   if (signing.staged !== null) return { kind: "staged", ...signing.staged };
+  if (signing.seed?.keptEdit !== undefined) {
+    const edit = await signing.seed.keptEdit();
+    // NO BYTES, NO RETRY: the fields alone are less than was pressed.
+    if (edit === null || edit.bytes.byteLength === 0) return { kind: "none" };
+    return {
+      kind: "unstaged",
+      payload: {
+        feeder: PROFILE_EDIT_FEEDER,
+        version: PROFILE_EDIT_KEPT_VERSION,
+        data: { ...edit, asset: signing.asset } satisfies ProfileEditKept,
+      },
+    };
+  }
   if (signing.seed?.kept === undefined) return { kind: "none" };
   const kept = await signing.seed.kept();
   return {
@@ -436,7 +475,7 @@ export async function signProfileChange(
   // head wears what was signed until a read asked after it answers — laid
   // only while the tab is still the signing account's, whichever seal or
   // head is listening, and in the order the changes were signed.
-  // TAKEN IS NOT LANDED (ProfileEdit.md:103): the writes still relaying are
+  // TAKEN IS NOT LANDED (ProfileEdit.md:109): the writes still relaying are
   // kept for the signing account, whichever seal or head answers, so the feed
   // can say the change did not land if they expire.
   if (answered.kind === "taken" && answered.unlanded !== undefined && by !== null) {
@@ -525,6 +564,28 @@ export function noteProfileChangeSignedAfresh(
     account,
     { profileId: change.profileNode, fields: { avatar: { id: change.asset.mediaId, url: change.asset.url } } },
     // Signed after every seal's change so far: it wins a tie with the last.
+    signings,
+  );
+}
+
+/**
+ * A row's gated edit signed afresh and taken: the head wears its fields and
+ * its new picture from the first frame, as the edit's seal lays them on its
+ * landing, and its writes still relaying are kept for the feed's card.
+ */
+export function noteProfileEditSignedAfresh(
+  account: string,
+  change: { readonly profileNode: string | null; readonly fields: ProfileEditFields; readonly asset: KeptAsset },
+  unlanded: readonly string[],
+): void {
+  if (unlanded.length > 0) profileChangeFates.watch(account, unlanded);
+  if (tokenStore.activeAccountId() !== account) return;
+  laySignedProfile(
+    account,
+    {
+      profileId: change.profileNode,
+      fields: { ...change.fields, avatar: { id: change.asset.mediaId, url: change.asset.url } },
+    },
     signings,
   );
 }

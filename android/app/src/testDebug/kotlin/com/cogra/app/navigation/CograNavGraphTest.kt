@@ -839,12 +839,12 @@ class CograNavGraphTest {
         compose.onNode(barSlot("profile")).performClick()
         waitForTag("profile.identity.actionRow.edit")
         compose.onNodeWithTag("profile.identity.actionRow.edit").performScrollTo().performClick()
-        waitForTag("profile_edit_bio")
+        waitForTag("profileEdit.bio.input")
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<ProfileEdit>()).isTrue()
         assertThat(compose.onAllNodes(isBottomBar()).fetchSemanticsNodes()).isEmpty()
 
-        compose.onNodeWithTag("profile_edit_bio").performTextInput("Hello from the hand test.")
-        compose.onNodeWithTag("profile_edit_save").performScrollTo().performClick()
+        compose.onNodeWithTag("profileEdit.bio.input").performTextInput("Hello from the hand test.")
+        compose.onNodeWithTag("profileEdit.save").performScrollTo().performClick()
         // Save opens the change's seal; its commit signs (ProfileEditSeal.md).
         waitForTag("profileEditSeal.foot.sign")
         compose.onNodeWithTag("profileEditSeal.foot.sign").performScrollTo().performClick()
@@ -878,9 +878,9 @@ class CograNavGraphTest {
         compose.onNode(barSlot("profile")).performClick()
         waitForTag("profile.identity.actionRow.edit")
         compose.onNodeWithTag("profile.identity.actionRow.edit").performScrollTo().performClick()
-        waitForTag("profile_edit_bio")
-        compose.onNodeWithTag("profile_edit_bio").performTextInput("Hello.")
-        compose.onNodeWithTag("profile_edit_save").performScrollTo().performClick()
+        waitForTag("profileEdit.bio.input")
+        compose.onNodeWithTag("profileEdit.bio.input").performTextInput("Hello.")
+        compose.onNodeWithTag("profileEdit.save").performScrollTo().performClick()
         waitForTag("profileEditSeal.foot.sign")
         compose.onNodeWithTag("profileEditSeal.foot.sign").performScrollTo().performClick()
 
@@ -908,7 +908,7 @@ class CograNavGraphTest {
         compose.onNode(barSlot("profile")).performClick()
         waitForTag("profile.identity.actionRow.edit")
         compose.onNodeWithTag("profile.identity.actionRow.edit").performScrollTo().performClick()
-        waitForTag("profile_edit_bio")
+        waitForTag("profileEdit.bio.input")
 
         // The crop itself draws through GL, which Robolectric cannot host, so
         // what its Next leaves behind is placed here as the graph's onFramed
@@ -920,12 +920,12 @@ class CograNavGraphTest {
             edit.savedStateHandle["framed_picture_uri"] = "content://picked"
         }
 
-        // The edit holds the picture on its way up — sending, or refused as
-        // unreadable by the real pipeline — and nothing is signed before Save.
+        // The edit holds the picture on its way up — staged, so the zero foot
+        // leaves Save, or refused as unreadable by the real pipeline — and
+        // nothing is signed before Save.
         compose.waitUntil(timeoutMillis = 30_000) {
-            compose.onAllNodes(
-                hasTestTag("profile_edit_avatar_sending") or hasTestTag("profile_edit_avatar_failed"),
-            ).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasTestTag("profile_edit_acts")).fetchSemanticsNodes().isEmpty() ||
+                compose.onAllNodes(hasTestTag("profileEdit.uploadError")).fetchSemanticsNodes().isNotEmpty()
         }
         assertThat(profiles.updates).isEmpty()
         // The result is taken, so a recomposition cannot hand it over twice.
@@ -951,7 +951,7 @@ class CograNavGraphTest {
         // The band is the guest's one sign-in-or-join entry, and it says
         // whose view they are reading from.
         assertThat(
-            compose.onAllNodesWithTag("home_borrowed_view_action").fetchSemanticsNodes(),
+            compose.onAllNodesWithTag("feed.borrowedViewBand.action").fetchSemanticsNodes(),
         ).isNotEmpty()
     }
 
@@ -984,20 +984,15 @@ class CograNavGraphTest {
             compose.onAllNodesWithTag("join_prompt").fetchSemanticsNodes().isEmpty()
         }
 
-        // The prompt rides the foot of the comments sheet, so it arrives with
-        // the thread the count raises.
+        // The foot stands for the guest too (ReplyEntry.md:31), with the
+        // thread the count raises; pressed, the join prompt opens over the
+        // sheet AND NEVER the composer (:23).
         compose.onNodeWithTag("postDetail.card.actionRow.comments").performClick()
-        waitForTag("detail_comment_signin")
-        // The composer is absent for the anonymous reader, swapped —
-        // never merely disabled.
-        assertThat(compose.onAllNodesWithTag("detail_comment_input").fetchSemanticsNodes()).isEmpty()
-
-        // The join entry pushes the login screen, so back returns to the
-        // post (web parity: the guest entries link to /login).
-        compose.onNodeWithTag("detail_comment_signin").performClick()
-        compose.waitForIdle()
-        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<Login>()).isTrue()
-        assertThat(navController.previousBackStackEntry?.destination?.hasRoute<PostDetail>()).isTrue()
+        waitForTag("postDetail.threadSheet.foot.addComment")
+        compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").performClick()
+        waitForTag("join_prompt")
+        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<PostDetail>()).isTrue()
+        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<ReplyWizard>()).isFalse()
     }
 
     @Test
@@ -1047,7 +1042,7 @@ class CograNavGraphTest {
         render()
         waitForTag("login_browse")
         compose.onNodeWithTag("login_browse").performScrollTo().performClick()
-        waitForTag("home_borrowed_view_action")
+        waitForTag("feed.borrowedViewBand.action")
 
         signIn()
         compose.waitUntil(timeoutMillis = 30_000) {

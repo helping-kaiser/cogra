@@ -2,7 +2,7 @@
 // BottomSheet.prompt.md:15; round 88, H8): a `FilterSection` closes on its own
 // 16dp, so a section followed by the `FilterFoot` stands 16 over the foot's
 // hairline with nothing between; the foot draws its hairline and then 10dp
-// above its controls, the drawn Done 15 under the hairline (see the
+// above its controls, the drawn Done 11 under the hairline (see the
 // constant). Bounds of layout boxes
 // only, never text widths (Robolectric measures text near zero).
 
@@ -60,10 +60,9 @@ class SheetFootGapTest {
 }
 
 /**
- * Where a foot's drawn Done stands under the hairline's top: the hairline's 1
- * and the foot's 10 make the 11 the boards measure to the controls' row, and
- * the 40dp ink sits 4 lower inside the 48dp touch target that row lays out
- * (Material's `minimumInteractiveComponentSize`). Round 88, H8: the boards'
- * 11 to the drawn control is a design-system finding, not built here.
+ * Where a foot's drawn Done stands under the hairline's top, as the boards
+ * draw it: the hairline's 1 and the foot's 10 (`paddingTop: 10`). The foot's
+ * buttons stand their drawn box in the row (`CograButton(drawnBox = true)`),
+ * their 48dp target kept by Compose's touch bounds.
  */
-private const val DRAWN_CONTROLS_UNDER_HAIRLINE = 15f
+private const val DRAWN_CONTROLS_UNDER_HAIRLINE = 11f

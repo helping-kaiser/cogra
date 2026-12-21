@@ -94,6 +94,8 @@ internal fun ReferenceEntry(
      * refusals keep their [testTagPrefix] tags.
      */
     node: DataNode? = null,
+    /** The pair sheet's data-node where its board registers it (`composeDetails.pairSheet`, RefPair). */
+    pairSheetNode: DataNode? = null,
     /**
      * `+ Cite something` opens the citation picker in the composer's place
      * (ReferencePicker; web #312/#341): given a door, the section draws it —
@@ -185,6 +187,7 @@ internal fun ReferenceEntry(
             ReferencePairSheet(
                 row = row,
                 testTagPrefix = testTagPrefix,
+                node = pairSheetNode,
                 onDone = { relevance, support ->
                     onReferenceRelevanceChange(row.targetId, relevance)
                     onReferenceSupportChange(row.targetId, support)

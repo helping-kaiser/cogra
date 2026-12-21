@@ -42,7 +42,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
+import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.EMPTY_PICK_LABEL
+import com.cogra.core.designsystem.LocalShowExactValues
 import com.cogra.core.designsystem.PairAxes
 import com.cogra.core.designsystem.PairField
 import com.cogra.core.designsystem.PairPoint
@@ -51,6 +53,7 @@ import com.cogra.core.designsystem.PairSliders
 import com.cogra.core.designsystem.StancePoint
 import com.cogra.core.designsystem.TagPoint
 import com.cogra.core.designsystem.bundleReadout
+import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.pair
 import com.cogra.core.designsystem.tagReadout
 import com.cogra.core.designsystem.twoPlaces
@@ -61,6 +64,7 @@ import com.cogra.core.designsystem.v2.atom.CograSheetSurface
 import com.cogra.core.designsystem.v2.atom.Hairline
 import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.token.Space
+import com.cogra.core.designsystem.v2.token.TypeTokens
 
 /** The foot's line on both boards: nothing signs here; the pair rides its own act at the seal. */
 const val PAIR_SHEET_FOOT = "Signed with the post, as its own action."
@@ -108,6 +112,8 @@ internal fun ReferencePairSheet(
     testTagPrefix: String,
     onDone: (relevance: Double, support: Double) -> Unit,
     onDismiss: () -> Unit,
+    /** `composeDetails.pairSheet` where the composer's board registers it (RefPair.jsx); else the prefix tags. */
+    node: DataNode? = null,
 ) {
     val label = referenceLabel(row.target)
     // A removed target's sheet is titled by its kind and the mark, never its
@@ -135,6 +141,7 @@ internal fun ReferencePairSheet(
         onDone = { onDone(it.directed, it.interest) },
         onDismiss = onDismiss,
         testTagPrefix = "${testTagPrefix}_reference_pair",
+        node = node,
     )
 }
 
@@ -149,6 +156,7 @@ private fun PairSheet(
     onDone: (PairPoint) -> Unit,
     onDismiss: () -> Unit,
     testTagPrefix: String,
+    node: DataNode? = null,
 ) {
     // The sheet's own copy: it survives a configuration change, and nothing
     // outside the sheet sees it until Done.
@@ -160,15 +168,18 @@ private fun PairSheet(
         directed = it.directed
         interest = it.interest
     }
+    val tags = PairSheetTags(node, testTagPrefix)
     CograSheetHost(onDismissRequest = onDismiss) {
-        CograSheetSurface(testTag = "${testTagPrefix}_sheet") {
-            SheetTitle(text = title)
-            PairReadout(reading(pick), "${testTagPrefix}_readout")
-            // The field's block ends flush, so it pads its last edge to the 16dp
-            // that stand over the foot's hairline on every sheet: the surface's
-            // 12 and these 4 (BottomSheet.jsx:121-131; seam 702: RefPairEdit.jsx's
-            // inline 12 is the stale side).
-            Column(Modifier.padding(bottom = Space.x1).testTag("${testTagPrefix}_body")) {
+        // TagPadCompose.jsx and RefPair.jsx: `SheetTitle`'s `0 24 8`, then one
+        // column at `gap: 16` (readout, pad, foot) padded `0 24 4`. The surface
+        // stands its children 8 apart, so the readout sits 8 under the title.
+        CograSheetSurface(testTag = tags.sheet, handleTestTag = tags.handle, gap = Space.x2) {
+            SheetTitle(text = title, modifier = Modifier.dataNode(node?.div("title")))
+            PairReadout(reading(pick), "${testTagPrefix}_readout", node?.div("pick"))
+            // The column's 16 on each side of the field's block: the surface's 8
+            // and these 8, so it stands 16 under the readout and 16 over the
+            // foot's hairline (BottomSheet.jsx:121-131).
+            Column(Modifier.padding(vertical = Space.x2).testTag(tags.body)) {
                 if (exact) {
                     PairSliders(
                         value = pick,
@@ -186,14 +197,15 @@ private fun PairSheet(
                         exactValuesLabel = "Set exact values for $title",
                         onExactValues = { exact = true },
                         testTag = "${testTagPrefix}_field",
+                        node = node?.let { it / "pad" / "field" },
                     )
                 }
             }
             // THE FOOT: its hairline, then 10dp over the line and Done, as every
             // pair board draws it (`borderTop`, `paddingTop: 10`; TagPadCompose,
             // RefPair, RefPairEdit), so the controls stand 11 under the
-            // hairline's top (round 88, H8).
-            Column(Modifier.testTag("${testTagPrefix}_foot")) {
+            // hairline's top (round 88, H8). The column's last 4 stand under it.
+            Column(Modifier.padding(bottom = Space.x1).testTag("${testTagPrefix}_foot")) {
                 Hairline()
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -204,18 +216,29 @@ private fun PairSheet(
                         text = PAIR_SHEET_FOOT,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).dataNode(node?.div("note")),
                     )
-                    CograButton("Done", { onDone(pick) }, testTag = "${testTagPrefix}_done")
+                    CograButton("Done", { onDone(pick) }, testTag = tags.done, drawnBox = true)
                 }
             }
         }
     }
 }
 
+/**
+ * The sheet's tags: the registered paths where its board registers it
+ * (`composeDetails.pairSheet`, RefPair), the prefix tags everywhere else.
+ */
+private class PairSheetTags(node: DataNode?, prefix: String) {
+    val sheet: String = node?.tag ?: "${prefix}_sheet"
+    val handle: String? = node?.div("dragHandle")?.tag
+    val body: String = node?.div("pad")?.tag ?: "${prefix}_body"
+    val done: String = node?.div("done")?.tag ?: "${prefix}_done"
+}
+
 /** The pick's readout above the field: the label, then the face and the exact pair; spoken whole. */
 @Composable
-private fun PairReadout(reading: PairReading, testTag: String) {
+private fun PairReadout(reading: PairReading, testTag: String, node: DataNode?) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -223,29 +246,34 @@ private fun PairReadout(reading: PairReading, testTag: String) {
                 contentDescription = reading.spoken
                 liveRegion = LiveRegionMode.Polite
             }
-            .testTag(testTag),
+            .testTag(node?.tag ?: testTag),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = PICK_LABEL,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.clearAndSetSemantics { },
+            modifier = Modifier.clearAndSetSemantics { node?.let { this.testTag = (it / "label").tag } },
         )
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = reading.face,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.clearAndSetSemantics { },
+                // RefPair.jsx:118, TagPadCompose.jsx: the face at `lineHeight: 1.2`.
+                style = MaterialTheme.typography.titleLarge.copy(lineHeight = TypeTokens.FaceLineHeight),
+                modifier = Modifier.clearAndSetSemantics { node?.let { this.testTag = (it / "face").tag } },
             )
-            Text(
-                text = reading.pair,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier
-                    .clearAndSetSemantics { this.testTag = "${testTag}_pair" },
-            )
+            // The pair is a `cg-exact` span: painted only in geek mode (readme
+            // §13, "One markup, two paintings"); the spoken reading keeps it.
+            if (LocalShowExactValues.current) {
+                Text(
+                    text = reading.pair,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .clearAndSetSemantics { this.testTag = node?.let { (it / "exact").tag } ?: "${testTag}_pair" },
+                )
+            }
         }
     }
 }

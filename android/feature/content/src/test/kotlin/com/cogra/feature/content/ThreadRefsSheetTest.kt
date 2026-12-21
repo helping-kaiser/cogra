@@ -79,7 +79,7 @@ class ThreadRefsSheetTest {
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("postDetail.refsSheet").assertExists()
         // The thread stands beneath it.
-        compose.onNodeWithTag("detail_add_comment").assertExists()
+        compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").assertExists()
     }
 
     @Test

@@ -4,7 +4,7 @@ import "@testing-library/jest-dom/vitest";
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { cleanup } from "@testing-library/react";
-import { afterEach, beforeEach } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 
 import { resetSeenRecordForTests } from "@/lib/history/seen-record";
 import { safeStorage } from "@/lib/safe-storage";
@@ -24,7 +24,7 @@ import { resetElementPoolForTests } from "@/lib/ui2/media/video-stage";
 import { setDefaultXhrForTests } from "@/lib/api/bounded-fetch";
 
 import { installTestFetch, resetRequestCountForTests, takeRunaway } from "./fetch";
-import { FetchBackedXhr } from "./fetch-xhr";
+import { beginPageForTests, endPageForTests, FetchBackedXhr } from "./fetch-xhr";
 import { installMediaEnvironment, resetMediaEnvironmentForTests } from "./media-env";
 
 afterEach(cleanup);
@@ -168,6 +168,12 @@ beforeEach(() => resetRequestCountForTests());
 beforeEach(() =>
   setDefaultXhrForTests(() => new FetchBackedXhr() as unknown as XMLHttpRequest),
 );
+// A request still running when the file ends goes with its page, firing
+// nothing into a torn-down environment (fetch-xhr.ts). A setup file's
+// `afterAll` is registered first, so under Vitest's default `stack` hook order
+// it runs last, after the file's own (Vitest docs, `sequence.hooks`).
+beforeAll(beginPageForTests);
+afterAll(endPageForTests);
 afterEach(() => {
   const runaway = takeRunaway();
   if (runaway !== null) throw new Error(runaway);
