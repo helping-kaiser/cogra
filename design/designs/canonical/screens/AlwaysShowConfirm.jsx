@@ -20,14 +20,15 @@
    inactive under the scrim and wired on `Settings`.
 
    REGISTERED under the `settings` prefix, as `SignOutClear` is: the window
-   is `dialog`, its answers `cancel` and `turnOn`. */
+   is `dialog`, its answers `cancel` and `unveil`, the switch's own name
+   (`settings.sensitive.unveil`) for the answer that turns it on. */
 export const NODE = "settings";
 
 export function Screen() {
   return (
     <>
       <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
-        <div style={{ position: "absolute", left: 0, right: 0, top: -900, display: "flex", flexDirection: "column" }}>
+        <div style={{ position: "absolute", left: 0, right: 0, top: -780, display: "flex", flexDirection: "column" }}>
           <SettingsBody />
         </div>
         <div style={{ position: "absolute", top: 0, left: 0, right: 0, background: "var(--surface)" }}>
@@ -41,7 +42,7 @@ export function Screen() {
         actions={
           <>
             <Button variant="text" node="cancel">Cancel</Button>
-            <Button node="turnOn">Turn on</Button>
+            <Button node="unveil">Turn on</Button>
           </>
         }
       />

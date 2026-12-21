@@ -12,7 +12,8 @@
    EVERYTHING ELSE IS THE STANDING VEIL. The words keep their exact space under
    the blur, and revealing takes away only the veil's own line; the frame — author, timestamp, the
    opinion, the score, the comments and the share — stays readable, so choosing
-   to look is informed; one `Show` reveals the whole post, and the reveal lasts
+   to look is informed; `Show` asks first (`ShowSensitiveConfirm`, jakob
+   2026-12-04, V1), the window's answer reveals the whole post, and the reveal lasts
    the session (`SensitiveVeil`). */
 export function Screen() {
   return (

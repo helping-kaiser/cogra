@@ -11,7 +11,8 @@
 
    ONE `SensitiveScope` spans the clip and the card: the reveal is per post, so
    the one tap that answers for the card's own body is meant to answer for the
-   clip above it too. The unveil tap reveals the clip and the card together,
+   clip above it too. The unveil tap asks first (`ShowSensitiveConfirm`, jakob
+   2026-12-04, V1), and the window's answer reveals the clip and the card together,
    and the screen becomes `PostDetailVideo`.
 
    THE AUTHOR'S REASON FITS THE CLIP IT VEILS (round 88; jakob 2026-12-16,
