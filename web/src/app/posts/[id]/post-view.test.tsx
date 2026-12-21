@@ -5992,7 +5992,14 @@ describe("a reply back from the restore begun at its seal", () => {
       words: "Kept across the restore.",
     });
     server.use(...thread("u1", []));
-    renderWithProviders(<PostView postId="p1" />, { store: storeFor("u2"), writeSigner: fakeWriteSigner() });
+    // A restored key returns to this seal (ReplySealKeyAbsent.md:7): the key
+    // is on this browser. The page's default store holds none, so its read
+    // landed as key-absent, whose notice takes the footer's place, Back with
+    // it (:3), and the press raced that read.
+    renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
+      store: storeFor("u2"),
+      writeSigner: fakeWriteSigner(),
+    });
     expect(await screen.findByTestId("reply-seal")).toBeInTheDocument();
     expect(screen.getByTestId("postDetail.threadSheet")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("reply-back"));
