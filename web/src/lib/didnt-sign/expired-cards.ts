@@ -252,19 +252,19 @@ export function raiseExpiredCard(account: string, kind: SingleCardKind, at: numb
   return raise(account, [{ id: kind, kind, name, at }]);
 }
 
-function raise(account: string, cards: readonly ExpiredCard[]): Promise<void> {
+async function raise(account: string, cards: readonly ExpiredCard[]): Promise<void> {
   const raised = merged(EMPTY, cards);
-  if (raised.length === 0) return Promise.resolve();
+  if (raised.length === 0) return;
   const read = cache.has(account);
   publish(account, merged(cache.get(account) ?? EMPTY, raised));
+  // A write that fails rejects, so a move out of an older store keeps its
+  // source (`profile-change-fate.ts`).
+  await put(account, raised);
   // Not yet read this load: the cards the store held already join once these
-  // are written. A write that fails rejects, so a move out of an older store
-  // keeps its source (`profile-change-fate.ts`); `load` itself never rejects.
-  return put(account, raised).then(() => {
-    if (read) return undefined;
-    loading.delete(account);
-    return load(account);
-  });
+  // are written (`load` never rejects).
+  if (read) return;
+  loading.delete(account);
+  await load(account);
 }
 
 /** Dismiss: the card leaves the feed (ComposeExpired.md:11). */

@@ -9,7 +9,7 @@ import { byNode } from "@/test/data-node";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { ActNotLandedNotice, ComposeNotice, composeNoticeAt, notLandedWords, postNoticeLeads, ProfileChangeNotice } from "./compose-notice";
+import { ActNotLandedNotice, ComposeNotice, composeNoticeAt, notLandedWords, ProfileChangeNotice } from "./compose-notice";
 
 const drafts = {
   load: () => Promise.resolve({ ...emptyWizard(), title: "Salt maps of the coast road" }),
@@ -83,19 +83,12 @@ describe("ProfileChangeNotice", () => {
 
 // ComposeExpired.md:19 (jakob 2026-12-04, question 13): newest first.
 describe("the did-not-land cards' order", () => {
-  it("reads the wizard's arrival off the URL, and nothing that is not a time", () => {
+  it("reads an earlier build's arrival off the URL, and nothing that is not a time", () => {
     expect(composeNoticeAt("1733650000000")).toBe(1733650000000);
     expect(composeNoticeAt(null)).toBeNull();
     expect(composeNoticeAt("soon")).toBeNull();
     expect(composeNoticeAt("-5")).toBeNull();
     expect(composeNoticeAt("99999999999999999999")).toBeNull();
-  });
-
-  it("stands newest first, a post notice with no known arrival as the newest", () => {
-    expect(postNoticeLeads(1, 2)).toBe(false);
-    expect(postNoticeLeads(3, 2)).toBe(true);
-    expect(postNoticeLeads(null, 2)).toBe(true);
-    expect(postNoticeLeads(1, null)).toBe(true);
   });
 });
 

@@ -18,6 +18,7 @@ import {
   type ProfileChangeState,
 } from "./profile-change";
 import { readSignedProfile, resetSignedProfileForTests } from "./signed-profile";
+import { expiredCardsOf } from "@/lib/didnt-sign/expired-cards";
 
 function Readout() {
   const change: ProfileChangeState | null = useProfileChange();
@@ -224,7 +225,7 @@ describe("a change that expires before its signing is taken", () => {
   };
   const signInAs = (accountId: string) =>
     tokenStore.save({ accessToken: `access-${accountId}`, refreshToken: `refresh-${accountId}`, accountId });
-  const notice = () => JSON.parse(window.localStorage.getItem("cogra.profileChangeFate.a") ?? "{}").expiredAt;
+  const notice = () => expiredCardsOf("a").find((card) => card.kind === "profileChange")?.at;
 
   beforeEach(() => {
     window.localStorage.clear();

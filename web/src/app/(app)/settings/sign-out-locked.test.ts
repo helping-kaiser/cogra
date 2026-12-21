@@ -22,6 +22,12 @@ import { createDeviceLockEngine, type DeviceLockEngine } from "@/lib/identity/de
 import { createIdentityStore, type IdentityStore } from "@/lib/identity/store";
 import { createKeptPickStore, type KeptPickStore } from "@/lib/stance/kept-picks";
 import { createDidntSignStore } from "@/lib/didnt-sign/rows";
+import {
+  keepExpiredCards,
+  raiseExpiredCard,
+  readExpiredCards,
+  resetExpiredCardsForTests,
+} from "@/lib/didnt-sign/expired-cards";
 import { signOutKeepingLocked } from "./sign-out-locked";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -231,3 +237,35 @@ describe("the Didn't sign rows under the real lock", () => {
     expect((await rows.records(A)).map((r) => r.name)).toEqual(["A post about rivers"]);
   });
 });
+
+// SignOutConfirm.md:19 and ComposeExpired.md:23 (the cards with the rows,
+// jakob 2026-12-17): every family's did-not-land card is sealed by the lock
+// and stands again from the sign-in that opens it, the same cards.
+describe("the did-not-land cards under the real lock", () => {
+  it("signoutconfirm_md_19_keep_them_locked_then_sign_in_again_stands_the_same_cards", async () => {
+    resetExpiredCardsForTests(() => w.idb);
+    await onlyCopy(w);
+    await raiseExpiredCard(A, "post", 1_000);
+    await raiseExpiredCard(A, "profileChange", 2_000);
+    keepExpiredCards(A, [{ kind: "comment", name: "The long way home", at: 3_000 }]);
+    await waitForCards(3);
+    const before = await readExpiredCards(A);
+
+    expect(await keepThemLocked(w)).toEqual({ kind: "signedOut" });
+    const locked = (await w.identity.lockedSet(A))!;
+    expect(locked.filter((r) => r.kind === "draft" && r.key.startsWith(`didntLand:${A}:`))).toHaveLength(3);
+    // Sealed: nothing of them is left in the clear.
+    expect(await readExpiredCards(A)).toEqual([]);
+
+    expect((await w.engine.signIn(A, PASSWORD, "token-A", true)).ready).toBe(true);
+    const byId = (cards: readonly { id: string }[]) => [...cards].sort((a, b) => a.id.localeCompare(b.id));
+    expect(byId(await readExpiredCards(A))).toEqual(byId(before));
+  });
+});
+
+async function waitForCards(count: number) {
+  for (let i = 0; i < 50 && (await readExpiredCards(A)).length !== count; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  expect(await readExpiredCards(A)).toHaveLength(count);
+}

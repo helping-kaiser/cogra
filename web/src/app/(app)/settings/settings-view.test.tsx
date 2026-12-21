@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { keepExpiredCards, readExpiredCards } from "@/lib/didnt-sign/expired-cards";
+import { keepExpiredCards, raiseExpiredCard, readExpiredCards } from "@/lib/didnt-sign/expired-cards";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -1612,7 +1612,9 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
   it("signoutconfirm_md_23_erase_them_and_sign_out_erases_the_did_not_land_cards", async () => {
     const r = await openDialog();
     keepExpiredCards("acct-1", [{ kind: "vouch", name: "@rafa", at: 1 }]);
-    await waitFor(async () => expect(await readExpiredCards("acct-1")).toHaveLength(1));
+    await raiseExpiredCard("acct-1", "post", 2);
+    await raiseExpiredCard("acct-1", "profileChange", 3);
+    await waitFor(async () => expect(await readExpiredCards("acct-1")).toHaveLength(3));
     fireEvent.click(screen.getByTestId("settings.dialog.erase"));
     await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
     await waitFor(async () => expect(await readExpiredCards("acct-1")).toEqual([]));
