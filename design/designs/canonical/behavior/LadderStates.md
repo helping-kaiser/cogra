@@ -33,3 +33,5 @@ ALWAYS no removal is silent, and no removed post leaves a gap without a mark
 ALWAYS the platform's mark reads Removed under the platform's rules over CoGra removed it for breaking the rules. and the removal's date under that, as the author's mark carries it, GIVEN CoGra removed the post for breaking the rules (jakob 2026-12-04, R1)
 
 ALWAYS the platform's mark reads Removed under the platform's rules over CoGra removed it on legal grounds. and the removal's date under that, as the author's mark carries it, GIVEN CoGra removed the post on legal grounds (jakob 2026-12-04, R1)
+
+ALWAYS a post swept with an account CoGra ended wears the platform's mark, Removed under the platform's rules over CoGra's second line for the cause the account was ended for, CoGra removed it for breaking the rules. or CoGra removed it on legal grounds., and the removal's date under that, never Removed by its author (jakob 2026-12-04, Z3; 2026-12-21, point 37)

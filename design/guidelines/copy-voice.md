@@ -715,9 +715,11 @@ proposal did, `CoGra removed it for breaking the rules.` or `CoGra removed
 it on legal grounds.` where CoGra did, by the cause (jakob 2026-12-04). Content swept
 with its author's account deletion wears `Removed by its author` too
 (jakob 2026-10-07): the author chose the sweep. Content swept with an
-account CoGra ended wears `Removed under the platform's rules` over one
-of CoGra's two second lines, never `Removed by its author` (jakob
-2026-12-04).
+account CoGra ended wears `Removed under the platform's rules` over
+CoGra's second line for the cause the account was ended for, `CoGra
+removed it for breaking the rules.` or `CoGra removed it on legal
+grounds.`, never `Removed by its author` (jakob 2026-12-04; the line by
+the cause, jakob 2026-12-21, point 37).
 
 The post's own confirm (`RemoveConfirm`; *carried over — blessed by use
 (jakob 2026-10-06)*) is titled `Remove this post?` over `The words and
