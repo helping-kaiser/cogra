@@ -94,7 +94,12 @@ class ProfileEditPictureButtonsTest : ProfileEditHarness() {
                 R.string.profile_edit_picture_undo_spoken,
             ).map(res::getString),
         ).containsExactly(
-            "Change", "Change picture", "Remove", "Remove picture", "Undo", "Undo removing the picture",
+            "Change",
+            "Change picture",
+            "Remove",
+            "Remove picture",
+            "Undo",
+            "Undo removing the picture",
         ).inOrder()
     }
 

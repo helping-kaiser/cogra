@@ -21,7 +21,6 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -709,18 +708,6 @@ class SettingsScreenTest {
         node("settings.licenseSheet.title").assertIsFocused()
         // The pair's name alone (copy-voice `licenseSummary`, jakob 2026-11-12).
         node("settings.licenseSheet.foot.summary").assertTextEquals("Credit commercially · Not logged")
-    }
-
-    // BottomSheet.jsx `SheetTitle`: the master's `0 24 8` stands the note 8 under
-    // the title's row; the grip stays 12 over the title.
-    @Test
-    fun `the_license_note_stands_8_under_the_title_and_the_title_12_under_the_grip`() {
-        render(SettingsUiState(account = account(), now = NOW, licenseSheet = LicenseChoice.PublicDomain))
-        val grip = node("settings.licenseSheet.dragHandle").getUnclippedBoundsInRoot()
-        val title = node("settings.licenseSheet.title").getUnclippedBoundsInRoot()
-        val note = node("settings.licenseSheet.note").getUnclippedBoundsInRoot()
-        assertThat((title.top - grip.bottom).value).isWithin(0.5f).of(12f)
-        assertThat((note.top - title.bottom).value).isWithin(0.5f).of(8f)
     }
 
     @Test

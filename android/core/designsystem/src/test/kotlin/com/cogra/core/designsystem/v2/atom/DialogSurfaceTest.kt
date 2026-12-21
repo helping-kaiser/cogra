@@ -77,7 +77,8 @@ class DialogSurfaceTest {
         assertThat(keep.left).isAtLeast(remove.right)
     }
 
-    private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    private fun bounds(tag: String) =
+        compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
     /**
      * The actions' drawn pills stand `space-6` (24) under the body and the surface's
