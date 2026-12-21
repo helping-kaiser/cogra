@@ -1,6 +1,6 @@
 # GuestGate · `spec:design:behavior-guest-gate`
 
-WHEN a guest reaches for a stance, New post, the profile slot, the chats, Message, the comment sheet's foot or a comment's Reply -> the ask Join the conversation opens over the screen they were on with Posting and profiles need an account. AND NEVER the reader is bounced to another screen
+WHEN a guest reaches for a stance, New post, the profile slot, the chats, Message, the comment sheet's foot, a comment's Reply or a sensitive post's veil, its Show or its face -> the ask Join the conversation opens over the screen they were on with Posting and profiles need an account. AND NEVER the reader is bounced to another screen (the veil, jakob 2026-12-04, V3; 2026-12-21, O-V2 (a))
 
 ALWAYS every door the ask answers stands for a guest at full strength, drawn as Main and FeedBare draw a guest's stance and New post, and a comment card's Reply and comment glyph stand for a guest as for anyone, the glyph opening the thread, the dimmed look being the applicant's alone (jakob 2026-11-17)
 

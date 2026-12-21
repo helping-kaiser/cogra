@@ -8,7 +8,7 @@ ALWAYS the veil wears no error colour and no warning glyph
 
 ALWAYS the veiled content keeps its exact space, so revealing it moves nothing on screen
 
-WHEN tap Show on a card's veil -> the whole card unveils at once
+WHEN press Show or Always show in the window Show sensitive content? raised by a card's veil -> the whole card unveils at once (jakob 2026-12-04, V1; 2026-12-08, V2 (b))
 
 WHEN the reader leaves an unveiled post and comes back to it -> the post stays unveiled
 
@@ -39,3 +39,7 @@ ALWAYS a post swept with an account CoGra ended wears the platform's mark, Remov
 ALWAYS the veil's source line reads The platform's verdict — Marked sensitive by CoGra. GIVEN CoGra marked the post sensitive, CoGra's line standing in the reason's place (jakob 2026-12-04, S1; 2026-12-21, O-S1 (a))
 
 ALWAYS a sensitive mark CoGra set stays whatever the post's author does, the edit's Sensitive row binding only the author's own mark, as for every platform verdict (jakob 2026-12-04, S2)
+
+WHEN tap Show on a card's veil, or its media face, GIVEN the reader is a member and Always unveil sensitive content is off -> the window Show sensitive content? opens over the screen AND NEVER the card unveils before an answer (ShowSensitiveConfirm.md; jakob 2026-12-04, V1)
+
+WHEN a guest taps Show on a card's veil, or its media face -> the ask Join the conversation opens, unchanged, AND NEVER the card unveils (jakob 2026-12-04, V3; 2026-12-21, O-V2 (a))
