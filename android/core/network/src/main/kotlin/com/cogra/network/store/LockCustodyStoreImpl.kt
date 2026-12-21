@@ -58,7 +58,10 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
     private fun isKeptUnsealed(account: String, name: String) =
         name.startsWith(slot(account)) && name.removePrefix(slot(account)) in UNSEALED_NAMES
 
-    /** The account's custody names as one transaction sees them — never the lock's own, never a mark kept unsealed. */
+    /**
+     * The account's custody names as one transaction sees them — never the lock's
+     * own, never a mark kept unsealed.
+     */
     private fun EncryptedStore.Editor.custodyNames(account: String): List<String> =
         names(slot(account)).filterNot { isControl(account, it) || isKeptUnsealed(account, it) } +
             listOfNotNull(composeDraftKey(account).takeIf { it in this }) +
