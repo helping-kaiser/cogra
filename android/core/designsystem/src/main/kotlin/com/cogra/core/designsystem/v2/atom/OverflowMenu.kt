@@ -132,8 +132,6 @@ fun CograOverflowMenu(
         val name = sheetLabel ?: contentDescription
         ModalBottomSheet(
             onDismissRequest = { open = false },
-            // A window of its own: its registered ids surface only by its own say.
-            modifier = Modifier.dataNodeSurface(),
             sheetState = state,
             containerColor = sheetContainerColor(
                 stacked,
@@ -155,7 +153,7 @@ fun CograOverflowMenu(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag(sheetNode?.tag ?: "${testTag}_sheet")
-                    .semantics { paneTitle = name }
+                    .sheetPane(name)
                     .padding(bottom = Space.x6),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
@@ -268,3 +266,10 @@ private val ROW_INK: Dp = 40.dp
 
 private val GRIP_WIDTH: Dp = 32.dp
 private val GRIP_HEIGHT: Dp = 4.dp
+
+/**
+ * The overflow sheet's content root: named for the screen reader by the
+ * trigger's own name, and — the sheet being a window of its own — saying
+ * itself that its registered ids surface ([dataNodeSurface]).
+ */
+private fun Modifier.sheetPane(name: String): Modifier = semantics { paneTitle = name }.dataNodeSurface()
