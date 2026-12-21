@@ -82,6 +82,12 @@ export interface ContentRowProps {
    * `Mentioned` `a deleted account`.
    */
   discRedacted?: boolean;
+  /**
+   * CoGra's own disc: the row's actor is CoGra itself (Notifications' rows
+   * for a changed Terms version and a changed Privacy Policy), so the disc
+   * wears the CoGra mark a system account wears, ahead of `image` and `name`.
+   */
+  mark?: boolean;
 }
 
 export declare function ContentRow(props: ContentRowProps): JSX.Element;

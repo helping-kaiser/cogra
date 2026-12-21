@@ -97,8 +97,14 @@ const TONES = {
    to read it, so a door into the topics is marked the way every topic on every
    other surface already is — and nothing new was invented to mark it. It sits
    where the glyph sits, in the same 40px disc, at the disc's own tone. */
-function Disc({ redacted, image, imageShape, name, face, letter, glyph, tone }) {
+function Disc({ redacted, mark, image, imageShape, name, face, letter, glyph, tone }) {
   if (redacted) return <MonogramAvatar redacted size={40} />;
+  /* `mark` IS COGRA'S OWN DISC (round 89; jakob 2026-12-21, O-T1): a row
+     whose actor is CoGra itself — the notification of a changed Terms
+     version or Privacy Policy — wears the mark a system account wears,
+     `MonogramAvatar`'s orange tile clipped round, ahead of every other
+     filling. */
+  if (mark) return <MonogramAvatar mark size={40} />;
   if (image) {
     return (
       <img
@@ -191,6 +197,7 @@ export function ContentRow({
   nodeKey,
   redacted = false,
   discRedacted = false,
+  mark = false,
 }) {
   const shape = VARIANTS[variant] ?? VARIANTS.ledger;
   /* A DELETED ACCOUNT'S ROW (jakob 2026-10-07, HA-3): the reserved disc and
@@ -254,7 +261,7 @@ export function ContentRow({
       data-node-key={action ? undefined : node && nodeKey}
     >
       <span style={{ position: "relative", flex: "none", width: "40px", height: "40px" }} data-node={node && "disc"}>
-        <Disc redacted={redacted || discRedacted} image={image} imageShape={shape.image} name={name} face={face} letter={letter} glyph={glyph} tone={shape.disc} />
+        <Disc redacted={redacted || discRedacted} mark={mark} image={image} imageShape={shape.image} name={name} face={face} letter={letter} glyph={glyph} tone={shape.disc} />
         {direction && (
           <span
             aria-hidden="true"

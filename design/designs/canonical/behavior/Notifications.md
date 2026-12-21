@@ -92,6 +92,6 @@ ALWAYS CoGra's rows wear the CoGra mark where a picture would go, the brand's or
 
 ALWAYS CoGra's row for a changed Terms version arrives the day CoGra announces the version, 14 days before it applies, and in those days it is the only thing in the app that tells of the version, every door staying open (jakob 2026-12-04, T1; 2026-12-21, O-T4)
 
-WHEN tap CoGra's row for a changed Terms version -> the Terms page opens with Accept at the end of its text AND its back arrow reads Back to Notifications (jakob 2026-12-04, T2; 2026-12-21, O-T2, O-T4)
+WHEN tap CoGra's row for a changed Terms version GIVEN the reader has not accepted that version -> the Terms page opens with Accept at the end of its text AND its back arrow reads Back to Notifications (jakob 2026-12-04, T2; 2026-12-21, O-T2, O-T4)
 
 WHEN tap CoGra's row for a changed Privacy Policy -> the Privacy Policy page opens AND its back arrow reads Back to Notifications AND NEVER an accept step stands on it (jakob 2026-12-04, T1)
