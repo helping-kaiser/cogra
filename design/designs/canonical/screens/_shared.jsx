@@ -4523,7 +4523,14 @@ function WhatsNewBody({ newer }) {
    secondary ink.
 
    REGISTERED under the board's own prefix (`terms`, `privacy`): the header
-   and the `text` that scrolls under it. */
+   and the `text` that scrolls under it.
+
+   `consent` IS THE ACCEPT STEP (round 89; jakob 2026-12-04, T2; 2026-12-21,
+   O-T2 "as drafted"): a Terms version the member has not accepted ends its
+   text with `Accept`, the page's one filled action, standing at the text's
+   end and scrolling with it, never pinned, so the reader meets it having
+   read down to it (`TermsAccept`). `backLabel` names where the page was
+   opened from (`Back to Notifications` from CoGra's row). */
 const LEGAL_PLACEHOLDER = "Placeholder text. The text of this page is being written.";
 const LEGAL_PLACEHOLDER_SECTIONS = [
   { heading: "Placeholder heading 1", paragraphs: [`${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER}`] },
@@ -4531,10 +4538,10 @@ const LEGAL_PLACEHOLDER_SECTIONS = [
   { heading: "Placeholder heading 3", paragraphs: [`${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER}`] },
 ];
 
-function LegalPageBody({ title }) {
+function LegalPageBody({ title, backLabel = "Back to settings", consent = false }) {
   return (
     <>
-      <PageHeader title={title} backHref="/settings" backLabel="Back to settings" node="header" />
+      <PageHeader title={title} backHref="/settings" backLabel={backLabel} node="header" />
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", gap: "var(--space-4)", padding: "8px 24px 32px" }} data-node="text">
         {LEGAL_PLACEHOLDER_SECTIONS.map((section) => (
           <section key={section.heading} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -4567,6 +4574,11 @@ function LegalPageBody({ title }) {
             ))}
           </section>
         ))}
+        {consent && (
+          <Button style={{ width: "100%", marginTop: "var(--space-4)" }} node="consent">
+            Accept
+          </Button>
+        )}
       </div>
     </>
   );

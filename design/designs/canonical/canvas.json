@@ -479,6 +479,24 @@
       "page": "entry"
     },
     {
+      "file": "TermsAccept.dc.html",
+      "title": "Terms · the new version to accept",
+      "x": 3840,
+      "y": 7240,
+      "w": 390,
+      "h": 844,
+      "page": "entry"
+    },
+    {
+      "file": "FeedTermsLocked.dc.html",
+      "title": "Feed · the new Terms not yet accepted",
+      "x": 5280,
+      "y": 1060,
+      "w": 390,
+      "h": 844,
+      "page": "feed"
+    },
+    {
       "file": "ComposePick.dc.html",
       "title": "Compose · pick the body",
       "x": 0,

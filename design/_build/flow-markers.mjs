@@ -3344,6 +3344,10 @@ Object.assign(FLOW_MARKERS, {
     // The `load` chip's two Retries (seam 248), the next free numbers.
     { n: 17, find: 'data-node="notifications.list.moreFault.retry"', tag: "button" },
     { n: 18, find: 'data-node="notifications.list.fault.retry"', tag: "button" },
+    // CoGra's two rows, the `actor` chip's `cogra` (round 89), the next free
+    // numbers.
+    { n: 19, find: ">CoGra updated the Terms.</span>", tag: "button" },
+    { n: 20, find: ">CoGra updated the Privacy Policy.</span>", tag: "button" },
   ],
   /* ── The Feed score’s drill-down (backlog item 13) ─────────────────────
      The path rows and the step rows carry one number each: they are one control
@@ -3936,6 +3940,13 @@ Object.assign(FLOW_MARKERS, {
   // The legal pair's reading pages (round 83, question 31): the way out alone.
   Terms: [{ n: 1, find: 'aria-label="Back to settings"', tag: "a" }],
   Privacy: [{ n: 1, find: 'aria-label="Back to settings"', tag: "a" }],
+  // The accept step (round 89): the way out, then Accept at the text's end.
+  TermsAccept: [
+    { n: 1, find: 'aria-label="Back to Notifications"', tag: "a" },
+    { n: 2, find: 'data-node="terms.text.consent"', tag: "button" },
+  ],
+  // The locked door's answer (round 89): only the snackbar's action.
+  FeedTermsLocked: [{ n: 1, find: ">Read them</button>", tag: "button" }],
 });
 
 const introCard = (forward) => [

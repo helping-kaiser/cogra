@@ -23,6 +23,7 @@
     "CommentRemovedOther": "the thread sheet with another's comment removed — the post detail beneath the scrim is inactive in this state; only the sheet (and its scrim) is live",
     "CommentRemovedOtherMenu": "the comment's sheet covers the thread, which covers the post detail — two sheets deep, the thread dimmed under the menu's own wash, and only the top sheet (and that wash) is live",
     "SavedProfileMenu": "the profile card's sheet covers Saved — everything beneath the scrim is inactive in this state; only the sheet (and its scrim) is live",
+    "FeedTermsLocked": "the snackbar answers over the member's own feed — the feed and its bar beneath are Feed's, numbered on Feed; only the snackbar's Read them is wired on this board",
     "FeedProfileDeletedMenu": "a deleted account's card sheet covers the feed — everything beneath the scrim is inactive in this state; only the sheet (and its scrim) is live",
     "HistoryRemovedMenu": "the reader's sheet covers History over a removed post's card — everything beneath the scrim is inactive in this state; only the sheet (and its scrim) is live",
     "HistoryRemovedMenuOwn": "your own removed post's sheet covers History — everything beneath the scrim is inactive in this state; only the sheet (and its scrim) is live",
@@ -474,7 +475,10 @@
     { "from": "About", "via": 2, "kind": "detour", "label": "topic row", "to": [{ "terminal": "self", "case": "the topic unfolds, and folds again — each answers on its own, so opening a second leaves the first open" }] },
 
     { "from": "Terms", "via": 1, "kind": "back", "label": "back arrow", "to": [{ "terminal": "back", "case": "back where it was opened, as `About`'s arrow: `Back to settings` from settings, the state the board draws; from the join form's Terms door a plain `Back`, returning the form with every field as it was left" }] },
-    { "from": "Privacy", "via": 1, "kind": "back", "label": "back arrow", "to": [{ "terminal": "back", "case": "back where it was opened, as `About`'s arrow: `Back to settings` from settings, the state the board draws; from the join form's Privacy Policy door a plain `Back`, returning the form with every field as it was left" }] },
+    { "from": "Privacy", "via": 1, "kind": "back", "label": "back arrow", "to": [{ "terminal": "back", "case": "back where it was opened, as `About`'s arrow: `Back to settings` from settings, the state the board draws; from the join form's Privacy Policy door a plain `Back`, returning the form with every field as it was left; from CoGra's row on Notifications `Back to Notifications`" }] },
+    { "from": "TermsAccept", "via": 1, "kind": "back", "label": "back arrow", "to": [{ "terminal": "back", "case": "back where it was opened, nothing accepted: `Back to Notifications` from CoGra's row, the state the board draws; from a door the version locked the arrow names that door's surface, `Back to feed` from the feed" }] },
+    { "from": "TermsAccept", "via": 2, "kind": "advance", "label": "Accept", "to": [{ "board": "Notifications", "case": "opened from CoGra's row — the version is accepted and the list comes back, the snackbar there reading Terms accepted. (jakob 2026-12-21, O-T2)" }, { "board": "Feed", "case": "opened from a door the version locked on the feed — the version is accepted and the feed comes back, the snackbar there reading Terms accepted., every door that signs open again (jakob 2026-12-21, O-T2, O-T3)" }] },
+    { "from": "FeedTermsLocked", "via": 1, "kind": "advance", "label": "Read them (the snackbar)", "to": [{ "board": "TermsAccept", "case": "the Terms page with Accept at the end of its text, its arrow `Back to feed` (jakob 2026-12-21, O-T3)" }] },
 
     { "from": "JoinErrors", "via": 1, "kind": "back", "label": "back", "to": [{ "board": "InviteEntry", "case": "the link was pasted at the door" }, { "board": "Main", "case": "the link was held from the arrival — back to the borrowed view it was opened from" }, { "terminal": "back", "case": "opened signed in — the layer closes onto the signed-in state, untouched (the layer law)" }] },
     { "from": "JoinErrors", "via": 2, "kind": "advance", "label": "Handle field", "to": [{ "terminal": "self", "case": "typing" }] },
@@ -1040,7 +1044,7 @@
     { "from": "Feed", "via": 10, "kind": "advance", "label": "comment count", "to": [{ "board": "ReplyEntry" }] },
     { "from": "Feed", "via": 11, "kind": "nav", "label": "nav · Feed", "to": [{ "terminal": "self", "case": "scrolled — back to the top" }, { "terminal": "self", "case": "at the top — the feed refreshes" }] },
     { "from": "Feed", "via": 12, "kind": "nav", "label": "nav · Explore", "to": [{ "board": "Explore" }] },
-    { "from": "Feed", "via": 13, "kind": "nav", "label": "nav · New post", "to": [{ "board": "ComposePick" }] },
+    { "from": "Feed", "via": 13, "kind": "nav", "label": "nav · New post", "to": [{ "board": "ComposePick" }, { "board": "FeedTermsLocked", "case": "a member who has not accepted the Terms version in force — the snackbar answers Accept the new Terms to post. with Read them, and the composer never opens (jakob 2026-12-04, T3; 2026-12-21, O-T3)" }] },
     { "from": "Feed", "via": 14, "kind": "nav", "label": "nav · Wallet", "to": [{ "board": "WalletComingSoon" }] },
     { "from": "Feed", "via": 15, "kind": "nav", "label": "nav · Profile", "to": [{ "board": "Profile" }] },
     { "from": "Feed", "via": 16, "kind": "nav", "label": "chats", "to": [{ "board": "ChatsComingSoon" }] },
@@ -3121,6 +3125,8 @@
     { "from": "Notifications", "via": 17, "kind": "advance", "label": "Retry (the next page that did not come)", "to": [{ "terminal": "self", "case": "the next page is asked again — the rows on screen stay, and the line gives way to what arrives (the load chip's more)" }] },
     { "from": "Notifications", "via": 18, "kind": "advance", "label": "Retry (the read that got no answer)", "to": [{ "terminal": "self", "case": "the list is read again — Loading… in its place until it arrives (the load chip's failed)" }] },
     { "from": "Notifications", "via": 15, "kind": "advance", "label": "an inviter closed your application", "to": [{ "board": "ApplicantRejected", "case": "the shell it happened in, where the ask link stands" }] },
+    { "from": "Notifications", "via": 19, "kind": "advance", "label": "CoGra's row · a changed Terms version", "to": [{ "board": "TermsAccept", "case": "the Terms page with Accept at the end of its text, its arrow `Back to Notifications` — in the 14 days before the version applies too (jakob 2026-12-21, O-T1, O-T2, O-T4)" }] },
+    { "from": "Notifications", "via": 20, "kind": "advance", "label": "CoGra's row · a changed Privacy Policy", "to": [{ "board": "Privacy", "case": "the Privacy Policy page, its arrow `Back to Notifications`; nothing to accept (jakob 2026-12-04, T1)" }] },
 
     { "from": "NotificationsEmpty", "via": 1, "kind": "back", "label": "back arrow", "to": [{ "terminal": "back", "case": "to the root the bell was tapped on — the layer law: the state they left, exactly — and the label names that root (readme §13, *The nav-noun sweep*): `Back to feed`, the state the boards draw, `Back to Explore`, `Back to Wallet` or `Back to your profile`" }] },
     { "from": "NotificationsEmpty", "via": 2, "kind": "nav", "label": "nav · Feed", "to": [{ "board": "Feed" }] },
