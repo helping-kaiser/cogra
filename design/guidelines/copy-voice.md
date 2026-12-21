@@ -4505,9 +4505,12 @@ recorded so the registry is whole.
   you are for it, and how much of it you want reaching you.`; the drawing
   names its faces by their anchors' words (`Love this`, `Show me more`,
   `Not for me`, `Good, but not in my world`) and its target `a post`.
-- **3** — `Everything here is public` · `Posts, comments, opinions — and
-  chats. Anything written on CoGra can be read, and cited, by anyone.`
-  The drawing's chat between `@ada and @tobias` is jakob's own pick:
+- **3** — `Everything here is public` · `Your profile, posts, comments,
+  opinions — and chats. Anything on CoGra can be read, and cited, by
+  anyone, with or without an account.` (the body jakob's, J1: jakob
+  2026-12-04). The drawing's chat between `@cogra_dev and @tobias` is
+  jakob's own pick (`@cogra_dev` the intro's own person, jakob
+  2026-11-30, question 27):
   `Feels weird chatting where anyone can read it.` · `Nobody here pretends
   my thumbs have privacy. Meta and TikTok just read quieter.` · `At least
   our eavesdroppers can say hi.`, and the comment citing it reads `Hi.`
