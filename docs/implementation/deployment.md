@@ -723,7 +723,9 @@ ending of the unit); one cut off by a power loss or a crash has them
 removed at the next boot by `cogra-<i>-drill-cleanup.service`, before
 any backup or drill. A drill started by hand that is killed leaves
 them until the next drill or boot. The cleanup takes the instance
-lock, so it never touches a running drill or restore. A drill's copy
+lock, so it never touches a running drill or restore; a lock held
+for over a minute makes it fail and alert, and the copies go at the
+next drill or boot. A drill's copy
 of the data therefore lives as long as the drill runs, and when the
 host loses power during one, until the host is up again. A backup
 whose drill never ran counts as no backup.
