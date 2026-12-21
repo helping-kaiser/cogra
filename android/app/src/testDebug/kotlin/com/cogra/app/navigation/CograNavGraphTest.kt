@@ -839,12 +839,12 @@ class CograNavGraphTest {
         compose.onNode(barSlot("profile")).performClick()
         waitForTag("profile.identity.actionRow.edit")
         compose.onNodeWithTag("profile.identity.actionRow.edit").performScrollTo().performClick()
-        waitForTag("profile_edit_bio")
+        waitForTag("profileEdit.bio.input")
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<ProfileEdit>()).isTrue()
         assertThat(compose.onAllNodes(isBottomBar()).fetchSemanticsNodes()).isEmpty()
 
-        compose.onNodeWithTag("profile_edit_bio").performTextInput("Hello from the hand test.")
-        compose.onNodeWithTag("profile_edit_save").performScrollTo().performClick()
+        compose.onNodeWithTag("profileEdit.bio.input").performTextInput("Hello from the hand test.")
+        compose.onNodeWithTag("profileEdit.save").performScrollTo().performClick()
         // Save opens the change's seal; its commit signs (ProfileEditSeal.md).
         waitForTag("profileEditSeal.foot.sign")
         compose.onNodeWithTag("profileEditSeal.foot.sign").performScrollTo().performClick()
@@ -878,9 +878,9 @@ class CograNavGraphTest {
         compose.onNode(barSlot("profile")).performClick()
         waitForTag("profile.identity.actionRow.edit")
         compose.onNodeWithTag("profile.identity.actionRow.edit").performScrollTo().performClick()
-        waitForTag("profile_edit_bio")
-        compose.onNodeWithTag("profile_edit_bio").performTextInput("Hello.")
-        compose.onNodeWithTag("profile_edit_save").performScrollTo().performClick()
+        waitForTag("profileEdit.bio.input")
+        compose.onNodeWithTag("profileEdit.bio.input").performTextInput("Hello.")
+        compose.onNodeWithTag("profileEdit.save").performScrollTo().performClick()
         waitForTag("profileEditSeal.foot.sign")
         compose.onNodeWithTag("profileEditSeal.foot.sign").performScrollTo().performClick()
 
@@ -908,7 +908,7 @@ class CograNavGraphTest {
         compose.onNode(barSlot("profile")).performClick()
         waitForTag("profile.identity.actionRow.edit")
         compose.onNodeWithTag("profile.identity.actionRow.edit").performScrollTo().performClick()
-        waitForTag("profile_edit_bio")
+        waitForTag("profileEdit.bio.input")
 
         // The crop itself draws through GL, which Robolectric cannot host, so
         // what its Next leaves behind is placed here as the graph's onFramed

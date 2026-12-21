@@ -220,8 +220,8 @@ fun BorrowedViewBanner(
         // The guest's band is FeedBare's and the member's VouchBack's, both
         // registered; the applicant's is drawn on no board and keeps its tags.
         node = if (guest || member) DataNode("feed") / "borrowedViewBand" else null,
-        // FeedBare draws the guest's band edge to edge on its own 24 gutter,
-        // so it escapes the banner strip's inset.
-        modifier = if (guest) Modifier.bleedHorizontally(BannerInset) else Modifier,
+        // FeedBare draws the guest's band and VouchBack the member's edge to
+        // edge on its own 24 gutter, so both escape the banner strip's inset.
+        modifier = if (guest || member) Modifier.bleedHorizontally(BannerInset) else Modifier,
     )
 }

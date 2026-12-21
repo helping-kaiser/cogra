@@ -99,6 +99,27 @@ class FeedFilterSheetTest {
         assertThat(foot.bottom.value).isAtMost(sheet.bottom.value + 1f)
     }
 
+    // FeedFilter.jsx `FeedPeopleRows`: each row at least 24 tall, 6 apart, and
+    // the sign row 14 under them, as wide as the column, its words past the
+    // dot's 28; the seen box's label 32 in (`Checkbox`: a 20 box, `space-3`).
+    @Test
+    fun thePeopleRowsAndTheSeenToggleStandAsTheMasterDrawsThem() {
+        show(start = FeedFilter.DEFAULT.copy(people = PeopleScope.YOUR_PEOPLE))
+        val everyone = tag("feed.filterSheet.people.everyone:your-people").getUnclippedBoundsInRoot()
+        val yours = tag("feed.filterSheet.people.yourPeople:your-people").getUnclippedBoundsInRoot()
+        val sign = tag("feed.filterSheet.people.sign:your-people").getUnclippedBoundsInRoot()
+        val first = tag("feed.filterSheet.people.sign.for").getUnclippedBoundsInRoot()
+        assertThat(everyone.height.value).isWithin(0.5f).of(24f)
+        assertThat((yours.top - everyone.bottom).value).isWithin(0.5f).of(6f)
+        assertThat((sign.top - yours.bottom).value).isWithin(0.5f).of(14f)
+        assertThat(sign.left.value).isWithin(0.5f).of(everyone.left.value)
+        assertThat(sign.right.value).isWithin(0.5f).of(everyone.right.value)
+        assertThat((first.left - sign.left).value).isWithin(0.5f).of(28f)
+        val seen = tag("feed.filterSheet.order.seen").getUnclippedBoundsInRoot()
+        val seenLabel = tag("feed.filterSheet.order.seen.label").getUnclippedBoundsInRoot()
+        assertThat((seenLabel.left - seen.left).value).isWithin(0.5f).of(32f)
+    }
+
     // BottomSheet.jsx:121-131, BottomSheet.prompt.md:15 (round 88, H8): 16dp
     // between the last content and the foot's hairline, the last section's
     // own (its box ends on them); the scrolling column adds none, so the
@@ -270,7 +291,7 @@ class FeedFilterSheetTest {
         show(node = settingsSheet, titled = true)
         tag("settings.feedSheet.title").assertIsDisplayed().assertIsFocused()
         tag("settings.feedSheet.title.help").assertIsDisplayed()
-        tag("settings.feedSheet.note").assertIsDisplayed()
+        compose.onAllNodesWithTag("settings.feedSheet.note", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("settings.feedSheet.help", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("settings.feedSheet.tags", useUnmergedTree = true).assertCountEquals(0)
         tag("settings.feedSheet.kinds.postsChip").assertIsDisplayed()

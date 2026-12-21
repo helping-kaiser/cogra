@@ -4,24 +4,22 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,13 +39,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
-import com.cogra.core.designsystem.surfaceTopAppBarColors
+import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograTextField
 import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.HelpDot
+import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.compose.ActsFooter
 import com.cogra.core.designsystem.v2.compose.HelpTopic
@@ -202,141 +201,148 @@ private fun formActions(viewModel: ProfileEditViewModel, onPickAvatar: () -> Uni
 fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions) {
     // AN EDIT STAGE PINS ITS TOP (design/readme.md "Browse collapses, task
     // pins", backlog item 98): the way back never leaves mid-task.
+    // The house page header and the board's `8 24 24` under it (ProfileEdit.jsx).
     Scaffold(
+        modifier = Modifier.dataNodeSurface().dataNode(PROFILE_EDIT),
         topBar = {
-            TopAppBar(
-                colors = surfaceTopAppBarColors(),
-                title = { Text(stringResource(R.string.profile_edit_title)) },
-                navigationIcon = {
-                    IconButton(onClick = actions.onBack, modifier = Modifier.testTag("profile_edit_back")) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.profile_back),
-                        )
-                    }
-                },
+            PageHeader(
+                title = stringResource(R.string.profile_edit_title),
+                onBack = actions.onBack,
+                backContentDescription = stringResource(R.string.profile_back),
+                node = PROFILE_EDIT / "header",
             )
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            when {
-                state.loading -> CircularProgressIndicator(
-                    modifier = Modifier.testTag("profile_edit_loading"),
-                )
-                state.transportFailed -> {
-                    Text(
-                        text = stringResource(R.string.error_transport),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.testTag("profile_edit_transport_error"),
+        // SAVE IS PINNED IN THE FOOT (ProfileEdit.md:3; the board's `flex: 1`
+        // spacer): the column is at least the screen's height, so the weighted
+        // spacer below the fields takes what they leave, and scrolls once they
+        // outgrow it.
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = maxHeight)
+                    .padding(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                when {
+                    state.loading -> CircularProgressIndicator(
+                        modifier = Modifier.testTag("profile_edit_loading"),
                     )
-                    TextButton(onClick = actions.onRetry, modifier = Modifier.testTag("profile_edit_retry")) {
-                        Text(stringResource(R.string.profile_retry))
-                    }
-                }
-                else -> {
-                    // The profile's one picture (D13). It goes through the
-                    // same pipeline a post's pictures do; only the crop
-                    // differs — a circle-masked square — and the monogram
-                    // is the permanent fallback rather than an empty state.
-                    ProfileImageRow(
-                        image = state.avatar,
-                        onPick = actions.onPickAvatar,
-                        onRemove = actions.onClearAvatar,
-                        onUndoRemove = actions.onUndoAvatarRemoval,
-                        onRetryUpload = actions.onRetryAvatarUpload,
-                        onRemoveUpload = actions.onRemoveAvatarUpload,
-                    ) {
-                        CograAvatar(
-                            name = state.displayName,
-                            size = PICTURE_SIZE,
-                            url = state.avatar.previewUrl,
-                            testTag = "profile_edit_avatar_preview",
+                    state.transportFailed -> {
+                        Text(
+                            text = stringResource(R.string.error_transport),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.testTag("profile_edit_transport_error"),
                         )
+                        TextButton(onClick = actions.onRetry, modifier = Modifier.testTag("profile_edit_retry")) {
+                            Text(stringResource(R.string.profile_retry))
+                        }
                     }
-                    CograTextField(
-                        value = state.displayName,
-                        onValueChange = actions.onDisplayNameChange,
-                        label = stringResource(R.string.profile_edit_display_name),
-                        cap = MAX_DISPLAY_NAME_CHARS,
-                        error = when {
-                            state.emptyName -> stringResource(R.string.profile_edit_empty_name)
-                            state.displayNameTooLong -> stringResource(
-                                R.string.profile_edit_display_name_too_long,
-                                MAX_DISPLAY_NAME_CHARS,
+                    else -> {
+                        // The profile's one picture (D13). It goes through the
+                        // same pipeline a post's pictures do; only the crop
+                        // differs — a circle-masked square — and the monogram
+                        // is the permanent fallback rather than an empty state.
+                        ProfileImageRow(
+                            image = state.avatar,
+                            onPick = actions.onPickAvatar,
+                            onRemove = actions.onClearAvatar,
+                            onUndoRemove = actions.onUndoAvatarRemoval,
+                            onRetryUpload = actions.onRetryAvatarUpload,
+                            onRemoveUpload = actions.onRemoveAvatarUpload,
+                        ) {
+                            CograAvatar(
+                                name = state.displayName,
+                                size = PICTURE_SIZE,
+                                url = state.avatar.previewUrl,
+                                testTag = "profile_edit_avatar_preview",
                             )
-                            state.nameReserved -> stringResource(R.string.profile_edit_name_reserved)
-                            else -> null
-                        },
-                        testTag = "profile_edit_display_name",
-                    )
-                    CograTextField(
-                        value = state.bio,
-                        onValueChange = actions.onBioChange,
-                        label = stringResource(R.string.profile_edit_bio),
-                        singleLine = false,
-                        minLines = 3,
-                        cap = MAX_BIO_CHARS,
-                        error = if (state.bioTooLong) {
-                            stringResource(R.string.profile_edit_bio_too_long, MAX_BIO_CHARS)
-                        } else {
-                            null
-                        },
-                        testTag = "profile_edit_bio",
-                    )
-                    CograTextField(
-                        value = state.websiteUrl,
-                        onValueChange = actions.onWebsiteChange,
-                        label = stringResource(R.string.profile_edit_website),
-                        cap = MAX_WEBSITE_URL_CHARS,
-                        error = if (state.websiteUrlTooLong) {
-                            stringResource(R.string.profile_edit_website_too_long, MAX_WEBSITE_URL_CHARS)
-                        } else {
-                            null
-                        },
-                        testTag = "profile_edit_website",
-                    )
-                    // Nothing staged: the edit family's zero foot stands on Save,
-                    // `Nothing to sign yet` in the quiet voice (ProfileEdit.md:43;
-                    // ProfileEdit.jsx's `rest` draws ActsFooter at 0), and goes
-                    // with the first staged change (:47).
-                    // The last change still settling takes the place of both lines below and
-                    // holds Save inert (ProfileEdit.md:101-107).
-                    if (state.settling) {
-                        SettlingAtSave()
-                    } else if (!state.anythingStaged) {
-                        ActsFooter(
-                            count = 0,
-                            onOpen = {},
-                            testTag = "profile_edit_acts",
-                            node = PROFILE_EDIT / "acts",
+                        }
+                        CograTextField(
+                            value = state.displayName,
+                            onValueChange = actions.onDisplayNameChange,
+                            label = stringResource(R.string.profile_edit_display_name),
+                            cap = MAX_DISPLAY_NAME_CHARS,
+                            error = when {
+                                state.emptyName -> stringResource(R.string.profile_edit_empty_name)
+                                state.displayNameTooLong -> stringResource(
+                                    R.string.profile_edit_display_name_too_long,
+                                    MAX_DISPLAY_NAME_CHARS,
+                                )
+                                state.nameReserved -> stringResource(R.string.profile_edit_name_reserved)
+                                else -> null
+                            },
+                            testTag = "profile_edit_display_name",
+                            node = PROFILE_EDIT / "name",
+                        )
+                        CograTextField(
+                            value = state.bio,
+                            onValueChange = actions.onBioChange,
+                            label = stringResource(R.string.profile_edit_bio),
+                            singleLine = false,
+                            minLines = 3,
+                            cap = MAX_BIO_CHARS,
+                            error = if (state.bioTooLong) {
+                                stringResource(R.string.profile_edit_bio_too_long, MAX_BIO_CHARS)
+                            } else {
+                                null
+                            },
+                            testTag = "profile_edit_bio",
+                            node = PROFILE_EDIT / "bio",
+                        )
+                        CograTextField(
+                            value = state.websiteUrl,
+                            onValueChange = actions.onWebsiteChange,
+                            label = stringResource(R.string.profile_edit_website),
+                            cap = MAX_WEBSITE_URL_CHARS,
+                            error = if (state.websiteUrlTooLong) {
+                                stringResource(R.string.profile_edit_website_too_long, MAX_WEBSITE_URL_CHARS)
+                            } else {
+                                null
+                            },
+                            testTag = "profile_edit_website",
+                            node = PROFILE_EDIT / "website",
+                        )
+                        // The board's `flex: 1`: what the fields leave stands over the foot.
+                        Spacer(Modifier.weight(1f))
+                        // Nothing staged: the edit family's zero foot stands on Save,
+                        // `Nothing to sign yet` in the quiet voice (ProfileEdit.md:43;
+                        // ProfileEdit.jsx's `rest` draws ActsFooter at 0), and goes
+                        // with the first staged change (:47).
+                        // The last change still settling takes the place of both lines below and
+                        // holds Save inert (ProfileEdit.md:101-107).
+                        if (state.settling) {
+                            SettlingAtSave()
+                        } else if (!state.anythingStaged) {
+                            ActsFooter(
+                                count = 0,
+                                onOpen = {},
+                                testTag = "profile_edit_acts",
+                                node = PROFILE_EDIT / "acts",
+                            )
+                        }
+                        if (state.writeRuleRefused && !state.settling) WriteRuleAtSave()
+                        CograButton(
+                            text = stringResource(R.string.profile_edit_save),
+                            // Save asks the server to prepare the change and opens its
+                            // seal once that passes (ProfileEdit.md:53); the signing's
+                            // own refusals and faults stand on the seal
+                            // (ProfileEditSeal.md:47-61).
+                            onClick = actions.onSubmit,
+                            // Visible and inert with nothing staged (ProfileEdit.md:41);
+                            // a picture still on its way has no id to name, an
+                            // over-cap field disables Save too (the counter law), and
+                            // so do the write rule's and the reserved name's refusals
+                            // at the preparation (:55, :83) — `canSubmit` only makes
+                            // visible what the ViewModel's own submit gate refuses.
+                            enabled = state.canSubmit,
+                            modifier = Modifier.fillMaxWidth().dataNode(PROFILE_EDIT / "save"),
+                            // Drawn at its 40, 24 over the edge; the 48 target stays (cg-hit).
+                            drawnBox = true,
                         )
                     }
-                    if (state.writeRuleRefused && !state.settling) WriteRuleAtSave()
-                    CograButton(
-                        text = stringResource(R.string.profile_edit_save),
-                        // Save asks the server to prepare the change and opens its
-                        // seal once that passes (ProfileEdit.md:53); the signing's
-                        // own refusals and faults stand on the seal
-                        // (ProfileEditSeal.md:47-61).
-                        onClick = actions.onSubmit,
-                        // Visible and inert with nothing staged (ProfileEdit.md:41);
-                        // a picture still on its way has no id to name, an
-                        // over-cap field disables Save too (the counter law), and
-                        // so do the write rule's and the reserved name's refusals
-                        // at the preparation (:55, :83) — `canSubmit` only makes
-                        // visible what the ViewModel's own submit gate refuses.
-                        enabled = state.canSubmit,
-                        modifier = Modifier.fillMaxWidth(),
-                        testTag = "profile_edit_save",
-                    )
                 }
             }
         }
@@ -465,6 +471,7 @@ private fun ProfileImageRow(
     preview: @Composable () -> Unit,
 ) {
     val second = pictureSecond(image)
+    val changeSpoken = stringResource(R.string.profile_edit_picture_change_spoken)
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -476,16 +483,24 @@ private fun ProfileImageRow(
             preview()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PictureButton(
-                    text = if (second == null) CHANGE_PICTURE else "Change",
-                    spoken = CHANGE_PICTURE,
+                    text = if (second == null) changeSpoken else stringResource(R.string.profile_edit_picture_change),
+                    spoken = changeSpoken,
                     node = PROFILE_EDIT / "picture",
                     onClick = onPick,
                 )
                 when (second) {
-                    PictureSecond.Remove ->
-                        PictureButton("Remove", "Remove picture", PROFILE_EDIT / "remove", onRemove)
-                    PictureSecond.Undo ->
-                        PictureButton("Undo", "Undo removing the picture", PROFILE_EDIT / "undo", onUndoRemove)
+                    PictureSecond.Remove -> PictureButton(
+                        text = stringResource(R.string.profile_edit_picture_remove),
+                        spoken = stringResource(R.string.profile_edit_picture_remove_spoken),
+                        node = PROFILE_EDIT / "remove",
+                        onClick = onRemove,
+                    )
+                    PictureSecond.Undo -> PictureButton(
+                        text = stringResource(R.string.profile_edit_picture_undo),
+                        spoken = stringResource(R.string.profile_edit_picture_undo_spoken),
+                        node = PROFILE_EDIT / "undo",
+                        onClick = onUndoRemove,
+                    )
                     null -> Unit
                 }
             }
@@ -495,8 +510,6 @@ private fun ProfileImageRow(
         }
     }
 }
-
-private const val CHANGE_PICTURE = "Change picture"
 
 /** One of the row's buttons: `Button variant="outline" size="sm"`, its word spoken in full. */
 @Composable

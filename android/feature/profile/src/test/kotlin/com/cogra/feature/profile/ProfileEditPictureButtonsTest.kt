@@ -1,5 +1,6 @@
 package com.cogra.feature.profile
 
+import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -7,7 +8,9 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
@@ -76,6 +79,30 @@ class ProfileEditPictureButtonsTest : ProfileEditHarness() {
 
     private fun absent(tag: String) = compose.onNodeWithTag(tag).assertDoesNotExist()
 
+    // -- The words are the module's string resources, not literals in the code --
+
+    @Test
+    fun theRowsWordsAreStringResources() {
+        val res = ApplicationProvider.getApplicationContext<Context>()
+        assertThat(
+            listOf(
+                R.string.profile_edit_picture_change,
+                R.string.profile_edit_picture_change_spoken,
+                R.string.profile_edit_picture_remove,
+                R.string.profile_edit_picture_remove_spoken,
+                R.string.profile_edit_picture_undo,
+                R.string.profile_edit_picture_undo_spoken,
+            ).map(res::getString),
+        ).containsExactly(
+            "Change",
+            "Change picture",
+            "Remove",
+            "Remove picture",
+            "Undo",
+            "Undo removing the picture",
+        ).inOrder()
+    }
+
     // -- Which buttons stand (:15, :19, :21) --
 
     @Test
@@ -125,6 +152,46 @@ class ProfileEditPictureButtonsTest : ProfileEditHarness() {
         compose.onNodeWithTag("profileEdit.picture").assertTextEquals("Change picture")
         absent("profileEdit.remove")
         absent("profileEdit.undo")
+    }
+
+    // -- The page's frame (ProfileEdit.jsx: `PageHeader node="header"`, then `padding: 8px 24px 24px`) --
+
+    @Test
+    fun theFormWearsItsRegisteredNodes() {
+        render(ProfileImageState.Held(null))
+        listOf(
+            "profileEdit.header", "profileEdit.header.back", "profileEdit.header.title",
+            "profileEdit.name", "profileEdit.name.input", "profileEdit.name.label",
+            "profileEdit.bio", "profileEdit.bio.input", "profileEdit.bio.label",
+            "profileEdit.website", "profileEdit.website.input", "profileEdit.website.label",
+            "profileEdit.save",
+        ).forEach { compose.onNodeWithTag(it, useUnmergedTree = true).assertExists() }
+    }
+
+    @Test
+    fun thePictureRowStandsEightUnderTheHousePageHeader() {
+        render(ProfileImageState.Held(null))
+        val header = bounds("profileEdit.header")
+        val disc = bounds("profile_edit_avatar_preview")
+        with(compose.density) {
+            assertThat(header.height.toDp().value).isWithin(0.5f).of(48f)
+            assertThat((disc.top - header.bottom).toDp().value).isWithin(0.5f).of(8f)
+            assertThat(disc.left.toDp().value).isWithin(0.5f).of(24f)
+        }
+    }
+
+    // ProfileEdit.md:3 "its Save pinned in the foot"; ProfileEdit.jsx: a `flex: 1`
+    // spacer over the zero foot and Save, the column's 24 under it.
+    @Test
+    fun saveAndItsZeroFootStandPinnedInTheFoot() {
+        render(ProfileImageState.Held(null))
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val acts = bounds("profileEdit.acts")
+        val save = bounds("profileEdit.save")
+        with(compose.density) {
+            assertThat((root.bottom - save.bottom).toDp().value).isWithin(0.5f).of(24f)
+            assertThat((save.top - acts.bottom).toDp().value).isWithin(0.5f).of(16f)
+        }
     }
 
     // -- The row's geometry (:17; ProfileEdit.jsx: disc 64, gap 16, buttons 8 apart, outlined sm) --

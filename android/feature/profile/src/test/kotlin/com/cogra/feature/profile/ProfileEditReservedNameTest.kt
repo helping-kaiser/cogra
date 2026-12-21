@@ -230,8 +230,8 @@ class ProfileEditReservedNameTest {
                 ),
             )
         }
-        compose.onNodeWithTag("profile_edit_display_name_error").assertTextEquals("That name isn't available.")
-        compose.onNodeWithTag("profile_edit_save").assertIsNotEnabled()
+        compose.onNodeWithTag("profileEdit.name.support").assertTextEquals("That name isn't available.")
+        compose.onNodeWithTag("profileEdit.save").assertIsNotEnabled()
     }
 
     @Test
@@ -325,7 +325,7 @@ class ProfileEditReservedNameTest {
                 ),
             )
         }
-        compose.onNodeWithTag("profile_edit_display_name_error").assertTextEquals("That name isn't available.")
+        compose.onNodeWithTag("profileEdit.name.support").assertTextEquals("That name isn't available.")
         compose.onNodeWithTag("profile_edit_refused").assertDoesNotExist()
     }
 }

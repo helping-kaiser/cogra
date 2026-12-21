@@ -62,7 +62,7 @@ class ProfileEditWriteRuleAtSaveTest {
             .assertTextEquals("Signing limit reached for now.")
         compose.onNodeWithTag("profileEdit.refused")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
-        compose.onNodeWithTag("profile_edit_save").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("profileEdit.save").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Retry").assertDoesNotExist()
         // The staged change's line is not `Nothing to sign yet`.
         compose.onNodeWithTag("profileEdit.acts.line").assertDoesNotExist()

@@ -122,4 +122,10 @@
     <string name="profile_edit_bio_too_long">Too long — at most %1$d characters.</string>
     <string name="profile_edit_website_too_long">Too long — at most %1$d characters.</string>
     <string name="profile_edit_name_reserved">That name isn\'t available.</string>
+    <string name="profile_edit_picture_change">Change</string>
+    <string name="profile_edit_picture_change_spoken">Change picture</string>
+    <string name="profile_edit_picture_remove">Remove</string>
+    <string name="profile_edit_picture_remove_spoken">Remove picture</string>
+    <string name="profile_edit_picture_undo">Undo</string>
+    <string name="profile_edit_picture_undo_spoken">Undo removing the picture</string>
 </resources>

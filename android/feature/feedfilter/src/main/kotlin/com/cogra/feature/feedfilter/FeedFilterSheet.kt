@@ -72,7 +72,6 @@ import com.cogra.core.designsystem.v2.atom.FilterFoot
 import com.cogra.core.designsystem.v2.atom.FilterSection
 import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.HelpDot
-import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.SegmentedFilter
 import com.cogra.core.designsystem.v2.atom.SegmentedOption
 import com.cogra.core.designsystem.v2.atom.SheetTitle
@@ -100,6 +99,12 @@ private val DOT_CHOSEN_RING = 5.dp
 /** The rows' words stand past the dot's column (18 + 10), and so does the sign row. */
 private val DOT_GAP = 10.dp
 private val ROWS_GAP = 6.dp
+
+/** A people row stands at least this tall (`FeedPeopleRows`: `minHeight: 24`). */
+private val ROW_MIN = 24.dp
+
+/** The sign row stands this far under the rows (`FeedPeopleRows`: the outer column's `gap: 14`). */
+private val SIGN_GAP = 14.dp
 
 /** The sign row's indent: past the dot's column, so it aligns with the rows' words. */
 private val SIGN_INDENT = DOT + DOT_GAP
@@ -150,7 +155,7 @@ private fun viewWords(borrowedHandle: String?): ViewWords = if (borrowedHandle =
  * next staged value. [onReset] stages the host's default — the reader's on
  * a feed, CoGra's in Settings — and [onDone] commits. [titled] is the
  * settings host's reading: titled `What your feed shows` with its "?" on the
- * title's row and the note under it, focus on the title at opening
+ * title's row, focus on the title at opening
  * (SettingsReading.md). The feed's sheet is untitled — its trigger is a thumb
  * away, still on screen — and wears its "?" in the corner.
  */
@@ -233,7 +238,7 @@ private fun sheetHeight(): Dp {
     return (window * SHEET_SHARE).coerceAtMost(sheetCeilingHeight())
 }
 
-/** The settings host's lead: the title with its "?" on its row, then the note, focus on the title. */
+/** The settings host's lead: the title with its "?" on its row, focus on it (SettingsReading.jsx: the title alone). */
 @Composable
 private fun TitledLead(node: DataNode, onHelp: () -> Unit) {
     val title = remember { FocusRequester() }
@@ -253,13 +258,6 @@ private fun TitledLead(node: DataNode, onHelp: () -> Unit) {
                 testTag = (node / "title" / "help").tag,
             )
         },
-    )
-    QuietNote(
-        text = stringResource(R.string.feedfilter_note),
-        modifier = Modifier
-            .padding(start = Space.x6, end = Space.x6, bottom = Space.x4)
-            .fillMaxWidth()
-            .dataNode(node / "note"),
     )
 }
 
@@ -337,7 +335,9 @@ private fun OrderSection(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node
         val seen = node / "seen"
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.x3),
+            // The master's 20 box and `space-3` set the label 32 in; Material's
+            // checkbox lays out 24 (its own 2 a side), so 8 after it lands there.
+            horizontalArrangement = Arrangement.spacedBy(Space.x2),
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = Layout.TouchTargetMin)
@@ -404,7 +404,7 @@ private fun AlsoSection(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node:
 private fun PeopleRows(staged: FeedFilter, onStage: (FeedFilter) -> Unit, node: DataNode, words: ViewWords) {
     val state = if (staged.people == PeopleScope.EVERYONE) "everyone" else "your-people"
     // ONE BLOCK, AS THE BOARD DRAWS IT (`_shared.jsx` PeopleCopies wraps the
-    // rows and the sign row in one box): the sign row stands 6 under the rows.
+    // rows and the sign row in one box): the sign row stands 14 under the rows.
     Column(Modifier.fillMaxWidth()) {
         val people = stringResource(R.string.feedfilter_people)
         Column(
@@ -454,6 +454,7 @@ private fun PeopleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = ROW_MIN)
             .selectable(selected = chosen, role = Role.RadioButton, onClick = onChoose)
             .dataNode(node),
         horizontalArrangement = Arrangement.spacedBy(DOT_GAP),
@@ -490,8 +491,8 @@ private fun PeopleRow(
 }
 
 /**
- * The sign row (FeedSheet.md:19-25): aligned with the rows' words, past the
- * dot's column, and 6 under the row above; each word's 48 target grows
+ * The sign row (FeedSheet.md:19-25): across the column, its words aligned with
+ * the rows' words past the dot's column, and 14 under the rows; each word's 48 target grows
  * invisibly up and down without reaching the rows (ruling 92). Its spoken
  * name is `Which of your people` (`Which of @mira's people` on a borrowed view).
  */
@@ -500,10 +501,12 @@ private fun SignRow(sign: PeopleSign, onSign: (PeopleSign) -> Unit, name: String
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
-            .padding(start = SIGN_INDENT, top = ROWS_GAP)
+            .padding(top = SIGN_GAP)
+            .fillMaxWidth()
             .selectableGroup()
             .semantics { contentDescription = name }
-            .dataNode(node),
+            .dataNode(node)
+            .padding(start = SIGN_INDENT),
         horizontalArrangement = Arrangement.spacedBy(ROWS_GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -205,6 +205,6 @@ class ProfileEditSettlingTest : ProfileEditHarness() {
         compose.onNodeWithTag("profileEdit.settling.line").performScrollTo()
             .assertTextEquals("Your last change is still settling.")
         compose.onNodeWithTag("profileEdit.acts.line").assertDoesNotExist()
-        compose.onNodeWithTag("profile_edit_save").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("profileEdit.save").performScrollTo().assertIsNotEnabled()
     }
 }
