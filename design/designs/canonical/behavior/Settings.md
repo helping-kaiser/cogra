@@ -232,4 +232,4 @@ WHEN tap settings.credentials.email GIVEN its second line reads That didn't go t
 
 ALWAYS the frozen screen's Sign out runs as Sign out here runs, and the legal-hold screen's Sign out ends the session and clears nothing from this device, whatever the don't-remember switch says, with no dialog, as AccountFrozenHold.md has it (jakob 2026-12-07, Zk5; jakob 2026-12-08, Zk7)
 
-WHEN tap Terms GIVEN the reader is a member who has not accepted the Terms version CoGra announced -> the Terms page opens with Accept at the end of its text AND its back arrow reads Back to settings (jakob 2026-12-21, T2)
+WHEN tap Terms GIVEN the reader is a member or an applicant who has not accepted the Terms version CoGra announced -> the Terms page opens with Accept at the end of its text AND its back arrow reads Back to settings (jakob 2026-12-21, T2, G2)
