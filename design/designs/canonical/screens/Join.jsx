@@ -60,12 +60,19 @@
    `terms` and `privacy`, the commit `commit`, and the account
    switch `signInDoor` — a name that does not bar the sidecar's `Sign in`
    (round 23: a name never forbids its own words). */
+/* THE QUIET HEAD (jakob 2026-12-21, N6 and N7): the wordmark at the head's
+   top left and the walk growing out of the inviter's picture (`EntryHead
+   strength="quiet"`), on the plain ground, no wash. The head stands behind
+   the picture, which keeps its size, its place in the order and its own
+   path; the block above the form is padded down to the walk's pick. The
+   head is decoration (L4): it names nothing and wraps no named element.
+   `JoinErrors` wears the same look (L6). */
 export const NODE = "join";
-/* THE WHOLE FORM IS DRAWN (round 89): with the date of birth and the public
-   line the form outgrows a 844px phone and scrolls (the sidecar's own rule),
-   so the board is drawn tall enough to show the scroll whole, down to the
-   privacy notice, as History draws its whole list. */
-export const FRAME = { width: 390, height: 960 };
+/* THE WHOLE FORM IS DRAWN (round 89): with the date of birth, the public
+   line and the quiet head the form outgrows a 844px phone and scrolls (the
+   sidecar's own rule), so the board is drawn tall enough to show the scroll
+   whole, down to the privacy notice, as History draws its whole list. */
+export const FRAME = { width: 390, height: 1016 };
 /* THE `answer` CHIP'S `failed` IS A REGISTRATION THAT GOT NO ANSWER (round
    46; jakob 2026-11-12, 20): the fields keep what was typed, `That didn't
    send. Try again.` stands first under them, then the public line, then
@@ -85,7 +92,8 @@ export function Screen() {
     <>
       <PageHeader backHref="#" backLabel="Back" action={<HelpDot ariaLabel="About CoGra" onOpen={() => {}} node="help" />} node="header" />
       <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "8px 24px 32px", overflow: "hidden" }}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
+        <div style={{ position: "relative", isolation: "isolate", paddingTop: ENTRY_QUIET.pick, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
+          <EntryHead strength="quiet" />
           <MonogramAvatar name="Mira Voss" size={64} src="inviter.jpg" node="avatar" />
           <h1
             style={{

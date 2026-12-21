@@ -20,12 +20,13 @@
    REGISTERED under the `join` prefix (round 28): `Join`'s names. The live
    commit is `WaitingCommit` with nothing to wait for, so it keeps `Join`'s
    `commit.action`. */
+/* THE PARENT'S LOOK (jakob 2026-12-21, L6): `Join`'s quiet entry head, as there. */
 export const NODE = "join";
-/* THE WHOLE FORM IS DRAWN (round 89): with the date of birth and the public
-   line the form outgrows a 844px phone and scrolls (the sidecar's own rule),
-   so the board is drawn tall enough to show the scroll whole, down to the
-   privacy notice, as History draws its whole list. */
-export const FRAME = { width: 390, height: 972 };
+/* THE WHOLE FORM IS DRAWN (round 89): with the date of birth, the public
+   line and the quiet head the form outgrows a 844px phone and scrolls (the
+   sidecar's own rule), so the board is drawn tall enough to show the scroll
+   whole, down to the privacy notice, as History draws its whole list. */
+export const FRAME = { width: 390, height: 1028 };
 export const PROPS = { date: { editor: "enum", options: ["refused", "nonexistent"], default: "refused" } };
 export const VALS = `refusedShown: this.props.date === "refused" ? "flex" : "none", nonexistentShown: this.props.date === "nonexistent" ? "flex" : "none"`;
 export function Screen() {
@@ -33,7 +34,8 @@ export function Screen() {
     <>
       <PageHeader backHref="#" backLabel="Back" action={<HelpDot ariaLabel="About CoGra" onOpen={() => {}} node="help" />} node="header" />
       <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "8px 24px 32px", overflow: "hidden" }}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
+        <div style={{ position: "relative", isolation: "isolate", paddingTop: ENTRY_QUIET.pick, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
+          <EntryHead strength="quiet" />
           <MonogramAvatar name="Mira Voss" size={64} src="inviter.jpg" node="avatar" />
           <h1
             style={{

@@ -7,12 +7,20 @@
    form-level line `fault`, as the deletion landing names its fault. The live
    commit is `WaitingCommit` with nothing to wait for, so it keeps `SignIn`'s
    `commit.action` (`ChangeEmail`'s and `SettingsBackupError`'s live commit). */
+/* THE PARENT'S LOOK (jakob 2026-12-21, L6): `SignIn`'s full entry head, as there. */
 export const NODE = "signIn";
+/* THE WHOLE PAGE IS DRAWN (round 89): the entry head (jakob 2026-12-21, N6)
+   lowers the form, so the board is drawn tall enough to show the scroll whole
+   down to its last row, `Join`'s way. */
+export const FRAME = { width: 390, height: 900 };
 export function Screen() {
   return (
     <>
-      <PageHeader backHref="#" backLabel="Back" node="header" />
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "8px 24px 32px", overflow: "hidden" }}>
+      <EntryHead strength="full" />
+      <div style={{ position: "relative" }}>
+        <PageHeader backHref="#" backLabel="Back" node="header" />
+      </div>
+      <div style={ENTRY_SHEET}>
         <h1
           style={{
             margin: 0,

@@ -61,7 +61,7 @@
       "x": 0,
       "y": 1060,
       "w": 390,
-      "h": 960,
+      "h": 1016,
       "page": "entry"
     },
     {
@@ -86,7 +86,7 @@
       "file": "KeyCeremony.dc.html",
       "title": "Your key",
       "x": 0,
-      "y": 2120,
+      "y": 2168,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -160,7 +160,7 @@
       "x": 2400,
       "y": 5204,
       "w": 390,
-      "h": 844,
+      "h": 892,
       "page": "entry"
     },
     {
@@ -277,7 +277,7 @@
       "x": 2400,
       "y": 8244,
       "w": 390,
-      "h": 844,
+      "h": 920,
       "page": "entry"
     },
     {
@@ -286,7 +286,7 @@
       "x": 0,
       "y": 4240,
       "w": 390,
-      "h": 844,
+      "h": 900,
       "page": "entry"
     },
     {
@@ -320,9 +320,9 @@
       "file": "JoinErrors.dc.html",
       "title": "Join · the errors in place",
       "x": 0,
-      "y": 5204,
+      "y": 5232,
       "w": 390,
-      "h": 972,
+      "h": 1028,
       "page": "entry"
     },
     {
@@ -331,7 +331,7 @@
       "x": 480,
       "y": 5204,
       "w": 390,
-      "h": 844,
+      "h": 900,
       "page": "entry"
     },
     {
@@ -347,7 +347,7 @@
       "file": "KeptPicksReview.dc.html",
       "title": "Restore · the kept picks' review",
       "x": 2400,
-      "y": 9248,
+      "y": 9256,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -374,7 +374,7 @@
       "file": "ResetNew.dc.html",
       "title": "Set a new password",
       "x": 0,
-      "y": 6268,
+      "y": 6352,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -428,7 +428,7 @@
       "file": "OnboardingSteps.dc.html",
       "title": "Intro · your own steps",
       "x": 0,
-      "y": 7240,
+      "y": 7288,
       "w": 390,
       "h": 844,
       "page": "entry"
