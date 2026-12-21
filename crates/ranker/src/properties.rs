@@ -857,6 +857,77 @@ fn t_act_authoring_carries_the_authors_own_citation() {
     assert!(agrees(e.score, 0.002_517_318_544_210_223_5));
 }
 
+/// feed-ranking.md §4 "One act, whole" (jakob's ruling, 2026-12-16): a
+/// citation reaching the post it cites is an open arrival, so the path goes
+/// on along that post's author's own citation and to its comments, its
+/// author's and a stranger's alike — `v > y > P > Q > R` and
+/// `v > y > P > Q > comment`.
+///
+/// A citation reaching a post opens that post's own citations and its comments.
+/// ´claim:properties:a-cited-post-opens-its-own-acts´
+#[test]
+fn t_act_a_cited_post_opens_its_own_citation_and_comments() {
+    let mut b = Builder::new("v");
+    for p in ["y", "cq", "cr", "c"] {
+        b.person(p);
+    }
+    let post = b.post("y", 1.0);
+    let q = b.post("cq", 1.0);
+    let r = b.post("cr", 1.0);
+    b.opinion("v", "prof:y", 1.0, 1.0);
+    let of_q = b.hyper(Family::Reference, "y", &post, &q, 1.0, 1.0);
+    let of_r = b.hyper(Family::Reference, "cq", &q, &r, 1.0, 1.0);
+    let own = b.comment("cq", &q, 1.0, 1.0);
+    let other = b.comment("c", &q, 1.0, 1.0);
+    let entries = every_kind(&b);
+    let to_q = [
+        (
+            Family::Opinion,
+            LegRole::Binary,
+            "act:v:1:opinion".to_string(),
+        ),
+        (
+            Family::Publish,
+            LegRole::Binary,
+            post["mint:".len()..].to_string(),
+        ),
+        (Family::Reference, LegRole::T, of_q),
+    ];
+
+    let e = entry(&entries, &r).expect("on along Q's own citation");
+    assert_eq!(
+        e.paths[0].nodes,
+        vec!["prof:v", "prof:y", post.as_str(), q.as_str(), r.as_str()]
+    );
+    assert_eq!(hops_of(e, 0)[..3], to_q);
+    assert_eq!(hops_of(e, 0)[3], (Family::Reference, LegRole::T, of_r));
+    assert!(agrees(e.score, 0.000_367_017_889_108_896_7));
+
+    for comment in [&own, &other] {
+        let e = entry(&entries, comment).expect("on to Q's comments");
+        assert_eq!(
+            e.paths[0].nodes,
+            vec![
+                "prof:v",
+                "prof:y",
+                post.as_str(),
+                q.as_str(),
+                comment.as_str()
+            ]
+        );
+        assert_eq!(hops_of(e, 0)[..3], to_q);
+        assert_eq!(
+            hops_of(e, 0)[3],
+            (
+                Family::Review,
+                LegRole::T,
+                comment["mint:".len()..].to_string()
+            )
+        );
+        assert!(agrees(e.score, 0.000_082_067_694_900_597_28));
+    }
+}
+
 /// jakob's confirmation (2026-12-11): the first leg of a comment's own
 /// citation no longer surfaces the comment; its commenting does.
 ///
