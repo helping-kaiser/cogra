@@ -20,6 +20,7 @@ import com.cogra.domain.compose.DraftBodyKind
 import com.cogra.domain.identity.DeviceLock
 import com.cogra.domain.identity.EndLocalSession
 import com.cogra.domain.identity.SignInLeg
+import com.cogra.domain.identity.ensureHeld
 import com.cogra.domain.repo.DeviceLockRepository
 import com.cogra.domain.repo.IssuedLock
 import com.cogra.domain.testing.FakeDeviceLockRepository

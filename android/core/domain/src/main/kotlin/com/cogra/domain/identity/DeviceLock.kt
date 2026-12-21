@@ -77,10 +77,6 @@ class DeviceLock @Inject constructor(
     private val locks: DeviceLockRepository,
 ) {
 
-    /** HOLD (§3.4): a forget-on slot obtains a lock unless it holds one. True once one is held. */
-    suspend fun ensureHeld(account: String, accessToken: String? = null): Boolean =
-        hold(account, accessToken) == HoldAnswer.Held
-
     /**
      * HOLD (§3.4), answering why no lock is held when none is: the reading
      * `Sign out, keep them locked` gives its reader (SignOutConfirm.md:27, :29,
@@ -227,3 +223,7 @@ class DeviceLock @Inject constructor(
         locks.discard(id, accessToken)
     }
 }
+
+/** HOLD (§3.4): a forget-on slot obtains a lock unless it holds one. True once one is held. */
+suspend fun DeviceLock.ensureHeld(account: String, accessToken: String? = null): Boolean =
+    hold(account, accessToken) == HoldAnswer.Held
