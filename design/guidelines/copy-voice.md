@@ -3932,6 +3932,21 @@ reads `in a deleted account's removed post`, whoever removed it (*Naming a
 removed or deleted thing*: the author's part follows the author's state
 today, not the remover).
 
+**CoGra's own rows** (jakob 2026-12-04, T1; 2026-12-21, O-T1, *new
+2026-12-21*): a changed Terms version and a changed Privacy Policy are the
+two rows whose actor is CoGra itself, the one exception to "someone else's
+act that reached something of yours". CoGra is the subject and the CoGra
+mark the face, the mark a system account wears: `CoGra updated the Terms.`
+over `Accept them by 04.01.2027.` (the day the version applies, 14 days
+after it is announced, in the house's day, month and year), and `CoGra
+updated the Privacy Policy.` with no second line (`Notifications`'
+`actor` chip, `cogra`).
+
+**A hidden person makes no row** (jakob 2026-12-04, H): while the reader
+hides someone, that person's rows stay out of the list and never light
+the bell, a mention of the reader included; the mention itself still
+stands on its post.
+
 **The second line is what arrived, or where it is.** The comment's and
 the reply's own words for the two that carry words; `in <title>` for the
 mention and the citation, the saved comment row's `on <title>`
@@ -3956,6 +3971,32 @@ reader can do from here fills it.
 **The surface is `Notifications`,** in the page header and wherever it
 is named. Not *Activity*, which describes a log, and not *Alerts*, which
 describes an emergency.
+
+## Changed Terms and the legal pages
+
+Drawn on `Terms`, `Privacy`, `TermsAccept`, `FeedTermsLocked` and
+`Notifications` (*new 2026-12-21*).
+
+**The pages carry the documents' own titles**: `CoGra Terms` (jakob
+2026-12-21, O-T5 and point 43, the launch documents' title) and `Privacy
+Policy` (jakob 2026-12-04, q5: "the full name is better here.. it is legal
+stuff after all"). The doors that lead there keep their words: `Terms` and
+`Privacy Policy` on Join.
+
+**A changed Terms version is accepted at the text's end** (jakob
+2026-12-04, T2; 2026-12-21, O-T2): `Accept`, after the last paragraph,
+never pinned; the reader goes back to where the page was opened from,
+where the snackbar says `Terms accepted.` A changed Privacy Policy asks
+nothing: its row opens the page.
+
+**A door that signs, locked, says what unlocks it** (jakob 2026-12-04,
+T3; 2026-12-21, O-T3): from the day a version applies, a member who has
+not accepted it reads as before, and each door that signs answers `Accept
+the new Terms to post.` with `Read them`, the verb the door's own, the
+one the applicant's line for the same door reads (*The applicant-foot
+family*). Saving, hiding, settings, signing out and deleting the account
+stay open. In the 14 days before, nothing in the app but CoGra's row
+tells of the version, and its `Accept` is open early (O-T4).
 
 ## Deleting the account
 
