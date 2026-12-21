@@ -168,22 +168,18 @@ private fun PairSheet(
         directed = it.directed
         interest = it.interest
     }
+    val tags = PairSheetTags(node, testTagPrefix)
     CograSheetHost(onDismissRequest = onDismiss) {
         // TagPadCompose.jsx and RefPair.jsx: `SheetTitle`'s `0 24 8`, then one
         // column at `gap: 16` (readout, pad, foot) padded `0 24 4`. The surface
         // stands its children 8 apart, so the readout sits 8 under the title.
-        CograSheetSurface(
-            testTag = node?.tag ?: "${testTagPrefix}_sheet",
-            handleTestTag = node?.let { (it / "dragHandle").tag },
-            gap = Space.x2,
-        ) {
+        CograSheetSurface(testTag = tags.sheet, handleTestTag = tags.handle, gap = Space.x2) {
             SheetTitle(text = title, modifier = Modifier.dataNode(node?.div("title")))
             PairReadout(reading(pick), "${testTagPrefix}_readout", node?.div("pick"))
             // The column's 16 on each side of the field's block: the surface's 8
             // and these 8, so it stands 16 under the readout and 16 over the
             // foot's hairline (BottomSheet.jsx:121-131).
-            val bodyTag = node?.let { (it / "pad").tag } ?: "${testTagPrefix}_body"
-            Column(Modifier.padding(vertical = Space.x2).testTag(bodyTag)) {
+            Column(Modifier.padding(vertical = Space.x2).testTag(tags.body)) {
                 if (exact) {
                     PairSliders(
                         value = pick,
@@ -222,16 +218,22 @@ private fun PairSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f).dataNode(node?.div("note")),
                     )
-                    CograButton(
-                        "Done",
-                        { onDone(pick) },
-                        testTag = node?.let { (it / "done").tag } ?: "${testTagPrefix}_done",
-                        drawnBox = true,
-                    )
+                    CograButton("Done", { onDone(pick) }, testTag = tags.done, drawnBox = true)
                 }
             }
         }
     }
+}
+
+/**
+ * The sheet's tags: the registered paths where its board registers it
+ * (`composeDetails.pairSheet`, RefPair), the prefix tags everywhere else.
+ */
+private class PairSheetTags(node: DataNode?, prefix: String) {
+    val sheet: String = node?.tag ?: "${prefix}_sheet"
+    val handle: String? = node?.div("dragHandle")?.tag
+    val body: String = node?.div("pad")?.tag ?: "${prefix}_body"
+    val done: String = node?.div("done")?.tag ?: "${prefix}_done"
 }
 
 /** The pick's readout above the field: the label, then the face and the exact pair; spoken whole. */

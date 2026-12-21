@@ -33,8 +33,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.Duration
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
