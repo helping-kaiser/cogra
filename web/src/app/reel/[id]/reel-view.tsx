@@ -61,6 +61,7 @@ import {
   type RowLineState,
 } from "@/lib/ui/row-line";
 import { useHiddenSet } from "@/lib/hidden/provider";
+import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useSeenOnOpen } from "@/lib/history/seen-tracker";
 import {
   atTheEnd,
@@ -238,7 +239,16 @@ export function streamRoot(origin: StreamOrigin): NavSlot {
   return detailRoot(streamOriginToken(origin));
 }
 
-export function ReelView({ postId, door = null }: { postId: string; door?: PostDoor | null }) {
+export function ReelView({
+  postId,
+  door = null,
+  store = identityStore,
+}: {
+  postId: string;
+  door?: PostDoor | null;
+  /** Test injection, handed to the thread as `PostView` hands it. */
+  store?: IdentityStore;
+}) {
   const client = useApolloClient();
   const router = useRouter();
   // THE STREAM THE READER IS IN: the held one carrying this clip — the tap
@@ -291,7 +301,7 @@ export function ReelView({ postId, door = null }: { postId: string; door?: PostD
   return (
     <div data-testid="reel" className="relative flex min-h-0 flex-1 flex-col">
       {session !== null ? (
-        <Stream session={session} />
+        <Stream session={session} store={store} />
       ) : (
         <Ground>
           {coldFailed && (
@@ -335,7 +345,7 @@ function Ground({ children }: { children?: ReactNode }) {
   );
 }
 
-function Stream({ session }: { session: StreamSession }) {
+function Stream({ session, store }: { session: StreamSession; store: IdentityStore }) {
   const client = useApolloClient();
   const state = useSyncExternalStore(session.subscribe, () => session.snapshot, () => session.snapshot);
   const held = onScreen(state);
@@ -750,6 +760,7 @@ function Stream({ session }: { session: StreamSession }) {
         open={commentsOpen}
         onOpenChange={setCommentsOpen}
         post={clip}
+        store={store}
         landOn={resumedThread === null ? (opening?.comment ?? null) : null}
         resume={resumedThread}
         resumeEdit={opening?.editing ?? null}
