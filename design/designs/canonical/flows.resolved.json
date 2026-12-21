@@ -3464,7 +3464,7 @@
       "description": "The write rule refusing the seal stages and spends nothing; Keep the draft, sign later leaves with the draft on this device, offered back the next time you compose.",
       "status": "resolved",
       "steps": [
-        "start · ComposeSeal · 7 «Sign and publish» → WriteRuleFailed — the write rule refuses — nothing staged or spent, the draft kept (master)",
+        "start · ComposeSeal · 7 «Sign and publish» → WriteRuleFailed — the write rule refuses — nothing staged, the draft kept (master)",
         "end · WriteRuleFailed · 7 «Keep the draft, sign later» → back — leaves — the draft stays on this device and is offered back the next time you compose"
       ],
       "boards": [
@@ -4284,8 +4284,8 @@
       "status": "resolved",
       "steps": [
         "start · Feed · 8 «stance face» → VouchBackPad — tap — the pad blooms (master board)",
-        "VouchBackPad · 4 «Set» → PadWriteRule — the write rule refuses — nothing staged or spent: the notice stands where the landing line and Set were, with Not now (master)",
-        "end · PadWriteRule · 4 «Not now» → back — the pad closes — nothing signed or spent, the pick not kept, the standing opinion what it was"
+        "VouchBackPad · 4 «Set» → PadWriteRule — the write rule refuses — nothing staged: the notice stands where the landing line and Set were, with Not now (master)",
+        "end · PadWriteRule · 4 «Not now» → back — the pad closes — nothing signed, the pick not kept, the standing opinion what it was"
       ],
       "boards": [
         "Feed",

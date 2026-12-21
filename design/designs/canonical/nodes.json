@@ -66,7 +66,8 @@
       },
       "nodes": {
         "frozen.export": [
-          "code"
+          "code",
+          "cancelled"
         ],
         "frozen.export.current": [
           "code"
@@ -82,7 +83,8 @@
         "frozen.export.hex.label": [],
         "frozen.export.hex.value": [],
         "frozen.export.lead": [
-          "code"
+          "code",
+          "cancelled"
         ],
         "frozen.export.pem": [],
         "frozen.export.pem.copy": [],
@@ -92,10 +94,12 @@
           "code"
         ],
         "frozen.export.show": [
-          "code"
+          "code",
+          "cancelled"
         ],
         "frozen.export.show.action": [
-          "code"
+          "code",
+          "cancelled"
         ],
         "frozen.leave": [],
         "frozen.line": []
@@ -4546,6 +4550,7 @@
         "deleteAccount.export.pem.copy": [],
         "deleteAccount.export.pem.label": [],
         "deleteAccount.export.pem.value": [],
+        "deleteAccount.export.unkept": [],
         "deleteAccount.goes": [],
         "deleteAccount.goes.label": [],
         "deleteAccount.header": [],
@@ -16106,7 +16111,6 @@
         "profileEdit.undo": [],
         "profileEdit.uploadError": [],
         "profileEdit.uploadError.message": [],
-        "profileEdit.uploadError.remove": [],
         "profileEdit.uploadError.retry": [],
         "profileEdit.website": [],
         "profileEdit.website.corner": [],

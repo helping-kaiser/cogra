@@ -4801,6 +4801,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 3, find: 'data-field="Current recovery code"', tag: "div" },
     { n: 4, find: ">Show my key</button>", tag: "button" },
     { n: 5, find: ">Sign out</button>", tag: "button" },
+    // The `cancelled` gate's Show my key, which asks the phone's unlock again
+    // (jakob 2026-12-21, K6), the next free number.
+    { n: 6, find: 'data-node="frozen.export.show.action" data-node-key="cancelled"', tag: "button" },
   ],
   AccountFrozenHold: [{ n: 1, find: ">Sign out</button>", tag: "button" }],
 });
