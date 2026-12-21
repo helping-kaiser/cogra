@@ -38,6 +38,14 @@ import { Icon } from "../navigation/Icon.jsx";
    is what makes that true; a veil with no scope governs only itself, the safe
    default for a lone tile.
 
+   THE REVEAL ASKS FIRST (jakob 2026-12-04, V1, "lets make it two clicks";
+   2026-12-08, V2 (b); 2026-12-21, O-V1 to O-V3). A member whose `Always
+   unveil sensitive content` is off meets a window on the veil's tap, `Show
+   sensitive content?` over `Cancel` · `Show` · `Always show`, and the
+   reveal is the window's answer, never the tap alone; a guest's tap opens
+   the join ask instead. The window is the board's (`ShowSensitiveConfirm`);
+   this master draws the veil and the reveal the answer brings.
+
    AND IT LASTS THE SESSION (jakob's ruling, the sheets-and-video round). A reveal
    survives every move inside the app — the post unveiled in the feed is still
    unveiled after a walk to a profile and back — because the decision belongs to

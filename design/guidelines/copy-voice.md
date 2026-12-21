@@ -2145,7 +2145,11 @@ jakob 2026-12-03, question 66 (a); not a code): it reverts, and the
 target's row says `That didn't go through.` with `Retry`, in the hold's
 vehicle, the switch's row as its second line while the failure stands.
 **Drawn** on `RowSigning`'s third card, and the switch on `Settings`'
-`unveil` = `failed`.
+`unveil` = `failed`. Where the switch was turned on by `Always show` in a
+veiled post's window there is no row: the post opens all the same, the
+switch stays off, and the error snackbar carries the same words with
+`Retry` (jakob 2026-12-21, O-V3; **drawn** on `ShowSensitiveConfirm`'s
+`failed`).
 
 ## The reset and verify landings
 
@@ -4403,7 +4407,7 @@ every card and detail already draws:
   author's reason when one was given: `The author's warning — A dead
   seabird in the second frame.`. Spoken as one name, `Sensitive — tap to
   view. The author's warning — A dead seabird in the second frame.`. The
-  compact veil over a single clip reveals with `Show`
+  compact veil over a single clip carries `Show`
   (`PostDetailVideoSensitive`, `ReelSensitive`). The words-only veil
   carries the same source line on its plate (jakob 2026-10-06, the check
   round's 5) — no new words. A mark CoGra set is the platform's verdict
@@ -4419,6 +4423,21 @@ every card and detail already draws:
   platform's verdict`, the verdict's own reason after an em dash where it
   carries one. Naming one alone would let the other hide behind it
   (`LadderStates`' `source` chip draws all three, and CoGra's mark as `operator`).
+- **The veil asks first** (jakob 2026-12-04, V1, "lets make it two
+  clicks"; 2026-12-08, V2 (b), V5, V6; 2026-12-21, O-V1 to O-V3). A
+  member's tap on a veil's `Show` or face opens the window `Show
+  sensitive content?` over `Cancel` · `Show` · `Always show`, in that
+  order, `Show` the filled answer and no `?` beside it; `Always show`
+  unveils the post and turns the account's switch on, so no window comes
+  again. Where that switch's write fails the post opens all the same and
+  the error snackbar says `That didn't go through.` with `Retry`. The
+  switch asks too, `Always show sensitive content?` over `Cancel` ·
+  `Turn on`, and turning it off asks nothing (V4). The two verbs stay,
+  each in its place: `Always unveil sensitive content` on the switch,
+  `Always show` in the window. A guest's tap meets the join ask,
+  `Posting and profiles need an account.`, unchanged (V3; O-V2 (a)).
+  **Drawn** on `ShowSensitiveConfirm` (its `answer` chip's `failed` the
+  snackbar) and `AlwaysShowConfirm`.
 - **A folded body** opens with `More` (`Feed` and every card whose body
   is clamped).
 - **The tags line** (`TopicsLine`) states in words what its chips do not
