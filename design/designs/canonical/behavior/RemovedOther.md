@@ -8,7 +8,7 @@ WHEN tap postDetail.header.menu -> the sheet rises over the detail with Save or 
 
 ALWAYS the post keeps postDetail.card.authorChip, postDetail.card.actionRow.stance, postDetail.card.actionRow.score, postDetail.card.actionRow.comments.count and postDetail.card.actionRow.share
 
-WHEN tap postDetail.card.actionRow.comments -> the thread opens with every response in it
+WHEN tap postDetail.card.actionRow.comments -> the thread opens with every response the reader can see in it (jakob 2026-12-21, point 33)
 
 ALWAYS postDetail.header.back names the screen the post was opened from by the post detail's origin table, as Back to feed from the feed, Back to the profile from a card on another's profile and Back to the comments from postDetail.refsSheet or postDetail.citedBySheet raised over a comment in the thread, a comment card on a list taking its list's own label (jakob 2026-12-15)
 

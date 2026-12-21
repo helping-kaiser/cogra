@@ -20,4 +20,4 @@ ALWAYS a comment card of the reader's own removed off the post detail in the fee
 
 ALWAYS a removed post or comment keeps its place on a profile as its mark, the reader's own profile and anyone's, on every tab, whatever the feed's filter holds
 
-WHEN tap feed.card.actionRow.comments -> the thread opens with every response in it
+WHEN tap feed.card.actionRow.comments -> the thread opens with every response the reader can see in it (jakob 2026-12-21, point 33)
