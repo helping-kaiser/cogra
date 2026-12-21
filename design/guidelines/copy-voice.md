@@ -4118,7 +4118,7 @@ my account`, which would be a lie about a button that sends an email.
 Under it: `Nothing is deleted until you open that link. After that it
 runs in seven days, and you can cancel from any device until it does.`
 The note ends `Your recovery code stops working once the account is
-gone.` (jakob 2026-12-21, K5).
+gone.` (jakob 2026-12-21, K5) when the account has a recovery code, and never when it has none (jakob 2026-12-21, K5; Z2-1).
 
 **An applicant's case is immediate** (`DeleteAccount`'s reader chip,
 jakob 2026-10-02). Nothing has landed, so nothing waits: the body reads

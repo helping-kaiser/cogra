@@ -77,6 +77,16 @@
    `forget` chip is the don't-remember switch; its `on` draws the line with
    `reader` = `applicant` only, the one path that deletes at once.
 
+   THE NOTE NAMES THE RECOVERY CODE ONLY WHERE ONE EXISTS. On the mail-link
+   path the note ends `Your recovery code stops working once the account is
+   gone.` (jakob 2026-12-21, K5) when the account has a recovery code, and
+   never when it has none (jakob 2026-12-21, K5; Z2-1). The `backup` chip is
+   that fact, named and valued as `ApplicantKeyElsewhere`'s: `made`, the
+   default, the house's sample account with its code (Settings' `backup`
+   default); `none` draws the note without the sentence. It draws with
+   `reader` = `member` only; the sentence is no node of its own, so no path
+   moves.
+
    REGISTERED under the `deleteAccount` prefix (design ⇄ impl seam 080, the
    deletion packet), the family's surface. The one commitment is drawn once
    per `reader` value, one shown at a time, so its two copies take one path,
@@ -84,8 +94,8 @@
    only the member's case draws is named once and unkeyed. */
 export const NODE = "deleteAccount";
 export const FRAME = { width: 390, height: 1240 };
-export const PROPS = { reader: { editor: "enum", options: ["member", "applicant"], default: "member" }, forget: { editor: "enum", options: ["off", "on"], default: "off" } };
-export const VALS = `deleteBody: this.props.reader === "applicant" ? "Nothing has landed yet — deleting removes your application and your account right away." : "This takes your name off CoGra. What you signed stays on the graph, because it is other people's record as much as yours — what goes is everything that says it was you.", memberShown: this.props.reader === "applicant" ? "none" : "block", applicantShown: this.props.reader === "applicant" ? "block" : "none", unkeptShown: this.props.reader === "applicant" && this.props.forget === "on" ? "block" : "none"`;
+export const PROPS = { reader: { editor: "enum", options: ["member", "applicant"], default: "member" }, forget: { editor: "enum", options: ["off", "on"], default: "off" }, backup: { editor: "enum", options: ["made", "none"], default: "made" } };
+export const VALS = `deleteBody: this.props.reader === "applicant" ? "Nothing has landed yet — deleting removes your application and your account right away." : "This takes your name off CoGra. What you signed stays on the graph, because it is other people's record as much as yours — what goes is everything that says it was you.", memberShown: this.props.reader === "applicant" ? "none" : "block", applicantShown: this.props.reader === "applicant" ? "block" : "none", unkeptShown: this.props.reader === "applicant" && this.props.forget === "on" ? "block" : "none", recoveryShown: this.props.backup === "none" ? "none" : "inline"`;
 
 const INSET = {
   marginTop: 24,
@@ -180,7 +190,8 @@ export function Screen() {
           <div style={{ marginTop: 24 }}>
             <QuietNote node="note">
               Nothing is deleted until you open that link. After that it runs in seven days, and you can
-              cancel from any device until it does. Your recovery code stops working once the account is gone.
+              cancel from any device until it does.
+              <span style={{ display: "{{recoveryShown}}" }}> Your recovery code stops working once the account is gone.</span>
             </QuietNote>
           </div>
         </div>
