@@ -56,6 +56,7 @@ label.
 | `test:integration:a-citation-whose-target-never-lands-expires`                                                 | a_citation_whose_target_never_lands_expires                                                 |
 | `test:integration:a-citation-withdrawal-never-notifies`                                                        | a_citation_withdrawal_never_notifies                                                        |
 | `test:integration:a-clip-from-an-earlier-post-posts-again`                                                     | a_clip_from_an_earlier_post_posts_again                                                     |
+| `test:integration:a-clocked-instance-with-only-empty-epochs-bootstraps-fresh`                                  | a_clocked_instance_with_only_empty_epochs_bootstraps_fresh                                  |
 | `test:integration:a-collected-unsent-registration-deletes-at-once`                                             | a_collected_unsent_registration_deletes_at_once                                             |
 | `test:integration:a-collision-surfaces-email-in-use-and-retries-stay-truthful`                                 | a_collision_surfaces_email_in_use_and_retries_stay_truthful                                 |
 | `test:integration:a-comment-and-a-profile-are-reported-under-their-own-kinds`                                  | a_comment_and_a_profile_are_reported_under_their_own_kinds                                  |

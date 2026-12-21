@@ -14,7 +14,8 @@
 //! - `costTies` (set d): equal path costs broken by the canonical hop key,
 //!   the bundle's full-incidence key and leg role (RC-G2 (a)).
 //! - `pathRule` (set e): feed-ranking.md §4's path rule — the nine ruled
-//!   cases, bids beside messages, and a neighbourhood of realistic shape.
+//!   cases, bids beside messages, a neighbourhood of realistic shape, and a
+//!   cited post going on to its own citation and its comments.
 //!
 //! EVERY FLOAT TRAVELS AS ITS IEEE-754 BIT PATTERN, the mechanism of
 //! `stance-fold-vectors.json`: JSON has no NaN and cannot tell `0.0` from
@@ -274,8 +275,8 @@ fn absent(entries: &[FeedEntry], graph_id: &str) -> bool {
 }
 
 /// Set (e) against values computed independently of the crate: the nine
-/// cases jakob ruled on (2026-12-11) and the bids, path by path, and every
-/// entry of the neighbourhood.
+/// cases jakob ruled on (2026-12-11) and the bids, path by path, every
+/// entry of the neighbourhood, and the cited post (ruled 2026-12-16).
 ///
 /// Every path-rule vector case ranks as ruled, at the independently computed scores.
 /// ´claim:vectors:the-path-rule-cases-rank-as-ruled´
@@ -383,6 +384,18 @@ fn the_path_rule_cases_rank_as_ruled() {
         assert_eq!(entry.target_graph_id, graph_id);
         assert!(agrees(entry.score, score), "{graph_id}: {}", entry.score);
         assert_eq!(entry.paths.len(), paths, "{graph_id}");
+    }
+
+    let cited = &all[11];
+    assert_eq!(
+        scored(cited, cr, 0.000_367_017_889_108_896_7),
+        vec![vec!["prof:v", "prof:y", post, cq, cr]]
+    );
+    for comment in ["mint:act:cq:3:review", "mint:act:c:1:review"] {
+        assert_eq!(
+            scored(cited, comment, 0.000_082_067_694_900_597_28),
+            vec![vec!["prof:v", "prof:y", post, cq, comment]]
+        );
     }
 }
 

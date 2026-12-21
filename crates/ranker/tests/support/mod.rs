@@ -411,8 +411,9 @@ fn rule_case(name: &'static str, b: &Builder) -> Case {
 }
 
 /// Vector set (e): feed-ranking.md §4's path rule — the nine cases jakob
-/// ruled on (2026-12-11), the bids beside the chats, and a neighbourhood of
-/// realistic shape.
+/// ruled on (2026-12-11), the bids beside the chats, a neighbourhood of
+/// realistic shape, and a cited post going on to its own citation and its
+/// comments (ruled 2026-12-16).
 pub fn path_rule_cases() -> Vec<Case> {
     let mut cases = Vec::new();
 
@@ -552,6 +553,23 @@ pub fn path_rule_cases() -> Vec<Case> {
     cases.push(rule_case(
         "a neighbourhood changes only where the rule says",
         &neighbourhood(),
+    ));
+
+    let mut b = Builder::new();
+    for p in ["y", "cq", "cr", "c"] {
+        b.person(p);
+    }
+    let post = b.post("y");
+    let q = b.post("cq");
+    let r = b.post("cr");
+    b.opinion("v", "prof:y", 1.0, 1.0);
+    b.hyper(Family::Reference, "y", &post, &q, 1.0, 1.0);
+    b.hyper(Family::Reference, "cq", &q, &r, 1.0, 1.0);
+    b.comment("cq", &q, 1.0, 1.0);
+    b.comment("c", &q, 1.0, 1.0);
+    cases.push(rule_case(
+        "a cited post opens its own citation and its comments",
+        &b,
     ));
 
     cases
