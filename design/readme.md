@@ -14604,6 +14604,314 @@ The implementation loop found one more gap (seam 711). Lane K wrote it:
 - **Registry (lane K):** no path, key or rule entry added or lost; 265
   boards, 10605 board-paths, 2545 distinct paths, 677 rule entries.
 
+### Round 89, the launch round, jakob's rulings of 2026-12-04 to 2026-12-21 — 2026-12-21
+
+The round writes the launch as jakob ruled it between 2026-12-04 and
+2026-12-11 (the launch documents' raw files beside his words), set out in
+one specification on 2026-12-20, and his answers of 2026-12-21 to every
+point it left open and to the points the lanes raised on the way. Fourteen
+lanes wrote in series on one branch: M the money words; H a hidden person
+in the threads; R1 the platform's mark; P the pick step on Android; R2 the
+veils and CoGra's marks; E Join; T changed Terms, the Privacy Policy and
+Notifications; F the follow-ups; K the key step, the frozen account and the
+deletion; L1 the landing; L2 the entrance's look; G his evening answers;
+Z1 the long-text audit's fixes; Z2 the last three word sets and this
+record. A read-only audit of long typed text ran between G and Z1. Each
+entry states what stands at the round's end; where a later lane changed
+an earlier lane's words, the later words are the ones given.
+
+Lane M wrote the money words (jakob 2026-12-04, M0 to M6: money is
+planned, "right now nothing is payed nor is anyone getting payed"):
+
+- A line that says something is paid, priced or earned now comes out;
+  that money is planned stays, and so do the Wallet slot and `Wallet —
+  coming soon`. About's card `Money follows the reach you made` opens with
+  `Money is planned here. Right now nothing is paid, and nobody gets
+  paid.` (M2).
+- The count lines read `It signs 1 thing.`, the number counting (the
+  walk-back, the empty sign), the approval pads `It is one signed act.`
+  (M4); `How signing works` keeps `An edit is signed too — the new version
+  is a new record in your name.` as its second paragraph (M5). Cut without
+  new words: `you stop earning from it,`, `earns nothing,`, `and community
+  funds stay closed to them,` and the Settings footnote's `Every signed
+  action is paid for separately.` (M6).
+- §3's *Honest about consequence and about cost* reads that a signed act
+  says what it signs before it is signed and nothing reads as paid or
+  earned while nothing is. This supersedes *The v1.0.0 scope cut*'s "copy
+  may say a signed thing is paid for" and *The failure pack*'s "signing is
+  paid for" (both records stand as written).
+- **Registry (lane M):** no path, key or rule entry added or lost; 265
+  boards, 10605 board-paths, 2545 distinct paths, 677 rule entries.
+
+Lane H wrote a hidden person in the threads (jakob 2026-12-04, H1 to H8,
+all (a)): hiding keeps a person from being stumbled into while scrolling,
+and every kind of direct link still works. This overturns his ruling of
+2026-11-17 (B1, "the threads keep their comments").
+
+- A hidden person's comment and every reply under it stand out of the
+  thread, nothing marking where they stood; the counts count only what the
+  reader can see; the reader's own reply under such a comment leaves with
+  the branch and stays on their profile's Comments tab. A door that opens
+  the thread at that comment, or into its branch, shows it in place
+  (`ReplyEntry.md`).
+- `CommentMenu` draws the hide's `Undo` (its `moment` setting, `menu` |
+  `hidden`).
+- **Registry (lane H):** three board-paths added (`postDetail.snackbar`,
+  `.message`, `.action` on `CommentMenu`), nothing lost; 265 boards, 10608
+  board-paths, 2545 distinct paths, 677 rule entries.
+
+Lane R1 wrote the platform's mark and the operator's two lines (jakob
+2026-12-04, R1 "both"; R2):
+
+- The mark keeps `Removed under the platform's rules` for every cause;
+  its second line names who removed it: a passed proposal (unchanged), `CoGra
+  removed it for breaking the rules.` or `CoGra removed it on legal
+  grounds.` Nothing tells the author. `RedactedContent` gains
+  `operatorRules` and `operatorLaw`, drawn on `ProfileComments` (its
+  `comments` chip's `operator-rules` and `operator-law`).
+- Content swept with an account CoGra ended wears the platform's mark,
+  never `Removed by its author` (Z3).
+- **Registry (lane R1):** unchanged; 265 boards, 10608 board-paths, 2545
+  distinct paths, 677 rule entries.
+
+Lane P wrote the pick step on Android (jakob 2026-12-04, P1 to P3;
+2026-12-21, O-P1 and O-P2):
+
+- Android's pick step is the web's: the device grid and its `Your photos
+  app` tile leave; one region stands under the tray with the add disc and
+  `Choose from your gallery`, which opens the platform's own photo picker,
+  pictures and video through one door. The button stands alone (no drop
+  line), and the picker never opens by itself. The web's three dims are
+  carried over: nothing to press while a clip is staged, live under the
+  refusals, and the whole region dimmed under a kept draft's card, where a
+  tap still asks `Discard your draft?`.
+- The master is `PickRegion`; `PickGrid`, `PickRing` and `DeadGrid` leave.
+  The flow `pick-a-video-from-the-grid` is
+  `pick-a-video-from-the-gallery`. The device-gallery note in the backlog
+  is closed.
+- **Registry (lane P):** unchanged; 265 boards, 10608 board-paths, 2545
+  distinct paths, 677 rule entries.
+
+Lane R2 wrote the veils and CoGra's marks (jakob 2026-12-04, S1, S2, V1 to
+V6; 2026-12-21, O-S1 (a), O-V1 to O-V3, C5, points 36 and 37):
+
+- Content swept with an account CoGra ended wears CoGra's second line by
+  the cause the account was ended for (point 37). The nine one-line places
+  (reference and citing rows, a comment's head row, the chronicle's second
+  line, the staged and kept rows) read the platform's first line for
+  CoGra's removals too; no word on screen changed (point 36).
+- CoGra's sensitive mark reads `The platform's verdict — Marked sensitive
+  by CoGra.`; the edit's Sensitive row never binds it (`LadderStates`'
+  `source` = `operator`).
+- The veil asks first: a member's tap opens `Show sensitive content?`
+  (`ShowSensitiveConfirm`), `Cancel` · `Show` · `Always show`, `Show`
+  filled; `Always show` also turns the account's switch on, and its failed
+  write opens the post with `That didn't go through.` and `Retry`. The
+  switch `Always unveil sensitive content` asks `Always show sensitive
+  content?` (`AlwaysShowConfirm`) with `Cancel` · `Turn on`; off is one
+  tap. A guest meets the join ask, unchanged; both verbs stay (C5).
+- **Registry (lane R2):** two boards added, nothing lost; 267 boards,
+  10747 board-paths, 2550 distinct paths, 678 rule entries.
+
+Lane E wrote Join (jakob 2026-12-04, J1, B1, B2; 2026-12-08, B4;
+2026-12-21, O-J1 and O-B1 to O-B3, "as drafted"):
+
+- `Date of birth` over `Day` · `Month` · `Year`, empty, no preset and no
+  hint, last among the fields (`BirthDateFields`); `Create account` waits
+  for it (`Waiting for a handle, your email, a password and your date of
+  birth`). A date under 18 is refused by the server with `You can't create
+  an account.` under the fields, naming neither the age nor a date that
+  would pass, nothing of it held on the device; a date that is no date
+  reads `That date doesn't exist.` (`JoinErrors`' `date` chip). No sentence
+  on Join speaks of 18, and the check stays on the server (E6).
+- `Everything you put on CoGra is public, to everyone.` stands directly
+  above the Terms line, under the failure line when one stands
+  (`JoinPublicLine`). Intro card 3 reads `Your profile, posts, comments,
+  opinions — and chats. Anything on CoGra can be read, and cited, by
+  anyone, with or without an account.`
+- **Registry (lane E):** 25 board-paths and 13 distinct paths added
+  (`join.birthDate…`, `join.public`), nothing lost; 267 boards, 10772
+  board-paths, 2563 distinct paths, 678 rule entries.
+
+Lane T wrote changed Terms, the Privacy Policy and Notifications (jakob
+2026-12-04, T1 to T3, q5; 2026-12-21, O-T1 to O-T5 "as drafted", point
+43):
+
+- The pages carry the documents' titles, `CoGra Terms` and `Privacy
+  Policy`; the doors keep `Terms` and `Privacy Policy`.
+- Notifications gains CoGra's two rows, subject CoGra, the CoGra mark as
+  the face (the `actor` chip's `cogra`): `CoGra updated the Terms.` over
+  `Accept them by 04.01.2027.`, and `CoGra updated the Privacy Policy.`
+  `Notifications.md:5` and `:7` name the exception. A hidden person's rows
+  stay out and never light the bell; a hidden person's mention makes no
+  row.
+- `TermsAccept`: `Accept` after the text's last paragraph, never pinned;
+  after it the reader returns to where the page was opened from, with
+  `Terms accepted.` `FeedTermsLocked`: from the day a version applies, a
+  member who has not accepted it reads as before, and each door that signs
+  answers `Accept the new Terms to post.` (the door's own verb) with `Read
+  them`; saving, hiding, settings, signing out and deleting stay open. In
+  the 14 days before, only the row tells of the version, and `Accept` is
+  open early. Two flows accept a new version, from the row and from a
+  locked door.
+- **Registry (lane T):** two boards, `terms.text.consent` and three rule
+  entries added, nothing lost; 269 boards, 10818 board-paths, 2564
+  distinct paths, 681 rule entries.
+
+Lane F wrote the follow-ups (jakob 2026-12-21):
+
+- "Or spent" goes from the limit's and the other lines; the Layer 1
+  budget's lines alone keep it (O-M1). About's two money paragraphs are
+  in the future tense (O-M2, blessed as drafted, F1). The three cuts of
+  O-M3 are made; the line ending `a new one costs nothing.` stays.
+- `Report a problem` and `Contact` write to `contact@cogra.me` (O-M4);
+  the Settings row reads `Privacy Policy`, and the sensitive switch asks
+  before it turns on. Invites' sample links read `cogra.me/join/` and a
+  code (27).
+- A hidden person: only the `Received` tab of the reader's own opinions
+  page drops them (O-H2); they stay in "People you let in" (31). A citing
+  comment's row in `Cited by` lands on the comment (32); the three older
+  lines read "every response the reader can see" (33).
+- Saved narrowed to people with no match reads `Nothing you've saved
+  carries that name.` (k); `RefPair`, `TagPadCompose` and `TagPad` keep 24
+  under the foot (m); the applicant feed's `Resend the link` takes
+  `VerifyExpired`'s limit sentence (n). The rail's opinion anchor is 56 x
+  44 with an unseen 48 target, and `ReelRail` extends share, the menu and
+  the author link (41). Edit profile with a fresh pick reads `Change` ·
+  `Undo`, `Undo` bringing back what stood before (42). The help dialog's
+  body is a Tab stop when it scrolls, and only then. Join's date is
+  emptied when Join opens again in the same session (E4).
+- **Registry (lane F):** unchanged; 269 boards, 10818 board-paths, 2564
+  distinct paths, 681 rule entries.
+
+Lane K wrote the key step, the frozen account and the deletion (jakob
+2026-12-07, points 1, 2 and 10, Zk1 to Zk5; 2026-12-08, Zk6 to Zk10;
+2026-12-21, O-Z1 to O-Z3, O-K1 to O-K4, points 17, 21 and 23, seam 734):
+
+- The frozen account: `AccountFrozen` (`This account is frozen. Write to
+  contact@cogra.me.`, the key step, `Sign out`) and `AccountFrozenHold`
+  for a legal hold (the same line and a `Sign out` that clears nothing, no
+  key step, never a reason). `SignIn` reaches both.
+- The key step (`KeyStep`), shown and never blocking, under the lead `Your
+  key is yours to keep. Copy it before you go.`: above the three answers
+  of `Sign out without a backup?` (O-K1 (a)), above the deletion's
+  commitment on both paths, on the grace page and on the frozen screen.
+  The band and the Settings row say nothing new (O-K2). An applicant's
+  immediate deletion on a device that does not remember the account
+  removes that device's copy of the key, the draft, the kept picks, the
+  rows on `Didn't sign` and the did-not-land cards (O-K3); the backups
+  hold an account "up to about five weeks" (point 23). `What goes` names
+  the notifications (point 21).
+- The profile editor aborts a picked picture's upload on leaving the
+  edit, on `Remove it` and on a newer pick (seam 734).
+- **Registry (lane K):** two boards and 50 board-paths added, nothing
+  lost; 271 boards, 10868 board-paths, 2602 distinct paths, 683 rule
+  entries. Backlog 383 closed.
+
+Lane L1 drew the landing (jakob 2026-12-21, N1 to N5, L1 to L16, B8):
+
+- `Landing` (390 wide, the `device` chip `any` | `iphone` | `android`) and
+  `LandingWide` (1440 wide), the tree's first board drawn wide (§2 and
+  backlog 38 name the exception). The walk (`WalkDrawing`) and the
+  wordmark (`Wordmark`) are brand masters; the walk's answering movement
+  is the motion table's one exception (B8).
+- Two oranges stand on one screen: `Sign in` on the strong orange
+  container beside the walk's primary orange dots. jakob accepted it on
+  2026-12-21 (L17); the landing alone, and the fuller entrance head (lane
+  L2) under the same acceptance.
+- On the web, Back from `Sign in` and from the invite door goes to the
+  landing; the app opens signed out on `Sign in`, which has no arrow
+  there (L2, L11).
+- Backlog 412 (Chrome's menu label), 413 (Chrome's own install prompt,
+  L15) and 414 (the real QR code) filed.
+- **Registry (lane L1):** two boards and 22 distinct paths added, nothing
+  lost; 273 boards, 10910 board-paths, 2624 distinct paths, 683 rule
+  entries.
+
+Lane L2 drew the entrance's look (jakob 2026-12-21, N6 to N8, L4, L6,
+L12 to L14):
+
+- `EntryHead`, two strengths: `full` on `Sign in` and `Enter your invite`
+  (the upper 300px on the brand wash, the walk still on it, the wordmark,
+  the form on a sheet over the wash's foot), `quiet` on `Join` (the
+  wordmark and the walk growing out of the inviter's picture, no wash).
+  The head is decoration, hidden from assistive technology; the six state
+  boards take their parent's look; one wordmark size, 32. The brand
+  wash's rule widens to the entrance (N6).
+- The frames grow to show each page whole: `SignIn` and `SignInError`
+  900, `SignInExpired` 892, `SignInLimited` 920, `Join` 1016, `JoinErrors`
+  1028. Settings' install help says the landing's three iPhone steps as
+  one plain paragraph (N8, L14).
+- **Registry (lane L2):** unchanged; 273 boards, 10910 board-paths, 2624
+  distinct paths, 683 rule entries.
+
+Lane G wrote jakob's evening answers of 2026-12-21:
+
+- The profile of an account CoGra deleted reads `Deleted under the
+  platform's rules` (K1). On a device that does not remember the account,
+  an applicant's deletion says `This device won't keep it.` under the key
+  step's lead (K3; backlog 384 closed). After a cancelled phone unlock the
+  key step shows its lead and `Show my key`, which asks again, in all four
+  places (K6). K2, K4 and K7 to K12 stand as drawn.
+- `Accept` stands from every door while a Terms version waits, the
+  Settings row included, and is gone once accepted (T2); the row stays as
+  it arrived (T3); a locked door is not dimmed (T4); CoGra's rows reach
+  applicants, nothing more locking for them (T6).
+- Every dialog with three answers stands them one per row, end-aligned:
+  the veil window's cannot share a row at 390 or 360 (V-a).
+- A snackbar action's flow badge sits in the bar's padding (F2). `Remove
+  it` leaves the profile edit's failed-upload lines, `Undo` the way back,
+  and a plain `picked` state is drawn (F4). `ComposeExpired` ends `Nothing
+  was signed.`, and the descriptive clauses lose "or spent" (F5).
+- On the reader's own post or comment, a hidden person's citations are
+  neither counted in `Cited by` nor listed; every other citation counts
+  (points 29 and 30, corrected).
+- The landing's law (L1-1, L1-2, L1-4, L1-5, L1-6, L1-10, L1-11): an empty
+  frame while the session is read, the invite door's held link, no link on
+  the wordmark, the device from what the browser reports, the wide layout
+  from 900, never a field, a question, a consent banner or a sign-up, the
+  page scrolling at any width. About goes Back to the landing (L1-3);
+  `JoinInvalid` goes Back to the landing on the web (L1-19); the installed
+  web app's first sign-in has no arrow (point 21).
+- **Registry (lane G):** `profileEdit.uploadError.remove` removed (F4),
+  `deleteAccount.export.unkept` added (K3); 273 boards, 10910 board-paths,
+  2624 distinct paths, 683 rule entries.
+
+Lane Z1 wrote the long-text audit's fixes (jakob 2026-12-21, long-text
+audit, Q1 to Q5):
+
+- Text a person typed that wraps (post and comment bodies, descriptions,
+  bios, titles, seal summaries) breaks an unbroken word anywhere; names
+  stay units (Q1). A session's device label (Q2), the draft card's title
+  (Q3) and the profile's website (Q5) are one line with an ellipsis; the 4
+  px under the dots button's target stands (Q4). Twenty failing sites are
+  fixed in their masters; names fed through a hole are drawn per chip
+  state (backlog 415 files the latent ones).
+- A text button that ends a padded row wears its flow badge past the word,
+  in the row's padding (Sessions' and Invites' `Revoke`, the key blocks'
+  `Copy`, License's `Change`).
+- **Registry (lane Z1):** unchanged; 273 boards, 10910 board-paths, 2624
+  distinct paths, 683 rule entries.
+
+Lane Z2 placed the last three word sets (jakob 2026-12-21, T1, T5, K5)
+and wrote this record:
+
+- A failed `Accept` shows, directly above it, by cause: `That didn't send.
+  Try again.`, `That didn't go through. Try again.` or `Limit reached for
+  now. Try again in a little while.`; `Accept` stays, the retry
+  (`TermsAccept`'s `answer` chip, `terms.text.fault`) (T1).
+- After `Accept the new Terms to`, a door an applicant never meets reads
+  `edit.`, `remove it.`, `approve.`, `close it.`, `propose.` or `vote.`;
+  the five the applicant's lines carry stay (T5).
+- Deleting by mail link, the note under the commitment ends `Your recovery
+  code stops working once the account is gone.` (K5).
+- Two answers of 2026-12-21 no lane had written: a thread opened at a
+  hidden person's comment keeps their other comments out (O-H1), and on
+  the phone app `Sign out, keep them locked` leaves the four display marks
+  open and seals the backed-up fact with the key (point 35).
+- **Registry (lane Z2):** `terms.text.fault` added, nothing lost; 273
+  boards, 10911 board-paths, 2625 distinct paths, 683 rule entries.
+
 
 ## 14. The canvases
 
