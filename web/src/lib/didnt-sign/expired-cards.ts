@@ -1,12 +1,18 @@
-// THE DID-NOT-LAND CARDS OF THE ACTS THAT ARE NEITHER A POST NOR A PROFILE
-// CHANGE (ComposeExpired.md:13, :17; DidntSign.md:31, :67; round 88 lane D,
-// jakob 2026-12-11, backlog 398): a `Didn't sign` row of a comment, an edit,
-// an opinion, a vouch, a walk-back or the kept picks' batch that expires
-// unlanded leaves the page and turns into its act's card on the feed, titled
-// for its family, with Dismiss alone (:15). The post's card rides the feed's
-// address (`compose-notice.tsx`) and the profile change's its own fate store
-// (`profile-change-fate.ts`); this store holds the rest, per account, until
-// each card's Dismiss.
+// THE DID-NOT-LAND CARDS, EVERY FAMILY (ComposeExpired.md:3, :13, :17, :23;
+// DidntSign.md:31, :67; round 88 lane D, jakob 2026-12-11, backlog 398): an
+// act that expires unlanded leaves its card on the feed, titled for its
+// family, until its Dismiss (:11). A `Didn't sign` row of a comment, an edit,
+// an opinion, a vouch, a walk-back or the kept picks' batch turns into one
+// card each. A post's and a profile change's card stands ALONE: one slot per
+// account and kind, the newest arrival taking the older one's place (the
+// phone app's rule). They come from the wizard (`raiseExpiredCard`), from the
+// profile change's fate (`profile-change-fate.ts`) and from their rows.
+//
+// THE CARDS STAND WITH THE ROWS (SignOutConfirm.md:19, :23; ComposeExpired.md:23):
+// sealed with them under `Sign out, keep them locked`, standing again from
+// the account's next sign-in here, erased with them, and never shown under
+// another account. Every family's card is in this one store, so the lock,
+// its unlock, the remote end, the purge and the erase all reach it.
 //
 // THE ROWS' CUSTODY TIER (`rows.ts`): a card is what a row turned into, and
 // it carries the row's name — a post's title, a person's handle — so it is
@@ -29,8 +35,16 @@ import { onAccountChange } from "@/lib/session/account-change";
 
 import type { DidntSignKind, ExpiredDidntSignRow } from "./rows";
 
-/** The kinds whose card this store holds. */
-export type ExpiredCardKind = Exclude<DidntSignKind, "post" | "profileChange">;
+/** Every family's card is held here. */
+export type ExpiredCardKind = DidntSignKind;
+
+/** The families whose card stands alone, the newest in the one slot. */
+export type SingleCardKind = "post" | "profileChange";
+
+const SINGLE: ReadonlySet<string> = new Set<SingleCardKind>(["post", "profileChange"]);
+
+/** A single card's id is its kind: one key per account and kind. */
+const isSingle = (kind: string): kind is SingleCardKind => SINGLE.has(kind);
 
 export type ExpiredCard = {
   readonly id: string;
@@ -54,7 +68,16 @@ const keyOf = (account: string, id: string) => `${DIDNT_LAND_PREFIX}${account}:$
 /** What a card is stored as: the card, and the account it belongs to. */
 type CardRecord = ExpiredCard & { readonly v: 1; readonly account: string };
 
-const KINDS: ReadonlySet<string> = new Set(["comment", "edit", "opinion", "walkBack", "vouch", "keptBatch"]);
+const KINDS: ReadonlySet<string> = new Set<ExpiredCardKind>([
+  "post",
+  "comment",
+  "edit",
+  "opinion",
+  "walkBack",
+  "vouch",
+  "profileChange",
+  "keptBatch",
+]);
 
 function cardOf(value: unknown, account: string): ExpiredCard | null {
   const record = value as Partial<CardRecord> | null | undefined;
@@ -143,11 +166,43 @@ async function moveLegacy(account: string): Promise<void> {
   localStorage.removeItem(`cogra.didntLand.${account}`);
 }
 
+/**
+ * Writes the cards. A single card is read and written in the same
+ * transaction, and is written only when it is at least as new as the one in
+ * its slot: the newest arrival stands, whichever tab or migration wrote last.
+ */
 function put(account: string, cards: readonly ExpiredCard[]): Promise<void> {
   return transact("readwrite", (store) => {
-    for (const card of cards) store.put({ ...card, v: 1, account } satisfies CardRecord, keyOf(account, card.id));
+    for (const card of cards) {
+      const key = keyOf(account, card.id);
+      const record = { ...card, v: 1, account } satisfies CardRecord;
+      if (!isSingle(card.kind)) {
+        store.put(record, key);
+        continue;
+      }
+      const standing = store.get(key);
+      standing.onsuccess = () => {
+        const held = cardOf(standing.result, account);
+        if (held === null || held.at <= card.at) store.put(record, key);
+      };
+    }
     return () => undefined;
   });
+}
+
+/**
+ * `cards` joined to `held`, once each: a single card takes its slot's place
+ * when it is at least as new, and never otherwise; any other card joins
+ * unless its id stands already.
+ */
+function merged(held: readonly ExpiredCard[], cards: readonly ExpiredCard[]): readonly ExpiredCard[] {
+  let out = [...held];
+  for (const card of cards) {
+    const standing = out.find((c) => c.id === card.id);
+    if (standing === undefined) out.push(card);
+    else if (isSingle(card.kind) && standing.at <= card.at) out = out.map((c) => (c.id === card.id ? card : c));
+  }
+  return out;
 }
 
 /** Reads the account's cards into the screen's copy, once per page load. */
@@ -160,9 +215,7 @@ function load(account: string): Promise<void> {
     .then((cards) => {
       // What the screen holds already (a card raised while the read was out)
       // stands beside what the store holds, once each.
-      const held = cache.get(account) ?? EMPTY;
-      const known = new Set(held.map((card) => card.id));
-      publish(account, [...held, ...cards.filter((card) => !known.has(card.id))]);
+      publish(account, merged(cache.get(account) ?? EMPTY, cards));
     })
     .catch(() => {
       if (!cache.has(account)) publish(account, EMPTY);
@@ -173,25 +226,45 @@ function load(account: string): Promise<void> {
 
 let sequence = 0;
 
-/** The expired rows of these kinds turn into their cards (ComposeExpired.md:17). */
+/**
+ * The expired rows turn into their cards (ComposeExpired.md:17;
+ * SigningAfterClose.md:41): a post's and a profile change's into their one
+ * slot, every other family's one card each.
+ */
 export function keepExpiredCards(account: string, rows: readonly ExpiredDidntSignRow[]): void {
-  const raised: ExpiredCard[] = [];
-  for (const row of rows) {
-    if (row.kind === "post" || row.kind === "profileChange") continue;
-    sequence += 1;
-    raised.push({ id: `${row.at}-${sequence}`, kind: row.kind, name: row.name, at: row.at });
-  }
-  if (raised.length === 0) return;
+  raise(
+    account,
+    rows.map((row) => {
+      if (isSingle(row.kind)) return { id: row.kind, kind: row.kind, name: row.name, at: row.at };
+      sequence += 1;
+      return { id: `${row.at}-${sequence}`, kind: row.kind, name: row.name, at: row.at };
+    }),
+  ).catch(() => {});
+}
+
+/**
+ * A post's or a profile change's card raised outside a row: the wizard's
+ * expired batch, the profile change's fate, the one move of a card kept by an
+ * earlier build. It takes the slot when it is at least as new as the card
+ * standing there. Resolves once the store holds it (or kept the newer one).
+ */
+export function raiseExpiredCard(account: string, kind: SingleCardKind, at: number, name = ""): Promise<void> {
+  return raise(account, [{ id: kind, kind, name, at }]);
+}
+
+function raise(account: string, cards: readonly ExpiredCard[]): Promise<void> {
+  const raised = merged(EMPTY, cards);
+  if (raised.length === 0) return Promise.resolve();
   const read = cache.has(account);
-  publish(account, [...(cache.get(account) ?? EMPTY), ...raised]);
-  // Not yet read this load: the cards the store held already join once these are written.
-  void put(account, raised)
-    .then(() => {
-      if (read) return undefined;
-      loading.delete(account);
-      return load(account);
-    })
-    .catch(() => {});
+  publish(account, merged(cache.get(account) ?? EMPTY, raised));
+  // Not yet read this load: the cards the store held already join once these
+  // are written. A write that fails rejects, so a move out of an older store
+  // keeps its source (`profile-change-fate.ts`); `load` itself never rejects.
+  return put(account, raised).then(() => {
+    if (read) return undefined;
+    loading.delete(account);
+    return load(account);
+  });
 }
 
 /** Dismiss: the card leaves the feed (ComposeExpired.md:11). */

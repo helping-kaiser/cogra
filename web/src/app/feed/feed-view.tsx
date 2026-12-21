@@ -103,10 +103,10 @@ import {
   ProfileChangeNotice,
 } from "./compose-notice";
 import { sweepDidntSignRows, useDidntSignRows, writeFateOf } from "@/lib/didnt-sign/rows";
-import { dismissExpiredCard, keepExpiredCards, useExpiredCards, type ExpiredCard } from "@/lib/didnt-sign/expired-cards";
+import { dismissExpiredCard, keepExpiredCards, raiseExpiredCard, useExpiredCards } from "@/lib/didnt-sign/expired-cards";
 import { fetchStagedWrite, fetchViewerStagedWrites } from "@/lib/api/writes-api";
 import { fateOf } from "@/lib/compose/sealed-draft";
-import { profileChangeFates, useProfileChangeExpired, useProfileChangeExpiredAt } from "@/lib/profile/profile-change-fate";
+import { profileChangeFates } from "@/lib/profile/profile-change-fate";
 import { recallFeed, rememberFeed, rememberFeedPlace } from "./feed-memory";
 import { FirstIntro } from "@/lib/intro/intro-gate";
 
@@ -418,63 +418,42 @@ export function FeedView({
   const reader = phase === "signedIn" ? account : null;
   const router = useRouter();
   const search = useSearchParams();
-  const outcome = composeOutcomeOf(search.get("compose"));
-  const outcomeAt = composeNoticeAt(search.get("at"));
-  // A TAKEN PROFILE CHANGE THAT NEVER LANDED (ProfileEdit.md:103) arrives
-  // here: the feed asks after the reader's waiting profile writes as it opens
-  // — one read per waiting write, none when none waits — and the notice
-  // stands until its Dismiss (`profile-change-fate.ts`).
-  const profileChangeExpired = useProfileChangeExpired();
-  const profileChangeExpiredAt = useProfileChangeExpiredAt();
-  // THE OTHER FAMILIES' CARDS (ComposeExpired.md:13, :17): an expired row of
-  // a comment, an edit, an opinion, a vouch, a walk-back or the kept picks'
-  // batch, each until its Dismiss (`expired-cards.ts`).
-  const actCards = useExpiredCards(reader);
-  // Each card is drawn at its place among the cards, which keys it
-  // (`KEY_RULES.didntLand`): what it is is kept here, and it is drawn once
-  // the order stands.
-  const notLanded: {
-    key: string;
-    at: number;
-    card: { kind: "post" } | { kind: "profile" } | { kind: "act"; card: ExpiredCard };
-  }[] = [];
-  if (outcome !== null) {
-    notLanded.push({
-      key: "post",
-      // Of unknown age, the post's card is the newest; on a tie it stands first
-      // (the sort is stable; `postNoticeLeads`).
-      at: outcomeAt ?? Number.POSITIVE_INFINITY,
-      card: { kind: "post" },
-    });
-  }
-  if (phase === "signedIn" && profileChangeExpired) {
-    notLanded.push({
-      key: "profile",
-      at: profileChangeExpiredAt ?? Number.NEGATIVE_INFINITY,
-      card: { kind: "profile" },
-    });
-  }
-  for (const card of reader === null ? [] : actCards) {
-    notLanded.push({
-      key: card.id,
-      at: card.at,
-      card: { kind: "act", card },
-    });
-  }
-  // Newest first (ComposeExpired.md:19).
-  notLanded.sort((a, b) => b.at - a.at);
+  // A POST CARD CARRIED IN THE ADDRESS by an earlier build (`?compose=expired
+  // &at=`) moves into the reader's cards once, and the address drops it: the
+  // card stands from the store from then on (`expired-cards.ts`).
+  const carried = composeOutcomeOf(search.get("compose"));
+  const carriedAt = composeNoticeAt(search.get("at"));
+  useEffect(() => {
+    if (reader === null || carried === null) return;
+    void raiseExpiredCard(reader, "post", carriedAt ?? Date.now()).catch(() => {});
+    router.replace("/feed", { scroll: false });
+    // `router` is stable for the page's life.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reader, carried, carriedAt]);
+  // EVERY DID-NOT-LAND CARD (ComposeExpired.md:3, :13, :17, :23): the post's
+  // and the profile change's, one slot each, and every other family's, the
+  // reader's own, each until its Dismiss (`expired-cards.ts`).
+  const notLanded = [...useExpiredCards(reader)].sort(
+    // Newest first (ComposeExpired.md:19); a post's before another's of the same moment.
+    (a, b) => b.at - a.at || Number(b.kind === "post") - Number(a.kind === "post"),
+  );
+  // A TAKEN PROFILE CHANGE THAT NEVER LANDED (ProfileEdit.md:109) is asked
+  // after here: one read per waiting write as the feed opens, none when none
+  // waits (`profile-change-fate.ts`). A card an earlier build kept with the
+  // watch moves into the cards' store first.
   useEffect(() => {
     if (reader === null) return;
     void profileChangeFates
-      .settle(async (id) => fateOf(await guard.run(() => fetchStagedWrite(client, id))))
+      .migrate(reader)
+      .catch(() => {})
+      .then(() => profileChangeFates.settle(async (id) => fateOf(await guard.run(() => fetchStagedWrite(client, id)))))
       .catch(() => {});
   }, [reader, client, guard]);
   // THE `Didn't sign` ROWS (Feed.md:3; `didnt-sign/rows.ts`): the door card
   // counts the reader's own, and the feed's open sweeps them — one read per
   // staged write, none for a row with nothing staged (DidntSign.md:31; jakob
   // 2026-12-11, seam 650 point 3). A row whose act expired turns into its
-  // kind's did-not-land card where one is drawn (ComposeExpired.md:13): the
-  // post's, carried as the wizard carries it, and the profile change's.
+  // kind's did-not-land card (ComposeExpired.md:17).
   const didntSign = useDidntSignRows(reader);
   useEffect(() => {
     if (reader === null) return;
@@ -487,16 +466,8 @@ export function FeedView({
       Date.now(),
       () => guard.run(() => fetchViewerStagedWrites(client)),
     )
-      .then((expired) => {
-        for (const row of expired) {
-          if (row.kind === "profileChange") profileChangeFates.raise(reader);
-          else if (row.kind === "post") router.replace(`/feed?compose=expired&at=${row.at}`, { scroll: false });
-        }
-        keepExpiredCards(reader, expired);
-      })
+      .then((expired) => keepExpiredCards(reader, expired))
       .catch(() => {});
-    // `router` is stable for the page's life; the sweep runs once per reader.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reader, client, guard]);
   const host = useScrollHost();
   // Read ONCE, at mount, through a lazy state initializer — the one thing
@@ -1116,31 +1087,26 @@ export function FeedView({
           {phase === "signedIn" && (
             <li ref={setApplicantHead} className="flex flex-col gap-2 empty:hidden" data-testid="feed-applicant-cards" />
           )}
-          {/* THE DID-NOT-LAND CARDS, newest first as DidntSign's rows stand
-              (ComposeExpired.md:19, jakob 2026-12-04 question 13): what the
-              wizard just did — a task card at the head of the list, full
-              width like the posts under it, whose Dismiss drops the query
-              value so it cannot come back on a reload — and the profile
-              family of the same card (:13), kept on the device until Dismiss. */}
-          {/* EVERY DID-NOT-LAND CARD, NEWEST FIRST (ComposeExpired.md:19): the
-              post's (its arrival unknown, the newest), the profile change's
-              and every other family's (`expired-cards.ts`). */}
-          {notLanded.map((entry, index) => (
-            <li key={entry.key}>
-              {entry.card.kind === "post" ? (
-                <ComposeNotice place={index + 1} onDismiss={() => router.replace("/feed", { scroll: false })} />
-              ) : entry.card.kind === "profile" ? (
-                <ProfileChangeNotice place={index + 1} onDismiss={() => profileChangeFates.dismiss()} />
-              ) : (
-                <ActNotLandedNotice
-                  place={index + 1}
-                  card={entry.card.card}
-                  // An act card's key is its id (above).
-                  onDismiss={() => reader !== null && dismissExpiredCard(reader, entry.key)}
-                />
-              )}
-            </li>
-          ))}
+          {/* EVERY DID-NOT-LAND CARD, NEWEST FIRST as DidntSign's rows stand
+              (ComposeExpired.md:19, jakob 2026-12-04 question 13): a task card
+              at the head of the list, full width like the posts under it —
+              the post's, the profile change's and every other family's — each
+              kept on the device until its Dismiss (`expired-cards.ts`). */}
+          {notLanded.map((card, index) => {
+            const kind = card.kind;
+            const dismiss = () => reader !== null && dismissExpiredCard(reader, card.id);
+            return (
+              <li key={card.id}>
+                {kind === "post" ? (
+                  <ComposeNotice place={index + 1} onDismiss={dismiss} />
+                ) : kind === "profileChange" ? (
+                  <ProfileChangeNotice place={index + 1} onDismiss={dismiss} />
+                ) : (
+                  <ActNotLandedNotice place={index + 1} card={{ ...card, kind }} onDismiss={dismiss} />
+                )}
+              </li>
+            );
+          })}
           {/* THE DOOR TO `Didn't sign` IS THE LAST HEAD CARD (Feed.md:5;
               ApplicantFeed.md:3): after the security notice, the applicant's
               cards, the vouch card and the did-not-land cards, directly above

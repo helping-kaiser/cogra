@@ -497,10 +497,10 @@ export function SettingsView({
     // A pending security notice is a device-local flag, purged with the rest
     // (auth.md "Sign-out"); a remembered account's sign-out keeps it.
     if (accountId !== null) securityNotices.forget(accountId);
-    // The profile change's watch and its did-not-land notice are the same
-    // device-local tier (`profile/profile-change-fate.ts`).
+    // The profile change's watch is the same device-local tier
+    // (`profile/profile-change-fate.ts`).
     if (accountId !== null) profileChangeFates.forget(accountId);
-    // So do the other families' did-not-land cards (`didnt-sign/expired-cards.ts`).
+    // So do the did-not-land cards, every family's (`didnt-sign/expired-cards.ts`).
     if (accountId !== null) {
       try {
         await forgetExpiredCards(accountId);

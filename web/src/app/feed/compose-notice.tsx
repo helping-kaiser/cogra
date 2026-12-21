@@ -1,18 +1,20 @@
 "use client";
 
 // ComposeExpired — what the feed says about the post that did not land, and
-// the families that keep its shape (ComposeExpired.md:13): the profile change
-// today, its fate read by `profile/profile-change-fate.ts`.
+// the families that keep its shape (ComposeExpired.md:13, :17).
 //
 // The board is a FEED screen with a card at the top, and that is the right
 // shape for THIS outcome: there is no post to look at, so the reader's next
 // move is reading someone else's. A post that DID land is a different board
 // entirely — the post's own page — and it lives there, not here.
 //
-// The wizard hands the outcome over in the URL so a reload cannot resurrect a
-// stale notice. The expiry wording is a promise the wizard has to have kept
-// before this renders: "Nothing was spent — your draft is saved" is only true
-// because the draft was written back before the redirect.
+// The card stands in the reader's did-not-land cards
+// (`didnt-sign/expired-cards.ts`) until its Dismiss, sealed with the rows at
+// a keep-locked sign-out (ComposeExpired.md:23); an earlier build carried it
+// in the address, which the feed moves into the store once
+// (`composeOutcomeOf`). The expiry wording is a promise the wizard has to
+// have kept before this renders: "Nothing was spent — your draft is saved"
+// is only true because the draft was written back before the redirect.
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
@@ -23,31 +25,21 @@ import { carrySnackbar } from "@/lib/ui/carried-snackbar";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
 import { composeDraftStore, draftSummary, type ComposeDraftStore } from "@/lib/compose/draft-store";
-import type { ExpiredCard, ExpiredCardKind } from "@/lib/didnt-sign/expired-cards";
+import type { ExpiredCard, ExpiredCardKind, SingleCardKind } from "@/lib/didnt-sign/expired-cards";
 import { keptPicksName } from "@/lib/stance/kept-batch";
 
 export type ComposeOutcome = "expired";
 
-/** The one query value this reads; anything else is not a notice. */
+/** The one query value an earlier build carried; anything else is not a notice. */
 export function composeOutcomeOf(value: string | null): ComposeOutcome | null {
   return value === "expired" ? value : null;
 }
 
-/** When the wizard's notice arrived (its `at`, ms since the epoch); null where the URL carries none. */
+/** When that notice arrived (its `at`, ms since the epoch); null where the URL carries none. */
 export function composeNoticeAt(value: string | null): number | null {
   if (value === null || !/^\d+$/.test(value)) return null;
   const at = Number(value);
   return Number.isSafeInteger(at) ? at : null;
-}
-
-/**
- * Whether the post's did-not-land card stands above the profile change's:
- * newest first, as the rows on DidntSign stand (ComposeExpired.md:19, jakob
- * 2026-12-04 question 13). A post notice with no known arrival is the newest
- * — it arrived with this page; with no profile notice it leads alone.
- */
-export function postNoticeLeads(postAt: number | null, profileAt: number | null): boolean {
-  return postAt === null || profileAt === null || postAt >= profileAt;
 }
 
 export function ComposeNotice({
@@ -107,7 +99,7 @@ export function ComposeNotice({
 }
 
 /**
- * The profile family of the notice (ComposeExpired.md:13, ProfileEdit.md:103):
+ * The profile family of the notice (ComposeExpired.md:13, ProfileEdit.md:109):
  * the post's shape, named for its family, with Dismiss alone — no draft is
  * promised (ComposeExpired.md:15; copy-voice "A post that didn't land").
  */
@@ -133,7 +125,10 @@ export function ProfileChangeNotice({ onDismiss, place = 1 }: { onDismiss: () =>
  * was about — the row's own name (DidntSign.md:7) — then `couldn't finish
  * settling. Nothing was spent.`
  */
-export function notLandedWords(kind: ExpiredCardKind, name: string): { title: string; body: string } {
+/** The families whose card is one each, named by the act's row. */
+export type ActCardKind = Exclude<ExpiredCardKind, SingleCardKind>;
+
+export function notLandedWords(kind: ActCardKind, name: string): { title: string; body: string } {
   const tail = "couldn't finish settling. Nothing was spent.";
   switch (kind) {
     case "comment":
@@ -168,7 +163,7 @@ export function ActNotLandedNotice({
   onDismiss,
   place = 1,
 }: {
-  card: ExpiredCard;
+  card: ExpiredCard & { readonly kind: ActCardKind };
   onDismiss: () => void;
   place?: number;
 }) {
