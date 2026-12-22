@@ -121,6 +121,18 @@ media3 = "1.11.1"
 # same toolchain migration Coil's bump waits on.
 zoomable = "2.9.0"
 
+# The legal texts (`feature:legal`) reach the app as Markdown. The renderer is
+# mikepenz/multiplatform-markdown-renderer (Apache-2.0), a Compose drawing of
+# JetBrains' own parser (`org.jetbrains:markdown`, the one behind IntelliJ and
+# Dokka) with tables, selection and Compose links. Markwon draws into Views and
+# saw its last release in 2021; commonmark-java parses and draws nothing. The
+# core artifact alone: the `-m3` one only adds defaults for the styles, and
+# feature:legal passes its own.
+#
+# 0.38.1 rather than the newest, for the reason the Coil pin gives: it is built
+# on Compose 1.9.4 / AGP 8.13, and 0.39.0 moves to Compose 1.10.
+markdownRenderer = "0.38.1"
+
 # Crypto — Tink backs the encrypted token store (EncryptedSharedPreferences
 # is deprecated in current androidx.security-crypto). BouncyCastle's
 # lightweight API backs the signing crypto in core:crypto: Tink's own
@@ -211,6 +223,7 @@ apollo-runtime = { group = "com.apollographql.apollo", name = "apollo-runtime", 
 
 # Images
 zoomable = { group = "net.engawapg.lib", name = "zoomable", version.ref = "zoomable" }
+markdown-renderer = { group = "com.mikepenz", name = "multiplatform-markdown-renderer", version.ref = "markdownRenderer" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 coil-test = { group = "io.coil-kt.coil3", name = "coil-test", version.ref = "coil" }
