@@ -48,7 +48,7 @@ export const STANCE_SEVERANCE_WORDS: SeveranceWords = {
   busy: "Walking it back…",
   title: () => "Walk it all back?",
   effect: (targetLabel) =>
-    `Your opinion of ${targetLabel} drops to nothing. It stops reaching your feed, you stop earning from it, and nothing passes on through you.`,
+    `Your opinion of ${targetLabel} drops to nothing. It stops reaching your feed, and nothing passes on through you.`,
   sum: (targetLabel, total) =>
     `Everything you've said about ${targetLabel} adds up to ${total}, and that is what this walks back.`,
   gone: (targetLabel) => `You've walked ${targetLabel} back to nothing.`,
@@ -65,7 +65,7 @@ export const AFFINITY_SEVERANCE: SeveranceWords = {
   busy: "Disconnecting…",
   title: (name) => `Disconnect from ${name}?`,
   effect: (name) =>
-    `You end up with no opinion towards ${name}. It stops reaching your feed, you stop earning from it, and nothing passes on through you.`,
+    `You end up with no opinion towards ${name}. It stops reaching your feed, and nothing passes on through you.`,
   sum: (name, total) =>
     `Everything you've said about ${name} adds up to ${total}, and disconnecting clears all of it.`,
   gone: (name) => `No opinion towards ${name}.`,

@@ -3192,8 +3192,8 @@ describe("the readout", () => {
     const lines = screen.getByTestId(`${PREFIX}-explanation`);
     expect(lines.querySelectorAll("p")).toHaveLength(3);
     expect(lines).toHaveTextContent("It still counts among your opinions.");
-    expect(lines).toHaveTextContent("It shapes no one's feed, earns nothing, and nothing passes on through you.");
-    expect(lines).toHaveTextContent("Walk it back is different: its own act, confirmed and paid for, that leaves a clean slate.");
+    expect(lines).toHaveTextContent("It shapes no one's feed, and nothing passes on through you.");
+    expect(lines).toHaveTextContent("Walk it back is different: its own act, confirmed, that leaves a clean slate.");
     expect(screen.queryByTestId(FIELD_ID)).toBeNull();
     expect(screen.getByTestId(`${PREFIX}-set`)).toBeDisabled();
     await act(async () => {
