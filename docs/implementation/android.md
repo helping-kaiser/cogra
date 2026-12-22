@@ -47,6 +47,11 @@ when its seal closes. The picture's own flow follows the same
 rule: leaving it, or a newly framed picture's upload, aborts the
 running one, and a pressed change keeps its own.
 
+**A failed picture stays part of the change.** Save over an upload
+that already failed or was refused opens the seal, whose gate reads
+the failure at once. Nothing is prepared or signed until `Retry`
+brings the picture up, or `Undo` on the edit takes it back.
+
 ## The Rust core — ranking on the device
 
 [miner-api.md "Transport"](miner-api.md#transport) pins where `rank`

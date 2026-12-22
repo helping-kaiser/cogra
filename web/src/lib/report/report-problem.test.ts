@@ -13,7 +13,7 @@ function parse(url: string) {
 describe("reportMailto (ReportProblem.md: the words, the four facts and the report address)", () => {
   it("addresses the report address and carries the words, then the other three facts", () => {
     const draft = parse(reportMailto("It broke.\nTwice.", FACTS));
-    expect(draft.target).toBe("reports@cogra.local");
+    expect(draft.target).toBe("contact@cogra.me");
     expect(draft.subject).toBe("Report a problem");
     expect(draft.body).toBe("It broke.\nTwice.\r\n\r\nVersion: 0.1.2\r\nRunning on: Firefox on Linux\r\nTime: 01.10.2026, 14:32");
   });

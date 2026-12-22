@@ -11,6 +11,7 @@
 pub mod app_versions;
 pub mod faults;
 pub mod feed;
+pub mod legal;
 mod mutation;
 pub mod notifications;
 mod query;

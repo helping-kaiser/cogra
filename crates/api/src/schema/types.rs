@@ -29,6 +29,7 @@ use postgres_store::{
 };
 use uuid::Uuid;
 
+use super::legal::LegalVersion;
 use crate::auth::Viewer;
 use crate::l1::StandInBoundary;
 use crate::loaders::{
@@ -2479,6 +2480,26 @@ impl User {
         Ok(Some(UserPreferences::from_store(
             store::preferences(pool, self.identity.id).await?,
         )))
+    }
+
+    /// The Terms version waiting for the viewer's acceptance: the one
+    /// CoGra announced last, before the day it applies or after it. Null
+    /// when nothing waits — the viewer accepted it, or none was announced.
+    /// `acceptTerms` takes the version this names. Field-level:
+    /// viewer-only.
+    async fn terms_to_accept(
+        &self,
+        ctx: &Context<'_>,
+    ) -> async_graphql::Result<Option<LegalVersion>> {
+        if !self.is_viewer(ctx) {
+            return Ok(None);
+        }
+        let pool = ctx.data::<PgPool>()?;
+        Ok(
+            postgres_store::legal::terms_to_accept(pool, self.identity.id)
+                .await?
+                .map(LegalVersion::terms),
+        )
     }
 
     /// The account's current application — the applicant's own view of
