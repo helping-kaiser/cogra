@@ -12,11 +12,13 @@ import { safeStorage } from "@/lib/safe-storage";
 import { dateline } from "@/lib/ui/timestamp";
 
 /**
- * Where a report goes. A PLACEHOLDER until CoGra is on a server
- * (design/staged-surfaces.md, *Placeholders swapped at publication*): the real
- * address is this one line.
+ * The one address the reader writes to: Settings' Contact row and Report a
+ * problem (Settings.md, jakob 2026-12-21, O-M4).
  */
-export const REPORT_ADDRESS = "reports@cogra.local";
+export const CONTACT_ADDRESS = "contact@cogra.me";
+
+/** Where a report goes. */
+export const REPORT_ADDRESS = CONTACT_ADDRESS;
 
 /** The page's title, and the draft's subject. */
 export const REPORT_TITLE = "Report a problem";
