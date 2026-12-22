@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 import java.io.IOException
 
 /**
- * THE SEAL OPENS OVER A RUNNING UPLOAD (ProfileEditSeal.md:23-29, :95): a Save
+ * THE SEAL OPENS OVER A RUNNING UPLOAD (ProfileEditSeal.md:23-:31, :97): a Save
  * while the new picture still goes up opens the seal at once, its gate reading
  * the upload; a press waits for the picture, then prepares and signs, the
  * avatar seal's order. A failed or refused upload drops the press with nothing
@@ -158,7 +158,7 @@ class ProfileEditSealGateTest : ProfileEditHarness() {
         assertThat(vm.state.value.sealGateLimited).isTrue()
     }
 
-    /** Seam 696 point 2; ProfileEdit.md:85: the press's preparation refuses the name -> the edit, its field's line. */
+    /** Seam 696 point 2; ProfileEdit.md:87: the press's preparation refuses the name -> the edit, its field's line. */
     @Test
     fun aReservedNameOnAGatedPressGoesBackToTheEditsLine() = runTest(dispatcher) {
         profiles.prepareOutcome = Outcome.Refused(
@@ -174,7 +174,7 @@ class ProfileEditSealGateTest : ProfileEditHarness() {
         assertThat(vm.state.value.fault).isNull()
     }
 
-    /** Seam 696 point 2; ProfileEditSeal.md:49: the write rule keeps the seal's own notice. */
+    /** Seam 696 point 2; ProfileEditSeal.md:51: the write rule keeps the seal's own notice. */
     @Test
     fun theWriteRuleOnAGatedPressShowsTheSealsNotice() = runTest(dispatcher) {
         profiles.prepareOutcome = Outcome.Refused(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "limit")))
@@ -327,7 +327,7 @@ class ProfileEditSealGateTest : ProfileEditHarness() {
     }
 
     @Test
-    fun profileEditSealMd95TheRateLimitReadsTheShortGateLine() {
+    fun profileEditSealMd97TheRateLimitReadsTheShortGateLine() {
         renderSeal(ProfileImageState.Failed("content://pick/1", PictureUploadFault.Limited, CropSpec(1f)))
         compose.onNodeWithTag("profileEditSeal.gate:upload-failed")
             .assertTextEquals("Limit reached for now. Signing waits for it. Retry")

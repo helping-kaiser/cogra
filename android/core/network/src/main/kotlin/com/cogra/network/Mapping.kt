@@ -250,6 +250,7 @@ internal fun MediaFields.toDomain(): MediaAssetView = MediaAssetView(
     altText = altText,
     status = status.toDomain(),
     aspectRatio = MediaAssetView.ratioOf(options.aspectRatio),
+    shapeStated = MediaAssetView.statedRatioOf(options.aspectRatio) != null,
     mimeType = mimeType,
     durationMs = options.durationMs,
     cover = coverMedia?.toDomain(),
@@ -271,6 +272,7 @@ internal fun MediaFields.CoverMedia.toDomain(): MediaAssetView = MediaAssetView(
     altText = null,
     status = status.toDomain(),
     aspectRatio = MediaAssetView.ratioOf(options.aspectRatio),
+    shapeStated = MediaAssetView.statedRatioOf(options.aspectRatio) != null,
     mimeType = "",
 )
 

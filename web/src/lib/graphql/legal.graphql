@@ -1,0 +1,16 @@
+# The Terms or the Privacy Policy (api-spec.md "Legal texts"), read signed in
+# or signed out. Only the version in force: the one a reader is held to today,
+# and the one a registration accepts. Every language it is published in comes
+# along; the client picks (src/lib/legal/language.ts).
+query LegalDocument($kind: LegalDocumentKind!) {
+  legalDocument(kind: $kind) {
+    kind
+    inForce {
+      version
+      texts {
+        language
+        body
+      }
+    }
+  }
+}

@@ -263,9 +263,13 @@ request itself: `uploadMedia` takes an `AbortSignal`, which rides
 Apollo's `fetchOptions` down to the `XMLHttpRequest`. No answer of
 an aborted upload reaches the screen. Once `Sign the change` is
 pressed the upload belongs to the change, which goes on when its
-seal closes. The picture's own flow follows the same rule: leaving
-it, or a newly framed picture's upload, aborts the running one, and
-a pressed change keeps its own.
+seal closes. `Save` over an upload that is still running, or has
+already failed or been refused, opens the seal on its gate: the
+fields are never signed without the picture. The picture's own flow
+follows the same rule: leaving it, or a newly framed picture's
+upload, aborts the running one, and a pressed change keeps its own.
+Only `Restore the key` on its seal's key-absent notice leaves the
+upload running.
 
 ## Routes
 
@@ -273,8 +277,8 @@ The route map (Android parity per surface):
 
 | Route | Access | Surface (Android counterpart) |
 |---|---|---|
-| `/` | public | pure phase switch — signed out: redirect `/login`, signed in: redirect `/feed` |
-| `/login` | public; signed-in → redirect `/` | Login — the signed-out entry: sign in, plus the invite (`/join`) and feed-browse entries |
+| `/` | public | Landing for a signed-out browser (web only); signed in: redirect `/feed`; the installed app signed out: redirect `/login` |
+| `/login` | public; signed-in → redirect `/` | Login — sign in, plus the invite (`/join`) and feed-browse entries; the installed app's first screen signed out |
 | `/reset` (+`?token=` pre-fills the confirm form) | public | PasswordReset |
 | `/join` | public | InviteEntry — paste an invite to start an application |
 | `/join/<link-id>` | public, SSR for unfurl | InviteEntry + Apply (the same form signed in, auth.md §Application) |
@@ -298,6 +302,7 @@ The route map (Android parity per surface):
 | `/notifications` (+`?from=` names the root the bell was tapped on) | gated | Notifications |
 | `/chats` (+`?from=`) | public | ChatsComingSoon |
 | `/about` (+`?from=`) | public | About |
+| `/terms`, `/privacy` (+`?from=`) | public | Terms, Privacy (the two legal pages) |
 | `/compose` (+`?post=<id>` opens edit mode) | gated | ComposePost |
 | `/kept-picks` (+`?from=`) | gated | KeptPicks — the kept picks' review and seal |
 | `/key` | gated; key attached → redirect `/` | KeyCeremony |
@@ -335,7 +340,7 @@ anyone, without an account
 so `/feed`, `/posts/<id>`, and `/u/<handle>` render for anonymous
 visitors, with the write affordances (comment box, reply, edit)
 swapped for sign-in entries. Every write surface stays gated; the
-login screen — the signed-out entry — carries the browse entry so
+landing and the login screen carry the browse entry so
 an anonymous visitor finds the public read without an account.
 
 The shell is the bottom bar
@@ -346,7 +351,8 @@ the `(app)` group alike — `/feed`, `/explore`, `/wallet`, `/posts/<id>`,
 `/history`, and `/notifications`. `/reel/<id>` draws its own bar on the
 stream's ground. The task flows (`/compose`, `/profile/edit`,
 `/settings` and its subpages, `/invites`, `/key`, `/restore`) and the
-auth surfaces (login, join, vouch, reset, verify) stand without it.
+auth surfaces (login, join, vouch, reset, verify), like `/about`, `/terms`
+and `/privacy`, stand without it.
 One frame for every viewer: an anonymous visitor gets the same
 bar on the public read surfaces, its account-needing slots
 (compose, profile) opening the join prompt in place — sign in or
@@ -357,18 +363,90 @@ ride the feed and the own profile. Settings hangs off the
 profile's gear; invites is a standalone entry on the own
 profile.
 
+A link opened over the app returns to where the app stood
+([design/readme.md §4](../../design/readme.md#4-visual-foundations),
+*Navigation*): on Back the invite form and the ask read this window's
+history through the Navigation API and return to the nearest page
+beneath them (`web/src/lib/ui/link-return.ts`). Over nothing, and in a
+browser without the API, the arrow is a link to the feed.
+
 Gating is client-side — tokens are client-held, so the server
 never knows the auth state. The `(app)` route group's layout
 guards the gated routes and replaces a signed-out visit to
 `/login`; a route's membership in the group is the gate, so the
 public read surfaces live outside it. The gated read surfaces outside the group (`/profile`, `/saved`,
 `/history`, `/notifications`, `/explore/topics`) replace a
-signed-out visit themselves. `/` redirects on the
-phase, rendering nothing. Phase flips replace the location,
+signed-out visit themselves. Phase flips replace the location,
 never push — the
 Android navigation parity. Web deltas from Android: `/invites`
 renders the applicant lock in-page (the URL is directly
 addressable).
+
+### The root and the landing
+
+`/` is the one route whose answer depends on who opens it and from
+where:
+
+| Reader | Sees |
+|---|---|
+| Session not read yet | an empty frame, never the landing |
+| Signed in, in a browser or the installed app | the app: `/feed` replaces the location |
+| Signed out, in a browser | the landing, in place |
+| Signed out, in the app opened from the home screen | `/login` replaces the location |
+
+The session and the installed app are the browser's to say: tokens
+are client-held, and the installed app is the `standalone` display
+mode the manifest asks for, read in one place
+(`src/lib/session/installed-app.ts`). The visitor's device is read on
+the server from the user agent, so `/` renders per request. It only
+reorders and hides the ways onto a phone; an unknown one gets them
+all.
+
+The landing is the one surface drawn for a wide window too, from
+900px (the `wide:` breakpoint); everything behind its doors stays the
+phone column.
+
+**The landing loads nothing from another host and counts, tags or
+reports nothing about its visitors** — the Privacy Policy's promise.
+Its drawings are inline, its font is the root layout's self-hosted
+one, and its QR code of `https://cogra.me` is computed on the server
+by [`uqr`](https://github.com/unjs/uqr), pinned exactly, never
+fetched; no encoder reaches the browser. `uqr` is MIT, typed, has no
+dependencies, and returns the bare matrix the page draws itself (13.8M
+weekly downloads in the week of 2026-12-15, npm registry download
+counts); `qrcode` has more, 43.3M, but installs the dependencies of
+its command line along.
+`landing-private.test.tsx` holds the whole page to it.
+
+### The legal pages
+
+`/terms` and `/privacy` are one reading page
+(`src/app/legal/`), readable signed in or signed out. **The text is the
+API's, never the client's**: `Query.legalDocument`
+([api-spec.md "Legal texts"](api-spec.md#legal-texts)) serves it, and a
+read that brings none says so over `Retry`. Every reader gets the version
+in force, in this client's language where it is published and in English
+otherwise (`src/lib/legal/language.ts`).
+
+The body is Markdown, drawn by
+[`react-markdown`](https://github.com/remarkjs/react-markdown) as React
+elements, with tables from `micromark-extension-gfm-table` and
+`mdast-util-gfm-table`, all pinned exactly. What it draws:
+
+- sections (`##`), subsections (`###`), paragraphs and hard line breaks;
+- **bold**, *italic*, and links, which open outside the app (`https:`) or
+  in the reader's mail (`mailto:`);
+- bulleted and numbered lists, nested, and tables, which scroll in their
+  own frame when wider than the phone.
+
+Anything else keeps its words and loses its look, so no word of a legal
+text goes missing in silence: raw HTML and footnote marks stand as the
+characters typed, a picture as its description.
+
+The back arrow follows the door (`?from=`): `Back to settings`, a plain
+`Back` to the join form that opened the page, else to the root. The join
+form comes back with every field as it was left; its passwords make that
+one trip in memory, never in an address or in storage.
 
 ## The onboarding poll loop
 
@@ -472,6 +550,12 @@ rather than the largest.
   through it, with `prefers-reduced-motion` dropping the smooth
   scroll. A comment's pictures never crop, so they share a fixed
   square frame and each whole frame is fitted inside it.
+- **A clip nobody can see never plays.** A route change unmounts the
+  page it leaves (`cacheComponents` stays off, so the App Router keeps
+  no hidden page), and the clip's stage pauses it on the frame it
+  reached; a sheet or a dialog over the surface and a hidden page
+  (`visibilitychange`) pause it too. So every list that draws clips
+  wraps them in a `StageHost`: a clip outside one hears no layer.
 - **A device-local preview is a plain `<img>`.** The crop step's
   source is an object URL the optimizer cannot fetch, so it is
   not asked to; `next/image` is for what the server serves.
@@ -497,6 +581,19 @@ rather than the largest.
   re-encode carries no metadata forward, so EXIF — location,
   device serial — is gone before upload, and the server strips
   again rather than trusting it.
+- **The stream fits a clip by its shape** (`streamFit`). A clip of
+  9:16 or taller, or within one percent of 9:16, stands as tall as
+  the stage, its sides cut evenly where the stage is the taller
+  shape; every wider clip stands whole. The fit is CSS alone, so
+  nothing measures the stage. Every other surface keeps its own fit.
+- **The last-clip notice has one condition** (`saysLastClip`): the
+  end of a list, a list of one clip included. A stream opened on one
+  post as its own view (origin `door`: a landing, a notification, a
+  shared or cold link) is no list and says nothing.
+- **The platform's share sheet pauses the stream's clip** through the
+  opinion pad's covering layer (`useCoversSurface`), held until
+  `navigator.share` settles, the only word a page gets on that sheet.
+  Where the link is copied instead, nothing pauses.
 
 ## Installing to the home screen
 
@@ -518,13 +615,31 @@ overrides the manifest: the page's `background` role for the painted
 theme (Auto follows the device, a theme chosen in Settings wins
 either way, a change applies at once), and black while the stream or
 the full-screen media viewer stands, whose own content still stops
-below the bar. The head script writes it before the first paint
-and `StatusBarSync` keeps it in step (`src/lib/settings/status-bar.ts`);
+below the bar where there is one. The head script writes it before
+the first paint and `StatusBarSync` keeps it in step
+(`src/lib/settings/status-bar.ts`);
 in an ordinary browser tab the same meta tints Chrome's toolbar. The
 manifest cannot say light or dark, so its `theme_color` and
 `background_color` (the launch splash) are both the light theme's
 `background` role. The colours are pinned to the token file by
 `status-bar.test.ts` and `manifest.test.ts`.
+
+**Only the fullscreen viewers turn.** Held sideways, the installed web
+app stays upright on every screen but the fullscreen viewers of
+pictures and videos (jakob 2026-12-22). The manifest's `orientation`
+holds it, and the viewer lifts it: it takes the browser's real
+fullscreen, the one state in which a page may choose its
+orientation (W3C Screen Orientation, "Interaction with Fullscreen
+API"), and allows every one
+(`src/lib/ui2/media/viewer-fullscreen.ts`). Fullscreen also hides
+the status bar. Closing the viewer leaves fullscreen, and leaving
+fullscreen the system's way closes the viewer. The turn that opens
+the viewer over a landscape clip's detail reaches the page only
+where the screen itself turns, so in the installed app the clip's
+tap and the fullscreen toggle are the ways in. A browser tab and
+iOS cannot be held upright: there every screen turns, and the
+viewer opens inside the page, as it does in the installed app when
+the browser refuses fullscreen.
 
 ## Accessibility
 

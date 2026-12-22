@@ -18,8 +18,4 @@
         <error line="18" column="5" source="standard:class-signature" />
         <error line="18" column="21" source="standard:class-signature" />
     </file>
-    <file name="src/main/kotlin/com/cogra/core/media/MediaStoreMediaSource.kt">
-        <error line="39" column="5" source="standard:class-signature" />
-        <error line="39" column="43" source="standard:class-signature" />
-    </file>
 </baseline>

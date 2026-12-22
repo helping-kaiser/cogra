@@ -46,4 +46,13 @@ class MediaAssetViewTest {
         assertThat(MediaAssetView.ratioOf("")).isEqualTo(MediaAssetView.FALLBACK_RATIO)
         assertThat(MediaAssetView.ratioOf(null)).isEqualTo(MediaAssetView.FALLBACK_RATIO)
     }
+
+    /** The reserving square is told apart from a square somebody stated. */
+    @Test
+    fun aShapeNobodyStatedIsKnownAsOne() {
+        assertThat(MediaAssetView.statedRatioOf("1:1")).isEqualTo(1f)
+        listOf(null, "", "wide", "0.5625", "4:0").forEach { raw ->
+            assertThat(MediaAssetView.statedRatioOf(raw)).isNull()
+        }
+    }
 }

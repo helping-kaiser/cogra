@@ -311,6 +311,16 @@
 }
 
 /*
+ * THE ONE WIDTH THE WEB CHANGES AT: 900px, from which the landing is drawn as
+ * `LandingWide` (Landing.md, jakob 2026-12-21). Every other surface stays the
+ * phone column, so `wide:` is the landing's alone. `WIDE_QUERY`
+ * (walk-drawing.tsx) and landing.css name the same width.
+ */
+@theme {
+  --breakpoint-wide: 900px;
+}
+
+/*
  * ONLY CONTENT IS SELECTABLE (design → impl seam 631, jakob 2026-12-09): app
  * chrome — every control, label, count, icon, spinner, the pad and its dot, and
  * all text on a card — takes no selection and so no caret, even with a

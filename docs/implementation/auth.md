@@ -382,8 +382,8 @@ the host:
 
 The app's verification landing is `VerifiedApp`, or `VerifyExpired`
 for a dead link: the link is the proof, and the app shows the
-verified state at once. A post, a comment, a profile or a tag opens
-as a layer over the state the app was in
+verified state at once. Every link opens as a layer over the state
+the app was in
 ([design/readme.md §4](../../design/readme.md), *Navigation*).
 
 A mail carries the link alone: every link completes its flow on
@@ -406,7 +406,9 @@ the web without the app.
    (no key yet) and its login credentials, in the **applicant**
    account state — records the application against the link,
    sends the verification email, and returns an ordinary
-   session. Handle and email conflicts surface here, at the
+   session. Creating the account accepts the Terms version in
+   force ("Accepting the Terms" below), recorded with it.
+   Handle and email conflicts surface here, at the
    form, before anything else has happened. From this point the
    person is simply a logged-in account: sessions, sign-out,
    password change and reset all work as for any other account,
@@ -694,6 +696,37 @@ survives as CoGra's L2 rule
 account is pure L2 service state — rows in CoGra's store,
 nothing on the graph; the graph first learns of the person when
 their approved Registration lands.
+
+### Accepting the Terms
+
+The Terms and the Privacy Policy are published in numbered versions,
+their text served by the API (`legalDocument`,
+[api-spec.md "Legal texts"](api-spec.md#legal-texts)). Each version
+has the moment CoGra announced it and the day it applies from. The
+Terms are accepted; the Privacy Policy is a notice and never is.
+
+- **At registration.** Creating the account accepts the Terms version
+  in force at that moment, written in the registration's transaction.
+- **A later version** waits for every account, member and applicant
+  alike, from its announcement on: `User.termsToAccept` names it and
+  `acceptTerms` accepts it. Accepting before the day it applies counts
+  as accepting on it.
+- **What can be accepted** is the version announced last, by the
+  signed-in account for itself. The call names the version, so a page
+  left open never accepts a text it does not show. Repeating an
+  acceptance changes nothing and keeps its first time.
+- **Accounts from before versions existed** count as having accepted
+  the first version when they registered; the migration that introduced
+  versions wrote those rows. Such a row's time lies before the
+  version's announcement.
+- **The genesis member** never registers: on a new instance the version
+  in force waits for it like a later one.
+
+Which version an account accepted, and when, is CoGra's own account
+state: authoritative in Postgres, never a record on Layer 1, where it
+would be public and permanent. Only the account itself reads what waits
+for it. The rows are kept until the account is deleted, and both
+deletions remove them.
 
 ### Self-service deletion (handoff out)
 
@@ -1395,6 +1428,9 @@ community fund's outflow — and refused with the approval batch,
 whole, before anything is burned. It is per voucher rather than
 instance-wide, since a global cap is one an attacker could exhaust to
 stall every admission.
+
+`acceptTerms` has no limit of its own either: an account holds at most
+one row per version, so its attempts alone bound it.
 
 Queue writes are not auth endpoints either. `stageApplicant`,
 `rejectApplication` and `rejectLinkApplications` are member-gated

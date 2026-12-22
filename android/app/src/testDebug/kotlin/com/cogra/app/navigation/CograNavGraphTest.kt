@@ -666,8 +666,8 @@ class CograNavGraphTest {
         compose.onNode(barSlot("compose")).performClick()
         // Creating a post is the wizard now (D19); the shipped composer
         // is reached only by editing one. It opens images-first, so the
-        // picker grid is the stage that greets the author.
-        waitForTag("wizard_pick_grid")
+        // pick region is the stage that greets the author.
+        waitForTag("wizard_pick_region")
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<ComposePost>()).isTrue()
         // A task flow owns the screen: the bar leaves (design.md §6).
         assertThat(compose.onAllNodes(isBottomBar()).fetchSemanticsNodes()).isEmpty()
@@ -1548,10 +1548,11 @@ class CograNavGraphTest {
     @Test
     fun aWarmStartJoinLinkReachesTheForm() {
         // singleTask delivers a link tap on a running app via
-        // onNewIntent; the graph's listener forwards it.
+        // onNewIntent; the graph opens it on top of what stands.
         liveInvite()
         render()
-        compose.activity.dispatchNewIntent(joinIntent("/join/$inviteId"))
+        compose.runOnUiThread { compose.activity.dispatchNewIntent(joinIntent("/join/$inviteId")) }
+        compose.waitForIdle()
         compose.waitUntil(timeoutMillis = 30_000) { currentJoin() != null }
         assertThat(currentJoin()?.inviteId).isEqualTo(inviteId)
     }
@@ -1568,7 +1569,8 @@ class CograNavGraphTest {
         render()
         waitFor(isBottomBar())
 
-        compose.activity.dispatchNewIntent(joinIntent("/join/$inviteId"))
+        compose.runOnUiThread { compose.activity.dispatchNewIntent(joinIntent("/join/$inviteId")) }
+        compose.waitForIdle()
         compose.waitUntil(timeoutMillis = 30_000) { currentJoin() != null }
         waitForTag("join.header.back")
         compose.onNodeWithTag("join.header.back").performClick()
@@ -1619,7 +1621,8 @@ class CograNavGraphTest {
         render()
         waitFor(isBottomBar())
 
-        compose.activity.dispatchNewIntent(joinIntent("/join/$inviteId"))
+        compose.runOnUiThread { compose.activity.dispatchNewIntent(joinIntent("/join/$inviteId")) }
+        compose.waitForIdle()
         compose.waitUntil(timeoutMillis = 30_000) {
             compose.onAllNodes(hasText("This invite link has expired.")).fetchSemanticsNodes().isNotEmpty()
         }

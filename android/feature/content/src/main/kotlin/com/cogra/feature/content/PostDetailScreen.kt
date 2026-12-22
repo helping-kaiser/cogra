@@ -1,6 +1,5 @@
 package com.cogra.feature.content
 
-import android.content.res.Configuration
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,13 +35,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -898,8 +895,8 @@ private fun PostDetailBody(
     // Never under the veil: nothing of a veiled clip plays, and the viewer
     // would show it bare.
     TurnToLandscapeOpensTheViewer(
-        landscapeClip = clip != null && !clipVeiled && clip.aspectRatio > 1f,
-        onTurn = { if (viewerAt == null) viewerAt = 0 },
+        waits = viewerAt == null && clip != null && !clipVeiled && clip.aspectRatio > 1f,
+        onTurn = { viewerAt = 0 },
     )
 
     PostBlockSeen(listState, post.id, seen, viewerUp = viewerAt != null)
@@ -1014,31 +1011,6 @@ private fun VeiledDetailClip(
         testTag = DETAIL_CLIP_VEIL_TAG,
     ) {
         DetailClip(item = clip, onOpenViewer = onOpenViewer)
-    }
-}
-
-/**
- * THE PHONE TURNING TO LANDSCAPE OPENS THE VIEWER: "WHEN the phone turns to
- * landscape GIVEN the detail holds a landscape clip -> the fullscreen viewer
- * opens on the clip, filling the turned screen" (PostDetailVideo.md:63).
- *
- * A TURN is a change, so the orientation last seen is kept across the
- * activity's own recreation on rotation
- * (developer.android.com/guide/topics/resources/runtime-changes;
- * `rememberSaveable` survives it) — a detail opened already in landscape
- * opens nothing.
- */
-@Composable
-private fun TurnToLandscapeOpensTheViewer(landscapeClip: Boolean, onTurn: () -> Unit) {
-    val orientation = LocalConfiguration.current.orientation
-    var orientationSeen by rememberSaveable { mutableIntStateOf(orientation) }
-    val turnNow by rememberUpdatedState(onTurn)
-    val holdsLandscapeClip by rememberUpdatedState(landscapeClip)
-    LaunchedEffect(orientation) {
-        val turned = orientation == Configuration.ORIENTATION_LANDSCAPE &&
-            orientationSeen != Configuration.ORIENTATION_LANDSCAPE
-        orientationSeen = orientation
-        if (turned && holdsLandscapeClip) turnNow()
     }
 }
 

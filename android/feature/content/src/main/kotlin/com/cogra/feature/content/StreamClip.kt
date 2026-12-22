@@ -18,7 +18,9 @@ import com.cogra.domain.PostView
  * - nothing of it is removed: a removed body draws its mark, never a clip;
  * - its shape, width over height, is at most 1 — as tall as it is wide or
  *   taller (the attachment's `aspectRatio`, which the server derives from
- *   the stored bytes; an unstated shape reads square, the domain's fallback).
+ *   the stored bytes). A clip whose post states no shape streams like any
+ *   other (Reel.md:37 (design round 89 reel fill, d0a3c5c6c)): it reads square
+ *   here, the domain's fallback, and stands at the shape the player reports.
  */
 internal fun PostView.isStreamClip(): Boolean {
     val clip = attachments.singleOrNull() ?: return false

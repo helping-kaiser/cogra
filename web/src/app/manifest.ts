@@ -33,6 +33,13 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
+    // UPRIGHT, EVERY SCREEN (jakob 2026-12-22: "upright everywhere, viewer goes
+    // fullscreen and turns"). The default orientation for the life of the app
+    // (W3C Web App Manifest, `orientation`), which only the media viewer lifts
+    // (`lib/ui2/media/viewer-fullscreen.ts`). `portrait-primary`, not
+    // `portrait`: Chrome gives the latter to Android as the orientation that
+    // still flips when the phone is held upside down.
+    orientation: "portrait-primary",
     background_color: STRIP_GROUND.light,
     theme_color: STRIP_GROUND.light,
     icons: [

@@ -1,7 +1,8 @@
 "use client";
 
 // THE STREAM (`design/designs/canonical/screens/Reel.jsx`, `ReelSensitive.jsx`;
-// behavior/Reel.md, behavior/ReelSensitive.md; roadmap.md:596-609).
+// behavior/Reel.md, behavior/ReelSensitive.md; roadmap.md:596-609). The clip's
+// fit, the last-clip notice and the share's pause cite Reel.md of design round 89 reel fill, d0a3c5c6c.
 //
 // A portrait or square clip's tap opens it: the list the clip was tapped in,
 // narrowed to clips at least as tall as wide, in that list's order (Reel.md:3) — held by
@@ -64,9 +65,9 @@ import { useHiddenSet } from "@/lib/hidden/provider";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useSeenOnOpen } from "@/lib/history/seen-tracker";
 import {
-  atTheEnd,
   emptied,
   onScreen,
+  saysLastClip,
   streamBack,
   streamFor,
   streamForDoor,
@@ -102,13 +103,14 @@ import {
   veilSource,
 } from "@/lib/ui/post-media";
 import { useShareCapable } from "@/lib/ui/share-button";
-import { LINK_COPIED, shareLink } from "@/lib/ui/share";
+import { LINK_COPIED, raisesShareSheet, shareLink } from "@/lib/ui/share";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { StanceControl } from "@/lib/ui/stance-control";
 import { InlineAction } from "@/lib/ui2/inline-action";
 import { Button } from "@/lib/ui/button";
 import type { PostMenuRow } from "@/lib/ui2/post-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
+import { useCoversSurface } from "@/lib/ui2/covering-layer";
 import { VeilContext, VisibilityGlyph, veilSourceLine } from "@/lib/ui2/media/body-veil";
 import { RemovedPlaceholder } from "@/lib/ui2/media/removed-placeholder";
 import { ReelCaption } from "@/lib/ui2/media/reel-caption";
@@ -840,6 +842,15 @@ function Clip({
   const standing = useStanding(post.id, isPending(post));
   const scoreReader = useScoreReader();
   const shareCapable = useShareCapable();
+  // THE PLATFORM'S SHARE SHEET OVER THE STREAM PAUSES THE CLIP as the opinion
+  // pad does, and its closing plays it on if it was playing (Reel.md:249, :251;
+  // jakob 2026-12-22): the pad's own signal, held while a share is out. The
+  // sheet is the system's, so the share's promise is the page's only word on
+  // its closing. Counted, because a second press while one sheet stands is
+  // refused at once and must not end the first one's cover. It is this clip's:
+  // a swipe away takes it along, so a share that never answers holds no other clip.
+  const [sharesOut, setSharesOut] = useState(0);
+  useCoversSurface(sharesOut > 0, "pause");
   // THE OWN CLIP'S REMOVAL, ITS DIALOG CLOSED (ReelMenu.md): while it is out
   // the clip stands as it was and no wait word stands on the stream; if it did
   // not go through, the host's error snackbar says so (`onRemovalFailed`).
@@ -867,7 +878,7 @@ function Clip({
   // the reason follows it where there is one (ReelSensitive.md:9).
   const source = veilSourceLine(veilSource(post), veilReason(post));
 
-  const notice = atTheEnd(state) ? (
+  const notice = saysLastClip(state) ? (
     <ReelPlate node={part(CAPTION, "notice")}>
       <span className="text-on-surface-variant">{LAST_CLIP_HERE}</span>
     </ReelPlate>
@@ -886,10 +897,11 @@ function Clip({
         entrance === "next" ? "cg-reel-next absolute inset-0" : entrance === "previous" ? "cg-reel-previous absolute inset-0" : "absolute inset-0"
       }
     >
-      {/* THE CLIP, WHOLE ON THE BLACK (`streamFit`; jakob 2026-11-30,
-          question 29.1): its own shape, as large as the stage allows,
-          centred, never cropped — a square and a 9:16 on a taller phone
-          alike stand with the black above and below. Under the veil it
+      {/* THE CLIP ON THE BLACK, by the stream's one fit (`streamFit`;
+          Reel.md:29-41; jakob 2026-12-22): its own shape, centred, a clip of
+          9:16 or taller as tall as the stage and every other whole. The shape
+          is the post's, or the player's where the post states none (:37).
+          The veiled clip follows the same fit (ReelSensitive.md:13): it
           stays mounted and blurred in place, so the unveil moves nothing and
           is an eligibility change on the same element (ReelSensitive.jsx
           :24-28; `body-veil.tsx`). */}
@@ -915,7 +927,7 @@ function Clip({
                     mediaId={media.mediaId}
                     surface="stream"
                     framed
-                    fit={streamFit()}
+                    fit={(reported) => streamFit(media.sourceRatio ?? reported)}
                     testId="reel-clip"
                     soundNode={part(REEL, "soundDisc")}
                     playNode={part(REEL, "playDisc")}
@@ -1026,8 +1038,12 @@ function Clip({
           shareCapable
             ? {
                 onShare: () => {
+                  // Where the link is copied instead no sheet stands, and the clip plays on.
+                  const covered = raisesShareSheet() ? 1 : 0;
+                  setSharesOut((out) => out + covered);
                   void shareLink(new URL(`/posts/${post.id}`, window.location.href).toString()).then(
                     (outcome) => {
+                      setSharesOut((out) => out - covered);
                       if (outcome === "copied") onCopied();
                     },
                   );

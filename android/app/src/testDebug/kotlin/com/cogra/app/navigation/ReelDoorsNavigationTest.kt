@@ -217,6 +217,40 @@ class ReelDoorsNavigationTest {
         assertThat(viewHistory.calls.flatten()).doesNotContain("q1")
     }
 
+    /**
+     * Reel.md:149 (design round 89 reel fill, d0a3c5c6c) — the landings after a
+     * create and an edit, a link and a door: a post's own view, no last clip.
+     */
+    @Test
+    fun aPostsOwnViewNeverSaysItsLastClip() {
+        onTheFeed()
+        val openings = listOf(
+            PostDetail("q1", published = true),
+            PostDetail("q1", from = "saved", edited = true),
+            PostDetail("q1"),
+            PostDetail("q1", from = "notifications"),
+        )
+        openings.forEach { opening ->
+            open(opening)
+            waitForDoorStream()
+            compose.waitUntil(timeoutMillis = 30_000) { shownTitles() == listOf("Title q1") }
+            assertThat(lastClipLines()).isEqualTo(0)
+            compose.runOnIdle { navController.navigateUp() }
+            waitUntil { onTop<Feed>() }
+        }
+    }
+
+    /** Reel.md:147 (design round 89 reel fill, d0a3c5c6c) — a list that happens to hold one clip says it. */
+    @Test
+    fun aListHoldingOneClipSaysItsLastClip() {
+        onTheFeed()
+
+        compose.onNodeWithTag("feed.card:p1").performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { onTop<Reel>() }
+
+        waitUntil { lastClipLines() == 1 }
+    }
+
     /** Reel.md:161 — an ordinary door's one clip standing whole on the stage is seen, once. */
     @Test
     fun anOrdinaryDoorsClipIsSeen() {
@@ -283,6 +317,9 @@ class ReelDoorsNavigationTest {
         }
         waitForTag("feed.card:p1")
     }
+
+    private fun lastClipLines(): Int =
+        compose.onAllNodesWithTag("reel.caption.notice:end", useUnmergedTree = true).fetchSemanticsNodes().size
 
     private fun doorFrom(): String? = navController.currentBackStackEntry?.toRoute<Reel>()?.from
 

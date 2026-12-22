@@ -101,6 +101,8 @@ import com.cogra.core.designsystem.v2.media.VideoSurfaceType
 import com.cogra.core.designsystem.v2.media.clipCannotLoad
 import com.cogra.core.designsystem.v2.media.clipHasFrame
 import com.cogra.core.designsystem.v2.media.clipIsStalled
+import com.cogra.core.designsystem.v2.media.clipShape
+import com.cogra.core.designsystem.v2.media.rememberCoveringLayers
 import com.cogra.core.designsystem.v2.media.retryClip
 import com.cogra.core.designsystem.v2.token.StreamOverlay
 import com.cogra.domain.MediaAssetView
@@ -593,7 +595,7 @@ internal fun ReelScreen(
     // menu sheet, the opinion pad, a reading, the terms, the report, the
     // think-twice dialog — each a window of its own — announce themselves here,
     // and the clip stops under any of them ([CoveringLayers]).
-    val layers = remember { CoveringLayers() }
+    val layers = rememberCoveringLayers()
     val sheetUp = covered || refsFor != null || layers.cover != null
     val menu = rememberStreamMenuSheets()
     // THE STATUS STRIP SHOWS THE STREAM'S DARK GROUND with light icons while
@@ -635,6 +637,7 @@ internal fun ReelScreen(
                         rail = acts?.let { StreamRailActs(it, menu.sheets, snackbar) },
                     )
                 },
+                origin = origin,
                 originFailed = originFailed,
             )
             // A HIDE THAT TOOK EVERY CLIP (ReelMenu.md:47, :49): the stream stays,
@@ -671,6 +674,7 @@ private fun StreamPages(
     pager: PagerState,
     session: StreamSession,
     page: @Composable (post: PostView, onStage: Boolean, line: StreamLine?) -> Unit,
+    origin: StreamOrigin,
     originFailed: Boolean,
 ) {
     CompositionLocalProvider(LocalVideoSurfaceType provides VideoSurfaceType.TextureView) {
@@ -680,7 +684,7 @@ private fun StreamPages(
             modifier = Modifier.fillMaxSize(),
         ) { at ->
             val line = when {
-                session.isEnd(at) -> StreamLine.End
+                session.saysLastClip(at, origin) -> StreamLine.End
                 originFailed && session.wantsMore(at) -> StreamLine.Fault
                 else -> null
             }
@@ -870,14 +874,17 @@ private fun StreamStage(
             // A VEILED CLIP NEVER PLAYS (ReelSensitive.md:5): no player is
             // composed under the veil, so nothing claims the stage.
             if (live) {
+                // The post's own word on the shape, else the player's (Reel.md:37
+                // (design round 89 reel fill, d0a3c5c6c)); never the reserving square.
+                val shape = clip.statedRatio ?: clipShape(clip.url)
                 VideoPlayer(
                     url = clip.url,
                     posterUrl = null,
                     autoplay = playing,
                     durationMs = clip.durationMs,
                     controls = VideoControls.Stream,
-                    contentScale = streamScale(clip.aspectRatio),
-                    videoAspectRatio = clip.aspectRatio,
+                    contentScale = streamScale(shape),
+                    videoAspectRatio = shape,
                     contentDescription = clip.altText,
                     chromeInsets = PaddingValues(bottom = SEEK_BOTTOM),
                     seekNode = REEL / "seekLine",
@@ -983,12 +990,30 @@ private fun Modifier.stageTap(enabled: Boolean, onTap: () -> Unit): Modifier = i
 }
 
 /**
- * G3 — THE ONE SWITCH FOR A CLIP NOT THE STAGE'S SHAPE (jakob, seam 513 item
- * 29): the whole clip, screen-wide, centred on the stream's black, never
- * cropped — "we never show less of the video". Every shape fits; a crop
- * would be [ContentScale.Crop] here.
+ * HOW A CLIP MEETS THE STREAM'S STAGE, by its own shape [ratio], width over
+ * height — the stream's one decision, never the viewers' or the card's
+ * (Reel.md:29-41 (design round 89 reel fill, d0a3c5c6c); jakob 2026-12-22):
+ *
+ * - 9:16 or taller: AS TALL AS THE STAGE. On a stage taller for its width than
+ *   the clip its sides are cut evenly, however much that takes, and nothing
+ *   above or below (`:31`, `:35`); on a wider one the black stands beside it
+ *   (`:41`).
+ * - wider than that: WHOLE, the black above and below on a phone (`:39`).
+ *
+ * Null is a shape nobody knows yet, so there is no picture to fit.
  */
-internal fun streamScale(@Suppress("UNUSED_PARAMETER") ratio: Float): ContentScale = ContentScale.Fit
+internal fun streamScale(ratio: Float?): ContentScale =
+    if (ratio != null && ratio <= NINE_SIXTEEN * NEAR_NINE_SIXTEEN) ContentScale.FillHeight else ContentScale.Fit
+
+/** An upright phone clip's shape, width over height. */
+private const val NINE_SIXTEEN = 9f / 16f
+
+/**
+ * A clip an encoder left a hair wider still counts as 9:16: one percent of it
+ * (Reel.md:33 (design round 89 reel fill, d0a3c5c6c)), the web's own bound
+ * (`stream-clip.ts`). 1080 x 1918 fills; 1080 x 1900 stands whole.
+ */
+private const val NEAR_NINE_SIXTEEN = 1.01f
 
 /** What the stream's plate says at the caption's head, if anything. */
 private enum class StreamLine {
