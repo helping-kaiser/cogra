@@ -809,10 +809,11 @@ turned. So every screen is held upright, in the phone app and on the web
 alike, and the viewers follow the device: there the frame stands whole,
 as large as the turned screen allows, black beside it where the shapes
 differ, and **the system status bar is hidden while a viewer stands**,
-back on every way out. The reel is not a viewer: it stays upright and
-keeps its status strip. **Turning the phone on a detail that holds a
-landscape clip opens the viewer**, turned, wherever the platform tells
-the page of the turn. The web holds upright where a page can: the
+back on every way out; where the web has no fullscreen to give, the strip
+stays and shows the viewer's black. The reel is not a viewer: it stays
+upright and keeps its status strip. **Turning the phone on a detail that
+holds a landscape clip opens the viewer**, turned, wherever the platform
+tells the page of the turn. The web holds upright where a page can: the
 installed web app by its manifest, its viewers turning in real
 fullscreen; a page in a browser tab, and any page on iOS, turns as the
 browser turns it, and nothing non-standard is built against that. A

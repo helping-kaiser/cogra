@@ -8,7 +8,9 @@ ALWAYS the chrome is the upright viewer's own, nothing added and nothing taken a
 
 ALWAYS the transport's bar stays held clear of the screen's bottom edge
 
-ALWAYS the system status bar is hidden while the viewer stands (jakob 2026-12-22)
+ALWAYS the system status bar is hidden while the viewer stands, in the phone app and in the installed web app's fullscreen (jakob 2026-12-22)
+
+ALWAYS the system status strip shows the viewer's black ground with light icons, the viewer adding no paint of its own to it GIVEN the web viewer stands without fullscreen, in a browser tab, on iOS or where fullscreen is refused (jakob 2026-12-17)
 
 WHEN tap play or pause -> the clip stops or starts where it is
 

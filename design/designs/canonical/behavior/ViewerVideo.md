@@ -2,7 +2,9 @@
 
 ALWAYS the viewer is the whole screen, on black with nothing behind it
 
-ALWAYS the system status bar is hidden while the viewer stands, in the phone app and on the web alike (jakob 2026-12-22)
+ALWAYS the system status bar is hidden while the viewer stands, in the phone app and in the installed web app's fullscreen (jakob 2026-12-22)
+
+ALWAYS the system status strip shows the viewer's black ground with light icons, the viewer adding no paint of its own to it GIVEN the web viewer stands without fullscreen, in a browser tab, on iOS or where fullscreen is refused (jakob 2026-12-17)
 
 WHEN the viewer closes, by any way out -> the system status bar returns
 
