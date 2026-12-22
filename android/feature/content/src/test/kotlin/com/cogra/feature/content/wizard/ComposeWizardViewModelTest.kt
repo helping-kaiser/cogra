@@ -2218,7 +2218,6 @@ class ComposeWizardViewModelTest {
             .isEqualTo(ComposeWizardState.DEFAULT_P_DIRECTED)
     }
 
-
     /** `ComposePick.md:21`: the picker left with nothing leaves the step as it was. */
     @Test
     fun aPickerLeftWithNothingChangesNothing() = runTest(dispatcher) {

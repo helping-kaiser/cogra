@@ -37,18 +37,6 @@ import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.core.designsystem.v2.token.ThemePreviews
 import com.cogra.feature.content.R
 
-/** The three looks the boards draw the one region in (`PickRegion`, `screens/_shared.jsx`). */
-internal enum class PickRegionLook(val alpha: Float) {
-    /** The step takes picks (`ComposePick`, `ComposePickedErrors`). */
-    Live(1f),
-
-    /** A kept draft waits for its answer, its shield over the region (`ComposeDraft`). */
-    Held(0.55f),
-
-    /** A clip is staged: dimmed, with nothing to press (`ComposePickVideo.md:3`). */
-    Spent(0.45f),
-}
-
 /**
  * The pick step's region: a dashed box, the add disc, and the one button
  * that opens the platform's own photo picker ([onChoose]). Nothing opens by
@@ -117,11 +105,25 @@ internal fun ColumnScope.PickRegion(look: PickRegionLook, onChoose: () -> Unit, 
     }
 }
 
+/** The three looks the boards draw the one region in (`PickRegion`, `screens/_shared.jsx`). */
+internal enum class PickRegionLook(val alpha: Float) {
+    /** The step takes picks (`ComposePick`, `ComposePickedErrors`). */
+    Live(1f),
+
+    /** A kept draft waits for its answer, its shield over the region (`ComposeDraft`). */
+    Held(HELD_ALPHA),
+
+    /** A clip is staged: dimmed, with nothing to press (`ComposePickVideo.md:3`). */
+    Spent(SPENT_ALPHA),
+}
+
 /** The region at its smallest: its own padding, the disc, and the 40dp button. */
 internal val PICK_REGION_MIN_HEIGHT = 168.dp
 
 private val DISC = 48.dp
 private val DASH = 4.dp
+private const val HELD_ALPHA = 0.55f
+private const val SPENT_ALPHA = 0.45f
 
 @ThemePreviews
 @Composable
