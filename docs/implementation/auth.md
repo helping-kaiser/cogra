@@ -382,8 +382,8 @@ the host:
 
 The app's verification landing is `VerifiedApp`, or `VerifyExpired`
 for a dead link: the link is the proof, and the app shows the
-verified state at once. A post, a comment, a profile or a tag opens
-as a layer over the state the app was in
+verified state at once. Every link opens as a layer over the state
+the app was in
 ([design/readme.md §4](../../design/readme.md), *Navigation*).
 
 A mail carries the link alone: every link completes its flow on
