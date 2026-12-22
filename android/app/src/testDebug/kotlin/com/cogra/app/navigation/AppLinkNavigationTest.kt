@@ -7,7 +7,7 @@
 // VerifiedApp or VerifyExpired (VerifiedApp.md, VerifyExpired.md).
 //
 // The real NavHost over the fake DI graph: a warm link rides the activity's
-// own onNewIntent dispatch, a cold one the graph's launch intent.
+// own onNewIntent dispatch, a cold one its launch intent.
 
 package com.cogra.app.navigation
 
@@ -48,6 +48,7 @@ import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -106,13 +107,32 @@ class AppLinkNavigationTest {
     private fun link(path: String, origin: String = BuildConfig.WEB_ORIGIN) =
         Intent(Intent.ACTION_VIEW, Uri.parse("$origin$path"))
 
+    private lateinit var launched: Intent
+
+    /**
+     * The scenario knows its activity by the intent it started it with, so a
+     * cold launch's is put back before the rule closes the scenario.
+     */
+    @After
+    fun restoreLaunchIntent() {
+        compose.runOnUiThread { compose.activity.intent = launched }
+    }
+
     private fun render(launch: Intent? = null) {
+        launched = compose.activity.intent
+        if (launch != null) compose.runOnUiThread { compose.activity.intent = launch }
         compose.setContent {
             navController = TestNavHostController(LocalContext.current).apply {
                 navigatorProvider.addNavigator(ComposeNavigator())
             }
-            CograNavGraph(navController = navController, launchIntent = launch)
+            CograNavGraph(navController = navController)
         }
+        compose.waitForIdle()
+    }
+
+    /** A link tapped with the app open: `onNewIntent`, on the main thread as the platform calls it. */
+    private fun deliver(intent: Intent) {
+        compose.runOnUiThread { compose.activity.dispatchNewIntent(intent) }
         compose.waitForIdle()
     }
 
@@ -146,7 +166,7 @@ class AppLinkNavigationTest {
         compose.runOnUiThread { navController.selectTab(TopLevelTab.EXPLORE, onReselect = {}) }
         waitUntilOn { current()?.destination?.hasRoute<Explore>() == true }
 
-        compose.activity.dispatchNewIntent(link("/posts/p1"))
+        deliver(link("/posts/p1"))
         waitUntilOn { onPost("p1") }
         assertThat(current()?.destination.tab()).isEqualTo(TopLevelTab.EXPLORE)
         assertThat(below()?.destination?.hasRoute<Explore>()).isTrue()
@@ -166,7 +186,7 @@ class AppLinkNavigationTest {
         render()
         waitForTag("feed.card:p1")
 
-        compose.activity.dispatchNewIntent(link("/posts/p1?comment=c1&published=1&edited=1&from=saved"))
+        deliver(link("/posts/p1?comment=c1&published=1&edited=1&from=saved"))
         waitUntilOn { onPost("p1") }
         val route = current()!!.toRoute<PostDetail>()
         assertThat(route).isEqualTo(PostDetail("p1", commentId = "c1"))
@@ -181,7 +201,7 @@ class AppLinkNavigationTest {
         waitForTag("feed.card:p1")
 
         val host = Uri.parse(BuildConfig.WEB_ORIGIN).host
-        compose.activity.dispatchNewIntent(link("/posts/p1", origin = "http://$host"))
+        deliver(link("/posts/p1", origin = "http://$host"))
         waitUntilOn { onPost("p1") }
     }
 
@@ -192,7 +212,7 @@ class AppLinkNavigationTest {
         render()
         waitForTag("feed.card:p1")
 
-        compose.activity.dispatchNewIntent(link("/u/jakob"))
+        deliver(link("/u/jakob"))
         waitUntilOn { current()?.let { TopLevelTab.PROFILE.isRoot(it) } == true }
     }
 
@@ -203,7 +223,7 @@ class AppLinkNavigationTest {
         render()
         waitForTag("feed.card:p1")
 
-        compose.activity.dispatchNewIntent(link("/u/mira"))
+        deliver(link("/u/mira"))
         waitUntilOn { current()?.destination?.hasRoute<Profile>() == true }
         assertThat(current()!!.toRoute<Profile>().handle).isEqualTo("mira")
         assertThat(below()?.destination?.hasRoute<Feed>()).isTrue()
@@ -216,7 +236,7 @@ class AppLinkNavigationTest {
         render()
         waitForTag("feed.card:p1")
 
-        compose.activity.dispatchNewIntent(link("/u/mira/opinions?tab=by"))
+        deliver(link("/u/mira/opinions?tab=by"))
         waitUntilOn { current()?.destination?.hasRoute<ProfileStances>() == true }
         assertThat(current()!!.toRoute<ProfileStances>()).isEqualTo(ProfileStances("mira", given = true))
         assertThat(below()?.toRoute<Profile>()?.handle).isEqualTo("mira")
@@ -230,7 +250,7 @@ class AppLinkNavigationTest {
         render()
         waitForTag("login_email")
 
-        compose.activity.dispatchNewIntent(link("/posts/p1"))
+        deliver(link("/posts/p1"))
         waitUntilOn { onPost("p1") }
         assertThat(below()?.destination?.hasRoute<Login>()).isTrue()
 
@@ -252,7 +272,7 @@ class AppLinkNavigationTest {
         waitForTag("join.handle.input")
         compose.onNodeWithTag("join.handle.input").performTextInput("noor")
 
-        compose.activity.dispatchNewIntent(link("/posts/p1"))
+        deliver(link("/posts/p1"))
         waitUntilOn { onPost("p1") }
         assertThat(below()?.destination?.hasRoute<Join>()).isTrue()
 
@@ -314,11 +334,34 @@ class AppLinkNavigationTest {
         render()
         waitForTag("feed.card:p1")
 
-        compose.activity.dispatchNewIntent(link("/verify?token=t2"))
+        deliver(link("/verify?token=t2"))
         waitForTag("verify.title")
         assertThat(onboarding.verifiedTokens).containsExactly("t2")
         compose.onNodeWithTag("verify.onward").assertTextEquals("Go to the feed").performClick()
         waitUntilOn { current()?.destination?.hasRoute<Feed>() == true }
+    }
+
+    /** VerifiedApp.md:3, :17 — opened cold with a session, the landing stands where the feed would have opened. */
+    @Test
+    fun aColdVerificationLinkSignedInStandsAndGoesToTheFeed() {
+        member()
+        render(launch = link("/verify?token=t3"))
+        waitForTag("verify.title")
+        assertThat(onboarding.verifiedTokens).containsExactly("t3")
+        compose.onNodeWithTag("verify.onward").assertTextEquals("Go to the feed").performClick()
+        waitUntilOn { current()?.destination?.hasRoute<Feed>() == true }
+    }
+
+    /** The reader's own profile opened over a landing with no tab beneath: back returns to the landing. */
+    @Test
+    fun theOwnProfileLinkOverALandingReturnsToIt() {
+        member()
+        render(launch = link("/verify?token=t5"))
+        waitForTag("verify.title")
+        deliver(link("/u/jakob"))
+        waitUntilOn { current()?.let { TopLevelTab.PROFILE.isRoot(it) } == true }
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitUntilOn { current()?.destination?.hasRoute<VerifyEmail>() == true }
     }
 
     /** VerifyExpired.md:3 — a spent link opens VerifyExpired in the landing's place. */

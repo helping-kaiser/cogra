@@ -117,12 +117,6 @@ class AuthStateViewModel @Inject constructor(
 fun CograNavGraph(
     navController: NavHostController = rememberNavController(),
     shellSnackbar: SnackbarHostState = remember { SnackbarHostState() },
-    /**
-     * The intent the activity was launched with, whose link a cold start
-     * opens. A parameter so the tests can hand the graph a cold launch: the
-     * test activity's own launch intent cannot be replaced under Robolectric.
-     */
-    launchIntent: Intent? = LocalActivity.current?.intent,
 ) {
     // The account's sensitive-content choice reaches every veil from here
     // (`AccountPreferencesViewModel.kt`; `SensitiveVeil.kt`'s [LocalAlwaysUnveil]).
@@ -150,7 +144,6 @@ fun CograNavGraph(
             shellSnackbar,
             applicant = readerState == AccountState.APPLICANT,
             ownHandle = ownHandle,
-            launchIntent = launchIntent,
             onBarShown = { barShown = it },
         )
     }
@@ -168,7 +161,6 @@ private fun CograNavGraphContent(
     shellSnackbar: SnackbarHostState,
     applicant: Boolean,
     ownHandle: String?,
-    launchIntent: Intent?,
     onBarShown: (Boolean) -> Unit,
 ) {
     val authState: AuthStateViewModel = hiltViewModel()
@@ -213,10 +205,10 @@ private fun CograNavGraphContent(
         if (phase == AuthPhase.SIGNED_OUT) authState.deletion.onSessionEnded(Instant.now())
         val from = navigatedPhase
         navigatedPhase = phase
-        // A cold start that opened an email-change, deletion, verification or
-        // invite link signed in is already where it should be: the landing is
-        // the destination (an invite link ignores sign-in, Join.md:7; the
-        // verification link verifies whoever is signed in, VerifiedApp.md:17).
+        // A cold start that opened an email-change, deletion, verification
+        // or invite link signed in is already where it should be: the landing is the destination (an invite link ignores sign-in,
+        // Join.md:7; the verification link verifies whoever is signed in,
+        // VerifiedApp.md:17).
         val entry = navController.currentBackStackEntry
         val destination = entry?.destination
         val onLinkLanding = destination?.hasRoute(ChangeEmailLinked::class) == true ||
@@ -280,7 +272,7 @@ private fun CograNavGraphContent(
     // never opens twice.
     var heldReadLink by rememberSaveable {
         mutableStateOf(
-            launchIntent?.takeIf { it.action == Intent.ACTION_VIEW }?.data
+            activity?.intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data
                 ?.takeIf { readLinkOf(it, BuildConfig.WEB_ORIGIN) != null }
                 ?.toString(),
         )
