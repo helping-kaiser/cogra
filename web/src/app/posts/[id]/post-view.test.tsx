@@ -13,7 +13,6 @@ import { FeedDocument, type FeedQuery } from "@/__generated__/graphql";
 import { COMMENT_BODY_MAX_CHARS, emptyReply } from "@/lib/compose/reply-wizard";
 import { SENSITIVE_REASON_MAX_CHARS } from "@/lib/compose/wizard";
 import { createTokenStore } from "@/lib/session/token-store";
-import { writeConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
 import { forgetReveals } from "@/lib/ui2/media/reveal";
 import { PULL_THRESHOLD } from "@/lib/ui/pull-to-refresh";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
@@ -3577,10 +3576,6 @@ describe("PostView", () => {
       ]);
     }
 
-    beforeEach(() => {
-      writeConfirmMultiAction("acct-1", false);
-    });
-
     it("opens the editor on the claims the comment actually carries", async () => {
       server.use(
         ...threadFrom(() => ownComment([topicClaim("rust", 0.4, 0.8)])),
@@ -3949,7 +3944,6 @@ describe("PostView", () => {
     });
 
     it("signs a batch of more than one act on the press, no dialog asking again", async () => {
-      writeConfirmMultiAction("acct-1", true);
       server.use(
         ...threadFrom(() => ownComment([])),
         gqlLink.mutation("PrepareCommentEdit", () => HttpResponse.json({ data: editPayload() })),
@@ -4277,9 +4271,6 @@ describe("PostView", () => {
 describe("PostView — references", () => {
   beforeEach(() => {
     window.localStorage.clear();
-    // Asking is the default; the tests that care about the dialog turn
-    // it back on themselves.
-    writeConfirmMultiAction("acct-1", false);
     // THE REVEAL IS A SESSION, A SUITE IS MANY SESSIONS (`reveal.ts`): this
     // describe is its own top-level suite, sibling to `PostView` above, so
     // it needs its own reset — a reveal one of its tests clicks would
@@ -4412,7 +4403,6 @@ describe("PostView — references", () => {
   });
 
   it("counts a comment's withdrawal at its served cost before anything is prepared", async () => {
-    writeConfirmMultiAction("acct-1", true);
     let withdrawalInput: Record<string, unknown> | undefined;
     server.use(
       ...threadFrom(() => detail("u2", [

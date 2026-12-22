@@ -528,9 +528,10 @@ export function SettingsView({
     // The report's kept words are this account's, as its draft is, and go
     // with it (`report/report-problem.ts`; seam 504 D2).
     if (accountId !== null) forgetKeptWords(accountId);
-    // The stance input and the multi-action confirmation are this account's
-    // choices kept on this device, and go with its other device material
-    // (`settings/account-preference.ts`; design/backlog.md item 20.10).
+    // The stance input is this account's choice kept on this device, and goes
+    // with its other device material (`settings/account-preference.ts`;
+    // design/backlog.md item 20.10); so does an old value of the retired
+    // setting (`signing/confirm-multi-action.ts`).
     if (accountId !== null) {
       forgetStanceInputMode(accountId);
       forgetConfirmMultiAction(accountId);

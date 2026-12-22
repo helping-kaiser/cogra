@@ -1,18 +1,17 @@
 "use client";
 
 // THE CHOICES THAT FOLLOW THE ACCOUNT ON THIS DEVICE (design/backlog.md item
-// 20, point 10: the stance input and the multi-action confirmation are keyed
-// by account, as Android keys them; the theme is the device's and stays in
-// `device-preference.ts`). Each is a rendering preference with nothing private
-// in it, kept on this device under `<prefix>.<account>` — the construction the
-// report's kept words and the security notice use (auth.md "Multi-account
-// device custody": bound "to the account it belongs to, never to a
-// device-global slot"). So another account on a shared browser never finds
-// it, a plain sign-out keeps it for its account's return, the don't-remember
-// sign-out drops it (`forget`), and Settings' erase takes it with every other
-// `cogra.` value. With nobody signed in nothing is read or kept: the default
-// stands. The one device-wide slot the first build kept names no account, so
-// it is shown to no one and dropped, as the report's is.
+// 20, point 10: the stance input is keyed by account, as Android keys it; the
+// theme is the device's and stays in `device-preference.ts`). Each is a
+// rendering preference with nothing private in it, kept on this device under
+// `<prefix>.<account>` — the construction the report's kept words and the
+// security notice use (auth.md "Multi-account device custody": bound "to the
+// account it belongs to, never to a device-global slot"). So another account
+// on a shared browser never finds it, a plain sign-out keeps it for its
+// account's return, the don't-remember sign-out drops it (`forget`), and
+// Settings' erase takes it with every other `cogra.` value. With nobody signed
+// in nothing is read or kept: the default stands. The one device-wide slot the
+// first build kept names no account, so it is shown to no one and dropped, as the report's is.
 //
 // `useSyncExternalStore` is React's documented way to read an external store:
 // every mounted reader re-renders when the choice changes, in this tab or
