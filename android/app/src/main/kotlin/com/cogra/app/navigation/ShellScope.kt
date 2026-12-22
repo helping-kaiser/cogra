@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -183,7 +184,7 @@ internal class ShellState(
 internal class Shell(
     override val navController: NavHostController,
     override val authState: AuthStateViewModel,
-    override val signedIn: Boolean?,
+    private val phase: State<AuthPhase>,
     override val applicant: Boolean,
     override val ownHandle: String?,
     private val state: ShellState,
@@ -192,6 +193,13 @@ internal class Shell(
     private val scope: CoroutineScope,
     override val postLockedLine: String,
 ) : ShellScope {
+    /**
+     * Read off the phase itself: a destination already on screen keeps the shell
+     * it was composed with, and a link's landing opened cold stands there before
+     * the token store has answered.
+     */
+    override val signedIn: Boolean? get() = phase.value.signedIn
+
     override fun reselects(tab: TopLevelTab): Int = state.reselects(tab)
 
     override fun openComposer(route: ComposePost) {
