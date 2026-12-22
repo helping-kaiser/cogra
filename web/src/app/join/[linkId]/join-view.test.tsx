@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gql } from "@apollo/client";
 
 import type { RegisterMutationVariables } from "@/__generated__/graphql";
+import { INSTALLED_APP_QUERY } from "@/lib/session/installed-app";
 import { createTokenStore } from "@/lib/session/token-store";
 import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { historyHolds, historyUnknown } from "@/test/history-beneath";
+import { stubMatchMedia } from "@/test/match-media";
 import { followed } from "@/test/mock-link";
 import { renderWithProviders } from "@/test/providers";
 import { forgetTyped, JoinView } from "./join-view";
@@ -723,16 +725,29 @@ describe("a dead invite link opened from outside", () => {
     replace.mockClear();
     resetCarriedSnackbarForTests();
   });
-  afterEach(historyUnknown);
+  afterEach(() => {
+    historyUnknown();
+    vi.unstubAllGlobals();
+  });
 
-  function open({ signedIn, linkId = ID, check = usedUp }: { signedIn: boolean; linkId?: string; check?: object | null }) {
+  function open({
+    signedIn,
+    linkId = ID,
+    check = usedUp,
+    hydrate,
+  }: {
+    signedIn: boolean;
+    linkId?: string;
+    check?: object | null;
+    hydrate?: boolean;
+  }) {
     server.use(gqlLink.query("InviteLinkCheck", () => HttpResponse.json({ data: { inviteLinkCheck: check } })));
     return renderWithProviders(
       <>
         <JoinView linkId={linkId} />
         <CarriedSnackbar />
       </>,
-      signedIn ? { store: signedInStore() } : {},
+      { hydrate, ...(signedIn && { store: signedInStore() }) },
     );
   }
 
@@ -740,14 +755,31 @@ describe("a dead invite link opened from outside", () => {
     ["no longer usable", {}],
     ["resolving to nothing", { check: null }],
     ["carrying no invite at all", { linkId: "not-an-invite" }],
-  ])("%s lands a guest on the bare view under one snackbar, never JoinInvalid", async (_what, link) => {
+  ])("%s lands a guest in a browser on the landing under one snackbar, never JoinInvalid", async (_what, link) => {
     const traversed = historyHolds("/posts/p1", `/join/${ID}`);
     open({ signedIn: false, ...link });
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/feed"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
     expect(replace).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("carried-snackbar")).toHaveTextContent(LINE);
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
     expect(traversed).toEqual([]);
+  });
+
+  // FeedBare.md:21: the app's root is not the landing.
+  it("lands a guest of the installed web app on the bare view under one snackbar", async () => {
+    stubMatchMedia(INSTALLED_APP_QUERY);
+    open({ signedIn: false });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/feed"));
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("carried-snackbar")).toHaveTextContent(LINE);
+  });
+
+  // A link carrying no invite is dead from the first paint, before the browser has said.
+  it("lands a guest nowhere until the browser has said whether it is the installed app", async () => {
+    stubMatchMedia(INSTALLED_APP_QUERY);
+    open({ signedIn: false, linkId: "not-an-invite", hydrate: true });
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(replace.mock.calls).toEqual([["/feed"]]);
   });
 
   it("returns a signed-in reader to where they were, the words waiting for that document", async () => {

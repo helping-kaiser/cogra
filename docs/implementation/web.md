@@ -440,8 +440,9 @@ Where their arrow leads:
 | The join form | the door for a link pasted there; otherwise where the app stood, or the feed |
 
 A dead invite link opened from outside never shows `JoinInvalid`. A guest
-lands on `/feed` and a signed-in reader returns to where they were, or to
-`/feed` where nothing is beneath, and the shell's carried snackbar says
+lands on the landing, `/`, or in the installed app, whose root it is not, on
+`/feed`. A signed-in reader returns to where they were, or to `/feed` where
+nothing is beneath. The shell's carried snackbar, mounted on every route, says
 `This invite link has expired.` once (`src/lib/ui/carried-snackbar.tsx`).
 A place in another document of the tab takes the words across the page load
 in `sessionStorage`.

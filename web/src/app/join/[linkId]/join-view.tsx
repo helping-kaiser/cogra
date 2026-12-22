@@ -9,8 +9,9 @@
 // where the registration was refused for it: the invite door's own field and
 // ways out under its heading (`InviteEntry invalid`), so a different link can
 // be pasted right there. One OPENED FROM OUTSIDE never does (JoinInvalid.md:11,
-// :13; FeedBare.md): a guest lands on the bare view and a signed-in reader stays
-// where they were, each told once by a snackbar.
+// :13): a guest lands on the web's landing (Main.md:19), or in the installed web
+// app, whose root is not the landing, on the bare view (FeedBare.md:21), and a
+// signed-in reader stays where they were. Each is told once, by a snackbar.
 //
 // THE QUIET HEAD stands behind the inviter's picture (Join.jsx): the picture is
 // the point the walk grows out of.
@@ -51,6 +52,7 @@ import { joinBackHref, signInOverJoinHref, type JoinOrigin } from "@/lib/onboard
 import { emailValid, handleValid, passwordLength } from "@/lib/onboarding/registration-rules";
 import { mismatchAfterEdit, mismatchOnPress } from "@/lib/onboarding/repeat-password";
 import { deviceLabel } from "@/lib/session/device-label";
+import { useInstalledApp } from "@/lib/session/installed-app";
 import { useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { FormPasswordField, FormTextField } from "@/lib/ui2/form-fields";
 import { HelpDot } from "@/lib/ui2/help-dot";
@@ -129,6 +131,7 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
   const client = useApolloClient();
   const phase = useAuthPhase();
   const router = useRouter();
+  const installed = useInstalledApp();
 
   const inviteId = extractInviteId(linkId);
   // The door's own way back stands (Join.md:17); only a link opens over a place.
@@ -180,9 +183,10 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
       (place.sameDocument ? carrySnackbar : carrySnackbarAcrossLoads)(DEAD_LINK);
     if (phase === "signedIn" && toPlaceBeneath(say)) return;
     carrySnackbar(DEAD_LINK);
-    router.replace("/feed");
+    router.replace(phase === "signedIn" || installed === true ? "/feed" : "/");
   });
-  const leaving = deadArrival && phase !== "resolving";
+  // A guest waits until the browser has said which it is: the two land apart.
+  const leaving = deadArrival && (phase === "signedIn" || (phase === "signedOut" && installed !== null));
   useEffect(() => {
     if (leaving) leaveDeadLink();
   }, [leaving]);
