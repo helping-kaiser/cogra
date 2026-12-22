@@ -192,6 +192,14 @@ WHEN the stream comes back from a page it opened GIVEN the device suppresses aut
 
 WHEN the stream comes back from a page it opened, or a sheet or the pad over it closes, GIVEN the reader had paused the clip by a tap -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself (jakob 2026-12-16, point 5f)
 
+WHEN the page is hidden, a backgrounded app and a locked screen included -> the clip pauses on the frame it reached
+
+WHEN the hidden page shows again GIVEN the clip was playing when it hid and the device allows autoplay -> the clip plays on from the frame it reached AND NEVER it starts over
+
+WHEN the hidden page shows again GIVEN the reader had paused the clip by a tap -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself
+
+WHEN the hidden page shows again GIVEN the device suppresses autoplay -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself
+
 WHEN tap reel.playDisc -> the clip plays AND reel.soundDisc takes the disc's corner
 
 WHEN drag reel.seekLine -> the clip moves under the finger
