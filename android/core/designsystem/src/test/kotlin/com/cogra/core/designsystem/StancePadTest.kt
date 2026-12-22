@@ -1163,39 +1163,24 @@ class StancePadTest {
         ).assertExists()
     }
 
-    // -- Teaching (VouchBackPad.md:15-19) --
+    // -- Teaching (VouchBackPad.md:15) --
 
     @Test
-    fun theFirstOpenCarriesTheTwoCoachingLinesBetweenTheFieldAndTheLanding() {
+    fun theFirstOpenSaysNothingIsSignedUntilSetBetweenTheFieldAndTheLanding() {
         show(open.copy(coaching = true))
-        compose.onNodeWithText(
-            "Later, tap the small face under a post to open this — press and hold it instead and a gentle 🙂 " +
-                "is signed on the spot.",
-            useUnmergedTree = true,
-        ).assertContentDescriptionEquals(
-            "Later, tap the small face under a post to open this — press and hold it instead and a gentle " +
-                "Nice, For or against +0.10, How much reaches you +0.10 is signed on the spot.",
-        )
-        compose.onNodeWithText(
-            "Nothing is signed until Set. Prefer sliders or exact numbers? Swap the input in settings.",
-            useUnmergedTree = true,
-        ).assertExists()
+        compose.onNodeWithTag("${TAG}_stance_coaching", useUnmergedTree = true)
+            .assertTextEquals("Nothing is signed until Set.")
+        // VouchBackPad.md:15: the coaching stands only in the help `Your vouch back`.
+        compose.onNodeWithText("press and hold it instead", substring = true, useUnmergedTree = true)
+            .assertDoesNotExist()
+        compose.onNodeWithText("Swap the input in settings", substring = true, useUnmergedTree = true)
+            .assertDoesNotExist()
         val field = compose.field().fetchSemanticsNode().boundsInRoot
         val coaching = compose.onNodeWithTag("${TAG}_stance_coaching", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
         val landing = compose.onNodeWithTag("${TAG}_stance_landing").fetchSemanticsNode().boundsInRoot
         assertThat(coaching.top).isAtLeast(field.bottom)
         assertThat(landing.top).isAtLeast(coaching.bottom)
-    }
-
-    @Test
-    fun theCoachingsExactPairShowsOnlyInGeekMode() {
-        show(open.copy(coaching = true), geek = true)
-        compose.onNodeWithText(
-            "Later, tap the small face under a post to open this — press and hold it instead and a gentle 🙂 " +
-                "(+0.10 / +0.10) is signed on the spot.",
-            useUnmergedTree = true,
-        ).assertExists()
     }
 
     @Test

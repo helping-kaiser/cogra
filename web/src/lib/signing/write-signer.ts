@@ -43,7 +43,7 @@ export type WriteResult =
   | { kind: "done"; id: string; state: StagedWriteState }
   /**
    * Carried with the application: checked against its form, its expectation
-   * kept in custody (carried.ts). Nothing is signed or spent now — it signs at
+   * kept in custody (carried.ts). Nothing is signed now — it signs at
    * the landing.
    */
   | { kind: "carried"; id: string }

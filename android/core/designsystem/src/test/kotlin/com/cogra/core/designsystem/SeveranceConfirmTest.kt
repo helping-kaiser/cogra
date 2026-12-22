@@ -1,6 +1,8 @@
 package com.cogra.core.designsystem
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -88,6 +90,16 @@ class SeveranceConfirmTest {
             "Your opinion of @ada drops to nothing. It stops reaching your feed, " +
                 "and nothing passes on through you.",
         )
+    }
+
+    // JoinPrompt.jsx:150, :155 — a handle or a tag never stands on two lines.
+    @Test
+    fun theTitleAndTheBodyKeepTheNameOneUnit() {
+        show(prompt(), zeroWords = StanceZeroWords.Disconnected, targetLabel = "#saltmaps")
+        compose.onNodeWithTag("${TAG}_severance_title")
+            .assert(SemanticsMatcher.expectValue(NameUnits, listOf("#saltmaps?")))
+        compose.onNodeWithTag("${TAG}_severance_body")
+            .assert(SemanticsMatcher.expectValue(NameUnits, listOf("#saltmaps.")))
     }
 
     @Test

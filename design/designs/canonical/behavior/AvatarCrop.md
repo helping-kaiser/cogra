@@ -36,7 +36,9 @@ ALWAYS the header back arrow is named Back to the edit GIVEN the crop was entere
 
 ALWAYS the header back arrow is named Back to your profile GIVEN the crop was entered from the avatar's change badge
 
-WHEN press the header X -> the flow is left AND nothing is signed
+WHEN press the header X GIVEN the crop was entered from the avatar's change badge -> the flow is left AND nothing is signed
+
+WHEN press the header X GIVEN the crop was entered from Change picture on the profile edit -> the profile edit comes back as it stood AND the picture goes unused AND NEVER the edit is left (jakob 2026-12-22)
 
 ALWAYS the zoom slider stands under the crop on both platforms, its thumb at the crop's zoom between the fill and 10×
 

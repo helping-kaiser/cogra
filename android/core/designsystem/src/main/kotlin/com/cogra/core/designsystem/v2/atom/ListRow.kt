@@ -173,15 +173,14 @@ private fun FactRowLayout(
 }
 
 /**
- * The seal's summary block: what the signature covers, and the all-or-nothing
- * line beside it. `surfaceContainerHighest` at the medium rung — a filled
- * block, no border and no shadow.
+ * The seal's summary block: what the signature covers.
+ * `surfaceContainerHighest` at the medium rung — a filled block, no border and
+ * no shadow.
  */
 @Composable
 fun SummaryRow(
     headline: String,
     modifier: Modifier = Modifier,
-    detail: String? = null,
     testTag: String? = null,
 ) {
     Column(
@@ -202,15 +201,6 @@ fun SummaryRow(
             ),
             color = MaterialTheme.colorScheme.onSurface,
         )
-        // The all-or-nothing subline sits UNDER the total rather than beside
-        // it, and only on a seal that commits more than one act.
-        if (detail != null) {
-            Text(
-                text = detail,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 
@@ -230,9 +220,8 @@ fun Hairline(modifier: Modifier = Modifier) {
 private fun RowVariants() {
     Cogra2PreviewTheme {
         PreviewColumn(canvasWidth = true) {
-            SummaryRow("4 signed actions", detail = "they land together, or none does")
-            // A single-act seal has nothing for the subline to be true of.
-            SummaryRow("1 signed action")
+            SummaryRow("4 things, signed together")
+            SummaryRow("1 thing, signed")
             Column {
                 SettingRow(
                     label = "License",

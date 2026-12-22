@@ -10,7 +10,7 @@
 // NEXT OPENS THE SEAL AT ONCE, THE UPLOAD RUNNING BEHIND ITS GATE
 // (AvatarCrop.md:23, AvatarSeal.md:13-23). A file the pick itself can refuse
 // — a video, a moving GIF, one this browser cannot decode — opens the crop
-// empty under its line (`avatar-pick.ts`, AvatarCrop.md:49-63). Next encodes
+// empty under its line (`avatar-pick.ts`, AvatarCrop.md:51-65). Next encodes
 // the framed picture — the device's own leg, never weighed for its size
 // (round 87) — then opens the seal and starts the
 // upload. The seal reads `Uploading 0 of 1 —
@@ -35,10 +35,10 @@
 // included (design/readme.md, "A press held at the upload gate is the act") —
 // goes on and lands under the profile's head (`ChangeSeal`).
 //
-// AN UPLOAD NOTHING WAITS ON IS ABORTED (jakob 2026-12-22, the profile edit's
-// rule, ProfileEdit.md:117): leaving the flow, or a newly framed picture's
-// own upload, ends the request itself. From the press on `Sign the change`
-// nothing is aborted. The seal's step back to the crop aborts nothing.
+// AN UPLOAD NOTHING WAITS ON IS ABORTED (AvatarSeal.md:69): leaving the flow,
+// or `Next` pressed again on the crop, ends the request itself. From the press
+// on `Sign the change` nothing is aborted; neither the seal's step back to the
+// crop nor `Restore the key` on the key-absent notice aborts anything.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -132,7 +132,7 @@ export function AvatarFlowScreen({
   }, [client, guard, phase, applicant, changeSigning, holdSettling]);
 
   const [heldFile] = useState<File | null>(() => heldPicture());
-  // THE PICK IS SCREENED BEFORE THE CROP STANDS (AvatarCrop.md:49): a refused
+  // THE PICK IS SCREENED BEFORE THE CROP STANDS (AvatarCrop.md:51): a refused
   // file opens the crop empty under its line; nothing stands until it is read.
   const [pick, setPick] = useState<AvatarPick | null>(null);
   useEffect(() => {
@@ -168,11 +168,15 @@ export function AvatarFlowScreen({
   // screen is gone (react.dev, useEffect); `left` keeps a picture still being
   // encoded then from ever being sent.
   const left = useRef(false);
+  // `Restore the key` takes the reader off this screen but never aborts the
+  // upload (AvatarSeal.md:69).
+  const restoring = useRef(false);
   useEffect(() => {
     left.current = false;
+    restoring.current = false;
     return () => {
       left.current = true;
-      if (upload.current !== null) abortUnlessPressed(upload.current);
+      if (upload.current !== null && !restoring.current) abortUnlessPressed(upload.current);
     };
   }, []);
   // What the change sets once its picture is up: the asset is known only then.
@@ -240,7 +244,7 @@ export function AvatarFlowScreen({
   const next = async () => {
     // Next refuses a second press while the picture is being encoded, and
     // every press while the last change settles; a refused pick moves
-    // nothing on (AvatarCrop.md:59).
+    // nothing on (AvatarCrop.md:61).
     if (encoding || settlingHeld || file === null) return;
     setEncoding(true);
     setRefusal(null);
@@ -271,7 +275,7 @@ export function AvatarFlowScreen({
       const answer = await current.answer;
       // AvatarSeal.md:21: an upload failing under a held press drops it; a
       // refusal by the server is the closed change's `One picture didn't
-      // upload.` row (AvatarSeal.md:79).
+      // upload.` row (AvatarSeal.md:81).
       if (answer.kind !== "uploaded") return { kind: "dropped", refused: answer.refused, limited: answer.limited === true };
       const known = answer.ledger.get(answer.selection.mediaId);
       if (known !== undefined) {
@@ -343,6 +347,9 @@ export function AvatarFlowScreen({
           setEncoded(null);
         }}
         onLeave={leave}
+        onRestoreKey={() => {
+          restoring.current = true;
+        }}
         onClosed={leave}
       />
     );

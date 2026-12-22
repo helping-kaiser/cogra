@@ -240,7 +240,7 @@ async function pickThroughCrop() {
 // ProfileEdit.md: a wizard stage — the top pinned, the fields scrolling under
 // it, Save pinned in the foot, no field holding focus as it opens.
 describe("the profile edit as its board draws it", () => {
-  it("stands as a wizard stage: its heading focused, its fields optional, Save in the foot", async () => {
+  it("stands as a wizard stage: its heading focused, Bio and Website optional, Save in the foot", async () => {
     server.use(myProfileHandler());
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
@@ -248,7 +248,9 @@ describe("the profile edit as its board draws it", () => {
     const heading = screen.getByRole("heading", { name: "Edit profile" });
     expect(heading).toHaveFocus();
     expect(screen.getByLabelText("Back")).toBeInTheDocument();
-    expect(screen.getAllByText("Optional")).toHaveLength(3);
+    // The display name is required and its corner stands empty (ProfileEdit.md:11).
+    expect(screen.getAllByText("Optional")).toHaveLength(2);
+    expect(screen.queryByTestId("profileEdit.name.corner")).toBeNull();
     // Save is the scrolling column's sibling, never inside it.
     const save = screen.getByTestId("profileEdit.save");
     expect(name.closest(".overflow-y-auto")).not.toBeNull();
@@ -264,7 +266,7 @@ describe("the profile edit as its board draws it", () => {
   });
 });
 
-// ProfileEdit.md:39-49 and ProfileEditSeal.md:5: the edit signs only when a
+// ProfileEdit.md:41-51 and ProfileEditSeal.md:5: the edit signs only when a
 // change is STAGED, never by comparing the fields' bytes. Nothing staged ->
 // Save visible and inert under `Nothing to sign yet`, and the seal never
 // opens; a change staged and typed back still signs, the row reading `A new …`
@@ -368,7 +370,7 @@ describe("Change picture and the picture's crop screen", () => {
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
     await pickThroughCrop();
-    // The row holds the new picture beside `Change` and `Undo` (ProfileEdit.md:119).
+    // The row holds the new picture beside `Change` and `Undo` (ProfileEdit.md:121).
     expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent(/^Change$/);
     expect(screen.getByTestId("profileEdit.undo")).toBeInTheDocument();
     expect(screen.getByTestId("profile-edit-avatar-preview").querySelector("img")).toHaveAttribute(
@@ -392,7 +394,8 @@ describe("Change picture and the picture's crop screen", () => {
     expect(screen.getByTestId("profileEdit.remove")).toHaveTextContent("Remove");
   });
 
-  it("leaves the flow from the X, nothing signed", async () => {
+  // AvatarCrop.md:41: off Change picture the X never leaves the edit.
+  it("brings the edit back as it stood from the X, the picture unused, nothing signed", async () => {
     installEncoder();
     const prepare = vi.fn();
     server.use(myProfileHandler(), gqlLink.mutation("PrepareProfileUpdate", () => {
@@ -401,10 +404,16 @@ describe("Change picture and the picture's crop screen", () => {
     }));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
-    fireEvent.change(await screen.findByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
+    fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
+    fireEvent.change(screen.getByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
     fireEvent.click(await screen.findByLabelText("Leave"));
 
-    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
+    expect(await screen.findByTestId("profileEdit.bio.input")).toHaveValue("A new bio");
+    expect(screen.queryByTestId("avatarCrop.next")).toBeNull();
+    // No picture was picked: the lone button stands, with no Undo.
+    expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent(/^Change picture$/);
+    expect(screen.queryByTestId("profileEdit.undo")).toBeNull();
+    expect(push).not.toHaveBeenCalled();
     expect(prepare).not.toHaveBeenCalled();
   });
 
@@ -441,7 +450,7 @@ describe("Change picture and the picture's crop screen", () => {
     expect(drawn).toEqual([[0, 0, 1200, 1200, 0, 0, 1080, 1080]]);
   });
 
-  // ProfileEdit.md:19, :113, :119; the board's `state: picked`.
+  // ProfileEdit.md:19, :115, :121; the board's `state: picked`.
   it("stands a fresh pick beside Change and Undo, Remove hidden, no line under it, and Save answers", async () => {
     installEncoder();
     server.use(myProfileHandler({ avatar: asset("m-old") }), uploadHandler("m-9"));
@@ -459,7 +468,7 @@ describe("Change picture and the picture's crop screen", () => {
     expect(screen.getByTestId("profileEdit.save")).not.toBeDisabled();
   });
 
-  // AvatarCrop.md:49-63 — the refusal holds for Change picture too: the crop
+  // AvatarCrop.md:51-65 — the refusal holds for Change picture too: the crop
   // opens empty under the line, Next dimmed, the arrow back to the edit.
   it("opens the crop empty under the refusal for a picked video, and frames the next good pick", async () => {
     installEncoder();
@@ -523,22 +532,48 @@ describe("ProfileEditPage", () => {
     expect(screen.getByTestId("profileEdit.website.input")).toHaveValue("");
   });
 
-  // Item 36.2: a display name is optional, so the empty-name check was a rule
-  // the product does not have — and it was this form's only local rule. A
-  // blanked name goes to the seal like any other edit.
-  it("validates nothing locally: a blanked display name still reaches the seal", async () => {
+  // The server never lets a display name be cleared (crates/api/src/profile.rs),
+  // so Save refuses it on the field, before the seal (ProfileEdit.md, the
+  // board's `state: name-empty`; jakob 2026-12-22, seam 755).
+  it.each(["", "  "])("refuses an emptied display name (%j) at Save, on its field, until the field is edited", async (emptied) => {
     const seen: { input?: Record<string, unknown> } = {};
     server.use(myProfileHandler(), capturingUpdate(seen));
-    renderWithProviders(<ProfileEditPage />, {
-      store: signedInStore(),
-      writeSigner: fakeWriteSigner(),
-    });
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
     const name = await screen.findByTestId("profileEdit.name.input");
-    fireEvent.change(name, { target: { value: "  " } });
-    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    fireEvent.change(name, { target: { value: emptied } });
+    // Emptying it says nothing yet, and Save answers.
+    expect(screen.queryByRole("alert")).toBeNull();
+    const save = screen.getByTestId("profileEdit.save");
+    expect(save).not.toBeDisabled();
 
-    await waitFor(() => expect(seen.input).toBeDefined());
-    expect(screen.queryByTestId("profile-edit-empty-name")).toBeNull();
+    fireEvent.click(save);
+    expect(screen.getByRole("alert")).toHaveTextContent(/^A display name can't be empty\.$/);
+    // Save never dims for it.
+    expect(save).not.toBeDisabled();
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(seen.input).toBeUndefined();
+    expect(screen.queryByTestId("profile-edit-seal")).toBeNull();
+    // Another field's edit leaves the line; the name's own takes it away.
+    fireEvent.change(screen.getByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    fireEvent.change(name, { target: { value: "Ada L" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.click(save);
+    await waitFor(() => expect(seen.input).toMatchObject({ displayName: "Ada L", bio: "A new bio" }));
+    await screen.findByTestId("profile-edit-seal-sign");
+  });
+
+  it("refuses an emptied display name before the seal opens over a new picture too", async () => {
+    installEncoder();
+    server.use(myProfileHandler(), uploadHandler("m-9"));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await pickThroughCrop();
+    fireEvent.change(screen.getByTestId("profileEdit.name.input"), { target: { value: "" } });
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    expect(screen.getByRole("alert")).toHaveTextContent("A display name can't be empty.");
+    expect(screen.queryByTestId("profile-edit-seal")).toBeNull();
   });
 
   // W-HUSK-COMPARE-ATTACHED (ProfileEditSeal, the key-absent notice): a slot key
@@ -616,7 +651,7 @@ describe("ProfileEditPage", () => {
       target: { value: "https://ada.example" },
     });
     fireEvent.click(screen.getByTestId("profileEdit.save"));
-    // ProfileEdit.md:53: Save opens the seal and signs nothing; its commit does.
+    // ProfileEdit.md:55: Save opens the seal and signs nothing; its commit does.
     fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
@@ -629,12 +664,12 @@ describe("ProfileEditPage", () => {
     expect(variables).toEqual({
       input: { displayName: "Ada", bio: null, websiteUrl: "https://ada.example" },
     });
-    // ProfileEditSeal.md:45 "the profile shows the change": the profile's head
+    // ProfileEditSeal.md:47 "the profile shows the change": the profile's head
     // wears exactly what was signed until its next read answers.
     expect(readSignedProfile("u1")).toEqual({ displayName: "Ada", bio: null, websiteUrl: "https://ada.example" });
   });
 
-  // ProfileEdit.md:85,89: a reserved display name is refused on the field, the
+  // ProfileEdit.md:87, :93: a reserved display name is refused on the field, the
   // name stays typed, the line stands through typing and goes at the next Save.
   it("says a reserved display name on its field and clears the line at the next Save", async () => {
     let calls = 0;
@@ -695,11 +730,11 @@ describe("ProfileEditPage", () => {
     expect(screen.queryByTestId("profile-edit-seal-sign")).toBeNull();
     expect(signer.signStaged).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
-    // ProfileEdit.md:85: Save dims and NEVER answers until the Display name field is edited.
+    // ProfileEdit.md:87: Save dims and NEVER answers until the Display name field is edited.
     expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
 
     // Typing never takes the line away; only the next press of Save does
-    // (:91). The changed name answers Save again (:87).
+    // (:93). The changed name answers Save again (:89).
     fireEvent.change(name, { target: { value: "CoGra Two" } });
     expect(screen.getByText("That name isn't available.")).toBeInTheDocument();
     expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
@@ -710,7 +745,7 @@ describe("ProfileEditPage", () => {
     expect(calls).toBe(2);
   });
 
-  // ProfileEdit.md:85, :87: after the reserved-name refusal Save holds until
+  // ProfileEdit.md:87, :89: after the reserved-name refusal Save holds until
   // the DISPLAY NAME is changed — another field staged, or an Enter in a
   // field, never asks the server again.
   it("holds Save after a reserved name until the display name changes, whatever else is typed", async () => {
@@ -735,7 +770,7 @@ describe("ProfileEditPage", () => {
     expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
   });
 
-  // ProfileEdit.md:87 (round 87, jakob 2026-12-11): any edit of the Display
+  // ProfileEdit.md:89 (round 87, jakob 2026-12-11): any edit of the Display
   // name field answers Save again, the name typed back to the refused one
   // included.
   it("answers Save again for any edit of the name, back to the refused one included", async () => {
@@ -754,7 +789,7 @@ describe("ProfileEditPage", () => {
     expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
   });
 
-  // ProfileEdit.md:55-61 (jakob 2026-11-17, 2026-12-10): the write rule — the
+  // ProfileEdit.md:57-63 (jakob 2026-11-17, 2026-12-10): the write rule — the
   // rate limit on signing — refusing the preparation at Save is said ON SAVE,
   // in the quiet voice, on THIS press's answer alone: no refusal seen earlier
   // is remembered or needed (the "seen" condition of question 55 is gone).
@@ -775,7 +810,7 @@ describe("ProfileEditPage", () => {
 
       const line = screen.getByTestId("profileEdit.refused.line");
       expect(line).toHaveTextContent(/^Signing limit reached for now\.$/);
-      // Announced politely, as a status (:59), never the failure voice (:55).
+      // Announced politely, as a status (:61), never the failure voice (:57).
       expect(screen.getByTestId("profileEdit.refused")).toHaveAttribute("role", "status");
       expect(line).toHaveClass("text-on-surface-variant");
       expect(line).not.toHaveClass("text-error");
@@ -865,7 +900,7 @@ describe("ProfileEditPage", () => {
       expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
     });
 
-    it("stays when a new picture is undone, even back to a staged removal (:63, :115)", async () => {
+    it("stays when a new picture is undone, even back to a staged removal (:65, :117)", async () => {
       installEncoder();
       server.use(myProfileHandler({ avatar: asset("m-old") }), uploadHandler("m-9"), preparing([writeRuleRefusal]).handler);
       renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
@@ -1107,11 +1142,13 @@ describe("ProfileEditPage", () => {
       });
 
       await pickThroughCrop();
-      // The upload has answered before Save: its row stands, and Save says it.
+      // The upload has answered before Save: its row stands, and the seal's
+      // gate reads it at once (ProfileEditSeal.md:29).
       await screen.findByTestId("profileEdit.uploadError");
       fireEvent.click(screen.getByTestId("profileEdit.save"));
 
-      expect(await screen.findByText("The server couldn't finish that upload.")).toBeInTheDocument();
+      expect(await screen.findByTestId("profileEditSeal.gate")).toHaveAttribute("data-testid-key", "upload-failed");
+      expect(screen.getByTestId("profile-edit-seal-sign")).toBeDisabled();
       expect(seen.input).toBeUndefined();
     });
 
@@ -1162,9 +1199,9 @@ describe("ProfileEditPage", () => {
 });
 
 // BN-EDIT-SETTLING: one profile or picture change is in flight at a time, so
-// while the last one has not landed the edit holds (ProfileEdit.md:101-107,
-// ProfileEditSeal.md:87).
-describe("the profile edit holds while the last change settles (ProfileEdit.md:101-107)", () => {
+// while the last one has not landed the edit holds (ProfileEdit.md:103-109,
+// ProfileEditSeal.md:93).
+describe("the profile edit holds while the last change settles (ProfileEdit.md:103-109)", () => {
   function standing(state: () => "LANDED" | "PENDING") {
     return gqlLink.query("MyProfileStanding", () =>
       HttpResponse.json({
@@ -1247,10 +1284,10 @@ describe("the profile edit holds while the last change settles (ProfileEdit.md:1
   });
 });
 
-// ProfileEdit.md:31, :33, :35, :111 (round 88 lane G, the row the web lacked):
+// ProfileEdit.md:31, :33, :37, :113 (round 88 lane G, the row the web lacked):
 // the new picture goes up as it comes back from the crop, and its answer
 // stands under the picture's row as the other upload hosts' line does.
-describe("the new picture's upload row (ProfileEdit.md:31-37, :111)", () => {
+describe("the new picture's upload row (ProfileEdit.md:31-39, :113)", () => {
   function failingUpload(how: "fail" | "refuse" | "limit", calls: { count: number }) {
     return gqlLink.mutation("UploadMedia", () => {
       calls.count += 1;
@@ -1268,7 +1305,7 @@ describe("the new picture's upload row (ProfileEdit.md:31-37, :111)", () => {
     });
   }
 
-  it("profile_edit_md_31_35_37_a_failed_upload_reads_its_line_with_retry_alone_and_retry_sends_again", async () => {
+  it("profile_edit_md_31_37_39_a_failed_upload_reads_its_line_with_retry_alone_and_retry_sends_again", async () => {
     installEncoder();
     const calls = { count: 0 };
     server.use(myProfileHandler(), failingUpload("fail", calls));
@@ -1290,7 +1327,7 @@ describe("the new picture's upload row (ProfileEdit.md:31-37, :111)", () => {
     expect(screen.getByTestId("profileEdit.save")).not.toBeDisabled();
   });
 
-  it("profile_edit_md_33_37_a_refused_file_reads_the_fact_alone_and_undo_is_the_way_back", async () => {
+  it("profile_edit_md_33_39_a_refused_file_reads_the_fact_alone_and_undo_is_the_way_back", async () => {
     installEncoder();
     server.use(myProfileHandler(), failingUpload("refuse", { count: 0 }));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
@@ -1304,7 +1341,7 @@ describe("the new picture's upload row (ProfileEdit.md:31-37, :111)", () => {
     await waitFor(() => expect(screen.queryByTestId("profileEdit.uploadError")).toBeNull());
   });
 
-  it("profile_edit_md_111_a_rate_limited_upload_reads_the_short_limit_line_with_retry", async () => {
+  it("profile_edit_md_113_a_rate_limited_upload_reads_the_short_limit_line_with_retry", async () => {
     installEncoder();
     server.use(myProfileHandler(), failingUpload("limit", { count: 0 }));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
@@ -1329,7 +1366,7 @@ describe("the new picture's upload row (ProfileEdit.md:31-37, :111)", () => {
   });
 });
 
-// THE SEAL OPENS OVER A PICTURE STILL GOING UP (ProfileEditSeal.md:23-29, :95;
+// THE SEAL OPENS OVER A PICTURE STILL GOING UP (ProfileEditSeal.md:23-31, :97;
 // the gate's option (a)): Save opens the seal at once, its gate reading the
 // running upload, and the change is prepared once the picture is up, at the
 // press — as the picture's own seal does. What is signed, and the order of
@@ -1419,7 +1456,7 @@ describe("the seal's gate over the new picture's upload", () => {
     expect(upload.calls.count).toBe(1);
   });
 
-  it("profile_edit_seal_md_25_29_a_failed_upload_reads_the_fault_with_retry_and_retry_runs_again", async () => {
+  it("profile_edit_seal_md_25_31_a_failed_upload_reads_the_fault_with_retry_and_retry_runs_again", async () => {
     const upload = heldUpload("m-9");
     await saveOverRunningUpload(upload, {});
     await upload.answer("fail");
@@ -1436,7 +1473,7 @@ describe("the seal's gate over the new picture's upload", () => {
     await upload.answer("up");
   });
 
-  it("profile_edit_seal_md_95_a_rate_limited_upload_reads_the_limit_line_with_retry", async () => {
+  it("profile_edit_seal_md_97_a_rate_limited_upload_reads_the_limit_line_with_retry", async () => {
     const upload = heldUpload("m-9");
     await saveOverRunningUpload(upload, {});
     await upload.answer("limit");
@@ -1456,9 +1493,75 @@ describe("the seal's gate over the new picture's upload", () => {
     expect(screen.getByTestId("profile-edit-seal-sign")).toBeDisabled();
   });
 
+  // SAVE OVER AN UPLOAD THAT HAD ALREADY ANSWERED NO (ProfileEditSeal.md:29,
+  // ProfileEdit.md:35): the seal opens with its gate reading it, `Sign the
+  // change` disabled, and the other changes are never signed without the
+  // picture.
+  async function saveOverAnsweredUpload(how: "fail" | "limit" | "refuse") {
+    const upload = heldUpload("m-9");
+    const seen: { input?: Record<string, unknown> } = {};
+    installEncoder();
+    const signer = fakeWriteSigner();
+    server.use(myProfileHandler(), upload.handler, capturingUpdate(seen));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+    fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
+    await pickThroughCrop();
+    await upload.answer(how);
+    await screen.findByTestId("profileEdit.uploadError");
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    const gate = await screen.findByTestId("profileEditSeal.gate");
+    return { upload, seen, signer, gate };
+  }
+
+  it.each([
+    { how: "fail", reading: "upload-failed", line: "One picture didn't upload. Signing waits for it. Retry" },
+    { how: "limit", reading: "upload-failed", line: "Limit reached for now. Signing waits for it. Retry" },
+    { how: "refuse", reading: "upload-refused", line: "One picture didn't upload." },
+  ] as const)("profile_edit_seal_md_29_save_over_an_upload_already_answered ($how) opens the seal on its gate", async ({ how, reading, line }) => {
+    const { upload, seen, signer, gate } = await saveOverAnsweredUpload(how);
+    expect(gate).toHaveAttribute("data-testid-key", reading);
+    expect(gate.textContent?.replace(/\s+/g, "")).toBe(line.replace(/\s+/g, ""));
+    // The seal still reads back both changes, and neither is prepared or signed.
+    expect(screen.getByText("A new picture and bio")).toBeInTheDocument();
+    const sign = screen.getByTestId("profile-edit-seal-sign");
+    expect(sign).toBeDisabled();
+    fireEvent.click(sign);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(seen.input).toBeUndefined();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(upload.calls.count).toBe(1);
+  });
+
+  it("profile_edit_seal_md_29_retry_on_that_gate_sends_the_picture_again_and_the_press_signs_both_changes", async () => {
+    const { upload, seen } = await saveOverAnsweredUpload("fail");
+    fireEvent.click(screen.getByTestId("profileEditSeal.gate.retry"));
+    await waitFor(() => expect(upload.calls.count).toBe(2));
+    fireEvent.click(screen.getByTestId("profile-edit-seal-sign"));
+    await upload.answer("up");
+    await waitFor(() => expect(seen.input).toMatchObject({ bio: "A new bio", avatarMediaId: "m-9" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+  });
+
+  it("profile_edit_seal_md_29_back_from_that_gate_and_undo_leave_no_alert_and_the_other_change_is_signable", async () => {
+    const { seen } = await saveOverAnsweredUpload("refuse");
+    fireEvent.click(screen.getByTestId("profile-edit-seal-back"));
+    await screen.findByTestId("profileEdit.uploadError");
+    // The row's line is the edit's only word on the upload.
+    expect(screen.queryByTestId("profile-edit-refused")).toBeNull();
+    fireEvent.click(screen.getByTestId("profileEdit.undo"));
+    expect(screen.queryByTestId("profileEdit.uploadError")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("profileEdit.bio.input")).toHaveValue("A new bio");
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await waitFor(() => expect(seen.input).toMatchObject({ bio: "A new bio" }));
+    expect(seen.input).not.toHaveProperty("avatarMediaId");
+    await screen.findByTestId("profile-edit-seal-sign");
+    expect(screen.queryByTestId("profileEditSeal.gate")).toBeNull();
+  });
+
   // THE GATED PRESS'S LATE REFUSALS (jakob 2026-12-17, point j): a reserved
   // name and a change in flight send the reader back to the edit as Save
-  // would; the write rule keeps the seal's notice (ProfileEditSeal.md:49).
+  // would; the write rule keeps the seal's notice (ProfileEditSeal.md:51).
   function refusingPrepare(errors: { code: string; field: string[] | null }[], calls: { count: number }) {
     return gqlLink.mutation("PrepareProfileUpdate", () => {
       calls.count += 1;
@@ -1491,7 +1594,7 @@ describe("the seal's gate over the new picture's upload", () => {
     return { name, signer };
   }
 
-  it("profile_edit_md_85_a_reserved_name_on_a_gated_press_returns_to_the_edit_with_its_line", async () => {
+  it("profile_edit_md_87_a_reserved_name_on_a_gated_press_returns_to_the_edit_with_its_line", async () => {
     const calls = { count: 0 };
     const { name, signer } = await pressOverRunningUpload(
       refusingPrepare([{ code: "DISPLAY_NAME_RESERVED", field: ["displayName"] }], calls),
@@ -1506,7 +1609,7 @@ describe("the seal's gate over the new picture's upload", () => {
     expect(calls.count).toBe(1);
   });
 
-  it("profile_edit_md_101_a_change_in_flight_on_a_gated_press_returns_to_the_edit_held", async () => {
+  it("profile_edit_md_103_a_change_in_flight_on_a_gated_press_returns_to_the_edit_held", async () => {
     // Landed as the edit opens; another device's change is signed meanwhile,
     // so the standing read after the refusal finds it unlanded.
     const calls = { count: 0 };
@@ -1525,7 +1628,7 @@ describe("the seal's gate over the new picture's upload", () => {
     expect(signer.signStaged).not.toHaveBeenCalled();
   });
 
-  it("profile_edit_seal_md_49_the_write_rule_on_a_gated_press_keeps_the_seals_notice", async () => {
+  it("profile_edit_seal_md_51_the_write_rule_on_a_gated_press_keeps_the_seals_notice", async () => {
     await pressOverRunningUpload(refusingPrepare([{ code: "WRITE_RULE_FAILED", field: null }], { count: 0 }));
     expect(await screen.findByTestId("profile-edit-seal-write-rule")).toBeInTheDocument();
     expect(screen.queryByTestId("profileEdit.save")).toBeNull();
@@ -1606,7 +1709,8 @@ describe("the edit and its registry (ProfileEdit.dc.html, nodes.json ProfileEdit
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
     await screen.findByTestId("profileEdit.name.input");
 
-    const atRest = registered.filter((path) => !/^profileEdit\.(refused|settling|uploadError|undo)\b/.test(path));
+    // The Display name field carries no corner (ProfileEdit.md:11).
+    const atRest = registered.filter((path) => !/^profileEdit\.(refused|settling|uploadError|undo|name\.corner)\b/.test(path));
     for (const path of atRest) expect(screen.queryByTestId(path), path).not.toBeNull();
     const worn = [...document.querySelectorAll("[data-testid^='profileEdit.']")].map((e) => e.getAttribute("data-testid")!);
     for (const path of worn) expect(registered, path).toContain(path);
@@ -1625,7 +1729,7 @@ describe("the edit and its registry (ProfileEdit.dc.html, nodes.json ProfileEdit
 // picture / removed; copy-voice, *The edit*): two outlined buttons side by
 // side in their short words, spoken in full; the removal staged and undone in
 // place, nothing signed before the seal's own commit.
-describe("the picture's row (ProfileEdit.md:15-27, :113-115)", () => {
+describe("the picture's row (ProfileEdit.md:15-27, :115-117)", () => {
   const removePicture = () => screen.getByRole("button", { name: "Remove picture" });
   const undoRemoval = () => screen.getByRole("button", { name: "Undo removing the picture" });
 
@@ -1744,7 +1848,7 @@ describe("the picture's row (ProfileEdit.md:15-27, :113-115)", () => {
     expect(screen.queryByText(/picture removed/i)).toBeNull();
   });
 
-  it(":115 Undo after a pick over a staged removal brings the removal back, with its own Undo", async () => {
+  it(":117 Undo after a pick over a staged removal brings the removal back, with its own Undo", async () => {
     installEncoder();
     server.use(myProfileHandler({ avatar: asset("m-old") }), uploadHandler("m-9"));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
@@ -1763,7 +1867,7 @@ describe("the picture's row (ProfileEdit.md:15-27, :113-115)", () => {
     expect(screen.getByTestId("profileEdit.acts.line")).toHaveTextContent("Nothing to sign yet");
   });
 
-  it(":27, :115 Undo after a pick over a standing picture brings it back with Remove, the edit at rest", async () => {
+  it(":27, :117 Undo after a pick over a standing picture brings it back with Remove, the edit at rest", async () => {
     installEncoder();
     const signer = fakeWriteSigner();
     server.use(myProfileHandler({ avatar: asset("m-old") }), uploadHandler("m-9"));
@@ -1784,7 +1888,7 @@ describe("the picture's row (ProfileEdit.md:15-27, :113-115)", () => {
     expect(signer.signStaged).not.toHaveBeenCalled();
   });
 
-  it(":21, :115 Undo after a pick with no picture brings the monogram back beside a lone Change picture", async () => {
+  it(":21, :117 Undo after a pick with no picture brings the monogram back beside a lone Change picture", async () => {
     installEncoder();
     server.use(myProfileHandler(), uploadHandler("m-9"));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
