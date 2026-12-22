@@ -2,7 +2,7 @@
 
 // THE STREAM (`design/designs/canonical/screens/Reel.jsx`, `ReelSensitive.jsx`;
 // behavior/Reel.md, behavior/ReelSensitive.md; roadmap.md:596-609). The clip's
-// fit and the last-clip notice cite Reel.md of design round 89 reel fill, 3872f44e6.
+// fit and the last-clip notice cite Reel.md of design round 89 reel fill, d4b45c223.
 //
 // A portrait or square clip's tap opens it: the list the clip was tapped in,
 // narrowed to clips at least as tall as wide, in that list's order (Reel.md:3) — held by

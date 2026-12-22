@@ -285,7 +285,7 @@ describe("the stream's chrome (Reel.md:5-21)", () => {
     expect(wash.style.background).toBe("linear-gradient(to top, rgba(0, 0, 0, 0.467), rgba(0, 0, 0, 0))");
   });
 
-  // THE FIT (Reel.md:29-41, design round 89 reel fill, 3872f44e6; jakob
+  // THE FIT (Reel.md:29-41, design round 89 reel fill, d4b45c223; jakob
   // 2026-12-22): 9:16 or taller as tall as the stage, every wider clip whole.
   it.each(["9:16", "540:959", "9:21"])("a_%s_clip_stands_as_tall_as_the_stage_its_sides_cut_evenly (Reel.md:31-35)", (ratio) => {
     mountStream({ rows: [reelPost("p1", ratio)] });
@@ -2542,26 +2542,26 @@ describe("a door opens the stream on that one clip (Reel.md:5-15, :165-167, :251
     expect(seenQueue.hasSeen("p1")).toBe(false);
   });
 
-  // Reel.md:147, :149 (design round 89 reel fill, 3872f44e6; jakob 2026-12-22,
-  // hand test): the landing after creating is the view of the new post, not a list.
-  it("the_create_landing_says_nothing_of_a_last_clip, on a return from a page it opened too", async () => {
-    const created = reelPost("p1", "9:16", { landing: { __typename: "Landing", state: "PENDING" } });
-    server.use(served(created));
-    const view = renderWithProviders(<ReelView postId="p1" door={door({ published: true })} />, {
-      store: signedInStore(),
-      stanceData: createStubStanceData(),
-    });
-    expect(await screen.findByText(SIGNED_STILL_SETTLING)).toBeInTheDocument();
-    expect(screen.queryByText(LAST_CLIP_HERE)).toBeNull();
+  // Reel.md:147, :149 (design round 89 reel fill, d4b45c223; jakob 2026-12-22,
+  // hand test): a post's own view is no list, so it says nothing of a last clip.
+  it.each([
+    ["the_create_landing", { published: true }],
+    ["the_edit_landing", { edited: true }],
+    ["a_notifications_door", { from: "notifications" }],
+    ["the_posts_shared_link", {}],
+  ])("%s_says_nothing_of_a_last_clip, on a return from a page it opened too", async (_name, asked) => {
+    server.use(served(reelPost("p1")));
+    const view = renderWithProviders(<ReelView postId="p1" door={door(asked)} />, { stanceData: createStubStanceData() });
+    expect(await screen.findByTestId(byNode("reel.caption.title"))).toHaveTextContent("Clip p1");
     expect(screen.queryByTestId(byNode("reel.caption.notice"))).toBeNull();
     view.unmount();
 
-    renderWithProviders(<ReelView postId="p1" />, { store: signedInStore(), stanceData: createStubStanceData() });
+    renderWithProviders(<ReelView postId="p1" />, { stanceData: createStubStanceData() });
     expect(screen.getByTestId(byNode("reel.caption.title"))).toHaveTextContent("Clip p1");
     expect(screen.queryByTestId(byNode("reel.caption.notice"))).toBeNull();
   });
 
-  it("the_new_posts_clip_opened_another_way_says_the_last_clip_again", async () => {
+  it("the_new_posts_clip_opened_from_a_list_of_one_says_the_last_clip", async () => {
     server.use(served(reelPost("p1")));
     const view = renderWithProviders(<ReelView postId="p1" door={door({ published: true })} />, {
       stanceData: createStubStanceData(),
@@ -2569,8 +2569,8 @@ describe("a door opens the stream on that one clip (Reel.md:5-15, :165-167, :251
     await screen.findByTestId(byNode("reel.backDisc"));
     view.unmount();
 
-    renderWithProviders(<ReelView postId="p1" door={door({ from: "notifications" })} />, { stanceData: createStubStanceData() });
-    expect(await screen.findByTestId(byNode("reel.caption.notice"))).toHaveTextContent(LAST_CLIP_HERE);
+    mountStream({ rows: [reelPost("p1")], origin: { kind: "profile", handle: "mira", own: true } });
+    expect(screen.getByTestId(byNode("reel.caption.notice"))).toHaveTextContent(LAST_CLIP_HERE);
   });
 
   // Reel.md:23, :263 (seam 694 point 4): the landing after an edit begun on

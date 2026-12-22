@@ -507,8 +507,9 @@ rather than the largest.
   shape; every wider clip stands whole. The fit is CSS alone, so
   nothing measures the stage. Every other surface keeps its own fit.
 - **The last-clip notice has one condition** (`saysLastClip`): the
-  list's end, save on the stream that opened as the landing after
-  the reader created the post.
+  end of a list, a list of one clip included. A stream opened on one
+  post as its own view (origin `door`: a landing, a notification, a
+  shared or cold link) is no list and says nothing.
 
 ## Installing to the home screen
 

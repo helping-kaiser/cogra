@@ -1,7 +1,7 @@
 // WHICH ROWS ARE THE STREAM'S CLIPS — the one predicate the tap's routing and
 // the stream's narrowing share (the reel packet's narrowing predicate;
 // Reel.md:3) — and HOW A CLIP MEETS THE STAGE (`streamFit`; Reel.md:29-41,
-// design round 89 reel fill, 3872f44e6).
+// design round 89 reel fill, d4b45c223).
 //
 // "ALWAYS the stream carries every clip at least as tall as it is wide,
 // portrait or square, of the list it was opened from and only those, that

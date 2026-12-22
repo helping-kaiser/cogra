@@ -21,7 +21,7 @@
 // THE SWIPE GRAMMAR (Reel.md:33-49), as state:
 // - up brings the next clip of the same list; on the last clip it stays and
 //   never wraps, and with no clip after it the caption's head says so
-//   (`saysLastClip`; Reel.md:147-149, design round 89 reel fill, 3872f44e6);
+//   (`saysLastClip`; Reel.md:147-149, design round 89 reel fill, d4b45c223);
 // - down brings the one before; on the first it stays, never wraps, never
 //   closes;
 // - past the clips loaded, the origin's next page is asked for — and a page
@@ -78,7 +78,8 @@ export type StreamOrigin =
        * landing after the reader created or edited the post (Reel.md:7; jakob
        * 2026-12-16, point 5d): the stream holds that one clip, and `from` is
        * where the door stood, which the way back names by the post detail's
-       * origin table (Reel.md:251). Null is no origin: `Back to feed`.
+       * origin table (Reel.md:251). Null is no origin, a cold link's too:
+       * `Back to feed`.
        */
       readonly kind: "door";
       readonly from: string | null;
@@ -201,11 +202,6 @@ export type StreamState = {
   readonly loading: boolean;
   /** `Couldn't load more` stands at the caption's head (Reel.md:135). */
   readonly fault: boolean;
-  /**
-   * The landing the stream opened as, or null. It stays the stream's for as
-   * long as it is held, where `pendingOpening` is spent by its first showing.
-   */
-  readonly openedAs: StreamOpening["landing"];
 };
 
 /** The clip on screen. */
@@ -219,13 +215,15 @@ export function atTheEnd(state: StreamState): boolean {
 }
 
 /**
- * WHETHER THE STREAM SAYS "That's the last clip here.": at the list's end,
- * save on the stream that opened as the landing after the reader created the
- * post, which is the view of the new post and not a list (Reel.md:147, :149;
- * jakob 2026-12-22). This is the condition's one home.
+ * WHETHER THE STREAM SAYS "That's the last clip here.": at a list's end, a
+ * list that happens to hold one clip included. A stream that opened holding
+ * one clip as a post's own view is no list and says nothing (Reel.md:147, :149;
+ * jakob 2026-12-22): the landing after the reader created or edited the post,
+ * every other door standing in no list, and a cold link, which are the streams
+ * of origin `door`. This is the condition's one home.
  */
 export function saysLastClip(state: StreamState): boolean {
-  return atTheEnd(state) && state.openedAs !== "published";
+  return atTheEnd(state) && state.origin.kind !== "door";
 }
 
 /** "Nothing here yet." — every clip the stream held has left it (round 73's `emptied`; jakob 2026-11-30, 29.4). */
@@ -262,7 +260,6 @@ export class StreamSession {
     startId: string,
     private readonly more: LoadOrigin | null,
     hasMore: boolean,
-    openedAs: StreamOpening["landing"] = null,
   ) {
     const clips = rows.filter(isStreamClip);
     this.all = clips;
@@ -274,7 +271,6 @@ export class StreamSession {
       hasMore: more !== null && hasMore,
       loading: false,
       fault: false,
-      openedAs,
     };
   }
 
@@ -545,7 +541,7 @@ export function streamFor(postId: string, cold: PostView | null): StreamSession 
     return current;
   }
   if (cold === null || !isStreamClip(cold)) return null;
-  current = new StreamSession({ kind: "feed" }, [cold], cold.id, null, false);
+  current = new StreamSession({ kind: "door", from: null }, [cold], cold.id, null, false);
   return current;
 }
 
@@ -570,7 +566,7 @@ export function streamForDoor(
     return current;
   }
   if (cold === null || !isStreamClip(cold)) return null;
-  current = new StreamSession({ kind: "door", from }, [cold], cold.id, null, false, opening.landing);
+  current = new StreamSession({ kind: "door", from }, [cold], cold.id, null, false);
   current.open(opening);
   return current;
 }
