@@ -44,7 +44,7 @@ internal fun DrivesOpenedClip(url: String, token: Any, playback: DetailPlayback,
     var returns by remember { mutableIntStateOf(0) }
     val headphones = rememberHeadphones()
     LifecycleStartEffect(playback, url) {
-        playback.returned(headphonesOut = headphones.cameOut()) { suppression.suppressed(context) }
+        playback.returned({ suppression.suppressed(context) }, headphonesOut = headphones.cameOut())
         returns++
         onStopOrDispose {
             playback.left(clipLeft(url), hidden = activity?.isChangingConfigurations != true)

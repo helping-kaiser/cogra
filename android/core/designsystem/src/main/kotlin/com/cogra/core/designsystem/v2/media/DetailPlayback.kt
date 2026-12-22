@@ -118,7 +118,7 @@ internal class DetailPlayback private constructor(
      * clip goes on as it was. [headphonesOut] while the reader was away stops it
      * wherever they were ([Headphones]).
      */
-    fun returned(headphonesOut: Boolean = false, suppressed: () -> Boolean) {
+    fun returned(suppressed: () -> Boolean, headphonesOut: Boolean = false) {
         if (!away) return
         away = false
         lent = false
