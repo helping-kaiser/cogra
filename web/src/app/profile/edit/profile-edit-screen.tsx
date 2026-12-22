@@ -6,17 +6,11 @@
 // like the (app) group.
 //
 // THIS SURFACE INVENTS NO PRODUCT RULES OF ITS OWN (design/backlog.md item
-// 36.2). A display name is optional — account creation never asks for one and
-// a profile with none is presented by its handle — so the empty-name check
-// that used to stand here was a rule the product does not have, and it was
-// this form's only local rule; Save's outcomes past what is checked below are
-// the seal's and the faults the seal owns.
-//
-// THE LENGTH CAPS BELOW ARE NOT A LOCAL RULE EITHER — they are the write
-// side's own limits, mirrored client-side exactly as a title or an alt text
-// is elsewhere (`lib/profile/caps.ts`, pinned to `client-constants.json`), so
-// a reader never types past a boundary the server was always going to refuse.
-
+// 36.2): the required display name (jakob 2026-12-22, seam 751) and the length
+// caps are the write side's own limits, mirrored client-side
+// (`lib/profile/caps.ts`), so a reader never runs into a refusal the server
+// was always going to give. Save's outcomes past those are the seal's and the
+// faults the seal owns.
 //
 // THE EDIT IS A WIZARD STAGE (ProfileEdit.jsx, ProfileEdit.md): its top
 // pinned while the fields scroll, `Save` pinned in the foot, no bottom bar,
@@ -315,8 +309,8 @@ export function ProfileEditScreen({
     event.preventDefault();
     // ProfileEdit.md:45: nothing staged -> NEVER the seal opens AND NEVER
     // anything is signed (Save is inert; an Enter in a field lands here too).
-    // A dimmed Save answers no Enter either (ProfileEdit.md:55, :85).
-    if (settlingHeld || submitting || writeRule || nameHeld || !anythingStaged(staged, avatar)) return;
+    // A dimmed Save answers no Enter either (ProfileEdit.md:55, :83, :85).
+    if (settlingHeld || submitting || writeRule || nameHeld || fieldRefused || !anythingStaged(staged, avatar)) return;
     setSubmitting(true);
     setRefusedMessage(null);
     setNameReserved(null);
@@ -417,17 +411,20 @@ export function ProfileEditScreen({
     });
   };
 
-  // The write side's own caps, mirrored so an over-length value never reaches
-  // Save — a client stricter than the server would be the one failure a
-  // mirrored cap must not have, so these read the exact same limits
-  // `lib/profile/caps.ts` pins to `client-constants.json`.
-  const displayNameTooLong = displayNameProblem(displayName);
+  // The write side's own limits, mirrored so an empty name or an over-length
+  // value never reaches Save — a client stricter than the server would be the
+  // one failure a mirrored limit must not have, so these read the exact same
+  // caps `lib/profile/caps.ts` pins to `client-constants.json`.
   const bioTooLong = bioProblem(bio);
   const websiteUrlTooLong = websiteUrlProblem(websiteUrl);
   // ProfileEdit.md:41, :43: with nothing staged Save stays visible and inert
   // and `Nothing to sign yet` stands on it; the first staged change takes the
   // line away and Save answers (:47).
   const atRest = !anythingStaged(staged, avatar);
+  // A profile that never had a name opens at rest, with nothing refused yet;
+  // its first staged change says that a name is needed.
+  const displayNameRefused = atRest ? null : displayNameProblem(displayName);
+  const fieldRefused = displayNameRefused !== null || bioTooLong !== null || websiteUrlTooLong !== null;
 
   // A newly staged change ends the write rule's line and gives Save its one
   // fresh try (ProfileEdit.md:61). Unstaging — the picture's Undo — stages
@@ -730,7 +727,6 @@ export function ProfileEditScreen({
             />
             <TextField
               label="Display name"
-              optional
               value={displayName}
               onChange={(value) => {
                 setDisplayName(value);
@@ -742,7 +738,7 @@ export function ProfileEditScreen({
               testId="profile-edit-display-name"
               node={part(NODE, "name")}
               cap={DISPLAY_NAME_MAX_CHARS}
-              error={displayNameTooLong ?? nameReserved ?? undefined}
+              error={displayNameRefused ?? nameReserved ?? undefined}
             />
             <TextField
               label="Bio"
@@ -803,9 +799,7 @@ export function ProfileEditScreen({
               submitting ||
               writeRule ||
               nameHeld ||
-              displayNameTooLong !== null ||
-              bioTooLong !== null ||
-              websiteUrlTooLong !== null
+              fieldRefused
             }
           >
             Save

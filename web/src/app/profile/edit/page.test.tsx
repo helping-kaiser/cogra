@@ -45,7 +45,7 @@ function asset(id: string) {
   };
 }
 
-function myProfileHandler({ avatar = null }: { avatar?: unknown } = {}) {
+function myProfileHandler({ avatar = null, displayName = "Ada" }: { avatar?: unknown; displayName?: string | null } = {}) {
   return gqlLink.query("MyProfile", () =>
     HttpResponse.json({
       data: {
@@ -53,7 +53,7 @@ function myProfileHandler({ avatar = null }: { avatar?: unknown } = {}) {
           __typename: "User",
           id: "u1",
           handle: "ada",
-          displayName: { __typename: "ModeratedText", value: "Ada", status: "NORMAL" },
+          displayName: { __typename: "ModeratedText", value: displayName, status: "NORMAL" },
           bio: { __typename: "ModeratedText", value: "Old bio", status: "NORMAL" },
           websiteUrl: { __typename: "ModeratedText", value: null, status: "NORMAL" },
           avatar,
@@ -240,7 +240,7 @@ async function pickThroughCrop() {
 // ProfileEdit.md: a wizard stage — the top pinned, the fields scrolling under
 // it, Save pinned in the foot, no field holding focus as it opens.
 describe("the profile edit as its board draws it", () => {
-  it("stands as a wizard stage: its heading focused, its fields optional, Save in the foot", async () => {
+  it("stands as a wizard stage: its heading focused, Bio and Website optional, Save in the foot", async () => {
     server.use(myProfileHandler());
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
@@ -248,7 +248,9 @@ describe("the profile edit as its board draws it", () => {
     const heading = screen.getByRole("heading", { name: "Edit profile" });
     expect(heading).toHaveFocus();
     expect(screen.getByLabelText("Back")).toBeInTheDocument();
-    expect(screen.getAllByText("Optional")).toHaveLength(3);
+    // The display name is required (jakob 2026-12-22, seam 751).
+    expect(screen.getAllByText("Optional")).toHaveLength(2);
+    expect(screen.queryByTestId("profileEdit.name.corner")).toBeNull();
     // Save is the scrolling column's sibling, never inside it.
     const save = screen.getByTestId("profileEdit.save");
     expect(name.closest(".overflow-y-auto")).not.toBeNull();
@@ -530,22 +532,41 @@ describe("ProfileEditPage", () => {
     expect(screen.getByTestId("profileEdit.website.input")).toHaveValue("");
   });
 
-  // Item 36.2: a display name is optional, so the empty-name check was a rule
-  // the product does not have — and it was this form's only local rule. A
-  // blanked name goes to the seal like any other edit.
-  it("validates nothing locally: a blanked display name still reaches the seal", async () => {
+  // The server never lets a display name be cleared (crates/api/src/profile.rs),
+  // so the edit refuses it on the field, before the seal (jakob 2026-12-22,
+  // seam 751).
+  it.each(["", "  "])("refuses an emptied display name (%j) on its field, Save disabled, nothing asked", async (emptied) => {
     const seen: { input?: Record<string, unknown> } = {};
     server.use(myProfileHandler(), capturingUpdate(seen));
-    renderWithProviders(<ProfileEditPage />, {
-      store: signedInStore(),
-      writeSigner: fakeWriteSigner(),
-    });
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
     const name = await screen.findByTestId("profileEdit.name.input");
-    fireEvent.change(name, { target: { value: "  " } });
-    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.change(name, { target: { value: emptied } });
+    expect(screen.getByRole("alert")).toHaveTextContent("A display name is required.");
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
+    // An Enter in a field submits the form whatever the button says.
+    fireEvent.submit(name.closest("form") as HTMLFormElement);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(seen.input).toBeUndefined();
+    expect(screen.queryByTestId("profile-edit-seal")).toBeNull();
 
-    await waitFor(() => expect(seen.input).toBeDefined());
-    expect(screen.queryByTestId("profile-edit-empty-name")).toBeNull();
+    fireEvent.change(name, { target: { value: "Ada L" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await waitFor(() => expect(seen.input).toMatchObject({ displayName: "Ada L" }));
+    await screen.findByTestId("profile-edit-seal-sign");
+  });
+
+  it("opens a profile with no name at rest, and asks for one at its first staged change", async () => {
+    server.use(myProfileHandler({ displayName: null }));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    const bio = await screen.findByTestId("profileEdit.bio.input");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("profileEdit.acts.line")).toHaveTextContent("Nothing to sign yet");
+    fireEvent.change(bio, { target: { value: "A new bio" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("A display name is required.");
+    expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
   });
 
   // W-HUSK-COMPARE-ATTACHED (ProfileEditSeal, the key-absent notice): a slot key
@@ -1680,7 +1701,9 @@ describe("the edit and its registry (ProfileEdit.dc.html, nodes.json ProfileEdit
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
     await screen.findByTestId("profileEdit.name.input");
 
-    const atRest = registered.filter((path) => !/^profileEdit\.(refused|settling|uploadError|undo)\b/.test(path));
+    // `name.corner` is the board's Optional over the Display name, which the
+    // required name does not wear (jakob 2026-12-22, seam 751).
+    const atRest = registered.filter((path) => !/^profileEdit\.(refused|settling|uploadError|undo|name\.corner)\b/.test(path));
     for (const path of atRest) expect(screen.queryByTestId(path), path).not.toBeNull();
     const worn = [...document.querySelectorAll("[data-testid^='profileEdit.']")].map((e) => e.getAttribute("data-testid")!);
     for (const path of worn) expect(registered, path).toContain(path);

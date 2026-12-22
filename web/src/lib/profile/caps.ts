@@ -1,5 +1,5 @@
-// The profile's authored-text caps — the write side's, mirrored client-side so
-// a reader never types past a limit the server refuses.
+// The profile's authored-text limits — the write side's, mirrored client-side
+// so a reader never saves past a limit the server refuses.
 //
 // Every cap here is counted in Unicode scalar values, which is what the
 // server's `chars().count()` counts and `"".length` — UTF-16 code units — does
@@ -13,9 +13,14 @@
 /** One display name, matching the server's `displayNameChars`. */
 export const DISPLAY_NAME_MAX_CHARS = 50;
 
-/** The refusal an over-long display name earns, or null. */
+/**
+ * The refusal an empty or over-long display name earns, or null. The server
+ * never lets a display name be cleared (jakob 2026-12-22, seam 751).
+ */
 export function displayNameProblem(displayName: string): string | null {
-  return [...displayName.trim()].length > DISPLAY_NAME_MAX_CHARS
+  const name = displayName.trim();
+  if (name === "") return "A display name is required.";
+  return [...name].length > DISPLAY_NAME_MAX_CHARS
     ? `A display name is at most ${DISPLAY_NAME_MAX_CHARS.toLocaleString("en-US")} characters.`
     : null;
 }
