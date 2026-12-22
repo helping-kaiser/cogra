@@ -123,7 +123,7 @@ class EmptySignConfirmTest {
     fun theWriteRulesNoIsTheOliveBandTheActDimmedAndNoRetry() {
         show(EmptySignPrompt(writeRule = true))
         compose.onNodeWithTag("${TAG}_empty_sign_write_rule")
-            .assertTextEquals("Signing limit reached for now. Nothing was signed or spent.")
+            .assertTextEquals("Signing limit reached for now. Nothing was signed.")
             .assertIsTheNoticeBand()
         compose.onNodeWithTag("${TAG}_empty_sign_failed").assertDoesNotExist()
         compose.onNodeWithTag("${TAG}_empty_sign_confirm").assertTextEquals("Set it anyway").assertIsNotEnabled()

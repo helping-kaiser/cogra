@@ -261,7 +261,7 @@ private fun ReplyWriteRuleNotice(onHelp: (HelpTopic) -> Unit, onNotNow: () -> Un
 
 /** The write rule's fact at a reply's seal (WriteRuleFailed.md:25). */
 internal const val REPLY_WRITE_RULE_FACT =
-    "Only so much can be signed in a short time. Nothing was signed or spent — your reply is still here."
+    "Only so much can be signed in a short time. Nothing was signed — your reply is still here."
 
 /**
  * The act block: the comment, its tags, its citations, and the total.

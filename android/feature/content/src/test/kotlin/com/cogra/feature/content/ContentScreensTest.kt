@@ -954,7 +954,7 @@ class ContentScreensTest {
 
     /**
      * EditCompose.md: the notice You've reached the signing limit takes the commit's
-     * place AND the notice's fact ends Nothing was signed or spent — your edit
+     * place AND the notice's fact ends Nothing was signed — your edit
      * is still here. AND the way out reads Not now AND NEVER the notice says a
      * draft is kept AND NEVER Retry appears.
      */
@@ -964,7 +964,7 @@ class ContentScreensTest {
         compose.onNodeWithTag("post_edit_write_rule").assertExists()
         compose.onNodeWithText("You've reached the signing limit").assertExists()
         compose.onNodeWithText(EDIT_WRITE_RULE_FACT).assertExists()
-        assertThat(EDIT_WRITE_RULE_FACT).endsWith("Nothing was signed or spent — your edit is still here.")
+        assertThat(EDIT_WRITE_RULE_FACT).endsWith("Nothing was signed — your edit is still here.")
         compose.onNodeWithTag("post_edit_not_now").assertTextContains("Not now")
         compose.onNodeWithText("draft", substring = true).assertDoesNotExist()
         compose.onNode(isNode("postEdit.sign")).assertDoesNotExist()

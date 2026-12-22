@@ -234,7 +234,7 @@ class SeveranceConfirmTest {
     fun theWriteRulesNoIsTheOliveBandTheActDimmedAndNoRetry() {
         show(prompt(fromPick = true, pick = StancePoint(-1.0, -1.0)).copy(writeRule = true))
         compose.onNodeWithTag("${TAG}_severance_write_rule")
-            .assertTextEquals("Signing limit reached for now. Nothing was signed or spent.")
+            .assertTextEquals("Signing limit reached for now. Nothing was signed.")
             .assertIsTheNoticeBand()
         compose.onNodeWithTag("${TAG}_severance_failed").assertDoesNotExist()
         compose.onNodeWithTag("${TAG}_severance_confirm").assertTextEquals("Walk it back").assertIsNotEnabled()
@@ -247,7 +247,7 @@ class SeveranceConfirmTest {
     @Test
     fun theWriteRulesDialogLineIsTheMasters() {
         val readout = java.io.File("../../../design/components/stance/StanceReadout.jsx").readText()
-        assertThat(readout).contains("dialog: \"Signing limit reached for now. Nothing was signed or spent.\"")
+        assertThat(readout).contains("dialog: \"Signing limit reached for now. Nothing was signed.\"")
     }
 
     @Test

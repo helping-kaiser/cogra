@@ -132,7 +132,7 @@ class ProfileEditSealScreenTest {
         render(atRest.copy(fault = ProfileSealFault.WriteRule))
         compose.onNodeWithText("You've reached the signing limit").assertExists()
         compose.onNodeWithText(
-            "Only so much can be signed in a short time. Nothing was signed or spent.",
+            "Only so much can be signed in a short time. Nothing was signed.",
         ).assertExists()
         compose.onNodeWithTag("profile_edit_seal_write_rule_help").assertExists()
         compose.onNodeWithTag("profile_edit_seal_retry").assertDoesNotExist()
@@ -144,7 +144,7 @@ class ProfileEditSealScreenTest {
     fun theWriteRulesQuestionMarkOpensWhySigningWaits() {
         render(atRest.copy(fault = ProfileSealFault.WriteRule))
         compose.onNodeWithTag("profile_edit_seal_write_rule_help").performClick()
-        compose.onNodeWithText("Nothing was signed or spent. Try again in a little while.").assertExists()
+        compose.onNodeWithText("Nothing was signed. Try again in a little while.").assertExists()
     }
 
     @Test

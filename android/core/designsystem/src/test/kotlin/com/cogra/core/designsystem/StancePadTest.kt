@@ -1316,7 +1316,7 @@ class StancePadTest {
         show(open.copy(writeRule = true, standing = heldStanding))
         compose.onNodeWithText("You've reached the signing limit").assertExists()
         compose.onNodeWithText(
-            "Only so much can be signed in a short time. Nothing was signed or spent.",
+            "Only so much can be signed in a short time. Nothing was signed.",
         ).assertExists()
         compose.onNodeWithTag("${TAG}_stance_set").assertDoesNotExist()
         compose.onNodeWithTag("${TAG}_stance_cancel").assertDoesNotExist()
@@ -1333,7 +1333,7 @@ class StancePadTest {
         show(open.copy(writeRule = true))
         compose.onNodeWithTag("${TAG}_stance_write_rule_help").performScrollTo().performClick()
         compose.onNodeWithText("Why signing waits").assertExists()
-        compose.onNodeWithText("Nothing was signed or spent. Try again in a little while.").assertExists()
+        compose.onNodeWithText("Nothing was signed. Try again in a little while.").assertExists()
     }
 
     @Test

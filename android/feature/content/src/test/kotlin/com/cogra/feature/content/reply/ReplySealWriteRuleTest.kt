@@ -112,7 +112,7 @@ class ReplySealWriteRuleTest {
         compose.onNodeWithTag("reply_seal_write_rule").assertIsDisplayed()
         compose.onNodeWithText("You've reached the signing limit").assertIsDisplayed()
         compose.onNodeWithText(
-            "Only so much can be signed in a short time. Nothing was signed or spent — your reply is still here.",
+            "Only so much can be signed in a short time. Nothing was signed — your reply is still here.",
         ).assertIsDisplayed()
         compose.onNodeWithTag("reply_sign").assertDoesNotExist()
         compose.onNodeWithText("Retry").assertDoesNotExist()
@@ -142,7 +142,7 @@ class ReplySealWriteRuleTest {
         compose.waitForIdle()
 
         compose.onNodeWithText(
-            "Nothing was signed or spent, and your reply is still here. Try again in a little while.",
+            "Nothing was signed, and your reply is still here. Try again in a little while.",
         ).assertIsDisplayed()
     }
 
