@@ -72,6 +72,8 @@ class ScrollStageTest {
 
     private lateinit var scope: CoroutineScope
 
+    private var pad by mutableStateOf(false)
+
     @Before
     fun captureLogs() {
         ShadowLog.clear()
@@ -298,6 +300,44 @@ class ScrollStageTest {
         assertOnStage(B)
     }
 
+    /** Feed.md:69, :71 (design round 89 clip return, e976035f5) — the pad stops the clip, on stage; closing plays it on. */
+    @Test
+    fun thePadPausesTheClipOnStageAndItsClosingPlaysItOn() {
+        show(A, B, C)
+        val player = checkNotNull(VideoStage.holding?.player)
+        compose.runOnIdle { player.seekTo(REACHED_MS) }
+
+        padOpen(true)
+        assertOnStage(A)
+        assertThat(player.playWhenReady).isFalse()
+
+        padOpen(false)
+        assertOnStage(A)
+        assertThat(player.playWhenReady).isTrue()
+        assertThat(player.currentPosition).isEqualTo(REACHED_MS)
+    }
+
+    /** Feed.md:69 — never the stage changes hands under the pad, even where the hard top would re-elect. */
+    @Test
+    fun underThePadTheStageNeverChangesHands() {
+        show(A, B, C, D, height = 400.dp, hardTopReelects = true)
+        settleAt(150f)
+        assertOnStage(B)
+
+        padOpen(true)
+        settleAt(0f)
+        assertOnStage(B)
+
+        padOpen(false)
+        assertOnStage(B)
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    private fun padOpen(open: Boolean) {
+        pad = open
+        compose.waitForIdle()
+    }
+
     private fun show(vararg rows: String, height: Dp = 300.dp, hardTopReelects: Boolean = false) {
         compose.setContent {
             OneSurface(height = height, hardTopReelects = hardTopReelects) {
@@ -326,8 +366,11 @@ class ScrollStageTest {
         scope = rememberCoroutineScope()
         CompositionLocalProvider(LocalDensity provides Density(1f)) {
             Cogra2PreviewTheme {
-                ScrollStageHost(list, hardTopReelects = hardTopReelects) {
-                    Column(Modifier.size(WIDTH, height)) { content() }
+                CoveringLayersHost {
+                    CoversSurface(open = pad, kind = CoverKind.Pause)
+                    ScrollStageHost(list, hardTopReelects = hardTopReelects) {
+                        Column(Modifier.size(WIDTH, height)) { content() }
+                    }
                 }
             }
         }
@@ -398,6 +441,8 @@ class ScrollStageTest {
 
         /** A clip row's height in scroll units — every row a clip in the scrolled cases. */
         const val ROW = 200
+
+        const val REACHED_MS = 2_000L
 
         const val DRAG_STEPS = 10
         const val DRAG_STEP = 15f

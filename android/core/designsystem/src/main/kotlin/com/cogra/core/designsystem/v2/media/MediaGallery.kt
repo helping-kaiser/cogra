@@ -283,7 +283,8 @@ private fun GalleryFrame(
                 // The poster is the cover asset: what the author chose
                 // as the clip's face on `ComposeCover`.
                 posterUrl = item.imageModel(),
-                autoplay = playing,
+                // The pad over the surface stops the clip where it is, on stage.
+                autoplay = !stage.paused,
                 durationMs = item.durationMs,
                 // The gallery's own scale, so a clip is framed the way
                 // every picture beside it is — and so the poster and

@@ -185,6 +185,13 @@ internal data class StagePlace(
  * suspension lifts, the stage is decided afresh from an empty stage — the
  * law's topmost qualifying clip, claiming the player anew.
  *
+ * **The opinion pad pauses it and changes nothing else.** While [padOver]
+ * answers true the holder keeps the stage and its clip stands still ([paused]):
+ * "the playing clip pauses on the frame it reached AND NEVER the stage changes
+ * hands", and the closing resumes "that same clip … AND NEVER the stage
+ * re-elects", under suppressed autoplay included (Feed.md:69, :71 (design round
+ * 89 clip return, e976035f5)). So no election runs under it.
+ *
  * **Landing at the hard top re-decides it** (clause (e) of [StageElection]).
  * "Settles" is the list's own word for it: no scroll in progress — no drag,
  * no fling, no programmatic scroll — and nothing left to scroll backward
@@ -198,6 +205,7 @@ internal data class StagePlace(
  *   read inside the election's snapshot; null for a stage with no list.
  * @param suspended whether a sheet covers the surface, read inside the same
  *   snapshot.
+ * @param padOver whether the opinion pad stands over the surface.
  * @param restingAtHardTop whether the list is at rest at its hard top, read
  *   inside the same snapshot; null for a surface whose hard top re-elects
  *   nothing.
@@ -206,6 +214,7 @@ internal data class StagePlace(
 internal class ScrollStage(
     private val placedRows: (() -> Set<Any>)? = null,
     private val suspended: () -> Boolean = { false },
+    private val padOver: () -> Boolean = { false },
     private val restingAtHardTop: (() -> Boolean)? = null,
 ) {
 
@@ -214,6 +223,9 @@ internal class ScrollStage(
     /** The key of the clip holding the stage, or null when nothing plays. */
     var holder: Any? by mutableStateOf(null)
         private set
+
+    /** Whether the holder's clip stands still where it is: the opinion pad is over the surface. */
+    val paused: Boolean get() = padOver()
 
     /** A clip reports where it stands. Called from layout, every frame. */
     fun report(key: Any, place: StagePlace) {
@@ -242,7 +254,8 @@ internal class ScrollStage(
     /**
      * Re-decides the stage every time a clip's place, its veil, the list's
      * rows, the suspension, or the rest at the hard top change — and holds
-     * nobody while the surface is suspended.
+     * nobody while the surface is suspended, and whoever held it while the pad
+     * is over it.
      */
     suspend fun run() {
         var wasResting = false
@@ -250,17 +263,22 @@ internal class ScrollStage(
             Reading(
                 places = if (suspended()) null else standing(),
                 resting = restingAtHardTop?.invoke() == true,
+                paused = paused,
             )
         }
             .collect { now ->
                 val landed = now.resting && !wasResting
                 wasResting = now.resting
-                holder = now.places?.let { StageElection.elect(holder, it, landedAtHardTop = landed) }
+                holder = when {
+                    now.places == null -> null
+                    now.paused -> holder
+                    else -> StageElection.elect(holder, now.places, landedAtHardTop = landed)
+                }
             }
     }
 
-    /** One consistent read of the surface: who stands where, and whether the list rests at its hard top. */
-    private data class Reading(val places: Map<Any, StagePlace>?, val resting: Boolean)
+    /** One consistent read of the surface: who stands where, whether the list rests at its hard top, and the pad. */
+    private data class Reading(val places: Map<Any, StagePlace>?, val resting: Boolean, val paused: Boolean)
 
     /** The places that count now: all of them, less those whose row the list did not place. */
     private fun standing(): Map<Any, StagePlace> {
@@ -295,7 +313,8 @@ internal val LocalStageVeil = compositionLocalOf { false }
  * A stage, and the election that keeps it decided for as long as it is
  * composed. With [list], only clips in the rows it placed may hold it; while
  * [suspended], none may; with [hardTopReelects], landing at the list's hard
- * top decides it afresh.
+ * top decides it afresh. The opinion pad announces itself into the page's own
+ * registry ([CoversSurface]), so the stage hears it there, whichever host this is.
  */
 @Composable
 internal fun rememberScrollStage(
@@ -307,10 +326,12 @@ internal fun rememberScrollStage(
     // it (developer.android.com/develop/ui/compose/side-effects,
     // `rememberUpdatedState`): the stage keeps its places across a suspension.
     val covered = rememberUpdatedState(suspended)
-    val stage = remember(list, hardTopReelects) {
+    val layers = LocalCoveringLayers.current
+    val stage = remember(list, hardTopReelects, layers) {
         ScrollStage(
             placedRows = list?.let { { it.layoutInfo.visibleItemsInfo.mapTo(HashSet()) { item -> item.key } } },
             suspended = { covered.value },
+            padOver = { layers?.cover == SurfaceCover.Paused },
             restingAtHardTop = list?.takeIf { hardTopReelects }
                 ?.let { { !it.isScrollInProgress && !it.canScrollBackward } },
         )

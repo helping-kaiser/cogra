@@ -1,9 +1,17 @@
 package com.cogra.feature.content
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.media3.common.util.UnstableApi
+import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.StanceControl
+import com.cogra.core.designsystem.StanceControlState
+import com.cogra.core.designsystem.StancePadMode
 import com.cogra.core.designsystem.v2.media.VideoSound
 import com.cogra.core.designsystem.v2.media.VideoStage
 import com.cogra.domain.CommentView
@@ -43,6 +51,8 @@ class FeedSheetStageTest {
     val compose = createComposeRule()
 
     private var dismissThread: () -> Unit = {}
+
+    private var pad by mutableStateOf(StancePadMode.CLOSED)
 
     @After
     fun tearDown() {
@@ -87,6 +97,25 @@ class FeedSheetStageTest {
         assertHolds(POST_CLIP)
     }
 
+    /** Feed.md:69, :71 (design round 89 clip return, e976035f5) — the real opinion pad over the real feed. */
+    @Test
+    fun theOpinionPadPausesTheFeedsClipAndItsClosingPlaysItOn() {
+        renderFeed(thread = emptyList())
+        assertThat(plays()).isTrue()
+
+        pad = StancePadMode.STICKY
+        compose.waitForIdle()
+        assertHolds(POST_CLIP)
+        assertThat(plays()).isFalse()
+
+        pad = StancePadMode.CLOSED
+        compose.waitForIdle()
+        assertHolds(POST_CLIP)
+        assertThat(plays()).isTrue()
+    }
+
+    private fun plays(): Boolean = VideoStage.holding?.player?.playWhenReady == true
+
     private fun renderFeed(thread: List<CommentView>) {
         compose.setContent {
             FeedScreen(
@@ -96,6 +125,7 @@ class FeedSheetStageTest {
                 onOpenPost = {},
                 onOpenActor = {},
                 onOpenTopic = {},
+                stanceControl = { _, prefix, node -> Stance(prefix, node) },
                 commentsSheet = { _, onDismiss ->
                     dismissThread = onDismiss
                     CommentsSheet(
@@ -121,6 +151,25 @@ class FeedSheetStageTest {
             )
         }
         compose.waitForIdle()
+    }
+
+    @Composable
+    private fun Stance(prefix: String, node: DataNode?) {
+        StanceControl(
+            state = StanceControlState(pad = pad),
+            onHoldDefault = {},
+            onOpenPad = { pad = StancePadMode.STICKY },
+            onPick = {},
+            onCommit = {},
+            onDismissPad = { pad = StancePadMode.CLOSED },
+            onOpenAlternates = {},
+            onOpenSeverance = {},
+            onConfirmSeverance = {},
+            onDismissSeverance = {},
+            onConfirmationShown = {},
+            testTagPrefix = prefix,
+            node = node,
+        )
     }
 
     /** Through the card's own count, the way a reader raises it. */
