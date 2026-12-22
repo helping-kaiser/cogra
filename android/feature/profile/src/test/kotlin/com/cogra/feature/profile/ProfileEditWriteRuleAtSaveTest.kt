@@ -75,7 +75,7 @@ class ProfileEditWriteRuleAtSaveTest {
             .assertContentDescriptionEquals(HelpTopic.WhySigningWaits.title)
             .performClick()
         compose.onNodeWithTag("profile_edit_write_rule_dialog").assertExists()
-        compose.onNodeWithText("Nothing was signed or spent. Try again in a little while.").assertExists()
+        compose.onNodeWithText("Nothing was signed. Try again in a little while.").assertExists()
     }
 
     @Test

@@ -79,7 +79,7 @@ import com.cogra.feature.content.wizard.uploadsRefused
  */
 const val EDIT_WRITE_RULE_FACT =
     "Only so much can be signed in a short time. " +
-        "Nothing was signed or spent — your edit is still here."
+        "Nothing was signed — your edit is still here."
 
 /** The clip's quiet line where an add control would stand (copy-voice, *Staging a video*: the edit's trim). */
 const val CLIP_WHOLE_POST_LINE = "A video is the whole post."

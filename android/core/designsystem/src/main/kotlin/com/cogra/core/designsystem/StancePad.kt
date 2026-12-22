@@ -380,7 +380,7 @@ data class StancePadVariant(
     val note: String,
     /**
      * A second line under [note], on every open too: the approval pads carry
-     * two — what Set does, and that the act is theirs to answer
+     * two — what Set does, and that it is one signed act
      * (ApprovePad.md:17, VouchAskPad.md:11).
      */
     val noteSecond: String? = null,

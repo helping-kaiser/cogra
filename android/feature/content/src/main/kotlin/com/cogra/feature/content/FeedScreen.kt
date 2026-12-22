@@ -1446,7 +1446,7 @@ private fun SeenSeparator() {
 /**
  * `ComposeExpired` — a staged batch collected before it landed.
  *
- * The tone is the whole point: nothing was spent, and the draft is
+ * The tone is the whole point: nothing was signed, and the draft is
  * already saved, so this states two facts and offers the draft back. No
  * error colouring — an expiry is the substrate working as designed, not
  * a failure the author caused.

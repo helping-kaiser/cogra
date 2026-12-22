@@ -206,9 +206,9 @@ class DidntSignDoorTest {
     fun theProfileChangesCardReadsTheBoardsWordsOnItsRegisteredPathsWithDismissAlone() {
         // ComposeExpired.md:13: "titled for its family, … or Your profile change
         // didn't land (…) AND its body names what the act was about, then reads
-        // couldn't finish settling. Nothing was spent."
+        // couldn't finish settling. Nothing was signed."
         assertThat(expiredLaw).contains("or Your profile change didn't land (the vouch's")
-        assertThat(expiredLaw).contains("then reads couldn't finish settling. Nothing was spent.")
+        assertThat(expiredLaw).contains("then reads couldn't finish settling. Nothing was signed.")
         val paths = setOf("feed.didntLand", "feed.didntLand.title", "feed.didntLand.body", "feed.didntLand.dismiss")
         // The card wears its place (round 88 lane H); its parts the bare paths.
         val worn = setOf("feed.didntLand:1", "feed.didntLand.title", "feed.didntLand.body", "feed.didntLand.dismiss")
@@ -220,7 +220,7 @@ class DidntSignDoorTest {
         compose.onNodeWithTag("feed.didntLand.title", useUnmergedTree = true)
             .assertTextEquals("Your profile change didn't land")
         compose.onNodeWithTag("feed.didntLand.body", useUnmergedTree = true)
-            .assertTextEquals("Your profile change couldn't finish settling. Nothing was spent.")
+            .assertTextEquals("Your profile change couldn't finish settling. Nothing was signed.")
         // ComposeExpired.md:15: Dismiss alone, never Open the draft.
         compose.onAllNodesWithTag("feed.didntLand.openDraft", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("feed.didntLand:1")), useUnmergedTree = true)
@@ -234,7 +234,7 @@ class DidntSignDoorTest {
     // was about, Dismiss alone.
     @Test
     fun eachFamilysCardReadsItsTitleAndBodyWithDismissAlone() {
-        val tail = "couldn't finish settling. Nothing was spent."
+        val tail = "couldn't finish settling. Nothing was signed."
         val words = listOf(
             Words(DidntSignKind.COMMENT, "Long way", "Your comment didn't land", "Your comment on \"Long way\""),
             Words(DidntSignKind.EDIT, "Salt maps", "Your edit didn't land", "Your edit of \"Salt maps\""),
