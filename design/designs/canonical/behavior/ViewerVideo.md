@@ -1,8 +1,10 @@
 # ViewerVideo · `spec:design:behavior-viewer-video`
 
-ALWAYS the viewer is the whole screen below the system status bar, on black with nothing behind it
+ALWAYS the viewer is the whole screen, on black with nothing behind it
 
-ALWAYS the system status strip shows the viewer's black ground with light icons while the viewer stands, and the viewer adds no paint of its own to it (jakob 2026-12-17)
+ALWAYS the system status bar is hidden while the viewer stands, in the phone app and on the web alike (jakob 2026-12-22)
+
+WHEN the viewer closes, by any way out -> the system status bar returns
 
 WHEN the viewer opens on the post's clip -> the clip stands at the position the detail's clip reached AND NEVER it starts over
 
@@ -32,7 +34,7 @@ WHEN tap or drag the seek line -> the clip moves under the finger
 
 WHEN tap the sound control -> sound turns on or off as the one sticky decision every video shares
 
-WHEN the device is turned to landscape -> the viewer turns with it AND the clip takes the screen's whole height
+WHEN the device is turned to landscape -> the viewer turns with it AND the clip stands whole, as large as the turned screen allows (jakob 2026-12-22)
 
 WHEN tap the X -> the viewer closes
 
