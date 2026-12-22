@@ -651,7 +651,6 @@ private fun ReplyKeyAbsentCard(onRestoreKey: () -> Unit, onLeave: () -> Unit) {
  */
 @Composable
 internal fun ReplyPad(
-    target: ReplyTarget?,
     pDirected: Double,
     pInterest: Double,
     onChange: (Double, Double) -> Unit,
@@ -670,10 +669,10 @@ internal fun ReplyPad(
     ) {
         Box(Modifier.fillMaxWidth()) {
             // The readout clears the corner the `?` sits in, so the two
-            // never collide on a long title.
+            // never collide.
             Column(modifier = Modifier.padding(end = PAD_HELP_GUTTER)) {
                 Text(
-                    text = "Toward \"${target?.title.orEmpty()}\"",
+                    text = HelpTopic.TowardWhatYouAnswer.title,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("reply_pad_target"),
