@@ -132,8 +132,9 @@ mod tests {
         }
     }
 
-    /// Text that names no calendar date in the one accepted form is
-    /// refused as no date, never as under age.
+    /// One text per way of naming no calendar date in the one accepted form.
+    ///
+    /// Text that names no calendar date is refused as no date, never as under age.
     /// ´claim:auth:no-calendar-date-is-told-apart-from-under-age´
     #[test]
     fn no_calendar_date_is_no_date() {
