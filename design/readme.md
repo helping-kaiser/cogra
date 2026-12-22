@@ -15016,6 +15016,14 @@ text again and says nothing.
 - **Registry:** unchanged, nothing lost; 273 boards, 10910
   board-paths, 2624 distinct paths, 683 rule entries.
 
+**A clip on return (law only, derived; no new ruling).** The lines for a clip
+the reader comes back to are written out where only neighbouring cases had
+them: the video post after a page opened over it, and a hidden page (a
+backgrounded app, a locked screen) on the video post, the stream and both
+fullscreen video viewers. They repeat what the feed and the sheets already
+say: a clip that was playing plays on where the device allows autoplay, and a
+clip the reader paused never starts by itself. Backlog 418 to 420 file three
+undrawn cases the implementation session met.
 
 ## 14. The canvases
 

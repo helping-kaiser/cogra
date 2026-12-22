@@ -30,6 +30,14 @@ ALWAYS the viewer draws no rotate control and no fullscreen toggle
 
 WHEN tap play or pause -> the clip stops or starts where it is
 
+WHEN the page is hidden, a backgrounded app and a locked screen included -> the clip pauses on the frame it reached
+
+WHEN the hidden page shows again GIVEN the clip was playing when it hid and the device allows autoplay -> the clip plays on from the frame it reached
+
+WHEN the hidden page shows again GIVEN the reader had paused the clip -> NEVER the clip plays on by itself
+
+WHEN the hidden page shows again GIVEN the device suppresses autoplay -> NEVER the clip plays on by itself
+
 WHEN tap a skip -> the clip moves ten seconds back or forward
 
 WHEN tap or drag the seek line -> the clip moves under the finger
