@@ -10,7 +10,7 @@ class HelpTopicTest {
     fun theSealsTopicIsHowSigningWorksInItsPayerNeutralWords() {
         assertThat(HelpTopic.HowSigningWorks.title).isEqualTo("How signing works")
         assertThat(HelpTopic.HowSigningWorks.paragraphs.last())
-            .isEqualTo("Each signing is paid for — the cost is real, so each one still counts.")
+            .isEqualTo("An edit is signed too — the new version is a new record in your name.")
     }
 
     @Test

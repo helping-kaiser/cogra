@@ -44,7 +44,7 @@ class HelpDialogTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val short = listOf("Each piece of a post is signed on its own.", "Each signing is paid for.")
+    private val short = listOf("Each piece of a post is signed on its own.", "An edit is signed too.")
 
     private val tall = List(2) { "Each piece of a post is signed on its own, in your name. ".repeat(40) }
 
