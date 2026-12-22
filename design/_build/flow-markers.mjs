@@ -296,7 +296,7 @@ Object.assign(FLOW_MARKERS, {
   // The Sky hero carries no number: it announces rather than opens (jakob
   // 2026-09-14), and a board's numbers are its controls.
   Explore: [
-    { n: 1, find: "Search people, posts, tags", tag: "div" },
+    { n: 1, find: "Search people, posts, tags", tag: "div", all: true },
     { n: 2, find: ">@sol salt</span>", tag: "button" },
     { n: 2, find: ">#saltmaps</span>", tag: "button" },
     { n: 2, find: ">coast road</span>", tag: "button" },
@@ -1732,7 +1732,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 3, find: '<a href="/u/', tag: "a", all: true },
     { n: 4, find: "scroll-snap-type:x mandatory", tag: "div", all: true },
     { n: 5, find: 'aria-label="Tags and references"', tag: "button", all: true },
-    { n: 6, find: 'aria-label="Give your opinion on this post"', tag: "button", all: true },
+    // The `reader` chip (round 89): the anchor's spoken name is a hole at rest.
+    { n: 6, find: 'aria-label="{{readerPostName}}"', tag: "button", all: true },
     { n: 6, find: 'aria-label="Your opinion on this post', tag: "button", all: true },
     { n: 6, find: ">Choose your opinion on this post</button>", tag: "button", all: true },
     { n: 7, find: ">Feed score</span>", tag: "button", all: true },
@@ -2835,11 +2836,11 @@ Object.assign(FLOW_MARKERS, {
   // Round 82: the link check's Retry (the `link` chip), `ResetNew`'s.
   Verified: [{ n: 1, find: ">Back to CoGra</button>", tag: "button" }, { n: 2, find: ">Retry</button>", tag: "button", all: true }],
   // Neither draws a back arrow: a mail link has no previous screen of ours.
-  VerifiedApp: [{ n: 1, find: ">Go to the feed</button>", tag: "button" }, { n: 2, find: ">Retry</button>", tag: "button", all: true }],
+  VerifiedApp: [{ n: 1, find: ">{{onwardLabel}}</button>", tag: "button" }, { n: 2, find: ">Retry</button>", tag: "button", all: true }],
   AppCrash: [{ n: 1, find: ">Reload</button>", tag: "button" }],
   VerifyExpired: [
     { n: 1, find: ">Resend the link</button>", tag: "button" },
-    { n: 2, find: ">Go to the feed</button>", tag: "button" },
+    { n: 2, find: ">{{onwardLabel}}</button>", tag: "button" },
   ],
   // The spent reset link (jakob 2026-10-05, B4), VerifyExpired's pair.
   ResetExpired: [
@@ -2958,7 +2959,7 @@ Object.assign(FLOW_MARKERS, {
   DeleteAccountConfirmed: [
     { n: 1, find: ">Also remove what I posted</span>", tag: "label" },
     { n: 2, find: ">Add it to the deletion</button>", tag: "button" },
-    { n: 3, find: ">Go to the feed</button>", tag: "button" },
+    { n: 3, find: ">{{onwardLabel}}</button>", tag: "button" },
     // The `answer` chip's fault and rate-limit copies (round 27): one Try again.
     { n: 4, find: ">Try again</button>", tag: "button", all: true },
   ],
@@ -3720,7 +3721,7 @@ Object.assign(FLOW_MARKERS, {
   TagPageEmpty: [
     { n: 1, find: 'aria-label="Back to Explore"', tag: "a" },
     { n: 2, find: ">Choose your opinion on #slipwaylight</button>", tag: "button" },
-    { n: 3, find: 'aria-label="Give your opinion on #slipwaylight"', tag: "button" },
+    { n: 3, find: 'aria-label="{{readerTopicName}}"', tag: "button" },
     { n: 4, find: 'aria-label="Share #slipwaylight"', tag: "button" },
   ],
   TagPicker: [
@@ -3943,7 +3944,7 @@ Object.assign(FLOW_MARKERS, {
 // The About page: the way out, and the nine topic rows.
 Object.assign(FLOW_MARKERS, {
   About: [
-    { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
+    { n: 1, find: 'aria-label="{{pageBack}}"', tag: "a" },
     // Nine rows, one control doing the same thing to its own topic — so they
     // share a number the way a feed's repeated per-post controls do, and one
     // edge covers them all.
@@ -3952,7 +3953,7 @@ Object.assign(FLOW_MARKERS, {
   // The legal pair's reading pages: the way out, then what the text carries.
   // 2 is TermsAccept's Accept, so the shared controls count from 3 on all three.
   Terms: [
-    { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
+    { n: 1, find: 'aria-label="{{pageBack}}"', tag: "a" },
     { n: 3, find: 'data-node="terms.text.language"', tag: "button" },
     { n: 4, find: ">Contents</span>", tag: "button" },
     // Contents' entries and the links inside the text that point at this page:
@@ -3964,7 +3965,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 9, find: ">Retry</button>", tag: "button" },
   ],
   Privacy: [
-    { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
+    { n: 1, find: 'aria-label="{{pageBack}}"', tag: "a" },
     { n: 3, find: 'data-node="privacy.text.language"', tag: "button" },
     { n: 4, find: ">Contents</span>", tag: "button" },
     // Contents' entries and the links inside the text that point at this page:
@@ -3973,6 +3974,14 @@ Object.assign(FLOW_MARKERS, {
     { n: 6, find: 'href="https://example.org/', tag: "a", all: true },
     { n: 7, find: 'href="mailto:', tag: "a", all: true },
     { n: 8, find: 'href="/terms"', tag: "a", all: true },
+    { n: 9, find: ">Retry</button>", tag: "button" },
+  ],
+  // The Imprint, the third reading page (round 89), at the shared numbers it
+  // has: no language line, no Contents, no link into itself or to the others.
+  Imprint: [
+    { n: 1, find: 'aria-label="{{pageBack}}"', tag: "a" },
+    { n: 6, find: 'href="https://example.org/', tag: "a", all: true },
+    { n: 7, find: 'href="mailto:', tag: "a", all: true },
     { n: 9, find: ">Retry</button>", tag: "button" },
   ],
   // The accept step (round 89): the way out, then Accept at the text's end.
@@ -4840,3 +4849,61 @@ Object.assign(FLOW_MARKERS, {
   ],
   AccountFrozenHold: [{ n: 1, find: ">Sign out</button>", tag: "button" }],
 });
+
+// THE LEGAL DOORS (round 89; jakob 2026-12-22): the foot line's three links on
+// every signed-out screen, and Settings' Imprint row; each board's next free
+// numbers. `GuestGate` draws the line under its scrim and is scan-exempt.
+FLOW_MARKERS.Settings.push({ n: 35, find: ">Imprint</span>", tag: "button" });
+const LEGAL_DOORS = {
+  Landing: [6, "landing.foot"],
+  LandingWide: [6, "landing.foot"],
+  SignIn: [11, "signIn"],
+  SignInError: [11, "signIn"],
+  SignInExpired: [11, "signIn"],
+  SignInLimited: [11, "signIn"],
+  Join: [15, "join"],
+  JoinErrors: [15, "join"],
+  InviteEntry: [6, "inviteEntry"],
+  InviteEntryError: [6, "inviteEntry"],
+  JoinInvalid: [6, "inviteEntry"],
+  Reset: [4, "reset"],
+  ResetNew: [6, "reset"],
+  ResetNewErrors: [5, "reset"],
+  ResetExpired: [3, "reset"],
+  ChangeEmailLinkedSignedOut: [2, "changeEmail"],
+  Verified: [3, "verify"],
+  VerifiedApp: [3, "verify"],
+  VerifyExpired: [3, "verify"],
+  DeleteAccountConfirmed: [5, "deleteAccount"],
+  DeleteLinkExpired: [2, "deleteAccount"],
+  About: [3, "about"],
+  VouchAsk: [4, "vouchAsk"],
+  VouchAskUnusable: [3, "vouchAsk"],
+  VouchAskInvalid: [2, "vouchAsk"],
+  WalletComingSoon: [8, "wallet"],
+  PostDetail: [19, "postDetail"],
+  PostNotFound: [7],
+  ProfileNotFound: [7],
+  CommentNotFound: [7],
+  PostUnreachable: [8],
+  ProfileUnreachable: [8],
+  Explore: [11, "explore"],
+  TagPageEmpty: [5, "tagPage"],
+  FeedBare: [20, "feed"],
+  Main: [20],
+  TagPage: [22],
+  ProfileOther: [26, "profile"],
+  Terms: [10, "terms"],
+  Privacy: [10, "privacy"],
+  Imprint: [10, "imprint"],
+};
+for (const [board, [n, prefix]] of Object.entries(LEGAL_DOORS)) {
+  [["imprint", "Imprint"], ["privacy", "Privacy Policy"], ["terms", "Terms"]].forEach(([door, words], i) => {
+    FLOW_MARKERS[board].push({ n: n + i, find: prefix ? `data-node="${prefix}.legal.${door}"` : `>${words}</a>`, tag: "a", all: true });
+  });
+}
+// The guest's copy of the band on the two tab roots that draw it (the `reader`
+// chip): one chats door, one number.
+for (const board of ["Explore", "WalletComingSoon"]) {
+  for (const marker of FLOW_MARKERS[board]) if (marker.find === 'aria-label="Chats"') marker.all = true;
+}

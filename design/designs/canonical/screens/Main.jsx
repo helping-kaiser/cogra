@@ -26,12 +26,16 @@
    reader has no guest view to land on, so they stay exactly where they were
    — or on their own landing, opened cold — and hear the same snackbar.
    Nothing is drawn for it. */
+/* THE LEGAL DOORS: on a page whose list never ends, the
+   line stands last in the collapsing top. PROPOSED, not ruled: the place on
+   these pages waits for jakob. */
 export function Screen() {
   return (
     <>
       <CograBand bell={false} trailing={<FeedFilter />}>
         <BorrowedViewBand handle="mira" displayName="Mira Voss" avatarSrc="inviter.jpg" actionLabel="Sign in or join" />
         <ApkLine />
+        <LegalDoors place="top" />
       </CograBand>
       <FeedList>
         <PostCard {...ADA_POST} signedIn={false} targetLabel="this post" />

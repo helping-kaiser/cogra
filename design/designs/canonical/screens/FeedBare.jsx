@@ -14,6 +14,9 @@
    prefix and body names — `band`, `filterTrigger`, `card`, `bottomBar` — and
    the borrowed-view band by `ApplicantFeed`'s name, `borrowedViewBand`. The
    APK line carries no name: no board registers it. */
+/* THE LEGAL DOORS: on a page whose list never ends, the
+   line stands last in the collapsing top. PROPOSED, not ruled: the place on
+   these pages waits for jakob. */
 export const NODE = "feed";
 export function Screen() {
   return (
@@ -21,6 +24,7 @@ export function Screen() {
       <CograBand bell={false} trailing={<FeedFilter node="filterTrigger" />} node="band">
         <BorrowedViewBand handle={GUEST_VANTAGE} displayName="Genesis Moderator" avatarMark actionLabel="Sign in or join" node="borrowedViewBand" />
         <ApkLine />
+        <LegalDoors place="top" />
       </CograBand>
       <FeedList>
         {/* THE BORROWED VIEW'S OWN OPINIONS (round 63; jakob 2026-11-23,

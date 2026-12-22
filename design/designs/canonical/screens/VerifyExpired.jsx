@@ -42,7 +42,12 @@
    REGISTERED under the `verify` prefix (design ⇄ impl seam 082/083, kept in
    the settings round), the verification family's surface: `title`, `body`,
    `resend`, and the way on `onward`, as the deletion landings name theirs. */
+/* THE LEGAL DOORS (jakob 2026-12-22): the `session` chip's `out`, a device that
+   holds no session, ends the page with `LegalDoors`; the way on
+   reads `Sign in` there. */
 export const NODE = "verify";
+export const PROPS = SESSION_CHIP;
+export const VALS = `${SESSION_DOORS_VALS}, onwardLabel: this.props.session === "out" ? "Sign in" : "Go to the feed"`;
 export function Screen() {
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "32px 24px", overflow: "hidden" }}>
@@ -78,9 +83,10 @@ export function Screen() {
           Resend the link
         </Button>
         <Button variant="text" style={{ width: "100%" }} node="onward">
-          Go to the feed
+          {"{{onwardLabel}}"}
         </Button>
       </div>
+      <LegalDoors shown="{{doorsShown}}" />
     </div>
   );
 }

@@ -25,6 +25,10 @@
    leading the column — because it stands in the slot that atom would have
    filled. It is not a wizard's foot, so it is not a wizard's full-width
    button. */
+/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
+   with `LegalDoors`, above the bottom bar. */
+export const PROPS = READER_CHIP;
+export const VALS = READER_DOORS_VALS;
 export function Screen() {
   return (
     <>
@@ -44,6 +48,7 @@ export function Screen() {
         <Button variant="outline" size="sm" selfStart>
           Retry
         </Button>
+        <LegalDoors shown="{{doorsShown}}" style={{ alignSelf: "center" }} />
       </div>
       <BottomNav active="feed" slots={ALL_SLOTS} inline />
     </>

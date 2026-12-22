@@ -34,11 +34,13 @@
    path, number, word and order stays, and the fields keep their 32px under
    the title (L13). Its states, `SignInError`, `SignInExpired` and
    `SignInLimited`, wear the same look (L6). */
+/* THE LEGAL DOORS (jakob 2026-12-22): `LegalDoors` ends the page, at the
+   screen's bottom. */
 export const NODE = "signIn";
 /* THE WHOLE PAGE IS DRAWN (round 89): the entry head (jakob 2026-12-21, N6)
    lowers the form, so the board is drawn tall enough to show the scroll whole
    down to its last row, `Join`'s way. */
-export const FRAME = { width: 390, height: 900 };
+export const FRAME = { width: 390, height: 972 };
 export const PROPS = { lock: { editor: "enum", options: ["issued", "refused"], default: "issued" } };
 export const VALS = `issuedShown: this.props.lock === "refused" ? "none" : "flex", refusedShown: this.props.lock === "refused" ? "flex" : "none"`;
 export function Screen() {
@@ -91,6 +93,7 @@ export function Screen() {
             On Android? Download the app (APK)
           </Button>
         </div>
+        <LegalDoors />
       </div>
     </>
   );

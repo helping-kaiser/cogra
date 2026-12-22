@@ -10,6 +10,10 @@
         "about.header": [],
         "about.header.back": [],
         "about.header.title": [],
+        "about.legal": [],
+        "about.legal.imprint": [],
+        "about.legal.privacy": [],
+        "about.legal.terms": [],
         "about.topic": [
           "what-this-is",
           "your-feed-is-your-own-steps",
@@ -127,6 +131,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -1423,6 +1430,10 @@
       "keys": {},
       "nodes": {
         "changeEmail.body": [],
+        "changeEmail.legal": [],
+        "changeEmail.legal.imprint": [],
+        "changeEmail.legal.privacy": [],
+        "changeEmail.legal.terms": [],
         "changeEmail.onward": [],
         "changeEmail.title": []
       }
@@ -4700,7 +4711,12 @@
           "fault",
           "limited"
         ],
+        "deleteAccount.legal": [],
+        "deleteAccount.legal.imprint": [],
+        "deleteAccount.legal.privacy": [],
+        "deleteAccount.legal.terms": [],
         "deleteAccount.onward": [],
+        "deleteAccount.proof": [],
         "deleteAccount.sweep": [],
         "deleteAccount.sweep.box": [],
         "deleteAccount.sweep.label": [],
@@ -4745,6 +4761,10 @@
       "keys": {},
       "nodes": {
         "deleteAccount.body": [],
+        "deleteAccount.legal": [],
+        "deleteAccount.legal.imprint": [],
+        "deleteAccount.legal.privacy": [],
+        "deleteAccount.legal.terms": [],
         "deleteAccount.onward": [],
         "deleteAccount.title": []
       }
@@ -5410,6 +5430,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -5561,20 +5584,40 @@
     "Explore": {
       "prefix": "explore",
       "keys": {
-        "explore.recent": "the recent query's words, lowercased, each run of other characters one -, none leading or trailing (Explore's recents)"
+        "explore.band": "the reader chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "explore.recent": "the recent query's words, lowercased, each run of other characters one -, none leading or trailing (Explore's recents)",
+        "explore.searchField": "the reader chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
-        "explore.band": [],
-        "explore.band.bell": [],
-        "explore.band.chats": [],
-        "explore.band.mark": [],
-        "explore.band.wordmark": [],
+        "explore.band": [
+          "member",
+          "guest"
+        ],
+        "explore.band.bell": [
+          "member"
+        ],
+        "explore.band.chats": [
+          "member",
+          "guest"
+        ],
+        "explore.band.mark": [
+          "member",
+          "guest"
+        ],
+        "explore.band.wordmark": [
+          "member",
+          "guest"
+        ],
         "explore.bottomBar": [],
         "explore.bottomBar.composeSlot": [],
         "explore.bottomBar.feedSlot": [],
         "explore.bottomBar.profileSlot": [],
         "explore.bottomBar.searchSlot": [],
         "explore.bottomBar.walletSlot": [],
+        "explore.legal": [],
+        "explore.legal.imprint": [],
+        "explore.legal.privacy": [],
+        "explore.legal.terms": [],
         "explore.recent": [
           "sol-salt",
           "saltmaps",
@@ -5591,9 +5634,18 @@
           "coast-road"
         ],
         "explore.recentLabel": [],
-        "explore.searchField": [],
-        "explore.searchField.glyph": [],
-        "explore.searchField.input": [],
+        "explore.searchField": [
+          "member",
+          "guest"
+        ],
+        "explore.searchField.glyph": [
+          "member",
+          "guest"
+        ],
+        "explore.searchField.input": [
+          "member",
+          "guest"
+        ],
         "explore.skyCard": [],
         "explore.skyCard.description": [],
         "explore.skyCard.field": [],
@@ -6158,7 +6210,11 @@
         ],
         "feed.card.title": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
-        ]
+        ],
+        "feed.legal": [],
+        "feed.legal.imprint": [],
+        "feed.legal.privacy": [],
+        "feed.legal.terms": []
       }
     },
     "FeedCommentMenu": {
@@ -11895,6 +11951,50 @@
         "history.tagsLabel": []
       }
     },
+    "Imprint": {
+      "prefix": "imprint",
+      "keys": {
+        "imprint.text.heading": "the heading's position among the text's own headings, counted from 1 (the legal pages' text)",
+        "imprint.text.paragraph": "the paragraph's position among the text's own paragraphs, counted from 1, what stands inside another element not counted (the legal pages' text)"
+      },
+      "nodes": {
+        "imprint.fault": [],
+        "imprint.fault.retry": [],
+        "imprint.header": [],
+        "imprint.header.back": [],
+        "imprint.header.title": [],
+        "imprint.legal": [],
+        "imprint.legal.imprint": [],
+        "imprint.legal.privacy": [],
+        "imprint.legal.terms": [],
+        "imprint.loading": [],
+        "imprint.text": [],
+        "imprint.text.heading": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8"
+        ],
+        "imprint.text.paragraph": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12"
+        ]
+      }
+    },
     "InviteCreated": {
       "prefix": "invites",
       "keys": {
@@ -12007,6 +12107,10 @@
         "inviteEntry.commit.action": [],
         "inviteEntry.header": [],
         "inviteEntry.header.back": [],
+        "inviteEntry.legal": [],
+        "inviteEntry.legal.imprint": [],
+        "inviteEntry.legal.privacy": [],
+        "inviteEntry.legal.terms": [],
         "inviteEntry.link": [],
         "inviteEntry.link.input": [],
         "inviteEntry.link.label": [],
@@ -12024,6 +12128,10 @@
         "inviteEntry.commit.action": [],
         "inviteEntry.header": [],
         "inviteEntry.header.back": [],
+        "inviteEntry.legal": [],
+        "inviteEntry.legal.imprint": [],
+        "inviteEntry.legal.privacy": [],
+        "inviteEntry.legal.terms": [],
         "inviteEntry.link": [],
         "inviteEntry.link.input": [],
         "inviteEntry.link.label": [],
@@ -12508,6 +12616,10 @@
         "join.header": [],
         "join.header.back": [],
         "join.header.help": [],
+        "join.legal": [],
+        "join.legal.imprint": [],
+        "join.legal.privacy": [],
+        "join.legal.terms": [],
         "join.password": [],
         "join.password.input": [],
         "join.password.label": [],
@@ -12557,6 +12669,10 @@
         "join.header": [],
         "join.header.back": [],
         "join.header.help": [],
+        "join.legal": [],
+        "join.legal.imprint": [],
+        "join.legal.privacy": [],
+        "join.legal.terms": [],
         "join.password": [],
         "join.password.input": [],
         "join.password.label": [],
@@ -12581,6 +12697,10 @@
         "inviteEntry.commit.action": [],
         "inviteEntry.header": [],
         "inviteEntry.header.back": [],
+        "inviteEntry.legal": [],
+        "inviteEntry.legal.imprint": [],
+        "inviteEntry.legal.privacy": [],
+        "inviteEntry.legal.terms": [],
         "inviteEntry.link": [],
         "inviteEntry.link.input": [],
         "inviteEntry.link.label": [],
@@ -12984,6 +13104,10 @@
         "landing.foot": [],
         "landing.foot.about": [],
         "landing.foot.inviteOnly": [],
+        "landing.foot.legal": [],
+        "landing.foot.legal.imprint": [],
+        "landing.foot.legal.privacy": [],
+        "landing.foot.legal.terms": [],
         "landing.install": [],
         "landing.install.android": [],
         "landing.install.android.apk": [],
@@ -13010,6 +13134,10 @@
         "landing.foot": [],
         "landing.foot.about": [],
         "landing.foot.inviteOnly": [],
+        "landing.foot.legal": [],
+        "landing.foot.legal.imprint": [],
+        "landing.foot.legal.privacy": [],
+        "landing.foot.legal.terms": [],
         "landing.install": [],
         "landing.install.android": [],
         "landing.install.android.apk": [],
@@ -14203,6 +14331,10 @@
         "postDetail.header": [],
         "postDetail.header.back": [],
         "postDetail.header.menu": [],
+        "postDetail.legal": [],
+        "postDetail.legal.imprint": [],
+        "postDetail.legal.privacy": [],
+        "postDetail.legal.terms": [],
         "postDetail.newerVersion": [],
         "postDetail.refreshFault": [
           "refresh-failed",
@@ -14620,6 +14752,10 @@
         "privacy.header": [],
         "privacy.header.back": [],
         "privacy.header.title": [],
+        "privacy.legal": [],
+        "privacy.legal.imprint": [],
+        "privacy.legal.privacy": [],
+        "privacy.legal.terms": [],
         "privacy.loading": [],
         "privacy.text": [],
         "privacy.text.contents": [],
@@ -16553,6 +16689,10 @@
         "profile.identity.figures.stancesTaken.label": [],
         "profile.identity.figures.stancesTaken.value": [],
         "profile.identity.name": [],
+        "profile.legal": [],
+        "profile.legal.imprint": [],
+        "profile.legal.privacy": [],
+        "profile.legal.terms": [],
         "profile.posts": [],
         "profile.posts.card": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
@@ -20769,6 +20909,10 @@
         "reset.email.label": [],
         "reset.header": [],
         "reset.header.back": [],
+        "reset.legal": [],
+        "reset.legal.imprint": [],
+        "reset.legal.privacy": [],
+        "reset.legal.terms": [],
         "reset.note": [],
         "reset.status": [],
         "reset.title": []
@@ -20780,6 +20924,10 @@
       "nodes": {
         "reset.again": [],
         "reset.body": [],
+        "reset.legal": [],
+        "reset.legal.imprint": [],
+        "reset.legal.privacy": [],
+        "reset.legal.terms": [],
         "reset.onward": [],
         "reset.title": []
       }
@@ -20805,6 +20953,10 @@
           "fault",
           "limited"
         ],
+        "reset.legal": [],
+        "reset.legal.imprint": [],
+        "reset.legal.privacy": [],
+        "reset.legal.terms": [],
         "reset.loading": [],
         "reset.note": [],
         "reset.password": [],
@@ -20827,6 +20979,10 @@
         "reset.confirm.label": [],
         "reset.confirm.reveal": [],
         "reset.confirm.support": [],
+        "reset.legal": [],
+        "reset.legal.imprint": [],
+        "reset.legal.privacy": [],
+        "reset.legal.terms": [],
         "reset.note": [],
         "reset.password": [],
         "reset.password.input": [],
@@ -22395,6 +22551,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -22611,6 +22770,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -22765,6 +22927,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -22916,6 +23081,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -23121,6 +23289,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -23278,6 +23449,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -23478,6 +23652,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -23700,6 +23877,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -23902,6 +24082,10 @@
         "signIn.header": [],
         "signIn.header.back": [],
         "signIn.invite": [],
+        "signIn.legal": [],
+        "signIn.legal.imprint": [],
+        "signIn.legal.privacy": [],
+        "signIn.legal.terms": [],
         "signIn.password": [],
         "signIn.password.input": [],
         "signIn.password.label": [],
@@ -23928,6 +24112,10 @@
         "signIn.header": [],
         "signIn.header.back": [],
         "signIn.invite": [],
+        "signIn.legal": [],
+        "signIn.legal.imprint": [],
+        "signIn.legal.privacy": [],
+        "signIn.legal.terms": [],
         "signIn.password": [],
         "signIn.password.input": [],
         "signIn.password.label": [],
@@ -23954,6 +24142,10 @@
         "signIn.header": [],
         "signIn.header.back": [],
         "signIn.invite": [],
+        "signIn.legal": [],
+        "signIn.legal.imprint": [],
+        "signIn.legal.privacy": [],
+        "signIn.legal.terms": [],
         "signIn.password": [],
         "signIn.password.input": [],
         "signIn.password.label": [],
@@ -23980,6 +24172,10 @@
         "signIn.header": [],
         "signIn.header.back": [],
         "signIn.invite": [],
+        "signIn.legal": [],
+        "signIn.legal.imprint": [],
+        "signIn.legal.privacy": [],
+        "signIn.legal.terms": [],
         "signIn.password": [],
         "signIn.password.input": [],
         "signIn.password.label": [],
@@ -24002,6 +24198,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -24166,6 +24365,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -24745,6 +24947,10 @@
         "tagPage.leftOut.line": [
           "all"
         ],
+        "tagPage.legal": [],
+        "tagPage.legal.imprint": [],
+        "tagPage.legal.privacy": [],
+        "tagPage.legal.terms": [],
         "tagPage.name": []
       }
     },
@@ -24819,7 +25025,11 @@
         "tagPage.empty.title": [],
         "tagPage.header": [],
         "tagPage.header.back": [],
-        "tagPage.header.title": []
+        "tagPage.header.title": [],
+        "tagPage.legal": [],
+        "tagPage.legal.imprint": [],
+        "tagPage.legal.privacy": [],
+        "tagPage.legal.terms": []
       }
     },
     "TagPageHeldPad": {
@@ -25259,6 +25469,10 @@
         "terms.header": [],
         "terms.header.back": [],
         "terms.header.title": [],
+        "terms.legal": [],
+        "terms.legal.imprint": [],
+        "terms.legal.privacy": [],
+        "terms.legal.terms": [],
         "terms.loading": [],
         "terms.text": [],
         "terms.text.contents": [],
@@ -25450,6 +25664,10 @@
           "limited",
           "fault"
         ],
+        "verify.legal": [],
+        "verify.legal.imprint": [],
+        "verify.legal.privacy": [],
+        "verify.legal.terms": [],
         "verify.mark": [],
         "verify.onward": [],
         "verify.title": []
@@ -25469,6 +25687,10 @@
           "limited",
           "fault"
         ],
+        "verify.legal": [],
+        "verify.legal.imprint": [],
+        "verify.legal.privacy": [],
+        "verify.legal.terms": [],
         "verify.mark": [],
         "verify.onward": [],
         "verify.title": []
@@ -25479,6 +25701,10 @@
       "keys": {},
       "nodes": {
         "verify.body": [],
+        "verify.legal": [],
+        "verify.legal.imprint": [],
+        "verify.legal.privacy": [],
+        "verify.legal.terms": [],
         "verify.onward": [],
         "verify.resend": [],
         "verify.title": []
@@ -25498,7 +25724,11 @@
         "vouchAsk.ask.title": [],
         "vouchAsk.header": [],
         "vouchAsk.header.back": [],
-        "vouchAsk.header.title": []
+        "vouchAsk.header.title": [],
+        "vouchAsk.legal": [],
+        "vouchAsk.legal.imprint": [],
+        "vouchAsk.legal.privacy": [],
+        "vouchAsk.legal.terms": []
       }
     },
     "VouchAskInvalid": {
@@ -25508,6 +25738,10 @@
         "vouchAsk.body": [],
         "vouchAsk.header": [],
         "vouchAsk.header.back": [],
+        "vouchAsk.legal": [],
+        "vouchAsk.legal.imprint": [],
+        "vouchAsk.legal.privacy": [],
+        "vouchAsk.legal.terms": [],
         "vouchAsk.title": []
       }
     },
@@ -25558,6 +25792,10 @@
       "nodes": {
         "vouchAsk.header": [],
         "vouchAsk.header.back": [],
+        "vouchAsk.legal": [],
+        "vouchAsk.legal.imprint": [],
+        "vouchAsk.legal.privacy": [],
+        "vouchAsk.legal.terms": [],
         "vouchAsk.profileDoor": [],
         "vouchAsk.title": []
       }
@@ -25739,13 +25977,29 @@
     },
     "WalletComingSoon": {
       "prefix": "wallet",
-      "keys": {},
+      "keys": {
+        "wallet.band": "the reader chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+      },
       "nodes": {
-        "wallet.band": [],
-        "wallet.band.bell": [],
-        "wallet.band.chats": [],
-        "wallet.band.mark": [],
-        "wallet.band.wordmark": [],
+        "wallet.band": [
+          "member",
+          "guest"
+        ],
+        "wallet.band.bell": [
+          "member"
+        ],
+        "wallet.band.chats": [
+          "member",
+          "guest"
+        ],
+        "wallet.band.mark": [
+          "member",
+          "guest"
+        ],
+        "wallet.band.wordmark": [
+          "member",
+          "guest"
+        ],
         "wallet.bottomBar": [],
         "wallet.bottomBar.composeSlot": [],
         "wallet.bottomBar.feedSlot": [],
@@ -25753,7 +26007,11 @@
         "wallet.bottomBar.searchSlot": [],
         "wallet.bottomBar.walletSlot": [],
         "wallet.comingSoonCard": [],
-        "wallet.comingSoonCard.title": []
+        "wallet.comingSoonCard.title": [],
+        "wallet.legal": [],
+        "wallet.legal.imprint": [],
+        "wallet.legal.privacy": [],
+        "wallet.legal.terms": []
       }
     },
     "WhatsNew": {

@@ -497,7 +497,8 @@ function JoinPrivacyNotice() {
    `here` is the legal page the line stands on: its own door stays, marked as
    the current page, and a press returns the page to its top.
 
-   Named `legal` under the board's own prefix, each door by its document. */
+   Named `legal` under the board's own prefix, each door by its document;
+   `named` false draws a second copy of a page's line without names. */
 const LEGAL_DOORS = [
   ["imprint", "Imprint"],
   ["privacy", "Privacy Policy"],
@@ -508,9 +509,9 @@ const LEGAL_DOORS_PLACE = {
   landing: { justifyContent: "flex-start", marginLeft: "calc(-1 * var(--space-2))" },
   top: { justifyContent: "flex-start", padding: "0 var(--space-2)" },
 };
-function LegalDoors({ shown = "flex", place = "foot", here, style }) {
+function LegalDoors({ shown = "flex", place = "foot", here, style, named = true }) {
   return (
-    <div style={{ flex: "none", display: shown, flexWrap: "wrap", columnGap: "var(--space-2)", ...LEGAL_DOORS_PLACE[place], ...style }} data-node="legal">
+    <div style={{ flex: "none", display: shown, flexWrap: "wrap", columnGap: "var(--space-2)", ...LEGAL_DOORS_PLACE[place], ...style }} data-node={named ? "legal" : undefined}>
       {LEGAL_DOORS.map(([page, words]) => (
         <a
           key={page}
@@ -533,7 +534,7 @@ function LegalDoors({ shown = "flex", place = "foot", here, style }) {
             color: "var(--text-secondary)",
             textDecoration: "underline",
           }}
-          data-node={page}
+          data-node={named ? page : undefined}
         >
           {words}
         </a>
@@ -1836,10 +1837,11 @@ function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle
 
    Named as `ProfileOwnBody` names its page, under the same `profile` prefix:
    `ProfileOther` and `ProfileMenu` register it. */
-function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "Ada Okonkwo", nameSize, nameLineHeight, tab = "posts", chronicle = false, aside = false, vantageHoles, load = false } = {}) {
+function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "Ada Okonkwo", nameSize, nameLineHeight, tab = "posts", chronicle = false, aside = false, vantageHoles, load = false, doorsShown } = {}) {
   return (
     <>
       <PageHeader title="@ada" backHref="#" backLabel={backLabel} node="header" />
+      {doorsShown && <LegalDoors place="top" shown={doorsShown} />}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
         <div style={{ padding: "0 16px" }}>
           <ProfileHeader
@@ -6735,7 +6737,7 @@ function TagFullName({ name, display, size = "var(--text-title-large)", lineHeig
     </p>
   );
 }
-function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, leftOut = false, removed, commentRemoved, ownComment, scrolledBy = 0, vantageHoles, title = "#saltmaps", heading, headingSize, headingLineHeight } = {}) {
+function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, leftOut = false, removed, commentRemoved, ownComment, scrolledBy = 0, vantageHoles, title = "#saltmaps", heading, headingSize, headingLineHeight, doorsShown } = {}) {
   /* A guest's page (`vantageHoles`, the `reader` chip): the topic hollow for
      both readers, @tobias's post held for both (the view holds the member's
      opinion there), @sol's post and @ada's comment held for the member and
@@ -6853,6 +6855,7 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, lef
   return (
     <>
       <PageHeader title={title} backHref="#" backLabel="Back to Explore" node={named ? "header" : undefined} />
+      {doorsShown && <LegalDoors place="top" shown={doorsShown} />}
       {scrolledBy > 0 ? (
         <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
           <div aria-hidden="true" style={{ flex: "none", height: 0, marginTop: -scrolledBy }} />

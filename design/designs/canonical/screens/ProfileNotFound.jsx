@@ -19,12 +19,17 @@
    asked for, and without it the reader cannot tell which link was dead. The
    overflow goes: a menu of things to do about a person offers nothing when
    there is no person. */
+/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
+   with `LegalDoors`, above the bottom bar. */
+export const PROPS = READER_CHIP;
+export const VALS = READER_DOORS_VALS;
 export function Screen() {
   return (
     <>
       <PageHeader title="@marlow" backHref="#" backLabel="Back to feed" />
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", padding: "8px 24px" }}>
         <EmptyState title="This profile doesn't exist." />
+        <LegalDoors shown="{{doorsShown}}" />
       </div>
       <BottomNav active="feed" slots={ALL_SLOTS} inline />
     </>

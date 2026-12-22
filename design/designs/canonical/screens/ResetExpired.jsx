@@ -23,6 +23,8 @@
    REGISTERED under the `reset` prefix (round 28), `VerifyExpired`'s names:
    `title`, `body`, and the plain way on `onward`; the outlined act that opens
    the request again is `again` (the web's id, kept). */
+/* THE LEGAL DOORS (jakob 2026-12-22): `LegalDoors` ends the page, at the
+   screen's bottom. */
 export const NODE = "reset";
 export function Screen() {
   return (
@@ -61,6 +63,7 @@ export function Screen() {
           Sign in
         </Button>
       </div>
+      <LegalDoors />
     </div>
   );
 }

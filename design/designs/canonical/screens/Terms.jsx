@@ -14,7 +14,12 @@
    `contents`: the `Contents` row `folded`, as the page opens, or `open`.
    `language`: the `english` text, or the `german` one in its place.
 
-   THE BOARD IS AS TALL AS ITS TEXT AT REST, so every element is seen; with
+   THE `from` CHIP (jakob 2026-12-22): `settings`, the arrow `Back to
+   settings` and no foot line; `signed-out`, opened from the foot line of a
+   signed-out screen, a plain `Back` and the line of three doors under the
+   text (`LegalDoors`).
+
+   THE BOARD IS AS TALL AS ITS TEXT AT REST and the foot line under it, so every element is seen; with
    `Contents` open the text runs on past the foot, as any scrolling page does.
 
    THE TITLE IS THE LAUNCH DOCUMENTS' OWN, `CoGra Terms` (jakob 2026-12-21,

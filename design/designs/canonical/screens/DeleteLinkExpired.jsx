@@ -27,9 +27,11 @@
    REGISTERED under the `deleteAccount` prefix (the deletion family's own):
    `title`, `body` and the way on `onward`, as the other landings name
    theirs. */
+/* THE LEGAL DOORS (jakob 2026-12-22): the `session` chip's `out`, a device that
+   holds no session, ends the page with `LegalDoors`. */
 export const NODE = "deleteAccount";
 export const PROPS = { session: { editor: "enum", options: ["in", "out"], default: "in" } };
-export const VALS = `deadWay: this.props.session === "out" ? "Sign in" : "Back to settings"`;
+export const VALS = `deadWay: this.props.session === "out" ? "Sign in" : "Back to settings", ${SESSION_DOORS_VALS}`;
 
 export function Screen() {
   return (
@@ -66,6 +68,7 @@ export function Screen() {
           {"{{deadWay}}"}
         </Button>
       </div>
+      <LegalDoors shown="{{doorsShown}}" />
     </div>
   );
 }
