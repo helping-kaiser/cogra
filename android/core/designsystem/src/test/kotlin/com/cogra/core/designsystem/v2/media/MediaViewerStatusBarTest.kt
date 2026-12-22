@@ -22,7 +22,6 @@ import com.cogra.core.designsystem.SystemBarOwner
 import com.cogra.core.designsystem.declaredBarGround
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.google.common.truth.Truth.assertThat
-import kotlin.math.roundToInt
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -30,6 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import kotlin.math.roundToInt
 
 /**
  * The viewer and the status bar (jakob 2026-12-22: "when watching a video it
