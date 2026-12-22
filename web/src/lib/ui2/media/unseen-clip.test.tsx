@@ -1,10 +1,11 @@
 // A CLIP NOBODY CAN SEE PLAYS NOWHERE — every surface that plays one, by every
 // way a reader leaves it or has it covered: "WHEN the reader leaves the feed,
 // for another tab or for a page opened from it -> the playing clip pauses on
-// the frame it reached AND NEVER its sound plays on" (Feed.md), the stream's
-// and the post detail's lines alike (Reel.md, PostDetailVideo.md; jakob
-// 2026-12-22, seam 774, design round 89 reel fill), a full-screen layer over
-// it, and the page hidden. Then what stands when the reader comes back.
+// the frame it reached AND NEVER its sound plays on" (Feed.md:83), the
+// stream's line and the post detail's alike (Reel.md:189,
+// PostDetailVideo.md:43; design round 89 reel fill, 3872f44e6), a full-screen
+// layer over it, and the page hidden. Then what stands when the reader comes
+// back.
 //
 // THE ELEMENT IS WATCHED, NOT THE SCREEN: a clip that left takes its element
 // out of the document, and an element out of the document can still play. In a
