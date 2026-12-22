@@ -20,6 +20,8 @@ ALWAYS a clip on a card wears no play and pause, no duration and no timeline
 
 ALWAYS feed.card.media.frame carries feed.card.media.frame.playDisc in the place of feed.card.media.frame.soundDisc GIVEN the device suppresses autoplay and its clip is not playing
 
+ALWAYS feed.card.media.frame carries feed.card.media.frame.playDisc in the place of feed.card.media.frame.soundDisc GIVEN the device itself stopped its clip and left it stopped, as after another app's sound took over or headphones came out, and the clip has not played since, where the device allows autoplay included (jakob 2026-12-22)
+
 ALWAYS the device suppresses autoplay GIVEN it asks for reduced motion or data saver
 
 ALWAYS no clip starts on its own on any surface GIVEN the device suppresses autoplay
@@ -35,6 +37,8 @@ WHEN tap feed.card.media.frame.soundDisc GIVEN sound is off -> sound turns on fo
 WHEN tap feed.card.media.frame.soundDisc GIVEN sound is on -> sound turns off for every clip on every surface
 
 ALWAYS assistive technology reaches mute and unmute as a custom action on feed.card.media.frame, the traversal inside feed.card.media staying cleared, GIVEN android and feed.card.media.frame's clip is playing
+
+ALWAYS assistive technology reaches play as a custom action on feed.card.media.frame, the traversal inside feed.card.media staying cleared, GIVEN android and feed.card.media.frame carries feed.card.media.frame.playDisc
 
 ALWAYS assistive technology reaches mute and unmute as feed.card.media.frame.soundDisc, a native focusable button whose label names the sound's state, with no aria-hidden and no inert on feed.card.media.frame's subtree GIVEN the web and feed.card.media.frame's clip is playing
 
