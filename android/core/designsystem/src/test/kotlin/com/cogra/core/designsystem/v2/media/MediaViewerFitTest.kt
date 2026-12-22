@@ -154,12 +154,15 @@ class MediaViewerFitTest {
     private fun bounds(tag: String): DpRect =
         compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
 
-    /** Below the X and above the bar, at [x] of the width; a picture's tap waits out its double tap. */
+    /**
+     * Below the X and above the bar, at [x] of the width. A picture's tap waits
+     * out its double tap, and a turned viewer the turn back.
+     */
     private fun tap(tag: String, x: Float) {
         compose.onNodeWithTag(tag, useUnmergedTree = true).performTouchInput {
             click(Offset(width * x, height * TAP_Y))
         }
-        compose.mainClock.advanceTimeBy(DOUBLE_TAP_WAIT_MS)
+        compose.mainClock.advanceTimeBy(LEFT_MS)
         compose.waitForIdle()
     }
 
@@ -188,6 +191,6 @@ class MediaViewerFitTest {
 
         const val TOLERANCE = 1f
         const val RATIO_TOLERANCE = 0.02f
-        const val DOUBLE_TAP_WAIT_MS = 1_000L
+        const val LEFT_MS = 2 * TURN_BACK_MS
     }
 }

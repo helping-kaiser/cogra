@@ -142,10 +142,12 @@ class ViewerTurnTest {
         open()
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("${VIEWER_TAG}_close").performClick()
+        aFewFrames()
         compose.mainClock.advanceTimeBy(TURN_BACK_MS / 2)
         assertThat(shown).isTrue()
 
         compose.mainClock.advanceTimeBy(TURN_BACK_MS)
+        aFewFrames()
 
         assertThat(shown).isFalse()
         compose.mainClock.autoAdvance = true
@@ -175,8 +177,7 @@ class ViewerTurnTest {
         compose.mainClock.autoAdvance = false
 
         wayOut()
-        compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeByFrame()
+        aFewFrames()
 
         assertThat(asked()).isEqualTo(LOCKED)
         assertThat(shown).isTrue()
@@ -184,9 +185,7 @@ class ViewerTurnTest {
         assertThat(barHidden()).isTrue()
 
         orientation = Configuration.ORIENTATION_PORTRAIT
-        compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeByFrame()
+        aFewFrames()
 
         assertThat(shown).isFalse()
         compose.onNodeWithTag(VIEWER_TAG).assertDoesNotExist()
@@ -214,6 +213,12 @@ class ViewerTurnTest {
     private fun barHidden(): Boolean {
         val front = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window ?: compose.activity.window
         return front.hidesTheStatusBar()
+    }
+
+    /** Lets a state change reach the screen under the hand-held clock, far short of [TURN_BACK_MS]. */
+    private fun aFewFrames() = repeat(FRAMES) {
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
     }
 
     private fun swipeAway() {
@@ -256,6 +261,7 @@ class ViewerTurnTest {
         const val FREE = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         const val PHONE_WIDTH = 411
         const val LARGE_WIDTH = 600
+        const val FRAMES = 10
         const val SWIPE_MS = 48L
         const val DOUBLE_TAP_WAIT_MS = 400L
     }
