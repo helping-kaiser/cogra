@@ -4783,7 +4783,10 @@ const legalType = (role) => ({
   letterSpacing: `var(--text-${role}--letter-spacing)`,
 });
 const LEGAL_BODY = { margin: 0, ...legalType("body-medium"), color: "var(--text-secondary)" };
-const LEGAL_LIST = { ...LEGAL_BODY, paddingInlineStart: 20, display: "flex", flexDirection: "column", gap: "var(--space-2)" };
+const LEGAL_LIST = { ...LEGAL_BODY, display: "flex", flexDirection: "column", gap: "var(--space-2)" };
+
+/* A list is indented by its marker's room: 20px for a bullet, 28px for a
+   number, so an item past nine keeps its number inside the column. */
 
 /* A run of words: plain, bold, italic or a link. */
 function LegalWords({ words }) {
@@ -4798,7 +4801,7 @@ function LegalWords({ words }) {
 function LegalList({ block, level = 1, ...named }) {
   const Tag = block.ol ? "ol" : "ul";
   return (
-    <Tag style={{ ...LEGAL_LIST, listStyleType: block.ol ? "decimal" : level === 1 ? "disc" : "circle" }} {...named}>
+    <Tag style={{ ...LEGAL_LIST, paddingInlineStart: block.ol ? 28 : 20, listStyleType: block.ol ? "decimal" : level === 1 ? "disc" : "circle" }} {...named}>
       {(block.ol ?? block.ul).map((item, i) => (
         <li key={i}>
           <LegalWords words={item.text} />
