@@ -102,12 +102,14 @@ class LegalMarkdownTest {
             "See [the site](https://cogra.me/x_y \"title\"), <https://example.org/a>, <legal@cogra.me>, " +
                 "[write](mailto:legal@cogra.me) or [the act][act].\n\n[Act]: https://example.org/act",
         )
-        assertThat(texts().single().links()).containsExactly(
-            "the site", "https://cogra.me/x_y",
-            "https://example.org/a", "https://example.org/a",
-            "legal@cogra.me", "mailto:legal@cogra.me",
-            "write", "mailto:legal@cogra.me",
-            "the act", "https://example.org/act",
+        assertThat(texts().single().links()).isEqualTo(
+            mapOf(
+                "the site" to "https://cogra.me/x_y",
+                "https://example.org/a" to "https://example.org/a",
+                "legal@cogra.me" to "mailto:legal@cogra.me",
+                "write" to "mailto:legal@cogra.me",
+                "the act" to "https://example.org/act",
+            ),
         )
     }
 
