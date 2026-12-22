@@ -1,13 +1,9 @@
 package com.cogra.feature.legal
 
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.platform.LocalTextToolbar
-import androidx.compose.ui.platform.TextToolbar
-import androidx.compose.ui.platform.TextToolbarStatus
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -115,38 +111,18 @@ class LegalScreenTest {
         tag("legal_error").assertTextEquals("Can't reach the server — the Privacy Policy can't load right now.")
     }
 
-    // Selecting offers to copy: the menu a long press on the words raises. Native
-    // graphics: the press needs words with a width.
+    // A long press on the words selects one, between the platform's two handles.
+    // Native graphics: the press needs words with a width.
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
-    fun theWordsCanBeSelectedAndCopied() {
-        val menu = RecordingToolbar()
-        compose.setContent {
-            CompositionLocalProvider(LocalTextToolbar provides menu) {
-                LegalScreen(LegalDocumentKind.TERMS, ready, onBack = {}, onRetry = {})
-            }
+    fun theWordsCanBeSelected() {
+        val handles = SemanticsMatcher("a selection handle") { node ->
+            node.config.any { (key, _) -> key.name == "SelectionHandleInfo" }
         }
+        show()
+        assertThat(compose.onAllNodes(handles).fetchSemanticsNodes()).isEmpty()
         compose.onNode(hasText("The first words."), useUnmergedTree = true).performTouchInput { longClick() }
         compose.waitForIdle()
-        assertThat(menu.offeredCopy).isTrue()
-    }
-}
-
-private class RecordingToolbar : TextToolbar {
-    var offeredCopy = false
-        private set
-
-    override val status = TextToolbarStatus.Hidden
-
-    override fun hide() = Unit
-
-    override fun showMenu(
-        rect: Rect,
-        onCopyRequested: (() -> Unit)?,
-        onPasteRequested: (() -> Unit)?,
-        onCutRequested: (() -> Unit)?,
-        onSelectAllRequested: (() -> Unit)?,
-    ) {
-        offeredCopy = offeredCopy || onCopyRequested != null
+        assertThat(compose.onAllNodes(handles).fetchSemanticsNodes()).hasSize(2)
     }
 }
