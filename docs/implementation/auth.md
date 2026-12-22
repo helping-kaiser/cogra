@@ -1165,18 +1165,26 @@ answer:
 
 A session ended from anywhere else — `Sign out everywhere else`,
 a session revoked from another device, a password changed or
-reset, a reused refresh token, an expired session, an applicant's
-immediate account deletion — never erases key material, backed or
-not. The device locks what it can ("Device lock" below), the key,
-draft, kept picks, `Didn't sign` rows and did-not-land cards
-included; a
-key it holds in no form it can lock — on the web, a backed key,
+reset, a reused refresh token, an expired session — never erases
+key material, backed or not. The device locks what it can
+("Device lock" below), the key, draft, kept picks, `Didn't sign`
+rows and did-not-land cards included; a key it holds in no form it can lock — on the web, a backed key,
 kept only as a non-extractable key
 ([web.md "Key custody — WebCrypto"](web.md#key-custody--webcrypto)) — stays in place,
 refused by the app until the account signs in on that device
 again. An invalidation ends sessions; it is never a remote wipe.
 A remembered account's sign-out clears nothing, its draft
 included.
+
+**An applicant's immediate account deletion** follows the same
+opt-in on the device it was pressed on. The account is gone and its
+device lock with it. A flagged account's copy of the key, backed or
+not, its draft, kept picks, `Didn't sign` rows and did-not-land
+cards are removed from that device, found by the deleted account's id
+and never in another account's slot; a remembered account's all stay.
+The web does this (`lib/deletion/device-removal.ts`); the phone app
+does not yet, and leaves a flagged account's things as a session
+ended elsewhere does.
 
 ### Multi-account device custody
 
