@@ -1,9 +1,12 @@
-// The entry funnel and the mailed links' landings: the screens reached from
-// outside the app with nothing beneath them, which no tab owns.
+// The entry funnel and the links' landings: the screens reached from outside
+// the app, which no tab owns. A link that found the app running opened its
+// landing on top of where the app stood, and leaving returns exactly there; one
+// that opened the app has nothing beneath it ([ShellScope.openedCold]).
 
 package com.cogra.app.navigation
 
 import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -46,8 +49,8 @@ internal fun NavGraphBuilder.funnel(shell: ShellScope) = with(shell) {
             navDeepLink { uriPattern = "${BuildConfig.WEB_ORIGIN}$JOIN_PATH/{inviteId}" },
             navDeepLink { uriPattern = "${BuildConfig.WEB_ORIGIN}$JOIN_PATH" },
         ),
-    ) { entry -> InviteEntryDestination(entry.toRoute<InviteEntry>()) }
-    composable<Join> { entry -> JoinDestination(entry.toRoute<Join>()) }
+    ) { entry -> InviteEntryDestination(entry) }
+    composable<Join> { entry -> JoinDestination(entry) }
     composable<KeyCeremony> {
         KeyCeremonyRoute(
             // The reader returns where the ceremony began, and the shell's
@@ -148,14 +151,14 @@ internal fun NavGraphBuilder.linkLandings(shell: ShellScope) {
             navDeepLink { uriPattern = "${BuildConfig.WEB_ORIGIN}$RESET_PATH?token={token}" },
         ),
     ) { entry -> shell.ResetNewDestination(entry) }
-    composable<ResetExpired> { shell.ResetExpiredDestination() }
+    composable<ResetExpired> { entry -> shell.ResetExpiredDestination(entry) }
     composable<VerifyEmail>(
         deepLinks = listOf(
             // The verification mail's link (auth.md "Link URLs"), on the same
             // host rules as /join; a bare /verify matches with no token.
             navDeepLink { uriPattern = "${BuildConfig.WEB_ORIGIN}$VERIFY_PATH?token={token}" },
         ),
-    ) { entry -> shell.VerifyEmailDestination(entry.toRoute<VerifyEmail>().token) }
+    ) { entry -> shell.VerifyEmailDestination(entry) }
 }
 
 /**
@@ -168,7 +171,8 @@ internal fun NavGraphBuilder.linkLandings(shell: ShellScope) {
  * reset link's landing leaves.
  */
 @Composable
-private fun ShellScope.VerifyEmailDestination(token: String?) {
+private fun ShellScope.VerifyEmailDestination(entry: NavBackStackEntry) {
+    val token = entry.toRoute<VerifyEmail>().token
     val activity = LocalActivity.current
     // Resolved before anything renders: the way on reads by the session.
     signedIn?.let { signed ->
@@ -177,7 +181,7 @@ private fun ShellScope.VerifyEmailDestination(token: String?) {
             signedIn = signed,
             onGoToFeed = { navController.startOnFeedRoot() },
             onSignIn = { backToSignIn() },
-            onLeave = { leaveToTheMail(activity) },
+            onLeave = { leaveToTheMail(entry, activity) },
         )
     }
 }
@@ -187,15 +191,17 @@ private fun ShellScope.VerifyEmailDestination(token: String?) {
  * the asker and any applicant at app-open with their own snackbar, a member
  * already holding the asker on Invites at that row, everyone else on the
  * ask. Back and `Not now` return to the state the link opened over, or the
- * feed's root when it opened the app cold (:41-47).
+ * feed's root when it opened the app cold (:41-47); system Back answers as
+ * the arrow does (design/readme.md §4, *Navigation*).
  */
 @Composable
 private fun ShellScope.VouchAskDestination(entry: NavBackStackEntry) {
     val askLinkId = entry.toRoute<VouchAsk>().askLinkId
+    BackHandler(enabled = rememberOpenedCold(entry)) { leaveLanding(entry) }
     VouchAskRoute(
         askLinkId = askLinkId,
         signedIn = signedIn,
-        onBack = { leaveLanding() },
+        onBack = { leaveLanding(entry) },
         onAppOpen = { line ->
             navController.startOnFeedRoot()
             announce(line)
@@ -208,7 +214,7 @@ private fun ShellScope.VouchAskDestination(entry: NavBackStackEntry) {
             navController.navigate(Invites())
             navController.reportToCurrent(invitesNoticeKey, notice.encode())
         },
-        onOpenProfile = { handle -> openFromLanding(Profile(handle)) },
+        onOpenProfile = { handle -> openFromLanding(entry, Profile(handle)) },
         onRequireAccount = {
             holdAskLink(askLinkId)
             requireJoin()
@@ -232,11 +238,9 @@ private fun ShellScope.ResetNewDestination(entry: NavBackStackEntry) {
     val activity = LocalActivity.current
     ResetNewRoute(
         token = token,
-        onSignIn = { backToSignIn() },
-        onExpired = {
-            navController.navigate(ResetExpired) { popUpTo<ResetNew> { inclusive = true } }
-        },
-        onLeave = { leaveToTheMail(activity) },
+        onSignIn = { signInAfterReset() },
+        onExpired = { replaceLanding(entry, ResetExpired) },
+        onLeave = { leaveToTheMail(entry, activity) },
     )
 }
 
@@ -248,12 +252,12 @@ private fun ShellScope.ResetNewDestination(entry: NavBackStackEntry) {
  * (:21).
  */
 @Composable
-private fun ShellScope.ResetExpiredDestination() {
+private fun ShellScope.ResetExpiredDestination(entry: NavBackStackEntry) {
     val activity = LocalActivity.current
     ResetExpiredRoute(
         onReset = { navController.navigate(PasswordReset) { popUpTo<ResetExpired> { inclusive = true } } },
         onSignIn = { backToSignIn() },
-        onLeave = { leaveToTheMail(activity) },
+        onLeave = { leaveToTheMail(entry, activity) },
     )
 }
 
@@ -266,14 +270,47 @@ private fun ShellScope.backToSignIn() {
 }
 
 /**
+ * Sign-in after a taken reset, which signed every device out, this one
+ * included (ResetNew.md:35): with a session's screens beneath, sign-in opens
+ * alone, so its Back never reaches what the ended session left.
+ */
+private fun ShellScope.signInAfterReset() {
+    if (signedIn != true) return backToSignIn()
+    navController.navigate(Login) { popUpTo(0) { inclusive = true } }
+    navController.forgetLeftStacks()
+}
+
+/**
+ * Whether [entry], the landing in front, was opened by the link that opened
+ * the app, so that nothing of the reader's stands beneath it. A landing on top
+ * of a running app says so itself ([openedOnTopKey]); one the shell brought
+ * back after a sign-in stands over Feed's root.
+ */
+private fun ShellScope.openedCold(entry: NavBackStackEntry): Boolean =
+    !entry.openedOnTop() && navController.previousBackStackEntry?.destination.tab() == null
+
+private fun NavBackStackEntry.openedOnTop(): Boolean = savedStateHandle[openedOnTopKey.name] ?: openedOnTopKey.absent
+
+/** [openedCold] as it stood when the landing came to the front: a landing leaving the stack does not ask again. */
+@Composable
+private fun ShellScope.rememberOpenedCold(entry: NavBackStackEntry): Boolean = remember(entry) { openedCold(entry) }
+
+/** Opens [route] in the place of the landing [entry], over whatever that landing stood over. */
+private fun ShellScope.replaceLanding(entry: NavBackStackEntry, route: Any) {
+    val onTop = entry.openedOnTop()
+    navController.navigate(route) { popUpTo(entry.destination.id) { inclusive = true } }
+    if (onTop) navController.reportToCurrent(openedOnTopKey, true)
+}
+
+/**
  * System Back on a mailed link's landing: the task moves back to wherever the
  * mail was opened from, and the landing leaves the stack. What stands beneath
- * is what the next open of the app shows, so a session with no tab beneath
- * (the link opened the app cold, sign-in the graph's start) gets Feed's root
- * there, where app-open lands for it, and never sign-in.
+ * is what the next open of the app shows: where the app stood when the link
+ * arrived, or, for a session the link opened the app on, Feed's root, where
+ * app-open lands for it, and never sign-in.
  */
-private fun ShellScope.leaveToTheMail(activity: Activity?) {
-    if (signedIn == true && navController.previousBackStackEntry?.destination.tab() == null) {
+private fun ShellScope.leaveToTheMail(entry: NavBackStackEntry, activity: Activity?) {
+    if (signedIn == true && openedCold(entry)) {
         navController.startOnFeedRoot()
     } else {
         navController.popBackStack()
@@ -281,18 +318,21 @@ private fun ShellScope.leaveToTheMail(activity: Activity?) {
     activity?.moveTaskToBack(true)
 }
 
-/** A landing's way back: over a tab, the state it opened over; cold, the feed's root. */
-private fun ShellScope.leaveLanding() {
-    if (navController.previousBackStackEntry?.destination.tab() != null) {
-        navController.popBackStack()
-    } else {
+/** A landing's way back: the state it opened over; cold, the feed's root. */
+private fun ShellScope.leaveLanding(entry: NavBackStackEntry) {
+    if (openedCold(entry)) {
         navController.startOnFeedRoot()
+    } else {
+        navController.popBackStack()
     }
 }
 
 @Composable
 private fun ShellScope.DeleteAccountConfirmedDestination(entry: NavBackStackEntry) {
     val token = entry.toRoute<DeleteAccountConfirmed>().token
+    val activity = LocalActivity.current
+    // An arrowless mail landing leaves to the mail (design/readme.md §4).
+    BackHandler(enabled = rememberOpenedCold(entry)) { leaveToTheMail(entry, activity) }
     // Resolved before anything renders: the two ways on differ.
     signedIn?.let { signed ->
         DeleteAccountConfirmedRoute(
@@ -310,7 +350,8 @@ private fun ShellScope.DeleteAccountConfirmedDestination(entry: NavBackStackEntr
             },
             // A dead link with a session: settings, where the
             // deletion's state reads as it stands (DeleteLinkExpired.md:17).
-            onBackToSettings = { openFromLanding(Settings) },
+            onBackToSettings = { openFromLanding(entry, Settings) },
+            onLeaveDeadLink = { leaveToTheMail(entry, activity) },
         )
     }
 }
@@ -318,13 +359,16 @@ private fun ShellScope.DeleteAccountConfirmedDestination(entry: NavBackStackEntr
 @Composable
 private fun ShellScope.ChangeEmailLinkedDestination(entry: NavBackStackEntry) {
     val token = entry.toRoute<ChangeEmailLinked>().token
+    val activity = LocalActivity.current
+    // An arrowless mail landing leaves to the mail (design/readme.md §4).
+    BackHandler(enabled = rememberOpenedCold(entry)) { leaveToTheMail(entry, activity) }
     // Resolved before anything renders: the two readings differ.
     signedIn?.let { signed ->
         ChangeEmailLinkedRoute(
             token = token,
             signedIn = signed,
-            onEnterTheCode = { openFromLanding(ChangeEmailConfirm) },
-            onBackToSettings = { openFromLanding(Settings) },
+            onEnterTheCode = { openFromLanding(entry, ChangeEmailConfirm) },
+            onBackToSettings = { openFromLanding(entry, Settings) },
             onSignIn = { holdsLink ->
                 // Only a live link's sign-in holds it; a dead or
                 // unknown one holds nothing, not even a link held
@@ -343,26 +387,26 @@ private fun ShellScope.ChangeEmailLinkedDestination(entry: NavBackStackEntry) {
 /**
  * A landing's way on into a settings page, the landing leaving the stack.
  *
- * Over a tab, the page joins that tab's stack: a link opens over the state
- * the app was in (design/readme.md §4, *Navigation* — the layer law). With
- * no tab beneath — the app opened cold by the link, or the platform's deep
- * link handling having cleared what stood — the page opens over the
+ * Over a running app the page opens on the state the link found it in
+ * (design/readme.md §4, *Navigation* — the layer law). Cold, it opens over the
  * reader's own profile, the gear's home, with Feed's root under that: back
  * lands on the owning tab's root, then Feed's, then leaves.
  */
-private fun ShellScope.openFromLanding(route: Any) {
-    if (navController.previousBackStackEntry?.destination.tab() != null) {
-        navController.popBackStack()
-    } else {
+private fun ShellScope.openFromLanding(entry: NavBackStackEntry, route: Any) {
+    if (openedCold(entry)) {
         navController.startOnFeedRoot()
         navController.selectTab(TopLevelTab.PROFILE, onReselect = {})
+    } else {
+        navController.popBackStack()
     }
     navController.navigate(route)
 }
 
 /**
  * THE INVITE DOOR (InviteEntry.md, JoinInvalid.md). Its arrow is a link to
- * the bare view, never history, and system Back opens the same.
+ * the bare view, never history, and system Back opens the same — save where a
+ * link opened the door on top of a running app: back returns to where the app
+ * stood (jakob 2026-12-22, seam 751).
  *
  * A link opened from outside the app is checked at once: a live one opens
  * the form in the door's place, over whatever the link opened over — the
@@ -371,24 +415,42 @@ private fun ShellScope.openFromLanding(route: Any) {
  * the door's unusable reading (JoinInvalid.md:9-11).
  */
 @Composable
-private fun ShellScope.InviteEntryDestination(route: InviteEntry) {
+private fun ShellScope.InviteEntryDestination(entry: NavBackStackEntry) {
+    val route = entry.toRoute<InviteEntry>()
+    val arrival = route.inviteId != null
+    // An arrival is checked once the session is known: its form stands over it.
+    if (arrival && signedIn == null) return
     val expired = stringResource(OnboardingR.string.invite_expired)
+    val back = { if (entry.openedOnTop()) navController.popBackStack() else navController.startOnFeedRoot() }
     InviteEntryRoute(
         arrivalInviteId = route.inviteId,
         openedInvalid = route.invalid,
-        onJoin = { id, inviter ->
-            navController.navigate(Join(id, inviter.handle, inviter.name, inviter.avatarUrl)) {
-                if (route.inviteId != null) popUpTo<InviteEntry> { inclusive = true }
-            }
-        },
+        onJoin = { id, inviter -> openForm(entry, arrival, Join(id, inviter.handle, inviter.name, inviter.avatarUrl)) },
         onDeadArrival = {
-            leaveLanding()
+            leaveLanding(entry)
             announce(expired)
         },
         onSignIn = { navController.navigate(Login) },
         onBrowseFeed = { navController.startOnFeedRoot() },
-        onBack = { navController.startOnFeedRoot() },
+        onBack = { back() },
     )
+}
+
+/**
+ * The form a live link opens: over the door it was pasted at, or in the
+ * arrival's place. A link that opened the app on a session has the graph's
+ * start, sign-in, beneath it; the signed-in state its Back closes onto
+ * (Join.md:21) is Feed's root, where app-open lands.
+ */
+private fun ShellScope.openForm(entry: NavBackStackEntry, arrival: Boolean, form: Join) {
+    when {
+        !arrival -> navController.navigate(form)
+        signedIn == true && openedCold(entry) -> {
+            navController.startOnFeedRoot()
+            navController.navigate(form)
+        }
+        else -> replaceLanding(entry, form)
+    }
 }
 
 /**
@@ -402,7 +464,8 @@ private fun ShellScope.InviteEntryDestination(route: InviteEntry) {
  * new account and the applicant days begin on the feed (Join.md:51).
  */
 @Composable
-private fun ShellScope.JoinDestination(route: Join) {
+private fun ShellScope.JoinDestination(entry: NavBackStackEntry) {
+    val route = entry.toRoute<Join>()
     val overSignedIn = remember { signedIn == true }
     JoinRoute(
         inviteId = route.inviteId,
@@ -416,9 +479,7 @@ private fun ShellScope.JoinDestination(route: Join) {
         },
         onAbout = { navController.navigate(About(plainBack = true)) },
         onSignIn = { navController.navigate(Login) },
-        onSpent = {
-            navController.navigate(InviteEntry(invalid = true)) { popUpTo<Join> { inclusive = true } }
-        },
+        onSpent = { replaceLanding(entry, InviteEntry(invalid = true)) },
         onCreated = { if (overSignedIn) navController.startOnFeedRoot() },
     )
 }

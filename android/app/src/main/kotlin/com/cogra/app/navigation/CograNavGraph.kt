@@ -29,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -258,39 +257,38 @@ private fun CograNavGraphContent(
         }
     }
 
-    // Warm-start App Links: launchMode="singleTask" delivers them via
-    // onNewIntent, which Navigation does not observe by itself — the
-    // deep-link docs require forwarding to handleDeepLink. Every link here
-    // answers signed in as well as signed out: an invite link ignores
-    // sign-in and opens over the signed-in state (Join.md:7), and the email
-    // change's, the deletion's, the reset's and the verification's links
-    // answer either way (each link is the capability, session or none).
-    val phaseNow by rememberUpdatedState(phase)
     val activity = LocalActivity.current as? ComponentActivity
 
-    // THE SHARED KINDS — a post, a comment, a profile, a tag (ReadLink.kt):
-    // held from the launch intent (cold) or a new intent (warm) until the
-    // phase has resolved and its own landing has run, then opened by the
-    // layer law. Saved, so a held link survives recreation and an opened one
-    // never opens twice.
-    var heldReadLink by rememberSaveable {
+    // EVERY LINK THAT ARRIVES WITH THE APP RUNNING OPENS ON TOP OF WHERE IT
+    // STANDS (jakob 2026-12-22, seam 751; design/readme.md §4, *Navigation*).
+    // launchMode="singleTask" delivers it via onNewIntent; it is held until
+    // the phase has resolved and its own landing has run, then opened by
+    // ReadLink.kt, session or none: each link is its own capability. A cold
+    // link of the shared kinds is held from the launch intent; a cold invite,
+    // ask or mailed link is the NavController's own. Saved, so a held link
+    // survives recreation and an opened one never opens twice.
+    var heldLink by rememberSaveable {
         mutableStateOf(
             activity?.intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data
                 ?.takeIf { readLinkOf(it, BuildConfig.WEB_ORIGIN) != null }
                 ?.toString(),
         )
     }
-    var heldReadLinkCold by rememberSaveable { mutableStateOf(heldReadLink != null) }
-    LaunchedEffect(heldReadLink, phase, graphReady, navigatedPhase) {
-        val held = heldReadLink ?: return@LaunchedEffect
+    var heldLinkCold by rememberSaveable { mutableStateOf(heldLink != null) }
+    LaunchedEffect(heldLink, phase, graphReady, navigatedPhase) {
+        val held = heldLink?.let(Uri::parse) ?: return@LaunchedEffect
         if (!graphReady || phase == AuthPhase.LOADING || navigatedPhase != phase) return@LaunchedEffect
-        heldReadLink = null
-        val link = readLinkOf(Uri.parse(held), BuildConfig.WEB_ORIGIN) ?: return@LaunchedEffect
-        navController.openReadLink(
-            link,
-            ownHandle = ownHandle.takeIf { phase == AuthPhase.SIGNED_IN },
-            cold = heldReadLinkCold,
-        )
+        heldLink = null
+        val link = readLinkOf(held, BuildConfig.WEB_ORIGIN)
+        if (link == null) {
+            navController.openLandingOnTop(held)
+        } else {
+            navController.openReadLink(
+                link,
+                ownHandle = ownHandle.takeIf { phase == AuthPhase.SIGNED_IN },
+                cold = heldLinkCold,
+            )
+        }
     }
     // THE SYSTEM'S "MANAGE SPACE" DOOR (Settings.md: settings opens with
     // Clearing data in view, and nothing is cleared). `ManageSpaceActivity`
@@ -313,23 +311,9 @@ private fun CograNavGraphContent(
                 manageSpaceAsked = true
                 return@Consumer
             }
-            val newIntent = delivered.onWebOrigin(BuildConfig.WEB_ORIGIN)
-            val link = newIntent.data
-            if (link != null && readLinkOf(link, BuildConfig.WEB_ORIGIN) != null) {
-                heldReadLinkCold = false
-                heldReadLink = link.toString()
-                return@Consumer
-            }
-            val path = link?.path
-            val answersSignedIn = path?.startsWith(JOIN_PATH) == true ||
-                path?.startsWith(EMAIL_CHANGE_PATH) == true ||
-                path?.startsWith(DELETE_ACCOUNT_PATH) == true ||
-                path?.startsWith(VOUCH_PATH) == true ||
-                path?.startsWith(RESET_PATH) == true ||
-                path == VERIFY_PATH
-            if (phaseNow == AuthPhase.SIGNED_OUT || (answersSignedIn && phaseNow == AuthPhase.SIGNED_IN)) {
-                navController.handleDeepLink(newIntent)
-            }
+            val link = delivered.onWebOrigin(BuildConfig.WEB_ORIGIN).data ?: return@Consumer
+            heldLinkCold = false
+            heldLink = link.toString()
         }
         activity?.addOnNewIntentListener(listener)
         onDispose { activity?.removeOnNewIntentListener(listener) }
