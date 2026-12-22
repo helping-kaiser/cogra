@@ -51,14 +51,9 @@
    page this iteration just left behind. One open row draws both states at
    once, which is what a state board is for.
 
-   THE ROW IS MINTED HERE, NOT IN `components/`. The tree carries
-   `aria-expanded` on three controls — a help dot, a filter pill, a post's
-   overflow — and not one of them is a full-width disclosure row, so there was
-   nothing to reuse. It stays local because a master is a shape reused across
-   PRODUCTS and this one is used on a single board; the day a second surface
-   wants it, it is promoted then. The chevron is Material's `expand_more` from
-   the `Icon` master, rotated when open — no glyph was drawn and none was
-   missing.
+   THE ROW IS `FoldRow`, the board helper this page shares with the legal
+   pages' `Contents`. The chevron is Material's `expand_more` from the `Icon`
+   master, rotated when open.
 
    IT IS AN ORDINARY PHONE BOARD AGAIN, and that is the fold's whole result.
    The flowing page exported a tall `FRAME` because an argument cut off at
@@ -85,68 +80,23 @@ const topicKey = (title) =>
 
 function Topic({ title, open = false, children }) {
   return (
-    <section style={{ display: "flex", flexDirection: "column" }} data-node="topic" data-node-key={topicKey(title)}>
-      <h2 style={{ margin: 0 }}>
-        <button
-          type="button"
-          aria-expanded={open ? "true" : "false"}
-          data-node="row"
-          className="cg-state cg-focus"
+    <FoldRow title={title} open={open} node="topic" nodeKey={topicKey(title)} bodyNode="answer">
+      {children.map((line) => (
+        <p
+          key={line}
           style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--space-3)",
-            width: "100%",
-            minHeight: 48,
-            padding: "var(--space-2) 0",
-            border: 0,
-            background: "transparent",
-            textAlign: "left",
-            cursor: "pointer",
-            fontFamily: "var(--font-sans)",
-            color: "var(--on-surface)",
-            fontSize: "var(--text-title-small)",
-            lineHeight: "var(--text-title-small--line-height)",
-            fontWeight: "var(--text-title-small--font-weight)",
-            letterSpacing: "var(--text-title-small--letter-spacing)",
+            margin: 0,
+            fontSize: "var(--text-body-medium)",
+            fontWeight: "var(--text-body-medium--font-weight)",
+            lineHeight: "var(--text-body-medium--line-height)",
+            letterSpacing: "var(--text-body-medium--letter-spacing)",
+            color: "var(--text-secondary)",
           }}
         >
-          <span style={{ flex: 1, minWidth: 0 }} data-node="title">{title}</span>
-          <span
-            aria-hidden="true"
-            style={{
-              flex: "none",
-              display: "inline-flex",
-              color: "var(--text-secondary)",
-              transform: open ? "rotate(180deg)" : undefined,
-            }}
-            data-node="chevron"
-          >
-            <Icon name="expand_more" size={20} />
-          </span>
-        </button>
-      </h2>
-      {open && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "0 0 var(--space-4)" }} data-node="answer">
-          {children.map((line) => (
-            <p
-              key={line}
-              style={{
-                margin: 0,
-                fontSize: "var(--text-body-medium)",
-                fontWeight: "var(--text-body-medium--font-weight)",
-                lineHeight: "var(--text-body-medium--line-height)",
-                letterSpacing: "var(--text-body-medium--letter-spacing)",
-                color: "var(--text-secondary)",
-              }}
-            >
-              {line}
-            </p>
-          ))}
-        </div>
-      )}
-      <div aria-hidden="true" style={{ height: 1, background: "var(--border-hairline)" }} />
-    </section>
+          {line}
+        </p>
+      ))}
+    </FoldRow>
   );
 }
 

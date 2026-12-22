@@ -3949,13 +3949,45 @@ Object.assign(FLOW_MARKERS, {
     // edge covers them all.
     { n: 2, find: "aria-expanded=", tag: "button", all: true },
   ],
-  // The legal pair's reading pages (round 83, question 31): the way out alone.
-  Terms: [{ n: 1, find: 'aria-label="Back to settings"', tag: "a" }],
-  Privacy: [{ n: 1, find: 'aria-label="Back to settings"', tag: "a" }],
+  // The legal pair's reading pages: the way out, then what the text carries.
+  // 2 is TermsAccept's Accept, so the shared controls count from 3 on all three.
+  Terms: [
+    { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
+    { n: 3, find: 'data-node="terms.text.language"', tag: "button" },
+    { n: 4, find: ">Contents</span>", tag: "button" },
+    // Contents' entries and the links inside the text that point at this page:
+    // one act, one number.
+    { n: 5, find: 'href="#section-', tag: "a", all: true },
+    { n: 6, find: 'href="https://example.org/', tag: "a", all: true },
+    { n: 7, find: 'href="mailto:', tag: "a", all: true },
+    { n: 8, find: 'href="/privacy"', tag: "a", all: true },
+    { n: 9, find: ">Retry</button>", tag: "button" },
+  ],
+  Privacy: [
+    { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
+    { n: 3, find: 'data-node="privacy.text.language"', tag: "button" },
+    { n: 4, find: ">Contents</span>", tag: "button" },
+    // Contents' entries and the links inside the text that point at this page:
+    // one act, one number.
+    { n: 5, find: 'href="#section-', tag: "a", all: true },
+    { n: 6, find: 'href="https://example.org/', tag: "a", all: true },
+    { n: 7, find: 'href="mailto:', tag: "a", all: true },
+    { n: 8, find: 'href="/terms"', tag: "a", all: true },
+    { n: 9, find: ">Retry</button>", tag: "button" },
+  ],
   // The accept step (round 89): the way out, then Accept at the text's end.
   TermsAccept: [
     { n: 1, find: 'aria-label="Back to Notifications"', tag: "a" },
     { n: 2, find: 'data-node="terms.text.consent"', tag: "button" },
+    { n: 3, find: 'data-node="terms.text.language"', tag: "button" },
+    { n: 4, find: ">Contents</span>", tag: "button" },
+    // Contents' entries and the links inside the text that point at this page:
+    // one act, one number.
+    { n: 5, find: 'href="#section-', tag: "a", all: true },
+    { n: 6, find: 'href="https://example.org/', tag: "a", all: true },
+    { n: 7, find: 'href="mailto:', tag: "a", all: true },
+    { n: 8, find: 'href="/privacy"', tag: "a", all: true },
+    { n: 9, find: ">Retry</button>", tag: "button" },
   ],
   // The locked door's answer (round 89): only the snackbar's action.
   FeedTermsLocked: [{ n: 1, find: ">Read them</button>", tag: "button" }],

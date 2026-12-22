@@ -4542,23 +4542,122 @@ function WhatsNewBody({ newer }) {
   );
 }
 
-/* THE LEGAL PAIR'S PAGE (jakob 2026-12-03, question 31 (a): "draw the page
-   now (a title, the text scrolling, Back) with placeholder paragraphs"; his
-   text follows). `Terms` and `Privacy` are one shape: a plain reading page,
-   the header's back arrow and the title, the text scrolling under the pinned
-   header, nothing else — no "?", no bottom bar, a task page like every page
-   Settings opens (`About`, `WhatsNew`). The titles are the documents' own,
-   `CoGra Terms` and `Privacy Policy` (jakob 2026-12-04, q5; 2026-12-21,
-   O-T5 and point 43); the doors that lead here keep their words. The board draws the settings origin, `Back to
-   settings`, as `About` does; from the join form the arrow is a plain `Back`.
+/* A ROW THAT FOLDS, the words behind it opening under it: `About`'s topic,
+   shared the moment a second page drew it (the legal pages' `Contents`). The
+   WHOLE row is the control, title and chevron together, 48px high; the chevron
+   is Material's `expand_more`, turned when open; a hairline closes the row
+   under whatever is open. `open` draws one state. A board whose chip folds the
+   row passes the state as display holes instead: `expanded` (the spoken state),
+   `turn` (the chevron's transform) and `shown` (the open part's display). The
+   open part is named by `bodyNode`. */
+function FoldRow({ title, open = false, expanded = open ? "true" : "false", turn = open ? "rotate(180deg)" : undefined, shown = open ? "flex" : undefined, node, nodeKey, bodyNode, bodyStyle, children }) {
+  return (
+    <section style={{ display: "flex", flexDirection: "column" }} data-node={node} data-node-key={nodeKey}>
+      <h2 style={{ margin: 0 }}>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          data-node="row"
+          className="cg-state cg-focus"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--space-3)",
+            width: "100%",
+            minHeight: 48,
+            padding: "var(--space-2) 0",
+            border: 0,
+            background: "transparent",
+            textAlign: "left",
+            cursor: "pointer",
+            fontFamily: "var(--font-sans)",
+            color: "var(--on-surface)",
+            fontSize: "var(--text-title-small)",
+            lineHeight: "var(--text-title-small--line-height)",
+            fontWeight: "var(--text-title-small--font-weight)",
+            letterSpacing: "var(--text-title-small--letter-spacing)",
+          }}
+        >
+          <span style={{ flex: 1, minWidth: 0 }} data-node="title">{title}</span>
+          <span
+            aria-hidden="true"
+            style={{
+              flex: "none",
+              display: "inline-flex",
+              color: "var(--text-secondary)",
+              transform: turn,
+            }}
+            data-node="chevron"
+          >
+            <Icon name="expand_more" size={20} />
+          </span>
+        </button>
+      </h2>
+      {shown && (
+        <div style={{ display: shown, flexDirection: "column", gap: 8, padding: "0 0 var(--space-4)", ...bodyStyle }} data-node={bodyNode}>
+          {children}
+        </div>
+      )}
+      <div aria-hidden="true" style={{ height: 1, background: "var(--border-hairline)" }} />
+    </section>
+  );
+}
 
-   THE PARAGRAPHS ARE PLACEHOLDER, NOT COPY: a drawing aid replaced before
-   release by jakob's text. The type roles are `About`'s: a section's heading
-   in `title-small` on the surface's ink, its text in `body-medium` in the
-   secondary ink.
+/* THE LEGAL PAGES' BODY (jakob 2026-12-03, question 31 (a): "draw the page
+   now (a title, the text scrolling, Back) with placeholder paragraphs"; the
+   elements of a real text, 2026-12-22). `Terms` and `Privacy` are one shape:
+   the header's back arrow and the title pinned, the text scrolling under them,
+   no "?", no bottom bar, a task page like every page Settings opens (`About`,
+   `WhatsNew`). The titles are the documents' own, `CoGra Terms` and `Privacy
+   Policy` (jakob 2026-12-04, q5; 2026-12-21, O-T5 and point 43); the doors
+   that lead here keep their words. The board draws the settings origin, `Back
+   to settings`, as `About` does; from the join form the arrow is a plain
+   `Back`.
 
-   REGISTERED under the board's own prefix (`terms`, `privacy`): the header
-   and the `text` that scrolls under it.
+   THE WORDS ARE PLACEHOLDER, NOT COPY: a drawing aid replaced before release
+   by jakob's text. What is drawn is how each element of a text looks. The
+   specimen is awkward on purpose: a heading of twelve words, a table cell of
+   eighty, an item holding a list of its own.
+
+   THE TEXT ARRIVES AS MARKDOWN and each element has one look:
+   - a paragraph, `body-medium` in the secondary ink, `About`'s; bold is the
+     same size at 600 in the surface's own ink (`LANDING_KEY`'s), so a label
+     opening a paragraph or an item reads before its sentence; a link wears the
+     tree's link ink, underlined, wherever it leads;
+   - `##`, `title-medium`, the ramp's role for a section's head, and `###`,
+     `title-small`: a heading stays larger than a bold label;
+   - a block quote, THE SET-APART BLOCK (jakob 2026-12-22): the filled card's
+     quiet ground, the text's own type, no icon, its first line the text's own
+     bold title. The summary at the top is one, and so is the Privacy Policy's
+     notice of the right to object: one block style;
+   - a list, bulleted or numbered, TWO LEVELS (jakob 2026-12-22);
+   - a table, STACKED on a phone (jakob 2026-12-22): each row a block closed by
+     a hairline, its first cell a bold line, every other cell under its
+     column's name. A real table belongs to a wide screen, which no board
+     draws: readme §2 keeps the app behind the landing at phone width.
+   The version line is the text's own first paragraph: nothing is drawn for it.
+
+   THE LANGUAGE LINE heads the text (jakob 2026-12-22): one quiet underlined
+   word in the secondary ink, `Deutsch` on the English text and `English` on the
+   German one. A press swaps the text in place, the same version; the header and
+   its title stay, and so does `Contents`, the app's own word.
+
+   `CONTENTS` IS ONE FOLDED ROW under the summary (jakob 2026-12-22), `About`'s
+   row (`FoldRow`). It stands where the Markdown has its own list of contents;
+   open, it lists the text's section headings, each a 48px row that jumps to its
+   section. A link inside the text that points at the same page jumps too.
+
+   THE READ'S OTHER MOMENTS (the `load` chip, `Notifications`' values):
+   `loading` is `LoadingState`'s `Loading…` alone at the head of the text's
+   place once the read is 200ms late; `failed` is `ProfileUnreachable`'s shape,
+   the house line's noun form over an outlined `Retry`, the header standing.
+
+   REGISTERED under the board's own prefix (`terms`, `privacy`): the header, the
+   `text` with its `language` line, its `contents` (the `row` with `title` and
+   `chevron`, the open `list` of `jump`s) and one name per element of the text,
+   each keyed by its place among its own kind: `quote`, `heading`, `subheading`,
+   `paragraph`, `list`, `table`; what stands inside a block, a list or a table
+   is not named. `loading` and `fault` with its `retry` stand beside the text.
 
    `consent` IS THE ACCEPT STEP (round 89; jakob 2026-12-04, T2; 2026-12-21,
    O-T2 "as drafted"): a Terms version the member has not accepted ends its
@@ -4567,60 +4666,297 @@ function WhatsNewBody({ newer }) {
    read down to it (`TermsAccept`). `backLabel` names where the page was
    opened from (`Back to Notifications` from CoGra's row). */
 const LEGAL_PLACEHOLDER = "Placeholder text. The text of this page is being written.";
-const LEGAL_PLACEHOLDER_SECTIONS = [
-  { heading: "Placeholder heading 1", paragraphs: [`${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER}`] },
-  { heading: "Placeholder heading 2", paragraphs: [`${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER}`, LEGAL_PLACEHOLDER] },
-  { heading: "Placeholder heading 3", paragraphs: [`${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER}`] },
-];
+const LEGAL_PLACEHOLDER_DE = "Platzhaltertext. Der Text dieser Seite wird noch geschrieben.";
+const legalLines = (line, times) => Array.from({ length: times }, () => line).join(" ");
+const legalOutside = (words) => ({ link: words, href: "https://example.org/" });
+const legalMail = { link: "placeholder@example.org", href: "mailto:placeholder@example.org" };
+
+/* One language's specimen, in the order a text has: the version line, the
+   summary, then the sections, whose headings `Contents` lists. `tables` is the
+   Privacy Policy's: the Terms have no table and no second block. */
+function legalSpecimen({ line, w, sections, tables, other }) {
+  const section = {
+    1: [
+      { p: [{ bold: w.label }, " ", line, " ", legalOutside(w.outside), " ", line] },
+      { h3: w.subheading },
+      { p: [line, " ", { italic: w.italic }, " ", line] },
+      { p: [{ bold: w.label }, " ", legalLines(line, 2)] },
+    ],
+    2: [
+      { p: [line] },
+      {
+        ul: [
+          { text: [{ bold: w.label }, " ", line] },
+          { text: [{ bold: w.itemLead }], list: { ul: [{ text: [line] }, { text: [w.short] }] } },
+          { text: [line], list: { ol: [{ text: [w.short] }, { text: [line] }] } },
+        ],
+      },
+      { ol: [{ text: [{ bold: w.label }, " ", line] }, { text: [legalLines(line, 2)] }, { text: [w.short], list: { ul: [{ text: [w.short] }] } }] },
+    ],
+    3: tables
+      ? [
+          { p: [line] },
+          {
+            table: {
+              columns: w.columns,
+              rows: [
+                [w.cell, w.short, w.short],
+                [w.cellLong, line, legalLines(line, 8)],
+                [w.cell, [w.short, " ", legalMail], w.short],
+              ],
+            },
+          },
+        ]
+      : [{ p: [legalLines(line, 2)] }],
+    4: [{ p: [line, " ", legalMail, ". ", line] }, { h3: w.subheadingLong }, { p: [line, " ", { link: w.other, href: other }, ". ", { link: w.jump, href: "#section-2" }, "."] }],
+    16: tables ? [{ quote: [{ p: [{ bold: w.blockTitle }] }, { p: [legalLines(line, 3)] }] }] : undefined,
+  };
+  return {
+    head: [
+      { p: [{ bold: w.version }, " ", { bold: { link: w.jump, href: `#section-${sections}` } }] },
+      {
+        quote: [
+          { p: [{ bold: w.blockTitle }] },
+          { p: [legalLines(line, 4)] },
+          { ul: [{ text: [{ bold: w.label }, " ", line] }, { text: [w.short] }, { text: [{ bold: w.label }, " ", line] }] },
+          { p: [legalLines(line, 2)] },
+        ],
+      },
+    ],
+    sections: Array.from({ length: sections }, (_, i) => ({
+      heading: `${i + 1}. ${i === 3 ? w.headingLong : w.heading}`,
+      blocks: section[i + 1] ?? [{ p: [line] }],
+    })),
+  };
+}
+const LEGAL_WORDS = {
+  english: {
+    version: "Placeholder version line.",
+    jump: "Placeholder jump",
+    blockTitle: "Placeholder title",
+    label: "Placeholder label.",
+    itemLead: "Placeholder label of an item with a list of its own",
+    short: "Placeholder words.",
+    italic: "Placeholder words in italics.",
+    outside: "Placeholder link",
+    other: "Placeholder link to the other text",
+    heading: "Placeholder heading",
+    headingLong: "Placeholder heading of twelve words to show how a heading wraps",
+    subheading: "Placeholder subheading",
+    subheadingLong: "Placeholder subheading of twelve words to show how a longer one wraps",
+    columns: ["Column one", "Column two", "Column three"],
+    cell: "Placeholder cell",
+    cellLong: "Placeholder cell that is long enough to need a second line of its own",
+  },
+  german: {
+    version: "Platzhalter der Versionszeile.",
+    jump: "Platzhalter-Sprung",
+    blockTitle: "Platzhaltertitel",
+    label: "Platzhalterwort.",
+    itemLead: "Platzhalter eines Punktes mit einer eigenen Liste",
+    short: "Platzhalterwörter.",
+    italic: "Platzhalterwörter in Kursivschrift.",
+    outside: "Platzhalter-Link",
+    other: "Platzhalter-Link zum anderen Text",
+    heading: "Platzhalterüberschrift",
+    headingLong: "Platzhalterüberschrift aus zwölf Wörtern, damit der Umbruch einer Überschrift sichtbar wird",
+    subheading: "Platzhalter-Zwischenüberschrift",
+    subheadingLong: "Platzhalter-Zwischenüberschrift aus zwölf Wörtern, damit auch hier der Umbruch sichtbar wird",
+    columns: ["Spalte eins", "Spalte zwei", "Spalte drei"],
+    cell: "Platzhalterzelle",
+    cellLong: "Platzhalterzelle, die lang genug ist, um eine zweite Zeile zu brauchen",
+  },
+};
+
+/* The chips every legal page carries, and what they show. */
+const LEGAL_PROPS = {
+  load: { editor: "enum", options: ["loaded", "loading", "failed"], default: "loaded" },
+  contents: { editor: "enum", options: ["folded", "open"], default: "folded" },
+  language: { editor: "enum", options: ["english", "german"], default: "english" },
+};
+const LEGAL_VALS = `textShown: this.props.load === "loading" || this.props.load === "failed" ? "none" : "flex", loadingShown: this.props.load === "loading" ? "flex" : "none", readFaultShown: this.props.load === "failed" ? "flex" : "none", contentsExpanded: this.props.contents === "open" ? "true" : "false", contentsTurn: this.props.contents === "open" ? "rotate(180deg)" : "none", contentsShown: this.props.contents === "open" ? "flex" : "none", englishShown: this.props.language === "german" ? "none" : "contents", germanShown: this.props.language === "german" ? "contents" : "none", languageLine: this.props.language === "german" ? "English" : "Deutsch", languageCode: this.props.language === "german" ? "en" : "de"`;
+
+const legalType = (role) => ({
+  fontSize: `var(--text-${role})`,
+  lineHeight: `var(--text-${role}--line-height)`,
+  fontWeight: `var(--text-${role}--font-weight)`,
+  letterSpacing: `var(--text-${role}--letter-spacing)`,
+});
+const LEGAL_BODY = { margin: 0, ...legalType("body-medium"), color: "var(--text-secondary)" };
+const LEGAL_LIST = { ...LEGAL_BODY, paddingInlineStart: 20, display: "flex", flexDirection: "column", gap: "var(--space-2)" };
+
+/* A run of words: plain, bold, italic or a link. */
+function LegalWords({ words }) {
+  return (Array.isArray(words) ? words : [words]).map((run, i) => {
+    if (typeof run === "string") return <React.Fragment key={i}>{run}</React.Fragment>;
+    if (run.bold) return <strong key={i} style={{ fontWeight: 600, color: "var(--on-surface)" }}><LegalWords words={run.bold} /></strong>;
+    if (run.italic) return <em key={i}>{run.italic}</em>;
+    return <a key={i} href={run.href}>{run.link}</a>;
+  });
+}
+
+function LegalList({ block, level = 1, ...named }) {
+  const Tag = block.ol ? "ol" : "ul";
+  return (
+    <Tag style={{ ...LEGAL_LIST, listStyleType: block.ol ? "decimal" : level === 1 ? "disc" : "circle" }} {...named}>
+      {(block.ol ?? block.ul).map((item, i) => (
+        <li key={i}>
+          <LegalWords words={item.text} />
+          {item.list && (
+            <div style={{ marginTop: "var(--space-2)" }}>
+              <LegalList block={item.list} level={level + 1} />
+            </div>
+          )}
+        </li>
+      ))}
+    </Tag>
+  );
+}
+
+/* The table on a phone: a row's first cell leads it, its other cells each
+   under their column's name. */
+function LegalTable({ table, ...named }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", borderTop: "1px solid var(--border-hairline)" }} {...named}>
+      {table.rows.map(([lead, ...cells], i) => (
+        <div key={i} style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", padding: "var(--space-3) 0", borderBottom: "1px solid var(--border-hairline)" }}>
+          <p style={LEGAL_BODY}>
+            <LegalWords words={{ bold: lead }} />
+          </p>
+          <dl style={{ margin: 0, display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
+            {cells.map((cell, c) => (
+              <div key={c}>
+                <dt style={{ ...legalType("label-medium"), color: "var(--text-secondary)" }}>{table.columns[c + 1]}</dt>
+                <dd style={LEGAL_BODY}>
+                  <LegalWords words={cell} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* One element of the text. `name(kind)` gives a top-level element its name and
+   its place among its own kind; what a block holds is drawn unnamed. */
+function LegalBlock({ block, name = () => ({}) }) {
+  if (block.p) return <p style={LEGAL_BODY} {...name("paragraph")}><LegalWords words={block.p} /></p>;
+  if (block.h3) return <h3 style={{ margin: "var(--space-2) 0 0", ...legalType("title-small"), color: "var(--on-surface)" }} {...name("subheading")}>{block.h3}</h3>;
+  if (block.table) return <LegalTable table={block.table} {...name("table")} />;
+  if (block.quote) {
+    const { "data-node": node, "data-node-key": nodeKey } = name("quote");
+    return (
+      <Card as="blockquote" style={{ margin: 0 }} node={node} nodeKey={nodeKey}>
+        {block.quote.map((inner, i) => (
+          <LegalBlock key={i} block={inner} />
+        ))}
+      </Card>
+    );
+  }
+  return <LegalList block={block} {...name("list")} />;
+}
 
 /* `fault` IS A FAILED `Accept` (jakob 2026-12-21, T1): the line, by cause,
    stands directly above `Accept`, the deletion's three lines in
    `TransportError`'s house line, and `Accept` stays, the retry. `faultShown`
-   is the board's display value, so one line serves every chip state. */
-function LegalPageBody({ title, backLabel = "Back to settings", consent = false, fault, faultShown = "block" }) {
+   is the board's display value, so one line serves every chip state.
+   `acceptBusy` and `acceptLabel` are its wait's holes: one button in every
+   state, whose word follows the chip. `sections` is how many sections the
+   specimen has, the count of the real text's; `unreachable` is the page's own
+   failed read. */
+function LegalPageBody({ title, unreachable, sections, tables = false, other, backLabel = "Back to settings", consent = false, fault, faultShown = "block", acceptBusy, acceptLabel }) {
+  const texts = [
+    { language: "english", lang: "en", shown: "{{englishShown}}", text: legalSpecimen({ line: LEGAL_PLACEHOLDER, w: LEGAL_WORDS.english, sections, tables, other }) },
+    { language: "german", lang: "de", shown: "{{germanShown}}", text: legalSpecimen({ line: LEGAL_PLACEHOLDER_DE, w: LEGAL_WORDS.german, sections, tables, other }) },
+  ].map((copy) => {
+    const counts = {};
+    const name = (kind) => ({ "data-node": kind, "data-node-key": String((counts[kind] = (counts[kind] ?? 0) + 1)) });
+    const drawn = (blocks) => blocks.map((block, i) => <React.Fragment key={i}>{LegalBlock({ block, name })}</React.Fragment>);
+    return {
+      ...copy,
+      head: drawn(copy.text.head),
+      body: copy.text.sections.map((section, i) => (
+        <section key={i} id={copy.language === "english" ? `section-${i + 1}` : undefined} style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+          <h2 style={{ margin: 0, ...legalType("title-medium"), color: "var(--on-surface)" }} {...name("heading")}>
+            {section.heading}
+          </h2>
+          {drawn(section.blocks)}
+        </section>
+      )),
+    };
+  });
+  const inEachLanguage = (part) =>
+    texts.map((copy) => (
+      <div key={copy.language} lang={copy.lang} style={{ display: copy.shown }} data-node-chip="language" data-node-key={copy.language}>
+        {part(copy)}
+      </div>
+    ));
   return (
     <>
       <PageHeader title={title} backHref="/settings" backLabel={backLabel} node="header" />
-      <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", gap: "var(--space-4)", padding: "8px 24px 32px" }} data-node="text">
-        {LEGAL_PLACEHOLDER_SECTIONS.map((section) => (
-          <section key={section.heading} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <h2
-              style={{
-                margin: 0,
-                color: "var(--on-surface)",
-                fontSize: "var(--text-title-small)",
-                lineHeight: "var(--text-title-small--line-height)",
-                fontWeight: "var(--text-title-small--font-weight)",
-                letterSpacing: "var(--text-title-small--letter-spacing)",
-              }}
-            >
-              {section.heading}
-            </h2>
-            {section.paragraphs.map((line, i) => (
-              <p
-                key={i}
-                style={{
-                  margin: 0,
-                  fontSize: "var(--text-body-medium)",
-                  fontWeight: "var(--text-body-medium--font-weight)",
-                  lineHeight: "var(--text-body-medium--line-height)",
-                  letterSpacing: "var(--text-body-medium--letter-spacing)",
-                  color: "var(--text-secondary)",
-                }}
-              >
-                {line}
-              </p>
-            ))}
-          </section>
-        ))}
+      <div style={{ flex: 1, display: "{{loadingShown}}", flexDirection: "column", padding: "8px 24px 32px" }}>
+        <div data-node="loading">
+          <LoadingState />
+        </div>
+      </div>
+      <div style={{ flex: 1, display: "{{readFaultShown}}", flexDirection: "column", alignItems: "flex-start", gap: "var(--space-3)", padding: "16px 24px" }} data-node="fault">
+        <TransportError message={unreachable} />
+        <Button variant="outline" size="sm" selfStart node="retry">
+          Retry
+        </Button>
+      </div>
+      <div style={{ flex: 1, overflow: "hidden", display: "{{textShown}}", flexDirection: "column", gap: "var(--space-6)", padding: "8px 24px 32px", overflowWrap: "anywhere" }} data-node="text">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+          <button
+            type="button"
+            lang="{{languageCode}}"
+            className="cg-state cg-focus cg-hit"
+            style={{
+              alignSelf: "flex-start",
+              // The 48px target ends under the header, clear of its back arrow.
+              marginTop: "var(--space-2)",
+              background: "none",
+              border: 0,
+              padding: 0,
+              cursor: "pointer",
+              fontFamily: "var(--font-sans)",
+              ...legalType("body-medium"),
+              color: "var(--text-secondary)",
+              textDecoration: "underline",
+            }}
+            data-node="language"
+          >
+            {"{{languageLine}}"}
+          </button>
+          {inEachLanguage((copy) => copy.head)}
+          <FoldRow title="Contents" expanded="{{contentsExpanded}}" turn="{{contentsTurn}}" shown="{{contentsShown}}" node="contents" bodyNode="list" bodyStyle={{ gap: 0 }}>
+            {inEachLanguage((copy) =>
+              copy.text.sections.map((section, i) => (
+                <a
+                  key={i}
+                  href={`#section-${i + 1}`}
+                  className="cg-state cg-focus"
+                  style={{ display: "flex", alignItems: "center", minHeight: 48, boxSizing: "border-box", padding: "var(--space-1) 0", ...legalType("body-medium"), color: "var(--on-surface)", textDecoration: "none" }}
+                  data-node="jump"
+                  data-node-key={String(i + 1)}
+                >
+                  {section.heading}
+                </a>
+              ))
+            )}
+          </FoldRow>
+        </div>
+        {inEachLanguage((copy) => copy.body)}
         {consent && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", marginTop: "var(--space-4)" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", marginTop: "var(--space-2)" }}>
             {fault && (
               <div style={{ display: faultShown }} data-node="fault">
                 <TransportError message={fault} />
               </div>
             )}
-            <Button style={{ width: "100%" }} node="consent">
+            <Button style={{ width: "100%" }} busy={acceptBusy} busyLabel={acceptLabel} node="consent">
               Accept
             </Button>
           </div>
