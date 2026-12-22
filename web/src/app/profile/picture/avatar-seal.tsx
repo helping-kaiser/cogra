@@ -43,6 +43,8 @@ export function AvatarSeal(props: {
   /** One stage back: the crop, the picture as it was framed. */
   onBack: () => void;
   onLeave: () => void;
+  /** `Restore the key` is taking the reader to the restore. */
+  onRestoreKey?: () => void;
   onClosed: () => void;
   /** The upload gate while the new picture is still going up (AvatarSeal.md:13-23). */
   gate?: SealGate | null;

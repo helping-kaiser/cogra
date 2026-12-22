@@ -263,9 +263,13 @@ request itself: `uploadMedia` takes an `AbortSignal`, which rides
 Apollo's `fetchOptions` down to the `XMLHttpRequest`. No answer of
 an aborted upload reaches the screen. Once `Sign the change` is
 pressed the upload belongs to the change, which goes on when its
-seal closes. The picture's own flow follows the same rule: leaving
-it, or a newly framed picture's upload, aborts the running one, and
-a pressed change keeps its own.
+seal closes. `Save` over an upload that is still running, or has
+already failed or been refused, opens the seal on its gate: the
+fields are never signed without the picture. The picture's own flow
+follows the same rule: leaving it, or a newly framed picture's
+upload, aborts the running one, and a pressed change keeps its own.
+Only `Restore the key` on its seal's key-absent notice leaves the
+upload running.
 
 ## Routes
 
