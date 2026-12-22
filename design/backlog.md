@@ -8377,7 +8377,8 @@ Round 89, lane L1 (jakob 2026-12-21, L3, N5). `LandingWide` marks only the place
 code beside `Open cogra.me on your phone.`; the web build draws the real code of `https://cogra.me`
 with a standard library, at the board's size, on the page itself (never fetched from a service). At
 the hand test: scan it from the wide window with a phone and land on the landing. Waits for: the web
-build and the hand test.
+build and the hand test. In the dark theme the code stays dark on light, so a phone can read it
+(impl seam 762): look at it at the hand test.
 
 ### 415 · Names that reach a name-aware master through a hole · *design* · **filed 2026-12-21**
 
@@ -8396,3 +8397,9 @@ didn't land** (`designs/postmvp/screens/ChatThreadPending.jsx`, its `DidntLand` 
 `_shared.jsx`, and copy-voice's *Pending and didn't land*): `“{the words}” couldn't finish settling.
 Nothing was spent.` follows ComposeExpired's notice, which reads `Nothing was signed.` (F5). Waits
 for: the round that next works on the chats.
+
+### 417 · The landing's description for link previews · *design* · **filed 2026-12-22**
+
+The web landing (`Landing`, `LandingWide`) has no description for the preview a messenger or a
+search result shows of `https://cogra.me`: no board draws one and the copy guide holds no words for
+it (impl seam 762). The words are jakob's to give. Waits for: his sentence.

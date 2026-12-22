@@ -799,15 +799,28 @@ list's place and offers the way back (`ExploreNone`, `HistoryNone`,
 
 ### Orientation
 
-**Portrait everywhere but the viewer** (the K13 round). The product is
-one column read and acted on with one thumb, and every surface is drawn,
-budgeted and placed for a phone held upright — the pad's parked spot,
-the bar, the pinned footers. The viewer is the one surface whose job is
-to show a frame whole, and a landscape frame is only whole turned. So
-Android holds every screen in portrait and lets the viewer follow the
-device; **turning the phone on a detail that holds a landscape clip
-opens the viewer**, the clip filling the turned screen. The web locks
-nothing — a browser window is the reader's — and the column stays the
+**Upright everywhere but the fullscreen viewers** (the K13 round; jakob
+2026-12-22). The product is one column read and acted on with one thumb,
+and every surface is drawn, budgeted and placed for a phone held upright —
+the pad's parked spot, the bar, the pinned footers; turned sideways, any
+of them only looks broken. The picture and video viewers are the surfaces
+whose job is to show a frame whole, and a landscape frame is only whole
+turned. So every screen is held upright, in the phone app and on the web
+alike, and the viewers follow the device: there the frame stands whole,
+as large as the turned screen allows, black beside it where the shapes
+differ, and **the system status bar is hidden while a viewer stands**,
+back on every way out; where the web has no fullscreen to give, the strip
+stays and shows the viewer's black. The reel is not a viewer: it stays
+upright and keeps its status strip. **Turning the phone on a detail that
+holds a landscape clip opens the viewer**, turned, wherever the platform
+tells the page of the turn. The web holds upright where a page can: the
+installed web app by its manifest, its viewers turning in real
+fullscreen; a page in a browser tab, and any page on iOS, turns as the
+browser turns it, and nothing non-standard is built against that. The
+phone app holds upright where Android lets an app: on a display of
+600dp and more and in a split window the system, from Android 16 on,
+turns every screen regardless, and nothing is built against that
+either. A desktop window is the reader's, and the column stays the
 column at its 42rem.
 
 ### Imagery
@@ -14966,6 +14979,21 @@ the next edit. Bio and Website keep `Optional`.
 - **Registry:** one path removed on purpose, `profileEdit.name.corner`,
   agreed with the implementation side (seam 756); 273 boards, 10910
   board-paths, 2624 distinct paths, 683 rule entries.
+
+**The fullscreen viewers (jakob 2026-12-22; law only, no drawing).** His
+hand test: a nearly square clip classed as landscape was cut in the phone
+app's turned viewer, and every screen turned with the phone. The whole
+frame and "upright everywhere but the viewer" were law already (§4,
+*Orientation*); two texts that said the clip was "filling the turned
+screen" are corrected, the rule now holds on the web as in the phone app,
+and **the viewers hide the system status bar**, on the web in the installed
+app's fullscreen (his 2026-12-17 ruling kept the strip; it stays for the
+reel, and for the web viewer where there is no fullscreen). `Landing`'s
+walk line says again what the board draws: on arrival the walk stands and
+every reach is at rest.
+
+- **Registry:** unchanged, nothing lost; 273 boards, 10910 board-paths,
+  2624 distinct paths, 683 rule entries.
 
 
 ## 14. The canvases

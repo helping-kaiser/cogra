@@ -60,7 +60,9 @@ WHEN the fullscreen viewer closes GIVEN the viewer's clip was playing -> the det
 
 WHEN the fullscreen viewer closes GIVEN the viewer's clip was paused -> the detail's clip stands paused at the position the viewer's clip reached AND NEVER the clip starts over
 
-WHEN the phone turns to landscape GIVEN the detail holds a landscape clip -> the fullscreen viewer opens on the clip, filling the turned screen
+WHEN the phone turns to landscape GIVEN the detail holds a landscape clip and the platform tells the page of the turn -> the fullscreen viewer opens on the clip, turned with the phone, the clip standing whole (jakob 2026-12-22)
+
+ALWAYS the detail itself stays upright, however the phone is held (jakob 2026-12-22)
 
 ALWAYS the detail holds the post as it opened and answers a change to the post, its tags or its citations with PostDetail's line Edited since you opened it under the header, in the page's flow, a redaction never held behind it
 
