@@ -18,9 +18,9 @@ export function historyHolds(...paths: readonly (string | null)[]): string[] {
       currentEntry: entries.at(-1) ?? null,
       entries: () => entries,
       traverseTo: (key: string) => {
-      traversed.push(paths[entries.findIndex((entry) => entry.key === key)] ?? "");
-      // Overtaken by another navigation, as a browser may answer.
-      return { committed: Promise.reject(new Error("aborted")), finished: Promise.reject(new Error("aborted")) };
+        traversed.push(paths[entries.findIndex((entry) => entry.key === key)] ?? "");
+        // Overtaken by another navigation, as a browser may answer.
+        return { committed: Promise.reject(new Error("aborted")), finished: Promise.reject(new Error("aborted")) };
       },
     },
   });
