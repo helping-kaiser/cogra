@@ -42,6 +42,20 @@ WHEN a sheet or a dialog opens over the post -> the clip stops where it is
 
 WHEN another page opens over the post, or the reader leaves the post -> the clip stops where it is AND NEVER its sound plays on (jakob 2026-12-22)
 
+WHEN the reader comes back to the post from a page opened over it GIVEN the clip was playing when the page opened and the device allows autoplay -> the clip resumes where it stopped
+
+WHEN the reader comes back to the post from a page opened over it GIVEN the reader had paused the clip -> NEVER the clip resumes on its own
+
+WHEN the reader comes back to the post from a page opened over it GIVEN the device suppresses autoplay -> NEVER the clip starts on its own
+
+WHEN the page is hidden, a backgrounded app and a locked screen included -> the clip stops where it is
+
+WHEN the hidden page shows again GIVEN the clip was playing when it hid and the device allows autoplay -> the clip resumes where it stopped
+
+WHEN the hidden page shows again GIVEN the reader had paused the clip -> NEVER the clip resumes on its own
+
+WHEN the hidden page shows again GIVEN the device suppresses autoplay -> NEVER the clip starts on its own
+
 WHEN the sheet or the dialog over the post dismisses GIVEN the clip was playing when it rose and the device allows autoplay -> the clip resumes where it stopped
 
 WHEN the sheet or the dialog over the post dismisses GIVEN the reader had paused the clip -> NEVER the clip resumes on its own
