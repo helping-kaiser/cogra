@@ -8,7 +8,9 @@ ALWAYS the profile edit's top stays pinned while its fields scroll
 
 ALWAYS the profile edit holds the picture's row, Display name, Bio and Website, and no handle
 
-ALWAYS Bio and Website each read Optional AND NEVER the Display name field carries a corner, a display name being required (jakob 2026-12-22)
+ALWAYS Bio and Website each read Optional
+
+ALWAYS the Display name field carries no corner, a display name being required (jakob 2026-12-22)
 
 WHEN tap Change picture -> the picture's crop opens AND its Next brings the picture back to this edit, to be signed with the fields under one seal
 
