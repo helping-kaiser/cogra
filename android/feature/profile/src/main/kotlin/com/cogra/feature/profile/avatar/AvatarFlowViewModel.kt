@@ -44,8 +44,8 @@ import javax.inject.Inject
  * The picture uploads on leaving the crop stage, which is where the bytes
  * stop changing. The seal waits on the upload: a press while it runs is taken
  * and signs once the picture is up (:13). Because that wait is part of the
- * signing, the upload runs on the application scope and is cancelled with the
- * seal only when nothing was pressed.
+ * signing, the upload runs on the application scope and is aborted with the
+ * flow only when nothing was pressed ([dropUpload]).
  */
 @HiltViewModel
 class AvatarFlowViewModel @Inject constructor(
@@ -62,11 +62,12 @@ class AvatarFlowViewModel @Inject constructor(
     private val _state = MutableStateFlow(AvatarFlowState())
     val state: StateFlow<AvatarFlowState> = _state.asStateFlow()
 
+    /** The upload in flight, so [dropUpload] can abort it. */
     private var upload: Job? = null
 
     /** The running or last upload's answer, which a press waits on. */
     @Volatile
-    private var attempt: Deferred<AvatarUpload> = CompletableDeferred(AvatarUpload.Idle)
+    private var attempt: Deferred<AvatarUpload> = noUpload()
 
     /** The framed bytes of the running or last upload, once processed: what a closed change's row keeps. */
     @Volatile
@@ -80,10 +81,13 @@ class AvatarFlowViewModel @Inject constructor(
      * A new pick starts the flow afresh. The route hands its pick in again
      * each time the destination re-enters composition — back from the report
      * or the restore a seal opened — and that same pick keeps the flow where
-     * it stood rather than resetting it to the crop.
+     * it stood rather than resetting it to the crop. A newer pick aborts the
+     * older one's upload.
      */
-    fun onPicked(uri: String) = _state.update {
-        if (it.uri == uri) it else AvatarFlowState(uri = uri)
+    fun onPicked(uri: String) {
+        if (_state.value.uri == uri) return
+        dropUpload()
+        _state.value = AvatarFlowState(uri = uri)
     }
 
     fun onSourceRatio(ratio: Float) = _state.update { it.copy(sourceRatio = ratio) }
@@ -210,11 +214,27 @@ class AvatarFlowViewModel @Inject constructor(
         }
     }
 
+    /**
+     * THE UPLOAD NOTHING WAITS ON ANY MORE IS ABORTED (jakob 2026-12-22, the
+     * profile edit's rule, ProfileEdit.md:117): the flow is left, or a newer
+     * picture was picked or framed. The cancelled job cancels the HTTP call
+     * itself, and the attempt is let go, so an answer already on its way speaks
+     * for nothing. From the press on `Sign the change` the upload is the
+     * change's, which is never cancelled (AvatarSeal.md:71). The seal's step
+     * back to the crop drops nothing.
+     */
+    private fun dropUpload() {
+        if (_state.value.signing) return
+        upload?.cancel()
+        attempt = noUpload()
+        framed = null
+    }
+
     private fun startUpload() {
         val current = _state.value
         val uri = current.uri ?: return
         if (current.upload is AvatarUpload.Done) return
-        upload?.cancel()
+        dropUpload()
         _state.update { it.copy(upload = AvatarUpload.Running) }
         val answer = CompletableDeferred<AvatarUpload>()
         attempt = answer
@@ -223,7 +243,8 @@ class AvatarFlowViewModel @Inject constructor(
         val media = media
         upload = appScope.launch {
             val next = uploaded(uri, crop, processor, media) { picture -> if (attempt === answer) framed = picture }
-            _state.update { if (attempt === answer) it.copy(upload = next) else it }
+            // Only the running attempt answers, and only its own picture.
+            _state.update { if (attempt === answer && it.uri == uri) it.copy(upload = next) else it }
             answer.complete(next)
         }.also { job ->
             // A cancelled upload answers too, so a press never waits on it for ever.
@@ -242,9 +263,12 @@ class AvatarFlowViewModel @Inject constructor(
      * with the seal.
      */
     override fun onCleared() {
-        if (_state.value.signing) changes.close() else upload?.cancel()
+        if (_state.value.signing) changes.close() else dropUpload()
     }
 }
+
+/** No upload runs: the answer a press would read is "nothing sent". */
+private fun noUpload(): Deferred<AvatarUpload> = CompletableDeferred(AvatarUpload.Idle)
 
 /** A circle-masked square (D13's fixed avatar crop). */
 private const val AVATAR_RATIO = 1f

@@ -43,7 +43,9 @@ edit, `Undo`, or a newer picture back from its crop cancels the
 upload's coroutine, and Apollo cancels the OkHttp call with it. No
 answer of an aborted upload reaches the screen. Once `Sign the
 change` is pressed the upload belongs to the change, which goes on
-when its seal closes.
+when its seal closes. The picture's own flow follows the same
+rule: leaving it, or a newly framed picture's upload, aborts the
+running one, and a pressed change keeps its own.
 
 ## The Rust core — ranking on the device
 
