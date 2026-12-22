@@ -34,13 +34,16 @@ import org.robolectric.shadows.ShadowDialog
  * THE VIEWER IS THE ONE SCREEN THAT TURNS (`ViewerLandscape.md:39`; jakob
  * 2026-12-22): it lifts the app's upright lock while it stands and puts it back
  * on every way out, and a turned viewer keeps its black over the page until the
- * window stands upright again. What the system then does with the request — the
- * turn itself — is a device's to show.
+ * window stands upright again. The status bar, hidden while it stands, is back
+ * with every way out too (jakob 2026-12-22). What the system then does with
+ * either request is a device's to show.
  */
 // Media3's `UnstableApi` is a lint marker rather than a Kotlin opt-in.
 @UnstableApi
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w914dp-h411dp-land")
+// API 26, where a window's request to hide the status bar can be read back
+// (`StatusBarAsked.kt`).
+@Config(sdk = [26], qualifiers = "w914dp-h411dp-land")
 class ViewerTurnTest {
 
     @get:Rule
@@ -80,11 +83,7 @@ class ViewerTurnTest {
     }
 
     @Test
-    fun `the swipe down puts the lock back at once and closes on the upright window`() = leavesTurned {
-        compose.onNodeWithTag(VIEWER_TAG).performTouchInput {
-            swipe(Offset(centerX, height * 0.2f), Offset(centerX, height * 0.9f), durationMillis = SWIPE_MS)
-        }
-    }
+    fun `the swipe down puts the lock back at once and closes on the upright window`() = leavesTurned { swipeAway() }
 
     @Test
     fun `the system Back puts the lock back at once and closes on the upright window`() = leavesTurned { back() }
@@ -99,17 +98,17 @@ class ViewerTurnTest {
     }
 
     @Test
-    fun `leaving an upright viewer closes it at once with the lock back`() {
-        orientation = Configuration.ORIENTATION_PORTRAIT
-        render()
-        open()
-
+    fun `the X closes an upright viewer at once with the lock and the bar back`() = leavesUpright {
         compose.onNodeWithTag("${VIEWER_TAG}_close").performClick()
-        compose.waitForIdle()
-
-        assertThat(shown).isFalse()
-        assertThat(asked()).isEqualTo(LOCKED)
     }
+
+    @Test
+    fun `the swipe down closes an upright viewer at once with the lock and the bar back`() =
+        leavesUpright { swipeAway() }
+
+    @Test
+    fun `the system Back closes an upright viewer at once with the lock and the bar back`() =
+        leavesUpright { back() }
 
     /** Taken away by its host rather than left, the viewer still hands the lock back. */
     @Test
@@ -182,6 +181,7 @@ class ViewerTurnTest {
         assertThat(asked()).isEqualTo(LOCKED)
         assertThat(shown).isTrue()
         compose.onNodeWithTag(VIEWER_TAG).assertExists()
+        assertThat(barHidden()).isTrue()
 
         orientation = Configuration.ORIENTATION_PORTRAIT
         compose.mainClock.advanceTimeByFrame()
@@ -191,7 +191,35 @@ class ViewerTurnTest {
         assertThat(shown).isFalse()
         compose.onNodeWithTag(VIEWER_TAG).assertDoesNotExist()
         assertThat(asked()).isEqualTo(LOCKED)
+        assertThat(barHidden()).isFalse()
         compose.mainClock.autoAdvance = true
+    }
+
+    /** One way out of an upright viewer: nothing to wait for. */
+    private fun leavesUpright(wayOut: () -> Unit) {
+        orientation = Configuration.ORIENTATION_PORTRAIT
+        render()
+        open()
+        assertThat(barHidden()).isTrue()
+
+        wayOut()
+        compose.waitForIdle()
+
+        assertThat(shown).isFalse()
+        assertThat(asked()).isEqualTo(LOCKED)
+        assertThat(barHidden()).isFalse()
+    }
+
+    /** Whether the window in front — the viewer's, else the app's — asks the status bar away. */
+    private fun barHidden(): Boolean {
+        val front = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window ?: compose.activity.window
+        return front.hidesTheStatusBar()
+    }
+
+    private fun swipeAway() {
+        compose.onNodeWithTag(VIEWER_TAG).performTouchInput {
+            swipe(Offset(centerX, height * 0.2f), Offset(centerX, height * 0.9f), durationMillis = SWIPE_MS)
+        }
     }
 
     private fun render() {
