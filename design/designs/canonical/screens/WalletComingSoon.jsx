@@ -55,11 +55,11 @@ export const VALS = READER_DOORS_VALS;
 export function Screen() {
   return (
     <>
-      <div style={{ display: "{{memberDrawn}}" }} data-node-chip="reader" data-node-key="member">
+      <div style={{ display: "{{memberDrawn}}" }}>
         <CograBand node="band" />
       </div>
-      <div style={{ display: "{{guestDrawn}}" }} data-node-chip="reader" data-node-key="guest">
-        <CograBand bell={false} node="band" />
+      <div style={{ display: "{{guestDrawn}}" }}>
+        <CograBand bell={false} />
       </div>
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", padding: "8px 0 0" }}>
         <ComingSoonCard thing="Wallet" node="comingSoonCard" />

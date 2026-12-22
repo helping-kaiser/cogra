@@ -55,14 +55,14 @@ export const VALS = READER_DOORS_VALS;
 export function Screen() {
   return (
     <>
-      <div style={{ display: "{{memberDrawn}}" }} data-node-chip="reader" data-node-key="member">
+      <div style={{ display: "{{memberDrawn}}" }}>
         <CograBand node="band">
           <SearchBar query="" placeholder="Search people, posts, tags…" node="searchField" />
         </CograBand>
       </div>
-      <div style={{ display: "{{guestDrawn}}" }} data-node-chip="reader" data-node-key="guest">
-        <CograBand bell={false} node="band">
-          <SearchBar query="" placeholder="Search people, posts, tags…" node="searchField" />
+      <div style={{ display: "{{guestDrawn}}" }}>
+        <CograBand bell={false}>
+          <SearchBar query="" placeholder="Search people, posts, tags…" />
         </CograBand>
       </div>
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>

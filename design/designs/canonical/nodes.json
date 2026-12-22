@@ -5584,30 +5584,14 @@
     "Explore": {
       "prefix": "explore",
       "keys": {
-        "explore.band": "the reader chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
-        "explore.recent": "the recent query's words, lowercased, each run of other characters one -, none leading or trailing (Explore's recents)",
-        "explore.searchField": "the reader chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+        "explore.recent": "the recent query's words, lowercased, each run of other characters one -, none leading or trailing (Explore's recents)"
       },
       "nodes": {
-        "explore.band": [
-          "member",
-          "guest"
-        ],
-        "explore.band.bell": [
-          "member"
-        ],
-        "explore.band.chats": [
-          "member",
-          "guest"
-        ],
-        "explore.band.mark": [
-          "member",
-          "guest"
-        ],
-        "explore.band.wordmark": [
-          "member",
-          "guest"
-        ],
+        "explore.band": [],
+        "explore.band.bell": [],
+        "explore.band.chats": [],
+        "explore.band.mark": [],
+        "explore.band.wordmark": [],
         "explore.bottomBar": [],
         "explore.bottomBar.composeSlot": [],
         "explore.bottomBar.feedSlot": [],
@@ -5634,18 +5618,9 @@
           "coast-road"
         ],
         "explore.recentLabel": [],
-        "explore.searchField": [
-          "member",
-          "guest"
-        ],
-        "explore.searchField.glyph": [
-          "member",
-          "guest"
-        ],
-        "explore.searchField.input": [
-          "member",
-          "guest"
-        ],
+        "explore.searchField": [],
+        "explore.searchField.glyph": [],
+        "explore.searchField.input": [],
         "explore.skyCard": [],
         "explore.skyCard.description": [],
         "explore.skyCard.field": [],
@@ -26005,29 +25980,13 @@
     },
     "WalletComingSoon": {
       "prefix": "wallet",
-      "keys": {
-        "wallet.band": "the reader chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
-      },
+      "keys": {},
       "nodes": {
-        "wallet.band": [
-          "member",
-          "guest"
-        ],
-        "wallet.band.bell": [
-          "member"
-        ],
-        "wallet.band.chats": [
-          "member",
-          "guest"
-        ],
-        "wallet.band.mark": [
-          "member",
-          "guest"
-        ],
-        "wallet.band.wordmark": [
-          "member",
-          "guest"
-        ],
+        "wallet.band": [],
+        "wallet.band.bell": [],
+        "wallet.band.chats": [],
+        "wallet.band.mark": [],
+        "wallet.band.wordmark": [],
         "wallet.bottomBar": [],
         "wallet.bottomBar.composeSlot": [],
         "wallet.bottomBar.feedSlot": [],
