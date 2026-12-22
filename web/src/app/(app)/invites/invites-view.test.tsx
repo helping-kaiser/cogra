@@ -859,7 +859,7 @@ describe("the approval pad (behavior/ApprovePad.md)", () => {
     expect(within(row("rafa")).queryByTestId("invites.application.close")).not.toBeInTheDocument();
     expect(within(row("rafa")).getByTestId("invites.application.stance.anchor")).toBeInTheDocument();
     expect(within(pad).getByTestId("invites.application.stance.pad.note")).toHaveTextContent(
-      "Vouching is the act. Set signs your opinion on @rafa and brings them in.It is one signed, priced act.",
+      "Vouching is the act. Set signs your opinion on @rafa and brings them in.It is one signed act.",
     );
     expect(within(pad).getByTestId("invites.application.stance.pad.help")).toHaveAccessibleName(
       "How vouching works",

@@ -24,6 +24,7 @@
 // dialog up with the fault line, and the act's slot reads `Retry`.
 
 import { buttonClassName } from "@/lib/ui/button";
+import { nameInText } from "@/lib/ui/names";
 import { NoticeBand } from "@/lib/ui/notice-band";
 import { WRITE_RULE_WORDS } from "@/lib/ui/stance-readout";
 import { DialogSurface } from "@/lib/ui2/dialog-surface";
@@ -85,7 +86,7 @@ export function EmptySignConfirm({
       testId="empty-sign-confirm"
       body={[
         <p key="effect" data-testid="empty-sign-effect" className="m-0">
-          {vouchIn ? words.vouchIn(targetLabel) : words.effect(targetLabel)}
+          {nameInText(vouchIn ? words.vouchIn(targetLabel) : words.effect(targetLabel))}
         </p>,
         <p key="cost" data-testid="empty-sign-cost" className="m-0">
           {words.cost}
