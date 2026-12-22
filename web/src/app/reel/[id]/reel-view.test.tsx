@@ -46,6 +46,7 @@ import { openTrace, originOf, originParam, traceBack } from "@/lib/score/trace-s
 import { FULL_HEIGHT } from "@/lib/ui2/media/aspect";
 import * as clipMemory from "@/lib/ui2/media/clip-memory";
 import { forgetReveals } from "@/lib/ui2/media/reveal";
+import { VeilGate } from "@/lib/ui2/media/veil-gate";
 import { resetMuteForTests } from "@/lib/ui2/media/mute";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { VideoPlayer } from "@/lib/ui2/media/video-player";
@@ -137,6 +138,7 @@ function mountStream({
   signedIn = false,
   stance = createStubStanceData(),
   identity,
+  gated = false,
 }: {
   rows?: ReturnType<typeof reelPost>[];
   startId?: string;
@@ -145,9 +147,12 @@ function mountStream({
   stance?: ReturnType<typeof createStubStanceData>;
   /** The key custody the thread's seal reads; the page's own by default. */
   identity?: IdentityStore;
+  /** Under the shell's veil gate, as the app mounts it. */
+  gated?: boolean;
 } = {}) {
   openStream({ origin, rows, startId });
-  return renderWithProviders(<ReelView postId={startId} store={identity} />, {
+  const view = <ReelView postId={startId} store={identity} />;
+  return renderWithProviders(gated ? <VeilGate>{view}</VeilGate> : view, {
     store: signedIn ? signedInStore() : createTokenStore(),
     stanceData: stance,
   });
@@ -1783,6 +1788,30 @@ describe("the veiled stream (ReelSensitive.md)", () => {
     expect(screen.queryByTestId(byNode("reel.caption.show"))).toBeNull();
     await onScreen();
     expect(clip().paused).toBe(false);
+  });
+
+  // ShowSensitiveConfirm.md: the window is the same over the stream's veil.
+  it.each(["reel.stage.veil", "reel.caption.show"])(
+    "a member's tap on %s asks first, and Show reveals clip and caption",
+    async (face) => {
+      mountStream({ rows: sensitiveRows(), startId: "s1", signedIn: true, gated: true });
+      await onScreen();
+      fireEvent.click(screen.getByTestId(byNode(face)));
+      expect(screen.getByTestId(byNode("feed.dialog.title"))).toHaveTextContent("Show sensitive content?");
+      expect(screen.getByTestId(byNode("reel.stage.veil"))).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId(byNode("feed.dialog.show")));
+      expect(screen.queryByTestId(byNode("reel.stage.veil"))).toBeNull();
+      expect(screen.queryByTestId(byNode("reel.caption.show"))).toBeNull();
+    },
+  );
+
+  it("a guest's tap on the stream's veil asks to join and reveals nothing (GuestGate.md)", async () => {
+    mountStream({ rows: sensitiveRows(), startId: "s1", gated: true });
+    await onScreen();
+    fireEvent.click(screen.getByTestId(byNode("reel.stage.veil")));
+    expect(screen.getByTestId("join-prompt")).toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("feed.dialog"))).toBeNull();
+    expect(screen.getByTestId(byNode("reel.stage.veil"))).toBeInTheDocument();
   });
 
   it("a_suppressed_reveal_stands_paused_with_the_play_disc (ReelSensitive.md:21)", async () => {
