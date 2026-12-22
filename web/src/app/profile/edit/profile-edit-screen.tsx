@@ -6,7 +6,7 @@
 // like the (app) group.
 //
 // THIS SURFACE INVENTS NO PRODUCT RULES OF ITS OWN (design/backlog.md item
-// 36.2): the required display name (jakob 2026-12-22, seam 751) and the length
+// 36.2): the required display name (ProfileEdit.md:11) and the length
 // caps (`lib/profile/caps.ts`, pinned to `client-constants.json`) are the write
 // side's own limits, mirrored client-side, so a reader never runs into a refusal the server
 // was always going to give. Save's outcomes past those are the seal's and the
@@ -112,9 +112,10 @@ import {
 // it stands until the next press of Save (ProfileEdit.md:93), never on typing.
 const NAME_RESERVED_LINE = "That name isn't available.";
 
-// The Display name field's line when Save is pressed with it empty, the phone
-// app's own (`profile_edit_empty_name`; seam 752). It goes at the field's next edit.
-const NAME_REQUIRED_LINE = "A display name is required.";
+// The Display name field's line when Save is pressed with it empty
+// (ProfileEdit.md, the board's `state: name-empty`; jakob 2026-12-22, seam
+// 755). It goes at the field's next edit, and Save never dims for it.
+const NAME_EMPTY_LINE = "A display name can't be empty.";
 
 /** The registered screen (nodes.json `profileEdit`, ProfileEdit.jsx). */
 const NODE: DataNode = { path: "profileEdit" };
@@ -199,7 +200,7 @@ export function ProfileEditScreen({
   const [submitting, setSubmitting] = useState(false);
   const [refusedMessage, setRefusedMessage] = useState<string | null>(null);
   const [nameReserved, setNameReserved] = useState<string | null>(null);
-  const [nameMissing, setNameMissing] = useState(false);
+  const [nameEmpty, setNameEmpty] = useState(false);
   // Save held after the reserved-name refusal until the Display name field is edited, any edit
   // (ProfileEdit.md:87, :89) — apart from the field's line, which stands
   // through typing until the next press of Save (:93).
@@ -320,9 +321,9 @@ export function ProfileEditScreen({
     setNameReserved(null);
     setTransportFailed(false);
     // The server never lets a display name be cleared: an empty one is refused
-    // on its field, before the seal (jakob 2026-12-22, seams 751, 752).
+    // on its field, before the seal (the board's `state: name-empty`; seam 755).
     if (displayName.trim() === "") {
-      setNameMissing(true);
+      setNameEmpty(true);
       return;
     }
     setSubmitting(true);
@@ -739,7 +740,7 @@ export function ProfileEditScreen({
               onChange={(value) => {
                 setDisplayName(value);
                 stage("displayName");
-                setNameMissing(false);
+                setNameEmpty(false);
                 // The changed name answers Save again (ProfileEdit.md:89); the
                 // field's line itself waits for the next press (:93).
                 setNameHeld(false);
@@ -747,7 +748,7 @@ export function ProfileEditScreen({
               testId="profile-edit-display-name"
               node={part(NODE, "name")}
               cap={DISPLAY_NAME_MAX_CHARS}
-              error={displayNameTooLong ?? nameReserved ?? (nameMissing ? NAME_REQUIRED_LINE : undefined)}
+              error={displayNameTooLong ?? nameReserved ?? (nameEmpty ? NAME_EMPTY_LINE : undefined)}
             />
             <TextField
               label="Bio"

@@ -248,7 +248,7 @@ describe("the profile edit as its board draws it", () => {
     const heading = screen.getByRole("heading", { name: "Edit profile" });
     expect(heading).toHaveFocus();
     expect(screen.getByLabelText("Back")).toBeInTheDocument();
-    // The display name is required (jakob 2026-12-22, seam 751).
+    // The display name is required and its corner stands empty (ProfileEdit.md:11).
     expect(screen.getAllByText("Optional")).toHaveLength(2);
     expect(screen.queryByTestId("profileEdit.name.corner")).toBeNull();
     // Save is the scrolling column's sibling, never inside it.
@@ -533,8 +533,8 @@ describe("ProfileEditPage", () => {
   });
 
   // The server never lets a display name be cleared (crates/api/src/profile.rs),
-  // so Save refuses it on the field, before the seal, as the phone app does
-  // (jakob 2026-12-22, seams 751, 752).
+  // so Save refuses it on the field, before the seal (ProfileEdit.md, the
+  // board's `state: name-empty`; jakob 2026-12-22, seam 755).
   it.each(["", "  "])("refuses an emptied display name (%j) at Save, on its field, until the field is edited", async (emptied) => {
     const seen: { input?: Record<string, unknown> } = {};
     server.use(myProfileHandler(), capturingUpdate(seen));
@@ -547,7 +547,9 @@ describe("ProfileEditPage", () => {
     expect(save).not.toBeDisabled();
 
     fireEvent.click(save);
-    expect(screen.getByRole("alert")).toHaveTextContent(/^A display name is required\.$/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/^A display name can't be empty\.$/);
+    // Save never dims for it.
+    expect(save).not.toBeDisabled();
     expect(name).toHaveAttribute("aria-invalid", "true");
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(seen.input).toBeUndefined();
@@ -570,7 +572,7 @@ describe("ProfileEditPage", () => {
     await pickThroughCrop();
     fireEvent.change(screen.getByTestId("profileEdit.name.input"), { target: { value: "" } });
     fireEvent.click(screen.getByTestId("profileEdit.save"));
-    expect(screen.getByRole("alert")).toHaveTextContent("A display name is required.");
+    expect(screen.getByRole("alert")).toHaveTextContent("A display name can't be empty.");
     expect(screen.queryByTestId("profile-edit-seal")).toBeNull();
   });
 
@@ -1707,8 +1709,7 @@ describe("the edit and its registry (ProfileEdit.dc.html, nodes.json ProfileEdit
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
     await screen.findByTestId("profileEdit.name.input");
 
-    // `name.corner` is the board's Optional over the Display name, which the
-    // required name does not wear (jakob 2026-12-22, seam 751).
+    // The Display name field carries no corner (ProfileEdit.md:11).
     const atRest = registered.filter((path) => !/^profileEdit\.(refused|settling|uploadError|undo|name\.corner)\b/.test(path));
     for (const path of atRest) expect(screen.queryByTestId(path), path).not.toBeNull();
     const worn = [...document.querySelectorAll("[data-testid^='profileEdit.']")].map((e) => e.getAttribute("data-testid")!);
