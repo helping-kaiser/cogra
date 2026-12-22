@@ -193,6 +193,15 @@ up is an AGP and Kotlin migration, not a dependency bump.
   gestures are Compose's own `detectTransformGestures`. The framing
   travels as fractions of the upright picture (EXIF applied), which
   is what the upload and every later preview cut.
+- **A clip nobody can see does not play.** The app holds one player
+  (`VideoStage`), and a surface may take it only while its screen's
+  [lifecycle](https://developer.android.com/topic/libraries/architecture/compose)
+  is started. Navigation stops an entry the moment it is left, before
+  its exit transition has run, so a push, a tab switch, back, the
+  background and a locked screen all pause the clip where it stands. A
+  sheet or dialog is a window of its own and announces itself
+  (`CoversSurface`), the shell's dialogs included. The background also
+  releases the decoder; the clip resumes from the frame it reached.
 
 ## Accessibility
 
