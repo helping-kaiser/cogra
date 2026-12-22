@@ -15051,6 +15051,29 @@ in the copy rule, and nothing stands in its place.
   agreed with the implementation side (seam 781); 273 boards,
   10898 board-paths, 2623 distinct paths, 683 rule entries.
 
+**The legal pages' body (jakob 2026-12-22; `Terms`, `Privacy`,
+`TermsAccept`).** The three boards drew a title over three placeholder
+paragraphs; they now draw every element a real legal text uses, the words
+still placeholder. The summary, and the Privacy Policy's notice of the right
+to object, stand as one style of set-apart block on the filled card's ground.
+`Contents` is one folded row under the summary, `About`'s row shared as
+`FoldRow`, and its entries jump to their sections, as a link inside the text
+to the same page does. Lists have two levels. A table is stacked on a phone;
+a wide screen gets a real one, in law only, since the landing is the one
+surface drawn wide (§2). One quiet line, `Deutsch` or `English`, swaps the
+text in place at the same version. The read's wait and fault are drawn, and
+`Accept` waits as `Accepting…`. After the silent re-read of a newer Terms text
+the page stands at that text's top. Derived, with no ruling of their own:
+Back while `Accept` is on its way, and the re-read that fails. Backlog 424
+files an acceptance that fails after the reader left.
+
+- **Registry:** nothing lost; 273 boards, 10944 board-paths, 2654
+  distinct paths, 702 rule entries. Added under both `terms` and `privacy`:
+  `loading`, `fault`, `fault.retry`, `text.language`, `text.contents`, its
+  `row`, `row.title`, `row.chevron`, `list` and `list.jump`, `text.quote`,
+  `text.heading`, `text.subheading`, `text.paragraph`, `text.list`; under
+  `privacy` alone `text.table`.
+
 ## 14. The canvases
 
 The canonical tree draws one app and is graded as one thing. The editor
