@@ -390,20 +390,36 @@ data class ChatsComingSoon(val from: String = CHATS_FROM_FEED)
 @Serializable
 data class VouchedIn(val handle: String, val name: String, val avatarUrl: String? = null)
 
-/** The invite link's path (auth.md "Link URLs"): `/join/<link-id>`, and the bare `/join`. */
+/**
+ * The verification mail's landing — the App Link on `/verify?token=`:
+ * `VerifiedApp`, or `VerifyExpired` in its place for a dead link. A bare
+ * `/verify` carries no token and reads as a dead link, as on the web.
+ */
+@Serializable
+data class VerifyEmail(val token: String? = null)
+
+// THE CLAIMED LINK PATHS (auth.md "Link URLs"), each claimed by the manifest's
+// App Links filter. The mailed links and the invite and ask links land on the
+// funnel's `navDeepLink` patterns; the four shared kinds open their read
+// screens through `ReadLink.kt`.
+
+/** The invite link's path: `/join/<link-id>`, and the bare `/join`. */
 internal const val JOIN_PATH = "/join"
 
-/** The new address's link path (auth.md "Link URLs"), claimed beside `/join`. */
+/** The new address's link path. */
 internal const val EMAIL_CHANGE_PATH = "/email-change"
 
-/** The account deletion's link path (auth.md "Link URLs"), claimed beside `/join`. */
+/** The account deletion's link path. */
 internal const val DELETE_ACCOUNT_PATH = "/delete-account"
 
-/** The ask link's path (auth.md "Link URLs"), claimed beside `/join`. */
+/** The ask link's path. */
 internal const val VOUCH_PATH = "/vouch"
 
-/** The password reset's link path (auth.md "Link URLs"), claimed beside `/join`. */
+/** The password reset's link path. */
 internal const val RESET_PATH = "/reset"
+
+/** The verification link's path: `/verify?token=`. */
+internal const val VERIFY_PATH = "/verify"
 
 /** What `ManageSpaceActivity` relays the system storage screen's "Manage space" as. */
 const val ACTION_MANAGE_SPACE = "com.cogra.app.action.MANAGE_SPACE"

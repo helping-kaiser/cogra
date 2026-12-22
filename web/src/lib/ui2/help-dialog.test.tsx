@@ -11,8 +11,8 @@ describe("HelpDialog", () => {
     render(<HelpDialog open onClose={vi.fn()} topic={HELP_TOPICS.howSigningWorks} />);
     expect(screen.getByTestId("help-dialog")).toHaveAttribute("aria-label", "How signing works");
     expect(screen.getByText(/every tag, every citation — is signed on its own/)).toBeInTheDocument();
-    // Payer-neutral by the v1.0.0 scope cut: no copy names who pays.
-    expect(screen.getByText("Each signing is paid for — the cost is real, so each one still counts.")).toBeInTheDocument();
+    // Nothing is paid now: no line says a signing is paid for (jakob 2026-12-04).
+    expect(screen.getByText("An edit is signed too — the new version is a new record in your name.")).toBeInTheDocument();
   });
 
   it("carries the copy-voice text verbatim", () => {

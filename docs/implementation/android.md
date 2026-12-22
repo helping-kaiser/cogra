@@ -117,8 +117,11 @@ screen ([auth.md "Application"](auth.md#application-the-applicant-state)),
 with a stage-aware cadence: 3 s while the wait is on the server
 or this device (landing, a staged Registration to sign), 30 s
 while it is on a human (verification, approval), and an immediate
-pass on app entry and after any user action that changes server
-state. Auto-polling is onboarding-only — the loop stops for good
+pass on app entry, each time the surface carrying the application's
+cards starts again (the app back in the foreground — a verification
+done elsewhere shows without a refresh, `ApplicantFeed`), when
+the verification link lands in the app, and after any user action
+that changes server state. Auto-polling is onboarding-only — the loop stops for good
 at membership; from then on every fetch is event-driven, a user
 action with an outcome to collect or an explicit refresh. The
 loop is also session-bound: it watches the token store, and the
@@ -228,10 +231,16 @@ is active until resolved.
 | `PasswordReset` | signed out | `/reset` |
 | `ResetNew(token)` (the reset mail's `/reset?token=` App Link lands here) | both | `/reset?token=` |
 | `ResetExpired` (a spent or expired reset link, opened in `ResetNew`'s place) | both | `/reset?token=` (the dead-link reading) |
+| `VerifyEmail(token?)` (the verification mail's `/verify?token=` App Link lands here: `VerifiedApp`, or `VerifyExpired` for a dead link) | both | `/verify?token=` |
+| `ChangeEmailLinked(token)` (the `/email-change?token=` App Link lands here) | both | `/email-change?token=` |
+| `DeleteAccountConfirmed(token)` (the `/delete-account?token=` App Link lands here) | both | `/delete-account?token=` |
+| `VouchAsk(askLinkId)` (the `/vouch/<link-id>` App Link lands here) | both | `/vouch/<link-id>` |
 | `Feed` (signed-in root; bar tab) | both (public read) | `/feed` |
-| `Profile(handle?)` (bar tab when own; drill-in by handle) | both (public read) | `/u/<handle>` |
+| `Profile(handle?)` (bar tab when own; drill-in by handle; the `/u/<handle>` App Link) | both (public read) | `/u/<handle>` |
+| `ProfileStances(handle?, given)` (the opinions page; the `/u/<handle>/opinions` address opens it) | both (public read) | `/u/<handle>/opinions`, `/profile/opinions` |
 | `ProfileEdit` | signed in | the edit form of `/u/<handle>` |
-| `PostDetail(postId)` | both (public read) | `/posts/<id>` |
+| `PostDetail(postId, commentId?)` (the `/posts/<id>` App Link; `?comment=` lands on the comment) | both (public read) | `/posts/<id>` |
+| `Topic(name)` (the `/topics/<name>` App Link) | both (public read) | `/topics/<name>` |
 | `ComposePost(postId?)` (the bar's center action) | signed in | `/compose` (+`?post=<id>`) |
 | `Invites` (entry on the own profile) | signed in | `/invites` |
 | `Settings` (gear on the own profile) | signed in | `/settings` |
@@ -253,8 +262,17 @@ exists anywhere: an anonymous read simply carries no
 token. The reset mail's `/reset?token=` link lands on `ResetNew`
 as an App Link, which reads the link first
 (`passwordResetLinkCheck`) and opens `ResetExpired` in its place for a
-link already used or past its time; the verification mail's `/verify?token=` link has
-no destination and opens in the browser.
+link already used or past its time; the verification mail's `/verify?token=` link
+lands on `VerifyEmail`, which sends the token at once and pokes an
+applicant's poll/sign loop into an immediate pass, so the verified state
+shows without a refresh. The shared kinds — a post, a comment, a profile,
+a tag — do not ride Navigation's deep-link handling, which rebuilds the
+task's back stack for a link that arrives with `FLAG_ACTIVITY_NEW_TASK`:
+`ReadLink.kt` reads the URL and opens its screen as a layer over the state
+the app was in, or cold over the owning tab's root
+([design/readme.md §4](../../design/readme.md), *Navigation*). The
+App Links filter claims `http` beside `https`, and a link of the claimed
+host is moved onto the web origin before any pattern reads it.
 
 ## Module layout
 

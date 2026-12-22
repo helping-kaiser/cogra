@@ -14,8 +14,9 @@ import android.content.Intent
 
 /**
  * What the reader hands on: the post's page on the web, not an in-app
- * route, because whoever receives it may not have the app. It is the
- * same address the app's own deep links answer.
+ * route, because whoever receives it may not have the app. Where the app
+ * is installed, the same address opens the post in it (auth.md "Link
+ * URLs"; the app's App Links filter claims `/posts/`).
  */
 internal fun postShareUrl(webOrigin: String, postId: String): String =
     "$webOrigin/posts/$postId"

@@ -48,7 +48,7 @@ export const SHARE_LINK = "Share link";
 export function approvePadNote(handle: string): readonly [string, string] {
   return [
     `Vouching is the act. Set signs your opinion on ${handle} and brings them in.`,
-    "It is one signed, priced act.",
+    "It is one signed act.",
   ];
 }
 

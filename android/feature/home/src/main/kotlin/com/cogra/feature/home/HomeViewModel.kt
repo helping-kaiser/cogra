@@ -198,6 +198,19 @@ class HomeViewModel @Inject constructor(
         if (_state.value.applicant) registration.ensureAdvancing()
     }
 
+    /**
+     * The banners came into view again — the app back in the foreground, or
+     * the reader back on the surface carrying them. WHEN THE EMAIL IS VERIFIED
+     * THE VERIFY CARD LEAVES (ApplicantFeed.md:51), wherever the verification
+     * happened — a browser on another device included — and with no refresh
+     * asked of the reader (jakob 2026-12-17): the applicant's loop passes at
+     * once instead of waiting out its delay, the same read it makes anyway.
+     * A member has no loop and nothing is read (android.md "The actor key").
+     */
+    fun onForeground() {
+        if (_state.value.applicant) registration.ensureAdvancing()
+    }
+
     /** Pull-to-refresh: the one manual re-pull, applicant or member. */
     fun onPullRefresh() {
         _state.update { it.copy(refreshing = true) }

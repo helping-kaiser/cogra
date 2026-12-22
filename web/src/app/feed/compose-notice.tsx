@@ -24,6 +24,7 @@ import { Button, buttonClassName } from "@/lib/ui/button";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
+import { nameInText } from "@/lib/ui/names";
 import { composeDraftStore, draftSummary, type ComposeDraftStore } from "@/lib/compose/draft-store";
 import type { ExpiredCard, ExpiredCardKind, SingleCardKind } from "@/lib/didnt-sign/expired-cards";
 import { keptPicksName } from "@/lib/stance/kept-batch";
@@ -173,9 +174,12 @@ export function ActNotLandedNotice({
   place?: number;
 }) {
   const words = notLandedWords(card.kind, card.name);
+  // A BODY THAT NAMES A PERSON KEEPS THE HANDLE ONE UNIT, and those two kinds
+  // alone (ComposeExpired.jsx:44-52): a quoted title is never split.
+  const body = card.kind === "opinion" || card.kind === "vouch" ? nameInText(words.body) : words.body;
   const node = didntLandAt(place);
   return (
-    <DidntLandCard node={node} testId={`compose-expired-${card.kind}`} title={words.title} body={words.body}>
+    <DidntLandCard node={node} testId={`compose-expired-${card.kind}`} title={words.title} body={body}>
       <Button testId={`compose-expired-${card.kind}-dismiss`} node={part(node, "dismiss")} variant="text" size="sm" onClick={onDismiss}>
         Dismiss
       </Button>
@@ -228,7 +232,7 @@ function DidntLandCard({
   node: DataNode;
   testId: string;
   title: string;
-  body: string;
+  body: ReactNode;
   children: ReactNode;
 }) {
   // THE REGISTERED CARD (nodes.json `ComposeExpired`: `feed.didntLand`,
@@ -261,7 +265,7 @@ function FeedTaskCard({
   testId?: string;
   node?: DataNode;
   title: string;
-  body?: string;
+  body?: ReactNode;
   children: ReactNode;
 }) {
   return (

@@ -28,6 +28,7 @@
 import { bundleReadout, EMPTY_PICK_LABEL } from "@/lib/stance/anchors";
 import type { StancePair } from "@/lib/stance/model";
 import { buttonClassName } from "@/lib/ui/button";
+import { nameInText } from "@/lib/ui/names";
 import { NoticeBand } from "@/lib/ui/notice-band";
 import {
   formatStancePair,
@@ -116,7 +117,7 @@ export function SeveranceConfirm({
             ]
           : []),
         <p key="effect" data-testid="severance-consequences" className="m-0">
-          {sever.effect(targetLabel)}
+          {nameInText(sever.effect(targetLabel))}
         </p>,
         // The RAW total leads and the cap is derived from it; the two lines
         // are one statement, so they keep a tight 4px apart.
