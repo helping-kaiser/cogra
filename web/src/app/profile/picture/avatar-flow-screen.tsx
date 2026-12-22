@@ -34,6 +34,11 @@
 // leaves, nothing signed; a change closed on while it signs — its upload
 // included (design/readme.md, "A press held at the upload gate is the act") —
 // goes on and lands under the profile's head (`ChangeSeal`).
+//
+// AN UPLOAD NOTHING WAITS ON IS ABORTED (jakob 2026-12-22, the profile edit's
+// rule, ProfileEdit.md:117): leaving the flow, or a newly framed picture's
+// own upload, ends the request itself. From the press on `Sign the change`
+// nothing is aborted. The seal's step back to the crop aborts nothing.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -47,10 +52,12 @@ import { avatarExpectation } from "@/lib/compose/payload-expectation";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import {
+  abortUnlessPressed,
   encodeProfilePicture,
   uploadEncodedPicture,
   type EncodedPicture,
   type PictureUpload,
+  type UploadHold,
 } from "@/lib/profile/avatar-upload";
 import { heldPicture, releaseHeldPicture } from "@/lib/profile/held-picture";
 import {
@@ -80,7 +87,7 @@ import { AvatarSeal } from "./avatar-seal";
 const OPENER = "/profile";
 
 /** One upload of the framed picture, and the account it went up under. */
-type Upload = { readonly by: string | null; readonly answer: Promise<PictureUpload> };
+type Upload = UploadHold & { readonly by: string | null; readonly answer: Promise<PictureUpload> };
 
 /** What the gate reads of the upload, or null once the picture is up. */
 type GateReading = SealGate["reading"] | null;
@@ -156,6 +163,18 @@ export function AvatarFlowScreen({
   const [gateLimited, setGateLimited] = useState(false);
   // The upload the seal waits on; a Retry or a fresh Next replaces it.
   const upload = useRef<Upload | null>(null);
+  // LEAVING THE FLOW ABORTS A RUNNING UPLOAD, whichever way it is left: either
+  // arrow or X, the browser's own back. React runs this cleanup once the
+  // screen is gone (react.dev, useEffect); `left` keeps a picture still being
+  // encoded then from ever being sent.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      if (upload.current !== null) abortUnlessPressed(upload.current);
+    };
+  }, []);
   // What the change sets once its picture is up: the asset is known only then.
   const signedRef = useRef<SignedProfileChange | undefined>(undefined);
 
@@ -200,7 +219,14 @@ export function AvatarFlowScreen({
 
   /** Starts the picture's upload behind the gate (AvatarSeal.md:13, :23). */
   const startUpload = (bytes: EncodedPicture) => {
-    const mine: Upload = { by: tokenStore.activeAccountId(), answer: uploadEncodedPicture(client, guard, bytes) };
+    if (upload.current !== null) abortUnlessPressed(upload.current);
+    const abort = new AbortController();
+    const mine: Upload = {
+      by: tokenStore.activeAccountId(),
+      answer: uploadEncodedPicture(client, guard, bytes, abort.signal),
+      abort,
+      pressed: false,
+    };
     upload.current = mine;
     setGate("uploading");
     void mine.answer.then((answer) => {
@@ -219,6 +245,7 @@ export function AvatarFlowScreen({
     setEncoding(true);
     setRefusal(null);
     const bytes = await encodeProfilePicture({ file, crop });
+    if (left.current) return;
     setEncoding(false);
     if (bytes.kind === "problem") {
       setRefusal(bytes.message);
@@ -283,7 +310,15 @@ export function AvatarFlowScreen({
             ? null
             : { reading: gate, limited: gateLimited, onRetry: () => startUpload(encoded), node: "avatarSeal.gate" }
         }
-        hasKey={async () => keyOnDevice !== false && (await store.actorKey()) !== null}
+        hasKey={async () => {
+          // The press's first question, so the upload is the change's from here
+          // on; without the key nothing signs, and it is the screen's again.
+          const asked = upload.current;
+          if (asked !== null) asked.pressed = true;
+          const has = keyOnDevice !== false && (await store.actorKey()) !== null;
+          if (asked !== null) asked.pressed = has;
+          return has;
+        }}
         sign={run}
         signed={() => signedRef.current}
         row={{
@@ -303,7 +338,7 @@ export function AvatarFlowScreen({
           leave();
         }}
         onBack={() => {
-          upload.current = null;
+          // The upload runs on, and leaving from the crop still aborts it.
           setGate(null);
           setEncoded(null);
         }}

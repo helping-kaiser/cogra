@@ -51,12 +51,14 @@ import {
 import { answeredFaultLine, firstRefusalMessage } from "@/lib/ui/error-messages";
 import { profileExpectation, type MediaLedger } from "@/lib/compose/payload-expectation";
 import {
+  abortUnlessPressed,
   encodeProfilePicture,
   uploadEncodedPicture,
   uploadProfilePicture,
   type EncodedPicture,
   type PictureProblem,
   type PictureUpload,
+  type UploadHold,
 } from "@/lib/profile/avatar-upload";
 import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import { UploadErrorLine } from "@/lib/ui2/compose/upload-notice";
@@ -125,7 +127,7 @@ const NODE: DataNode = { path: "profileEdit" };
 const REFUSED: DataNode = part(NODE, "refused");
 
 /** One picture's way up, from the moment its crop hands it back. */
-type PictureAttempt = {
+type PictureAttempt = UploadHold & {
   readonly choice: PickedPicture;
   /**
    * THIS attempt's framed bytes once the encode answered: what a closed gated
@@ -134,22 +136,7 @@ type PictureAttempt = {
    */
   encoded: EncodedPicture | null;
   readonly answer: Promise<PictureUpload>;
-  readonly abort: AbortController;
-  /**
-   * A pressed `Sign the change` waits on this upload. From the press the
-   * change goes on whatever closes, and is never cancelled
-   * (ProfileEditSeal.md:39), so its upload is no longer the edit's to abort.
-   */
-  pressed: boolean;
 };
-
-/**
- * ProfileEdit.md:117: the upload nobody waits on any more is aborted, the
- * request itself and not only its answer. One already answered is unmoved.
- */
-function abortUnlessPressed(attempt: PictureAttempt): void {
-  if (!attempt.pressed) attempt.abort.abort();
-}
 
 /** The prepared change the seal holds and signs. */
 /** The text fields as Save sends them; the picture rides beside them. */
