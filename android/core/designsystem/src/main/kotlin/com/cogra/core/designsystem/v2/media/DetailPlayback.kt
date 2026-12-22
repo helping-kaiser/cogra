@@ -171,9 +171,8 @@ internal class DetailPlayback private constructor(
          * as the one player still holds it — playing, when the reader came
          * from a card that was showing it.
          */
-        fun open(clip: ClipNow, suppressed: Boolean): DetailPlayback {
-            return opened(plays = !suppressed || (clip.onStage && clip.playing))
-        }
+        fun open(clip: ClipNow, suppressed: Boolean): DetailPlayback =
+            opened(plays = !suppressed || (clip.onStage && clip.playing))
 
         /** A clip opened under the transport by a surface that has answered whether it [plays]. */
         fun opened(plays: Boolean): DetailPlayback = DetailPlayback(plays)
