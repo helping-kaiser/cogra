@@ -15074,6 +15074,34 @@ files an acceptance that fails after the reader left.
   `text.heading`, `text.subheading`, `text.paragraph`, `text.list`; under
   `privacy` alone `text.table`.
 
+**The doors to the legal pages, and the Imprint (jakob 2026-12-22;
+`Imprint`, `Settings`, every signed-out board).** A signed-out screen ends
+with one quiet line of three links, `Imprint`, `Privacy Policy` and `Terms`
+(`LegalDoors`): at the screen's bottom where the content is shorter, after
+the last line where it is longer, scrolling with it and never pinned. The
+landing's foot takes it after `About CoGra`. A screen a signed-in reader
+shares draws the line for the signed-out one alone, by the board's `reader`,
+`session` or `from` chip; a signed-in reader's doors are Settings' About
+rows, where `Imprint` joins after `Terms` (Settings' frame is 3160px). The
+Imprint is a third reading page on the legal pages' body: the door reads
+`Imprint`, the title `Impressum`, the German text stands first and the
+English after it, with no language line, no version line, no `Contents` and
+no `Accept`; its words are placeholder and name nobody. On a page whose list
+never ends (`FeedBare`, `Main`, `TagPage`, `ProfileOther`) no foot can be
+reached: the line drawn last in the collapsing top is a proposal, and its
+place waits for jakob (backlog 428), as does his blessing of the Imprint's
+fault sentence.
+
+- **Registry:** nothing lost; 274 boards, 11158 board-paths, 2747 distinct
+  paths, 704 rule entries. Added: `legal` with `imprint`, `privacy` and
+  `terms` under `about`, `changeEmail`, `deleteAccount`, `explore`, `feed`,
+  `feedEntry`, `imprint`, `inviteEntry`, `join`, `landing.foot`,
+  `postDetail`, `privacy`, `profile`, `reset`, `signIn`, `tagPage`, `terms`,
+  `verify`, `vouchAsk` and `wallet`; the Imprint's `header`, `header.back`,
+  `header.title`, `text`, `text.heading`, `text.paragraph`, `loading`,
+  `fault` and `fault.retry`; `deleteAccount.proof`; and
+  `settings.about.imprint` with its `label` and `chevron`.
+
 ## 14. The canvases
 
 The canonical tree draws one app and is graded as one thing. The editor
