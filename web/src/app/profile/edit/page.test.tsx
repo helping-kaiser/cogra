@@ -368,8 +368,9 @@ describe("Change picture and the picture's crop screen", () => {
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
     await pickThroughCrop();
-    // The row holds the new picture beside its lone `Change picture` (ProfileEdit.md:21).
-    expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent("Change picture");
+    // The row holds the new picture beside `Change` and `Undo` (ProfileEdit.md:119).
+    expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent(/^Change$/);
+    expect(screen.getByTestId("profileEdit.undo")).toBeInTheDocument();
     expect(screen.getByTestId("profile-edit-avatar-preview").querySelector("img")).toHaveAttribute(
       "src",
       "blob:preview",

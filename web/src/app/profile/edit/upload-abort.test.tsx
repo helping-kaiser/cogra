@@ -249,7 +249,7 @@ describe("a running upload nothing waits on any more (ProfileEdit.md:117)", () =
     });
     await screen.findByTestId("avatarCrop.next");
     expect(running.aborted).toBe(false);
-    fireEvent.click(screen.getByLabelText("Back"));
+    fireEvent.click(screen.getByLabelText("Back to the edit"));
     await screen.findByTestId("profile-edit");
     expect(running.aborted).toBe(false);
     expect(FakeXhr.made).toHaveLength(1);
