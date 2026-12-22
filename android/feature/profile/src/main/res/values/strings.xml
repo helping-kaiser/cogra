@@ -117,7 +117,7 @@
     <string name="profile_edit_bio">Bio</string>
     <string name="profile_edit_website">Website</string>
     <string name="profile_edit_save">Save</string>
-    <string name="profile_edit_empty_name">A display name is required.</string>
+    <string name="profile_edit_empty_name">A display name can\'t be empty.</string>
     <string name="profile_edit_display_name_too_long">A display name is at most 50 characters.</string>
     <string name="profile_edit_bio_too_long">A bio is at most 500 characters.</string>
     <string name="profile_edit_website_too_long">A website address is at most 2,048 characters.</string>
