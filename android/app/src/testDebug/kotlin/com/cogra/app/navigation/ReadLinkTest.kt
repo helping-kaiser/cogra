@@ -1,4 +1,4 @@
-// The claimed link read into the screen it opens (AppLinks.kt; auth.md
+// The claimed link read into the screen it opens (ReadLink.kt; auth.md
 // "Link URLs"), and an `http://` link of the claimed host moved onto the web
 // origin. `android.net.Uri` is a framework class, so this runs under
 // Robolectric.
@@ -13,7 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
-class AppLinksTest {
+class ReadLinkTest {
 
     private val origin = "https://cogra.example"
 

@@ -258,7 +258,7 @@ applicant's poll/sign loop into an immediate pass, so the verified state
 shows without a refresh. The shared kinds — a post, a comment, a profile,
 a tag — do not ride Navigation's deep-link handling, which rebuilds the
 task's back stack for a link that arrives with `FLAG_ACTIVITY_NEW_TASK`:
-`AppLinks.kt` reads the URL and opens its screen as a layer over the state
+`ReadLink.kt` reads the URL and opens its screen as a layer over the state
 the app was in, or cold over the owning tab's root
 ([design/readme.md §4](../../design/readme.md), *Navigation*). The
 App Links filter claims `http` beside `https`, and a link of the claimed

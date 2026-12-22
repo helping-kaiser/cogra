@@ -38,7 +38,7 @@ class MainActivity : FragmentActivity() {
         // asserted by `SystemBarOwner` below the moment it composes.
         installEdgeToEdge()
         // An `http://` link of the claimed host reads as the web origin's
-        // own before the NavController reads the launch intent (AppLinks.kt).
+        // own before the NavController reads the launch intent (ReadLink.kt).
         intent = intent.onWebOrigin(BuildConfig.WEB_ORIGIN)
         super.onCreate(savedInstanceState)
         // App Links (cold and warm) are the nav graph's concern: the

@@ -59,13 +59,14 @@ internal fun readLinkOf(uri: Uri, webOrigin: String): ReadLink? {
     val segments = uri.pathSegments.orEmpty()
     val head = segments.firstOrNull() ?: return null
     val id = segments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+    val deeper = segments.drop(2)
     return when {
-        head == POSTS_SEGMENT && segments.size == 2 ->
+        head == POSTS_SEGMENT && deeper.isEmpty() ->
             ReadLink.Post(id, uri.getQueryParameter(COMMENT_PARAM)?.takeIf { it.isNotEmpty() })
-        head == PROFILE_SEGMENT && segments.size == 2 -> ReadLink.Person(id)
-        head == PROFILE_SEGMENT && segments.size == 3 && segments[2] == OPINIONS_SEGMENT ->
+        head == PROFILE_SEGMENT && deeper.isEmpty() -> ReadLink.Person(id)
+        head == PROFILE_SEGMENT && deeper == listOf(OPINIONS_SEGMENT) ->
             ReadLink.Opinions(id, given = uri.getQueryParameter(OPINIONS_TAB_PARAM) == OPINIONS_GIVEN)
-        head == TOPICS_SEGMENT && segments.size == 2 -> ReadLink.Tag(id)
+        head == TOPICS_SEGMENT && deeper.isEmpty() -> ReadLink.Tag(id)
         else -> null
     }
 }

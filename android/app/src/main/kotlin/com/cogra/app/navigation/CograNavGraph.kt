@@ -273,7 +273,7 @@ private fun CograNavGraphContent(
     val phaseNow by rememberUpdatedState(phase)
     val activity = LocalActivity.current as? ComponentActivity
 
-    // THE SHARED KINDS — a post, a comment, a profile, a tag (AppLinks.kt):
+    // THE SHARED KINDS — a post, a comment, a profile, a tag (ReadLink.kt):
     // held from the launch intent (cold) or a new intent (warm) until the
     // phase has resolved and its own landing has run, then opened by the
     // layer law. Saved, so a held link survives recreation and an opened one

@@ -401,7 +401,7 @@ data class VerifyEmail(val token: String? = null)
 // THE CLAIMED LINK PATHS (auth.md "Link URLs"), each claimed by the manifest's
 // App Links filter. The mailed links and the invite and ask links land on the
 // funnel's `navDeepLink` patterns; the four shared kinds open their read
-// screens through `AppLinks.kt`.
+// screens through `ReadLink.kt`.
 
 /** The invite link's path: `/join/<link-id>`, and the bare `/join`. */
 internal const val JOIN_PATH = "/join"

@@ -568,7 +568,7 @@ private fun ShellScope.profileCardsHost(entry: NavBackStackEntry, postFrom: Stri
  * later tap on the Feed slot cannot bring it back ([landOnFeedRoot]).
  *
  * Save where a link opened the root over a screen of no tab — sign-in, the
- * funnel, a mail landing (the reader's own profile link, `AppLinks.kt`):
+ * funnel, a mail landing (the reader's own profile link, `ReadLink.kt`):
  * back returns to that screen as it was left (the layer law, design/readme.md
  * §4, *Navigation*).
  */

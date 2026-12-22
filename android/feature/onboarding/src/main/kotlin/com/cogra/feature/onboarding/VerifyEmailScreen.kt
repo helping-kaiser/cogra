@@ -71,11 +71,11 @@ import com.cogra.domain.repo.OnboardingRepository
 import com.cogra.domain.settings.SettingsRepository
 import com.cogra.domain.signing.RegistrationFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /** The verification family's registration — VerifiedApp and VerifyExpired (`nodes.json`, prefix `verify`). */
 private val VERIFY = DataNode("verify")
@@ -185,15 +185,22 @@ class VerifyEmailViewModel @Inject constructor(
             val answer = when (val outcome = onboarding.verifyEmail(token)) {
                 is Outcome.Success -> VerifyCheck.Verified
                 is Outcome.Failed -> VerifyCheck.NoAnswer
-                is Outcome.Refused ->
-                    if (outcome.errors.any { it.code == ErrorCode.RATE_LIMITED }) {
-                        VerifyCheck.Limited
-                    } else {
-                        VerifyCheck.Expired
-                    }
+                is Outcome.Refused -> refusal(outcome)
             }
             if (answer == VerifyCheck.Verified && standing.applicant) registration.ensureAdvancing()
             _state.update { it.copy(check = answer) }
+        }
+    }
+
+    /**
+     * What a refused check says of the link. The rate limit says
+     * nothing of it: the token may still be good, and `Retry` checks it again.
+     */
+    private fun refusal(outcome: Outcome.Refused): VerifyCheck {
+        val codes = outcome.errors.map { it.code }
+        return when {
+            ErrorCode.RATE_LIMITED in codes -> VerifyCheck.Limited
+            else -> VerifyCheck.Expired
         }
     }
 
@@ -431,23 +438,27 @@ fun VerifyExpiredScreen(
             }
             Spacer(Modifier.height(Space.x6))
             ResendPair(state, signedIn, resendingSlow, onResend, onOnward)
-            state.resent?.let { resent ->
-                Text(
-                    text = when (resent) {
-                        is ResendStatus.ToAddress -> stringResource(R.string.verify_resent_to, resent.address)
-                        ResendStatus.ToAnyone -> stringResource(R.string.verify_resent_anyone)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = Space.x4)
-                        .semantics { liveRegion = LiveRegionMode.Polite }
-                        .testTag(VERIFY_RESENT_TAG),
-                )
-            }
+            state.resent?.let { ResentLine(it) }
         }
     }
+}
+
+/** The status line under the pair, answering a press of Resend the link (VerifyExpired.md:35-39). */
+@Composable
+private fun ResentLine(resent: ResendStatus) {
+    Text(
+        text = when (resent) {
+            is ResendStatus.ToAddress -> stringResource(R.string.verify_resent_to, resent.address)
+            ResendStatus.ToAnyone -> stringResource(R.string.verify_resent_anyone)
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = Space.x4)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .testTag(VERIFY_RESENT_TAG),
+    )
 }
 
 /** `NetworkError`'s pair: the outlined act that might fix it over the plain way on, 8dp apart. */
