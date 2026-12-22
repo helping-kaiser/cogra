@@ -300,6 +300,25 @@ class AvatarFlowViewModelTest : AvatarFlowHarness() {
         assertThat(processor.lastCrop).isEqualTo(reframed)
     }
 
+    /** The upload lands between the new framing and Next: it is the old picture's, never signed for the new. */
+    @Test
+    fun aNewFramingWhileTheUploadRunsSendsTheNewPictureEvenIfTheOldOneLandsFirst() = runTest(dispatcher) {
+        media.gate = CompletableDeferred()
+        val vm = startedAtSeal(CropSpec(targetRatio = 1f, window = CropWindow(0.1f, 0.1f, 0.9f, 0.9f)))
+        vm.onBack()
+        val reframed = CropSpec(targetRatio = 1f, window = CropWindow(0.3f, 0.3f, 0.7f, 0.7f))
+        vm.onCropCommitted(reframed)
+        media.gate?.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        media.outcome = Outcome.Success(fakeUpload("m2"))
+        vm.onNext()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(processor.lastCrop).isEqualTo(reframed)
+        assertThat(vm.state.value.mediaId).isEqualTo("m2")
+    }
+
     @Test
     fun anAlreadyLandedPictureIsNotUploadedTwice() = runTest(dispatcher) {
         val vm = startedAtSeal()

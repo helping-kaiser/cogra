@@ -135,6 +135,9 @@ export function UploadStatusLine({
  * REFUSED is not: retrying cannot make a file smaller or a format readable, so
  * the refusal form offers only "Remove it" (design/backlog.md item 31, round
  * 2). Omitting `onRetry` is what selects it.
+ *
+ * Omitting `onRemove` drops the line's own way back, where the screen's own
+ * `Undo` already unstages the pick (`UploadNotice.jsx`'s `removable={false}`).
  */
 export function UploadErrorLine({
   message = "One picture didn't upload.",
@@ -147,7 +150,7 @@ export function UploadErrorLine({
 }: {
   message?: string;
   onRetry?: () => void;
-  onRemove: () => void;
+  onRemove?: () => void;
   /**
    * How many the line stands for: past one its way out is `Remove them`, each
    * failed one leaving (ComposeUploading.md, round 22).
@@ -174,27 +177,32 @@ export function UploadErrorLine({
         {message}
       </span>{" "}
       {onRetry && (
+        <button
+          type="button"
+          {...testAttributes(part(node, "retry"), `${testId}-retry`)}
+          onClick={onRetry}
+          className={link}
+        >
+          Retry
+        </button>
+      )}
+      {onRetry && onRemove && (
         <>
-          <button
-            type="button"
-            {...testAttributes(part(node, "retry"), `${testId}-retry`)}
-            onClick={onRetry}
-            className={link}
-          >
-            Retry
-          </button>{" "}
+          {" "}
           <span className="text-on-surface-variant">·</span>{" "}
         </>
       )}
-      <button
-        type="button"
-        {...testAttributes(part(node, "remove"), `${testId}-remove`)}
-        aria-label={removeLabel}
-        onClick={onRemove}
-        className={link}
-      >
-        {count > 1 ? "Remove them" : "Remove it"}
-      </button>
+      {onRemove && (
+        <button
+          type="button"
+          {...testAttributes(part(node, "remove"), `${testId}-remove`)}
+          aria-label={removeLabel}
+          onClick={onRemove}
+          className={link}
+        >
+          {count > 1 ? "Remove them" : "Remove it"}
+        </button>
+      )}
     </p>
   );
 }

@@ -82,6 +82,12 @@ sealed interface ProfileImageState {
     /** A new picture is staged, which the seal's row names `picture`. */
     val isNewPicture: Boolean get() = this is Picked || this is Uploaded
 
+    /**
+     * A new picture back from the crop, on its way, up or failed: what the
+     * row's `Undo` takes back (ProfileEdit.md:115).
+     */
+    val isPick: Boolean get() = isNewPicture || this is Failed
+
     /** What the header should draw right now, or null for the monogram. */
     val previewUrl: Any?
         get() = when (this) {
@@ -109,13 +115,13 @@ sealed interface ProfileImageState {
  * (ProfileEdit.md:31, :33, :111).
  */
 enum class PictureUploadFault {
-    /** It never arrived: `One picture didn't upload.` with Retry and Remove it. */
+    /** It never arrived: `One picture didn't upload.` with Retry. */
     Failed,
 
-    /** Refused — by the server, or before it left (not a picture): `Remove it` alone, no Retry. */
+    /** Refused — by the server, or before it left (not a picture): the line alone, no Retry. */
     Refused,
 
-    /** RATE_LIMITED past the bounded re-sends: `Limit reached for now.` with Retry and Remove it. */
+    /** RATE_LIMITED past the bounded re-sends: `Limit reached for now.` with Retry. */
     Limited,
 }
 
@@ -180,8 +186,13 @@ data class ProfileEditUiState(
     val expired: Boolean = false,
     /** The profile as it stands, read at the edit's opening: what a closed change's row is named by. */
     val standing: ProfileChangeSeed? = null,
-    /** The account's own picture as the edit read it: what `Remove it` under a failed new one returns to. */
+    /** The account's own picture as the edit read it: what `Undo` returns to. */
     val heldAvatarUrl: String? = null,
+    /**
+     * A staged removal stood when the new picture was picked, so `Undo` brings
+     * it back (ProfileEdit.md:115). A newer pick over a pick keeps it.
+     */
+    val removalBeforePick: Boolean = false,
     /**
      * The seal opened while the new picture was still going up: nothing is
      * prepared yet, its gate reads the upload, and a press waits for the
@@ -438,12 +449,22 @@ class ProfileEditViewModel @Inject constructor(
     fun onAvatarCleared() = _state.update { it.copy(avatar = ProfileImageState.Cleared).restaged(true) }
 
     /**
-     * `Undo` where Remove stood: the removal is unstaged and the picture returns
-     * as it stood (ProfileEdit.md:23). An undoing is never a newly staged
-     * change, so the write rule's line stays where it stands (:63).
+     * `Undo` in the picture's row. Over a new picture it takes the pick back,
+     * its running upload aborted, and what stood before returns: the picture,
+     * the monogram or a staged removal (ProfileEdit.md:115, :117). Over a staged
+     * removal the picture returns as it stood (:25). An undoing is never a
+     * newly staged change, so the write rule's line stays where it stands (:63).
      */
-    fun onAvatarRemovalUndone() = _state.update {
-        if (it.avatar == ProfileImageState.Cleared) it.copy(avatar = ProfileImageState.Held(it.heldAvatarUrl)) else it
+    fun onAvatarUndone() {
+        dropPictureUpload()
+        _state.update {
+            val before = if (it.avatar.isPick && it.removalBeforePick) {
+                ProfileImageState.Cleared
+            } else {
+                ProfileImageState.Held(it.heldAvatarUrl)
+            }
+            it.copy(avatar = before, removalBeforePick = false)
+        }
     }
 
     /**
@@ -457,19 +478,7 @@ class ProfileEditViewModel @Inject constructor(
         pick(failed.uri, failed.crop)
     }
 
-    /**
-     * `Remove it` under the picture's row: the new picture leaves the edit, the
-     * picture as it stood returns, and nothing about the picture is staged
-     * (ProfileEdit.md:37).
-     */
-    fun onAvatarUploadRemoved() {
-        if (_state.value.avatar !is ProfileImageState.Failed) return
-        pictureUpload?.cancel()
-        pictureFramed = null
-        _state.update { it.copy(avatar = ProfileImageState.Held(it.heldAvatarUrl)) }
-    }
-
-    /** The new picture's upload in flight, so a newer pick or a removal stops it. */
+    /** The new picture's upload in flight, so [dropPictureUpload] can abort it. */
     private var pictureUpload: Job? = null
 
     /**
@@ -478,28 +487,47 @@ class ProfileEditViewModel @Inject constructor(
      * may outlive this ViewModel, and the avatar seal waits the same way.
      */
     @Volatile
-    private var pictureAttempt: Deferred<ProfileImageState> = CompletableDeferred(ProfileImageState.Held(null))
+    private var pictureAttempt: Deferred<ProfileImageState> = noAttempt()
 
     /** The framed bytes of the running or last upload, once processed: what a closed gated change's row keeps. */
     @Volatile
     private var pictureFramed: ProcessedPicture? = null
 
-    private fun pick(uri: String, crop: CropSpec) {
+    /**
+     * THE UPLOAD NOTHING WAITS ON ANY MORE IS ABORTED (ProfileEdit.md:117): the
+     * edit is left, `Undo`, or a newer picture came back from its crop. The
+     * cancelled job cancels the HTTP call itself, and the attempt is let go, so
+     * an answer already on its way speaks for nothing. From the press on `Sign
+     * the change` the upload is the change's, which is never cancelled
+     * (ProfileEditSeal.md:39).
+     */
+    private fun dropPictureUpload() {
+        if (_state.value.signing) return
         pictureUpload?.cancel()
+        pictureAttempt = noAttempt()
+        pictureFramed = null
+    }
+
+    private fun pick(uri: String, crop: CropSpec) {
+        dropPictureUpload()
         val picked = ProfileImageState.Picked(uri)
-        _state.update { it.copy(avatar = picked).restaged(true) }
         val answer = CompletableDeferred<ProfileImageState>()
         pictureAttempt = answer
-        pictureFramed = null
+        _state.update {
+            val removal = if (it.avatar.isPick) it.removalBeforePick else it.avatar == ProfileImageState.Cleared
+            it.copy(avatar = picked, removalBeforePick = removal).restaged(true)
+        }
         val processor = processor
         val media = media
         pictureUpload = appScope.launch {
             val next = uploadedPicture(uri, crop, processor, media) { bytes ->
                 if (pictureAttempt === answer) pictureFramed = bytes
             }
-            // Only the upload of the picture still on its way answers it: a newer
-            // pick or a removal made this one's answer stale.
-            _state.update { if (it.avatar == picked) it.copy(avatar = next) else it }
+            // Only the running attempt answers, and only its own picture: a newer
+            // pick, the same picture framed anew included, or Undo made it stale.
+            _state.update {
+                if (pictureAttempt === answer && it.avatar == picked) it.copy(avatar = next) else it
+            }
             answer.complete(next)
         }.also { job ->
             // A cancelled upload answers too, so a press never waits on it for ever.
@@ -668,8 +696,7 @@ class ProfileEditViewModel @Inject constructor(
             changes.close()
         } else {
             // Unpressed, the picture's upload has nobody to answer and stops with the edit.
-            pictureUpload?.cancel()
-            pictureFramed = null
+            dropPictureUpload()
         }
     }
 
@@ -678,6 +705,9 @@ class ProfileEditViewModel @Inject constructor(
         const val AVATAR_RATIO = 1f
     }
 }
+
+/** No upload runs: the answer a press would read is "nothing picked". */
+private fun noAttempt(): Deferred<ProfileImageState> = CompletableDeferred(ProfileImageState.Held(null))
 
 /**
  * The picture as it came back from the crop, framed, processed and sent up
