@@ -65,28 +65,26 @@ sealed interface ProfileImageState {
     /**
      * The new picture did not go up. [fault] is why, read off the answer's kind
      * and never its words; [crop] is the framing it came back from the crop
-     * with, which a Retry sends again (ProfileEdit.md:31-37, :111).
+     * with, which a Retry sends again (ProfileEdit.md:31-:39, :113).
      */
     data class Failed(val uri: String, val fault: PictureUploadFault, val crop: CropSpec) : ProfileImageState
 
     /**
-     * The form has staged something about the picture: a new one, on its way or
-     * up, or the removal. [Held] is the picture as it stood. A [Failed] upload
-     * stages nothing: its row under the picture is the way on (ProfileEdit.md:31),
-     * and a seal opened over it would name a picture its commit cannot sign. The
-     * seal's gate (ProfileEditSeal.md:23-29) stands only over a picture still on
-     * its way when Save is pressed.
+     * The form has staged something about the picture: a new one or the
+     * removal. [Held] is the picture as it stood.
      */
     val staged: Boolean get() = this is Cleared || isNewPicture
 
-    /** A new picture is staged, which the seal's row names `picture`. */
-    val isNewPicture: Boolean get() = this is Picked || this is Uploaded
-
     /**
      * A new picture back from the crop, on its way, up or failed: what the
-     * row's `Undo` takes back (ProfileEdit.md:115).
+     * seal's row names `picture` and the row's `Undo` takes back
+     * (ProfileEditSeal.md:5, ProfileEdit.md:117). A [Failed] one stays staged,
+     * so the other changes are never signed without it (ProfileEdit.md:35).
      */
-    val isPick: Boolean get() = isNewPicture || this is Failed
+    val isNewPicture: Boolean get() = this is Picked || this is Uploaded || this is Failed
+
+    /** A new picture that is not up: the seal opens over its gate (ProfileEditSeal.md:23, :29). */
+    val awaitsUpload: Boolean get() = this is Picked || this is Failed
 
     /** What the header should draw right now, or null for the monogram. */
     val previewUrl: Any?
@@ -112,7 +110,7 @@ sealed interface ProfileImageState {
 
 /**
  * Why the new picture did not go up, as the row under it reads it
- * (ProfileEdit.md:31, :33, :111).
+ * (ProfileEdit.md:31, :33, :113).
  */
 enum class PictureUploadFault {
     /** It never arrived: `One picture didn't upload.` with Retry. */
@@ -130,7 +128,7 @@ enum class ProfileEditStage { Form, Seal }
 
 /**
  * What took the commit's place on the seal when a press did not land
- * (ProfileEditSeal.md:47-61): the fault line and Retry — no answer
+ * (ProfileEditSeal.md:49-:63): the fault line and Retry — no answer
  * ([Offline]) or the device's own refusal ([NotThrough], copy-voice's answered
  * refusal) — the write rule's notice, the bug's, or the key-absent notice.
  */
@@ -152,7 +150,7 @@ data class ProfileEditUiState(
     /**
      * The fields a change was typed into since the edit opened. A field stays
      * staged when its words are typed back: the edit signs what is staged,
-     * never by comparing the fields' bytes (ProfileEdit.md:39; design/readme.md,
+     * never by comparing the fields' bytes (ProfileEdit.md:41; design/readme.md,
      * the unchanged-edit guard).
      */
     val staged: Set<ProfileField> = emptySet(),
@@ -161,27 +159,27 @@ data class ProfileEditUiState(
     val signing: Boolean = false,
     val fault: ProfileSealFault? = null,
     val emptyName: Boolean = false,
-    /** CoGra reserves this name: the Display name field's own line, until the next Save (ProfileEdit.md:89). */
+    /** CoGra reserves this name: the Display name field's own line, until the next Save (ProfileEdit.md:93). */
     val nameReserved: Boolean = false,
     /**
      * Save's preparation refused the name as reserved: Save stays dimmed until
-     * the Display name field is edited, any edit (ProfileEdit.md:85, :87). The field's line
+     * the Display name field is edited, any edit (ProfileEdit.md:87, :89). The field's line
      * ([nameReserved]) outlives it, until the next press of Save.
      */
     val nameRefused: Boolean = false,
     /**
      * The server refused Save's preparation by the write rule: `Signing limit
      * reached for now.` stands on Save and Save dims, until a newly staged change or
-     * the next opening of the edit; an undone one never lifts it (ProfileEdit.md:55, :61, :63).
+     * the next opening of the edit; an undone one never lifts it (ProfileEdit.md:57, :63, :65).
      */
     val writeRuleRefused: Boolean = false,
-    /** Save asked the server to prepare the change and has no answer yet (ProfileEdit.md:53). */
+    /** Save asked the server to prepare the change and has no answer yet (ProfileEdit.md:55). */
     val preparing: Boolean = false,
     /** One-shot: the change was taken while the seal stood; the caller pops back and confirms. */
     val saved: Boolean = false,
     /**
      * One-shot: the change expired on the open seal; the seal closes with no snackbar and
-     * the feed's card stands (ProfileEditSeal.md:87). The caller leaves as Close leaves.
+     * the feed's card stands (ProfileEditSeal.md:89). The caller leaves as Close leaves.
      */
     val expired: Boolean = false,
     /** The profile as it stands, read at the edit's opening: what a closed change's row is named by. */
@@ -190,19 +188,19 @@ data class ProfileEditUiState(
     val heldAvatarUrl: String? = null,
     /**
      * A staged removal stood when the new picture was picked, so `Undo` brings
-     * it back (ProfileEdit.md:115). A newer pick over a pick keeps it.
+     * it back (ProfileEdit.md:117). A newer pick over a pick keeps it.
      */
     val removalBeforePick: Boolean = false,
     /**
-     * The seal opened while the new picture was still going up: nothing is
-     * prepared yet, its gate reads the upload, and a press waits for the
-     * picture, then prepares and signs (ProfileEditSeal.md:23).
+     * The seal opened over a new picture that was not up, on its way or already
+     * failed: nothing is prepared yet, its gate reads the upload, and a press
+     * waits for the picture, then prepares and signs (ProfileEditSeal.md:23, :29).
      */
     val gated: Boolean = false,
     /**
      * The last profile or picture change has not landed: Save stands inert under
      * `Your last change is still settling.` until it lands or its did-not-land
-     * card arrives (ProfileEdit.md:101-107). One change is in flight at a time.
+     * card arrives (ProfileEdit.md:103-:109). One change is in flight at a time.
      */
     val settling: Boolean = false,
 ) {
@@ -211,7 +209,7 @@ data class ProfileEditUiState(
         get() = avatar is ProfileImageState.Picked
 
     /**
-     * The gated seal's upload gate (ProfileEditSeal.md:23-29): running while the
+     * The gated seal's upload gate (ProfileEditSeal.md:23-:31): running while the
      * picture goes up, its fault reading once it did not arrive, its refused
      * reading once it was refused; nothing once it is up, or on a seal Save
      * prepared.
@@ -228,7 +226,7 @@ data class ProfileEditUiState(
             }
         }
 
-    /** The gated seal's fault is the rate limit's: the short limit line (ProfileEditSeal.md:95). */
+    /** The gated seal's fault is the rate limit's: the short limit line (ProfileEditSeal.md:97). */
     internal val sealGateLimited: Boolean
         get() = gated && (avatar as? ProfileImageState.Failed)?.fault == PictureUploadFault.Limited
 
@@ -239,16 +237,16 @@ data class ProfileEditUiState(
     /**
      * A change is staged: a field typed into, or the picture changed or removed.
      * Without one Save stays visible and inert under `Nothing to sign yet`, and
-     * the seal never opens (ProfileEdit.md:39-49).
+     * the seal never opens (ProfileEdit.md:41-:51).
      */
     val anythingStaged: Boolean
         get() = staged.isNotEmpty() || avatar.staged
 
     /**
      * Save answers: a change staged, no field over its ruled cap, and no refusal
-     * at Save's preparation dimming it (ProfileEdit.md:55, :83). A picture still
-     * on its way does not dim it: Save opens the seal over its gate
-     * (ProfileEditSeal.md:23).
+     * at Save's preparation dimming it (ProfileEdit.md:57, :85, :87). A picture on
+     * its way or failed does not dim it: Save opens the seal over its gate
+     * (ProfileEditSeal.md:23, :29).
      */
     val canSubmit: Boolean
         get() = anythingStaged && !displayNameTooLong && !bioTooLong && !websiteUrlTooLong &&
@@ -298,7 +296,7 @@ class ProfileEditViewModel @Inject constructor(
     private val identity: IdentityStore,
     /**
      * Where the new picture's upload runs. A press on the gated seal waits on it
-     * as part of the signing, which outlives the seal (ProfileEditSeal.md:73), so
+     * as part of the signing, which outlives the seal (ProfileEditSeal.md:81), so
      * it runs here, as the avatar seal's does, and stops with the edit only when
      * nothing was pressed.
      */
@@ -339,7 +337,7 @@ class ProfileEditViewModel @Inject constructor(
                             )
                         }
                         // The edit opening over a change still in flight holds Save
-                        // under the settling line (ProfileEdit.md:101).
+                        // under the settling line (ProfileEdit.md:103).
                         watchSettling()
                     }
                 }
@@ -351,9 +349,9 @@ class ProfileEditViewModel @Inject constructor(
 
     // A field typed into stages its change (ProfileEdit.md:47); a value that
     // did not move — a focus or selection event — stages nothing. A staged
-    // change ends the write rule's line on Save (:61); a changed display name
-    // lets Save answer again after a reserved one (:85), while the field's own
-    // line stays until the next press of Save (:89).
+    // change ends the write rule's line on Save (:63); a changed display name
+    // lets Save answer again after a reserved one (:89), while the field's own
+    // line stays until the next press of Save (:93).
     fun onDisplayNameChange(v: String) = _state.update {
         val moved = it.displayName != v
         it.copy(
@@ -381,7 +379,7 @@ class ProfileEditViewModel @Inject constructor(
     private var settlingWatch: Job? = null
 
     /**
-     * THE EDIT HOLDS WHILE THE LAST CHANGE SETTLES (ProfileEdit.md:101-107), the
+     * THE EDIT HOLDS WHILE THE LAST CHANGE SETTLES (ProfileEdit.md:103-:109), the
      * avatar crop's twin (`AvatarFlowViewModel.watchSettling`): the profile is
      * read where it stands and, while it is pending, asked again once per epoch
      * close until it lands, or its did-not-land card arrives, which leaves it
@@ -406,7 +404,7 @@ class ProfileEditViewModel @Inject constructor(
     }
 
     /**
-     * A refusal at `input` read against the standing profile (ProfileEditSeal.md:91,
+     * A refusal at `input` read against the standing profile (ProfileEditSeal.md:93,
      * Profile.md:133): unlanded, one change is in flight, so it stays
      * [ProfileChangeOutcome.RefusedAtInput] and the edit holds under the settling
      * line; landed, the refusal's other meaning, the bug notice as before; no
@@ -451,14 +449,14 @@ class ProfileEditViewModel @Inject constructor(
     /**
      * `Undo` in the picture's row. Over a new picture it takes the pick back,
      * its running upload aborted, and what stood before returns: the picture,
-     * the monogram or a staged removal (ProfileEdit.md:115, :117). Over a staged
+     * the monogram or a staged removal (ProfileEdit.md:117, :119). Over a staged
      * removal the picture returns as it stood (:25). An undoing is never a
-     * newly staged change, so the write rule's line stays where it stands (:63).
+     * newly staged change, so the write rule's line stays where it stands (:65).
      */
     fun onAvatarUndone() {
         dropPictureUpload()
         _state.update {
-            val before = if (it.avatar.isPick && it.removalBeforePick) {
+            val before = if (it.avatar.isNewPicture && it.removalBeforePick) {
                 ProfileImageState.Cleared
             } else {
                 ProfileImageState.Held(it.heldAvatarUrl)
@@ -469,7 +467,7 @@ class ProfileEditViewModel @Inject constructor(
 
     /**
      * `Retry` under the picture's row: the failed upload tries again, framed as
-     * it came back from the crop (ProfileEdit.md:35). A refused picture has no
+     * it came back from the crop (ProfileEdit.md:37). A refused picture has no
      * Retry to press (:33).
      */
     fun onAvatarUploadRetried() {
@@ -494,12 +492,12 @@ class ProfileEditViewModel @Inject constructor(
     private var pictureFramed: ProcessedPicture? = null
 
     /**
-     * THE UPLOAD NOTHING WAITS ON ANY MORE IS ABORTED (ProfileEdit.md:117): the
+     * THE UPLOAD NOTHING WAITS ON ANY MORE IS ABORTED (ProfileEdit.md:119): the
      * edit is left, `Undo`, or a newer picture came back from its crop. The
      * cancelled job cancels the HTTP call itself, and the attempt is let go, so
      * an answer already on its way speaks for nothing. From the press on `Sign
      * the change` the upload is the change's, which is never cancelled
-     * (ProfileEditSeal.md:39).
+     * (ProfileEditSeal.md:41).
      */
     private fun dropPictureUpload() {
         if (_state.value.signing) return
@@ -514,7 +512,7 @@ class ProfileEditViewModel @Inject constructor(
         val answer = CompletableDeferred<ProfileImageState>()
         pictureAttempt = answer
         _state.update {
-            val removal = if (it.avatar.isPick) it.removalBeforePick else it.avatar == ProfileImageState.Cleared
+            val removal = if (it.avatar.isNewPicture) it.removalBeforePick else it.avatar == ProfileImageState.Cleared
             it.copy(avatar = picked, removalBeforePick = removal).restaged(true)
         }
         val processor = processor
@@ -544,17 +542,17 @@ class ProfileEditViewModel @Inject constructor(
     /**
      * Save: the form's checks, then the server is asked to prepare the change,
      * and the change's seal opens once the preparation passes — nothing is
-     * signed before the seal's own commit (ProfileEdit.md:53). A refusal there
-     * stays on the form: the reserved name on its field (:83), the write rule on
-     * Save (:55). Each preparation that passes spends one unit of the server's
+     * signed before the seal's own commit (ProfileEdit.md:55). A refusal there
+     * stays on the form: the reserved name on its field (:87), the write rule on
+     * Save (:57). Each preparation that passes spends one unit of the server's
      * rate limit, so the seal signs THIS preparation and never prepares again.
      */
     fun onSubmit() {
         val s = _state.value
-        // Nothing staged: Save is inert and the seal never opens (ProfileEdit.md:45);
-        // dimmed by a refusal at the preparation, it does not answer (:55, :83).
+        // Nothing staged: Save is inert and the seal never opens (ProfileEdit.md:47);
+        // dimmed by a refusal at the preparation, it does not answer (:57, :87).
         if (!s.takesSave) return
-        // Every real press of Save takes the reserved line away (ProfileEdit.md:89),
+        // Every real press of Save takes the reserved line away (ProfileEdit.md:93),
         // even one that stops at a guard below.
         _state.update { it.copy(nameReserved = false) }
         if (s.displayName.isBlank()) {
@@ -563,11 +561,11 @@ class ProfileEditViewModel @Inject constructor(
         }
         if (s.displayNameTooLong || s.bioTooLong || s.websiteUrlTooLong) return
         prepared = null
-        // THE SEAL OPENS WHILE THE PICTURE STILL GOES UP (ProfileEditSeal.md:23):
-        // its gate reads the running upload, and nothing is prepared yet; a press
-        // waits for the picture, then prepares and signs (`AvatarChangeSigning`'s
-        // order).
-        if (s.avatar is ProfileImageState.Picked) {
+        // THE SEAL OPENS OVER A PICTURE THAT IS NOT UP (ProfileEditSeal.md:23, :29):
+        // its gate reads the upload, running or already failed, and nothing is
+        // prepared yet; a press waits for the picture, then prepares and signs
+        // (`AvatarChangeSigning`'s order).
+        if (s.avatar.awaitsUpload) {
             _state.update { it.copy(stage = ProfileEditStage.Seal, gated = true, fault = null) }
             return
         }
@@ -575,7 +573,7 @@ class ProfileEditViewModel @Inject constructor(
         viewModelScope.launch {
             val change = changeOf(s, preparedFor = changes.active())
             // A refusal at `input` is read against the standing profile first: one
-            // change in flight holds the edit, never the bug notice (ProfileEditSeal.md:91).
+            // change in flight holds the edit, never the bug notice (ProfileEditSeal.md:93).
             val refused = change.prepare(profiles)?.let { settledReading(it) }
             // The form moved while the server prepared: the seal would read back
             // what the preparation does not hold. Nothing opens; the next Save
@@ -589,20 +587,20 @@ class ProfileEditViewModel @Inject constructor(
         }
     }
 
-    /** The seal's commit and its ways out (ProfileEditSeal.md:33-73): the seal is its own stage. */
+    /** The seal's commit and its ways out (ProfileEditSeal.md:35-:81): the seal is its own stage. */
     val seal = SealCommit()
 
     inner class SealCommit internal constructor() {
         /**
          * `Sign the change`: refuses a second press until the signing answers
-         * (ProfileEditSeal.md:33). It signs the change Save prepared; a Retry
+         * (ProfileEditSeal.md:35). It signs the change Save prepared; a Retry
          * asks that same signing again and prepares nothing. The signing runs
-         * in [ProfileChanges], so a seal closed on it never cancels it (:73).
+         * in [ProfileChanges], so a seal closed on it never cancels it (:81).
          */
         fun onSign() {
             val s = _state.value
             if (s.stage != ProfileEditStage.Seal || s.signing) return
-            // A failed or refused gate disables the commit (ProfileEditSeal.md:25, :27).
+            // A failed or refused gate disables the commit (ProfileEditSeal.md:25-:29).
             if (s.sealGate == SealGate.Failed || s.sealGate == SealGate.Refused) return
             val ready = prepared
             if (ready == null && !s.gated) return
@@ -646,8 +644,8 @@ class ProfileEditViewModel @Inject constructor(
 
         /**
          * The arrow, Back and the system gesture. On the seal before the press,
-         * the edit comes back one stage behind (ProfileEditSeal.md:65-67); from
-         * the press they close the seal and the change goes on (:73). Answers
+         * the edit comes back one stage behind (ProfileEditSeal.md:73-:75); from
+         * the press they close the seal and the change goes on (:81). Answers
          * whether the stage handled it; false means the route leaves.
          */
         fun onBack(): Boolean {
@@ -665,15 +663,15 @@ class ProfileEditViewModel @Inject constructor(
             }
         }
 
-        /** The header X: the flow is left (:69), or, from the press, the seal closes and the change goes on (:73). */
+        /** The header X: the flow is left (:77), or, from the press, the seal closes and the change goes on (:81). */
         fun onLeave() {
             if (_state.value.signing) changes.close()
         }
 
         /**
          * A notice's `Not now`: the write rule's brings the seal back as it stood
-         * before the press (:55); the bug's returns the profile edit as it was
-         * left (:59).
+         * before the press (:57); the bug's returns the profile edit as it was
+         * left (:65).
          */
         fun onNotNow() = _state.update {
             if (it.fault == ProfileSealFault.Bug) {
@@ -687,7 +685,7 @@ class ProfileEditViewModel @Inject constructor(
     /**
      * The seal can go without Back or the X — a sign-out or a session's end
      * clears the whole stack (CograNavGraph.kt, `popUpTo(0)`) — and the change
-     * still goes on, its answer the head's (ProfileEditSeal.md:73-79). A
+     * still goes on, its answer the head's (ProfileEditSeal.md:81-:87). A
      * rotation never reaches here: the entry's ViewModel outlives it.
      */
     override fun onCleared() {
@@ -714,7 +712,7 @@ private fun noAttempt(): Deferred<ProfileImageState> = CompletableDeferred(Profi
  * exactly as a post's pictures are. The answer's KIND decides the row: the rate
  * limit's code reads the limit line, any other refusal (or bytes that do not
  * decode) the refused one, a transport fault the failed one (ProfileEdit.md:31,
- * :33, :111). Values only, never the ViewModel: it runs on the application scope.
+ * :33, :113). Values only, never the ViewModel: it runs on the application scope.
  */
 private suspend fun uploadedPicture(
     uri: String,
@@ -760,13 +758,13 @@ private fun gatedKept(form: ProfileEditUiState, framed: ProcessedPicture) = Prof
 private fun ProfileEditUiState.staging(field: ProfileField, moved: Boolean): Set<ProfileField> =
     if (moved) staged + field else staged
 
-/** A staged change ends the write rule's line and Save's dimming with it (ProfileEdit.md:61). */
+/** A staged change ends the write rule's line and Save's dimming with it (ProfileEdit.md:63). */
 private fun ProfileEditUiState.restaged(moved: Boolean): ProfileEditUiState =
     if (moved) copy(writeRuleRefused = false) else this
 
 /**
  * Save takes a press: the form stands, no preparation is out, a change is staged
- * (a picture still on its way included: the seal opens over its gate), and no
+ * (a picture on its way or failed included: the seal opens over its gate), and no
  * refusal at the preparation dims it.
  */
 private val ProfileEditUiState.takesSave: Boolean
@@ -780,8 +778,8 @@ private fun ProfileChangeOutcome?.opensTheSeal(): Boolean =
 
 /**
  * The edit as Save's preparation leaves it. Passed, the seal opens. The reserved
- * name stays on its field and dims Save (ProfileEdit.md:83); the write rule
- * stands on Save and dims it (:55). Any other answer opens the seal with its
+ * name stays on its field and dims Save (ProfileEdit.md:87); the write rule
+ * stands on Save and dims it (:57). Any other answer opens the seal with its
  * fault in the commit's place, as before Save asked the server — the law draws
  * no form shape for it — and its Retry prepares this one change.
  */
@@ -789,7 +787,7 @@ private fun ProfileEditUiState.atSave(refused: ProfileChangeOutcome?): ProfileEd
     null -> copy(preparing = false, stage = ProfileEditStage.Seal, fault = null)
     ProfileChangeOutcome.NameReserved -> copy(preparing = false, nameReserved = true, nameRefused = true)
     ProfileChangeOutcome.WriteRule -> copy(preparing = false, writeRuleRefused = true)
-    // One change in flight: Save holds under the settling line, the seal never opens (ProfileEdit.md:101).
+    // One change in flight: Save holds under the settling line, the seal never opens (ProfileEdit.md:103).
     ProfileChangeOutcome.RefusedAtInput -> copy(preparing = false, settling = true)
     else -> copy(preparing = false, stage = ProfileEditStage.Seal).answered(refused)
 }
@@ -803,22 +801,22 @@ private fun ProfileEditUiState.sameForm(then: ProfileEditUiState): Boolean =
 private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileEditUiState = when (outcome) {
     ProfileChangeOutcome.Taken -> copy(signing = false, saved = true)
     // The name's own line stands under its field, on the form, and Save dims
-    // until the name changes (ProfileEdit.md:83).
+    // until the name changes (ProfileEdit.md:87).
     ProfileChangeOutcome.NameReserved ->
         copy(signing = false, stage = ProfileEditStage.Form, nameReserved = true, nameRefused = true)
     ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)
     // An expiry on the open seal closes it, the feed's card standing for the account
-    // that pressed (`ProfileChanges`), NEVER the bug notice (ProfileEditSeal.md:87).
+    // that pressed (`ProfileChanges`), NEVER the bug notice (ProfileEditSeal.md:89).
     ProfileChangeOutcome.Expired -> copy(signing = false, expired = true)
     ProfileChangeOutcome.Bug -> copy(signing = false, fault = ProfileSealFault.Bug)
     // Another account is active: nothing was prepared or signed for it.
     ProfileChangeOutcome.Foreign -> copy(signing = false)
     // One change in flight, read at the press: back to the edit under the settling line,
-    // never the bug notice (ProfileEditSeal.md:91, ProfileEdit.md:101).
+    // never the bug notice (ProfileEditSeal.md:93, ProfileEdit.md:103).
     ProfileChangeOutcome.RefusedAtInput -> copy(signing = false, stage = ProfileEditStage.Form, settling = true)
-    // The key-absent notice takes the commit's place (ProfileEditSeal.md:61).
+    // The key-absent notice takes the commit's place (ProfileEditSeal.md:67).
     ProfileChangeOutcome.KeyAbsent -> copy(signing = false, fault = ProfileSealFault.KeyAbsent)
     // The edit signs a picture already uploaded; it never waits on one.
     ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.UploadLimited, ProfileChangeOutcome.PictureRefused ->
@@ -852,7 +850,7 @@ internal fun outcomeOfUntaken(results: List<WriteResult>): ProfileChangeOutcome 
     val refused = results.filterIsInstance<WriteResult.Refused>().firstOrNull()
     return when {
         // EVERY WRITE COLLECTED UNLANDED is the whole change's answer
-        // (ProfileEditSeal.md:85-87); beside a write still undecided it reads
+        // (ProfileEditSeal.md:89-:91); beside a write still undecided it reads
         // as that write.
         results.isNotEmpty() && results.all { it.expired() } -> ProfileChangeOutcome.Expired
         refused != null -> refusalOf(refused.errors)
