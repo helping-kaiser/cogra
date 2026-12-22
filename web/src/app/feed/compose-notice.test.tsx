@@ -25,7 +25,7 @@ describe("ComposeNotice", () => {
     expect(screen.getByRole("heading", { name: "Your post didn't land" })).toBeInTheDocument();
     expect(
       await screen.findByText(
-        '"Salt maps of the coast road" couldn\'t finish settling. Nothing was spent — your draft is saved.',
+        '"Salt maps of the coast road" couldn\'t finish settling. Nothing was signed — your draft is saved.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByTestId(byNode("feed.didntLand.openDraft"))).toHaveAttribute("href", "/compose");
@@ -72,7 +72,7 @@ describe("ProfileChangeNotice", () => {
     const card = screen.getByTestId("compose-expired-profile");
     expect(screen.getByTestId(byNode("feed.didntLand")).className).toContain("cg-task-ring");
     expect(screen.getByRole("heading", { name: "Your profile change didn't land" })).toBeInTheDocument();
-    expect(card).toHaveTextContent("Your profile change couldn't finish settling. Nothing was spent.");
+    expect(card).toHaveTextContent("Your profile change couldn't finish settling. Nothing was signed.");
     expect(card).not.toHaveTextContent("draft");
     expect(screen.getAllByRole("button")).toHaveLength(1);
     expect(screen.queryByRole("link")).toBeNull();
@@ -97,14 +97,14 @@ describe("the did-not-land cards' order", () => {
 // was about, Dismiss alone.
 describe("ActNotLandedNotice", () => {
   it.each([
-    ["comment", "The long way home", "Your comment didn't land", 'Your comment on "The long way home" couldn\'t finish settling. Nothing was spent.'],
-    ["edit", "Salt maps of the coast road", "Your edit didn't land", 'Your edit of "Salt maps of the coast road" couldn\'t finish settling. Nothing was spent.'],
-    ["opinion", "@ada", "Your opinion didn't land", "Your opinion of @ada couldn't finish settling. Nothing was spent."],
-    ["vouch", "@rafa", "Your vouch didn't land", "Your vouch for @rafa couldn't finish settling. Nothing was spent."],
-    ["keptBatch", "4 kept picks", "Your picks didn't land", "Your 4 kept picks couldn't finish settling. Nothing was spent."],
+    ["comment", "The long way home", "Your comment didn't land", 'Your comment on "The long way home" couldn\'t finish settling. Nothing was signed.'],
+    ["edit", "Salt maps of the coast road", "Your edit didn't land", 'Your edit of "Salt maps of the coast road" couldn\'t finish settling. Nothing was signed.'],
+    ["opinion", "@ada", "Your opinion didn't land", "Your opinion of @ada couldn't finish settling. Nothing was signed."],
+    ["vouch", "@rafa", "Your vouch didn't land", "Your vouch for @rafa couldn't finish settling. Nothing was signed."],
+    ["keptBatch", "4 kept picks", "Your picks didn't land", "Your 4 kept picks couldn't finish settling. Nothing was signed."],
     // One pick reads the ruled singular (copy-voice; round 88 lane E, jakob 2026-12-16, point 19).
-    ["keptBatch", "1 kept pick", "Your picks didn't land", "Your kept pick couldn't finish settling. Nothing was spent."],
-    ["walkBack", "The long way home", "Your walk-back didn't land", 'Your walk-back on "The long way home" couldn\'t finish settling. Nothing was spent.'],
+    ["keptBatch", "1 kept pick", "Your picks didn't land", "Your kept pick couldn't finish settling. Nothing was signed."],
+    ["walkBack", "The long way home", "Your walk-back didn't land", 'Your walk-back on "The long way home" couldn\'t finish settling. Nothing was signed.'],
   ] as const)("compose_expired_md_13_the_%s_card_reads_its_familys_words_with_dismiss_alone", (kind, name, title, body) => {
     const onDismiss = vi.fn();
     render(<ActNotLandedNotice card={{ id: "c1", kind, name, at: 1 }} onDismiss={onDismiss} />);
