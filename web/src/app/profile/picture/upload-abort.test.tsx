@@ -1,14 +1,15 @@
 // THE PICTURE'S OWN FLOW ABORTS AN UPLOAD NOTHING WAITS ON (jakob 2026-12-22:
-// the profile edit's rule, ProfileEdit.md:117, "there too"): leaving the flow,
+// the profile edit's rule, ProfileEdit.md:119, "there too"): leaving the flow,
 // or a newer framed picture, ends the request itself, and no late answer of it
 // reaches the screen. A pressed change is the exception: it goes on when its
-// seal closes (AvatarSeal.md:71), and its upload with it.
+// seal closes (AvatarSeal.md:73), and its upload with it.
 //
 // The requests are scripted (`fake-xhr.ts`), so a test says when an upload
 // answers and reads whether it was aborted.
 
 import { createHash } from "node:crypto";
 
+import type { ComponentProps } from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,6 +31,22 @@ import { AvatarFlowScreen } from "./avatar-flow-screen";
 const { push, replace } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace }),
+}));
+
+// Next's own link needs its running router: a plain click here is a client
+// navigation, which is when Next calls `onNavigate`.
+vi.mock("next/link", () => ({
+  default: ({ onNavigate, children, ...anchor }: ComponentProps<"a"> & { onNavigate?: () => void }) => (
+    <a
+      {...anchor}
+      onClick={(event) => {
+        event.preventDefault();
+        onNavigate?.();
+      }}
+    >
+      {children}
+    </a>
+  ),
 }));
 
 const server = startMswServer();
@@ -281,9 +298,23 @@ describe("a running upload nothing waits on any more", () => {
     unmount();
     expect(running.aborted).toBe(true);
   });
+
+  it("avatar_seal_md_69_runs_on_when_restore_the_key_takes_the_reader_off_the_flow", async () => {
+    installEncoder();
+    server.use(myProfileHandler());
+    const { unmount } = await renderFlow(fakeIdentityStore({ keyOnDevice: false }));
+    await next();
+    const running = await upload(0);
+    sign();
+    fireEvent.click(await screen.findByTestId("avatar-seal-restore"));
+
+    unmount();
+    await settle();
+    expect(running.aborted).toBe(false);
+  });
 });
 
-describe("a pressed change's upload (AvatarSeal.md:71)", () => {
+describe("a pressed change's upload (AvatarSeal.md:73)", () => {
   it("goes on when the seal closes and the flow is gone, and the change is signed", async () => {
     installEncoder();
     const named: unknown[] = [];
