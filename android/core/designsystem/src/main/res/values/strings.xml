@@ -336,8 +336,8 @@
     <string name="stance_empty_sign_title">Sign an empty opinion?</string>
     <string name="stance_empty_sign_effect">This says nothing about %1$s, shapes no feed, and leaves you where you are.</string>
     <!-- Where the opinion vouches its target in (approving, a vouch asked for). -->
-    <string name="stance_empty_sign_vouch_in">%1$s would be vouched in but start out cut off: no feed can carry them, and community funds stay closed to them, until someone gives them an opinion that says something.</string>
-    <string name="stance_empty_sign_cost">It signs 1 thing, paid on its own.</string>
+    <string name="stance_empty_sign_vouch_in">%1$s would be vouched in but start out cut off: no feed can carry them until someone gives them an opinion that says something.</string>
+    <string name="stance_empty_sign_cost">It signs 1 thing.</string>
     <string name="stance_empty_sign_confirm">Set it anyway</string>
     <string name="stance_severance_help">Walk it back takes everything you\'ve said to nothing. It has its own confirmation, and each thing you\'ve said is walked back by its own signature.</string>
     <string name="stance_severance_help_alternates">Walk it back takes everything to nothing, and each thing you\'ve said is walked back by its own signature.</string>

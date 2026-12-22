@@ -769,8 +769,8 @@ class StancePadTest {
             vouchesIn = true,
         )
         compose.onNodeWithTag("${TAG}_empty_sign_body").assertTextEquals(
-            "@rafa would be vouched in but start out cut off: no feed can carry them, and community funds " +
-                "stay closed to them, until someone gives them an opinion that says something.",
+            "@rafa would be vouched in but start out cut off: no feed can carry them " +
+                "until someone gives them an opinion that says something.",
         )
     }
 
