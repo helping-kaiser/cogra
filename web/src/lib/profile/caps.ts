@@ -16,7 +16,7 @@ export const DISPLAY_NAME_MAX_CHARS = 50;
 /** The refusal an over-long display name earns, or null. */
 export function displayNameProblem(displayName: string): string | null {
   return [...displayName.trim()].length > DISPLAY_NAME_MAX_CHARS
-    ? `Too long — at most ${DISPLAY_NAME_MAX_CHARS} characters.`
+    ? `A display name is at most ${DISPLAY_NAME_MAX_CHARS.toLocaleString("en-US")} characters.`
     : null;
 }
 
@@ -26,7 +26,7 @@ export const BIO_MAX_CHARS = 500;
 /** The refusal an over-long bio earns, or null. */
 export function bioProblem(bio: string): string | null {
   return [...bio.trim()].length > BIO_MAX_CHARS
-    ? `Too long — at most ${BIO_MAX_CHARS} characters.`
+    ? `A bio is at most ${BIO_MAX_CHARS.toLocaleString("en-US")} characters.`
     : null;
 }
 
@@ -36,6 +36,6 @@ export const WEBSITE_URL_MAX_CHARS = 2048;
 /** The refusal an over-long website URL earns, or null. */
 export function websiteUrlProblem(websiteUrl: string): string | null {
   return [...websiteUrl.trim()].length > WEBSITE_URL_MAX_CHARS
-    ? `Too long — at most ${WEBSITE_URL_MAX_CHARS} characters.`
+    ? `A website address is at most ${WEBSITE_URL_MAX_CHARS.toLocaleString("en-US")} characters.`
     : null;
 }

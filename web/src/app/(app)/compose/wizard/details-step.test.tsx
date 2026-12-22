@@ -92,7 +92,7 @@ describe("DetailsStep", () => {
     renderStep({ mode: "media", description: "a".repeat(507) });
     expect(screen.getByText("7 over")).toBeInTheDocument();
     expect(
-      screen.getByText("Too long — at most 500 characters."),
+      screen.getByText("A description is at most 500 characters."),
     ).toBeInTheDocument();
   });
 

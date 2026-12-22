@@ -80,7 +80,7 @@ export function DescribeSheet({
       ? null
       : { width: Math.round(PREVIEW_HEIGHT * aspect), height: PREVIEW_HEIGHT };
   const framing = box === null ? null : cropPreviewStyle(crop, box);
-  const problem = altTextProblem(staged);
+  const problem = altTextProblem(staged, subject);
   return (
     <BottomSheet
       open={open}

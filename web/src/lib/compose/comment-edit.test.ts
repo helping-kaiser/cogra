@@ -185,7 +185,7 @@ describe("editBlocked", () => {
     expect(editBlocked(galleryOf([]), astralAtCap)).toBeNull();
 
     const over = "x".repeat(COMMENT_BODY_MAX_CHARS + 1);
-    expect(editBlocked(galleryOf([]), over)).toMatch(/too long/i);
+    expect(editBlocked(galleryOf([]), over)).toBe("A comment is at most 2,000 characters.");
   });
 
   // CommentEdit.md: "Sign the edit is enabled GIVEN an upload is running" — a
