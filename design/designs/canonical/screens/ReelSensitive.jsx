@@ -58,7 +58,7 @@ export function Screen() {
             <img
               src="clip-lakeside.jpg"
               alt="A man standing at the edge of a lake as the light drops."
-              style={REEL_CLIP_FIT}
+              style={REEL_CLIP_FILL}
             />
           </SensitiveVeil>
         </div>

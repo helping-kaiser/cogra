@@ -4257,10 +4257,14 @@ function ReelFrame({ children, bar }) {
   );
 }
 
-/* A clip on the stage stands whole at its own shape, as large as the stage
-   allows, centred on the stream's black (jakob 2026-11-30, 29.1: "we never
-   show less of the video"). */
+/* A clip on the stage stands at its own shape, centred on the stream's black.
+   A clip wider than 9:16 — a square, a 4:5 — stands whole, screen-wide, the
+   black above and below it (`REEL_CLIP_FIT`). A clip of 9:16 or taller stands
+   as tall as the stage, its sides cut evenly where the stage is the taller
+   shape, as a phone's is (`REEL_CLIP_FILL`; jakob 2026-12-22, over his
+   2026-11-30 word that the stream never shows less of a clip). */
 const REEL_CLIP_FIT = { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" };
+const REEL_CLIP_FILL = { ...REEL_CLIP_FIT, objectFit: "cover" };
 
 /* The stream's bottom wash, from the bar's top edge: the same gradient that
    ran 260px from the screen's foot at 0.62, cut at the edge, so it reads

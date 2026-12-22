@@ -200,7 +200,7 @@ export function Screen() {
         <img
           src="clip-lakeside.jpg"
           alt="A man standing at the edge of a lake as the light drops."
-          style={{ ...REEL_CLIP_FIT, display: "{{portraitShown}}" }}
+          style={{ ...REEL_CLIP_FILL, display: "{{portraitShown}}" }}
         />
         {/* THE `shape` CHIP'S `square`: the grapes clip's own frame, whole,
             screen-wide on the black (jakob 2026-11-30, 29.1). */}
