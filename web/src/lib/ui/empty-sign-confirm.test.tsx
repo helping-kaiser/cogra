@@ -54,6 +54,16 @@ describe("the empty-sign ask", () => {
     expect(screen.getByTestId("empty-sign-cost")).toHaveTextContent("It signs 1 thing.");
   });
 
+  // JoinPrompt.jsx:93: the dialog's body lines keep a handle one unit.
+  it.each([
+    [false, "@rafa,"],
+    [true, "@rafa"],
+  ])("keeps the handle one unit in its first line (vouchIn %s)", (vouchIn, unit) => {
+    show({ targetLabel: "@rafa", vouchIn });
+    const units = screen.getByTestId("empty-sign-effect").querySelectorAll("[data-name-unit]");
+    expect([...units].map((each) => each.textContent)).toEqual([unit]);
+  });
+
   it("puts Keep it filled on the right and Set it anyway quiet on the left (:15)", () => {
     show();
     const proceed = screen.getByTestId("empty-sign-proceed");

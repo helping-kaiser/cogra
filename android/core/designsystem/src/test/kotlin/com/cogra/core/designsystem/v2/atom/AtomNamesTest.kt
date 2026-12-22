@@ -157,6 +157,22 @@ class AtomNamesTest {
         compose.onNodeWithTag("empty").assert(unitsAre(handle))
     }
 
+    // `_shared.jsx:803`, `:809`; ComposeExpired.jsx:49 (the did-not-land card).
+    @Test
+    fun aTaskCardKeepsTheHandleOneUnitInItsTitleAndItsBody() {
+        compose.setContent {
+            Cogra2PreviewTheme {
+                TaskCard(
+                    title = "All set — waiting on $handle",
+                    body = "Your opinion of $handle couldn't finish settling. Nothing was signed.",
+                    node = DataNode("card"),
+                )
+            }
+        }
+        compose.onNodeWithTag("card.title").assert(unitsAre(handle))
+        compose.onNodeWithTag("card.body").assert(unitsAre(handle))
+    }
+
     @Test
     fun aQuietNoteKeepsTheHandleOneUnit() {
         compose.setContent {

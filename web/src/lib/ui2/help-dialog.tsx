@@ -161,12 +161,12 @@ export const HELP_TOPICS = {
     ],
   },
   // The seal's own "?" — the post's and the reply's (copy-voice, *How signing
-  // works*; payer-neutral by the v1.0.0 scope cut, jakob 2026-09-25).
+  // works*; no line says a signing is paid for, jakob 2026-12-04).
   howSigningWorks: {
     title: "How signing works",
     paragraphs: [
       "Each piece of a post — the post itself, every tag, every citation — is signed on its own, in your name. They sign together: all of them land, or none does.",
-      "Each signing is paid for — the cost is real, so each one still counts.",
+      "An edit is signed too — the new version is a new record in your name.",
     ],
   },
   license: {
@@ -221,7 +221,7 @@ export const HELP_TOPICS = {
       // Nothing more: the picture changing when it lands is expected, and
       // a "?" explains only what is new (copy-voice, jakob 2026-10-20).
       "Your profile is a public record, and changes to it are signed actions in your name.",
-      "The signing is paid for, like your posts. The record that you changed it stays, like every signed action.",
+      "The record that you changed it stays, like every signed action.",
     ],
   },
   // The profile change's seal (ProfileEditSeal; copy-voice, *Changing your
@@ -231,7 +231,7 @@ export const HELP_TOPICS = {
     title: "Changing your profile",
     paragraphs: [
       "Your profile is a public record, and changes to it are signed actions in your name.",
-      "Everything you change here signs together, as one change, paid for like your posts. The record that you changed it stays, like every signed action.",
+      "Everything you change here signs together, as one change. The record that you changed it stays, like every signed action.",
     ],
   },
   // The one-axis pad on your own post — the seal's and a post edit's

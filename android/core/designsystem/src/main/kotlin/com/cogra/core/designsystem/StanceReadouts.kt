@@ -429,6 +429,8 @@ internal fun HelpInPlace(
     testTag: String,
     backTag: String,
     modifier: Modifier = Modifier,
+    /** Lines after [lines] whose spoken twin is not their drawn text. */
+    tail: @Composable () -> Unit = {},
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(Space.x2),
@@ -448,6 +450,7 @@ internal fun HelpInPlace(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                tail()
             }
         }
         CograButton(

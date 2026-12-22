@@ -1,9 +1,8 @@
 // `ActsCard` (design/components/compose/ActsCard.jsx): the container-highest
 // card listing what one signature commits — one row per act (quiet label ·
 // value · count, a hairline under each, at least 44 tall), the total as its
-// footer, and under the total the all-or-nothing line on a seal that signs
-// more than one act, or, past 5s of signing, the slow line in the olive ink,
-// announced once as a status.
+// footer, and under the total, past 5s of signing, the slow line in the olive
+// ink, announced once as a status.
 //
 // The generic drawing, for a seal whose rows are plain facts (the kept picks'
 // seal first). The compose seal, the reply seal and the edits keep their own
@@ -40,9 +39,6 @@ private val ACT_ROW_MIN = 44.dp
 
 /** `ActsCard.jsx` LABEL's 76px column. */
 private val ACT_LABEL = 76.dp
-
-/** `They land together, or none does.` — the multi-act subline. */
-const val ACTS_ALL_OR_NOTHING = "They land together, or none does."
 
 /** The slow line past 5s of signing (copy-voice *Commits that wait*). */
 const val ACTS_SLOW_LINE = "Still signing — the network is slow right now."
@@ -103,9 +99,9 @@ fun ActsCard(rows: List<ActsCardRow>, slow: Boolean, modifier: Modifier = Modifi
 }
 
 /**
- * The total and its subline (`ActsCard.jsx`'s footer row): the total in
- * body-medium at label-large's weight, then the all-or-nothing line on a
- * multi-act seal — the slow line in its place past 5s, olive, a polite status.
+ * The total (`ActsCard.jsx`'s footer row) in body-medium at label-large's
+ * weight, then the slow line past 5s, olive, a polite status. No all-or-nothing
+ * line: the seal's "?" says it (KeptPicksSeal.md:11).
  */
 @Composable
 private fun ActsFooter(acts: Int, slow: Boolean, node: DataNode?) {
@@ -124,20 +120,15 @@ private fun ActsFooter(acts: Int, slow: Boolean, node: DataNode?) {
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.fillMaxWidth().dataNode(node?.div("total")),
         )
-        val note = when {
-            slow -> ACTS_SLOW_LINE
-            acts > 1 -> ACTS_ALL_OR_NOTHING
-            else -> null
-        }
-        if (note != null) {
+        if (slow) {
             Text(
-                text = note,
+                text = ACTS_SLOW_LINE,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (slow) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier
                     .fillMaxWidth()
                     .dataNode(node?.div("note"))
-                    .then(if (slow) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
     }

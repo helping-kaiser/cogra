@@ -88,7 +88,7 @@ describe("what the seal reads back", () => {
       "Your profile is a public record, and changes to it are signed actions in your name.",
     );
     expect(dialog).toHaveTextContent(
-      "Everything you change here signs together, as one change, paid for like your posts. The record that you changed it stays, like every signed action.",
+      "Everything you change here signs together, as one change. The record that you changed it stays, like every signed action.",
     );
     expect(dialog).not.toHaveTextContent("The signing is paid for");
   });
