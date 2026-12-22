@@ -45,7 +45,7 @@ function asset(id: string) {
   };
 }
 
-function myProfileHandler({ avatar = null, displayName = "Ada" }: { avatar?: unknown; displayName?: string | null } = {}) {
+function myProfileHandler({ avatar = null }: { avatar?: unknown } = {}) {
   return gqlLink.query("MyProfile", () =>
     HttpResponse.json({
       data: {
@@ -53,7 +53,7 @@ function myProfileHandler({ avatar = null, displayName = "Ada" }: { avatar?: unk
           __typename: "User",
           id: "u1",
           handle: "ada",
-          displayName: { __typename: "ModeratedText", value: displayName, status: "NORMAL" },
+          displayName: { __typename: "ModeratedText", value: "Ada", status: "NORMAL" },
           bio: { __typename: "ModeratedText", value: "Old bio", status: "NORMAL" },
           websiteUrl: { __typename: "ModeratedText", value: null, status: "NORMAL" },
           avatar,
@@ -533,40 +533,45 @@ describe("ProfileEditPage", () => {
   });
 
   // The server never lets a display name be cleared (crates/api/src/profile.rs),
-  // so the edit refuses it on the field, before the seal (jakob 2026-12-22,
-  // seam 751).
-  it.each(["", "  "])("refuses an emptied display name (%j) on its field, Save disabled, nothing asked", async (emptied) => {
+  // so Save refuses it on the field, before the seal, as the phone app does
+  // (jakob 2026-12-22, seams 751, 752).
+  it.each(["", "  "])("refuses an emptied display name (%j) at Save, on its field, until the field is edited", async (emptied) => {
     const seen: { input?: Record<string, unknown> } = {};
     server.use(myProfileHandler(), capturingUpdate(seen));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
     const name = await screen.findByTestId("profileEdit.name.input");
-    expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.change(name, { target: { value: emptied } });
-    expect(screen.getByRole("alert")).toHaveTextContent("A display name is required.");
+    // Emptying it says nothing yet, and Save answers.
+    expect(screen.queryByRole("alert")).toBeNull();
+    const save = screen.getByTestId("profileEdit.save");
+    expect(save).not.toBeDisabled();
+
+    fireEvent.click(save);
+    expect(screen.getByRole("alert")).toHaveTextContent(/^A display name is required\.$/);
     expect(name).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
-    // An Enter in a field submits the form whatever the button says.
-    fireEvent.submit(name.closest("form") as HTMLFormElement);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(seen.input).toBeUndefined();
     expect(screen.queryByTestId("profile-edit-seal")).toBeNull();
-
+    // Another field's edit leaves the line; the name's own takes it away.
+    fireEvent.change(screen.getByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
+    expect(screen.getByRole("alert")).toBeInTheDocument();
     fireEvent.change(name, { target: { value: "Ada L" } });
     expect(screen.queryByRole("alert")).toBeNull();
-    fireEvent.click(screen.getByTestId("profileEdit.save"));
-    await waitFor(() => expect(seen.input).toMatchObject({ displayName: "Ada L" }));
+
+    fireEvent.click(save);
+    await waitFor(() => expect(seen.input).toMatchObject({ displayName: "Ada L", bio: "A new bio" }));
     await screen.findByTestId("profile-edit-seal-sign");
   });
 
-  it("opens a profile with no name at rest, and asks for one at its first staged change", async () => {
-    server.use(myProfileHandler({ displayName: null }));
+  it("refuses an emptied display name before the seal opens over a new picture too", async () => {
+    installEncoder();
+    server.use(myProfileHandler(), uploadHandler("m-9"));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
-    const bio = await screen.findByTestId("profileEdit.bio.input");
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByTestId("profileEdit.acts.line")).toHaveTextContent("Nothing to sign yet");
-    fireEvent.change(bio, { target: { value: "A new bio" } });
+    await pickThroughCrop();
+    fireEvent.change(screen.getByTestId("profileEdit.name.input"), { target: { value: "" } });
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
     expect(screen.getByRole("alert")).toHaveTextContent("A display name is required.");
-    expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
+    expect(screen.queryByTestId("profile-edit-seal")).toBeNull();
   });
 
   // W-HUSK-COMPARE-ATTACHED (ProfileEditSeal, the key-absent notice): a slot key
