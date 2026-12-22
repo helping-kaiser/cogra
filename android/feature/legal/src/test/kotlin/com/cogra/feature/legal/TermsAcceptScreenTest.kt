@@ -3,6 +3,7 @@ package com.cogra.feature.legal
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -55,6 +56,12 @@ class TermsAcceptScreenTest {
     private fun accept() = compose.onNodeWithTag("terms.text.consent")
 
     private fun fault() = compose.onNodeWithTag("terms.text.fault", useUnmergedTree = true)
+
+    /** With the clock held, composition hears of [now] before the next frame, not after it. */
+    private fun stands(now: ConsentUiState) = compose.runOnUiThread {
+        consent = now
+        Snapshot.sendApplyNotifications()
+    }
 
     @Test
     fun acceptEndsTheTextAndScrollsWithIt() {
@@ -117,13 +124,13 @@ class TermsAcceptScreenTest {
         show()
         accept().performScrollTo()
         compose.mainClock.autoAdvance = false
-        consent = ConsentUiState(sending = true)
+        stands(ConsentUiState(sending = true))
         compose.mainClock.advanceTimeBy(100)
         accept().assertTextEquals("Accept")
         compose.mainClock.advanceTimeBy(150)
         accept().assertTextEquals("Accepting…").assertIsEnabled().performClick()
         assertThat(presses).isEqualTo(0)
-        consent = ConsentUiState(fault = ConsentFault.NO_ANSWER)
+        stands(ConsentUiState(fault = ConsentFault.NO_ANSWER))
         compose.mainClock.advanceTimeBy(50)
         accept().assertTextEquals("Accept")
     }
