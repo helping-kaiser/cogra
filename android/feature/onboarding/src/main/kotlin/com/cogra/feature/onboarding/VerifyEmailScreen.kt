@@ -193,13 +193,16 @@ class VerifyEmailViewModel @Inject constructor(
     }
 
     /**
-     * What a refused check says of the link. The rate limit says
-     * nothing of it: the token may still be good, and `Retry` checks it again.
+     * What a refused check says of the link. The rate limit and a server
+     * fault say nothing of it, so neither is VerifyExpired, which answers a
+     * link used, replaced or past its time (VerifyExpired.md:3): the token may
+     * still be good, and `Retry` checks it again.
      */
     private fun refusal(outcome: Outcome.Refused): VerifyCheck {
         val codes = outcome.errors.map { it.code }
         return when {
             ErrorCode.RATE_LIMITED in codes -> VerifyCheck.Limited
+            ErrorCode.INTERNAL in codes || ErrorCode.UNKNOWN in codes -> VerifyCheck.NoAnswer
             else -> VerifyCheck.Expired
         }
     }

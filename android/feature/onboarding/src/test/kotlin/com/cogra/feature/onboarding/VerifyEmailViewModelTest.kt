@@ -210,6 +210,21 @@ class VerifyEmailViewModelTest {
         assertThat(vm.state.value.check).isEqualTo(VerifyCheck.NoAnswer)
     }
 
+    /** VerifyExpired.md:3 — the server faulting says nothing of the link: Retry stands, never the dead link's page. */
+    @Test
+    fun aServerFaultIsNeverTheDeadLinksPage() = verifyTest {
+        onboarding.verify = refused(ErrorCode.INTERNAL)
+        val vm = viewModel()
+        vm.start("t1")
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.state.value.check).isEqualTo(VerifyCheck.NoAnswer)
+
+        onboarding.verify = Outcome.Success(Unit)
+        vm.onRetry()
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.state.value.check).isEqualTo(VerifyCheck.Verified)
+    }
+
     /** VerifyExpired.md:19, :35 — signed in, the fresh link goes to the account's own address, named. */
     @Test
     fun signedInTheResendGoesToTheAccountsAddress() = verifyTest {
