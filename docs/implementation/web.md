@@ -169,6 +169,15 @@ seed is still retained it simply shows them, since the seed
 already sits in this browser's store and a prompt would prove
 nothing.
 
+The same export stands as a step wherever a key could be left
+behind: in the sign-out dialog that asks about an unbacked key, on
+`/settings/delete` above its commitment, and on
+`/settings/delete/pending` above `Cancel`. One component draws all
+of it (`lib/ui2/key-step.tsx`), with the custody gate above. It
+holds the key in its own memory, tells its host nothing, and drops
+it with the surface or on an account change; no answer beside it
+waits on a copy.
+
 ## Session tokens in the browser
 
 The contract keeps tokens client-held (`refreshSession` takes

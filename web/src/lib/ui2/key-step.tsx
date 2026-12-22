@@ -1,0 +1,368 @@
+"use client";
+
+// THE KEY, SHOWN (design/designs/canonical/screens/_shared.jsx `KeyStep`;
+// YourKey.md, YourKeyGate.md; auth.md "Key export"). One home for how this
+// browser shows the key it holds: `Your key` draws its page from these parts,
+// and `KeyStep` is the same export as a step on the surfaces where a key could
+// be left behind (SignOutConfirm.md:47, DeleteAccount.md:51,
+// DeleteAccountPending.md:19).
+//
+// WHAT GATES IT IS CUSTODY, NOT A CHOICE (web.md "Key custody"): a seed still
+// retained is shown with nothing asked first; a seed sealed behind its backup
+// asks for the current recovery code; with no key here there is nothing to show.
+//
+// THE KEY STAYS IN THIS COMPONENT'S MEMORY. It is read when the surface opens
+// or the code opens the backup, held in React state alone, and dropped with the
+// component or the account it belongs to. It is handed to no host, written
+// nowhere and logged nowhere; the one way out is the reader's own copy.
+//
+// THE STEP HOLDS NOTHING BACK. It tells its host nothing, so no answer and no
+// commitment beside it can come to wait on it.
+
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useApolloClient } from "@apollo/client/react";
+
+import { RecoveryCode as RecoveryCodeCodec } from "@/lib/crypto/key-backup";
+import { createBackupManager, type BackupManager, type RevealResult } from "@/lib/identity/backup";
+import type { ExportedSecret } from "@/lib/identity/key-export";
+import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { useActiveAccountId } from "@/lib/session/provider";
+import { useAuthGuard } from "@/lib/session/runtime";
+import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { fallbackMessage } from "@/lib/ui/error-messages";
+import { Snackbar } from "@/lib/ui/snackbar";
+
+import { FormTextField } from "./form-fields";
+import { InlineAction } from "./inline-action";
+import { NO_ANSWER } from "./task-page";
+import { WaitingCommit } from "./waiting-commit";
+
+/** Retained seed, seed behind the blob, or no key on this browser. */
+export type Custody = "retained" | "sealed" | "none";
+
+/** YourKeyGate.jsx: the gate's one sentence, wherever the gate stands. */
+export const SEALED_LINE = "On this browser your key is sealed inside its backup.";
+
+const LEAD = "Your key is yours to keep. Copy it before you go.";
+/** DeleteAccount.md:63. */
+const UNKEPT = "This device won't keep it.";
+
+const WRONG_CODE = "That code doesn't check out.";
+const CODE_LENGTH = "A recovery code is 26 characters.";
+
+/** Where a reveal that showed nothing says so: on the field, or above the commit. */
+function revealLine(result: RevealResult): { field: string } | { fault: string } | null {
+  switch (result.kind) {
+    case "revealed":
+      return null;
+    case "malformedCode":
+      return { field: CODE_LENGTH };
+    case "wrongCode":
+      return { field: WRONG_CODE };
+    case "noSeed":
+      return { fault: "This browser no longer holds your key." };
+    case "noBackup":
+      return { fault: "There's no backup on the server to open." };
+    case "refused":
+      return { fault: fallbackMessage(result.errors[0].code) };
+    case "failed":
+      return { fault: NO_ANSWER };
+  }
+}
+
+/** What the gate draws and answers with. */
+export type KeyGateState = {
+  readonly code: string;
+  readonly onCode: (value: string) => void;
+  readonly onSubmit: (event: FormEvent) => void;
+  readonly busy: boolean;
+  readonly fieldLine: string | null;
+  readonly fault: string | null;
+};
+
+/**
+ * Reads the key this browser holds into the calling component's memory. The
+ * component must be keyed by the active account, so an account change drops it.
+ */
+export function useKeyReveal({
+  store,
+  backup: injectedBackup,
+}: {
+  store: IdentityStore;
+  backup?: BackupManager;
+}): {
+  /** Null until this browser's custody has been read, or while it cannot be. */
+  readonly custody: Custody | null;
+  readonly secrets: readonly ExportedSecret[] | null;
+  readonly gate: KeyGateState;
+} {
+  const client = useApolloClient();
+  const guard = useAuthGuard();
+
+  const [builtBackup] = useState<BackupManager>(() => createBackupManager({ client, guard, store }));
+  const backup = injectedBackup ?? builtBackup;
+
+  const [custody, setCustody] = useState<Custody | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [secrets, setSecrets] = useState<readonly ExportedSecret[] | null>(null);
+  /** `length` re-checks live; `wrong` stands until the next press. */
+  const [fieldLine, setFieldLine] = useState<{ kind: "length" | "wrong"; text: string } | null>(null);
+  const [fault, setFault] = useState<string | null>(null);
+
+  const reveal = useCallback(
+    async (run: () => Promise<RevealResult>) => {
+      setBusy(true);
+      setFieldLine(null);
+      setFault(null);
+      const result = await run();
+      setBusy(false);
+      if (result.kind === "revealed") {
+        setSecrets(result.secrets);
+        // The code has done its work; it does not linger in the form.
+        setCode("");
+        return;
+      }
+      const line = revealLine(result);
+      if (line !== null && "field" in line) {
+        setFieldLine({ kind: line.field === CODE_LENGTH ? "length" : "wrong", text: line.field });
+      } else if (line !== null) {
+        setFault(line.fault);
+      }
+      if (result.kind === "noSeed") {
+        const [seed, key] = await Promise.all([store.actorSeed(), store.actorKey()]);
+        setCustody(seed !== null ? "retained" : key !== null ? "sealed" : "none");
+      }
+    },
+    [store],
+  );
+
+  useEffect(() => {
+    let live = true;
+    void Promise.all([store.actorSeed(), store.actorKey()]).then(
+      ([seed, key]) => {
+        if (!live) return;
+        const read: Custody = seed !== null ? "retained" : key !== null ? "sealed" : "none";
+        setCustody(read);
+        // YourKey.md: a browser that still keeps the seed asks nothing first.
+        if (read === "retained") void reveal(() => backup.revealRetained());
+      },
+      () => {
+        // Storage this browser blocks: custody stays unread and nothing is shown.
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [store, backup, reveal]);
+
+  const onCode = (value: string) => {
+    setCode(value);
+    if (fieldLine?.kind === "length" && RecoveryCodeCodec.normalize(value).length === 26) setFieldLine(null);
+  };
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (busy || code === "") return;
+    if (RecoveryCodeCodec.normalize(code).length !== 26) {
+      setFault(null);
+      setFieldLine({ kind: "length", text: CODE_LENGTH });
+      return;
+    }
+    void reveal(() => backup.revealFromBackup(code));
+  };
+
+  return {
+    custody,
+    secrets,
+    gate: { code, onCode, onSubmit, busy, fieldLine: fieldLine?.text ?? null, fault },
+  };
+}
+
+/**
+ * The copies' one answer: `Copied`, or nothing at all where the browser
+ * refuses, the key staying on screen to copy by hand (YourKey.md). The answer
+ * is placed by the caller, inside any dialog the key stands in: a snackbar
+ * outside an open modal is inert and hidden beneath it.
+ */
+export function useKeyCopy(testId: string): { copy: (value: string) => void; answer: ReactNode } {
+  const [copied, setCopied] = useState<{ token: number } | null>(null);
+  const dismiss = useCallback(() => setCopied(null), []);
+  const copy = (value: string) => {
+    void navigator.clipboard?.writeText(value).then(
+      () => setCopied((c) => ({ token: (c?.token ?? 0) + 1 })),
+      () => {},
+    );
+  };
+  return {
+    copy,
+    answer: (
+      <Snackbar
+        testId={testId}
+        message={copied === null ? null : "Copied"}
+        token={copied?.token}
+        onDismiss={dismiss}
+      />
+    ),
+  };
+}
+
+/**
+ * One secret in both encodings, each with its own copy. The labels name the
+ * formats exactly — an export nobody can feed to another tool is not an export
+ * (design.md §7 keeps implementation vocabulary out of copy elsewhere; here
+ * the format IS the content).
+ */
+export function KeyEncodings({
+  secret,
+  onCopy,
+  node,
+}: {
+  secret: ExportedSecret;
+  onCopy: (value: string) => void;
+  node?: DataNode;
+}) {
+  return (
+    <>
+      <SecretBlock
+        label="PEM (PKCS#8)"
+        copyLabel="Copy the PEM block"
+        value={secret.pem}
+        testId="key_export_pem"
+        node={part(node, "pem")}
+        onCopy={onCopy}
+      />
+      <SecretBlock
+        label="Raw hex — Ed25519 private key"
+        copyLabel="Copy the raw hex"
+        value={secret.hex}
+        testId="key_export_hex"
+        node={part(node, "hex")}
+        onCopy={onCopy}
+      />
+    </>
+  );
+}
+
+function SecretBlock({
+  label,
+  copyLabel,
+  value,
+  testId,
+  node,
+  onCopy,
+}: {
+  label: string;
+  copyLabel: string;
+  value: string;
+  /** The value's own test id, on a screen that registers no node. */
+  testId: string;
+  node?: DataNode;
+  onCopy: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1" {...testAttributes(node)}>
+      <div className="flex items-center gap-2">
+        <span className="flex-1 text-label-large text-on-surface" {...testAttributes(part(node, "label"))}>
+          {label}
+        </span>
+        <InlineAction ariaLabel={copyLabel} onClick={() => onCopy(value)} node={part(node, "copy")}>
+          Copy
+        </InlineAction>
+      </div>
+      <p
+        {...testAttributes(part(node, "value"), testId)}
+        className="cg-selectable m-0 whitespace-pre-wrap rounded-extra-small border border-outline p-3 font-mono text-body-small text-on-surface [overflow-wrap:anywhere]"
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
+
+/** The gate's field and its `Show my key` (YourKeyGate.md); the sentence above them is the caller's to place. */
+export function KeyGate({ gate, className, node }: { gate: KeyGateState; className: string; node?: DataNode }) {
+  return (
+    <form onSubmit={gate.onSubmit} className={className} noValidate>
+      <FormTextField
+        label="Current recovery code"
+        kind="code"
+        mono
+        enterKeyHint="go"
+        placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX"
+        value={gate.code}
+        onChange={gate.onCode}
+        error={gate.fieldLine}
+        node={part(node, "current")}
+        testId="key_export_code"
+      />
+      <WaitingCommit
+        label="Show my key"
+        busyLabel="Showing my key…"
+        reason="Waiting for your recovery code"
+        waiting={gate.code === ""}
+        busy={gate.busy}
+        fault={gate.fault}
+        node={part(node, "show")}
+        testId="key_export_reveal"
+      />
+    </form>
+  );
+}
+
+type KeyStepProps = {
+  /** The step's own registered node: the host's `export`. */
+  node: DataNode;
+  /** The step's place in its host's column. */
+  className?: string;
+  /** This device drops its copy with the act: the second line under the lead (DeleteAccount.md:63). */
+  unkept?: boolean;
+  /** Test injection. */
+  store?: IdentityStore;
+  backup?: BackupManager;
+};
+
+/**
+ * The key step: the lead over the key, or over the gate where the seed is
+ * sealed. It draws nothing on a browser that holds no key, and nothing until
+ * there is a key or a gate to stand under the lead.
+ */
+export function KeyStep(props: KeyStepProps) {
+  // The key is one account's. Keyed by it, the step starts over when the active
+  // account changes, and nothing it held survives (react.dev, "Preserving and
+  // Resetting State", resetting state with a key).
+  const account = useActiveAccountId();
+  if (account === null) return null;
+  return <AccountKeyStep key={account} {...props} />;
+}
+
+function AccountKeyStep({ node, className = "", unkept = false, store = identityStore, backup }: KeyStepProps) {
+  const { custody, secrets, gate } = useKeyReveal({ store, backup });
+  const { copy, answer } = useKeyCopy("key-step-snackbar");
+  if (secrets === null && custody !== "sealed") return null;
+  return (
+    <>
+      <div className={`flex flex-col gap-3 text-left ${className}`} {...testAttributes(node)}>
+        <p className="m-0 text-body-medium text-on-surface-variant" {...testAttributes(part(node, "lead"))}>
+          {LEAD}
+        </p>
+        {unkept && (
+          <p className="m-0 text-body-medium text-on-surface-variant" {...testAttributes(part(node, "unkept"))}>
+            {UNKEPT}
+          </p>
+        )}
+        {secrets !== null ? (
+          secrets.map((secret) => <KeyEncodings key={secret.kind} secret={secret} onCopy={copy} node={node} />)
+        ) : (
+          <>
+            <p className="m-0 text-body-medium text-on-surface-variant" {...testAttributes(part(node, "sealed"))}>
+              {SEALED_LINE}
+            </p>
+            <KeyGate gate={gate} className="flex flex-col gap-3" node={node} />
+          </>
+        )}
+      </div>
+      {answer}
+    </>
+  );
+}
