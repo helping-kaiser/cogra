@@ -111,6 +111,64 @@ class UnseenClipTest {
         assertThat(plays()).isTrue()
     }
 
+    /** PostDetailVideo.md:47, :55 (design round 89 clip return, e976035f5). */
+    @Test
+    fun theDetailsClipTheReaderPausedStaysPausedOnTheReturn() = pausedStaysPaused { DetailClip(item = item()) }
+
+    /** ViewerVideo.md:35 — under the transport the viewer wears, too. */
+    @Test
+    fun aPausedClipUnderTheTransportStaysPausedOnTheReturn() = pausedStaysPaused { Player(VideoControls.Full) }
+
+    /** ViewerVideo.md:33 — and what was playing there plays on. */
+    @Test
+    fun aPlayingClipUnderTheTransportPlaysOnAfterTheBackground() {
+        show { Player(VideoControls.Full) }
+        compose.runOnIdle { VideoStage.holding?.player?.seekTo(AT) }
+
+        leave()
+        compose.runOnIdle { VideoStageLifecycle.onStop(screen) }
+        comeBack()
+
+        assertThat(plays()).isTrue()
+        assertThat(VideoStage.holding?.player?.currentPosition).isEqualTo(AT)
+    }
+
+    /** PostDetailVideo.md:49, :57 — suppressed at the return, a playing clip starts nothing. */
+    @Test
+    fun suppressionArrivingWhileAwayStartsNothingOnTheReturn() {
+        var suppressed = false
+        show {
+            CompositionLocalProvider(LocalAutoplaySuppression provides AutoplaySuppression { suppressed }) {
+                DetailClip(item = item())
+            }
+        }
+        assertThat(plays()).isTrue()
+
+        leave()
+        suppressed = true
+        comeBack()
+
+        assertThat(plays()).isFalse()
+    }
+
+    /** PostDetailVideo.md:45, :47 — another page.s clip took the player: it still stands where it stood. */
+    @Test
+    fun aClipAnotherPagesClipPutOutReturnsWhereItStood() {
+        show { DetailClip(item = item()) }
+        compose.runOnIdle {
+            VideoStage.holding?.player?.seekTo(AT)
+            VideoStage.holding?.player?.pause()
+        }
+        leave()
+        compose.runOnIdle { VideoStage.claim(context, OTHER, this) }
+
+        comeBack()
+
+        assertThat(VideoStage.holding?.url).isEqualTo(CLIP)
+        assertThat(VideoStage.holding?.player?.currentPosition).isEqualTo(AT)
+        assertThat(plays()).isFalse()
+    }
+
     /**
      * Feed.md:81, :85 — a backgrounded app gives its decoder back, and the clip
      * resumes from the frame it reached, not from its start.
@@ -167,6 +225,28 @@ class UnseenClipTest {
 
         assertThat(plays()).isFalse()
         assertThat(VideoStage.holding?.owner).isNull()
+    }
+
+    /** Left and come back to twice: still composed, then from the background with the decoder given back. */
+    private fun pausedStaysPaused(clip: @Composable () -> Unit) {
+        show(clip)
+        assertThat(plays()).isTrue()
+        compose.runOnIdle {
+            VideoStage.holding?.player?.seekTo(AT)
+            VideoStage.holding?.player?.pause()
+        }
+
+        leave()
+        comeBack()
+        assertThat(VideoStage.holding?.owner).isNotNull()
+        assertThat(plays()).isFalse()
+
+        leave()
+        compose.runOnIdle { VideoStageLifecycle.onStop(screen) }
+        comeBack()
+        assertThat(VideoStage.holding?.owner).isNotNull()
+        assertThat(plays()).isFalse()
+        assertThat(VideoStage.holding?.player?.currentPosition).isEqualTo(AT)
     }
 
     private fun showDetailUnderASheet() {

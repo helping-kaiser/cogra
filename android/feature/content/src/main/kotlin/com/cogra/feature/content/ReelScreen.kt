@@ -64,6 +64,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import coil3.compose.AsyncImage
@@ -828,8 +829,20 @@ private class ClipPlay(
 private fun rememberClipPlay(postId: String, onStage: Boolean, paused: Boolean, onPlay: () -> Unit): ClipPlay {
     val context = LocalContext.current
     val suppression = LocalAutoplaySuppression.current
-    val suppressed = remember(postId, onStage) { onStage && suppression.suppressed(context) }
+    var suppressed by remember(postId, onStage) { mutableStateOf(onStage && suppression.suppressed(context)) }
     val started = remember(postId, onStage) { mutableStateOf(false) }
+    // COMING BACK IS AN ARRIVAL TOO, from a page the stream opened and from the
+    // background alike: suppressed, the clip stands paused though the reader had
+    // started it (Reel.md:191, :201 (design round 89 clip return, e976035f5)).
+    var left by remember { mutableStateOf(false) }
+    LifecycleStartEffect(postId, onStage) {
+        if (left) {
+            suppressed = onStage && suppression.suppressed(context)
+            started.value = false
+            left = false
+        }
+        onStopOrDispose { left = true }
+    }
     val play by rememberUpdatedState(onPlay)
     return ClipPlay(suppressed, paused, started) { play() }
 }

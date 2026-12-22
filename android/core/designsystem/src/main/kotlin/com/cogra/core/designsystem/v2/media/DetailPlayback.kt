@@ -27,14 +27,14 @@ import androidx.compose.runtime.saveable.listSaver
  *   dismissal (:43, :47 — the GIVEN reads at dismissal).
  *
  * **What a surface binding the player asserts — [bindPlays].** The surface
- * re-binds the one player when the app returns from the background, when the
- * fullscreen viewer hands the clip back, and when the detail reclaims it. Under
- * a cover the answer is "still", so nothing plays under a sheet the reader
- * left standing (the comment composer's round trip, the app's). Otherwise it
- * is the open's own answer — exactly what the surface asserted before the
- * cover rules existed, so the viewer's return keeps its present behavior: the
- * explicit carry of the viewer's play state (:59/:61) is its own item, and
- * this neither builds it nor moves it.
+ * re-binds the one player when the reader comes back from a page opened over it
+ * or from the background, when the fullscreen viewer hands the clip back, and
+ * when the detail reclaims it. Under a cover the answer is "still", so nothing
+ * plays under a sheet the reader left standing. Otherwise it is what the clip
+ * was doing: a clip the reader paused stays paused, and one that was playing
+ * plays on where the device allows autoplay (PostDetailVideo.md:45-57,
+ * ViewerVideo.md:33-39 (design round 89 clip return, e976035f5)). The viewer
+ * hands its own play state back (PostDetailVideo.md:75, :77).
  *
  * **The clip can be taken while it stands stopped.** A sheet's own stage —
  * the comment thread's — claims the one player for its clip ([VideoStage]),
@@ -46,17 +46,20 @@ import androidx.compose.runtime.saveable.listSaver
  * came back would stand without its transport, which is drawn from a player.
  */
 internal class DetailPlayback private constructor(
-    private val openPlays: Boolean,
-    bindPlays: Boolean,
-    private var lastCover: SurfaceCover?,
-    private var owed: Boolean,
-    private var suspended: Boolean,
-    private var standingMs: Long?,
+    private var plays: Boolean,
+    private var lastCover: SurfaceCover? = null,
+    private var owed: Boolean = false,
+    private var suspended: Boolean = false,
+    private var standingMs: Long? = null,
+    private var away: Boolean = false,
+    private var hidden: Boolean = false,
 ) {
 
     /** What a surface binding the player now asserts (see the class note). */
-    var bindPlays: Boolean = bindPlays
-        private set
+    val bindPlays: Boolean get() = lastCover == null && plays
+
+    /** The fullscreen viewer shows the clip in this surface's stead. */
+    private var lent = false
 
     /** The detail's own reclaim is about to bind: its lifting already decided. */
     private var ownClaim = false
@@ -76,7 +79,6 @@ internal class DetailPlayback private constructor(
             // Read wherever the clip stands: the sheet's own stage may have
             // taken the player for its clip in the frame the sheet rose,
             // before this — then the swap is what says (ClipNow).
-            bindPlays = false
             standingMs = clip.positionMs
             owed = clip.playing
             return if (owed) Command.Pause else Command.None
@@ -86,12 +88,59 @@ internal class DetailPlayback private constructor(
         owed = false
         suspended = false
         standingMs = null
-        bindPlays = openPlays
+        plays = resume
         return when {
             !clip.onStage -> Command.Reclaim(atMs = at ?: 0L, play = resume).also { ownClaim = true }
             resume -> Command.Play
             else -> Command.None
         }
+    }
+
+    /**
+     * The clip's screen is left, with [clip] as it stood: a page opened over it,
+     * another tab, or — the page [hidden] — the background and a locked screen.
+     * What was playing is remembered; a clip the reader had paused is not
+     * (:45/:47, :53/:55). Under a cover nothing plays, and the resume the cover
+     * owes stands as it was. Told once per leaving: the screen's composition
+     * goes later than its stop, when another clip may hold the player.
+     */
+    fun left(clip: ClipNow, hidden: Boolean) {
+        if (away) return
+        away = true
+        this.hidden = hidden
+        if (lastCover == null) plays = clip.playing
+    }
+
+    /**
+     * The reader is back. "GIVEN the device suppresses autoplay -> NEVER the
+     * clip starts on its own" (:49, :57), whatever it was doing — read here, at
+     * the return. An activity recreated by a turn hid nothing, so there the
+     * clip goes on as it was.
+     */
+    fun returned(suppressed: () -> Boolean) {
+        if (!away) return
+        away = false
+        lent = false
+        if (hidden && (plays || owed) && suppressed()) {
+            plays = false
+            owed = false
+        }
+    }
+
+    /** The fullscreen viewer took the clip over. */
+    fun lend() {
+        lent = true
+    }
+
+    /**
+     * What the surface asserts as it binds the player. Back from the viewer it
+     * is the viewer's own play state, [carried]: "playing … plays on", "paused
+     * … stands paused" (:75, :77).
+     */
+    fun bind(carried: Boolean): Boolean {
+        if (lent && lastCover == null) plays = carried
+        lent = false
+        return bindPlays
     }
 
     /**
@@ -122,16 +171,11 @@ internal class DetailPlayback private constructor(
          * from a card that was showing it.
          */
         fun open(clip: ClipNow, suppressed: Boolean): DetailPlayback {
-            val plays = !suppressed || (clip.onStage && clip.playing)
-            return DetailPlayback(
-                openPlays = plays,
-                bindPlays = plays,
-                lastCover = null,
-                owed = false,
-                suspended = false,
-                standingMs = null,
-            )
+            return opened(plays = !suppressed || (clip.onStage && clip.playing))
         }
+
+        /** A clip opened under the transport by a surface that has answered whether it [plays]. */
+        fun opened(plays: Boolean): DetailPlayback = DetailPlayback(plays)
 
         /**
          * Kept across the detail leaving the composition and coming back —
@@ -143,22 +187,24 @@ internal class DetailPlayback private constructor(
         val Saver: Saver<DetailPlayback, Any> = listSaver(
             save = {
                 listOf(
-                    it.openPlays,
-                    it.bindPlays,
+                    it.plays,
                     it.lastCover?.name,
                     it.owed,
                     it.suspended,
                     it.standingMs,
+                    it.away,
+                    it.hidden,
                 )
             },
             restore = {
                 DetailPlayback(
-                    openPlays = it[0] as Boolean,
-                    bindPlays = it[1] as Boolean,
-                    lastCover = (it[2] as String?)?.let(SurfaceCover::valueOf),
-                    owed = it[3] as Boolean,
-                    suspended = it[4] as Boolean,
-                    standingMs = it[5] as Long?,
+                    plays = it[0] as Boolean,
+                    lastCover = (it[1] as String?)?.let(SurfaceCover::valueOf),
+                    owed = it[2] as Boolean,
+                    suspended = it[3] as Boolean,
+                    standingMs = it[4] as Long?,
+                    away = it[5] as Boolean,
+                    hidden = it[6] as Boolean,
                 )
             },
         )
