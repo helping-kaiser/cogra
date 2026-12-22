@@ -14954,6 +14954,19 @@ of that day on the profile picture:
 - **Registry:** boards and paths unchanged, nothing lost; 273 boards, 10911
   board-paths, 2625 distinct paths, 683 rule entries.
 
+**The display name is required (jakob 2026-12-22; one board).** Edit
+profile's Display name carries no `Optional`: registration seeds every
+member's name, the server refuses the clear, and a profile always shows a
+name, so the 2026-09-08 record's "a display name is optional" no longer
+holds. `ProfileEdit` gains the `state` `name-empty`: Save pressed with
+the field empty reads `A display name can't be empty.` in the field's
+error state, nothing is signed, Save does not dim and the line goes at
+the next edit. Bio and Website keep `Optional`.
+
+- **Registry:** one path removed on purpose, `profileEdit.name.corner`,
+  agreed with the implementation side (seam 756); 273 boards, 10910
+  board-paths, 2624 distinct paths, 683 rule entries.
+
 
 ## 14. The canvases
 

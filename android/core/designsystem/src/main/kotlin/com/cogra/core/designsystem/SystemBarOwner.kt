@@ -3,6 +3,9 @@ package com.cogra.core.designsystem
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Color
+import android.os.Build
+import android.view.Window
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -13,6 +16,9 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 
 /*
  * THE SYSTEM-BAR APPEARANCE LAW (PR-56, seams 169 + 171): the status bar is
@@ -35,7 +41,8 @@ import androidx.compose.ui.platform.LocalContext
  * changes (developer.android.com, "Display content edge-to-edge in views";
  * `SystemBarStyle` reference). `enableEdgeToEdge` is also what makes the bars
  * transparent, so appearance is not fought from theme XML. The reel stream
- * neither paints nor hides the bar; immersive stays unused.
+ * neither paints nor hides the bar. The fullscreen viewer alone hides it, over
+ * its own window ([hideStatusBar]).
  */
 
 /** A declared ground; compared by identity so two surfaces can declare the same one. */
@@ -99,6 +106,37 @@ fun DeclareBarGround(ground: BarGround) {
         val declaration = Declaration(ground)
         declarations?.stack?.add(declaration)
         onDispose { declarations?.stack?.remove(declaration) }
+    }
+}
+
+/**
+ * Hides the status bar while THIS window stands in front — the fullscreen
+ * viewer's own (jakob 2026-12-22) — by Android's own call for it
+ * (developer.android.com/develop/ui/views/layout/immersive). A swipe from the
+ * screen's top shows the bar over the content for a moment, and it goes again
+ * by itself (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`).
+ *
+ * The request is the window's own, so there is nothing to put back: the app's
+ * window never asked for it, and the bar returns with that window's own reading
+ * the moment this one closes. The navigation bar is left as it is.
+ *
+ * With the bar gone the window also has to be told to reach the screen's edge
+ * beside a display cutout, the way `enableEdgeToEdge` tells the app's: before
+ * Android 15 a window that hides the bar otherwise stops short of the cutout.
+ */
+internal fun Window.hideStatusBar() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        attributes = attributes.apply {
+            layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+    }
+    WindowCompat.getInsetsController(this, decorView).apply {
+        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        hide(WindowInsetsCompat.Type.statusBars())
     }
 }
 

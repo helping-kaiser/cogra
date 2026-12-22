@@ -93,6 +93,7 @@ const PLAIN_HEIGHT_ALLOWED: Record<string, string> = {
   "app/layout.tsx": "the document's body: the bottom bar and task pages never move for the keyboard",
   "app/(app)/kept-picks/kept-picks-view.tsx": "a list with a sticky foot and no field: no keyboard rises there",
   "app/(app)/vouched-in/vouched-in-view.tsx": "a task page: its action follows its last field",
+  "app/landing/landing.tsx": "the first screen of a wide window: no field and no pinned foot",
 };
 
 describe("a pinned foot with the on-screen keyboard up", () => {

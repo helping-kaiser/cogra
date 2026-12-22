@@ -7,7 +7,9 @@
 // bottom bar. The words are the board's, verbatim.
 //
 // The back arrow follows the door: `Back to settings` from Settings, a plain
-// `Back` from the join form's "?" (`?from=settings` names the first).
+// `Back` from the join form's "?" and from the landing (`?from=settings` and
+// `?from=join` name the first two; with no origin the arrow leads to the
+// root, which is the landing for a signed-out reader).
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
