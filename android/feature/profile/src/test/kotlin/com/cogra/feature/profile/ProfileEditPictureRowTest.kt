@@ -8,9 +8,7 @@ import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
 import com.cogra.domain.UserError
 import com.cogra.domain.media.CropSpec
-import com.cogra.domain.testing.TEST_PROFILE_ID
 import com.cogra.domain.testing.fakeUpload
-import com.cogra.domain.testing.testProfile
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,9 +23,9 @@ import java.io.IOException
 /**
  * THE FAILED-PICTURE ROW (ProfileEdit.md:31-37, :111; jakob 2026-12-16, point 25,
  * in its short form): a new picture that did not go up reads `One picture didn't
- * upload.` under its row with Retry and Remove it; a refused one Remove it alone;
- * a rate-limited one `Limit reached for now.` with both. Retry sends the same
- * framing again; Remove it brings back the picture as it stood, nothing staged.
+ * upload.` under its row with Retry; a refused one the line alone; a rate-limited
+ * one `Limit reached for now.` with Retry. Never Remove it: the row's Undo is the
+ * one way back (`ProfileEditPictureButtonsTest`). Retry sends the same framing again.
  * The picture uploads as it comes back from the crop, and Save names that upload
  * rather than sending the bytes again.
  */
@@ -81,7 +79,7 @@ class ProfileEditPictureRowTest : ProfileEditHarness() {
         assertThat((vm.state.value.avatar as ProfileImageState.Failed).fault).isEqualTo(PictureUploadFault.Refused)
     }
 
-    // -- Retry and Remove it (ProfileEdit.md:35, :37) --
+    // -- Retry (ProfileEdit.md:35) --
 
     @Test
     fun retrySendsTheSameFramingAgainAndLands() = runTest(dispatcher) {
@@ -110,23 +108,6 @@ class ProfileEditPictureRowTest : ProfileEditHarness() {
         vm.onAvatarUploadRetried()
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(media.calls).isEqualTo(1)
-    }
-
-    @Test
-    fun removeItBringsBackThePictureAsItStoodWithNothingStaged() = runTest(dispatcher) {
-        profiles.mine = Outcome.Success(
-            testProfile(id = TEST_PROFILE_ID, handle = "jakob", displayName = "Jakob").copy(avatar = fakeUpload("old")),
-        )
-        media.outcome = limited
-        val vm = viewModel()
-        dispatcher.scheduler.advanceUntilIdle()
-        vm.onAvatarPicked("content://pick/1")
-        dispatcher.scheduler.advanceUntilIdle()
-
-        vm.onAvatarUploadRemoved()
-
-        assertThat(vm.state.value.avatar).isEqualTo(ProfileImageState.Held("https://media/old"))
-        assertThat(vm.state.value.anythingStaged).isFalse()
     }
 
     /** A newer pick outruns an older upload: the older answer never overwrites the picture now on its way. */
@@ -167,7 +148,7 @@ class ProfileEditPictureRowTest : ProfileEditHarness() {
 
     // -- The row as drawn (`profileEdit.uploadError`) --
 
-    private fun render(fault: PictureUploadFault, onRetry: () -> Unit = {}, onRemove: () -> Unit = {}) {
+    private fun render(fault: PictureUploadFault) {
         compose.setContent {
             ProfileEditScreen(
                 state = ProfileEditUiState(
@@ -184,29 +165,27 @@ class ProfileEditPictureRowTest : ProfileEditHarness() {
                     onSubmit = {},
                     onRetry = {},
                     onBack = {},
-                    onRetryAvatarUpload = onRetry,
-                    onRemoveAvatarUpload = onRemove,
                 ),
             )
         }
     }
 
     @Test
-    fun profileEditMd31AFailedUploadReadsTheFactWithRetryAndRemoveIt() {
+    fun profileEditMd31AFailedUploadReadsTheFactWithRetry() {
         render(PictureUploadFault.Failed)
         compose.onNodeWithTag("profileEdit.uploadError")
-            .assertTextEquals("One picture didn't upload. Retry · Remove it")
+            .assertTextEquals("One picture didn't upload. Retry")
     }
 
     @Test
-    fun profileEditMd33ARefusedUploadReadsTheFactWithRemoveItAlone() {
+    fun profileEditMd33ARefusedUploadReadsTheFactAlone() {
         render(PictureUploadFault.Refused)
-        compose.onNodeWithTag("profileEdit.uploadError").assertTextEquals("One picture didn't upload. Remove it")
+        compose.onNodeWithTag("profileEdit.uploadError").assertTextEquals("One picture didn't upload.")
     }
 
     @Test
-    fun profileEditMd111ARateLimitedUploadReadsTheShortLimitLineWithBoth() {
+    fun profileEditMd111ARateLimitedUploadReadsTheShortLimitLineWithRetry() {
         render(PictureUploadFault.Limited)
-        compose.onNodeWithTag("profileEdit.uploadError").assertTextEquals("Limit reached for now. Retry · Remove it")
+        compose.onNodeWithTag("profileEdit.uploadError").assertTextEquals("Limit reached for now. Retry")
     }
 }
