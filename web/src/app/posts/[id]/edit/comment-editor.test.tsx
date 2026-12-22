@@ -382,7 +382,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
     fireEvent.click(save());
     expect(await screen.findByTestId("comment-edit-write-rule")).toHaveTextContent(
-      "Nothing was signed or spent — your edit is still here.",
+      "Nothing was signed — your edit is still here.",
     );
     expect(signer.signStaged).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("comment-edit-not-now"));

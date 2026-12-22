@@ -453,7 +453,7 @@ describe("ReplySealStep — the fault foot", () => {
     const notice = screen.getByTestId("reply-write-rule");
     expect(notice).toHaveTextContent("You've reached the signing limit");
     expect(notice).toHaveTextContent(
-      "Only so much can be signed in a short time. Nothing was signed or spent — your reply is still here.",
+      "Only so much can be signed in a short time. Nothing was signed — your reply is still here.",
     );
     // WriteRuleFailed.md:25 — never a kept draft, never Retry, no commit.
     expect(screen.getByTestId("reply-seal")).not.toHaveTextContent(/draft/i);
@@ -525,7 +525,7 @@ describe("ReplySealStep — a refused act", () => {
     const notice = screen.getByTestId("reply-seal-bug");
     expect(notice).toHaveTextContent("This shouldn't have happened");
     expect(notice).toHaveTextContent(
-      "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it.",
+      "That's a fault on our side, not yours. Nothing was signed, and telling us helps us fix it.",
     );
     expect(screen.queryByTestId("reply-sign")).toBeNull();
     // SealFaultBug.md:5 — Try again is the notice's filled button; the other two text buttons under it.

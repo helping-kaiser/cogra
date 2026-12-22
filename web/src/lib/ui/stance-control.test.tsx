@@ -2423,7 +2423,7 @@ describe("the pad as its masters draw it", () => {
     const notice = screen.getByTestId(`${PREFIX}-write-rule`);
     expect(notice).toHaveTextContent("You've reached the signing limit");
     expect(notice).toHaveTextContent(
-      "Only so much can be signed in a short time. Nothing was signed or spent.",
+      "Only so much can be signed in a short time. Nothing was signed.",
     );
     expect(notice.className).toContain("bg-tertiary-container");
     expect(screen.queryByTestId(`${PREFIX}-set`)).toBeNull();
@@ -4463,7 +4463,7 @@ describe("round 21's waits, write rule and typed input", () => {
     await settle();
     const notice = screen.getByTestId("stance-alt-write-rule");
     expect(notice).toHaveTextContent("You've reached the signing limit");
-    expect(notice).toHaveTextContent("Nothing was signed or spent.");
+    expect(notice).toHaveTextContent("Nothing was signed.");
     expect(notice.className).toContain("bg-tertiary-container");
     expect(screen.getByTestId("stance-alt-write-rule-help")).toHaveAccessibleName("Why signing waits");
     for (const gone of ["stance-alt-commit", "stance-alt-cancel", "stance-alt-sever", `${PREFIX}-landing`]) {
@@ -4542,7 +4542,7 @@ describe("round 21's waits, write rule and typed input", () => {
   // ink, 12 by 16 padding, the medium corner, no type size of its own, no
   // headline, no "?", no glyph, announced politely and never as an alert.
   const expectOliveBand = (band: HTMLElement) => {
-    expect(band).toHaveTextContent("Signing limit reached for now. Nothing was signed or spent.");
+    expect(band).toHaveTextContent("Signing limit reached for now. Nothing was signed.");
     expect(band).toHaveAttribute("role", "status");
     for (const cls of ["bg-tertiary-container", "text-on-tertiary-container", "px-4", "py-3", "rounded-medium"]) {
       expect(band.className.split(" ")).toContain(cls);
@@ -4586,7 +4586,7 @@ describe("round 21's waits, write rule and typed input", () => {
 
   // EmptySignConfirm.md:39: "WHEN the write rule refuses the empty sign -> the
   // dialog stays up AND the line Signing limit reached for now. Nothing was
-  // signed or spent. stands where the fault line would, in the notice's olive
+  // signed. stands where the fault line would, in the notice's olive
   // band, ... announced politely and never as an alert (jakob 2026-12-15) AND
   // Set it anyway dims AND NEVER a Retry stands".
   it("answers the write rule inside the empty sign the same way", async () => {

@@ -878,11 +878,11 @@ describe("the reply wizard", () => {
       await toSeal("Still here.");
       fireEvent.click(screen.getByTestId("reply-sign"));
       const notice = await screen.findByTestId("reply-write-rule");
-      expect(notice).toHaveTextContent("Nothing was signed or spent — your reply is still here.");
+      expect(notice).toHaveTextContent("Nothing was signed — your reply is still here.");
       expect(screen.queryByTestId("reply-retry")).toBeNull();
       fireEvent.click(screen.getByTestId("reply-write-rule-help"));
       expect(await screen.findByTestId("reply-help-dialog")).toHaveTextContent(
-        "Nothing was signed or spent, and your reply is still here. Try again in a little while.",
+        "Nothing was signed, and your reply is still here. Try again in a little while.",
       );
       fireEvent.click(screen.getByTestId("reply-not-now"));
       expect(screen.queryByTestId("reply-write-rule")).toBeNull();
