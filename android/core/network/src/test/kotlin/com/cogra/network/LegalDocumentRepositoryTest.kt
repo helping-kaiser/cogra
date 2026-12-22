@@ -56,7 +56,10 @@ class LegalDocumentRepositoryTest {
 
     private fun repo() = LegalDocumentRepositoryImpl(
         client,
-        AuthGuard(tokens, SessionRefresher(tokens, EndLocalSession(FakeLockCustodyStore(), tokens), Provider { client })),
+        AuthGuard(
+            tokens,
+            SessionRefresher(tokens, EndLocalSession(FakeLockCustodyStore(), tokens), Provider { client }),
+        ),
         tokens,
     )
 

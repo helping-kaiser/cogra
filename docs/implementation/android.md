@@ -275,7 +275,7 @@ is active until resolved.
 | `ComposePost(postId?)` (the bar's center action) | signed in | `/compose` (+`?post=<id>`) |
 | `Invites` (entry on the own profile) | signed in | `/invites` |
 | `Settings` (gear on the own profile) | signed in | `/settings` |
-| `Terms(plainBack)`, `PrivacyPolicy(plainBack)` | both (public read) | `/terms`, `/privacy` |
+| `Terms(door)`, `PrivacyPolicy(door)` | both (public read) | `/terms`, `/privacy` |
 | `KeyExport` | signed in | `/settings/key` |
 | `KeyCeremony` | signed in | `/key` |
 | `Restore` | signed in | `/restore` |
@@ -347,9 +347,26 @@ of them (raw HTML, a picture's description, a long table cell), so
 through Compose's `LinkAnnotation.Url`; a target inside the page is plain
 words.
 
-The back arrow is a plain `Back` over the join form and `Back to settings`
-over Settings (`plainBack`). The join form's fields, passwords included,
+The route names the door the page was opened from (`LegalDoor`), and the door
+names the back arrow: a plain `Back` over the join form, `Back to settings`
+over Settings. The join form's fields, passwords included,
 stay in its own ViewModel under the page: in memory, never saved.
+
+**A Terms version that waits for the account** (`User.termsToAccept`) is the
+text the Terms page shows, with `Accept` at its end
+(`design/designs/canonical/behavior/TermsAccept.md`). One query brings the
+text and what waits, so the text never stands without its question; signed
+out, and on the Privacy Policy, no account is asked for. The press names the
+version shown, and an accepted one returns the reader to the page's door,
+whose snackbar reads `Terms accepted.`: Settings takes it as a navigation
+result, the join form has it on the shell's. A press that fails keeps the text
+and says why above `Accept`; one refused because CoGra announced a newer
+version reads that text in place, from its top, and says nothing.
+
+The press belongs to the app, not to the page (`TermsAcceptance`,
+`core:domain`): going back never calls it off. An acceptance that lands after
+the page was left is said on the shell's snackbar wherever the reader is, to
+the account that pressed and to no other, and moves nobody.
 
 ## Module layout
 
