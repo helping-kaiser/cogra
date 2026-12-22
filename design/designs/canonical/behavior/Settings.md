@@ -46,7 +46,7 @@ WHEN tap Show exact values GIVEN the switch is on -> the switch turns off AND th
 
 ALWAYS the Always unveil sensitive content switch is off GIVEN the account never chose otherwise
 
-WHEN tap Always unveil sensitive content GIVEN the switch is off -> the switch turns on AND sensitive content stands unveiled wherever the account reads, this device and every other
+WHEN tap Always unveil sensitive content GIVEN the switch is off -> AlwaysShowConfirm's window Always show sensitive content? opens over settings AND NEVER the switch turns on before an answer (jakob 2026-12-04, V1)
 
 WHEN tap Always unveil sensitive content GIVEN the switch is on -> the switch turns off AND sensitive content stays veiled until it is tapped
 
@@ -140,9 +140,9 @@ WHEN tap Report a problem GIVEN words were kept from a visit left with Back -> t
 
 WHEN tap Report a problem GIVEN no words were kept -> the report opens with its field empty
 
-WHEN tap Contact -> the reader's own mail opens addressed to the contact address AND NEVER the report opens
+WHEN tap Contact -> the reader's own mail opens addressed to contact@cogra.me, the address Report a problem writes to as well (jakob 2026-12-21, O-M4) AND NEVER the report opens
 
-WHEN tap Privacy -> the Privacy page opens, its back arrow reading Back to settings
+WHEN tap Privacy Policy -> the Privacy Policy page opens, its back arrow reading Back to settings (jakob 2026-12-04, q5)
 
 WHEN tap Terms -> the Terms page opens, its back arrow reading Back to settings
 
@@ -229,3 +229,7 @@ ALWAYS settings.credentials.email reads Confirming the code… in its second lin
 WHEN tap settings.credentials.password GIVEN its second line reads That didn't go through. -> the password change opens AND the line leaves the row AND the form stands at rest AND a refusal about one field, as a wrong current password, stands beside that field in the form's own field-error line
 
 WHEN tap settings.credentials.email GIVEN its second line reads That didn't go through. -> the form that failed opens again AND the line leaves the row AND the form stands at rest AND a refusal about one field, as a wrong current password, stands beside that field in the form's own field-error line
+
+ALWAYS the frozen screen's Sign out runs as Sign out here runs, and the legal-hold screen's Sign out ends the session and clears nothing from this device, whatever the don't-remember switch says, with no dialog, as AccountFrozenHold.md has it (jakob 2026-12-07, Zk5; jakob 2026-12-08, Zk7)
+
+WHEN tap Terms GIVEN the reader is a member or an applicant who has not accepted the Terms version CoGra announced -> the Terms page opens with Accept at the end of its text AND its back arrow reads Back to settings (jakob 2026-12-21, T2, G2)

@@ -716,7 +716,7 @@ describe("the compose wizard", () => {
     });
   });
 
-  it("keeps the draft and says nothing was spent when the batch expires", async () => {
+  it("keeps the draft and says nothing was signed when the batch expires", async () => {
     const drafts = fakeDrafts();
     server.use(preparePost());
     renderWithProviders(

@@ -10,7 +10,7 @@ ALWAYS Still settling stands at the edge of a row's pair GIVEN that act has not 
 
 ALWAYS a reference row reads Removed by its author in the name's place, its mark's tile empty, and stays a door GIVEN the post or comment it points at was removed, a deleted account's swept one included
 
-ALWAYS a reference row reads Removed under the platform's rules in the name's place in place of Removed by its author, the row otherwise as a removed one stands, GIVEN a passed proposal removed the post or comment it points at
+ALWAYS a reference row reads Removed under the platform's rules in the name's place in place of Removed by its author, the row otherwise as a removed one stands, GIVEN a passed proposal or CoGra removed the post or comment it points at
 
 ALWAYS a reference row keeps the post's or comment's title or words GIVEN it is a deleted account's and still there
 

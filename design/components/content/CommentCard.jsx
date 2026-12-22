@@ -1,7 +1,7 @@
 import React from "react";
 import { Card } from "../core/Card.jsx";
 import { Button } from "../core/Button.jsx";
-import { ActorChip } from "../people/ActorChip.jsx";
+import { ActorChip, nameInText } from "../people/ActorChip.jsx";
 import { PendingMarker, EditedMarker } from "../honesty/PendingMarker.jsx";
 import { LICENSE_MENU_LABEL } from "../forms/LicenseChooser.jsx";
 import { StanceControl, StanceRowLine } from "../stance/StanceControl.jsx";
@@ -51,17 +51,20 @@ const TARGET_DOOR = {
 
 /* @handle tokens read as the person they name. Colour is ALL this is: a handle
    typed into a body is text, never a record — the mention that binds is the
-   structured reference the composer stages (readme §13, the menus round). */
+   structured reference the composer stages (readme §13, the menus round).
+   The body is text a person typed: it breaks an unbroken word anywhere, and a
+   handle or a tag in it is one unit that never stands on two lines
+   (`nameInText`; jakob 2026-12-21, long-text audit, Q1). */
 function withMentions(text) {
   const parts = String(text).split(/(@[a-z0-9_]+)/gi);
-  if (parts.length === 1) return text;
+  if (parts.length === 1) return nameInText(text);
   return parts.map((part, index) =>
     part.startsWith("@") ? (
       <span key={index} style={{ color: "var(--primary)", fontWeight: "var(--text-label-large--font-weight)" }}>
-        {part}
+        {nameInText(part)}
       </span>
     ) : (
-      part
+      <React.Fragment key={index}>{nameInText(part)}</React.Fragment>
     )
   );
 }
@@ -250,6 +253,7 @@ export function CommentCard({
         letterSpacing: "var(--text-body-medium--letter-spacing)",
         fontWeight: "var(--text-body-medium--font-weight)",
         lineHeight: "var(--text-body-medium--line-height)",
+        overflowWrap: "anywhere",
         ...(folds && !unfolded ? { display: "-webkit-box", WebkitLineClamp: clampLines, WebkitBoxOrient: "vertical", overflow: "hidden" } : null),
       }}
     >

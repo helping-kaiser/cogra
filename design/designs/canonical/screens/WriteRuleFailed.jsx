@@ -14,7 +14,7 @@
 
    THE FACT, PAYER-NEUTRAL. What the reader needs is why signing stopped and
    what was kept: only so much can be signed in a short time, nothing was
-   signed or spent, and the draft is kept. The words name no payer, per the
+   signed, and the draft is kept. The words name no payer, per the
    scope cut's rule — neither the member nor a pool.
 
    THE WORDS ARE THE SIGNING LIMIT'S (jakob 2026-12-11). One code carries
@@ -36,7 +36,7 @@
    The header's explains signing; the panel's, in `HelpDot`'s `inverse`,
    opens `Why signing waits` — in the words jakob blessed on 2026-10-01: a
    limit on how many signed actions go through in a short time, there to keep
-   the network safe from flooding, reached for now; nothing signed or spent,
+   the network safe from flooding, reached for now; nothing signed,
    the draft kept, and a try again in a little while. A notice that stops the
    one act its surface exists for may carry its own "?" (readme §13, the copy
    rule), so no later pass folds it into the header's.

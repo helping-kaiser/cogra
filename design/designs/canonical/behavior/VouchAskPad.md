@@ -8,7 +8,7 @@ ALWAYS the pad opens at the standing low default +0.10 / +0.10 and never at a va
 
 ALWAYS the pad carries no Walk it back
 
-ALWAYS the pad's two lines stand on every open, Vouching is the act. Set signs your opinion on @noor and brings them in. and It is one signed, priced act.
+ALWAYS the pad's two lines stand on every open, Vouching is the act. Set signs your opinion on @noor and brings them in. and It is one signed act.
 
 ALWAYS the pad's ? is named How vouching works
 
@@ -30,7 +30,7 @@ WHEN tap Set GIVEN the key is on another device -> the notice stands as PadKeyAb
 
 WHEN the key is back GIVEN a vouch was kept as a kept approval -> it signs only through the approval pad opened from its card on Invites AND NEVER with the kept picks' Sign them
 
-WHEN tap Set GIVEN the asker is not fully registered yet -> the application is staged AND the vouch is kept as a kept approval AND Invites opens where that row is AND the snackbar reads @noor has to finish registering before you can approve AND NEVER anything is signed or spent
+WHEN tap Set GIVEN the asker is not fully registered yet -> the application is staged AND the vouch is kept as a kept approval AND Invites opens where that row is AND the snackbar reads @noor has to finish registering before you can approve AND NEVER anything is signed
 
 WHEN the asker finishes registering GIVEN a vouch was kept as a kept approval -> it signs only through the approval pad opened from its row on Invites AND NEVER with the kept picks' Sign them
 
@@ -40,7 +40,7 @@ WHEN tap Set it anyway in that dialog -> the vouch is signed as Set signs it AND
 
 WHEN tap Set GIVEN the signing does not go through -> the pad stays open at the pick, the fault above the commit row and Retry in Set's place, as PadFailed draws it
 
-WHEN tap Set GIVEN the write rule refuses -> nothing is staged or spent AND the notice stands where the landing line and Set were, with Not now, as PadWriteRule draws it
+WHEN tap Set GIVEN the write rule refuses -> nothing is staged AND the notice stands where the landing line and Set were, with Not now, as PadWriteRule draws it
 
 WHEN tap Cancel -> the pad closes onto the ask AND nothing is signed AND the ask is still there to answer
 

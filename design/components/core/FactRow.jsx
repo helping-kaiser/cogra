@@ -48,11 +48,17 @@ const EMPHASIS = {
   },
 };
 
+/* `cut` MAKES THE VALUE A ONE-LINE PLACE, for a value that is not the product's
+   own words (jakob 2026-12-21, Z1-1): Report a problem's `Running on`, the
+   browser and system the client names, stands on one line and ends in "…",
+   as a session's device label does (`SettingsRow`'s `cut`), and the label
+   keeps its whole width. */
+
 /* NAMED BY ITS PLACER (design ⇄ impl seam 002): given `node`, the row names its
    `label`, a value it wraps `value`, and a worded action `action`. A value the
    row hands through unwrapped — a stance readout in the seal — and an action
    given as a node are named by whoever placed them. */
-export function FactRow({ label, value, action, onAction, emphasis = "seal", last = false, node }) {
+export function FactRow({ label, value, action, onAction, emphasis = "seal", last = false, endsPaddedRow = false, cut = false, node }) {
   const shape = EMPHASIS[emphasis] ?? EMPHASIS.seal;
   const type = {
     fontSize: "var(--text-body-medium)",
@@ -62,7 +68,7 @@ export function FactRow({ label, value, action, onAction, emphasis = "seal", las
   };
   const wrapped =
     value != null && (typeof value === "string" || shape.wrapNodes) ? (
-      <span style={{ ...type, ...shape.value }} data-node={node && "value"}>
+      <span style={{ ...type, ...shape.value, ...(cut ? { minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } : null) }} data-node={node && "value"}>
         {value}
       </span>
     ) : (
@@ -84,7 +90,7 @@ export function FactRow({ label, value, action, onAction, emphasis = "seal", las
       </span>
       {wrapped}
       {typeof action === "string" ? (
-        <InlineAction onClick={onAction} node={node && "action"}>
+        <InlineAction onClick={onAction} className={endsPaddedRow ? "cg-row-action" : undefined} node={node && "action"}>
           {action}
         </InlineAction>
       ) : (

@@ -13,15 +13,14 @@
 // reports a value it was not given, and the three states are named rather than
 // inferred from an empty string.
 //
-// THE ROW'S BUTTONS (ProfileEdit.md:15-25; ProfileEdit.dc.html `state`
-// picture / removed; copy-voice, *The edit*): outlined and small, side by
-// side on one line beside the picture. While a picture stands and nothing
-// new is staged, `Change` · `Remove`; once the removal is staged, `Change` ·
-// `Undo` where Remove stood; else `Change picture` alone, a fresh pick
-// included (C3: no board draws a way back from it but its upload line's
-// `Remove it` and leaving the edit). The short words are spoken in full.
+// THE ROW'S BUTTONS (ProfileEdit.md:15-25, :113-115; ProfileEdit.jsx `state`;
+// copy-voice, *The edit*): outlined and small, side by side on one line beside
+// the picture. While a picture stands and nothing new is staged, `Change` ·
+// `Remove`; once the removal or a new picture is staged, `Change` · `Undo`
+// where Remove stood; else `Change picture` alone. The short words are spoken
+// in full, and `Undo` after a new pick is spoken as it reads (:19).
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { part, type DataNode } from "@/lib/ui/data-node";
 import { PillButton } from "@/lib/ui2/pill-button";
@@ -35,6 +34,9 @@ export type ProfileMediaChoice =
   | { readonly kind: "cleared" }
   | { readonly kind: "picked"; readonly file: Blob; readonly crop: Crop };
 
+/** A new picture, back from its crop. */
+export type PickedPicture = Extract<ProfileMediaChoice, { readonly kind: "picked" }>;
+
 export const UNCHANGED: ProfileMediaChoice = { kind: "unchanged" };
 
 /** The row's disc (ProfileEdit.jsx `MonogramAvatar size={64}`). */
@@ -44,15 +46,17 @@ export function ProfileMediaField({
   name,
   currentUrl,
   choice,
-  onChoice,
+  onRemove,
+  onUndo,
   onPick,
+  notice,
   testIdPrefix,
   node,
 }: {
   /**
    * The registered screen (`profileEdit`): `Change picture` is its `picture`,
-   * the removal's button its `remove` and, once a removal is staged, its
-   * `undo` (ProfileEdit.dc.html).
+   * the second button its `remove` and, once a removal or a new picture is
+   * staged, its `undo` (ProfileEdit.jsx).
    */
   node?: DataNode;
   /** For the monogram the avatar falls back to. */
@@ -60,16 +64,23 @@ export function ProfileMediaField({
   /** What the profile carries today, or null where it carries nothing. */
   currentUrl: string | null;
   choice: ProfileMediaChoice;
-  onChoice: (next: ProfileMediaChoice) => void;
+  /** Stages the picture's removal. */
+  onRemove: () => void;
+  /** Takes back the staged removal or the new picture. */
+  onUndo: () => void;
+  /** The upload's line, under the row (ProfileEdit.md:31, :33, :111). */
+  notice?: ReactNode;
   /** A picture the picker handed back, for its crop screen. */
   onPick: (file: File) => void;
   testIdPrefix: string;
 }) {
   const input = useRef<HTMLInputElement | null>(null);
-  // The second button, if one stands: Remove while the standing picture is
-  // untouched, Undo once its removal is staged, none for a fresh pick or no
-  // picture at all (ProfileEdit.md:15, :21, :23).
-  const second = choice.kind === "cleared" ? "undo" : choice.kind === "unchanged" && currentUrl !== null ? "remove" : null;
+  // The second button, if one stands: Undo once a removal or a new picture is
+  // staged, Remove while the standing picture is untouched, none where no
+  // picture stands (ProfileEdit.md:15, :21, :23, :113).
+  const second = choice.kind !== "unchanged" ? "undo" : currentUrl !== null ? "remove" : null;
+  const secondName =
+    second === "remove" ? "Remove picture" : choice.kind === "cleared" ? "Undo removing the picture" : "Undo";
 
   return (
     <div className="flex flex-col gap-2">
@@ -94,14 +105,16 @@ export function ProfileMediaField({
               node={part(node, second)}
               variant="outlined"
               size="sm"
-              label={second === "remove" ? "Remove picture" : "Undo removing the picture"}
-              onClick={() => onChoice(second === "remove" ? { kind: "cleared" } : UNCHANGED)}
+              label={secondName}
+              onClick={second === "remove" ? onRemove : onUndo}
             >
               {second === "remove" ? "Remove" : "Undo"}
             </PillButton>
           )}
         </div>
       </div>
+
+      {notice}
 
       <input
         ref={input}

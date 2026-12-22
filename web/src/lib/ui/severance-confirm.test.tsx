@@ -52,21 +52,21 @@ describe("the severance confirmation", () => {
   it("counts the cost in things, before anything is signed", () => {
     show({ records: 4 });
     expect(screen.getByTestId("severance-cost")).toHaveTextContent(
-      "It signs 4 things, each paid separately.",
+      "It signs 4 things.",
     );
   });
 
   it("counts a single thing in its own words", () => {
     show({ records: 1 });
     expect(screen.getByTestId("severance-cost")).toHaveTextContent(
-      "It signs 1 thing, paid on its own.",
+      "It signs 1 thing.",
     );
   });
 
   it("says what reaching zero carries with it", () => {
     show();
     expect(screen.getByTestId("severance-consequences")).toHaveTextContent(
-      "Your opinion of @ada drops to nothing. It stops reaching your feed, you stop earning from it, and nothing passes on through you.",
+      "Your opinion of @ada drops to nothing. It stops reaching your feed, and nothing passes on through you.",
     );
   });
 
@@ -227,7 +227,7 @@ describe("the disconnect confirmation (a topic's own words)", () => {
   it("says what reaching zero carries with it, in the ruled words", () => {
     showTopic();
     expect(screen.getByTestId("severance-consequences")).toHaveTextContent(
-      "You end up with no opinion towards #saltmaps. It stops reaching your feed, you stop earning from it, and nothing passes on through you.",
+      "You end up with no opinion towards #saltmaps. It stops reaching your feed, and nothing passes on through you.",
     );
   });
 
@@ -247,7 +247,7 @@ describe("the disconnect confirmation (a topic's own words)", () => {
     showTopic({ records: 4 });
     expect(screen.getByTestId("severance-cancel")).toHaveTextContent("Keep it");
     expect(screen.getByTestId("severance-cost")).toHaveTextContent(
-      "It signs 4 things, each paid separately.",
+      "It signs 4 things.",
     );
   });
 });

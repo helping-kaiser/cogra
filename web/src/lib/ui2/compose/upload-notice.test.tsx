@@ -40,6 +40,16 @@ describe("UploadErrorLine", () => {
     expect(onRemove).toHaveBeenCalled();
   });
 
+  // UploadNotice.jsx `removable={false}`: the screen's own Undo is the way back.
+  it("draws no way back of its own when it is given none, nor a separator", () => {
+    const { unmount } = render(<UploadErrorLine onRetry={vi.fn()} />);
+    expect(screen.getByTestId("upload-error")).toHaveTextContent(/^One picture didn't upload\. Retry$/);
+    unmount();
+    render(<UploadErrorLine />);
+    expect(screen.getByTestId("upload-error")).toHaveTextContent(/^One picture didn't upload\.$/);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("carries the message it is given", () => {
     render(<UploadErrorLine message="Two pictures didn't upload." onRetry={vi.fn()} onRemove={vi.fn()} />);
     expect(screen.getByTestId("upload-error")).toHaveTextContent("Two pictures didn't upload.");

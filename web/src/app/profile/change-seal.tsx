@@ -80,10 +80,10 @@ export const PUBLIC_RECORD_LINE =
 export const OFFLINE_LINE = "That didn't send. Try again.";
 export const WRITE_RULE_TITLE = "You've reached the signing limit";
 export const WRITE_RULE_FACT =
-  "Only so much can be signed in a short time. Nothing was signed or spent.";
+  "Only so much can be signed in a short time. Nothing was signed.";
 export const BUG_TITLE = "This shouldn't have happened";
 export const BUG_FACT =
-  "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it.";
+  "That's a fault on our side, not yours. Nothing was signed, and telling us helps us fix it.";
 
 type Foot =
   | { readonly kind: "rest" }

@@ -93,7 +93,7 @@ export { EMPTY_PICK_LABEL, unreachableHead };
 /**
  * THE WRITE RULE'S WORDS AT THE STANCE FAMILY'S SCALES (`StanceReadout.jsx`
  * `WRITE_RULE_WORDS`; copy-voice, *Faults by code*). Nothing in this family
- * keeps a draft, so its fact stops at what was not signed or spent. One
+ * keeps a draft, so its fact stops at what was not signed. One
  * object, because the pad, the alternates, the row and the two dialogs raised
  * over the pad all say the same refusal: `title`, `padFact` and `help` are the
  * notice panel's; `row` the quiet line under a face; `dialog` the line in the walk-back's
@@ -103,10 +103,10 @@ export { EMPTY_PICK_LABEL, unreachableHead };
 export const WRITE_RULE_WORDS = {
   title: "You've reached the signing limit",
   padFact:
-    "Only so much can be signed in a short time. Nothing was signed or spent.",
+    "Only so much can be signed in a short time. Nothing was signed.",
   help: "Why signing waits",
   row: "Signing limit reached for now.",
-  dialog: "Signing limit reached for now. Nothing was signed or spent.",
+  dialog: "Signing limit reached for now. Nothing was signed.",
 } as const;
 
 /** What an empty landing says beside its 🤷 (`EMPTY_LANDING_WORDS`): `Says nothing.` */

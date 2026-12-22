@@ -71,6 +71,7 @@ export function Screen() {
           letterSpacing: "var(--text-body-medium--letter-spacing)",
           color: "var(--text-secondary)",
           textAlign: "center",
+          overflowWrap: "anywhere",
         }}
         data-node="body"
       >

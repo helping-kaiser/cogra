@@ -60,7 +60,7 @@ internal const val AVATAR_ROW_NOUN = "picture"
 internal const val CHANGING_YOUR_PICTURE = "Changing your picture"
 private val CHANGING_YOUR_PICTURE_TEXT = listOf(
     "Your profile is a public record, and changes to it are signed actions in your name.",
-    "The signing is paid for, like your posts. The record that you changed it stays, like every signed action.",
+    "The record that you changed it stays, like every signed action.",
 )
 
 /**

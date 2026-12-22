@@ -16,9 +16,9 @@ ALWAYS the name slot reads Deleted account in the system's quiet voice
 
 ALWAYS no handle stands anywhere on the page, the header bar's title included
 
-ALWAYS profile.identity.removalMark stands in the bio's place, reading Deleted by the person whose account it was over Their name and profile are gone. What they signed stays on the graph and still credits them. with the moment of the deletion
+ALWAYS profile.identity.removalMark stands in the bio's place, reading Deleted by the person whose account it was over Their name and profile are gone. What they signed stays on the graph and still credits them. with the moment of the deletion GIVEN the person whose account it was deleted it
 
-ALWAYS the mark never reads like a moderation verdict and never like a dead link
+ALWAYS the mark never reads like a dead link, nor like a moderation verdict where the person whose account it was deleted it
 
 ALWAYS the chronicle carries the account's acts with their own words GIVEN the deletion took the identity alone
 
@@ -89,3 +89,5 @@ WHEN tap profile.bottomBar.profileSlot -> the reader's own profile opens
 WHEN tap the back arrow -> the reader returns to where they came from, in the state they left it AND the arrow's label names that origin
 
 ALWAYS the back arrow reads Back to feed and leads to the feed GIVEN the page was entered with no history behind it
+
+ALWAYS profile.identity.removalMark stands in the bio's place, reading Deleted under the platform's rules over Their name and profile are gone. What they signed stays on the graph and still credits them. with the moment of the deletion GIVEN CoGra deleted the account under the platform's rules (jakob 2026-12-21, point 7; jakob 2026-12-21, K1)

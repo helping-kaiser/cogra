@@ -2,11 +2,11 @@
 
 WHEN tap the ⋮ of a removed post's card GIVEN the post is another's -> feed.menuSheet rises over the feed AND the feed stands unchanged beneath its wash
 
-ALWAYS feed.menuSheet reads Save or Unsave, then Cite in a new post, then Hide with the author's handle, then feed.menuSheet.citedBy, then Opinions on this, then License terms, then feed.menuSheet.report at the sheet tail, the reader's post menu whole GIVEN the post was removed, by its author or by a passed proposal
+ALWAYS feed.menuSheet reads Save or Unsave, then Cite in a new post, then Hide with the author's handle, then feed.menuSheet.citedBy, then Opinions on this, then License terms, then feed.menuSheet.report at the sheet tail, the reader's post menu whole GIVEN the post was removed, by its author, by a passed proposal or by CoGra
 
 WHEN tap feed.menuSheet.license -> the menu closes AND the terms the post was published under come up over the feed, as any post's do
 
-ALWAYS the rows read the same whichever removed the post, its author or a passed proposal
+ALWAYS the rows read the same whichever removed the post, its author, a passed proposal or CoGra
 
 WHEN tap feed.menuSheet.save -> the removed post is kept as any post is kept AND the sheet closes
 

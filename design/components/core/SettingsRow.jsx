@@ -180,6 +180,7 @@ export function SettingsRow({
   action = false,
   chevron,
   inert = false,
+  cut = false,
   onOpen,
   node,
   nodeKey,
@@ -193,10 +194,14 @@ export function SettingsRow({
      law, case 2) — it never wraps and ends in "…" — and beside a value the
      label holds its whole width, so a long e-mail address yields and the word
      naming it never does. */
+  /* `cut` MAKES THE LABEL A ONE-LINE PLACE, for a label that is not the
+     product's own words (jakob 2026-12-21, long-text audit, Q2): a
+     session's device label, up to 100 characters from its client, stands on
+     one line and ends in "…", and the word at the row's end keeps its room. */
   const hasValue = value !== undefined;
   const words = (
     <span style={{ flex: 1, minWidth: hasValue ? "min-content" : 0, display: "flex", flexDirection: "column", gap: 2 }}>
-      <span style={{ ...LABEL_TYPE, ...(hasValue ? { minWidth: "max-content" } : null), color: action ? "var(--primary)" : undefined }} data-node={node && "label"}>
+      <span style={{ ...LABEL_TYPE, ...(hasValue ? { minWidth: "max-content" } : null), ...(cut ? { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } : null), color: action ? "var(--primary)" : undefined }} data-node={node && "label"}>
         {label}
       </span>
       {status && (

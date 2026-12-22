@@ -208,10 +208,14 @@ fun UploadGateRefusedLine(
  * — cannot be made smaller or readable by asking again, so
  * `ComposePickedErrors` draws only Remove it. [removeLabel] is `Remove them`
  * where the line counts more than one failure ([removeFailedLabel]).
+ *
+ * [onRemove] is null where the host's own way back stands elsewhere: the
+ * profile edit's `Undo` in the picture's row (the master's `removable={false}`,
+ * ProfileEdit.md:37). With neither, the fact is the whole line.
  */
 @Composable
 fun UploadErrorLine(
-    onRemove: () -> Unit,
+    onRemove: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onRetry: (() -> Unit)? = null,
     message: String = "One picture didn't upload.",
@@ -228,12 +232,18 @@ fun UploadErrorLine(
     )
     val text = buildAnnotatedString {
         withStyle(SpanStyle(color = MaterialTheme.colorScheme.error)) { append(message) }
-        append(" ")
         if (onRetry != null) {
+            append(" ")
             withLink(LinkAnnotation.Clickable("retry", linkStyles) { onRetry() }) { append("Retry") }
-            withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append(" · ") }
         }
-        withLink(LinkAnnotation.Clickable("remove", linkStyles) { onRemove() }) { append(removeLabel) }
+        if (onRemove != null) {
+            if (onRetry == null) {
+                append(" ")
+            } else {
+                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append(" · ") }
+            }
+            withLink(LinkAnnotation.Clickable("remove", linkStyles) { onRemove() }) { append(removeLabel) }
+        }
     }
     Text(
         text = text,

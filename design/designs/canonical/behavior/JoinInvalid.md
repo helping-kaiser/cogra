@@ -14,9 +14,9 @@ WHEN a dead invite link is opened GIVEN the reader is signed in -> the reader st
 
 ALWAYS the paragraph promises nothing about an account made earlier
 
-ALWAYS the header's arrow reads Back and is a link to the bare view, never history
+ALWAYS the header's arrow reads Back and is a link, never history, to Landing on the web and to the bare view in the app (jakob 2026-12-21, L1-19)
 
-WHEN press the header's back arrow -> FeedBare opens
+WHEN press the header's back arrow GIVEN the screen stands on the web -> Landing opens (jakob 2026-12-21, L1-19)
 
 WHEN press Continue -> Continue refuses a second press until the link check answers AND NEVER Continue dims
 
@@ -45,3 +45,5 @@ WHEN press system Back -> the screen the header's back arrow links to opens, exa
 ALWAYS Continue stands disabled with no line above it and its spoken description reads Waiting for your invite link GIVEN Invite link is empty
 
 WHEN the first character is typed in Invite link -> Continue wakes AND its spoken description Waiting for your invite link goes
+
+WHEN press the header's back arrow GIVEN the screen stands in the app -> FeedBare opens

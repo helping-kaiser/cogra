@@ -14,7 +14,7 @@ ALWAYS the page beneath the wash stays inert while the pad is up, its New invite
 
 ALWAYS the row's close stands down while the pad is open, its slot holding the stance anchor the pad bloomed from
 
-ALWAYS the pad carries its two lines every time it opens, saying what Set does and that the act is theirs to answer, never as one-time coaching
+ALWAYS the pad carries its two lines every time it opens, saying what Set does and that it is one signed act, never as one-time coaching
 
 ALWAYS the pad's ? is named How vouching works
 
@@ -50,9 +50,9 @@ WHEN tap Set GIVEN the pick lands at exactly (0, 0) -> the dialog Sign an empty 
 
 WHEN tap Set it anyway in that dialog -> the vouch is signed as Set signs it AND the person is vouched in, starting out cut off AND NEVER the act is blocked
 
-WHEN press Set GIVEN the server refuses the approval because the application turned unusable since the pad opened -> the pad closes AND the case answers in its own words where the lines below give it some, and every other case as approved or closed elsewhere or no longer approvable answers on Invites with the snackbar @rafa's application isn't waiting anymore. AND NEVER a Retry stands that would send the refused approval again AND NEVER anything is signed or spent
+WHEN press Set GIVEN the server refuses the approval because the application turned unusable since the pad opened -> the pad closes AND the case answers in its own words where the lines below give it some, and every other case as approved or closed elsewhere or no longer approvable answers on Invites with the snackbar @rafa's application isn't waiting anymore. AND NEVER a Retry stands that would send the refused approval again AND NEVER anything is signed
 
-WHEN press Set GIVEN the applicant deleted their account since the pad opened -> the pad closes onto Invites AND the snackbar reads That application isn't waiting anymore. AND the row has left the queue AND NEVER anything is signed or spent
+WHEN press Set GIVEN the applicant deleted their account since the pad opened -> the pad closes onto Invites AND the snackbar reads That application isn't waiting anymore. AND the row has left the queue AND NEVER anything is signed
 
 WHEN press Set GIVEN the applicant landed through another vouch since the pad opened -> the pad closes AND VouchAskUnusable opens with its landed case AND NEVER anything is signed
 
@@ -62,7 +62,7 @@ WHEN the signing does not go through GIVEN no answer reaches the device -> the p
 
 WHEN the signing does not go through GIVEN the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> the pad stays open at the pick AND the line That didn't go through. Try again. stands above the commit row AND an outlined Retry takes Set's slot
 
-WHEN the write rule refuses the signing -> the pad stays open at the pick AND the notice You've reached the signing limit stands where the landing line and Set were, with Not now AND nothing is staged or spent
+WHEN the write rule refuses the signing -> the pad stays open at the pick AND the notice You've reached the signing limit stands where the landing line and Set were, with Not now AND nothing is staged
 
 ALWAYS the pad holds the approved pick, the field not moving and the pick not changing, GIVEN the application's approval was taken, its opinion's values fixed with it, and the vouch's signing behind it did not go through
 

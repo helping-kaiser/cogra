@@ -135,7 +135,7 @@ export const STANCE_SEVERANCE_WORDS = {
   busy: "Walking it back…",
   title: () => "Walk it all back?",
   effect: (targetLabel) =>
-    `Your opinion of ${targetLabel} drops to nothing. It stops reaching your feed, you stop earning from it, and nothing passes on through you.`,
+    `Your opinion of ${targetLabel} drops to nothing. It stops reaching your feed, and nothing passes on through you.`,
   sum: (targetLabel, total) =>
     `Everything you've said about ${targetLabel} adds up to ${total}, and that is what this walks back.`,
   /** How a bundle already at nothing reads, wherever it is read as a sentence. */
@@ -150,7 +150,7 @@ export const STANCE_SEVERANCE_WORDS = {
 
 /* THE WRITE RULE'S WORDS, AT THE STANCE FAMILY'S SCALES (copy-voice, *Faults
    by code*). The seal's panel says the draft is kept; nothing in this family
-   keeps a draft, so its fact stops at what was not signed or spent. One
+   keeps a draft, so its fact stops at what was not signed. One
    object, because the pad, the alternates, the row and the two dialogs
    raised over the pad all say the same refusal, and a sentence kept in two
    files is a sentence that drifts:
@@ -166,10 +166,10 @@ export const STANCE_SEVERANCE_WORDS = {
      ask 15). */
 export const WRITE_RULE_WORDS = {
   title: "You've reached the signing limit",
-  padFact: "Only so much can be signed in a short time. Nothing was signed or spent.",
+  padFact: "Only so much can be signed in a short time. Nothing was signed.",
   help: "Why signing waits",
   row: "Signing limit reached for now.",
-  dialog: "Signing limit reached for now. Nothing was signed or spent.",
+  dialog: "Signing limit reached for now. Nothing was signed.",
 };
 
 /** A family's severance words, or the default family's. */
@@ -1060,7 +1060,7 @@ export function unreachableHelp(names, targetLabel) {
       : null;
   return [
     stays === null ? "It still counts among your opinions." : `It still counts among your opinions — ${stays}.`,
-    "It shapes no one's feed, earns nothing, and nothing passes on through you.",
-    `${severanceWords(names).control} is different: its own act, confirmed and paid for, that leaves a clean slate.`,
+    "It shapes no one's feed, and nothing passes on through you.",
+    `${severanceWords(names).control} is different: its own act, confirmed, that leaves a clean slate.`,
   ];
 }

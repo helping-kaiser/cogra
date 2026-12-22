@@ -13,7 +13,7 @@
 // a keep-locked sign-out (ComposeExpired.md:23); an earlier build carried it
 // in the address, which the feed moves into the store once
 // (`composeOutcomeOf`). The expiry wording is a promise the wizard has to
-// have kept before this renders: "Nothing was spent — your draft is saved"
+// have kept before this renders: "Nothing was signed — your draft is saved"
 // is only true because the draft was written back before the redirect.
 
 import Link from "next/link";
@@ -72,7 +72,7 @@ export function ComposeNotice({
       node={node}
       testId="compose-expired"
       title="Your post didn't land"
-      body={`${name === null ? "It" : `"${name}"`} couldn't finish settling. Nothing was spent — your draft is saved.`}
+      body={`${name === null ? "It" : `"${name}"`} couldn't finish settling. Nothing was signed — your draft is saved.`}
     >
       <Button testId="compose-expired-dismiss" node={part(node, "dismiss")} variant="text" size="sm" onClick={onDismiss}>
         Dismiss
@@ -110,7 +110,7 @@ export function ProfileChangeNotice({ onDismiss, place = 1 }: { onDismiss: () =>
       node={node}
       testId="compose-expired-profile"
       title="Your profile change didn't land"
-      body="Your profile change couldn't finish settling. Nothing was spent."
+      body="Your profile change couldn't finish settling. Nothing was signed."
     >
       <Button testId="compose-expired-profile-dismiss" node={part(node, "dismiss")} variant="text" size="sm" onClick={onDismiss}>
         Dismiss
@@ -131,10 +131,10 @@ export function isActCard(card: ExpiredCard): card is ExpiredCard & { readonly k
  * THE OTHER FAMILIES' WORDS (ComposeExpired.md:13; ComposeExpired.jsx's
  * `kind` chip, round 88): the title names the family, the body what the act
  * was about — the row's own name (DidntSign.md:7) — then `couldn't finish
- * settling. Nothing was spent.`
+ * settling. Nothing was signed.`
  */
 export function notLandedWords(kind: ActCardKind, name: string): { title: string; body: string } {
-  const tail = "couldn't finish settling. Nothing was spent.";
+  const tail = "couldn't finish settling. Nothing was signed.";
   switch (kind) {
     case "comment":
       return { title: "Your comment didn't land", body: `Your comment on "${name}" ${tail}` };

@@ -60,7 +60,7 @@ describe("SensitiveSheet", () => {
 
   it("says when the reason is past that cap", () => {
     open({ reason: "x".repeat(SENSITIVE_REASON_MAX_CHARS + 1) });
-    expect(screen.getByRole("alert")).toHaveTextContent(/too long/i);
+    expect(screen.getByRole("alert")).toHaveTextContent("A reason is at most 140 characters.");
   });
 
   // Visible but disabled over the cap, never hidden (the caps-affordance

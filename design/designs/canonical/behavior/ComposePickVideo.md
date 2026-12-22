@@ -1,6 +1,6 @@
 # ComposePickVideo · `spec:design:behavior-compose-pick-video`
 
-ALWAYS the grid takes no picks and the way out to the photos app is gone GIVEN a clip is staged
+ALWAYS the pick region stands dimmed with nothing to press GIVEN a clip is staged (jakob 2026-12-21)
 
 ALWAYS the tray carries no Show all GIVEN a clip is staged
 

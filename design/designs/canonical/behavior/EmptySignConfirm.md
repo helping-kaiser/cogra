@@ -6,9 +6,9 @@ ALWAYS Set stays enabled on a pick that lands at exactly (0, 0), and the dialog 
 
 ALWAYS the pad's landing under the pick reads Resulting opinion with 🤷 and Says nothing., never This takes you back to zero. GIVEN the pick lands at exactly (0, 0) and nothing stands toward the target
 
-ALWAYS the dialog reads, in order, its title Sign an empty opinion?, This says nothing about @ada, shapes no feed, and leaves you where you are., It signs 1 thing, paid on its own., and the fault line when one stands GIVEN the opinion vouches no one in
+ALWAYS the dialog reads, in order, its title Sign an empty opinion?, This says nothing about @ada, shapes no feed, and leaves you where you are., It signs 1 thing., and the fault line when one stands GIVEN the opinion vouches no one in
 
-ALWAYS the dialog reads, in order, its title Sign an empty opinion?, @rafa would be vouched in but start out cut off: no feed can carry them, and community funds stay closed to them, until someone gives them an opinion that says something., It signs 1 thing, paid on its own., and the fault line when one stands GIVEN the pad approves an applicant or answers a vouch asked for
+ALWAYS the dialog reads, in order, its title Sign an empty opinion?, @rafa would be vouched in but start out cut off: no feed can carry them until someone gives them an opinion that says something., It signs 1 thing., and the fault line when one stands GIVEN the pad approves an applicant or answers a vouch asked for
 
 WHEN tap Set it anyway GIVEN the pad approves an applicant or answers a vouch asked for -> the act proceeds as the pad's own Set: the person is vouched in, starting out cut off AND NEVER the vouch-in is blocked
 
@@ -36,7 +36,7 @@ WHEN the signing does not go through GIVEN no answer reaches the device -> the d
 
 WHEN the signing does not go through GIVEN the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> the dialog stays up AND the line That didn't go through. Try again. stands above the pair AND Set it anyway reads Retry AND nothing is signed
 
-WHEN the write rule refuses the empty sign -> the dialog stays up AND the line Signing limit reached for now. Nothing was signed or spent. stands where the fault line would, in the notice's olive band, the tertiary container's ground and its ink, at the dialog body's own size with no headline, no ? and no glyph, announced politely and never as an alert (jakob 2026-12-15) AND Set it anyway dims AND NEVER a Retry stands AND NEVER anything is staged, signed or spent
+WHEN the write rule refuses the empty sign -> the dialog stays up AND the line Signing limit reached for now. Nothing was signed. stands where the fault line would, in the notice's olive band, the tertiary container's ground and its ink, at the dialog body's own size with no headline, no ? and no glyph, announced politely and never as an alert (jakob 2026-12-15) AND Set it anyway dims AND NEVER a Retry stands AND NEVER anything is staged or signed
 
 WHEN press Keep it GIVEN Set it anyway is not waiting on its signing and its approval did not go without word back -> the dialog closes AND nothing is signed AND the pick is still parked on the pad beneath
 

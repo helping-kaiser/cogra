@@ -138,7 +138,7 @@ class PostEditBugNoticeTest {
 
         compose.onNodeWithText("This shouldn't have happened").assertIsDisplayed()
         compose.onNodeWithText(
-            "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it.",
+            "That's a fault on our side, not yours. Nothing was signed, and telling us helps us fix it.",
         ).assertIsDisplayed()
         compose.onNodeWithTag("post_edit_try_again").assertIsDisplayed()
         compose.onNodeWithTag("post_edit_report").assert(hasTextExactly("Report a problem"))

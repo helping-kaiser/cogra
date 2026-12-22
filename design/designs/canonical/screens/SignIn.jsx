@@ -26,14 +26,29 @@
    above `Sign in` in `SignInLimited`'s slot and voice, no `Retry`: trying
    again cannot help within the hour. The form is drawn unnamed beside the
    named one, so no path moves. */
+/* THE ENTRANCE WEARS THE WASH (jakob 2026-12-21, N6): the full entry head
+   (`EntryHead`) stands behind the header, the upper part of the screen on the
+   brand wash with the walk still on it and the wordmark, and the body is laid
+   on `surface` as a sheet over the wash's foot (`ENTRY_SHEET`). The head is
+   decoration (L4): it names nothing and wraps no named element, so every
+   path, number, word and order stays, and the fields keep their 32px under
+   the title (L13). Its states, `SignInError`, `SignInExpired` and
+   `SignInLimited`, wear the same look (L6). */
 export const NODE = "signIn";
+/* THE WHOLE PAGE IS DRAWN (round 89): the entry head (jakob 2026-12-21, N6)
+   lowers the form, so the board is drawn tall enough to show the scroll whole
+   down to its last row, `Join`'s way. */
+export const FRAME = { width: 390, height: 900 };
 export const PROPS = { lock: { editor: "enum", options: ["issued", "refused"], default: "issued" } };
 export const VALS = `issuedShown: this.props.lock === "refused" ? "none" : "flex", refusedShown: this.props.lock === "refused" ? "flex" : "none"`;
 export function Screen() {
   return (
     <>
-      <PageHeader backHref="#" backLabel="Back" node="header" />
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "8px 24px 32px", overflow: "hidden" }}>
+      <EntryHead strength="full" />
+      <div style={{ position: "relative" }}>
+        <PageHeader backHref="#" backLabel="Back" node="header" />
+      </div>
+      <div style={ENTRY_SHEET}>
         <h1
           style={{
             margin: 0,

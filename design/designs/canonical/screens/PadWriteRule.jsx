@@ -20,9 +20,9 @@
    review: the pad's notice carries it). The pad's own "?" in the corner
    explains opinions; the panel's opens `Why signing waits`, the seal panel's
    dialog, because the stop is the same stop — the limit on signed actions in
-   a short time, and that nothing was signed or spent. The dialog's draft
+   a short time, and that nothing was signed. The dialog's draft
    clause drops here, as the fact's does: its second paragraph reads `Nothing
-   was signed or spent. Try again in a little while.` (copy-voice, *The "?"
+   was signed. Try again in a little while.` (copy-voice, *The "?"
    dialogs*).
 
    `NOT NOW` IS THE WAY OUT, and the pick is not kept. `ReplyKeyAbsent`'s word

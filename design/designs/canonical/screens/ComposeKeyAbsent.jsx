@@ -64,7 +64,7 @@ export function Screen() {
         />
 
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <FactRow label="License" value={LICENSE_SUMMARY()} action="Change" last />
+          <FactRow label="License" value={LICENSE_SUMMARY()} action="Change" endsPaddedRow last />
         </div>
 
         <div style={{ flex: 1 }} />

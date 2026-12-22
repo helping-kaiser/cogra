@@ -56,7 +56,7 @@
 
     <!-- The approval pad (ApprovePad.md, VouchAskPad.md). -->
     <string name="approve_note_act">Vouching is the act. Set signs your opinion on %1$s and brings them in.</string>
-    <string name="approve_note_answer">It is one signed, priced act — and it is theirs to answer: their opinion back completes the pair.</string>
+    <string name="approve_note_answer">It is one signed act.</string>
     <string name="approve_help_title">How vouching works</string>
     <string name="approve_help_link">A link lets someone make an account. Your vouch — the opinion you sign when you approve them — is what brings them in.</string>
     <string name="approve_help_set">Nothing is signed until Set.</string>

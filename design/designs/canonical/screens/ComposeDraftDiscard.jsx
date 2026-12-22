@@ -1,16 +1,17 @@
-/* THE DRAFT'S DISCARD, ASKED FROM THE ROLL (jakob 2026-09-15: "i guess clicking
-   the images should also start the discard process (open the popup).. else
-   people might just click the images and wonder why nothing happens").
+/* THE DRAFT'S DISCARD, ASKED FROM THE PICK REGION (jakob 2026-09-15: "i guess
+   clicking the images should also start the discard process (open the
+   popup).. else people might just click the images and wonder why nothing
+   happens"; carried to the region, jakob 2026-12-21).
 
    IT EXISTS BECAUSE A BLOCKED SURFACE OWES AN ANSWER. Under an unanswered draft
-   the roll is dimmed and out of reach, which is the correct state and a silent
-   one: a reader who taps a picture gets nothing back, and has to work out for
+   the pick region is dimmed and out of reach, which is the correct state and a
+   silent one: a reader who taps it gets nothing back, and has to work out for
    themselves that the card above is the reason. This dialog is that answer,
    raised by the tap itself, and it says the thing the reader was missing —
    picking pictures means starting a new post, and this draft is what stands in
    the way of one.
 
-   SO THE TAP LANDS ON THE DISCARD, NOT ON THE DRAFT. Reaching for the roll is
+   SO THE TAP LANDS ON THE DISCARD, NOT ON THE DRAFT. Reaching for the region is
    reaching past the draft, and the dialog asks about exactly that; the way back
    into the draft is the card's own `Continue`, which is on the screen behind
    this and is where a reader who changes their mind is returned.
@@ -28,7 +29,7 @@
    live, is the ambiguity a dialog is supposed to remove. `Discard it` and `Keep
    the draft` cannot be misread against it.
 
-   THE SCRIM IS THE THIRD ANSWER, unspelled: a reader who tapped a picture by
+   THE SCRIM IS THE THIRD ANSWER, unspelled: a reader who tapped the region by
    accident dismisses this and stands exactly where they were, draft intact.
 
    THE STAGE BENEATH IS `ComposeDraftBody`, the same body `ComposeDraft` draws,

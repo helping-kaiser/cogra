@@ -174,10 +174,8 @@ class ProfileEditFormActions(
     val onBack: () -> Unit,
     /** `Retry` under the picture's row: the failed upload tries again (ProfileEdit.md:35). */
     val onRetryAvatarUpload: () -> Unit = {},
-    /** `Remove it` under the picture's row: the picture as it stood returns (ProfileEdit.md:37). */
-    val onRemoveAvatarUpload: () -> Unit = {},
-    /** `Undo` where Remove stood: the removal is unstaged (ProfileEdit.md:23). */
-    val onUndoAvatarRemoval: () -> Unit = {},
+    /** `Undo` in the picture's row: what stood before the pick or the removal returns (ProfileEdit.md:25, :115). */
+    val onUndoAvatar: () -> Unit = {},
 )
 
 /** The form's controls on [viewModel]; the picker and the way out are the route's own. */
@@ -192,8 +190,7 @@ private fun formActions(viewModel: ProfileEditViewModel, onPickAvatar: () -> Uni
         onRetry = viewModel::load,
         onBack = onBack,
         onRetryAvatarUpload = viewModel::onAvatarUploadRetried,
-        onRemoveAvatarUpload = viewModel::onAvatarUploadRemoved,
-        onUndoAvatarRemoval = viewModel::onAvatarRemovalUndone,
+        onUndoAvatar = viewModel::onAvatarUndone,
     )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -249,9 +246,8 @@ fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions
                             image = state.avatar,
                             onPick = actions.onPickAvatar,
                             onRemove = actions.onClearAvatar,
-                            onUndoRemove = actions.onUndoAvatarRemoval,
+                            onUndo = actions.onUndoAvatar,
                             onRetryUpload = actions.onRetryAvatarUpload,
-                            onRemoveUpload = actions.onRemoveAvatarUpload,
                         ) {
                             CograAvatar(
                                 name = state.displayName,
@@ -384,21 +380,17 @@ private fun WriteRuleAtSave() {
 /**
  * THE LINE UNDER THE PICTURE'S ROW when the new picture did not go up
  * (`profileEdit.uploadError`; ProfileEdit.md:31-37, :111): `One picture didn't
- * upload.` with Retry and Remove it; Remove it alone for a refused picture,
- * retrying being unable to change the answer; `Limit reached for now.` with both
- * when the rate limit stopped it. Its words and ways out are spans of one line,
- * so the line wears the node.
+ * upload.` with Retry; the line alone for a refused picture, retrying being
+ * unable to change the answer; `Limit reached for now.` with Retry when the rate
+ * limit stopped it. Never Remove it: the row's Undo is the one way back (:37).
+ * Its words and Retry are spans of one line, so the line wears the node.
  */
 @Composable
-internal fun PictureUploadError(
-    fault: PictureUploadFault,
-    onRetry: () -> Unit,
-    onRemove: () -> Unit,
-) {
+internal fun PictureUploadError(fault: PictureUploadFault, onRetry: () -> Unit) {
     UploadErrorLine(
         message = if (fault == PictureUploadFault.Limited) UPLOAD_LIMIT_LINE else failedPicturesLine(1),
         onRetry = onRetry.takeIf { fault != PictureUploadFault.Refused },
-        onRemove = onRemove,
+        onRemove = null,
         node = PROFILE_EDIT_UPLOAD_ERROR,
     )
 }
@@ -431,27 +423,29 @@ internal val PICTURE_SIZE = 64.dp
 /** The gap between the disc and its buttons (ProfileEdit.jsx, the row's `gap: 16`). */
 private val PICTURE_GAP = 16.dp
 
-/** The button beside Change, if one stands (ProfileEdit.md:15, :21, :23). */
-internal enum class PictureSecond { Remove, Undo }
+/** The button beside Change, if one stands (ProfileEdit.md:15, :19, :113). */
+internal enum class PictureSecond { Remove, UndoRemoval, UndoPick }
 
 /**
  * Remove while a picture stands and nothing new is staged; Undo once its
- * removal is staged; none for no picture or a new one (a fresh pick
- * included: C3, seam 728, jakob's ruling).
+ * removal is staged, and Undo once a new picture is back from the crop,
+ * whatever became of its upload; none over no picture. The two Undos read
+ * alike and are spoken apart (jakob 2026-12-21, point 42).
  */
 internal fun pictureSecond(image: ProfileImageState): PictureSecond? = when (image) {
-    ProfileImageState.Cleared -> PictureSecond.Undo
+    ProfileImageState.Cleared -> PictureSecond.UndoRemoval
     is ProfileImageState.Held -> PictureSecond.Remove.takeIf { image.url != null }
-    else -> null
+    is ProfileImageState.Picked, is ProfileImageState.Uploaded, is ProfileImageState.Failed -> PictureSecond.UndoPick
 }
 
 /**
  * THE PICTURE'S ROW (ProfileEdit.md:13-25; ProfileEdit.dc.html `state` rest /
- * picture / removed): the 64 disc, then its buttons side by side on one line,
- * outlined and small. `Change picture` alone; `Change` · `Remove` while a
- * picture stands untouched; `Change` · `Undo` once its removal is staged, Undo
- * where Remove stood. The short words are spoken in full. Remove only stages:
- * the monogram returns at once and nothing is signed before the seal (:21).
+ * picture / removed / picked): the 64 disc, then its buttons side by side on
+ * one line, outlined and small. `Change picture` alone; `Change` · `Remove`
+ * while a picture stands untouched; `Change` · `Undo` once its removal or a new
+ * picture is staged, Undo where Remove stood. The short words are spoken in
+ * full. Remove only stages: the monogram returns at once and nothing is signed
+ * before the seal (:21).
  *
  * The removal is a control of its own rather than "pick nothing" because the
  * contract distinguishes the two (D13). The failed upload's line stands under
@@ -462,9 +456,8 @@ private fun ProfileImageRow(
     image: ProfileImageState,
     onPick: () -> Unit,
     onRemove: () -> Unit,
-    onUndoRemove: () -> Unit,
+    onUndo: () -> Unit,
     onRetryUpload: () -> Unit,
-    onRemoveUpload: () -> Unit,
     preview: @Composable () -> Unit,
 ) {
     val second = pictureSecond(image)
@@ -492,18 +485,24 @@ private fun ProfileImageRow(
                         node = PROFILE_EDIT / "remove",
                         onClick = onRemove,
                     )
-                    PictureSecond.Undo -> PictureButton(
+                    PictureSecond.UndoRemoval, PictureSecond.UndoPick -> PictureButton(
                         text = stringResource(R.string.profile_edit_picture_undo),
-                        spoken = stringResource(R.string.profile_edit_picture_undo_spoken),
+                        spoken = stringResource(
+                            if (second == PictureSecond.UndoPick) {
+                                R.string.profile_edit_picture_undo
+                            } else {
+                                R.string.profile_edit_picture_undo_spoken
+                            },
+                        ),
                         node = PROFILE_EDIT / "undo",
-                        onClick = onUndoRemove,
+                        onClick = onUndo,
                     )
                     null -> Unit
                 }
             }
         }
         if (image is ProfileImageState.Failed) {
-            PictureUploadError(fault = image.fault, onRetry = onRetryUpload, onRemove = onRemoveUpload)
+            PictureUploadError(fault = image.fault, onRetry = onRetryUpload)
         }
     }
 }

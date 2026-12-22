@@ -6,9 +6,9 @@ import { InlineAction } from "../core/Button.jsx";
    the Show all sheet, and the thumbnails themselves.
 
    IT IS THE PART OF THE STEP THAT DOES NOT CHANGE. Below the tray's hairline
-   the four pick boards diverge completely — the device gallery grid on the
-   phone, a dashed drop region on the web, an inert grid once a clip is staged,
-   a list of refusals when files were turned away. Above it they are the same
+   the four pick boards diverge completely — the region with its one button
+   on the phone, the region with its drop line on the web, the region dimmed
+   once a clip is staged, a list of refusals when files were turned away. Above it they are the same
    band to the pixel. So the tray ends where its own `borderBottom` ends, and
    what follows is the board's business, not the master's.
 

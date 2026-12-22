@@ -147,10 +147,18 @@ export function uploadFilename(type: string = OUTPUT_TYPE): string {
  * `scale` names the parent a clip is headed for, whose cap the server sizes it
  * against — a comment's video cap is half a post's. A picture's cap is the
  * same at either, so a still leaves it out and the server reads POST.
+ *
+ * `signal` ends the request itself. It rides the operation's `fetchOptions`,
+ * which the terminating link puts on the request
+ * (https://www.apollographql.com/docs/react/api/link/apollo-link-http) and
+ * `boundedFetch` turns into `XMLHttpRequest.abort()`.
+ * An aborted upload answers `failed`, as a request no answer reached does, so
+ * a caller that aborts one stops listening to it.
  */
 export async function uploadMedia(
   client: ApolloClient,
   asset: { blob: Blob; scale?: MediaScale },
+  signal?: AbortSignal,
 ): Promise<Outcome<MediaAsset>> {
   const file = new File([asset.blob], uploadFilename(asset.blob.type), {
     type: asset.blob.type,
@@ -160,6 +168,7 @@ export async function uploadMedia(
       client.mutate({
         mutation: UploadMediaDocument,
         variables: { input: { file, scale: asset.scale } },
+        context: { fetchOptions: { signal } },
       }),
     (data) => data.uploadMedia.userErrors,
     (data) => data.uploadMedia.media,

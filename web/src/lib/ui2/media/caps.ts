@@ -61,9 +61,9 @@ export const RESUMABLE_THRESHOLD_BYTES = 8 * 1024 * 1024;
 export const ALT_TEXT_MAX_CHARS = 1000;
 
 /** The refusal an over-long description earns, or null. */
-export function altTextProblem(text: string): string | null {
+export function altTextProblem(text: string, subject: "picture" | "video"): string | null {
   return [...text.trim()].length > ALT_TEXT_MAX_CHARS
-    ? `Too long — at most ${ALT_TEXT_MAX_CHARS} characters.`
+    ? `A ${subject}'s description is at most ${ALT_TEXT_MAX_CHARS.toLocaleString("en-US")} characters.`
     : null;
 }
 

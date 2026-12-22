@@ -195,6 +195,63 @@
       ]
     },
     {
+      "name": "arrive-and-sign-in",
+      "description": "A signed-out visitor at the web's root meets the landing; Sign in opens the sign-in, and a member with their key on this device lands in their own feed.",
+      "status": "resolved",
+      "steps": [
+        "start · Landing",
+        "Landing · 1 «Sign in» → SignIn",
+        "end · SignIn · 6 «Sign in» → Feed — member, key on this device"
+      ],
+      "boards": [
+        "Landing",
+        "SignIn",
+        "Feed"
+      ]
+    },
+    {
+      "name": "arrive-with-an-invite",
+      "description": "From the landing, Enter your invite opens the invite door; a link that checks out opens Join, and Create account begins the applicant days.",
+      "status": "resolved",
+      "steps": [
+        "start · Landing",
+        "Landing · 2 «Enter your invite» → InviteEntry — no invite link held",
+        "InviteEntry · 3 «Continue» → Join — the link checks out",
+        "end · Join · 6 «Create account» → ApplicantFeed — account created — applicant days begin"
+      ],
+      "boards": [
+        "Landing",
+        "InviteEntry",
+        "Join",
+        "ApplicantFeed"
+      ]
+    },
+    {
+      "name": "arrive-and-take-the-app",
+      "description": "The landing's install block hands an Android visitor the app's download.",
+      "status": "resolved",
+      "steps": [
+        "start · Landing",
+        "end · Landing · 4 «Download the app (APK)» → os — the browser downloads the APK"
+      ],
+      "boards": [
+        "Landing"
+      ]
+    },
+    {
+      "name": "arrive-and-browse",
+      "description": "Just looking? Browse the feed takes a visitor from the landing into the bare public feed.",
+      "status": "resolved",
+      "steps": [
+        "start · Landing · 3 «Just looking? Browse the feed» → FeedBare",
+        "end · arrival at FeedBare"
+      ],
+      "boards": [
+        "Landing",
+        "FeedBare"
+      ]
+    },
+    {
       "name": "sign-in",
       "description": "Email and password on the sign-in screen land a member with their key on this device in their own feed.",
       "status": "resolved",
@@ -2387,7 +2444,7 @@
       "status": "resolved",
       "steps": [
         "start · InviteEntry · 3 «Continue» → Join — the link checks out",
-        "Join · 6 «Create account» → JoinErrors — handle taken / invalid input",
+        "Join · 6 «Create account» → JoinErrors — handle taken / invalid input / a date of birth refused or one that doesn't exist",
         "end · JoinErrors · 6 «Create account» → ApplicantFeed — account created — applicant days begin"
       ],
       "boards": [
@@ -3234,11 +3291,11 @@
     },
     {
       "name": "discard-a-kept-draft",
-      "description": "Reaching past a kept draft to the dimmed roll is asking to discard it, and the dialog asks; Discard it brings the roll live and a fresh pick begins.",
+      "description": "Reaching past a kept draft to the dimmed pick region is asking to discard it, and the dialog asks; Discard it brings the region live and a fresh pick begins.",
       "status": "resolved",
       "steps": [
-        "start · ComposeDraft · 5 «the roll, behind its shield» → ComposeDraftDiscard — any tap on the dimmed pictures — reaching past the draft is asking to discard it, and the ask is the answer a blocked surface owes (jakob 2026-09-15)",
-        "end · ComposeDraftDiscard · 1 «Discard it» → ComposePick — the draft discarded — the roll comes live and a fresh pick begins, the card's own Discard said from the dialog"
+        "start · ComposeDraft · 5 «the pick region, behind its shield» → ComposeDraftDiscard — any tap on the dimmed pick region — reaching past the draft is asking to discard it, and the ask is the answer a blocked surface owes (jakob 2026-09-15)",
+        "end · ComposeDraftDiscard · 1 «Discard it» → ComposePick — the draft discarded — the pick region comes live and a fresh pick begins, the card's own Discard said from the dialog"
       ],
       "boards": [
         "ComposeDraft",
@@ -3265,7 +3322,7 @@
       "description": "Picks over the cap or in a format nothing here reads are named on the pick step with why; what was accepted goes on to the crop.",
       "status": "resolved",
       "steps": [
-        "start · ComposePick · 9 «grid tiles» → ComposePickedErrors — over its cap, or a format nothing here reads — the step says why",
+        "start · ComposePick · 8 «Choose from your gallery» → ComposePickedErrors — over its cap, a format nothing here reads, or a kind the body can't hold",
         "end · ComposePickedErrors · 3 «Next» → ComposeCrop — what was accepted goes on — the crop"
       ],
       "boards": [
@@ -3275,11 +3332,11 @@
       ]
     },
     {
-      "name": "pick-a-video-from-the-grid",
-      "description": "A video picked from the grid becomes the whole body and the step stops taking picks; a horizontal or square clip goes on to choose its face, and details and the seal follow.",
+      "name": "pick-a-video-from-the-gallery",
+      "description": "A video picked from the gallery becomes the whole body and the step stops taking picks; a horizontal or square clip goes on to choose its face, and details and the seal follow.",
       "status": "resolved",
       "steps": [
-        "start · ComposePick · 9 «grid tiles» → ComposePickVideo — a video — the whole body, the step stops taking picks",
+        "start · ComposePick · 8 «Choose from your gallery» → ComposePickVideo — a video — the whole body, the step stops taking picks",
         "ComposePickVideo · 3 «Next» → ComposeCover — horizontal or square — its face, the crop never enters the video path",
         "ComposeCover · 6 «Next» → ComposeDetailsVideo — details — the chosen cover beside the clip as its own tile, the door back here",
         "ComposeDetailsVideo · 9 «Next» → ComposeSeal",
@@ -3407,7 +3464,7 @@
       "description": "The write rule refusing the seal stages and spends nothing; Keep the draft, sign later leaves with the draft on this device, offered back the next time you compose.",
       "status": "resolved",
       "steps": [
-        "start · ComposeSeal · 7 «Sign and publish» → WriteRuleFailed — the write rule refuses — nothing staged or spent, the draft kept (master)",
+        "start · ComposeSeal · 7 «Sign and publish» → WriteRuleFailed — the write rule refuses — nothing staged, the draft kept (master)",
         "end · WriteRuleFailed · 7 «Keep the draft, sign later» → back — leaves — the draft stays on this device and is offered back the next time you compose"
       ],
       "boards": [
@@ -3872,27 +3929,31 @@
     },
     {
       "name": "reveal-a-sensitive-clip-in-the-stream",
-      "description": "A sensitive clip meets the stream veiled; tapping the veil reveals clip and caption together, and the clip joins the rotation and plays.",
+      "description": "A sensitive clip meets the stream veiled; tapping the veil asks first, and the window's Show reveals clip and caption together, the clip joining the rotation and playing.",
       "status": "resolved",
       "steps": [
         "start · ReelSensitive",
-        "end · ReelSensitive · 9 «the clip's veil face» → Reel — tap — the reveal: clip and caption unveil together, one SensitiveScope answering for both; the clip joins the rotation and plays"
+        "ReelSensitive · 9 «the clip's veil face» → ShowSensitiveConfirm — tap, a member with Always unveil sensitive content off — the window asks over the stream, the clip still veiled beneath it, and nothing unveils before an answer (jakob 2026-12-04, V1)",
+        "end · ShowSensitiveConfirm · 2 «Show» → Reel — raised over the stream's veil — clip and caption unveil together, one SensitiveScope answering for both; the clip joins the rotation and plays, or stands paused on its own frame where the device suppresses autoplay"
       ],
       "boards": [
         "ReelSensitive",
+        "ShowSensitiveConfirm",
         "Reel"
       ]
     },
     {
       "name": "reveal-a-sensitive-video-post",
-      "description": "A sensitive video post opens unrevealed; Show on the card unveils the clip and the card together.",
+      "description": "A sensitive video post opens unrevealed; Show on the card asks first, and the window's Show unveils the clip and the card together.",
       "status": "resolved",
       "steps": [
         "start · PostDetailVideoSensitive",
-        "end · PostDetailVideoSensitive · 5 «the card's veil (Show)» → PostDetailVideo — the reveal — clip and card unveil together, one SensitiveScope answering for both"
+        "PostDetailVideoSensitive · 5 «the card's veil (Show)» → ShowSensitiveConfirm — a member with Always unveil sensitive content off — the window asks over the detail, and nothing unveils before an answer (jakob 2026-12-04, V1)",
+        "end · ShowSensitiveConfirm · 2 «Show» → PostDetailVideo — raised over the video detail's veil — clip and card unveil together, one SensitiveScope answering for both"
       ],
       "boards": [
         "PostDetailVideoSensitive",
+        "ShowSensitiveConfirm",
         "PostDetailVideo"
       ]
     },
@@ -4223,8 +4284,8 @@
       "status": "resolved",
       "steps": [
         "start · Feed · 8 «stance face» → VouchBackPad — tap — the pad blooms (master board)",
-        "VouchBackPad · 4 «Set» → PadWriteRule — the write rule refuses — nothing staged or spent: the notice stands where the landing line and Set were, with Not now (master)",
-        "end · PadWriteRule · 4 «Not now» → back — the pad closes — nothing signed or spent, the pick not kept, the standing opinion what it was"
+        "VouchBackPad · 4 «Set» → PadWriteRule — the write rule refuses — nothing staged: the notice stands where the landing line and Set were, with Not now (master)",
+        "end · PadWriteRule · 4 «Not now» → back — the pad closes — nothing signed, the pick not kept, the standing opinion what it was"
       ],
       "boards": [
         "Feed",
@@ -4503,14 +4564,72 @@
     },
     {
       "name": "reveal-a-sensitive-words-post",
-      "description": "A words-only post its author marked sensitive meets the feed veiled, the source line on the veil plate; Show unveils the words in place for the whole post, for the session.",
+      "description": "A words-only post its author marked sensitive meets the feed veiled, the source line on the veil plate; Show asks first, and the window's Show unveils the words in place for the whole post, for the session.",
       "status": "resolved",
       "steps": [
         "start · FeedWordsSensitive",
-        "end · FeedWordsSensitive · 19 «Show (the words-only veil)» → self — the words unveil in place, the source line under them goes, and the reveal answers for the whole post for the session"
+        "FeedWordsSensitive · 19 «Show (the words-only veil)» → ShowSensitiveConfirm — a member with Always unveil sensitive content off — the window asks first, and nothing unveils before an answer (jakob 2026-12-04, V1)",
+        "end · ShowSensitiveConfirm · 2 «Show» → Feed — raised over a feed card's veil — the window closes and the whole post unveils in place, every veil in it, for the rest of the session"
       ],
       "boards": [
-        "FeedWordsSensitive"
+        "FeedWordsSensitive",
+        "ShowSensitiveConfirm",
+        "Feed"
+      ]
+    },
+    {
+      "name": "always-show-sensitive-content-from-a-post",
+      "description": "A veiled post's window offers Always show: the post unveils and the account's switch turns on, so no window comes again.",
+      "status": "resolved",
+      "steps": [
+        "start · FeedWordsSensitive · 19 «Show (the words-only veil)» → ShowSensitiveConfirm — a member with Always unveil sensitive content off — the window asks first, and nothing unveils before an answer (jakob 2026-12-04, V1)",
+        "end · ShowSensitiveConfirm · 3 «Always show» → Feed — raised over a feed card's veil — the post unveils as Show unveils it, and the account's Always unveil sensitive content turns on, so no window comes again (jakob 2026-12-08, V2 (b))"
+      ],
+      "boards": [
+        "FeedWordsSensitive",
+        "ShowSensitiveConfirm",
+        "Feed"
+      ]
+    },
+    {
+      "name": "turn-on-always-unveil",
+      "description": "Always unveil sensitive content, off, asks first in Settings; Turn on turns it on, and sensitive content stands unveiled wherever the account reads.",
+      "status": "resolved",
+      "steps": [
+        "start · Settings · 27 «Always unveil sensitive content» → AlwaysShowConfirm — the switch is off — the window asks first, and nothing turns on before an answer (jakob 2026-12-04, V1)",
+        "end · AlwaysShowConfirm · 2 «Turn on» → Settings — the switch turns on — the choice follows the account to every device, and sensitive content stands unveiled wherever it reads"
+      ],
+      "boards": [
+        "Settings",
+        "AlwaysShowConfirm"
+      ]
+    },
+    {
+      "name": "accept-the-new-terms-from-notifications",
+      "description": "CoGra's row for a changed Terms version opens the Terms page; Accept at the text's end accepts it and the list comes back saying so.",
+      "status": "resolved",
+      "steps": [
+        "start · Notifications · 19 «CoGra's row · a changed Terms version» → TermsAccept — the Terms page with Accept at the end of its text, its arrow `Back to Notifications` — in the 14 days before the version applies too (jakob 2026-12-21, O-T1, O-T2, O-T4)",
+        "end · TermsAccept · 2 «Accept» → Notifications — opened from CoGra's row — the version is accepted and the list comes back, the snackbar there reading Terms accepted. (jakob 2026-12-21, O-T2)"
+      ],
+      "boards": [
+        "Notifications",
+        "TermsAccept"
+      ]
+    },
+    {
+      "name": "accept-the-new-terms-from-a-locked-door",
+      "description": "A member who has not accepted the Terms in force presses New post: the snackbar's Read them opens the Terms page, and Accept brings the feed back with every door open.",
+      "status": "resolved",
+      "steps": [
+        "start · Feed · 13 «nav · New post» → FeedTermsLocked — a member who has not accepted the Terms version in force — the snackbar answers Accept the new Terms to post. with Read them, and the composer never opens (jakob 2026-12-04, T3; 2026-12-21, O-T3)",
+        "FeedTermsLocked · 1 «Read them (the snackbar)» → TermsAccept — the Terms page with Accept at the end of its text, its arrow `Back to feed` (jakob 2026-12-21, O-T3)",
+        "end · TermsAccept · 2 «Accept» → Feed — opened from a door the version locked on the feed — the version is accepted and the feed comes back, the snackbar there reading Terms accepted., every door that signs open again (jakob 2026-12-21, O-T2, O-T3)"
+      ],
+      "boards": [
+        "Feed",
+        "FeedTermsLocked",
+        "TermsAccept"
       ]
     }
   ],
@@ -4523,6 +4642,12 @@
         "read-about-cogra"
       ]
     },
+    "AlwaysShowConfirm": {
+      "flows": [
+        "turn-on-always-unveil"
+      ],
+      "endpoint": []
+    },
     "ApplicantEmail": {
       "flows": [
         "correct-an-applicants-address"
@@ -4532,6 +4657,7 @@
     "ApplicantFeed": {
       "flows": [
         "arrive-through-an-invite-link",
+        "arrive-with-an-invite",
         "correct-an-applicants-address",
         "fix-the-join-forms-errors",
         "follow-a-citation",
@@ -4552,6 +4678,7 @@
       ],
       "endpoint": [
         "arrive-through-an-invite-link",
+        "arrive-with-an-invite",
         "correct-an-applicants-address",
         "fix-the-join-forms-errors",
         "guest-turns-applicant",
@@ -4862,7 +4989,7 @@
         "cover-a-clip-with-a-picture-of-your-own",
         "give-a-vertical-clip-a-cover",
         "go-back-to-a-clip-wearing-its-cover",
-        "pick-a-video-from-the-grid",
+        "pick-a-video-from-the-gallery",
         "preview-the-clip-before-choosing-its-face",
         "publish-a-video"
       ],
@@ -4955,7 +5082,7 @@
         "cover-a-clip-the-device-cant-cut",
         "describe-a-video",
         "give-a-vertical-clip-a-cover",
-        "pick-a-video-from-the-grid",
+        "pick-a-video-from-the-gallery",
         "preview-the-clip-before-choosing-its-face",
         "publish-a-vertical-video",
         "publish-a-video"
@@ -5017,7 +5144,7 @@
         "edit-your-post",
         "give-a-vertical-clip-a-cover",
         "pick-a-kept-draft-back-up",
-        "pick-a-video-from-the-grid",
+        "pick-a-video-from-the-gallery",
         "publish-a-post",
         "publish-a-vertical-video",
         "publish-a-video",
@@ -5037,7 +5164,7 @@
         "edit-your-post",
         "give-a-vertical-clip-a-cover",
         "pick-a-kept-draft-back-up",
-        "pick-a-video-from-the-grid",
+        "pick-a-video-from-the-gallery",
         "publish-a-post",
         "publish-a-vertical-video",
         "publish-a-video",
@@ -5067,7 +5194,7 @@
         "cite-a-post",
         "discard-a-kept-draft",
         "mention-someone",
-        "pick-a-video-from-the-grid",
+        "pick-a-video-from-the-gallery",
         "pick-files-that-are-refused",
         "publish-a-post",
         "publish-a-vertical-video",
@@ -5080,7 +5207,7 @@
         "cite-a-post",
         "discard-a-kept-draft",
         "mention-someone",
-        "pick-a-video-from-the-grid",
+        "pick-a-video-from-the-gallery",
         "pick-files-that-are-refused",
         "publish-a-post",
         "publish-a-vertical-video",
@@ -5093,7 +5220,7 @@
     "ComposePickVideo": {
       "flows": [
         "cover-a-clip-the-device-cant-cut",
-        "pick-a-video-from-the-grid"
+        "pick-a-video-from-the-gallery"
       ],
       "endpoint": [
         "cover-a-clip-the-device-cant-cut"
@@ -5134,7 +5261,7 @@
         "keep-the-draft-when-signing-is-refused",
         "mark-a-post-sensitive",
         "pick-a-kept-draft-back-up",
-        "pick-a-video-from-the-grid",
+        "pick-a-video-from-the-gallery",
         "publish-a-post",
         "publish-a-vertical-video",
         "publish-a-video",
@@ -5429,6 +5556,9 @@
     },
     "Feed": {
       "flows": [
+        "accept-the-new-terms-from-a-locked-door",
+        "always-show-sensitive-content-from-a-post",
+        "arrive-and-sign-in",
         "close-the-filter-unchanged",
         "filter-the-feed-far-from-the-default",
         "filter-the-feed-to-nothing",
@@ -5449,6 +5579,7 @@
         "read-a-posts-license",
         "reply-to-a-post",
         "retry-a-stance-that-didnt-sign",
+        "reveal-a-sensitive-words-post",
         "sign-back-in-after-the-session-ran-out",
         "sign-in",
         "sign-in-after-a-wrong-password",
@@ -5462,6 +5593,9 @@
         "watch-the-stream"
       ],
       "endpoint": [
+        "accept-the-new-terms-from-a-locked-door",
+        "always-show-sensitive-content-from-a-post",
+        "arrive-and-sign-in",
         "close-the-filter-unchanged",
         "filter-the-feed-far-from-the-default",
         "filter-the-feed-to-nothing",
@@ -5475,6 +5609,7 @@
         "open-the-wallet",
         "read-a-posts-license",
         "retry-a-stance-that-didnt-sign",
+        "reveal-a-sensitive-words-post",
         "sign-back-in-after-the-session-ran-out",
         "sign-in",
         "sign-in-after-a-wrong-password",
@@ -5487,6 +5622,7 @@
     "FeedBare": {
       "flows": [
         "a-guest-meets-the-join-ask",
+        "arrive-and-browse",
         "follow-a-citation",
         "guest-turns-applicant",
         "open-a-posts-pictures",
@@ -5495,7 +5631,8 @@
         "watch-the-stream"
       ],
       "endpoint": [
-        "a-guest-meets-the-join-ask"
+        "a-guest-meets-the-join-ask",
+        "arrive-and-browse"
       ]
     },
     "FeedCommentMenu": {
@@ -5769,6 +5906,12 @@
         "close-the-filter-unchanged"
       ]
     },
+    "FeedTermsLocked": {
+      "flows": [
+        "accept-the-new-terms-from-a-locked-door"
+      ],
+      "endpoint": []
+    },
     "FeedUnread": {
       "flows": [
         "follow-a-citation",
@@ -5790,6 +5933,7 @@
     },
     "FeedWordsSensitive": {
       "flows": [
+        "always-show-sensitive-content-from-a-post",
         "follow-a-citation",
         "open-a-posts-pictures",
         "publish-a-post",
@@ -5804,6 +5948,7 @@
         "watch-the-stream"
       ],
       "endpoint": [
+        "always-show-sensitive-content-from-a-post",
         "reveal-a-sensitive-words-post"
       ]
     },
@@ -5960,6 +6105,7 @@
     },
     "InviteEntry": {
       "flows": [
+        "arrive-with-an-invite",
         "fix-the-join-forms-errors",
         "guest-turns-applicant",
         "join-with-an-invite",
@@ -6018,6 +6164,7 @@
       "flows": [
         "arrive-through-a-dead-invite-link",
         "arrive-through-an-invite-link",
+        "arrive-with-an-invite",
         "fix-the-join-forms-errors",
         "guest-turns-applicant",
         "join-with-an-invite",
@@ -6127,6 +6274,20 @@
         "sign-in-where-no-backup-can-restore"
       ]
     },
+    "Landing": {
+      "flows": [
+        "arrive-and-browse",
+        "arrive-and-sign-in",
+        "arrive-and-take-the-app",
+        "arrive-with-an-invite"
+      ],
+      "endpoint": [
+        "arrive-and-browse",
+        "arrive-and-sign-in",
+        "arrive-and-take-the-app",
+        "arrive-with-an-invite"
+      ]
+    },
     "Main": {
       "flows": [
         "arrive-through-a-dead-invite-link",
@@ -6158,6 +6319,7 @@
     },
     "Notifications": {
       "flows": [
+        "accept-the-new-terms-from-notifications",
         "ask-another-member-to-vouch",
         "open-what-is-waiting",
         "publish-a-post",
@@ -6166,6 +6328,7 @@
         "publish-words"
       ],
       "endpoint": [
+        "accept-the-new-terms-from-notifications",
         "ask-another-member-to-vouch",
         "open-what-is-waiting"
       ]
@@ -7385,6 +7548,7 @@
         "sign-out",
         "sign-out-and-clear",
         "sign-out-without-a-backup",
+        "turn-on-always-unveil",
         "unhide-an-account",
         "watch-the-intro-again"
       ],
@@ -7415,6 +7579,7 @@
         "sign-out",
         "sign-out-and-clear",
         "sign-out-without-a-backup",
+        "turn-on-always-unveil",
         "unhide-an-account",
         "watch-the-intro-again"
       ]
@@ -7499,9 +7664,19 @@
         "walk-back-an-opinion"
       ]
     },
+    "ShowSensitiveConfirm": {
+      "flows": [
+        "always-show-sensitive-content-from-a-post",
+        "reveal-a-sensitive-clip-in-the-stream",
+        "reveal-a-sensitive-video-post",
+        "reveal-a-sensitive-words-post"
+      ],
+      "endpoint": []
+    },
     "SignIn": {
       "flows": [
         "a-guest-meets-the-join-ask",
+        "arrive-and-sign-in",
         "guest-turns-applicant",
         "meet-the-security-notice",
         "open-the-new-address-link-signed-out",
@@ -7710,6 +7885,13 @@
         "meet-a-tag-name-it-cant-take",
         "name-a-new-tag"
       ]
+    },
+    "TermsAccept": {
+      "flows": [
+        "accept-the-new-terms-from-a-locked-door",
+        "accept-the-new-terms-from-notifications"
+      ],
+      "endpoint": []
     },
     "Verified": {
       "flows": [

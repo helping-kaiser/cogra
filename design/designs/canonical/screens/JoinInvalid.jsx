@@ -9,12 +9,16 @@
    REGISTERED under the `inviteEntry` prefix (round 28), not `join`: the board
    is the entry step answering a link, so it takes `InviteEntry`'s names — the
    failure said in its `title` and `body`. */
+/* THE PARENT'S LOOK (jakob 2026-12-21, L6): `InviteEntry`'s full entry head, as there. */
 export const NODE = "inviteEntry";
 export function Screen() {
   return (
     <>
-      <PageHeader backHref="#" backLabel="Back" node="header" />
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "8px 24px 32px", overflow: "hidden" }}>
+      <EntryHead strength="full" />
+      <div style={{ position: "relative" }}>
+        <PageHeader backHref="#" backLabel="Back" node="header" />
+      </div>
+      <div style={ENTRY_SHEET}>
         <h1
           style={{
             margin: 0,

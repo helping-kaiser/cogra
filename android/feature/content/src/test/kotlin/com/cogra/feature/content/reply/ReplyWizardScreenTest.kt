@@ -248,6 +248,8 @@ class ReplyWizardScreenTest {
 
         compose.onNodeWithTag("reply_seal_acts").assertIsDisplayed()
         compose.onNodeWithTag("reply_seal_total").assertExists()
+        // `_shared.jsx` replySealCard: the total is counted in things.
+        compose.onNodeWithText("1 thing, signed").assertExists()
         compose.onNodeWithTag("reply_seal_stance").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("reply_seal_license").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("reply_seal_sensitive").performScrollTo().assertIsDisplayed()

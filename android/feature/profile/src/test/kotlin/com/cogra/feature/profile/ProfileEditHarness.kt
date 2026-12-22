@@ -33,14 +33,17 @@ import com.cogra.domain.testing.ThrowingWriteRepository
 import com.cogra.domain.testing.faithfulProfileUpdate
 import com.cogra.domain.testing.fakeUpload
 import com.cogra.domain.testing.testProfile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Before
 import java.io.IOException
@@ -110,11 +113,26 @@ abstract class ProfileEditHarness {
         /** The upload hangs until the test lets it through. */
         var gate: CompletableDeferred<Unit>? = null
 
+        /** How many held uploads were aborted: their coroutine cancelled, as Apollo hears it. */
+        var aborted = 0
+
+        /** An aborted upload answers all the same: the answer that was already on its way. */
+        var answersLate = false
+
         override suspend fun uploadMedia(
             picture: ProcessedPicture,
         ): Outcome<MediaAssetView> {
             calls += 1
-            gate?.await()
+            val held = gate ?: return outcome
+            val answer = outcome
+            try {
+                held.await()
+            } catch (cancelled: CancellationException) {
+                aborted += 1
+                if (!answersLate) throw cancelled
+                withContext(NonCancellable) { held.await() }
+                return answer
+            }
             return outcome
         }
     }

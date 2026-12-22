@@ -26,6 +26,10 @@ export interface DialogSurfaceProps {
   /** `body-medium` on `onSurfaceVariant`, 16px under the title: a string, a
    *  list of paragraphs, or nodes for a body that needs more than words. */
   body?: React.ReactNode | readonly React.ReactNode[];
+  /** A part that is not words, 16px under the body and above the line: the
+   *  key step in `Sign out without a backup?`. It carries its own name; a
+   *  dialog with one scrolls inside the inset when it outgrows the screen. */
+  step?: React.ReactNode;
   /** The fault that keeps the dialog up — `That didn't send. Try again.` —
    *  `body-medium` in `--text-failure`, 16px under the body, announced as an
    *  alert; the commitment's own slot reads `Retry` beside it. */

@@ -228,7 +228,7 @@ export function Screen() {
           }}
           data-node="body"
         >
-          Your opinion on @mira is signed, and the way is open both ways. The feed you see from here is your own.
+          <NameInText text="Your opinion on @mira is signed, and the way is open both ways. The feed you see from here is your own." />
         </p>
         <div style={{ marginTop: 32 }}>
           <Button node="onward">Go to your feed</Button>

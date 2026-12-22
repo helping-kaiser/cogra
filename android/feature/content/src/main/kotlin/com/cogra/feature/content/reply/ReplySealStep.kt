@@ -52,6 +52,7 @@ import com.cogra.core.designsystem.v2.atom.NoticePanel
 import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.atom.SummaryRow
+import com.cogra.core.designsystem.v2.atom.actsTotal
 import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.compose.UploadGateFailedLine
 import com.cogra.core.designsystem.v2.compose.UploadGateRefusedLine
@@ -261,7 +262,7 @@ private fun ReplyWriteRuleNotice(onHelp: (HelpTopic) -> Unit, onNotNow: () -> Un
 
 /** The write rule's fact at a reply's seal (WriteRuleFailed.md:25). */
 internal const val REPLY_WRITE_RULE_FACT =
-    "Only so much can be signed in a short time. Nothing was signed or spent — your reply is still here."
+    "Only so much can be signed in a short time. Nothing was signed — your reply is still here."
 
 /**
  * The act block: the comment, its tags, its citations, and the total.
@@ -271,7 +272,7 @@ internal const val REPLY_WRITE_RULE_FACT =
  * ReplyCitedMany.md), each opening its picker in the reply's place, and what
  * is already declared reads back above them. A gallery adds no row either
  * way: attaching media mints nothing, which
- * is why the board reads "1 signed action" beside two pictures.
+ * is why the board reads "1 thing, signed" beside two pictures.
  *
  * EVERY TRAILING COUNT IS A BARE NUMBER, as `ActsCard` draws it. The
  * word form spent the row's width on a noun the kind column already
@@ -308,7 +309,7 @@ private fun ReplyActBlock(state: ReplyWizardState, doors: ReplyActDoors) {
         CitationRows(state.referenceSection.references, doors)
         val acts = state.signedActionCount
         SummaryRow(
-            headline = if (acts == 1) "1 signed action" else "$acts signed actions",
+            headline = actsTotal(acts),
             // The all-or-nothing subline rides the total only where more
             // than one act is committed — on a single-act seal there is
             // nothing for it to be true of (design/readme.md §13).

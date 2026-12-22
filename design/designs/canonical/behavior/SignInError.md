@@ -6,11 +6,11 @@ ALWAYS the line speaks in the fault voice and accuses neither the email nor the 
 
 WHEN typing in either field GIVEN the line stands -> the line stands AND NEVER it goes before the next press of Sign in
 
-ALWAYS the header's arrow reads Back and is a link to the bare view, never history GIVEN the sign-in did not open from the join layer over the signed-in state
+ALWAYS the header's arrow reads Back and is a link, never history, to Landing on the web and to the bare view in the app GIVEN the sign-in did not open from the join layer over the signed-in state and does not stand as the app's signed-out first screen
 
 WHEN press the header's back arrow GIVEN the sign-in opened from the join layer over the signed-in state -> the join layer comes back AND NEVER FeedBare opens
 
-WHEN press the header's back arrow GIVEN the sign-in did not open from the join layer over the signed-in state -> FeedBare opens
+WHEN press the header's back arrow GIVEN the sign-in did not open from the join layer over the signed-in state, on the web -> Landing opens (jakob 2026-12-21, L2)
 
 WHEN press the password's reveal control GIVEN the password is hidden -> the password shows AND the control is named Hide password
 
@@ -57,3 +57,5 @@ ALWAYS the page scrolls when its content outgrows the screen at any width or tex
 WHEN press system Back GIVEN the sign-in did not open from the join layer over the signed-in state -> the screen the header's back arrow links to opens, exactly as the arrow's press opens it AND NEVER Back walks the history instead
 
 WHEN press system Back GIVEN the sign-in opened from the join layer over the signed-in state -> the join layer comes back, exactly as the arrow's press brings it back AND NEVER FeedBare opens
+
+WHEN press the header's back arrow GIVEN the sign-in did not open from the join layer over the signed-in state, in the app -> FeedBare opens

@@ -1,0 +1,47 @@
+<!-- @dsCard group="Components" viewport="1280x520" name="Brand" subtitle="The walk out of one orange dot, the lowercase wordmark, and the entrance's head: CoGra's own picture, decoration only" -->
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../../styles.css">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="../../_ds_bundle.js"></script>
+<style>
+body{padding:16px;display:flex;gap:28px;align-items:flex-start;background:var(--surface)}
+#root{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;gap:12px}
+.lbl{font-size:var(--text-label-small);color:var(--text-secondary)}
+</style>
+</head><body><div id="root"></div>
+<script type="text/babel">
+const { WalkDrawing, WALK_LANDING, Wordmark, EntryHead, ENTRY_SHEET, ENTRY_QUIET, MonogramAvatar } = window.CoGraDesignSystem_9084ba;
+function Demo(){return (
+<>
+<div className="col">
+  <span className="lbl">Wordmark, 32px: the one size in use</span>
+  <Wordmark size={32} label="cogra"/>
+  <span className="lbl">The walk, the phone's strip (every lit dot inside the view)</span>
+  <WalkDrawing steps={WALK_LANDING} view={{ x: -172, y: 130, w: 1364, h: 710 }} width={390} height={203} dotScale={2.04}/>
+</div>
+<div className="col">
+  <span className="lbl">The walk, a wide window's column</span>
+  <WalkDrawing steps={WALK_LANDING} view={{ x: 20, y: -145, w: 960, h: 1350 }} width={256} height={360}/>
+  <span className="lbl">Without its pick: something else stands at the pick's point</span>
+  <WalkDrawing steps={WALK_LANDING} view={{ x: 60, y: 100, w: 880, h: 880 }} width={160} height={160} dotScale={1.6} pick={false}/>
+</div>
+<div className="col">
+  <span className="lbl">EntryHead, full: the entrance's upper part on the wash</span>
+  <div style={{ position: "relative", width: 390, height: 340, overflow: "hidden" }}>
+    <EntryHead strength="full"/>
+    <div style={{ ...ENTRY_SHEET, position: "absolute", left: 0, right: 0, top: 284, bottom: 0, marginTop: 0 }}/>
+  </div>
+  <span className="lbl">EntryHead, quiet: the walk out of the inviter's picture</span>
+  <div style={{ position: "relative", isolation: "isolate", width: 342, margin: "0 24px", paddingTop: ENTRY_QUIET.pick, height: 76, display: "flex", justifyContent: "center" }}>
+    <EntryHead strength="quiet"/>
+    <MonogramAvatar name="Mira Voss" size={64}/>
+  </div>
+</div>
+</>
+);}
+ReactDOM.createRoot(document.getElementById("root")).render(<Demo/>);
+</script>
+</body></html>

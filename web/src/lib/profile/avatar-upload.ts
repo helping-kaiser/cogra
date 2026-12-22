@@ -64,6 +64,28 @@ export type PictureUpload =
     }
   | PictureProblem;
 
+/** The hold a screen has on a picture's running upload. */
+export type UploadHold = {
+  /** Its signal rides the upload's request. */
+  readonly abort: AbortController;
+  /**
+   * A pressed `Sign the change` waits on this upload. From the press the
+   * change goes on whatever closes, and is never cancelled
+   * (ProfileEditSeal.md:39, AvatarSeal.md:71), so its upload is no longer the
+   * screen's to abort.
+   */
+  pressed: boolean;
+};
+
+/**
+ * ProfileEdit.md:117, and the picture's own flow by the same rule (jakob
+ * 2026-12-22): the upload nobody waits on any more is aborted, the request
+ * itself and not only its answer. One already answered is unmoved.
+ */
+export function abortUnlessPressed(upload: UploadHold): void {
+  if (!upload.pressed) upload.abort.abort();
+}
+
 /** The device's leg: the picture in the framing its crop gave it, encoded. */
 export async function encodeProfilePicture(picked: {
   readonly file: Blob;
@@ -84,14 +106,16 @@ export async function encodeProfilePicture(picked: {
 
 /**
  * The network's leg: uploads the encoded picture and answers the asset's id
- * with the ledger the intent check holds the signed payload to.
+ * with the ledger the intent check holds the signed payload to. Aborting
+ * `signal` ends the request; what this then answers is nobody's to read.
  */
 export async function uploadEncodedPicture(
   client: ApolloClient,
   guard: AuthGuard,
   encoded: EncodedPicture,
+  signal?: AbortSignal,
 ): Promise<PictureUpload> {
-  const result = await guard.run(() => uploadMedia(client, { blob: encoded.blob }));
+  const result = await guard.run(() => uploadMedia(client, { blob: encoded.blob }, signal));
   if (result.kind === "success") {
     // The echo first: an avatar whose recorded bytes are not the ones sent is
     // never named (uploads.ts). Sending them again may land them whole, so it

@@ -62,7 +62,7 @@ export function Screen() {
     <IntroFrame
       step={3}
       headline="Everything here is public"
-      lines={["Posts, comments, opinions — and chats. Anything written on CoGra can be read, and cited, by anyone."]}
+      lines={["Your profile, posts, comments, opinions — and chats. Anything on CoGra can be read, and cited, by anyone, with or without an account."]}
     >
       <IntroStage {...STAGE}>
         {/* The chat, as a chat: a panel of bubbles between two people the

@@ -46,4 +46,4 @@ WHEN the pull's refresh does not arrive GIVEN the tab holds no post -> profile.p
 
 WHEN tap profile.posts.refreshFault.retry -> the profile refreshes again AND profile.posts.refreshFault goes once the refresh arrives
 
-ALWAYS a post of the reader's own removed under the platform's rules keeps its place, profile.posts.card.removalMark reading Removed under the platform's rules with the removal's date, its ⋮ your own removed post's menu as after your own removal
+ALWAYS a post of the reader's own removed under the platform's rules, by a passed proposal or by CoGra, keeps its place, profile.posts.card.removalMark reading Removed under the platform's rules with the removal's date, its ⋮ your own removed post's menu as after your own removal
