@@ -5,9 +5,9 @@
    IT IS THE WHOLE SCREEN, ON BLACK, WITH NOTHING BEHIND IT. Not a scrim over
    the post — a viewer you can still read a card through is not full screen, and
    the black ground is what makes the frame's own edges the only edges on the
-   surface. The frame ends below the system status bar, whose strip shows the
-   viewer's black ground with light icons and no paint of the viewer's own
-   (seam 169; jakob 2026-12-17); the board is the inset-zero case.
+   surface. The system status bar is hidden while the viewer stands (jakob
+   2026-12-22), so the frame has the whole screen; the board is the inset-zero
+   case.
 
    THE FRAME IS NEVER CUT HERE. This is the surface every crop in the product
    exists against — the post's one crop shape, the 4:5 cap, a portrait clip's
