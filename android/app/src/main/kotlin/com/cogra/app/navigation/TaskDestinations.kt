@@ -252,7 +252,7 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
                 navController.reportToCurrent(contentSignedKey, true)
                 navController.navigate(PostDetail(nodeId, published = true))
             },
-            // "Nothing was spent — your draft is saved": the
+            // "Nothing was signed — your draft is saved": the
             // notice belongs on the feed, which is where the
             // canonical `ComposeExpired` board draws it. The
             // card was kept with the pressing account's rows
