@@ -20,6 +20,8 @@ ALWAYS a clip on a card wears no play and pause, no duration and no timeline
 
 ALWAYS feed.card.media.frame carries feed.card.media.frame.playDisc in the place of feed.card.media.frame.soundDisc GIVEN the device suppresses autoplay and its clip is not playing
 
+ALWAYS feed.card.media.frame carries feed.card.media.frame.playDisc in the place of feed.card.media.frame.soundDisc GIVEN the device itself stopped its clip and left it stopped, as after another app's sound took over or headphones came out, and the clip has not played since, where the device allows autoplay included (jakob 2026-12-22)
+
 ALWAYS the device suppresses autoplay GIVEN it asks for reduced motion or data saver
 
 ALWAYS no clip starts on its own on any surface GIVEN the device suppresses autoplay
