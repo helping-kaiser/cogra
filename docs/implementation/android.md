@@ -212,6 +212,18 @@ up is an AGP and Kotlin migration, not a dependency bump.
   sheet or dialog is a window of its own and announces itself
   (`CoversSurface`), the shell's dialogs included. The background also
   releases the decoder; the clip resumes from the frame it reached.
+- **The stream fits a clip by its own shape.** `streamScale` decides it,
+  for the stream alone: a clip of 9:16 or taller, or within one percent
+  of 9:16, stands as tall as the stage, its sides cut evenly and nothing
+  cut above or below; a wider clip stands whole on the black. The
+  fullscreen viewer always shows the whole frame. A clip whose post
+  states no shape (`MediaAssetView.statedRatio` is null) streams like
+  any other: the stage stays black until the player reports the size
+  (`VideoStage.shape`), so no frame is ever stretched.
+- **The share sheet pauses the stream's clip.** It announces itself as
+  the opinion pad does (`CoversSurface`). The sheet is another
+  [activity](https://developer.android.com/guide/components/activities/activity-lifecycle)
+  over the app's, so the screen's next `ON_RESUME` says it is down.
 
 ## Accessibility
 
