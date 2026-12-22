@@ -285,6 +285,10 @@ function Player({
    * turn is the Screen Orientation API's `change` event — the device's own
    * rotation, which a desktop window being resized never fires
    * (https://developer.mozilla.org/en-US/docs/Web/API/ScreenOrientation/change_event).
+   *
+   * The installed web app holds its screens upright (`app/manifest.ts`), so
+   * there the turn never arrives and the tap and the toggle are the ways in
+   * (a limit jakob accepted, 2026-12-22).
    */
   openOnLandscape?: boolean;
   /**

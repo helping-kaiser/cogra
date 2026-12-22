@@ -64,6 +64,13 @@
      typed. The errored field is a
      drawn copy beside the named one and carries no name, as `upload-refused`'s
      line is, so no path moves.
+   - `name-empty` is Save pressed with the Display name field empty (jakob
+     2026-12-22: a display name is required, and the field carries no
+     corner): the field reads `A display name can't be empty.` in M3's error
+     state, nothing is signed and the seal never opens. Save does not dim,
+     and the line goes at the next edit of the field. The errored field is
+     a drawn copy beside the named one and carries no name, as
+     `name-reserved`'s is, so no path moves.
    - `settling` is the edit opened while the last profile or picture change
      has not landed (jakob 2026-11-30, 21: one change in flight at a time):
      Save stays visible and inert and `Your last change is still settling.`
@@ -77,8 +84,8 @@
    the fault's place, `Retry` staying, as at
    `upload-failed`: waiting helps where an immediate retry does not. */
 export const NODE = "profileEdit";
-export const PROPS = { state: { editor: "enum", options: ["rest", "picture", "changed", "removed", "picked", "upload-failed", "upload-limited", "upload-refused", "refused", "name-reserved", "settling"], default: "rest" } };
-export const VALS = `nameShown: this.props.state === "name-reserved" ? "none" : "contents", nameReservedShown: this.props.state === "name-reserved" ? "contents" : "none", monoShown: this.props.state === "picture" || this.props.state === "picked" || (this.props.state === "upload-failed" || this.props.state === "upload-limited") || this.props.state === "upload-refused" ? "none" : "flex", photoShown: this.props.state === "picture" || this.props.state === "picked" || (this.props.state === "upload-failed" || this.props.state === "upload-limited") || this.props.state === "upload-refused" ? "flex" : "none", uploadRefusedShown: this.props.state === "upload-refused" ? "block" : "none", removeShown: this.props.state === "picture" ? "inline-flex" : "none", undoShown: this.props.state === "removed" || this.props.state === "picked" || this.props.state === "upload-failed" || this.props.state === "upload-limited" || this.props.state === "upload-refused" ? "inline-flex" : "none", undoName: this.props.state === "removed" ? "Undo removing the picture" : "Undo", changeLabel: this.props.state === "picture" || this.props.state === "removed" || this.props.state === "picked" || this.props.state === "upload-failed" || this.props.state === "upload-limited" || this.props.state === "upload-refused" ? "Change" : "Change picture", uploadFailedShown: (this.props.state === "upload-failed" || this.props.state === "upload-limited") ? "block" : "none", nothingShown: this.props.state === "rest" || this.props.state === "picture" ? "flex" : "none", refusedShown: this.props.state === "refused" ? "flex" : "none", settlingShown: this.props.state === "settling" ? "flex" : "none", saveOpacity: this.props.state === "rest" || this.props.state === "picture" || this.props.state === "refused" || this.props.state === "name-reserved" || this.props.state === "settling" ? "var(--state-disabled)" : "1", saveCursor: this.props.state === "rest" || this.props.state === "picture" || this.props.state === "refused" || this.props.state === "name-reserved" || this.props.state === "settling" ? "default" : "pointer", uploadFaultMessage: this.props.state === "upload-limited" ? "Limit reached for now." : "One picture didn't upload."`;
+export const PROPS = { state: { editor: "enum", options: ["rest", "picture", "changed", "removed", "picked", "upload-failed", "upload-limited", "upload-refused", "refused", "name-reserved", "name-empty", "settling"], default: "rest" } };
+export const VALS = `nameShown: this.props.state === "name-reserved" || this.props.state === "name-empty" ? "none" : "contents", nameReservedShown: this.props.state === "name-reserved" ? "contents" : "none", nameEmptyShown: this.props.state === "name-empty" ? "contents" : "none", monoShown: this.props.state === "picture" || this.props.state === "picked" || (this.props.state === "upload-failed" || this.props.state === "upload-limited") || this.props.state === "upload-refused" ? "none" : "flex", photoShown: this.props.state === "picture" || this.props.state === "picked" || (this.props.state === "upload-failed" || this.props.state === "upload-limited") || this.props.state === "upload-refused" ? "flex" : "none", uploadRefusedShown: this.props.state === "upload-refused" ? "block" : "none", removeShown: this.props.state === "picture" ? "inline-flex" : "none", undoShown: this.props.state === "removed" || this.props.state === "picked" || this.props.state === "upload-failed" || this.props.state === "upload-limited" || this.props.state === "upload-refused" ? "inline-flex" : "none", undoName: this.props.state === "removed" ? "Undo removing the picture" : "Undo", changeLabel: this.props.state === "picture" || this.props.state === "removed" || this.props.state === "picked" || this.props.state === "upload-failed" || this.props.state === "upload-limited" || this.props.state === "upload-refused" ? "Change" : "Change picture", uploadFailedShown: (this.props.state === "upload-failed" || this.props.state === "upload-limited") ? "block" : "none", nothingShown: this.props.state === "rest" || this.props.state === "picture" ? "flex" : "none", refusedShown: this.props.state === "refused" ? "flex" : "none", settlingShown: this.props.state === "settling" ? "flex" : "none", saveOpacity: this.props.state === "rest" || this.props.state === "picture" || this.props.state === "refused" || this.props.state === "name-reserved" || this.props.state === "settling" ? "var(--state-disabled)" : "1", saveCursor: this.props.state === "rest" || this.props.state === "picture" || this.props.state === "refused" || this.props.state === "name-reserved" || this.props.state === "settling" ? "default" : "pointer", uploadFaultMessage: this.props.state === "upload-limited" ? "Limit reached for now." : "One picture didn't upload."`;
 
 const QUIET_LINE = {
   margin: 0,
@@ -116,10 +123,13 @@ export function Screen() {
           </div>
         </div>
         <div style={{ display: "{{nameShown}}" }}>
-          <TextField node="name" label="Display name" corner="Optional" kind="name" cap={50} value="Sol Ferreira" />
+          <TextField node="name" label="Display name" kind="name" cap={50} value="Sol Ferreira" />
         </div>
         <div style={{ display: "{{nameReservedShown}}" }}>
-          <TextField id="name-reserved" label="Display name" corner="Optional" kind="name" cap={50} value="CoGra" error={"That name isn't available."} />
+          <TextField id="name-reserved" label="Display name" kind="name" cap={50} value="CoGra" error={"That name isn't available."} />
+        </div>
+        <div style={{ display: "{{nameEmptyShown}}" }}>
+          <TextField id="name-empty" label="Display name" kind="name" cap={50} value="" error={"A display name can't be empty."} />
         </div>
         <TextField node="bio" label="Bio" corner="Optional" rows={3} cap={500} value="Field notes from the flats. Salt, paper, and whatever the wind allows." />
         <TextField node="website" label="Website" corner="Optional" kind="url" autoComplete="url" enterKeyHint="go" cap={2048} value="solferreira.art" />

@@ -1,0 +1,30 @@
+/*
+ * The landing's own values (`LandingPage`, design/designs/canonical/screens/
+ * _shared.jsx): the install block's ground, which is one step up in dark; the
+ * page's side padding, 94px in the board's 1440 window and scaled with it; and
+ * the QR code's two inks. The code stays dark on light in both themes, since a
+ * reader may refuse an inverted one, so in dark it takes the inverse pair.
+ */
+.cg-landing {
+  --landing-ground: var(--surface-container);
+  --landing-gutter: 24px;
+  --landing-qr-ground: var(--surface);
+  --landing-qr-ink: var(--on-surface);
+}
+@media (min-width: 900px) {
+  .cg-landing {
+    --landing-gutter: calc(100vw * 94 / 1440);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cg-landing {
+    --landing-ground: var(--surface-container-high);
+    --landing-qr-ground: var(--inverse-surface);
+    --landing-qr-ink: var(--inverse-on-surface);
+  }
+}
+[data-theme="dark"] .cg-landing {
+  --landing-ground: var(--surface-container-high);
+  --landing-qr-ground: var(--inverse-surface);
+  --landing-qr-ink: var(--inverse-on-surface);
+}

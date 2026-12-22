@@ -279,6 +279,21 @@ the app was in, or cold over the owning tab's root
 App Links filter claims `http` beside `https`, and a link of the claimed
 host is moved onto the web origin before any pattern reads it.
 
+**The app stands upright; the fullscreen viewer alone turns.** The one
+activity is `portrait` in the manifest, and `MediaViewer` lifts that with
+`Activity.setRequestedOrientation` while it stands (`ViewerTurn.kt`,
+after Android's
+[orientation recipe](https://developer.android.com/develop/adaptive-apps/cookbook/orientation-restriction)).
+A turned viewer turns the window back before it closes, so no page shows
+sideways. The viewer also hides the status bar for as long as it stands
+(`Window.hideStatusBar`, by Android's
+[immersive guide](https://developer.android.com/develop/ui/views/layout/immersive));
+the navigation bar stays. The detail of a landscape clip reads the turn from the
+orientation sensor (`PhoneTurn.kt`), under the reader's auto-rotate
+setting. On displays of 600dp and more
+[Android 16 ignores the lock](https://developer.android.com/develop/ui/compose/layouts/adaptive/app-orientation-aspect-ratio-resizability),
+and the app leaves that to the platform.
+
 ## Module layout
 
 Gradle modules mirror the backend's crate discipline — every module

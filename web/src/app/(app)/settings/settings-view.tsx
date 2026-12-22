@@ -56,7 +56,7 @@ import { forgetDidntSignRows, useDidntSignRows } from "@/lib/didnt-sign/rows";
 import { forgetExpiredCards } from "@/lib/didnt-sign/expired-cards";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
 import { licenseName, PUBLIC_DOMAIN, type License } from "@/lib/license";
-import { forgetKeptWords } from "@/lib/report/report-problem";
+import { CONTACT_ADDRESS, forgetKeptWords } from "@/lib/report/report-problem";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
@@ -118,10 +118,6 @@ import { type LockFault, signOutKeepingLocked } from "./sign-out-locked";
 
 const NODE: DataNode = { path: "settings" };
 const node = (tail: string): DataNode => part(NODE, tail);
-
-/** The contact door's address — a placeholder until CoGra is on a server. */
-export const CONTACT_ADDRESS = "hello@cogra.local";
-
 
 /** The registry's spelling of each stance input's row. */
 const STANCE_ROWS: readonly { mode: StanceInputMode; key: string; label: string; status: string }[] = [

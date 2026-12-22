@@ -104,12 +104,10 @@
     <string name="settings_about_whats_new">What\'s new</string>
     <string name="settings_about_report">Report a problem</string>
     <string name="settings_about_contact">Contact</string>
-    <!-- A placeholder until CoGra is on a server (copy-voice "About"). -->
-    <string name="settings_about_contact_address">hello\@cogra.local</string>
     <string name="settings_about_privacy">Privacy</string>
     <string name="settings_about_terms">Terms</string>
 
-    <!-- The report (copy-voice "About"; ReportProblem.jsx). The address is REPORT_ADDRESS. -->
+    <!-- The report (copy-voice "About"; ReportProblem.jsx). The address is CONTACT_ADDRESS. -->
     <string name="report_title">Report a problem</string>
     <string name="report_lead">Sending opens your email with everything below filled in — nothing goes until you send it there.</string>
     <string name="report_what_happened">What happened</string>
