@@ -528,10 +528,10 @@ private fun ActValue(text: String) {
 }
 
 /**
- * The total and its subline (`ActsCard.jsx`'s footer row): `N things, signed
- * together` (`1 thing, signed` at one) in body-medium at label-large's weight,
- * then `They land together, or none does.` on a multi-act seal — the slow
- * line in its place past 5s, olive, a polite status.
+ * The total (`ActsCard.jsx`'s footer row): `N things, signed together`
+ * (`1 thing, signed` at one) in body-medium at label-large's weight, then the
+ * slow line past 5s, olive, a polite status. No all-or-nothing line: the
+ * seal's "?" says it (ComposeSeal.md:37).
  */
 @Composable
 private fun ActsTotal(acts: Int, slow: Boolean) {
@@ -550,19 +550,14 @@ private fun ActsTotal(acts: Int, slow: Boolean) {
             ),
             color = MaterialTheme.colorScheme.onSurface,
         )
-        val note = when {
-            slow -> SEAL_SLOW_LINE
-            acts > 1 -> "They land together, or none does."
-            else -> null
-        }
-        if (note != null) {
+        if (slow) {
             Text(
-                text = note,
+                text = SEAL_SLOW_LINE,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (slow) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier
-                    .testTag(if (slow) "wizard_seal_slow" else "wizard_seal_note")
-                    .then(if (slow) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
+                    .testTag("wizard_seal_slow")
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
     }

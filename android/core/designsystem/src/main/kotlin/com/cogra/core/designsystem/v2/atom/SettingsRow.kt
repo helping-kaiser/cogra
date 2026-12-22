@@ -548,7 +548,7 @@ private fun SettingsGroupPreview() {
         PreviewColumn(canvasWidth = true) {
             SettingsGroup(
                 label = "Writing",
-                footnote = "Every signed action is paid for separately.",
+                footnote = "A post's license is settled when it is first signed and never changes.",
                 rows = listOf(
                     {
                         SettingsRow(label = "Show exact values", kind = SettingsRowKind.Switch(checked = true))

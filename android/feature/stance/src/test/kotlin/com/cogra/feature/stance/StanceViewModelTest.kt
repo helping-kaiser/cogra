@@ -677,7 +677,7 @@ class StanceViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertThat(entry(vm).pad).isEqualTo(PadMode.ALTERNATES)
-        // The coaching lines are the pad's; the alternates carry none.
+        // The first open's line is the pad's; the alternates carry none.
         assertThat(vm.state.value.coachingTarget).isNull()
     }
 

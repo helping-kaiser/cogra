@@ -393,7 +393,6 @@ internal fun ReplyWizardScreen(
                     .testTag("reply_pad_wash"),
             )
             ReplyPad(
-                target = state.target,
                 pDirected = state.pDirected,
                 pInterest = state.pInterest,
                 onChange = onStanceChange,
