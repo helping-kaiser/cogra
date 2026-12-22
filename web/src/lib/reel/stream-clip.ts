@@ -1,6 +1,7 @@
 // WHICH ROWS ARE THE STREAM'S CLIPS — the one predicate the tap's routing and
 // the stream's narrowing share (the reel packet's narrowing predicate;
-// Reel.md:3) — and HOW A CLIP MEETS THE STAGE (`streamFit`).
+// Reel.md:3) — and HOW A CLIP MEETS THE STAGE (`streamFit`; Reel.md:29-41,
+// design round 89 reel fill, d0a3c5c6c).
 //
 // "ALWAYS the stream carries every clip at least as tall as it is wide,
 // portrait or square, of the list it was opened from and only those, that
@@ -27,7 +28,7 @@
 // THE ROUTER AND THE NARROWING CALL THIS SAME FUNCTION, so a clip whose tap
 // opens the stream is always one the stream carries, and the reverse.
 
-import { parseAspectRatio } from "@/lib/ui2/media/aspect";
+import { parseAspectRatio, type ClipFit } from "@/lib/ui2/media/aspect";
 
 /** The fields of a row the predicate reads — every list's post shape has them. */
 export type StreamCandidate = {
@@ -52,17 +53,34 @@ export function isStreamClip(row: StreamCandidate | null | undefined): boolean {
   return ratio !== null && ratio <= 1;
 }
 
+/** An upright phone clip's shape, width over height. */
+const NINE_SIXTEEN = 9 / 16;
+
 /**
- * How every clip meets the stream's stage: WHOLE, at its own shape, as large
- * as the stage allows, centred on the stream's black, never cropped (jakob
- * 2026-11-30, question 29.1: "we never show less of the video. so we will just
- * have some black area above and below if it is not tall enough"; seam 513
- * item 29). A 9:16 clip on a phone taller than 9:16 gets bands too. One
- * function, so no surface of the stream picks a fit of its own — Android's
- * `streamScale` is the sibling.
+ * How far from 9:16 a clip's shape may lie and still count as 9:16
+ * (Reel.md:33): one percent OF 9:16, on width over height, so a shape `r`
+ * counts when `|r - 9/16| <= 0.01 * 9/16`. A taller clip fills whatever its
+ * distance (Reel.md:31), so only the wider side of this decides anything: the
+ * widest clip that fills is 0.568125 wide for a height of 1. 1080 x 1918
+ * (0.10 % wider) fills; 1080 x 1900 (1.05 % wider) stands whole.
  */
-export function streamFit(): "contain" {
-  return "contain";
+const NEAR_NINE_SIXTEEN = 0.01;
+
+/**
+ * How a clip meets the stream's stage, by its own shape (width over height):
+ *
+ * - 9:16 or taller: AS TALL AS THE STAGE (`height`). On a stage taller for its
+ *   width than the clip the sides are cut evenly, however much that takes, and
+ *   nothing above or below (Reel.md:31, :35; jakob 2026-12-22); on a wider one
+ *   the black stands beside it (:41).
+ * - wider than that: WHOLE (`contain`), the black above and below on a stage
+ *   taller for its width (:39), beside it on a wider one (:41).
+ *
+ * `null` is a shape nobody knows yet: the post states none and the player has
+ * not reported one (:37), so there is no picture on the stage to fit.
+ */
+export function streamFit(ratio: number | null): ClipFit {
+  return ratio !== null && ratio <= NINE_SIXTEEN * (1 + NEAR_NINE_SIXTEEN) ? "height" : "contain";
 }
 
 /** A list narrowed to its stream clips, in the list's own order — never re-ordered. */

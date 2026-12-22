@@ -708,8 +708,9 @@ from the media path and carrying their own doc write-back:
   those through the citation withdrawal that owns them.
 - **The reel view** — a **portrait or square** clip's tap in the feed
   opens the stream and swipes through to the next one; every other
-  media tap opens the post. Every clip stands whole on the stream's
-  black, never cropped. The stream is **the default feed narrowed
+  media tap opens the post. A clip of 9:16 or taller fills the
+  stream's height, its sides cut where they must be; every wider
+  clip stands whole on the stream's black. The stream is **the default feed narrowed
   to those clips**: the same slice, the same graph ranking, only
   clips at least as tall as wide admitted. There is no second algorithm and no separate ranker,
   because a feed a reader did not choose the shape of is exactly what
