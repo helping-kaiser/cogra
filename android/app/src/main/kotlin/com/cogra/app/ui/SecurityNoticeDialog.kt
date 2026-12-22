@@ -19,6 +19,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.cogra.app.R
+import com.cogra.core.designsystem.v2.media.CoverKind
+import com.cogra.core.designsystem.v2.media.CoversSurface
 import com.cogra.domain.store.StorageHealth
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -46,6 +48,7 @@ class SecurityNoticeViewModel @Inject constructor(
 fun SecurityNoticeHost() {
     val viewModel: SecurityNoticeViewModel = hiltViewModel()
     val storageLost by viewModel.storageLost.collectAsStateWithLifecycle()
+    CoversSurface(open = storageLost, kind = CoverKind.Suspend)
     if (storageLost) {
         StorageLossDialog(onAcknowledge = viewModel::acknowledgeStorageLoss)
     }

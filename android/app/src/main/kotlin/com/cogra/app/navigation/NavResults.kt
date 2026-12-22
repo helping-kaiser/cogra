@@ -31,6 +31,9 @@ internal class NavResultKey<T>(val name: String, val absent: T)
  */
 internal val actorRestoredKey = NavResultKey("actor_restored", false)
 
+/** A link's landing opened on top of the running app: what stands beneath is where its Back returns. */
+internal val openedOnTopKey = NavResultKey("opened_on_top", false)
+
 /** The (ChangeHandle)→Profile result key: the handle changed, re-read. */
 internal val handleChangedKey = NavResultKey("handle_changed", false)
 

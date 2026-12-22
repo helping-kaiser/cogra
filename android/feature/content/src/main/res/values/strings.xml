@@ -383,6 +383,10 @@
     <!-- Undrawn (a deviation candidate filed to design): the edits take no new clip yet, said as the web says it (pick.ts VIDEO_AT_EDIT). -->
     <string name="content_upload_video_at_edit">A video can\'t be added at an edit yet — post it on its own.</string>
 
+    <!-- The pick step's one button, opening the platform's own photo picker
+         (`ComposePick.md:13-17`). -->
+    <string name="content_choose_from_gallery">Choose from your gallery</string>
+
     <!-- The staged-clip tray caption, one line for every shape and for a
          clip whose cover was chosen (`ComposePickVideo.md:7-9`,
          `ComposePickVideoCover`; copy-voice "Staging a video"). -->

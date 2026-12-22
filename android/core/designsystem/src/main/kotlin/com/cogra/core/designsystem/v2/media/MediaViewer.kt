@@ -5,20 +5,22 @@ import android.view.Window
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -26,7 +28,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -42,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -53,6 +63,7 @@ import com.cogra.core.designsystem.BarGround
 import com.cogra.core.designsystem.DeclareBarGround
 import com.cogra.core.designsystem.R
 import com.cogra.core.designsystem.barAppearanceFor
+import com.cogra.core.designsystem.hideStatusBar
 import com.cogra.core.designsystem.v2.token.MediaOverlay
 import net.engawapg.lib.zoomable.ScrollGesturePropagation
 import net.engawapg.lib.zoomable.rememberZoomState
@@ -77,25 +88,24 @@ import net.engawapg.lib.zoomable.zoomable
  * the viewer restores." `ViewerLandscape.jsx:5-9` states the same rule for the
  * rotated case: a 16:9 clip fills the height and leaves ground at the sides.
  *
- * **The black reaches the edges — all but the status bar's; the chrome does
- * not** (jakob 2026-09-15, hand test; 2026-10-09, q-fx1a). The window
- * draws under the system bars so the ground is edge to edge at the bottom, the
- * gesture area included, and at the sides. The STATUS BAR'S STRIP is the one
- * edge its content never reaches: the black starts below it. The strip itself
- * shows the viewer's black with light icons while the viewer stands
- * (`ViewerPicture.md:5`, `ViewerVideo.md:5`, `ViewerLandscape.md:11`; jakob
- * 2026-12-17, i), painted by the app's root the way the stream's dark ground
- * is, never by the viewer — see [ShowTheViewersGroundInTheStrip]. Everything the
- * reader has to *press* is then placed inside [WindowInsets.safeDrawing] — the
- * X was landing behind the status bar's clock, which is a way out nobody can
- * reach. Insets rather than a drawn offset because the size of the bars is the
- * device's answer, not a number a board can hold
- * (developer.android.com/develop/ui/compose/layouts/insets).
+ * **The status bar is hidden while the viewer stands, and the black reaches
+ * every edge; the chrome does not** (jakob 2026-12-22: "when watching a video it
+ * should be without status bar", "and when checking a fullscreen image aswell",
+ * which replaces his ruling of 2026-12-17 that the strip stays; and 2026-09-15,
+ * hand test, for the edges). The frame may use the freed strip; the navigation
+ * bar stays as it was, drawn over the black. See [StandWithoutTheStatusBar].
+ * Everything the reader has to *press* is placed inside
+ * [WindowInsets.safeDrawing], which holds the display cutout whether or not the
+ * bar is up: a way out behind the camera or a clock is one nobody can reach.
+ * Insets rather than a drawn offset because the size of the bars is the device's
+ * answer, not a number a board can hold (developer.android.com/develop/ui/compose/layouts/insets).
  *
- * **A tap is not a way out** (jakob 2026-09-15, hand test; the behaviour web
- * already had). A tap on the surface toggles the clip's chrome and nothing
- * else; the viewer closes by the X, by a swipe DOWN, or by the system back
- * gesture. Tapping to collapse made every reach for a control a dismissal.
+ * **A tap on the frame is not a way out** (jakob 2026-09-15, hand test; the
+ * behaviour web already had). It toggles the clip's chrome and nothing else;
+ * the viewer closes by the X, by a swipe DOWN, by the system back gesture, and
+ * by a tap on the ground a turned phone leaves at the frame's sides
+ * (`ViewerVideo.md:45`, `ViewerPicture.md:29`; [sideGround]). Tapping to
+ * collapse made every reach for a control a dismissal.
  *
  * **A picture pinch-zooms, and the gallery's swipe carries over** (`:30-34`):
  * the set pages here exactly as in the card, dots and all — dots only, no
@@ -105,7 +115,9 @@ import net.engawapg.lib.zoomable.zoomable
  * **A video takes the full transport** (`:39-41`), the ladder's third rung,
  * with the same stop-at-end grammar the detail clip has. Rotating the
  * device fills the screen with it: rotation is the device's own gesture, so
- * there is no rotate control to draw, and the dialog follows the window.
+ * there is no rotate control to draw, and the dialog follows the window. The
+ * app's other screens never turn; the viewer lifts that lock while it stands
+ * ([rememberViewerTurn]).
  *
  * **No acts and no description** (`:42-47`). Acting on a post happens where the
  * post is, and alt text is written for people who cannot see the frame.
@@ -117,8 +129,6 @@ import net.engawapg.lib.zoomable.zoomable
  *   inset and check the chrome moved off the bars without a device. It is read
  *   INSIDE the dialog deliberately — the dialog is its own window, and the
  *   screen that opened the viewer has usually consumed its insets already.
- * @param statusBar the status bar's own inset, the strip the black stops short
- *   of. Null asks the window; a parameter for the same reason as [insets].
  */
 @UnstableApi
 @Composable
@@ -128,40 +138,32 @@ fun MediaViewer(
     modifier: Modifier = Modifier,
     index: Int = 0,
     insets: WindowInsets? = null,
-    statusBar: WindowInsets? = null,
     testTag: String = VIEWER_TAG,
 ) {
     if (items.isEmpty()) return
     val start = index.coerceIn(0, items.size - 1)
     val pagerState = rememberPagerState(initialPage = start) { items.size }
+    val turn = rememberViewerTurn(onClose)
+    if (turn.gone) return
 
     Dialog(
         // THE SYSTEM BACK CLOSES IT, which is the platform's own way out of a
         // layer and the reason there is no back arrow drawn.
-        onDismissRequest = onClose,
+        onDismissRequest = turn.leave,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             // The viewer IS the screen: the window draws under the system bars
-            // so the black ground reaches the bottom and side edges, which is
-            // what makes the frame's own edges the only ones on the surface.
-            // What that costs is the chrome's placement, and `safeArea` below
-            // is what pays it — and the status bar's strip, which the black
-            // then has to stop short of by itself.
+            // so the black ground reaches every edge, which is what makes the
+            // frame's own edges the only ones on the surface. What that costs
+            // is the chrome's placement, and `safeArea` below is what pays it.
             decorFitsSystemWindows = false,
         ),
     ) {
-        ShowTheViewersGroundInTheStrip()
-        val bar = statusBar ?: WindowInsets.statusBars
-        // The black already starts below the bar, so the chrome's safe area
-        // is what is left of the device's once the bar is taken out.
-        val safeArea = (insets ?: WindowInsets.safeDrawing).exclude(bar).asPaddingValues()
+        StandWithoutTheStatusBar()
+        val safeArea = (insets ?: WindowInsets.safeDrawing).asPaddingValues()
         Box(
             modifier = modifier
                 .fillMaxSize()
-                // THE VIEWER PAINTS NOTHING IN THE STATUS BAR'S STRIP (the
-                // system-bar law): its ground starts below it, every other edge
-                // stays black; the strip's black is the app root's.
-                .windowInsetsPadding(bar)
                 .background(Color.Black)
                 .testTag(testTag),
         ) {
@@ -171,7 +173,7 @@ fun MediaViewer(
             ) { page ->
                 ViewerStage(
                     item = items[page],
-                    onClose = onClose,
+                    onClose = turn.leave,
                     safeArea = safeArea,
                     testTag = testTag,
                 )
@@ -198,7 +200,7 @@ fun MediaViewer(
             // inside the safe area, because the only control that closes the
             // viewer cannot sit behind the clock.
             CloseButton(
-                onClose = onClose,
+                onClose = turn.leave,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(
@@ -277,17 +279,20 @@ private fun ViewerStage(
                 // The transport here IS at the screen's edges, so its bar takes
                 // the same safe area the X and the dots do.
                 chromeInsets = safeArea,
+                overlay = { GroundBesideTheFrame(item.aspectRatio, onClose) },
                 modifier = Modifier.fillMaxSize(),
                 testTag = "${testTag}_video",
             )
         } else {
             val zoomState = rememberZoomState(maxScale = MAX_ZOOM)
+            var stage by remember { mutableStateOf(IntSize.Zero) }
             AsyncImage(
                 model = item.imageModel(),
                 contentDescription = item.altText,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
+                    .onSizeChanged { stage = it }
                     .testTag("${testTag}_picture")
                     // A PICTURE PINCH-ZOOMS (`MediaViewer.jsx:30`), AND THE
                     // GALLERY'S SWIPE CARRIES OVER (`:30-31`).
@@ -300,6 +305,13 @@ private fun ViewerStage(
                     .zoomable(
                         zoomState = zoomState,
                         scrollGesturePropagation = ScrollGesturePropagation.NotZoomed,
+                        // The ground's tap is read here, not on a layer over it:
+                        // a layer would take a pinch that starts on the ground.
+                        onTap = { at ->
+                            val ground = sideGround(stage.width.toFloat(), stage.height.toFloat(), item.aspectRatio)
+                            val beside = at.x < ground || at.x > stage.width - ground
+                            if (beside && zoomState.scale <= 1f) onClose()
+                        },
                     ),
             )
         }
@@ -307,22 +319,56 @@ private fun ViewerStage(
 }
 
 /**
- * THE STRIP SHOWS THE VIEWER'S BLACK WITH LIGHT ICONS WHILE IT STANDS
- * (`ViewerPicture.md:5`, `ViewerVideo.md:5`, `ViewerLandscape.md:11`; jakob
- * 2026-12-17, i; the system-bar law, `app/ui/SystemBars.kt`).
+ * The ground a frame of shape [ratio] (width over height) leaves at EACH of its
+ * sides on a TURNED stage, one wider than tall; none on an upright one, where a
+ * tap beside the frame stays the frame's (`ViewerVideo.md:45`, "GIVEN the phone
+ * is rotated and the frame leaves ground at its sides").
+ */
+internal fun sideGround(stageWidth: Float, stageHeight: Float, ratio: Float): Float =
+    if (stageWidth > stageHeight) ((stageWidth - stageHeight * ratio) / 2).coerceAtLeast(0f) else 0f
+
+/**
+ * The ground at a turned clip's sides, whose tap closes the viewer
+ * (`ViewerVideo.md:45`). It lies under the transport, so a control over the
+ * ground is still that control's, and takes taps alone, so a swipe down that
+ * starts on it is still the stage's. Nothing is spoken for it: the X is the
+ * control a screen reader leaves by.
+ */
+@Composable
+private fun BoxScope.GroundBesideTheFrame(ratio: Float, onClose: () -> Unit) {
+    val close by rememberUpdatedState(onClose)
+    BoxWithConstraints(Modifier.matchParentSize()) {
+        val ground = sideGround(maxWidth.value, maxHeight.value, ratio).dp
+        if (ground > 0.dp) {
+            for (side in listOf(Alignment.CenterStart, Alignment.CenterEnd)) {
+                Box(
+                    Modifier
+                        .align(side)
+                        .width(ground)
+                        .fillMaxHeight()
+                        .pointerInput(Unit) { detectTapGestures { close() } },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * THE VIEWER STANDS WITHOUT THE STATUS BAR (jakob 2026-12-22), a clip's and a
+ * picture's alike, upright and turned, and the bar is back the moment it closes.
  *
- * The viewer DECLARES its dark ground the way the stream does
- * ([DeclareBarGround] with [BarGround.ForcedDark]): the declaration reaches the
- * one owner through the dialog's composition, so the app's root paints the
- * strip black and the owner gives the app window light icons; leaving the
- * composition is the whole of the return to the app theme's reading. The
- * viewer adds no paint of its own to the strip. Its window is separate, so it
- * keeps out of the way in three ways of its own:
+ * The dialog is a window of its own and hides the bar for itself
+ * ([hideStatusBar]); the app's window asks for nothing, so its bar and its
+ * reading stand again when this window goes. The bar can still show over the
+ * viewer for a moment — a swipe from the top edge reveals it — so the viewer
+ * keeps declaring its dark ground the way the stream does ([DeclareBarGround]
+ * with [BarGround.ForcedDark]; the system-bar law, `app/ui/SystemBars.kt`), and
+ * its window keeps out of the bar's way:
  * - it does not DIM what is behind it — a dialog theme's
- *   `backgroundDimEnabled`, `FLAG_DIM_BEHIND` — which would darken the strip
+ *   `backgroundDimEnabled`, `FLAG_DIM_BEHIND`
  *   (developer.android.com/reference/android/view/WindowManager.LayoutParams#FLAG_DIM_BEHIND);
- * - below Android 15 a window paints its own `statusBarColor`, so the strip is
- *   made transparent the way `enableEdgeToEdge()` makes the app's
+ * - below Android 15 a window paints its own `statusBarColor`, which is made
+ *   transparent the way `enableEdgeToEdge()` makes the app's
  *   (androidx.activity `EdgeToEdge`); from 15 on that colour has no effect;
  * - the focused window gives the bar its icon reading, so the viewer's window
  *   wears the declared ground's reading ([barAppearanceFor], the one map) —
@@ -333,9 +379,14 @@ private fun ViewerStage(
  * handle on it).
  */
 @Composable
-private fun ShowTheViewersGroundInTheStrip() {
+private fun StandWithoutTheStatusBar() {
     DeclareBarGround(BarGround.ForcedDark)
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    // Asked once per window: a bar the reader swiped in is the system's to take away.
+    DisposableEffect(window) {
+        window.hideStatusBar()
+        onDispose {}
+    }
     SideEffect {
         window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         window.setDimAmount(0f)

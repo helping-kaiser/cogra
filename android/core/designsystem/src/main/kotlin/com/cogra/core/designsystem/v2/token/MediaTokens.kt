@@ -104,9 +104,6 @@ object MediaOverlay {
     /** The cover's and the circle's frame edge — `1px solid rgba(255,255,255,0.7)` (CropViewport.jsx:100). */
     val CropHairline = Color(0xB3FFFFFF)
 
-    /** The unselected picker tile's ring. */
-    val PickerRing = Color(0xFFFFFFFF)
-
     /**
      * The transport's own three values
      * (`design/components/media/VideoControls.jsx`).

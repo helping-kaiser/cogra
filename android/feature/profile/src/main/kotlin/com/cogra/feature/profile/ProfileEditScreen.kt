@@ -71,7 +71,7 @@ fun ProfileEditRoute(
     /** A picked profile picture, handed to the crop. */
     onPicturePicked: (String) -> Unit,
     onBack: () -> Unit,
-    /** The seal's key-absent notice opens the app's restore route (ProfileEditSeal.md:61). */
+    /** The seal's key-absent notice opens the app's restore route (ProfileEditSeal.md:67). */
     onRestoreKey: () -> Unit = {},
     /** The crop's result on return, or null while there is none. */
     framedPicture: FramedPicture? = null,
@@ -107,7 +107,7 @@ fun ProfileEditRoute(
         }
     }
 
-    // ProfileEditSeal.md:87: an expiry on the open seal closes it as Close does, the
+    // ProfileEditSeal.md:89: an expiry on the open seal closes it as Close does, the
     // feed carrying `Your profile change didn't land`; never the saved snackbar.
     LaunchedEffect(state.expired) {
         if (state.expired) {
@@ -127,7 +127,7 @@ fun ProfileEditRoute(
 
     // The seal's arrow, Back and the system gesture: one stage back to the
     // form before the press; from the press they close the seal and the
-    // change goes on (ProfileEditSeal.md:65-73).
+    // change goes on (ProfileEditSeal.md:73-:81).
     val back = { if (!viewModel.seal.onBack()) onBack() }
     if (state.stage == ProfileEditStage.Seal) {
         ProfileEditSealStage(
@@ -142,7 +142,7 @@ fun ProfileEditRoute(
                 onNotNow = viewModel.seal::onNotNow,
                 onReport = onReportProblem,
                 onRestoreKey = onRestoreKey,
-                // The gate's Retry: the upload again, the gate running (ProfileEditSeal.md:29).
+                // The gate's Retry: the upload again, the gate running (ProfileEditSeal.md:31).
                 onRetryUpload = viewModel::onAvatarUploadRetried,
             ),
         )
@@ -172,9 +172,9 @@ class ProfileEditFormActions(
     val onSubmit: () -> Unit,
     val onRetry: () -> Unit,
     val onBack: () -> Unit,
-    /** `Retry` under the picture's row: the failed upload tries again (ProfileEdit.md:35). */
+    /** `Retry` under the picture's row: the failed upload tries again (ProfileEdit.md:37). */
     val onRetryAvatarUpload: () -> Unit = {},
-    /** `Undo` in the picture's row: what stood before the pick or the removal returns (ProfileEdit.md:25, :115). */
+    /** `Undo` in the picture's row: what stood before the pick or the removal returns (ProfileEdit.md:25, :117). */
     val onUndoAvatar: () -> Unit = {},
 )
 
@@ -256,6 +256,8 @@ fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions
                                 testTag = "profile_edit_avatar_preview",
                             )
                         }
+                        // A display name is required, so its corner stays empty; Bio and Website
+                        // each read Optional (ProfileEdit.md:11; jakob 2026-12-22).
                         CograTextField(
                             value = state.displayName,
                             onValueChange = actions.onDisplayNameChange,
@@ -274,6 +276,7 @@ fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions
                             value = state.bio,
                             onValueChange = actions.onBioChange,
                             label = stringResource(R.string.profile_edit_bio),
+                            optional = true,
                             singleLine = false,
                             minLines = 3,
                             cap = MAX_BIO_CHARS,
@@ -289,6 +292,7 @@ fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions
                             value = state.websiteUrl,
                             onValueChange = actions.onWebsiteChange,
                             label = stringResource(R.string.profile_edit_website),
+                            optional = true,
                             cap = MAX_WEBSITE_URL_CHARS,
                             error = if (state.websiteUrlTooLong) {
                                 stringResource(R.string.profile_edit_website_too_long)
@@ -301,11 +305,11 @@ fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions
                         // The board's `flex: 1`: what the fields leave stands over the foot.
                         Spacer(Modifier.weight(1f))
                         // Nothing staged: the edit family's zero foot stands on Save,
-                        // `Nothing to sign yet` in the quiet voice (ProfileEdit.md:43;
+                        // `Nothing to sign yet` in the quiet voice (ProfileEdit.md:45;
                         // ProfileEdit.jsx's `rest` draws ActsFooter at 0), and goes
-                        // with the first staged change (:47).
+                        // with the first staged change (:49).
                         // The last change still settling takes the place of both lines below and
-                        // holds Save inert (ProfileEdit.md:101-107).
+                        // holds Save inert (ProfileEdit.md:103-:109).
                         if (state.settling) {
                             SettlingAtSave()
                         } else if (!state.anythingStaged) {
@@ -320,15 +324,14 @@ fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions
                         CograButton(
                             text = stringResource(R.string.profile_edit_save),
                             // Save asks the server to prepare the change and opens its
-                            // seal once that passes (ProfileEdit.md:53); the signing's
+                            // seal once that passes (ProfileEdit.md:55); the signing's
                             // own refusals and faults stand on the seal
-                            // (ProfileEditSeal.md:47-61).
+                            // (ProfileEditSeal.md:49-:63).
                             onClick = actions.onSubmit,
-                            // Visible and inert with nothing staged (ProfileEdit.md:41);
-                            // a picture still on its way has no id to name, an
-                            // over-cap field disables Save too (the counter law), and
+                            // Visible and inert with nothing staged (ProfileEdit.md:43);
+                            // an over-cap field disables Save too (the counter law), and
                             // so do the write rule's and the reserved name's refusals
-                            // at the preparation (:55, :83) — `canSubmit` only makes
+                            // at the preparation (:57, :87) — `canSubmit` only makes
                             // visible what the ViewModel's own submit gate refuses.
                             enabled = state.canSubmit,
                             modifier = Modifier.fillMaxWidth().dataNode(PROFILE_EDIT / "save"),
@@ -343,11 +346,11 @@ fun ProfileEditScreen(state: ProfileEditUiState, actions: ProfileEditFormActions
 }
 
 /**
- * The write rule's refusal at Save's preparation (ProfileEdit.md:55-61, the
+ * The write rule's refusal at Save's preparation (ProfileEdit.md:57-:63, the
  * board's `refused`): `Signing limit reached for now.` on Save in the quiet voice,
  * announced politely as a status, never the failure voice, with its "?"
  * opening `Why signing waits` — its second paragraph the reading for a surface
- * that keeps no draft (:57).
+ * that keeps no draft (:59).
  */
 @Composable
 private fun WriteRuleAtSave() {
@@ -379,10 +382,10 @@ private fun WriteRuleAtSave() {
 
 /**
  * THE LINE UNDER THE PICTURE'S ROW when the new picture did not go up
- * (`profileEdit.uploadError`; ProfileEdit.md:31-37, :111): `One picture didn't
+ * (`profileEdit.uploadError`; ProfileEdit.md:31-:39, :113): `One picture didn't
  * upload.` with Retry; the line alone for a refused picture, retrying being
  * unable to change the answer; `Limit reached for now.` with Retry when the rate
- * limit stopped it. Never Remove it: the row's Undo is the one way back (:37).
+ * limit stopped it. Never Remove it: the row's Undo is the one way back (:39).
  * Its words and Retry are spans of one line, so the line wears the node.
  */
 @Composable
@@ -396,10 +399,10 @@ internal fun PictureUploadError(fault: PictureUploadFault, onRetry: () -> Unit) 
 }
 
 /**
- * THE LAST CHANGE STILL SETTLES (ProfileEdit.md:101, :103): `Your last change is still
+ * THE LAST CHANGE STILL SETTLES (ProfileEdit.md:103, :105): `Your last change is still
  * settling.` on Save in the quiet voice, announced politely as a status and never
  * in the failure voice; it goes once the change lands or its did-not-land card
- * arrives (:105, :107).
+ * arrives (:107, :109).
  */
 @Composable
 private fun SettlingAtSave() {
@@ -414,7 +417,7 @@ private fun SettlingAtSave() {
     }
 }
 
-/** The write rule's line on Save (ProfileEdit.md:55; copy-voice). */
+/** The write rule's line on Save (ProfileEdit.md:57; copy-voice). */
 internal const val WRITE_RULE_AT_SAVE = "Signing limit reached for now."
 
 /** The row's disc (ProfileEdit.jsx `MonogramAvatar size={64}`). */
@@ -423,7 +426,7 @@ internal val PICTURE_SIZE = 64.dp
 /** The gap between the disc and its buttons (ProfileEdit.jsx, the row's `gap: 16`). */
 private val PICTURE_GAP = 16.dp
 
-/** The button beside Change, if one stands (ProfileEdit.md:15, :19, :113). */
+/** The button beside Change, if one stands (ProfileEdit.md:15, :19, :115). */
 internal enum class PictureSecond { Remove, UndoRemoval, UndoPick }
 
 /**
@@ -449,7 +452,7 @@ internal fun pictureSecond(image: ProfileImageState): PictureSecond? = when (ima
  *
  * The removal is a control of its own rather than "pick nothing" because the
  * contract distinguishes the two (D13). The failed upload's line stands under
- * the row (:29-37).
+ * the row (:31-:39).
  */
 @Composable
 private fun ProfileImageRow(

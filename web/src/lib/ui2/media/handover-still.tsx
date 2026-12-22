@@ -45,6 +45,7 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
+import { FULL_HEIGHT, type ClipFit } from "./aspect";
 import * as clipMemory from "./clip-memory";
 import { carriedOver } from "./video-stage";
 
@@ -123,7 +124,7 @@ export function HandoverStill({
 }: {
   video: RefObject<HTMLVideoElement | null>;
   mediaId: string;
-  fit: "cover" | "contain";
+  fit: ClipFit;
   testId: string;
 }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
@@ -194,8 +195,8 @@ export function HandoverStill({
       // element will paint the same frame; presses pass through to the element
       // beneath, whose tap reveals the transport or opens the viewer.
       className={[
-        "pointer-events-none absolute inset-0 block size-full",
-        fit === "contain" ? "object-contain" : "object-cover",
+        "pointer-events-none absolute inset-0",
+        fit === "height" ? FULL_HEIGHT : fit === "contain" ? "block size-full object-contain" : "block size-full object-cover",
       ].join(" ")}
     />
   );

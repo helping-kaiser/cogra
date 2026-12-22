@@ -467,10 +467,14 @@ export class Stage {
       // "WHEN the opinion pad over the feed closes GIVEN it paused a clip,
       // under suppressed autoplay included -> that same clip resumes from the
       // frame it reached AND NEVER the stage re-elects" (Feed.md:41). A pad
-      // that paused nothing starts nothing.
+      // that paused nothing starts nothing. With the page hidden, as when a
+      // share hands the reader to another app, the resume waits for the page to
+      // show (`setVisible`).
       const resume = this.padPaused;
       this.padPaused = null;
-      if (resume !== null && resume === this.holder && this.visible) this.start(resume);
+      if (resume === null || resume !== this.holder) return;
+      if (this.visible) this.start(resume);
+      else this.hiddenPlaying = resume;
       return;
     }
     // The suspension lifted. "WHEN the sheet or the dialog over the feed

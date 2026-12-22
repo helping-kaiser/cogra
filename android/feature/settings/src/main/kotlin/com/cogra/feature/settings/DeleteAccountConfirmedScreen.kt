@@ -13,7 +13,6 @@
 package com.cogra.feature.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -201,10 +200,13 @@ fun DeleteAccountConfirmedRoute(
     onSignIn: () -> Unit,
     /** The dead link's way on with a session (DeleteLinkExpired.md:17). */
     onBackToSettings: () -> Unit,
+    /** System Back on the dead link: to wherever the mail link was opened from (DeleteLinkExpired.md:23). */
+    onLeaveDeadLink: () -> Unit,
     viewModel: DeleteAccountConfirmedViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(token, signedIn) { viewModel.start(token, signedIn) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    BackHandler(enabled = state.landing == ConfirmedLanding.Dead, onBack = onLeaveDeadLink)
     val snackbar = remember { SnackbarHostState() }
     val added = stringResource(R.string.delete_confirmed_added)
     LaunchedEffect(viewModel) {
@@ -304,13 +306,10 @@ fun DeleteAccountConfirmedScreen(
  * where the deletion's state reads as it stands, `Sign in` without, holding
  * no link. No header, no arrow, no mark, no Resend: nothing is scheduled and
  * nothing deleted. System Back leaves to wherever the mail link was opened
- * from, never to a CoGra screen in its place (`:23`) — the task goes to the
- * back, so the mail app the link came from is what shows.
+ * from, never to a CoGra screen in its place (`:23`): the route's.
  */
 @Composable
 private fun DeadLinkLanding(signedIn: Boolean, onBackToSettings: () -> Unit, onSignIn: () -> Unit) {
-    val activity = LocalActivity.current
-    BackHandler { activity?.moveTaskToBack(true) }
     val page = DeleteAccountPage
     Column(
         modifier = Modifier

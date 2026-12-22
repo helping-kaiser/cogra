@@ -50,6 +50,7 @@ import { MonogramAvatar } from "@/lib/ui/actor-chip";
 import { buttonClassName } from "@/lib/ui/button";
 import { Card } from "@/lib/ui/card";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { useReturnBeneath } from "@/lib/ui/link-return";
 import { NameInText } from "@/lib/ui/names";
 import { PageHeader } from "@/lib/ui/page-header";
 import { StanceControl } from "@/lib/ui/stance-control";
@@ -89,11 +90,11 @@ type Landing =
   | { readonly kind: "ask"; readonly handle: string };
 
 /**
- * The back arrow and `Not now` return to the state the link opened over, and
- * a cold open — a link followed from outside, the ordinary case — to the
- * feed's root (VouchAsk.md:41-47).
+ * Where the back arrow and `Not now` lead when the link opened over nothing: the
+ * feed's root (VouchAsk.md:45-47). Over the app they return to where it stood
+ * (:41-43, `useReturnBeneath`).
  */
-const BACK_HREF = "/";
+const BACK_HREF = "/feed";
 
 export function VouchAskView({ id }: { id: string }) {
   const client = useApolloClient();
@@ -178,7 +179,7 @@ export function VouchAskView({ id }: { id: string }) {
   switch (landing.kind) {
     case "reading":
       return (
-        <Frame title={ASK_TITLE}>
+        <Frame id={id} title={ASK_TITLE}>
           <p role="status" aria-live="polite" data-testid="vouch-ask-loading" className="m-0 px-4 text-body-medium text-on-surface-variant">
             Loading…
           </p>
@@ -186,7 +187,7 @@ export function VouchAskView({ id }: { id: string }) {
       );
     case "fault":
       return (
-        <Frame title={ASK_TITLE}>
+        <Frame id={id} title={ASK_TITLE}>
           <div className="px-4">
             <TransportError testId="vouch-ask-error" />
           </div>
@@ -196,7 +197,7 @@ export function VouchAskView({ id }: { id: string }) {
       // VOUCHASKINVALID: no cause named, no error colour, the back arrow the
       // only way out (VouchAskInvalid.md).
       return (
-        <Frame>
+        <Frame id={id}>
           <Statement title={INVALID_TITLE} body={INVALID_BODY} />
         </Frame>
       );
@@ -204,7 +205,7 @@ export function VouchAskView({ id }: { id: string }) {
       // VOUCHASKUNUSABLE: the one case the link reaches now — the asker is in
       // — and the door to their profile (VouchAskUnusable.md:15-17).
       return (
-        <Frame>
+        <Frame id={id}>
           <Statement title={landedTitle(landing.handle)}>
             <div className="mt-6">
               <button
@@ -225,10 +226,11 @@ export function VouchAskView({ id }: { id: string }) {
 }
 
 /** The page's header and column: a plain `Back`, no origin noun (VouchAsk.md:39). */
-function Frame({ title, children }: { title?: string; children: React.ReactNode }) {
+function Frame({ id, title, children }: { id: string; title?: string; children: React.ReactNode }) {
+  const returnBeneath = useReturnBeneath({ kind: "ask", id });
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-8">
-      <PageHeader title={title} backHref={BACK_HREF} backLabel="Back" node={part(ROOT, "header")} />
+      <PageHeader title={title} backHref={BACK_HREF} backLabel="Back" returnBeneath={returnBeneath} node={part(ROOT, "header")} />
       {children}
     </main>
   );
@@ -281,6 +283,7 @@ function AskCard({
     [client, guard, signer, base, askLink],
   );
   const bare = handle.slice(1);
+  const returnBeneath = useReturnBeneath({ kind: "ask", id: askLink });
 
   const onTaken = (landed: StancePair) => {
     const took = data.takeDetour();
@@ -309,7 +312,7 @@ function AskCard({
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-8">
-      <PageHeader title={ASK_TITLE} backHref={BACK_HREF} backLabel="Back" node={part(ROOT, "header")} />
+      <PageHeader title={ASK_TITLE} backHref={BACK_HREF} backLabel="Back" returnBeneath={returnBeneath} node={part(ROOT, "header")} />
       <div className="flex flex-col gap-3 px-4 pt-2">
         <Card node={ASK}>
           <div className="flex items-center gap-3">
@@ -328,7 +331,9 @@ function AskCard({
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
-              onClick={() => router.push(BACK_HREF)}
+              onClick={() => {
+                if (!returnBeneath()) router.push(BACK_HREF);
+              }}
               {...testAttributes(part(ASK, "later"))}
               className={buttonClassName({ variant: "text" })}
             >

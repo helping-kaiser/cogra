@@ -22,14 +22,6 @@ class PickScaleTest {
         assertThat(refusal).isEqualTo(RefusedPick("content://media/moving.gif", UploadFailure.ANIMATED_GIF))
     }
 
-    // The grid's own files skip the decode check, never the GIF check: a moving
-    // GIF in MediaStore decodes perfectly well, and that is the trouble.
-    @Test
-    fun aMovingGifFromTheGridIsRefusedToo() = runTest {
-        val refusal = screenPicture("content://media/moving.gif", processor, knownReadable = true)
-        assertThat(refusal?.reason).isEqualTo(UploadFailure.ANIMATED_GIF)
-    }
-
     @Test
     fun aStillPictureJoins() = runTest {
         assertThat(screenPicture("content://media/still.gif", processor)).isNull()

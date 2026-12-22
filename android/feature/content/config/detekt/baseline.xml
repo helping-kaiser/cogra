@@ -4,7 +4,6 @@
   <CurrentIssues>
     <ID>CyclomaticComplexMethod:CommentEditViewModel.kt:CommentEditViewModel$fun onSign</ID>
     <ID>CyclomaticComplexMethod:ComposeWizardScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun ComposeWizardScreen</ID>
-    <ID>CyclomaticComplexMethod:ComposeWizardViewModel.kt:ComposeWizardViewModel$fun onTogglePick</ID>
     <ID>CyclomaticComplexMethod:ReplyWizardScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun ReplyWizardScreen</ID>
     <ID>FunctionOnlyReturningConstant:RobolectricEglShim.kt:EGLContext.Companion$@JvmStatic fun getEGL: EGL?</ID>
     <ID>LargeClass:ComposeWizardScreenTest.kt:ComposeWizardScreenTest</ID>

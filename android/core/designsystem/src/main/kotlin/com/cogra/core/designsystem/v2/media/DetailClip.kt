@@ -18,6 +18,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import coil3.compose.AsyncImage
@@ -162,20 +165,28 @@ private fun StagedDetailClip(
         }
     }
 
-    // WHAT STANDS OVER THE POST (PostDetailVideo.md:39-51).
-    LaunchedEffect(playback, url, token, layers) {
-        snapshotFlow { layers?.cover }.collect { next ->
-            val command = playback.coverChanged(next, clipNow(url)) { suppression.suppressed(context) }
-            val held = VideoStage.holding?.takeIf { it.url == url }?.player
-            when (command) {
-                DetailPlayback.Command.None -> Unit
-                DetailPlayback.Command.Pause -> held?.pause()
-                DetailPlayback.Command.Play -> held?.play()
-                is DetailPlayback.Command.Reclaim -> {
-                    VideoStage.claim(context, url, token)
-                    VideoStage.playerFor(token, url)?.apply {
-                        seekTo(command.atMs)
-                        playWhenReady = command.play
+    // WHAT STANDS OVER THE POST (PostDetailVideo.md:39-51) — heard only while
+    // the detail is on screen. A row of a sheet closes the sheet and opens a
+    // page in one press: the lifting then reaches a detail already left, and
+    // resuming there would play the clip under the page. It waits, and the
+    // return hears it (developer.android.com/topic/libraries/architecture/coroutines,
+    // `repeatOnLifecycle`).
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(playback, url, token, layers, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            snapshotFlow { layers?.cover }.collect { next ->
+                val command = playback.coverChanged(next, clipNow(url)) { suppression.suppressed(context) }
+                val held = VideoStage.holding?.takeIf { it.url == url }?.player
+                when (command) {
+                    DetailPlayback.Command.None -> Unit
+                    DetailPlayback.Command.Pause -> held?.pause()
+                    DetailPlayback.Command.Play -> held?.play()
+                    is DetailPlayback.Command.Reclaim -> {
+                        VideoStage.claim(context, url, token)
+                        VideoStage.playerFor(token, url)?.apply {
+                            seekTo(command.atMs)
+                            playWhenReady = command.play
+                        }
                     }
                 }
             }

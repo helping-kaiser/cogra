@@ -4,7 +4,7 @@
 
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { takeInvitesNotice } from "@/lib/invites/invites-notice";
 import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
@@ -24,6 +24,8 @@ import {
 } from "@/test/invites";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { expectWrapsWithUnits, LONG_HANDLE } from "@/test/names";
+import { historyHolds, historyUnknown } from "@/test/history-beneath";
+import { followed } from "@/test/mock-link";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { VouchAskView } from "./vouch-ask-view";
@@ -35,6 +37,8 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/vouch/k1",
   useSearchParams: () => new URLSearchParams(),
 }));
+
+vi.mock("next/link", () => import("@/test/mock-link"));
 
 const server = startMswServer();
 const ASK = "0b2f5c1e-7a43-4c8e-9d0a-5e6f1a2b3c4d";
@@ -118,13 +122,13 @@ describe("the ask (behavior/VouchAsk.md)", () => {
     asMember();
     const back = await screen.findByTestId("vouchAsk.header.back");
     expect(back).toHaveAccessibleName("Back");
-    expect(back).toHaveAttribute("href", "/");
+    expect(back).toHaveAttribute("href", "/feed");
   });
 
   it(":41 Not now leaves, nothing signed", async () => {
     const signer = asMember();
     fireEvent.click(await screen.findByTestId("vouchAsk.ask.later"));
-    expect(push).toHaveBeenCalledWith("/");
+    expect(push).toHaveBeenCalledWith("/feed");
     expect(signer.sign).not.toHaveBeenCalled();
   });
 
@@ -323,5 +327,63 @@ describe("a long handle (behavior/NamesLong.md:11-17)", () => {
     const title = await screen.findByTestId("vouchAsk.title");
     expect(title).toHaveTextContent(`@${LONG_HANDLE} is already in`);
     expectWrapsWithUnits(title, [`@${LONG_HANDLE}`]);
+  });
+});
+
+// VouchAsk.md:41-47, VouchAskInvalid.md:11-13, VouchAskUnusable.md:19-21.
+describe("the way back from an ask link", () => {
+  beforeEach(() => {
+    followed.length = 0;
+  });
+  afterEach(historyUnknown);
+
+  const LANDED = { usable: false, applicantHandle: "noor", reason: "LANDED" } as const;
+  const pressBack = () => fireEvent.click(screen.getByTestId("vouchAsk.header.back"));
+
+  it.each([
+    ["the ask", USABLE, "vouchAsk.ask"],
+    ["the invalid link", null, "vouchAsk.title"],
+    ["the landed asker", LANDED, "vouchAsk.title"],
+  ] as const)("over the app, %s returns to where it stood", async (_name, answer, shown) => {
+    const traversed = historyHolds("/feed", "/explore?q=tide", `/vouch/${ASK}`);
+    asMember(answer);
+    await screen.findByTestId(shown);
+    pressBack();
+    expect(traversed).toEqual(["/explore?q=tide"]);
+    expect(followed).toEqual([]);
+  });
+
+  it("a guest returns to where the app stood", async () => {
+    const traversed = historyHolds("/posts/p1", `/vouch/${ASK}`);
+    server.use(check(USABLE));
+    renderWithProviders(<VouchAskView id={ASK} />, { store: createTokenStore(), writeSigner: fakeWriteSigner() });
+    await screen.findByTestId("vouchAsk.ask");
+    pressBack();
+    expect(traversed).toEqual(["/posts/p1"]);
+  });
+
+  it(":47 over nothing it opens the feed's root", async () => {
+    const traversed = historyHolds(`/vouch/${ASK}`);
+    asMember();
+    await screen.findByTestId("vouchAsk.ask");
+    pressBack();
+    expect(traversed).toEqual([]);
+    expect(followed).toEqual(["/feed"]);
+  });
+
+  it(":23, :43 an ask brought back by its sign-in returns beneath both, never to sign-in", async () => {
+    const traversed = historyHolds("/feed", "/login", `/vouch/${ASK}`, `/vouch/${ASK}`);
+    asMember();
+    await screen.findByTestId("vouchAsk.ask");
+    pressBack();
+    expect(traversed).toEqual(["/feed"]);
+  });
+
+  it(":41 Not now returns to where the app stood", async () => {
+    const traversed = historyHolds("/saved", `/vouch/${ASK}`);
+    asMember();
+    fireEvent.click(await screen.findByTestId("vouchAsk.ask.later"));
+    expect(traversed).toEqual(["/saved"]);
+    expect(push).not.toHaveBeenCalled();
   });
 });

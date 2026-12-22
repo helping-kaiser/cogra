@@ -11,6 +11,7 @@ import { keepPick, listKeptPicks } from "@/lib/stance/kept-picks";
 import { addDidntSignRow, listDidntSignRows, type NewDidntSignRow } from "@/lib/didnt-sign/rows";
 import type { StanceCommit } from "@/lib/stance/stance-data";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
+import { REPORT_ADDRESS } from "@/lib/report/report-problem";
 import { createTokenStore } from "@/lib/session/token-store";
 import { accountFilterLevel, setAccountFilterLevel } from "@/lib/settings/sensitive-content";
 import type { HoldAnswer } from "@/lib/identity/device-lock";
@@ -699,11 +700,30 @@ describe("the settings page", () => {
 
   it("contact_opens_mail_not_the_report", async () => {
     renderSettings();
-    expect(await screen.findByTestId("settings.about.contact.value")).toHaveTextContent("hello@cogra.local");
+    expect(await screen.findByTestId("settings.about.contact.value")).toHaveTextContent("contact@cogra.me");
     // The running version, as the build inlines it (`next.config.ts`).
     expect(screen.getByTestId("settings.about.whatsNew.value")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("settings.about.aboutCogra"));
     expect(push).toHaveBeenCalledWith("/about?from=settings");
+  });
+
+  // Settings.md: the address Report a problem writes to as well.
+  it("contact_reads_the_address_the_report_goes_to", async () => {
+    renderSettings();
+    expect(await screen.findByTestId("settings.about.contact.value")).toHaveTextContent(REPORT_ADDRESS);
+  });
+
+  // Settings.md: the two legal rows, worded and ordered as the board draws them.
+  it.each([
+    { row: "privacy", label: "Privacy Policy", route: "/privacy?from=settings" },
+    { row: "terms", label: "Terms", route: "/terms?from=settings" },
+  ])("the $row row opens its page, naming settings", async ({ row, label, route }) => {
+    renderSettings();
+    const door = await screen.findByTestId(`settings.about.${row}`);
+    expect(door).toHaveTextContent(label);
+    expect(door).toHaveAccessibleName(label);
+    fireEvent.click(door);
+    expect(push).toHaveBeenCalledWith(route);
   });
 
   it("whats_new_opens_the_release_chronicle_and_reads_the_running_version", async () => {
