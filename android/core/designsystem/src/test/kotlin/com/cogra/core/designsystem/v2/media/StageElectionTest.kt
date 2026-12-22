@@ -40,6 +40,61 @@ class StageElectionTest {
         assertThat(StageElection.elect(INCUMBENT, places)).isEqualTo(INCUMBENT)
     }
 
+    // Suppressed autoplay and the play disc (Feed.md:43-57 (design round 89 clip return, e976035f5)).
+
+    @Test
+    fun suppressedNobodyTakesAnEmptyStage() {
+        val places = mapOf(ABOVE to at(top = 0f, visible = 1f))
+
+        assertThat(StageElection.elect(null, places, autoplayAllowed = false)).isNull()
+    }
+
+    @Test
+    fun suppressedAClipBelowTheGateIsSucceededByNobody() {
+        val places = mapOf(INCUMBENT to at(top = -400f, visible = 0.69f), BELOW to at(top = 300f, visible = 1f))
+
+        assertThat(StageElection.elect(INCUMBENT, places, autoplayAllowed = false)).isNull()
+    }
+
+    @Test
+    fun suppressedALandingAtTheHardTopChangesNothing() {
+        val places = mapOf(ABOVE to at(top = 0f, visible = 1f), INCUMBENT to at(top = 500f, visible = 0.8f))
+
+        assertThat(StageElection.elect(INCUMBENT, places, landedAtHardTop = true, autoplayAllowed = false))
+            .isEqualTo(INCUMBENT)
+    }
+
+    @Test
+    fun aHandStartedClipKeepsTheStageAtTheHardTop() {
+        val places = mapOf(ABOVE to at(top = 0f, visible = 1f), INCUMBENT to at(top = 500f, visible = 0.8f))
+        val byHand = HandStart(INCUMBENT, qualifiedSinceTap = true)
+
+        assertThat(StageElection.elect(INCUMBENT, places, landedAtHardTop = true, handStart = byHand))
+            .isEqualTo(INCUMBENT)
+    }
+
+    @Test
+    fun aClipStartedBelowTheGateKeepsTheStageWhileAnyOfItShows() {
+        val byHand = HandStart(INCUMBENT, qualifiedSinceTap = false)
+        fun electedAt(visible: Float, veiled: Boolean = false) = StageElection.elect(
+            INCUMBENT,
+            mapOf(INCUMBENT to at(top = 0f, visible = visible, veiled = veiled), BELOW to at(top = 300f, visible = 1f)),
+            handStart = byHand,
+        )
+
+        assertThat(electedAt(visible = 0.1f)).isEqualTo(INCUMBENT)
+        assertThat(electedAt(visible = 0f)).isEqualTo(BELOW)
+        assertThat(electedAt(visible = 0.5f, veiled = true)).isEqualTo(BELOW)
+    }
+
+    @Test
+    fun onceItHasQualifiedAHandStartedClipFallsAtTheGateLikeAnyOther() {
+        val places = mapOf(INCUMBENT to at(top = -90f, visible = 0.5f), BELOW to at(top = 300f, visible = 1f))
+        val byHand = HandStart(INCUMBENT, qualifiedSinceTap = true)
+
+        assertThat(StageElection.elect(INCUMBENT, places, handStart = byHand)).isEqualTo(BELOW)
+    }
+
     // (b) Instant succession.
 
     @Test

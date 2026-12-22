@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -18,10 +16,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import coil3.compose.AsyncImage
 import com.cogra.core.designsystem.v2.token.MediaFrame
@@ -128,12 +122,9 @@ fun DetailClip(
  * whether the open starts it.
  *
  * **Every decision is the detail's, so the surface asserts nothing**
- * (`autoplay = null`): the open, the cover rising and lifting, and what a
- * re-binding surface asserts are each carried out here, against the one
- * player [VideoStage] holds — read afresh each time, never kept
- * (developer.android.com/develop/ui/compose/side-effects: `snapshotFlow` turns
- * the stage's and the layers' Compose state into the flows the decisions run
- * on).
+ * (`autoplay = null`): the open, the cover rising and lifting, the screen left
+ * and come back to, and what a re-binding surface asserts are each carried out
+ * by [DrivesOpenedClip].
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -157,41 +148,7 @@ private fun StagedDetailClip(
         DetailPlayback.open(clipNow(url), suppressed = suppression.suppressed(context))
     }
 
-    // WHAT A BIND ASSERTS: the open's answer, or "still" under a cover — the
-    // one assertion `autoplay` used to make, now answered by the stage.
-    LaunchedEffect(playback, url, token) {
-        snapshotFlow { VideoStage.playerFor(token, url) }.collect { player ->
-            if (player != null && !playback.consumeOwnClaim()) player.playWhenReady = playback.bindPlays
-        }
-    }
-
-    // WHAT STANDS OVER THE POST (PostDetailVideo.md:39-51) — heard only while
-    // the detail is on screen. A row of a sheet closes the sheet and opens a
-    // page in one press: the lifting then reaches a detail already left, and
-    // resuming there would play the clip under the page. It waits, and the
-    // return hears it (developer.android.com/topic/libraries/architecture/coroutines,
-    // `repeatOnLifecycle`).
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(playback, url, token, layers, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            snapshotFlow { layers?.cover }.collect { next ->
-                val command = playback.coverChanged(next, clipNow(url)) { suppression.suppressed(context) }
-                val held = VideoStage.holding?.takeIf { it.url == url }?.player
-                when (command) {
-                    DetailPlayback.Command.None -> Unit
-                    DetailPlayback.Command.Pause -> held?.pause()
-                    DetailPlayback.Command.Play -> held?.play()
-                    is DetailPlayback.Command.Reclaim -> {
-                        VideoStage.claim(context, url, token)
-                        VideoStage.playerFor(token, url)?.apply {
-                            seekTo(command.atMs)
-                            playWhenReady = command.play
-                        }
-                    }
-                }
-            }
-        }
-    }
+    DrivesOpenedClip(url, token, playback, layers)
 
     VideoPlayer(
         url = url,
@@ -210,26 +167,6 @@ private fun StagedDetailClip(
         stageToken = token,
         modifier = frame,
         testTag = testTag,
-    )
-}
-
-/**
- * The detail's clip as the one player holds it now — or, when another clip
- * has taken the player, as it stood at that swap ([VideoStage.swappedOut]).
- */
-@OptIn(UnstableApi::class)
-private fun clipNow(url: String): ClipNow {
-    val player = VideoStage.holding?.takeIf { it.url == url }?.player
-    if (player == null) {
-        val out = VideoStage.swappedOut?.takeIf { it.url == url }
-        return ClipNow(onStage = false, playing = out?.playing == true, positionMs = out?.positionMs)
-    }
-    return ClipNow(
-        onStage = true,
-        // Told to play and not run out: buffering is still playing, as far as
-        // the reader's last word goes; an ended clip is at rest (:19).
-        playing = player.playWhenReady && player.playbackState != Player.STATE_ENDED,
-        positionMs = player.currentPosition,
     )
 }
 

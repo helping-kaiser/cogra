@@ -212,6 +212,33 @@ up is an AGP and Kotlin migration, not a dependency bump.
   sheet or dialog is a window of its own and announces itself
   (`CoversSurface`), the shell's dialogs included. The background also
   releases the decoder; the clip resumes from the frame it reached.
+- **A clip the reader paused stays paused.** The surfaces with a pause
+  of their own — the post detail, the fullscreen viewer, the stream —
+  remember what the clip was doing when its screen was left, and a
+  return plays on only what was playing, and only where the device
+  allows autoplay. The detail and the viewer share one driver
+  (`DrivesOpenedClip` over `DetailPlayback`); the stream's pause is its
+  view model's.
+- **The opinion pad pauses the clip under it.** The pad announces
+  itself (`CoversSurface`, kind `Pause`) and every scroll surface's
+  stage hears it: the holder keeps the stage, stands still, and plays
+  on when the pad closes. A sheet or a dialog is a suspension instead:
+  the stage holds nobody until it closes.
+- **Suppressed autoplay is read in one place.** `AutoplaySuppression`
+  answers for "Remove animations" and for Data Saver on a metered
+  network. Where it is on, no clip starts by itself: a card's clip
+  wears a play disc in the sound disc's place, and one started that way
+  keeps the stage as an elected clip does.
+- **A clip with its sound on takes the audio focus.** Media3 handles
+  the focus and the headphones coming out
+  ([Manage audio focus](https://developer.android.com/media/optimize/audio-focus)),
+  switched on with the sound (`takesPartInAudio`), so a muted feed never
+  stops the reader's music. A clip the system stopped for good counts as
+  paused, on its screen and after leaving it; a passing interruption is
+  waited out. The system reports the headphones only while something
+  plays, so each surface compares the connected outputs at its leaving
+  and at the return (`Headphones`), and a clip whose headphones came out
+  meanwhile stands paused.
 - **The stream fits a clip by its own shape.** `streamScale` decides it,
   for the stream alone: a clip of 9:16 or taller, or within one percent
   of 9:16, stands as tall as the stage, its sides cut evenly and nothing

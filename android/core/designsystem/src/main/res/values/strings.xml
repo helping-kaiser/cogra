@@ -406,6 +406,8 @@
          screen reader announces on a button. -->
     <string name="designsystem_video_play">Play</string>
     <string name="designsystem_video_pause">Pause</string>
+    <!-- The play disc of a card's clip where the device suppresses autoplay (MediaAttachment.jsx). -->
+    <string name="designsystem_video_play_this">Play this video</string>
     <!-- A clip under the full transport stops at its end, so the press
          there starts it again rather than resuming it. -->
     <string name="designsystem_video_replay">Replay</string>
