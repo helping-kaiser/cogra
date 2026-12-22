@@ -101,11 +101,11 @@ val AboutTopics = listOf(
     AboutTopic(
         "Money follows the reach you made",
         listOf(
-            "Reading and writing here can earn, and what you earn is yours.",
-            "Advertising is pull, not push: a campaign offers to pay for reach, and where that money lands is " +
-                "decided the same way a feed is — by the graph, not by the bid. Nobody buys their way into " +
-                "what you see.",
-            "Every figure opens onto what produced it, down to the record that paid it.",
+            "Money is planned here. Right now nothing is paid, and nobody gets paid.",
+            "Advertising will be pull, not push: a campaign will offer to pay for reach, and where that money " +
+                "lands will be decided the same way a feed is — by the graph, not by the bid. Nobody will buy " +
+                "their way into what you see.",
+            "Every figure will open onto what produced it, down to the record that paid it.",
         ),
     ),
     AboutTopic(
