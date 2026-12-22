@@ -302,6 +302,7 @@ The route map (Android parity per surface):
 | `/notifications` (+`?from=` names the root the bell was tapped on) | gated | Notifications |
 | `/chats` (+`?from=`) | public | ChatsComingSoon |
 | `/about` (+`?from=`) | public | About |
+| `/terms`, `/privacy` (+`?from=`) | public | Terms, Privacy (the two legal pages) |
 | `/compose` (+`?post=<id>` opens edit mode) | gated | ComposePost |
 | `/kept-picks` (+`?from=`) | gated | KeptPicks — the kept picks' review and seal |
 | `/key` | gated; key attached → redirect `/` | KeyCeremony |
@@ -350,7 +351,8 @@ the `(app)` group alike — `/feed`, `/explore`, `/wallet`, `/posts/<id>`,
 `/history`, and `/notifications`. `/reel/<id>` draws its own bar on the
 stream's ground. The task flows (`/compose`, `/profile/edit`,
 `/settings` and its subpages, `/invites`, `/key`, `/restore`) and the
-auth surfaces (login, join, vouch, reset, verify) stand without it.
+auth surfaces (login, join, vouch, reset, verify), like `/about`, `/terms`
+and `/privacy`, stand without it.
 One frame for every viewer: an anonymous visitor gets the same
 bar on the public read surfaces, its account-needing slots
 (compose, profile) opening the join prompt in place — sign in or
@@ -408,6 +410,36 @@ weekly downloads in the week of 2026-12-15, npm registry download
 counts); `qrcode` has more, 43.3M, but installs the dependencies of
 its command line along.
 `landing-private.test.tsx` holds the whole page to it.
+
+### The legal pages
+
+`/terms` and `/privacy` are one reading page
+(`src/app/legal/`), readable signed in or signed out. **The text is the
+API's, never the client's**: `Query.legalDocument`
+([api-spec.md "Legal texts"](api-spec.md#legal-texts)) serves it, and a
+read that brings none says so over `Retry`. Every reader gets the version
+in force, in this client's language where it is published and in English
+otherwise (`src/lib/legal/language.ts`).
+
+The body is Markdown, drawn by
+[`react-markdown`](https://github.com/remarkjs/react-markdown) as React
+elements, with tables from `micromark-extension-gfm-table` and
+`mdast-util-gfm-table`, all pinned exactly. What it draws:
+
+- sections (`##`), subsections (`###`), paragraphs and hard line breaks;
+- **bold**, *italic*, and links, which open outside the app (`https:`) or
+  in the reader's mail (`mailto:`);
+- bulleted and numbered lists, nested, and tables, which scroll in their
+  own frame when wider than the phone.
+
+Anything else keeps its words and loses its look, so no word of a legal
+text goes missing in silence: raw HTML and footnote marks stand as the
+characters typed, a picture as its description.
+
+The back arrow follows the door (`?from=`): `Back to settings`, a plain
+`Back` to the join form that opened the page, else to the root. The join
+form comes back with every field as it was left; its passwords make that
+one trip in memory, never in an address or in storage.
 
 ## The onboarding poll loop
 
