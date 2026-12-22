@@ -50,6 +50,8 @@ ALWAYS the screen's ways out refuse a press, undimmed and unchanged in face, fro
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
 
-WHEN press system Back -> the platform leaves to wherever the mail link was opened from AND NEVER a CoGra screen opens in its place
+WHEN press system Back GIVEN the mail link opened the app and no CoGra screen stood before this one -> the platform leaves to wherever the mail link was opened from AND NEVER a CoGra screen opens in its place
+
+WHEN press system Back GIVEN the mail link opened this screen over the app as it was running -> the screen closes onto the app as it stood, untouched AND NEVER the platform leaves the app (jakob 2026-12-22)
 
 WHEN press Resend the link GIVEN the server answers RATE_LIMITED, the caller's own attempt limit spent -> the screen stays AND the line Limit reached for now. Try again in a little while. stands above Resend the link AND Resend the link stays AND NEVER the screen says whether that address has an account, the limit being the caller's own and never one tied to the address typed (round 88, seam 702)
