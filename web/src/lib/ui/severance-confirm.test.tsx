@@ -52,14 +52,14 @@ describe("the severance confirmation", () => {
   it("counts the cost in things, before anything is signed", () => {
     show({ records: 4 });
     expect(screen.getByTestId("severance-cost")).toHaveTextContent(
-      "It signs 4 things, each paid separately.",
+      "It signs 4 things.",
     );
   });
 
   it("counts a single thing in its own words", () => {
     show({ records: 1 });
     expect(screen.getByTestId("severance-cost")).toHaveTextContent(
-      "It signs 1 thing, paid on its own.",
+      "It signs 1 thing.",
     );
   });
 
@@ -247,7 +247,7 @@ describe("the disconnect confirmation (a topic's own words)", () => {
     showTopic({ records: 4 });
     expect(screen.getByTestId("severance-cancel")).toHaveTextContent("Keep it");
     expect(screen.getByTestId("severance-cost")).toHaveTextContent(
-      "It signs 4 things, each paid separately.",
+      "It signs 4 things.",
     );
   });
 });

@@ -90,8 +90,8 @@ export function SeveranceConfirm({
   // THE COST IS COUNTED IN THINGS, NOT IN ACTIONS (the geek round).
   const cost =
     records === 1
-      ? "It signs 1 thing, paid on its own."
-      : `It signs ${records} things, each paid separately.`;
+      ? "It signs 1 thing."
+      : `It signs ${records} things.`;
   // The pick wears the face every pair wears: one zero thinks, as on the pad.
   // A pick of (0, 0) reaches this dialog only over a standing already at
   // (0, 0) — an empty sign's — and there it says nothing, as on the pad; with

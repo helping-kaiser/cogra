@@ -3626,7 +3626,7 @@ describe("severance", () => {
       fireEvent.click(screen.getByTestId(`${PREFIX}-sever`));
     });
     expect(screen.getByTestId("severance-cost")).toHaveTextContent(
-      "It signs 2 things, each paid separately.",
+      "It signs 2 things.",
     );
   });
 
@@ -3830,7 +3830,7 @@ describe("the empty sign", () => {
     await act(async () => {
       fireEvent.click(screen.getByTestId(`${PREFIX}-sever`));
     });
-    expect(screen.getByTestId("severance-cost")).toHaveTextContent("It signs 1 thing, paid on its own.");
+    expect(screen.getByTestId("severance-cost")).toHaveTextContent("It signs 1 thing.");
   });
 
   it("returns to the parked pick on Keep it, and Escape over the ask keeps the pad", async () => {
@@ -3938,7 +3938,7 @@ describe("the empty sign where the opinion vouches someone in", () => {
     await openPad();
     await dragAndSet(-0.1 * HALF, 0.1 * HALF);
     expect(screen.getByTestId("empty-sign-effect")).toHaveTextContent(
-      "@rafa would be vouched in but start out cut off: no feed can carry them, and community funds stay closed to them, until someone gives them an opinion that says something.",
+      "@rafa would be vouched in but start out cut off: no feed can carry them until someone gives them an opinion that says something.",
     );
     expect(screen.queryByTestId("severance-confirm")).not.toBeInTheDocument();
     await act(async () => {
