@@ -2260,6 +2260,23 @@ CREATE INDEX auth_account_deletions_due_idx
     ON auth_account_deletions (scheduled_for)
     WHERE confirmed_at IS NOT NULL AND cancelled_at IS NULL AND executed_at IS NULL;
 
+-- Which Terms version each account accepted, and when (auth.md
+-- "Accepting the Terms"): one row per account and version, written at
+-- registration and by acceptTerms, never changed. Accepting a version
+-- covers every earlier one, so the highest number is what an account
+-- stands on. Rows go with the account. Only the Terms are accepted: the
+-- document column is fixed, there so the foreign key names a version's
+-- whole key. An accepted_at before the version's announced_at marks an
+-- account registered before versions existed.
+CREATE TABLE auth_terms_acceptances (
+    user_id     UUID        NOT NULL REFERENCES actors(id) ON DELETE CASCADE,
+    document    TEXT        NOT NULL DEFAULT 'terms' CHECK (document = 'terms'),
+    version     INTEGER     NOT NULL,
+    accepted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, version),
+    FOREIGN KEY (document, version) REFERENCES legal_versions (document, version)
+);
+
 -- Auth-endpoint throttle state (auth.md "Rate limiting"): one row per
 -- (scope, key). Counted limits use window_start + count as a fixed
 -- window; the login backoff uses failures + blocked_until, with
@@ -2318,6 +2335,46 @@ CREATE TABLE versions (
 CREATE INDEX versions_current_idx
     ON versions (component, released_at DESC);
 ```
+
+---
+
+### Legal texts
+
+```sql
+-- The Terms and the Privacy Policy, one row per version. The number
+-- counts up within its document, in the order announced. announced_at
+-- is the moment the version becomes readable; applies_from is when it
+-- comes into force. The version in force is the highest number whose
+-- applies_from has passed; the latest is the highest whose announced_at
+-- has. Every version stays, so what an account accepted can always be
+-- read back.
+CREATE TABLE legal_versions (
+    document     TEXT        NOT NULL CHECK (document IN ('terms', 'privacy_policy')),
+    version      INTEGER     NOT NULL CHECK (version > 0),
+    announced_at TIMESTAMPTZ NOT NULL,
+    applies_from TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (document, version),
+    CHECK (applies_from >= announced_at)
+);
+
+-- A version's text, one row per language (a BCP 47 tag). body is
+-- Markdown, its sections from the second heading level down; the page
+-- supplies the document's title. The text of a version in use never
+-- changes: a change is a new version.
+CREATE TABLE legal_texts (
+    document TEXT    NOT NULL,
+    version  INTEGER NOT NULL,
+    language TEXT    NOT NULL,
+    body     TEXT    NOT NULL CHECK (body <> ''),
+    PRIMARY KEY (document, version, language),
+    FOREIGN KEY (document, version) REFERENCES legal_versions (document, version)
+);
+```
+
+The migration that creates the tables seeds version 1 of each document,
+in force at once, with placeholder text in English that says it is one.
+A later migration puts the final text in its place before release — the
+one change a version's text ever takes.
 
 ---
 
@@ -2443,7 +2500,8 @@ that is still there.
 Every user-scoped table (`auth_refresh_tokens`,
 `auth_password_resets`, `auth_email_changes`,
 `auth_account_deletions`, `auth_key_backups`,
-`auth_key_backup_challenges`, `auth_device_locks`, `user_view_log`,
+`auth_key_backup_challenges`, `auth_device_locks`,
+`auth_terms_acceptances`, `user_view_log`,
 `user_hidden_actors`, `chat_read_state`, `user_bookmarks`,
 `user_notifications`, `user_notification_state`,
 `user_preferences`) carries

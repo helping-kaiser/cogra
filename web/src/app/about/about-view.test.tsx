@@ -102,10 +102,12 @@ describe("About CoGra", () => {
     expect(screen.getByTestId("about.header.title")).toHaveTextContent("About CoGra");
   });
 
-  it("reads a plain Back from any other door", () => {
+  // About.md:27, :29 — opened from the landing, whose door names no origin.
+  it("reads a plain Back to the root, the landing, from any other door", () => {
     search = new URLSearchParams();
     render(<AboutView />);
     expect(screen.getByTestId("about.header.back")).toHaveAccessibleName("Back");
+    expect(screen.getByTestId("about.header.back")).toHaveAttribute("href", "/");
   });
 
   // Join.md:23 — About's Back brings the form back, and the form keeps the

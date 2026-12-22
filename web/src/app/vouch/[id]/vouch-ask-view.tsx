@@ -93,7 +93,7 @@ type Landing =
  * a cold open — a link followed from outside, the ordinary case — to the
  * feed's root (VouchAsk.md:41-47).
  */
-const BACK_HREF = "/";
+const BACK_HREF = "/feed";
 
 export function VouchAskView({ id }: { id: string }) {
   const client = useApolloClient();

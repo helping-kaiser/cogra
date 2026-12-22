@@ -1105,6 +1105,16 @@ async fn an_applicant_deletes_at_once_and_every_session_dies(pool: PgPool) {
         json!({ "target": mira.id, "pDirected": 0.3, "pInterest": 0.2 }),
     )
     .await;
+    assert_eq!(
+        count(
+            &rig,
+            "SELECT COUNT(*) FROM auth_terms_acceptances WHERE user_id = $1",
+            noa.id
+        )
+        .await,
+        1,
+        "registration recorded the acceptance"
+    );
     let mails_before = rig.mailer.count();
 
     let deleted = rig.gql(Some(&noa.token), DELETE_APPLICANT, json!({})).await;
@@ -1123,6 +1133,7 @@ async fn an_applicant_deletes_at_once_and_every_session_dies(pool: PgPool) {
         ("auth_key_backup_challenges", "user_id"),
         ("auth_device_locks", "user_id"),
         ("user_preferences", "user_id"),
+        ("auth_terms_acceptances", "user_id"),
         ("media_attachments", "author_id"),
         ("media_upload_sessions", "author_id"),
     ] {
