@@ -16,6 +16,10 @@ WHEN tap a comment clip's play disc -> the clip plays where it stands in the thr
 
 WHEN tap postDetail.threadSheet.commentCard.media.frame.soundDisc -> sound turns on or off for every clip on every surface together
 
+WHEN the opinion pad opens over the comments sheet -> the playing comment's clip pauses on the frame it reached AND NEVER the thread's stage changes hands
+
+WHEN the opinion pad over the comments sheet closes GIVEN it paused a clip, under suppressed autoplay included -> that same clip resumes from the frame it reached AND NEVER the thread's stage re-elects
+
 ALWAYS the reader's own comment's ⋮ holds the own comment menu, Edit among its rows
 
 ALWAYS a comment wears the Edited marker GIVEN it has been edited
