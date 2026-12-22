@@ -139,6 +139,10 @@ object VideoStage {
         // memory — and a fresh one otherwise (the manage-play recipe).
         val source = VideoPreload.sourceFor(context, url)
         sourceOnStage = source
+        // Where the background left this clip, if it is the one it left
+        // ([putAway]); every other clip starts from its beginning.
+        val startMs = putAwayAt?.takeIf { it.url == url }?.positionMs ?: 0L
+        if (putAwayAt?.url == url) putAwayAt = null
         player.apply {
             // Each clip starts as a freshly built player would: still until
             // the surface showing it says to play, rather than inheriting the
@@ -152,11 +156,11 @@ object VideoStage {
             // the reading surfaces' answer, which is every surface a
             // clip starts on.
             repeatMode = Player.REPEAT_MODE_ONE
-            // Replaces the last clip and starts this one from its beginning.
+            // Replaces the last clip and starts this one where it should stand.
             // `prepare` is what a fresh player needs and what a player the
             // last clip left failed (idle, with its error) needs again; on a
             // player that is already prepared it does nothing.
-            setMediaSource(if (current != null) fenced(source, player) else source)
+            setMediaSource(if (current != null) fenced(source, player) else source, startMs)
             prepare()
         }
         holding = Holding(url = url, player = player, owner = token)
@@ -424,6 +428,22 @@ object VideoStage {
         stalled = false
         failed = false
         pendingSwap = null
+        putAwayAt = null
+    }
+
+    /** The clip on stage when the app last left the screen, and the frame it had reached. */
+    private var putAwayAt: SwappedOut? = null
+
+    /**
+     * The app left the screen: the decoder goes back ([release]), and the frame
+     * the clip had reached is kept, so that clip "resumes from the frame it
+     * reached" when the app comes back (Feed.md:83). Given back once, to that
+     * clip alone.
+     */
+    fun putAway() {
+        val left = holding?.let { SwappedOut(it.url, it.player.currentPosition, playing = false) }
+        release()
+        putAwayAt = left
     }
 
     /** What one press of a skip is worth, on every clip this stage plays. */
