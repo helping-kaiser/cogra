@@ -119,7 +119,9 @@ import net.engawapg.lib.zoomable.zoomable
  * **A video takes the full transport** (`:39-41`), the ladder's third rung,
  * with the same stop-at-end grammar the detail clip has. Rotating the
  * device fills the screen with it: rotation is the device's own gesture, so
- * there is no rotate control to draw, and the dialog follows the window.
+ * there is no rotate control to draw, and the dialog follows the window. The
+ * app's other screens never turn; the viewer lifts that lock while it stands
+ * ([rememberViewerTurn]).
  *
  * **No acts and no description** (`:42-47`). Acting on a post happens where the
  * post is, and alt text is written for people who cannot see the frame.
@@ -148,11 +150,13 @@ fun MediaViewer(
     if (items.isEmpty()) return
     val start = index.coerceIn(0, items.size - 1)
     val pagerState = rememberPagerState(initialPage = start) { items.size }
+    val turn = rememberViewerTurn(onClose)
+    if (turn.gone) return
 
     Dialog(
         // THE SYSTEM BACK CLOSES IT, which is the platform's own way out of a
         // layer and the reason there is no back arrow drawn.
-        onDismissRequest = onClose,
+        onDismissRequest = turn.leave,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             // The viewer IS the screen: the window draws under the system bars
@@ -185,7 +189,7 @@ fun MediaViewer(
             ) { page ->
                 ViewerStage(
                     item = items[page],
-                    onClose = onClose,
+                    onClose = turn.leave,
                     safeArea = safeArea,
                     testTag = testTag,
                 )
@@ -212,7 +216,7 @@ fun MediaViewer(
             // inside the safe area, because the only control that closes the
             // viewer cannot sit behind the clock.
             CloseButton(
-                onClose = onClose,
+                onClose = turn.leave,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(
