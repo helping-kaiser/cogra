@@ -561,6 +561,7 @@ class ReelScreenTest {
         compose.waitUntil(10_000) {
             ApplicationProvider.getApplicationContext<Context>()
                 .sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+            compose.waitForIdle()
             paused == "a"
         }
         compose.waitForIdle()
