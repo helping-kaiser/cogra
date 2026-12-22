@@ -1,5 +1,7 @@
 package com.cogra.core.designsystem
 
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -80,6 +82,14 @@ class EmptySignConfirmTest {
         compose.onNodeWithTag("${TAG}_empty_sign_cost").assertTextEquals("It signs 1 thing.")
         compose.onNodeWithTag("${TAG}_empty_sign_confirm").assertTextEquals("Set it anyway").performClick()
         assertThat(confirmed).isEqualTo(1)
+    }
+
+    // JoinPrompt.jsx:155 — the handle never stands on two lines.
+    @Test
+    fun theBodyKeepsTheHandleOneUnit() {
+        show()
+        compose.onNodeWithTag("${TAG}_empty_sign_body")
+            .assert(SemanticsMatcher.expectValue(NameUnits, listOf("@ada,")))
     }
 
     @Test

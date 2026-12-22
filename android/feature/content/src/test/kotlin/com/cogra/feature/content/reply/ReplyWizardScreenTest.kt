@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -350,6 +351,8 @@ class ReplyWizardScreenTest {
         }
 
         compose.onNodeWithTag("reply_pad").assertExists()
+        // ReplyPad.md:5: the same words whether it answers a post or a comment.
+        compose.onNodeWithTag("reply_pad_target").assertTextEquals("Toward what you answer")
         compose.onNodeWithTag("reply_pad_wash").assertExists()
         // The seal is covered, not replaced.
         compose.onNodeWithTag("reply_wizard").assertExists()

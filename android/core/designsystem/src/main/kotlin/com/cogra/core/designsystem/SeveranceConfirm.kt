@@ -71,7 +71,7 @@ fun SeveranceConfirm(
         onDismissRequest = keep,
         modifier = Modifier.testTag("${testTagPrefix}_severance"),
         title = {
-            Text(
+            NameInText(
                 text = stringResource(zeroWords.title, target),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.testTag("${testTagPrefix}_severance_title"),
@@ -81,7 +81,9 @@ fun SeveranceConfirm(
             // DialogSurface's body: paragraphs `--space-4` apart.
             Column(verticalArrangement = Arrangement.spacedBy(Space.x4)) {
                 prompt.pick?.takeIf { prompt.fromPick }?.let { pick -> PickLine(pick, axes, testTagPrefix) }
-                Text(
+                // A handle or a tag in the title and the body is one unit (`DialogSurface`,
+                // JoinPrompt.jsx:150, :155).
+                NameInText(
                     text = stringResource(zeroWords.body, target),
                     modifier = Modifier.testTag("${testTagPrefix}_severance_body"),
                 )
