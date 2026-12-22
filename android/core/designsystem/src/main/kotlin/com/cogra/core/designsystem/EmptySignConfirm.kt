@@ -99,7 +99,8 @@ fun EmptySignConfirm(
 private fun EmptySignBody(prompt: EmptySignPrompt, target: String, vouchIn: Boolean, testTagPrefix: String) {
     // DialogSurface's body: paragraphs `--space-4` apart.
     Column(verticalArrangement = Arrangement.spacedBy(Space.x4)) {
-        Text(
+        // The handle is one unit (`DialogSurface`, JoinPrompt.jsx:155).
+        NameInText(
             text = if (vouchIn) {
                 stringResource(R.string.stance_empty_sign_vouch_in, target)
             } else {
