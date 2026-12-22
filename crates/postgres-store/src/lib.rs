@@ -13,6 +13,7 @@ pub mod genesis;
 pub mod hashtag;
 pub mod hidden;
 pub mod history;
+pub mod legal;
 pub mod media;
 pub mod mirror;
 pub mod notifications;

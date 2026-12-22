@@ -92,8 +92,9 @@ renders anything:
   root (`/var/srv/prod`, `/var/srv/test`), owned by the account, mode
   `0700`. Every byte of the instance's data lives under
   `<data root>/cogra`: the database, both stores, Caddy's
-  certificates, the backup staging, the deploy log, and the API's
-  `/tmp` (upload parts, transcoding scratch). A burst of uploads or a
+  certificates, the backup staging, the deploy log, the files served
+  for download, and the API's `/tmp` (upload parts, transcoding
+  scratch). A burst of uploads or a
   full staging disk therefore fills that instance's filesystem, never
   another instance's and never the root filesystem's `/var`, which
   the OS and the engine share.
@@ -399,6 +400,7 @@ table the dev front and `next.config.ts` settled:
 | `/graphql`, `/media/uploads`, `/media/uploads/*` | api:8080 | Matched before `/media/*`: below the narrower rule a part `PUT` reaches the store |
 | `/media/<key>` | cogra-media:3902, the store's web endpoint, `Host` the live bucket | `GET`/`HEAD` with an object key and no query string, prefix stripped; anything else under `/media` answers 404 |
 | `/.well-known/assetlinks.json` | a static file | The Android App Links statement; its fingerprints come with the release signing key |
+| `/downloads/<name>` | a static file | A file `download.sh` put up, the phone app among them ([Downloads](#downloads)); no file, any other name and the folder itself answer 404 |
 | everything else | web:3000 | `next start` |
 
 Each instance's proxy serves its own domain with the same file: the
@@ -442,10 +444,41 @@ prerendered page carries an `s-maxage`, which a browser may read as
 licence to reuse it. On those HTML responses the proxy sets
 `Cache-Control: no-cache`, so a reload after a deploy revalidates the
 document. Hashed `/_next/static/*` assets keep their `immutable`.
+Files under `/downloads` carry `no-cache` too, with an `ETag` of
+modification time and size: the next download after a replacement is
+the new file, and an unchanged one costs a 304.
 
 **Timeouts.** Caddy sets no body or write timeout, so a 100 MiB upload
 over a slow link is never cut; the Caddyfile writes the header and
 idle timeouts down as configured facts.
+
+### Downloads
+
+The web app links the phone app at `/downloads/app-debug.apk`. The
+proxy serves it, with no sign-in, from the instance's own
+`<data root>/cogra/downloads`; the web image never carries it. Every
+instance has the route; only one that was given a file serves one.
+
+The folder is on the data filesystem, not in `/etc/cogra/<i>` beside
+`well-known/`: an app file is tens of megabytes and replaced at every
+release, the root filesystem is shared, and Fedora CoreOS copies `/etc`
+for every OS deployment. No backup covers it, because the app is
+rebuildable.
+
+```bash
+sudo /usr/local/libexec/cogra/<i>/download.sh <file> app-debug.apk    # put up, or replace
+sudo /usr/local/libexec/cogra/<i>/download.sh --remove app-debug.apk  # take down: 404
+```
+
+`download.sh` copies the file into the folder and renames the copy over
+the served name: a running download finishes with the old bytes, the
+next one gets the new ones, and nothing restarts. The copy takes the
+folder's SELinux label, where a file moved in by hand keeps the label
+of the home directory it came from and answers 403. The route serves
+single file names from that folder only, with no subfolder and no
+listing. Caddy's file server does follow a symbolic link, so nothing
+but `download.sh`, which refuses them, puts anything there; the folder
+is root's, and the proxy's mount of it is read-only.
 
 ---
 
@@ -784,7 +817,10 @@ images:
 A deploy that fails before the retag starts the instance again on its
 previous images; one that fails after it prints the exact rollback
 command. A release goes to staging first, is hand-tested there, and
-then goes to prod with the same images.
+then goes to prod with the same images. Where an instance serves the
+phone app, the app built from the same commit is put up after the
+deploy ([Downloads](#downloads)); a rollback puts the previous one up
+the same way.
 
 Migrations run in the API at start, which is race-free with one API
 process. They are forward-only: never edit an applied migration —
@@ -927,6 +963,7 @@ need no data filesystem.
 | `secret.sh` | creates one podman secret, prompted or generated, without a trailing newline; `--generate-missing` the random ones |
 | `bootstrap.sh` | the one-time genesis bootstrap, before the API's first start |
 | `deploy.sh` | deploy and rollback; `--no-backup` to deploy without a target |
+| `download.sh` | puts a file up at `/downloads/<name>`, replaces it, or takes it down with `--remove` |
 | `backup.sh` | one backup pair; prints the snapshot id; `--init` once per repository |
 | `restore.sh` | the restore drill, and the production restore |
 | `drill-cleanup.sh` | removes what a drill left; run by the drill's unit after every run and at boot |

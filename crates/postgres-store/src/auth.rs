@@ -325,8 +325,9 @@ pub enum RegisterOutcome {
 /// (auth.md §Application step 2): the actor row (no key yet), the
 /// credentials in the applicant state, the first profile version
 /// (display name = handle until the owner edits), the account's ask link
-/// (auth.md "The ask link"), and the application row against the link,
-/// in its issuer's queue. A dead account — never verified and past
+/// (auth.md "The ask link"), its acceptance of the Terms version in force
+/// (auth.md "Accepting the Terms"), and the application row against the
+/// link, in its issuer's queue. A dead account — never verified and past
 /// `dead_before` — holding the handle or email is deleted first, so the
 /// experience never depends on the reaper's schedule.
 ///
@@ -414,6 +415,7 @@ pub async fn register_account(
     )
     .execute(&mut *tx)
     .await?;
+    crate::legal::accept_at_registration(&mut tx, account_id).await?;
     sqlx::query!(
         "INSERT INTO auth_applications (id, account_id, approver_id, invite_link_id)
          VALUES ($1, $2, $3, $4)",

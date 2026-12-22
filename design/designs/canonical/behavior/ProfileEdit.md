@@ -8,7 +8,9 @@ ALWAYS the profile edit's top stays pinned while its fields scroll
 
 ALWAYS the profile edit holds the picture's row, Display name, Bio and Website, and no handle
 
-ALWAYS Display name, Bio and Website each read Optional
+ALWAYS Bio and Website each read Optional
+
+ALWAYS the Display name field carries no corner, a display name being required (jakob 2026-12-22)
 
 WHEN tap Change picture -> the picture's crop opens AND its Next brings the picture back to this edit, to be signed with the fields under one seal
 
@@ -83,6 +85,10 @@ ALWAYS Bio's refusal reads A bio is at most 500 characters. GIVEN it is past its
 ALWAYS Website's refusal reads A website address is at most 2,048 characters. GIVEN it is past its cap
 
 ALWAYS Save stands visible and disabled, the field's refusal on screen as the reason GIVEN a field is past its cap
+
+WHEN press Save GIVEN the Display name field is empty, spaces alone counting as empty -> the Display name field's line reads A display name can't be empty. AND the field takes the error state AND NEVER the seal opens AND NEVER anything is signed AND NEVER Save dims for it (jakob 2026-12-22)
+
+WHEN the Display name field is edited GIVEN it carries A display name can't be empty. -> the line goes (jakob 2026-12-22)
 
 WHEN the server refuses the preparation at Save because the display name is one of CoGra's reserved names -> the edit stands with the name still typed AND the Display name field's line reads That name isn't available. AND the field takes the error state AND Save dims AND NEVER Save answers until the Display name field is edited AND NEVER the seal opens AND NEVER anything is signed (jakob 2026-12-10)
 
