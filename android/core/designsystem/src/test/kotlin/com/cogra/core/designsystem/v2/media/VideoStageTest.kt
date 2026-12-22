@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
@@ -256,6 +257,34 @@ class VideoStageTest {
         VideoStage.claim(context, other, Any())
 
         assertThat(VideoStage.hasRendered).isFalse()
+    }
+
+    /** Reel.md:37 (design round 89 reel fill, d0a3c5c6c). */
+    @Test
+    fun theShapeIsTheOneThePlayerReportsForTheClipOnStage() {
+        VideoStage.claim(context, clip, Any())
+        VideoStage.sized(other, VideoSize(1080, 1080))
+        assertThat(clipShape(clip)).isNull()
+
+        VideoStage.sized(clip, VideoSize(1080, 1920))
+        assertThat(clipShape(clip)).isEqualTo(9f / 16f)
+        assertThat(clipShape(other)).isNull()
+
+        VideoStage.sized(clip, VideoSize.UNKNOWN)
+        assertThat(clipShape(clip)).isNull()
+    }
+
+    /** A report still in flight from the clip before never sizes the one after it. */
+    @Test
+    fun aSwappedClipNeverWearsTheLastOnesShape() {
+        VideoStage.claim(context, clip, Any())
+        VideoStage.sized(clip, VideoSize(1080, 1920))
+
+        VideoStage.claim(context, other, Any())
+        assertThat(clipShape(other)).isNull()
+        VideoStage.sized(other, VideoSize(1080, 1920))
+
+        assertThat(clipShape(other)).isNull()
     }
 
     @Test

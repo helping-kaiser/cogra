@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -131,6 +132,7 @@ object VideoStage {
         // frame says nothing about this one, and inheriting it would
         // skip the cover on a clip that has not drawn anything yet.
         hasRendered = false
+        shape = null
         stalled = false
         failed = false
         val player = current?.player ?: build(context.applicationContext)
@@ -357,6 +359,32 @@ object VideoStage {
     }
 
     /**
+     * The shape the player reports for the clip on stage, width over height;
+     * null until it has reported one. What a surface shows a clip at whose post
+     * states no shape (Reel.md:37 (design round 89 reel fill, d0a3c5c6c)).
+     * Compose state, as [hasRendered] is, so that surface takes its size when
+     * the report lands.
+     */
+    var shape: Float? by mutableStateOf(null)
+        private set
+
+    /**
+     * The player's size for [url]'s clip. Counted only when it can be this
+     * clip's, as a first frame is ([rendered]). Media3 turns a rotated clip
+     * itself, so width and height are the displayed ones, and reports 0 where
+     * it does not know
+     * (developer.android.com/reference/androidx/media3/common/VideoSize).
+     */
+    fun sized(url: String, size: VideoSize) {
+        if (pendingSwap != null || holding?.url != url) return
+        shape = if (size.width > 0 && size.height > 0) {
+            size.width * size.pixelWidthHeightRatio / size.height
+        } else {
+            null
+        }
+    }
+
+    /**
      * The clip on stage was meant to play and has stopped for want of data —
      * a stall. Compose state, as [hasRendered] is, so a surface saying so
      * recomposes when the wait begins and ends.
@@ -433,6 +461,7 @@ object VideoStage {
         swappedOut = null
         sourceOnStage = null
         hasRendered = false
+        shape = null
         stalled = false
         failed = false
         pendingSwap = null

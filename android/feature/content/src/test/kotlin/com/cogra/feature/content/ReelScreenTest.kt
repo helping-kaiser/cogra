@@ -5,7 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
@@ -435,12 +434,6 @@ class ReelScreenTest {
         compose.mainClock.advanceTimeBy(LOADING_WAIT_MS * 2)
 
         loading().assertDoesNotExist()
-    }
-
-    /** Seam 513 G3 — every clip stands whole on the black, never cropped. */
-    @Test
-    fun everyShapeStandsWhole() {
-        listOf(9f / 16f, 1f, 0.4f).forEach { ratio -> assertThat(streamScale(ratio)).isEqualTo(ContentScale.Fit) }
     }
 
     /** ReelSensitive.md:5 (the smallest form in this slice) — a veiled clip has no player and no discs. */
