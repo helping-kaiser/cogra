@@ -381,6 +381,24 @@ class StoresTest {
         assertThat(other.identity.actorSeed()).isNotNull()
     }
 
+    /**
+     * An install may hold a value of a retired setting that no accessor names:
+     * the purge takes the account's slot by prefix, and the erase the whole store.
+     */
+    @Test
+    fun `a_retired_settings_old_value_goes_with_the_purge_and_the_erase`() = runTest {
+        val encrypted = store()
+        encrypted.put("acct:account-a:confirm_multi_action_submits", byteArrayOf(0))
+        encrypted.put("acct:account-b:confirm_multi_action_submits", byteArrayOf(0))
+        val stores = Stores(encrypted).apply { signIn("account-a") }
+
+        stores.identity.purgeCustodySet()
+        assertThat(encrypted.names("acct:")).containsExactly("acct:account-b:confirm_multi_action_submits")
+
+        DeviceDataImpl(encrypted).eraseEverything()
+        assertThat(encrypted.names("")).isEmpty()
+    }
+
     // -- The sealed copy of a staged post (FC-G5) --
 
     private val stagedPost = ComposeDraft(

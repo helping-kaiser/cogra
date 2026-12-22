@@ -14907,7 +14907,7 @@ and wrote this record:
   code stops working once the account is gone.` (K5).
 - Two answers of 2026-12-21 no lane had written: a thread opened at a
   hidden person's comment keeps their other comments out (O-H1), and on
-  the phone app `Sign out, keep them locked` leaves the four display marks
+  the phone app `Sign out, keep them locked` leaves the three display marks
   open and seals the backed-up fact with the key (point 35).
 - **Registry (lane Z2):** `terms.text.fault` added, nothing lost; 273
   boards, 10911 board-paths, 2625 distinct paths, 683 rule entries.

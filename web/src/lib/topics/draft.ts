@@ -62,7 +62,7 @@ function sameParameters(a: TagDraft, b: TagDraft): boolean {
  * What the edit screen has to stage: a tag the author added, a tag whose
  * parameters they moved (a fresh declaration at the new values), and a
  * tag they took off (at (0,0)). Each is its own priced act — the
- * count is what the F4 indicator reports.
+ * count is what the acts card reports.
  */
 export function tagChanges(
   original: readonly TagDraft[],
