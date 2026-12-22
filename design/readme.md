@@ -816,9 +816,12 @@ holds a landscape clip opens the viewer**, turned, wherever the platform
 tells the page of the turn. The web holds upright where a page can: the
 installed web app by its manifest, its viewers turning in real
 fullscreen; a page in a browser tab, and any page on iOS, turns as the
-browser turns it, and nothing non-standard is built against that. A
-desktop window is the reader's, and the column stays the column at its
-42rem.
+browser turns it, and nothing non-standard is built against that. The
+phone app holds upright where Android lets an app: on a display of
+600dp and more and in a split window the system, from Android 16 on,
+turns every screen regardless, and nothing is built against that
+either. A desktop window is the reader's, and the column stays the
+column at its 42rem.
 
 ### Imagery
 
