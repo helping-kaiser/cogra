@@ -168,8 +168,10 @@ class LinksOpenOnTopTest {
         }
     }
 
+    /** Idles in every turn: a condition that only reads the stack lets nothing posted to the main thread run. */
     private fun waitForRoute(route: KClass<*>) {
         compose.waitUntil(timeoutMillis = 30_000) {
+            compose.waitForIdle()
             navController.currentBackStackEntry?.destination?.hasRoute(route) == true
         }
         compose.waitForIdle()
@@ -179,7 +181,10 @@ class LinksOpenOnTopTest {
     private fun stack(): List<String> = navController.currentBackStack.value.map { it.id }
 
     private fun waitForStack(expected: List<String>) {
-        compose.waitUntil(timeoutMillis = 30_000) { stack() == expected }
+        compose.waitUntil(timeoutMillis = 30_000) {
+            compose.waitForIdle()
+            stack() == expected
+        }
     }
 
     /** A member two screens into Explore. */
