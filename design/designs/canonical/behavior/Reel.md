@@ -186,6 +186,8 @@ WHEN the stream opens as the landing after the reader created the post or signed
 
 ALWAYS a clip keeps its position between a card and the stream, both ways, standing at the frame the other reached and never starting over
 
+WHEN a page the stream opened stands over it, the trace included, or the reader leaves the stream for another tab -> the clip pauses on the frame it reached AND NEVER its sound plays on (jakob 2026-12-22)
+
 WHEN the stream comes back from a page it opened GIVEN the device suppresses autoplay and the reader had started the clip themself -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself
 
 WHEN the stream comes back from a page it opened, or a sheet or the pad over it closes, GIVEN the reader had paused the clip by a tap -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself (jakob 2026-12-16, point 5f)
