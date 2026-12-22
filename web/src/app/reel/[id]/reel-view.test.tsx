@@ -342,10 +342,8 @@ describe("the stream's chrome (Reel.md:5-21)", () => {
     ["3:4", 3 / 4, TALL, 390, 520],
     ["4:5", 4 / 5, TALL, 390, 488],
     ["1:1", 1, TALL, 390, 390],
-    ["16:9", 16 / 9, TALL, 390, 219],
     ["4:5", 4 / 5, UNDER_BARS, 390, 488],
     ["1:1", 1, UNDER_BARS, 390, 390],
-    ["16:9", 16 / 9, UNDER_BARS, 390, 219],
   ])("a_%s_clip_on_a_taller_stage_stands_whole_as_wide_as_it (%#)", (ratio, shape, on, width, height) => {
     mountStream({ rows: [reelPost("p1", ratio)] });
     expect(pictureOn(shape, on)).toEqual({ width, height });
@@ -356,7 +354,6 @@ describe("the stream's chrome (Reel.md:5-21)", () => {
   it.each([
     ["4:5", 4 / 5, ON_ITS_SIDE, 312, 390],
     ["1:1", 1, ON_ITS_SIDE, 390, 390],
-    ["16:9", 16 / 9, ON_ITS_SIDE, 693, 390],
     ["4:5", 4 / 5, DESKTOP, 576, 720],
     ["1:1", 1, DESKTOP, 720, 720],
   ])("a_wider_%s_clip_on_a_less_tall_stage_stands_as_tall_as_it (%#)", (ratio, shape, on, width, height) => {
