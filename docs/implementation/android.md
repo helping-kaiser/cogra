@@ -47,6 +47,11 @@ when its seal closes. The picture's own flow follows the same
 rule: leaving it, or a newly framed picture's upload, aborts the
 running one, and a pressed change keeps its own.
 
+**A failed picture stays part of the change.** Save over an upload
+that already failed or was refused opens the seal, whose gate reads
+the failure at once. Nothing is prepared or signed until `Retry`
+brings the picture up, or `Undo` on the edit takes it back.
+
 ## The Rust core — ranking on the device
 
 [miner-api.md "Transport"](miner-api.md#transport) pins where `rank`
@@ -270,14 +275,35 @@ as an App Link, which reads the link first
 link already used or past its time; the verification mail's `/verify?token=` link
 lands on `VerifyEmail`, which sends the token at once and pokes an
 applicant's poll/sign loop into an immediate pass, so the verified state
-shows without a refresh. The shared kinds — a post, a comment, a profile,
-a tag — do not ride Navigation's deep-link handling, which rebuilds the
-task's back stack for a link that arrives with `FLAG_ACTIVITY_NEW_TASK`:
-`ReadLink.kt` reads the URL and opens its screen as a layer over the state
-the app was in, or cold over the owning tab's root
-([design/readme.md §4](../../design/readme.md), *Navigation*). The
+shows without a refresh.
+
+**A link that arrives while the app runs opens on top of where it
+stands**, signed in or out, and leaving its screen finds the app as it was
+([design/readme.md §4](../../design/readme.md), *Navigation*). Links into
+a running app therefore do not ride Navigation's deep-link handling, which
+rebuilds the task's back stack for a link that arrives with
+`FLAG_ACTIVITY_NEW_TASK`: `ReadLink.kt` opens them with an ordinary
+`navigate`. System Back on the verification, reset and dead-deletion
+landings also moves the task back to the mail. A link that opens the app
+has the owning tab's root beneath it, and a session never finds sign-in
+there; signed out, an invite's form stands over `Login`. The
 App Links filter claims `http` beside `https`, and a link of the claimed
 host is moved onto the web origin before any pattern reads it.
+
+**The app stands upright; the fullscreen viewer alone turns.** The one
+activity is `portrait` in the manifest, and `MediaViewer` lifts that with
+`Activity.setRequestedOrientation` while it stands (`ViewerTurn.kt`,
+after Android's
+[orientation recipe](https://developer.android.com/develop/adaptive-apps/cookbook/orientation-restriction)).
+A turned viewer turns the window back before it closes, so no page shows
+sideways. The viewer also hides the status bar for as long as it stands
+(`Window.hideStatusBar`, by Android's
+[immersive guide](https://developer.android.com/develop/ui/views/layout/immersive));
+the navigation bar stays. The detail of a landscape clip reads the turn from the
+orientation sensor (`PhoneTurn.kt`), under the reader's auto-rotate
+setting. On displays of 600dp and more
+[Android 16 ignores the lock](https://developer.android.com/develop/ui/compose/layouts/adaptive/app-orientation-aspect-ratio-resizability),
+and the app leaves that to the platform.
 
 ## Module layout
 

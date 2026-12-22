@@ -195,7 +195,7 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
     }
 
     @Test
-    fun aFailedUploadLeavesThePictureUntouchedRatherThanCleared() = runTest(dispatcher) {
+    fun aFailedUploadNeverReadsAsAClearAndSaveSignsNothingWithoutIt() = runTest(dispatcher) {
         media.outcome = Outcome.Failed(IOException("offline"))
         val vm = viewModel()
         dispatcher.scheduler.advanceUntilIdle()
@@ -205,9 +205,11 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         vm.save()
         dispatcher.scheduler.advanceUntilIdle()
         // A failed upload must never read as a clear: the account keeps
-        // whatever picture it had.
-        assertThat(profiles.lastAvatar).isEqualTo(MediaFieldUpdate.Untouched)
+        // whatever picture it had, and the bio waits for the new one (ProfileEdit.md:35).
         assertThat(vm.state.value.avatar).isInstanceOf(ProfileImageState.Failed::class.java)
+        assertThat(vm.state.value.avatar.toUpdate()).isEqualTo(MediaFieldUpdate.Untouched)
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+        assertThat(writes.submits).isEmpty()
     }
 
     @Test
@@ -249,9 +251,9 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         assertThat(vm.state.value.avatar).isInstanceOf(ProfileImageState.Failed::class.java)
     }
 
-    // -- A TAKEN CHANGE IS LAID OVER THE PROFILE'S HEAD (ProfileEditSeal.md:45);
+    // -- A TAKEN CHANGE IS LAID OVER THE PROFILE'S HEAD (ProfileEditSeal.md:47);
     // one still signing or one that did not go through lays nothing
-    // (ProfileEditSeal.md:75-79, Profile.md:99) --
+    // (ProfileEditSeal.md:83-:87, Profile.md:99) --
 
     @Test
     fun aTakenEditLaysTheFieldsItSet() = runTest(dispatcher) {
@@ -469,7 +471,7 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
     }
 
     /**
-     * Airplane mode after Close (ProfileEditSeal.md:81; Profile.md:131): the
+     * Airplane mode after Close (ProfileEditSeal.md:85; Profile.md:131): the
      * line under the head goes, the old head stands, nothing is laid, and the
      * change is a `Profile change` row whose Retry asks the batch Save staged.
      */
@@ -500,7 +502,7 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         assertThat(keptOf(row)?.sent?.bio).isEqualTo("Hello")
     }
 
-    /** The write rule at the commit, after a Save that passed, stays the seal's notice (ProfileEditSeal.md:49). */
+    /** The write rule at the commit, after a Save that passed, stays the seal's notice (ProfileEditSeal.md:51). */
     @Test
     fun theWriteRuleAtTheCommitIsItsNoticeAndNotNowRestsTheSeal() = runTest(dispatcher) {
         writes.submitOutcome = Outcome.Refused(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "write rule")))
@@ -570,7 +572,7 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         store.clear()
         writes.submitGate?.complete(Unit)
         dispatcher.scheduler.advanceUntilIdle()
-        // Never lost silently (ProfileEditSeal.md:77, :81): it is a row on Didn't sign.
+        // Never lost silently (ProfileEditSeal.md:81, :85): it is a row on Didn't sign.
         assertThat(line()).isNull()
         assertThat(rowsOf().map { it.state }).containsExactly(DidntSignState.FAILED)
     }

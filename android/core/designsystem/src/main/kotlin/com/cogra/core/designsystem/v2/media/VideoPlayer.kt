@@ -469,12 +469,16 @@ private fun VideoControls.coversWithPoster(reason: String?): Boolean = reason !=
 
 /**
  * The surface's size: the frame's whole where the clip's shape is unknown; on
- * the stream, its stage by the scale it is handed ([streamSurface]); elsewhere
- * the frame's width at the clip's own shape.
+ * the stream's stage, and wherever the caller asks for anything but a crop, by
+ * the scale it is handed ([scaledSurface]); on a framed surface the frame's
+ * width at the clip's own shape, which that frame was cut to.
+ *
+ * The width alone is no fit: on a turned phone a clip as wide as the screen is
+ * taller than it, and the viewer would lose its top and bottom.
  */
 private fun Modifier.surfaceSize(ratio: Float?, controls: VideoControls, scale: ContentScale): Modifier = when {
     ratio == null -> fillMaxSize()
-    controls == VideoControls.Stream -> streamSurface(ratio, scale)
+    controls == VideoControls.Stream || scale != ContentScale.Crop -> scaledSurface(ratio, scale)
     else -> fillMaxWidth().aspectRatio(ratio)
 }
 
@@ -495,13 +499,13 @@ private fun StreamSeekLine(player: Player?, node: DataNode?, modifier: Modifier)
 }
 
 /**
- * The surface's size on a stream's stage, from the clip's own shape [ratio]
+ * The surface's size on a stage, from the clip's own shape [ratio]
  * (width over height) and the [scale] the stage hands it: [ContentScale.Crop]
  * covers the stage edge to edge, overflowing it on one axis (centred, the
  * stage clips it); anything else fits it whole inside, centred. Measured once
  * from numbers known before composition, as every surface here is.
  */
-private fun Modifier.streamSurface(ratio: Float, scale: ContentScale): Modifier = layout { measurable, constraints ->
+private fun Modifier.scaledSurface(ratio: Float, scale: ContentScale): Modifier = layout { measurable, constraints ->
     val frameW = constraints.maxWidth
     // An unbounded height has nothing to cover or fit: the clip takes the width.
     val frameH = if (constraints.hasBoundedHeight) constraints.maxHeight else (frameW / ratio).roundToInt()

@@ -77,6 +77,25 @@ export function fitFor(): "contain" | "cover" {
 }
 
 /**
+ * How a clip meets the frame reserved for it: `cover` fills it, `contain`
+ * stands whole in it, and `height` stands as tall as it at the clip's own
+ * shape (`FULL_HEIGHT`), the stream's fit for an upright clip.
+ */
+export type ClipFit = "cover" | "contain" | "height";
+
+/**
+ * AS TALL AS THE FRAME, IN CSS ALONE, for a replaced element (the clip's
+ * `<video>`, its still's `<canvas>`). With the height definite and the width
+ * `auto`, the used width is the height times the element's own ratio
+ * (CSS 2.2 §10.3.2), and `max-width` holds it to the frame's (§10.4). So where
+ * the frame is the wider shape the clip stands whole at full height, the ground
+ * beside it; where the frame is the taller one the box is the frame, and
+ * `object-fit: cover` cuts the sides evenly, `object-position` centring by
+ * default (CSS Images 3 §5.5). Nothing is cut above or below in either.
+ */
+export const FULL_HEIGHT = "mx-auto block h-full w-auto max-w-full object-cover";
+
+/**
  * The post shape a published picture was cut to, read back off its ratio.
  *
  * THE ASSETS' SHARED RATIO IS THE RECORD OF THE CHOICE (D17, above), so a post
