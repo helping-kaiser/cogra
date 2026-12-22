@@ -74,6 +74,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
 @OptIn(ExperimentalTestApi::class)
 @HiltAndroidTest
@@ -1615,6 +1616,8 @@ class CograNavGraphTest {
         compose.waitUntil(timeoutMillis = 30_000) { currentInviteEntry() != null }
     }
 
+    // Native graphics: a door is pressed where its words stand, and they need a width.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
     fun theJoinFormsLegalDoorsOpenOverItAndLeaveEveryFieldAsTyped() {
         // Join.md:101-103: a plain Back, and every field as it was left on the

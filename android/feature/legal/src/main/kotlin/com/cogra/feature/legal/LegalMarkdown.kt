@@ -37,6 +37,7 @@ import com.mikepenz.markdown.model.MarkdownTypography
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.markdownAnimations
 import com.mikepenz.markdown.model.markdownAnnotator
+import com.mikepenz.markdown.model.markdownDimens
 import com.mikepenz.markdown.model.markdownPadding
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
@@ -49,16 +50,37 @@ import org.intellij.markdown.parser.MarkerProcessor
 import org.intellij.markdown.parser.MarkerProcessorFactory
 import org.intellij.markdown.parser.ProductionHolder
 import org.intellij.markdown.parser.constraints.CommonMarkdownConstraints
+import org.intellij.markdown.parser.sequentialparsers.EmphasisLikeParser
+import org.intellij.markdown.parser.sequentialparsers.SequentialParser
+import org.intellij.markdown.parser.sequentialparsers.SequentialParserManager
+import org.intellij.markdown.parser.sequentialparsers.impl.AutolinkParser
+import org.intellij.markdown.parser.sequentialparsers.impl.BacktickParser
+import org.intellij.markdown.parser.sequentialparsers.impl.EmphStrongDelimiterParser
+import org.intellij.markdown.parser.sequentialparsers.impl.ImageParser
+import org.intellij.markdown.parser.sequentialparsers.impl.InlineLinkParser
+import org.intellij.markdown.parser.sequentialparsers.impl.ReferenceLinkParser
 
 /**
  * CommonMark with GFM's tables and nothing else of GFM: its dollar signs open
  * formulas and its bare tildes strike words out, and a legal text means both
- * as they are written.
+ * as they are written. The inline parsers are the flavour's own list, with the
+ * mail addresses CommonMark counts among its autolinks and the library leaves out.
  */
 private object LegalFlavour : CommonMarkFlavourDescriptor() {
     override val markerProcessorFactory: MarkerProcessorFactory = object : MarkerProcessorFactory {
         override fun createMarkerProcessor(productionHolder: ProductionHolder): MarkerProcessor<*> =
             GFMMarkerProcessor(productionHolder, CommonMarkdownConstraints.BASE)
+    }
+
+    override val sequentialParserManager = object : SequentialParserManager() {
+        override fun getParserSequence(): List<SequentialParser> = listOf(
+            AutolinkParser(listOf(MarkdownTokenTypes.AUTOLINK, MarkdownTokenTypes.EMAIL_AUTOLINK)),
+            BacktickParser(),
+            ImageParser(),
+            InlineLinkParser(),
+            ReferenceLinkParser(),
+            EmphasisLikeParser(EmphStrongDelimiterParser()),
+        )
     }
 }
 
@@ -90,6 +112,7 @@ internal fun LegalMarkdown(text: LegalText, modifier: Modifier = Modifier) {
             listItemBottom = 0.dp,
             listIndent = 0.dp,
         ),
+        dimens = markdownDimens(tableCellWidth = TableColumn),
         annotator = remember(inline) {
             markdownAnnotator { content, node ->
                 inline.write(this, content, node)
@@ -168,6 +191,9 @@ private fun LegalBlocks(nodes: List<ASTNode>, content: String, components: Markd
         }
     }
 }
+
+/** A table's least column: two always stand side by side on the narrowest phone; a wider table scrolls. */
+private val TableColumn = 120.dp
 
 /** The number's or the bullet's own column. */
 private val MarkerWidth = Space.x6

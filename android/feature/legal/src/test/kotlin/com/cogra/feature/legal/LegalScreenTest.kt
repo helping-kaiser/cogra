@@ -26,6 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
 /** Terms.md and Privacy.md against the drawn page; tags are the registered paths (`nodes.json`). */
 @RunWith(RobolectricTestRunner::class)
@@ -114,7 +115,9 @@ class LegalScreenTest {
         tag("legal_error").assertTextEquals("Can't reach the server — the Privacy Policy can't load right now.")
     }
 
-    // Selecting offers to copy: the menu a long press on the words raises.
+    // Selecting offers to copy: the menu a long press on the words raises. Native
+    // graphics: the press needs words with a width.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
     fun theWordsCanBeSelectedAndCopied() {
         val menu = RecordingToolbar()
