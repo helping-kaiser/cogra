@@ -90,6 +90,8 @@ describe("icons", () => {
       "content_copy",
       // The error snackbar's mark (Snackbar.jsx `tone="error"`; the stream's
       // failures, jakob 2026-12-09).
+      // The landing's download, the one door that leaves the app (`LandingPage`).
+      "arrow_outward",
       "error",
     ];
     expect([...shippedNames()].sort()).toEqual([...needed].sort());

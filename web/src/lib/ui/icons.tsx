@@ -33,6 +33,8 @@ const PATHS = {
   // Direction-sensitive: if RTL ever ships, mirror this one with a transform at
   // the call site — never add a second path.
   arrow_back: ["M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"],
+  // A door that leaves the app: the landing's download.
+  arrow_outward: ["M6 6v2h8.59L5 17.59 6.41 19 16 9.41V18h2V6z"],
   close: [
     "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
   ],

@@ -19,6 +19,8 @@ EnvironmentFile=@ETC@/buckets.env
 EnvironmentFile=@ETC@/proxy.env
 Volume=@ETC@/Caddyfile:/etc/caddy/Caddyfile:ro,z
 Volume=@ETC@/well-known:/srv/well-known:ro,z
+# The files download.sh puts up for download.
+Volume=@DATA@/downloads:/srv/downloads:ro,z
 # The ACME account, the certificates and Caddy's autosaved config: the
 # instance's own state, on the instance's filesystem.
 Volume=@DATA@/caddy-data:/data:z

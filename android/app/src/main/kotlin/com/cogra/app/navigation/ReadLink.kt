@@ -4,16 +4,16 @@
 // the paths; this file reads a claimed URL into the screen it opens and opens
 // it by the layer law (design/readme.md §4, *Navigation*).
 //
-// THE READ LINKS DO NOT RIDE `handleDeepLink`. Navigation's implicit deep link
-// clears the task's back stack when the intent carries FLAG_ACTIVITY_NEW_TASK,
-// as a link tapped in a mail or a chat does (developer.android.com/guide/
-// navigation/design/deep-link, "Implicit deep links and the back stack"), and
-// the layer law asks the opposite: a shared post, comment, profile or tag opens
-// ON TOP of the state the app was in, and back returns to exactly that state.
-// So the link is read here and opened with the app's ordinary `navigate`, the
-// same move every in-app door to these screens makes. The mailed links'
-// landings (the funnel's tokens) keep their `navDeepLink` patterns: they are
-// reached from outside with nothing of the app's beneath them.
+// NO LINK RIDES `handleDeepLink` INTO A RUNNING APP. Navigation's implicit deep
+// link clears the task's back stack when the intent carries
+// FLAG_ACTIVITY_NEW_TASK, as a link tapped in a mail or a chat does
+// (developer.android.com/guide/navigation/design/deep-link, "Implicit deep links
+// and the back stack"), and the layer law asks the opposite: a link opens ON TOP
+// of the state the app was in, and back returns to exactly that state. So it
+// opens with the app's ordinary `navigate`: the read links by their screens'
+// routes, the invite, the ask and the mailed links by the `navDeepLink` patterns
+// their landings carry ([openLandingOnTop]). Those patterns also answer the
+// launch intent, the one the NavController reads itself.
 
 package com.cogra.app.navigation
 
@@ -132,6 +132,21 @@ internal fun NavController.openReadLink(link: ReadLink, ownHandle: String?, cold
             }
         }
     }
+}
+
+/**
+ * Opens the invite's, the ask's or a mailed link's landing on top of a running
+ * app, where nothing beneath it moves (jakob 2026-12-22, seam 751). An address
+ * no landing takes changes nothing.
+ *
+ * The entry carries [openedOnTopKey]: a stack whose bottom is sign-in looks the
+ * same whether a link opened over sign-in or opened the app, and only the first
+ * has a place to return to.
+ */
+internal fun NavController.openLandingOnTop(link: Uri) {
+    if (!graph.hasDeepLink(link)) return
+    navigate(link)
+    reportToCurrent(openedOnTopKey, true)
 }
 
 private fun Uri.isOnHost(webOrigin: String): Boolean {

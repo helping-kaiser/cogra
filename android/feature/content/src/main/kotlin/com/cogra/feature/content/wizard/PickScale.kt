@@ -54,12 +54,9 @@ internal val COMMENT_SCALE = PickScale(
  * Screens one picked picture. Null means it may join the composer;
  * otherwise the refusal the surface draws.
  *
- * [knownReadable] is true for a file the grid itself listed — those
- * came out of `MediaStore` and decode by construction, so asking the
- * decoder again buys nothing. Everything else (the system picker, a
- * dropped-in file) is read before it is accepted, because a file
- * refused where it was offered is far better than one accepted and
- * failed at upload.
+ * The picker hands over a bare URI, so the file is read before it is accepted:
+ * one refused where it was offered is far better than one accepted and failed
+ * at upload.
  *
  * NO SIZE CHECK ON A PICTURE. A still is downscaled to 1080 and
  * re-encoded to WebP before any of it leaves (`ImageProcessing`), so a
@@ -73,14 +70,13 @@ internal val COMMENT_SCALE = PickScale(
 internal suspend fun screenPicture(
     uri: String,
     processor: MediaProcessor,
-    knownReadable: Boolean = false,
 ): RefusedPick? = when {
     // No preview to draw for a file nothing can read, so no uri.
-    !knownReadable && processor.aspectRatio(uri) == null ->
+    processor.aspectRatio(uri) == null ->
         RefusedPick(uri = null, reason = UploadFailure.UNREADABLE_FILE)
     // A MOVING GIF IS REFUSED IN WORDS, never flattened in silence (backlog
-    // item 33): the pipeline keeps one frame. Asked of the grid's files too —
-    // a GIF in `MediaStore` decodes, and that is exactly the trouble.
+    // item 33): the pipeline keeps one frame.
+    // It decodes, and that is exactly the trouble.
     processor.isAnimatedGif(uri) -> RefusedPick(uri, UploadFailure.ANIMATED_GIF)
     else -> null
 }

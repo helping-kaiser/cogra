@@ -20,6 +20,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { byNode } from "@/test/data-node";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
+import { intersectEach, setsPageVisibility } from "@/test/media-env";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { chroniclePage } from "@/test/chronicle";
 import { answersComment, commentsPage, profileComment, settlingComment } from "@/test/profile-comment";
@@ -524,6 +525,73 @@ describe("ProfileComments — the comments view (ProfileComments.md)", () => {
     const back = screen.getByTestId(byNode("profile.header.back"));
     expect(back).toHaveAttribute("aria-label", "Back to feed");
     expect(back).toHaveAttribute("href", "/feed");
+  });
+
+  describe("the clips of the comments view stand on one stage (readme §13, the stage law)", () => {
+    const withClip = (id: string) =>
+      profileComment(id, {
+        attachments: [
+          {
+            __typename: "MediaAttachment",
+            id: `${id}-m`,
+            url: `https://media.test/${id}.mp4`,
+            altText: null,
+            status: "NORMAL",
+            mimeType: "video/mp4",
+            options: { __typename: "MediaOptions", aspectRatio: "1:1", durationMs: 9_000 },
+            coverMedia: null,
+            coverTaken: false,
+          },
+        ],
+      });
+    const clipOf = (id: string) => {
+      const clip = screen.getByTestId(byNode("profile.comments.commentCard", id)).querySelector("video");
+      if (clip === null) throw new Error(`no clip on ${id}`);
+      return clip;
+    };
+
+    async function standing(...ids: string[]) {
+      serveAda();
+      serveChronicle();
+      serveComments({ "": { comments: ids.map(withClip), next: null } });
+      renderWithProviders(<ProfileScreen handle="ada" />, { store: signedIn() });
+      await openCommentsTab();
+      act(() => intersectEach(ids.map((id) => ({ target: clipOf(id), ratio: 1 }))));
+    }
+
+    it("one_clip_plays_the_topmost_that_qualifies", async () => {
+      await standing("c1", "c2");
+      expect([clipOf("c1").paused, clipOf("c2").paused]).toEqual([false, true]);
+    });
+
+    it("a_sheet_over_the_profile_stops_the_clip_and_its_dismissal_plays_it_on", async () => {
+      await standing("c1");
+      clipOf("c1").currentTime = 6;
+      expect(clipOf("c1").paused).toBe(false);
+      fireEvent.click(screen.getByTestId(byNode("profile.comments.commentCard.menu", "c1")));
+      expect(clipOf("c1").paused).toBe(true);
+      const sheet = openProfileMenuSheet() as HTMLDialogElement;
+      act(() => sheet.close());
+      expect(clipOf("c1").paused).toBe(false);
+      expect(clipOf("c1").currentTime).toBe(6);
+    });
+
+    it("another_tab_of_the_profile_stops_the_clip", async () => {
+      await standing("c1");
+      const clip = clipOf("c1");
+      expect(clip.paused).toBe(false);
+      fireEvent.click(screen.getByTestId(byNode("profile.tabRow.everythingTab")));
+      await screen.findByTestId(byNode("profile.chronicle.act", "1"));
+      expect(clip.isConnected).toBe(false);
+      expect(clip.paused).toBe(true);
+    });
+
+    it("the_page_hidden_stops_the_clip", async () => {
+      await standing("c1");
+      expect(clipOf("c1").paused).toBe(false);
+      act(() => setsPageVisibility("hidden"));
+      expect(clipOf("c1").paused).toBe(true);
+    });
   });
 
   it("a_tab_switch_lets_the_held_view_go", async () => {

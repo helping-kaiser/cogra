@@ -47,6 +47,11 @@ when its seal closes. The picture's own flow follows the same
 rule: leaving it, or a newly framed picture's upload, aborts the
 running one, and a pressed change keeps its own.
 
+**A failed picture stays part of the change.** Save over an upload
+that already failed or was refused opens the seal, whose gate reads
+the failure at once. Nothing is prepared or signed until `Retry`
+brings the picture up, or `Undo` on the edit takes it back.
+
 ## The Rust core — ranking on the device
 
 [miner-api.md "Transport"](miner-api.md#transport) pins where `rank`
@@ -171,6 +176,11 @@ version tracks the Compose and Kotlin pair the app is on rather
 than the newest release: Coil follows the toolchain, so moving it
 up is an AGP and Kotlin migration, not a dependency bump.
 
+- **The phone's own photo picker is the only way in.** Every pick
+  opens the platform picker, so the app reads just what the author
+  chose and declares no media permission. The post composer persists
+  the read access it is handed, because a kept draft outlives the
+  picker's own grant.
 - **`AsyncImage`** draws every asset, inside a
   `Modifier.aspectRatio()` driven by `options.aspectRatio`, so
   the tile's space is reserved before a byte arrives and the feed
@@ -274,12 +284,18 @@ as an App Link, which reads the link first
 link already used or past its time; the verification mail's `/verify?token=` link
 lands on `VerifyEmail`, which sends the token at once and pokes an
 applicant's poll/sign loop into an immediate pass, so the verified state
-shows without a refresh. The shared kinds — a post, a comment, a profile,
-a tag — do not ride Navigation's deep-link handling, which rebuilds the
-task's back stack for a link that arrives with `FLAG_ACTIVITY_NEW_TASK`:
-`ReadLink.kt` reads the URL and opens its screen as a layer over the state
-the app was in, or cold over the owning tab's root
-([design/readme.md §4](../../design/readme.md), *Navigation*). The
+shows without a refresh.
+
+**A link that arrives while the app runs opens on top of where it
+stands**, signed in or out, and leaving its screen finds the app as it was
+([design/readme.md §4](../../design/readme.md), *Navigation*). Links into
+a running app therefore do not ride Navigation's deep-link handling, which
+rebuilds the task's back stack for a link that arrives with
+`FLAG_ACTIVITY_NEW_TASK`: `ReadLink.kt` opens them with an ordinary
+`navigate`. System Back on the verification, reset and dead-deletion
+landings also moves the task back to the mail. A link that opens the app
+has the owning tab's root beneath it, and a session never finds sign-in
+there; signed out, an invite's form stands over `Login`. The
 App Links filter claims `http` beside `https`, and a link of the claimed
 host is moved onto the web origin before any pattern reads it.
 

@@ -1507,6 +1507,12 @@ type User implements Node & Actor {
   "The account's email change in flight, if any; null when none is
    pending or the last one ran out. Field-level: viewer-only."
   pendingEmailChange: PendingEmailChange
+  "The Terms version waiting for the viewer's acceptance: the one
+   CoGra announced last, before the day it applies or after it. Null
+   when nothing waits — the viewer accepted it, or none was announced.
+   `acceptTerms` takes the version this names. Field-level:
+   viewer-only."
+  termsToAccept: LegalVersion
   "The account's current application — the applicant's own view of
    its progress; null when the account has none. With several paths
    it is the landed one; else the approved-not-landed one with the
@@ -2764,6 +2770,63 @@ type AppVersionEdge {
 
 ---
 
+### Legal texts
+
+The Terms and the Privacy Policy, published in numbered versions
+([auth.md "Accepting the Terms"](auth.md#accepting-the-terms),
+[data-model.md "Legal texts"](data-model.md#legal-texts)). The text a
+reader is shown and the version they accept come from one object, so a
+changed text needs no new client.
+
+```graphql
+"A document CoGra publishes in versions."
+enum LegalDocumentKind {
+  "The CoGra Terms, the one document an account accepts."
+  TERMS
+  "The Privacy Policy: a notice, never accepted."
+  PRIVACY_POLICY
+}
+
+"The Terms or the Privacy Policy, as the versions that matter now. The
+ two differ only between a version's announcement and the day it
+ applies."
+type LegalDocument {
+  kind: LegalDocumentKind!
+  "The version that applies today — the one a registration accepts, so
+   the one a signed-out reader is shown. Null while none applies."
+  inForce: LegalVersion
+  "The version CoGra announced last, in force or not yet — the one a
+   signed-in reader is shown, and the only Terms version `acceptTerms`
+   takes. Null while none was announced."
+  latest: LegalVersion
+}
+
+"One announced version of a legal document."
+type LegalVersion {
+  "The version's number within its document, counting up from 1 — what
+   `acceptTerms` names."
+  version: Int!
+  "When CoGra announced the version."
+  announcedAt: DateTime!
+  "When the version comes into force; at or after its announcement."
+  appliesFrom: DateTime!
+  "The version's text, one entry per language it is published in, by
+   language tag."
+  texts: [LegalText!]!
+}
+
+"A legal version's text in one language."
+type LegalText {
+  "The text's language, a BCP 47 tag such as `en`."
+  language: String!
+  "The text as Markdown, its sections from the second heading level
+   down; the page supplies the document's title."
+  body: String!
+}
+```
+
+---
+
 ## Queries
 
 The root `Query` is deliberately small — a handful of entry points;
@@ -2994,6 +3057,11 @@ type Query {
     component: AppComponent
     first: Int, after: String, last: Int, before: String
   ): AppVersionConnection!
+
+  "The Terms or the Privacy Policy as CoGra publishes them: the version
+   in force and the one announced last. Readable anonymously — the Join
+   form opens both before an account exists."
+  legalDocument(kind: LegalDocumentKind!): LegalDocument!
 
   "Any actor's weight-bounded relevant subgraph — the raw material a
    ranker orders into a feed: the viewer's own device, the server's
@@ -5664,7 +5732,8 @@ never sees what the secret protects.
 ```graphql
 "Register through an invite link. Creates the account — the
  actor row (no key yet) and its credentials, in the applicant
- state — records the application against the link, sends the
+ state — records the application against the link and the
+ account's acceptance of the Terms version in force, sends the
  verification email, and returns an ordinary session. Pure L2:
  nothing touches L1 (auth.md §Application)."
 input RegisterInput {
@@ -6303,6 +6372,16 @@ type DeviceLock {
  tier."
 type IssueDeviceLockPayload { lock: DeviceLock }
 
+"The Terms version the viewer accepts, named by its number, so a page
+ left open never accepts a version its text does not show."
+input AcceptTermsInput {
+  "`LegalVersion.version` of the Terms text shown."
+  version: Int!
+}
+"The viewer's account after the acceptance, for re-reading
+ `termsToAccept`; null when refused."
+type AcceptTermsPayload { user: User }
+
 input ReleaseDeviceLockInput {
   lock: UUID!
   "The account's current password, re-verified against the stored
@@ -6354,6 +6433,15 @@ extend type Mutation {
   changeHandle(input: ChangeHandleInput!): ChangeHandlePayload!
   "Dismiss the vouch-back prompt for good (account state; idempotent)."
   dismissVouchBack: DismissVouchBackPayload!
+  "Accept the Terms version CoGra announced last, before the day it
+   applies or after it. Idempotent: a version the viewer already
+   accepted answers success and keeps its first time. Any other
+   version — an earlier one, or one never announced — is BAD_INPUT at
+   [\"version\"] and records nothing: the page re-reads the text. Needs
+   a session (UNAUTHENTICATED otherwise) and no particular account
+   state — an applicant accepts like a member. L2 only: no record, no
+   staged write."
+  acceptTerms(input: AcceptTermsInput!): AcceptTermsPayload!
   createKeyBackupChallenge: KeyBackupChallengePayload!
   uploadKeyBackup(input: UploadKeyBackupInput!): UploadKeyBackupPayload!
   "Mint a device lock for the signed-in account. RATE_LIMITED past

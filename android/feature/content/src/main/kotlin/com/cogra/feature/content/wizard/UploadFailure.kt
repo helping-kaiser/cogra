@@ -48,7 +48,7 @@ enum class UploadFailure {
     POST_MIXED_BODY,
 
     /**
-     * A second clip — one more in a photos-app batch, or one picked while a
+     * A second clip — one more in a batch from the picker, or one picked while a
      * clip is staged: a post carries one video, the batch's first (round 22,
      * seam 245 ask 13 H; ComposePick.md).
      */

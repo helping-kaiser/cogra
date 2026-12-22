@@ -80,7 +80,7 @@ class ReportProblemScreenTest {
     fun theFourFactsStandReadBack() {
         render()
         listOf(
-            "to" to ("To" to "reports@cogra.local"),
+            "to" to ("To" to "contact@cogra.me"),
             "version" to ("Version" to "0.1.2"),
             "runningOn" to ("Running on" to "Pixel 6"),
             "time" to ("Time" to "01.10.2026, 14:32"),
@@ -198,7 +198,7 @@ class ReportMailHandoffTest {
         val opened = shadowOf(activity).nextStartedActivity
         assertThat(opened.action).isEqualTo(Intent.ACTION_SENDTO)
         assertThat(opened.data.toString()).isEqualTo("mailto:")
-        assertThat(opened.getStringArrayExtra(Intent.EXTRA_EMAIL)).asList().containsExactly("reports@cogra.local")
+        assertThat(opened.getStringArrayExtra(Intent.EXTRA_EMAIL)).asList().containsExactly("contact@cogra.me")
         assertThat(opened.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("Words.\n\nVersion: 0.1.2")
     }
 

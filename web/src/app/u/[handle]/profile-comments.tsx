@@ -27,6 +27,7 @@ import { CommentFeedCard, type LineReply } from "@/lib/ui/comment-feed-card";
 import { ANCHOR_ATTRIBUTE } from "@/lib/ui/scroll-pin";
 import { useScrollHost } from "@/lib/ui/scroll-host";
 import { LINK_COPIED } from "@/lib/ui/share";
+import { StageHost } from "@/lib/ui2/media/stage-host";
 
 /** The comments view's list and its cards (`profile.comments.commentCard[commentId]`, design round 27). */
 export const COMMENTS_NODE = "profile.comments";
@@ -61,30 +62,35 @@ export function ProfileCommentsList({
   useSeenTracker({ root: host, list: listRef, ids });
 
   return (
-    <ul ref={listRef} className="m-0 flex list-none flex-col gap-2 p-0" data-testid="profile-comments">
-      {comments.map((comment, index) => (
-        <li
-          key={comment.id}
-          {...{ [ANCHOR_ATTRIBUTE]: comment.id, [SEEN_ATTRIBUTE]: comment.id }}
-          ref={index === tailIndex ? tailRef : undefined}
-          className="flex flex-col"
-        >
-          <CommentFeedCard
-            comment={comment}
-            shape="line"
-            from={from}
-            // Each card keyed by its comment: every card here is the same
-            // author's, so the handle the thread keys by names none apart.
-            node={{ path: `${COMMENTS_NODE}.commentCard`, key: comment.id }}
-            testId={`profile-comment-${comment.id}`}
-            authorHere
-            reply={reply}
-            onNotify={notify}
-            onRemoved={(removal) => onRemoved(comment.id, removal)}
-            onLinkCopied={() => notify(LINK_COPIED)}
-          />
-        </li>
-      ))}
-    </ul>
+    // THE FEED'S ONE STAGE (design/readme.md §13: "each scroll surface has one
+    // stage"): at most one comment's clip plays, and a sheet, a dialog or the
+    // pad over the profile stops it as it does on every other list.
+    <StageHost>
+      <ul ref={listRef} className="m-0 flex list-none flex-col gap-2 p-0" data-testid="profile-comments">
+        {comments.map((comment, index) => (
+          <li
+            key={comment.id}
+            {...{ [ANCHOR_ATTRIBUTE]: comment.id, [SEEN_ATTRIBUTE]: comment.id }}
+            ref={index === tailIndex ? tailRef : undefined}
+            className="flex flex-col"
+          >
+            <CommentFeedCard
+              comment={comment}
+              shape="line"
+              from={from}
+              // Each card keyed by its comment: every card here is the same
+              // author's, so the handle the thread keys by names none apart.
+              node={{ path: `${COMMENTS_NODE}.commentCard`, key: comment.id }}
+              testId={`profile-comment-${comment.id}`}
+              authorHere
+              reply={reply}
+              onNotify={notify}
+              onRemoved={(removal) => onRemoved(comment.id, removal)}
+              onLinkCopied={() => notify(LINK_COPIED)}
+            />
+          </li>
+        ))}
+      </ul>
+    </StageHost>
   );
 }

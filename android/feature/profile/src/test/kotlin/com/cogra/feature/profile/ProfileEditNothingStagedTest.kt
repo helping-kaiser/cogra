@@ -20,7 +20,7 @@ import java.io.IOException
 
 /**
  * The edit signs only when a change is staged, never by comparing the fields'
- * bytes (ProfileEdit.md:39-49): with nothing staged Save stands visible and
+ * bytes (ProfileEdit.md:41-:51): with nothing staged Save stands visible and
  * inert under `Nothing to sign yet` and the seal never opens; a change staged
  * and typed back still signs, the row naming the staged parts
  * (ProfileEditSeal.md:5).
@@ -98,22 +98,19 @@ class ProfileEditNothingStagedTest : ProfileEditHarness() {
         assertThat(profiles.lastAvatar).isEqualTo(MediaFieldUpdate.Set("m1"))
     }
 
-    /**
-     * A failed upload stages nothing: the seal has no gate to wait on it
-     * (ProfileEditSeal.md:23-29 not built here), so it never names a picture its
-     * commit would sign without.
-     */
+    /** ProfileEdit.md:31, :35: a failed upload keeps the new picture staged, so Save answers and the row names it. */
     @Test
-    fun aFailedUploadAloneStagesNothing() = runTest(dispatcher) {
+    fun aFailedUploadAloneKeepsThePictureStaged() = runTest(dispatcher) {
         media.outcome = Outcome.Failed(IOException("offline"))
         val vm = viewModel()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onAvatarPicked("content://pick/1")
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.avatar).isInstanceOf(ProfileImageState.Failed::class.java)
-        assertThat(vm.state.value.anythingStaged).isFalse()
+        assertThat(vm.state.value.canSubmit).isTrue()
+        assertThat(vm.state.value.changeSummary).isEqualTo("A new picture")
         vm.onBioChange("Hello")
-        assertThat(vm.state.value.changeSummary).isEqualTo("A new bio")
+        assertThat(vm.state.value.changeSummary).isEqualTo("A new picture and bio")
     }
 
     // -- The form as drawn (ProfileEdit.jsx, `rest` and `changed`) --
