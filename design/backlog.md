@@ -8486,3 +8486,10 @@ Waits for: jakob's word on each.
 - **A legal page opened by its address**, with nothing behind it: where `Back` leads.
 
 Waits for: jakob's word on each.
+
+### 429 · The score trace's words for a guest · *design* · **filed 2026-12-23**
+
+`RankHop.md:7` gives a guest the borrowed view's words ("@mira's opinion of @ada under a borrowed
+view"). `RankPath`, `RankHop` and `RankRecords` draw no borrowed state: their `guest` state, added for
+the legal doors, still reads the member's words (`Your opinion of @ada`, `You have given @ada two
+opinions`). Waits for: the borrowed words drawn on the three boards.
