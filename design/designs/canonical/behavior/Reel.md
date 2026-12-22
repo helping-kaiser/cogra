@@ -144,7 +144,9 @@ WHEN the clip on reel.stage reaches its end -> it plays again from its start AND
 
 ALWAYS the stream carries posts' clips only, and never a comment's clip
 
-ALWAYS reel.caption.notice reads That's the last clip here. at reel.caption's head, on the stream's plate, GIVEN the list holds no clip after the one on screen
+ALWAYS reel.caption.notice reads That's the last clip here. at reel.caption's head, on the stream's plate, GIVEN the list holds no clip after the one on screen and the stream did not open as the landing after the reader created the post
+
+ALWAYS reel.caption.notice says nothing of a last clip GIVEN the stream opened as the landing after the reader created the post, that stream being the view of the new post and not a list (jakob 2026-12-22)
 
 WHEN swipe up on reel.stage GIVEN it is the list's last -> the clip stays AND NEVER the stream wraps to the first
 
