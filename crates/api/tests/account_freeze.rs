@@ -162,7 +162,11 @@ fn literal(ty: &Type, types: &HashMap<String, TypeKind>) -> String {
 
 /// Every mutation of the schema is sent by a frozen member, under each
 /// kind. What stays open is named here in full, so opening one more is a
-/// change to this test.
+/// change to this test. The last five of them decide by the lock, link or
+/// address they are given, and here that names nothing of the account.
+/// `revokeSession` is left out: naming no session would end this one, and
+/// its own test covers it. An open mutation has to answer with `data`, the
+/// proof that it got past validation and met the gate.
 ///
 /// Under either freeze every mutation is refused with ACCOUNT_FROZEN naming the kind, save the ones that sign in, refresh, end a session or keep a device lock.
 /// ´claim:freeze:every-write-is-refused´
@@ -179,8 +183,6 @@ async fn every_write_of_a_frozen_account_is_refused(pool: PgPool) {
         "register",
         "requestPasswordReset",
         "revokeSession",
-        // These five decide by the lock, link or address they are given,
-        // and what they are given here names nothing of the account.
         "confirmAccountDeletion",
         "discardDeviceLock",
         "releaseDeviceLock",
@@ -192,7 +194,6 @@ async fn every_write_of_a_frozen_account_is_refused(pool: PgPool) {
     for (kind, name) in KINDS {
         change(&rig, user, kind).await;
         for (mutation, request) in &mutations {
-            // Naming no session ends this one; its own test covers it.
             if mutation == "revokeSession" {
                 continue;
             }
@@ -202,7 +203,6 @@ async fn every_write_of_a_frozen_account_is_refused(pool: PgPool) {
                     response["errors"][0]["extensions"]["code"], "ACCOUNT_FROZEN",
                     "{mutation}: {response}"
                 );
-                // It got past validation, so the gate had its say.
                 assert!(
                     response.get("data").is_some(),
                     "{mutation} did not run: {response}"
@@ -389,7 +389,7 @@ fn assert_opens(response: &Value, secret: &str) {
 
 /// A lock from before the hold stays shut, and survives a discard; one
 /// issued under the hold opens. The earlier lock opens again when the hold
-/// becomes an ordinary freeze.
+/// becomes an ordinary freeze. The password is asked for first, as ever.
 ///
 /// Under a legal hold a device lock made before it neither opens nor is discarded, one made under it works, and the earlier one opens once the hold ends.
 /// ´claim:freeze:a-hold-keeps-earlier-locks-shut´
@@ -415,7 +415,6 @@ async fn a_hold_keeps_earlier_device_locks_shut(pool: PgPool) {
             .await;
         assert_frozen(&kept, "HOLD", "discard");
     }
-    // The password is asked for first, as ever.
     let wrong = release(&rig, &token, &before, "not the password").await;
     assert!(wrong.get("errors").is_none(), "{wrong}");
     assert_eq!(wrong["data"]["releaseDeviceLock"]["secret"], Value::Null);

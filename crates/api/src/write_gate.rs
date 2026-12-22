@@ -185,7 +185,10 @@ fn gate_of(mutation: &str) -> Gate {
 }
 
 /// The schema extension in front of every mutation. It sits behind the
-/// attempt rate limit, so a refused write costs the caller an attempt.
+/// attempt rate limit, so a refused write costs the caller an attempt. A
+/// request without a session passes: refusing it is the mutation's own. A
+/// freeze that cannot be read refuses like any store fault, so nothing is
+/// written on the guess that none stands.
 pub struct WriteGate;
 
 impl ExtensionFactory for WriteGate {
@@ -205,15 +208,12 @@ impl Extension for WriteGate {
         let gated = info.path_node.parent.is_none()
             && info.parent_type == "Mutation"
             && gate_of(info.name) == Gate::Refused;
-        // A request without a session is the mutation's own to refuse.
         let viewer = ctx.data_opt::<Option<Viewer>>().and_then(Option::as_ref);
         if let (true, Some(viewer)) = (gated, viewer) {
             let standing = async {
                 let pool = ctx.data::<PgPool>()?;
                 Ok::<_, async_graphql::Error>(standing_refusal(pool, viewer.user_id).await?)
             };
-            // An unread freeze refuses like any store fault: nothing is
-            // written on the guess that none stands.
             let refused = match standing.await {
                 Ok(None) => None,
                 Ok(Some(refusal)) => Some(refusal.into_server_error()),

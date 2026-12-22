@@ -76,6 +76,9 @@ fn since(freeze: Option<Freeze>) -> String {
 
 /// `.env` is read first, with the same precedence the server uses
 /// (main.rs); `DATABASE_URL` names the database the freeze lands in.
+/// Every answer ends with the confirmed deletion still running, if there
+/// is one: the holder cannot cancel it while frozen, so whoever decides on
+/// the freeze has to know.
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     if let Some(problem) = api::dotenv::read().problem() {
@@ -128,8 +131,6 @@ async fn main() -> anyhow::Result<()> {
         }
     }
 
-    // The holder cannot cancel a deletion while frozen, so whoever decides
-    // on the freeze has to know one is running.
     if let Some(at) = store::confirmed_account_deletion(&pool, account.id)
         .await?
         .and_then(|d| d.scheduled_for)
