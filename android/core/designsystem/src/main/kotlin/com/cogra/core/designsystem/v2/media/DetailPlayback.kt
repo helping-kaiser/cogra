@@ -58,8 +58,8 @@ internal class DetailPlayback private constructor(
     /** What a surface binding the player now asserts (see the class note). */
     val bindPlays: Boolean get() = lastCover == null && plays
 
-    /** The clip plays on once nothing is in its way: it was playing, or a cover owes it its resume. */
-    val playsOn: Boolean get() = plays || owed
+    /** The clip plays on once nothing is in its way: it was playing, or its cover owes it the resume. */
+    val playsOn: Boolean get() = if (lastCover == null) plays else owed
 
     /** The fullscreen viewer shows the clip in this surface's stead. */
     private var lent = false
@@ -70,14 +70,8 @@ internal class DetailPlayback private constructor(
     /**
      * What covers the post changed. [clip] is the clip as the stage holds it
      * now; [suppressed] is asked only at a lifting that owes a resume.
-     * [headphonesOut] while it was covered leaves it stopped ([Headphones]).
      */
-    fun coverChanged(
-        next: SurfaceCover?,
-        clip: ClipNow,
-        suppressed: () -> Boolean,
-        headphonesOut: Boolean = false,
-    ): Command {
+    fun coverChanged(next: SurfaceCover?, clip: ClipNow, suppressed: () -> Boolean): Command {
         val prev = lastCover
         if (prev == next) return Command.None
         lastCover = next
@@ -92,7 +86,7 @@ internal class DetailPlayback private constructor(
             owed = clip.playing
             return if (owed) Command.Pause else Command.None
         }
-        val resume = owed && !headphonesOut && mayResume(suppressed)
+        val resume = owed && (!suspended || !suppressed())
         val at = standingMs
         owed = false
         suspended = false
@@ -104,9 +98,6 @@ internal class DetailPlayback private constructor(
             else -> Command.None
         }
     }
-
-    /** After the pad alone always (:51); after a sheet or a dialog only where autoplay is allowed (:43). */
-    private fun mayResume(suppressed: () -> Boolean): Boolean = !suspended || !suppressed()
 
     /**
      * The clip's screen is left, with [clip] as it stood: a page opened over it,
@@ -127,18 +118,22 @@ internal class DetailPlayback private constructor(
      * The reader is back. "GIVEN the device suppresses autoplay -> NEVER the
      * clip starts on its own" (:49, :57), whatever it was doing — read here, at
      * the return. An activity recreated by a turn hid nothing, so there the
-     * clip goes on as it was. [headphonesOut] while the reader was away stops it
-     * wherever they were ([Headphones]).
+     * clip goes on as it was.
      */
-    fun returned(suppressed: () -> Boolean, headphonesOut: Boolean = false) {
+    fun returned(suppressed: () -> Boolean) {
         if (!away) return
         away = false
         lent = false
-        val stays = headphonesOut || (hidden && playsOn && suppressed())
-        if (playsOn && stays) {
-            plays = false
-            owed = false
-        }
+        if (hidden && playsOn && suppressed()) deviceStopped()
+    }
+
+    /**
+     * Nothing plays the clip on but the reader: suppressed at the return, or its
+     * headphones came out while it was left or covered ([Headphones]).
+     */
+    fun deviceStopped() {
+        plays = false
+        owed = false
     }
 
     /** The fullscreen viewer took the clip over. */

@@ -44,10 +44,8 @@ internal fun DrivesOpenedClip(url: String, token: Any, playback: DetailPlayback,
     var returns by remember { mutableIntStateOf(0) }
     val headphones = rememberHeadphones()
     LifecycleStartEffect(playback, url) {
-        playback.returned(
-            suppressed = { suppression.suppressed(context) },
-            headphonesOut = headphones.stopped(playback, url),
-        )
+        headphones.answer(playback, url)
+        playback.returned { suppression.suppressed(context) }
         // The layer still stands over the clip: its lifting is a return too.
         if (layers?.cover != null) headphones.leaving()
         returns++
@@ -83,14 +81,8 @@ internal fun DrivesOpenedClip(url: String, token: Any, playback: DetailPlayback,
     LaunchedEffect(playback, url, token, layers, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             snapshotFlow { layers?.cover }.collect { next ->
-                val out = next == null && headphones.stopped(playback, url)
-                if (next != null) headphones.leaving()
-                val command = playback.coverChanged(
-                    next = next,
-                    clip = clipNow(url),
-                    suppressed = { suppression.suppressed(context) },
-                    headphonesOut = out,
-                )
+                if (next == null) headphones.answer(playback, url) else headphones.leaving()
+                val command = playback.coverChanged(next, clipNow(url)) { suppression.suppressed(context) }
                 val held = VideoStage.holding?.takeIf { it.url == url }?.player
                 when (command) {
                     DetailPlayback.Command.None -> Unit
@@ -109,11 +101,11 @@ internal fun DrivesOpenedClip(url: String, token: Any, playback: DetailPlayback,
     }
 }
 
-/** Whether the headphones came out meanwhile: a clip that would have played on is then the device's stop. */
-private fun Headphones.stopped(playback: DetailPlayback, url: String): Boolean {
-    val out = cameOut()
-    if (out && playback.playsOn) DeviceStops.stopped(url)
-    return out
+/** The headphones came out meanwhile: a clip that would have played on is one the device stopped. */
+private fun Headphones.answer(playback: DetailPlayback, url: String) {
+    if (!cameOut() || !playback.playsOn) return
+    DeviceStops.stopped(url)
+    playback.deviceStopped()
 }
 
 /** One reading of the stage for one surface: its returns, its player, and whether another surface shows its clip. */
