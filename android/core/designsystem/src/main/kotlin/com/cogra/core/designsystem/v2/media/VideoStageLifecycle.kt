@@ -29,13 +29,13 @@ import androidx.media3.common.util.UnstableApi
  * Coming back builds a new player. That is the trade Media3's guidance
  * assumes, and the surface asks for it again on `ON_START` — see
  * `VideoPlayer`'s `LifecycleStartEffect` — where the clip stood
- * ([VideoStage.putAway]). The preload manager goes
- * and comes back with it ([VideoPreload]): the two share a thread.
+ * ([VideoStage.release]). The preload manager goes and comes back with it
+ * ([VideoPreload]): the two share a thread.
  */
 @OptIn(UnstableApi::class)
 object VideoStageLifecycle : DefaultLifecycleObserver {
 
     override fun onStop(owner: LifecycleOwner) {
-        VideoStage.putAway()
+        VideoStage.release(keepPlace = true)
     }
 }

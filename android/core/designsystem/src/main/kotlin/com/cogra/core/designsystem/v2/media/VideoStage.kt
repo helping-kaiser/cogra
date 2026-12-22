@@ -140,7 +140,7 @@ object VideoStage {
         val source = VideoPreload.sourceFor(context, url)
         sourceOnStage = source
         // Where the background left this clip, if it is the one it left
-        // ([putAway]); every other clip starts from its beginning.
+        // ([release]); every other clip starts from its beginning.
         val startMs = putAwayAt?.takeIf { it.url == url }?.positionMs ?: 0L
         if (putAwayAt?.url == url) putAwayAt = null
         player.apply {
@@ -415,8 +415,15 @@ object VideoStage {
     /**
      * Lets go of the decoder entirely — the one path that releases the
      * player. The next claim builds a new one.
+     *
+     * [keepPlace] is the app leaving the screen: the frame the clip had reached
+     * is kept, so it "resumes from the frame it reached" when the app comes
+     * back (Feed.md:83) — given back once, to that clip alone.
      */
-    fun release() {
+    fun release(keepPlace: Boolean = false) {
+        putAwayAt = holding
+            ?.takeIf { keepPlace }
+            ?.let { SwappedOut(it.url, it.player.currentPosition, playing = false) }
         holding?.player?.release()
         // The preload manager shares the player's thread and load control,
         // and a backgrounded app needs neither — nor the memory it holds.
@@ -428,23 +435,10 @@ object VideoStage {
         stalled = false
         failed = false
         pendingSwap = null
-        putAwayAt = null
     }
 
     /** The clip on stage when the app last left the screen, and the frame it had reached. */
     private var putAwayAt: SwappedOut? = null
-
-    /**
-     * The app left the screen: the decoder goes back ([release]), and the frame
-     * the clip had reached is kept, so that clip "resumes from the frame it
-     * reached" when the app comes back (Feed.md:83). Given back once, to that
-     * clip alone.
-     */
-    fun putAway() {
-        val left = holding?.let { SwappedOut(it.url, it.player.currentPosition, playing = false) }
-        release()
-        putAwayAt = left
-    }
 
     /** What one press of a skip is worth, on every clip this stage plays. */
     const val SKIP_MS = 10_000L
