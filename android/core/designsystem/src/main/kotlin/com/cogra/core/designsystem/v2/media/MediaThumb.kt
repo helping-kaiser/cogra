@@ -55,16 +55,12 @@ import com.cogra.core.designsystem.v2.token.TypeTokens
 /**
  * What a thumbnail says about itself, over the picture.
  *
- * The order counter and the failed dot read theme roles (`primary`,
- * `error`); [ThumbBadge.Cover], [ThumbBadge.Remove], and [ThumbBadge.Duration]
+ * The failed dot reads the `error` theme role; [ThumbBadge.Cover], [ThumbBadge.Remove], and [ThumbBadge.Duration]
  * read `inverseSurface`/`inverseOnSurface` — the master's
  * `--surface-snackbar` pair (`design/tokens/semantic.css`: `var(--inverse-surface)`),
  * the one role designed to stay legible over arbitrary pixels in both themes.
  */
 sealed interface ThumbBadge {
-    /** The picker's selection order: a filled counter, or an empty ring. */
-    data class Order(val position: Int?) : ThumbBadge
-
     /** The first pick leads the post (design/readme.md §13). */
     data object Cover : ThumbBadge
 
@@ -87,21 +83,9 @@ sealed interface ThumbBadge {
 }
 
 /**
- * Where a clip's running time rides.
- *
- * [Corner] is the master's own pill (`MediaThumb.jsx:174-188`): bottom-right
- * at 6, `0 6`, the small (8dp) radius, the time alone — the composer's clip
- * tiles. [Picker] is `ComposePick`'s device-grid tile, a screen-local drawing
- * (`ComposePick.jsx:117-139`): bottom-LEFT at 6, `1px 6px`, the extra-small
- * (4dp) radius, a 10dp play glyph 3dp before the time — the top-right corner
- * belongs to the selection ring there.
- */
-enum class DurationPill { Corner, Picker }
-
-/**
  * A thumbnail — the picked tray's 48dp chip, the crop filmstrip's frame,
- * the picker grid's tile, and the composer's clip previews are all this
- * component at different sizes (`design/components/compose/MediaThumb.jsx`).
+ * and the composer's clip previews are all this component at different sizes
+ * (`design/components/compose/MediaThumb.jsx`).
  *
  * A thumbnail is an *index* into the set rather than the media itself, so it
  * crops. That is the same exception the gallery's secondary squares take.
@@ -119,10 +103,8 @@ enum class DurationPill { Corner, Picker }
  *   `ComposeCrop.jsx:58`).
  * @param dimmed the other half of how a strip separates its frames: the
  *   selected one wears the ring, the rest fade to 65%.
- * @param size a fixed edge, or null to fill the width as a square — the
- *   picker grid sizes its tiles by its own columns.
- * @param corner the tray's thumbnails are rounded; the picker grid's tiles
- *   are not, so the seam between them reads as one sheet of pictures.
+ * @param size a fixed edge, or null to fill the width as a square.
+ * @param corner the tile's corner radius.
  * @param width overrides [size] on one axis — the tray's 114×64 clip, the
  *   details stage's 54×96 one, the comment composer's uncropped 70×88.
  * @param height the other half of [width].
@@ -133,7 +115,7 @@ enum class DurationPill { Corner, Picker }
  *   uploaded), so this is the picture's own story on its own tile.
  * @param progress how far that upload has got, where the transport can say.
  *   Null with [uploading] set draws the indeterminate ring.
- * @param duration a clip's running time, at [durationPill]'s corner — drawn
+ * @param duration a clip's running time, on the pill at the bottom-right — drawn
  *   only where the tile reads at least [DurationBadgeMinTile] (jakob's
  *   ruling, 2026-09-22): below that floor the pill would outweigh the picture
  *   it sits on.
@@ -171,7 +153,6 @@ fun MediaThumb(
     uploading: Boolean = false,
     progress: Float? = null,
     duration: String? = null,
-    durationPill: DurationPill = DurationPill.Corner,
     video: Boolean = item.isVideo,
     label: String? = null,
     coverSrc: Any? = null,
@@ -240,7 +221,7 @@ fun MediaThumb(
             if (item.url == null && label != null) NeutralLabel(label)
             if (playable && geometry.discSize != null) MediaDisc(geometry.discSize)
             if (uploading) UploadRing(progress)
-            CornerMarks(badge, geometry, duration, durationPill, coverSrc)
+            CornerMarks(badge, geometry, duration, coverSrc)
         }
         if (remove != null && !failed) RemoveButton(remove, removeLabel, removeTestTag)
     }
@@ -252,20 +233,17 @@ private fun BoxScope.CornerMarks(
     badge: ThumbBadge?,
     geometry: ThumbGeometry,
     duration: String?,
-    durationPill: DurationPill,
     coverSrc: Any?,
 ) {
     when (badge) {
-        is ThumbBadge.Order -> OrderBadge(badge.position)
         ThumbBadge.Cover -> CoverBadge()
-        is ThumbBadge.Duration -> if (geometry.durationFits) DurationBadge(badge.label, DurationPill.Corner)
+        is ThumbBadge.Duration -> if (geometry.durationFits) DurationBadge(badge.label)
         ThumbBadge.Failed -> FailedBadge()
         is ThumbBadge.Remove, null -> Unit
     }
     // A clip's running time rides *beside* whatever the tile already says
-    // about itself: `ComposePick` draws a video tile with the selection ring
-    // at one corner and the time at another, so the two are not alternatives.
-    if (geometry.durationFits) duration?.let { DurationBadge(it, durationPill) }
+    // about itself: the two take different corners.
+    if (geometry.durationFits) duration?.let { DurationBadge(it) }
     if (coverSrc != null && geometry.coverMarkSize != null) CoverMark(coverSrc, geometry.coverMarkSize)
 }
 
@@ -304,12 +282,11 @@ private fun thumbGeometry(width: Dp?, height: Dp?, size: Dp?): ThumbGeometry {
     return ThumbGeometry(
         coverMarkSize = edge?.let { maxOf(COVER_MARK_FLOOR, it / COVER_MARK_EDGE_DIVISOR) },
         // The duration pill's own floor: an unmeasured (`size = null`)
-        // tile is always the pick grid's fill-width column, drawn well
-        // over the floor, so only an EXPLICIT small edge hides it.
+        // tile fills its own column, so only an EXPLICIT small edge
+        // hides it.
         durationFits = edge == null || edge >= DurationBadgeMinTile,
         // The play disc's own math (MediaThumb.jsx:86): 26% of the short
-        // edge, clamped to [20dp, 56dp]. Null on the unmeasured tile — the
-        // pick grid's candidate tiles keep their own pill's glyph.
+        // edge, clamped to [20dp, 56dp]. Null on the unmeasured tile.
         discSize = edge?.let { playDiscSize(it) },
     )
 }
@@ -471,7 +448,7 @@ private val RING_OFFSET = 1.dp
 /** Every corner mark stands 3px in (`MediaThumb.jsx`: `left/right/top/bottom: 3px`). */
 private val MARK_INSET = 3.dp
 
-/** The pills stand 6px in (`MediaThumb.jsx:174-176`, `ComposePick.jsx:120-121`). */
+/** The pills stand 6px in (`MediaThumb.jsx:174-176`). */
 private val PILL_INSET = 6.dp
 
 /** The × ink (`MediaThumb.jsx:281-282`: 16px) and its glyph (10px). */
@@ -507,34 +484,6 @@ private fun playDiscSize(edge: Dp): Dp =
 
 /** The play glyph inside the disc: 57% of its diameter (MediaThumb.jsx:151). */
 private fun playGlyphSize(disc: Dp): Dp = disc * PLAY_GLYPH_FRACTION
-
-@Composable
-private fun BoxScope.OrderBadge(position: Int?) {
-    val filled = position != null
-    Box(
-        modifier = Modifier
-            .align(Alignment.TopEnd)
-            .padding(PILL_INSET)
-            .size(20.dp)
-            .clip(CircleShape)
-            .then(
-                if (filled) {
-                    Modifier.background(MaterialTheme.colorScheme.primary)
-                } else {
-                    Modifier.border(BorderStroke(1.dp, MediaOverlay.PickerRing), CircleShape)
-                },
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (position != null) {
-            Text(
-                text = position.toString(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimary,
-            )
-        }
-    }
-}
 
 /** The "Cover" badge: `0 5px`, the full radius, 3px in, on the snackbar pair (`MediaThumb.jsx:189-206`). */
 @Composable
@@ -594,46 +543,21 @@ private fun BoxScope.RemoveButton(onRemove: () -> Unit, label: String, testTag: 
     }
 }
 
-/** A clip's running time, at [pill]'s corner — see [DurationPill]. */
+/** A clip's running time: the pill bottom-right at 6, the small radius, the time alone (`MediaThumb.jsx:174-188`). */
 @Composable
-private fun BoxScope.DurationBadge(label: String, pill: DurationPill) {
-    when (pill) {
-        DurationPill.Corner -> Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.inverseOnSurface,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(PILL_INSET)
-                .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.inverseSurface)
-                .testTag("media_thumb_duration_badge")
-                .padding(horizontal = PILL_INSET),
-        )
-        DurationPill.Picker -> Row(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(PILL_INSET)
-                .clip(MaterialTheme.shapes.extraSmall)
-                .background(MaterialTheme.colorScheme.inverseSurface)
-                .testTag("media_thumb_duration_badge")
-                .padding(horizontal = PILL_INSET, vertical = 1.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.PlayArrow,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.inverseOnSurface,
-                modifier = Modifier.size(REMOVE_GLYPH),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.inverseOnSurface,
-            )
-        }
-    }
+private fun BoxScope.DurationBadge(label: String) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.inverseOnSurface,
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(PILL_INSET)
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.inverseSurface)
+            .testTag("media_thumb_duration_badge")
+            .padding(horizontal = PILL_INSET),
+    )
 }
 
 @ThemePreviews
@@ -651,14 +575,6 @@ private fun MediaThumbBadges() {
                 MediaThumb(item, dimmed = true)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Space.x2)) {
-                MediaThumb(item, size = 125.dp, badge = ThumbBadge.Order(1))
-                MediaThumb(
-                    item,
-                    size = 125.dp,
-                    badge = ThumbBadge.Order(null),
-                    duration = "0:42",
-                    durationPill = DurationPill.Picker,
-                )
                 MediaThumb(item, size = 125.dp, badge = ThumbBadge.Duration("0:42"))
             }
         }
