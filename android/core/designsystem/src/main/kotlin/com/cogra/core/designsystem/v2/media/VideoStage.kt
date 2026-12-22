@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -255,6 +254,9 @@ object VideoStage {
      */
     private var pendingSwap: Any? = null
 
+    /** No report of a clip the last swap put out can still be in flight ([pendingSwap]). */
+    internal val settled: Boolean get() = pendingSwap == null
+
     private fun fenced(source: MediaSource, player: ExoPlayer): MediaSource {
         val fence = Any()
         pendingSwap = fence
@@ -366,23 +368,7 @@ object VideoStage {
      * the report lands.
      */
     var shape: Float? by mutableStateOf(null)
-        private set
-
-    /**
-     * The player's size for [url]'s clip. Counted only when it can be this
-     * clip's, as a first frame is ([rendered]). Media3 turns a rotated clip
-     * itself, so width and height are the displayed ones, and reports 0 where
-     * it does not know
-     * (developer.android.com/reference/androidx/media3/common/VideoSize).
-     */
-    fun sized(url: String, size: VideoSize) {
-        if (pendingSwap != null || holding?.url != url) return
-        shape = if (size.width > 0 && size.height > 0) {
-            size.width * size.pixelWidthHeightRatio / size.height
-        } else {
-            null
-        }
-    }
+        internal set
 
     /**
      * The clip on stage was meant to play and has stopped for want of data —

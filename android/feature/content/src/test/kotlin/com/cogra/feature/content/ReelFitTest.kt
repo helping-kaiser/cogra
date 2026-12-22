@@ -18,6 +18,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import com.cogra.core.designsystem.v2.media.VideoSound
 import com.cogra.core.designsystem.v2.media.VideoStage
+import com.cogra.core.designsystem.v2.media.sized
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.MediaAssetView
 import com.cogra.domain.PostView

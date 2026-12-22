@@ -46,7 +46,6 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.PlayerSurface
@@ -58,7 +57,6 @@ import coil3.compose.AsyncImage
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.R
 import com.cogra.core.designsystem.v2.token.Space
-import com.cogra.core.designsystem.v2.token.StreamOverlay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -283,11 +281,8 @@ fun VideoPlayer(
                 // Every surface bound to the one player hears every
                 // frame, so the stage is told which clip this surface is
                 // for and decides whether the frame can be that clip's.
-                player?.let { VideoStage.sized(url, it.videoSize) }
                 if (VideoStage.rendered(url)) VideoTrace.firstFrame(traced)
             }
-
-            override fun onVideoSizeChanged(videoSize: VideoSize) = VideoStage.sized(url, videoSize)
 
             // THE PLAYER'S OWN WORD THAT THE CLIP CANNOT LOAD, never a time of
             // the stream's own (Reel.md:165): the stage keeps it for the
@@ -300,14 +295,14 @@ fun VideoPlayer(
         // The player may already be past its end when this surface binds it —
         // the viewer opening on a clip the detail had run out is exactly that —
         // and a listener only ever hears about the NEXT change.
-        // Its size likewise: a clip already on stage has reported its own.
         ended = player?.playbackState == Player.STATE_ENDED
-        player?.let { VideoStage.sized(url, it.videoSize) }
         onDispose {
             player?.removeListener(listener)
             playing = false
         }
     }
+
+    ReportsShape(url, player)
 
     // Autoplay and the shared mute are both *state*, applied to the
     // player rather than commanded at it: that way the player agrees
@@ -405,12 +400,7 @@ fun VideoPlayer(
             )
         }
 
-        // NEVER STRETCHED (Reel.md:29 (design round 89 reel fill, d0a3c5c6c)):
-        // the surface paints a frame across whatever area it has, so while
-        // nobody knows the clip's shape the stage's black stands over it.
-        if (controls == VideoControls.Stream && videoAspectRatio == null) {
-            Box(Modifier.fillMaxSize().background(StreamOverlay.Ground).testTag(UNSHAPED_TAG))
-        }
+        UnshapedCover(controls, videoAspectRatio)
 
         // The poster covers the surface until a frame of this clip
         // exists to show — which is also the state a clip that never
@@ -822,14 +812,6 @@ private fun MuteButton(muted: Boolean) {
 fun clipHasFrame(url: String): Boolean = VideoStage.holding?.url == url && VideoStage.hasRendered
 
 /**
- * The shape the player reports for [url]'s clip, width over height, or null
- * until it has ([VideoStage.shape]) — read as Compose state, so a caller
- * recomposes when the report lands.
- */
-@OptIn(UnstableApi::class)
-fun clipShape(url: String): Float? = VideoStage.shape.takeIf { VideoStage.holding?.url == url }
-
-/**
  * Whether [url]'s clip, having drawn a frame, has stopped for want of data
  * while it is meant to play ([VideoStage.stalled]) — read as Compose state, so
  * a caller recomposes when the stall begins and ends.
@@ -856,9 +838,6 @@ fun formatRunningTime(ms: Int): String {
 /** The player's own surface, and the still that stands in front of it. */
 internal const val SURFACE_TAG = "video_surface"
 internal const val POSTER_TAG = "video_poster"
-
-/** The stream's black over a clip whose shape nobody knows yet. */
-internal const val UNSHAPED_TAG = "video_unshaped"
 
 /** How often the timeline asks the player where it is. Four times a second is
  * under the eye's threshold for a knob that follows playback and well above the
