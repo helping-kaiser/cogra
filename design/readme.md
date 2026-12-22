@@ -14995,6 +14995,23 @@ every reach is at rest.
 - **Registry:** unchanged, nothing lost; 273 boards, 10910 board-paths,
   2624 distinct paths, 683 rule entries.
 
+**The reel fills (jakob 2026-12-22; three boards' portrait clip).** A phone
+records upright video at 9:16 and its screen is taller, so in the stream
+such a clip stood with a slim black bar above and below, which read as a
+fault. An upright clip of 9:16 or taller now stands as tall as the stage,
+its sides cut evenly; one within one percent of 9:16 counts as 9:16 and
+nothing limits what the sides lose. Every wider clip stays whole with its
+plain bars. This replaces, for those clips in the stream only, his
+2026-11-30 word that the stream never shows less of a clip; the
+fullscreen viewers keep the whole frame. `Reel`, `ReelMenu` and
+`ReelSensitive` draw the lakeside clip filling. Two more from his hand
+test, law only: the stream he lands in after publishing a clip says
+nothing of a last clip, and a clip pauses when its screen is covered by a
+page or left for another tab.
+
+- **Registry:** unchanged, nothing lost; 273 boards, 10910
+  board-paths, 2624 distinct paths, 683 rule entries.
+
 
 ## 14. The canvases
 
