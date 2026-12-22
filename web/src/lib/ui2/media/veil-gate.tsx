@@ -54,10 +54,9 @@ export function VeilGate({ children }: { children: ReactNode }) {
 
   const [asking, setAsking] = useState<Tap | null>(null);
   const [joining, setJoining] = useState<string | null | false>(false);
-  const [failure, setFailure] = useState<{ account: string; sheet: HTMLDialogElement | null; token: number } | null>(
+  const [failure, setFailure] = useState<{ account: string; sheet: HTMLDialogElement | null } | null>(
     null,
   );
-  const tokens = useRef(0);
   const returnTo = useRef<HTMLElement | null>(null);
 
   const ask = useCallback<AskToUnveil>(
@@ -99,7 +98,7 @@ export function VeilGate({ children }: { children: ReactNode }) {
     if (store.activeAccountId() !== writer) return;
     // No answer and an answered refusal alike.
     if (outcome.kind === "success") setAccountFilterLevel(outcome.value);
-    else setFailure({ account: writer, sheet, token: ++tokens.current });
+    else setFailure({ account: writer, sheet });
   };
 
   const alwaysShow = () => {
@@ -132,7 +131,6 @@ export function VeilGate({ children }: { children: ReactNode }) {
       action={
         failed === null ? undefined : { label: "Retry", onAction: () => void write(failed.account, failed.sheet) }
       }
-      token={failed?.token}
       onDismiss={() => setFailure(null)}
     />
   );
