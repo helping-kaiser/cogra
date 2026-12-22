@@ -25,11 +25,14 @@
 // (`AvatarCrop`), whose Next brings the framed picture back here, to be
 // signed with the fields under one seal.
 //
-// SAVE ASKS THE SERVER AND SIGNS NOTHING (ProfileEdit.md:53). Save uploads a
-// picked picture and PREPARES the change — staging, never signing — so a
-// refusal of the picture or of a field still says itself on the edit, where
-// it always did (seam 325, G-A4); the seal (`ProfileEditSeal`) opens only once
-// the preparation passes, holds the prepared change, and its commit signs it.
+// SAVE ASKS THE SERVER AND SIGNS NOTHING (ProfileEdit.md:53). Save PREPARES
+// the change — staging, never signing — so a refusal of a field still says
+// itself on the edit, where it always did (seam 325, G-A4); the seal
+// (`ProfileEditSeal`) opens only once the preparation passes, holds the
+// prepared change, and its commit signs it. A NEW PICTURE THAT IS NOT UP is
+// the exception: the seal opens at once, its gate reading the upload, running
+// (ProfileEditSeal.md:23) or already failed or refused (jakob 2026-12-22, seam
+// 750), so the other changes are never signed without the picture.
 //
 // TWO REFUSALS AT THAT PREPARATION DIM SAVE (jakob 2026-12-10). The write
 // rule — CoGra's rate limit on signing — puts `Signing limit reached for now.` on
@@ -43,18 +46,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
-import {
-  fetchMyProfile,
-  prepareProfileUpdate,
-  type MediaSelection,
-} from "@/lib/api/profile-api";
+import { fetchMyProfile, prepareProfileUpdate } from "@/lib/api/profile-api";
 import { answeredFaultLine, firstRefusalMessage } from "@/lib/ui/error-messages";
-import { profileExpectation, type MediaLedger } from "@/lib/compose/payload-expectation";
+import { profileExpectation } from "@/lib/compose/payload-expectation";
 import {
   abortUnlessPressed,
   encodeProfilePicture,
   uploadEncodedPicture,
-  uploadProfilePicture,
   type EncodedPicture,
   type PictureProblem,
   type PictureUpload,
@@ -98,7 +96,7 @@ import type { SealGate } from "../change-seal";
 import { fetchMyProfileStanding } from "@/lib/api/edit-standing-api";
 import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
 import { useReaderIsApplicant } from "@/lib/session/reader-state";
-import type { SignedProfileChange, SignedProfileFields } from "@/lib/profile/signed-profile";
+import type { SignedProfileChange } from "@/lib/profile/signed-profile";
 import { screenAvatarPick } from "@/lib/profile/avatar-pick";
 import { AvatarCrop, type AvatarCropPicked } from "./avatar-crop";
 import { ActsFooter, SettlingLine } from "@/lib/ui2/compose/edit-acts";
@@ -151,9 +149,9 @@ type Sealing =
       readonly signed: SignedProfileChange;
     }
   | {
-      // THE SEAL OPENED WHILE THE PICTURE STILL GOES UP (ProfileEditSeal.md:23):
-      // the change is prepared once the picture is up, at the press, as the
-      // picture's own seal prepares its change (`avatar-flow-screen.tsx`).
+      // THE SEAL OPENED BEFORE THE PICTURE IS UP (ProfileEditSeal.md:23): the
+      // change is prepared once it is, at the press, as the picture's own seal
+      // prepares its change (`avatar-flow-screen.tsx`).
       readonly kind: "gated";
       readonly fields: SentFields;
       readonly choice: PickedPicture;
@@ -314,26 +312,6 @@ export function ProfileEditScreen({
 
   if (phase !== "signedIn") return null;
 
-  /**
-   * One field's choice, turned into the value the update carries.
-   *
-   * The mapping is the whole three-valued rule in four lines: untouched stays
-   * `unchanged` and serialises to an absent field, cleared becomes an explicit
-   * null, and a pick becomes the id of the asset its bytes just made.
-   */
-  const resolve = async (
-    choice: ProfileMediaChoice,
-  ): Promise<{ selection: MediaSelection; ledger: MediaLedger; picture?: SignedProfileFields["avatar"]; error?: string }> => {
-    const none: MediaLedger = new Map();
-    if (choice.kind === "unchanged") return { selection: "unchanged", ledger: none };
-    if (choice.kind === "cleared") return { selection: { clear: true }, ledger: none, picture: null };
-    const running = pictureUpload.current;
-    const uploaded = running !== null && running.choice === choice ? await running.answer : await uploadProfilePicture(client, guard, choice);
-    return uploaded.kind === "uploaded"
-      ? { selection: uploaded.selection, ledger: uploaded.ledger, picture: uploaded.picture }
-      : { selection: "unchanged", ledger: none, error: uploaded.message };
-  };
-
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     // ProfileEdit.md:45: nothing staged -> NEVER the seal opens AND NEVER
@@ -345,43 +323,32 @@ export function ProfileEditScreen({
     setNameReserved(null);
     setTransportFailed(false);
 
-    // THE SEAL OPENS WHILE THE PICTURE STILL GOES UP (ProfileEditSeal.md:23):
-    // its gate reads the running upload, and a press waits for the picture,
-    // then prepares and signs (`avatar-flow-screen.tsx` does the same).
-    const running = pictureUpload.current;
-    if (avatar.kind === "picked" && running !== null && running.choice === avatar && !pictureAnswered) {
-      setSubmitting(false);
-      gatedSigned.current = undefined;
-      gatedPrepared.current = null;
-      setSealing({
-        kind: "gated",
-        fields: {
-          displayName: displayName.trim(),
-          bio: bio.trim() === "" ? null : bio,
-          websiteUrl: websiteUrl.trim() === "" ? null : websiteUrl.trim(),
-        },
-        choice: avatar,
-        summary: changeSummary(staged, avatar),
-      });
-      return;
-    }
-
-    // The pictures go up BEFORE the record is prepared: an update naming an
-    // asset id that does not exist yet would be refused, and a refusal at that
-    // point would have already cost the author their framing.
-    const uploaded = [await resolve(avatar)];
-    const failure = uploaded.find((result) => result.error !== undefined);
-    if (failure?.error !== undefined) {
-      setSubmitting(false);
-      setRefusedMessage(failure.error);
-      return;
-    }
-
-    const sent = {
+    const fields: SentFields = {
       displayName: displayName.trim(),
       bio: bio.trim() === "" ? null : bio,
       websiteUrl: websiteUrl.trim() === "" ? null : websiteUrl.trim(),
-      avatar: uploaded[0].selection,
+    };
+
+    // A NEW PICTURE THAT IS NOT UP OPENS THE SEAL AT ONCE: its gate reads the
+    // running upload (ProfileEditSeal.md:23), or the failure or refusal the
+    // edit already met, `Sign the change` disabled under it (jakob 2026-12-22,
+    // seam 750). A press waits for the picture, then prepares and signs.
+    const picture = avatar.kind === "picked" && pictureAnswered ? await pictureUpload.current?.answer : undefined;
+    if (avatar.kind === "picked" && picture?.kind !== "uploaded") {
+      setSubmitting(false);
+      gatedSigned.current = undefined;
+      gatedPrepared.current = null;
+      setSealing({ kind: "gated", fields, choice: avatar, summary: changeSummary(staged, avatar) });
+      return;
+    }
+
+    // THE PICTURE'S THREE VALUES: untouched stays `unchanged` and serialises to
+    // an absent field, a removal is an explicit null, and a new picture is the
+    // id of the asset its bytes made.
+    const up = picture?.kind === "uploaded" ? picture : null;
+    const sent = {
+      ...fields,
+      avatar: up !== null ? up.selection : avatar.kind === "cleared" ? ({ clear: true } as const) : ("unchanged" as const),
     };
     const prepared = await guard.run(() => prepareProfileUpdate(client, sent));
     if (prepared.kind === "refused" && !applicant && refusedAt(prepared.errors, "input")) {
@@ -431,7 +398,7 @@ export function ProfileEditScreen({
     // (payload-expectation.ts). The profile's own id was read with the form;
     // without it there is nothing to bind the payload to, and the batch is
     // refused rather than signed.
-    const profile = profileExpectation(profileNode ?? "", sent, uploaded[0].ledger);
+    const profile = profileExpectation(profileNode ?? "", sent, up?.ledger ?? new Map());
     setSubmitting(false);
     // The change's seal opens; nothing is signed before its own commit.
     setSealing({
@@ -444,10 +411,8 @@ export function ProfileEditScreen({
       signed: {
         profileId: profileNode,
         fields: {
-          displayName: sent.displayName,
-          bio: sent.bio,
-          websiteUrl: sent.websiteUrl,
-          ...(uploaded[0].picture !== undefined && { avatar: uploaded[0].picture }),
+          ...fields,
+          ...(up !== null ? { avatar: up.picture } : avatar.kind === "cleared" && { avatar: null }),
         },
       },
     });
@@ -488,8 +453,7 @@ export function ProfileEditScreen({
   const startPictureUpload = (choice: PickedPicture) => {
     dropPictureUpload();
     const abort = new AbortController();
-    // The two legs of `uploadProfilePicture`, run apart so the bytes are held
-    // between them.
+    // The two legs run apart so the bytes are held between them.
     const mine: PictureAttempt = {
       choice,
       encoded: null,
@@ -806,8 +770,8 @@ export function ProfileEditScreen({
               cap={WEBSITE_URL_MAX_CHARS}
               error={websiteUrlTooLong ?? undefined}
             />
-            {/* An upload refused before signing keeps today's line
-                on the edit (seam 325, G-A4: no board draws where it stands). */}
+            {/* A preparation refused at Save keeps today's line on the edit
+                (seam 325, G-A4: no board draws where it stands). */}
             {refusedMessage !== null && (
               <p role="alert" data-testid="profile-edit-refused" className="m-0 text-body-small text-error">
                 {refusedMessage}

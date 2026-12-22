@@ -143,13 +143,3 @@ export async function uploadEncodedPicture(
   }
   return { kind: "problem", message: UNREACHABLE_UPLOAD, refused: false };
 }
-
-/** Both legs at once, where nothing stands between them (the edit's Save). */
-export async function uploadProfilePicture(
-  client: ApolloClient,
-  guard: AuthGuard,
-  picked: { readonly file: Blob; readonly crop: Crop },
-): Promise<PictureUpload> {
-  const encoded = await encodeProfilePicture(picked);
-  return encoded.kind === "encoded" ? uploadEncodedPicture(client, guard, encoded) : encoded;
-}

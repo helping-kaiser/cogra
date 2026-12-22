@@ -1107,11 +1107,13 @@ describe("ProfileEditPage", () => {
       });
 
       await pickThroughCrop();
-      // The upload has answered before Save: its row stands, and Save says it.
+      // The upload has answered before Save: its row stands, and the seal's
+      // gate reads it at once (jakob 2026-12-22, seam 750).
       await screen.findByTestId("profileEdit.uploadError");
       fireEvent.click(screen.getByTestId("profileEdit.save"));
 
-      expect(await screen.findByText("The server couldn't finish that upload.")).toBeInTheDocument();
+      expect(await screen.findByTestId("profileEditSeal.gate")).toHaveAttribute("data-testid-key", "upload-failed");
+      expect(screen.getByTestId("profile-edit-seal-sign")).toBeDisabled();
       expect(seen.input).toBeUndefined();
     });
 
@@ -1454,6 +1456,71 @@ describe("the seal's gate over the new picture's upload", () => {
     expect(screen.queryByTestId("profileEditSeal.gate.retry")).toBeNull();
     expect(screen.queryByTestId("profileEditSeal.gate.wait")).toBeNull();
     expect(screen.getByTestId("profile-edit-seal-sign")).toBeDisabled();
+  });
+
+  // SAVE OVER AN UPLOAD THAT HAD ALREADY ANSWERED NO (jakob 2026-12-22, seam
+  // 750): the seal opens with its gate reading it, `Sign the change` disabled,
+  // and the other changes are never signed without the picture.
+  async function saveOverAnsweredUpload(how: "fail" | "limit" | "refuse") {
+    const upload = heldUpload("m-9");
+    const seen: { input?: Record<string, unknown> } = {};
+    installEncoder();
+    const signer = fakeWriteSigner();
+    server.use(myProfileHandler(), upload.handler, capturingUpdate(seen));
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+    fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
+    await pickThroughCrop();
+    await upload.answer(how);
+    await screen.findByTestId("profileEdit.uploadError");
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    const gate = await screen.findByTestId("profileEditSeal.gate");
+    return { upload, seen, signer, gate };
+  }
+
+  it.each([
+    { how: "fail", reading: "upload-failed", line: "One picture didn't upload. Signing waits for it. Retry" },
+    { how: "limit", reading: "upload-failed", line: "Limit reached for now. Signing waits for it. Retry" },
+    { how: "refuse", reading: "upload-refused", line: "One picture didn't upload." },
+  ] as const)("seam_750_save_over_an_upload_already_answered_$how_opens_the_seal_on_its_gate", async ({ how, reading, line }) => {
+    const { upload, seen, signer, gate } = await saveOverAnsweredUpload(how);
+    expect(gate).toHaveAttribute("data-testid-key", reading);
+    expect(gate.textContent?.replace(/\s+/g, "")).toBe(line.replace(/\s+/g, ""));
+    // The seal still reads back both changes, and neither is prepared or signed.
+    expect(screen.getByText("A new picture and bio")).toBeInTheDocument();
+    const sign = screen.getByTestId("profile-edit-seal-sign");
+    expect(sign).toBeDisabled();
+    fireEvent.click(sign);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(seen.input).toBeUndefined();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(upload.calls.count).toBe(1);
+  });
+
+  it("seam_750_retry_on_that_gate_sends_the_picture_again_and_the_press_signs_both_changes", async () => {
+    const { upload, seen } = await saveOverAnsweredUpload("fail");
+    fireEvent.click(screen.getByTestId("profileEditSeal.gate.retry"));
+    await waitFor(() => expect(upload.calls.count).toBe(2));
+    fireEvent.click(screen.getByTestId("profile-edit-seal-sign"));
+    await upload.answer("up");
+    await waitFor(() => expect(seen.input).toMatchObject({ bio: "A new bio", avatarMediaId: "m-9" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+  });
+
+  it("seam_750_back_from_that_gate_and_undo_leave_no_alert_and_the_other_change_is_signable", async () => {
+    const { seen } = await saveOverAnsweredUpload("refuse");
+    fireEvent.click(screen.getByTestId("profile-edit-seal-back"));
+    await screen.findByTestId("profileEdit.uploadError");
+    // The row's line is the edit's only word on the upload.
+    expect(screen.queryByTestId("profile-edit-refused")).toBeNull();
+    fireEvent.click(screen.getByTestId("profileEdit.undo"));
+    expect(screen.queryByTestId("profileEdit.uploadError")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("profileEdit.bio.input")).toHaveValue("A new bio");
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await waitFor(() => expect(seen.input).toMatchObject({ bio: "A new bio" }));
+    expect(seen.input).not.toHaveProperty("avatarMediaId");
+    await screen.findByTestId("profile-edit-seal-sign");
+    expect(screen.queryByTestId("profileEditSeal.gate")).toBeNull();
   });
 
   // THE GATED PRESS'S LATE REFUSALS (jakob 2026-12-17, point j): a reserved
