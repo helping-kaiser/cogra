@@ -307,15 +307,8 @@ private fun ReplyActBlock(state: ReplyWizardState, doors: ReplyActDoors) {
         OfferRow(text = "+ Add a tag", onClick = doors.onAddTag, testTag = "reply_seal_add_tag")
         Hairline()
         CitationRows(state.referenceSection.references, doors)
-        val acts = state.signedActionCount
-        SummaryRow(
-            headline = actsTotal(acts),
-            // The all-or-nothing subline rides the total only where more
-            // than one act is committed — on a single-act seal there is
-            // nothing for it to be true of (design/readme.md §13).
-            detail = "they land together, or none does".takeIf { acts > 1 },
-            testTag = "reply_seal_total",
-        )
+        // No all-or-nothing line under the total: the seal's "?" says it (ReplyCited.md:5).
+        SummaryRow(headline = actsTotal(state.signedActionCount), testTag = "reply_seal_total")
     }
 }
 
