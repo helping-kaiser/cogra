@@ -5,8 +5,9 @@
 //
 // THE BROWSER SAYS WHAT IS BENEATH. A tapped link is a full page load, so
 // nothing this app keeps in memory survives it, and `history.length` counts
-// other sites' pages too. The Navigation API lists this window's entries of this origin next to the
-// current one, across page loads, and nothing of any other site
+// other sites' pages too. The Navigation API lists this window's entries of
+// this origin next to the current one, across page loads, and nothing of any
+// other site
 // (https://developer.mozilla.org/en-US/docs/Web/API/Navigation_API; HTML,
 // "get session history entries for the navigation API"). A browser without it
 // answers as if nothing were beneath.

@@ -368,7 +368,7 @@ describe("the way back from an ask link", () => {
     await screen.findByTestId("vouchAsk.ask");
     pressBack();
     expect(traversed).toEqual([]);
-    expect(followed).toEqual(["/"]);
+    expect(followed).toEqual(["/feed"]);
   });
 
   it(":23, :43 an ask brought back by its sign-in returns beneath both, never to sign-in", async () => {
