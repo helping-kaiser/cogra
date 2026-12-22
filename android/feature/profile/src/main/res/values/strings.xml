@@ -44,7 +44,7 @@
     <!-- The wide anchor's target on a deleted account (ProfileDeleted.md:23). -->
     <string name="profile_target_account">this account</string>
     <string name="profile_open_settings">Settings</string>
-    <!-- A profile change taken, on the profile (ProfileEditSeal.md:45, AvatarSeal.md:37). -->
+    <!-- A profile change taken, on the profile (ProfileEditSeal.md:47, AvatarSeal.md:37). -->
     <string name="profile_saved">Signed — your profile shows it now, still settling.</string>
     <string name="profile_filter_posts">Posts</string>
     <string name="profile_filter_comments">Comments</string>
