@@ -29,3 +29,11 @@ WHEN press terms.text.consent GIVEN the server answers INTERNAL -> terms.text.fa
 WHEN press terms.text.consent GIVEN the server answers RATE_LIMITED -> terms.text.fault reads Limit reached for now. Try again in a little while. above terms.text.consent AND terms.text.consent stays AND NEVER the version is accepted (jakob 2026-12-21, T1)
 
 WHEN press terms.text.consent GIVEN the server refuses the version because CoGra announced a newer one while the page stood open -> the page reads the newer text in the older one's place AND terms.text.consent stays, for the newer version AND NEVER the version is accepted AND NEVER a line says so (jakob 2026-12-22)
+
+WHEN press terms.text.consent GIVEN the answer is 200ms late -> terms.text.consent reads Accepting… AND it refuses a second press, undimmed AND NEVER a spinner appears
+
+WHEN press terms.header.back or the system's Back GIVEN Accept was pressed and has not answered -> the reader returns to where the page was opened from AND the acceptance goes on AND the snackbar reads Terms accepted. on the surface the reader is then on, once it lands AND NEVER a second return follows
+
+WHEN the newer text cannot be read after the server refused the version for a newer one -> the older text stays AND terms.text.fault reads the line for the cause above terms.text.consent AND terms.text.consent stays, the retry AND NEVER the version is accepted
+
+WHEN the page reads the newer text in the older one's place -> the page stands at the top of the newer text AND NEVER the reader is left at terms.text.consent with a text they have not read down (jakob 2026-12-22)

@@ -8443,3 +8443,9 @@ the less tall shape (jakob 2026-12-22, asked for a phone browser's stage under i
 barely taller than wide, as a tablet held upright or a narrow desktop window, the same line cuts a
 quarter of the clip or more, and no line limits it. As ruled it fills. Waits for: jakob's sentence on
 a limit, if he wants one.
+
+### 424 · An acceptance that fails after the reader left the Terms page · *design* · **filed 2026-12-22**
+
+`Accept` on `TermsAccept` goes on when the reader leaves the page by Back before the answer. No line says
+what follows when it then fails (impl seam 803). As built nothing follows the reader: the version stays
+unaccepted and every door still asks. Waits for: jakob's sentence.
