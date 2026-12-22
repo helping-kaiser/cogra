@@ -443,7 +443,9 @@ pub async fn close(pool: &PgPool, execution: &Execution) -> Result<Closed, sqlx:
 }
 
 /// The private per-user state an executed account loses outright — rows
-/// that feed only its own frontend and carry no graph structure. Its own
+/// that feed only its own frontend and carry no graph structure, and the
+/// record of the Terms versions it accepted, kept until the account is
+/// deleted (auth.md "Accepting the Terms"). Its own
 /// notification list goes with them: only the account ever reads it, and
 /// nobody signs in as the account again. Other readers' rows naming the
 /// account stay: their hides of it, their bookmarks of it, their
@@ -468,6 +470,12 @@ async fn delete_private_state(conn: &mut PgConnection, user_id: Uuid) -> Result<
     sqlx::query!("DELETE FROM user_preferences WHERE user_id = $1", user_id)
         .execute(&mut *conn)
         .await?;
+    sqlx::query!(
+        "DELETE FROM auth_terms_acceptances WHERE user_id = $1",
+        user_id
+    )
+    .execute(&mut *conn)
+    .await?;
     sqlx::query!("DELETE FROM user_notifications WHERE user_id = $1", user_id)
         .execute(&mut *conn)
         .await?;

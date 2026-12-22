@@ -1418,6 +1418,10 @@ doesn't know which field is wrong.
   the server's answer to a reserved display name (*Reserved names*).
   **Drawn** on `ProfileEdit`'s `name-reserved`. (*New 2026-11-23,
   blessed (jakob 2026-11-23).*)
+- `A display name can't be empty.` — the profile edit's Display name
+  field, at a press of Save with the field empty: a display name is
+  required, so the field carries no `Optional` and no `Required`.
+  **Drawn** on `ProfileEdit`'s `name-empty`. (*jakob 2026-12-22.*)
 - `A password is at least 12 characters.` — Join's Password field, a
   local format failure.
 - `That email and password don't match.` — SignIn's form-level fault

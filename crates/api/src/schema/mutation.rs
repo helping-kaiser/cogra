@@ -1471,6 +1471,22 @@ struct DismissVouchBackPayload {
     user_errors: Vec<UserError>,
 }
 
+/// The Terms version the viewer accepts, named by its number, so a page
+/// left open never accepts a version its text does not show.
+#[derive(InputObject)]
+struct AcceptTermsInput {
+    /// `LegalVersion.version` of the Terms text shown.
+    version: i32,
+}
+
+/// The viewer's account after the acceptance, for re-reading
+/// `termsToAccept`; null when refused.
+#[derive(SimpleObject)]
+struct AcceptTermsPayload {
+    user: Option<User>,
+    user_errors: Vec<UserError>,
+}
+
 /// A preference write. Every field is optional in the GraphQL sense: an
 /// absent field is left as it is; an explicit null restores its default.
 #[derive(InputObject)]
@@ -1846,7 +1862,8 @@ pub struct Mutation;
 impl Mutation {
     /// Register through an invite link: creates the account — the actor
     /// row (no key yet) and its credentials, in the applicant state —
-    /// records the application against the link, sends the verification
+    /// records the application against the link, records the account's
+    /// acceptance of the Terms version in force, sends the verification
     /// email, and returns an ordinary session. Rate-limited per IP and per
     /// invite link (auth.md "Rate limiting").
     async fn register(
@@ -2814,6 +2831,39 @@ impl Mutation {
             return Err(no_vouch_back_prompt());
         }
         Ok(DismissVouchBackPayload {
+            user: store::actor_identity(pool, v.user_id)
+                .await?
+                .map(|identity| User::from_viewer(identity, v)),
+            user_errors: vec![],
+        })
+    }
+
+    /// Accept the Terms version CoGra announced last, before the day it
+    /// applies or after it. Idempotent: a version the viewer already
+    /// accepted answers success and keeps its first time. Any other
+    /// version — an earlier one, or one never announced — is BAD_INPUT at
+    /// ["version"] and records nothing: the page re-reads the text. Needs a
+    /// session (UNAUTHENTICATED otherwise) and no particular account
+    /// state — an applicant accepts like a member. L2 only: no record, no
+    /// staged write.
+    async fn accept_terms(
+        &self,
+        ctx: &Context<'_>,
+        input: AcceptTermsInput,
+    ) -> async_graphql::Result<AcceptTermsPayload> {
+        let v = viewer(ctx)?;
+        let pool = ctx.data::<PgPool>()?;
+        if !postgres_store::legal::accept_terms(pool, v.user_id, input.version).await? {
+            return Ok(AcceptTermsPayload {
+                user: None,
+                user_errors: vec![UserError::at(
+                    ErrorCode::BadInput,
+                    "not the Terms version announced last",
+                    vec!["version".to_string()],
+                )],
+            });
+        }
+        Ok(AcceptTermsPayload {
             user: store::actor_identity(pool, v.user_id)
                 .await?
                 .map(|identity| User::from_viewer(identity, v)),

@@ -8377,7 +8377,8 @@ Round 89, lane L1 (jakob 2026-12-21, L3, N5). `LandingWide` marks only the place
 code beside `Open cogra.me on your phone.`; the web build draws the real code of `https://cogra.me`
 with a standard library, at the board's size, on the page itself (never fetched from a service). At
 the hand test: scan it from the wide window with a phone and land on the landing. Waits for: the web
-build and the hand test.
+build and the hand test. In the dark theme the code stays dark on light, so a phone can read it
+(impl seam 762): look at it at the hand test.
 
 ### 415 · Names that reach a name-aware master through a hole · *design* · **filed 2026-12-21**
 
@@ -8396,3 +8397,49 @@ didn't land** (`designs/postmvp/screens/ChatThreadPending.jsx`, its `DidntLand` 
 `_shared.jsx`, and copy-voice's *Pending and didn't land*): `“{the words}” couldn't finish settling.
 Nothing was spent.` follows ComposeExpired's notice, which reads `Nothing was signed.` (F5). Waits
 for: the round that next works on the chats.
+
+### 417 · The landing's description for link previews · *design* · **filed 2026-12-22**
+
+The web landing (`Landing`, `LandingWide`) has no description for the preview a messenger or a
+search result shows of `https://cogra.me`: no board draws one and the copy guide holds no words for
+it (impl seam 762). The words are jakob's to give. Waits for: his sentence.
+
+### 418 · A join prompt that is up when a link arrives · *design* · **filed 2026-12-22**
+
+A link that finds the phone app running opens its landing on top of where the app stood (impl seam
+785). No line says what becomes of a join prompt that is up at that moment; as built it stays over
+the landing. Waits for: a line, and jakob's word on whether the prompt closes.
+
+### 419 · A kept pick that can no longer be read · *design* · **filed 2026-12-22**
+
+The pick step (`ComposePick`, `ComposePickedErrors`) draws no state for a picked item that is gone
+from the phone when the step shows it again, as after its draft was kept (impl seam 786). As built it
+fails only at upload. Recommended: the item joins the refusals with a line of its own and Remove.
+Waits for: jakob's sentence.
+
+### 420 · More refusals than fit on the pick step · *design* · **filed 2026-12-22**
+
+`ComposePickedErrors` keeps the pick region under any number of refusals, and no board shows a count
+that overflows the screen or says which part scrolls (impl seam 786). As built the list scrolls and
+the region's button stays on screen. Waits for: a drawing.
+
+### 421 · The Terms a member reads after accepting an announced version early · *design* · **filed 2026-12-22**
+
+A member can accept an announced version of the Terms before its effective day. No line says which
+text the Terms page shows that member until the day comes: the version in force or the one accepted
+(impl seam 795). It cannot happen before a second version exists. Recommended: the announced version,
+the one the member accepted. Waits for: jakob's sentence, with the launch documents.
+
+### 422 · An announced Privacy Policy before its effective day · *design* · **filed 2026-12-22**
+
+No line says whether the Privacy Policy page shows an announced version before its effective day or
+only the version in force (impl seam 795). It cannot happen before a second version exists.
+Recommended: decided with the launch documents. Waits for: jakob's sentence.
+
+### 423 · An upright clip on an upright stage far squarer than a phone's · *design* · **filed 2026-12-22**
+
+`Reel.md` fills an upright stage with a clip of 9:16 or taller, cut above and below where the stage is
+the less tall shape (jakob 2026-12-22, asked for a phone browser's stage under its bars). On a stage
+barely taller than wide, as a tablet held upright or a narrow desktop window, the same line cuts a
+quarter of the clip or more, and no line limits it. As ruled it fills. Waits for: jakob's sentence on
+a limit, if he wants one.

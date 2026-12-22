@@ -70,6 +70,8 @@ WHEN the opinion pad opens over the feed -> the playing clip pauses on the frame
 
 WHEN the opinion pad over the feed closes GIVEN it paused a clip, under suppressed autoplay included -> that same clip resumes from the frame it reached AND NEVER the stage re-elects
 
+WHEN the device itself stops the playing clip and leaves it stopped, as after another app's sound took over or headphones came out -> the clip stands on the frame it reached, wearing its play disc (jakob 2026-12-22)
+
 ALWAYS a veiled clip has no playback and no sound-disc presence
 
 ALWAYS feed.card.media.frame.soundDisc is absent GIVEN feed.card.media.frame's clip is veiled
@@ -79,6 +81,8 @@ WHEN a veiled clip unveils GIVEN the incumbent still qualifies -> NEVER the stag
 WHEN a veiled clip unveils GIVEN the stage is empty and the device allows autoplay -> the topmost qualifying clip takes the stage
 
 WHEN the page is hidden, a backgrounded app and a locked screen included -> the playing clip pauses on the frame it reached
+
+WHEN the reader leaves the feed, for another tab or for a page opened from it -> the playing clip pauses on the frame it reached AND NEVER its sound plays on (jakob 2026-12-22)
 
 WHEN the hidden page shows again GIVEN a clip was playing when it hid and the device allows autoplay -> that clip resumes from the frame it reached AND NEVER the stage re-elects
 

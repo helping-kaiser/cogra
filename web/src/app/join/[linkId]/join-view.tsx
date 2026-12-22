@@ -26,6 +26,11 @@
 // the back arrow and coming back in the same session finds the handle and the
 // email as they were and both passwords empty; a cold start finds nothing.
 // The memory is this module's, so it lives exactly as long as the loaded app.
+//
+// A TRIP TO A LEGAL PAGE IS NOT A WAY OUT (Join.md; Terms.md, Privacy.md): its
+// Back brings the form back with every field as it was left, so the passwords
+// make that one trip too, in this module's memory alone and never in the URL or
+// the browser's storage. The next form to open takes them and they are gone.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -45,6 +50,7 @@ import { HelpDot } from "@/lib/ui2/help-dot";
 import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { answeredFaultLine } from "@/lib/ui/error-messages";
+import { useReturnBeneath } from "@/lib/ui/link-return";
 import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
 import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 import { buttonClassName } from "@/lib/ui/button";
@@ -77,10 +83,27 @@ const BREACHED = "That password has turned up in a data breach — pick another 
 /** The form's handle and email, kept across a way out within the session. */
 const typed = { handle: "", email: "" };
 
+/** The passwords of a form whose reader is on a legal page, and whose form it is. */
+let onLegalTrip: { inviteId: string; password: string; repeat: string } | null = null;
+
+/** What the form `inviteId` left behind for the page it opened, or empty fields. */
+function passwordsLeft(inviteId: string): { password: string; repeat: string } {
+  return onLegalTrip?.inviteId === inviteId ? onLegalTrip : { password: "", repeat: "" };
+}
+
+function leaveForLegalPage(inviteId: string, password: string, repeat: string) {
+  onLegalTrip = { inviteId, password, repeat };
+}
+
+function endLegalTrip() {
+  onLegalTrip = null;
+}
+
 /** Drops what the form kept — on an account made, and between tests. */
 export function forgetTyped() {
   typed.handle = "";
   typed.email = "";
+  endLegalTrip();
 }
 
 type CheckState =
@@ -94,6 +117,9 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
   const phase = useAuthPhase();
 
   const inviteId = extractInviteId(linkId);
+  // The door's own way back stands (Join.md:17); only a link opens over a place.
+  const toPlaceBeneath = useReturnBeneath({ kind: "invite", id: inviteId ?? "" });
+  const returnBeneath = origin === "arrival" ? toPlaceBeneath : undefined;
 
   const [checkState, setCheckState] = useState<CheckState>({ status: "checking" });
   // Reset during render when the route param changes — the App Router
@@ -130,13 +156,13 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
   const unusable =
     inviteId === null || checkState.status === "notFound" || (check !== null && !check.usable) || spent;
 
-  if (unusable) return <InviteEntry invalid />;
+  if (inviteId === null || unusable) return <InviteEntry invalid />;
 
-  if (check === null || inviteId === null) {
+  if (check === null) {
     // The check in flight, or unanswered — neither is drawn; the page stands
     // bare under its header with the shared lines.
     return (
-      <TaskPage backHref={joinBackHref(origin)} backLabel="Back">
+      <TaskPage backHref={joinBackHref(origin)} backLabel="Back" returnBeneath={returnBeneath}>
         {checkState.status === "transportFailed" ? (
           <TransportError testId="invite_transport_error" />
         ) : (
@@ -149,7 +175,7 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
   }
 
   return (
-    <JoinPage inviteId={inviteId} inviter={inviterOf(check)} origin={origin} held={registering}>
+    <JoinPage inviteId={inviteId} inviter={inviterOf(check)} origin={origin} held={registering} returnBeneath={returnBeneath}>
       {/* AN INVITE LINK IGNORES SIGN-IN (Join.md:7, auth.md "Application"):
           one person may hold several accounts, so a signed-in reader — an
           applicant, a member, a key elsewhere alike — gets the same form,
@@ -192,6 +218,7 @@ function JoinPage({
   inviter,
   origin,
   held,
+  returnBeneath,
   children,
 }: {
   inviteId: string;
@@ -199,6 +226,8 @@ function JoinPage({
   origin: JoinOrigin;
   /** The registration is out: the arrow and the "?" refuse a press. */
   held: boolean;
+  /** Takes the arrow's press when the link opened over a place in the app. */
+  returnBeneath: (() => boolean) | undefined;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -208,6 +237,7 @@ function JoinPage({
       backHref={joinBackHref(origin)}
       backLabel="Back"
       backHeld={held}
+      returnBeneath={returnBeneath}
       headerAction={
         <HelpDot
           ariaLabel="About CoGra"
@@ -287,8 +317,9 @@ function ApplyForm({
 
   const [handle, setHandleState] = useState(typed.handle);
   const [email, setEmailState] = useState(typed.email);
-  const [password, setPassword] = useState("");
-  const [repeat, setRepeat] = useState("");
+  const [password, setPassword] = useState(() => passwordsLeft(inviteId).password);
+  const [repeat, setRepeat] = useState(() => passwordsLeft(inviteId).repeat);
+  useEffect(endLegalTrip, []);
   /** Lines a press's own check said — they re-check as the text changes. */
   const [local, setLocal] = useState<FieldLines>(NO_LINES);
   /** Lines the server answered — they stand until the next press. */
@@ -367,6 +398,13 @@ function ApplyForm({
     }
   };
 
+  const legalDoor = {
+    inviteId,
+    origin,
+    held: busy,
+    onLeave: () => leaveForLegalPage(inviteId, password, repeat),
+  };
+
   return (
     <form onSubmit={onSubmit} className="flex flex-col" noValidate>
       <div className="mt-8 flex flex-col gap-4">
@@ -414,18 +452,12 @@ function ApplyForm({
           </p>
         )}
         {/* THE TERMS ARE ACCEPTED BY THE PRESS (Join.md: no checkbox): the
-            line stands directly above Create account. The documents are not
-            written yet, so their doors open nothing (Settings' Privacy and
-            Terms rows, the same drift). */}
+            line stands directly above Create account. */}
         <p className="m-0 text-center text-body-small text-on-surface-variant" {...testAttributes(JOIN_TERMS)}>
           By creating your account you accept the{" "}
-          <button
-            type="button"
-            className="cg-focus border-0 bg-transparent p-0 text-primary underline"
-            {...testAttributes(part(JOIN_TERMS, "open"))}
-          >
+          <LegalDoor page="terms" {...legalDoor} node={part(JOIN_TERMS, "open")}>
             Terms
-          </button>
+          </LegalDoor>
           .
         </p>
         <WaitingCommit
@@ -447,16 +479,49 @@ function ApplyForm({
         </Link>
         <p className="m-0 text-center text-body-small text-on-surface-variant" {...testAttributes(JOIN_PRIVACY)}>
           How CoGra handles your data: the{" "}
-          <button
-            type="button"
-            className="cg-focus border-0 bg-transparent p-0 text-primary underline"
-            {...testAttributes(part(JOIN_PRIVACY, "open"))}
-          >
+          <LegalDoor page="privacy" {...legalDoor} node={part(JOIN_PRIVACY, "open")}>
             Privacy Policy
-          </button>
+          </LegalDoor>
           .
         </p>
       </div>
     </form>
+  );
+}
+
+/**
+ * A legal page's door in the form's running text. It names the form's link, as
+ * the "?" does, so the page's Back finds this form; it holds with the page's
+ * other ways out while the registration is out.
+ */
+function LegalDoor({
+  page,
+  inviteId,
+  origin,
+  held,
+  onLeave,
+  node,
+  children,
+}: {
+  page: "terms" | "privacy";
+  inviteId: string;
+  origin: JoinOrigin;
+  held: boolean;
+  /** A press that leaves the form — never one that opens a second tab. */
+  onLeave: () => void;
+  node: DataNode;
+  children: string;
+}) {
+  return (
+    <Link
+      href={`/${page}?from=join&invite=${inviteId}${origin === "door" ? "&door=1" : ""}`}
+      aria-disabled={held || undefined}
+      onClick={held ? (event) => event.preventDefault() : undefined}
+      onNavigate={onLeave}
+      className="cg-focus text-primary underline"
+      {...testAttributes(node)}
+    >
+      {children}
+    </Link>
   );
 }

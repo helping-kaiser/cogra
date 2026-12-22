@@ -1,16 +1,26 @@
 # ViewerLandscape · `spec:design:behavior-viewer-landscape`
 
-ALWAYS the clip takes the screen's whole height below the system status bar and stands whole, never cut to the edges
+ALWAYS the clip stands whole, as large as the turned screen allows, never cut to the edges (jakob 2026-12-22)
 
-ALWAYS a clip whose shape is not the screen's leaves black ground at its sides
+ALWAYS a clip whose shape is not the screen's leaves black ground beside it, at its sides or above and below it
 
 ALWAYS the chrome is the upright viewer's own, nothing added and nothing taken away
 
 ALWAYS the transport's bar stays held clear of the screen's bottom edge
 
-ALWAYS the system status strip shows the viewer's black ground with light icons while the viewer stands, and the viewer adds no paint of its own to it (jakob 2026-12-17)
+ALWAYS the system status bar is hidden while the viewer stands, in the phone app and in the installed web app's fullscreen (jakob 2026-12-22)
+
+ALWAYS the system status strip shows the viewer's black ground with light icons, the viewer adding no paint of its own to it GIVEN the web viewer stands without fullscreen, in a browser tab, on iOS or where fullscreen is refused (jakob 2026-12-17)
 
 WHEN tap play or pause -> the clip stops or starts where it is
+
+WHEN the page is hidden, a backgrounded app and a locked screen included -> the clip pauses on the frame it reached
+
+WHEN the hidden page shows again GIVEN the clip was playing when it hid and the device allows autoplay -> the clip plays on from the frame it reached
+
+WHEN the hidden page shows again GIVEN the reader had paused the clip -> NEVER the clip plays on by itself
+
+WHEN the hidden page shows again GIVEN the device suppresses autoplay -> NEVER the clip plays on by itself
 
 WHEN tap a skip -> the clip moves ten seconds back or forward
 

@@ -111,7 +111,6 @@ fun SettingsRoute(
     // Every arrival re-reads, so a subpage's change reads on return.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     val uriHandler = LocalUriHandler.current
-    val contact = stringResource(R.string.settings_about_contact_address)
     SettingsScreen(
         state = state,
         versionName = versionName,
@@ -127,7 +126,7 @@ fun SettingsRoute(
                 doors.onContact()
                 // mailto: is the documented way to open the reader's own mail
                 // addressed (RFC 6068; ACTION_SENDTO under the handler).
-                runCatching { uriHandler.openUri("mailto:$contact") }
+                runCatching { uriHandler.openUri("mailto:$CONTACT_ADDRESS") }
             },
         ),
     )
@@ -924,7 +923,7 @@ private fun AboutGroup(versionName: String, doors: SettingsDoors) {
             row(
                 R.string.settings_about_contact,
                 "contact",
-                value = stringResource(R.string.settings_about_contact_address),
+                value = CONTACT_ADDRESS,
                 onClick = doors.onContact,
             ),
             // DRIFT (the legal documents): Privacy and Terms open written

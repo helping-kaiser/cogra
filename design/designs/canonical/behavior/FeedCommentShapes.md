@@ -8,6 +8,8 @@ ALWAYS feed.commentCard.media.frame plays a comment's clip muted in the comment 
 
 ALWAYS feed.commentCard.media.frame carries feed.commentCard.media.frame.playDisc in the place of feed.commentCard.media.frame.soundDisc GIVEN the device suppresses autoplay and its clip is not playing
 
+ALWAYS feed.commentCard.media.frame carries feed.commentCard.media.frame.playDisc in the place of feed.commentCard.media.frame.soundDisc GIVEN the device itself stopped its clip and left it stopped, as after another app's sound took over or headphones came out, and the clip has not played since, where the device allows autoplay included (jakob 2026-12-22)
+
 ALWAYS feed.commentCard.media.frame carries feed.commentCard.media.frame.soundDisc and no other control GIVEN the device suppresses autoplay and its clip is playing
 
 WHEN tap feed.commentCard.media.frame.playDisc -> feed.commentCard.media.frame's clip plays where it stands in the feed AND it becomes the stage's incumbent AND NEVER the post's comment section opens

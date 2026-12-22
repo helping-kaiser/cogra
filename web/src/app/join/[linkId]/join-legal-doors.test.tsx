@@ -1,0 +1,149 @@
+// THE FORM'S TWO LEGAL DOORS AND THE WAY BACK (Join.md; Terms.md, Privacy.md):
+// each opens its page naming this form, and the form comes back with every
+// field as the reader left it.
+
+import type { ComponentProps, MouseEvent } from "react";
+
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { HttpResponse } from "msw/http";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { gqlLink, startMswServer } from "@/test/msw";
+import { renderWithProviders } from "@/test/providers";
+import { forgetTyped, JoinView } from "./join-view";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
+
+const { navigated } = vi.hoisted(() => ({ navigated: vi.fn() }));
+// Next's own link needs its running router: a plain click its `onClick` let
+// through is a client navigation, which is when Next calls `onNavigate`.
+vi.mock("next/link", () => ({
+  default: ({ onNavigate, onClick, children, ...anchor }: ComponentProps<"a"> & { onNavigate?: () => void }) => (
+    <a
+      {...anchor}
+      onClick={(event: MouseEvent<HTMLAnchorElement>) => {
+        onClick?.(event);
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        onNavigate?.();
+        navigated(anchor.href);
+      }}
+    >
+      {children}
+    </a>
+  ),
+}));
+
+const server = startMswServer();
+
+const ID = "0198c9a2-1f6b-7c31-9d70-3a4f5b6c7d8e";
+const OTHER_ID = "0198c9a2-1f6b-7c31-9d70-3a4f5b6c7d8f";
+
+const FIELDS = ["handle", "email", "password", "confirm"] as const;
+const field = (name: (typeof FIELDS)[number]) => screen.getByTestId(`join.${name}.input`);
+const values = () => FIELDS.map((name) => (field(name) as HTMLInputElement).value);
+const type = (typed: readonly string[]) =>
+  FIELDS.forEach((name, at) => fireEvent.change(field(name), { target: { value: typed[at] } }));
+
+/** Opens the form as a fresh page does, and closes it as leaving does. */
+async function openForm(id = ID, origin?: "door" | "arrival") {
+  const { unmount } = renderWithProviders(<JoinView linkId={id} origin={origin} />);
+  await screen.findByTestId("join.handle.input");
+  return unmount;
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  navigated.mockClear();
+  forgetTyped();
+  server.use(
+    gqlLink.query("InviteLinkCheck", () =>
+      HttpResponse.json({
+        data: {
+          inviteLinkCheck: {
+            __typename: "InviteLinkCheck",
+            usable: true,
+            inviterHandle: "grace",
+            inviter: null,
+            expiresAt: "2026-08-08T00:00:00Z",
+          },
+        },
+      }),
+    ),
+  );
+});
+
+describe.each([
+  { door: "join.terms.open", name: "Terms", path: "/terms" },
+  { door: "join.privacy.open", name: "Privacy Policy", path: "/privacy" },
+])("the $name door", ({ door, name, path }) => {
+  it("is a link to its page that names this form and the way it was reached", async () => {
+    const leave = await openForm();
+    expect(screen.getByRole("link", { name })).toBe(screen.getByTestId(door));
+    expect(screen.getByTestId(door)).toHaveAttribute("href", `${path}?from=join&invite=${ID}`);
+    leave();
+    await openForm(ID, "door");
+    expect(screen.getByTestId(door)).toHaveAttribute("href", `${path}?from=join&invite=${ID}&door=1`);
+  });
+
+  it.each([
+    { state: "filled", typed: ["ada", "ada@example.org", "correct horse battery", "correct horse battery"] },
+    { state: "half-filled", typed: ["ada", "", "correct ho", ""] },
+    { state: "empty", typed: ["", "", "", ""] },
+  ])("brings the form back $state, as it was left", async ({ typed }) => {
+    const leave = await openForm();
+    type(typed);
+    fireEvent.click(screen.getByTestId(door));
+    expect(navigated).toHaveBeenCalledTimes(1);
+    leave();
+    await openForm();
+    expect(values()).toEqual(typed);
+  });
+
+  it("carries the passwords for that one trip, in no address and no storage", async () => {
+    const leave = await openForm();
+    type(["ada", "ada@example.org", "correct horse battery", "correct horse battery"]);
+    fireEvent.click(screen.getByTestId(door));
+    expect(navigated.mock.calls[0][0]).not.toContain("correct");
+    expect(JSON.stringify({ ...window.localStorage, ...window.sessionStorage })).not.toContain("correct");
+    leave();
+    const leaveAgain = await openForm();
+    leaveAgain();
+    // This time the form was left another way, so its passwords are empty.
+    await openForm();
+    expect(values()).toEqual(["ada", "ada@example.org", "", ""]);
+  });
+
+  it("never hands one invite's passwords to another invite's form", async () => {
+    const leave = await openForm();
+    type(["ada", "ada@example.org", "correct horse battery", "correct horse battery"]);
+    fireEvent.click(screen.getByTestId(door));
+    leave();
+    await openForm(OTHER_ID);
+    expect(values().slice(2)).toEqual(["", ""]);
+  });
+
+  // Join.md: the screen's ways out refuse a press while the account is made.
+  it("refuses a press, undimmed, while the registration is out", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      gqlLink.mutation("Register", async () => {
+        await held;
+        return HttpResponse.error();
+      }),
+    );
+    await openForm();
+    type(["ada", "ada@example.org", "correct horse battery", "correct horse battery"]);
+    fireEvent.click(screen.getByTestId("join.commit.action"));
+    await waitFor(() => expect(screen.getByTestId(door)).toHaveAttribute("aria-disabled", "true"));
+    fireEvent.click(screen.getByTestId(door));
+    expect(navigated).not.toHaveBeenCalled();
+    release();
+    await screen.findByTestId("apply_error");
+    expect(screen.getByTestId(door)).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(screen.getByTestId(door));
+    expect(navigated).toHaveBeenCalledTimes(1);
+  });
+});

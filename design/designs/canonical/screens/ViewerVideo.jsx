@@ -1,17 +1,16 @@
 /* THE FULLSCREEN VIEWER, over a clip (readme §13, the reel round). The same
-   black surface the picture opens into — ending below the system status bar,
-   whose strip shows that black ground with light icons and no paint of the
-   viewer's own (seam 169; jakob 2026-12-17) — with the clip's own transport on it:
-   the big centred play/pause flanked by the skips, and the bar along the
+   black surface the picture opens into — the system status bar hidden while
+   it stands (jakob 2026-12-22) — with the clip's own transport on it: the big
+   centred play/pause flanked by the skips, and the bar along the
    bottom — elapsed, the timeline, total — held clear of the screen's edge,
    because Android's gesture zone lives there and a control in it is a swipe
    that closes the app.
 
    PORTRAIT HERE IS THE CLIP WHOLE — the 9:16 frame the card centre-cropped to
-   4:5, restored, filling the width. ROTATING THE DEVICE gives it the screen's
-   whole height (Viewer · rotated). Rotation is the device's own gesture, so
-   nothing here draws a rotate control, and the bar carries no fullscreen toggle
-   because this already is it.
+   4:5, restored, filling the width. ROTATING THE DEVICE shows it whole, as
+   large as the turned screen allows (Viewer · rotated). Rotation is the
+   device's own gesture, so nothing here draws a rotate control, and the bar
+   carries no fullscreen toggle because this already is it.
 
    The ways out are a picture's: the X, a swipe down and Android's Back,
    everywhere, and a tap on the backdrop where one is visible — a wide screen.

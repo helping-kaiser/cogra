@@ -14,6 +14,22 @@
 	# file's TLS=internal); empty otherwise. Caddy substitutes environment
 	# variables before parsing, so an empty one leaves nothing behind.
 	{$CADDY_GLOBAL_EXTRA}
+	# No site has a `log` directive, so there is no access log. The one line
+	# Caddy writes about a request on its own is the error line for an
+	# answer it gives itself with a server error: the 502 while an upstream
+	# is down, as in every deploy's window. That line would carry the
+	# request — the client's address, the path and query, the headers —
+	# and the mailed links keep their token in the query, an invite its
+	# secret in the path. The filter encoder
+	# (caddyserver.com/docs/caddyfile/directives/log#filter) drops the
+	# request from every line; what stays names the unreachable upstream,
+	# the status and an error id.
+	log {
+		format filter {
+			wrap json
+			request delete
+		}
+	}
 	servers {
 		# Caddy's own defaults, written down: no body or write timeout, so a
 		# 100 MiB upload over a slow link is never cut (next.config.ts pins
@@ -100,6 +116,31 @@
 		rewrite * /assetlinks.json
 		header Content-Type application/json
 		file_server
+	}
+
+	# The files the administrator put up for download with download.sh, the
+	# phone app among them. One file name straight under /downloads, no
+	# leading dot, taken from the matcher's capture as in @media_read: no
+	# subfolder, no listing and no `..` ever reaches the file server. No
+	# file: 404.
+	#
+	# no-cache: a browser may keep the file but asks before it reuses it
+	# (RFC 9111 5.2.2.4); without it, it may guess a lifetime from
+	# Last-Modified and hand out the replaced file. The file server's ETag
+	# is the modification time and size, so an unchanged file costs a 304.
+	# The type comes from the image's /etc/mime.types.
+	@download path_regexp download ^/downloads/([A-Za-z0-9][A-Za-z0-9._-]*)$
+	handle @download {
+		root * /srv/downloads
+		rewrite * /{re.download.1}
+		header {
+			Cache-Control no-cache
+			X-Content-Type-Options nosniff
+		}
+		file_server
+	}
+	handle /downloads/* {
+		respond 404
 	}
 
 	handle {

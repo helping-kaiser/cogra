@@ -16,6 +16,7 @@ use postgres_store::search as search_store;
 use postgres_store::{PgPool, auth as store, content as content_store, genesis, mirror, staged};
 use uuid::Uuid;
 
+use super::legal::{LegalDocument, LegalDocumentKind};
 use super::ranked_search::{self, ReadOrder};
 use super::types::{
     Actor, AskLinkCheck, CommentType, DEFAULT_PAGE_SIZE, EmailChangeLinkCheck,
@@ -919,6 +920,13 @@ impl Query {
             before,
         )
         .await
+    }
+
+    /// The Terms or the Privacy Policy as CoGra publishes them: the
+    /// version in force and the one announced last. Readable anonymously —
+    /// the Join form opens both before an account exists.
+    async fn legal_document(&self, kind: LegalDocumentKind) -> LegalDocument {
+        LegalDocument::new(kind)
     }
 }
 

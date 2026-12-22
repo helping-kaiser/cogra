@@ -1,8 +1,12 @@
 # ViewerVideo · `spec:design:behavior-viewer-video`
 
-ALWAYS the viewer is the whole screen below the system status bar, on black with nothing behind it
+ALWAYS the viewer is the whole screen, on black with nothing behind it
 
-ALWAYS the system status strip shows the viewer's black ground with light icons while the viewer stands, and the viewer adds no paint of its own to it (jakob 2026-12-17)
+ALWAYS the system status bar is hidden while the viewer stands, in the phone app and in the installed web app's fullscreen (jakob 2026-12-22)
+
+ALWAYS the system status strip shows the viewer's black ground with light icons, the viewer adding no paint of its own to it GIVEN the web viewer stands without fullscreen, in a browser tab, on iOS or where fullscreen is refused (jakob 2026-12-17)
+
+WHEN the viewer closes, by any way out -> the system status bar returns
 
 WHEN the viewer opens on the post's clip -> the clip stands at the position the detail's clip reached AND NEVER it starts over
 
@@ -26,13 +30,21 @@ ALWAYS the viewer draws no rotate control and no fullscreen toggle
 
 WHEN tap play or pause -> the clip stops or starts where it is
 
+WHEN the page is hidden, a backgrounded app and a locked screen included -> the clip pauses on the frame it reached
+
+WHEN the hidden page shows again GIVEN the clip was playing when it hid and the device allows autoplay -> the clip plays on from the frame it reached
+
+WHEN the hidden page shows again GIVEN the reader had paused the clip -> NEVER the clip plays on by itself
+
+WHEN the hidden page shows again GIVEN the device suppresses autoplay -> NEVER the clip plays on by itself
+
 WHEN tap a skip -> the clip moves ten seconds back or forward
 
 WHEN tap or drag the seek line -> the clip moves under the finger
 
 WHEN tap the sound control -> sound turns on or off as the one sticky decision every video shares
 
-WHEN the device is turned to landscape -> the viewer turns with it AND the clip takes the screen's whole height
+WHEN the device is turned to landscape -> the viewer turns with it AND the clip stands whole, as large as the turned screen allows (jakob 2026-12-22)
 
 WHEN tap the X -> the viewer closes
 

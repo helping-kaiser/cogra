@@ -22,10 +22,7 @@ import org.robolectric.RobolectricTestRunner
  * **The regression this pins.** `PickedRow` (the wizard's Details-step
  * summary, `PickedPictures.kt`) draws a video's tile at `Layout.ThumbSize`
  * (48dp) with no size override — under the ruling's 80dp floor, so the
- * pill outweighed the tile it sat on (jakob's hand test, 2026-09-22). The
- * pick grid's own tile (`BodyStep.kt`'s `PickStage`, 125dp, `size = null`
- * — measured by the grid's own column rather than a literal `Dp`) is the
- * surface the pill was actually drawn for, and it must keep showing it.
+ * pill outweighed the tile it sat on (jakob's hand test, 2026-09-22).
  *
  * `useUnmergedTree = true`: `MediaThumb`'s outer Box merges its
  * descendants into one semantics node, so a badge's own testTag only
@@ -69,13 +66,12 @@ class MediaThumbDurationFloorTest {
     }
 
     @Test
-    fun theBadgeExistsOnAnUnmeasuredTileTheGridSizeItself() {
-        // `size = null` is the pick grid's own shape (`PickStage`'s 125dp
-        // fill-width column) — unknown to `MediaThumb` at composition time,
-        // so the floor must not silently hide it there.
+    fun theBadgeExistsOnAnUnmeasuredTile() {
+        // `size = null` fills a column whose width `MediaThumb` does not know at
+        // composition time, so the floor must not silently hide the pill there.
         compose.setContent {
             Cogra2PreviewTheme {
-                Box(modifier = Modifier.size(GRID_TILE)) {
+                Box(modifier = Modifier.size(COLUMN_TILE)) {
                     MediaThumb(item, size = null, duration = "0:42")
                 }
             }
@@ -108,7 +104,7 @@ class MediaThumbDurationFloorTest {
     private companion object {
         val FLOOR = 80.dp
         val TILE = 96.dp
-        val GRID_TILE = 125.dp
+        val COLUMN_TILE = 125.dp
         const val TILE_TAG = "duration_floor_tile"
     }
 }

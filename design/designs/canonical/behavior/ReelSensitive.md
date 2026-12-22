@@ -10,7 +10,7 @@ ALWAYS a tap on the veiled clip is reel.stage.veil's, the reveal's first action,
 
 ALWAYS the stream and its veil stand below the system status strip, which shows the stream's dark ground with light icons, the stream adding no paint of its own to it
 
-ALWAYS the veiled clip stands whole at its own shape, centred on the stream's black, as on an unveiled clip
+ALWAYS the veiled clip stands at its own shape by the stream's own fit, centred on the stream's black, as on an unveiled clip
 
 ALWAYS reel.bottomBar wears the app's theme, light or dark, exactly the bar every root wears, and reel.stage and the stream's black end at its top edge
 

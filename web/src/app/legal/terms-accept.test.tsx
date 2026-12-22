@@ -1,0 +1,339 @@
+// THE TERMS AS THE ACCOUNT THEY WAIT FOR MEETS THEM (TermsAccept.md; the board
+// screens/TermsAccept.jsx, states rest, failed, refused, limited).
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { HttpResponse } from "msw/http";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createTokenStore } from "@/lib/session/token-store";
+import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
+import { gqlLink, startMswServer } from "@/test/msw";
+import { renderWithProviders } from "@/test/providers";
+import TermsPage from "../terms/page";
+
+let search = new URLSearchParams();
+const { replace, push } = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
+const router = { replace, push };
+vi.mock("next/navigation", () => ({ useSearchParams: () => search, useRouter: () => router }));
+
+const server = startMswServer();
+
+const INVITE = "0198c9a2-1f6b-7c31-9d70-3a4f5b6c7d8e";
+const OLD = "The text in force, clause one.";
+const NEW = "The announced text, clause two.";
+const NEWEST = "The text announced after that, clause three.";
+
+const version = (number: number, body: string) => ({
+  __typename: "LegalVersion",
+  version: number,
+  texts: [
+    { __typename: "LegalText", language: "de", body: "Deutscher Text." },
+    { __typename: "LegalText", language: "en", body },
+  ],
+});
+type Version = ReturnType<typeof version>;
+
+const document = (inForce: Version | null) => ({ __typename: "LegalDocument", kind: "TERMS", inForce });
+const account = (waiting: Version | null) => ({ __typename: "User", id: "acct-1", termsToAccept: waiting });
+
+/** What the account's read answers; counts the reads. */
+function waits(waiting: Version | null, inForce: Version | null = version(1, OLD)) {
+  const reads = { count: 0 };
+  server.use(
+    gqlLink.query("TermsForAccount", () => {
+      reads.count += 1;
+      return HttpResponse.json({ data: { legalDocument: document(inForce), me: account(waiting) } });
+    }),
+  );
+  return reads;
+}
+
+type Answer = () => Response | Promise<Response>;
+const accepted: Answer = () =>
+  HttpResponse.json({
+    data: { acceptTerms: { __typename: "AcceptTermsPayload", user: account(null), userErrors: [] } },
+  });
+const refusal =
+  (code: string, field: string[] | null = null): Answer =>
+  () =>
+    HttpResponse.json({
+      data: {
+        acceptTerms: {
+          __typename: "AcceptTermsPayload",
+          user: null,
+          userErrors: [{ __typename: "UserError", code, message: "the server's own words", field }],
+        },
+      },
+    });
+const thrown =
+  (code: string): Answer =>
+  () =>
+    HttpResponse.json({ data: null, errors: [{ message: "the server's own words", extensions: { code } }] });
+const newerAnnounced = refusal("BAD_INPUT", ["version"]);
+
+/** Answers the presses of `Accept`; collects the versions they name. */
+function answersAccept(answer: Answer) {
+  const named: number[] = [];
+  server.use(
+    gqlLink.mutation("AcceptTerms", ({ variables }) => {
+      named.push((variables.input as { version: number }).version);
+      return answer();
+    }),
+  );
+  return named;
+}
+
+function held() {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  return { gate, release: () => release() };
+}
+
+const SIGNED_IN = { accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" };
+
+function openTerms({ signedIn = true, query = "from=settings" } = {}) {
+  search = new URLSearchParams(query);
+  const store = createTokenStore();
+  if (signedIn) store.save(SIGNED_IN);
+  return renderWithProviders(
+    <>
+      <TermsPage />
+      <CarriedSnackbar />
+    </>,
+    { store },
+  );
+}
+
+const text = () => screen.findByTestId("terms.text");
+const accept = () => screen.getByTestId("terms.text.consent");
+const snackbar = () => screen.getByTestId("carried-snackbar");
+
+beforeEach(() => {
+  window.localStorage.clear();
+  replace.mockClear();
+  push.mockClear();
+  resetCarriedSnackbarForTests();
+});
+
+describe("who meets Accept", () => {
+  it("the account the announced version waits for, at the end of that version's text", async () => {
+    waits(version(2, NEW));
+    openTerms();
+    const page = await text();
+    expect(page).toHaveTextContent(NEW);
+    expect(page).not.toHaveTextContent(OLD);
+    expect(page).toHaveAttribute("lang", "en");
+    expect(accept()).toHaveTextContent(/^Accept$/);
+    // Inside the scrolling text, after its last paragraph, and never pinned.
+    expect(page.lastElementChild).toContainElement(accept());
+    expect(accept().closest(".sticky, .fixed")).toBeNull();
+    expect(screen.queryByTestId("terms.text.fault")).toBeNull();
+    expect(screen.queryByRole("navigation")).toBeNull();
+  });
+
+  it.each(["", "from=settings", `from=join&invite=${INVITE}`])("from whichever door opened the page (%s)", async (query) => {
+    waits(version(2, NEW));
+    openTerms({ query });
+    await text();
+    expect(accept()).toBeInTheDocument();
+  });
+
+  it("nobody once the version is accepted: the text in force, as before", async () => {
+    waits(null);
+    openTerms();
+    expect(await text()).toHaveTextContent(OLD);
+    expect(screen.queryByTestId("terms.text.consent")).toBeNull();
+  });
+
+  it("nobody signed out: the account's read is not made", async () => {
+    server.use(
+      gqlLink.query("LegalDocument", () => HttpResponse.json({ data: { legalDocument: document(version(1, OLD)) } })),
+    );
+    const reads = waits(version(2, NEW));
+    openTerms({ signedIn: false });
+    expect(await text()).toHaveTextContent(OLD);
+    expect(screen.queryByTestId("terms.text.consent")).toBeNull();
+    expect(reads.count).toBe(0);
+  });
+
+  it("nobody any more once the session ends on the open page", async () => {
+    server.use(
+      gqlLink.query("LegalDocument", () => HttpResponse.json({ data: { legalDocument: document(version(1, OLD)) } })),
+    );
+    waits(version(2, NEW));
+    const { store } = openTerms();
+    await text();
+    expect(accept()).toBeInTheDocument();
+    act(() => store.clear());
+    await waitFor(() => expect(screen.getByTestId("terms.text")).toHaveTextContent(OLD));
+    expect(screen.queryByTestId("terms.text.consent")).toBeNull();
+  });
+
+  it("a read that did not answer is a failed read over Retry, never the text without its question", async () => {
+    server.use(gqlLink.query("TermsForAccount", () => HttpResponse.error()));
+    openTerms();
+    expect(await screen.findByTestId("legal-error")).toBeInTheDocument();
+    waits(version(2, NEW));
+    fireEvent.click(screen.getByTestId("legal-retry"));
+    expect(await text()).toHaveTextContent(NEW);
+    expect(accept()).toBeInTheDocument();
+  });
+
+  it("wears the board's registered nodes, the fault's among them", async () => {
+    waits(version(2, NEW));
+    answersAccept(refusal("INTERNAL"));
+    openTerms();
+    await text();
+    fireEvent.click(accept());
+    await screen.findByTestId("terms.text.fault");
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design/designs/canonical/nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, unknown> }> };
+    const worn = [...window.document.querySelectorAll('[data-testid^="terms."]')].map((e) => e.getAttribute("data-testid"));
+    expect(worn.sort()).toEqual(Object.keys(registry.screens.TermsAccept!.nodes).sort());
+  });
+});
+
+describe("a press of Accept", () => {
+  it.each([
+    { door: "settings", query: "from=settings", back: "/settings" },
+    { door: "the join form", query: `from=join&invite=${INVITE}&door=1`, back: `/join/${INVITE}?from=door` },
+    { door: "its address alone", query: "", back: "/" },
+  ])("accepts the version shown and returns to $door, the snackbar saying so", async ({ query, back }) => {
+    waits(version(2, NEW));
+    const named = answersAccept(accepted);
+    openTerms({ query });
+    await text();
+    fireEvent.click(accept());
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(back));
+    expect(named).toEqual([2]);
+    expect(replace).toHaveBeenCalledTimes(1);
+    // The same place the back arrow names.
+    expect(screen.getByTestId("terms.header.back")).toHaveAttribute("href", back);
+    expect(snackbar()).toHaveTextContent("Terms accepted.");
+  });
+
+  it("sends once however often it is pressed, the word as it stands", async () => {
+    waits(version(2, NEW));
+    const wait = held();
+    const named = answersAccept(async () => {
+      await wait.gate;
+      return accepted();
+    });
+    openTerms();
+    await text();
+    fireEvent.click(accept());
+    fireEvent.click(accept());
+    expect(accept()).toHaveAttribute("aria-busy", "true");
+    expect(accept()).toHaveTextContent(/^Accept$/);
+    await waitFor(() => expect(named).toHaveLength(1));
+    expect(replace).not.toHaveBeenCalled();
+    wait.release();
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    // Accepted: nothing is left to press while the page leaves.
+    fireEvent.click(accept());
+    expect(named).toEqual([2]);
+  });
+
+  it("left by the back arrow before its answer navigates nowhere, and still says it was accepted", async () => {
+    waits(version(2, NEW));
+    const wait = held();
+    answersAccept(async () => {
+      await wait.gate;
+      return accepted();
+    });
+    const { rerender } = openTerms();
+    await text();
+    fireEvent.click(accept());
+    rerender(<CarriedSnackbar />);
+    wait.release();
+    await waitFor(() => expect(snackbar()).toHaveTextContent("Terms accepted."));
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("the back arrow alone accepts nothing", async () => {
+    waits(version(2, NEW));
+    const named = answersAccept(accepted);
+    openTerms();
+    await text();
+    expect(screen.getByTestId("terms.header.back")).toHaveAccessibleName("Back to settings");
+    fireEvent.click(screen.getByTestId("terms.header.back"));
+    expect(named).toEqual([]);
+    expect(screen.queryByText("Terms accepted.")).toBeNull();
+  });
+});
+
+describe("a press that does not go through", () => {
+  const LIMITED = "Limit reached for now. Try again in a little while.";
+  const NOT_THROUGH = "That didn't go through. Try again.";
+
+  it.each([
+    { cause: "no answer", answer: () => HttpResponse.error(), line: "That didn't send. Try again." },
+    { cause: "INTERNAL in the payload", answer: refusal("INTERNAL"), line: NOT_THROUGH },
+    { cause: "INTERNAL on the errors array", answer: thrown("INTERNAL"), line: NOT_THROUGH },
+    { cause: "the rate limit in the payload", answer: refusal("RATE_LIMITED"), line: LIMITED },
+    { cause: "the rate limit on the errors array", answer: thrown("RATE_LIMITED"), line: LIMITED },
+  ])("$cause: its line above Accept, which stays, the retry", async ({ answer, line }) => {
+    const reads = waits(version(2, NEW));
+    answersAccept(answer);
+    openTerms();
+    await text();
+    fireEvent.click(accept());
+    const fault = await screen.findByTestId("terms.text.fault");
+    expect(fault).toHaveTextContent(line);
+    expect(fault.textContent).toBe(line);
+    expect(fault.nextElementSibling).toBe(accept());
+    expect(await text()).toHaveTextContent(NEW);
+    expect(reads.count).toBe(1);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByText("Terms accepted.")).toBeNull();
+
+    const named = answersAccept(accepted);
+    fireEvent.click(accept());
+    expect(screen.queryByTestId("terms.text.fault")).toBeNull();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/settings"));
+    expect(named).toEqual([2]);
+  });
+});
+
+describe("a newer version announced while the page stood open", () => {
+  it("takes the older one's place without a line, and Accept is for the newer", async () => {
+    waits(version(2, NEW));
+    const first = answersAccept(newerAnnounced);
+    openTerms();
+    await text();
+    waits(version(3, NEWEST));
+    fireEvent.click(accept());
+    await waitFor(() => expect(screen.getByTestId("terms.text")).toHaveTextContent(NEWEST));
+    expect(first).toEqual([2]);
+    expect(screen.getByTestId("terms.text")).not.toHaveTextContent(NEW);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByText("Terms accepted.")).toBeNull();
+
+    await waitFor(() => expect(accept()).not.toHaveAttribute("aria-busy"));
+    const second = answersAccept(accepted);
+    fireEvent.click(accept());
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/settings"));
+    expect(second).toEqual([3]);
+  });
+
+  it("keeps the older text and its Accept while the newer cannot be read, saying the press did not send", async () => {
+    waits(version(2, NEW));
+    answersAccept(newerAnnounced);
+    openTerms();
+    await text();
+    server.use(gqlLink.query("TermsForAccount", () => HttpResponse.error()));
+    fireEvent.click(accept());
+    expect(await screen.findByTestId("terms.text.fault")).toHaveTextContent("That didn't send. Try again.");
+    expect(screen.getByTestId("terms.text")).toHaveTextContent(NEW);
+    // The press again asks again, and then finds the newer text.
+    waits(version(3, NEWEST));
+    fireEvent.click(accept());
+    await waitFor(() => expect(screen.getByTestId("terms.text")).toHaveTextContent(NEWEST));
+    expect(screen.queryByTestId("terms.text.fault")).toBeNull();
+  });
+});

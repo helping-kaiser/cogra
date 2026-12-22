@@ -20,7 +20,9 @@ WHEN press Back to CoGra GIVEN this browser is signed in to a different account 
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
 
-WHEN press system Back -> the platform leaves to wherever the mail link was opened from AND NEVER a CoGra screen opens in its place
+WHEN press system Back GIVEN the mail link opened the app and no CoGra screen stood before this one -> the platform leaves to wherever the mail link was opened from AND NEVER a CoGra screen opens in its place
+
+WHEN press system Back GIVEN the mail link opened this screen over the app as it was running -> the screen closes onto the app as it stood, untouched AND NEVER the platform leaves the app (jakob 2026-12-22)
 
 WHEN the link's check is refused by its rate limit -> verify.fault reads Too many tries. Wait a little, then try again. over verify.fault.retry, outlined and reading Retry, leading the screen as ResetNew's link check reads it AND NEVER verify.mark or verify.title stands AND NEVER the email is verified
 

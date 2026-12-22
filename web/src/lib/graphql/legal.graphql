@@ -1,0 +1,56 @@
+# One announced version, as the pages draw it: its number, which an acceptance
+# names, and every language it is published in; the client picks the language
+# (src/lib/legal/language.ts).
+fragment LegalVersionFields on LegalVersion {
+  version
+  texts {
+    language
+    body
+  }
+}
+
+# The Terms or the Privacy Policy (api-spec.md "Legal texts"), read signed in
+# or signed out. Only the version in force: the one a reader is held to today,
+# and the one a registration accepts.
+query LegalDocument($kind: LegalDocumentKind!) {
+  legalDocument(kind: $kind) {
+    kind
+    inForce {
+      ...LegalVersionFields
+    }
+  }
+}
+
+# The Terms as a signed-in account meets them: the version waiting for its
+# acceptance, and the one in force for when nothing waits (auth.md "Accepting
+# the Terms"). One read, so the text and the question of `Accept` agree.
+query TermsForAccount {
+  legalDocument(kind: TERMS) {
+    kind
+    inForce {
+      ...LegalVersionFields
+    }
+  }
+  me {
+    id
+    termsToAccept {
+      ...LegalVersionFields
+    }
+  }
+}
+
+# Accepts the version whose text stood on the page. The account comes back with
+# what waits for it now.
+mutation AcceptTerms($input: AcceptTermsInput!) {
+  acceptTerms(input: $input) {
+    user {
+      id
+      termsToAccept {
+        ...LegalVersionFields
+      }
+    }
+    userErrors {
+      ...UserErrorFields
+    }
+  }
+}

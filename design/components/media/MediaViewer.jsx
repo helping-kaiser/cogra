@@ -13,10 +13,12 @@ import { useGlobalMute, PagerDots } from "./MediaAttachment.jsx";
    · IT IS THE WHOLE SURFACE, on BLACK, with nothing behind it. Not a scrim over
      the post: a viewer you can still read a card through is not full screen, and
      the ground has to be black so the frame's own edges are the only edges.
-     The frame ends below the system status bar, whose transparent strip
-     shows the viewer's black ground with light icons, and the viewer adds no
-     paint of its own to it (seam 169, PR-56; jakob 2026-12-17); a board drawing `inset: 0` is
-     the inset-zero case.
+     The system status bar is hidden while the viewer stands, in the phone app
+     and in the installed web app's fullscreen (jakob 2026-12-22); where the web
+     has no fullscreen the frame ends below the bar, whose transparent strip
+     shows the viewer's black ground with light icons, the viewer adding no
+     paint of its own to it (seam 169, PR-56; jakob 2026-12-17). A board drawing
+     `inset: 0` is the inset-zero case.
    · The frame is never cut here. `contain`, centred, as large as the surface
      allows — a viewer that crops is not a viewer. This is the surface the feed
      card's 4:5 clamp exists against: whatever a card crops, the viewer restores.

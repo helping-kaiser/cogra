@@ -15,6 +15,7 @@ import { PORTRAIT_CAP } from "@/lib/ui2/media/aspect";
 import { captureFrames, captureFrameZero, probeVideo } from "@/lib/ui2/media/video";
 import { fakeIdentityStore } from "@/test/identity";
 import { fakeWriteSigner } from "@/test/registration";
+import { setsPageVisibility } from "@/test/media-env";
 import { startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import type { ComposeDraftStore } from "@/lib/compose/draft-store";
@@ -241,6 +242,26 @@ describe("picking a video", () => {
     expect(screen.queryByTestId("wizard-cover-duration")).toBeNull();
     fireEvent.pause(video);
     expect(screen.queryByTestId("wizard-cover-play")).toBeNull();
+  });
+
+  // The preview stands on no stage, so it hears the page itself: hidden, nobody
+  // can see the clip; shown again it stands paused, its start the author's own.
+  it("stops the preview when the page hides, and leaves it stopped when it shows again", async () => {
+    render();
+    await pickFiles([aVideo()]);
+    fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    fireEvent.click(await screen.findByTestId("wizard-cover-play"));
+    const video = screen.getByTestId("wizard-cover-preview") as HTMLVideoElement;
+    video.currentTime = 6;
+    expect(video.paused).toBe(false);
+
+    act(() => setsPageVisibility("hidden"));
+    expect(video.paused).toBe(true);
+    act(() => setsPageVisibility("visible"));
+    expect(video.paused).toBe(true);
+    expect(video.currentTime).toBe(6);
+    fireEvent.click(screen.getByTestId("wizard-cover-transport-play"));
+    expect(video.paused).toBe(false);
   });
 
   // ComposeCoverNoFrames: no frames cut, the preview is the neutral tile —
