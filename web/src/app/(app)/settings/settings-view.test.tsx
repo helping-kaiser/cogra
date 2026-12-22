@@ -18,6 +18,7 @@ import type { HoldAnswer } from "@/lib/identity/device-lock";
 import type { IdentityStore } from "@/lib/identity/store";
 import { buttonClassName } from "@/lib/ui/button";
 import { fakeIdentityStore } from "@/test/identity";
+import { keyInDocument, TEST_HEX, TEST_SEED } from "@/test/key-reveal";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
@@ -1226,10 +1227,14 @@ describe("signing out", () => {
 
   it("sign_out_forgotten_with_the_only_key_asks_first", async () => {
     server.use(accountHandler({ keyBackupCreatedAt: null }));
-    const { identity, drafts, seals, forgetSeenRecord, tokens } = renderSettings({ ephemeral: true });
+    const { identity, drafts, seals, forgetSeenRecord, tokens } = renderSettings({ ephemeral: true, seed: TEST_SEED });
     await screen.findByTestId("settings.backup.recovery.status");
+    // Nothing of the key stands on settings itself.
+    expect(keyInDocument()).toBe(false);
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     const dialog = await screen.findByTestId("settings.dialog");
+    // The key this browser holds is in view before any answer (SignOutConfirm.md:47).
+    expect(await within(dialog).findByTestId("settings.dialog.export.hex.value")).toHaveTextContent(TEST_HEX);
     // Nothing ends or is cleared before an answer.
     expect(tokens.accessToken()).toBe("access-1");
     expect(await identity.actorKey()).not.toBeNull();
@@ -1251,6 +1256,8 @@ describe("signing out", () => {
     // `Sign out, keep them locked` and `Erase them and sign out` are quiet.
     expect(within(dialog).getByTestId("settings.dialog.lock")).toHaveTextContent("Sign out, keep them locked");
     expect(within(dialog).getAllByRole("button").map((b) => b.getAttribute("data-testid"))).toEqual([
+      "settings.dialog.export.pem.copy",
+      "settings.dialog.export.hex.copy",
       "settings.dialog.recovery",
       "settings.dialog.lock",
       "settings.dialog.erase",
@@ -1329,12 +1336,15 @@ describe("signing out", () => {
 
   it("scrim_and_back_close_still_signed_in_focus_on_sign_out", async () => {
     server.use(accountHandler({ keyBackupCreatedAt: null }));
-    const { identity, tokens } = renderSettings({ ephemeral: true });
+    const { identity, tokens } = renderSettings({ ephemeral: true, seed: TEST_SEED });
     await screen.findByTestId("settings.backup.recovery.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     const dialog = await screen.findByTestId("settings.dialog");
+    await screen.findByTestId("settings.dialog.export.hex.value");
     fireEvent.click(dialog);
     await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+    // The key goes with the dialog.
+    expect(keyInDocument()).toBe(false);
     expect(tokens.accessToken()).toBe("access-1");
     expect(await identity.actorKey()).not.toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("settings.leaving.leave")));

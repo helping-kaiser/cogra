@@ -1,0 +1,290 @@
+// The shared key step on its own: YourKey.md's copies, YourKeyGate.md's gate
+// and the step's own lines (SignOutConfirm.md:47-61, DeleteAccount.md:51-63,
+// DeleteAccountPending.md:19-27). Each host's suite covers its own acts.
+
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { BackupManager, RevealResult } from "@/lib/identity/backup";
+import type { IdentityStore } from "@/lib/identity/store";
+import { createTokenStore } from "@/lib/session/token-store";
+import { fakeIdentityStore } from "@/test/identity";
+import {
+  fakeReveals,
+  keyInDocument,
+  setClipboard,
+  TEST_CODE,
+  TEST_HEX,
+  TEST_PEM,
+  TEST_PEM_BODY,
+  TEST_SEED,
+} from "@/test/key-reveal";
+import { startMswServer } from "@/test/msw";
+import { renderWithProviders } from "@/test/providers";
+
+import { KeyStep } from "./key-step";
+
+startMswServer();
+
+const NODE = { path: "deleteAccount.export" };
+const at = (tail: string) => `${NODE.path}.${tail}`;
+
+function renderStep({
+  seed = null as Uint8Array | null,
+  keyOnDevice = true,
+  identity = undefined as IdentityStore | undefined,
+  backup = undefined as BackupManager | undefined,
+  unkept = false,
+  tokens = createTokenStore(),
+} = {}) {
+  tokens.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
+  const custody = identity ?? fakeIdentityStore({ keyOnDevice, seed });
+  const rendered = renderWithProviders(
+    <KeyStep node={NODE} store={custody} backup={backup} unkept={unkept} />,
+    { store: tokens },
+  );
+  return { ...rendered, tokens };
+}
+
+const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 30))));
+
+async function typeCode(value = TEST_CODE) {
+  fireEvent.change(await screen.findByTestId(at("current.input")), { target: { value } });
+}
+const press = () => fireEvent.click(screen.getByTestId(at("show.action")));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  setClipboard(undefined);
+});
+
+describe("a browser that still keeps the seed", () => {
+  it("shows the key under the lead, asking nothing, in both encodings with their names", async () => {
+    renderStep({ seed: TEST_SEED });
+    expect(await screen.findByTestId(at("pem.value"))).toHaveTextContent(TEST_PEM_BODY);
+    expect(screen.getByTestId(at("pem.value")).textContent).toBe(TEST_PEM);
+    expect(screen.getByTestId(at("hex.value")).textContent).toBe(TEST_HEX);
+    expect(screen.getByTestId(at("lead"))).toHaveTextContent(/^Your key is yours to keep\. Copy it before you go\.$/);
+    expect(screen.getByTestId(at("pem.label"))).toHaveTextContent(/^PEM \(PKCS#8\)$/);
+    expect(screen.getByTestId(at("hex.label"))).toHaveTextContent(/^Raw hex — Ed25519 private key$/);
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(at("show"))).not.toBeInTheDocument();
+    expect(screen.queryByTestId(at("unkept"))).not.toBeInTheDocument();
+    for (const value of ["pem.value", "hex.value"]) {
+      expect(screen.getByTestId(at(value)).className).toContain("cg-selectable");
+    }
+  });
+
+  it("says This device won't keep it. under the lead when told so", async () => {
+    renderStep({ seed: TEST_SEED, unkept: true });
+    const line = await screen.findByTestId(at("unkept"));
+    expect(line).toHaveTextContent(/^This device won't keep it\.$/);
+    expect(line.previousElementSibling).toBe(screen.getByTestId(at("lead")));
+  });
+
+  it("each copy puts its own encoding on the clipboard and answers Copied", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    setClipboard(writeText);
+    renderStep({ seed: TEST_SEED });
+    fireEvent.click(await screen.findByRole("button", { name: "Copy the PEM block" }));
+    expect(writeText).toHaveBeenLastCalledWith(TEST_PEM);
+    expect(await screen.findByTestId("key-step-snackbar")).toHaveTextContent(/^Copied$/);
+    fireEvent.click(screen.getByRole("button", { name: "Copy the raw hex" }));
+    expect(writeText).toHaveBeenLastCalledWith(TEST_HEX);
+    expect(writeText).toHaveBeenCalledTimes(2);
+    await settle();
+  });
+
+  it.each([
+    ["refuses the write", () => Promise.reject(new Error("denied"))],
+    ["has no clipboard", undefined],
+  ])("a browser that %s says nothing and keeps the key on screen", async (_case, writeText) => {
+    setClipboard(writeText);
+    renderStep({ seed: TEST_SEED });
+    fireEvent.click(await screen.findByTestId(at("pem.copy")));
+    fireEvent.click(screen.getByTestId(at("hex.copy")));
+    await settle();
+    expect(screen.queryByText("Copied")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByTestId(at("pem.value"))).toBeInTheDocument();
+  });
+});
+
+describe("a browser whose seed is sealed behind its backup", () => {
+  it("draws the gate under the lead, with nothing of the key in the document", async () => {
+    renderStep({ backup: fakeReveals() });
+    expect(await screen.findByTestId(at("sealed"))).toHaveTextContent(
+      /^On this browser your key is sealed inside its backup\.$/,
+    );
+    expect(screen.getByTestId(at("lead"))).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Current recovery code" })).toHaveValue("");
+    expect(screen.getByTestId(at("show.action"))).toHaveTextContent(/^Show my key$/);
+    expect(screen.getByTestId(at("show.action"))).toBeDisabled();
+    expect(screen.getByTestId(at("show.action"))).toHaveAccessibleDescription("Waiting for your recovery code");
+    expect(screen.queryByTestId(at("pem"))).not.toBeInTheDocument();
+    expect(keyInDocument()).toBe(false);
+    await typeCode();
+    expect(screen.getByTestId(at("show.action"))).toBeEnabled();
+    expect(screen.getByTestId(at("show.action"))).not.toHaveAccessibleDescription();
+    expect(keyInDocument()).toBe(false);
+  });
+
+  it("shows the key once the code opens the backup, and the code is gone", async () => {
+    const backup = fakeReveals();
+    const { container } = renderStep({ backup });
+    await typeCode();
+    press();
+    expect(await screen.findByTestId(at("hex.value"))).toHaveTextContent(TEST_HEX);
+    expect(backup.revealFromBackup).toHaveBeenCalledWith(TEST_CODE);
+    expect(screen.queryByTestId(at("current"))).not.toBeInTheDocument();
+    expect(container.innerHTML).not.toContain(TEST_CODE);
+  });
+
+  it("a code that does not open it says so on the field, keeps what was typed and shows nothing", async () => {
+    renderStep({ backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "wrongCode" } as const)) }) });
+    await typeCode();
+    press();
+    expect(await screen.findByTestId(at("current.support"))).toHaveTextContent(/^That code doesn't check out\.$/);
+    const field = screen.getByTestId(at("current.input"));
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveValue(TEST_CODE);
+    expect(keyInDocument()).toBe(false);
+    // A line the backup answered stands until the next press.
+    await typeCode("AAAAA-BBBBB-CCCCC-DDDDD-EEEEEF");
+    expect(screen.getByTestId(at("current.support"))).toBeInTheDocument();
+  });
+
+  it("a code of the wrong length never reaches the backup, and its line re-checks as the text changes", async () => {
+    const backup = fakeReveals();
+    renderStep({ backup });
+    await typeCode("AAAAA");
+    press();
+    expect(await screen.findByTestId(at("current.support"))).toHaveTextContent(/^A recovery code is 26 characters\.$/);
+    expect(backup.revealFromBackup).not.toHaveBeenCalled();
+    await typeCode();
+    expect(screen.queryByTestId(at("current.support"))).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["no answer", { kind: "failed", cause: new Error("net") }, "That didn't send. Try again."],
+    [
+      "an INTERNAL",
+      { kind: "refused", errors: [{ code: "INTERNAL", message: "x", field: null }] },
+      "That didn't go through. Try again.",
+    ],
+  ])("%s: the line stands above Show my key, the retry", async (_case, result, line) => {
+    renderStep({ backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve(result as RevealResult)) }) });
+    await typeCode();
+    press();
+    expect(await screen.findByRole("alert")).toHaveTextContent(line);
+    expect(screen.getByTestId(at("current.input"))).toHaveValue(TEST_CODE);
+    expect(screen.getByTestId(at("show.action"))).toHaveTextContent(/^Show my key$/);
+    expect(keyInDocument()).toBe(false);
+  });
+
+  it("a slow backup reads Showing my key… and takes no second press", async () => {
+    let answer: (result: RevealResult) => void = () => {};
+    const revealFromBackup = vi.fn(() => new Promise<RevealResult>((resolve) => (answer = resolve)));
+    renderStep({ backup: fakeReveals({ revealFromBackup }) });
+    await typeCode();
+    press();
+    press();
+    expect(screen.getByTestId(at("show.action"))).toHaveTextContent(/^Show my key$/);
+    await waitFor(() => expect(screen.getByTestId(at("show.action"))).toHaveTextContent(/^Showing my key…$/));
+    expect(screen.getByTestId(at("show.action"))).toBeEnabled();
+    expect(revealFromBackup).toHaveBeenCalledTimes(1);
+    await act(async () => answer({ kind: "wrongCode" }));
+  });
+});
+
+describe("where there is nothing to show", () => {
+  it("a browser with no key draws no step", async () => {
+    renderStep({ keyOnDevice: false });
+    await settle();
+    expect(screen.queryByTestId(NODE.path)).not.toBeInTheDocument();
+  });
+
+  it("a browser whose storage cannot be read draws no step", async () => {
+    const blocked = () => Promise.reject(new Error("storage blocked"));
+    renderStep({ identity: { ...fakeIdentityStore(), actorKey: blocked, actorSeed: blocked } });
+    await settle();
+    expect(screen.queryByTestId(NODE.path)).not.toBeInTheDocument();
+  });
+});
+
+describe("where the key may go", () => {
+  /** A custody that answers for the active account alone, as the real store does. */
+  function perAccount(tokens: ReturnType<typeof createTokenStore>, seed: Uint8Array | null): IdentityStore {
+    const held = fakeIdentityStore({ keyOnDevice: true, seed });
+    const mine = () => tokens.activeAccountId() === "acct-1";
+    return {
+      ...held,
+      actorSeed: () => (mine() ? held.actorSeed() : Promise.resolve(null)),
+      actorKey: () => (mine() ? held.actorKey() : Promise.resolve(null)),
+    };
+  }
+  const switchAccount = (tokens: ReturnType<typeof createTokenStore>) =>
+    act(async () => tokens.save({ accessToken: "access-2", refreshToken: "refresh-2", accountId: "acct-2" }));
+
+  it("goes with the account it belongs to", async () => {
+    const tokens = createTokenStore();
+    renderStep({ tokens, identity: perAccount(tokens, TEST_SEED) });
+    await screen.findByTestId(at("pem.value"));
+    await switchAccount(tokens);
+    await settle();
+    expect(screen.queryByTestId(NODE.path)).not.toBeInTheDocument();
+    expect(keyInDocument()).toBe(false);
+  });
+
+  it("a backup that answers after the account changed shows nothing", async () => {
+    const tokens = createTokenStore();
+    let answer: (result: RevealResult) => void = () => {};
+    const backup = fakeReveals({
+      revealFromBackup: vi.fn(() => new Promise<RevealResult>((resolve) => (answer = resolve))),
+    });
+    const revealed = await fakeReveals().revealRetained();
+    renderStep({ tokens, identity: perAccount(tokens, null), backup });
+    await typeCode();
+    press();
+    await switchAccount(tokens);
+    await act(async () => answer(revealed));
+    await settle();
+    expect(screen.queryByTestId(NODE.path)).not.toBeInTheDocument();
+    expect(keyInDocument()).toBe(false);
+  });
+
+  it("goes with the surface", async () => {
+    const { unmount } = renderStep({ seed: TEST_SEED });
+    await screen.findByTestId(at("pem.value"));
+    unmount();
+    expect(keyInDocument()).toBe(false);
+  });
+
+  it("is written to no storage, address, cookie, console or attribute, and neither is the code", async () => {
+    setClipboard(vi.fn(() => Promise.resolve()));
+    const said: unknown[][] = [];
+    for (const method of ["log", "info", "warn", "error", "debug"] as const) {
+      vi.spyOn(console, method).mockImplementation((...args) => void said.push(args));
+    }
+    const stored = vi.spyOn(Storage.prototype, "setItem");
+    const { client } = renderStep({ backup: fakeReveals() });
+    await typeCode();
+    press();
+    fireEvent.click(await screen.findByTestId(at("pem.copy")));
+    fireEvent.click(screen.getByTestId(at("hex.copy")));
+    await screen.findByText("Copied");
+    const attributes = [...document.querySelectorAll("*")].flatMap((element) =>
+      [...element.attributes].map((attribute) => attribute.value),
+    );
+    const written = [
+      ...said.flat().map(String),
+      ...stored.mock.calls.flat(),
+      ...attributes,
+      window.location.href,
+      document.cookie,
+      JSON.stringify(client.cache.extract()),
+      JSON.stringify(window.history.state),
+    ].join("\n");
+    for (const secret of [TEST_HEX, TEST_PEM_BODY, TEST_CODE]) expect(written.includes(secret)).toBe(false);
+  });
+});
