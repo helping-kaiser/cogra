@@ -1278,6 +1278,8 @@ a quick answer never flashes a word.
   round 51 act 2). **Drawn** on `PadFailed`'s `closed`. The kept picks'
   batch after its seal's `Close` waits the same way on each target (jakob
   2026-11-30, 22.2: one vehicle).
+- `Accepting…` — the Terms page's `Accept`, by this construction.
+  **Drawn** on `TermsAccept`'s `answer` = `accepting`.
 - `Close` — the way out of a signing surface once its commit is
   pressed (jakob 2026-11-11): the pad, the alternates, the walk-back,
   the empty sign, the handle change, every seal and edit, and the
@@ -1721,6 +1723,11 @@ that was no, and no answer at all:
   profiles (jakob 2026-12-04, question 10; Posts and Comments, 2026-12-07,
   point 9 (a)). **Drawn** on `Profile`'s and `ProfileOther`'s, and the
   four tab boards', `load` = `refresh-failed`.
+- `Can't reach the server — the Terms can't load right now.` and `Can't
+  reach the server — the Privacy Policy can't load right now.` — the same
+  fault on the legal pages, each over an outlined `Retry`, the header
+  standing (*blessed (jakob 2026-12-22)*). **Drawn** on `Terms`',
+  `TermsAccept`'s and `Privacy`'s `load` = `failed`.
 - `Couldn't load more` · `Retry` — the chronicle page that didn't
   arrive, on `ProfileMoreFailed`: the fact at body-medium
   `text-secondary` (rows are already on screen, so the missing page
@@ -4068,7 +4075,20 @@ the applicant's lines carry stay as they read. The walk-back reads `walk it back
 T1), the deletion's three lines by cause: no answer, `That didn't send.
 Try again.`; the server's error, `That didn't go through. Try again.`; the
 limit, `Limit reached for now. Try again in a little while.` The page
-stays as it was, and `Accept` stays, the retry.
+stays as it was, and `Accept` stays, the retry. While the press is on
+its way `Accept` reads `Accepting…` (*In-flight labels*).
+
+**What stands on a legal page beside its text** (jakob 2026-12-22). The
+text's words are the documents'; these are the app's:
+
+- `Contents` — the one folded row under the summary, which opens the list of
+  the text's own section headings. It reads the same on the German text.
+  **Drawn** on `Terms`', `TermsAccept`'s and `Privacy`'s `contents`.
+- `Deutsch` and `English` — the quiet line at the top of the text, naming the
+  language a press brings, in that language: `Deutsch` on the English text,
+  `English` on the German one. **Drawn** on the three boards' `language`.
+- `Loading…` — the text on its way, the tree's one waiting word (readme §4,
+  *Loading*). **Drawn** on the three boards' `load` = `loading`.
 
 ## Deleting the account
 
