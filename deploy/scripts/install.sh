@@ -193,7 +193,7 @@ done
 #    service without a policy of its own.
 install -d -m 0755 /usr/local/libexec/cogra "$lib"
 place "$src/scripts/lib.sh" "$lib/lib.sh" 0644
-for script in alert backup bootstrap deploy disk-watch drill-cleanup log-alert restore secret; do
+for script in alert backup bootstrap deploy disk-watch download drill-cleanup log-alert restore secret; do
   place "$src/scripts/$script.sh" "$lib/$script.sh" 0755
 done
 # The stores' provisioning runs on the host beside lib.sh, which it sources.
