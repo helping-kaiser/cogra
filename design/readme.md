@@ -14963,6 +14963,10 @@ the field empty reads `A display name can't be empty.` in the field's
 error state, nothing is signed, Save does not dim and the line goes at
 the next edit. Bio and Website keep `Optional`.
 
+- **Registry:** one path removed on purpose, `profileEdit.name.corner`,
+  agreed with the implementation side (seam 756); 273 boards, 10910
+  board-paths, 2624 distinct paths, 683 rule entries.
+
 
 ## 14. The canvases
 
