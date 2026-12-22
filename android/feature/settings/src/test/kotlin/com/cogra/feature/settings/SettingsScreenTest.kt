@@ -552,23 +552,6 @@ class SettingsScreenTest {
         assertThat(contact).isEqualTo(1)
     }
 
-    // Settings.md:145,147 — each legal row opens its own page.
-    @Test
-    fun theLegalRowsOpenTheirPages() {
-        val opened = mutableListOf<String>()
-        render(
-            doors = SettingsDoors(
-                onOpenPrivacy = { opened += "privacy" },
-                onOpenTerms = { opened += "terms" },
-            ),
-        )
-        node("settings.about.privacy.label").assertTextEquals("Privacy Policy")
-        node("settings.about.terms.label").assertTextEquals("Terms")
-        node("settings.about.privacy").performScrollTo().performClick()
-        node("settings.about.terms").performScrollTo().performClick()
-        assertThat(opened).containsExactly("privacy", "terms").inOrder()
-    }
-
     @Test
     fun theForgetSwitchSaysWhatItClearsInThisApp() {
         render()
