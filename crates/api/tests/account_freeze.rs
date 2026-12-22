@@ -325,7 +325,7 @@ async fn both_upload_doors_refuse(pool: PgPool) {
             Some(&token),
             "mutation($input: BeginMediaUploadInput!) { beginMediaUpload(input: $input) {
                upload { id } userErrors { code } } }",
-            json!({ "input": { "declaredBytes": file.len(), "kind": "IMAGE" } }),
+            json!({ "input": { "declaredBytes": file.len(), "kind": "STILL" } }),
         )
         .await;
     let session = text(&begun["beginMediaUpload"]["upload"]["id"]).to_owned();
@@ -527,15 +527,11 @@ async fn a_hold_stops_a_confirmed_deletion(pool: PgPool) {
     let token = rig.log_in("mia@example.com").await;
     let link = deletion_link(&rig, &token, "mia@example.com").await;
     confirm(&rig, &link).await;
-    let deletion = store::confirmed_account_deletion(&rig.pool, user)
-        .await
-        .expect("reads")
-        .expect("confirmed");
     change(&rig, user, Act::Hold).await;
     pass_deadline(&rig, user).await;
 
     assert_eq!(tick(&rig).await, Vec::<Uuid>::new());
-    let claimed = postgres_store::deletion::claim(&rig.pool, deletion.id, user)
+    let claimed = postgres_store::deletion::claim(&rig.pool, user)
         .await
         .expect("asks");
     assert!(claimed.is_none(), "the claim re-reads the hold");
