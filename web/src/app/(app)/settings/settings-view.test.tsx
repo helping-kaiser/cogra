@@ -420,6 +420,9 @@ describe("the settings page", () => {
     renderSettings();
     const writing = await screen.findByTestId("settings.writing");
     expect(within(writing).getByTestId("settings.writing.license")).toHaveTextContent("Default license");
+    expect(screen.getByTestId("settings.writing.footnote").textContent).toBe(
+      "A post's license is settled when it is first signed and never changes.",
+    );
     expect(screen.queryByTestId("settings.writing.confirm")).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain("Confirm multi-action submits");
     expect(within(writing).queryByRole("switch")).not.toBeInTheDocument();
