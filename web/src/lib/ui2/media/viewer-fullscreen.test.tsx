@@ -39,7 +39,7 @@ const phone = {
     phone.full = null;
     document.dispatchEvent(new Event("fullscreenchange"));
   }),
-  lock: vi.fn(async (_to: string) => {}),
+  lock: vi.fn<(to: string) => Promise<void>>(async () => {}),
 };
 
 function define(on: object, name: string, value: PropertyDescriptor) {
