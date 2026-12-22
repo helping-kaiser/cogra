@@ -1,0 +1,77 @@
+/*
+ * The walk's inks and its one movement (design/components/brand/WalkDrawing.jsx;
+ * readme section 4, Motion: the landing's walk). Roles by theme; dark is said
+ * twice for the reason globals.css gives: a media query and an attribute
+ * cannot share a rule.
+ */
+.cg-walk {
+  --walk-pick: var(--primary-container);
+  --walk-near: var(--primary);
+  --walk-2: var(--secondary-container);
+  --walk-3: var(--tertiary-container);
+  --walk-field: var(--surface-container-highest);
+  --walk-field-faint: var(--outline-variant);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cg-walk {
+    --walk-2: var(--inverse-primary);
+    --walk-field: var(--surface-container-high);
+    --walk-field-faint: var(--surface-container-highest);
+  }
+}
+[data-theme="dark"] .cg-walk {
+  --walk-2: var(--inverse-primary);
+  --walk-field: var(--surface-container-high);
+  --walk-field-faint: var(--surface-container-highest);
+}
+
+/*
+ * A REACH IS DRAWN IN BY ITS MASK: a line as long as the trail (`pathLength`
+ * 1) slides along it from the near dot, and slides back the same way. At rest
+ * nothing is painted. The rules below are the withdrawal; `data-lit` is the
+ * drawing in. Reduced motion zeroes the durations (tokens-2.css), so a reach
+ * then stands, and goes, at once.
+ */
+.cg-walk-mask {
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset var(--duration-short-4) var(--ease-standard-accelerate);
+}
+.cg-walk-reach[data-lit] .cg-walk-mask {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--duration-medium-2) var(--ease-standard);
+}
+.cg-walk-reach[data-lit] .cg-walk-mask-further {
+  transition-delay: var(--duration-short-4);
+}
+.cg-walk-trail {
+  visibility: hidden;
+  transition: visibility 0s linear var(--duration-short-4);
+}
+.cg-walk-reach[data-lit] .cg-walk-trail {
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+/* The dots a reach lights stand in the field until its trail arrives. */
+.cg-walk-dot {
+  fill: var(--walk-field);
+  transition: fill var(--duration-short-4) var(--ease-standard);
+}
+.cg-walk-dot-further {
+  fill: var(--walk-field-faint);
+}
+.cg-walk-reach[data-lit] .cg-walk-dot {
+  fill: var(--walk-2);
+  transition-delay: var(--duration-short-4);
+}
+.cg-walk-reach[data-lit] .cg-walk-dot-further {
+  fill: var(--walk-3);
+  transition-delay: var(--duration-medium-2);
+}
+
+/* Safari sends a tap to a drawing only where the cursor says it may be pressed. */
+.cg-walk-press {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
