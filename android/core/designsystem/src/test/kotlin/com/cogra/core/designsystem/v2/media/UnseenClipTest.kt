@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -18,6 +19,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ApplicationProvider
+import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -149,6 +151,28 @@ class UnseenClipTest {
         comeBack()
 
         assertThat(plays()).isFalse()
+    }
+
+    /** Feed.md:87 — suppressed at the return, the feed's clip stands frozen where it was, its play disc on. */
+    @Test
+    fun suppressedACardsClipStandsFrozenOnTheReturn() {
+        var suppressed = false
+        val device = AutoplaySuppression { suppressed }
+        show {
+            CompositionLocalProvider(LocalAutoplaySuppression provides device) {
+                MediaGallery(items = listOf(item()), modifier = Modifier.width(FRAME), node = DataNode("card.media"))
+            }
+        }
+        assertThat(plays()).isTrue()
+        compose.runOnIdle { VideoStage.holding?.player?.seekTo(AT) }
+
+        leave()
+        suppressed = true
+        comeBack()
+
+        assertThat(plays()).isFalse()
+        assertThat(VideoStage.holding?.player?.currentPosition).isEqualTo(AT)
+        compose.onNodeWithTag("card.media.frame.playDisc", useUnmergedTree = true).assertExists()
     }
 
     /** PostDetailVideo.md:45, :47 — another page.s clip took the player: it still stands where it stood. */

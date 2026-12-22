@@ -656,7 +656,7 @@ private fun AssertsAutoplay(
 private fun VideoControls.repeatMode(): Int = when (this) {
     VideoControls.Full -> Player.REPEAT_MODE_OFF
     // `Reel.md:123`: at its end the stream's clip plays again from its start.
-    VideoControls.SoundOnly, VideoControls.Stream -> Player.REPEAT_MODE_ONE
+    VideoControls.SoundOnly, VideoControls.Stream, VideoControls.Bare -> Player.REPEAT_MODE_ONE
 }
 
 /**
@@ -744,8 +744,11 @@ private fun FullTransport(
  * draws its own sound and play discs, because which of the two stands in
  * their corner is the stream's suppression rule (`Reel.md:135`). The clip
  * loops, and it never wears its cover.
+ *
+ * [Bare] is a card's clip standing still under suppressed autoplay: its play
+ * disc, the gallery's own, takes the sound disc's place (`FeedCover.md:21`).
  */
-enum class VideoControls { SoundOnly, Full, Stream }
+enum class VideoControls { SoundOnly, Full, Stream, Bare }
 
 /**
  * Whether the poster stands in front of the surface.

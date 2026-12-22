@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -21,11 +22,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
+import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
@@ -74,6 +77,12 @@ class ScrollStageTest {
 
     private var pad by mutableStateOf(false)
 
+    private var sheet by mutableStateOf(false)
+
+    private var suppressed = false
+
+    private var opened = 0
+
     @Before
     fun captureLogs() {
         ShadowLog.clear()
@@ -82,6 +91,7 @@ class ScrollStageTest {
 
     @After
     fun tearDown() {
+        VideoStage.release()
         VideoPreload.reset()
         VideoSound.reset()
     }
@@ -300,7 +310,7 @@ class ScrollStageTest {
         assertOnStage(B)
     }
 
-    /** Feed.md:69, :71 (design round 89 clip return, e976035f5) — the pad stops the clip, on stage; closing plays it on. */
+    /** Feed.md:69, :71 (design round 89 clip return, e976035f5) — paused on stage, then played on. */
     @Test
     fun thePadPausesTheClipOnStageAndItsClosingPlaysItOn() {
         show(A, B, C)
@@ -331,6 +341,147 @@ class ScrollStageTest {
         padOpen(false)
         assertOnStage(B)
         assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    /** FeedCover.md:21, :25 — suppressed, no clip starts, and each wears its play disc in the sound disc's place. */
+    @Test
+    fun suppressedNoClipStartsAndEachWearsItsPlayDisc() {
+        suppressed = true
+        show(A, B, height = 400.dp)
+
+        assertThat(VideoStage.holding).isNull()
+        assertThat(playingFrames()).isEmpty()
+        disc(A).assertExists()
+        disc(B).assertExists()
+        compose.onNodeWithTag(SOUND_DISC, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** FeedCover.md:17 — allowed, there is no play disc: the clip plays under its sound disc. */
+    @Test
+    fun allowedNoClipWearsAPlayDisc() {
+        show(A, B, height = 400.dp)
+
+        assertOnStage(A)
+        disc(A).assertDoesNotExist()
+        disc(B).assertDoesNotExist()
+        compose.onNodeWithTag(SOUND_DISC, useUnmergedTree = true).assertExists()
+    }
+
+    /** FeedCover.md:27, Feed.md:53 — the disc plays its clip, never opens the post, and the hard top leaves it. */
+    @Test
+    fun thePlayDiscPlaysItsClipAndTheHardTopLeavesItOnStage() {
+        suppressed = true
+        show(A, B, C, D, height = 400.dp, hardTopReelects = true)
+
+        disc(B).performClick()
+        compose.waitForIdle()
+
+        assertOnStage(B)
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+        assertThat(opened).isEqualTo(0)
+        disc(B).assertDoesNotExist()
+        disc(A).assertExists()
+
+        settleAt(50f)
+        settleAt(0f)
+        assertOnStage(B)
+    }
+
+    /** Feed.md:55, :57 — started below the gate, it plays while any of it shows; then nobody follows it. */
+    @Test
+    fun aClipStartedBelowTheGatePlaysWhileAnyOfItShows() {
+        suppressed = true
+        show(A, B, C, D)
+        scrollTo(100f)
+
+        disc(A).performClick()
+        compose.waitForIdle()
+        assertOnStage(A)
+        scrollTo(180f)
+        assertOnStage(A)
+
+        scrollTo(250f)
+        assertThat(playingFrames()).isEmpty()
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+    }
+
+    /** Feed.md:47 — suppressed, the outgoing clip freezes on the frame it reached and nobody plays. */
+    @Test
+    fun suppressedAnOutgoingClipFreezesOnTheFrameItReached() {
+        suppressed = true
+        show(A, B, C, D)
+        disc(A).performClick()
+        compose.waitForIdle()
+        compose.runOnIdle { VideoStage.holding?.player?.seekTo(REACHED_MS) }
+
+        scrollTo(100f)
+
+        assertFrozen(A)
+    }
+
+    /** Feed.md:67 — a sheet over a hand-started clip: afterwards it stands on its frame, its play disc back. */
+    @Test
+    fun suppressedAHandStartedClipStandsFrozenAfterTheSheet() {
+        suppressed = true
+        show(A, B, C)
+        disc(A).performClick()
+        compose.waitForIdle()
+        compose.runOnIdle { VideoStage.holding?.player?.seekTo(REACHED_MS) }
+
+        sheet = true
+        compose.waitForIdle()
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+        sheet = false
+        compose.waitForIdle()
+
+        assertFrozen(A)
+    }
+
+    /** Feed.md:65 — autoplay allowed again by the time the sheet closes: the topmost clip plays. */
+    @Test
+    fun suppressionIsAskedAgainWhenTheSheetCloses() {
+        suppressed = true
+        show(A, B, C)
+        sheet = true
+        compose.waitForIdle()
+        suppressed = false
+
+        sheet = false
+        compose.waitForIdle()
+
+        assertOnStage(A)
+        disc(A).assertDoesNotExist()
+    }
+
+    /** Feed.md:71 — "under suppressed autoplay included"; and a pad that paused nothing starts nothing. */
+    @Test
+    fun suppressedThePadsClosingPlaysOnOnlyWhatItPaused() {
+        suppressed = true
+        show(A, B, C)
+        padOpen(true)
+        padOpen(false)
+        assertThat(VideoStage.holding).isNull()
+
+        disc(A).performClick()
+        compose.waitForIdle()
+        padOpen(true)
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+        padOpen(false)
+
+        assertOnStage(A)
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    private fun disc(name: String) = compose.onNodeWithTag("stage.$name.media.frame.playDisc", useUnmergedTree = true)
+
+    private fun assertFrozen(name: String) {
+        assertThat(playingFrames()).isEmpty()
+        disc(name).assertExists()
+        assertThat(VideoStage.holding?.url).isEqualTo(url(name))
+        assertThat(VideoStage.holding?.owner).isNotNull()
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+        assertThat(VideoStage.holding?.player?.currentPosition).isEqualTo(REACHED_MS)
+        compose.onNodeWithTag(SOUND_DISC, useUnmergedTree = true).assertDoesNotExist()
     }
 
     private fun padOpen(open: Boolean) {
@@ -364,11 +515,14 @@ class ScrollStageTest {
     private fun OneSurface(height: Dp, hardTopReelects: Boolean = false, content: @Composable () -> Unit) {
         list = rememberLazyListState()
         scope = rememberCoroutineScope()
-        CompositionLocalProvider(LocalDensity provides Density(1f)) {
+        CompositionLocalProvider(
+            LocalDensity provides Density(1f),
+            LocalAutoplaySuppression provides remember { AutoplaySuppression { suppressed } },
+        ) {
             Cogra2PreviewTheme {
                 CoveringLayersHost {
                     CoversSurface(open = pad, kind = CoverKind.Pause)
-                    ScrollStageHost(list, hardTopReelects = hardTopReelects) {
+                    ScrollStageHost(list, suspended = sheet, hardTopReelects = hardTopReelects) {
                         Column(Modifier.size(WIDTH, height)) { content() }
                     }
                 }
@@ -380,8 +534,10 @@ class ScrollStageTest {
     private fun Clip(name: String) {
         MediaGallery(
             items = listOf(MediaItem(url = null, aspectRatio = 1f, videoUrl = url(name), durationMs = 5_000)),
+            onOpen = { opened++ },
             frameRatio = 1f,
             maxHeight = CLIP,
+            node = DataNode("stage.$name.media"),
         )
     }
 
@@ -429,6 +585,7 @@ class ScrollStageTest {
 
     private companion object {
         const val LIST = "stage_list"
+        const val SOUND_DISC = "video_mute"
         const val A = "clip-a"
         const val B = "clip-b"
         const val C = "clip-c"

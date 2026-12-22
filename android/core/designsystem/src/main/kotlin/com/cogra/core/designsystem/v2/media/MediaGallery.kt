@@ -1,5 +1,6 @@
 package com.cogra.core.designsystem.v2.media
 
+import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -20,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
@@ -39,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.util.UnstableApi
 import coil3.compose.AsyncImage
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.R
@@ -188,6 +193,7 @@ fun MediaGallery(
  * nothing jumps on load and nothing flashes on failure — and it is what
  * shows at the sides of a frame fitted whole inside the cap.
  */
+@OptIn(UnstableApi::class)
 @Composable
 private fun GalleryFrame(
     item: MediaItem,
@@ -223,7 +229,15 @@ private fun GalleryFrame(
     // playback and no sound disc behind the blur the reader chose.
     val veiled = LocalStageVeil.current
     val playing = onStage && !veiled
-    val soundAction = soundLabel().takeIf { videoUrl != null && playing }
+    // SUPPRESSED, A CLIP THAT IS NOT PLAYING WAITS FOR ITS PLAY DISC
+    // (FeedCover.md:21), standing on the frame it reached for as long as the
+    // one player still holds it (Feed.md:67, :87 (design round 89 clip return,
+    // e976035f5)); once another clip has the player its cover is its face.
+    val waits = videoUrl != null && stage.suppressed && !playing && !veiled
+    val rests by remember(stage, key, videoUrl) {
+        derivedStateOf { stage.rested === key && VideoStage.holding?.url == videoUrl }
+    }
+    val action = frameAction(playing = videoUrl != null && playing, waits = waits, onPlay = { stage.handStart(key) })
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -246,7 +260,7 @@ private fun GalleryFrame(
             // ON ANDROID A PLAYING CLIP'S SOUND IS A CUSTOM ACTION ON ITS FRAME
             // (FeedCover.md): the traversal inside the gallery stays cleared,
             // and the action names what the press does to the sound.
-            .frameSemantics(node, soundAction),
+            .frameSemantics(node, action),
     ) {
         // Symptom (b) is about this number on the way back: the clip
         // should resume if it is in the viewport and must not start if
@@ -277,14 +291,15 @@ private fun GalleryFrame(
         // which surrenders it. A frame off the stage draws its poster and
         // holds nothing — which is also what the poster is *for*, so the
         // card looks the same either way.
-        if (videoUrl != null && playing) {
+        if (videoUrl != null && (playing || (waits && rests))) {
             VideoPlayer(
                 url = videoUrl,
                 // The poster is the cover asset: what the author chose
                 // as the clip's face on `ComposeCover`.
                 posterUrl = item.imageModel(),
                 // The pad over the surface stops the clip where it is, on stage.
-                autoplay = !stage.paused,
+                autoplay = playing && !stage.paused,
+                controls = if (playing) VideoControls.SoundOnly else VideoControls.Bare,
                 durationMs = item.durationMs,
                 // The gallery's own scale, so a clip is framed the way
                 // every picture beside it is — and so the poster and
@@ -308,7 +323,29 @@ private fun GalleryFrame(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        // In the sound disc's place, bottom right (MediaAttachment.jsx:327-334);
+        // its own press, so the post never opens (FeedCover.md:27).
+        if (waits) {
+            MediaDisc(
+                label = stringResource(R.string.designsystem_video_play_this),
+                glyph = Icons.Filled.PlayArrow,
+                onClick = { stage.handStart(key) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(MEDIA_DISC_CORNER),
+                node = node?.div("playDisc"),
+            )
+        }
     }
+}
+
+/** A frame's one act for assistive technology: what it is called, and what it does. */
+private class FrameAction(val label: String, val act: () -> Unit)
+
+/** The disc a clip's frame wears, as an action: the shared sound while it plays, its start while it [waits]. */
+@Composable
+private fun frameAction(playing: Boolean, waits: Boolean, onPlay: () -> Unit): FrameAction? = when {
+    playing -> FrameAction(soundLabel(), VideoSound::toggle)
+    waits -> FrameAction(stringResource(R.string.designsystem_video_play_this), onPlay)
+    else -> null
 }
 
 /** What the press on the shared sound does now: `Turn sound on` while muted, else `Turn sound off`. */
@@ -320,16 +357,16 @@ private fun soundLabel(): String {
 
 /**
  * A page keeps only its name — the pager speaks for the set — and, ON ANDROID,
- * a playing clip's sound as a custom action on its frame (FeedCover.md): the
- * traversal inside the gallery stays cleared. [soundAction] is null for a
- * picture and a clip off the stage.
+ * the clip's disc as a custom action on its frame (FeedCover.md:37): the
+ * traversal inside the gallery stays cleared. [action] is null for a picture and
+ * for a clip that wears no disc.
  */
-private fun Modifier.frameSemantics(node: DataNode?, soundAction: String?): Modifier = clearAndSetSemantics {
+private fun Modifier.frameSemantics(node: DataNode?, action: FrameAction?): Modifier = clearAndSetSemantics {
     node?.let { testTag = it.tag }
-    soundAction?.let { label ->
+    action?.let {
         customActions = listOf(
-            CustomAccessibilityAction(label) {
-                VideoSound.toggle()
+            CustomAccessibilityAction(it.label) {
+                it.act()
                 true
             },
         )

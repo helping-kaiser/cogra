@@ -22,6 +22,8 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleStartEffect
 
 /**
  * THE STAGE LAW (jakob 2026-09-23 — `design/readme.md`, "The feed-video
@@ -73,6 +75,14 @@ import androidx.compose.ui.platform.InspectorInfo
  * incumbent still qualifies, and takes the stage only by the ordinary law,
  * when the stage is empty or next re-evaluates.
  *
+ * **Where the device suppresses autoplay no clip starts on its own**
+ * (FeedCover.md:23, :25; Feed.md:43-57 (design round 89 clip return,
+ * e976035f5)): the election hands the stage to nobody, a landing at the hard
+ * top does nothing, and only the reader's tap on a play disc puts a clip on it
+ * ([HandStart]). A clip started that way keeps the stage as any incumbent does,
+ * at the hard top included (Feed.md:53), and one started below the gate keeps it
+ * while any of it shows, until it has qualified since the tap (:55, :57).
+ *
  * **What this decides, and what it does not.** The election says which clip
  * is *entitled* to play. Playing it is still [VideoStage]'s business: the
  * elected frame composes a [VideoPlayer], whose surface claims the one
@@ -104,13 +114,25 @@ internal object StageElection {
      *   the list is simply absent.
      * @param landedAtHardTop whether the scroll has just settled at the
      *   surface's hard top — clause (e) — so the stage is decided afresh.
+     * @param autoplayAllowed whether a clip may start on its own.
+     * @param handStart the clip the reader started by its play disc, or null.
      */
-    fun <K : Any> elect(incumbent: K?, places: Map<K, StagePlace>, landedAtHardTop: Boolean = false): K? {
+    fun <K : Any> elect(
+        incumbent: K?,
+        places: Map<K, StagePlace>,
+        landedAtHardTop: Boolean = false,
+        autoplayAllowed: Boolean = true,
+        handStart: HandStart<K>? = null,
+    ): K? {
         // (a) The incumbent keeps the stage while it qualifies. A clip
         // joining the rotation — scrolled into view, or its veil lifting —
         // changes nothing here. (e) Landing at the hard top is the one
-        // boundary: there the incumbent's claim lapses.
-        if (!landedAtHardTop && incumbent != null && places[incumbent]?.qualifies == true) return incumbent
+        // boundary: there the incumbent's claim lapses, unless the reader
+        // started it or nothing could follow it.
+        val byHand = handStart?.takeIf { it.key == incumbent }
+        val lapses = landedAtHardTop && autoplayAllowed && byHand == null
+        if (!lapses && incumbent != null && places[incumbent]?.holds(byHand) == true) return incumbent
+        if (!autoplayAllowed) return null
         // (b), (c), (d), (e): otherwise the stage goes to the topmost
         // qualifying clip — decided now, whatever the scroll is doing — or to
         // nobody.
@@ -119,7 +141,19 @@ internal object StageElection {
             .minWithOrNull(compareBy<Map.Entry<K, StagePlace>>({ it.value.top }, { it.value.page }))
             ?.key
     }
+
+    private fun StagePlace.holds(byHand: HandStart<*>?): Boolean =
+        qualifies || (byHand?.qualifiedSinceTap == false && !veiled && visible > 0f)
 }
+
+/**
+ * The clip the reader started by its play disc.
+ *
+ * @property qualifiedSinceTap whether it has stood past the gate since the tap:
+ *   until then it holds the stage with any of it on screen (Feed.md:55).
+ */
+@Immutable
+internal data class HandStart<out K>(val key: K, val qualifiedSinceTap: Boolean)
 
 /**
  * Where one clip stands on its surface, as the last layout pass measured it.
@@ -192,6 +226,11 @@ internal data class StagePlace(
  * re-elects", under suppressed autoplay included (Feed.md:69, :71 (design round
  * 89 clip return, e976035f5)). So no election runs under it.
  *
+ * **Whether autoplay is suppressed is asked when it matters** — as the stage is
+ * made, when a clip would start, and at the return to the screen — and not on
+ * every frame of a scroll: the answer is a call into the system. A flip while a
+ * clip plays stops nothing ([AutoplaySuppression]).
+ *
  * **Landing at the hard top re-decides it** (clause (e) of [StageElection]).
  * "Settles" is the list's own word for it: no scroll in progress — no drag,
  * no fling, no programmatic scroll — and nothing left to scroll backward
@@ -206,6 +245,7 @@ internal data class StagePlace(
  * @param suspended whether a sheet covers the surface, read inside the same
  *   snapshot.
  * @param padOver whether the opinion pad stands over the surface.
+ * @param suppression whether the device suppresses autoplay, asked now.
  * @param restingAtHardTop whether the list is at rest at its hard top, read
  *   inside the same snapshot; null for a surface whose hard top re-elects
  *   nothing.
@@ -215,6 +255,7 @@ internal class ScrollStage(
     private val placedRows: (() -> Set<Any>)? = null,
     private val suspended: () -> Boolean = { false },
     private val padOver: () -> Boolean = { false },
+    private val suppression: () -> Boolean = { false },
     private val restingAtHardTop: (() -> Boolean)? = null,
 ) {
 
@@ -226,6 +267,19 @@ internal class ScrollStage(
 
     /** Whether the holder's clip stands still where it is: the opinion pad is over the surface. */
     val paused: Boolean get() = padOver()
+
+    /** Whether autoplay is suppressed, as last asked: a clip that is not playing then wears its play disc. */
+    var suppressed: Boolean by mutableStateOf(suppression())
+        private set
+
+    /** The clip that held the stage last, now that nobody does: it stands on the frame it reached. */
+    var rested: Any? by mutableStateOf(null)
+        private set
+
+    private var handStart: HandStart<Any>? = null
+
+    /** The clip suppression kept off the stage, so a scroll past it asks once. */
+    private var refused: Any? = null
 
     /** A clip reports where it stands. Called from layout, every frame. */
     fun report(key: Any, place: StagePlace) {
@@ -252,6 +306,28 @@ internal class ScrollStage(
     }
 
     /**
+     * The reader pressed [key]'s play disc: it plays where it stands and is the
+     * stage's incumbent (FeedCover.md:27).
+     */
+    fun handStart(key: Any) {
+        handStart = HandStart(key, qualifiedSinceTap = places[key]?.qualifies == true)
+        rested = null
+        holder = key
+    }
+
+    /**
+     * The screen shows again after it was left. Suppressed, "NEVER a clip plays
+     * AND the clip that was playing stands frozen on the frame it reached,
+     * wearing its play disc" (Feed.md:87); otherwise the stage is as it was
+     * (:85).
+     */
+    fun returned() {
+        suppressed = suppression()
+        refused = null
+        if (suppressed) rest()
+    }
+
+    /**
      * Re-decides the stage every time a clip's place, its veil, the list's
      * rows, the suspension, or the rest at the hard top change — and holds
      * nobody while the surface is suspended, and whoever held it while the pad
@@ -264,21 +340,68 @@ internal class ScrollStage(
                 places = if (suspended()) null else standing(),
                 resting = restingAtHardTop?.invoke() == true,
                 paused = paused,
+                suppressed = suppressed,
             )
         }
             .collect { now ->
                 val landed = now.resting && !wasResting
                 wasResting = now.resting
-                holder = when {
-                    now.places == null -> null
-                    now.paused -> holder
-                    else -> StageElection.elect(holder, now.places, landedAtHardTop = landed)
+                when {
+                    now.places == null -> {
+                        refused = null
+                        rest()
+                    }
+
+                    !now.paused -> decide(now.places, landed)
                 }
             }
     }
 
-    /** One consistent read of the surface: who stands where, whether the list rests at its hard top, and the pad. */
-    private data class Reading(val places: Map<Any, StagePlace>?, val resting: Boolean, val paused: Boolean)
+    private fun decide(places: Map<Any, StagePlace>, landed: Boolean) {
+        handStart = handStart?.let { if (places[it.key]?.qualifies == true) it.copy(qualifiedSinceTap = true) else it }
+        var next = StageElection.elect(holder, places, landed, handStart = handStart)
+        // Only a clip that would start is a question to the device.
+        if (next != null && next != holder && !mayStart(next)) {
+            next = StageElection.elect(holder, places, landed, autoplayAllowed = false, handStart = handStart)
+        }
+        when (next) {
+            holder -> Unit
+
+            null -> rest()
+
+            else -> {
+                handStart = null
+                rested = null
+                holder = next
+            }
+        }
+    }
+
+    private fun mayStart(key: Any): Boolean {
+        if (!suppressed || key != refused) {
+            suppressed = suppression()
+            refused = key.takeIf { suppressed }
+        }
+        return !suppressed
+    }
+
+    /** Nobody holds the stage; the clip that did stands where it is, and the next decision asks afresh. */
+    private fun rest() {
+        holder?.let {
+            rested = it
+            refused = null
+        }
+        holder = null
+        handStart = null
+    }
+
+    /** One consistent read of the surface: who stands where, whether the list rests at its hard top, and the rest. */
+    private data class Reading(
+        val places: Map<Any, StagePlace>?,
+        val resting: Boolean,
+        val paused: Boolean,
+        val suppressed: Boolean,
+    )
 
     /** The places that count now: all of them, less those whose row the list did not place. */
     private fun standing(): Map<Any, StagePlace> {
@@ -327,16 +450,26 @@ internal fun rememberScrollStage(
     // `rememberUpdatedState`): the stage keeps its places across a suspension.
     val covered = rememberUpdatedState(suspended)
     val layers = LocalCoveringLayers.current
-    val stage = remember(list, hardTopReelects, layers) {
+    val suppression = LocalAutoplaySuppression.current
+    val context = LocalContext.current
+    val stage = remember(list, hardTopReelects, layers, suppression, context) {
         ScrollStage(
             placedRows = list?.let { { it.layoutInfo.visibleItemsInfo.mapTo(HashSet()) { item -> item.key } } },
             suspended = { covered.value },
             padOver = { layers?.cover == SurfaceCover.Paused },
+            suppression = { suppression.suppressed(context) },
             restingAtHardTop = list?.takeIf { hardTopReelects }
                 ?.let { { !it.isScrollInProgress && !it.canScrollBackward } },
         )
     }
     LaunchedEffect(stage) { stage.run() }
+    // Registered before any clip on the stage registers its own, so a clip that
+    // must not play on the return never starts.
+    val left = remember(stage) { mutableStateOf(false) }
+    LifecycleStartEffect(stage) {
+        if (left.value) stage.returned()
+        onStopOrDispose { left.value = true }
+    }
     return stage
 }
 
