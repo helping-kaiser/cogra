@@ -518,13 +518,31 @@ overrides the manifest: the page's `background` role for the painted
 theme (Auto follows the device, a theme chosen in Settings wins
 either way, a change applies at once), and black while the stream or
 the full-screen media viewer stands, whose own content still stops
-below the bar. The head script writes it before the first paint
-and `StatusBarSync` keeps it in step (`src/lib/settings/status-bar.ts`);
+below the bar where there is one. The head script writes it before
+the first paint and `StatusBarSync` keeps it in step
+(`src/lib/settings/status-bar.ts`);
 in an ordinary browser tab the same meta tints Chrome's toolbar. The
 manifest cannot say light or dark, so its `theme_color` and
 `background_color` (the launch splash) are both the light theme's
 `background` role. The colours are pinned to the token file by
 `status-bar.test.ts` and `manifest.test.ts`.
+
+**Only the fullscreen viewers turn.** Held sideways, the installed web
+app stays upright on every screen but the fullscreen viewers of
+pictures and videos (jakob 2026-12-22). The manifest's `orientation`
+holds it, and the viewer lifts it: it takes the browser's real
+fullscreen, the one state in which a page may choose its
+orientation (W3C Screen Orientation, "Interaction with Fullscreen
+API"), and allows every one
+(`src/lib/ui2/media/viewer-fullscreen.ts`). Fullscreen also hides
+the status bar. Closing the viewer leaves fullscreen, and leaving
+fullscreen the system's way closes the viewer. The turn that opens
+the viewer over a landscape clip's detail reaches the page only
+where the screen itself turns, so in the installed app the clip's
+tap and the fullscreen toggle are the ways in. A browser tab and
+iOS cannot be held upright: there every screen turns, and the
+viewer opens inside the page, as it does in the installed app when
+the browser refuses fullscreen.
 
 ## Accessibility
 

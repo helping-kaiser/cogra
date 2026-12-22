@@ -60,6 +60,10 @@ describe("manifest", () => {
     expect(m.start_url?.startsWith(m.scope ?? "")).toBe(true);
   });
 
+  it("holds every screen upright (jakob 2026-12-22)", () => {
+    expect(m.orientation).toBe("portrait-primary");
+  });
+
   it("launches on the light theme's background role, the splash and the status bar alike", () => {
     expect(m.background_color).toBe(TOKENS.light.background.toLowerCase());
     expect(m.theme_color).toBe(TOKENS.light.background.toLowerCase());
