@@ -1168,11 +1168,11 @@ a session revoked from another device, a password changed or
 reset, a reused refresh token, an expired session — never erases
 key material, backed or not. The device locks what it can
 ("Device lock" below), the key, draft, kept picks, `Didn't sign`
-rows and did-not-land cards included; a key it holds in no form it can lock — on the web, a backed key,
-kept only as a non-extractable key
-([web.md "Key custody — WebCrypto"](web.md#key-custody--webcrypto)) — stays in place,
-refused by the app until the account signs in on that device
-again. An invalidation ends sessions; it is never a remote wipe.
+rows and did-not-land cards included; a key it holds in no form it
+can lock — on the web, a backed key, kept only as a non-extractable
+key ([web.md "Key custody — WebCrypto"](web.md#key-custody--webcrypto))
+— stays in place, refused by the app until the account signs in on
+that device again. An invalidation ends sessions; it is never a remote wipe.
 A remembered account's sign-out clears nothing, its draft
 included.
 
