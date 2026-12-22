@@ -15008,7 +15008,8 @@ fullscreen viewers keep the whole frame. `Reel`, `ReelMenu` and
 test, law only: a stream that opens holding one clip as a post's own
 view, the landing after publishing or editing a clip included, says
 nothing of a last clip, and a clip pauses when its screen is covered by a
-page or left for another tab. And one for the Terms page: an Accept
+page or left for another tab, or while the platform's share sheet stands
+over the stream. And one for the Terms page: an Accept
 refused because a newer version was announced meanwhile reads the newer
 text again and says nothing.
 

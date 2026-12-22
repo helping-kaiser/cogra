@@ -246,7 +246,9 @@ ALWAYS the comments sheet the stream raises is postDetail.threadSheet, the threa
 
 WHEN back returns from a screen a control in postDetail.threadSheet over the stream opened -> postDetail.threadSheet stands open over the clip at the offset it was left AND every branch the reader expanded stands expanded, as over the post (ReplyEntry.md)
 
-WHEN tap reel.rail.share -> the platform's own share sheet opens with the post's link
+WHEN tap reel.rail.share -> the platform's own share sheet opens with the post's link AND the clip pauses, as under the opinion pad (jakob 2026-12-22)
+
+WHEN the platform's share sheet over the stream closes GIVEN the clip was playing when it rose -> the clip plays on from where it paused (jakob 2026-12-22)
 
 WHEN tap reel.rail.share GIVEN the platform has no share sheet -> the link lands on the clipboard AND reel.snackbar reads Link copied at the house snackbar's place above reel.bottomBar, save on Android 13 and later, where the system's own confirmation answers alone and reel.snackbar stays away
 
