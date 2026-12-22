@@ -121,7 +121,8 @@ internal class DetailPlayback private constructor(
         if (!away) return
         away = false
         lent = false
-        if (hidden && (plays || owed) && suppressed()) {
+        val playsOn = plays || owed
+        if (hidden && playsOn && suppressed()) {
             plays = false
             owed = false
         }
