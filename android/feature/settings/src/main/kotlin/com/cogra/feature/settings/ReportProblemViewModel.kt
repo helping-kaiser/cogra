@@ -20,11 +20,13 @@ import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
 /**
- * Where a report goes — a placeholder until CoGra is on a server
- * (`design/staged-surfaces.md`, *Placeholders swapped at publication*:
- * `REPORT_ADDRESS`), swapped there in one motion with the web's.
+ * The one address the reader writes to: Settings' Contact row and Report a
+ * problem (Settings.md, jakob 2026-12-21, O-M4).
  */
-const val REPORT_ADDRESS = "reports@cogra.local"
+const val CONTACT_ADDRESS = "contact@cogra.me"
+
+/** Where a report goes. */
+const val REPORT_ADDRESS = CONTACT_ADDRESS
 
 /** The report's read-back: the words, and the facts that travel with them. */
 data class ReportProblemUiState(

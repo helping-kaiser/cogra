@@ -1,7 +1,7 @@
 // WHAT THE WIZARD READS OFF THE DEVICE, in one place.
 //
-// Four reads with one shape: ask the platform something about media —
-// the roll, a clip's frames, a clip's kind, a picture's shape — and fold
+// Three reads with one shape: ask the platform something about media —
+// a clip's frames, a clip's kind, a picture's shape — and fold
 // the answer into the wizard's state. None of them decides anything; the
 // stage machine and the uploads do that, and they live where they are
 // decided.
@@ -14,7 +14,6 @@
 
 package com.cogra.feature.content.wizard
 
-import com.cogra.domain.media.DeviceMediaSource
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.VideoProcessor
 import kotlinx.coroutines.CoroutineScope
@@ -27,7 +26,6 @@ internal class WizardMediaReader(
     private val state: MutableStateFlow<ComposeWizardState>,
     private val video: VideoProcessor,
     private val processor: MediaProcessor,
-    private val deviceMedia: DeviceMediaSource,
 ) {
 
     /**
@@ -50,20 +48,6 @@ internal class WizardMediaReader(
         scope.launch {
             val frames = video.coverFrames(clip.uri, ComposeWizardViewModel.COVER_FRAME_COUNT)
             state.update { current -> current.copy(coverFrames = frames, coverFramesRead = true) }
-        }
-    }
-
-    /**
-     * Re-reads the roll into the grid.
-     *
-     * Safe to call without a permission: the source answers an empty list
-     * rather than throwing, so a caller never has to ask first.
-     */
-    fun refreshDeviceMedia() {
-        scope.launch {
-            state.update {
-                it.copy(deviceMedia = deviceMedia.newestMedia(ComposeWizardViewModel.DEVICE_MEDIA_PAGE))
-            }
         }
     }
 

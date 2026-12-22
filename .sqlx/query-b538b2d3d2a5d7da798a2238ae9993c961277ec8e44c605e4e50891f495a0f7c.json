@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT latest.version, latest.announced_at, latest.applies_from\n         FROM (\n             SELECT version, announced_at, applies_from FROM legal_versions\n             WHERE document = 'terms' AND announced_at <= NOW()\n             ORDER BY version DESC\n             LIMIT 1\n         ) latest\n         WHERE NOT EXISTS (\n             SELECT 1 FROM auth_terms_acceptances a\n             WHERE a.user_id = $1 AND a.version = latest.version\n         )",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "announced_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "applies_from",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b538b2d3d2a5d7da798a2238ae9993c961277ec8e44c605e4e50891f495a0f7c"
+}

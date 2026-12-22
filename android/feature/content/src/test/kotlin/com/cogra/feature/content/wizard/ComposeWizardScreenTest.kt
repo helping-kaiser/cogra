@@ -11,7 +11,6 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -29,7 +28,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -44,8 +42,6 @@ import com.cogra.domain.compose.DraftAsset
 import com.cogra.domain.compose.DraftBodyKind
 import com.cogra.domain.compose.DraftShape
 import com.cogra.domain.media.CropSpec
-import com.cogra.domain.media.DeviceMedia
-import com.cogra.domain.media.DeviceMediaSource
 import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.media.VideoFrame
 import com.cogra.domain.signing.WriteSigner
@@ -92,14 +88,13 @@ class ComposeWizardScreenTest {
     private var nexts = 0
     private var backs = 0
     private var signs = 0
-    private var picked = mutableListOf<String>()
     private var retries = mutableListOf<String>()
     private var sheets = mutableListOf<SealSheet>()
     private var draftContinues = 0
     private var draftDiscards = 0
     private var draftAsks = 0
 
-    private var permissionRequests = 0
+    private var pickerOpens = 0
     private var leaves = 0
     private var helps = mutableListOf<HelpTopic>()
     private var manages = 0
@@ -107,6 +102,7 @@ class ComposeWizardScreenTest {
     private var describedAt = mutableListOf<Int>()
     private var moves = mutableListOf<Pair<Int, Int>>()
     private var removals = mutableListOf<Int>()
+    private var trayRemovals = mutableListOf<String>()
     private var sealBacks = 0
     private var coverFrames = mutableListOf<Int>()
     private var coverPickers = 0
@@ -127,21 +123,14 @@ class ComposeWizardScreenTest {
     @Composable
     private fun Wizard(
         state: ComposeWizardState,
-        permission: MediaPermission = MediaPermission.Granted(partial = false),
-        onTogglePick: (String) -> Unit = { picked += it },
         onRemovePickAt: (Int) -> Unit = { removals += it },
     ) {
         ComposeWizardScreen(
             state = state,
-            permission = MediaPermissionController(
-                permission = permission,
-                request = { permissionRequests += 1 },
-                openSettings = {},
-            ),
             onBodyChange = {},
             onModeChange = { modeChanges += it },
-            onOpenPicker = {},
-            onTogglePick = onTogglePick,
+            onOpenPicker = { pickerOpens += 1 },
+            onRemovePick = { trayRemovals += it },
             onShapeChange = {},
             onFrameAsset = {},
             onCropsChanged = {},
@@ -205,7 +194,6 @@ class ComposeWizardScreenTest {
     private val withPicks = ComposeWizardState(
         mode = BodyMode.Media,
         picked = listOf(PickedAsset("a", 1f), PickedAsset("b", 1f)),
-        deviceMedia = listOf(DeviceMedia("a", 1f), DeviceMedia("b", 1f), DeviceMedia("c", 1f)),
     )
 
     private val words = ComposeWizardState(mode = BodyMode.Words)
@@ -213,11 +201,6 @@ class ComposeWizardScreenTest {
     // -- A real ViewModel, for the questions only the wiring answers --
 
     private val drafts = InMemoryComposeDraftStore()
-
-    private val roll = object : DeviceMediaSource {
-        override suspend fun newestMedia(limit: Int): List<DeviceMedia> =
-            listOf(DeviceMedia("a", 1f))
-    }
 
     private val pictures = object : ThrowingMediaProcessor() {
         override suspend fun aspectRatio(uri: String): Float? = 1f
@@ -233,7 +216,6 @@ class ComposeWizardScreenTest {
             media = ThrowingMediaRepository(),
             processor = pictures,
             video = ThrowingVideoProcessor(),
-            deviceMedia = roll,
             drafts = drafts,
             seals = InMemorySealedDraftStore(drafts),
             signer = WriteSigner(writes, identity),
@@ -258,8 +240,8 @@ class ComposeWizardScreenTest {
     fun aFreshComposerOpensOnThePictures() {
         compose.setContent { Wizard(ComposeWizardState()) }
 
-        // Images-first: the picker grid, not the words field.
-        compose.onNodeWithTag("wizard_pick_grid").assertIsDisplayed()
+        // Images-first: the pick region, not the words field.
+        compose.onNodeWithTag("wizard_pick_region").assertIsDisplayed()
         compose.onNodeWithTag("wizard_body").assertDoesNotExist()
         compose.onNodeWithTag("wizard_switch_words").performClick()
         assertThat(modeChanges).containsExactly(BodyMode.Words)
@@ -449,22 +431,14 @@ class ComposeWizardScreenTest {
         assertThat(manages).isEqualTo(1)
     }
 
-    // ComposePick.md (round 22): the caption stands only while the tiles leave
-    // it its line; past that the tiles stand alone, clipped and never scrolled.
+    // The tiles stand alone, clipped at the band's edge and never scrolled.
     @Test
-    fun aFullTrayDropsItsCaptionAndClipsWithoutScrolling() {
+    fun aFullTrayClipsWithoutScrolling() {
         val ten = (1..10).map { PickedAsset("p$it", 1f) }
         compose.setContent { Wizard(withPicks.copy(picked = ten)) }
-        compose.onNodeWithTag("wizard_tray_caption").assertDoesNotExist()
         compose.onAllNodes(hasScrollAction() and hasAnyAncestor(hasTestTag("wizard_tray"))).assertCountEquals(0)
         // Every tile still carries its ×, the cover's included.
         compose.onNodeWithTag("wizard_tray_0_remove", useUnmergedTree = true).assertExists()
-    }
-
-    @Test
-    fun aTrayWithRoomCarriesTheCoverLine() {
-        compose.setContent { Wizard(withPicks) }
-        compose.onNodeWithTag("wizard_tray_caption").assertTextEquals("The first one is the cover.")
     }
 
     @Test
@@ -547,25 +521,15 @@ class ComposeWizardScreenTest {
     }
 
     @Test
-    fun theGridDrawsTheDevicesOwnPicturesAndTogglesThemInPlace() {
+    fun aTrayTilesCrossTakesThatPickOut() {
         compose.setContent { Wizard(withPicks) }
-
-        // Every device picture is a tile, picked or not — the board's grid
-        // is a set you browse, not a list of what you already chose.
-        compose.onNodeWithTag("wizard_grid_c").assertIsDisplayed()
-        compose.onNodeWithTag("wizard_grid_a").performClick()
-        compose.onNodeWithTag("wizard_grid_c").performClick()
-
-        assertThat(picked).containsExactly("a", "c").inOrder()
+        compose.onNodeWithTag("wizard_tray_1_remove", useUnmergedTree = true).performClick()
+        assertThat(trayRemovals).containsExactly("b")
     }
 
     private val withVideoPicked = ComposeWizardState(
         mode = BodyMode.Media,
         picked = listOf(PickedAsset("clip", 1f, durationMs = 42_000)),
-        deviceMedia = listOf(
-            DeviceMedia("clip", 1f, durationMs = 42_000),
-            DeviceMedia("other", 1f),
-        ),
     )
 
     // CW-06 (`ComposePickVideo`'s `PickTray`): one clip is not a set to
@@ -597,10 +561,6 @@ class ComposeWizardScreenTest {
     private val withVerticalVideoPicked = ComposeWizardState(
         mode = BodyMode.Media,
         picked = listOf(PickedAsset("clip", 0.5625f, durationMs = 42_000)),
-        deviceMedia = listOf(
-            DeviceMedia("clip", 0.5625f, durationMs = 42_000),
-            DeviceMedia("other", 1f),
-        ),
     )
 
     // A vertical clip skips the cover step and reads the same one line
@@ -613,59 +573,65 @@ class ComposeWizardScreenTest {
         compose.onNodeWithTag("wizard_show_all").assertDoesNotExist()
     }
 
-    // CW-07 (`ComposePickVideo`'s `DeadGrid`): a post carries pictures OR one
-    // video, so once a clip is staged the grid — the photos-app tile and
-    // every device tile alike — takes no more picks.
-    @Test
-    fun theGridGoesDeadOnceAClipIsStaged() {
-        compose.setContent { Wizard(withVideoPicked) }
+    // -- The pick region (`ComposePick.md`) --
 
-        // The way out to the photos app is gone, not disabled (ComposePickVideo.md).
-        compose.onNodeWithTag("wizard_open_picker").assertDoesNotExist()
-        compose.onNodeWithTag("wizard_grid_other").assertHasNoClickAction()
-        compose.onNodeWithTag("wizard_grid_clip").assertHasNoClickAction()
+    @Test
+    fun theRegionsOneButtonOpensThePicker() {
+        compose.setContent { Wizard(ComposeWizardState()) }
+
+        // ComposePick.md:19: the picker never opens by itself.
+        assertThat(pickerOpens).isEqualTo(0)
+        compose.onNodeWithTag("wizard_open_picker").assertTextEquals("Choose from your gallery").performClick()
+        assertThat(pickerOpens).isEqualTo(1)
     }
 
     @Test
-    fun theBoardsPhotosAppTileSurvivesEveryPermissionAnswer() {
-        compose.setContent { Wizard(ComposeWizardState(), MediaPermission.Refused) }
-
-        // A refusal is never a dead end: the system picker needs no
-        // permission, so the tile the board draws still opens it.
-        compose.onNodeWithTag("wizard_open_picker").assertIsDisplayed()
-        compose.onNodeWithTag("wizard_pick_permission_settings").assertIsDisplayed()
+    fun theRegionsWordsAreTheLaws() {
+        val law = java.io.File("../../../design/designs/canonical/behavior/ComposePick.md").readText()
+        assertThat(law).contains("Choose from your gallery")
     }
 
+    /** `PickPrompt` on the boards is the escape alone: no line says what to do. */
     @Test
-    fun anUnaskedGridOffersTheWayToFillIt() {
-        compose.setContent { Wizard(ComposeWizardState(), MediaPermission.Unrequested) }
-
-        compose.onNodeWithTag("wizard_pick_permission_grant").performClick()
-
-        assertThat(permissionRequests).isEqualTo(1)
-    }
-
-    @Test
-    fun aPartialGrantIsAnAnswerRatherThanAFailure() {
-        compose.setContent {
-            Wizard(withPicks, MediaPermission.Granted(partial = true))
-        }
-
-        // The grid still draws what was shared, and the way to share more
-        // is an offer rather than a warning. The grid scrolls — the stage
-        // ends on its Next pill, so the later rows are reached rather than
-        // always on screen.
-        compose.onNodeWithTag("wizard_pick_grid")
-            .performScrollToNode(hasTestTag("wizard_grid_c"))
-        compose.onNodeWithTag("wizard_grid_c").assertIsDisplayed()
-        compose.onNodeWithTag("wizard_pick_permission_more").assertIsDisplayed()
-    }
-
-    @Test
-    fun aFullGrantSaysNothingAtAll() {
+    fun theStepCarriesNoSentenceOfItsOwn() {
         compose.setContent { Wizard(withPicks) }
+        compose.onNodeWithTag("wizard_switch_words").assertIsDisplayed()
+        compose.onNodeWithText("Pick one picture", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("The first one is the cover", substring = true).assertDoesNotExist()
+    }
 
-        compose.onNodeWithTag("wizard_pick_permission").assertDoesNotExist()
+    // ComposePickVideo.md:3: a staged clip leaves the region dimmed, nothing in it to press.
+    @Test
+    fun aStagedClipLeavesTheRegionNothingToPress() {
+        compose.setContent { Wizard(withVideoPicked) }
+        compose.onNodeWithTag("wizard_pick_region").assertIsDisplayed()
+        compose.onNodeWithTag("wizard_open_picker").assertDoesNotExist()
+    }
+
+    // ComposePickedErrors.md:5: the region stands under the refusals and still
+    // opens the picker — at the cap, and under more refusals than the step has room for.
+    @Test
+    fun theRegionStandsUnderAFullTrayAndAnyNumberOfRefusals() {
+        val state = withPicks.copy(
+            picked = (1..ComposeWizardState.MAX_POST_ASSETS).map { PickedAsset("p$it", 1f) },
+            refused = (1..10).map { RefusedPick("r$it", UploadFailure.POST_PICTURE_COUNT) },
+        )
+        compose.setContent { Wizard(state) }
+
+        compose.onNodeWithTag("wizard_open_picker").assertIsDisplayed().performClick()
+        assertThat(pickerOpens).isEqualTo(1)
+        compose.onNodeWithTag("wizard_refused_9").performScrollTo().assertIsDisplayed()
+    }
+
+    // ComposeDraftDiscard: one sentence says why the tap did nothing.
+    @Test
+    fun theDraftsDiscardDialogSaysTheOneSentence() {
+        val asking = ComposeWizardState(
+            draftOffer = ComposeDraft(DraftBodyKind.Media, assets = listOf(DraftAsset("a"))),
+            askingDraftDiscard = true,
+        )
+        compose.setContent { Wizard(asking) }
+        compose.onNodeWithText("Picking pictures starts a new post.").assertIsDisplayed()
     }
 
     // -- The draft offer --
@@ -686,24 +652,16 @@ class ComposeWizardScreenTest {
         assertThat(draftContinues).isEqualTo(1)
         assertThat(draftDiscards).isEqualTo(1)
 
-        // The board re-words the stage behind the offer and drops the
-        // branch: the question on the table is the draft.
-        compose.onNodeWithText("Or start fresh —").assertExists()
+        // The question on the table is the draft, so the branch is gone.
         compose.onNodeWithTag("wizard_switch_words").assertDoesNotExist()
     }
 
     /**
-     * Taking the caption's own invitation.
-     *
-     * "Or start fresh —" points at the grid, so a picture picked under
-     * the offer answers it. Driven through the real ViewModel rather than
-     * a hand-built state, because the defect was precisely that no
-     * handler recorded the answer: the offer stayed up over the work, the
-     * stage kept the dim the offer puts on it, and Continue was still
-     * there to replace the new pictures with the old draft.
+     * `ComposeDraft.md:7`: the dimmed region waits for the draft's answer.
+     * Driven through the real ViewModel, so answering is what frees it.
      */
     @Test
-    fun theRollUnderTheOfferIsOutOfReachUntilTheDraftIsAnswered() {
+    fun theRegionUnderTheOfferIsOutOfReachUntilTheDraftIsAnswered() {
         drafts.held = ComposeDraft(
             bodyKind = DraftBodyKind.Media,
             title = "Salt maps",
@@ -711,25 +669,25 @@ class ComposeWizardScreenTest {
         )
         val wizard = viewModel()
         wizard.start()
-        wizard.onMediaPermissionGranted()
 
         compose.setContent {
             val state by wizard.state.collectAsState()
-            Wizard(state, onTogglePick = wizard::onTogglePick)
+            Wizard(state)
         }
         compose.onNodeWithTag("wizard_draft_offer").assertIsDisplayed()
-        // ComposeDraft.md: the dimmed roll is out of reach — one shield stands
+        // ComposeDraft.md: the dimmed region is out of reach — one shield stands
         // in its place, and a tap on it raises the ask.
-        compose.onNodeWithTag("wizard_grid_a").assertDoesNotExist()
+        compose.onNodeWithTag("wizard_open_picker").assertDoesNotExist()
         compose.onNodeWithTag("wizard_draft_shield").performClick()
         assertThat(draftAsks).isEqualTo(1)
 
-        // `Discard it`: the pictures come into reach and a fresh pick begins.
+        // `Discard it`: the region comes into reach and a fresh pick begins.
         wizard.onAskDiscardDraft()
         wizard.onDiscardDraft()
         compose.waitForIdle()
         compose.onNodeWithTag("wizard_draft_offer").assertDoesNotExist()
-        compose.onNodeWithTag("wizard_grid_a").assertExists()
+        compose.onNodeWithTag("wizard_open_picker").performClick()
+        assertThat(pickerOpens).isEqualTo(1)
     }
 
     // -- The crop stage --
@@ -1809,7 +1767,7 @@ class ComposeWizardScreenTest {
         compose.setContent { Wizard(state) }
 
         compose.onNodeWithTag("wizard_refused_0").assertIsDisplayed()
-        compose.onNodeWithTag("wizard_pick_grid").assertIsDisplayed()
+        compose.onNodeWithTag("wizard_pick_region").assertIsDisplayed()
         // Nothing accepted yet, so there is nowhere to go on to.
         compose.onNodeWithTag("wizard_pick_next").assertIsNotEnabled()
     }
