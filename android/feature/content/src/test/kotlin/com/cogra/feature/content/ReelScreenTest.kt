@@ -1,5 +1,8 @@
 package com.cogra.feature.content
 
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +31,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.test.core.app.ApplicationProvider
 import com.cogra.core.designsystem.v2.media.AutoplaySuppression
 import com.cogra.core.designsystem.v2.media.LocalAutoplaySuppression
 import com.cogra.core.designsystem.v2.media.VideoSound
@@ -544,6 +548,25 @@ class ReelScreenTest {
         covered = false
         compose.waitForIdle()
         assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    /** Headphones coming out stop a clip with its sound on: it stands paused with its play disc. */
+    @Test
+    fun aClipTheHeadphonesStoppedStandsPausedWithThePlayDisc() {
+        render(start = "a")
+        compose.runOnIdle { VideoSound.toggle() }
+        compose.waitForIdle()
+
+        // Media3 registers its receiver on the player's own thread, so the first may be too early for it.
+        compose.waitUntil(10_000) {
+            ApplicationProvider.getApplicationContext<Context>()
+                .sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+            compose.waitForIdle()
+            paused == "a"
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertExists()
     }
 
     /** Reel.md:169 — a clip the reader paused stays paused when a sheet over it closes. */
