@@ -14,16 +14,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -31,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +63,7 @@ import com.cogra.core.designsystem.BarGround
 import com.cogra.core.designsystem.DeclareBarGround
 import com.cogra.core.designsystem.R
 import com.cogra.core.designsystem.barAppearanceFor
+import com.cogra.core.designsystem.hideStatusBar
 import com.cogra.core.designsystem.v2.token.MediaOverlay
 import net.engawapg.lib.zoomable.ScrollGesturePropagation
 import net.engawapg.lib.zoomable.rememberZoomState
@@ -89,18 +88,15 @@ import net.engawapg.lib.zoomable.zoomable
  * the viewer restores." `ViewerLandscape.jsx:5-9` states the same rule for the
  * rotated case: a 16:9 clip fills the height and leaves ground at the sides.
  *
- * **The black reaches the edges — all but the status bar's; the chrome does
- * not** (jakob 2026-09-15, hand test; 2026-10-09, q-fx1a). The window
- * draws under the system bars so the ground is edge to edge at the bottom, the
- * gesture area included, and at the sides. The STATUS BAR'S STRIP is the one
- * edge its content never reaches: the black starts below it. The strip itself
- * shows the viewer's black with light icons while the viewer stands
- * (`ViewerPicture.md:5`, `ViewerVideo.md:5`, `ViewerLandscape.md:11`; jakob
- * 2026-12-17, i), painted by the app's root the way the stream's dark ground
- * is, never by the viewer — see [ShowTheViewersGroundInTheStrip]. Everything the
- * reader has to *press* is then placed inside [WindowInsets.safeDrawing] — the
- * X was landing behind the status bar's clock, which is a way out nobody can
- * reach. Insets rather than a drawn offset because the size of the bars is the
+ * **The status bar is hidden while the viewer stands, and the black reaches
+ * every edge; the chrome does not** (jakob 2026-12-22: "when watching a video it
+ * should be without status bar", "and when checking a fullscreen image aswell",
+ * which replaces his ruling of 2026-12-17 that the strip stays; and 2026-09-15,
+ * hand test, for the edges). The frame may use the freed strip; the navigation
+ * bar stays as it was, drawn over the black. See [StandWithoutTheStatusBar].
+ * Everything the reader has to *press* is placed inside
+ * [WindowInsets.safeDrawing], which holds the display cutout whether or not the
+ * bar is up: a way out behind the camera or a clock is one nobody can reach. Insets rather than a drawn offset because the size of the bars is the
  * device's answer, not a number a board can hold
  * (developer.android.com/develop/ui/compose/layouts/insets).
  *
@@ -133,8 +129,6 @@ import net.engawapg.lib.zoomable.zoomable
  *   inset and check the chrome moved off the bars without a device. It is read
  *   INSIDE the dialog deliberately — the dialog is its own window, and the
  *   screen that opened the viewer has usually consumed its insets already.
- * @param statusBar the status bar's own inset, the strip the black stops short
- *   of. Null asks the window; a parameter for the same reason as [insets].
  */
 @UnstableApi
 @Composable
@@ -144,7 +138,6 @@ fun MediaViewer(
     modifier: Modifier = Modifier,
     index: Int = 0,
     insets: WindowInsets? = null,
-    statusBar: WindowInsets? = null,
     testTag: String = VIEWER_TAG,
 ) {
     if (items.isEmpty()) return
@@ -160,26 +153,17 @@ fun MediaViewer(
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             // The viewer IS the screen: the window draws under the system bars
-            // so the black ground reaches the bottom and side edges, which is
-            // what makes the frame's own edges the only ones on the surface.
-            // What that costs is the chrome's placement, and `safeArea` below
-            // is what pays it — and the status bar's strip, which the black
-            // then has to stop short of by itself.
+            // so the black ground reaches every edge, which is what makes the
+            // frame's own edges the only ones on the surface. What that costs
+            // is the chrome's placement, and `safeArea` below is what pays it.
             decorFitsSystemWindows = false,
         ),
     ) {
-        ShowTheViewersGroundInTheStrip()
-        val bar = statusBar ?: WindowInsets.statusBars
-        // The black already starts below the bar, so the chrome's safe area
-        // is what is left of the device's once the bar is taken out.
-        val safeArea = (insets ?: WindowInsets.safeDrawing).exclude(bar).asPaddingValues()
+        StandWithoutTheStatusBar()
+        val safeArea = (insets ?: WindowInsets.safeDrawing).asPaddingValues()
         Box(
             modifier = modifier
                 .fillMaxSize()
-                // THE VIEWER PAINTS NOTHING IN THE STATUS BAR'S STRIP (the
-                // system-bar law): its ground starts below it, every other edge
-                // stays black; the strip's black is the app root's.
-                .windowInsetsPadding(bar)
                 .background(Color.Black)
                 .testTag(testTag),
         ) {
@@ -370,22 +354,21 @@ private fun BoxScope.GroundBesideTheFrame(ratio: Float, onClose: () -> Unit) {
 }
 
 /**
- * THE STRIP SHOWS THE VIEWER'S BLACK WITH LIGHT ICONS WHILE IT STANDS
- * (`ViewerPicture.md:5`, `ViewerVideo.md:5`, `ViewerLandscape.md:11`; jakob
- * 2026-12-17, i; the system-bar law, `app/ui/SystemBars.kt`).
+ * THE VIEWER STANDS WITHOUT THE STATUS BAR (jakob 2026-12-22), a clip's and a
+ * picture's alike, upright and turned, and the bar is back the moment it closes.
  *
- * The viewer DECLARES its dark ground the way the stream does
- * ([DeclareBarGround] with [BarGround.ForcedDark]): the declaration reaches the
- * one owner through the dialog's composition, so the app's root paints the
- * strip black and the owner gives the app window light icons; leaving the
- * composition is the whole of the return to the app theme's reading. The
- * viewer adds no paint of its own to the strip. Its window is separate, so it
- * keeps out of the way in three ways of its own:
+ * The dialog is a window of its own and hides the bar for itself
+ * ([hideStatusBar]); the app's window asks for nothing, so its bar and its
+ * reading stand again when this window goes. The bar can still show over the
+ * viewer for a moment — a swipe from the top edge reveals it — so the viewer
+ * keeps declaring its dark ground the way the stream does ([DeclareBarGround]
+ * with [BarGround.ForcedDark]; the system-bar law, `app/ui/SystemBars.kt`), and
+ * its window keeps out of the bar's way:
  * - it does not DIM what is behind it — a dialog theme's
- *   `backgroundDimEnabled`, `FLAG_DIM_BEHIND` — which would darken the strip
+ *   `backgroundDimEnabled`, `FLAG_DIM_BEHIND`
  *   (developer.android.com/reference/android/view/WindowManager.LayoutParams#FLAG_DIM_BEHIND);
- * - below Android 15 a window paints its own `statusBarColor`, so the strip is
- *   made transparent the way `enableEdgeToEdge()` makes the app's
+ * - below Android 15 a window paints its own `statusBarColor`, which is made
+ *   transparent the way `enableEdgeToEdge()` makes the app's
  *   (androidx.activity `EdgeToEdge`); from 15 on that colour has no effect;
  * - the focused window gives the bar its icon reading, so the viewer's window
  *   wears the declared ground's reading ([barAppearanceFor], the one map) —
@@ -396,9 +379,14 @@ private fun BoxScope.GroundBesideTheFrame(ratio: Float, onClose: () -> Unit) {
  * handle on it).
  */
 @Composable
-private fun ShowTheViewersGroundInTheStrip() {
+private fun StandWithoutTheStatusBar() {
     DeclareBarGround(BarGround.ForcedDark)
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    // Asked once per window: a bar the reader swiped in is the system's to take away.
+    DisposableEffect(window) {
+        window.hideStatusBar()
+        onDispose {}
+    }
     SideEffect {
         window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         window.setDimAmount(0f)

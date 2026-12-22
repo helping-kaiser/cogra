@@ -2,9 +2,10 @@ package com.cogra.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -36,29 +37,30 @@ import com.cogra.core.designsystem.v2.token.StreamOverlay
  *   stream, the media viewer) declares `BarGround.ForcedDark` while it is up: the strip then
  *   shows that dark ground ([StatusBarClearance] reads the declaration) with
  *   light icons, and the app theme's reading returns when it leaves. The
- *   surface's own content still stops below the bar; it neither paints over
- *   nor hides the bar, and immersive mode stays unused.
+ *   stream's own content still stops below the bar; it neither paints over
+ *   nor hides the bar.
  * - The navigation bar rides the same call and stays app-themed: on the stream
  *   too, where the shell's bar wears the app's theme (seam 513, G14).
  *
  * Every separate window (dialogs, sheets, the media viewer) is outside this
- * box. The media viewer, which draws edge to edge, stops its black below the
- * bar and paints nothing in the strip; it declares `BarGround.ForcedDark`, so
- * the strip shows its black with light icons while it stands and the app
- * theme's reading returns when it closes, and its own window leaves the strip
- * undimmed and wears the light icons too (core:designsystem `MediaViewer`;
- * `ViewerPicture.md:5`; jakob 2026-12-17, i).
+ * box. The media viewer HIDES the bar for as long as it stands (jakob
+ * 2026-12-22; core:designsystem `MediaViewer`, `Window.hideStatusBar`) and
+ * draws to every edge; the app's window never asks for that, so the bar is back
+ * when the viewer closes. This box keeps the bar's room all the while
+ * (`statusBarsIgnoringVisibility`), so the page behind the viewer never moves
+ * up under it and back.
  */
 
 /**
  * The app's root: paints the theme's ground over the whole window, so the
  * status bar's strip shows it, and lays [content] out below the bar.
- * [insets] is the status bar's; a test states one.
+ * [insets] is the status bar's, up or hidden; a test states one.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StatusBarClearance(
     modifier: Modifier = Modifier,
-    insets: WindowInsets = WindowInsets.statusBars,
+    insets: WindowInsets = WindowInsets.statusBarsIgnoringVisibility,
     content: @Composable () -> Unit,
 ) {
     Box(

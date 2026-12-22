@@ -280,7 +280,10 @@ activity is `portrait` in the manifest, and `MediaViewer` lifts that with
 after Android's
 [orientation recipe](https://developer.android.com/develop/adaptive-apps/cookbook/orientation-restriction)).
 A turned viewer turns the window back before it closes, so no page shows
-sideways. The detail of a landscape clip reads the turn from the
+sideways. The viewer also hides the status bar for as long as it stands
+(`Window.hideStatusBar`, by Android's
+[immersive guide](https://developer.android.com/develop/ui/views/layout/immersive));
+the navigation bar stays. The detail of a landscape clip reads the turn from the
 orientation sensor (`PhoneTurn.kt`), under the reader's auto-rotate
 setting. On displays of 600dp and more
 [Android 16 ignores the lock](https://developer.android.com/develop/ui/compose/layouts/adaptive/app-orientation-aspect-ratio-resizability),

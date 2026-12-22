@@ -55,8 +55,13 @@ class SystemBarOwnershipTest {
         assertThat(production.map { it.first }).contains(owner)
         assertThat(filesWith("enableEdgeToEdge(")).contains(owner)
         // Every call that can set the bars' style or icons lives in the owner's file.
-        listOf("enableEdgeToEdge(", "SystemBarStyle", "setSystemBarsAppearance", "WindowInsetsControllerCompat")
-            .forEach { token -> assertThat(filesWith(token) - owner).isEmpty() }
+        listOf(
+            "enableEdgeToEdge(",
+            "SystemBarStyle",
+            "setSystemBarsAppearance",
+            "WindowInsetsControllerCompat",
+            "WindowInsetsCompat.Type.statusBars",
+        ).forEach { token -> assertThat(filesWith(token) - owner).isEmpty() }
         // The owner mounts once, at the theme root.
         val mounts = production.filter { (path, text) -> path != owner && "SystemBarOwner(" in text }
         assertThat(mounts.map { it.first }).containsExactly("app/src/main/kotlin/com/cogra/app/MainActivity.kt")
@@ -73,6 +78,12 @@ class SystemBarOwnershipTest {
                 val hits = filesWith(token).filter { it != owner }
                 assertThat(hits - dialogWindowMirror).isEmpty()
             }
+    }
+
+    /** Only the fullscreen viewer hides the bar, over its own window (jakob 2026-12-22). */
+    @Test
+    fun `the fullscreen viewer alone hides the status bar`() {
+        assertThat(filesWith("hideStatusBar()") - owner).containsExactly(dialogWindowMirror)
     }
 
     @Test
