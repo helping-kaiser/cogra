@@ -2,6 +2,7 @@ package com.cogra.core.designsystem
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -50,27 +51,30 @@ class StancePadVariantTest {
         ),
         note = "Your vouch back. The pad is how you shape what reaches you — for or against, and how much.",
         padNode = PAD,
+        helpCoaching = true,
     )
 
-    private fun show(state: StanceControlState, padOnly: Boolean = true) {
+    private fun show(state: StanceControlState, padOnly: Boolean = true, geek: Boolean = false) {
         compose.setContent {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                StanceControl(
-                    state = state,
-                    onHoldDefault = {},
-                    onOpenPad = {},
-                    onPick = {},
-                    onCommit = { committed++ },
-                    onDismissPad = { dismissed++ },
-                    onOpenAlternates = {},
-                    onOpenSeverance = {},
-                    onConfirmSeverance = {},
-                    onDismissSeverance = {},
-                    onConfirmationShown = {},
-                    testTagPrefix = TAG,
-                    variant = variant,
-                    padOnly = padOnly,
-                )
+            CompositionLocalProvider(LocalShowExactValues provides geek) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    StanceControl(
+                        state = state,
+                        onHoldDefault = {},
+                        onOpenPad = {},
+                        onPick = {},
+                        onCommit = { committed++ },
+                        onDismissPad = { dismissed++ },
+                        onOpenAlternates = {},
+                        onOpenSeverance = {},
+                        onConfirmSeverance = {},
+                        onDismissSeverance = {},
+                        onConfirmationShown = {},
+                        testTagPrefix = TAG,
+                        variant = variant,
+                        padOnly = padOnly,
+                    )
+                }
             }
         }
     }
@@ -90,7 +94,7 @@ class StancePadVariantTest {
         compose.onNodeWithTag((PAD / "help").tag).assertContentDescriptionEquals("Your vouch back")
     }
 
-    // VouchBackPad.md:13 — the line on every open; :15 the coaching only first-ever.
+    // VouchBackPad.md:13 — the line on every open; :15 the second line only first-ever.
     @Test
     fun theOpenerLineStandsOnEveryVouchBackOpen() {
         show(open)
@@ -100,10 +104,11 @@ class StancePadVariantTest {
     }
 
     @Test
-    fun theFirstEverOpenCarriesTheCoachingUnderTheLine() {
+    fun theFirstEverOpenSaysNothingIsSignedUntilSetUnderTheLine() {
         show(open.copy(coaching = true))
         compose.onNodeWithText(variant.note).assertExists()
-        compose.onNodeWithTag("${TAG}_stance_coaching", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("${TAG}_stance_coaching", useUnmergedTree = true)
+            .assertTextEquals("Nothing is signed until Set.")
     }
 
     // VouchBackPad.md:21 — help in place, Set disabled, never a dialog.
@@ -115,6 +120,29 @@ class StancePadVariantTest {
         compose.onNodeWithText(variant.help[1]).assertExists()
         compose.onNodeWithTag((PAD / "set").tag).assertIsNotEnabled()
     }
+
+    // VouchBackPad.md:15, :17 (`YOUR_VOUCH_BACK_HELP`): the coaching lines are the help's last two,
+    // the pair drawn only in geek mode and spoken either way.
+    @Test
+    fun theVouchBackHelpEndsWithTheTwoCoachingLines() {
+        show(open)
+        compose.onNodeWithTag((PAD / "help").tag).performClick()
+        compose.onNodeWithText(coachingShortcut("🙂")).assertContentDescriptionEquals(
+            coachingShortcut("Nice, For or against +0.10, How much reaches you +0.10,"),
+        )
+        compose.onNodeWithText("Prefer sliders or exact numbers? Swap the input in settings.").assertExists()
+    }
+
+    @Test
+    fun theCoachingsExactPairShowsOnlyInGeekMode() {
+        show(open, geek = true)
+        compose.onNodeWithTag((PAD / "help").tag).performClick()
+        compose.onNodeWithText(coachingShortcut("🙂 (+0.10 / +0.10)")).assertExists()
+    }
+
+    private fun coachingShortcut(gentle: String) =
+        "Later, tap the small face under a post to open this — press and hold it instead and a gentle " +
+            "$gentle is signed on the spot."
 
     // VouchBackPad.md:11 — no Walk it back, even over a held standing.
     @Test

@@ -175,8 +175,8 @@ data class StanceUiState(
     val targets: Map<StanceTarget, TargetStance> = emptyMap(),
     /**
      * The control whose open pad is the account's first-ever pad open,
-     * and so carries the two coaching lines (stance-control.md "Teaching
-     * it"). Cleared the moment that pad closes: the lines close with it.
+     * and so says `Nothing is signed until Set.` (VouchBackPad.md:15).
+     * Cleared the moment that pad closes: the line closes with it.
      */
     val coachingTarget: StanceTarget? = null,
     /** The reader's chosen input surface, the same on every control (design.md §8.6). */
@@ -278,9 +278,9 @@ class StanceViewModel @Inject constructor(
 
     /**
      * Whether the account's first-ever pad open has happened on this
-     * device; null until the store answers. That open carries the two
-     * coaching lines, and no later one does (stance-control.md "Teaching
-     * it").
+     * device; null until the store answers. That open says
+     * `Nothing is signed until Set.`, and no later one does
+     * (VouchBackPad.md:15).
      */
     private var taught: Boolean? = null
 
@@ -489,7 +489,7 @@ class StanceViewModel @Inject constructor(
      * exactly what the hold would (stance-control.md "The gesture",
      * jakob 2026-10-05).
      *
-     * The account's first-ever open carries the coaching lines. The flag
+     * The account's first-ever open carries its one line. The flag
      * is written HERE, at the open, rather than on close: its meaning is
      * "the teaching open has happened", and a flag written later would
      * let a restart teach twice.
@@ -798,7 +798,7 @@ class StanceViewModel @Inject constructor(
         Slotted.Unreachable, is Slotted.Answered, is Slotted.Landing -> Signed.Failed(needsKey = false)
     }
 
-    /** Puts the coaching lines on [target]'s open pad and spends them. */
+    /** Puts the first-ever open's line on [target]'s open pad and spends it. */
     private fun teach(target: StanceTarget) {
         taught = true
         _state.update { it.copy(coachingTarget = target) }
@@ -1026,8 +1026,8 @@ class StanceViewModel @Inject constructor(
     private fun update(target: StanceTarget, block: (TargetStance) -> TargetStance) {
         _state.update { state ->
             val entry = block(state.targets[target] ?: TargetStance())
-            // The coaching lines close with the pad that carried them, and
-            // never show again (stance-control.md "Teaching it").
+            // The first open's line closes with the pad that carried it, and
+            // never shows again (stance-control.md "Teaching it").
             val closed = state.coachingTarget == target && entry.pad == PadMode.CLOSED
             state.copy(
                 targets = state.targets + (target to entry),
