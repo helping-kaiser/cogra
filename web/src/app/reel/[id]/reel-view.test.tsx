@@ -1809,7 +1809,9 @@ describe("the veiled stream (ReelSensitive.md)", () => {
     mountStream({ rows: sensitiveRows(), startId: "s1", gated: true });
     await onScreen();
     fireEvent.click(screen.getByTestId(byNode("reel.stage.veil")));
-    expect(screen.getByTestId("join-prompt")).toBeInTheDocument();
+    // The bar keeps its own ask mounted and closed; one ask stands open.
+    const asks = screen.getAllByTestId("join-prompt") as HTMLDialogElement[];
+    expect(asks.filter((ask) => ask.open)).toHaveLength(1);
     expect(screen.queryByTestId(byNode("feed.dialog"))).toBeNull();
     expect(screen.getByTestId(byNode("reel.stage.veil"))).toBeInTheDocument();
   });
