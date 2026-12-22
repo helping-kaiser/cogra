@@ -4,7 +4,7 @@
 // `reel-view.test.tsx`, the shell's mounting in `shell.test.tsx`, Settings'
 // own window in `settings-view.test.tsx`.
 
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -185,6 +185,17 @@ describe("a member's tap on a veil", () => {
     await waitFor(() => expect(sheet).toContainElement(screen.getByTestId(byNode("feed.snackbar"))));
     fireEvent(sheet, new Event("close"));
     await waitFor(() => expect(sheet).not.toContainElement(screen.getByTestId(byNode("feed.snackbar"))));
+  });
+
+  it("a window dropped with its account never comes back", () => {
+    const store = signedIn();
+    renderWithProviders(<Posts />, { store });
+    fireEvent.click(veilButton("media"));
+    act(() => store.clear());
+    expect(screen.queryByTestId(byNode("feed.dialog"))).toBeNull();
+    act(() => store.save({ accessToken: "a", refreshToken: "r", accountId: "acct-1" }));
+    expect(screen.queryByTestId(byNode("feed.dialog"))).toBeNull();
+    expect(screen.getByTestId("media-veil")).toBeInTheDocument();
   });
 
   it("an applicant holds the switch too, so the same window opens", () => {

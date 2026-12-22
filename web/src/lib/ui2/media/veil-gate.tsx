@@ -70,8 +70,14 @@ export function VeilGate({ children }: { children: ReactNode }) {
     [phase, account, path],
   );
 
-  // A window belongs to the page and the account it was raised for.
+  // A window belongs to the page and the account it was raised for, and is
+  // dropped with them, so coming back never raises it again. Adjusting state
+  // during render is React's way to reset it on a change (react.dev, "You
+  // Might Not Need an Effect").
   const open = asking !== null && phase === "signedIn" && asking.account === account && asking.path === path;
+  if (asking !== null && !open) setAsking(null);
+  const invited = joining !== false && phase === "signedOut" && joining === path;
+  if (joining !== false && !invited) setJoining(false);
 
   // Focus goes back after the dialog is gone: while it stands, the page
   // beneath is inert and refuses it.
@@ -139,9 +145,7 @@ export function VeilGate({ children }: { children: ReactNode }) {
     <VeilGateContext.Provider value={ask}>
       {children}
       {open && <ShowSensitiveConfirm onCancel={cancel} onShow={show} onAlwaysShow={alwaysShow} />}
-      {joining !== false && joining === path && phase === "signedOut" && (
-        <JoinPrompt open onClose={() => setJoining(false)} />
-      )}
+      {invited && <JoinPrompt open onClose={() => setJoining(false)} />}
       {snackbar(failed !== null && inSheet === null)}
       {inSheet !== null && createPortal(snackbar(true), inSheet)}
     </VeilGateContext.Provider>
