@@ -3,11 +3,12 @@
 // jsdom lays nothing out, so what a width hides is read off the classes: a
 // `hidden` the `wide:` variant undoes stands only from 900px.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 
 import { render, screen, within } from "@testing-library/react";
+import jsQR from "jsqr";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { APK_HREF } from "@/lib/ui/apk-download";
@@ -226,7 +227,40 @@ describe("the install block", () => {
     expect(120 / w!).toBe(4);
     expect([y, h]).toEqual([x, w]);
     expect(-x!).toBeGreaterThanOrEqual(4);
-    expect(code.querySelector("path")!.getAttribute("d")).toMatch(/^(M\d+ \d+h\d+v1h-\d+z)+$/);
+    expect(code.querySelector("path")!.getAttribute("d")).toMatch(/^(M\d+ \d+h1v1h-1z)+$/);
+  });
+
+  // The picture on the page, painted to pixels at the board's size and read
+  // back by a decoder that is not the encoder's.
+  it(":33 decodes to the address and nothing else", () => {
+    render(<Landing device="any" />);
+    const code = node("install.qr");
+    const side = Number(code.getAttribute("width"));
+    const [left, top, span] = code.getAttribute("viewBox")!.split(" ").map(Number);
+    const scale = side / span!;
+    const pixels = new Uint8ClampedArray(side * side * 4).fill(255);
+    for (const [, x, y] of code.querySelector("path")!.getAttribute("d")!.matchAll(/M(\d+) (\d+)h1v1h-1z/g)) {
+      const px = (Number(x) - left!) * scale;
+      const py = (Number(y) - top!) * scale;
+      expect([px % 1, py % 1]).toEqual([0, 0]);
+      for (let row = py; row < py + scale; row += 1) {
+        for (let at = px; at < px + scale; at += 1) pixels.fill(0, (row * side + at) * 4, (row * side + at) * 4 + 3);
+      }
+    }
+    expect(jsQR(pixels, side, side)?.data).toBe("https://cogra.me");
+  });
+
+  it("keeps the encoder on the server: one file imports it, and only the server page imports that", () => {
+    const src = join(process.cwd(), "src");
+    const sources = readdirSync(src, { recursive: true, encoding: "utf8" })
+      .map((name) => name.replaceAll("\\", "/"))
+      .filter((name) => /\.tsx?$/.test(name) && !name.includes(".test."));
+    const importing = (what: RegExp) => sources.filter((name) => what.test(read("src", name)));
+    expect(importing(/["']uqr["']/)).toEqual(["app/landing/landing.tsx"]);
+    expect(importing(/["'][^"']*landing\/landing["']/)).toEqual(["app/page.tsx"]);
+    for (const name of ["landing/landing.tsx", "page.tsx"]) {
+      expect(read("src", "app", name), name).not.toMatch(/^\s*["']use client["']/m);
+    }
   });
 
   it("keeps the code dark on light in both dark themes", () => {

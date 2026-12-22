@@ -400,8 +400,13 @@ phone column.
 **The landing loads nothing from another host and counts, tags or
 reports nothing about its visitors** — the Privacy Policy's promise.
 Its drawings are inline, its font is the root layout's self-hosted
-one, and its QR code of `https://cogra.me` is computed by the web
-app's own encoder (`src/lib/ui/qr-code.ts`), never fetched.
+one, and its QR code of `https://cogra.me` is computed on the server
+by [`uqr`](https://github.com/unjs/uqr), pinned exactly, never
+fetched; no encoder reaches the browser. `uqr` is MIT, typed, has no
+dependencies, and returns the bare matrix the page draws itself (13.8M
+weekly downloads in the week of 2026-12-15, npm registry download
+counts); `qrcode` has more, 43.3M, but installs the dependencies of
+its command line along.
 `landing-private.test.tsx` holds the whole page to it.
 
 ## The onboarding poll loop

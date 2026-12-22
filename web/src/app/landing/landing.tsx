@@ -18,12 +18,12 @@ import "./landing.css";
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { encode } from "uqr";
 
 import { APK_HREF, APK_LINE } from "@/lib/ui/apk-download";
 import { BUTTON_CLASS, buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
-import { QR_QUIET_ZONE, QR_SIZE, qrMatrix, qrPath } from "@/lib/ui/qr-code";
 import { WalkDrawing } from "@/lib/ui/walk-drawing";
 import { Wordmark } from "@/lib/ui/wordmark";
 
@@ -41,9 +41,15 @@ export const QR_ADDRESS = "https://cogra.me";
 const QR_BOX = 120;
 /** Each module four whole pixels, so none is blurred: thirty across, which leaves the quiet zone 4.5. */
 const QR_SPAN = QR_BOX / 4;
-const QR_MARGIN = (QR_SPAN - QR_SIZE) / 2;
+/** The light margin a reader needs round the symbol, in modules (ISO/IEC 18004:2015, §9.1). */
+const QR_QUIET_ZONE = 4;
+// Encoded where this file runs, on the server, so no encoder reaches the browser.
+const QR = encode(QR_ADDRESS, { ecc: "L", border: 0 });
+const QR_MARGIN = (QR_SPAN - QR.size) / 2;
 if (QR_MARGIN < QR_QUIET_ZONE) throw new Error("the landing's QR code has lost its quiet zone");
-const QR_PATH = qrPath(qrMatrix(QR_ADDRESS));
+const QR_PATH = QR.data
+  .flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`M${x} ${y}h1v1h-1z`] : [])))
+  .join("");
 
 /** The four intro cards after the first (`LANDING_INTRO`). */
 export const LANDING_INTRO: readonly (readonly [heading: string, body: string])[] = [
