@@ -1548,10 +1548,10 @@ class CograNavGraphTest {
     @Test
     fun aWarmStartJoinLinkReachesTheForm() {
         // singleTask delivers a link tap on a running app via
-        // onNewIntent; the graph's listener forwards it.
+        // onNewIntent; the graph opens it on top of what stands.
         liveInvite()
         render()
-        compose.activity.dispatchNewIntent(joinIntent("/join/$inviteId"))
+        compose.runOnUiThread { compose.activity.dispatchNewIntent(joinIntent("/join/$inviteId")) }
         compose.waitUntil(timeoutMillis = 30_000) { currentJoin() != null }
         assertThat(currentJoin()?.inviteId).isEqualTo(inviteId)
     }
@@ -1568,7 +1568,7 @@ class CograNavGraphTest {
         render()
         waitFor(isBottomBar())
 
-        compose.activity.dispatchNewIntent(joinIntent("/join/$inviteId"))
+        compose.runOnUiThread { compose.activity.dispatchNewIntent(joinIntent("/join/$inviteId")) }
         compose.waitUntil(timeoutMillis = 30_000) { currentJoin() != null }
         waitForTag("join.header.back")
         compose.onNodeWithTag("join.header.back").performClick()
@@ -1619,7 +1619,7 @@ class CograNavGraphTest {
         render()
         waitFor(isBottomBar())
 
-        compose.activity.dispatchNewIntent(joinIntent("/join/$inviteId"))
+        compose.runOnUiThread { compose.activity.dispatchNewIntent(joinIntent("/join/$inviteId")) }
         compose.waitUntil(timeoutMillis = 30_000) {
             compose.onAllNodes(hasText("This invite link has expired.")).fetchSemanticsNodes().isNotEmpty()
         }
