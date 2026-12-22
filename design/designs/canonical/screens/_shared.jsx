@@ -477,6 +477,80 @@ function JoinPrivacyNotice() {
   );
 }
 
+/* THE DOORS TO THE LEGAL PAGES, SIGNED OUT (jakob 2026-12-22): one quiet foot
+   line of three links, `Imprint`, `Privacy Policy`, `Terms`, on every
+   signed-out screen, on the web and in the app. A signed-in reader's doors
+   are Settings' About rows, so a screen both can read draws the line for the
+   signed-out reader alone (`shown`, the board's own display hole).
+
+   THE FOOT IS THE CONTENT'S END, never a pinned bar: at the screen's bottom
+   where the content is shorter than the screen, after the last line where it
+   is longer, scrolling with it, so it never stands over a field's keyboard.
+   The landing's foot takes it among what that foot holds (`place` =
+   `landing`).
+
+   A PAGE WHOSE LIST NEVER ENDS HAS NO FOOT TO REACH (`place` = `top`): the
+   same line stands as the last line of the collapsing top, leaving and
+   returning with it. PROPOSED, not ruled: where the doors sit on those pages
+   waits for jakob.
+
+   `here` is the legal page the line stands on: its own door stays, marked as
+   the current page, and a press returns the page to its top.
+
+   Named `legal` under the board's own prefix, each door by its document. */
+const LEGAL_DOORS = [
+  ["imprint", "Imprint"],
+  ["privacy", "Privacy Policy"],
+  ["terms", "Terms"],
+];
+const LEGAL_DOORS_PLACE = {
+  foot: { justifyContent: "center", marginTop: "auto", paddingTop: "var(--space-6)" },
+  landing: { justifyContent: "flex-start", marginLeft: "calc(-1 * var(--space-2))" },
+  top: { justifyContent: "flex-start", padding: "0 var(--space-2)" },
+};
+function LegalDoors({ shown = "flex", place = "foot", here, style }) {
+  return (
+    <div style={{ flex: "none", display: shown, flexWrap: "wrap", columnGap: "var(--space-2)", ...LEGAL_DOORS_PLACE[place], ...style }} data-node="legal">
+      {LEGAL_DOORS.map(([page, words]) => (
+        <a
+          key={page}
+          href="#"
+          aria-current={here === page ? "page" : undefined}
+          className="cg-state cg-focus"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            boxSizing: "border-box",
+            minWidth: 48,
+            minHeight: 48,
+            padding: "0 var(--space-2)",
+            borderRadius: "var(--radius-small)",
+            fontSize: "var(--text-body-small)",
+            fontWeight: "var(--text-body-small--font-weight)",
+            lineHeight: "var(--text-body-small--line-height)",
+            letterSpacing: "var(--text-body-small--letter-spacing)",
+            color: "var(--text-secondary)",
+            textDecoration: "underline",
+          }}
+          data-node={page}
+        >
+          {words}
+        </a>
+      ))}
+    </div>
+  );
+}
+
+/* The chips that draw the line on a screen a signed-in reader also sees: who
+   is reading (`reader`), whether this device holds a session (`session`), and
+   which door opened a reading page (`from`, whose back arrow it words). */
+const READER_DOORS_VALS = `doorsShown: this.props.reader === "guest" ? "flex" : "none", memberDrawn: this.props.reader === "guest" ? "none" : "contents", guestDrawn: this.props.reader === "guest" ? "contents" : "none"`;
+const SESSION_CHIP = { session: { editor: "enum", options: ["in", "out"], default: "in" } };
+const SESSION_DOORS_VALS = `doorsShown: this.props.session === "out" ? "flex" : "none"`;
+const LEGAL_FROM_CHIP = { from: { editor: "enum", options: ["settings", "signed-out"], default: "settings" } };
+const LEGAL_FROM_VALS = `doorsShown: this.props.from === "signed-out" ? "flex" : "none", pageBack: this.props.from === "signed-out" ? "Back" : "Back to settings"`;
+
 /* EVERYTHING IS PUBLIC, SAID BEFORE THE ACCOUNT EXISTS (jakob 2026-12-04,
    J1: "eeeeeverything you upload (profile info, post, comment, etc) is fully
    public. to everyone."). One line in the commit stack, under the failure
@@ -4664,7 +4738,18 @@ function FoldRow({ title, open = false, expanded = open ? "true" : "false", turn
    text with `Accept`, the page's one filled action, standing at the text's
    end and scrolling with it, never pinned, so the reader meets it having
    read down to it (`TermsAccept`). `backLabel` names where the page was
-   opened from (`Back to Notifications` from CoGra's row). */
+   opened from (`Back to Notifications` from CoGra's row).
+
+   THE IMPRINT IS THE THIRD READING PAGE (`bothLanguages`; jakob
+   2026-12-22): the German text first and the English after it, in the one
+   text, so it has no language line; it is not versioned and has no list of
+   contents of its own, so it has no version line, no summary and no
+   `Contents`. Its elements are named and keyed as the others' are, counted
+   through the whole text.
+
+   `doors` NAMES THE PAGE for the signed-out foot line (`LegalDoors`), drawn
+   under the text, the wait and the fault alike, on a page opened from such a
+   line. `TermsAccept` is a signed-in reader's page and has none. */
 const LEGAL_PLACEHOLDER = "Placeholder text. The text of this page is being written.";
 const LEGAL_PLACEHOLDER_DE = "Platzhaltertext. Der Text dieser Seite wird noch geschrieben.";
 const legalLines = (line, times) => Array.from({ length: times }, () => line).join(" ");
@@ -4768,6 +4853,15 @@ const LEGAL_WORDS = {
   },
 };
 
+/* The Imprint's specimen in one language: short sections, each a heading over
+   its lines, one of them holding a mail address and one a link outside. */
+const imprintSpecimen = ({ line, w }) => [
+  { heading: w.heading, blocks: [{ p: [w.short] }, { p: [line] }] },
+  { heading: w.heading, blocks: [{ p: [{ bold: w.label }, " ", w.short] }, { p: [{ bold: w.label }, " ", legalMail] }] },
+  { heading: w.headingLong, blocks: [{ p: [line] }] },
+  { heading: w.heading, blocks: [{ p: [legalLines(line, 2), " ", legalOutside(w.outside), "."] }] },
+];
+
 /* The chips every legal page carries, and what they show. */
 const LEGAL_PROPS = {
   load: { editor: "enum", options: ["loaded", "loading", "failed"], default: "loaded" },
@@ -4869,8 +4963,8 @@ function LegalBlock({ block, name = () => ({}) }) {
    state, whose word follows the chip. `sections` is how many sections the
    specimen has, the count of the real text's; `unreachable` is the page's own
    failed read. */
-function LegalPageBody({ title, unreachable, sections, tables = false, other, backLabel = "Back to settings", consent = false, fault, faultShown = "block", acceptBusy, acceptLabel }) {
-  const texts = [
+function LegalPageBody({ title, unreachable, sections, tables = false, other, backLabel = "Back to settings", consent = false, fault, faultShown = "block", acceptBusy, acceptLabel, bothLanguages = false, doors }) {
+  const texts = bothLanguages ? [] : [
     { language: "english", lang: "en", shown: "{{englishShown}}", text: legalSpecimen({ line: LEGAL_PLACEHOLDER, w: LEGAL_WORDS.english, sections, tables, other }) },
     { language: "german", lang: "de", shown: "{{germanShown}}", text: legalSpecimen({ line: LEGAL_PLACEHOLDER_DE, w: LEGAL_WORDS.german, sections, tables, other }) },
   ].map((copy) => {
@@ -4890,6 +4984,27 @@ function LegalPageBody({ title, unreachable, sections, tables = false, other, ba
       )),
     };
   });
+  const imprintCounts = {};
+  const imprintName = (kind) => ({ "data-node": kind, "data-node-key": String((imprintCounts[kind] = (imprintCounts[kind] ?? 0) + 1)) });
+  const imprint =
+    bothLanguages &&
+    [
+      ["de", { line: LEGAL_PLACEHOLDER_DE, w: LEGAL_WORDS.german }],
+      ["en", { line: LEGAL_PLACEHOLDER, w: LEGAL_WORDS.english }],
+    ].map(([lang, words]) => (
+      <div key={lang} lang={lang} style={{ display: "contents" }}>
+        {imprintSpecimen(words).map((section, i) => (
+          <section key={i} style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+            <h2 style={{ margin: 0, ...legalType("title-medium"), color: "var(--on-surface)" }} {...imprintName("heading")}>
+              {section.heading}
+            </h2>
+            {section.blocks.map((block, b) => (
+              <React.Fragment key={b}>{LegalBlock({ block, name: imprintName })}</React.Fragment>
+            ))}
+          </section>
+        ))}
+      </div>
+    ));
   const inEachLanguage = (part) =>
     texts.map((copy) => (
       <div key={copy.language} lang={copy.lang} style={{ display: copy.shown }} data-node-chip="language" data-node-key={copy.language}>
@@ -4911,7 +5026,8 @@ function LegalPageBody({ title, unreachable, sections, tables = false, other, ba
         </Button>
       </div>
       <div style={{ flex: 1, overflow: "hidden", display: "{{textShown}}", flexDirection: "column", gap: "var(--space-6)", padding: "8px 24px 32px", overflowWrap: "anywhere" }} data-node="text">
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+        {imprint}
+        {!bothLanguages && <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
           <button
             type="button"
             lang="{{languageCode}}"
@@ -4950,7 +5066,7 @@ function LegalPageBody({ title, unreachable, sections, tables = false, other, ba
               ))
             )}
           </FoldRow>
-        </div>
+        </div>}
         {inEachLanguage((copy) => copy.body)}
         {consent && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", marginTop: "var(--space-2)" }}>
@@ -4965,6 +5081,7 @@ function LegalPageBody({ title, unreachable, sections, tables = false, other, ba
           </div>
         )}
       </div>
+      {doors && <LegalDoors shown="{{doorsShown}}" here={doors} style={{ padding: "0 24px 32px" }} />}
     </>
   );
 }
@@ -5705,7 +5822,9 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             2026-12-03, question 31 (a)): `Privacy Policy` and `Terms`, a title, the
             text scrolling, Back — the shape drawn with placeholder paragraphs
             until jakob's text drops in. The join form's two doors open the
-            same pages.
+            same pages. `Imprint` stands after them, the third reading page
+            (jakob 2026-12-22): these three rows are a signed-in reader's
+            doors, as the foot line is a signed-out one's (`LegalDoors`).
 
             THE SUPPORT STACK JOINS IT (jakob, 2026-10-01): `What's new`,
             whose value is the version running here and which opens the
@@ -5723,6 +5842,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
           <SettingsRow label="Contact" value={CONTACT_ADDRESS} onOpen={() => {}} node="contact" />
           <SettingsRow label="Privacy Policy" onOpen={() => {}} node="privacy" />
           <SettingsRow label="Terms" onOpen={() => {}} node="terms" />
+          <SettingsRow label="Imprint" onOpen={() => {}} node="imprint" />
         </SettingsGroup>
 
         <SettingsGroup ariaLabel="Sign out" node="leaving">
@@ -9172,6 +9292,7 @@ function LandingPage({ wide = false }) {
         <Button variant="text" style={{ padding: "9px 12px", marginLeft: wide ? 0 : -12 }} node="about">
           About CoGra
         </Button>
+        <LegalDoors place="landing" />
       </footer>
     </div>
   );

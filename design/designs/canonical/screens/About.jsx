@@ -101,10 +101,12 @@ function Topic({ title, open = false, children }) {
 }
 
 export const NODE = "about";
+export const PROPS = LEGAL_FROM_CHIP;
+export const VALS = LEGAL_FROM_VALS;
 export function Screen() {
   return (
     <>
-      <PageHeader title="About CoGra" backHref="#" backLabel="Back to settings" node="header" />
+      <PageHeader title="About CoGra" backHref="#" backLabel="{{pageBack}}" node="header" />
       <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "8px 24px 32px" }}>
         <Topic title="What this is" open>
           {[
@@ -167,6 +169,7 @@ export function Screen() {
             "CoGra is being built, and this page describes the product rather than the build. Some of what is written here is already in your hands; some of it is on its way.",
           ]}
         </Topic>
+        <LegalDoors shown="{{doorsShown}}" />
       </div>
     </>
   );

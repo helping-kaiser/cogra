@@ -25,7 +25,7 @@
    band after a `Cancel` that did not go through, as `FeedDeleting`'s does,
    its line `deletionBand.fault`. */
 export const NODE = "settings";
-export const FRAME = { width: 390, height: 2966 };
+export const FRAME = { width: 390, height: 3023 };
 export const PROPS = DELETION_CANCEL_CHIP;
 export const VALS = DELETION_CANCEL_VALS;
 

@@ -22,9 +22,9 @@
 
    REGISTERED under the `terms` prefix, as `About`'s page is `about`. */
 export const NODE = "terms";
-export const FRAME = { width: 390, height: 3157 };
-export const PROPS = LEGAL_PROPS;
-export const VALS = LEGAL_VALS;
+export const FRAME = { width: 390, height: 3237 };
+export const PROPS = { ...LEGAL_PROPS, ...LEGAL_FROM_CHIP };
+export const VALS = `${LEGAL_VALS}, ${LEGAL_FROM_VALS}`;
 export function Screen() {
-  return <LegalPageBody title="CoGra Terms" unreachable="Can't reach the server — the Terms can't load right now." sections={16} other="/privacy" />;
+  return <LegalPageBody title="CoGra Terms" unreachable="Can't reach the server — the Terms can't load right now." sections={16} other="/privacy" backLabel="{{pageBack}}" doors="terms" />;
 }

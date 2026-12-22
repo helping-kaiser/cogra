@@ -16,13 +16,18 @@
    THREE CHIPS (jakob 2026-12-22), `Terms`' own: `load`, whose `failed` reads
    `Can't reach the server — the Privacy Policy can't load right now.` over an
    outlined `Retry`; `contents`; and `language`. The board is as tall as its
-   text at rest.
+   text at rest and the signed-out foot line under it.
+
+   THE `from` CHIP (jakob 2026-12-22): `settings`, the arrow `Back to
+   settings` and no foot line; `signed-out`, opened from the foot line of a
+   signed-out screen, a plain `Back` and the line of three doors under the
+   text (`LegalDoors`).
 
    REGISTERED under the `privacy` prefix, as `About`'s page is `about`. */
 export const NODE = "privacy";
-export const FRAME = { width: 390, height: 4473 };
-export const PROPS = LEGAL_PROPS;
-export const VALS = LEGAL_VALS;
+export const FRAME = { width: 390, height: 4553 };
+export const PROPS = { ...LEGAL_PROPS, ...LEGAL_FROM_CHIP };
+export const VALS = `${LEGAL_VALS}, ${LEGAL_FROM_VALS}`;
 export function Screen() {
-  return <LegalPageBody title="Privacy Policy" unreachable="Can't reach the server — the Privacy Policy can't load right now." sections={22} tables other="/terms" />;
+  return <LegalPageBody title="Privacy Policy" unreachable="Can't reach the server — the Privacy Policy can't load right now." sections={22} tables other="/terms" backLabel="{{pageBack}}" doors="privacy" />;
 }
