@@ -94,7 +94,7 @@ type Landing =
  * feed's root (VouchAsk.md:45-47). Over the app they return to where it stood
  * (:41-43, `useReturnBeneath`).
  */
-const BACK_HREF = "/";
+const BACK_HREF = "/feed";
 
 export function VouchAskView({ id }: { id: string }) {
   const client = useApolloClient();
