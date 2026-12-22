@@ -118,6 +118,19 @@ describe("ActNotLandedNotice", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  // ComposeExpired.jsx:44-52: the two bodies that name a person keep the handle
+  // one unit; a quoted title holding an at-sign is never split.
+  it.each([
+    ["opinion", "@ada", ["@ada"]],
+    ["vouch", "@rafa", ["@rafa"]],
+    ["comment", "A letter to @ada", []],
+    ["walkBack", "A letter to @ada", []],
+  ] as const)("the_%s_card_draws_the_handle_as_one_unit_only_where_it_names_a_person", (kind, name, units) => {
+    render(<ActNotLandedNotice card={{ id: "c1", kind, name, at: 1 }} onDismiss={() => {}} />);
+    const body = screen.getByTestId(byNode("feed.didntLand.body"));
+    expect([...body.querySelectorAll("[data-name-unit]")].map((unit) => unit.textContent)).toEqual(units);
+  });
+
   it("the words are the board's own (ComposeExpired.jsx kind chip)", () => {
     const board = readFileSync(
       join(process.cwd(), "..", "design", "designs", "canonical", "screens", "ComposeExpired.jsx"),
