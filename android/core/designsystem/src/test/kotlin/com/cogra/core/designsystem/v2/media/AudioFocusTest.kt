@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Handler
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -220,8 +221,7 @@ class AudioFocusTest {
 
         audioFocus(AudioManager.AUDIOFOCUS_LOSS)
 
-        compose.waitUntil(TIMEOUT) { !plays() }
-        compose.waitForIdle()
+        hears { !plays() }
         assertStandsWithItsDisc()
     }
 
@@ -233,13 +233,12 @@ class AudioFocusTest {
 
         audioFocus(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
 
-        compose.waitUntil(TIMEOUT) { suppression() == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS }
-        compose.waitForIdle()
+        hears { suppression() == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS }
         disc().assertDoesNotExist()
         sound().assertExists()
 
         audioFocus(AudioManager.AUDIOFOCUS_GAIN)
-        compose.waitUntil(TIMEOUT) { suppression() == Player.PLAYBACK_SUPPRESSION_REASON_NONE }
+        hears { suppression() == Player.PLAYBACK_SUPPRESSION_REASON_NONE }
         assertThat(plays()).isTrue()
     }
 
@@ -250,7 +249,7 @@ class AudioFocusTest {
         soundOn()
         stopByHeadphones()
 
-        val action = compose.onNodeWithTag(FRAME_TAG, useUnmergedTree = true)
+        val action = compose.onNodeWithTag("$FRAME_TAG:1", useUnmergedTree = true)
             .fetchSemanticsNode().config[SemanticsActions.CustomActions].single()
         assertThat(action.label).isEqualTo(context.getString(R.string.designsystem_video_play_this))
         compose.runOnIdle { action.action() }
@@ -353,15 +352,25 @@ class AudioFocusTest {
         compose.waitForIdle()
     }
 
-    /** What the platform tells the player's own request; the player asks on its own thread. */
+    /** What the platform tells the player's own request, on the thread the request names for it. */
     private fun audioFocus(change: Int) {
         compose.waitUntil(TIMEOUT) { shadowOf(audio).lastAudioFocusRequest != null }
-        val request = checkNotNull(shadowOf(audio).lastAudioFocusRequest)
-        val heard = request.listener ?: ReflectionHelpers.callInstanceMethod<AudioManager.OnAudioFocusChangeListener>(
-            request.audioFocusRequest,
+        val request = checkNotNull(shadowOf(audio).lastAudioFocusRequest).audioFocusRequest
+        val listener = ReflectionHelpers.callInstanceMethod<AudioManager.OnAudioFocusChangeListener>(
+            request,
             "getOnAudioFocusChangeListener",
         )
-        compose.runOnIdle { heard.onAudioFocusChange(change) }
+        ReflectionHelpers.callInstanceMethod<Handler>(request, "getOnAudioFocusChangeListenerHandler")
+            .post { listener.onAudioFocusChange(change) }
+    }
+
+    /** The player's own thread answers through the main one, which only an idle wait lets run. */
+    private fun hears(answer: () -> Boolean) {
+        compose.waitUntil(TIMEOUT) {
+            compose.waitForIdle()
+            answer()
+        }
+        compose.waitForIdle()
     }
 
     private fun suppression(): Int? = VideoStage.holding?.player?.playbackSuppressionReason

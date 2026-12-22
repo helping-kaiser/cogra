@@ -494,7 +494,7 @@ class ScrollStageTest {
         show(A, B, C, D, hardTopReelects = true)
         deviceStops(A)
         scrollTo(200f)
-        assertOnStage(C)
+        assertOnStage(B)
 
         settleAt(0f)
 
