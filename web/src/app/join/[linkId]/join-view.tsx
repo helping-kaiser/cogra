@@ -28,15 +28,16 @@
 // a guest who left would have nowhere the answer could reach them (the entry
 // forms' named exception, design backlog 191).
 //
-// WHAT WAS TYPED OUTLIVES A WAY OUT (Join.md): leaving by the "?", Sign in or
-// the back arrow and coming back in the same session finds the handle and the
-// email as they were and both passwords empty; a cold start finds nothing.
+// WHAT WAS TYPED OUTLIVES A WAY OUT (Join.md): leaving by Sign in or the back
+// arrow and coming back in the same session finds the handle and the email as
+// they were and both passwords empty; a cold start finds nothing.
 // The memory is this module's, so it lives exactly as long as the loaded app.
 //
-// A TRIP TO A LEGAL PAGE IS NOT A WAY OUT (Join.md; Terms.md, Privacy.md): its
-// Back brings the form back with every field as it was left, so the passwords
-// make that one trip too, in this module's memory alone and never in the URL or
-// the browser's storage. The next form to open takes them and they are gone.
+// A TRIP TO A PAGE THE FORM OPENS, About or a legal one, IS NOT A WAY OUT
+// (Join.md; About.md, Terms.md, Privacy.md): its Back brings the form back with
+// every field as it was left, so the passwords make that one trip too, in this
+// module's memory alone and never in the URL or the browser's storage. The
+// next form to open takes them and they are gone.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -93,27 +94,29 @@ const BREACHED = "That password has turned up in a data breach — pick another 
 /** The form's handle and email, kept across a way out within the session. */
 const typed = { handle: "", email: "" };
 
-/** The passwords of a form whose reader is on a legal page, and whose form it is. */
-let onLegalTrip: { inviteId: string; password: string; repeat: string } | null = null;
+type Passwords = { readonly password: string; readonly repeat: string };
+
+/** The passwords of a form whose reader is on a page it opened, and whose form it is. */
+let onTrip: (Passwords & { readonly inviteId: string }) | null = null;
 
 /** What the form `inviteId` left behind for the page it opened, or empty fields. */
-function passwordsLeft(inviteId: string): { password: string; repeat: string } {
-  return onLegalTrip?.inviteId === inviteId ? onLegalTrip : { password: "", repeat: "" };
+function passwordsLeft(inviteId: string | null): Passwords {
+  return onTrip !== null && onTrip.inviteId === inviteId ? onTrip : { password: "", repeat: "" };
 }
 
-function leaveForLegalPage(inviteId: string, password: string, repeat: string) {
-  onLegalTrip = { inviteId, password, repeat };
+function leaveForPage(inviteId: string, { password, repeat }: Passwords) {
+  onTrip = { inviteId, password, repeat };
 }
 
-function endLegalTrip() {
-  onLegalTrip = null;
+function endTrip() {
+  onTrip = null;
 }
 
 /** Drops what the form kept — on an account made, and between tests. */
 export function forgetTyped() {
   typed.handle = "";
   typed.email = "";
-  endLegalTrip();
+  endTrip();
 }
 
 type CheckState =
@@ -133,15 +136,19 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
   const returnBeneath = origin === "arrival" ? toPlaceBeneath : undefined;
 
   const [checkState, setCheckState] = useState<CheckState>({ status: "checking" });
+  // A registration refused as INVITE_UNUSABLE turns the form into the door.
+  const [spent, setSpent] = useState(false);
+  // Held here, above the form, because the header's "?" takes them along too.
+  const [passwords, setPasswords] = useState(() => passwordsLeft(inviteId));
   // Reset during render when the route param changes — the App Router
   // reuses this component across /join/<id> navigations.
   const [checkedId, setCheckedId] = useState(inviteId);
   if (checkedId !== inviteId) {
     setCheckedId(inviteId);
     setCheckState({ status: "checking" });
+    setSpent(false);
+    setPasswords(passwordsLeft(inviteId));
   }
-  // A registration refused as INVITE_UNUSABLE turns the form into the door.
-  const [spent, setSpent] = useState(false);
   // The registration out: the page's exits hold until it answers.
   const [registering, setRegistering] = useState(false);
 
@@ -199,7 +206,14 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
   }
 
   return (
-    <JoinPage inviteId={inviteId} inviter={inviterOf(check)} origin={origin} held={registering} returnBeneath={returnBeneath}>
+    <JoinPage
+      inviteId={inviteId}
+      inviter={inviterOf(check)}
+      origin={origin}
+      held={registering}
+      returnBeneath={returnBeneath}
+      onLeave={() => leaveForPage(inviteId, passwords)}
+    >
       {/* AN INVITE LINK IGNORES SIGN-IN (Join.md:7, auth.md "Application"):
           one person may hold several accounts, so a signed-in reader — an
           applicant, a member, a key elsewhere alike — gets the same form,
@@ -210,6 +224,8 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
           inviteId={inviteId}
           origin={origin}
           overSignedIn={phase === "signedIn"}
+          passwords={passwords}
+          onPasswords={setPasswords}
           onSpent={() => setSpent(true)}
           busy={registering}
           onBusy={setRegistering}
@@ -243,6 +259,7 @@ function JoinPage({
   origin,
   held,
   returnBeneath,
+  onLeave,
   children,
 }: {
   inviteId: string;
@@ -252,6 +269,8 @@ function JoinPage({
   held: boolean;
   /** Takes the arrow's press when the link opened over a place in the app. */
   returnBeneath: (() => boolean) | undefined;
+  /** The "?" was pressed: the form is left for the page it opens. */
+  onLeave: () => void;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -265,7 +284,10 @@ function JoinPage({
       headerAction={
         <HelpDot
           ariaLabel="About CoGra"
-          onOpen={() => router.push(`/about?from=join&invite=${inviteId}${origin === "door" ? "&door=1" : ""}`)}
+          onOpen={() => {
+            onLeave();
+            router.push(`/about?from=join&invite=${inviteId}${origin === "door" ? "&door=1" : ""}`);
+          }}
           held={held}
           node={JOIN_HELP}
         />
@@ -323,6 +345,8 @@ function ApplyForm({
   inviteId,
   origin,
   overSignedIn,
+  passwords,
+  onPasswords,
   onSpent,
   busy,
   onBusy: setBusy,
@@ -331,6 +355,8 @@ function ApplyForm({
   origin: JoinOrigin;
   /** The form stands as a layer over a signed-in account (Join.md:7). */
   overSignedIn: boolean;
+  passwords: Passwords;
+  onPasswords: (next: Passwords) => void;
   onSpent: () => void;
   /** The registration is out — held by the page, whose exits hold with it. */
   busy: boolean;
@@ -342,9 +368,8 @@ function ApplyForm({
 
   const [handle, setHandleState] = useState(typed.handle);
   const [email, setEmailState] = useState(typed.email);
-  const [password, setPassword] = useState(() => passwordsLeft(inviteId).password);
-  const [repeat, setRepeat] = useState(() => passwordsLeft(inviteId).repeat);
-  useEffect(endLegalTrip, []);
+  const { password, repeat } = passwords;
+  useEffect(endTrip, []);
   /** Lines a press's own check said — they re-check as the text changes. */
   const [local, setLocal] = useState<FieldLines>(NO_LINES);
   /** Lines the server answered — they stand until the next press. */
@@ -363,7 +388,7 @@ function ApplyForm({
     if (local.email !== null) setLocal({ ...local, email: emailValid(value) ? null : EMAIL_SHAPE });
   };
   const onPassword = (value: string) => {
-    setPassword(value);
+    onPasswords({ password: value, repeat });
     const length = passwordLength(value);
     setLocal({
       ...local,
@@ -372,7 +397,7 @@ function ApplyForm({
     });
   };
   const onRepeat = (value: string) => {
-    setRepeat(value);
+    onPasswords({ password, repeat: value });
     setLocal({ ...local, confirm: mismatchAfterEdit(local.confirm, password, value) });
   };
 
@@ -427,7 +452,7 @@ function ApplyForm({
     inviteId,
     origin,
     held: busy,
-    onLeave: () => leaveForLegalPage(inviteId, password, repeat),
+    onLeave: () => leaveForPage(inviteId, passwords),
   };
 
   return (
