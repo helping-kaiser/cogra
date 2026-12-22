@@ -5,19 +5,24 @@ import android.view.Window
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -27,6 +32,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -42,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -92,10 +104,12 @@ import net.engawapg.lib.zoomable.zoomable
  * device's answer, not a number a board can hold
  * (developer.android.com/develop/ui/compose/layouts/insets).
  *
- * **A tap is not a way out** (jakob 2026-09-15, hand test; the behaviour web
- * already had). A tap on the surface toggles the clip's chrome and nothing
- * else; the viewer closes by the X, by a swipe DOWN, or by the system back
- * gesture. Tapping to collapse made every reach for a control a dismissal.
+ * **A tap on the frame is not a way out** (jakob 2026-09-15, hand test; the
+ * behaviour web already had). It toggles the clip's chrome and nothing else;
+ * the viewer closes by the X, by a swipe DOWN, by the system back gesture, and
+ * by a tap on the ground a turned phone leaves at the frame's sides
+ * (`ViewerVideo.md:45`, `ViewerPicture.md:29`; [sideGround]). Tapping to
+ * collapse made every reach for a control a dismissal.
  *
  * **A picture pinch-zooms, and the gallery's swipe carries over** (`:30-34`):
  * the set pages here exactly as in the card, dots and all — dots only, no
@@ -277,17 +291,20 @@ private fun ViewerStage(
                 // The transport here IS at the screen's edges, so its bar takes
                 // the same safe area the X and the dots do.
                 chromeInsets = safeArea,
+                overlay = { GroundBesideTheFrame(item.aspectRatio, onClose) },
                 modifier = Modifier.fillMaxSize(),
                 testTag = "${testTag}_video",
             )
         } else {
             val zoomState = rememberZoomState(maxScale = MAX_ZOOM)
+            var stage by remember { mutableStateOf(IntSize.Zero) }
             AsyncImage(
                 model = item.imageModel(),
                 contentDescription = item.altText,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
+                    .onSizeChanged { stage = it }
                     .testTag("${testTag}_picture")
                     // A PICTURE PINCH-ZOOMS (`MediaViewer.jsx:30`), AND THE
                     // GALLERY'S SWIPE CARRIES OVER (`:30-31`).
@@ -300,8 +317,50 @@ private fun ViewerStage(
                     .zoomable(
                         zoomState = zoomState,
                         scrollGesturePropagation = ScrollGesturePropagation.NotZoomed,
+                        // The ground's tap is read here, not on a layer over it:
+                        // a layer would take a pinch that starts on the ground.
+                        onTap = { at ->
+                            val ground = sideGround(stage.width.toFloat(), stage.height.toFloat(), item.aspectRatio)
+                            val beside = at.x < ground || at.x > stage.width - ground
+                            if (beside && zoomState.scale <= 1f) onClose()
+                        },
                     ),
             )
+        }
+    }
+}
+
+/**
+ * The ground a frame of shape [ratio] (width over height) leaves at EACH of its
+ * sides on a TURNED stage, one wider than tall; none on an upright one, where a
+ * tap beside the frame stays the frame's (`ViewerVideo.md:45`, "GIVEN the phone
+ * is rotated and the frame leaves ground at its sides").
+ */
+internal fun sideGround(stageWidth: Float, stageHeight: Float, ratio: Float): Float =
+    if (stageWidth > stageHeight) ((stageWidth - stageHeight * ratio) / 2).coerceAtLeast(0f) else 0f
+
+/**
+ * The ground at a turned clip's sides, whose tap closes the viewer
+ * (`ViewerVideo.md:45`). It lies under the transport, so a control over the
+ * ground is still that control's, and takes taps alone, so a swipe down that
+ * starts on it is still the stage's. Nothing is spoken for it: the X is the
+ * control a screen reader leaves by.
+ */
+@Composable
+private fun BoxScope.GroundBesideTheFrame(ratio: Float, onClose: () -> Unit) {
+    val close by rememberUpdatedState(onClose)
+    BoxWithConstraints(Modifier.matchParentSize()) {
+        val ground = sideGround(maxWidth.value, maxHeight.value, ratio).dp
+        if (ground > 0.dp) {
+            for (side in listOf(Alignment.CenterStart, Alignment.CenterEnd)) {
+                Box(
+                    Modifier
+                        .align(side)
+                        .width(ground)
+                        .fillMaxHeight()
+                        .pointerInput(Unit) { detectTapGestures { close() } },
+                )
+            }
         }
     }
 }
