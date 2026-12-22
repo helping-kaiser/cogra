@@ -758,7 +758,11 @@ async fn the_operator_command_moves_the_states(pool: PgPool) {
             String::from_utf8_lossy(&ran.stdout),
             String::from_utf8_lossy(&ran.stderr)
         );
-        assert_eq!(ran.status.success(), succeeds, "{command} {account}: {said}");
+        assert_eq!(
+            ran.status.success(),
+            succeeds,
+            "{command} {account}: {said}"
+        );
         assert!(said.contains(says), "{command} {account}: {said}");
         assert!(!said.contains("example.com"), "{command} {account}: {said}");
     }

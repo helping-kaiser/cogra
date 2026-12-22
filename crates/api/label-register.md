@@ -1191,6 +1191,7 @@ label.
 | `test:integration:the-notice-rides-the-first-login-after-detection`                                            | the_notice_rides_the_first_login_after_detection                                            |
 | `test:integration:the-old-password-cannot-release-after-a-change-elsewhere`                                    | the_old_password_cannot_release_after_a_change_elsewhere                                    |
 | `test:integration:the-old-password-cannot-release-after-a-reset`                                               | the_old_password_cannot_release_after_a_reset                                               |
+| `test:integration:the-operator-command-moves-the-states`                                                       | the_operator_command_moves_the_states                                                       |
 | `test:integration:the-operator-login-completes-the-genesis-account`                                            | the_operator_login_completes_the_genesis_account                                            |
 | `test:integration:the-operator-login-requires-a-bootstrapped-instance`                                         | the_operator_login_requires_a_bootstrapped_instance                                         |
 | `test:integration:the-orphan-sweep-never-takes-carried-media`                                                  | the_orphan_sweep_never_takes_carried_media                                                  |
