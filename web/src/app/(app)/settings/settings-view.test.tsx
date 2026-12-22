@@ -717,7 +717,7 @@ describe("the settings page", () => {
   it.each([
     { row: "privacy", label: "Privacy Policy", route: "/privacy?from=settings" },
     { row: "terms", label: "Terms", route: "/terms?from=settings" },
-  ])("the_$row_row_opens_its_page_naming_settings", async ({ row, label, route }) => {
+  ])("the $row row opens its page, naming settings", async ({ row, label, route }) => {
     renderSettings();
     const door = await screen.findByTestId(`settings.about.${row}`);
     expect(door).toHaveTextContent(label);
