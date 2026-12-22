@@ -175,7 +175,7 @@ describe("the fit on each stage (Reel.md:29-41)", () => {
     ["16:9", "4:5", 45, 56.25, 0, 27.5, 0],
     ["16:9", "1:1", 56.25, 56.25, 0, 21.88, 0],
     ["16:9", "16:9", 100, 56.25, 0, 0, 0],
-  ])("on a %s stage a %s clip is %f x %f, cut %f %% a side, black %f beside and %f above", (stage, clip, width, height, cut, beside, above) => {
+  ])("on a %s stage a %s clip is %f x %f, cut %f percent a side, black %f beside and %f above", (stage, clip, width, height, cut, beside, above) => {
     const box = drawn(CLIPS[clip], STAGES[stage]);
     expect(box.width).toBeCloseTo(width, 1);
     expect(box.height).toBeCloseTo(height, 1);
