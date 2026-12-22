@@ -352,6 +352,20 @@ class AppLinkNavigationTest {
         waitUntilOn { current()?.destination?.hasRoute<Feed>() == true }
     }
 
+    /**
+     * VerifiedApp.md:23 — back leaves to the mail; a session's next open of the
+     * app stands on the feed, never on the sign-in the graph starts from.
+     */
+    @Test
+    fun backFromAColdVerificationLinkLeavesTheFeedBeneathASession() {
+        member()
+        render(launch = link("/verify?token=t4"))
+        waitForTag("verify.title")
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitUntilOn { current()?.destination?.hasRoute<Feed>() == true }
+        assertThat(below()).isNull()
+    }
+
     /** The reader's own profile opened over a landing with no tab beneath: back returns to the landing. */
     @Test
     fun theOwnProfileLinkOverALandingReturnsToIt() {
@@ -362,6 +376,15 @@ class AppLinkNavigationTest {
         waitUntilOn { current()?.let { TopLevelTab.PROFILE.isRoot(it) } == true }
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         waitUntilOn { current()?.destination?.hasRoute<VerifyEmail>() == true }
+    }
+
+    /** ResetNew.md:3 — the reset link opened cold with a session opens its form, never the feed in its place. */
+    @Test
+    fun aColdResetLinkSignedInOpensTheNewPasswordStep() {
+        member()
+        render(launch = link("/reset?token=r1"))
+        waitForTag("reset.password.input")
+        assertThat(current()?.destination?.hasRoute<ResetNew>()).isTrue()
     }
 
     /** VerifyExpired.md:3 — a spent link opens VerifyExpired in the landing's place. */

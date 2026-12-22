@@ -3,6 +3,7 @@
 
 package com.cogra.app.navigation
 
+import android.app.Activity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -176,10 +177,7 @@ private fun ShellScope.VerifyEmailDestination(token: String?) {
             signedIn = signed,
             onGoToFeed = { navController.startOnFeedRoot() },
             onSignIn = { backToSignIn() },
-            onLeave = {
-                navController.popBackStack()
-                activity?.moveTaskToBack(true)
-            },
+            onLeave = { leaveToTheMail(activity) },
         )
     }
 }
@@ -238,10 +236,7 @@ private fun ShellScope.ResetNewDestination(entry: NavBackStackEntry) {
         onExpired = {
             navController.navigate(ResetExpired) { popUpTo<ResetNew> { inclusive = true } }
         },
-        onLeave = {
-            navController.popBackStack()
-            activity?.moveTaskToBack(true)
-        },
+        onLeave = { leaveToTheMail(activity) },
     )
 }
 
@@ -258,10 +253,7 @@ private fun ShellScope.ResetExpiredDestination() {
     ResetExpiredRoute(
         onReset = { navController.navigate(PasswordReset) { popUpTo<ResetExpired> { inclusive = true } } },
         onSignIn = { backToSignIn() },
-        onLeave = {
-            navController.popBackStack()
-            activity?.moveTaskToBack(true)
-        },
+        onLeave = { leaveToTheMail(activity) },
     )
 }
 
@@ -271,6 +263,22 @@ private fun ShellScope.backToSignIn() {
     if (navController.currentBackStackEntry?.destination?.hasRoute(Login::class) != true) {
         navController.navigate(Login)
     }
+}
+
+/**
+ * System Back on a mailed link's landing: the task moves back to wherever the
+ * mail was opened from, and the landing leaves the stack. What stands beneath
+ * is what the next open of the app shows, so a session with no tab beneath
+ * (the link opened the app cold, sign-in the graph's start) gets Feed's root
+ * there, where app-open lands for it, and never sign-in.
+ */
+private fun ShellScope.leaveToTheMail(activity: Activity?) {
+    if (signedIn == true && navController.previousBackStackEntry?.destination.tab() == null) {
+        navController.startOnFeedRoot()
+    } else {
+        navController.popBackStack()
+    }
+    activity?.moveTaskToBack(true)
 }
 
 /** A landing's way back: over a tab, the state it opened over; cold, the feed's root. */

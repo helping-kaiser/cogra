@@ -205,8 +205,9 @@ private fun CograNavGraphContent(
         if (phase == AuthPhase.SIGNED_OUT) authState.deletion.onSessionEnded(Instant.now())
         val from = navigatedPhase
         navigatedPhase = phase
-        // A cold start that opened an email-change, deletion, verification
-        // or invite link signed in is already where it should be: the landing is the destination (an invite link ignores sign-in,
+        // A cold start that opened an email-change, deletion, verification,
+        // reset or invite link signed in is already where it should be: the
+        // landing is the destination (an invite link ignores sign-in,
         // Join.md:7; the verification link verifies whoever is signed in,
         // VerifiedApp.md:17).
         val entry = navController.currentBackStackEntry
@@ -214,6 +215,8 @@ private fun CograNavGraphContent(
         val onLinkLanding = destination?.hasRoute(ChangeEmailLinked::class) == true ||
             destination?.hasRoute(DeleteAccountConfirmed::class) == true ||
             destination?.hasRoute(VerifyEmail::class) == true ||
+            destination?.hasRoute(ResetNew::class) == true ||
+            destination?.hasRoute(ResetExpired::class) == true ||
             destination?.hasRoute(VouchAsk::class) == true ||
             (destination?.hasRoute(InviteEntry::class) == true && entry?.toRoute<InviteEntry>()?.inviteId != null)
         // An applicant's account deleted from here: the session ended because
