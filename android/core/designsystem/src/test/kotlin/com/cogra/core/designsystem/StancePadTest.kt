@@ -826,10 +826,10 @@ class StancePadTest {
             .assertContentDescriptionEquals("Interested, no side taken")
             .performClick()
         compose.onNodeWithText("It still counts among your opinions — @mira stays under Your people.").assertExists()
-        compose.onNodeWithText("It shapes no one's feed, earns nothing, and nothing passes on through you.")
+        compose.onNodeWithText("It shapes no one's feed, and nothing passes on through you.")
             .assertExists()
         compose.onNodeWithText(
-            "Walk it back is different: its own act, confirmed and paid for, that leaves a clean slate.",
+            "Walk it back is different: its own act, confirmed, that leaves a clean slate.",
         )
             .assertExists()
         compose.field().assertDoesNotExist()
