@@ -96,7 +96,7 @@ internal fun ColumnScope.ReplyComposeStepBody(
             .then(if (wordsFill) Modifier.weight(1f) else Modifier),
         cap = MAX_COMMENT_BODY_CHARS,
         error = if (state.bodyTooLong) {
-            stringResource(R.string.content_error_comment_body_too_long, MAX_COMMENT_BODY_CHARS)
+            stringResource(R.string.content_error_comment_body_too_long)
         } else {
             null
         },

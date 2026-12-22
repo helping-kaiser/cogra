@@ -50,6 +50,7 @@ import com.cogra.feature.content.ReferencePickerHandlers
 import com.cogra.feature.content.ReferenceSectionState
 import com.cogra.feature.content.TagPickerHandlers
 import com.cogra.feature.content.TagsSheet
+import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.LicenseSheet
 import com.cogra.feature.content.wizard.SensitiveSheet
 import com.cogra.feature.content.wizard.WizardBody
@@ -341,6 +342,12 @@ internal fun ReplyWizardScreen(
                                 onDiscardAsked = onDiscardAsked,
                                 onHelp = onOpenHelp,
                                 onWriteRuleNotNow = onWriteRuleNotNow,
+                                // ReplySealUploadFailed.md:27: Retry starts every failed upload again.
+                                onRetryUploads = {
+                                    state.picked
+                                        .filter { (it.upload as? AssetUpload.Failed)?.retryable == true }
+                                        .forEach { onRetryUpload(it.uri) }
+                                },
                             )
                         }
                     }
@@ -527,8 +534,8 @@ internal fun ReplyWizardState.problem(): String? = when {
     refusal != null -> refusal
     transportFailed -> "That could not reach the server. Try again."
     signingFailed -> "That could not be signed. Try again."
-    // A refusal no retry changes is the gate's and the row's alone, never "try again".
-    uploadsFailed && !uploadsRefused -> "A picture did not upload. Remove it, or try again."
+    // A failed upload is the row's line (ReplyPictures.md, ReplyVideoFailed.md)
+    // and the seal's gate (ReplySealUploadFailed.md) alone: no third sentence.
     else -> null
 }
 

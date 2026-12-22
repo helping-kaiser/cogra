@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DIALOG_SURFACE_BOX } from "./dialog-surface";
 import { HelpDialog, HELP_TOPICS } from "./help-dialog";
 
 describe("HelpDialog", () => {
@@ -69,6 +71,122 @@ describe("HelpDialog", () => {
     for (const topic of Object.values(HELP_TOPICS)) {
       expect(topic.paragraphs.length).toBeLessThanOrEqual(2);
     }
+  });
+
+  // History.dc.html / Saved.dc.html help=open draw `DialogSurface`
+  // (JoinPrompt.jsx): min(100vw − 2 × --dialog-inset, --dialog-max-width),
+  // the body in --text-secondary, the answers `margin-top: var(--space-6)`.
+  it("stands on the dialog surface's own box, body ink and answer row", () => {
+    render(<HelpDialog open onClose={vi.fn()} topic={HELP_TOPICS.history} />);
+    const dialog = screen.getByTestId("help-dialog");
+    for (const token of DIALOG_SURFACE_BOX.split(" ")) expect(dialog).toHaveClass(token);
+    expect(dialog).toHaveClass("w-[min(calc(100vw_-_4rem),20rem)]");
+    expect(dialog.className).not.toMatch(/max-w-\[22rem\]|3\.375rem/);
+    const body = screen.getByTestId("help-dialog-body");
+    expect(body).toHaveClass("text-on-surface-variant", "mt-4", "gap-4");
+    expect(body.querySelectorAll("p")).toHaveLength(2);
+    expect(screen.getByTestId("help-dialog-close").parentElement).toHaveClass("mt-6", "justify-end");
+  });
+
+  describe("focus and the long text (HelpDialog.md:11, :15-:19)", () => {
+    // jsdom has no modal dialog (setup.ts fills `open` only), so the two steps
+    // of the HTML standard focus rides on are stood in here: `showModal()`
+    // remembers what held focus, `close()` hands it back ("close the dialog").
+    // Chromium 153 does both natively (lane w-fix88b's platform probe).
+    const proto = HTMLDialogElement.prototype;
+    const native = { showModal: proto.showModal, close: proto.close };
+    const showModal = vi.fn();
+    beforeEach(() => {
+      const previous = new WeakMap<HTMLDialogElement, Element | null>();
+      showModal.mockReset();
+      proto.showModal = function (this: HTMLDialogElement) {
+        showModal();
+        previous.set(this, document.activeElement);
+        this.open = true;
+      };
+      proto.close = function (this: HTMLDialogElement) {
+        if (!this.open) return;
+        this.open = false;
+        const element = previous.get(this);
+        previous.delete(this);
+        if (element instanceof HTMLElement) element.focus();
+        this.dispatchEvent(new Event("close"));
+      };
+    });
+    afterEach(() => {
+      proto.showModal = native.showModal;
+      proto.close = native.close;
+    });
+
+    function Asker() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            ?
+          </button>
+          <HelpDialog open={open} onClose={() => setOpen(false)} topic={HELP_TOPICS.history} />
+        </>
+      );
+    }
+
+    function openFromTheAsker() {
+      const asker = screen.getByRole("button", { name: "?" });
+      asker.focus();
+      fireEvent.click(asker);
+      return asker;
+    }
+
+    it(":15 opens modally with focus on its title, never on Close, and keeps its name", () => {
+      render(<Asker />);
+      openFromTheAsker();
+      // Modal, so the page beneath is inert and focus stays inside until it closes.
+      expect(showModal).toHaveBeenCalledTimes(1);
+      const title = screen.getByRole("heading", { level: 2, name: "History" });
+      expect(title).toHaveFocus();
+      expect(screen.getByTestId("help-dialog-close")).not.toHaveFocus();
+      // A focus target, never a Tab stop, and no ring the boards do not draw.
+      expect(title).toHaveAttribute("tabindex", "-1");
+      expect(title).toHaveClass("outline-none");
+      expect(screen.getByRole("dialog", { name: "History" })).toBe(screen.getByTestId("help-dialog"));
+    });
+
+    it(":15 lands on the title again at every opening", () => {
+      render(<Asker />);
+      openFromTheAsker();
+      fireEvent.click(screen.getByTestId("help-dialog-close"));
+      openFromTheAsker();
+      expect(showModal).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("heading", { level: 2, name: "History" })).toHaveFocus();
+    });
+
+    it(":17 Close closes it and gives focus back to the ? that opened it", () => {
+      render(<Asker />);
+      const asker = openFromTheAsker();
+      fireEvent.click(screen.getByTestId("help-dialog-close"));
+      expect(screen.getByTestId("help-dialog")).not.toHaveAttribute("open");
+      expect(asker).toHaveFocus();
+    });
+
+    it(":19 the scrim closes it and gives focus back to the ? that opened it", () => {
+      render(<Asker />);
+      const asker = openFromTheAsker();
+      // A press on the dialog element itself is a press on its backdrop.
+      fireEvent.click(screen.getByTestId("help-dialog"));
+      expect(screen.getByTestId("help-dialog")).not.toHaveAttribute("open");
+      expect(asker).toHaveFocus();
+    });
+
+    it(":11 scrolls its body alone, the title and Close held in view", () => {
+      render(<HelpDialog open onClose={vi.fn()} topic={HELP_TOPICS.history} />);
+      const dialog = screen.getByTestId("help-dialog");
+      // A column only while open: a flex display on the closed dialog would show it.
+      expect(dialog).toHaveClass("open:flex", "open:flex-col", "overflow-hidden");
+      expect(dialog).not.toHaveClass("flex");
+      expect(screen.getByTestId("help-dialog-body")).toHaveClass("min-h-0", "overflow-y-auto");
+      expect(screen.getByRole("heading", { level: 2 })).toHaveClass("shrink-0");
+      expect(screen.getByTestId("help-dialog-close").parentElement).toHaveClass("shrink-0");
+    });
   });
 
   it("closes, and carries no other choice", () => {

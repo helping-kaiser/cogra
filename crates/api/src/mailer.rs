@@ -66,9 +66,9 @@ pub struct Mail {
     pub body: String,
 }
 
-/// The per-environment web origin every emailed link rides on
-/// (auth.md "Link URLs") — `https://<web-origin>/verify?token=`,
-/// `/reset?token=`, `/join/<link-id>`.
+/// The per-environment web origin every link the API mails rides on
+/// (auth.md "Link URLs"): `<web-origin>/verify`, `/reset`,
+/// `/email-change` and `/delete-account`, each with `?token=<token>`.
 #[derive(Debug, Clone)]
 pub struct WebOrigin(pub String);
 

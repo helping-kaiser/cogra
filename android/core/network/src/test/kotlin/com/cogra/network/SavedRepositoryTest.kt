@@ -53,12 +53,13 @@ class SavedRepositoryTest {
         ),
     )
 
-    private fun enqueueEmptyPage() {
+    private fun enqueueEmptyPage(morePeople: Boolean = false) {
         server.enqueue(
             MockResponse()
                 .setBody(
                     """{"data":{"me":{"__typename":"User","id":"u1","bookmarks":{"__typename":"BookmarkConnection",
-                    "edges":[],"pageInfo":{"__typename":"PageInfo","hasNextPage":false,"endCursor":null}}}}}""",
+                    "edges":[],"pageInfo":{"__typename":"PageInfo","hasNextPage":false,"endCursor":null},
+                    "hasMorePeople":$morePeople}}}}""",
                 )
                 .addHeader("Content-Type", "application/json"),
         )
@@ -90,5 +91,25 @@ class SavedRepositoryTest {
         val variables = sentVariables()
         assertThat(variables).doesNotContain("\"query\"")
         assertThat(variables).doesNotContain("\"after\"")
+        assertThat(variables).doesNotContain("\"kinds\"")
+    }
+
+    // SavedSearch.md:7: the server's flag is the door; read as served.
+    @Test
+    fun theServersPeopleFlagIsRead() = runTest {
+        enqueueEmptyPage(morePeople = true)
+        val outcome = repo().savedPage(query = "@m", after = null)
+        assertThat((outcome as Outcome.Success).value?.hasMorePeople).isTrue()
+        assertThat(sentVariables()).doesNotContain("\"kinds\"")
+    }
+
+    // SavedSearch.md:17: See all profiles asks the same query over the people alone.
+    @Test
+    fun thePeopleAloneAskTheQueryWithKindsUser() = runTest {
+        enqueueEmptyPage()
+        repo().savedPage(query = "@m", after = null, peopleAlone = true)
+        val variables = server.takeRequest().body.readUtf8().substringAfter("\"variables\":")
+        assertThat(variables).contains("\"query\":\"@m\"")
+        assertThat(variables).contains("\"kinds\":[\"USER\"]")
     }
 }

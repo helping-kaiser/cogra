@@ -16,7 +16,7 @@ WHEN tap Make a recovery code -> the make-a-code screen opens AND the reader sta
 
 WHEN a recovery code has been made GIVEN the dialog was answered with Make a recovery code -> the next Sign out signs out without asking
 
-WHEN tap Sign out, keep them locked -> the session ends AND the key, the draft, any picks kept pending, the rows on DidntSign and the did-not-land cards stay on this device, sealed until this account signs in on this device again, online, with its current credentials, the rows standing on DidntSign and the cards on the feed again from that sign-in (jakob 2026-12-09; the cards with the rows, round 88) AND the sign-in screen opens AND NEVER anything is erased
+WHEN tap Sign out, keep them locked -> the session ends AND the key, the draft, any picks kept pending, the rows on DidntSign and the did-not-land cards stay on this device, sealed until this account signs in on this device again, online, with its current credentials, the rows standing on DidntSign and the cards on the feed again from that sign-in (jakob 2026-12-09; the cards with the rows, jakob 2026-12-17) AND the sign-in screen opens AND NEVER anything is erased
 
 ALWAYS the words typed into Report a problem, the input mode and the security notice's seen mark stay on this device as they were, unsealed, after Sign out, keep them locked
 

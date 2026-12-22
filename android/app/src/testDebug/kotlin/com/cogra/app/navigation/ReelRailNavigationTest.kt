@@ -8,11 +8,14 @@ package com.cogra.app.navigation
 
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.ComposeNavigator
@@ -106,6 +109,19 @@ class ReelRailNavigationTest {
         waitUntil { onTop<Reel>() }
 
         waitForTag("postDetail.threadSheet.commentCard:c1")
+    }
+
+    /**
+     * `ReelRail.jsx`'s `StanceControl overMedia` (StanceControl.jsx:747-748):
+     * the stream's opinion wears the media dress, its unset face at 28.
+     */
+    @Test
+    fun theRailsOpinionWearsTheMediaDress() {
+        inTheStream()
+        waitForTag("reel.rail.stance.anchor")
+        compose.onNodeWithTag("reel.rail.stance.anchor.face", useUnmergedTree = true)
+            .assertWidthIsEqualTo(28.dp)
+            .assertHeightIsEqualTo(28.dp)
     }
 
     /** ReelMenu.md:39, :41; Reel.md:23 — an edit begun from the menu returns to the same stream, no second one. */

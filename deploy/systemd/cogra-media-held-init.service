@@ -1,0 +1,22 @@
+# Provisioning of the held store (media-provision.sh held): the layout on a
+# new store, the held bucket with no website access, and the API's own
+# key. Idempotent; it runs at every boot before the API. The same form as
+# cogra-media-init.service, whose comments give the reasons.
+# Rendered per instance by install.sh, which enables it.
+[Unit]
+Description=CoGra media store provisioning, held (@INST@)
+OnFailure=cogra-@INST@-alert@%n.service
+Wants=cogra-@INST@-media-held.service
+RequiresMountsFor=@DATA_ROOT@
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Slice=@SLICE@
+ExecStart=@LIB@/media-provision.sh held
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

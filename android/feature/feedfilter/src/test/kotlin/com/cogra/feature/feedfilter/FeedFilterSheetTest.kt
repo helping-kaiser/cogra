@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -96,6 +97,49 @@ class FeedFilterSheetTest {
         val foot = tag("feed.filterSheet.foot").getUnclippedBoundsInRoot()
         assertThat(sheet.height.value).isLessThan(TALL_SCREEN_DP * SHEET_SHARE)
         assertThat(foot.bottom.value).isAtMost(sheet.bottom.value + 1f)
+    }
+
+    // FeedFilter.jsx `FeedPeopleRows`: each row at least 24 tall, 6 apart, and
+    // the sign row 14 under them, as wide as the column, its words past the
+    // dot's 28; the seen box's label 32 in (`Checkbox`: a 20 box, `space-3`).
+    @Test
+    fun thePeopleRowsAndTheSeenToggleStandAsTheMasterDrawsThem() {
+        show(start = FeedFilter.DEFAULT.copy(people = PeopleScope.YOUR_PEOPLE))
+        val everyone = tag("feed.filterSheet.people.everyone:your-people").getUnclippedBoundsInRoot()
+        val yours = tag("feed.filterSheet.people.yourPeople:your-people").getUnclippedBoundsInRoot()
+        val sign = tag("feed.filterSheet.people.sign:your-people").getUnclippedBoundsInRoot()
+        val first = tag("feed.filterSheet.people.sign.for").getUnclippedBoundsInRoot()
+        assertThat(everyone.height.value).isWithin(0.5f).of(24f)
+        assertThat((yours.top - everyone.bottom).value).isWithin(0.5f).of(6f)
+        assertThat((sign.top - yours.bottom).value).isWithin(0.5f).of(14f)
+        assertThat(sign.left.value).isWithin(0.5f).of(everyone.left.value)
+        assertThat(sign.right.value).isWithin(0.5f).of(everyone.right.value)
+        assertThat((first.left - sign.left).value).isWithin(0.5f).of(28f)
+        val seen = tag("feed.filterSheet.order.seen").getUnclippedBoundsInRoot()
+        val seenLabel = tag("feed.filterSheet.order.seen.label").getUnclippedBoundsInRoot()
+        assertThat((seenLabel.left - seen.left).value).isWithin(0.5f).of(32f)
+    }
+
+    // BottomSheet.jsx:121-131, BottomSheet.prompt.md:15 (round 88, H8): 16dp
+    // between the last content and the foot's hairline, the last section's
+    // own (its box ends on them); the scrolling column adds none, so the
+    // foot's hairline starts where the last section's box ends.
+    @Test
+    fun theFeedSheetsHairlineStandsRightUnderTheLastSectionsOwn16() {
+        show()
+        assertTheFootMeetsTheLastSection(feedSheet)
+    }
+
+    @Test
+    fun theSettingsSheetsHairlineStandsRightUnderTheLastSectionsOwn16() {
+        show(node = settingsSheet, titled = true)
+        assertTheFootMeetsTheLastSection(settingsSheet)
+    }
+
+    private fun assertTheFootMeetsTheLastSection(node: DataNode) {
+        val people = tag((node / "people").tag).getUnclippedBoundsInRoot()
+        val foot = tag((node / "foot").tag).getUnclippedBoundsInRoot()
+        assertThat(foot.top.value - people.bottom.value).isWithin(0.5f).of(0f)
     }
 
     @Test
@@ -247,7 +291,7 @@ class FeedFilterSheetTest {
         show(node = settingsSheet, titled = true)
         tag("settings.feedSheet.title").assertIsDisplayed().assertIsFocused()
         tag("settings.feedSheet.title.help").assertIsDisplayed()
-        tag("settings.feedSheet.note").assertIsDisplayed()
+        compose.onAllNodesWithTag("settings.feedSheet.note", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("settings.feedSheet.help", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("settings.feedSheet.tags", useUnmergedTree = true).assertCountEquals(0)
         tag("settings.feedSheet.kinds.postsChip").assertIsDisplayed()
@@ -259,10 +303,34 @@ class FeedFilterSheetTest {
     fun aBorrowedViewSpeaksTheVantagesName() {
         show(FeedFilter.DEFAULT.copy(people = PeopleScope.YOUR_PEOPLE), borrowedHandle = "mira")
         compose.onNodeWithText("@mira's people").assertIsDisplayed()
-        compose.onNodeWithText("The whole feed, as far as @mira's eyes reach.").assertIsDisplayed()
-        compose.onNodeWithText("Only the people @mira holds an opinion of — the same rank, narrowed to them.")
-            .assertIsDisplayed()
+        // FeedSheet.md:85 — the second row's line in the vantage's name.
+        compose.onNodeWithText("Only the people @mira holds an opinion of.").assertIsDisplayed()
         compose.onNodeWithText("Show what you've already seen").assertIsDisplayed()
+    }
+
+    // FeedFilter.jsx `FeedFilterSheet` / `FeedPeopleRows`, OrderSection.jsx:56
+    // (copy-voice *The filter's words*): the one section hint is Kinds of
+    // post's, and only while its forms are off; Everyone carries no line;
+    // Your people reads the master's short line. The settings sheet is the
+    // same sheet, its hints the feed's (SettingsReading.md:5).
+    @Test
+    fun theFeedSheetsOnlyHintsAreTheMastersOwn() = assertOnlyTheMastersHints(feedSheet, titled = false)
+
+    @Test
+    fun theSettingsSheetsOnlyHintsAreTheFeeds() = assertOnlyTheMastersHints(settingsSheet, titled = true)
+
+    private fun assertOnlyTheMastersHints(node: DataNode, titled: Boolean) {
+        show(node = node, titled = titled)
+        listOf("kinds", "forms", "order", "also", "people", "people.everyone").forEach {
+            compose.onAllNodesWithTag("${node.tag}.$it.hint", useUnmergedTree = true).assertCountEquals(0)
+        }
+        tag("${node.tag}.people.yourPeople.hint").assertTextEquals("Only the people you hold an opinion of.")
+    }
+
+    @Test
+    fun theFormsHintStandsOnlyWhileTheFormsAreOff() {
+        show(FeedFilter.DEFAULT.copy(kinds = setOf(FeedKind.PROFILE)))
+        tag("feed.filterSheet.forms.hint").assertTextEquals("Applies once posts or comments are in.")
     }
 }
 

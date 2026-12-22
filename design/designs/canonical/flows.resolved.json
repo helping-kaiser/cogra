@@ -2265,11 +2265,11 @@
     },
     {
       "name": "sign-back-in-after-the-session-ran-out",
-      "description": "A session that ran out mid-use lands on the sign-in form; signing in again returns a member to the feed, the draft and any picks still kept.",
+      "description": "A session that ran out mid-use lands on the sign-in form; signing in again returns a member to the feed, the draft, any picks, the rows on Didn't sign and the did-not-land cards still kept.",
       "status": "resolved",
       "steps": [
         "start · SignInExpired",
-        "end · SignInExpired · 6 «Sign in» → Feed — member, key on this device — the draft and any picks still kept"
+        "end · SignInExpired · 6 «Sign in» → Feed — member, key on this device — the draft, any picks, the rows on Didn't sign and the did-not-land cards still kept"
       ],
       "boards": [
         "SignInExpired",
@@ -3053,11 +3053,11 @@
     },
     {
       "name": "sign-out-without-a-backup",
-      "description": "Sign out where this device holds the only copy of an unbacked key asks first; Sign out, keep them locked ends the session with the key, the draft, any kept picks and the rows on Didn't sign sealed on this device until the account signs in here again.",
+      "description": "Sign out where this device holds the only copy of an unbacked key asks first; Sign out, keep them locked ends the session with the key, the draft, any kept picks, the rows on Didn't sign and the did-not-land cards sealed on this device until the account signs in here again.",
       "status": "resolved",
       "steps": [
         "start · Settings · 16 «Sign out» → SignOutConfirm — not remembered, and this device holds the only copy of an unbacked key — it asks first",
-        "end · SignOutConfirm · 2 «Sign out, keep them locked» → SignIn — the session ends; the unbacked key, the draft, any picks kept pending and the rows on Didn't sign stay on this device, sealed until this account signs in here again, online, with its current credentials"
+        "end · SignOutConfirm · 2 «Sign out, keep them locked» → SignIn — the session ends; the unbacked key, the draft, any picks kept pending, the rows on Didn't sign and the did-not-land cards stay on this device, sealed until this account signs in here again, online, with its current credentials"
       ],
       "boards": [
         "Settings",
@@ -3067,11 +3067,11 @@
     },
     {
       "name": "sign-out-and-clear",
-      "description": "Sign out on a device set to forget the account, holding a backed key, asks first, every time; Sign out ends the session and clears the key, the draft, any kept picks, the rows on Didn't sign and the seen list's copy from this device.",
+      "description": "Sign out on a device set to forget the account, holding a backed key, asks first, every time; Sign out ends the session and clears the key, the draft, any kept picks, the rows on Didn't sign, the did-not-land cards and the seen list's copy from this device.",
       "status": "resolved",
       "steps": [
         "start · Settings · 16 «Sign out» → SignOutClear — not remembered, and this device holds a backed key — it asks first, every time (jakob 2026-12-09)",
-        "end · SignOutClear · 2 «Sign out» → SignIn — the session ends; the key, the draft, any picks kept pending, the rows on Didn't sign and the seen list's copy are cleared from this device, whatever the server answers"
+        "end · SignOutClear · 2 «Sign out» → SignIn — the session ends; the key, the draft, any picks kept pending, the rows on Didn't sign, the did-not-land cards and the seen list's copy are cleared from this device, whatever the server answers"
       ],
       "boards": [
         "Settings",

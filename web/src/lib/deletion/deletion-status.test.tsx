@@ -6,6 +6,8 @@ import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { deviceLockOf } from "@/lib/session/browser-guard";
+import { takeSessionEnded } from "@/lib/session/ended-session";
 import { createTokenStore } from "@/lib/session/token-store";
 import { BorrowedViewBand } from "@/lib/ui/borrowed-view-band";
 import { CograBand } from "@/lib/ui/cogra-band";
@@ -327,5 +329,32 @@ describe("leaving after an applicant's deletion", () => {
     expect(store.hasSession()).toBe(false);
     expect(screen.getByTestId("deletion-snackbar")).toHaveTextContent("Your account is deleted.");
     expect(replace).not.toHaveBeenCalledWith("/login");
+  });
+});
+
+// DeleteAccount.md:33, :37 (the phone app's `endLocalSession.end()`): an
+// immediate deletion leaves this browser as a session ended elsewhere leaves
+// it — the device lock's remote ending, which seals a flagged account's
+// custody (the did-not-land cards with the rows) under its held lock and
+// erases nothing — and the landing says the account is deleted, never that
+// the session ended.
+describe("the device after an applicant's deletion", () => {
+  it("deleteaccount_md_33_37_ends_the_session_as_a_remote_end_erasing_nothing", async () => {
+    server.use(standing(null, "IMMEDIATE"));
+    const { store, client } = renderUnder(<Leave />);
+    const engine = deviceLockOf(client);
+    const ended = vi.spyOn(engine, "endLocalSession");
+    const discarded = vi.spyOn(engine, "discard");
+    fireEvent.click(screen.getByRole("button", { name: "leave" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(BARE_VIEW));
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect(ended.mock.calls[0]![0]).toBe("acct-1");
+    // The tokens went inside the remote ending, by its own hand.
+    expect(store.hasSession()).toBe(false);
+    // Nothing purged: no lock discarded (the purge's first step).
+    expect(discarded).not.toHaveBeenCalled();
+    // The landing's reason is the deletion's, not a session ended elsewhere.
+    expect(takeSessionEnded()).toBe(false);
+    expect(screen.getByTestId("deletion-snackbar")).toHaveTextContent("Your account is deleted.");
   });
 });

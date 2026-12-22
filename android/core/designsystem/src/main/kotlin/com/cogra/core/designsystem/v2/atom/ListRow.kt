@@ -27,7 +27,7 @@ import com.cogra.core.designsystem.v2.token.ThemePreviews
 /**
  * The seal's settings row (`FactRow`, `seal` emphasis): a name, the value it
  * currently reads, and the one word that changes it — `License · Public
- * domain — nobody owes you a name, and uses go unlogged. · Change`.
+ * domain · Change`.
  *
  * The rows are separated by the one hairline weight in `outlineVariant`
  * (design/readme.md §4), drawn as a top border so a stack of rows shares its

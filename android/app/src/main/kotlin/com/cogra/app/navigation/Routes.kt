@@ -118,12 +118,23 @@ data class PostDetail(
      */
     val edited: Boolean = false,
     /**
-     * The door keeps the page even for a clip at least as tall as it is wide:
-     * Explore's results and a profile's `Everything` tab, which jakob turned
-     * into lists the stream walks (seam 684 point 9) — held as they stood until
-     * design's lane F names those lists.
+     * THE DOOR IS A POST OF A LIST THE STREAM WALKS (Reel.md:7): Explore's post
+     * results and a profile's `Everything` cards. For a clip at least as tall as
+     * it is wide the page hands on to THAT list's stream (a [StreamOrigin]
+     * token), never the one holding one clip; null hands on to the one clip.
      */
-    val heldPage: Boolean = false,
+    val listStream: String? = null,
+    /**
+     * The door is a comment's head row naming a comment (jakob 2026-12-16,
+     * point 15): the post's page lands on that comment, but the stream a clip
+     * hands on to opens without the thread.
+     */
+    val headRow: Boolean = false,
+    /**
+     * The thread stands raised over the post, landed on nothing: a reply's
+     * restore returning over the post (ReplySealKeyAbsent.md:7, Restore.md:39).
+     */
+    val threadUp: Boolean = false,
 )
 
 /**
@@ -147,6 +158,8 @@ data class Reel(
     val aimReply: Boolean = false,
     val published: Boolean = false,
     val edited: Boolean = false,
+    /** The thread stands up from the first frame, landed on nothing ([PostDetail.threadUp]). */
+    val threadUp: Boolean = false,
 )
 
 /**
@@ -165,6 +178,11 @@ data class ReplyWizard(
     val snippet: String,
     val authorHandle: String,
     val avatarUrl: String? = null,
+    /**
+     * The post whose thread the reply answers in: a restore begun at the seal
+     * returns over that post (ReplySealKeyAbsent.md:7). Null where unknown.
+     */
+    val postId: String? = null,
 )
 
 /** `CommentEdit` on an own comment (graph.json `ReplyMedia` 6). */

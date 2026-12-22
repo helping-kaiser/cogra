@@ -1,4 +1,3 @@
-| `RATE_LIMIT_KEY_BACKUP_REPLACE_PER_ACCOUNT` | `5` | Key-backup replacements (`uploadKeyBackup` over a stored blob) per account per hour — each one mails the account's address a security notice; refused as `RATE_LIMITED`, nothing stored or mailed ([auth.md "Rate limiting"](auth.md#rate-limiting)) |
 # Development Guide · `guide:implementation:development`
 
 ## Prerequisites
@@ -86,7 +85,7 @@ breaking the loop or the bound it sets.
 | `ADMISSION_BURN_MICRO` | `100000000000000` | The community-funded admission burn per approved applicant, micro-units — operational until the economics slice wires the subsidy machinery. 10^14 µ buys about 1.99 billion acts at the reference θ (50,186 µ), so no account runs out while the stand-in runs; the genesis cast is burned the same. The once-per-address funding guard means a changed value reaches only addresses funded after it; an existing account's budget is raised by the operator's `l1-dev burn` |
 | `ACCOUNT_REAPER_INTERVAL_SECS` | `600` | Sweep interval of the account reaper — never-verified accounts past their 7-day bound are deleted whole ([auth.md](auth.md#account-lifecycle)) |
 | `ACCOUNT_DELETION_INTERVAL_SECS` | `60` | Tick interval of the account-deletion executor — each tick finishes any execution left open, then executes up to 16 confirmed deletions past their 7-day grace ([erasure.md §5](../instances/erasure.md#5-the-self-service-triggers)) |
-| `RATE_LIMIT_LOGIN_PER_IP` | `30` | Login attempts per IP per 15 min ([auth.md "Rate limiting"](auth.md#rate-limiting)) |
+| `RATE_LIMIT_LOGIN_PER_IP` | `30` | Login attempts per IP per 15 min ([auth.md "Rate limiting"](auth.md#rate-limiting)). Every `RATE_LIMIT_*` count, this one and those below, is a positive integer: `0`, a negative number or a word refuses the API's start with the variable named |
 | `RATE_LIMIT_REGISTER_PER_IP` | `5` | Application submits per IP per hour |
 | `RATE_LIMIT_REGISTER_PER_LINK` | `20` | Application submits per invite link per day |
 | `RATE_LIMIT_RESET_PER_IP` | `10` | Password-reset requests per IP per hour |
@@ -99,6 +98,7 @@ breaking the loop or the bound it sets.
 | `RATE_LIMIT_EMAIL_CHANGE_CODE_TRIES` | `5` | Wrong codes before an email-change code is disabled until a resend ([auth.md "Email change"](auth.md#email-change)) |
 | `RATE_LIMIT_DEVICE_LOCK_ISSUE_PER_ACCOUNT` | `10` | Device-lock issues per account per hour, refused visibly as `RATE_LIMITED` ([auth.md "Device lock"](auth.md#device-lock)) |
 | `RATE_LIMIT_DEVICE_LOCK_LIVE_CAP` | `32` | Live device locks one account may hold at once, refused the same way |
+| `RATE_LIMIT_KEY_BACKUP_REPLACE_PER_ACCOUNT` | `5` | Key-backup replacements (`uploadKeyBackup` over a stored blob) per account per hour — each one mails the account's address a security notice; refused as `RATE_LIMITED`, nothing stored or mailed ([auth.md "Rate limiting"](auth.md#rate-limiting)) |
 | `RATE_LIMIT_ATTEMPT_READ_PER_MINUTE` | `2400` | The attempt rate limit ([auth.md "The attempt rate limit"](auth.md#the-attempt-rate-limit)), charged per signed-in account before any operation's work and refused as `RATE_LIMITED`: read attempts per minute (burst), about ten times Explore typing at its debounce |
 | `RATE_LIMIT_ATTEMPT_READ_PER_HOUR` | `30000` | Read attempts per hour |
 | `RATE_LIMIT_ATTEMPT_CHECK_PER_MINUTE` | `60` | Check attempts — a password, code, token or link tested — per minute |

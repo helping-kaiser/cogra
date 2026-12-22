@@ -776,7 +776,10 @@ Retry (`UploadErrorLine` with both ways out):
   hosts). **Drawn** as the
   `limited` value of `ReplyPictures`', `EditCompose`'s and
   `CommentEditVideo`'s chips and the `upload-limited` value of
-  `ProfileEdit`'s, `AvatarSeal`'s and `ProfileEditSeal`'s.
+  `ProfileEdit`'s, `AvatarSeal`'s and `ProfileEditSeal`'s. An upload the
+  limit stopped after its seal was closed reads the short form on its
+  `Didn't sign` row, with `Retry` (jakob 2026-12-17; **drawn** as
+  `DidntSign`'s `upload-limited`).
 
 **A picture the server refuses at upload** — a refusal, not a fault
 (jakob 2026-11-17, impl 348-3): the server answered no, so retrying
@@ -1321,7 +1324,9 @@ a quick answer never flashes a word.
   change's row, with no `Retry`; a post refused for a citation or tag
   after `Close` reads `A citation or tag was refused. Open it to see.` on
   its row, with no `Retry`, the row opening its draft at its seal where
-  the refusal stands (jakob 2026-12-11, A3). The page empty reads `Nothing here yet.`
+  the refusal stands (jakob 2026-12-11, A3); an upload the server stopped
+  with its limit after `Close` reads `Limit reached for now.` on its row,
+  with `Retry` (jakob 2026-12-17). The page empty reads `Nothing here yet.`
   **Drawn** on `DidntSign`. A failure while its surface still stands open
   keeps that surface's own words (*One rule for a refused or failed act*),
   and a press-and-hold keeps its row line, the row being where the finger
@@ -1929,7 +1934,10 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   again in a little while.` (jakob 2026-12-11; the words jakob
   2026-12-15): the email change's request and resend once the account's
   mail limit is reached, its `Cancel the change` refused by a limit
-  (jakob 2026-12-16, point 8), the deletion's mail and its resend, a key
+  (jakob 2026-12-16, point 8), the deletion's mail and its resend, the
+  verification link's resend on `VerifyExpired` past the caller's own
+  attempt limit, never one tied to the address typed (round 88, seam
+  702), a key
   backup replaced from settings past the hour's limit, on the code screen
   above `I've written it down`, the old backup standing (jakob 2026-12-16,
   point 28; **drawn** on `RecoveryCode`'s `limited`), a device

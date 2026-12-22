@@ -47,7 +47,7 @@ import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { heldReplyTarget } from "@/lib/compose/reply-hold";
 import { commentEditHoldKey, peekHeldEdit } from "@/lib/compose/edit-restore-hold";
 import type { HeldCommentEdit } from "@/app/posts/[id]/edit/comment-editor";
-import { ActorChip } from "@/lib/ui/actor-chip";
+import { ActorChip, MonogramAvatar } from "@/lib/ui/actor-chip";
 import { Button, buttonClassName } from "@/lib/ui/button";
 import { Card } from "@/lib/ui/card";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
@@ -84,6 +84,7 @@ import { RefsSheet } from "@/lib/ui2/refs-sheet";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
 import { commentsOrigin, parseCommentsOrigin } from "@/lib/ui/back-origin";
 import { holdThread, type HeldThread } from "./thread-memory";
+import { useBorrowedFace } from "./borrowed-face";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
 import { LicenseSheet } from "@/lib/ui2/license-sheet";
 import { MenuSheet, OverflowTrigger, menuSheetNodes, type MenuItem } from "@/lib/ui2/overflow-menu";
@@ -277,6 +278,7 @@ export function CommentsSheet({
   const phase = useAuthPhase();
   const applicant = useReaderIsApplicant();
   const guard = useAuthGuard();
+  const guestFace = useBorrowedFace(phase === "signedOut");
 
   // BACK THROUGH ONE OF THE THREAD'S DOORS (design/readme.md: "back from
   // wherever it led returns the screen with its sheet up, at the sheet's
@@ -1305,28 +1307,53 @@ export function CommentsSheet({
               token={menuSnack?.token}
               onDismiss={dismissMenuSnack}
             />
-            {/* ReplyEntry's entry row, pinned at the foot of the sheet: the
-                door that pins the POST as what the comment answers. The board
-                draws the viewer's own avatar beside it; drawing one here would
-                mean a profile read this surface does not otherwise make, which
-                is exactly the cost the read restructure is removing, so the row
-                is the field alone. It stands for every reader, a guest
-                included (ReplyEntry.md:31): a guest's press asks to join. */}
+            {/* ReplyEntry's entry row, pinned at the foot of the sheet
+                (`_shared.jsx` `CommentComposerFoot`): a face, then the door
+                that pins the POST as what the comment answers. It stands for
+                every reader, a guest included (ReplyEntry.md:31): a guest's
+                press asks to join.
+                THE FACE: a guest's is the borrowed view's (:35), the band's
+                own read. A member's and an applicant's own face is drawn by
+                the board but not here: the account read every session makes
+                (`me`, `AccountPreferencesSync`) carries the name and no
+                picture, so the face would mean a profile read this surface
+                does not otherwise make. */}
             {phase !== "resolving" && (
               <div
-                data-testid="comment-entry"
+                {...testAttributes(part(node, "foot"), "comment-entry")}
                 className="flex items-center gap-3 border-t border-outline-variant px-4 pt-3"
               >
-                <button
-                  type="button"
-                  data-testid="comment-add"
-                  onClick={() => openComposer(postTarget(post))}
-                  // An applicant's stands at the disabled opacity, still
-                  // tappable (ReplyEntry.md:27).
-                  className={`cg-state cg-focus min-h-14 flex-1 rounded-extra-small border border-outline px-3 text-left text-body-large text-on-surface-variant${applicant ? " opacity-[var(--state-disabled)]" : ""}`}
+                {guestFace !== null && (
+                  <MonogramAvatar
+                    name={guestFace.displayName.value?.trim() || guestFace.handle}
+                    src={"avatar" in guestFace ? (guestFace.avatar?.url ?? null) : null}
+                  />
+                )}
+                {/* An applicant's door stands at the disabled opacity, still
+                    tappable (ReplyEntry.md:27); the board dims the field and
+                    not the face. */}
+                <div
+                  data-testid="comment-add-field"
+                  className={`min-w-0 flex-1${applicant ? " opacity-[var(--state-disabled)]" : ""}`}
                 >
-                  Add a comment
-                </button>
+                  {/* A BUTTON IN THE FIELD'S SHAPE (the K13 round): nothing is
+                      typed here, so the door is named by its words and drawn as
+                      a one-line field draws, the label over the empty box. The
+                      board registers the button itself as `foot.addComment`. */}
+                  <button
+                    type="button"
+                    {...testAttributes(part(node, "foot.addComment"), "comment-add")}
+                    onClick={() => openComposer(postTarget(post))}
+                    className="cg-state cg-focus flex w-full flex-col gap-1 rounded-extra-small text-left text-on-surface"
+                  >
+                    <span className="text-label-large">Add a comment</span>
+                    <span
+                      aria-hidden="true"
+                      data-testid="comment-add-box"
+                      className="block h-[calc(var(--text-body-large--line-height)+18px)] w-full rounded-extra-small border border-outline"
+                    />
+                  </button>
+                </div>
               </div>
             )}
           </>

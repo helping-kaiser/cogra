@@ -24,6 +24,7 @@ import com.cogra.core.designsystem.v2.atom.hitTarget
 import com.cogra.core.designsystem.v2.compose.DescribeCounter
 import com.cogra.core.designsystem.v2.compose.DescribeSubject
 import com.cogra.core.designsystem.v2.compose.PickedRow
+import com.cogra.core.designsystem.v2.compose.UPLOAD_LIMIT_LINE
 import com.cogra.core.designsystem.v2.compose.UploadErrorLine
 import com.cogra.core.designsystem.v2.compose.failedPicturesLine
 import com.cogra.core.designsystem.v2.compose.removeFailedLabel
@@ -300,7 +301,14 @@ internal fun UploadFailures(
     }
     if (faults.isNotEmpty()) {
         UploadErrorLine(
-            message = failedPicturesLine(faults.size),
+            // ComposeUploading.md:37: where the rate limit stopped every one of
+            // them, the short limit line stands in the count's place, Retry and
+            // Remove it / Remove them staying; a mixed set keeps the count.
+            message = if (faults.all { (_, asset) -> (asset.upload as AssetUpload.Failed).limited }) {
+                UPLOAD_LIMIT_LINE
+            } else {
+                failedPicturesLine(faults.size)
+            },
             onRetry = { faults.forEach { (_, asset) -> onRetry(asset.uri) } },
             // Highest first, so each index still names its picture.
             onRemove = { faults.map { it.index }.sortedDescending().forEach(onRemove) },
@@ -320,7 +328,7 @@ internal fun UploadFailures(
             // reads the refused `That video didn't upload.`
             // (ComposeDetailsVideo.md:35), never the server's failureReason.
             message = if (failure.reason == UploadFailure.TRANSPORT) {
-                if (asset.isVideo) "That video didn't upload." else "One picture didn't upload."
+                failure.faultLine(if (asset.isVideo) "That video didn't upload." else "One picture didn't upload.")
             } else {
                 failure.text()
             },

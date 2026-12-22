@@ -435,6 +435,9 @@
          journey" (design/components/media/MediaViewer.jsx:26-27). -->
     <string name="designsystem_viewer_close">Close</string>
 
+    <!-- The help dialog's one action, under its title and paragraphs (HelpDialog.jsx). -->
+    <string name="designsystem_help_close">Close</string>
+
     <!-- The sensitive veil (design/components/honesty/SensitiveVeil.jsx).
          The veil names its source unconditionally: an author's own warning
          and the platform's verdict read back as the same veil, so an

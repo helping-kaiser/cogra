@@ -31,6 +31,7 @@ import { SHOW } from "@/lib/ui2/media/reel-caption";
 import { adoptTrace, forgetStandings, holdRanking } from "@/lib/score/standing";
 import { createTokenStore } from "@/lib/session/token-store";
 import { setAccountFilterLevel, UNVEIL_LEVEL } from "@/lib/settings/sensitive-content";
+import { isForcedDark } from "@/lib/settings/status-bar";
 import { writeStanceTaught } from "@/lib/stance/stance-coach";
 import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { TAP_DEFAULT } from "@/lib/stance/model";
@@ -53,6 +54,8 @@ import { byNode } from "@/test/data-node";
 import { fakeClampLayout } from "@/test/fake-clamp-layout";
 import { intersectEach, setsPageVisibility, suppressesAutoplay, turnsTheScreen, whenObserved } from "@/test/media-env";
 import { hiddenHandlers, hiddenLog, type HiddenLog } from "@/test/hidden";
+import { fakeIdentityStore } from "@/test/identity";
+import type { IdentityStore } from "@/lib/identity/store";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { reelPost } from "@/test/reel";
@@ -132,15 +135,18 @@ function mountStream({
   origin = { kind: "feed" } as StreamOrigin,
   signedIn = false,
   stance = createStubStanceData(),
+  identity,
 }: {
   rows?: ReturnType<typeof reelPost>[];
   startId?: string;
   origin?: StreamOrigin;
   signedIn?: boolean;
   stance?: ReturnType<typeof createStubStanceData>;
+  /** The key custody the thread's seal reads; the page's own by default. */
+  identity?: IdentityStore;
 } = {}) {
   openStream({ origin, rows, startId });
-  return renderWithProviders(<ReelView postId={startId} />, {
+  return renderWithProviders(<ReelView postId={startId} store={identity} />, {
     store: signedIn ? signedInStore() : createTokenStore(),
     stanceData: stance,
   });
@@ -194,16 +200,42 @@ describe("the stream's chrome (Reel.md:5-21)", () => {
   it("the_streams_black_and_washes_end_below_the_status_bar (Reel.md:7-9)", () => {
     mountStream();
     // The black is the stream's own box, in the page's flow under whatever the
-    // system draws above it — never fixed over the viewport, never a
-    // theme-colour change.
+    // system draws above it — never fixed over the viewport.
     expect(ground().style.background).toBe("rgb(0, 0, 0)");
     expect(ground().className).not.toMatch(/fixed/);
     expect(ground()).toHaveAttribute("data-theme", "dark");
-    expect(document.querySelector('meta[name="theme-color"]')).toBeNull();
     const top = screen.getByTestId(byNode("reel.washTop"));
     expect(top.className.split(" ")).toContain("top-0");
     expect(top).toHaveStyle({ height: "140px" });
     expect(ground()).toContainElement(top);
+  });
+
+  // Reel.md:19 and ReelSensitive.md:7: the strip shows the stream's dark ground
+  // while the stream stands. Every way out of the stream — back, the score
+  // door, a hand-on to another page — is a route change, which unmounts the
+  // view; the unmount is what gives the strip back (`status-bar.ts`).
+  it("the_status_strip_shows_the_streams_ground_while_it_stands (Reel.md:19)", () => {
+    const view = mountStream();
+    expect(isForcedDark()).toBe(true);
+    view.unmount();
+    expect(isForcedDark()).toBe(false);
+  });
+
+  it("a_cold_stream_declares_the_strip_from_its_first_frame (Reel.md:19)", async () => {
+    server.use(
+      gqlLink.query("Feed", () =>
+        HttpResponse.json({
+          data: { feed: { __typename: "FeedConnection", edges: [{ __typename: "FeedEdge", node: reelPost("p9") }] } },
+        }),
+      ),
+    );
+    const view = renderWithProviders(<ReelView postId="p9" />, { stanceData: createStubStanceData() });
+    // Before the read lands: the black already stands, and so does the strip.
+    expect(isForcedDark()).toBe(true);
+    await screen.findByTestId(byNode("reel.backDisc"));
+    expect(isForcedDark()).toBe(true);
+    view.unmount();
+    expect(isForcedDark()).toBe(false);
   });
 
   // G14 (jakob 2026-11-30, question 29.3: "the bottom bar should have the apps
@@ -909,8 +941,8 @@ describe("the pad, the sheet and the gates (Reel.md:63-77)", () => {
 
   const anchor = () => screen.getByTestId(byNode("reel.rail.stance.anchor"));
   const tap = () => {
-    fireEvent.pointerDown(anchor(), { pointerId: 9, clientX: 0, clientY: 0 });
-    fireEvent.pointerUp(anchor(), { pointerId: 9 });
+    fireEvent.pointerDown(anchor(), { pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerUp(anchor(), { pointerId: 1 });
     fireEvent.click(anchor());
   };
 
@@ -1091,14 +1123,14 @@ describe("the error snackbar (Reel.md, jakob 2026-12-09)", () => {
   it("a_swipe_takes_it_away_and_a_short_drag_does_not", async () => {
     const { stance } = await unsignedHold();
     const snackbar = screen.getByTestId(byNode("reel.snackbar", "unsigned"));
-    fireEvent.pointerDown(snackbar, { pointerId: 3, clientX: 100, clientY: 700 });
-    fireEvent.pointerMove(snackbar, { pointerId: 3, clientX: 120, clientY: 700 });
-    fireEvent.pointerUp(snackbar, { pointerId: 3, clientX: 120, clientY: 700 });
+    fireEvent.pointerDown(snackbar, { pointerId: 1, clientX: 100, clientY: 700 });
+    fireEvent.pointerMove(snackbar, { pointerId: 1, clientX: 120, clientY: 700 });
+    fireEvent.pointerUp(snackbar, { pointerId: 1, clientX: 120, clientY: 700 });
     expect(bar()).toBe(snackbar);
-    fireEvent.pointerDown(snackbar, { pointerId: 4, clientX: 100, clientY: 700 });
-    fireEvent.pointerMove(snackbar, { pointerId: 4, clientX: 180, clientY: 700 });
+    fireEvent.pointerDown(snackbar, { pointerId: 1, clientX: 100, clientY: 700 });
+    fireEvent.pointerMove(snackbar, { pointerId: 1, clientX: 180, clientY: 700 });
     expect(snackbar.style.transform).toBe("translateX(80px)");
-    fireEvent.pointerUp(snackbar, { pointerId: 4, clientX: 180, clientY: 700 });
+    fireEvent.pointerUp(snackbar, { pointerId: 1, clientX: 180, clientY: 700 });
     expect(bar()).toBeNull();
     // Left unanswered, nothing more happens on the web: the hold is not
     // signed (its row on Didn't sign is not built).
@@ -1206,12 +1238,24 @@ describe("the waits (G5, G21)", () => {
   };
   const loading = () => screen.queryByTestId(byNode("reel.stage.loading"));
   const retry = () => screen.queryByTestId(byNode("reel.stage.retry"));
+  // The real clock comes back in this block's own `afterEach`, never in an
+  // `onTestFinished`: vitest runs `onTestFinished` after every `afterEach`, so
+  // the file's settle wait (startMswServer's `afterEach`) ran on the fake clock.
+  // The stream's mount sends requests, and Node's fetch (undici) waits one
+  // `setTimeout(0)` turn before it reuses an idle kept-alive connection
+  // (`scheduleIdleSocketValidation`); on the fake clock that turn never came,
+  // so the request sat until the connection's 4 s keep-alive ran out, or for
+  // the whole settle wait. An inner `afterEach` runs before the file's.
+  let faked = false;
   const fakeTime = () => {
     vi.useFakeTimers();
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
+    faked = true;
   };
+  afterEach(() => {
+    if (!faked) return;
+    faked = false;
+    vi.useRealTimers();
+  });
 
   it("the_stream_never_hands_its_player_the_cover — black before the first picture (G21)", () => {
     mountStream({ rows: [withCover()] });
@@ -1490,6 +1534,35 @@ describe("the exits (Reel.md:79-83)", () => {
     renderWithProviders(<ReelView postId="p9" />, { stanceData: createStubStanceData() });
     await screen.findByTestId(byNode("reel.backDisc"));
     expect(litSlots()).toEqual(["feed"]);
+  });
+
+  // Reel.md:271 (jakob 2026-12-17): the stream the app is reopened on, whose
+  // clip's read fails, opens on that clip's place with reel.stage.retry on the
+  // stream's black; never the post's page, never closing onto its door.
+  it("reel_md_271_a_reopened_stream_whose_read_fails_stands_retry_and_retry_reads_again", async () => {
+    let fail = true;
+    server.use(
+      gqlLink.query("Feed", () =>
+        fail
+          ? HttpResponse.error()
+          : HttpResponse.json({
+              data: { feed: { __typename: "FeedConnection", edges: [{ __typename: "FeedEdge", node: reelPost("p9") }] } },
+            }),
+      ),
+    );
+    renderWithProviders(<ReelView postId="p9" door={{ from: "notifications", comment: null, reply: false, published: false, edited: false }} />, {
+      stanceData: createStubStanceData(),
+    });
+    const retry = await screen.findByTestId(byNode("reel.stage.retry"));
+    expect(retry).toHaveTextContent("Retry");
+    expect(retry).toHaveAttribute("data-testid-key", "unloaded-bare");
+    expect(screen.getByTestId("reel-ground")).toContainElement(retry);
+    expect(replace).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    fail = false;
+    fireEvent.click(retry);
+    expect(await screen.findByTestId(byNode("reel.backDisc"))).toHaveAccessibleName("Back to Notifications");
+    expect(screen.queryByTestId(byNode("reel.stage.retry"))).toBeNull();
   });
 
   it("a cold link to a post that is no stream clip opens the post", async () => {
@@ -2530,7 +2603,11 @@ describe("a reply back from the restore begun at its seal, on the stream", () =>
       step: "seal",
       words: "Kept across the restore.",
     });
-    mountStream({ signedIn: true });
+    // A restored key returns to this seal (ReplySealKeyAbsent.md:7): the key
+    // is on this browser. The page's default store holds none, so its read
+    // landed as key-absent, whose notice takes the footer's place, Back with
+    // it (:3), and the press raced that read.
+    mountStream({ signedIn: true, identity: fakeIdentityStore({ keyOnDevice: true }) });
     expect(await screen.findByTestId("reply-seal")).toBeInTheDocument();
     expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("reply-back"));

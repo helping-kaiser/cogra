@@ -17,6 +17,7 @@ import com.cogra.domain.history.SeenWatermark
 import com.cogra.domain.history.StoredSeenRecord
 import com.cogra.domain.identity.LocalSessionEnd
 import com.cogra.domain.identity.SignInLeg
+import com.cogra.domain.identity.ensureHeld
 import com.cogra.domain.stance.KeptFamily
 import com.cogra.domain.stance.StanceKind
 import com.cogra.domain.stance.StancePair

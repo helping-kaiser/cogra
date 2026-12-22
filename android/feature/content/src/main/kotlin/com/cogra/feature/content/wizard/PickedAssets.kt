@@ -9,9 +9,11 @@ package com.cogra.feature.content.wizard
 import com.cogra.core.designsystem.v2.compose.PickedPicture
 import com.cogra.core.designsystem.v2.media.CropFraming
 import com.cogra.core.designsystem.v2.media.MediaItem
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.MediaAssetState
 import com.cogra.domain.MediaAssetView
 import com.cogra.domain.Outcome
+import com.cogra.domain.has
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
@@ -90,10 +92,27 @@ internal suspend fun uploadPicture(
     // polling for the backstop case, a PROCESSING asset.
     return when (val outcome = media.awaitReady(media.uploadMedia(picture))) {
         is Outcome.Success -> outcome.value.toResolvedUpload(refused)
-        is Outcome.Refused -> AssetUpload.Failed(refused, outcome.errors.firstOrNull()?.message)
+        is Outcome.Refused -> outcome.failedUpload(refused)
         is Outcome.Failed -> AssetUpload.Failed(UploadFailure.TRANSPORT)
     }
 }
+
+/**
+ * The upload state a refusal leaves, read off its CODE, never its words.
+ *
+ * RATE_LIMITED — on either route, the single request's errors array or a
+ * parts run that spent its bounded re-sends (`PartFailure.LIMITED`) — is a
+ * fault that waiting mends: it reads `Limit reached for now.` with Retry
+ * staying, never the server's developer-facing message
+ * (ComposeUploading.md:37, jakob 2026-12-16, point 25, in its short form).
+ * Any other refusal keeps [refused], its own line, and the server's words.
+ */
+internal fun Outcome.Refused.failedUpload(refused: UploadFailure): AssetUpload.Failed =
+    if (has(ErrorCode.RATE_LIMITED)) {
+        AssetUpload.Failed(UploadFailure.TRANSPORT, limited = true)
+    } else {
+        AssetUpload.Failed(refused, errors.firstOrNull()?.message)
+    }
 
 /** How the skipped step's still ended ([uploadFirstFrame]). */
 internal sealed interface FirstFrameStill {

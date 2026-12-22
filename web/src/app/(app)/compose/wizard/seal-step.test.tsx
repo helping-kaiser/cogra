@@ -145,7 +145,7 @@ describe("SealStep", () => {
         references: [citation("p-1", "One"), citation("p-2", "Two"), citation("p-3", "Three")],
       });
       // The door's name folds the count in — "Manage the N citations", and at
-      // one "Manage the 1 citation" (copy-voice.md:409-419).
+      // one "Manage the 1 citation" (copy-voice.md:1044-1054).
       const door = screen.getByRole("button", { name: "Manage the 3 citations" });
       expect(door).toBe(screen.getByTestId("wizard-open-cited"));
       // No chevron, no trailing word: the accessible name is the only thing
@@ -827,5 +827,22 @@ describe("SealStep", () => {
     expect(onLicense).not.toHaveBeenCalled();
     fireEvent.click(sheet.getByTestId("wizard-license-done"));
     expect(onLicense).toHaveBeenCalledWith({ ...PUBLIC_DOMAIN, attribution: 1 });
+  });
+});
+
+
+// ComposeLicense passes its summary and Done as the sheet's foot, and the axes'
+// column pads its last edge to the 16 above the hairline (ComposeLicense.jsx:37-52;
+// BottomSheet.jsx:126-129).
+describe("the license sheet's foot", () => {
+  it("bottom_sheet_master_16_above_the_hairline_on_compose_license", () => {
+    renderStep({ license: PUBLIC_DOMAIN }, "license");
+    const foot = screen.getByTestId("wizard-license-foot");
+    expect(foot.className).toMatch(/\bborder-t\b/);
+    expect(foot.className).not.toMatch(/\bm[ty]-/);
+    // Pinned in the slot, outside the scrolling body.
+    expect(screen.getByTestId("wizard-license-sheet-body")).not.toContainElement(foot);
+    const column = screen.getByTestId("wizard-license-attribution-1").closest(".flex-col.gap-2");
+    expect(column!.className).toMatch(/\bpb-4\b/);
   });
 });

@@ -16,7 +16,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,15 +47,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -61,6 +66,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import coil3.compose.AsyncImage
 import com.cogra.core.designsystem.BarGround
 import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
@@ -68,6 +74,10 @@ import com.cogra.core.designsystem.DeclareBarGround
 import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.dataNode
+import com.cogra.core.designsystem.dataNodeSurface
+import com.cogra.core.designsystem.v2.atom.ButtonKind
+import com.cogra.core.designsystem.v2.atom.ButtonSize
+import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.ExplainableNumber
 import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.InlineSize
@@ -88,8 +98,10 @@ import com.cogra.core.designsystem.v2.media.SoundDisc
 import com.cogra.core.designsystem.v2.media.VideoControls
 import com.cogra.core.designsystem.v2.media.VideoPlayer
 import com.cogra.core.designsystem.v2.media.VideoSurfaceType
+import com.cogra.core.designsystem.v2.media.clipCannotLoad
 import com.cogra.core.designsystem.v2.media.clipHasFrame
 import com.cogra.core.designsystem.v2.media.clipIsStalled
+import com.cogra.core.designsystem.v2.media.retryClip
 import com.cogra.core.designsystem.v2.token.StreamOverlay
 import com.cogra.domain.MediaAssetView
 import com.cogra.domain.PostView
@@ -262,7 +274,9 @@ fun ReelRoute(
     val hidden = rememberHiddenSet()
     // THE THREAD OVER THE CLIP (Reel.md:17, :229): the clip it stands over, saved
     // so it stands again when the stream comes back from a page it opened.
-    var threadFor by rememberSaveable { mutableStateOf(postId.takeIf { thread != null && asks.landOn != null }) }
+    var threadFor by rememberSaveable {
+        mutableStateOf(postId.takeIf { thread != null && (asks.landOn != null || asks.threadUp) })
+    }
     val held = session ?: return
     // A clip gone between the tap and the open leaves no stream to stand.
     if (held.start < 0) {
@@ -449,11 +463,12 @@ private fun StreamThreadSheet(
     thread: StreamThread,
     onDismiss: () -> Unit,
 ) {
-    // THE SHEET COMES BACK AS IT WAS LEFT (Reel.md:233; lane F point 4): the
+    // THE SHEET COMES BACK AS IT WAS LEFT (Reel.md:237; lane F point 4): the
     // door's landing holds only until the reader first leaves the thread for a
     // page; from then on the place it hands up on the way out is what returns,
     // at its offset and with every branch the reader unfolded.
     var left by rememberSaveable(post.id) { mutableStateOf(false) }
+    val landing = asks.forThread(left)
     DetailThread(
         postId = post.id,
         post = post,
@@ -474,11 +489,23 @@ private fun StreamThreadSheet(
         commentsReturn = thread.commentsReturn,
         onReturnConsumed = thread.onReturnConsumed,
         refreshToken = 0,
-        landOn = asks.landOn.takeUnless { left },
-        aimReply = asks.aimReply && !left,
+        landOn = landing.landOn,
+        aimReply = landing.aimReply,
         onRequireAccount = thread.onRequireAccount,
     )
 }
+
+/**
+ * The door's landing as the thread takes it: [landOn] and [aimReply] hold
+ * only until the reader first leaves the thread for a page ([left]); from then
+ * on the thread comes back as it was left (Reel.md:17, :237), never landed or
+ * aimed again — a re-applied aim would open the composer once more.
+ */
+internal fun StreamDoorAsks.forThread(left: Boolean): ThreadLanding =
+    ThreadLanding(landOn = landOn.takeUnless { left }, aimReply = aimReply && !left)
+
+/** What the thread lands on and whether its composer opens aimed there. */
+internal data class ThreadLanding(val landOn: String?, val aimReply: Boolean)
 
 /**
  * What a door asked of the stream holding its one clip: [landOn] the comment
@@ -488,6 +515,8 @@ private fun StreamThreadSheet(
  */
 data class StreamDoorAsks(
     val landOn: String? = null,
+    /** The thread stands up from the first frame, landed on nothing (a reply's restore returning, Restore.md:39). */
+    val threadUp: Boolean = false,
     val aimReply: Boolean = false,
     val published: Boolean = false,
     val landing: Boolean = false,
@@ -578,7 +607,10 @@ internal fun ReelScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(StreamOverlay.Ground)
-                .dataNode(REEL),
+                .dataNode(REEL)
+                // The stream is a surface of its own (no Scaffold), so it says
+                // itself that its registered ids surface.
+                .dataNodeSurface(),
         ) {
             StreamPages(
                 pager = pager,
@@ -742,7 +774,7 @@ private fun StreamPage(
     rail: StreamRailActs? = null,
 ) {
     if (rail != null) ReadCountsOnStage(post.id, onStage, rail.acts.readCounts)
-    Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().clipToBounds()) {
         // A REMOVAL TAKEN WHILE THE STREAM STANDS ON IT (ReelMenu.md:69-73): its
         // mark in the clip's place, the rail and the handle staying, the discs
         // and the seek line gone, and never the next clip by itself.
@@ -760,6 +792,9 @@ private fun StreamPage(
             onRetry = onRetry,
             pending = pending,
             onOpenRefs = onOpenRefs,
+            // At most half the stage once unfolded (Reel.md:73); folded back by a swipe (:79).
+            maxHeight = maxHeight / 2,
+            onStage = onStage,
         )
     }
 }
@@ -886,6 +921,7 @@ private fun BoxScope.StreamClip(
     val clip = post.attachments.single()
     val play = rememberClipPlay(post.id, onStage, paused, onPlay)
     val live = onStage && !veiled
+    val cannotLoad = live && clipCannotLoad(clip.url)
     StreamStage(
         clip = clip,
         live = live,
@@ -896,9 +932,10 @@ private fun BoxScope.StreamClip(
         playing = !play.showsPlay && !covered,
         // A TAP ON THE CLIP PAUSES IT, A TAP AGAIN PLAYS IT (`Reel.md:39`,
         // `:41`): only once its first picture has come, so a clip still
-        // loading — or one that cannot load — answers nothing (`:45`). A
-        // sheet over the stream takes its own taps (`:49`).
-        onTap = (if (play.showsPlay) play::play else onPause).takeIf { live && !covered && clipHasFrame(clip.url) },
+        // loading — or one that cannot load — answers nothing, and carries no
+        // action (`:269`). A sheet over the stream takes its own taps (`:49`).
+        onTap = (if (play.showsPlay) play::play else onPause)
+            .takeIf { live && !covered && !cannotLoad && clipHasFrame(clip.url) },
         // THE PAUSE HAS A NAME (Reel.md:267, :269; jakob 2026-12-16): the
         // clip's own action reads `Pause` while it plays and `Play` while it
         // stands paused, so a reader who cannot tap the frame reaches it too.
@@ -906,8 +943,11 @@ private fun BoxScope.StreamClip(
             if (play.showsPlay) R.string.content_reel_play_action else R.string.content_reel_pause_action,
         ),
     )
+    if (cannotLoad) {
+        StageUnloaded(cover = clip.cover?.takeUnless { it.status.hidden() }?.url, onRetry = { retryClip(clip.url) })
+    }
     if (live) StreamCorner(showsPlay = play.showsPlay, onPlay = play::play)
-    StageLoading(waiting = live && (!clipHasFrame(clip.url) || clipIsStalled(clip.url)))
+    StageLoading(waiting = live && !cannotLoad && (!clipHasFrame(clip.url) || clipIsStalled(clip.url)))
 }
 
 /**
@@ -985,7 +1025,56 @@ private fun BoxScope.StageLoading(waiting: Boolean) {
     }
 }
 
-/** The two washes (`Reel.jsx:116-127`): chrome over photography needs its own contrast. */
+/**
+ * A CLIP THAT CANNOT LOAD (Reel.md:165-173): its [cover], whole at its own 4:5
+ * and centred on the stream's black, once that cover has loaded (`:167`); and
+ * `reel.stage.retry`, the outlined `Retry`, alone and centred with no sentence
+ * — on the cover (`unloaded`, `:169`), or on the black where no cover could
+ * be shown (`unloaded-bare`, `:171`), the keys the registry gives its two
+ * faces and the web's `video-player.tsx` wears. The press asks for the clip
+ * again, and it plays in the cover's place once it loads (`:173`).
+ */
+@Composable
+internal fun BoxScope.StageUnloaded(cover: String?, onRetry: () -> Unit) {
+    var coverLoaded by remember(cover) { mutableStateOf(false) }
+    Box(
+        Modifier.matchParentSize().background(StreamOverlay.Ground),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (cover != null) {
+            AsyncImage(
+                model = cover,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                onSuccess = { coverLoaded = true },
+                onError = { coverLoaded = false },
+                // Held invisible until it has loaded, so a cover still on its
+                // way never stands half-drawn behind the Retry.
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(COVER_RATIO)
+                    .alpha(if (coverLoaded) 1f else 0f)
+                    // Not a registered node (the board names none): a test handle only.
+                    .testTag(STAGE_COVER_TAG),
+            )
+        }
+        CograButton(
+            text = stringResource(R.string.content_reel_retry),
+            onClick = onRetry,
+            kind = ButtonKind.Outlined,
+            size = ButtonSize.Compact,
+            testTag = (REEL / "stage" / "retry").keyed(if (coverLoaded) "unloaded" else "unloaded-bare").tag,
+        )
+    }
+}
+
+/** The cover's own shape on the stream when its clip cannot load (Reel.md:167). */
+private const val COVER_RATIO = 4f / 5f
+
+/** The unloaded cover's test handle; the registry names no node for it. */
+internal const val STAGE_COVER_TAG = "reel_stage_cover"
+
+/** The two washes (`Reel.jsx:250-255`): chrome over photography needs its own contrast. */
 @Composable
 private fun BoxScope.Washes() {
     Box(
@@ -1081,6 +1170,8 @@ private fun BoxScope.StreamCaption(
     onRetry: () -> Unit,
     pending: StreamPending?,
     onOpenRefs: () -> Unit,
+    maxHeight: Dp,
+    onStage: Boolean,
 ) {
     val caption = REEL / "caption"
     val pendingText = pending?.let {
@@ -1096,6 +1187,9 @@ private fun BoxScope.StreamCaption(
         title = post.title.value,
         description = post.description.value,
         moreLabel = stringResource(R.string.content_more),
+        lessLabel = stringResource(R.string.content_less),
+        maxHeight = maxHeight,
+        foldKey = onStage,
         node = caption,
         notice = notice?.let { line -> { StreamNoticePlate(line, caption / "notice", onRetry) } },
         modifier = Modifier
@@ -1207,9 +1301,12 @@ private val CAPTION_START = 16.dp
 private val CAPTION_END = 76.dp
 private val RAIL_END = 4.dp
 
-/** `height: 140` and `260` (`Reel.jsx:120,125`). */
+/**
+ * The top wash `height: 140` (`Reel.jsx:120`); the bottom one rises 195 from
+ * the stage's foot, the bar's top edge (`_shared.jsx` `REEL_WASH_BOTTOM`).
+ */
 private val WASH_TOP = 140.dp
-private val WASH_BOTTOM = 260.dp
+private val WASH_BOTTOM = 195.dp
 
 /** G5's wait before `Loading…` (seam 513 item 29). */
 private const val LOADING_AFTER_MS = 200L

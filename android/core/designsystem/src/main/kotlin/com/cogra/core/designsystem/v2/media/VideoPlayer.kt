@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -278,6 +279,13 @@ fun VideoPlayer(
                 // for and decides whether the frame can be that clip's.
                 if (VideoStage.rendered(url)) VideoTrace.firstFrame(traced)
             }
+
+            // THE PLAYER'S OWN WORD THAT THE CLIP CANNOT LOAD, never a time of
+            // the stream's own (Reel.md:165): the stage keeps it for the
+            // stream's `Retry` (`:169`-`:173`).
+            override fun onPlayerError(error: PlaybackException) {
+                VideoStage.failedToLoad(url)
+            }
         }
         player?.addListener(listener)
         // The player may already be past its end when this surface binds it —
@@ -437,7 +445,9 @@ fun VideoPlayer(
         // THE STREAM'S RUNG: the seek line alone, its discs the stream's own
         // (`Reel.md:37`). It rides [chromeInsets]' bottom — directly above the
         // bottom bar, never on the screen's edge (`:13`).
-        if (controls == VideoControls.Stream) {
+        // A clip that cannot load has none: the `unloaded` faces carry no seek
+        // line (round 73's `Reel` board), as the web's `video-player.tsx` draws.
+        if (controls == VideoControls.Stream && !clipCannotLoad(url)) {
             StreamSeekLine(
                 player = player,
                 node = seekNode,

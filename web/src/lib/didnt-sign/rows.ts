@@ -105,7 +105,14 @@ export type DidntSignState =
   | "failedAgain"
   | "noWordBack"
   | "pictureRefused"
-  | "citationRefused";
+  | "citationRefused"
+  /**
+   * An upload of the act the server stopped with RATE_LIMITED past the
+   * client's bounded re-sends after its seal was closed (DidntSign.md:77;
+   * jakob 2026-12-17): `Limit reached for now.` WITH Retry, the act's own
+   * (:33), in the place of the refused picture's row.
+   */
+  | "uploadLimited";
 
 /** A value the custody codec carries through a lock (`identity/custody-codec.ts`). */
 export type CustodyValue =
@@ -252,6 +259,7 @@ const STATES: ReadonlySet<string> = new Set([
   "noWordBack",
   "pictureRefused",
   "citationRefused",
+  "uploadLimited",
 ]);
 const MARKS: ReadonlySet<string> = new Set(["cover", "person", "comment", "keptBatch"]);
 

@@ -159,8 +159,8 @@ async function settle(ms = 0) {
  */
 async function openPad() {
   await act(async () => {
-    fireEvent.pointerDown(control(), { pointerId: 9, clientX: 0, clientY: 0 });
-    fireEvent.pointerUp(control(), { pointerId: 9 });
+    fireEvent.pointerDown(control(), { pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerUp(control(), { pointerId: 1 });
     fireEvent.click(control());
   });
 }
@@ -739,7 +739,7 @@ describe("the hold", () => {
         held.push(() => resolve(project(target, pick)));
       });
     await hold();
-    fireEvent.pointerDown(control(), { pointerId: 2, clientX: 0, clientY: 0 });
+    fireEvent.pointerDown(control(), { pointerId: 1, clientX: 0, clientY: 0 });
     await settle(LONG_PRESS_MS + 1);
     await act(async () => {
       for (const open of held) open();
@@ -1151,10 +1151,12 @@ describe("a control names itself as its commits' source", () => {
     });
     await settle();
     const other = screen.getByTestId("stance-other");
-    fireEvent.pointerDown(other, { pointerId: 2, clientX: 0, clientY: 0 });
+    // jsdom (31.1+) knows one active pointer, its mouse, id 1: capturing any
+    // other id throws NotFoundError, as a browser does, and the hold never arms.
+    fireEvent.pointerDown(other, { pointerId: 1, clientX: 0, clientY: 0 });
     await settle(LONG_PRESS_MS + 1);
     await act(async () => {
-      fireEvent.pointerUp(other, { pointerId: 2 });
+      fireEvent.pointerUp(other, { pointerId: 1 });
       fireEvent.click(other);
     });
     await settle();
@@ -1876,11 +1878,11 @@ describe("the release that never commits", () => {
     await settle();
     await release();
     const field = screen.getByTestId(FIELD_ID);
-    fireEvent.pointerDown(field, { pointerId: 2, clientX: 0, clientY: 0 });
-    fireEvent.pointerMove(field, { pointerId: 2, clientX: HALF / 4, clientY: 0 });
+    fireEvent.pointerDown(field, { pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(field, { pointerId: 1, clientX: HALF / 4, clientY: 0 });
     await settle();
     await act(async () => {
-      fireEvent.pointerUp(field, { pointerId: 2 });
+      fireEvent.pointerUp(field, { pointerId: 1 });
     });
     await pressSet();
     // +0.10, then half a unit, then a quarter.
@@ -2883,8 +2885,8 @@ describe("the touches the control owns", () => {
     await release();
     const field = screen.getByTestId(FIELD_ID);
     await act(async () => {
-      fireEvent.pointerDown(field, { pointerId: 2, clientX: 0, clientY: 0 });
-      fireEvent.pointerUp(field, { pointerId: 2 });
+      fireEvent.pointerDown(field, { pointerId: 1, clientX: 0, clientY: 0 });
+      fireEvent.pointerUp(field, { pointerId: 1 });
     });
     expect(host).not.toHaveBeenCalled();
   });

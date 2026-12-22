@@ -3,6 +3,7 @@
 // vouch-back or an approval kept as itself — never as a plain opinion.
 
 import { IDBFactory } from "fake-indexeddb";
+import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -12,6 +13,7 @@ import {
   listKeptPicks,
   refreshKeptPicks,
   resetKeptPicksForTests,
+  useKeptPicks,
 } from "./kept-picks";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -88,5 +90,47 @@ describe("a kept pick", () => {
       [POST, { pDirected: 0.55, pInterest: 0.2 }, "opinion"],
     ]);
     expect(window.localStorage.getItem(`cogra.keptPicks.${A}`)).toBeNull();
+  });
+});
+
+// A read still running when the next test's fresh custody is put in place must
+// not fill the fresh cache with the old custody's picks: the stream's suite
+// once read a pick its earlier test kept as the next test's
+// (`reel_md_75_no_kept_pick_stands_no_waiting_line`, red once in a full run).
+describe("the test reset", () => {
+  /** `idb` whose opens answer only once `gate` is released. */
+  function heldOpens(source: IDBFactory, gate: Promise<void>): IDBFactory {
+    return {
+      open: (name: string, version?: number) =>
+        new Proxy(source.open(name, version), {
+          get: (request, key) => {
+            const value: unknown = Reflect.get(request, key, request);
+            return typeof value === "function" ? value.bind(request) : value;
+          },
+          set: (request, key, value: unknown) => {
+            if (key === "onsuccess" && typeof value === "function") {
+              request.onsuccess = (event) => void gate.then(() => value.call(request, event));
+              return true;
+            }
+            return Reflect.set(request, key, value, request);
+          },
+        }),
+    } as unknown as IDBFactory;
+  }
+
+  it("leaves a read begun against the replaced custody answering for nobody", async () => {
+    await keepPick(A, POST, { pDirected: 0.55, pInterest: 0.2 });
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    resetKeptPicksForTests(() => heldOpens(idb, gate));
+    const late = refreshKeptPicks(A);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    resetKeptPicksForTests(() => new IDBFactory());
+    release();
+    await late;
+
+    const { result } = renderHook(() => useKeptPicks(A));
+    expect(result.current).toBeNull();
   });
 });

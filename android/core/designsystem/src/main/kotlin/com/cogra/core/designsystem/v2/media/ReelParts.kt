@@ -5,12 +5,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,13 +30,18 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
@@ -94,12 +103,25 @@ fun ReelPlate(
 
 /**
  * THE STREAM'S CAPTION (`design/components/media/ReelCaption.jsx`): the post's
- * words along the bottom of the clip in the card's own budget — the handle on
- * one line (`:69-73`), the title on one line cut with "…" (`Reel.md:57`), and
- * the description clamped to two lines with `More` standing only where the
- * clamp cuts (`:30-35`), unfolding the words in place (`graph.json` "the
- * caption unfolds"; seam 511 G13). White under a text shadow and no plate
- * (`:10-12`); the line the stream owes stands at its head ([notice]).
+ * words along the bottom of the clip in the card's own budget, white under a
+ * text shadow and no plate (`:10-12`); the line the stream owes stands at its
+ * head ([notice]).
+ *
+ * FOLDED (Reel.md:67-69): the handle on one line, the title on one line cut
+ * with "…", the description clamped to two lines, and `More` standing where
+ * the title OR the description is cut — nowhere where both stand whole.
+ *
+ * UNFOLDED (Reel.md:71-79; jakob 2026-12-16, points 5b and 13): the title
+ * wraps onto as many lines as it needs and the description stands in full
+ * below it, both in ONE column that scrolls once the caption reaches
+ * [maxHeight] (half the stage); the handle and a kept pick's line stay above
+ * it, `Less` and the tags line below it. A drag inside that column never pages
+ * the stream, at the text's end included: the column takes every leftover of
+ * its own scroll and fling (Compose's nested scroll,
+ * developer.android.com/develop/ui/compose/touch-input/pointer-input/scroll#nested-scrolling),
+ * so the pager above it hears nothing; a swipe on the stage outside the
+ * caption still pages. [foldKey] changing folds it back — a swipe to another
+ * clip (Reel.md:79).
  *
  * Placing it is the caller's (left 16, right 76, the bar plus 66).
  */
@@ -115,19 +137,27 @@ fun ReelCaption(
     node: DataNode? = null,
     /**
      * `reel.caption.pending`, on its own line directly above the title
-     * (`Reel.md:71-75`): what a pick kept on the post waits on.
+     * (`Reel.md:83-89`): what a pick kept on the post waits on.
      */
     pending: (@Composable () -> Unit)? = null,
     /**
      * `reel.caption.tagsLine`, closing the caption under its words and `More`
-     * (`Reel.md:77`): the post card's own tags-and-references line.
+     * (`Reel.md:91`): the post card's own tags-and-references line.
      */
     tagsLine: (@Composable () -> Unit)? = null,
+    /** `Less`, the unfolded caption's control (`Reel.md:71`). */
+    lessLabel: String = moreLabel,
+    /** Half the stage (`Reel.md:73`); unspecified leaves the caption unbounded. */
+    maxHeight: Dp = Dp.Unspecified,
+    /** A change folds the caption back (`Reel.md:79`): the clip on the stage. */
+    foldKey: Any? = null,
 ) {
-    var unfolded by remember(description) { mutableStateOf(false) }
-    var clamped by remember(description) { mutableStateOf(false) }
+    var unfolded by remember(foldKey, title, description) { mutableStateOf(false) }
+    var titleCut by remember(title) { mutableStateOf(false) }
+    var descriptionCut by remember(description) { mutableStateOf(false) }
+    val bounded = if (unfolded && maxHeight != Dp.Unspecified) Modifier.heightIn(max = maxHeight) else Modifier
     Column(
-        modifier = modifier.dataNode(node),
+        modifier = modifier.then(bounded).dataNode(node),
         verticalArrangement = Arrangement.spacedBy(CAPTION_GAP),
     ) {
         notice?.invoke()
@@ -143,13 +173,58 @@ fun ReelCaption(
             )
         }
         pending?.invoke()
+        CaptionWords(
+            title = title,
+            description = description,
+            unfolded = unfolded,
+            descriptionVeil = descriptionVeil,
+            node = node,
+            onTitleCut = { titleCut = it },
+            onDescriptionCut = { descriptionCut = it },
+        )
+        if (unfolded || titleCut || descriptionCut) {
+            CaptionToggle(
+                label = if (unfolded) lessLabel else moreLabel,
+                node = node?.div("more"),
+                onToggle = { unfolded = !unfolded },
+            )
+        }
+        tagsLine?.invoke()
+    }
+}
+
+/**
+ * The title and the description: one column, which scrolls when unfolded past
+ * the caption's bound and takes every leftover of its own drag ([TakeLeftover]).
+ */
+@Composable
+private fun ColumnScope.CaptionWords(
+    title: String?,
+    description: String?,
+    unfolded: Boolean,
+    descriptionVeil: @Composable (content: @Composable () -> Unit) -> Unit,
+    node: DataNode?,
+    onTitleCut: (Boolean) -> Unit,
+    onDescriptionCut: (Boolean) -> Unit,
+) {
+    val scroll = rememberScrollState()
+    val words = if (unfolded) {
+        Modifier
+            .weight(1f, fill = false)
+            .nestedScroll(TakeLeftover)
+            .verticalScroll(scroll)
+    } else {
+        Modifier
+    }
+    Column(modifier = words, verticalArrangement = Arrangement.spacedBy(CAPTION_GAP)) {
         if (!title.isNullOrBlank()) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall.onStream(),
                 color = StreamOverlay.Ink,
-                maxLines = 1,
+                maxLines = if (unfolded) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis,
+                onTextLayout = { layout -> if (!unfolded) onTitleCut(layout.hasVisualOverflow) },
                 modifier = Modifier.fillMaxWidth().dataNode(node?.div("title")),
             )
         }
@@ -161,31 +236,42 @@ fun ReelCaption(
                     color = StreamOverlay.Ink,
                     maxLines = if (unfolded) Int.MAX_VALUE else DESCRIPTION_CLAMP_LINES,
                     overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { layout -> if (!unfolded) clamped = layout.hasVisualOverflow },
+                    onTextLayout = { layout -> if (!unfolded) onDescriptionCut(layout.hasVisualOverflow) },
                     modifier = Modifier.fillMaxWidth().dataNode(node?.div("description")),
                 )
             }
-            if (clamped && !unfolded) {
-                // Named on the drawn box, which its reach does not grow.
-                Box(Modifier.dataNode(node?.div("more"))) {
-                    Text(
-                        text = moreLabel,
-                        style = MaterialTheme.typography.labelMedium.onStream(),
-                        color = StreamOverlay.Ink,
-                        modifier = Modifier
-                            // `More` answers to 48dp around its ink without growing
-                            // the caption (`:26-28`, the house `cg-hit`).
-                            .hitTarget(
-                                interactive = Modifier.clickable(role = Role.Button) { unfolded = true },
-                                drawnHeight = MORE_HEIGHT,
-                            )
-                            .padding(vertical = MORE_PAD),
-                    )
-                }
-            }
         }
-        tagsLine?.invoke()
     }
+}
+
+/** `More` / `Less`, 20dp of ink answering at 48dp around it without growing the caption (`:26-28`). */
+@Composable
+private fun CaptionToggle(label: String, node: DataNode?, onToggle: () -> Unit) {
+    // Named on the drawn box, which its reach does not grow.
+    Box(Modifier.dataNode(node)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.onStream(),
+            color = StreamOverlay.Ink,
+            modifier = Modifier
+                .hitTarget(
+                    interactive = Modifier.clickable(role = Role.Button, onClick = onToggle),
+                    drawnHeight = MORE_HEIGHT,
+                )
+                .padding(vertical = MORE_PAD),
+        )
+    }
+}
+
+/**
+ * THE CAPTION'S DRAG STAYS IN THE CAPTION (Reel.md:75): whatever its own scroll
+ * or fling leaves over — at the text's end, or with nothing to scroll — is
+ * taken here, so the stream's pager never pages from it.
+ */
+private object TakeLeftover : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset = available
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = available
 }
 
 /**

@@ -27,3 +27,5 @@ WHEN tap the back arrow -> the reader's own profile comes back, in the state it 
 ALWAYS the back arrow reads Back to your profile
 
 ALWAYS saved.bottomBar keeps lit the slot of the root Saved was opened from, saved.bottomBar.profileSlot
+
+WHEN the reader changes the query in saved.searchField GIVEN Saved stands narrowed to the people by saved.profilesDoor -> Saved stays narrowed to the people, every one the new query matches, newest save first, with no saved.profilesLabel and no saved.profilesDoor AND NEVER the content section stands, the narrowing holding until the reader empties saved.searchField (jakob 2026-12-17)

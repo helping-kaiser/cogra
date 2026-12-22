@@ -1,0 +1,27 @@
+# The monthly restore drill (restore.sh drill; deployment.md "Restore
+# drill"): the latest snapshot into scratch containers, checked, torn down.
+# Rendered per instance by install.sh, which enables its timer wherever
+# the backup timer is enabled; never before a backup target exists.
+# No Requires= on the instance's units: the drill reads only their images
+# and never starts or stops them; with the instance down it fails, and the
+# hook says so. After= the backup orders a drill queued beside a backup
+# behind it; when the drill starts first (each timer draws its own delay),
+# the backup waits for the instance lock instead of failing (lib.sh
+# lock_instance, COGRA_LOCK_WAIT), and the drill tests the previous pair.
+[Unit]
+Description=CoGra restore drill (@INST@): the latest snapshot restored into scratch containers and checked
+After=cogra-@INST@-backup.service cogra-@INST@-postgres.service cogra-@INST@-media.service
+OnFailure=cogra-@INST@-alert@%n.service
+
+[Service]
+Type=oneshot
+Slice=@SLICE@
+# As the backup's: wait up to 30 minutes for the instance lock.
+Environment=COGRA_LOCK_WAIT=1800
+ExecStart=@LIB@/restore.sh drill latest
+# After every run, also one that was killed, timed out or failed to start
+# (systemd.service(5), ExecStopPost=): what a drill left goes now, not at
+# the next drill. Under the instance lock (drill-cleanup.sh).
+ExecStopPost=@LIB@/drill-cleanup.sh
+Nice=10
+IOSchedulingClass=idle

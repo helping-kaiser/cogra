@@ -53,6 +53,7 @@ import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.atom.SummaryRow
 import com.cogra.core.designsystem.v2.compose.HelpTopic
+import com.cogra.core.designsystem.v2.compose.UploadGateFailedLine
 import com.cogra.core.designsystem.v2.compose.UploadGateRefusedLine
 import com.cogra.core.designsystem.v2.compose.UploadMedia
 import com.cogra.core.designsystem.v2.compose.UploadStatusLine
@@ -63,11 +64,13 @@ import com.cogra.feature.content.SealTagsFold
 import com.cogra.feature.content.manageTagsLabel
 import com.cogra.feature.content.referenceLabel
 import com.cogra.feature.content.tagsCountWords
+import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.SealBugNotice
 import com.cogra.feature.content.wizard.SealBugTags
 import com.cogra.feature.content.wizard.WRITE_RULE_TITLE
 import com.cogra.feature.content.wizard.actsCountReading
 import com.cogra.feature.content.wizard.sealLabel
+import com.cogra.feature.content.wizard.uploadsLimited
 
 /**
  * `ReplySeal` — every act the reply signs, with its cost, before a
@@ -165,6 +168,8 @@ internal fun ColumnScope.ReplySealActions(
     onHelp: (HelpTopic) -> Unit = {},
     /** The write rule's notice's `Not now`. */
     onWriteRuleNotNow: () -> Unit = {},
+    /** The failed gate's `Retry`: every failed upload starts again (ReplySealUploadFailed.md:27). */
+    onRetryUploads: () -> Unit = {},
 ) {
     if (state.keyAbsent) {
         ReplyKeyAbsentCard(onRestoreKey = onRestoreKey, onLeave = onLeave)
@@ -191,6 +196,18 @@ internal fun ColumnScope.ReplySealActions(
                 media = if (state.isVideoComment) UploadMedia.Video else UploadMedia.Pictures,
                 modifier = Modifier.fillMaxWidth(),
                 testTag = "reply_seal_upload_refused",
+            )
+        } else if (state.uploadsFailed) {
+            // ReplySealUploadFailed.md:3, :5: the fault's fact, `Signing waits
+            // for it.` and Retry, Sign comment disabled beside it; :29: the rate
+            // limit's short line in the fact's place.
+            UploadGateFailedLine(
+                onRetry = onRetryUploads,
+                media = if (state.isVideoComment) UploadMedia.Video else UploadMedia.Pictures,
+                failed = state.picked.count { it.upload is AssetUpload.Failed },
+                limited = state.picked.uploadsLimited(),
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "reply_seal_upload_failed",
             )
         } else if (state.hasPictures && !state.uploadsComplete) {
             UploadStatusLine(

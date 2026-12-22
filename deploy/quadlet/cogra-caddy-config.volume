@@ -1,3 +1,0 @@
-# Caddy's autosaved config (re-derivable from the Caddyfile).
-[Volume]
-VolumeName=cogra-caddy-config

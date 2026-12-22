@@ -64,7 +64,7 @@ class ThreadSheetLayersTest {
         var signed by mutableStateOf(false)
         compose.setContent { Thread(listOf(testComment("c1")), signed = signed) }
         compose.waitForIdle()
-        val fieldBefore = compose.onNodeWithTag("detail_add_comment").getUnclippedBoundsInRoot()
+        val fieldBefore = compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").getUnclippedBoundsInRoot()
 
         signed = true
         // Polled frame by frame, well inside the snackbar's 4 s.
@@ -76,7 +76,7 @@ class ThreadSheetLayersTest {
         compose.onNodeWithTag("postDetail.snackbar.message", useUnmergedTree = true).assertExists()
         val bar = compose.onNodeWithTag(THREAD_SNACKBAR.tag).getUnclippedBoundsInRoot()
         val sheet = compose.onNodeWithTag(THREAD_SHEET.tag).getUnclippedBoundsInRoot()
-        val fieldAfter = compose.onNodeWithTag("detail_add_comment").getUnclippedBoundsInRoot()
+        val fieldAfter = compose.onNodeWithTag("postDetail.threadSheet.foot.addComment").getUnclippedBoundsInRoot()
         assertThat(fieldAfter).isEqualTo(fieldBefore)
         val barCentre = (bar.left + bar.right) / 2
         val sheetCentre = (sheet.left + sheet.right) / 2

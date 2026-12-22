@@ -61,7 +61,7 @@
 // clip then PLAYS is its surface's stage's to decide in both cases.
 //
 // The fullscreen viewer is the one presentation that also carries the PLAY
-// STATE (PostDetailVideo.md:57–61, ViewerVideo.md:5): the detail clip HANDS
+// STATE (PostDetailVideo.md:57–61, ViewerVideo.md:7): the detail clip HANDS
 // its clip over as the viewer opens — remembers where it stood and whether it
 // played, gives up its element and leaves its stage, so nothing of it plays
 // behind the viewer — and the viewer CARRIES that state in; on close the
@@ -195,7 +195,7 @@ function Player({
   /**
    * This presentation CARRIES ON a clip shown elsewhere — the fullscreen
    * viewer opened on the detail clip: it opens at the remembered frame AND in
-   * the remembered play state (PostDetailVideo.md:57–61, ViewerVideo.md:5),
+   * the remembered play state (PostDetailVideo.md:57–61, ViewerVideo.md:7),
    * rather than its stage deciding. With nothing remembered, the stage's law.
    */
   carry?: boolean;
@@ -422,7 +422,7 @@ function Player({
   /**
    * The way into the fullscreen viewer, handing the clip over first: where it
    * stands and whether it plays are remembered BEFORE the viewer renders, so
-   * the viewer opens on them (ViewerVideo.md:5, PostDetailVideo.md:57).
+   * the viewer opens on them (ViewerVideo.md:7, PostDetailVideo.md:57).
    */
   const openViewer =
     onOpenViewer === undefined

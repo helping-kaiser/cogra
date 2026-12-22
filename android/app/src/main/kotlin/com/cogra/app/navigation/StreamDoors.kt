@@ -28,14 +28,16 @@ import com.cogra.feature.content.ReelRoute
 import com.cogra.feature.content.StreamDoorAsks
 import com.cogra.feature.content.StreamOrigin
 import com.cogra.feature.content.StreamThread
+import com.cogra.feature.content.StreamUnreadClip
 import com.cogra.feature.content.handsOnToStream
 import com.cogra.feature.content.rememberDoorStream
 
 /**
- * Whether the post's page at [entry] hands on to the stream holding its one
- * clip, and if so does it: the post is a stream clip, any comment to land on
- * has answered (`CommentNotFound` stays the whole screen), and the door is no
- * held one ([PostDetail.heldPage]). True means the page draws nothing.
+ * Whether the post's page at [entry] hands on to the stream, and if so does it:
+ * the post is a stream clip and any comment to land on has answered
+ * (`CommentNotFound` stays the whole screen). A post of a list the stream walks
+ * hands on to that list's stream ([PostDetail.listStream]); every other door to
+ * the stream holding its one clip. True means the page draws nothing.
  */
 @Composable
 internal fun ShellScope.handsOnToTheStream(
@@ -44,27 +46,49 @@ internal fun ShellScope.handsOnToTheStream(
     page: PostDetailViewModel,
 ): Boolean {
     val state by page.state.collectAsStateWithLifecycle()
-    val handsOn = !route.heldPage && state.handsOnToStream()
+    val handsOn = state.handsOnToStream()
     if (handsOn) {
         LaunchedEffect(entry.id) {
             if (navController.currentBackStackEntry?.id != entry.id) return@LaunchedEffect
+            // A REPLY SIGNED ON ITS WAY HERE STILL LANDS (ReplySettled.md:3, :5,
+            // :9; ReplySeal.md:17): a reply whose key was restored at its seal
+            // leaves onto this page ([leaveReply]) and reports what it signed to
+            // it, and the page leaves the stack as it hands on. The stream's
+            // thread is the one that reopens, so the report goes with it.
+            val signed = entry.savedStateHandle.get<Boolean>(commentSignedKey.name) == true
+            val parent = entry.savedStateHandle.get<String>(commentParentKey.name)
             navController.navigate(route.asStream()) {
                 popUpTo<PostDetail> { inclusive = true }
+            }
+            if (signed) {
+                navController.reportToCurrent(commentSignedKey, true)
+                navController.reportToCurrent(commentParentKey, parent)
             }
         }
     }
     return handsOn
 }
 
-/** The stream holding the page's one clip, asked what the page was asked (`Reel.md:11`, `:13`, `:15`). */
-private fun PostDetail.asStream() = Reel(
-    postId = postId,
-    from = StreamOrigin.Door(from).token,
-    commentId = commentId,
-    aimReply = aimReply,
-    published = published,
-    edited = edited,
-)
+/**
+ * The stream the page hands on to, asked what the page was asked: a list's
+ * stream on the clip, with the thread up where the door landed on a comment
+ * (`Reel.md:7`, `:19`); else the stream holding the one clip (`:13`, `:17`, `:21`,
+ * `:23`). A comment's head row asks for no thread (jakob 2026-12-16, point 15).
+ */
+private fun PostDetail.asStream(): Reel {
+    if (listStream != null) {
+        return Reel(postId = postId, from = listStream, commentId = commentId, aimReply = aimReply)
+    }
+    return Reel(
+        postId = postId,
+        from = StreamOrigin.Door(from).token,
+        commentId = commentId.takeUnless { headRow },
+        aimReply = aimReply && !headRow,
+        published = published,
+        edited = edited,
+        threadUp = threadUp,
+    )
+}
 
 /**
  * The stream a door opened on one clip ([StreamOrigin.Door]): its clip read
@@ -76,9 +100,17 @@ private fun PostDetail.asStream() = Reel(
 internal fun ShellScope.DoorStreamDestination(entry: NavBackStackEntry, route: Reel, origin: StreamOrigin.Door) {
     val accountId by authState.accountId.collectAsStateWithLifecycle()
     val thread = entry.threadReturn(navController)
-    val source = rememberDoorStream(hiltViewModel<DoorClipViewModel>(entry), route.postId)
+    val door = hiltViewModel<DoorClipViewModel>(entry)
+    val source = rememberDoorStream(door, route.postId)
+    val clip by door.clip.collectAsStateWithLifecycle()
     val (edited, consumeEdited) = entry.navResult(streamEditedKey)
     CograTheme(darkTheme = true) {
+        // Reopened on a clip whose read fails: the stream stands on it with
+        // Retry, never closing onto its door (Reel.md:271).
+        if (clip.failed) {
+            StreamUnreadClip(origin, onBack = { navController.navigateUp() }, onRetry = door::retry)
+            return@CograTheme
+        }
         ReelRoute(
             postId = route.postId,
             origin = origin,
@@ -87,6 +119,7 @@ internal fun ShellScope.DoorStreamDestination(entry: NavBackStackEntry, route: R
             doors = reelDoors(),
             asks = StreamDoorAsks(
                 landOn = route.commentId,
+                threadUp = route.threadUp,
                 aimReply = route.aimReply,
                 published = route.published,
                 landing = route.published || route.edited,

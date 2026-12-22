@@ -194,6 +194,27 @@ class FeedHeadOrderTest {
         assertThat(postDidNotLandLeads(postAt = 1_000, profileChangeAt = 2_000)).isFalse()
     }
 
+    // nodes.json (ComposeExpired, round 88 lane H): all five nodes of the card
+    // carry the key `1` — `feed.didntLand`, `.title`, `.body`, `.dismiss`,
+    // `.openDraft`. The root wears it in its tag; each part wears its bare path
+    // INSIDE that root and takes the key from it (`DataNode`'s (path, key)
+    // model; the harness's differ: "everything within an instance inherits the
+    // instance root's key"), as `didntSign.unsigned`'s parts do.
+    @Test
+    fun theFiveNodesOfTheCardAreKeyedByItsPlace() {
+        render(FeedUiState(loading = false, posts = listOf(testPost("p1"))))
+        compose.onAllNodes(hasTestTag(EXPIRED), useUnmergedTree = true).assertCountEquals(1)
+        for (part in listOf("title", "body", "dismiss", "openDraft")) {
+            compose.onAllNodes(
+                hasTestTag("feed.didntLand.$part") and hasAnyAncestor(hasTestTag(EXPIRED)),
+                useUnmergedTree = true,
+            ).assertCountEquals(1)
+            // Never a part keyed apart from its card, nor one standing outside it.
+            compose.onAllNodes(hasTestTag("feed.didntLand.$part:1"), useUnmergedTree = true).assertCountEquals(0)
+            compose.onAllNodes(hasTestTag("feed.didntLand.$part"), useUnmergedTree = true).assertCountEquals(1)
+        }
+    }
+
     private companion object {
         const val FIRST = "feed.didntLand:1"
         const val SECOND = "feed.didntLand:2"

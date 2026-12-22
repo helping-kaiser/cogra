@@ -51,8 +51,8 @@ export function BorrowedViewBand({
   testId?: string;
   /**
    * The registered band (`feed.borrowedViewBand`), on a screen whose board
-   * draws it; it and its avatar and line then wear the node ids. The guest's
-   * action is drawn on no registered board, so it keeps its legacy id.
+   * draws it; it and its avatar, line and the guest's action (FeedBare) then
+   * wear the node ids.
    */
   node?: DataNode;
 }) {
@@ -75,7 +75,7 @@ export function BorrowedViewBand({
       </span>
       {actionLabel !== undefined && onAction !== undefined && (
         <span className="flex-none">
-          <Button testId={`${testId}-action`} variant="text" size="sm" onClick={onAction}>
+          <Button testId={`${testId}-action`} node={part(node, "action")} variant="text" size="sm" onClick={onAction}>
             {actionLabel}
           </Button>
         </span>

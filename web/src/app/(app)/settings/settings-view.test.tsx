@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { keepExpiredCards, readExpiredCards } from "@/lib/didnt-sign/expired-cards";
+import { keepExpiredCards, raiseExpiredCard, readExpiredCards } from "@/lib/didnt-sign/expired-cards";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +13,7 @@ import type { StanceCommit } from "@/lib/stance/stance-data";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
 import { createTokenStore } from "@/lib/session/token-store";
 import { accountFilterLevel, setAccountFilterLevel } from "@/lib/settings/sensitive-content";
+import type { HoldAnswer } from "@/lib/identity/device-lock";
 import type { IdentityStore } from "@/lib/identity/store";
 import { buttonClassName } from "@/lib/ui/button";
 import { fakeIdentityStore } from "@/test/identity";
@@ -153,6 +154,8 @@ function renderSettings({
   // the engine itself is covered by `device-lock.test.ts`.
   const deviceLock = {
     ensureHeld: vi.fn<(account: string) => Promise<"held" | "failed">>(async () => "held"),
+    // `Sign out, keep them locked`'s hold, answering why none is held (SignOutConfirm.md:27-31).
+    hold: vi.fn<(account: string) => Promise<HoldAnswer>>(async () => ({ kind: "held" })),
     discard: vi.fn(async () => {}),
     // LOCK as the engine runs it: the tokens go first (its step 2), then the
     // set is sealed — the sealing itself is `device-lock.test.ts`'s.
@@ -1084,7 +1087,7 @@ describe("signing out", () => {
     expect(await readExpiredCards("acct-1")).toHaveLength(1);
   });
 
-  it("sign_out_forgotten_with_a_backup_clears_without_asking", async () => {
+  it("sign_out_forgotten_with_a_backup_asks_sign_out_and_clear_then_clears_on_its_sign_out", async () => {
     server.use(okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }));
     const { identity, drafts, seals, forgetSeenRecord, tokens } = renderSettings({ ephemeral: true });
     window.localStorage.setItem("cogra.securityNotice.acct-1", "2026-08-10T09:30:00Z");
@@ -1104,6 +1107,15 @@ describe("signing out", () => {
     await addDidntSignRow("acct-2", DIDNT_SIGN_ROW);
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+    // SignOutClear.md:3: the dialog asks first; nothing ends and nothing is
+    // cleared before an answer.
+    expect(await screen.findByTestId("settings.dialog.title")).toHaveTextContent("Sign out and clear this browser?");
+    expect(tokens.accessToken()).toBe("access-1");
+    expect(await identity.actorKey()).not.toBeNull();
+    expect(await readExpiredCards("acct-1")).toHaveLength(1);
+    expect(drafts.clear).not.toHaveBeenCalled();
+    // :15: its Sign out clears it all.
+    fireEvent.click(screen.getByTestId("settings.dialog.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
     // The `Didn't sign` rows go with the backed key (DidntSign.md:67; seam 650
     // point 5), and no other account's.
@@ -1235,6 +1247,7 @@ describe("signing out", () => {
     const { deviceLock, tokens } = renderSettings({ ephemeral: true });
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+    fireEvent.click(await screen.findByTestId("settings.dialog.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
     expect(deviceLock.discard).toHaveBeenCalledWith("acct-1");
   });
@@ -1333,7 +1346,7 @@ describe("signing out", () => {
     "no key": { keyCheck: "settled", keyHere: false, backed: false },
   } as const satisfies Record<string, { keyCheck: KeyCheck; keyHere: boolean; backed: boolean }>;
   type KeyState = keyof typeof KEY_STATES;
-  type Path = "plain" | "purge" | "ask";
+  type Path = "plain" | "purge" | "clear" | "ask";
 
   /** The state table: {remember on/off} × {the key check's answer} → the path that runs. */
   const TABLE: ReadonlyArray<[remember: boolean, key: KeyState, path: Path]> = [
@@ -1345,12 +1358,13 @@ describe("signing out", () => {
     [true, "no key", "plain"],
     // A resolving check makes the tap wait; the answer then decides as always.
     [false, "resolving", "ask"],
-    [false, "resolving, then backed", "purge"],
+    [false, "resolving, then backed", "clear"],
     [false, "resolving, then no key", "purge"],
     [false, "unavailable", "ask"],
-    // A backup positively known clears whatever custody answered (Settings.md:183).
-    [false, "unavailable, backup known", "purge"],
-    [false, "backed", "purge"],
+    // A backup positively known asks the clearing question, every time, whatever
+    // custody answered short of "no key" (Settings.md:191, SignOutClear.md:3).
+    [false, "unavailable, backup known", "clear"],
+    [false, "backed", "clear"],
     [false, "unbacked", "ask"],
     [false, "no key", "purge"],
   ];
@@ -1383,9 +1397,18 @@ describe("signing out", () => {
       await releaseKeyCheck();
     }
     if (path === "ask") {
-      expect(await screen.findByTestId("settings.dialog")).toBeInTheDocument();
+      expect(await screen.findByTestId("settings.dialog.title")).toHaveTextContent("Sign out without a backup?");
       expect(await keyKept()).toBe(true);
       expect(tokens.accessToken()).toBe("access-1");
+    } else if (path === "clear") {
+      // Sign out and clear this browser? asks; nothing ends before its answer,
+      // and its Sign out clears (SignOutClear.md:3, :15).
+      expect(await screen.findByTestId("settings.dialog.title")).toHaveTextContent("Sign out and clear this browser?");
+      expect(await keyKept()).toBe(true);
+      expect(tokens.accessToken()).toBe("access-1");
+      fireEvent.click(screen.getByTestId("settings.dialog.leave"));
+      await waitFor(() => expect(tokens.accessToken()).toBeNull());
+      expect(await keyKept()).toBe(false);
     } else {
       await waitFor(() => expect(tokens.accessToken()).toBeNull());
       expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
@@ -1440,10 +1463,10 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     );
     const rendered = renderSettings({ ephemeral: true });
     const { deviceLock } = rendered;
-    const ensureHeld = deviceLock.ensureHeld.getMockImplementation()!;
-    deviceLock.ensureHeld.mockImplementation(async (account) => {
-      steps.push("ensureHeld");
-      return ensureHeld(account);
+    const hold = deviceLock.hold.getMockImplementation()!;
+    deviceLock.hold.mockImplementation(async (account) => {
+      steps.push("hold");
+      return hold(account);
     });
     const lock = deviceLock.lock.getMockImplementation()!;
     deviceLock.lock.mockImplementation(async (account, clear) => {
@@ -1472,7 +1495,7 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
     expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
     // Revoked while a token still names the session; the engine's LOCK clears it.
-    expect(r.steps).toEqual(["ensureHeld", "revoke", "lock"]);
+    expect(r.steps).toEqual(["hold", "revoke", "lock"]);
     expect(r.deviceLock.lock).toHaveBeenCalledWith("acct-1", expect.any(Function));
     // NEVER erased: the page clears nothing of the set — the engine seals it.
     await nothingErased(r);
@@ -1488,7 +1511,7 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     const r = await openDialog();
     fireEvent.click(screen.getByTestId("settings.dialog.lock"));
     await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
-    expect(r.steps).toEqual(["ensureHeld", "revoke", "lock"]);
+    expect(r.steps).toEqual(["hold", "revoke", "lock"]);
     // The stub lock seals nothing, so the rows still stand in plaintext:
     // the page itself removed none of them.
     expect(await listDidntSignRows("acct-1")).toHaveLength(1);
@@ -1498,7 +1521,7 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     const r = await openDialog("offline");
     fireEvent.click(screen.getByTestId("settings.dialog.lock"));
     await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
-    expect(r.steps).toEqual(["ensureHeld", "revoke", "lock"]);
+    expect(r.steps).toEqual(["hold", "revoke", "lock"]);
     await nothingErased(r);
   });
 
@@ -1584,29 +1607,48 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     expect(dialogAtClear).toBe(true);
   });
 
+  // SignOutConfirm.md:23 (the cards with the rows, jakob 2026-12-17): Erase
+  // them and sign out erases the did-not-land cards for good with the rows.
+  it("signoutconfirm_md_23_erase_them_and_sign_out_erases_the_did_not_land_cards", async () => {
+    const r = await openDialog();
+    keepExpiredCards("acct-1", [{ kind: "vouch", name: "@rafa", at: 1 }]);
+    await raiseExpiredCard("acct-1", "post", 2);
+    await raiseExpiredCard("acct-1", "profileChange", 3);
+    await waitFor(async () => expect(await readExpiredCards("acct-1")).toHaveLength(3));
+    fireEvent.click(screen.getByTestId("settings.dialog.erase"));
+    await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+    await waitFor(async () => expect(await readExpiredCards("acct-1")).toEqual([]));
+    expect(r.deviceLock.ensureHeld).not.toHaveBeenCalled();
+    expect(r.deviceLock.hold).not.toHaveBeenCalled();
+  });
+
   // EVERY WAY THE LOCK CAN FAIL STANDS IN THE DIALOG (NetworkError.md:67-69,
   // :77). With no lock to seal under, nothing can be sealed: the reader stays
   // signed in, nothing is touched, the dialog stays up with its pair, the
   // fault's line stands in it and the answer reads Retry — never the
-  // snackbar. The engine's hold answers `failed` for no answer, a refusal
-  // and the server's limit alike (`device-lock.ts:262-263`), read as no
-  // answer; a throw is a refusal the device made itself (NetworkError.md:7).
+  // snackbar. The engine's hold says which fault it was (`hold`): no answer
+  // (SignOutConfirm.md:27) or a refusal (:29); a throw is a refusal the
+  // device made itself (NetworkError.md:7). The server's limit (:31) keeps
+  // the answer's word, below.
   it.each([
-    ["answers failed", async () => "failed" as const, "That didn't send. Try again."],
+    ["gets no answer", async (): Promise<HoldAnswer> => ({ kind: "notHeld", fault: "noAnswer" }), "That didn't send. Try again.", "failed"],
+    ["is refused", async (): Promise<HoldAnswer> => ({ kind: "notHeld", fault: "refused" }), "That didn't go through. Try again.", "refused"],
     [
       "throws",
-      async (): Promise<"held" | "failed"> => {
+      async (): Promise<HoldAnswer> => {
         throw new Error("storage blocked");
       },
       "That didn't go through. Try again.",
+      "refused",
     ],
-  ])("with no lock held, when obtaining one %s, the line stands in the dialog and Retry retries", async (_name, held, line) => {
+  ])("with no lock held, when obtaining one %s, the line stands in the dialog and Retry retries", async (_name, held, line, key) => {
     const r = await openDialog();
-    r.deviceLock.ensureHeld.mockImplementationOnce(held);
+    r.deviceLock.hold.mockImplementationOnce(held);
     const answer = screen.getByTestId("settings.dialog.lock");
     answer.focus();
     fireEvent.click(answer);
     expect(await screen.findByTestId("settings.dialog.line")).toHaveTextContent(line);
+    expect(screen.getByTestId("settings.dialog")).toHaveAttribute("data-testid-key", key);
     expect(screen.getByTestId("settings.dialog.line")).toHaveAttribute("role", "alert");
     expect(screen.getByTestId("settings.dialog")).toBeInTheDocument();
     expect(answer).toHaveTextContent("Retry");
@@ -1646,10 +1688,10 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
 
   it("while the lock runs the dialog holds: no answer takes a press, the scrim and Escape wait", async () => {
     const r = await openDialog();
-    let finish: (held: "held" | "failed") => void = () => {};
-    r.deviceLock.ensureHeld.mockImplementationOnce(
+    let finish: (held: HoldAnswer) => void = () => {};
+    r.deviceLock.hold.mockImplementationOnce(
       () =>
-        new Promise<"held" | "failed">((resolve) => {
+        new Promise<HoldAnswer>((resolve) => {
           finish = resolve;
         }),
     );
@@ -1665,14 +1707,34 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     expect(screen.getByTestId("settings.dialog")).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
     expect(r.drafts.clear).not.toHaveBeenCalled();
-    await act(async () => finish("failed"));
+    await act(async () => finish({ kind: "notHeld", fault: "noAnswer" }));
     expect(await screen.findByTestId("settings.dialog.line")).toHaveTextContent("That didn't send. Try again.");
     expect(screen.getByTestId("settings.dialog.erase")).not.toHaveAttribute("aria-disabled");
   });
 
+  // SignOutConfirm.md:31: the server will not issue the device lock — the
+  // line stands, and `Sign out, keep them locked` keeps its word, never Retry.
+  it("signoutconfirm_md_31_the_servers_limit_keeps_the_answers_word_and_touches_nothing", async () => {
+    const r = await openDialog();
+    r.deviceLock.hold.mockImplementationOnce(async () => ({ kind: "notHeld", fault: "limited" }));
+    const answer = screen.getByTestId("settings.dialog.lock");
+    fireEvent.click(answer);
+    expect(await screen.findByTestId("settings.dialog.line")).toHaveTextContent(
+      "Limit reached for now. Try again in a little while.",
+    );
+    expect(screen.getByTestId("settings.dialog")).toHaveAttribute("data-testid-key", "limited");
+    expect(answer).toHaveTextContent("Sign out, keep them locked");
+    expect(screen.queryByTestId("settings-snackbar")).not.toBeInTheDocument();
+    expect(r.tokens.accessToken()).toBe("access-1");
+    expect(r.deviceLock.lock).not.toHaveBeenCalled();
+    expect(r.steps).not.toContain("revoke");
+    await nothingErased(r);
+    expect(r.forgetSeenRecord).not.toHaveBeenCalled();
+  });
+
   it("a fault line is gone when the dialog is raised again", async () => {
     const r = await openDialog();
-    r.deviceLock.ensureHeld.mockImplementationOnce(async () => "failed");
+    r.deviceLock.hold.mockImplementationOnce(async () => ({ kind: "notHeld", fault: "noAnswer" }));
     fireEvent.click(screen.getByTestId("settings.dialog.lock"));
     await screen.findByTestId("settings.dialog.line");
     fireEvent.click(screen.getByTestId("settings.dialog"));
@@ -1713,6 +1775,7 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     expect(r.tokens.accessToken()).toBe("access-1");
     expect(r.deviceLock.lock).not.toHaveBeenCalled();
     expect(r.deviceLock.ensureHeld).not.toHaveBeenCalled();
+    expect(r.deviceLock.hold).not.toHaveBeenCalled();
   });
 });
 
@@ -2040,6 +2103,7 @@ describe("the kept picks in settings", () => {
     const { tokens, drafts } = renderSettings({ ephemeral: true });
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+    fireEvent.click(await screen.findByTestId("settings.dialog.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
     expect(drafts.clear).toHaveBeenCalled();
     expect(await listKeptPicks("acct-1")).toEqual([]);
@@ -2055,6 +2119,195 @@ describe("the kept picks in settings", () => {
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     await screen.findByTestId("settings.dialog");
     expect(await listKeptPicks("acct-1")).toHaveLength(1);
+  });
+
+  // SIGN OUT AND CLEAR THIS BROWSER? (SignOutClear.md), raised by the Sign
+  // out row for a forget-on account whose key here is backed.
+  describe("the sign-out-and-clear dialog", () => {
+    async function raise() {
+      const rendered = renderSettings({ ephemeral: true });
+      await screen.findByTestId("settings.credentials.password.status");
+      await waitFor(() => expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", "true"));
+      fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+      await screen.findByTestId("settings.dialog");
+      return rendered;
+    }
+
+    it("signoutclear_md_5_opens_at_every_such_sign_out_and_clears_nothing_before_an_answer", async () => {
+      const { tokens, identity, drafts, deviceLock } = await raise();
+      expect(screen.getByTestId("settings.dialog.title")).toHaveTextContent("Sign out and clear this browser?");
+      expect(tokens.accessToken()).toBe("access-1");
+      expect(await identity.actorKey()).not.toBeNull();
+      expect(drafts.clear).not.toHaveBeenCalled();
+      expect(deviceLock.discard).not.toHaveBeenCalled();
+      // :19: Cancel closes onto settings, signed in, focus on the Sign out row.
+      fireEvent.click(screen.getByTestId("settings.dialog.cancel"));
+      await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+      expect(tokens.accessToken()).toBe("access-1");
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("settings.leaving.leave")));
+      // :5: the next sign-out asks again.
+      fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+      expect(await screen.findByTestId("settings.dialog.title")).toHaveTextContent("Sign out and clear this browser?");
+    });
+
+    it("signoutclear_md_21_23_the_scrim_and_back_close_it_signed_in_nothing_cleared", async () => {
+      const { tokens, identity } = await raise();
+      fireEvent.click(screen.getByTestId("settings.dialog"));
+      await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("settings.leaving.leave")));
+      fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+      const again = await screen.findByTestId("settings.dialog");
+      act(() => {
+        again.dispatchEvent(new Event("cancel", { cancelable: true }));
+      });
+      await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+      expect(tokens.accessToken()).toBe("access-1");
+      expect(await identity.actorKey()).not.toBeNull();
+    });
+
+    it("signoutclear_md_15_clears_and_signs_out_with_no_answer_at_all_no_line_no_retry_no_snackbar", async () => {
+      server.use(gqlLink.mutation("RevokeSession", () => HttpResponse.error()));
+      keepExpiredCards("acct-1", [{ kind: "vouch", name: "@rafa", at: 1 }]);
+      await waitFor(async () => expect(await readExpiredCards("acct-1")).toHaveLength(1));
+      const { tokens, identity, drafts, forgetSeenRecord } = await raise();
+      fireEvent.click(screen.getByTestId("settings.dialog.leave"));
+      await waitFor(() => expect(tokens.accessToken()).toBeNull());
+      expect(await identity.actorKey()).toBeNull();
+      expect(drafts.clear).toHaveBeenCalled();
+      expect(forgetSeenRecord).toHaveBeenCalledWith("acct-1");
+      await waitFor(async () => expect(await readExpiredCards("acct-1")).toEqual([]));
+      expect(screen.queryByTestId("settings.dialog.line")).not.toBeInTheDocument();
+      expect(screen.queryByText("Retry")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("settings-snackbar")?.textContent ?? "").toBe("");
+    });
+
+    it("signoutclear_md_17_a_slow_sign_out_reads_signing_out_in_its_own_place", async () => {
+      server.use(
+        gqlLink.mutation("RevokeSession", async () => {
+          await delay(400);
+          return HttpResponse.json({
+            data: {
+              revokeSession: { __typename: "RevokeSessionPayload", session: { __typename: "Session", id: "s1" }, userErrors: [] },
+            },
+          });
+        }),
+      );
+      const { tokens } = await raise();
+      fireEvent.click(screen.getByTestId("settings.dialog.leave"));
+      await waitFor(() => expect(byNode("settings.dialog.leave", "signing")).toHaveTextContent("Signing out…"));
+      await waitFor(() => expect(tokens.accessToken()).toBeNull());
+    });
+
+    it("signoutclear_md_7_never_opens_where_no_key_is_held", async () => {
+      server.use(okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }));
+      const { tokens } = renderSettings({ ephemeral: true, keyOnDevice: false });
+      await screen.findByTestId("settings.credentials.password.status");
+      fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+      await waitFor(() => expect(tokens.accessToken()).toBeNull());
+      expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+    });
+  });
+});
+
+// FOCUS BACK ON THE SIGN OUT ROW UNDER A REAL MODAL (SignOutClear.md:19, :21;
+// SignOutConfirm.md:33). jsdom draws no top layer, so a row under an open
+// modal dialog takes focus as if nothing covered it. This block models the one
+// platform rule the return depends on (HTML Standard, `showModal()`: the page
+// outside the blocking modal dialog is inert, and an inert element is not a
+// focusable area, so `focus()` on it does nothing). The dialog's removing
+// steps take it out of the top layer, so a disconnected dialog blocks nothing.
+// What it still cannot prove: real top-layer rendering, the platform's own
+// focus restore, or a real pointer on the scrim. The browser check does that.
+describe("focus back on the Sign out row under a modal dialog", () => {
+  function modelModalInertness() {
+    const modal = new Set<HTMLDialogElement>();
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) {
+      this.open = true;
+      modal.add(this);
+    });
+    const close = HTMLDialogElement.prototype.close;
+    const closeSpy = vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function (this: HTMLDialogElement, value?: string) {
+      modal.delete(this);
+      close.call(this, value);
+    });
+    const focus = HTMLElement.prototype.focus;
+    const focusSpy = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, options?: FocusOptions) {
+      const blocking = [...modal].find((dialog) => dialog.isConnected && dialog.open);
+      if (blocking !== undefined && !blocking.contains(this)) return;
+      focus.call(this, options);
+    });
+    return () => {
+      showModal.mockRestore();
+      closeSpy.mockRestore();
+      focusSpy.mockRestore();
+    };
+  }
+
+  let restore: () => void = () => {};
+  beforeEach(() => {
+    restore = modelModalInertness();
+    return () => restore();
+  });
+
+  const row = () => screen.getByTestId("settings.leaving.leave");
+  const gone = () => waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+  const cancelEvent = () =>
+    act(() => {
+      screen.getByTestId("settings.dialog").dispatchEvent(new Event("cancel", { cancelable: true }));
+    });
+
+  async function raiseClear() {
+    const rendered = renderSettings({ ephemeral: true });
+    await screen.findByTestId("settings.credentials.password.status");
+    await waitFor(() => expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", "true"));
+    fireEvent.click(row());
+    expect(await screen.findByTestId("settings.dialog.title")).toHaveTextContent("Sign out and clear this browser?");
+    return rendered;
+  }
+
+  async function raiseConfirm() {
+    server.use(accountHandler({ keyBackupCreatedAt: null }));
+    const rendered = renderSettings({ ephemeral: true });
+    await screen.findByTestId("settings.backup.recovery.status");
+    fireEvent.click(row());
+    expect(await screen.findByTestId("settings.dialog.title")).toHaveTextContent("Sign out without a backup?");
+    return rendered;
+  }
+
+  it("signoutclear_md_19_cancel_returns_focus_to_sign_out", async () => {
+    const { tokens } = await raiseClear();
+    // The model holds: the row under the open dialog takes no focus.
+    row().focus();
+    expect(document.activeElement).not.toBe(row());
+    fireEvent.click(screen.getByTestId("settings.dialog.cancel"));
+    await gone();
+    expect(document.activeElement).toBe(row());
+    expect(tokens.accessToken()).toBe("access-1");
+  });
+
+  it("signoutclear_md_21_scrim_and_escape_return_focus_to_sign_out", async () => {
+    await raiseClear();
+    fireEvent.click(screen.getByTestId("settings.dialog"));
+    await gone();
+    expect(document.activeElement).toBe(row());
+    fireEvent.click(row());
+    await screen.findByTestId("settings.dialog");
+    cancelEvent();
+    await gone();
+    expect(document.activeElement).toBe(row());
+  });
+
+  it("signoutconfirm_md_33_scrim_and_escape_return_focus_to_sign_out", async () => {
+    const { tokens } = await raiseConfirm();
+    fireEvent.click(screen.getByTestId("settings.dialog"));
+    await gone();
+    expect(document.activeElement).toBe(row());
+    fireEvent.click(row());
+    await screen.findByTestId("settings.dialog");
+    cancelEvent();
+    await gone();
+    expect(document.activeElement).toBe(row());
+    expect(tokens.accessToken()).toBe("access-1");
   });
 });
 

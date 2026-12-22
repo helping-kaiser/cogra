@@ -33,9 +33,12 @@ class SignOutConfirmWaitTest {
         compose.setContent {
             SignOutConfirm(
                 onMakeRecoveryCode = { recovery++ },
+                onLock = {},
                 onErase = { erase++ },
                 onDismiss = { dismissed++ },
                 signingOut = signingOut,
+                // The erase is the pressed answer: it alone waits (SignOutConfirm.md:25).
+                pressed = SignOutAnswer.ERASE.takeIf { signingOut },
             )
         }
         compose.mainClock.advanceTimeByFrame()

@@ -44,13 +44,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cogra.app.R
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.token.StateTokens
+import com.cogra.core.designsystem.v2.token.TypeTokens
 
 @Composable
 fun CograBottomBar(
@@ -171,7 +171,7 @@ private fun DestinationSlot(
         // 1.0× — the bar's own label style, `labelMedium` (M3's short bar
         // token) — so the bar holds today's height and the glyph its place.
         label = if (wordsShown) {
-            { Text(name, fontWeight = if (selected) FontWeight.Bold else null) }
+            { Text(name, fontWeight = if (selected) TypeTokens.SelectedTabWeight else null) }
         } else {
             { Spacer(Modifier.height(heldWordLine())) }
         },

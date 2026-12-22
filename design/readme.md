@@ -2991,7 +2991,7 @@ item 33, jakob's rulings the same day).
   whose strip shows the ground of the surface under it with icons keyed
   to that ground — the viewer's black and the stream's dark ground, each
   with light icons — and no paint of the viewer's or the stream's own, the
-  stream's washes included (seam 169). Nothing is cut there —
+  stream's washes included (seam 169; the viewer's black, jakob 2026-12-17). Nothing is cut there —
   it is the surface every crop in the product is measured against — a
   picture pinch-zooms and **the gallery's swipe and its dots** carry
   over, dots only, no arrows (the pager ruling holds here too: arrows
@@ -10064,7 +10064,7 @@ each).
 - **The status strip shows the ground under it.** The viewer's frame and
   the stream's stage end below it; the strip shows the viewer's black or
   the stream's dark ground with light icons, and neither adds paint of its
-  own to it (seam 169, PR-56). Boards stay the
+  own to it (seam 169, PR-56; the viewer's black, jakob 2026-12-17). Boards stay the
   inset-zero case (*The viewer-grammar close*).
 - **The stream is the list it was opened from**, narrowed to its portrait
   and square clips (squares since round 35) in that list's order — the
@@ -14504,6 +14504,76 @@ wrote them:
 - **Registry (lane H):** the key `1` on `feed.didntLand` and its
   `.title`, `.body`, `.dismiss` and `.openDraft` on `ComposeExpired`, with
   one rule entry; no path or key lost, no rule entry's text changed; 265
+  boards, 10605 board-paths, 2545 distinct paths, 677 rule entries.
+
+jakob answered the last ten points on 2026-12-17 (i and j at 14:54, a to
+h at 14:58, "all as rec"). Lane I wrote them, with two defects the
+implementation loop found:
+
+- **A one-clip stream reopened on a clip that cannot load** (a) opens on
+  that clip with its `Retry`, never closing to its door and never opening
+  the post's page.
+- **History's and Saved's search content** (b) keeps no caption of its
+  own; **the `Everything` stream** (c) keeps every post a card touches,
+  opinions and take-backs included (410 keeps "for now"); **the play
+  disc** (e) keeps `Play this video` beside the tap's `Play` and `Pause`.
+- **The did-not-land cards follow the rows** (d) at every sign-out and
+  clearing path, now his ruling; the graph's sign-out, clearing and erase
+  cases and their flows name the cards as the sidecars do.
+- **A limit-stopped upload after `Close`** (f) stands on `Didn't sign`
+  reading `Limit reached for now.` with `Retry` (`DidntSign`'s
+  `upload-limited`).
+- **Saved's narrowing to the people** (g) holds over a changed query
+  until the field is emptied, as built.
+- **The post's page after an edit** (h) names where the edit began in its
+  back arrow, `Back to History` and `Back to Saved` among them, as the
+  one-clip stream's disc does.
+- **The viewer's status strip is black** (i) with light icons while the
+  viewer stands, as the boards said; only the strip's colour of his
+  2026-10-09 word is superseded.
+- **The profile seal's late refusals** (j), after a press that waited on
+  the picture's upload: a reserved name and a change in flight return to
+  the edit (the crop, for the picture's own seal), the write rule keeps
+  the seal's notice.
+- **An immediate deletion** erases nothing from the device, sealed where
+  it can seal and otherwise kept (`DeleteAccount.md:37`, tightened; no
+  behaviour changes). 411 files the web stream's tap-to-pause, which shows
+  no keyboard focus.
+- jakob also ruled on 2026-12-17, to the implementation loop, that the
+  verification link opens the app, so `VerifiedApp` and `VerifyExpired`
+  stand as drawn.
+- **Registry (lane I):** no path, key or rule entry added or lost; the
+  new `rows` value draws a row whose paths and key are registered; 265
+  boards, 10605 board-paths, 2545 distinct paths, 677 rule entries.
+
+The implementation loop's passes turned up two more (seams 700 and 701).
+Lane J wrote them:
+
+- **The two inline sheet feet** go through the `foot` slot: `ComposeLicense`
+  and `RefPairEdit` stand 16px between the last content and the foot's
+  hairline, the master's rule (jakob 2026-11-17) applied to two boards
+  that drew their foot inside the content column. The feet's words,
+  buttons and order stay.
+- **A resend refused by the limit on `VerifyExpired`** reads `Limit
+  reached for now. Try again in a little while.` above `Resend the link`,
+  the button staying, where the screen's other two lines stand: the
+  caller's own attempt limit, never one tied to the address typed, so the
+  screen still never says whether that address has an account. A reading
+  (round 88, seam 702), told to jakob on 2026-12-17; the law, copy-voice
+  and the graph's case carry it, and the board draws none of its refusal
+  lines.
+- **Registry (lane J):** no path, key or rule entry added or lost; 265
+  boards, 10605 board-paths, 2545 distinct paths, 677 rule entries.
+
+The implementation loop found one more gap (seam 711). Lane K wrote it:
+
+- **A picture change that expires** on `AvatarSeal` reads as the profile
+  edit's does: the seal closes and the card `Your profile change didn't
+  land` stands, never the bug notice, never a row on `Didn't sign`; after
+  `Close`, the line under the head goes. Two lines appended to the
+  sidecar, the twins of `ProfileEditSeal`'s; a reading of jakob's
+  2026-12-04 word (question 14) by the twin (round 88, seam 711).
+- **Registry (lane K):** no path, key or rule entry added or lost; 265
   boards, 10605 board-paths, 2545 distinct paths, 677 rule entries.
 
 

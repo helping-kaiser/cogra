@@ -22,7 +22,8 @@
 // `Settings` registration), sessions keyed by position, this device first.
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { useApolloClient } from "@apollo/client/react";
 
 import {
@@ -112,6 +113,7 @@ import {
   signOutPath,
 } from "./settings-logic";
 import { SignOutConfirm, type SignOutPress } from "./sign-out-confirm";
+import { SignOutClear } from "./sign-out-clear";
 import { type LockFault, signOutKeepingLocked } from "./sign-out-locked";
 
 const NODE: DataNode = { path: "settings" };
@@ -165,6 +167,20 @@ function hardNavigate(url: string) {
   window.location.replace(url);
 }
 
+/**
+ * Close a dialog, THEN hand focus back to the row that raised it. Under an open
+ * modal `<dialog>` the page is inert (HTML Standard, `showModal()`: everything
+ * outside the blocking modal dialog is inert), so `focus()` on the row while the
+ * dialog still stands does nothing; and React removes the dialog rather than
+ * calling `close()`, so the platform's own focus restore never runs. `flushSync`
+ * commits the close first (react.dev, `flushSync`; "Manipulating the DOM with
+ * Refs"), and the row is focusable again by the next line.
+ */
+function closeThenFocus(close: () => void, row: RefObject<HTMLElement | null>) {
+  flushSync(close);
+  row.current?.focus();
+}
+
 export function SettingsView({
   store = identityStore,
   drafts = composeDraftStore,
@@ -194,7 +210,7 @@ export function SettingsView({
   forgetSeenRecord?: (account: string) => Promise<void>;
   erase?: () => Promise<void>;
   leave?: (url: string) => void;
-  deviceLock?: Pick<DeviceLockEngine, "ensureHeld" | "discard" | "lock">;
+  deviceLock?: Pick<DeviceLockEngine, "ensureHeld" | "hold" | "discard" | "lock">;
 } = {}) {
   const client = useApolloClient();
   const guard = useAuthGuard();
@@ -260,6 +276,8 @@ export function SettingsView({
   const [elsewhereFailed, setElsewhereFailed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /** Sign out and clear this browser? (SignOutClear.md): up while a backed key's sign-out asks. */
+  const [clearOpen, setClearOpen] = useState(false);
   /** Why the dialog's last `Sign out, keep them locked` left the reader here. */
   const [lockFault, setLockFault] = useState<LockFault | null>(null);
   /** The dialog's answer in flight, whose word turns to `Signing out…` past 200ms. */
@@ -494,10 +512,10 @@ export function SettingsView({
     // A pending security notice is a device-local flag, purged with the rest
     // (auth.md "Sign-out"); a remembered account's sign-out keeps it.
     if (accountId !== null) securityNotices.forget(accountId);
-    // The profile change's watch and its did-not-land notice are the same
-    // device-local tier (`profile/profile-change-fate.ts`).
+    // The profile change's watch is the same device-local tier
+    // (`profile/profile-change-fate.ts`).
     if (accountId !== null) profileChangeFates.forget(accountId);
-    // So do the other families' did-not-land cards (`didnt-sign/expired-cards.ts`).
+    // So do the did-not-land cards, every family's (`didnt-sign/expired-cards.ts`).
     if (accountId !== null) {
       try {
         await forgetExpiredCards(accountId);
@@ -560,6 +578,13 @@ export function SettingsView({
       setSigningOut(false);
       setLockFault(null);
       setConfirmOpen(true);
+      return;
+    }
+    // A BACKED KEY ASKS FIRST, every time (SignOutClear.md:3, :5): nothing ends
+    // and nothing is cleared before an answer.
+    if (path === "clear") {
+      setSigningOut(false);
+      setClearOpen(true);
       return;
     }
     await endSession(path === "purge");
@@ -1084,6 +1109,24 @@ export function SettingsView({
         />
       )}
 
+      {clearOpen && (
+        <SignOutClear
+          pressed={signingOut}
+          slow={signOutSlow}
+          // SignOutClear.md:15: the session ends and the key, the draft, any
+          // kept picks, the DidntSign rows, the did-not-land cards and the seen
+          // list's copy are cleared, whatever the server answers — the purge
+          // path (`purgeCustody`, `forgetExpiredCards` among it); no line, no
+          // Retry, no snackbar. The session's end takes the page away.
+          onLeave={() => {
+            if (signingOut) return;
+            void endSession(true).then(() => setClearOpen(false));
+          }}
+          // :19-:23: still signed in, nothing cleared, focus back on Sign out.
+          onDismiss={() => closeThenFocus(() => setClearOpen(false), signOutRow)}
+        />
+      )}
+
       {confirmOpen && (
         <SignOutConfirm
           onMakeCode={() => {
@@ -1105,10 +1148,8 @@ export function SettingsView({
               setSignOutPressed(null);
             });
           }}
-          onDismiss={() => {
-            setConfirmOpen(false);
-            signOutRow.current?.focus();
-          }}
+          // :33: closes onto settings, focus back on the Sign out row.
+          onDismiss={() => closeThenFocus(() => setConfirmOpen(false), signOutRow)}
         />
       )}
 

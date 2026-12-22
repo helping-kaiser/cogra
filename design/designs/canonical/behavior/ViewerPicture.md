@@ -2,7 +2,7 @@
 
 ALWAYS the viewer is the whole screen below the system status bar, on black with nothing behind it
 
-ALWAYS the system status strip shows the viewer's black ground with light icons while the viewer stands, and the viewer adds no paint of its own to it
+ALWAYS the system status strip shows the viewer's black ground with light icons while the viewer stands, and the viewer adds no paint of its own to it (jakob 2026-12-17)
 
 ALWAYS the frame stands whole at its own ratio, never cut
 

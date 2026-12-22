@@ -11,6 +11,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { expiredCardsOf } from "@/lib/didnt-sign/expired-cards";
 import { createTokenStore } from "@/lib/session/token-store";
 import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
@@ -740,8 +741,11 @@ describe("the compose wizard", () => {
     fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
     fireEvent.click(await screen.findByTestId("wizard-sign"));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/)));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
     // The notice's promise, made true here rather than in its own copy.
+    // Its card stands in the account's did-not-land cards, sealed with the rows
+    // (ComposeExpired.md:3, :23), never in the address.
+    expect(expiredCardsOf("acct-1").map((card) => card.kind)).toEqual(["post"]);
     expect(drafts.held()?.words).toBe("words");
   });
 
@@ -2231,7 +2235,7 @@ describe("Retry after a signing that did not answer", () => {
 
     expect(await screen.findByTestId("wizard-retry")).toBeInTheDocument();
     expect(screen.getByTestId("wizard-transport-error")).toBeInTheDocument();
-    expect(push).not.toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/));
+    expect(push).not.toHaveBeenCalledWith("/feed");
     expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: ["w1a", "w1b"] }));
 
     fireEvent.click(screen.getByTestId("wizard-retry"));
@@ -2258,7 +2262,7 @@ describe("Retry after a signing that did not answer", () => {
     fireEvent.click(await screen.findByTestId("wizard-retry"));
     await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
     expect(await screen.findByTestId("wizard-retry")).toBeInTheDocument();
-    expect(push).not.toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/));
+    expect(push).not.toHaveBeenCalledWith("/feed");
     expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ writes: ["w1a", "w1b"] }));
 
     fireEvent.click(screen.getByTestId("wizard-retry"));
@@ -2274,7 +2278,7 @@ describe("Retry after a signing that did not answer", () => {
     mount(drafts, fakeWriteSigner({ signStaged: async (write) => expiredOne(write.id) }));
     await signWords("Low tide.");
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/)));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
     expect(drafts.held()?.attempt).toBeNull();
     expect(drafts.held()?.words).toBe("Low tide.");
   });
@@ -2307,7 +2311,7 @@ describe("Retry after a signing that did not answer", () => {
     );
     mount(fakeDrafts(), fakeWriteSigner({ signStaged: async (write) => expiredOne(write.id) }));
     await signWords("Low tide.");
-    await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/)));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
     expect(push).toHaveBeenCalledTimes(1);
   });
 

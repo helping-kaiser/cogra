@@ -1,6 +1,6 @@
 // CONTINUITY — one clip, many presentations (the stage-law packet §6,
 // `continuity.test.tsx`; FeedCover.md:7–13, PostDetailVideo.md:43–51,
-// ViewerVideo.md:5). The session's clip memory (`clip-memory.ts`) carries a
+// ViewerVideo.md:7). The session's clip memory (`clip-memory.ts`) carries a
 // clip's reached frame card → detail → back, across remounts, and — with the
 // play state — detail clip → viewer → detail clip. The feed's refresh reset
 // (FeedCover.md:13) is pinned where the refresh lives, `feed-view.test.tsx`.
@@ -155,7 +155,7 @@ describe("card → detail → back (PostDetailVideo.md:43/45)", () => {
   });
 });
 
-describe("detail → viewer → detail (PostDetailVideo.md:47–51, ViewerVideo.md:5)", () => {
+describe("detail → viewer → detail (PostDetailVideo.md:47–51, ViewerVideo.md:7)", () => {
   it("the viewer opens at the detail clip's position and playing, and the detail clip'stops (D13, W02, N1)", () => {
     render(<Detail />);
     onScreen("detail-media");

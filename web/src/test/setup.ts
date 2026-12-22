@@ -4,7 +4,7 @@ import "@testing-library/jest-dom/vitest";
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { cleanup } from "@testing-library/react";
-import { afterEach, beforeEach } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 
 import { resetSeenRecordForTests } from "@/lib/history/seen-record";
 import { safeStorage } from "@/lib/safe-storage";
@@ -24,7 +24,7 @@ import { resetElementPoolForTests } from "@/lib/ui2/media/video-stage";
 import { setDefaultXhrForTests } from "@/lib/api/bounded-fetch";
 
 import { installTestFetch, resetRequestCountForTests, takeRunaway } from "./fetch";
-import { FetchBackedXhr } from "./fetch-xhr";
+import { beginPageForTests, endPageForTests, FetchBackedXhr } from "./fetch-xhr";
 import { installMediaEnvironment, resetMediaEnvironmentForTests } from "./media-env";
 
 afterEach(cleanup);
@@ -90,12 +90,15 @@ beforeEach(() => {
   safeStorage("session").clear();
 });
 
-// jsdom implements no Pointer Events (jsdom#2527), which the stance pad
-// is built on — they are the platform's own unification of mouse, touch,
-// and pen. MouseEvent already carries the coordinates and the bubbling
-// the pad reads, so the constructor is filled in over it, and capture
-// becomes a bookkeeping no-op: there is no second element to steal the
-// events in a test.
+// Pointer Events, which the stance pad is built on. Each stand-in below runs
+// only where jsdom lacks the member. jsdom 31.1 added pointer capture over
+// one simulated mouse whose pointer id is 1: capturing or releasing any other
+// id throws NotFoundError, as a browser does for a pointer that is not
+// active (Pointer Events, setPointerCapture), and hasPointerCapture is always
+// false. So a test gesture that reaches a capture uses pointerId 1; a second
+// contact (a pinch, an outside press) keeps its own id and must not capture.
+// Before 31.1, capture is a bookkeeping stand-in: there is no second element
+// to steal the events in a test.
 if (typeof window !== "undefined" && window.PointerEvent === undefined) {
   class JsdomPointerEvent extends MouseEvent {
     readonly pointerId: number;
@@ -168,6 +171,12 @@ beforeEach(() => resetRequestCountForTests());
 beforeEach(() =>
   setDefaultXhrForTests(() => new FetchBackedXhr() as unknown as XMLHttpRequest),
 );
+// A request still running when the file ends goes with its page, firing
+// nothing into a torn-down environment (fetch-xhr.ts). A setup file's
+// `afterAll` is registered first, so under Vitest's default `stack` hook order
+// it runs last, after the file's own (Vitest docs, `sequence.hooks`).
+beforeAll(beginPageForTests);
+afterAll(endPageForTests);
 afterEach(() => {
   const runaway = takeRunaway();
   if (runaway !== null) throw new Error(runaway);

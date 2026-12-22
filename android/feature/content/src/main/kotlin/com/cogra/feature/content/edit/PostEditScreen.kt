@@ -125,9 +125,24 @@ fun PostEditRoute(
     deletionBand: @Composable () -> Unit = {},
     /** The bug notice's `Report a problem`: the report opens over the edit, which waits as it was. */
     onReportProblem: () -> Unit = {},
+    /** Back from Restore with the key (Restore.md:39), until [onRestoreRead]; [keyOnDevice] reads it again. */
+    restored: Boolean = false,
+    keyOnDevice: suspend () -> Boolean = { false },
+    onRestoreRead: () -> Unit = {},
     viewModel: PostEditViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // A RESTORE BEGUN AT THE EDIT'S KEY-ABSENT SEAL RETURNS TO IT, THE EDIT
+    // INTACT (Restore.md:39; EditCompose.md, EditComposeVideo.md, EditWords.md,
+    // their last lines; jakob 2026-12-16, point e): the key read again, Sign
+    // the edit stands once it is here. The view model is this entry's, so the
+    // edit held across the trip is the one the seal left.
+    LaunchedEffect(restored) {
+        if (restored) {
+            viewModel.onBackFromRestore(keyOnDevice())
+            onRestoreRead()
+        }
+    }
     LaunchedEffect(postId) { viewModel.start(postId) }
     LaunchedEffect(state.saved) {
         if (state.saved) {

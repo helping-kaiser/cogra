@@ -355,7 +355,7 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun theSheetOverSettingsIsTitledWithItsNoteAndItsDoneCommits() {
+    fun theSheetOverSettingsIsTitledWithNoNoteAndItsDoneCommits() {
         var done = 0
         render(
             SettingsUiState(account = account(), now = NOW, readingSheet = FeedFilter.DEFAULT),
@@ -367,7 +367,8 @@ class SettingsScreenTest {
             useUnmergedTree = true,
         ).assertExists()
         node("settings.feedSheet.title.help").assertExists()
-        node("settings.feedSheet.note").assertTextEquals("Every feed starts from this.")
+        // SettingsReading.jsx draws the title alone (the note was cut, round 42, A2).
+        node("settings.feedSheet.note").assertDoesNotExist()
         node("settings.feedSheet.foot.done").performClick()
         assertThat(done).isEqualTo(1)
     }
@@ -587,8 +588,8 @@ class SettingsScreenTest {
                 "one — including CoGra — can bring them back.",
         )
         node("settings.dialog.title").assertIsFocused()
-        // HELD: the lock is the custody packet's slice S.
-        assertThat(compose.onAllNodesWithTag("settings.dialog.lock").fetchSemanticsNodes()).isEmpty()
+        // SignOutConfirm.md:11: the third answer, quiet, between the code and the erase.
+        compose.onNodeWithTag("settings.dialog.lock").assertTextEquals("Sign out, keep them locked")
     }
 
     @Test
@@ -705,10 +706,8 @@ class SettingsScreenTest {
         ).assertIsSelected()
         compose.onNode(hasTestTag("settings.licenseSheet.record.tier:1"), useUnmergedTree = true).assertIsSelected()
         node("settings.licenseSheet.title").assertIsFocused()
-        node("settings.licenseSheet.foot.summary").assertTextEquals(
-            "Credit commercially · Not logged — commercial uses credit you; everything else is free, " +
-                "and uses go unlogged.",
-        )
+        // The pair's name alone (copy-voice `licenseSummary`, jakob 2026-11-12).
+        node("settings.licenseSheet.foot.summary").assertTextEquals("Credit commercially · Not logged")
     }
 
     @Test

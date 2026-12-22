@@ -121,42 +121,7 @@ fun SettingsRoute(
         onNoticeShown = onNoticeShown,
         clearingInView = clearingInView,
         onClearingShown = onClearingShown,
-        actions = SettingsActions(
-            onTheme = viewModel::onTheme,
-            onStanceInputMode = viewModel::onStanceInputMode,
-            onOpenLicense = viewModel::onOpenLicense,
-            onStageLicense = viewModel::onStageLicense,
-            onLicenseDone = viewModel::onLicenseDone,
-            onDismissLicense = viewModel::onDismissLicense,
-            onRetryLicense = viewModel::onRetryLicense,
-            onOpenReading = viewModel::onOpenReading,
-            onStageReading = viewModel::onStageReading,
-            onResetReading = viewModel::onResetReading,
-            onReadingDone = viewModel::onReadingDone,
-            onDismissReading = viewModel::onDismissReading,
-            onShowExactValues = viewModel::onShowExactValues,
-            onAlwaysUnveil = viewModel::onAlwaysUnveil,
-            onRetryUnveil = viewModel::onRetryUnveil,
-            onRevokeSession = viewModel::onRevokeSession,
-            onRevokeOthers = viewModel::onRevokeOthers,
-            onForgetOnSignOut = viewModel::onForgetOnSignOut,
-            onSignOut = viewModel::onSignOut,
-            onEraseAndSignOut = viewModel::onEraseAndSignOut,
-            onDismissSignOutConfirm = viewModel::onDismissSignOutConfirm,
-            onMakeRecoveryCode = {
-                viewModel.onMakeRecoveryCode()
-                doors.onOpenBackup()
-            },
-            onErase = viewModel::onErase,
-            onEraseEverything = viewModel::onEraseEverything,
-            onDismissEraseConfirm = viewModel::onDismissEraseConfirm,
-            onMakeRecoveryCodeFromErase = {
-                viewModel.onMakeRecoveryCodeFromErase()
-                doors.onOpenBackup()
-            },
-            onDeleteAccount = viewModel::onDeleteAccount,
-            onCancelDeletion = viewModel::onCancelDeletion,
-        ),
+        actions = settingsActions(viewModel, doors),
         doors = doors.copy(
             onContact = {
                 doors.onContact()
@@ -167,6 +132,47 @@ fun SettingsRoute(
         ),
     )
 }
+
+/** The page's answers, each wired to its ViewModel act (the two recovery-code answers open Backup too). */
+private fun settingsActions(viewModel: SettingsViewModel, doors: SettingsDoors) = SettingsActions(
+    onTheme = viewModel::onTheme,
+    onStanceInputMode = viewModel::onStanceInputMode,
+    onOpenLicense = viewModel::onOpenLicense,
+    onStageLicense = viewModel::onStageLicense,
+    onLicenseDone = viewModel::onLicenseDone,
+    onDismissLicense = viewModel::onDismissLicense,
+    onRetryLicense = viewModel::onRetryLicense,
+    onOpenReading = viewModel::onOpenReading,
+    onStageReading = viewModel::onStageReading,
+    onResetReading = viewModel::onResetReading,
+    onReadingDone = viewModel::onReadingDone,
+    onDismissReading = viewModel::onDismissReading,
+    onShowExactValues = viewModel::onShowExactValues,
+    onAlwaysUnveil = viewModel::onAlwaysUnveil,
+    onRetryUnveil = viewModel::onRetryUnveil,
+    onRevokeSession = viewModel::onRevokeSession,
+    onRevokeOthers = viewModel::onRevokeOthers,
+    onForgetOnSignOut = viewModel::onForgetOnSignOut,
+    onSignOut = viewModel::onSignOut,
+    onEraseAndSignOut = viewModel::onEraseAndSignOut,
+    onSignOutKeepLocked = viewModel::onSignOutKeepLocked,
+    onDismissSignOutConfirm = viewModel::onDismissSignOutConfirm,
+    onSignOutClear = viewModel::onSignOutClear,
+    onDismissSignOutClear = viewModel::onDismissSignOutClear,
+    onMakeRecoveryCode = {
+        viewModel.onMakeRecoveryCode()
+        doors.onOpenBackup()
+    },
+    onErase = viewModel::onErase,
+    onEraseEverything = viewModel::onEraseEverything,
+    onDismissEraseConfirm = viewModel::onDismissEraseConfirm,
+    onMakeRecoveryCodeFromErase = {
+        viewModel.onMakeRecoveryCodeFromErase()
+        doors.onOpenBackup()
+    },
+    onDeleteAccount = viewModel::onDeleteAccount,
+    onCancelDeletion = viewModel::onCancelDeletion,
+)
 
 /** The page's own acts, wired to the ViewModel by the route. */
 data class SettingsActions(
@@ -192,7 +198,13 @@ data class SettingsActions(
     val onForgetOnSignOut: () -> Unit = {},
     val onSignOut: () -> Unit = {},
     val onEraseAndSignOut: () -> Unit = {},
+    /** `Sign out, keep them locked` (SignOutConfirm.md:19). */
+    val onSignOutKeepLocked: () -> Unit = {},
     val onDismissSignOutConfirm: () -> Unit = {},
+    /** SignOutClear's `Sign out` (SignOutClear.md:15). */
+    val onSignOutClear: () -> Unit = {},
+    /** SignOutClear's Cancel, scrim or Back (SignOutClear.md:19-23). */
+    val onDismissSignOutClear: () -> Unit = {},
     val onMakeRecoveryCode: () -> Unit = {},
     /** The Clearing data row: raises `EraseConfirm`, erases nothing. */
     val onErase: () -> Unit = {},
@@ -283,8 +295,8 @@ fun SettingsScreen(
 }
 
 /**
- * The overlays over the page: What your feed shows, then the two think-twice
- * dialogs — the sign-out ask and the erase (`SettingsOverlays.kt`).
+ * The overlays over the page: What your feed shows, then the think-twice
+ * dialogs — the two sign-out asks and the erase (`SettingsOverlays.kt`).
  */
 @Composable
 private fun SettingsDialogs(state: SettingsUiState, actions: SettingsActions, readingFocus: FocusRequester) {
@@ -292,8 +304,18 @@ private fun SettingsDialogs(state: SettingsUiState, actions: SettingsActions, re
     if (state.signOutConfirmOpen) {
         SignOutConfirm(
             onMakeRecoveryCode = actions.onMakeRecoveryCode,
+            onLock = actions.onSignOutKeepLocked,
             onErase = actions.onEraseAndSignOut,
             onDismiss = actions.onDismissSignOutConfirm,
+            signingOut = state.signingOut,
+            pressed = state.signOutPressed,
+            fault = state.lockFault,
+        )
+    }
+    if (state.signOutClearOpen) {
+        SignOutClear(
+            onLeave = actions.onSignOutClear,
+            onDismiss = actions.onDismissSignOutClear,
             signingOut = state.signingOut,
         )
     }
