@@ -104,11 +104,11 @@ class UnseenClipNavigationTest {
         traces.answers += TraceFetch.Answered(TraceCast.ownAnswer(score = 1.0))
 
         compose.onNodeWithTag("feed.card.actionRow.score").performScrollTo().performClick()
-        waitUntil { onTop<ScoreTrace>() }
+        waitUntil("ScoreTrace on top") { onTop<ScoreTrace>() }
         assertStopped()
 
         goBack()
-        waitUntil { onTop<Feed>() }
+        waitUntil("Feed on top") { onTop<Feed>() }
         assertPlaysFrom(reached)
     }
 
@@ -119,11 +119,11 @@ class UnseenClipNavigationTest {
         val reached = seek()
 
         tapSlot("profile")
-        waitUntil { onTop<Profile>() }
+        waitUntil("Profile on top") { onTop<Profile>() }
         assertStopped()
 
         tapSlot("feed")
-        waitUntil { onTop<Feed>() }
+        waitUntil("Feed on top") { onTop<Feed>() }
         assertPlaysFrom(reached)
     }
 
@@ -132,7 +132,7 @@ class UnseenClipNavigationTest {
         onTheFeedPlaying()
 
         compose.onNodeWithTag("feed.card.authorChip").performClick()
-        waitUntil { onTop<Profile>() }
+        waitUntil("Profile on top") { onTop<Profile>() }
 
         assertStopped()
     }
@@ -150,11 +150,11 @@ class UnseenClipNavigationTest {
         onTheDetailPlaying()
 
         compose.onAllNodesWithTag("postDetail.card.authorChip").onFirst().performScrollTo().performClick()
-        waitUntil { onTop<Profile>() }
+        waitUntil("Profile on top") { onTop<Profile>() }
         assertStopped()
 
         goBack()
-        waitUntil { onTop<PostDetail>() }
+        waitUntil("PostDetail on top") { onTop<PostDetail>() }
         assertPlays()
     }
 
@@ -163,7 +163,7 @@ class UnseenClipNavigationTest {
         onTheDetailPlaying()
 
         tapSlot("profile")
-        waitUntil { onTop<Profile>() }
+        waitUntil("Profile on top") { onTop<Profile>() }
 
         assertStopped()
     }
@@ -173,13 +173,13 @@ class UnseenClipNavigationTest {
     fun theDetailsClipStopsWithBack() {
         onTheFeedPlaying()
         compose.runOnIdle { navController.navigate(Notifications()) }
-        waitUntil { onTop<Notifications>() }
+        waitUntil("Notifications on top") { onTop<Notifications>() }
         compose.runOnIdle { navController.navigate(PostDetail("p1", from = "notifications")) }
-        waitUntil { onTop<PostDetail>() }
+        waitUntil("PostDetail on top") { onTop<PostDetail>() }
         assertPlays()
 
         goBack()
-        waitUntil { onTop<Notifications>() }
+        waitUntil("Notifications on top") { onTop<Notifications>() }
 
         assertStopped()
     }
@@ -198,11 +198,11 @@ class UnseenClipNavigationTest {
 
         compose.onNodeWithTag("reel.rail.author", useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.OnClick)
-        waitUntil { onTop<Profile>() }
+        waitUntil("Profile on top") { onTop<Profile>() }
         assertStopped()
 
         goBack()
-        waitUntil { onTop<Reel>() }
+        waitUntil("Reel on top") { onTop<Reel>() }
         assertPlaysFrom(reached)
     }
 
@@ -211,7 +211,7 @@ class UnseenClipNavigationTest {
         onTheStreamPlaying()
 
         tapSlot("profile")
-        waitUntil { onTop<Profile>() }
+        waitUntil("Profile on top") { onTop<Profile>() }
 
         assertStopped()
     }
@@ -239,7 +239,7 @@ class UnseenClipNavigationTest {
         openTheViewer()
 
         compose.runOnIdle { navController.navigate(Notifications()) }
-        waitUntil { onTop<Notifications>() }
+        waitUntil("Notifications on top") { onTop<Notifications>() }
 
         assertStopped()
     }
@@ -259,6 +259,9 @@ class UnseenClipNavigationTest {
         assertStopped()
 
         compose.onNodeWithTag("join_prompt_dismiss").performClick()
+        waitUntil("the prompt gone") {
+            compose.onAllNodesWithTag("join_prompt").fetchSemanticsNodes().isEmpty()
+        }
         assertPlays()
     }
 
@@ -272,7 +275,7 @@ class UnseenClipNavigationTest {
     private fun openTheViewer() {
         compose.onNodeWithTag("detail_clip_video", useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.OnClick)
-        waitUntil {
+        waitUntil("the viewer's clip") {
             compose.onAllNodesWithTag("video_surface", useUnmergedTree = true).fetchSemanticsNodes().size == 1 &&
                 compose.onAllNodesWithTag("media_viewer_video", useUnmergedTree = true)
                     .fetchSemanticsNodes().isNotEmpty()
@@ -283,7 +286,7 @@ class UnseenClipNavigationTest {
     private fun onTheDetailPlaying() {
         onTheFeedPlaying()
         compose.onNodeWithTag("feed.card:p1").performSemanticsAction(SemanticsActions.OnClick)
-        waitUntil { onTop<PostDetail>() }
+        waitUntil("PostDetail on top") { onTop<PostDetail>() }
         waitForTag("detail_clip_video")
         compose.waitForIdle()
         assertPlays()
@@ -292,7 +295,7 @@ class UnseenClipNavigationTest {
     private fun onTheStreamPlaying() {
         onTheFeed(PORTRAIT)
         compose.onNodeWithTag("feed.card:p1").performSemanticsAction(SemanticsActions.OnClick)
-        waitUntil { onTop<Reel>() }
+        waitUntil("Reel on top") { onTop<Reel>() }
         waitForTag("reel.stage")
         compose.waitForIdle()
         assertPlays()
@@ -335,7 +338,7 @@ class UnseenClipNavigationTest {
 
     private fun plays(): Boolean = VideoStage.holding?.let { it.owner != null && it.player.playWhenReady } == true
 
-    private fun assertPlays() = waitUntil(::plays)
+    private fun assertPlays() = waitUntil("the clip plays", ::plays)
 
     private fun assertPlaysFrom(reached: Long) {
         assertPlays()
@@ -359,11 +362,12 @@ class UnseenClipNavigationTest {
         compose.onNode(inTheBar).performClick()
     }
 
-    private fun waitForTag(tag: String) = waitUntil {
+    private fun waitForTag(tag: String) = waitUntil(tag) {
         compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun waitUntil(condition: () -> Boolean) = compose.waitUntil(timeoutMillis = 30_000, condition)
+    private fun waitUntil(what: String, condition: () -> Boolean) =
+        compose.waitUntil(conditionDescription = what, timeoutMillis = 30_000, condition = condition)
 
     private inline fun <reified T : Any> onTop(): Boolean =
         navController.currentBackStackEntry?.destination?.hasRoute<T>() == true
