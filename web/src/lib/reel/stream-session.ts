@@ -21,7 +21,7 @@
 // THE SWIPE GRAMMAR (Reel.md:33-49), as state:
 // - up brings the next clip of the same list; on the last clip it stays and
 //   never wraps, and with no clip after it the caption's head says so
-//   (`saysLastClip`; Reel.md:147-149, design round 89 reel fill, d4b45c223);
+//   (`saysLastClip`; Reel.md:147-149, design round 89 reel fill, d0a3c5c6c);
 // - down brings the one before; on the first it stays, never wraps, never
 //   closes;
 // - past the clips loaded, the origin's next page is asked for — and a page

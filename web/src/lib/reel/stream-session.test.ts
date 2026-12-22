@@ -270,7 +270,7 @@ describe("the hold across the detail, and the cold link (BD-R2; readme §13, the
   });
 });
 
-// Reel.md:147, :149 (design round 89 reel fill, d4b45c223; jakob 2026-12-22).
+// Reel.md:147, :149 (design round 89 reel fill, d0a3c5c6c; jakob 2026-12-22).
 describe("the stream says the last clip", () => {
   const door = (landing: "published" | "edited" | null, comment: string | null = null) => ({
     comment,

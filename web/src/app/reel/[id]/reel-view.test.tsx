@@ -285,7 +285,7 @@ describe("the stream's chrome (Reel.md:5-21)", () => {
     expect(wash.style.background).toBe("linear-gradient(to top, rgba(0, 0, 0, 0.467), rgba(0, 0, 0, 0))");
   });
 
-  // THE FIT (Reel.md:29-41, design round 89 reel fill, d4b45c223; jakob
+  // THE FIT (Reel.md:29-41, design round 89 reel fill, d0a3c5c6c; jakob
   // 2026-12-22): 9:16 or taller as tall as the stage, every wider clip whole.
   it.each(["9:16", "540:959", "9:21"])("a_%s_clip_stands_as_tall_as_the_stage_its_sides_cut_evenly (Reel.md:31-35)", (ratio) => {
     mountStream({ rows: [reelPost("p1", ratio)] });
@@ -1233,13 +1233,111 @@ describe("the share (graph.json Reel via 6)", () => {
     await waitFor(() => expect(share).toHaveBeenCalledWith({ url: "http://localhost:3000/posts/p1" }));
   });
 
-  it("share_without_navigator_share_copies_the_link", async () => {
-    const writeText = vi.fn(() => Promise.resolve());
+  it("share_without_navigator_share_copies_the_link, and no sheet stands so the clip plays on", async () => {
+    let copied = () => {};
+    const writeText = vi.fn(() => new Promise<void>((resolve) => (copied = resolve)));
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     mountStream();
-    fireEvent.click(screen.getByTestId(byNode("reel.rail.share")));
+    await onScreen();
+    await act(async () => void fireEvent.click(screen.getByTestId(byNode("reel.rail.share"))));
+    expect(clip().paused).toBe(false);
+    await act(async () => copied());
     expect(await screen.findByTestId(byNode("reel.snackbar"))).toHaveTextContent("Link copied");
     expect(writeText).toHaveBeenCalledWith("http://localhost:3000/posts/p1");
+    expect(clip().paused).toBe(false);
+  });
+
+  // Reel.md:249, :251 (design round 89 reel fill, d0a3c5c6c; jakob 2026-12-22).
+  describe("the clip under the platform's share sheet", () => {
+    type Sheet = { readonly choose: () => void; readonly dismiss: () => void };
+    let sheets: Sheet[] = [];
+    beforeEach(() => {
+      sheets = [];
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: () =>
+          new Promise<void>((resolve, reject) => {
+            // One share at a time (Web Share API): a second is refused at once.
+            if (sheets.length > 0) reject(new DOMException("", "InvalidStateError"));
+            else sheets.push({ choose: resolve, dismiss: () => reject(new DOMException("", "AbortError")) });
+          }),
+      });
+    });
+    afterEach(() => setsPageVisibility("visible"));
+    const share = () => act(async () => void fireEvent.click(screen.getByTestId(byNode("reel.rail.share"))));
+
+    it.each(["choose", "dismiss"] as const)("reel_md_249_251_pauses_and_plays_on_from_there_when_the_sheet_closes (%s)", async (close) => {
+      mountStream();
+      await onScreen();
+      clip().currentTime = 4;
+      await share();
+      expect(clip().paused).toBe(true);
+      await act(async () => sheets[0][close]());
+      expect(clip().paused).toBe(false);
+      expect(clip().currentTime).toBe(4);
+    });
+
+    it("a_clip_the_reader_had_paused_stays_paused", async () => {
+      mountStream();
+      await onScreen();
+      Object.defineProperty(clip(), "readyState", { configurable: true, value: 2 });
+      fireEvent(clip(), new Event("loadeddata"));
+      fireEvent.pointerDown(stage(), { clientX: 200, clientY: 300 });
+      fireEvent.pointerUp(stage(), { clientX: 200, clientY: 300 });
+      fireEvent.click(stage());
+      expect(clip().paused).toBe(true);
+      await share();
+      await act(async () => sheets[0].choose());
+      expect(clip().paused).toBe(true);
+      expect(screen.getByTestId(byNode("reel.playDisc"))).toBeInTheDocument();
+    });
+
+    it("a_second_press_while_the_sheet_stands_leaves_the_clip_paused", async () => {
+      mountStream();
+      await onScreen();
+      await share();
+      await share();
+      expect(clip().paused).toBe(true);
+      await act(async () => sheets[0].dismiss());
+      expect(clip().paused).toBe(false);
+    });
+
+    it("a_clip_swiped_away_meanwhile_never_starts, the one on screen playing as any does", async () => {
+      mountStream();
+      await onScreen();
+      const shared = clip();
+      await share();
+      swipe(-200);
+      await onScreen();
+      expect(clip()).not.toBe(shared);
+      expect(clip().paused).toBe(false);
+      await act(async () => sheets[0].choose());
+      expect(shared.paused).toBe(true);
+      expect(clip().paused).toBe(false);
+    });
+
+    it("a_stream_left_meanwhile_starts_nothing", async () => {
+      const view = mountStream();
+      await onScreen();
+      const shared = clip();
+      await share();
+      view.unmount();
+      const play = vi.spyOn(shared, "play");
+      await act(async () => sheets[0].choose());
+      expect(play).not.toHaveBeenCalled();
+      expect(shared.paused).toBe(true);
+    });
+
+    it("a_share_answered_while_the_page_is_hidden_behind_the_chosen_app_plays_on_once_it_shows", async () => {
+      mountStream();
+      await onScreen();
+      await share();
+      act(() => setsPageVisibility("hidden"));
+      await act(async () => sheets[0].choose());
+      expect(clip().paused).toBe(true);
+      act(() => setsPageVisibility("visible"));
+      expect(clip().paused).toBe(false);
+    });
   });
 });
 
@@ -2542,7 +2640,7 @@ describe("a door opens the stream on that one clip (Reel.md:5-15, :165-167, :251
     expect(seenQueue.hasSeen("p1")).toBe(false);
   });
 
-  // Reel.md:147, :149 (design round 89 reel fill, d4b45c223; jakob 2026-12-22,
+  // Reel.md:147, :149 (design round 89 reel fill, d0a3c5c6c; jakob 2026-12-22,
   // hand test): a post's own view is no list, so it says nothing of a last clip.
   it.each([
     ["the_create_landing", { published: true }],

@@ -510,6 +510,10 @@ rather than the largest.
   end of a list, a list of one clip included. A stream opened on one
   post as its own view (origin `door`: a landing, a notification, a
   shared or cold link) is no list and says nothing.
+- **The platform's share sheet pauses the stream's clip** through the
+  opinion pad's covering layer (`useCoversSurface`), held until
+  `navigator.share` settles, the only word a page gets on that sheet.
+  Where the link is copied instead, nothing pauses.
 
 ## Installing to the home screen
 

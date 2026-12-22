@@ -2,7 +2,7 @@
 
 // THE STREAM (`design/designs/canonical/screens/Reel.jsx`, `ReelSensitive.jsx`;
 // behavior/Reel.md, behavior/ReelSensitive.md; roadmap.md:596-609). The clip's
-// fit and the last-clip notice cite Reel.md of design round 89 reel fill, d4b45c223.
+// fit, the last-clip notice and the share's pause cite Reel.md of design round 89 reel fill, d0a3c5c6c.
 //
 // A portrait or square clip's tap opens it: the list the clip was tapped in,
 // narrowed to clips at least as tall as wide, in that list's order (Reel.md:3) — held by
@@ -103,13 +103,14 @@ import {
   veilSource,
 } from "@/lib/ui/post-media";
 import { useShareCapable } from "@/lib/ui/share-button";
-import { LINK_COPIED, shareLink } from "@/lib/ui/share";
+import { LINK_COPIED, raisesShareSheet, shareLink } from "@/lib/ui/share";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { StanceControl } from "@/lib/ui/stance-control";
 import { InlineAction } from "@/lib/ui2/inline-action";
 import { Button } from "@/lib/ui/button";
 import type { PostMenuRow } from "@/lib/ui2/post-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
+import { useCoversSurface } from "@/lib/ui2/covering-layer";
 import { VeilContext, VisibilityGlyph, veilSourceLine } from "@/lib/ui2/media/body-veil";
 import { RemovedPlaceholder } from "@/lib/ui2/media/removed-placeholder";
 import { ReelCaption } from "@/lib/ui2/media/reel-caption";
@@ -841,6 +842,15 @@ function Clip({
   const standing = useStanding(post.id, isPending(post));
   const scoreReader = useScoreReader();
   const shareCapable = useShareCapable();
+  // THE PLATFORM'S SHARE SHEET OVER THE STREAM PAUSES THE CLIP as the opinion
+  // pad does, and its closing plays it on if it was playing (Reel.md:249, :251;
+  // jakob 2026-12-22): the pad's own signal, held while a share is out. The
+  // sheet is the system's, so the share's promise is the page's only word on
+  // its closing. Counted, because a second press while one sheet stands is
+  // refused at once and must not end the first one's cover. It is this clip's:
+  // a swipe away takes it along, so a share that never answers holds no other clip.
+  const [sharesOut, setSharesOut] = useState(0);
+  useCoversSurface(sharesOut > 0, "pause");
   // THE OWN CLIP'S REMOVAL, ITS DIALOG CLOSED (ReelMenu.md): while it is out
   // the clip stands as it was and no wait word stands on the stream; if it did
   // not go through, the host's error snackbar says so (`onRemovalFailed`).
@@ -1028,8 +1038,12 @@ function Clip({
           shareCapable
             ? {
                 onShare: () => {
+                  // Where the link is copied instead no sheet stands, and the clip plays on.
+                  const covered = raisesShareSheet() ? 1 : 0;
+                  setSharesOut((out) => out + covered);
                   void shareLink(new URL(`/posts/${post.id}`, window.location.href).toString()).then(
                     (outcome) => {
+                      setSharesOut((out) => out - covered);
                       if (outcome === "copied") onCopied();
                     },
                   );

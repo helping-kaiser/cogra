@@ -39,6 +39,14 @@ export function canShare(): boolean {
 }
 
 /**
+ * Whether sharing raises the platform's own sheet here, rather than copying
+ * the link: what a surface the sheet will cover asks before it shares.
+ */
+export function raisesShareSheet(): boolean {
+  return typeof capabilities()?.share === "function";
+}
+
+/**
  * Hands `url` to the platform, or copies it.
  *
  * Returns what happened, so the caller can say `Link copied` on exactly the
@@ -47,6 +55,9 @@ export function canShare(): boolean {
 export async function shareLink(url: string, title?: string): Promise<ShareOutcome> {
   const nav = capabilities();
   if (typeof nav?.share === "function") {
+    // Settles once the reader chose a target or dismissed the sheet (on Windows,
+    // already as it opens); a dismissal rejects with `AbortError` (Web Share API, "share() method";
+    // https://developer.mozilla.org/en-US/docs/Web/API/Navigator/share).
     try {
       await nav.share(title === undefined ? { url } : { url, title });
     } catch {

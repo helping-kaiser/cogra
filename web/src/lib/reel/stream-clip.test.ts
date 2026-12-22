@@ -58,7 +58,7 @@ describe("the stream's predicate (Reel.md:3)", () => {
   });
 });
 
-// THE FIT (Reel.md:29-41, design round 89 reel fill, d4b45c223; jakob 2026-12-22).
+// THE FIT (Reel.md:29-41, design round 89 reel fill, d0a3c5c6c; jakob 2026-12-22).
 describe("the stream's fit", () => {
   const W = 9 / 16;
 
