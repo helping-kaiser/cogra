@@ -2277,6 +2277,16 @@ CREATE TABLE auth_terms_acceptances (
     FOREIGN KEY (document, version) REFERENCES legal_versions (document, version)
 );
 
+-- That an account passed the age check at registration, and when (auth.md
+-- "The age check"). The date of birth is stored nowhere, here or in any
+-- other table. Written in the registration's transaction, never changed;
+-- the row goes with the account. No row means that register did not make
+-- the account, or made it before the check existed.
+CREATE TABLE auth_age_checks (
+    user_id   UUID        PRIMARY KEY REFERENCES actors(id) ON DELETE CASCADE,
+    passed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Auth-endpoint throttle state (auth.md "Rate limiting"): one row per
 -- (scope, key). Counted limits use window_start + count as a fixed
 -- window; the login backoff uses failures + blocked_until, with
@@ -2501,7 +2511,7 @@ Every user-scoped table (`auth_refresh_tokens`,
 `auth_password_resets`, `auth_email_changes`,
 `auth_account_deletions`, `auth_key_backups`,
 `auth_key_backup_challenges`, `auth_device_locks`,
-`auth_terms_acceptances`, `user_view_log`,
+`auth_terms_acceptances`, `auth_age_checks`, `user_view_log`,
 `user_hidden_actors`, `chat_read_state`, `user_bookmarks`,
 `user_notifications`, `user_notification_state`,
 `user_preferences`) carries
