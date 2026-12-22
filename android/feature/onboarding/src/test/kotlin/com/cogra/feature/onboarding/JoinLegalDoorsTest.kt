@@ -20,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.IOException
 
 /**
- * The join form's two legal doors (Join.md:101-103), pressed where their words
+ * The join form's two legal doors (Join.md:107, 109), pressed where their words
  * stand: a door is a run of words in its line, so the layout needs native
  * graphics to give it any width.
  */

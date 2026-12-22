@@ -1620,7 +1620,7 @@ class CograNavGraphTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
     fun theJoinFormsLegalDoorsOpenOverItAndLeaveEveryFieldAsTyped() {
-        // Join.md:101-103: a plain Back, and every field as it was left on the
+        // Join.md:107, 109: a plain Back, and every field as it was left on the
         // way back, both passwords among them.
         liveInvite()
         render()

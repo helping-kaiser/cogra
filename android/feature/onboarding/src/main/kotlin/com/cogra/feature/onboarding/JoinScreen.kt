@@ -328,7 +328,7 @@ private fun Fields(state: JoinUiState, edits: FieldEdits, onSubmit: () -> Unit) 
  * One of the registration's two legal lines, its [door] a link inside the
  * sentence (the board's `<a>`: `primary`, underlined). The page it opens goes
  * over the form, whose fields stay as typed with the form's own ViewModel, in
- * memory alone (Join.md:101-109).
+ * memory alone (Join.md:107, 109).
  *
  * THE DOOR IS ITS OWN NODE (`join.terms.open`, `join.privacy.open`): Compose
  * gives a text link no node a tag can reach, so the door's words are marked
