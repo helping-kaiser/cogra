@@ -75,8 +75,8 @@ internal class DetailPlayback private constructor(
     fun coverChanged(
         next: SurfaceCover?,
         clip: ClipNow,
-        headphonesOut: Boolean = false,
         suppressed: () -> Boolean,
+        headphonesOut: Boolean = false,
     ): Command {
         val prev = lastCover
         if (prev == next) return Command.None

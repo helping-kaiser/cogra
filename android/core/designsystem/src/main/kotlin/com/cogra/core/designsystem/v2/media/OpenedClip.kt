@@ -85,7 +85,12 @@ internal fun DrivesOpenedClip(url: String, token: Any, playback: DetailPlayback,
             snapshotFlow { layers?.cover }.collect { next ->
                 val out = next == null && headphones.stopped(playback, url)
                 if (next != null) headphones.leaving()
-                val command = playback.coverChanged(next, clipNow(url), out) { suppression.suppressed(context) }
+                val command = playback.coverChanged(
+                    next = next,
+                    clip = clipNow(url),
+                    suppressed = { suppression.suppressed(context) },
+                    headphonesOut = out,
+                )
                 val held = VideoStage.holding?.takeIf { it.url == url }?.player
                 when (command) {
                     DetailPlayback.Command.None -> Unit
