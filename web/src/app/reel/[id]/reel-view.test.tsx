@@ -285,30 +285,111 @@ describe("the stream's chrome (Reel.md:5-21)", () => {
     expect(wash.style.background).toBe("linear-gradient(to top, rgba(0, 0, 0, 0.467), rgba(0, 0, 0, 0))");
   });
 
-  // THE FIT (Reel.md:29-41, design round 89 reel fill, d0a3c5c6c; jakob
-  // 2026-12-22): 9:16 or taller as tall as the stage, every wider clip whole.
-  it.each(["9:16", "540:959", "9:21"])("a_%s_clip_stands_as_tall_as_the_stage_its_sides_cut_evenly (Reel.md:31-35)", (ratio) => {
+  // THE FIT (behavior/Reel.md, design round 89 reel fill; jakob 2026-12-22),
+  // each test bound to its sentence by the sentence's first words. The stages:
+  // a tall phone's, a phone browser's under its bars, a phone on its side, a
+  // desktop window, and a square one for the boundary.
+  const TALL = { width: 390, height: 844 };
+  const UNDER_BARS = { width: 390, height: 664 };
+  const ON_ITS_SIDE = { width: 844, height: 390 };
+  const DESKTOP = { width: 1280, height: 720 };
+  const SQUARE = { width: 600, height: 600 };
+  const WIDE_CONTAIN = "[@container_(min-aspect-ratio:1/1)]:object-contain";
+
+  /**
+   * The picture the clip's classes draw on a stage, for a clip of `ratio`
+   * (width over height). jsdom lays nothing out, so this is CSS Images 3's
+   * `cover` and `contain` on a box that is the stage, and the container query
+   * as it reads the stage; `aspect.test.ts` holds that the classes compile.
+   */
+  function pictureOn(ratio: number, on: { width: number; height: number }) {
+    const video = clip().className.split(" ");
+    expect(video).toContain("size-full");
+    const queried = screen.getByTestId(byNode("reel.stage")).classList.contains("[container-type:size]");
+    const wideStage = queried && on.width >= on.height;
+    const covers = video.includes("object-cover") && !(wideStage && video.includes(WIDE_CONTAIN));
+    const height = (covers ? Math.max : Math.min)(on.width / ratio, on.height);
+    return { width: Math.round(height * ratio), height: Math.round(height) };
+  }
+
+  // "ALWAYS a clip of 9:16 or taller for its width stands as tall as
+  // reel.stage, its sides cut evenly …"
+  it.each([
+    ["9:16", 9 / 16, TALL, 475, 844],
+    ["540:959", 540 / 959, TALL, 475, 844],
+  ])("a_%s_clip_on_a_taller_stage_stands_as_tall_as_it_its_sides_cut", (ratio, shape, on, width, height) => {
     mountStream({ rows: [reelPost("p1", ratio)] });
-    expect(clip().className).toBe(FULL_HEIGHT);
+    expect(pictureOn(shape, on)).toEqual({ width, height });
   });
 
-  it.each(["54:95", "2:3", "3:4", "4:5", "1:1"])("a_%s_clip_stands_whole_on_the_black (Reel.md:39)", (ratio) => {
+  // "ALWAYS a clip of 9:16 or taller for its width stands as wide as
+  // reel.stage, cut evenly above and below …"
+  it.each([
+    ["9:16", 9 / 16, UNDER_BARS, 390, 693],
+    ["540:959", 540 / 959, UNDER_BARS, 390, 693],
+    ["9:21", 9 / 21, UNDER_BARS, 390, 910],
+    ["9:21", 9 / 21, TALL, 390, 910],
+  ])("a_%s_clip_on_a_less_tall_upright_stage_stands_as_wide_as_it_cut_above_and_below (%#)", (ratio, shape, on, width, height) => {
     mountStream({ rows: [reelPost("p1", ratio)] });
-    const classes = clip().className.split(" ");
-    expect(classes).toContain("object-contain");
-    expect(classes).not.toContain("object-cover");
-    expect(classes).toContain("size-full");
+    expect(pictureOn(shape, on)).toEqual({ width, height });
   });
 
-  it("a_clip_whose_shape_the_post_does_not_state_fits_by_the_shape_the_player_reports (Reel.md:37)", () => {
+  // "ALWAYS the clip stands whole, as wide as reel.stage with the stream's
+  // black above and below it …"
+  it.each([
+    ["54:95", 54 / 95, TALL, 390, 686],
+    ["2:3", 2 / 3, TALL, 390, 585],
+    ["3:4", 3 / 4, TALL, 390, 520],
+    ["4:5", 4 / 5, TALL, 390, 488],
+    ["1:1", 1, TALL, 390, 390],
+    ["16:9", 16 / 9, TALL, 390, 219],
+    ["4:5", 4 / 5, UNDER_BARS, 390, 488],
+    ["1:1", 1, UNDER_BARS, 390, 390],
+    ["16:9", 16 / 9, UNDER_BARS, 390, 219],
+  ])("a_%s_clip_on_a_taller_stage_stands_whole_as_wide_as_it (%#)", (ratio, shape, on, width, height) => {
+    mountStream({ rows: [reelPost("p1", ratio)] });
+    expect(pictureOn(shape, on)).toEqual({ width, height });
+  });
+
+  // "ALWAYS a clip wider for its height than 9:16 stands as tall as
+  // reel.stage with the stream's black beside it …"
+  it.each([
+    ["4:5", 4 / 5, ON_ITS_SIDE, 312, 390],
+    ["1:1", 1, ON_ITS_SIDE, 390, 390],
+    ["16:9", 16 / 9, ON_ITS_SIDE, 693, 390],
+    ["4:5", 4 / 5, DESKTOP, 576, 720],
+    ["1:1", 1, DESKTOP, 720, 720],
+  ])("a_wider_%s_clip_on_a_less_tall_stage_stands_as_tall_as_it (%#)", (ratio, shape, on, width, height) => {
+    mountStream({ rows: [reelPost("p1", ratio)] });
+    expect(pictureOn(shape, on)).toEqual({ width, height });
+  });
+
+  // "ALWAYS the clip stands as tall as reel.stage with the stream's black
+  // beside it, GIVEN the clip is taller for its width than the stage and the
+  // stage is at least as wide as it is tall"
+  it.each([
+    ["9:16", 9 / 16, ON_ITS_SIDE, 219, 390],
+    ["9:21", 9 / 21, ON_ITS_SIDE, 167, 390],
+    ["540:959", 540 / 959, DESKTOP, 405, 720],
+    ["9:16", 9 / 16, SQUARE, 338, 600],
+    ["9:21", 9 / 21, SQUARE, 257, 600],
+  ])("a_%s_clip_on_a_stage_at_least_as_wide_as_tall_stands_whole_as_tall_as_it (%#)", (ratio, shape, on, width, height) => {
+    mountStream({ rows: [reelPost("p1", ratio)] });
+    expect(pictureOn(shape, on)).toEqual({ width, height });
+  });
+
+  // "ALWAYS a clip whose shape the post does not state streams like any
+  // other, shown by the same fit at the shape the player reports …"
+  it("a_clip_whose_shape_the_post_does_not_state_fits_by_the_shape_the_player_reports", () => {
     mountStream({ rows: [reelPost("p1")] });
     // The stream holds the clip, and its post is read again with no shape.
     act(() => heldStream()!.replace(reelPost("p1", null)));
     expect(clip().className).toContain("object-contain");
     reports(clip(), 1080, 1918);
     expect(clip().className).toBe(FULL_HEIGHT);
+    expect(pictureOn(1080 / 1918, UNDER_BARS)).toEqual({ width: 390, height: 693 });
     reports(clip(), 1080, 1350);
-    expect(clip().className).toContain("object-contain");
+    expect(pictureOn(1080 / 1350, UNDER_BARS)).toEqual({ width: 390, height: 488 });
   });
 
   it("the_shape_the_post_states_stands_over_the_players", () => {
