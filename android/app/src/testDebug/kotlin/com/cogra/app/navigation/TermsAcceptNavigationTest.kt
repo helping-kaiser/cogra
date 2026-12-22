@@ -85,7 +85,11 @@ class TermsAcceptNavigationTest {
     private inline fun <reified T : Any> onRoute() =
         navController.currentBackStackEntry?.destination?.hasRoute<T>() == true
 
-    private inline fun <reified T : Any> waitForRoute() = compose.waitUntil(timeoutMillis = 30_000) { onRoute<T>() }
+    /** The answer lands from another thread, and only an idle pass runs the main looper it is posted to. */
+    private inline fun <reified T : Any> waitForRoute() = compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitForIdle()
+        onRoute<T>()
+    }
 
     private fun waitForTag(tag: String) = compose.waitUntil(timeoutMillis = 30_000) {
         compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -104,6 +108,13 @@ class TermsAcceptNavigationTest {
     }
 
     private fun accept() = compose.onNodeWithTag("terms.text.consent").performScrollTo().performClick()
+
+    /** Time for an answer to reach the page, frame by frame, when what is held is that nothing follows it. */
+    private fun letTheAnswerLand() = repeat(FRAMES_FOR_THE_ANSWER) {
+        Thread.sleep(MILLIS_BETWEEN_THREADS)
+        shadowOf(Looper.getMainLooper()).idle()
+        compose.mainClock.advanceTimeByFrame()
+    }
 
     private fun waitForTheWord() =
         compose.waitUntilAtLeastOneExists(hasText("Terms accepted."), timeoutMillis = 30_000)
@@ -161,11 +172,7 @@ class TermsAcceptNavigationTest {
         compose.mainClock.advanceTimeByFrame()
         assertThat(onRoute<Settings>()).isTrue()
         held.complete(Outcome.Success(Unit))
-        repeat(FRAMES_FOR_THE_ANSWER) {
-            Thread.sleep(MILLIS_BETWEEN_THREADS)
-            shadowOf(Looper.getMainLooper()).idle()
-            compose.mainClock.advanceTimeByFrame()
-        }
+        letTheAnswerLand()
         compose.mainClock.autoAdvance = true
         waitForTheWord()
         assertThat(onRoute<Settings>()).isTrue()
@@ -179,7 +186,7 @@ class TermsAcceptNavigationTest {
         compose.onNodeWithTag("terms.header.back").performClick()
         waitForRoute<Settings>()
         held.complete(Outcome.Failed(IOException("offline")))
-        compose.waitForIdle()
+        letTheAnswerLand()
         assertThat(onRoute<Settings>()).isTrue()
         assertThat(theWordStands()).isFalse()
     }
