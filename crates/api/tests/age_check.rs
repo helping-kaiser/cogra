@@ -1,11 +1,10 @@
 //! The age check of a registration over the wire (auth.md "The age
 //! check"): what each refusal answers and leaves behind, what a passed
-//! check keeps, and that the date of birth itself stands in no table, no
-//! log line and no answer. Requires a live Postgres (`make up`).
+//! check keeps, and that the date of birth itself stands in no table. That
+//! no log line and no answer carries it is `age_check_log.rs`. Requires a
+//! live Postgres (`make up`).
 
 mod rig;
-
-use std::sync::{Arc, Mutex};
 
 use api::ratelimit::RateLimitConfig;
 use chrono::{DateTime, Months, Utc};
@@ -208,66 +207,5 @@ async fn no_table_holds_a_date_of_birth(pool: PgPool) {
                 assert_eq!(held, 0, "{table} holds a date of birth");
             }
         }
-    }
-}
-
-struct CaptureWriter(Arc<Mutex<Vec<u8>>>);
-
-impl std::io::Write for CaptureWriter {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().expect("log buffer").extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-/// Every way a date of birth can arrive, sent with every log level on: as
-/// the variable, passed or refused, as a value of the wrong type, and
-/// written into the document. No log line carries it and no answer
-/// repeats it. That the statements of the passed registration are in the
-/// log shows that the capture hears the request.
-///
-/// No log line and no answer carries a date of birth, whatever the outcome.
-/// ´claim:auth:no-log-line-or-answer-carries-a-date-of-birth´
-#[sqlx::test(migrations = "../../migrations")]
-async fn no_log_line_or_answer_carries_a_date_of_birth(pool: PgPool) {
-    let rig = rig(pool);
-    let link = single_use_link(&rig).await;
-    let buffer = Arc::new(Mutex::new(Vec::new()));
-    let writer = Arc::clone(&buffer);
-    let _guard = tracing::subscriber::set_default(
-        tracing_subscriber::fmt()
-            .with_max_level(tracing::Level::TRACE)
-            .with_ansi(false)
-            .with_writer(move || CaptureWriter(Arc::clone(&writer)))
-            .finish(),
-    );
-
-    let young = seventeen_years_ago();
-    let inline = format!(
-        "mutation {{ register(input: {{ inviteLink: \"{link}\", handle: \"noa\",
-             email: \"noa@example.com\", password: \"{MEMBER_PASSWORD}\",
-             dateOfBirth: \"{young}\" }}) {{ userErrors {{ code message }} }} }}"
-    );
-    let mut said = String::new();
-    for (document, variables) in [
-        (REGISTER, form(link, json!(young))),
-        (REGISTER, form(link, json!("1991-07-32"))),
-        (REGISTER, form(link, json!(19910723))),
-        (REGISTER, form(link, json!({ "date": ADULT_BIRTH }))),
-        (inline.as_str(), json!({})),
-        (REGISTER, form(link, json!(ADULT_BIRTH))),
-    ] {
-        said += &rig.gql_raw(None, document, variables).await.to_string();
-    }
-
-    let log = String::from_utf8(buffer.lock().expect("log buffer").clone()).expect("utf-8 log");
-    assert!(log.contains("auth_age_checks"), "the capture hears nothing");
-    for born in [&young, ADULT_BIRTH, "1991-07-32", "19910723"] {
-        assert!(!log.contains(born), "a log line carries a date of birth");
-        assert!(!said.contains(born), "an answer repeats a date of birth");
     }
 }
