@@ -12,7 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -22,6 +25,8 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ApplicationProvider
+import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.R
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -189,12 +194,189 @@ class AudioFocusTest {
         assertThat(plays()).isFalse()
     }
 
+    /** FeedCover.md:23, :29 — with autoplay allowed: the disc in the sound disc's place, until its press. */
+    @Test
+    fun aCardsClipTheHeadphonesStoppedWearsItsPlayDiscUntilItIsPressed() {
+        show { Card() }
+        soundOn()
+        compose.runOnIdle { VideoStage.holding?.player?.seekTo(REACHED_MS) }
+
+        stopByHeadphones()
+
+        assertStandsWithItsDisc()
+        disc().performClick()
+        compose.waitForIdle()
+        assertThat(plays()).isTrue()
+        disc().assertDoesNotExist()
+        sound().assertExists()
+    }
+
+    /** Another app's sound took over for good. */
+    @Test
+    fun aCardsClipAnotherAppStoppedWearsItsPlayDisc() {
+        show { Card() }
+        soundOn()
+        compose.runOnIdle { VideoStage.holding?.player?.seekTo(REACHED_MS) }
+
+        audioFocus(AudioManager.AUDIOFOCUS_LOSS)
+
+        compose.waitUntil(TIMEOUT) { !plays() }
+        compose.waitForIdle()
+        assertStandsWithItsDisc()
+    }
+
+    /** A navigation prompt or a call: the player waits it out by itself, and nothing says stopped. */
+    @Test
+    fun aPassingInterruptionWearsNoPlayDisc() {
+        show { Card() }
+        soundOn()
+
+        audioFocus(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+
+        compose.waitUntil(TIMEOUT) { suppression() == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS }
+        compose.waitForIdle()
+        disc().assertDoesNotExist()
+        sound().assertExists()
+
+        audioFocus(AudioManager.AUDIOFOCUS_GAIN)
+        compose.waitUntil(TIMEOUT) { suppression() == Player.PLAYBACK_SUPPRESSION_REASON_NONE }
+        assertThat(plays()).isTrue()
+    }
+
+    /** FeedCover.md:41 — play as a custom action on the frame, for a reader who cannot see the disc. */
+    @Test
+    fun theStoppedClipsFrameOffersPlayAsAnAction() {
+        show { Card() }
+        soundOn()
+        stopByHeadphones()
+
+        val action = compose.onNodeWithTag(FRAME_TAG, useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsActions.CustomActions].single()
+        assertThat(action.label).isEqualTo(context.getString(R.string.designsystem_video_play_this))
+        compose.runOnIdle { action.action() }
+        compose.waitForIdle()
+
+        assertThat(plays()).isTrue()
+    }
+
+    @Test
+    fun aCardsClipStaysStoppedWhenTheHeadphonesCameOutUnderThePad() {
+        wear(HEADPHONES)
+        show { Card() }
+        soundOn()
+
+        cover({ pad = it }) { wear() }
+
+        assertThat(plays()).isFalse()
+        disc().assertExists()
+    }
+
+    /** Left and come back to under the pad: the pad's own closing still hears it. */
+    @Test
+    fun aReturnUnderThePadDoesNotForgetTheHeadphones() {
+        wear(HEADPHONES)
+        show { Card() }
+        soundOn()
+
+        cover({ pad = it }) {
+            leaveAndComeBack()
+            wear()
+        }
+
+        assertThat(plays()).isFalse()
+        disc().assertExists()
+    }
+
+    @Test
+    fun aCardsClipStaysStoppedWhenTheHeadphonesCameOutUnderASheet() {
+        wear(HEADPHONES)
+        show { ScrollStageHost(list = rememberLazyListState(), suspended = sheet) { Card() } }
+        soundOn()
+
+        cover({ sheet = it }) { wear() }
+
+        assertThat(plays()).isFalse()
+        disc().assertExists()
+    }
+
+    @Test
+    fun aCardsClipPlaysOnAfterThePadWithTheHeadphonesStillIn() {
+        wear(HEADPHONES)
+        show { Card() }
+        soundOn()
+
+        cover({ pad = it }) {}
+
+        assertThat(plays()).isTrue()
+        disc().assertDoesNotExist()
+    }
+
+    @Test
+    fun theDetailsClipStaysStoppedWhenTheHeadphonesCameOutUnderThePad() {
+        wear(HEADPHONES)
+        show { DetailClip(item = item()) }
+        soundOn()
+
+        cover({ pad = it }) { wear() }
+
+        assertThat(plays()).isFalse()
+    }
+
+    @Test
+    fun theDetailsClipStaysStoppedWhenTheHeadphonesCameOutUnderASheet() {
+        wear(HEADPHONES)
+        show {
+            CoversSurface(open = sheet, kind = CoverKind.Suspend)
+            DetailClip(item = item())
+        }
+        soundOn()
+
+        cover({ sheet = it }) { wear() }
+
+        assertThat(plays()).isFalse()
+    }
+
     @Test
     fun onlyTheSystemsTwoReasonsAreItsPauses() {
         assertThat(pausedBySystem(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)).isTrue()
         assertThat(pausedBySystem(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY)).isTrue()
         assertThat(pausedBySystem(false, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)).isFalse()
         assertThat(pausedBySystem(true, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)).isFalse()
+    }
+
+    private fun cover(raise: (Boolean) -> Unit, meanwhile: () -> Unit) {
+        raise(true)
+        compose.waitForIdle()
+        assertThat(plays()).isFalse()
+        meanwhile()
+        raise(false)
+        compose.waitForIdle()
+    }
+
+    /** What the platform tells the player's own request; the player asks on its own thread. */
+    private fun audioFocus(change: Int) {
+        compose.waitUntil(TIMEOUT) { shadowOf(audio).lastAudioFocusRequest != null }
+        val request = checkNotNull(shadowOf(audio).lastAudioFocusRequest)
+        val heard = request.listener ?: ReflectionHelpers.callInstanceMethod<AudioManager.OnAudioFocusChangeListener>(
+            request.audioFocusRequest,
+            "getOnAudioFocusChangeListener",
+        )
+        compose.runOnIdle { heard.onAudioFocusChange(change) }
+    }
+
+    private fun suppression(): Int? = VideoStage.holding?.player?.playbackSuppressionReason
+
+    private fun disc() = compose.onNodeWithTag("$FRAME_TAG.playDisc", useUnmergedTree = true)
+
+    private fun sound() = compose.onNodeWithTag("video_mute", useUnmergedTree = true)
+
+    /** On the frame it reached: its player, still, where it stood, and no sound disc. */
+    private fun assertStandsWithItsDisc() {
+        assertThat(VideoStage.holding?.owner).isNotNull()
+        assertThat(plays()).isFalse()
+        assertThat(VideoStage.holding?.player?.currentPosition).isEqualTo(REACHED_MS)
+        disc().assertExists()
+        sound().assertDoesNotExist()
     }
 
     private fun headphonesOut() {
@@ -259,7 +441,11 @@ class AudioFocusTest {
     }
 
     @Composable
-    private fun Card() = MediaGallery(items = listOf(item()), modifier = Modifier.width(FRAME))
+    private fun Card() = MediaGallery(
+        items = listOf(item()),
+        modifier = Modifier.width(FRAME),
+        node = DataNode("card.media"),
+    )
 
     private fun item() = MediaItem(url = null, aspectRatio = 16f / 9f, videoUrl = CLIP, durationMs = 41_000)
 
@@ -274,6 +460,8 @@ class AudioFocusTest {
     private companion object {
         const val CLIP = "https://example.invalid/clip.mp4"
         const val TIMEOUT = 10_000L
+        const val REACHED_MS = 4_000L
+        const val FRAME_TAG = "card.media.frame"
         const val HEADPHONES = AudioDeviceInfo.TYPE_WIRED_HEADPHONES
         val FRAME = 200.dp
     }

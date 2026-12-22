@@ -58,6 +58,9 @@ internal class DetailPlayback private constructor(
     /** What a surface binding the player now asserts (see the class note). */
     val bindPlays: Boolean get() = lastCover == null && plays
 
+    /** The clip plays on once nothing is in its way: it was playing, or a cover owes it its resume. */
+    val playsOn: Boolean get() = plays || owed
+
     /** The fullscreen viewer shows the clip in this surface's stead. */
     private var lent = false
 
@@ -67,8 +70,14 @@ internal class DetailPlayback private constructor(
     /**
      * What covers the post changed. [clip] is the clip as the stage holds it
      * now; [suppressed] is asked only at a lifting that owes a resume.
+     * [headphonesOut] while it was covered leaves it stopped ([Headphones]).
      */
-    fun coverChanged(next: SurfaceCover?, clip: ClipNow, suppressed: () -> Boolean): Command {
+    fun coverChanged(
+        next: SurfaceCover?,
+        clip: ClipNow,
+        headphonesOut: Boolean = false,
+        suppressed: () -> Boolean,
+    ): Command {
         val prev = lastCover
         if (prev == next) return Command.None
         lastCover = next
@@ -83,7 +92,7 @@ internal class DetailPlayback private constructor(
             owed = clip.playing
             return if (owed) Command.Pause else Command.None
         }
-        val resume = owed && (!suspended || !suppressed())
+        val resume = owed && !headphonesOut && mayResume(suppressed)
         val at = standingMs
         owed = false
         suspended = false
@@ -95,6 +104,9 @@ internal class DetailPlayback private constructor(
             else -> Command.None
         }
     }
+
+    /** After the pad alone always (:51); after a sheet or a dialog only where autoplay is allowed (:43). */
+    private fun mayResume(suppressed: () -> Boolean): Boolean = !suspended || !suppressed()
 
     /**
      * The clip's screen is left, with [clip] as it stood: a page opened over it,
@@ -122,7 +134,6 @@ internal class DetailPlayback private constructor(
         if (!away) return
         away = false
         lent = false
-        val playsOn = plays || owed
         val stays = headphonesOut || (hidden && playsOn && suppressed())
         if (playsOn && stays) {
             plays = false
