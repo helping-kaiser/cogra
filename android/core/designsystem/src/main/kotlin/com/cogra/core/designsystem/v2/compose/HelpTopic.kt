@@ -20,7 +20,7 @@ package com.cogra.core.designsystem.v2.compose
  * `HelpDialog` board draws.
  */
 enum class HelpTopic(val title: String, val paragraphs: List<String>) {
-    /** The seal, post and reply (copy-voice: payer-neutral by the v1.0.0 scope cut). */
+    /** The seal, post and reply (copy-voice: no line says a signing is paid for). */
     HowSigningWorks(
         title = "How signing works",
         paragraphs = listOf(
