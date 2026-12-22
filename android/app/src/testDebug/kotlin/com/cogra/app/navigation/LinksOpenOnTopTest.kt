@@ -27,7 +27,6 @@ import com.cogra.app.BuildConfig
 import com.cogra.app.HiltTestActivity
 import com.cogra.app.di.ScriptedAccountRepository
 import com.cogra.app.di.ScriptedContentRepository
-import com.cogra.app.di.ScriptedInvitesRepository
 import com.cogra.app.di.ScriptedOnboardingRepository
 import com.cogra.app.di.ScriptedProfileRepository
 import com.cogra.crypto.ActorKey
@@ -43,6 +42,7 @@ import com.cogra.domain.invites.AskLinkCheck
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.ScriptedAccountDeletionRepository
+import com.cogra.domain.testing.ScriptedInvitesRepository
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
 import com.google.common.truth.Truth.assertThat
