@@ -12,10 +12,10 @@
    ONE BATCH, ALL OR NOTHING (jakob, 2026-09-30: the kept picks sign
    together, in one batch the reader reviews first). Each pick is one
    opinion and one act, so the acts card reads each back on its own row —
-   what it is on, and its pair as `StanceReadout` reads it — counts them in
-   things, `4 things, signed together`, and carries the multi-act subline
-   every seal of more than one act carries: `They land together, or none
-   does.`
+   what it is on, and its pair as `StanceReadout` reads it — and counts
+   them in things, `4 things, signed together`. The card carries no
+   all-or-nothing line: the seal's "?", `How signing works`, says it
+   (jakob 2026-11-12).
 
    THE COMMIT NAMES WHAT IT SIGNS (`SealFooter`'s rule): `Sign the
    picks`. Signed, the batch leaves the seal for where the review was

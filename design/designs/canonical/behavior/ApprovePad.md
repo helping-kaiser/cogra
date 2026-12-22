@@ -14,7 +14,7 @@ ALWAYS the page beneath the wash stays inert while the pad is up, its New invite
 
 ALWAYS the row's close stands down while the pad is open, its slot holding the stance anchor the pad bloomed from
 
-ALWAYS the pad carries its two lines every time it opens, saying what Set does and that the act is theirs to answer, never as one-time coaching
+ALWAYS the pad carries its two lines every time it opens, saying what Set does and that it is one signed act, never as one-time coaching
 
 ALWAYS the pad's ? is named How vouching works
 

@@ -54,9 +54,9 @@ export interface ActsCardProps {
   /** e.g. "3 things, signed together". */
   total?: React.ReactNode;
   /**
-   * The all-or-nothing subline under the total — "they land together, or
-   * none does". Pass it whenever the seal commits more than one act; omit on
-   * a single-act seal.
+   * The subline under the total. No surface passes one at rest: the seals'
+   * "?" (`How signing works`) says the all-or-nothing (jakob 2026-11-12).
+   * The slow line takes this place.
    */
   note?: string;
   /**
