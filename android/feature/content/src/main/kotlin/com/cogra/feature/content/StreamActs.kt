@@ -21,17 +21,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.LocalStanceFaults
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.StanceFault
 import com.cogra.core.designsystem.v2.atom.CograOverflowMenu
+import com.cogra.core.designsystem.v2.media.CoverKind
+import com.cogra.core.designsystem.v2.media.CoversSurface
 import com.cogra.core.designsystem.v2.media.ReelRailItem
 import com.cogra.core.designsystem.v2.token.StreamOverlay
 import com.cogra.domain.LicenseChoice
@@ -215,14 +223,36 @@ internal fun RailComments(post: PostView, node: DataNode, onOpen: () -> Unit) {
     )
 }
 
-/** `reel.rail.share` (Reel.md:235): the platform's own share sheet with the post's link. */
+/**
+ * `reel.rail.share`: the platform's own share sheet with the post's link, THE
+ * CLIP PAUSED UNDER IT as under the opinion pad, by the same path every layer
+ * over the stream takes ([CoversSurface]): played on when the sheet closes, save
+ * where the reader had paused it (Reel.md:249, :251 (design round 89 reel fill,
+ * d0a3c5c6c); jakob 2026-12-22).
+ *
+ * THE SHEET IS DOWN WHEN THIS SCREEN IS RESUMED. The chooser is an activity
+ * over this one: its opening pauses this activity, and `onResume` is what a
+ * paused activity hears when it is in front again
+ * (developer.android.com/guide/components/activities/activity-lifecycle,
+ * "onPause", "onResume"). The Sharesheet itself reports only a target chosen,
+ * never its closing (developer.android.com/training/sharing/send, "Get
+ * information about sharing"). Saved, because a configuration change under the
+ * sheet recreates this activity while the sheet still stands. The lifecycle is
+ * the stream's own entry's, so a stream left meanwhile never plays on.
+ */
 @Composable
 internal fun RailShare(post: PostView, node: DataNode, url: (String) -> String) {
     val context = LocalContext.current
+    var sheetUp by rememberSaveable { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { sheetUp = false }
+    CoversSurface(open = sheetUp, kind = CoverKind.Pause)
     ReelRailItem(
         label = stringResource(R.string.content_share_post),
         glyph = Icons.Filled.Share,
-        onClick = { context.sharePost(url(post.id)) },
+        onClick = {
+            sheetUp = true
+            context.sharePost(url(post.id))
+        },
         node = node,
     )
 }

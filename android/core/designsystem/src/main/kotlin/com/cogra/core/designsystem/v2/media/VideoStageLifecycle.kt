@@ -26,15 +26,16 @@ import androidx.media3.common.util.UnstableApi
  * rotation. It also covers the case no surface can: the reader walked to
  * a screen with no video on it and then left the app.
  *
- * Coming back rebuilds the player from zero. That is the trade Media3's
- * guidance assumes, and the surface asks for it again on `ON_START` —
- * see `VideoPlayer`'s `LifecycleStartEffect`. The preload manager goes
- * and comes back with it ([VideoPreload]): the two share a thread.
+ * Coming back builds a new player. That is the trade Media3's guidance
+ * assumes, and the surface asks for it again on `ON_START` — see
+ * `VideoPlayer`'s `LifecycleStartEffect` — where the clip stood
+ * ([VideoStage.release]). The preload manager goes and comes back with it
+ * ([VideoPreload]): the two share a thread.
  */
 @OptIn(UnstableApi::class)
 object VideoStageLifecycle : DefaultLifecycleObserver {
 
     override fun onStop(owner: LifecycleOwner) {
-        VideoStage.release()
+        VideoStage.release(keepPlace = true)
     }
 }

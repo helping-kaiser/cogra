@@ -28,9 +28,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.DataNode
-import com.cogra.core.designsystem.v2.media.CoveringLayers
 import com.cogra.core.designsystem.v2.media.LocalCoveringLayers
 import com.cogra.core.designsystem.v2.media.SurfaceCover
+import com.cogra.core.designsystem.v2.media.rememberCoveringLayers
 import com.cogra.domain.CommentView
 import com.cogra.domain.PostView
 import com.cogra.domain.ProfileComment
@@ -218,7 +218,7 @@ internal fun HostedCardsScope(
     tagHere: String? = null,
     content: @Composable (HostedCards) -> Unit,
 ) {
-    val layers = remember { CoveringLayers() }
+    val layers = rememberCoveringLayers()
     // The post whose thread stands over the list: its id survives a trip
     // away and back; the post itself is the one whose count was tapped.
     var commentsFor by rememberSaveable { mutableStateOf<String?>(null) }

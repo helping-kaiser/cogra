@@ -131,6 +131,7 @@ object VideoStage {
         // frame says nothing about this one, and inheriting it would
         // skip the cover on a clip that has not drawn anything yet.
         hasRendered = false
+        shape = null
         stalled = false
         failed = false
         val player = current?.player ?: build(context.applicationContext)
@@ -139,6 +140,10 @@ object VideoStage {
         // memory — and a fresh one otherwise (the manage-play recipe).
         val source = VideoPreload.sourceFor(context, url)
         sourceOnStage = source
+        // Where the background left this clip, if it is the one it left
+        // ([release]); every other clip starts from its beginning.
+        val startMs = putAwayAt?.takeIf { it.url == url }?.positionMs ?: 0L
+        if (putAwayAt?.url == url) putAwayAt = null
         player.apply {
             // Each clip starts as a freshly built player would: still until
             // the surface showing it says to play, rather than inheriting the
@@ -152,11 +157,11 @@ object VideoStage {
             // the reading surfaces' answer, which is every surface a
             // clip starts on.
             repeatMode = Player.REPEAT_MODE_ONE
-            // Replaces the last clip and starts this one from its beginning.
+            // Replaces the last clip and starts this one where it should stand.
             // `prepare` is what a fresh player needs and what a player the
             // last clip left failed (idle, with its error) needs again; on a
             // player that is already prepared it does nothing.
-            setMediaSource(if (current != null) fenced(source, player) else source)
+            setMediaSource(if (current != null) fenced(source, player) else source, startMs)
             prepare()
         }
         holding = Holding(url = url, player = player, owner = token)
@@ -248,6 +253,9 @@ object VideoStage {
      * second call to wait for.
      */
     private var pendingSwap: Any? = null
+
+    /** No report of a clip the last swap put out can still be in flight ([pendingSwap]). */
+    internal val settled: Boolean get() = pendingSwap == null
 
     private fun fenced(source: MediaSource, player: ExoPlayer): MediaSource {
         val fence = Any()
@@ -353,6 +361,16 @@ object VideoStage {
     }
 
     /**
+     * The shape the player reports for the clip on stage, width over height;
+     * null until it has reported one. What a surface shows a clip at whose post
+     * states no shape (Reel.md:37 (design round 89 reel fill, d0a3c5c6c)).
+     * Compose state, as [hasRendered] is, so that surface takes its size when
+     * the report lands.
+     */
+    var shape: Float? by mutableStateOf(null)
+        internal set
+
+    /**
      * The clip on stage was meant to play and has stopped for want of data —
      * a stall. Compose state, as [hasRendered] is, so a surface saying so
      * recomposes when the wait begins and ends.
@@ -411,8 +429,16 @@ object VideoStage {
     /**
      * Lets go of the decoder entirely — the one path that releases the
      * player. The next claim builds a new one.
+     *
+     * [keepPlace] is the app leaving the screen: the frame the clip had reached
+     * is kept, so it "resumes from the frame it reached" when the app comes
+     * back (Feed.md:85 (design round 89 reel fill, 3872f44e6)) — given back
+     * once, to that clip alone.
      */
-    fun release() {
+    fun release(keepPlace: Boolean = false) {
+        putAwayAt = holding
+            ?.takeIf { keepPlace }
+            ?.let { SwappedOut(it.url, it.player.currentPosition, playing = false) }
         holding?.player?.release()
         // The preload manager shares the player's thread and load control,
         // and a backgrounded app needs neither — nor the memory it holds.
@@ -421,10 +447,14 @@ object VideoStage {
         swappedOut = null
         sourceOnStage = null
         hasRendered = false
+        shape = null
         stalled = false
         failed = false
         pendingSwap = null
     }
+
+    /** The clip on stage when the app last left the screen, and the frame it had reached. */
+    private var putAwayAt: SwappedOut? = null
 
     /** What one press of a skip is worth, on every clip this stage plays. */
     const val SKIP_MS = 10_000L

@@ -29,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -63,7 +62,11 @@ import com.cogra.core.designsystem.LocalOnOpenKeptPicks
 import com.cogra.core.designsystem.LocalOnRestoreKey
 import com.cogra.core.designsystem.LocalPadBottomInset
 import com.cogra.core.designsystem.LocalSnackbarHostState
+import com.cogra.core.designsystem.v2.media.CoverKind
+import com.cogra.core.designsystem.v2.media.CoversSurface
 import com.cogra.core.designsystem.v2.media.LocalAlwaysUnveil
+import com.cogra.core.designsystem.v2.media.LocalCoveringLayers
+import com.cogra.core.designsystem.v2.media.rememberCoveringLayers
 import com.cogra.core.designsystem.v2.token.NavTransitions
 import com.cogra.domain.AccountState
 import com.cogra.domain.deletion.AccountDeletionState
@@ -81,6 +84,14 @@ import com.cogra.feature.profile.R as ProfileR
 
 /** The app's coarse auth phase; each value owns a navigation graph root. */
 enum class AuthPhase { LOADING, SIGNED_OUT, SIGNED_IN }
+
+/** Whether a session exists; null while the token store has not answered. */
+internal val AuthPhase.signedIn: Boolean?
+    get() = when (this) {
+        AuthPhase.LOADING -> null
+        AuthPhase.SIGNED_IN -> true
+        AuthPhase.SIGNED_OUT -> false
+    }
 
 /**
  * The activity-scoped auth-state holder: the token store decides. It also
@@ -164,17 +175,14 @@ private fun CograNavGraphContent(
     onBarShown: (Boolean) -> Unit,
 ) {
     val authState: AuthStateViewModel = hiltViewModel()
-    val phase by authState.phase.collectAsStateWithLifecycle()
+    val phaseState = authState.phase.collectAsStateWithLifecycle()
+    val phase by phaseState
 
     // The read shells (Feed, PostDetail, Profile) live on both stacks
     // and swap their write affordances for join entries when anonymous
     // (android.md "Screens"). Null while the cold phase resolves:
     // neither affordance shows, the web twin's "resolving" branch.
-    val signedIn = when (phase) {
-        AuthPhase.LOADING -> null
-        AuthPhase.SIGNED_IN -> true
-        AuthPhase.SIGNED_OUT -> false
-    }
+    val signedIn = phase.signedIn
 
     // Auth drives navigation: a genuine phase flip lands on the new
     // phase's root with a cleared stack (android/CLAUDE.md
@@ -209,7 +217,7 @@ private fun CograNavGraphContent(
         // reset or invite link signed in is already where it should be: the
         // landing is the destination (an invite link ignores sign-in,
         // Join.md:7; the verification link verifies whoever is signed in,
-        // VerifiedApp.md:17).
+        // VerifiedApp.md:17). The form is the invite landing answered first.
         val entry = navController.currentBackStackEntry
         val destination = entry?.destination
         val onLinkLanding = destination?.hasRoute(ChangeEmailLinked::class) == true ||
@@ -218,6 +226,7 @@ private fun CograNavGraphContent(
             destination?.hasRoute(ResetNew::class) == true ||
             destination?.hasRoute(ResetExpired::class) == true ||
             destination?.hasRoute(VouchAsk::class) == true ||
+            destination?.hasRoute(Join::class) == true ||
             (destination?.hasRoute(InviteEntry::class) == true && entry?.toRoute<InviteEntry>()?.inviteId != null)
         // An applicant's account deleted from here: the session ended because
         // the account is gone, so the reader lands signed out on the bare view
@@ -258,39 +267,38 @@ private fun CograNavGraphContent(
         }
     }
 
-    // Warm-start App Links: launchMode="singleTask" delivers them via
-    // onNewIntent, which Navigation does not observe by itself — the
-    // deep-link docs require forwarding to handleDeepLink. Every link here
-    // answers signed in as well as signed out: an invite link ignores
-    // sign-in and opens over the signed-in state (Join.md:7), and the email
-    // change's, the deletion's, the reset's and the verification's links
-    // answer either way (each link is the capability, session or none).
-    val phaseNow by rememberUpdatedState(phase)
     val activity = LocalActivity.current as? ComponentActivity
 
-    // THE SHARED KINDS — a post, a comment, a profile, a tag (ReadLink.kt):
-    // held from the launch intent (cold) or a new intent (warm) until the
-    // phase has resolved and its own landing has run, then opened by the
-    // layer law. Saved, so a held link survives recreation and an opened one
-    // never opens twice.
-    var heldReadLink by rememberSaveable {
+    // EVERY LINK THAT ARRIVES WITH THE APP RUNNING OPENS ON TOP OF WHERE IT
+    // STANDS (jakob 2026-12-22, seam 751; design/readme.md §4, *Navigation*).
+    // launchMode="singleTask" delivers it via onNewIntent; it is held until
+    // the phase has resolved and its own landing has run, then opened by
+    // ReadLink.kt, session or none: each link is its own capability. A cold
+    // link of the shared kinds is held from the launch intent; a cold invite,
+    // ask or mailed link is the NavController's own. Saved, so a held link
+    // survives recreation and an opened one never opens twice.
+    var heldLink by rememberSaveable {
         mutableStateOf(
             activity?.intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data
                 ?.takeIf { readLinkOf(it, BuildConfig.WEB_ORIGIN) != null }
                 ?.toString(),
         )
     }
-    var heldReadLinkCold by rememberSaveable { mutableStateOf(heldReadLink != null) }
-    LaunchedEffect(heldReadLink, phase, graphReady, navigatedPhase) {
-        val held = heldReadLink ?: return@LaunchedEffect
+    var heldLinkCold by rememberSaveable { mutableStateOf(heldLink != null) }
+    LaunchedEffect(heldLink, phase, graphReady, navigatedPhase) {
+        val held = heldLink?.let(Uri::parse) ?: return@LaunchedEffect
         if (!graphReady || phase == AuthPhase.LOADING || navigatedPhase != phase) return@LaunchedEffect
-        heldReadLink = null
-        val link = readLinkOf(Uri.parse(held), BuildConfig.WEB_ORIGIN) ?: return@LaunchedEffect
-        navController.openReadLink(
-            link,
-            ownHandle = ownHandle.takeIf { phase == AuthPhase.SIGNED_IN },
-            cold = heldReadLinkCold,
-        )
+        heldLink = null
+        val link = readLinkOf(held, BuildConfig.WEB_ORIGIN)
+        if (link == null) {
+            navController.openLandingOnTop(held)
+        } else {
+            navController.openReadLink(
+                link,
+                ownHandle = ownHandle.takeIf { phase == AuthPhase.SIGNED_IN },
+                cold = heldLinkCold,
+            )
+        }
     }
     // THE SYSTEM'S "MANAGE SPACE" DOOR (Settings.md: settings opens with
     // Clearing data in view, and nothing is cleared). `ManageSpaceActivity`
@@ -313,31 +321,25 @@ private fun CograNavGraphContent(
                 manageSpaceAsked = true
                 return@Consumer
             }
-            val newIntent = delivered.onWebOrigin(BuildConfig.WEB_ORIGIN)
-            val link = newIntent.data
-            if (link != null && readLinkOf(link, BuildConfig.WEB_ORIGIN) != null) {
-                heldReadLinkCold = false
-                heldReadLink = link.toString()
-                return@Consumer
-            }
-            val path = link?.path
-            val answersSignedIn = path?.startsWith(JOIN_PATH) == true ||
-                path?.startsWith(EMAIL_CHANGE_PATH) == true ||
-                path?.startsWith(DELETE_ACCOUNT_PATH) == true ||
-                path?.startsWith(VOUCH_PATH) == true ||
-                path?.startsWith(RESET_PATH) == true ||
-                path == VERIFY_PATH
-            if (phaseNow == AuthPhase.SIGNED_OUT || (answersSignedIn && phaseNow == AuthPhase.SIGNED_IN)) {
-                navController.handleDeepLink(newIntent)
-            }
+            val link = delivered.onWebOrigin(BuildConfig.WEB_ORIGIN).data ?: return@Consumer
+            heldLinkCold = false
+            heldLink = link.toString()
         }
         activity?.addOnNewIntentListener(listener)
         onDispose { activity?.removeOnNewIntentListener(listener) }
     }
 
-    // Above the NavHost so the login security notice shows wherever
-    // the post-login navigation lands (auth.md "Reuse detection").
-    SecurityNoticeHost()
+    // The shell's own dialogs stand over whatever page is up, so the clip under
+    // them stops as under the page's own (Feed.md:61, PostDetailVideo.md:41,
+    // Reel.md:253 (design round 89 reel fill, 3872f44e6)): they announce into
+    // the registry every page's stands in.
+    val shellLayers = rememberCoveringLayers()
+    CompositionLocalProvider(LocalCoveringLayers provides shellLayers) {
+        CoversSurface(open = shellState.joinPrompt, kind = CoverKind.Suspend)
+        // Above the NavHost so the login security notice shows wherever
+        // the post-login navigation lands (auth.md "Reuse detection").
+        SecurityNoticeHost()
+    }
     // The device lock's start-time duties (sign-out-custody §3.4-§3.5).
     DeviceLockKeeper()
     // The acts an earlier process left signing, asked after once (seam 650 point 1).
@@ -379,7 +381,7 @@ private fun CograNavGraphContent(
     val shell = Shell(
         navController = navController,
         authState = authState,
-        signedIn = signedIn,
+        phase = phaseState,
         applicant = signedIn == true && applicant,
         ownHandle = ownHandle.takeIf { signedIn == true },
         state = shellState,
@@ -405,7 +407,7 @@ private fun CograNavGraphContent(
     val guestGate: (() -> Unit)? = remember(signedIn) {
         if (signedIn == false) ({ shellState.joinPrompt = true }) else null
     }
-    CompositionLocalProvider(LocalGuestGate provides guestGate) {
+    CompositionLocalProvider(LocalGuestGate provides guestGate, LocalCoveringLayers provides shellLayers) {
         CograShellScaffold(navController, shell, shellState, shellSnackbar, destination, barShown)
     }
 }

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +44,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -110,8 +113,8 @@ fun VideoTransport(
      */
     ended: Boolean = false,
     /**
-     * What the device's bars take under this bar, where the transport reaches
-     * the bottom of the screen.
+     * What the device's bars and cutout take under this bar and at its sides,
+     * where the transport reaches the screen's edges.
      *
      * Zero on a framed surface; the fullscreen viewer hands down its own safe
      * area, because [GESTURE_ZONE] alone is the board's allowance for the
@@ -256,7 +259,11 @@ private fun Bar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = Space.x3)
+            // At the sides a turned phone's cutout and a three-button bar.
+            .padding(
+                start = Space.x3 + chromeInsets.calculateStartPadding(LocalLayoutDirection.current),
+                end = Space.x3 + chromeInsets.calculateEndPadding(LocalLayoutDirection.current),
+            )
             // Whatever the device says its bars take stands outside the bar;
             // the board's own allowance for the gesture strip is the bar's
             // lower edge, below the row. Either alone is wrong: the board

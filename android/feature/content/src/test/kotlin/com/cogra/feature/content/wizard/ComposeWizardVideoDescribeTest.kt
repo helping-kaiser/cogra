@@ -44,15 +44,10 @@ class ComposeWizardVideoDescribeTest {
     ) {
         ComposeWizardScreen(
             state = state,
-            permission = MediaPermissionController(
-                permission = MediaPermission.Granted(partial = false),
-                request = {},
-                openSettings = {},
-            ),
             onBodyChange = {},
             onModeChange = {},
             onOpenPicker = {},
-            onTogglePick = {},
+            onRemovePick = {},
             onShapeChange = {},
             onFrameAsset = {},
             onCropsChanged = {},

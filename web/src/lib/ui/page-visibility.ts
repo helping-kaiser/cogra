@@ -13,7 +13,8 @@
 // `visibilitychange` when it flips
 // (https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API).
 //
-// Every stage reads it (`stage-host.tsx`), hosted or private.
+// Every stage reads it (`stage-host.tsx`), hosted or private — and the cover
+// step's preview, the one clip that stands on none (`cover-step.tsx`).
 
 import { useSyncExternalStore } from "react";
 

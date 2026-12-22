@@ -363,6 +363,13 @@ ride the feed and the own profile. Settings hangs off the
 profile's gear; invites is a standalone entry on the own
 profile.
 
+A link opened over the app returns to where the app stood
+([design/readme.md §4](../../design/readme.md#4-visual-foundations),
+*Navigation*): on Back the invite form and the ask read this window's
+history through the Navigation API and return to the nearest page
+beneath them (`web/src/lib/ui/link-return.ts`). Over nothing, and in a
+browser without the API, the arrow is a link to the feed.
+
 Gating is client-side — tokens are client-held, so the server
 never knows the auth state. The `(app)` route group's layout
 guards the gated routes and replaces a signed-out visit to
@@ -543,6 +550,12 @@ rather than the largest.
   through it, with `prefers-reduced-motion` dropping the smooth
   scroll. A comment's pictures never crop, so they share a fixed
   square frame and each whole frame is fitted inside it.
+- **A clip nobody can see never plays.** A route change unmounts the
+  page it leaves (`cacheComponents` stays off, so the App Router keeps
+  no hidden page), and the clip's stage pauses it on the frame it
+  reached; a sheet or a dialog over the surface and a hidden page
+  (`visibilitychange`) pause it too. So every list that draws clips
+  wraps them in a `StageHost`: a clip outside one hears no layer.
 - **A device-local preview is a plain `<img>`.** The crop step's
   source is an object URL the optimizer cannot fetch, so it is
   not asked to; `next/image` is for what the server serves.
@@ -568,6 +581,19 @@ rather than the largest.
   re-encode carries no metadata forward, so EXIF — location,
   device serial — is gone before upload, and the server strips
   again rather than trusting it.
+- **The stream fits a clip by its shape** (`streamFit`). A clip of
+  9:16 or taller, or within one percent of 9:16, stands as tall as
+  the stage, its sides cut evenly where the stage is the taller
+  shape; every wider clip stands whole. The fit is CSS alone, so
+  nothing measures the stage. Every other surface keeps its own fit.
+- **The last-clip notice has one condition** (`saysLastClip`): the
+  end of a list, a list of one clip included. A stream opened on one
+  post as its own view (origin `door`: a landing, a notification, a
+  shared or cold link) is no list and says nothing.
+- **The platform's share sheet pauses the stream's clip** through the
+  opinion pad's covering layer (`useCoversSurface`), held until
+  `navigator.share` settles, the only word a page gets on that sheet.
+  Where the link is copied instead, nothing pauses.
 
 ## Installing to the home screen
 

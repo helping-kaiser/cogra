@@ -30,6 +30,40 @@ class StreamSessionTest {
         assertThat(session.copy(originHasMore = true).isEnd(2)).isFalse()
     }
 
+    /** Reel.md:147 (design round 89 reel fill, d0a3c5c6c) — a list's end says so, one clip long or not. */
+    @Test
+    fun everyListSaysItsLastClip() {
+        val lists = listOf(
+            StreamOrigin.Feed,
+            StreamOrigin.Saved,
+            StreamOrigin.History,
+            StreamOrigin.Search,
+            StreamOrigin.Profile(own = true),
+            StreamOrigin.Profile(own = false),
+            StreamOrigin.Everything(own = true),
+            StreamOrigin.Everything(own = false),
+            StreamOrigin.Tag("stillwater"),
+        )
+        val long = StreamSession.open(feed, "a", hasMore = false)
+        val single = StreamSession.open(listOf(clip("a")), "a", hasMore = false)
+
+        lists.forEach { origin ->
+            assertThat(long.saysLastClip(2, origin)).isTrue()
+            assertThat(long.saysLastClip(0, origin)).isFalse()
+            assertThat(long.copy(originHasMore = true).saysLastClip(2, origin)).isFalse()
+            assertThat(single.saysLastClip(0, origin)).isTrue()
+        }
+    }
+
+    /** Reel.md:149 (design round 89 reel fill, d0a3c5c6c) — a post's own view is no list. */
+    @Test
+    fun aPostsOwnViewNeverSaysItsLastClip() {
+        val single = StreamSession.open(listOf(clip("a")), "a", hasMore = false)
+
+        listOf(null, "notifications", "post", "comments", "stream", "saved", "history", "search", "profile")
+            .forEach { from -> assertThat(single.saysLastClip(0, StreamOrigin.Door(from))).isFalse() }
+    }
+
     @Test
     fun theLastHeldClipAsksForMoreWhileTheOriginHasIt() {
         val session = StreamSession.open(feed, "a", hasMore = true)

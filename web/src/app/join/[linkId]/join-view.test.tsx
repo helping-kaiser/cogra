@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { gql } from "@apollo/client";
 
@@ -8,6 +8,8 @@ import type { RegisterMutationVariables } from "@/__generated__/graphql";
 import { createTokenStore } from "@/lib/session/token-store";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 import { gqlLink, startMswServer } from "@/test/msw";
+import { historyHolds, historyUnknown } from "@/test/history-beneath";
+import { followed } from "@/test/mock-link";
 import { renderWithProviders } from "@/test/providers";
 import { forgetTyped, JoinView } from "./join-view";
 
@@ -15,6 +17,8 @@ const { replace, push } = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() })
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, push }),
 }));
+
+vi.mock("next/link", () => import("@/test/mock-link"));
 
 const server = startMswServer();
 
@@ -715,5 +719,66 @@ describe("JoinView", () => {
       expect(screen.getByTestId("join.password.input")).toHaveValue("");
       expect(screen.getByTestId("join.confirm.input")).toHaveValue("");
     });
+  });
+});
+
+// Join.md:19, :21 and the layer law (design/readme.md, Navigation).
+describe("the way back from an invite link", () => {
+  beforeEach(() => {
+    followed.length = 0;
+    replace.mockClear();
+    push.mockClear();
+  });
+  afterEach(historyUnknown);
+
+  async function pressBack({ signedIn, origin }: { signedIn: boolean; origin?: "door" }) {
+    server.use(usableCheck);
+    renderWithProviders(<JoinView linkId={ID} origin={origin} />, signedIn ? { store: signedInStore() } : {});
+    await screen.findByTestId("join.handle.input");
+    fireEvent.click(screen.getByTestId("join.header.back"));
+  }
+
+  it.each([true, false])("over the app it returns to where the app stood (signed in: %s)", async (signedIn) => {
+    const traversed = historyHolds("/feed", "/posts/p1", `/join/${ID}`);
+    await pressBack({ signedIn });
+    expect(traversed).toEqual(["/posts/p1"]);
+    expect(followed).toEqual([]);
+  });
+
+  it.each([true, false])("over nothing it opens the feed (signed in: %s)", async (signedIn) => {
+    const traversed = historyHolds(`/join/${ID}`);
+    await pressBack({ signedIn });
+    expect(traversed).toEqual([]);
+    expect(followed).toEqual(["/feed"]);
+  });
+
+  it("never lands a signed-in reader on sign-in", async () => {
+    const traversed = historyHolds("/login", `/join/${ID}`);
+    await pressBack({ signedIn: true });
+    expect(traversed).toEqual([]);
+    expect(followed).toEqual(["/feed"]);
+  });
+
+  it("returns past About and the form it was opened from, never in a circle", async () => {
+    const traversed = historyHolds("/wallet", `/join/${ID}`, `/about?from=join&invite=${ID}`, `/join/${ID}`);
+    await pressBack({ signedIn: true });
+    expect(traversed).toEqual(["/wallet"]);
+  });
+
+  it("from the invite door it still opens the door (Join.md:17)", async () => {
+    const traversed = historyHolds("/feed", "/login", "/join", `/join/${ID}?from=door`);
+    await pressBack({ signedIn: false, origin: "door" });
+    expect(traversed).toEqual([]);
+    expect(followed).toEqual(["/join"]);
+  });
+
+  it("returns while the link's check has no answer", async () => {
+    const traversed = historyHolds("/explore", `/join/${ID}`);
+    server.use(gqlLink.query("InviteLinkCheck", () => HttpResponse.error()));
+    renderWithProviders(<JoinView linkId={ID} />, { store: signedInStore() });
+    await screen.findByTestId("invite_transport_error");
+    fireEvent.click(screen.getByRole("link", { name: "Back" }));
+    expect(traversed).toEqual(["/explore"]);
+    expect(followed).toEqual([]);
   });
 });

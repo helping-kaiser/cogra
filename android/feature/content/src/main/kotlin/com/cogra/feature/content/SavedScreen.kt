@@ -96,11 +96,11 @@ import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.SearchBar
 import com.cogra.core.designsystem.v2.atom.SectionLabel
 import com.cogra.core.designsystem.v2.compose.HelpTopic
-import com.cogra.core.designsystem.v2.media.CoveringLayers
 import com.cogra.core.designsystem.v2.media.LocalCoveringLayers
 import com.cogra.core.designsystem.v2.media.ScrollStageHost
 import com.cogra.core.designsystem.v2.media.ScrollStageRow
 import com.cogra.core.designsystem.v2.media.SurfaceCover
+import com.cogra.core.designsystem.v2.media.rememberCoveringLayers
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.PostView
 import com.cogra.domain.content.isRevealed
@@ -347,7 +347,7 @@ fun SavedScreen(
     val savedHost = rememberSavedHost(writes, snackbar, SAVED / "snackbar", null, hidden)
     val view = savedView(state, overlay)
     val listState = rememberLazyListState()
-    val layers = remember { CoveringLayers() }
+    val layers = rememberCoveringLayers()
     var commentsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var reportFor by remember { mutableStateOf<ReportAsk?>(null) }
     val editReturn = rememberEditReturn(returns, threadOpen = commentsFor != null)

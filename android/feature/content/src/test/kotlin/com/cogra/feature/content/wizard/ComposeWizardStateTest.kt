@@ -55,8 +55,7 @@ class ComposeWizardStateTest {
 
     @Test
     fun aFreshComposerStartsOnThePictures() {
-        // Images-first: `ComposeDraft` captions the stage behind its offer
-        // "Or start fresh —", pointing at the picker grid below it.
+        // Images-first: `ComposePick` is the stage that greets the author.
         assertThat(ComposeWizardState().mode).isEqualTo(BodyMode.Media)
         assertThat(ComposeWizardState().step).isEqualTo(WizardStep.Body)
     }
@@ -224,7 +223,7 @@ class ComposeWizardStateTest {
 
     @Test
     fun switchingHalvesKeepsBothButOnlyOneIsTheBody() {
-        val both = words.togglePick("a").withMode(BodyMode.Media)
+        val both = words.withPick("a").withMode(BodyMode.Media)
         // Nothing was lost: the paragraph is still there.
         assertThat(both.body).isEqualTo("Salt maps")
         assertThat(both.picked).hasSize(1)
@@ -237,7 +236,7 @@ class ComposeWizardStateTest {
 
     @Test
     fun anEmptyHalfIsNotReadyEvenWhenTheOtherHalfIsFull() {
-        val picksOnly = ComposeWizardState(mode = BodyMode.Media).togglePick("a")
+        val picksOnly = ComposeWizardState(mode = BodyMode.Media).withPick("a")
         assertThat(picksOnly.withMode(BodyMode.Words).bodyReady).isFalse()
     }
 
@@ -246,22 +245,22 @@ class ComposeWizardStateTest {
     @Test
     fun pickingIsOrderAndTheFirstPickLeads() {
         val picked = ComposeWizardState(mode = BodyMode.Media)
-            .togglePick("a")
-            .togglePick("b")
-            .togglePick("c")
+            .withPick("a")
+            .withPick("b")
+            .withPick("c")
         assertThat(picked.picked.map { it.uri }).containsExactly("a", "b", "c").inOrder()
     }
 
     @Test
-    fun pickingTheSameAssetTwiceRemovesIt() {
-        val once = ComposeWizardState(mode = BodyMode.Media).togglePick("a")
-        assertThat(once.togglePick("a").picked).isEmpty()
+    fun pickingTheSameAssetTwiceChangesNothing() {
+        val once = ComposeWizardState(mode = BodyMode.Media).withPick("a")
+        assertThat(once.withPick("a")).isEqualTo(once)
     }
 
     @Test
     fun theTenthPickIsTheLastOneTakenAndEveryOneAfterIsRefusedInWords() {
         var state = ComposeWizardState(mode = BodyMode.Media)
-        repeat(ComposeWizardState.MAX_POST_ASSETS + 3) { state = state.togglePick("a$it") }
+        repeat(ComposeWizardState.MAX_POST_ASSETS + 3) { state = state.withPick("a$it") }
         assertThat(state.picked).hasSize(ComposeWizardState.MAX_POST_ASSETS)
         assertThat(state.bodyReady).isTrue()
         // NEVER a picture dropped in silence (ComposePick.md): one line per file.
@@ -272,8 +271,8 @@ class ComposeWizardStateTest {
     @Test
     fun removingAPickPullsTheFramingCursorBack() {
         val state = ComposeWizardState(mode = BodyMode.Media)
-            .togglePick("a")
-            .togglePick("b")
+            .withPick("a")
+            .withPick("b")
             .copy(framingIndex = 1)
         assertThat(state.removePick("b").framingIndex).isEqualTo(0)
     }
@@ -546,32 +545,32 @@ class ComposeWizardStateTest {
     fun aClipBesidePicturesIsRefusedAndThePicturesStay() {
         // ComposePick.md: "a video is picked GIVEN pictures are in the tray →
         // the video is refused … AND the pictures stay in the tray".
-        val refused = media.togglePick("clip", durationMs = 4_000)
+        val refused = media.withPick("clip", durationMs = 4_000)
         assertThat(refused.picked.map { it.uri }).containsExactly("a", "b").inOrder()
         assertThat(refused.refused).containsExactly(RefusedPick("clip", UploadFailure.POST_MIXED_BODY, isVideo = true))
     }
 
     @Test
     fun aPictureBesideAStagedClipIsRefusedAndTheClipStays() {
-        val refused = video.togglePick("c")
+        val refused = video.withPick("c")
         assertThat(refused.picked.map { it.uri }).containsExactly("clip")
         assertThat(refused.refused).containsExactly(RefusedPick("c", UploadFailure.POST_MIXED_BODY, isVideo = false))
     }
 
-    // ComposePick.md (round 22): a photos-app batch's first video is the body,
+    // ComposePick.md (round 22): a batch's first video is the body,
     // and each other video is refused with `A post carries one video.`
     @Test
     fun aSecondClipIsRefusedAsOneVideoAndTheFirstStays() {
         val batch = ComposeWizardState(mode = BodyMode.Media)
-            .togglePick("first", durationMs = 4_000)
-            .togglePick("second", durationMs = 5_000)
+            .withPick("first", durationMs = 4_000)
+            .withPick("second", durationMs = 5_000)
         assertThat(batch.picked.map { it.uri }).containsExactly("first")
         assertThat(batch.refused).containsExactly(RefusedPick("second", UploadFailure.POST_ONE_VIDEO, isVideo = true))
     }
 
     @Test
     fun aClipIntoAnEmptyTrayIsTheWholeBody() {
-        val staged = ComposeWizardState(mode = BodyMode.Media).togglePick("clip", durationMs = 4_000)
+        val staged = ComposeWizardState(mode = BodyMode.Media).withPick("clip", durationMs = 4_000)
         assertThat(staged.isVideoPost).isTrue()
         assertThat(staged.refused).isEmpty()
     }
@@ -584,7 +583,7 @@ class ComposeWizardStateTest {
         )
         // A second clip is refused now (round 22), so the body changes by the
         // clip's own × and a new pick.
-        val swapped = faced.togglePick(faced.picked.first().uri).togglePick("other", durationMs = 1_000)
+        val swapped = faced.removePick(faced.picked.first().uri).withPick("other", durationMs = 1_000)
         assertThat(swapped.coverMediaId).isNull()
         assertThat(swapped.coverChoice).isEqualTo(CoverChoice.None)
     }
@@ -756,7 +755,7 @@ class ComposeWizardStateTest {
     @Test
     fun aNewClipForgetsTheFirstFrameItsPredecessorCarried() {
         val skipped = checkNotNull(clipOfRatio(9f / 16f).advanced())
-        val swapped = skipped.togglePick(skipped.picked.first().uri).togglePick("other", 16f / 9f, durationMs = 1_000)
+        val swapped = skipped.removePick(skipped.picked.first().uri).withPick("other", 16f / 9f, durationMs = 1_000)
         assertThat(swapped.coverChoice).isEqualTo(CoverChoice.None)
     }
 }

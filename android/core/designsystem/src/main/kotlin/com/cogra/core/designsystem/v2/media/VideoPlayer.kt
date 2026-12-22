@@ -41,7 +41,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -151,7 +153,9 @@ enum class VideoSurfaceType(internal val media3: Int) {
  *   it from the stored bytes. **Known before composition**, which is the
  *   point: sizing the surface from it means the surface is measured once
  *   rather than measured, then re-measured when the decoder reports in.
- *   Null falls back to filling the frame.
+ *   Null falls back to filling the frame; on the stream it is a shape
+ *   nobody knows yet, and the stage's black covers the frame until
+ *   [clipShape] answers.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -298,6 +302,8 @@ fun VideoPlayer(
         }
     }
 
+    ReportsShape(url, player)
+
     // Autoplay and the shared mute are both *state*, applied to the
     // player rather than commanded at it: that way the player agrees
     // with what the reader last said, however it got here. Only the
@@ -394,6 +400,8 @@ fun VideoPlayer(
             )
         }
 
+        UnshapedCover(controls, videoAspectRatio)
+
         // The poster covers the surface until a frame of this clip
         // exists to show — which is also the state a clip that never
         // autoplays, or one whose stage another clip has taken, stays
@@ -469,12 +477,16 @@ private fun VideoControls.coversWithPoster(reason: String?): Boolean = reason !=
 
 /**
  * The surface's size: the frame's whole where the clip's shape is unknown; on
- * the stream, its stage by the scale it is handed ([streamSurface]); elsewhere
- * the frame's width at the clip's own shape.
+ * the stream's stage, and wherever the caller asks for anything but a crop, by
+ * the scale it is handed ([scaledSurface]); on a framed surface the frame's
+ * width at the clip's own shape, which that frame was cut to.
+ *
+ * The width alone is no fit: on a turned phone a clip as wide as the screen is
+ * taller than it, and the viewer would lose its top and bottom.
  */
 private fun Modifier.surfaceSize(ratio: Float?, controls: VideoControls, scale: ContentScale): Modifier = when {
     ratio == null -> fillMaxSize()
-    controls == VideoControls.Stream -> streamSurface(ratio, scale)
+    controls == VideoControls.Stream || scale != ContentScale.Crop -> scaledSurface(ratio, scale)
     else -> fillMaxWidth().aspectRatio(ratio)
 }
 
@@ -495,19 +507,25 @@ private fun StreamSeekLine(player: Player?, node: DataNode?, modifier: Modifier)
 }
 
 /**
- * The surface's size on a stream's stage, from the clip's own shape [ratio]
+ * The surface's size on a stage, from the clip's own shape [ratio]
  * (width over height) and the [scale] the stage hands it: [ContentScale.Crop]
  * covers the stage edge to edge, overflowing it on one axis (centred, the
- * stage clips it); anything else fits it whole inside, centred. Measured once
- * from numbers known before composition, as every surface here is.
+ * stage clips it); [ContentScale.FillHeight] stands as tall as the stage
+ * whichever is the wider, its sides overflowing evenly or the stage showing
+ * beside it; anything else fits it whole inside, centred. Measured once from
+ * numbers known before composition, as every surface here is.
  */
-private fun Modifier.streamSurface(ratio: Float, scale: ContentScale): Modifier = layout { measurable, constraints ->
+private fun Modifier.scaledSurface(ratio: Float, scale: ContentScale): Modifier = layout { measurable, constraints ->
     val frameW = constraints.maxWidth
     // An unbounded height has nothing to cover or fit: the clip takes the width.
     val frameH = if (constraints.hasBoundedHeight) constraints.maxHeight else (frameW / ratio).roundToInt()
     val frameWider = frameW.toFloat() / frameH > ratio
     // A cover-crop takes the width where the frame is the wider; a fit where it is the narrower.
-    val byWidth = frameWider == (scale == ContentScale.Crop)
+    val byWidth = when (scale) {
+        ContentScale.FillHeight -> false
+        ContentScale.Crop -> frameWider
+        else -> !frameWider
+    }
     val width = if (byWidth) frameW else (frameH * ratio).roundToInt()
     val height = if (byWidth) (frameW / ratio).roundToInt() else frameH
     val placeable = measurable.measure(Constraints.fixed(width, height))
@@ -539,6 +557,16 @@ private fun Modifier.streamSurface(ratio: Float, scale: ContentScale): Modifier 
  * drive it. Claiming the clip already on stage keeps the very same player — no
  * prepare, no seek — so this costs a token swap and buys the clip back alive
  * where the reader left it.
+ *
+ * **But never from a screen that is left.** Navigation stops the entry being
+ * left at once and keeps it composed until its exit transition has run, so its
+ * surface sees the stage it has just surrendered standing unowned: taking it
+ * back there started the clip again with nobody left to stop it, its sound
+ * running on under the trace and on another tab (Feed.md:83, Reel.md:189,
+ * PostDetailVideo.md:43 (design round 89 reel fill, 3872f44e6)).
+ * Only a surface whose screen is started — visible, by the lifecycle guide
+ * (developer.android.com/topic/libraries/architecture/compose) — makes the
+ * claim; one that comes back claims by its start effect.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -561,9 +589,12 @@ private fun borrowFromStage(url: String, token: Any, traced: String): ExoPlayer?
         }
     }
 
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val unowned = VideoStage.holding?.let { it.url == url && it.owner == null } == true
-    LaunchedEffect(unowned, url, token) {
-        if (unowned) VideoStage.claim(context, url, token)
+    LaunchedEffect(unowned, url, token, lifecycle) {
+        if (unowned && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            VideoStage.claim(context, url, token)
+        }
     }
 
     return VideoStage.playerFor(token, url)

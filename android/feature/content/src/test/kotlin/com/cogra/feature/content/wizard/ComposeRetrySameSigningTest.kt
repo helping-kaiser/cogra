@@ -7,8 +7,6 @@ import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedContentView
 import com.cogra.domain.WriteState
-import com.cogra.domain.media.DeviceMedia
-import com.cogra.domain.media.DeviceMediaSource
 import com.cogra.domain.references.ReferenceClaim
 import com.cogra.domain.signing.ContentShape
 import com.cogra.domain.signing.SentContent
@@ -101,10 +99,6 @@ class ComposeRetrySameSigningTest {
     private val drafts = InMemoryComposeDraftStore()
     private val seals = InMemorySealedDraftStore(drafts)
 
-    private val deviceMedia = object : DeviceMediaSource {
-        override suspend fun newestMedia(limit: Int): List<DeviceMedia> = emptyList()
-    }
-
     private val settings = object : ThrowingSettingsRepository() {
         override suspend fun defaultLicense(): Outcome<LicenseChoice?> = Outcome.Success(null)
     }
@@ -115,7 +109,6 @@ class ComposeRetrySameSigningTest {
         media = ThrowingMediaRepository(),
         processor = ThrowingMediaProcessor(),
         video = ThrowingVideoProcessor(),
-        deviceMedia = deviceMedia,
         drafts = drafts,
         seals = seals,
         signer = WriteSigner(host, identity),
