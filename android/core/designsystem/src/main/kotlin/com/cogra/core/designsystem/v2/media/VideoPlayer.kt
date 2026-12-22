@@ -153,7 +153,9 @@ enum class VideoSurfaceType(internal val media3: Int) {
  *   it from the stored bytes. **Known before composition**, which is the
  *   point: sizing the surface from it means the surface is measured once
  *   rather than measured, then re-measured when the decoder reports in.
- *   Null falls back to filling the frame.
+ *   Null falls back to filling the frame; on the stream it is a shape
+ *   nobody knows yet, and the stage's black covers the frame until
+ *   [clipShape] answers.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -300,6 +302,8 @@ fun VideoPlayer(
         }
     }
 
+    ReportsShape(url, player)
+
     // Autoplay and the shared mute are both *state*, applied to the
     // player rather than commanded at it: that way the player agrees
     // with what the reader last said, however it got here. Only the
@@ -395,6 +399,8 @@ fun VideoPlayer(
                 modifier = Modifier.surfaceSize(videoAspectRatio, controls, contentScale).testTag(SURFACE_TAG),
             )
         }
+
+        UnshapedCover(controls, videoAspectRatio)
 
         // The poster covers the surface until a frame of this clip
         // exists to show — which is also the state a clip that never
@@ -504,8 +510,10 @@ private fun StreamSeekLine(player: Player?, node: DataNode?, modifier: Modifier)
  * The surface's size on a stage, from the clip's own shape [ratio]
  * (width over height) and the [scale] the stage hands it: [ContentScale.Crop]
  * covers the stage edge to edge, overflowing it on one axis (centred, the
- * stage clips it); anything else fits it whole inside, centred. Measured once
- * from numbers known before composition, as every surface here is.
+ * stage clips it); [ContentScale.FillHeight] stands as tall as the stage
+ * whichever is the wider, its sides overflowing evenly or the stage showing
+ * beside it; anything else fits it whole inside, centred. Measured once from
+ * numbers known before composition, as every surface here is.
  */
 private fun Modifier.scaledSurface(ratio: Float, scale: ContentScale): Modifier = layout { measurable, constraints ->
     val frameW = constraints.maxWidth
@@ -513,7 +521,11 @@ private fun Modifier.scaledSurface(ratio: Float, scale: ContentScale): Modifier 
     val frameH = if (constraints.hasBoundedHeight) constraints.maxHeight else (frameW / ratio).roundToInt()
     val frameWider = frameW.toFloat() / frameH > ratio
     // A cover-crop takes the width where the frame is the wider; a fit where it is the narrower.
-    val byWidth = frameWider == (scale == ContentScale.Crop)
+    val byWidth = when (scale) {
+        ContentScale.FillHeight -> false
+        ContentScale.Crop -> frameWider
+        else -> !frameWider
+    }
     val width = if (byWidth) frameW else (frameH * ratio).roundToInt()
     val height = if (byWidth) (frameW / ratio).roundToInt() else frameH
     val placeable = measurable.measure(Constraints.fixed(width, height))

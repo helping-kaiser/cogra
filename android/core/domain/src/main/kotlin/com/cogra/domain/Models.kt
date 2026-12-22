@@ -390,7 +390,19 @@ data class MediaAssetView(
      * intent check holds the manifest's key 5 to. Empty outside an upload.
      */
     val uploadDigest: String = "",
+    /**
+     * Whether the contract stated the shape at all. False leaves
+     * [aspectRatio] the reserving square: a guess that may hold a tile open,
+     * never the shape of the picture ([statedRatio]).
+     */
+    val shapeStated: Boolean = true,
 ) {
+    /**
+     * The asset's shape as the contract states it, or null where it states
+     * none — what a surface that must not guess reads, asking the player instead.
+     */
+    val statedRatio: Float? get() = aspectRatio.takeIf { shapeStated }
+
     /**
      * Whether this asset plays rather than being drawn once.
      *
@@ -422,7 +434,10 @@ data class MediaAssetView(
          * before the load, and a zero would collapse the tile it is meant
          * to hold open.
          */
-        fun ratioOf(raw: String?): Float {
+        fun ratioOf(raw: String?): Float = statedRatioOf(raw) ?: FALLBACK_RATIO
+
+        /** The shape [raw] states, read as [ratioOf] reads it, or null where it states none. */
+        fun statedRatioOf(raw: String?): Float? {
             // A side a shape can be stated in: finite and positive.
             val parts = raw?.split(':')
                 ?.map { part -> part.trim().toFloatOrNull()?.takeIf { it.isFinite() && it > 0f } }
@@ -432,7 +447,7 @@ data class MediaAssetView(
             return if (parts.size == 2 && width != null && height != null) {
                 width / height
             } else {
-                FALLBACK_RATIO
+                null
             }
         }
     }

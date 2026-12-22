@@ -994,9 +994,7 @@ export function SettingsView({
         </SettingsGroup>
 
         <SettingsGroup label="About" node={node("about")}>
-          {/* DRIFT (Privacy and Terms await their documents): rows whose
-              destination is not built yet open nothing. The intro re-opens
-              at its first card (Settings.md:135). */}
+          {/* The intro re-opens at its first card (Settings.md). */}
           <SettingsRow
             label="Watch the intro again"
             onOpen={() => setIntroOpen(true)}
@@ -1022,8 +1020,12 @@ export function SettingsView({
             }}
             node={node("about.contact")}
           />
-          <SettingsRow label="Privacy" onOpen={() => {}} node={node("about.privacy")} />
-          <SettingsRow label="Terms" onOpen={() => {}} node={node("about.terms")} />
+          <SettingsRow
+            label="Privacy Policy"
+            onOpen={() => router.push("/privacy?from=settings")}
+            node={node("about.privacy")}
+          />
+          <SettingsRow label="Terms" onOpen={() => router.push("/terms?from=settings")} node={node("about.terms")} />
         </SettingsGroup>
 
         <SettingsGroup ariaLabel="Sign out" node={node("leaving")}>

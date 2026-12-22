@@ -306,6 +306,7 @@ class ContentRepositoryTest {
         // player's surface — read as a decimal it fell back to square and
         // the surface stretched the frames into it.
         assertThat(asset.aspectRatio).isEqualTo(9f / 16f)
+        assertThat(asset.statedRatio).isEqualTo(9f / 16f)
     }
 
     @Test
@@ -360,6 +361,8 @@ class ContentRepositoryTest {
         // The field exists to hold the tile open before the load; a
         // zero would collapse exactly what it is there to reserve.
         assertThat(post.attachments.single().aspectRatio).isEqualTo(1f)
+        // And it says the square is only that reservation.
+        assertThat(post.attachments.single().statedRatio).isNull()
     }
 
     @Test

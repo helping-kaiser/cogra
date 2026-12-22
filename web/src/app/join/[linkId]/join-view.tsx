@@ -26,6 +26,11 @@
 // the back arrow and coming back in the same session finds the handle and the
 // email as they were and both passwords empty; a cold start finds nothing.
 // The memory is this module's, so it lives exactly as long as the loaded app.
+//
+// A TRIP TO A LEGAL PAGE IS NOT A WAY OUT (Join.md; Terms.md, Privacy.md): its
+// Back brings the form back with every field as it was left, so the passwords
+// make that one trip too, in this module's memory alone and never in the URL or
+// the browser's storage. The next form to open takes them and they are gone.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -78,10 +83,27 @@ const BREACHED = "That password has turned up in a data breach — pick another 
 /** The form's handle and email, kept across a way out within the session. */
 const typed = { handle: "", email: "" };
 
+/** The passwords of a form whose reader is on a legal page, and whose form it is. */
+let onLegalTrip: { inviteId: string; password: string; repeat: string } | null = null;
+
+/** What the form `inviteId` left behind for the page it opened, or empty fields. */
+function passwordsLeft(inviteId: string): { password: string; repeat: string } {
+  return onLegalTrip?.inviteId === inviteId ? onLegalTrip : { password: "", repeat: "" };
+}
+
+function leaveForLegalPage(inviteId: string, password: string, repeat: string) {
+  onLegalTrip = { inviteId, password, repeat };
+}
+
+function endLegalTrip() {
+  onLegalTrip = null;
+}
+
 /** Drops what the form kept — on an account made, and between tests. */
 export function forgetTyped() {
   typed.handle = "";
   typed.email = "";
+  endLegalTrip();
 }
 
 type CheckState =
@@ -295,8 +317,9 @@ function ApplyForm({
 
   const [handle, setHandleState] = useState(typed.handle);
   const [email, setEmailState] = useState(typed.email);
-  const [password, setPassword] = useState("");
-  const [repeat, setRepeat] = useState("");
+  const [password, setPassword] = useState(() => passwordsLeft(inviteId).password);
+  const [repeat, setRepeat] = useState(() => passwordsLeft(inviteId).repeat);
+  useEffect(endLegalTrip, []);
   /** Lines a press's own check said — they re-check as the text changes. */
   const [local, setLocal] = useState<FieldLines>(NO_LINES);
   /** Lines the server answered — they stand until the next press. */
@@ -375,6 +398,13 @@ function ApplyForm({
     }
   };
 
+  const legalDoor = {
+    inviteId,
+    origin,
+    held: busy,
+    onLeave: () => leaveForLegalPage(inviteId, password, repeat),
+  };
+
   return (
     <form onSubmit={onSubmit} className="flex flex-col" noValidate>
       <div className="mt-8 flex flex-col gap-4">
@@ -422,18 +452,12 @@ function ApplyForm({
           </p>
         )}
         {/* THE TERMS ARE ACCEPTED BY THE PRESS (Join.md: no checkbox): the
-            line stands directly above Create account. The documents are not
-            written yet, so their doors open nothing (Settings' Privacy and
-            Terms rows, the same drift). */}
+            line stands directly above Create account. */}
         <p className="m-0 text-center text-body-small text-on-surface-variant" {...testAttributes(JOIN_TERMS)}>
           By creating your account you accept the{" "}
-          <button
-            type="button"
-            className="cg-focus border-0 bg-transparent p-0 text-primary underline"
-            {...testAttributes(part(JOIN_TERMS, "open"))}
-          >
+          <LegalDoor page="terms" {...legalDoor} node={part(JOIN_TERMS, "open")}>
             Terms
-          </button>
+          </LegalDoor>
           .
         </p>
         <WaitingCommit
@@ -455,16 +479,49 @@ function ApplyForm({
         </Link>
         <p className="m-0 text-center text-body-small text-on-surface-variant" {...testAttributes(JOIN_PRIVACY)}>
           How CoGra handles your data: the{" "}
-          <button
-            type="button"
-            className="cg-focus border-0 bg-transparent p-0 text-primary underline"
-            {...testAttributes(part(JOIN_PRIVACY, "open"))}
-          >
+          <LegalDoor page="privacy" {...legalDoor} node={part(JOIN_PRIVACY, "open")}>
             Privacy Policy
-          </button>
+          </LegalDoor>
           .
         </p>
       </div>
     </form>
+  );
+}
+
+/**
+ * A legal page's door in the form's running text. It names the form's link, as
+ * the "?" does, so the page's Back finds this form; it holds with the page's
+ * other ways out while the registration is out.
+ */
+function LegalDoor({
+  page,
+  inviteId,
+  origin,
+  held,
+  onLeave,
+  node,
+  children,
+}: {
+  page: "terms" | "privacy";
+  inviteId: string;
+  origin: JoinOrigin;
+  held: boolean;
+  /** A press that leaves the form — never one that opens a second tab. */
+  onLeave: () => void;
+  node: DataNode;
+  children: string;
+}) {
+  return (
+    <Link
+      href={`/${page}?from=join&invite=${inviteId}${origin === "door" ? "&door=1" : ""}`}
+      aria-disabled={held || undefined}
+      onClick={held ? (event) => event.preventDefault() : undefined}
+      onNavigate={onLeave}
+      className="cg-focus text-primary underline"
+      {...testAttributes(node)}
+    >
+      {children}
+    </Link>
   );
 }

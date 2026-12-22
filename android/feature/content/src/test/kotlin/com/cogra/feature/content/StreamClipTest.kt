@@ -21,6 +21,15 @@ class StreamClipTest {
         assertThat(clip(ratio = 1f).isStreamClip()).isTrue()
     }
 
+    /** Reel.md:37 (design round 89 reel fill, d0a3c5c6c) — an unstated shape never keeps a clip out. */
+    @Test
+    fun aClipWhosePostStatesNoShapeIsTheStreams() {
+        val stated = clip(ratio = MediaAssetView.ratioOf(null))
+        val post = stated.copy(attachments = stated.attachments.map { it.copy(shapeStated = false) })
+
+        assertThat(post.isStreamClip()).isTrue()
+    }
+
     @Test
     fun aWideClipOpensItsPost() {
         assertThat(clip(ratio = 16f / 9f).isStreamClip()).isFalse()

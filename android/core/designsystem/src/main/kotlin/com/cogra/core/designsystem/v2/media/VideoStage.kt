@@ -131,6 +131,7 @@ object VideoStage {
         // frame says nothing about this one, and inheriting it would
         // skip the cover on a clip that has not drawn anything yet.
         hasRendered = false
+        shape = null
         stalled = false
         failed = false
         val player = current?.player ?: build(context.applicationContext)
@@ -253,6 +254,9 @@ object VideoStage {
      */
     private var pendingSwap: Any? = null
 
+    /** No report of a clip the last swap put out can still be in flight ([pendingSwap]). */
+    internal val settled: Boolean get() = pendingSwap == null
+
     private fun fenced(source: MediaSource, player: ExoPlayer): MediaSource {
         val fence = Any()
         pendingSwap = fence
@@ -357,6 +361,16 @@ object VideoStage {
     }
 
     /**
+     * The shape the player reports for the clip on stage, width over height;
+     * null until it has reported one. What a surface shows a clip at whose post
+     * states no shape (Reel.md:37 (design round 89 reel fill, d0a3c5c6c)).
+     * Compose state, as [hasRendered] is, so that surface takes its size when
+     * the report lands.
+     */
+    var shape: Float? by mutableStateOf(null)
+        internal set
+
+    /**
      * The clip on stage was meant to play and has stopped for want of data —
      * a stall. Compose state, as [hasRendered] is, so a surface saying so
      * recomposes when the wait begins and ends.
@@ -433,6 +447,7 @@ object VideoStage {
         swappedOut = null
         sourceOnStage = null
         hasRendered = false
+        shape = null
         stalled = false
         failed = false
         pendingSwap = null

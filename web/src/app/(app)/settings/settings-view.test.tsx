@@ -713,6 +713,19 @@ describe("the settings page", () => {
     expect(await screen.findByTestId("settings.about.contact.value")).toHaveTextContent(REPORT_ADDRESS);
   });
 
+  // Settings.md: the two legal rows, worded and ordered as the board draws them.
+  it.each([
+    { row: "privacy", label: "Privacy Policy", route: "/privacy?from=settings" },
+    { row: "terms", label: "Terms", route: "/terms?from=settings" },
+  ])("the $row row opens its page, naming settings", async ({ row, label, route }) => {
+    renderSettings();
+    const door = await screen.findByTestId(`settings.about.${row}`);
+    expect(door).toHaveTextContent(label);
+    expect(door).toHaveAccessibleName(label);
+    fireEvent.click(door);
+    expect(push).toHaveBeenCalledWith(route);
+  });
+
   it("whats_new_opens_the_release_chronicle_and_reads_the_running_version", async () => {
     renderSettings();
     const value = await screen.findByTestId("settings.about.whatsNew.value");

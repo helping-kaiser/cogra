@@ -14,8 +14,8 @@ import com.cogra.domain.PostView
  * clip on screen keeps its index and a swipe back finds what it left.
  *
  * Paging is the pager's; this only says where the list ends: the stream never
- * wraps either way (`:47`, `:59`), and the last clip's line stands once the
- * origin holds nothing more (`:57`).
+ * wraps either way (`:47`, `:59`), and a list's last clip says so once the
+ * origin holds nothing more ([saysLastClip]).
  */
 data class StreamSession(
     val clips: List<PostView>,
@@ -24,8 +24,19 @@ data class StreamSession(
     /** The origin has rows it has not loaded yet. */
     val originHasMore: Boolean,
 ) {
-    /** Whether the line `That's the last clip here.` stands over the clip at [page]. */
+    /** Whether the list holds no clip after the one at [page]. */
     fun isEnd(page: Int): Boolean = !originHasMore && page == clips.lastIndex
+
+    /**
+     * WHETHER `That's the last clip here.` STANDS OVER THE CLIP AT [page]: at a
+     * list's end, a list that happens to hold one clip included. A stream that
+     * opened holding one clip as a post's own view is no list and says nothing
+     * (Reel.md:147, :149 (design round 89 reel fill, d0a3c5c6c); jakob
+     * 2026-12-22): the landing after the reader created or edited the post, a
+     * link, and every other door standing in no list, which are the streams of
+     * [origin] [StreamOrigin.Door]. The condition's one home.
+     */
+    fun saysLastClip(page: Int, origin: StreamOrigin): Boolean = isEnd(page) && origin !is StreamOrigin.Door
 
     /** Whether the clip at [page] is the last held while the origin has more to give. */
     fun wantsMore(page: Int): Boolean = originHasMore && page >= clips.lastIndex
