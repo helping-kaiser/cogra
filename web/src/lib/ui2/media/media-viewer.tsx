@@ -34,7 +34,9 @@
 // A VIDEO TAKES THE FULL TRANSPORT (`:39-41`) — the ladder's third rung, the
 // same component the detail clip wears, with the same stop-at-end
 // grammar. Rotating the device fills the screen with it, which is the device's
-// own gesture, so there is no rotate control to draw.
+// own gesture, so there is no rotate control to draw. In the installed web app,
+// whose screens stand upright, the viewer takes real fullscreen to turn
+// (`viewer-fullscreen.ts`).
 //
 // NO ACTS AND NO DESCRIPTION (`:42-47`). Acting on a post happens where the
 // post is, and "a viewer that grows a toolbar is a viewer nobody trusts to
@@ -64,6 +66,7 @@ import { PagerDots } from "./pager-dots";
 import { isVideoAsset } from "./media-tile";
 import { GESTURE_ZONE } from "./video-transport";
 import { VideoPlayer } from "./video-player";
+import { useViewerFullscreen } from "./viewer-fullscreen";
 import { SCREEN_LAYER } from "@/lib/ui2/screen-layer";
 import { STREAM_GROUND } from "@/lib/settings/status-bar";
 import { useForcedDarkStrip } from "@/lib/settings/status-bar-sync";
@@ -103,10 +106,13 @@ export function MediaViewer({
 }) {
   const [current, setCurrent] = useState(index);
   const layer = useCoversSurface(true, "suspend");
-  // THE STRIP SHOWS THE VIEWER'S BLACK while it stands (ViewerPicture.md:5,
-  // ViewerVideo.md:5, ViewerLandscape.md:11; jakob 2026-12-17): mounted is
-  // open, so every way of closing — the X, a swipe, Escape, the backdrop, a
-  // route change underneath — unmounts it and gives the app's colour back.
+  // IN THE INSTALLED APP THE STATUS BAR IS GONE while the viewer stands (jakob
+  // 2026-12-22), and the viewer turns with the phone.
+  useViewerFullscreen(onClose);
+  // WHERE THE BAR STAYS, a browser tab or a refused fullscreen, its strip shows
+  // the viewer's black: mounted is open, so every way of closing — the X, a
+  // swipe, Escape, the backdrop, a route change underneath — unmounts it and
+  // gives the app's colour back.
   // The frame itself still stops below the bar.
   useForcedDarkStrip();
   const surfaceRef = useRef<HTMLDivElement | null>(null);

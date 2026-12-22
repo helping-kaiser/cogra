@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { intersectEach, suppressesAutoplay } from "@/test/media-env";
 
+import { FULL_HEIGHT } from "./aspect";
 import * as clipMemory from "./clip-memory";
 import { pictureOf } from "./handover-still";
 import { MediaViewer } from "./media-viewer";
@@ -321,6 +322,29 @@ describe("detail clip → viewer: the viewer opens on the detail clip's frame", 
     // The carry is unchanged: the viewer's clip plays from the detail clip's moment.
     expect(video("viewer-video").currentTime).toBe(6);
     expect(video("viewer-video").paused).toBe(false);
+  });
+});
+
+function Upright() {
+  return (
+    <StageHost>
+      <VideoPlayer src={CLIP} mediaId={ID} testId="reel" surface="stream" framed fit="height" />
+    </StageHost>
+  );
+}
+
+describe("the stream's fit", () => {
+  it("lays the remembered frame over an upright clip by the clip's own fit, as tall as the stage", () => {
+    const view = render(<Upright />);
+    onScreen("reel");
+    video("reel").currentTime = 6;
+    decoded(video("reel"));
+    view.unmount();
+    resetVideoStageForTests();
+
+    render(<Upright />);
+    expect(video("reel").className).toBe(FULL_HEIGHT);
+    expect(still("reel")!.className).toContain(FULL_HEIGHT);
   });
 });
 

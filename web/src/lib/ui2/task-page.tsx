@@ -26,6 +26,7 @@ export function TaskPage({
   bandOnly = false,
   headerAction,
   backHeld = false,
+  returnBeneath,
   title,
   lead,
   children,
@@ -49,6 +50,8 @@ export function TaskPage({
   headerAction?: ReactNode;
   /** The back arrow refuses a press, never dimmed, while the commit waits (Join.md). */
   backHeld?: boolean;
+  /** Takes the back arrow's press when it answers true (`PageHeader`). */
+  returnBeneath?: () => boolean;
   /** Omitted where the screen heads itself (Join's inviter block). */
   title?: string;
   /** Omitted while the words it needs are still being read. */
@@ -65,6 +68,7 @@ export function TaskPage({
           backHref={bandOnly ? undefined : backHref}
           backLabel={backLabel}
           backHeld={backHeld}
+          returnBeneath={returnBeneath}
           action={headerAction}
           node={part(node, "header")}
           deletionBand={deletionBand}

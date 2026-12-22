@@ -103,6 +103,7 @@ import com.cogra.core.designsystem.v2.media.PreloadClips
 import com.cogra.core.designsystem.v2.media.ScrollStageHost
 import com.cogra.core.designsystem.v2.media.ScrollStageRow
 import com.cogra.core.designsystem.v2.media.SurfaceCover
+import com.cogra.core.designsystem.v2.media.rememberCoveringLayers
 import com.cogra.core.designsystem.v2.token.Layout
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.LicenseChoice
@@ -589,7 +590,7 @@ fun FeedScreen(
     // clip while they stand, the way the raised thread does, and the stage
     // re-elects when the last of them drops.
     val drawn = rememberShownFeed(state, hidden, onLoadMore)
-    val layers = remember { CoveringLayers() }
+    val layers = rememberCoveringLayers()
     // Which post's report confirm is up. Remembered, not saved: a reader who
     // comes back to the feed finds it as they left it, never a sheet still
     // standing over it (Feed.md:97).

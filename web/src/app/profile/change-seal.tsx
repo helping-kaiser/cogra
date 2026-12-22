@@ -11,7 +11,7 @@
 // acts-card row saying what the change holds, counted 1, the total `1 thing,
 // signed`, no all-or-nothing line, and under the card the public-record line.
 //
-// THE COMMIT (ProfileEditSeal.md:9-47, AvatarSeal.md:13-55; the failure
+// THE COMMIT (ProfileEditSeal.md:9-49, AvatarSeal.md:13-55; the failure
 // pack's masters):
 //  · `Sign the change` refuses a second press until the signing answers and
 //    never dims; past 200 ms it reads `Signing the change…`, past 5 s the
@@ -131,6 +131,7 @@ export function ChangeSeal({
   onTaken,
   onBack,
   onLeave,
+  onRestoreKey,
   onClosed,
   gate = null,
   row,
@@ -154,6 +155,12 @@ export function ChangeSeal({
   onBack: () => void;
   /** Leaves the flow; nothing signed. */
   onLeave: () => void;
+  /**
+   * The key-absent notice's `Restore the key` is leaving for the restore: told
+   * only when this page is left, never for a link opened in another tab
+   * (Next's `onNavigate`).
+   */
+  onRestoreKey?: () => void;
   /** The seal was closed while its change signs: the change goes on. */
   onClosed: () => void;
 }) {
@@ -236,10 +243,11 @@ export function ChangeSeal({
               testId={`${id}-key-absent`}
             >
               {/* THE RESTORE RETURNS TO THE PROFILE the change was begun from,
-                  never to this seal (AvatarSeal.md:61, ProfileEditSeal.md:69,
+                  never to this seal (AvatarSeal.md:61, ProfileEditSeal.md:71,
                   Restore.md:39; jakob 2026-12-16, point 9). */}
               <Link
                 href={`${RESTORE_ROUTE}${restoreQuery(PROFILE_HOME)}`}
+                onNavigate={onRestoreKey}
                 data-testid={`${id}-restore`}
                 className={pillClassName({ variant: "inverse", full: true })}
               >

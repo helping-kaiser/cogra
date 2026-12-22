@@ -122,6 +122,37 @@ async fn an_operation_of_each_class_is_refused_past_its_limit(pool: PgPool) {
     }
 }
 
+/// Accepting the Terms spends a write attempt: past the limit it answers
+/// the in-band `RATE_LIMITED` the Terms page has a line for, and records
+/// nothing.
+///
+/// An acceptance past the write limit is refused in band and records nothing.
+/// ´claim:attempts:a-refused-terms-acceptance-records-nothing´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_refused_terms_acceptance_records_nothing(pool: PgPool) {
+    let rig = rig_with(
+        pool,
+        RateLimitConfig::unlimited(),
+        attempts(|a| a.write = class(1)),
+    );
+    let token = signed_in(&rig, "pressing").await;
+    rig.gql(Some(&token), WRITE, json!({})).await;
+
+    let refused = rig
+        .gql_raw(
+            Some(&token),
+            "mutation { acceptTerms(input: { version: 1 }) { userErrors { code } } }",
+            json!({}),
+        )
+        .await;
+    assert_eq!(codes(&refused), ["RATE_LIMITED"], "{refused}");
+    let recorded: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM auth_terms_acceptances")
+        .fetch_one(&rig.pool)
+        .await
+        .expect("count");
+    assert_eq!(recorded, 0);
+}
+
 /// Every alias of a root field is its own attempt: four aliases against
 /// a limit of three are three answers and one refusal.
 ///

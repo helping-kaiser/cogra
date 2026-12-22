@@ -101,6 +101,7 @@ import com.cogra.core.designsystem.v2.media.VideoSurfaceType
 import com.cogra.core.designsystem.v2.media.clipCannotLoad
 import com.cogra.core.designsystem.v2.media.clipHasFrame
 import com.cogra.core.designsystem.v2.media.clipIsStalled
+import com.cogra.core.designsystem.v2.media.rememberCoveringLayers
 import com.cogra.core.designsystem.v2.media.retryClip
 import com.cogra.core.designsystem.v2.token.StreamOverlay
 import com.cogra.domain.MediaAssetView
@@ -593,7 +594,7 @@ internal fun ReelScreen(
     // menu sheet, the opinion pad, a reading, the terms, the report, the
     // think-twice dialog — each a window of its own — announce themselves here,
     // and the clip stops under any of them ([CoveringLayers]).
-    val layers = remember { CoveringLayers() }
+    val layers = rememberCoveringLayers()
     val sheetUp = covered || refsFor != null || layers.cover != null
     val menu = rememberStreamMenuSheets()
     // THE STATUS STRIP SHOWS THE STREAM'S DARK GROUND with light icons while
