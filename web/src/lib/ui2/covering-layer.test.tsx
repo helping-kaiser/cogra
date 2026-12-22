@@ -9,7 +9,6 @@ import { describe, expect, it } from "vitest";
 
 import { JoinPrompt } from "@/lib/ui/join-prompt";
 import { SeveranceConfirm } from "@/lib/ui/severance-confirm";
-import { MultiActionConfirm } from "@/lib/ui/signed-actions";
 import { StanceAlternates } from "@/lib/ui/stance-alternates";
 import { intersectEach, suppressesAutoplay } from "@/test/media-env";
 
@@ -199,7 +198,7 @@ describe("the primitives announce themselves", () => {
     expect(raisedLayersForTests()).toEqual(["suspend"]);
   });
 
-  it("the dialogs mounted only while open suspend for as long as they are mounted", () => {
+  it("the severance dialog, mounted only while open, suspends for as long as it is mounted", () => {
     const severance = render(
       <SeveranceConfirm
         pick={null}
@@ -212,12 +211,6 @@ describe("the primitives announce themselves", () => {
     );
     expect(raisedLayersForTests()).toEqual(["suspend"]);
     severance.unmount();
-
-    const multi = render(
-      <MultiActionConfirm count={2} onConfirm={noop} onCancel={noop} testIdPrefix="multi" />,
-    );
-    expect(raisedLayersForTests()).toEqual(["suspend"]);
-    multi.unmount();
 
     expect(raisedLayersForTests()).toEqual([]);
   });

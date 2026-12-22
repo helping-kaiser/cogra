@@ -1103,6 +1103,8 @@ describe("signing out", () => {
     window.localStorage.setItem("cogra.stanceInputMode.acct-1", "entry");
     window.localStorage.setItem("cogra.stanceInputMode.acct-2", "sliders");
     window.localStorage.setItem("cogra.confirmMultiActionSubmits.acct-1", "false");
+    window.localStorage.setItem("cogra.confirmMultiActionSubmits.acct-2", "false");
+    window.localStorage.setItem("cogra.confirmMultiActionSubmits", "false");
     await addDidntSignRow("acct-1", DIDNT_SIGN_ROW);
     await addDidntSignRow("acct-2", DIDNT_SIGN_ROW);
     await screen.findByTestId("settings.credentials.password.status");
@@ -1125,6 +1127,8 @@ describe("signing out", () => {
     // other account's (design/backlog.md item 20.10).
     expect(window.localStorage.getItem("cogra.stanceInputMode.acct-1")).toBeNull();
     expect(window.localStorage.getItem("cogra.confirmMultiActionSubmits.acct-1")).toBeNull();
+    expect(window.localStorage.getItem("cogra.confirmMultiActionSubmits")).toBeNull();
+    expect(window.localStorage.getItem("cogra.confirmMultiActionSubmits.acct-2")).toBe("false");
     expect(window.localStorage.getItem("cogra.stanceInputMode.acct-2")).toBe("sliders");
     // a_dont_remember_sign_out_purges_its_pending_security_notice — and no other account's
     // (auth.md "Sign-out": device-local flags are purged).

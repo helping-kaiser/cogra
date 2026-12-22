@@ -101,9 +101,9 @@ surfaces, each tag its own priced act with relevance/confidence
 sliders — the hashtag registry and `hashtag(name)`, topic chips
 with on-demand value reveal on detail views, the current-topics
 fold (newest-wins, relevance-0 un-tag), and the topic page. Every
-submit shows how many signed actions it stages, with a
-multi-action confirm. The topic page carries the Affinity gesture
-on both clients; third-party tag claims arrive with slice 3.
+submit shows how many signed actions it stages. The topic page
+carries the Affinity gesture on both clients; third-party tag
+claims arrive with slice 3.
 
 **Slice 2.4 is closed** (hand-tested 2026-08-28, one fix round):
 Reference hyper-edges on posts and comments — citations and

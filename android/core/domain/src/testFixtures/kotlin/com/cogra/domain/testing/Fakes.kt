@@ -249,14 +249,6 @@ class FakeIdentityStore : IdentityStore {
         inputMode.value = mode
     }
 
-    val confirmMultiAction = MutableStateFlow(true)
-
-    override val confirmMultiActionSubmits: Flow<Boolean> = confirmMultiAction
-
-    override suspend fun setConfirmMultiActionSubmits(value: Boolean) {
-        confirmMultiAction.value = value
-    }
-
     override suspend fun forgetOnSignOut(): Boolean = forgetOnSignOut
 
     override suspend fun setForgetOnSignOut(value: Boolean) {
@@ -286,7 +278,6 @@ class FakeIdentityStore : IdentityStore {
         applicationCardPutAway = false
         forgetOnSignOut = false
         inputMode.value = StanceInputMode.Default
-        confirmMultiAction.value = true
         handshakes.clear()
     }
 }
