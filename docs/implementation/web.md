@@ -424,9 +424,21 @@ its command line along.
 (`src/app/legal/`), readable signed in or signed out. **The text is the
 API's, never the client's**: `Query.legalDocument`
 ([api-spec.md "Legal texts"](api-spec.md#legal-texts)) serves it, and a
-read that brings none says so over `Retry`. Every reader gets the version
-in force, in this client's language where it is published and in English
+read that brings none says so over `Retry`. The page shows the version in
+force, in this client's language where it is published and in English
 otherwise (`src/lib/legal/language.ts`).
+
+**A Terms version that waits for the account** (`User.termsToAccept`,
+[auth.md "Accepting the Terms"](auth.md#accepting-the-terms)) stands in its
+place for that account, from whichever door the page was opened, with
+`Accept` at the text's end
+([TermsAccept.md](../../design/designs/canonical/behavior/TermsAccept.md)).
+The text and the waiting version come from one read, `TermsForAccount`; a
+signed-out reader's page never asks. `acceptTerms` names the version whose
+text is shown, and the page then returns to where its back arrow leads,
+under `Terms accepted.` on the shell's snackbar. A failed press reads its
+line by cause above `Accept`. A `BAD_INPUT`, a newer version announced
+meanwhile, says nothing: the page reads the text again in place.
 
 The body is Markdown, drawn by
 [`react-markdown`](https://github.com/remarkjs/react-markdown) as React
