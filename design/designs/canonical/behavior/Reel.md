@@ -26,11 +26,17 @@ WHEN the reader's signed edit of a post is taken GIVEN the edit began from reel.
 
 ALWAYS no header labels the stream
 
-ALWAYS reel.stage shows the clip whole at its own shape, as large as the stage allows, centred on the stream's black, and never crops it
+ALWAYS reel.stage shows the clip at its own shape, never stretched, centred on the stream's black
 
-ALWAYS a clip whose shape the post does not state streams like any other, shown whole at the shape the player reports, and never stays out of the stream for it
+ALWAYS a clip of 9:16 or taller for its width stands as tall as reel.stage, its sides cut evenly and nothing cut above or below, GIVEN the stage is taller for its width than the clip (jakob 2026-12-22)
 
-ALWAYS the clip stands as wide as reel.stage with the stream's black above and below it, GIVEN the clip is less tall for its width than the stage, as a square or a 4:5 clip is, or a portrait clip on a screen taller than its shape
+ALWAYS a clip counts as 9:16 GIVEN its shape is within one percent of 9:16, a clip an encoder left a hair wider filling as a 9:16 clip does (jakob 2026-12-22)
+
+ALWAYS nothing limits how much of its sides a clip of 9:16 or taller loses to stand as tall as reel.stage (jakob 2026-12-22)
+
+ALWAYS a clip whose shape the post does not state streams like any other, shown by the same fit at the shape the player reports, and never stays out of the stream for it
+
+ALWAYS the clip stands whole, as wide as reel.stage with the stream's black above and below it, GIVEN the clip is wider for its height than 9:16 and less tall for its width than the stage, as a square, a 4:5, a 3:4 or a 2:3 clip is on a phone
 
 ALWAYS the clip stands as tall as reel.stage with the stream's black beside it, GIVEN the clip is taller for its width than the stage
 
