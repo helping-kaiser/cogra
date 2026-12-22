@@ -18,8 +18,6 @@ import com.cogra.domain.compose.DraftAsset
 import com.cogra.domain.compose.DraftBodyKind
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.CropWindow
-import com.cogra.domain.media.DeviceMedia
-import com.cogra.domain.media.DeviceMediaSource
 import com.cogra.domain.media.MediaDestination
 import com.cogra.domain.media.MediaReadiness
 import com.cogra.domain.media.ProcessedPicture
@@ -246,17 +244,6 @@ class ComposeWizardViewModelTest {
     /** The sealed copies of staged posts (FC-G5), restoring into [drafts]. */
     private val seals = InMemorySealedDraftStore(drafts)
 
-    /** `ComposePick`'s grid, scripted: the wizard only ever reads it. */
-    private val deviceMedia = object : DeviceMediaSource {
-        var offered = listOf(DeviceMedia("a", 1f), DeviceMedia("b", 1.5f))
-        var calls = 0
-
-        override suspend fun newestMedia(limit: Int): List<DeviceMedia> {
-            calls += 1
-            return offered.take(limit)
-        }
-    }
-
     /**
      * The video pipeline, scripted. It records the order it was asked in
      * so the two-step upload's *sequence* — cover first, then the clip
@@ -330,7 +317,6 @@ class ComposeWizardViewModelTest {
         media = media,
         processor = processor,
         video = video,
-        deviceMedia = deviceMedia,
         drafts = drafts,
         seals = seals,
         signer = WriteSigner(sealer, identity),
@@ -390,7 +376,7 @@ class ComposeWizardViewModelTest {
         start()
         dispatcher.scheduler.advanceUntilIdle()
         onModeChange(BodyMode.Media)
-        uris.forEach { onTogglePick(it) }
+        onPickBatch(uris.toList())
         dispatcher.scheduler.advanceUntilIdle()
         onNext() // body -> crop
         onNext() // crop -> details, uploads start
@@ -412,8 +398,8 @@ class ComposeWizardViewModelTest {
         vm.start()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onModeChange(BodyMode.Media)
-        vm.onTogglePick("a")
-        vm.onTogglePick("b")
+        vm.onPickBatch(listOf("a"))
+        vm.onPickBatch(listOf("b"))
         dispatcher.scheduler.advanceUntilIdle()
 
         vm.onNext() // body -> crop
@@ -454,8 +440,8 @@ class ComposeWizardViewModelTest {
         vm.start()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onModeChange(BodyMode.Media)
-        vm.onTogglePick("a")
-        vm.onTogglePick("b")
+        vm.onPickBatch(listOf("a"))
+        vm.onPickBatch(listOf("b"))
         dispatcher.scheduler.advanceUntilIdle()
         vm.onNext() // body -> crop
         vm.onCropsCommitted(mapOf("a" to first, "b" to untouched))
@@ -493,7 +479,7 @@ class ComposeWizardViewModelTest {
         vm.start()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onModeChange(BodyMode.Media)
-        vm.onTogglePick("a")
+        vm.onPickBatch(listOf("a"))
         dispatcher.scheduler.advanceUntilIdle()
         vm.onNext() // body -> crop
         vm.onNext() // crop -> details
@@ -524,7 +510,7 @@ class ComposeWizardViewModelTest {
         vm.start()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onModeChange(BodyMode.Media)
-        vm.onTogglePick("a")
+        vm.onPickBatch(listOf("a"))
         dispatcher.scheduler.advanceUntilIdle()
         vm.onNext() // body -> crop
         vm.onNext() // crop -> details
@@ -555,7 +541,7 @@ class ComposeWizardViewModelTest {
         vm.start()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onModeChange(BodyMode.Media)
-        vm.onTogglePick("a")
+        vm.onPickBatch(listOf("a"))
         dispatcher.scheduler.advanceUntilIdle()
         vm.onNext() // body -> crop
         vm.onNext() // crop -> details
@@ -583,7 +569,7 @@ class ComposeWizardViewModelTest {
         vm.start()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onModeChange(BodyMode.Media)
-        vm.onTogglePick("a")
+        vm.onPickBatch(listOf("a"))
         dispatcher.scheduler.advanceUntilIdle()
         vm.onNext() // body -> crop
         vm.onNext() // crop -> details
@@ -618,7 +604,7 @@ class ComposeWizardViewModelTest {
         vm.start()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onModeChange(BodyMode.Media)
-        vm.onTogglePick("a")
+        vm.onPickBatch(listOf("a"))
         dispatcher.scheduler.advanceUntilIdle()
         vm.onNext() // body -> crop
         vm.onNext() // crop -> details
@@ -739,7 +725,7 @@ class ComposeWizardViewModelTest {
         vm.start()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onModeChange(BodyMode.Media)
-        vm.onTogglePick("a")
+        vm.onPickBatch(listOf("a"))
         dispatcher.scheduler.advanceUntilIdle()
         vm.onNext() // body -> crop
         vm.onNext() // crop -> details, where descriptions are authored
@@ -968,7 +954,6 @@ class ComposeWizardViewModelTest {
             media = media,
             processor = processor,
             video = video,
-            deviceMedia = deviceMedia,
             drafts = drafts,
             seals = seals,
             signer = WriteSigner(LandingAtOnce(sealer), identity),
@@ -1118,18 +1103,6 @@ class ComposeWizardViewModelTest {
         vm.onSealBack()
 
         assertThat(vm.state.value.step).isEqualTo(WizardStep.Details)
-    }
-
-    @Test
-    fun aGrantedPermissionFillsThePickerGrid() = runTest(dispatcher) {
-        val vm = viewModel()
-        vm.start()
-        dispatcher.scheduler.advanceUntilIdle()
-
-        vm.onMediaPermissionGranted()
-        dispatcher.scheduler.advanceUntilIdle()
-
-        assertThat(vm.state.value.deviceMedia.map { it.uri }).containsExactly("a", "b").inOrder()
     }
 
     @Test
@@ -1300,45 +1273,6 @@ class ComposeWizardViewModelTest {
         assertThat(drafts.held).isNull()
     }
 
-    /**
-     * Resuming replaces what was authored, never what the device already
-     * handed over: the grid used to be wiped by the restore and never
-     * refilled, leaving the pick stage with nothing but its photos-app
-     * tile (jakob 2026-08-31).
-     */
-    @Test
-    fun resumingADraftKeepsThePickerGrid() = runTest(dispatcher) {
-        drafts.held = ComposeDraft(DraftBodyKind.Media, assets = listOf(DraftAsset("a", "")))
-        val vm = viewModel()
-        vm.start()
-        dispatcher.scheduler.advanceUntilIdle()
-        vm.onMediaPermissionGranted()
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(vm.state.value.deviceMedia).isNotEmpty()
-
-        vm.onContinueDraft()
-        dispatcher.scheduler.advanceUntilIdle()
-
-        assertThat(vm.state.value.deviceMedia.map { it.uri }).containsExactly("a", "b").inOrder()
-    }
-
-    /** And it re-reads the roll, because a held draft can be days old. */
-    @Test
-    fun resumingADraftRereadsTheRoll() = runTest(dispatcher) {
-        drafts.held = ComposeDraft(DraftBodyKind.Media, assets = listOf(DraftAsset("a", "")))
-        val vm = viewModel()
-        vm.start()
-        dispatcher.scheduler.advanceUntilIdle()
-        val before = deviceMedia.calls
-
-        deviceMedia.offered = listOf(DeviceMedia("c", 1f))
-        vm.onContinueDraft()
-        dispatcher.scheduler.advanceUntilIdle()
-
-        assertThat(deviceMedia.calls).isGreaterThan(before)
-        assertThat(vm.state.value.deviceMedia.map { it.uri }).containsExactly("c")
-    }
-
     // -- Refusals --
 
     @Test
@@ -1451,7 +1385,7 @@ class ComposeWizardViewModelTest {
         vm.onBack() // seal -> details
         vm.onBack() // details -> crop
         vm.onBack() // crop -> body
-        vm.onTogglePick("a")
+        vm.onRemovePick("a")
         vm.onNext() // body -> crop
         vm.onNext() // crop -> details
         vm.onNext() // details -> seal
@@ -1475,7 +1409,7 @@ class ComposeWizardViewModelTest {
     private fun ComposeWizardViewModel.toDetailsWithVideo(pickCover: Boolean = false) {
         start()
         dispatcher.scheduler.advanceUntilIdle()
-        onTogglePick("clip-1")
+        onPickBatch(listOf("clip-1"))
         dispatcher.scheduler.advanceUntilIdle()
         onNext() // body -> cover
         dispatcher.scheduler.advanceUntilIdle()
@@ -1501,7 +1435,7 @@ class ComposeWizardViewModelTest {
         val vm = viewModel()
         vm.start()
         dispatcher.scheduler.advanceUntilIdle()
-        vm.onTogglePick("clip-1")
+        vm.onPickBatch(listOf("clip-1"))
         dispatcher.scheduler.advanceUntilIdle()
         // Nothing is decoded while the clip is merely picked.
         assertThat(vm.state.value.coverFrames).isEmpty()
@@ -1562,7 +1496,7 @@ class ComposeWizardViewModelTest {
         val vm = viewModel()
         vm.start()
         dispatcher.scheduler.advanceUntilIdle()
-        vm.onTogglePick("clip-1")
+        vm.onPickBatch(listOf("clip-1"))
         dispatcher.scheduler.advanceUntilIdle()
         vm.onNext() // body -> cover: frame extraction is only queued.
         vm.onNext() // cover -> details, before extraction resolves anything.
@@ -1604,7 +1538,7 @@ class ComposeWizardViewModelTest {
         val vm = viewModel()
         vm.start()
         dispatcher.scheduler.advanceUntilIdle()
-        vm.onTogglePick("clip-1")
+        vm.onPickBatch(listOf("clip-1"))
         dispatcher.scheduler.advanceUntilIdle()
         vm.onNext() // body -> cover
         dispatcher.scheduler.advanceUntilIdle()
@@ -1729,7 +1663,7 @@ class ComposeWizardViewModelTest {
         val vm = viewModel()
         vm.start()
         dispatcher.scheduler.advanceUntilIdle()
-        vm.onTogglePick("clip-1")
+        vm.onPickBatch(listOf("clip-1"))
         dispatcher.scheduler.advanceUntilIdle()
         vm.onNext() // body -> cover
         dispatcher.scheduler.advanceUntilIdle()
@@ -1762,7 +1696,7 @@ class ComposeWizardViewModelTest {
     private fun ComposeWizardViewModel.toDetailsWithVerticalClip() {
         start()
         dispatcher.scheduler.advanceUntilIdle()
-        onTogglePick("tall-clip-1")
+        onPickBatch(listOf("tall-clip-1"))
         dispatcher.scheduler.advanceUntilIdle()
         onNext() // body -> details: the cover step is skipped
         dispatcher.scheduler.advanceUntilIdle()
@@ -1988,34 +1922,14 @@ class ComposeWizardViewModelTest {
         assertThat(vm.state.value.picked.single().upload).isEqualTo(AssetUpload.Done("v1", fakeUpload("v1").known()))
     }
 
-    /**
-     * A grid clip whose header will not read has no shape anyone can
-     * trust — the store's row is pre-rotation — so it takes the step:
-     * the step existing is the safe default.
-     */
-    @Test
-    fun aClipOfUnknownShapeTakesTheCoverStep() = runTest(dispatcher) {
-        deviceMedia.offered = listOf(DeviceMedia("mystery-grid-clip", TALL, durationMs = 42_000))
-        val vm = viewModel()
-        vm.start()
-        vm.onMediaPermissionGranted()
-        dispatcher.scheduler.advanceUntilIdle()
-        vm.onTogglePick("mystery-grid-clip")
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(vm.state.value.picked.single().sourceRatio).isNull()
-
-        vm.onNext()
-        assertThat(vm.state.value.step).isEqualTo(WizardStep.Cover)
-    }
-
     @Test
     fun aFileTheStepCannotReadIsRefusedWhereItWasOffered() = runTest(dispatcher) {
         processor.unreadable = true
         val vm = viewModel()
         vm.start()
         dispatcher.scheduler.advanceUntilIdle()
-        // Not from the grid and neither a readable picture nor a clip.
-        vm.onTogglePick("mystery.bin")
+        // Neither a readable picture nor a clip.
+        vm.onPickBatch(listOf("mystery.bin"))
         dispatcher.scheduler.advanceUntilIdle()
 
         // It never joined the batch, so the tray is untouched.
@@ -2092,7 +2006,7 @@ class ComposeWizardViewModelTest {
         val vm = viewModel()
         vm.start()
         dispatcher.scheduler.advanceUntilIdle()
-        vm.onTogglePick("a")
+        vm.onPickBatch(listOf("a"))
         dispatcher.scheduler.advanceUntilIdle()
 
         assertThat(vm.state.value.refused).isEmpty()
@@ -2304,30 +2218,33 @@ class ComposeWizardViewModelTest {
             .isEqualTo(ComposeWizardState.DEFAULT_P_DIRECTED)
     }
 
-    /**
-     * MediaStore rows a phone's portrait recording at its STORED
-     * dimensions — 1920×1080, the quarter turn kept in a separate
-     * ORIENTATION column — so the grid's ratio calls it landscape. The
-     * clip's shape decides whether the cover step stands, so it is read
-     * from the clip's own header, which is post-rotation.
-     */
+    /** `ComposePick.md:21`: the picker left with nothing leaves the step as it was. */
     @Test
-    fun aGridClipTakesItsShapeFromItsHeaderRatherThanTheStoresRow() = runTest(dispatcher) {
-        deviceMedia.offered = listOf(DeviceMedia("tall-clip-grid", WIDE, durationMs = 42_000))
+    fun aPickerLeftWithNothingChangesNothing() = runTest(dispatcher) {
         val vm = viewModel()
         vm.start()
-        vm.onMediaPermissionGranted()
+        vm.onPickBatch(listOf("a"))
+        dispatcher.scheduler.advanceUntilIdle()
+        val before = vm.state.value
+
+        vm.onPickBatch(emptyList())
         dispatcher.scheduler.advanceUntilIdle()
 
-        vm.onTogglePick("tall-clip-grid")
+        assertThat(vm.state.value).isEqualTo(before)
+    }
+
+    /** The picker does not know the tray: a file it hands over twice is one pick. */
+    @Test
+    fun aFileAlreadyInTheTrayIsNotPickedTwice() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.start()
+        vm.onPickBatch(listOf("a", "b"))
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onPickBatch(listOf("b", "c"))
         dispatcher.scheduler.advanceUntilIdle()
 
-        val pick = vm.state.value.picked.single()
-        assertThat(pick.isVideo).isTrue()
-        assertThat(pick.sourceRatio).isEqualTo(TALL)
-        // The store's own duration still stands: it is the header's
-        // shape, not its running time, that the row gets wrong.
-        assertThat(pick.durationMs).isEqualTo(42_000)
+        assertThat(vm.state.value.picked.map { it.uri }).containsExactly("a", "b", "c").inOrder()
+        assertThat(vm.state.value.refused).isEmpty()
     }
 
     private companion object {

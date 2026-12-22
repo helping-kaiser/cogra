@@ -153,7 +153,7 @@ class ReportProblemViewModelTest {
 
         val mail = vm.onSend("Pixel 6", names)
 
-        assertThat(mail.to).isEqualTo("reports@cogra.local")
+        assertThat(mail.to).isEqualTo("contact@cogra.me")
         assertThat(mail.body).isEqualTo(
             "I tried to post with a citation.\n\n" +
                 "Version: 0.1.2\nRunning on: Pixel 6\nTime: 01.10.2026, 14:32",

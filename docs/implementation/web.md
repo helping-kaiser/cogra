@@ -518,6 +518,12 @@ rather than the largest.
   through it, with `prefers-reduced-motion` dropping the smooth
   scroll. A comment's pictures never crop, so they share a fixed
   square frame and each whole frame is fitted inside it.
+- **A clip nobody can see never plays.** A route change unmounts the
+  page it leaves (`cacheComponents` stays off, so the App Router keeps
+  no hidden page), and the clip's stage pauses it on the frame it
+  reached; a sheet or a dialog over the surface and a hidden page
+  (`visibilitychange`) pause it too. So every list that draws clips
+  wraps them in a `StageHost`: a clip outside one hears no layer.
 - **A device-local preview is a plain `<img>`.** The crop step's
   source is an object URL the optimizer cannot fetch, so it is
   not asked to; `next/image` is for what the server serves.
@@ -543,6 +549,19 @@ rather than the largest.
   re-encode carries no metadata forward, so EXIF — location,
   device serial — is gone before upload, and the server strips
   again rather than trusting it.
+- **The stream fits a clip by its shape** (`streamFit`). A clip of
+  9:16 or taller, or within one percent of 9:16, stands as tall as
+  the stage, its sides cut evenly where the stage is the taller
+  shape; every wider clip stands whole. The fit is CSS alone, so
+  nothing measures the stage. Every other surface keeps its own fit.
+- **The last-clip notice has one condition** (`saysLastClip`): the
+  end of a list, a list of one clip included. A stream opened on one
+  post as its own view (origin `door`: a landing, a notification, a
+  shared or cold link) is no list and says nothing.
+- **The platform's share sheet pauses the stream's clip** through the
+  opinion pad's covering layer (`useCoversSurface`), held until
+  `navigator.share` settles, the only word a page gets on that sheet.
+  Where the link is copied instead, nothing pauses.
 
 ## Installing to the home screen
 
@@ -564,13 +583,31 @@ overrides the manifest: the page's `background` role for the painted
 theme (Auto follows the device, a theme chosen in Settings wins
 either way, a change applies at once), and black while the stream or
 the full-screen media viewer stands, whose own content still stops
-below the bar. The head script writes it before the first paint
-and `StatusBarSync` keeps it in step (`src/lib/settings/status-bar.ts`);
+below the bar where there is one. The head script writes it before
+the first paint and `StatusBarSync` keeps it in step
+(`src/lib/settings/status-bar.ts`);
 in an ordinary browser tab the same meta tints Chrome's toolbar. The
 manifest cannot say light or dark, so its `theme_color` and
 `background_color` (the launch splash) are both the light theme's
 `background` role. The colours are pinned to the token file by
 `status-bar.test.ts` and `manifest.test.ts`.
+
+**Only the fullscreen viewers turn.** Held sideways, the installed web
+app stays upright on every screen but the fullscreen viewers of
+pictures and videos (jakob 2026-12-22). The manifest's `orientation`
+holds it, and the viewer lifts it: it takes the browser's real
+fullscreen, the one state in which a page may choose its
+orientation (W3C Screen Orientation, "Interaction with Fullscreen
+API"), and allows every one
+(`src/lib/ui2/media/viewer-fullscreen.ts`). Fullscreen also hides
+the status bar. Closing the viewer leaves fullscreen, and leaving
+fullscreen the system's way closes the viewer. The turn that opens
+the viewer over a landscape clip's detail reaches the page only
+where the screen itself turns, so in the installed app the clip's
+tap and the fullscreen toggle are the ways in. A browser tab and
+iOS cannot be held upright: there every screen turns, and the
+viewer opens inside the page, as it does in the installed app when
+the browser refuses fullscreen.
 
 ## Accessibility
 

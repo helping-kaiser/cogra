@@ -128,9 +128,8 @@ interface VideoProcessor {
      * What the clip's header says, without decoding it.
      *
      * Null for anything that is not a readable video — which is how the
-     * pick step tells a clip from a picture when the choice came from
-     * the system picker rather than from the grid, where the store
-     * already said.
+     * pick step tells a clip from a picture: the platform picker hands
+     * over a bare URI.
      */
     suspend fun info(uri: String): VideoInfo?
 }
@@ -219,40 +218,6 @@ interface MediaProcessor {
      * 33, `ComposePickedErrors.md:21`) rather than flattened to its first frame.
      */
     suspend fun isAnimatedGif(uri: String): Boolean
-}
-
-/**
- * One item already on the device, as the picker grid draws it.
- *
- * [aspectRatio] rides along because the grid reads every tile's shape at
- * once and the store already knows it — asking the decoder per tile is
- * how a scroll drops frames.
- *
- * [durationMs] is what makes a tile a video: the board marks those with
- * a running time and a play glyph, and the pick rule reads the same
- * field to enforce one video *or* up to ten pictures.
- */
-data class DeviceMedia(
-    val uri: String,
-    val aspectRatio: Float,
-    val durationMs: Int? = null,
-) {
-    val isVideo: Boolean get() = durationMs != null
-}
-
-/**
- * The newest media on the device, for `ComposePick`'s own grid.
- *
- * The canonical board draws the reader's photos inside the app with
- * selection badges, which is a different affordance from handing the
- * whole choice to the system picker: the board's grid is browsed and
- * toggled in place, beside the tray that says which one is the cover.
- * Reading it needs a media permission, so the grid is always behind one
- * — see the pick step for the request and its partial-access branch.
- */
-interface DeviceMediaSource {
-    /** The [limit] most recently added items, newest first. */
-    suspend fun newestMedia(limit: Int): List<DeviceMedia>
 }
 
 /**

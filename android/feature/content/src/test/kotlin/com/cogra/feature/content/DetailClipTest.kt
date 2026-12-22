@@ -1,6 +1,10 @@
 package com.cogra.feature.content
 
+import android.content.Context
 import android.content.res.Configuration
+import android.provider.Settings
+import android.view.OrientationEventListener
+import android.view.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -22,6 +26,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.util.UnstableApi
+import androidx.test.core.app.ApplicationProvider
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.StanceControl
 import com.cogra.core.designsystem.StanceControlState
@@ -36,7 +41,9 @@ import com.cogra.domain.PostView
 import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,6 +74,12 @@ class DetailClipTest {
     val compose = createComposeRule()
 
     private var orientation by mutableIntStateOf(Configuration.ORIENTATION_PORTRAIT)
+
+    /** How the phone is held, in the orientation sensor's place. */
+    private val held = MutableStateFlow(Held.Upright)
+
+    @Before
+    fun autoRotateIsOn() = autoRotate(true)
 
     @After
     fun tearDown() {
@@ -162,6 +175,103 @@ class DetailClipTest {
         compose.onNodeWithTag(VIEWER_TAG).assertDoesNotExist()
     }
 
+    /**
+     * :63 on a phone, whose detail no longer turns (ViewerLandscape.md:39; jakob
+     * 2026-12-22): the window stands upright throughout and the phone's own turn
+     * in the hand opens the viewer.
+     */
+    @Test
+    fun thePhoneHeldSidewaysOpensTheViewerUnderAnUprightWindow() {
+        renderDetail(clipPost(aspectRatio = LANDSCAPE))
+
+        hold(Held.Sideways)
+
+        compose.onNodeWithTag(VIEWER_TAG).assertExists()
+    }
+
+    /** :63 'GIVEN the detail holds a landscape clip', by the phone's own turn. */
+    @Test
+    fun thePhoneHeldSidewaysOverAPortraitClipOpensNothing() {
+        renderDetail(clipPost())
+
+        hold(Held.Sideways)
+
+        compose.onNodeWithTag(VIEWER_TAG).assertDoesNotExist()
+    }
+
+    /** The reader's auto-rotate switch rules this turn as it rules the screen's own. */
+    @Test
+    fun withAutoRotateOffThePhoneHeldSidewaysOpensNothing() {
+        autoRotate(false)
+        renderDetail(clipPost(aspectRatio = LANDSCAPE))
+
+        hold(Held.Sideways)
+
+        compose.onNodeWithTag(VIEWER_TAG).assertDoesNotExist()
+    }
+
+    /** A TURN is a change: opened with the phone already sideways, it waits for upright first. */
+    @Test
+    fun aDetailOpenedWithThePhoneSidewaysOpensNothingUntilItHasStoodUpright() {
+        held.value = Held.Sideways
+        renderDetail(clipPost(aspectRatio = LANDSCAPE))
+        hold(Held.Sideways)
+        compose.onNodeWithTag(VIEWER_TAG).assertDoesNotExist()
+
+        hold(Held.Upright)
+        hold(Held.Sideways)
+
+        compose.onNodeWithTag(VIEWER_TAG).assertExists()
+    }
+
+    /** The viewer closed over a phone still held sideways does not open again by itself. */
+    @Test
+    fun aViewerClosedOverASidewaysPhoneStaysClosedUntilTheNextTurn() {
+        renderDetail(clipPost(aspectRatio = LANDSCAPE))
+        hold(Held.Sideways)
+        compose.onNodeWithTag("${VIEWER_TAG}_close").press()
+        hold(Held.Sideways)
+        compose.onNodeWithTag(VIEWER_TAG).assertDoesNotExist()
+
+        hold(Held.Upright)
+        hold(Held.Sideways)
+
+        compose.onNodeWithTag(VIEWER_TAG).assertExists()
+    }
+
+    /** A phone swung past its side is not turned to it. */
+    @Test
+    fun aPhoneOnlySwungPastItsSideOpensNothing() {
+        renderDetail(clipPost(aspectRatio = LANDSCAPE))
+
+        compose.mainClock.autoAdvance = false
+        held.value = Held.Sideways
+        compose.mainClock.advanceTimeBy(SETTLE_MS / 2)
+        held.value = Held.Upright
+        compose.mainClock.advanceTimeBy(SETTLE_MS * 2)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(VIEWER_TAG).assertDoesNotExist()
+    }
+
+    /** What the sensor's degrees say, against the way the window stands. */
+    @Test
+    fun theHoldIsReadAgainstTheWindowsOwnRotation() {
+        assertThat(heldAt(0, Surface.ROTATION_0)).isEqualTo(Held.Upright)
+        assertThat(heldAt(345, Surface.ROTATION_0)).isEqualTo(Held.Upright)
+        assertThat(heldAt(90, Surface.ROTATION_0)).isEqualTo(Held.Sideways)
+        assertThat(heldAt(270, Surface.ROTATION_0)).isEqualTo(Held.Sideways)
+        assertThat(heldAt(45, Surface.ROTATION_0)).isEqualTo(Held.Between)
+        assertThat(heldAt(180, Surface.ROTATION_0)).isEqualTo(Held.Between)
+        assertThat(heldAt(OrientationEventListener.ORIENTATION_UNKNOWN, Surface.ROTATION_0))
+            .isEqualTo(Held.Between)
+        // A window turned with the phone is upright to the reader, on either side.
+        assertThat(heldAt(270, Surface.ROTATION_90)).isEqualTo(Held.Upright)
+        assertThat(heldAt(90, Surface.ROTATION_270)).isEqualTo(Held.Upright)
+        assertThat(heldAt(0, Surface.ROTATION_90)).isEqualTo(Held.Sideways)
+    }
+
     /** :35 — the clip's own tap opens the fullscreen viewer, wherever the page was opened from (point 5h). */
     @Test
     fun theClipsTapOpensTheViewer() {
@@ -184,6 +294,7 @@ class DetailClipTest {
 
         orientation = Configuration.ORIENTATION_LANDSCAPE
         compose.waitForIdle()
+        hold(Held.Sideways)
 
         compose.onNodeWithTag(VIEWER_TAG).assertDoesNotExist()
     }
@@ -272,6 +383,19 @@ class DetailClipTest {
         assertThat(player.playWhenReady).isTrue()
     }
 
+    /** Holds the phone [so] for longer than a turn takes to settle. */
+    private fun hold(so: Held) {
+        held.value = so
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(SETTLE_MS * 2)
+        compose.waitForIdle()
+    }
+
+    private fun autoRotate(on: Boolean) {
+        val resolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
+        Settings.System.putInt(resolver, Settings.System.ACCELEROMETER_ROTATION, if (on) 1 else 0)
+    }
+
     /**
      * A press through the control's own click action: the short phone puts
      * the card's row below the fold, where an injected touch lands nowhere.
@@ -295,6 +419,7 @@ class DetailClipTest {
         onShare: (String) -> Unit = {},
         lifecycle: LifecycleOwner? = null,
     ) {
+        val phone = PhoneHeld { held }
         compose.setContent {
             // The device's own configuration, with the orientation this test
             // turns — the detail reads the turn through `LocalConfiguration`.
@@ -302,6 +427,7 @@ class DetailClipTest {
             val turned = Configuration(device).apply { this.orientation = this@DetailClipTest.orientation }
             CompositionLocalProvider(
                 LocalConfiguration provides turned,
+                LocalPhoneHeld provides phone,
                 LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current),
             ) {
                 PostDetailScreen(
