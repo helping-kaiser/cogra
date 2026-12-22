@@ -74,8 +74,8 @@ use crate::http_limits::HttpLimits;
 use crate::media::resumable::{self, SessionError};
 use crate::media::{BlobStore, MediaConfig};
 use crate::ratelimit::RequestIp;
-use crate::write_gate::{Refusal, standing_refusal};
 use crate::schema::ApiSchema;
+use crate::write_gate::{Refusal, standing_refusal};
 
 /// An environment variable, or the fallback the caller names.
 ///

@@ -352,7 +352,10 @@ pub async fn resend_verification(
     else {
         return Ok(());
     };
-    if postgres_store::freeze::standing(pool, account_id).await?.is_some() {
+    if postgres_store::freeze::standing(pool, account_id)
+        .await?
+        .is_some()
+    {
         return Ok(());
     }
     let fresh = auth::new_secret();

@@ -116,7 +116,9 @@ async fn main() -> anyhow::Result<()> {
         Command::Show => {
             println!("now: {}", since(freeze::standing(&pool, account.id).await?));
             for f in freeze::history(&pool, account.id).await? {
-                let ended = f.ended_at.map_or("still stands".into(), |at| at.to_rfc3339());
+                let ended = f
+                    .ended_at
+                    .map_or("still stands".into(), |at| at.to_rfc3339());
                 println!(
                     "    {}: {} to {ended}",
                     state(Some(f.kind)),

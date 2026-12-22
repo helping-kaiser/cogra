@@ -31,7 +31,8 @@ const RELEASE: &str = "mutation($input: ReleaseDeviceLockInput!) {
     releaseDeviceLock(input: $input) { secret userErrors { code } } }";
 const DISCARD: &str = "mutation($input: DiscardDeviceLockInput!) {
     discardDeviceLock(input: $input) { ok userErrors { code } } }";
-const REQUEST_DELETION: &str = "mutation { requestAccountDeletion(input: { includeContent: false }) {
+const REQUEST_DELETION: &str =
+    "mutation { requestAccountDeletion(input: { includeContent: false }) {
     userErrors { code } } }";
 const CONFIRM_DELETION: &str = "mutation($input: ConfirmAccountDeletionInput!) {
     confirmAccountDeletion(input: $input) {
@@ -103,9 +104,7 @@ fn every_mutation() -> Vec<(String, String)> {
         .definitions
         .into_iter()
         .filter_map(|d| match d {
-            TypeSystemDefinition::Type(ty) => {
-                Some((ty.node.name.node.to_string(), ty.node.kind))
-            }
+            TypeSystemDefinition::Type(ty) => Some((ty.node.name.node.to_string(), ty.node.kind)),
             _ => None,
         })
         .collect();
@@ -215,8 +214,17 @@ async fn every_write_of_a_frozen_account_is_refused(pool: PgPool) {
         }
     }
     change(&rig, user, Act::Unfreeze).await;
-    let after = rig.gql_raw(Some(&token), "mutation { markNotificationsSeen { __typename } }", json!({})).await;
-    assert_ne!(after["errors"][0]["extensions"]["code"], "ACCOUNT_FROZEN", "{after}");
+    let after = rig
+        .gql_raw(
+            Some(&token),
+            "mutation { markNotificationsSeen { __typename } }",
+            json!({}),
+        )
+        .await;
+    assert_ne!(
+        after["errors"][0]["extensions"]["code"], "ACCOUNT_FROZEN",
+        "{after}"
+    );
 }
 
 /// A request without a session keeps its own refusal, and a write aliased
@@ -357,7 +365,10 @@ async fn both_upload_doors_refuse(pool: PgPool) {
 async fn issue(rig: &WireRig, token: &str) -> (String, String) {
     let data = rig.gql(Some(token), ISSUE, json!({})).await;
     let lock = &data["issueDeviceLock"]["lock"];
-    (text(&lock["id"]).to_owned(), text(&lock["secret"]).to_owned())
+    (
+        text(&lock["id"]).to_owned(),
+        text(&lock["secret"]).to_owned(),
+    )
 }
 
 async fn release(rig: &WireRig, token: &str, lock: &str, password: &str) -> Value {
@@ -674,14 +685,26 @@ async fn an_applicant_deletion_asks_under_the_lock(pool: PgPool) {
 async fn every_freeze_keeps_its_row(pool: PgPool) {
     let rig = rig(pool);
     let (user, _) = rig.seed_member("mia", "mia@example.com").await;
-    assert_eq!(act(&rig, user, Act::Unfreeze).await, Outcome::Unchanged(None));
+    assert_eq!(
+        act(&rig, user, Act::Unfreeze).await,
+        Outcome::Unchanged(None)
+    );
     assert_eq!(act(&rig, user, Act::ReleaseHold).await, Outcome::NoHold);
 
     let first = change(&rig, user, Act::Freeze).await;
-    assert_eq!(act(&rig, user, Act::Freeze).await, Outcome::Unchanged(first));
+    assert_eq!(
+        act(&rig, user, Act::Freeze).await,
+        Outcome::Unchanged(first)
+    );
     let hold = change(&rig, user, Act::Hold).await.expect("held");
-    assert_eq!(act(&rig, user, Act::Hold).await, Outcome::Unchanged(Some(hold)));
-    assert_eq!(act(&rig, user, Act::Freeze).await, Outcome::HoldStands(hold));
+    assert_eq!(
+        act(&rig, user, Act::Hold).await,
+        Outcome::Unchanged(Some(hold))
+    );
+    assert_eq!(
+        act(&rig, user, Act::Freeze).await,
+        Outcome::HoldStands(hold)
+    );
     change(&rig, user, Act::ReleaseHold).await;
     assert_eq!(change(&rig, user, Act::Unfreeze).await, None);
 
@@ -693,5 +716,8 @@ async fn every_freeze_keeps_its_row(pool: PgPool) {
     assert_eq!(kept[0].ended_at, Some(kept[1].began_at));
     assert_eq!(kept[1].ended_at, Some(kept[2].began_at));
     assert!(kept[2].ended_at.is_some());
-    assert_eq!(act(&rig, Uuid::new_v4(), Act::Freeze).await, Outcome::NoAccount);
+    assert_eq!(
+        act(&rig, Uuid::new_v4(), Act::Freeze).await,
+        Outcome::NoAccount
+    );
 }
