@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -193,7 +194,6 @@ fun MediaGallery(
  * nothing jumps on load and nothing flashes on failure — and it is what
  * shows at the sides of a frame fitted whole inside the cap.
  */
-@OptIn(UnstableApi::class)
 @Composable
 private fun GalleryFrame(
     item: MediaItem,
@@ -213,31 +213,9 @@ private fun GalleryFrame(
     // stands, every layout pass, and which list row it stands in, so the
     // list can say when that row is no longer placed ([standOn]).
     val key = remember(videoUrl) { Any() }
-    // **COMPOSITION NEVER READS THE PLACE, ONLY THE DECISION.** A clip's
-    // place is rewritten on every layout pass, which while a list is
-    // scrolling means every frame; composing from it would recompose this
-    // frame once per frame per clip on screen, on the thread that owes the
-    // compositor the next one (`GalleryVisibilityChurnTest`). The holder
-    // changes only when the stage does, and `derivedStateOf` narrows even
-    // that to the frames it concerns
-    // (developer.android.com/develop/ui/compose/performance/bestpractices,
-    // "Use derivedStateOf to limit recompositions").
-    val onStage by remember(stage, key) { derivedStateOf { stage.holder === key } }
-    // THE VEIL TAKES THE CLIP OUT OF THE ROTATION (jakob 2026-09-24, backlog
-    // item 103): the stage never elects a veiled frame, and this frame will
-    // not play under one even for the pass before the stage re-decides — no
-    // playback and no sound disc behind the blur the reader chose.
     val veiled = LocalStageVeil.current
-    val playing = onStage && !veiled
-    // SUPPRESSED, A CLIP THAT IS NOT PLAYING WAITS FOR ITS PLAY DISC
-    // (FeedCover.md:21), standing on the frame it reached for as long as the
-    // one player still holds it (Feed.md:67, :87 (design round 89 clip return,
-    // e976035f5)); once another clip has the player its cover is its face.
-    val waits = videoUrl != null && stage.suppressed && !playing && !veiled
-    val rests by remember(stage, key, videoUrl) {
-        derivedStateOf { stage.rested === key && VideoStage.holding?.url == videoUrl }
-    }
-    val action = frameAction(playing = videoUrl != null && playing, waits = waits, onPlay = { stage.handStart(key) })
+    val stand = clipStand(videoUrl, stage, key, veiled)
+    val play = { stage.handStart(key) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -260,61 +238,17 @@ private fun GalleryFrame(
             // ON ANDROID A PLAYING CLIP'S SOUND IS A CUSTOM ACTION ON ITS FRAME
             // (FeedCover.md): the traversal inside the gallery stays cleared,
             // and the action names what the press does to the sound.
-            .frameSemantics(node, action),
+            .frameSemantics(node, frameAction(stand, onPlay = play)),
     ) {
-        // Symptom (b) is about this number on the way back: the clip
-        // should resume if it is in the viewport and must not start if
-        // it is far out of it, and the log has to show which side of
-        // the line the frame landed on and when.
-        if (videoUrl != null) {
-            val traced = remember(videoUrl) { VideoTrace.clip(videoUrl) }
-            // Keyed on the decision, not on the number behind it: a line
-            // per frame is not a log of what autoplay decided, it is the
-            // decision buried in its own noise. The fraction is still
-            // reported — read here, outside composition, so it says what
-            // the frame measured at the moment the stage changed hands.
-            val said = remember(traced) { SaidPlaying() }
-            LaunchedEffect(playing, traced) {
-                VideoTrace.autoplay(traced, stage.visibleOf(key), playing)
-                said.playing = playing
-            }
-            // A frame the list disposes while it plays stops playing with it,
-            // but no decision changes to say so — without this line the log
-            // would name it playing for as long as the log is read.
-            DisposableEffect(traced) {
-                onDispose { if (said.playing) VideoTrace.autoplay(traced, stage.visibleOf(key), false) }
-            }
-        }
+        if (videoUrl != null) TracesAutoplay(videoUrl, stage, key, stand.playing)
         // Only the clip holding the stage composes a player, and composing
         // it is what claims [VideoStage]'s one player for this clip; the
         // frame that lost the stage drops its player in the same pass,
         // which surrenders it. A frame off the stage draws its poster and
         // holds nothing — which is also what the poster is *for*, so the
         // card looks the same either way.
-        if (videoUrl != null && (playing || (waits && rests))) {
-            VideoPlayer(
-                url = videoUrl,
-                // The poster is the cover asset: what the author chose
-                // as the clip's face on `ComposeCover`.
-                posterUrl = item.imageModel(),
-                // The pad over the surface stops the clip where it is, on stage;
-                // so does the system, for longer.
-                autoplay = playing && !stage.paused && !stage.stilled,
-                onSystemPause = { if (stage.holder === key) stage.stilled = true },
-                controls = if (playing) VideoControls.SoundOnly else VideoControls.Bare,
-                durationMs = item.durationMs,
-                // The gallery's own scale, so a clip is framed the way
-                // every picture beside it is — and so the poster and
-                // the video are the same rectangle.
-                contentScale = fit,
-                // The clip's own shape, known before composition — so
-                // the surface is measured once instead of measured and
-                // then re-measured when the decoder reports in.
-                videoAspectRatio = item.aspectRatio,
-                contentDescription = item.altText,
-                modifier = Modifier.fillMaxSize(),
-                testTag = "gallery_video",
-            )
+        if (videoUrl != null && stand.hasPlayer) {
+            CardClip(item, videoUrl, stage, key, stand.playing, fit)
         } else {
             AsyncImage(
                 model = item.imageModel(),
@@ -327,11 +261,11 @@ private fun GalleryFrame(
         }
         // In the sound disc's place, bottom right (MediaAttachment.jsx:327-334);
         // its own press, so the post never opens (FeedCover.md:27).
-        if (waits) {
+        if (stand.waits) {
             MediaDisc(
                 label = stringResource(R.string.designsystem_video_play_this),
                 glyph = Icons.Filled.PlayArrow,
-                onClick = { stage.handStart(key) },
+                onClick = play,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(MEDIA_DISC_CORNER),
                 node = node?.div("playDisc"),
             )
@@ -339,14 +273,116 @@ private fun GalleryFrame(
     }
 }
 
+/**
+ * How a clip's frame stands: [playing], or [waits] for its play disc — and then
+ * whether the one player still [rests] on the frame it reached.
+ */
+@Immutable
+private data class ClipStand(val playing: Boolean, val waits: Boolean, val rests: Boolean) {
+    val hasPlayer: Boolean get() = playing || (waits && rests)
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun clipStand(videoUrl: String?, stage: ScrollStage, key: Any, veiled: Boolean): ClipStand {
+    // **COMPOSITION NEVER READS THE PLACE, ONLY THE DECISION.** A clip's
+    // place is rewritten on every layout pass, which while a list is
+    // scrolling means every frame; composing from it would recompose this
+    // frame once per frame per clip on screen, on the thread that owes the
+    // compositor the next one (`GalleryVisibilityChurnTest`). The holder
+    // changes only when the stage does, and `derivedStateOf` narrows even
+    // that to the frames it concerns
+    // (developer.android.com/develop/ui/compose/performance/bestpractices,
+    // "Use derivedStateOf to limit recompositions").
+    val onStage by remember(stage, key) { derivedStateOf { stage.holder === key } }
+    // THE VEIL TAKES THE CLIP OUT OF THE ROTATION (jakob 2026-09-24, backlog
+    // item 103): the stage never elects a veiled frame, and this frame will
+    // not play under one even for the pass before the stage re-decides — no
+    // playback and no sound disc behind the blur the reader chose.
+    val playing = videoUrl != null && onStage && !veiled
+    // SUPPRESSED, A CLIP THAT IS NOT PLAYING WAITS FOR ITS PLAY DISC
+    // (FeedCover.md:21), standing on the frame it reached for as long as the
+    // one player still holds it (Feed.md:67, :87 (design round 89 clip return,
+    // e976035f5)); once another clip has the player its cover is its face.
+    val waits = videoUrl != null && stage.suppressed && !playing && !veiled
+    val rested by remember(stage, key, videoUrl) {
+        derivedStateOf { stage.rested === key && VideoStage.holding?.url == videoUrl }
+    }
+    return ClipStand(playing, waits, rested)
+}
+
+/** A card's clip on the one player, still or moving as its stage says. */
+@Composable
+private fun CardClip(
+    item: MediaItem,
+    videoUrl: String,
+    stage: ScrollStage,
+    key: Any,
+    playing: Boolean,
+    fit: ContentScale,
+) {
+    VideoPlayer(
+        url = videoUrl,
+        // The poster is the cover asset: what the author chose
+        // as the clip's face on `ComposeCover`.
+        posterUrl = item.imageModel(),
+        // The pad over the surface stops the clip where it is, on stage;
+        // so does the system, for longer.
+        autoplay = playing && !stage.paused && !stage.stilled,
+        onSystemPause = { if (stage.holder === key) stage.stilled = true },
+        controls = if (playing) VideoControls.SoundOnly else VideoControls.Bare,
+        durationMs = item.durationMs,
+        // The gallery's own scale, so a clip is framed the way
+        // every picture beside it is — and so the poster and
+        // the video are the same rectangle.
+        contentScale = fit,
+        // The clip's own shape, known before composition — so
+        // the surface is measured once instead of measured and
+        // then re-measured when the decoder reports in.
+        videoAspectRatio = item.aspectRatio,
+        contentDescription = item.altText,
+        modifier = Modifier.fillMaxSize(),
+        testTag = "gallery_video",
+    )
+}
+
+/**
+ * What autoplay decided for a frame, in the device log.
+ *
+ * Symptom (b) is about this number on the way back: the clip
+ * should resume if it is in the viewport and must not start if
+ * it is far out of it, and the log has to show which side of
+ * the line the frame landed on and when.
+ */
+@Composable
+private fun TracesAutoplay(videoUrl: String, stage: ScrollStage, key: Any, playing: Boolean) {
+    val traced = remember(videoUrl) { VideoTrace.clip(videoUrl) }
+    // Keyed on the decision, not on the number behind it: a line
+    // per frame is not a log of what autoplay decided, it is the
+    // decision buried in its own noise. The fraction is still
+    // reported — read here, outside composition, so it says what
+    // the frame measured at the moment the stage changed hands.
+    val said = remember(traced) { SaidPlaying() }
+    LaunchedEffect(playing, traced) {
+        VideoTrace.autoplay(traced, stage.visibleOf(key), playing)
+        said.playing = playing
+    }
+    // A frame the list disposes while it plays stops playing with it,
+    // but no decision changes to say so — without this line the log
+    // would name it playing for as long as the log is read.
+    DisposableEffect(traced) {
+        onDispose { if (said.playing) VideoTrace.autoplay(traced, stage.visibleOf(key), false) }
+    }
+}
+
 /** A frame's one act for assistive technology: what it is called, and what it does. */
 private class FrameAction(val label: String, val act: () -> Unit)
 
-/** The disc a clip's frame wears, as an action: the shared sound while it plays, its start while it [waits]. */
+/** The disc a clip's frame wears, as an action: the shared sound while it plays, its start while it waits. */
 @Composable
-private fun frameAction(playing: Boolean, waits: Boolean, onPlay: () -> Unit): FrameAction? = when {
-    playing -> FrameAction(soundLabel(), VideoSound::toggle)
-    waits -> FrameAction(stringResource(R.string.designsystem_video_play_this), onPlay)
+private fun frameAction(stand: ClipStand, onPlay: () -> Unit): FrameAction? = when {
+    stand.playing -> FrameAction(soundLabel(), VideoSound::toggle)
+    stand.waits -> FrameAction(stringResource(R.string.designsystem_video_play_this), onPlay)
     else -> null
 }
 
