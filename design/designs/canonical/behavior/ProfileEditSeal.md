@@ -24,7 +24,9 @@ WHEN the seal opens GIVEN the new picture's upload is still running -> the gate 
 
 WHEN the new picture's upload fails while the seal waits on it -> the gate line reads One picture didn't upload. Signing waits for it. followed by Retry AND Sign the change is disabled AND NEVER Remove it stands on the seal
 
-WHEN the server refuses the new picture's upload while the seal waits on it -> the gate line reads One picture didn't upload. alone in the error ink AND NEVER Signing waits for it. stands beside it AND NEVER Retry stands AND Sign the change is disabled AND Back is the way out, to the edit, where Remove it stands under the picture's row
+WHEN the server refuses the new picture's upload while the seal waits on it -> the gate line reads One picture didn't upload. alone in the error ink AND NEVER Signing waits for it. stands beside it AND NEVER Retry stands AND Sign the change is disabled AND Back is the way out, to the edit, where Undo in the picture's row is the one way back
+
+WHEN the seal opens GIVEN the new picture's upload had already failed or been refused on the edit -> the gate line stands at once as it does for a failure or a refusal met while the seal waits AND Sign the change is disabled AND NEVER the other changes are signed without the picture (jakob 2026-12-22)
 
 WHEN press Retry on the gate line -> the upload starts again AND the gate line returns to its running reading AND Sign the change is enabled again
 
