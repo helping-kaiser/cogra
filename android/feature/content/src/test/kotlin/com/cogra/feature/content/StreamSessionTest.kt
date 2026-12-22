@@ -55,7 +55,7 @@ class StreamSessionTest {
         }
     }
 
-    /** Reel.md:149 (design round 89 reel fill, d0a3c5c6c) — a post's own view is no list: a landing, a link, a door. */
+    /** Reel.md:149 (design round 89 reel fill, d0a3c5c6c) — a post's own view is no list. */
     @Test
     fun aPostsOwnViewNeverSaysItsLastClip() {
         val single = StreamSession.open(listOf(clip("a")), "a", hasMore = false)
