@@ -89,7 +89,7 @@ class AvatarSealScreenTest {
         render(atRest)
         compose.onNodeWithTag("avatarSeal.header.help").performClick()
         compose.onNodeWithText(
-            "The signing is paid for, like your posts. The record that you changed it stays, like every signed action.",
+            "The record that you changed it stays, like every signed action.",
         ).assertExists()
     }
 
