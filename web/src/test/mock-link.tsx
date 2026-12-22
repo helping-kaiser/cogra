@@ -6,14 +6,12 @@ import type { ComponentProps } from "react";
 
 type LinkProps = ComponentProps<"a"> & {
   onNavigate?: (event: { preventDefault: () => void }) => void;
-  scroll?: boolean;
-  prefetch?: boolean;
 };
 
 /** The addresses the links navigated to, in order; a test clears it. */
 export const followed: string[] = [];
 
-export default function MockLink({ onNavigate, onClick, scroll: _scroll, prefetch: _prefetch, ...anchor }: LinkProps) {
+export default function MockLink({ onNavigate, onClick, ...anchor }: LinkProps) {
   return (
     <a
       {...anchor}
