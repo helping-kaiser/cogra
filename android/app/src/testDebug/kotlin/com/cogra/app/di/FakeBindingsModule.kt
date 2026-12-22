@@ -426,7 +426,16 @@ class ScriptedOnboardingRepository : ThrowingOnboardingRepository() {
     var inviteCheck: Outcome<InviteCheck?> = Outcome.Success(null)
     val checkedInviteIds = mutableListOf<String>()
 
+    /** The verification link's answer; every token sent is kept, in order. */
+    var verifyOutcome: Outcome<Unit> = Outcome.Success(Unit)
+    val verifiedTokens = mutableListOf<String>()
+
     override suspend fun applicationStatus(): Outcome<ApplicationStatus> = Outcome.Success(status)
+
+    override suspend fun verifyEmail(verificationToken: String): Outcome<Unit> {
+        verifiedTokens += verificationToken
+        return verifyOutcome
+    }
 
     override suspend fun checkInviteLink(id: String): Outcome<InviteCheck?> {
         checkedInviteIds += id

@@ -57,24 +57,34 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- The canonical invite URL, the email change's new-address link,
-                 the account deletion's link, the ask link and the password
-                 reset's link (auth.md "Link URLs": Android App Links on the
-                 same paths). Verification needs the real
-                 deployed origin serving assetlinks.json; in dev, drive links
-                 via `adb shell am start`. -->
+            <!-- Every link kind that travels, by its listed path (auth.md
+                 "Link URLs"): the invite and ask links, the mailed links
+                 (verification, email change, deletion, reset) and the four
+                 shared kinds (a post, a comment through the post's
+                 `?comment=`, a profile, a tag's page). Nothing else of the
+                 host is claimed: the web's in-app pages and its assets stay
+                 the browser's. The `<data>` elements of one filter merge, so
+                 both schemes and the host apply to every path; App Links
+                 filters name `http` beside `https`
+                 (developer.android.com/training/app-links/add-applinks).
+                 Verification needs the real deployed origin serving
+                 assetlinks.json; in dev, drive links via `adb shell am start`. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="${cograWebHost}"
-                    android:pathPrefix="/join" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="${cograWebHost}" />
+                <data android:pathPrefix="/join" />
+                <data android:pathPrefix="/vouch" />
+                <data android:path="/verify" />
                 <data android:pathPrefix="/email-change" />
                 <data android:pathPrefix="/delete-account" />
-                <data android:pathPrefix="/vouch" />
                 <data android:pathPrefix="/reset" />
+                <data android:pathPrefix="/posts/" />
+                <data android:pathPrefix="/u/" />
+                <data android:pathPrefix="/topics/" />
             </intent-filter>
         </activity>
 
