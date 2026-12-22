@@ -108,7 +108,8 @@ describe("the upright clip's fit, as Tailwind compiles it", () => {
     const compiler = await compile("@tailwind utilities;");
     const css = compiler.build([...FULL_HEIGHT.split(" "), "[container-type:size]"]).replace(/\s+/g, " ");
     expect(css).toMatch(/object-fit: cover/);
-    expect(css).toMatch(/@container \(min-aspect-ratio:1\/1\) \{ object-fit: contain; \}/);
+    // Tailwind nests the class's rule inside the query's block.
+    expect(css).toMatch(/@container \(min-aspect-ratio:1\/1\) \{ [^{}]+\{ object-fit: contain; \} \}/);
     expect(css).toMatch(/container-type: size/);
   });
 });
