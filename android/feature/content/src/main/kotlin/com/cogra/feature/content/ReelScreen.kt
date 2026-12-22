@@ -874,7 +874,10 @@ private fun rememberClipPlay(
     // Held until the lifting is answered, so a stopped clip never plays for a frame.
     var held by remember { mutableStateOf(false) }
     LaunchedEffect(covered, onStage) {
-        if (covered) headphones.leaving() else if (held) hearHeadphones()
+        when {
+            covered -> headphones.leaving()
+            held -> hearHeadphones()
+        }
         held = covered
     }
     val play by rememberUpdatedState(onPlay)
