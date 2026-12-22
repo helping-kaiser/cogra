@@ -43,6 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * What passes between the pick step and the platform's own photo picker: the
@@ -137,6 +138,7 @@ class PickStepHandOverTest {
     private fun tray() = viewModel.state.value.picked.map { it.uri.substringAfterLast('/') }
 
     @Test
+    @Config(sdk = [36])
     fun theButtonOpensThePlatformsPickerAndNothingElseDoes() {
         openTheStep()
         assertThat(picker.contracts).isEmpty()
@@ -151,6 +153,20 @@ class PickStepHandOverTest {
         assertThat(intent.type).isNull()
         assertThat(intent.getIntExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 0))
             .isEqualTo(ComposeWizardState.MAX_POST_ASSETS)
+    }
+
+    /** A device without the picker: the contract falls back to the system file chooser. */
+    @Test
+    @Config(sdk = [26])
+    fun aDeviceWithoutThePickerOpensTheSystemsFileChooser() {
+        openTheStep()
+        choose("a")
+
+        val intent = picker.intents.single()
+        assertThat(intent.action).isEqualTo(Intent.ACTION_OPEN_DOCUMENT)
+        assertThat(intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)).asList()
+            .containsExactly("image/*", "video/*")
+        assertThat(tray()).containsExactly("a")
     }
 
     @Test
