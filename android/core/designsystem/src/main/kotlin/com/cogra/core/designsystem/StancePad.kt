@@ -257,8 +257,8 @@ data class StanceControlState(
     /** The empty sign's ask, open over the parked pad; see [EmptySignPrompt]. */
     val emptySign: EmptySignPrompt? = null,
     /**
-     * This open is the account's first-ever pad open, so the pad carries
-     * the two coaching lines (stance-control.md "Teaching it").
+     * This open is the account's first-ever pad open, so the pad says
+     * `Nothing is signed until Set.` (VouchBackPad.md:15).
      */
     val coaching: Boolean = false,
     /**
@@ -388,6 +388,8 @@ data class StancePadVariant(
     val padNode: DataNode? = null,
     /** 16dp above the bar (`--bottom-bar-height` 64 + 16, :3). */
     val padInset: Dp = 80.dp,
+    /** The help ends with the two coaching lines, which stand nowhere else (:15). */
+    val helpCoaching: Boolean = false,
 )
 
 /**
@@ -1364,6 +1366,7 @@ private fun PadBody(
             onBack = { onExplain(null) },
             testTag = padNode?.div("helpPanel")?.tag ?: "${testTagPrefix}_stance_explanation",
             backTag = backTag,
+            tail = { if (variant?.helpCoaching == true) StanceCoaching() },
         )
         Explaining.ZERO -> HelpInPlace(
             lines = unreachableHelp(zeroWords, targetLabel),
@@ -1481,12 +1484,12 @@ private fun PadHelpButton(
 /**
  * The master's `padNote` slot, between the field and the landing line. A
  * variant's own line stands there on every open, the first-ever open's
- * coaching under it (VouchBackPad.md:13-15).
+ * line under it (VouchBackPad.md:13-15).
  */
 @Composable
 private fun PadNote(variant: StancePadVariant?, coaching: Boolean, testTagPrefix: String) {
     if (variant == null) {
-        if (coaching) StanceCoaching(testTagPrefix)
+        if (coaching) FirstPadLine(testTagPrefix)
         return
     }
     Column(
@@ -1507,7 +1510,7 @@ private fun PadNote(variant: StancePadVariant?, coaching: Boolean, testTagPrefix
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (coaching) StanceCoaching(testTagPrefix)
+        if (coaching) FirstPadLine(testTagPrefix)
     }
 }
 
@@ -2044,39 +2047,44 @@ fun withMinusSign(formatted: String): String = formatted.replace('-', MINUS_SIGN
 const val MINUS_SIGN = '−'
 
 /**
- * THE PAD IS THE TEACHER (stance-control.md "Teaching it"; copy-voice "The
- * first-ever pad teaches in two coaching lines"). The account's first-ever
- * pad open carries these two lines in the `padNote` slot, between the field
- * and the landing line; they close with the pad and never show again.
+ * The account's first-ever pad open says only this, in the `padNote` slot
+ * between the field and the landing line (copy-voice *The first-ever pad's
+ * coaching stands behind its "?"*); it closes with the pad.
+ */
+@Composable
+private fun FirstPadLine(testTagPrefix: String) {
+    Text(
+        text = stringResource(R.string.stance_first_pad),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().testTag("${testTagPrefix}_stance_coaching"),
+    )
+}
+
+/**
+ * The two coaching lines, the last of the help `Your vouch back`
+ * (VouchBackPad.md:15; `YOUR_VOUCH_BACK_HELP`).
  *
  * The face is drawn and the digits ride behind it only in geek mode — ` (+0.10
  * / +0.10)`; the spoken twin says the face and the pair either way
- * (VouchBackPad.md "the coaching's exact pair shows only when the reader has
- * asked for exact values").
+ * (VouchBackPad.md:17).
  */
 @Composable
-private fun StanceCoaching(testTagPrefix: String) {
+private fun StanceCoaching() {
     val default = StancePoint(0.1, 0.1)
     val face = bundleReadout(default, EMPTY_PICK_LABEL).emoji
     val drawnFace = if (LocalShowExactValues.current) "$face (${default.pair()})" else face
     val shortcut = stringResource(R.string.stance_coaching_shortcut, drawnFace)
     val shortcutSpoken = stringResource(R.string.stance_coaching_shortcut_spoken)
-    Column(
-        verticalArrangement = Arrangement.spacedBy(Space.x1),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("${testTagPrefix}_stance_coaching"),
-    ) {
-        Text(
-            text = shortcut,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.semantics { contentDescription = shortcutSpoken },
-        )
-        Text(
-            text = stringResource(R.string.stance_coaching_set),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    Text(
+        text = shortcut,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.semantics { contentDescription = shortcutSpoken },
+    )
+    Text(
+        text = stringResource(R.string.stance_coaching_input),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
