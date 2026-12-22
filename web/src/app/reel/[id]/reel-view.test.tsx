@@ -43,6 +43,7 @@ import { citedByLabel, opinionsLabel } from "@/lib/ui2/post-menu";
 import { keepPick } from "@/lib/stance/kept-picks";
 import { citingRecord, citingRecords, nodeOpinions, opinionRecord } from "@/test/inbound";
 import { openTrace, originOf, originParam, traceBack } from "@/lib/score/trace-session";
+import { FULL_HEIGHT } from "@/lib/ui2/media/aspect";
 import * as clipMemory from "@/lib/ui2/media/clip-memory";
 import { forgetReveals } from "@/lib/ui2/media/reveal";
 import { resetMuteForTests } from "@/lib/ui2/media/mute";
@@ -164,6 +165,13 @@ async function onScreen() {
   act(() => intersectEach([{ target: clip(), ratio: 1 }]));
 }
 
+/** The element's metadata lands, telling the clip's own size. */
+function reports(video: HTMLVideoElement, width: number, height: number) {
+  Object.defineProperty(video, "videoWidth", { configurable: true, value: width });
+  Object.defineProperty(video, "videoHeight", { configurable: true, value: height });
+  act(() => void fireEvent(video, new Event("loadedmetadata")));
+}
+
 /** A vertical drag across the stream: negative travel is a swipe up. */
 function swipe(travel: number) {
   fireEvent.pointerDown(stage(), { clientX: 200, clientY: 400 });
@@ -277,14 +285,42 @@ describe("the stream's chrome (Reel.md:5-21)", () => {
     expect(wash.style.background).toBe("linear-gradient(to top, rgba(0, 0, 0, 0.467), rgba(0, 0, 0, 0))");
   });
 
-  // G3 (jakob 2026-11-30, question 29.1, "we never show less of the video"):
-  // every clip stands whole on the black — a portrait one and a square alike.
-  it.each(["9:16", "1:1"])("a_%s_clip_stands_whole_on_the_black_never_cropped", (ratio) => {
+  // THE FIT (Reel.md:29-41, design round 89 reel fill, 3872f44e6; jakob
+  // 2026-12-22): 9:16 or taller as tall as the stage, every wider clip whole.
+  it.each(["9:16", "540:959", "9:21"])("a_%s_clip_stands_as_tall_as_the_stage_its_sides_cut_evenly (Reel.md:31-35)", (ratio) => {
+    mountStream({ rows: [reelPost("p1", ratio)] });
+    expect(clip().className).toBe(FULL_HEIGHT);
+  });
+
+  it.each(["54:95", "2:3", "3:4", "4:5", "1:1"])("a_%s_clip_stands_whole_on_the_black (Reel.md:39)", (ratio) => {
     mountStream({ rows: [reelPost("p1", ratio)] });
     const classes = clip().className.split(" ");
     expect(classes).toContain("object-contain");
     expect(classes).not.toContain("object-cover");
     expect(classes).toContain("size-full");
+  });
+
+  it("a_clip_whose_shape_the_post_does_not_state_fits_by_the_shape_the_player_reports (Reel.md:37)", () => {
+    mountStream({ rows: [reelPost("p1")] });
+    // The stream holds the clip, and its post is read again with no shape.
+    act(() => heldStream()!.replace(reelPost("p1", null)));
+    expect(clip().className).toContain("object-contain");
+    reports(clip(), 1080, 1918);
+    expect(clip().className).toBe(FULL_HEIGHT);
+    reports(clip(), 1080, 1350);
+    expect(clip().className).toContain("object-contain");
+  });
+
+  it("the_shape_the_post_states_stands_over_the_players", () => {
+    mountStream({ rows: [reelPost("p1", "4:5")] });
+    reports(clip(), 1080, 1920);
+    expect(clip().className).toContain("object-contain");
+  });
+
+  it("the_veiled_clip_stands_by_the_same_fit (ReelSensitive.md:13)", () => {
+    mountStream({ rows: [reelPost("p1", "9:16", SENSITIVE)] });
+    expect(screen.getByTestId(byNode("reel.stage.veil"))).toBeInTheDocument();
+    expect(clip().className).toBe(FULL_HEIGHT);
   });
 
   it("wears the sound control and a thin seek line, never a pause or the full transport (Reel.md:39)", async () => {

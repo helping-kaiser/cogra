@@ -1,7 +1,8 @@
 "use client";
 
 // THE STREAM (`design/designs/canonical/screens/Reel.jsx`, `ReelSensitive.jsx`;
-// behavior/Reel.md, behavior/ReelSensitive.md; roadmap.md:596-609).
+// behavior/Reel.md, behavior/ReelSensitive.md; roadmap.md:596-609). The clip's
+// fit cites Reel.md of design round 89 reel fill, 3872f44e6.
 //
 // A portrait or square clip's tap opens it: the list the clip was tapped in,
 // narrowed to clips at least as tall as wide, in that list's order (Reel.md:3) — held by
@@ -886,10 +887,11 @@ function Clip({
         entrance === "next" ? "cg-reel-next absolute inset-0" : entrance === "previous" ? "cg-reel-previous absolute inset-0" : "absolute inset-0"
       }
     >
-      {/* THE CLIP, WHOLE ON THE BLACK (`streamFit`; jakob 2026-11-30,
-          question 29.1): its own shape, as large as the stage allows,
-          centred, never cropped — a square and a 9:16 on a taller phone
-          alike stand with the black above and below. Under the veil it
+      {/* THE CLIP ON THE BLACK, by the stream's one fit (`streamFit`;
+          Reel.md:29-41; jakob 2026-12-22): its own shape, centred, a clip of
+          9:16 or taller as tall as the stage and every other whole. The shape
+          is the post's, or the player's where the post states none (:37).
+          The veiled clip follows the same fit (ReelSensitive.md:13): it
           stays mounted and blurred in place, so the unveil moves nothing and
           is an eligibility change on the same element (ReelSensitive.jsx
           :24-28; `body-veil.tsx`). */}
@@ -915,7 +917,7 @@ function Clip({
                     mediaId={media.mediaId}
                     surface="stream"
                     framed
-                    fit={streamFit()}
+                    fit={(reported) => streamFit(media.sourceRatio ?? reported)}
                     testId="reel-clip"
                     soundNode={part(REEL, "soundDisc")}
                     playNode={part(REEL, "playDisc")}
