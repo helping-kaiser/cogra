@@ -307,15 +307,8 @@ private fun ReplyActBlock(state: ReplyWizardState, doors: ReplyActDoors) {
         OfferRow(text = "+ Add a tag", onClick = doors.onAddTag, testTag = "reply_seal_add_tag")
         Hairline()
         CitationRows(state.referenceSection.references, doors)
-        val acts = state.signedActionCount
-        SummaryRow(
-            headline = actsTotal(acts),
-            // The all-or-nothing subline rides the total only where more
-            // than one act is committed — on a single-act seal there is
-            // nothing for it to be true of (design/readme.md §13).
-            detail = "they land together, or none does".takeIf { acts > 1 },
-            testTag = "reply_seal_total",
-        )
+        // No all-or-nothing line under the total: the seal's "?" says it (ReplyCited.md:5).
+        SummaryRow(headline = actsTotal(state.signedActionCount), testTag = "reply_seal_total")
     }
 }
 
@@ -658,7 +651,6 @@ private fun ReplyKeyAbsentCard(onRestoreKey: () -> Unit, onLeave: () -> Unit) {
  */
 @Composable
 internal fun ReplyPad(
-    target: ReplyTarget?,
     pDirected: Double,
     pInterest: Double,
     onChange: (Double, Double) -> Unit,
@@ -677,10 +669,10 @@ internal fun ReplyPad(
     ) {
         Box(Modifier.fillMaxWidth()) {
             // The readout clears the corner the `?` sits in, so the two
-            // never collide on a long title.
+            // never collide.
             Column(modifier = Modifier.padding(end = PAD_HELP_GUTTER)) {
                 Text(
-                    text = "Toward \"${target?.title.orEmpty()}\"",
+                    text = HelpTopic.TowardWhatYouAnswer.title,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("reply_pad_target"),
