@@ -1,0 +1,280 @@
+package com.cogra.core.designsystem.v2.media
+
+import android.content.Context
+import android.content.Intent
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.C
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.test.core.app.ApplicationProvider
+import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
+import com.google.common.truth.Truth.assertThat
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.AudioDeviceInfoBuilder
+import org.robolectric.util.ReflectionHelpers
+
+/**
+ * The clip and the phone's other sounds ([takesPartInAudio]): what the player is
+ * told, and what a clip the system stopped does afterwards. The headphones
+ * coming out is the platform's own broadcast here, heard by Media3's receiver.
+ */
+// Media3's `UnstableApi` is a lint marker rather than a Kotlin opt-in,
+// so it propagates by being applied here — `@OptIn` has no effect on it.
+@UnstableApi
+@RunWith(RobolectricTestRunner::class)
+class AudioFocusTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val audio = context.getSystemService(AudioManager::class.java)
+    private val screen = ScreenOwner()
+    private var pad by mutableStateOf(false)
+    private var sheet by mutableStateOf(false)
+    private var worn = emptyList<AudioDeviceInfo>()
+
+    @After
+    fun tearDown() {
+        VideoStage.release()
+        VideoSound.reset()
+    }
+
+    /** Clips start muted, and a muted clip leaves the reader's music alone. */
+    @Test
+    fun aMutedClipAsksForNoAudioFocusAndOutlivesTheHeadphones() {
+        show { Card() }
+        assertThat(plays()).isTrue()
+
+        headphonesOut()
+
+        assertThat(shadowOf(audio).lastAudioFocusRequest).isNull()
+        assertThat(plays()).isTrue()
+    }
+
+    @Test
+    fun aClipWithItsSoundOnAsksForTheAudioFocusAsAVideo() {
+        show { Card() }
+
+        soundOn()
+
+        compose.waitUntil(TIMEOUT) { shadowOf(audio).lastAudioFocusRequest != null }
+        val said = checkNotNull(VideoStage.holding?.player).audioAttributes
+        assertThat(said.usage).isEqualTo(C.USAGE_MEDIA)
+        assertThat(said.contentType).isEqualTo(C.AUDIO_CONTENT_TYPE_MOVIE)
+    }
+
+    /** A clip the system stopped is not one that was playing: the return leaves it. */
+    @Test
+    fun theDetailsClipTheHeadphonesStoppedStaysPausedOnTheReturn() {
+        show { DetailClip(item = item()) }
+        soundOn()
+
+        stopByHeadphones()
+        leaveAndComeBack()
+
+        assertThat(VideoStage.holding?.owner).isNotNull()
+        assertThat(plays()).isFalse()
+    }
+
+    /** On a card nothing starts it again either, while it holds the stage: not the pad closing, not the return. */
+    @Test
+    fun aCardsClipTheHeadphonesStoppedStaysStillWhileItHoldsTheStage() {
+        show { Card() }
+        soundOn()
+
+        stopByHeadphones()
+        pad = true
+        compose.waitForIdle()
+        pad = false
+        compose.waitForIdle()
+        assertThat(plays()).isFalse()
+
+        leaveAndComeBack()
+        assertThat(VideoStage.holding?.owner).isNotNull()
+        assertThat(plays()).isFalse()
+    }
+
+    /** Away, the system sends no broadcast: nothing plays to hear it. */
+    @Test
+    fun aCardsClipStaysPausedWhenTheHeadphonesCameOutWhileTheReaderWasAway() {
+        wear(HEADPHONES)
+        show { Card() }
+        soundOn()
+
+        leaveAndComeBack { wear() }
+
+        assertThat(VideoStage.holding?.owner).isNotNull()
+        assertThat(plays()).isFalse()
+    }
+
+    @Test
+    fun theDetailsClipStaysPausedWhenTheHeadphonesCameOutWhileTheReaderWasAway() {
+        wear(HEADPHONES)
+        show { DetailClip(item = item()) }
+        soundOn()
+
+        leaveAndComeBack { wear() }
+
+        assertThat(VideoStage.holding?.owner).isNotNull()
+        assertThat(plays()).isFalse()
+    }
+
+    @Test
+    fun aClipPlaysOnWithTheHeadphonesStillIn() {
+        wear(HEADPHONES)
+        show { Card() }
+        soundOn()
+
+        leaveAndComeBack()
+
+        assertThat(plays()).isTrue()
+    }
+
+    /** Only the last private output coming out turns the sound to the speaker. */
+    @Test
+    fun aClipPlaysOnWhileAnotherHeadsetIsStillConnected() {
+        wear(HEADPHONES, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+        show { Card() }
+        soundOn()
+
+        leaveAndComeBack { shadowOf(audio).setOutputDevices(worn.drop(1)) }
+
+        assertThat(plays()).isTrue()
+    }
+
+    @Test
+    fun aMutedClipPlaysOnThoughTheHeadphonesCameOutMeanwhile() {
+        wear(HEADPHONES)
+        show { Card() }
+
+        leaveAndComeBack { wear() }
+
+        assertThat(plays()).isTrue()
+    }
+
+    /** A sheet over the surface empties the stage; the clip it covered is still the one the system stopped. */
+    @Test
+    fun aCardsClipTheHeadphonesStoppedStaysStillWhenASheetOverItCloses() {
+        show { ScrollStageHost(list = rememberLazyListState(), suspended = sheet) { Card() } }
+        soundOn()
+
+        stopByHeadphones()
+        sheet = true
+        compose.waitForIdle()
+        sheet = false
+        compose.waitForIdle()
+
+        assertThat(VideoStage.holding?.owner).isNotNull()
+        assertThat(plays()).isFalse()
+    }
+
+    @Test
+    fun onlyTheSystemsTwoReasonsAreItsPauses() {
+        assertThat(pausedBySystem(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)).isTrue()
+        assertThat(pausedBySystem(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY)).isTrue()
+        assertThat(pausedBySystem(false, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)).isFalse()
+        assertThat(pausedBySystem(true, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)).isFalse()
+    }
+
+    private fun headphonesOut() {
+        context.sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+        compose.waitForIdle()
+    }
+
+    /** Media3 registers its receiver on the player's own thread, so the first broadcast may be too early for it. */
+    private fun stopByHeadphones() {
+        compose.waitUntil(TIMEOUT) {
+            headphonesOut()
+            !plays()
+        }
+        compose.waitForIdle()
+    }
+
+    private fun soundOn() {
+        compose.runOnIdle { VideoSound.toggle() }
+        compose.waitForIdle()
+        assertThat(plays()).isTrue()
+    }
+
+    /** What is connected besides the phone's own speaker. */
+    private fun wear(vararg types: Int) {
+        worn = types.mapIndexed { at, type ->
+            AudioDeviceInfoBuilder.newBuilder().setType(type).build().also { it.isGivenId(at + 1) }
+        }
+        shadowOf(audio).setOutputDevices(worn)
+    }
+
+    /** The builder numbers every device 0; the platform gives each connection its own. */
+    private fun AudioDeviceInfo.isGivenId(id: Int) {
+        val port = ReflectionHelpers.getField<Any>(this, "mPort")
+        ReflectionHelpers.setField(ReflectionHelpers.getField<Any>(port, "mHandle"), "mId", id)
+    }
+
+    private fun leaveAndComeBack(meanwhile: () -> Unit = {}) {
+        moveTo(Lifecycle.State.CREATED)
+        meanwhile()
+        moveTo(Lifecycle.State.RESUMED)
+    }
+
+    private fun moveTo(state: Lifecycle.State) {
+        compose.runOnIdle { screen.registry.currentState = state }
+        compose.waitForIdle()
+    }
+
+    private fun plays(): Boolean = VideoStage.holding?.player?.playWhenReady == true
+
+    private fun show(clip: @Composable () -> Unit) {
+        compose.setContent {
+            Cogra2PreviewTheme {
+                CompositionLocalProvider(LocalLifecycleOwner provides screen) {
+                    CoveringLayersHost {
+                        CoversSurface(open = pad, kind = CoverKind.Pause)
+                        clip()
+                    }
+                }
+            }
+        }
+        moveTo(Lifecycle.State.RESUMED)
+    }
+
+    @Composable
+    private fun Card() = MediaGallery(items = listOf(item()), modifier = Modifier.width(FRAME))
+
+    private fun item() = MediaItem(url = null, aspectRatio = 16f / 9f, videoUrl = CLIP, durationMs = 41_000)
+
+    private class ScreenOwner : LifecycleOwner {
+        // `createUnsafe` is the registry's own documented testing constructor:
+        // it drops the main-thread assertions a real owner relies on.
+        val registry: LifecycleRegistry = LifecycleRegistry.createUnsafe(this)
+
+        override val lifecycle: Lifecycle get() = registry
+    }
+
+    private companion object {
+        const val CLIP = "https://example.invalid/clip.mp4"
+        const val TIMEOUT = 10_000L
+        const val HEADPHONES = AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+        val FRAME = 200.dp
+    }
+}

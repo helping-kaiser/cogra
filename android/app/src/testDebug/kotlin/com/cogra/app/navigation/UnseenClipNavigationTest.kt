@@ -7,11 +7,16 @@
 
 package com.cogra.app.navigation
 
+import android.content.Context
+import android.content.Intent
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
@@ -19,15 +24,18 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
+import androidx.test.core.app.ApplicationProvider
 import com.cogra.app.HiltTestActivity
 import com.cogra.app.di.ScriptedAccountRepository
 import com.cogra.app.di.ScriptedContentRepository
 import com.cogra.app.di.ScriptedProfileRepository
+import com.cogra.core.designsystem.v2.media.VideoSound
 import com.cogra.core.designsystem.v2.media.VideoStage
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.AccountState
@@ -57,7 +65,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.AudioDeviceInfoBuilder
 import javax.inject.Inject
 import com.cogra.domain.PostDetail as PostDetailView
 
@@ -88,13 +98,19 @@ class UnseenClipNavigationTest {
 
     private lateinit var navController: TestNavHostController
 
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val audio = context.getSystemService(AudioManager::class.java)
+
     @Before
     fun inject() {
         hilt.inject()
     }
 
     @After
-    fun tearDown() = VideoStage.release()
+    fun tearDown() {
+        VideoStage.release()
+        VideoSound.reset()
+    }
 
     /** The graph glyph on a card whose clip is playing — and the way back plays it on. */
     @Test
@@ -232,6 +248,135 @@ class UnseenClipNavigationTest {
         leaveTheAppAndComeBack()
     }
 
+    /** PostDetailVideo.md:47, :55 (design round 89 clip return, e976035f5). */
+    @Test
+    fun aPausedDetailClipStaysPausedAfterAnotherPageAndTheBackground() {
+        onTheDetailPlaying()
+        val reached = seek()
+        pause()
+
+        compose.onAllNodesWithTag("postDetail.card.authorChip").onFirst().performScrollTo().performClick()
+        waitUntil("Profile on top") { onTop<Profile>() }
+        goBack()
+        waitUntil("PostDetail on top") { onTop<PostDetail>() }
+        assertStandsPausedAt(reached)
+
+        backgroundAndReturn()
+        assertStandsPausedAt(reached)
+    }
+
+    /** ViewerVideo.md:35. */
+    @Test
+    fun aClipPausedInTheViewerStaysPausedAfterTheBackground() {
+        onTheDetailPlaying()
+        openTheViewer()
+        val reached = seek()
+        pause()
+
+        backgroundAndReturn()
+
+        assertStandsPausedAt(reached)
+    }
+
+    /** Reel.md:195, :199. */
+    @Test
+    fun aPausedStreamClipStaysPausedAfterAnotherPageAndTheBackground() {
+        onTheStreamPlaying()
+        val reached = seek()
+        compose.runOnIdle { VideoStage.rendered(CLIP_URL) }
+        compose.onNodeWithTag("reel.stage", useUnmergedTree = true).performTouchInput { click(center) }
+        waitForTag("reel.playDisc")
+
+        compose.onNodeWithTag("reel.rail.author", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil("Profile on top") { onTop<Profile>() }
+        goBack()
+        waitUntil("Reel on top") { onTop<Reel>() }
+        assertStandsPausedAt(reached)
+
+        backgroundAndReturn()
+        assertStandsPausedAt(reached)
+    }
+
+    /** The system stopped the card's clip; the stage the reader comes back to is a new one. */
+    @Test
+    fun theFeedsClipTheHeadphonesStoppedStaysPausedAfterAnotherTab() {
+        onTheFeedPlaying()
+        val reached = seek()
+        listenOnHeadphones()
+        compose.waitUntil(30_000) {
+            context.sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+            compose.waitForIdle()
+            !plays()
+        }
+
+        tapSlot("profile")
+        waitUntil("Profile on top") { onTop<Profile>() }
+        tapSlot("feed")
+        waitUntil("Feed on top") { onTop<Feed>() }
+        assertStandsPausedAt(reached)
+    }
+
+    @Test
+    fun theFeedsClipStaysPausedWhenTheHeadphonesComeOutOnAnotherTab() {
+        onTheFeedPlaying()
+        val reached = seek()
+        listenOnHeadphones()
+
+        tapSlot("profile")
+        waitUntil("Profile on top") { onTop<Profile>() }
+        pullTheHeadphones()
+        tapSlot("feed")
+        waitUntil("Feed on top") { onTop<Feed>() }
+        assertStandsPausedAt(reached)
+    }
+
+    @Test
+    fun theDetailsClipStaysPausedWhenTheHeadphonesComeOutUnderAProfile() {
+        onTheDetailPlaying()
+        val reached = seek()
+        listenOnHeadphones()
+
+        compose.onAllNodesWithTag("postDetail.card.authorChip").onFirst().performScrollTo().performClick()
+        waitUntil("Profile on top") { onTop<Profile>() }
+        pullTheHeadphones()
+        goBack()
+        waitUntil("PostDetail on top") { onTop<PostDetail>() }
+        assertStandsPausedAt(reached)
+    }
+
+    /** It wears the play disc, and a second leaving does not start it again. */
+    @Test
+    fun theStreamsClipStaysPausedWhenTheHeadphonesComeOutUnderAProfile() {
+        onTheStreamPlaying()
+        val reached = seek()
+        listenOnHeadphones()
+
+        compose.onNodeWithTag("reel.rail.author", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil("Profile on top") { onTop<Profile>() }
+        pullTheHeadphones()
+        goBack()
+        waitUntil("Reel on top") { onTop<Reel>() }
+        waitForTag("reel.playDisc")
+        assertStandsPausedAt(reached)
+
+        backgroundAndReturn()
+        assertStandsPausedAt(reached)
+    }
+
+    @Test
+    fun theViewersClipStaysPausedWhenTheHeadphonesComeOutInTheBackground() {
+        onTheDetailPlaying()
+        openTheViewer()
+        val reached = seek()
+        listenOnHeadphones()
+
+        backgroundAndReturn(meanwhile = ::pullTheHeadphones)
+
+        assertStandsPausedAt(reached)
+    }
+
     /** The page under the viewer is left — a link the app is handed: the viewer goes with it, silent. */
     @Test
     fun theViewersClipStopsWhenItsPageIsLeft() {
@@ -270,6 +415,38 @@ class UnseenClipNavigationTest {
         assertStopped()
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         assertPlays()
+    }
+
+    private fun backgroundAndReturn(meanwhile: () -> Unit = {}) {
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertStopped()
+        meanwhile()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+    }
+
+    /** Sound on, into headphones: only a clip that is heard minds them. */
+    private fun listenOnHeadphones() {
+        val headphones = AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_WIRED_HEADPHONES).build()
+        shadowOf(audio).setOutputDevices(listOf(headphones))
+        compose.runOnIdle { VideoSound.toggle() }
+        compose.waitForIdle()
+        assertPlays()
+    }
+
+    private fun pullTheHeadphones() = shadowOf(audio).setOutputDevices(emptyList())
+
+    /** What the transport's pause does to the one player. */
+    private fun pause() {
+        compose.runOnIdle { VideoStage.holding?.player?.pause() }
+        compose.waitForIdle()
+    }
+
+    /** The screen holds its clip again, and leaves it as the reader did. */
+    private fun assertStandsPausedAt(reached: Long) {
+        waitUntil("the clip on its screen") { VideoStage.holding?.owner != null }
+        compose.waitForIdle()
+        assertThat(plays()).isFalse()
+        assertThat(VideoStage.holding?.player?.currentPosition).isEqualTo(reached)
     }
 
     private fun openTheViewer() {
@@ -378,7 +555,7 @@ class UnseenClipNavigationTest {
         attachments = listOf(
             MediaAssetView(
                 id = "m-p1",
-                url = "https://example.invalid/p1.mp4",
+                url = CLIP_URL,
                 altText = null,
                 status = FieldStatus.NORMAL,
                 aspectRatio = ratio,
@@ -389,6 +566,7 @@ class UnseenClipNavigationTest {
     )
 
     private companion object {
+        const val CLIP_URL = "https://example.invalid/p1.mp4"
         const val PORTRAIT = 9f / 16f
         const val WIDE = 16f / 9f
         const val REACHED_MS = 4_000L
