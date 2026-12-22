@@ -15005,9 +15005,12 @@ plain bars. This replaces, for those clips in the stream only, his
 2026-11-30 word that the stream never shows less of a clip; the
 fullscreen viewers keep the whole frame. `Reel`, `ReelMenu` and
 `ReelSensitive` draw the lakeside clip filling. Two more from his hand
-test, law only: the stream he lands in after publishing a clip says
+test, law only: a stream that opens holding one clip as a post's own
+view, the landing after publishing or editing a clip included, says
 nothing of a last clip, and a clip pauses when its screen is covered by a
-page or left for another tab.
+page or left for another tab. And one for the Terms page: an Accept
+refused because a newer version was announced meanwhile reads the newer
+text again and says nothing.
 
 - **Registry:** unchanged, nothing lost; 273 boards, 10910
   board-paths, 2624 distinct paths, 683 rule entries.
