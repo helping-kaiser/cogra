@@ -49,3 +49,9 @@ WHEN tap the back arrow GIVEN the link opened the app cold -> the feed's root op
 WHEN an ask link opens GIVEN the reader is an applicant or the asker and the link cannot stage anyone right now -> the reader's own case answers, at app-open with its snackbar AND NEVER VouchAskUnusable opens
 
 ALWAYS the same ask link opens this page again for every reader it was sent to GIVEN its application can still be staged
+
+ALWAYS vouchAsk.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it GIVEN the reader is a guest (jakob 2026-12-22)
+
+WHEN press vouchAsk.legal.imprint, vouchAsk.legal.privacy or vouchAsk.legal.terms GIVEN the reader is a guest -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen as the reader left it (jakob 2026-12-22)
+
+ALWAYS no vouchAsk.legal stands GIVEN the reader is signed in

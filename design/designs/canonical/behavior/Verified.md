@@ -29,3 +29,9 @@ WHEN the link's check is refused by its rate limit -> verify.fault reads Too man
 WHEN the link's check gets no answer -> verify.fault reads Can't reach the server — this link can't be checked right now. over verify.fault.retry, the reset link's own line, leading the screen AND NEVER verify.mark or verify.title stands AND NEVER the email is verified
 
 WHEN tap verify.fault.retry -> the same link is checked again AND the screen answers as the check does
+
+ALWAYS verify.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it GIVEN no session is on this device (jakob 2026-12-22)
+
+WHEN press verify.legal.imprint, verify.legal.privacy or verify.legal.terms GIVEN no session is on this device -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen (jakob 2026-12-22)
+
+ALWAYS no verify.legal stands GIVEN a session is on this device

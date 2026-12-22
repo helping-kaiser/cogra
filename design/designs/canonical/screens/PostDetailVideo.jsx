@@ -26,6 +26,10 @@
    does, and turning the phone to landscape does it too. */
 const CANOE_DETAIL_POST = { ...TOBIAS_CANOE_POST, media: [CLIP_CANOE], opinions: MIRA_CLIP_POST.opinions };
 
+/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
+   with `LegalDoors`, above the bottom bar. */
+export const PROPS = READER_CHIP;
+export const VALS = READER_DOORS_VALS;
 export function Screen() {
   const { media, ...post } = CANOE_DETAIL_POST;
   return (
@@ -36,6 +40,7 @@ export function Screen() {
           <DetailClip item={media[0]} elapsed="0:26" duration="1:12" progress={0.36} />
           <PostCard {...post} variant="detail" onOpenOpinions={() => {}} />
         </div>
+        <LegalDoors shown="{{doorsShown}}" />
       </DetailColumn>
       <BottomNav active="feed" slots={ALL_SLOTS} inline />
     </>

@@ -63,3 +63,7 @@ WHEN press system Back GIVEN the sign-in did not open from the join layer over t
 WHEN press system Back GIVEN the sign-in opened from the join layer over the signed-in state -> the join layer comes back, exactly as the arrow's press brings it back AND NEVER FeedBare opens
 
 WHEN press the header's back arrow GIVEN the sign-in did not open from the join layer over the signed-in state, in the app -> FeedBare opens
+
+ALWAYS signIn.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it (jakob 2026-12-22)
+
+WHEN press signIn.legal.imprint, signIn.legal.privacy or signIn.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen with every field as the reader left it (jakob 2026-12-22)

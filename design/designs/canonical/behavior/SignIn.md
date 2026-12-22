@@ -99,3 +99,7 @@ WHEN the app opens GIVEN the reader is signed out -> SignIn opens as the app's s
 ALWAYS the head's drawing and wordmark are hidden from assistive technology (jakob 2026-12-21, N6, L4)
 
 WHEN the web app is opened from the home screen GIVEN the reader is signed out -> SignIn opens as its signed-out first screen, with no header arrow, as the app's does (jakob 2026-12-21, L1, point 21)
+
+ALWAYS signIn.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it (jakob 2026-12-22)
+
+WHEN press signIn.legal.imprint, signIn.legal.privacy or signIn.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen with every field as the reader left it (jakob 2026-12-22)

@@ -21,7 +21,7 @@
 
    REGISTERED under the `imprint` prefix. */
 export const NODE = "imprint";
-export const FRAME = { width: 390, height: 1200 };
+export const FRAME = { width: 390, height: 1144 };
 export const PROPS = { load: LEGAL_PROPS.load, ...LEGAL_FROM_CHIP };
 export const VALS = `textShown: this.props.load === "loading" || this.props.load === "failed" ? "none" : "flex", loadingShown: this.props.load === "loading" ? "flex" : "none", readFaultShown: this.props.load === "failed" ? "flex" : "none", ${LEGAL_FROM_VALS}`;
 export function Screen() {

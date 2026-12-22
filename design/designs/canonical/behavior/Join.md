@@ -129,3 +129,9 @@ ALWAYS the date's line, You can't create an account. or That date doesn't exist.
 WHEN Join opens again in the same session GIVEN the reader left it by Already have an account? Sign in or the back arrow -> the Day, Month and Year fields are empty, as the Password and Repeat password fields are (jakob 2026-12-21, E4)
 
 ALWAYS the head's drawing and wordmark are hidden from assistive technology (jakob 2026-12-21, N6, N7, L4)
+
+ALWAYS join.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it (jakob 2026-12-22)
+
+WHEN press join.legal.imprint, join.legal.privacy or join.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns the join form with every field as the reader left it (jakob 2026-12-22)
+
+ALWAYS join.terms and join.privacy keep their own doors above join.legal
