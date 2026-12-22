@@ -14,7 +14,7 @@ ALWAYS the back arrow names the surface the locked door stands on, Back to feed 
 
 WHEN press terms.text.consent -> the version is accepted AND the reader returns to where the page was opened from AND the snackbar there reads Terms accepted. AND every door the version locked opens again (jakob 2026-12-21, O-T2)
 
-WHEN press terms.header.back -> the reader returns to where the page was opened from AND NEVER the version is accepted
+WHEN press terms.header.back GIVEN Accept has not been pressed -> the reader returns to where the page was opened from AND NEVER the version is accepted
 
 WHEN Accept is pressed early, in the 14 days before the version applies -> the version is accepted as on its day AND NEVER a door locks for that reader on the day it applies (jakob 2026-12-21, O-T4)
 
