@@ -38,7 +38,8 @@ not illustration, no grain filter, no duotone.
 cropped: `MediaAttachment` never renders taller than 4:5. Use
 `08-portrait-9x16.jpg` when you need to prove the crop holds — a
 picture is fitted inside the cap, a clip centre-crops to it, and the
-9:16 frame is whole again only on the stream and in the viewer.
+9:16 frame is whole again only in the fullscreen viewer; the stream stands
+it as tall as its stage, its sides cut a little on a phone.
 
 **A clip's poster is a fixture another role already carries.** The
 canvas editor holds at most 200 files (backlog 62), so no image serves

@@ -40,14 +40,14 @@
    caption, the rail and the washes keep their places on the stage. The
    `shape` chip draws the fit: `portrait`, the lakeside, filling the stage,
    `square`, the grapes clip's frame, and `four-five`, the comment clip's
-   512 × 640 poster standing in as a post's 4:5 clip (jakob 2026-12-03, question 21 (a): the
-   existing comment picture, no new file), each under the same rail and
-   caption, as the `title` chip borrows @tobias's title (one fit, one picture
-   changed). A 4:5 clip is less tall for its width than the stage, so it
-   stands screen-wide with the black above and below. The stream pages
-   vertically: up brings the next clip, down the one before, from the tapped
-   clip both ways through the list; it never wraps and never moves on by
-   itself.
+   512 × 640 poster standing in as a post's 4:5 clip (jakob 2026-12-03,
+   question 21 (a): the existing comment picture, no new file), each under the
+   same rail and caption, as the `title` chip borrows @tobias's title (one
+   fit, one picture changed). A 4:5 clip is less tall for its width than the
+   stage, so it stands screen-wide with the black above and below. The stream
+   pages vertically: up brings the next clip, down the one before, from the
+   tapped clip both ways through the list; it never wraps and never moves on
+   by itself.
 
    THE STATUS STRIP SHOWS THE STREAM'S GROUND (seam 169, PR-56; seam 512):
    the app is edge to edge and the system's strip is transparent, so it
