@@ -77,6 +77,8 @@ class JoinScreenTest {
         onSubmit: () -> Unit = {},
         onBack: () -> Unit = {},
         onAbout: () -> Unit = {},
+        onTerms: () -> Unit = {},
+        onPrivacy: () -> Unit = {},
         onSignIn: () -> Unit = {},
     ) {
         compose.setContent {
@@ -89,6 +91,8 @@ class JoinScreenTest {
                 onSubmit = onSubmit,
                 onBack = onBack,
                 onAbout = onAbout,
+                onTerms = onTerms,
+                onPrivacy = onPrivacy,
                 onSignIn = onSignIn,
             )
         }
@@ -99,6 +103,9 @@ class JoinScreenTest {
     // The page outgrows Robolectric's default screen: scroll a control into view before
     // pressing it, or the touch lands outside the window and nothing answers.
     private fun press(path: String) = compose.onNodeWithTag(path).performScrollTo().performClick()
+
+    /** A legal door is a run of words in its line: the press lands where the words stand. */
+    private fun pressDoor(path: String) = tag(path).performScrollTo().performClick()
 
     private fun top(path: String): Float = tag(path).fetchSemanticsNode().positionInRoot.y
 
@@ -198,8 +205,8 @@ class JoinScreenTest {
         tag("join.fault").assertDoesNotExist()
     }
 
-    // Join.md:47 — the arrow, the "?" and Sign in refuse a press, never dimmed,
-    // while Create account waits on its answer.
+    // Join.md:47 — the arrow, the "?", Sign in and the two legal doors
+    // refuse a press, never dimmed, while Create account waits on its answer.
     @Test
     fun theWaysOutRefuseAPressWhileTheRegistrationWaits() {
         val held = HeldOnboarding()
@@ -211,6 +218,8 @@ class JoinScreenTest {
                 inviter = mira,
                 onBack = { left++ },
                 onAbout = { left++ },
+                onTerms = { left++ },
+                onPrivacy = { left++ },
                 onSignIn = { left++ },
                 onSpent = {},
                 onCreated = {},
@@ -228,6 +237,8 @@ class JoinScreenTest {
             compose.onNodeWithTag(path).assertIsEnabled().performClick()
         }
         compose.onNodeWithTag("join.signInDoor").assertIsEnabled().performScrollTo().performClick()
+        pressDoor("join.terms.open")
+        pressDoor("join.privacy.open")
         assertThat(left).isEqualTo(0)
 
         held.answer.complete(Outcome.Failed(IOException("offline")))
@@ -248,6 +259,8 @@ class JoinScreenTest {
                 inviter = mira,
                 onBack = {},
                 onAbout = {},
+                onTerms = {},
+                onPrivacy = {},
                 onSignIn = {},
                 onSpent = {},
                 onCreated = { created++ },
@@ -434,6 +447,8 @@ class JoinScreenTest {
                 inviter = mira,
                 onBack = {},
                 onAbout = {},
+                onTerms = {},
+                onPrivacy = {},
                 onSignIn = {},
                 onSpent = {},
                 onCreated = {},
@@ -464,6 +479,17 @@ class JoinScreenTest {
             assertThat(door.top).isAtLeast(outer.top)
             assertThat(door.bottom).isAtMost(outer.bottom)
         }
+    }
+
+    // Join.md:101-103 — each door opens its own page.
+    @Test
+    fun eachLegalDoorOpensItsOwnPage() {
+        val opened = mutableListOf<String>()
+        show(filled, onTerms = { opened += "terms" }, onPrivacy = { opened += "privacy" })
+        pressDoor("join.terms.open")
+        assertThat(opened).containsExactly("terms")
+        pressDoor("join.privacy.open")
+        assertThat(opened).containsExactly("terms", "privacy").inOrder()
     }
 
     /** A password field's reveal, by the name it answers to. */
