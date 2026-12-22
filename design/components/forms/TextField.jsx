@@ -191,6 +191,8 @@ export function FieldSupport({ id, countId, hint, error, value, cap, used, node 
             lineHeight: "var(--text-body-small--line-height)",
             letterSpacing: "var(--text-body-small--letter-spacing)",
             color: error ? "var(--error)" : "var(--text-secondary)",
+            minWidth: 0,
+            overflowWrap: "anywhere",
           }}
         >
           {error || hint}

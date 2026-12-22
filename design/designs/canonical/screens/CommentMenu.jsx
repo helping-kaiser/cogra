@@ -8,9 +8,17 @@
    The row carries the state, as it does on a post: `Unsave` once it is kept.
 
    `Hide @tobias` STANDS THIRD, the post menu's slot (jakob 2026-11-17, impl
-   349-1), naming the comment's author — @tobias's, the thread's first. In the
-   open thread the hidden person's comments stay where they stand, so the
-   snackbar `@tobias is hidden.` with `Undo` is the act's one answer.
+   349-1), naming the comment's author — @tobias's, the thread's first.
+
+   THE `moment` SETTING DRAWS THE TAP'S OTHER HALF (jakob 2026-12-04, H1, H2,
+   H4). `menu` is the sheet open over the thread; `hidden` is the thread just
+   after `Hide @tobias`: the menu closed, his comment with the branch under it
+   and his reply under @sol's gone at once with nothing in their place, the
+   comments behind moved up,
+   and the snackbar `@tobias is hidden.` with `Undo`, which brings them back,
+   laid over the sheet 16 above the foot's hairline, clear of the comment
+   field: the foot stands 103 high, so the offset is 119 (jakob 2026-12-21,
+   point 34), as 80 clears the bottom bar.
 
    IT IS DRAWN STACKED ON PURPOSE. The thread already lives in a sheet, so this
    menu is a sheet on a sheet, and that is the state the reader is actually in:
@@ -27,19 +35,28 @@
    is the post's detail with its sheet raised, and a menu belongs to the surface
    that hosts it. The detail beneath is named as `PostDetail` names it, the menu
    is `menuSheet` with one name per row, as every menu's; the thread beneath is
-   `threadSheet` (seam 248, `CommentsThreadSheet`'s naming). */
+   `threadSheet` (seam 248, `CommentsThreadSheet`'s naming). The snackbar is
+   `snackbar`, its `message` and its `action`, as `PostDetailHidden` names
+   the hide's answer on the detail. */
 export const NODE = "postDetail";
+export const PROPS = { moment: { editor: "enum", options: ["menu", "hidden"], default: "menu" } };
+export const VALS = `menuShown: this.props.moment === "menu" ? "block" : "none", tobiasShown: this.props.moment === "menu" ? "flex" : "none", hiddenShown: this.props.moment === "hidden" ? "block" : "none"`;
 export function Screen() {
   return (
     <>
       <ThreadDetail />
-      <CommentsThreadSheet node="threadSheet" />
+      <CommentsThreadSheet tobiasShown="{{tobiasShown}}" node="threadSheet" />
 
-      <BottomSheet open stacked ariaLabel="Comment actions" node="menuSheet">
-        {readerCommentMenu("tobias").map((item) => (
-          <SheetItem key={item.label} label={item.label} node={item.node} />
-        ))}
-      </BottomSheet>
+      <div style={{ display: "{{menuShown}}" }}>
+        <BottomSheet open stacked ariaLabel="Comment actions" node="menuSheet">
+          {readerCommentMenu("tobias").map((item) => (
+            <SheetItem key={item.label} label={item.label} node={item.node} />
+          ))}
+        </BottomSheet>
+      </div>
+      <div style={{ display: "{{hiddenShown}}", position: "relative", zIndex: 50 }}>
+        <Snackbar message="@tobias is hidden." action="Undo" offset={119} node="snackbar" />
+      </div>
     </>
   );
 }

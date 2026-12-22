@@ -1251,12 +1251,12 @@ describe("PostEditRoute — signing", () => {
     const signer = draw();
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
-    // EditCompose.md: "the notice's fact ends Nothing was signed or spent —
+    // EditCompose.md: "the notice's fact ends Nothing was signed —
     // your edit is still here. AND the way out under the notice reads Not now
     // AND NEVER the notice says a draft is kept AND NEVER Retry appears".
     const notice = await screen.findByTestId("post-edit-write-rule");
     expect(notice).toHaveTextContent("You've reached the signing limit");
-    expect(notice).toHaveTextContent(/Nothing was signed or spent — your edit is still here\.$/);
+    expect(notice).toHaveTextContent(/Nothing was signed — your edit is still here\.$/);
     expect(notice).not.toHaveTextContent(/draft/);
     expect(screen.queryByTestId("postEdit.sign")).not.toBeInTheDocument();
     expect(screen.queryByText(/Retry/)).not.toBeInTheDocument();

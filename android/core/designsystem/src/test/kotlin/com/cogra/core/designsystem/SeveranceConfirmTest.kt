@@ -85,7 +85,7 @@ class SeveranceConfirmTest {
     fun theConsequencesNameTheTarget() {
         show(prompt())
         compose.onNodeWithTag("${TAG}_severance_body").assertTextEquals(
-            "Your opinion of @ada drops to nothing. It stops reaching your feed, you stop earning from it, " +
+            "Your opinion of @ada drops to nothing. It stops reaching your feed, " +
                 "and nothing passes on through you.",
         )
     }
@@ -109,13 +109,13 @@ class SeveranceConfirmTest {
     @Test
     fun theCostIsCountedInThings() {
         show(prompt(records = 3))
-        compose.onNodeWithTag("${TAG}_severance_cost").assertTextEquals("It signs 3 things, each paid separately.")
+        compose.onNodeWithTag("${TAG}_severance_cost").assertTextEquals("It signs 3 things.")
     }
 
     @Test
     fun aSingleThingIsCountedInTheSingular() {
         show(prompt(records = 1))
-        compose.onNodeWithTag("${TAG}_severance_cost").assertTextEquals("It signs 1 thing, paid on its own.")
+        compose.onNodeWithTag("${TAG}_severance_cost").assertTextEquals("It signs 1 thing.")
     }
 
     @Test
@@ -234,7 +234,7 @@ class SeveranceConfirmTest {
     fun theWriteRulesNoIsTheOliveBandTheActDimmedAndNoRetry() {
         show(prompt(fromPick = true, pick = StancePoint(-1.0, -1.0)).copy(writeRule = true))
         compose.onNodeWithTag("${TAG}_severance_write_rule")
-            .assertTextEquals("Signing limit reached for now. Nothing was signed or spent.")
+            .assertTextEquals("Signing limit reached for now. Nothing was signed.")
             .assertIsTheNoticeBand()
         compose.onNodeWithTag("${TAG}_severance_failed").assertDoesNotExist()
         compose.onNodeWithTag("${TAG}_severance_confirm").assertTextEquals("Walk it back").assertIsNotEnabled()
@@ -247,7 +247,7 @@ class SeveranceConfirmTest {
     @Test
     fun theWriteRulesDialogLineIsTheMasters() {
         val readout = java.io.File("../../../design/components/stance/StanceReadout.jsx").readText()
-        assertThat(readout).contains("dialog: \"Signing limit reached for now. Nothing was signed or spent.\"")
+        assertThat(readout).contains("dialog: \"Signing limit reached for now. Nothing was signed.\"")
     }
 
     @Test
@@ -273,7 +273,7 @@ class SeveranceConfirmTest {
         compose.onNodeWithTag("${TAG}_severance_title").assertTextEquals("Disconnect from #saltmaps?")
         compose.onNodeWithTag("${TAG}_severance_body").assertTextEquals(
             "You end up with no opinion towards #saltmaps. It stops reaching your feed, " +
-                "you stop earning from it, and nothing passes on through you.",
+                "and nothing passes on through you.",
         )
         assertThat(text("${TAG}_severance_standing")).contains(
             "Everything you've said about #saltmaps adds up to +1.40 / +0.95, and disconnecting clears all of it.",
@@ -288,8 +288,8 @@ class SeveranceConfirmTest {
         assertThat(readout).contains("title: () => \"Walk it all back?\"")
         assertThat(readout).contains("busy: \"Walking it back…\"")
         assertThat(readout).contains("control: \"Walk it back\"")
-        assertThat(master).contains("\"It signs 1 thing, paid on its own.\"")
-        assertThat(master).contains("`It signs \${records} things, each paid separately.`")
+        assertThat(master).contains("\"It signs 1 thing.\"")
+        assertThat(master).contains("`It signs \${records} things.`")
         assertThat(master).contains("Your feed reads it capped at {read.folded}.")
         assertThat(master).contains("Keep it")
         assertThat(master).contains("bundleReadout(pick, EMPTY_PICK_LABEL)")

@@ -29,3 +29,5 @@ ALWAYS the back arrow reads Back to your profile
 ALWAYS saved.bottomBar keeps lit the slot of the root Saved was opened from, saved.bottomBar.profileSlot
 
 WHEN the reader changes the query in saved.searchField GIVEN Saved stands narrowed to the people by saved.profilesDoor -> Saved stays narrowed to the people, every one the new query matches, newest save first, with no saved.profilesLabel and no saved.profilesDoor AND NEVER the content section stands, the narrowing holding until the reader empties saved.searchField (jakob 2026-12-17)
+
+ALWAYS the list reads Nothing you've saved carries that name., the line alone over Show everything as on SavedNone, GIVEN Saved stands narrowed to the people by saved.profilesDoor and the query matches no saved person (jakob 2026-12-21, point k)

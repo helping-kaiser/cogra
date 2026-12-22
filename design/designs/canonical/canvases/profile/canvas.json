@@ -320,7 +320,7 @@
       "x": -6510,
       "y": 0,
       "w": 6090,
-      "h": 11548,
+      "h": 11902,
       "page": "profile",
       "title": "Profile · flow map"
     },
@@ -654,7 +654,7 @@
       "x": 1440,
       "y": 2988,
       "w": 390,
-      "h": 844,
+      "h": 1240,
       "page": "profile"
     },
     {
@@ -721,9 +721,36 @@
       "page": "profile"
     },
     {
+      "file": "AccountFrozen.dc.html",
+      "title": "Frozen account · the key step and Sign out",
+      "x": 9120,
+      "y": 2988,
+      "w": 390,
+      "h": 844,
+      "page": "profile"
+    },
+    {
+      "file": "AccountFrozenHold.dc.html",
+      "title": "Frozen account · a legal hold",
+      "x": 9600,
+      "y": 2988,
+      "w": 390,
+      "h": 844,
+      "page": "profile"
+    },
+    {
       "file": "SignOutClear.dc.html",
       "title": "Settings · signing out and clearing this browser",
       "x": 8160,
+      "y": 2988,
+      "w": 390,
+      "h": 844,
+      "page": "profile"
+    },
+    {
+      "file": "AlwaysShowConfirm.dc.html",
+      "title": "Settings · the window before Always unveil turns on",
+      "x": 8640,
       "y": 2988,
       "w": 390,
       "h": 844,

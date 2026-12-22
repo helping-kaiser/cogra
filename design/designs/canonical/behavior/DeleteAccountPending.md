@@ -15,3 +15,19 @@ WHEN the cancel has not answered 200ms after the press -> Cancel reads Canceling
 WHEN press Cancel GIVEN the reader is offline -> the network error answers, its line reading That didn't send. Try again., AND Cancel stays, the retry, AND the deletion still stands
 
 WHEN press the header back arrow -> settings returns under the deletion band AND the deletion still stands
+
+ALWAYS deleteAccount.export stands between deleteAccount.body and deleteAccount.cancel, deleteAccount.export.lead reading Your key is yours to keep. Copy it before you go. over the key in YourKey's two encodings, PEM (PKCS#8) and Raw hex — Ed25519 private key, each with its own copy, GIVEN this device holds the key (jakob 2026-12-07, point 2; jakob 2026-12-21, point 17)
+
+ALWAYS the key step never holds Cancel or the back arrow, each acting as it reads whether or not the key was copied (jakob 2026-12-07, point 1)
+
+WHEN the grace page opens GIVEN Android and this device holds the key -> the phone's own unlock is asked AND deleteAccount.export shows the key once it passes
+
+WHEN the grace page opens GIVEN a browser whose seed is sealed behind its backup -> deleteAccount.export asks for the current recovery code in YourKeyGate's sentence, field and Show my key, and shows the key once the code opens the backup
+
+WHEN the phone's own unlock is cancelled GIVEN the grace page is open -> the page stays as it was with Cancel live AND NEVER the key is shown
+
+WHEN press Copy the PEM block or Copy the raw hex -> the copy lands and answers as YourKey's copies do AND the deletion still stands
+
+WHEN the phone's own unlock is cancelled GIVEN the grace page is open -> deleteAccount.export stands with deleteAccount.export.lead over a Show my key button in the key's place, outlined, so Cancel under it stays the one filled button (jakob 2026-12-21, K6, G3)
+
+WHEN press Show my key GIVEN the phone's own unlock was cancelled -> the phone's own unlock is asked again AND deleteAccount.export shows the key once it passes (jakob 2026-12-21, K6)

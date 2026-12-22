@@ -50,7 +50,7 @@ class EmptySignConfirmTest {
         compose.onNodeWithTag("${TAG}_empty_sign_title").assertTextEquals("Sign an empty opinion?")
         compose.onNodeWithTag("${TAG}_empty_sign_body")
             .assertTextEquals("This says nothing about @ada, shapes no feed, and leaves you where you are.")
-        compose.onNodeWithTag("${TAG}_empty_sign_cost").assertTextEquals("It signs 1 thing, paid on its own.")
+        compose.onNodeWithTag("${TAG}_empty_sign_cost").assertTextEquals("It signs 1 thing.")
         compose.onNodeWithTag("${TAG}_empty_sign_failed").assertDoesNotExist()
     }
 
@@ -73,11 +73,11 @@ class EmptySignConfirmTest {
     fun whereTheOpinionVouchesSomeoneInTheFirstLineWarnsTheyStartCutOff() {
         show(targetLabel = "@rafa", vouchIn = true)
         compose.onNodeWithTag("${TAG}_empty_sign_body").assertTextEquals(
-            "@rafa would be vouched in but start out cut off: no feed can carry them, and community funds " +
-                "stay closed to them, until someone gives them an opinion that says something.",
+            "@rafa would be vouched in but start out cut off: no feed can carry them " +
+                "until someone gives them an opinion that says something.",
         )
         // The cost line and the act are unchanged: Set it anyway still vouches them in.
-        compose.onNodeWithTag("${TAG}_empty_sign_cost").assertTextEquals("It signs 1 thing, paid on its own.")
+        compose.onNodeWithTag("${TAG}_empty_sign_cost").assertTextEquals("It signs 1 thing.")
         compose.onNodeWithTag("${TAG}_empty_sign_confirm").assertTextEquals("Set it anyway").performClick()
         assertThat(confirmed).isEqualTo(1)
     }
@@ -123,7 +123,7 @@ class EmptySignConfirmTest {
     fun theWriteRulesNoIsTheOliveBandTheActDimmedAndNoRetry() {
         show(EmptySignPrompt(writeRule = true))
         compose.onNodeWithTag("${TAG}_empty_sign_write_rule")
-            .assertTextEquals("Signing limit reached for now. Nothing was signed or spent.")
+            .assertTextEquals("Signing limit reached for now. Nothing was signed.")
             .assertIsTheNoticeBand()
         compose.onNodeWithTag("${TAG}_empty_sign_failed").assertDoesNotExist()
         compose.onNodeWithTag("${TAG}_empty_sign_confirm").assertTextEquals("Set it anyway").assertIsNotEnabled()
@@ -150,10 +150,10 @@ class EmptySignConfirmTest {
             "`This says nothing about \${targetLabel}, shapes no feed, and leaves you where you are.`",
         )
         assertThat(master).contains(
-            "`\${targetLabel} would be vouched in but start out cut off: no feed can carry them, and community " +
-                "funds stay closed to them, until someone gives them an opinion that says something.`",
+            "`\${targetLabel} would be vouched in but start out cut off: no feed can carry them until " +
+                "someone gives them an opinion that says something.`",
         )
-        assertThat(master).contains("cost: \"It signs 1 thing, paid on its own.\"")
+        assertThat(master).contains("cost: \"It signs 1 thing.\"")
         assertThat(master).contains("confirm: \"Set it anyway\"")
         assertThat(master).contains("busy: \"Setting…\"")
         assertThat(master).contains("keep: \"Keep it\"")

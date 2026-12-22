@@ -9,12 +9,23 @@
    `title`, `body`, the field `link`, the commit `commit`, and
    the ways out `signInDoor` and `browse`, `Join`'s and `SignIn`'s names for the
    same rows. */
+/* THE ENTRANCE WEARS THE WASH (jakob 2026-12-21, N6): the full entry head
+   (`EntryHead`) stands behind the header, the upper part of the screen on the
+   brand wash with the walk still on it and the wordmark, and the body is laid
+   on `surface` as a sheet over the wash's foot (`ENTRY_SHEET`). The head is
+   decoration (L4): it names nothing and wraps no named element, so every
+   path, number, word and order stays, and the fields keep their 32px under
+   the title (L13). Its states, `InviteEntryError` and `JoinInvalid`, wear
+   the same look (L6). */
 export const NODE = "inviteEntry";
 export function Screen() {
   return (
     <>
-      <PageHeader backHref="#" backLabel="Back" node="header" />
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "8px 24px 32px", overflow: "hidden" }}>
+      <EntryHead strength="full" />
+      <div style={{ position: "relative" }}>
+        <PageHeader backHref="#" backLabel="Back" node="header" />
+      </div>
+      <div style={ENTRY_SHEET}>
         <h1
           style={{
             margin: 0,

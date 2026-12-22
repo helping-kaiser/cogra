@@ -5,7 +5,9 @@
    IT IS `HelpDialog`'S SHAPE, one topic over: a heading naming the thing
    asked about — the row's own label — one short paragraph, and `Close`. No
    button that installs: the browser offers none to a page, so the dialog
-   says the two taps and leaves.
+   says the three steps and leaves. They are the landing's iPhone steps,
+   word for word, standing as one paragraph (jakob 2026-12-21, N8 and L14);
+   the ⋯ is the landing's drawn icon, spoken `More`.
 
    WHERE THE BROWSER CAN ASK — Android Chrome — the tap raises the browser's
    own install prompt instead, and nothing of ours is drawn.
@@ -33,7 +35,11 @@ export function Screen() {
         node="dialog"
         onScrimPress={() => {}}
         title="Add CoGra to your home screen"
-        body="In Safari, tap Share, then Add to Home Screen."
+        body={
+          <p style={{ margin: 0 }}>
+            In Safari, tap <LandingMenuIcon level />, then Share. Scroll down and tap Add to Home Screen. Turn on Open as Web App, then tap Add.
+          </p>
+        }
         actions={<Button node="close">Close</Button>}
       />
     </>

@@ -1,8 +1,8 @@
 # SignIn · `spec:design:behavior-sign-in`
 
-ALWAYS the header's arrow reads Back and is a link to the bare view, never history GIVEN SignIn did not open from the join layer over the signed-in state
+ALWAYS the header's arrow reads Back and is a link, never history, to Landing on the web and to the bare view in the app GIVEN SignIn did not open from the join layer over the signed-in state and does not stand as the signed-out first screen of the app or of the web app opened from the home screen (jakob 2026-12-21, point 21)
 
-WHEN press the header's back arrow GIVEN SignIn did not open from the join layer over the signed-in state -> FeedBare opens
+WHEN press the header's back arrow GIVEN SignIn did not open from the join layer over the signed-in state, on the web -> Landing opens (jakob 2026-12-21, L2)
 
 WHEN tap Already have an account? Sign in on Join GIVEN Join opened over the signed-in state -> SignIn opens over the join layer
 
@@ -91,3 +91,11 @@ WHEN both fields hold a character -> Sign in wakes AND its spoken description Wa
 WHEN press system Back GIVEN SignIn did not open from the join layer over the signed-in state -> the screen the header's back arrow links to opens, exactly as the arrow's press opens it AND NEVER Back walks the history instead
 
 WHEN press system Back GIVEN SignIn opened from the join layer over the signed-in state -> the join layer comes back, exactly as the arrow's press brings it back AND NEVER FeedBare opens
+
+WHEN press the header's back arrow GIVEN SignIn did not open from the join layer over the signed-in state, in the app -> FeedBare opens
+
+WHEN the app opens GIVEN the reader is signed out -> SignIn opens as the app's signed-out first screen, with no header arrow (jakob 2026-12-21, B3, L11)
+
+ALWAYS the head's drawing and wordmark are hidden from assistive technology (jakob 2026-12-21, N6, L4)
+
+WHEN the web app is opened from the home screen GIVEN the reader is signed out -> SignIn opens as its signed-out first screen, with no header arrow, as the app's does (jakob 2026-12-21, L1, point 21)

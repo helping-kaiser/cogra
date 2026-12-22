@@ -20,14 +20,14 @@ package com.cogra.core.designsystem.v2.compose
  * `HelpDialog` board draws.
  */
 enum class HelpTopic(val title: String, val paragraphs: List<String>) {
-    /** The seal, post and reply (copy-voice: payer-neutral by the v1.0.0 scope cut). */
+    /** The seal, post and reply (copy-voice: no line says a signing is paid for). */
     HowSigningWorks(
         title = "How signing works",
         paragraphs = listOf(
             "Each piece of a post — the post itself, every tag, every citation — " +
                 "is signed on its own, in your name. They sign together: all of them " +
                 "land, or none does.",
-            "Each signing is paid for — the cost is real, so each one still counts.",
+            "An edit is signed too — the new version is a new record in your name.",
         ),
     ),
 
@@ -113,7 +113,7 @@ enum class HelpTopic(val title: String, val paragraphs: List<String>) {
         paragraphs = listOf(
             "There's a limit to how many signed actions can go through in a short " +
                 "time — it keeps the network safe from flooding. You've hit it for now.",
-            "Nothing was signed or spent, and your draft is kept. Try again in a " +
+            "Nothing was signed, and your draft is kept. Try again in a " +
                 "little while.",
         ),
     ),
@@ -125,7 +125,7 @@ enum class HelpTopic(val title: String, val paragraphs: List<String>) {
             "There's a limit to how many signed actions can go through in a short " +
                 "time — it keeps the network safe from flooding. You've hit it for now.",
             // WriteRuleFailed.md:37: the kept picks' seal's own clause.
-            "Nothing was signed or spent, and your picks are still kept. Try again in a little while.",
+            "Nothing was signed, and your picks are still kept. Try again in a little while.",
         ),
     ),
 
@@ -135,7 +135,7 @@ enum class HelpTopic(val title: String, val paragraphs: List<String>) {
         paragraphs = listOf(
             "There's a limit to how many signed actions can go through in a short " +
                 "time — it keeps the network safe from flooding. You've hit it for now.",
-            "Nothing was signed or spent, and your reply is still here. Try again in a " +
+            "Nothing was signed, and your reply is still here. Try again in a " +
                 "little while.",
         ),
     ),
@@ -150,7 +150,7 @@ enum class HelpTopic(val title: String, val paragraphs: List<String>) {
         paragraphs = listOf(
             "There's a limit to how many signed actions can go through in a short " +
                 "time — it keeps the network safe from flooding. You've hit it for now.",
-            "Nothing was signed or spent, and your edit is still here. Try again in a " +
+            "Nothing was signed, and your edit is still here. Try again in a " +
                 "little while.",
         ),
     ),

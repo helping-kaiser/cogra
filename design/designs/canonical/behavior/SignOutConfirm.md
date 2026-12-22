@@ -43,3 +43,21 @@ ALWAYS an act belongs to the account that pressed it: its wait, its row on Didnt
 ALWAYS another account never presses the first account's Retry
 
 ALWAYS a card's opinion face is the hollow face under the next account until that account's own read arrives
+
+ALWAYS settings.dialog.export stands between the dialog's body and its three answers, settings.dialog.export.lead reading Your key is yours to keep. Copy it before you go. over the key in YourKey's two encodings, PEM (PKCS#8) and Raw hex — Ed25519 private key, each with its own copy (jakob 2026-12-07, point 3; jakob 2026-12-21, points 17 and 18)
+
+ALWAYS the key step never holds the sign-out: each of the three answers acts as it reads whether or not the key was copied, and Make a recovery code still leads (jakob 2026-12-07, point 1)
+
+WHEN the dialog opens GIVEN Android -> the phone's own unlock is asked AND settings.dialog.export shows the key once it passes
+
+WHEN the phone's own unlock is cancelled GIVEN the dialog is open -> the dialog stays up with its three answers AND NEVER the key is shown AND NEVER the reader is signed out
+
+WHEN press Copy the PEM block or Copy the raw hex GIVEN the dialog is open -> the copy lands and answers as YourKey's copies do AND the dialog stays up AND the reader is still signed in
+
+WHEN the phone's own unlock is cancelled GIVEN the dialog is open -> settings.dialog.export stands with settings.dialog.export.lead over a Show my key button in the key's place, outlined, so Make a recovery code stays the one filled button (jakob 2026-12-21, K6, G3)
+
+WHEN press Show my key GIVEN the phone's own unlock was cancelled -> the phone's own unlock is asked again AND settings.dialog.export shows the key once it passes (jakob 2026-12-21, K6)
+
+ALWAYS the stance pad's taught mark, the application card's put-away mark, the pending lock-lost notice and the multi-action confirm switch stay on this device as they were, unsealed, after Sign out, keep them locked, on the phone app as on the web (jakob 2026-12-21, point 35)
+
+ALWAYS the fact that this device's key is backed up is sealed with the key after Sign out, keep them locked, on the phone app (jakob 2026-12-21, point 35)

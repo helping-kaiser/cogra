@@ -3,7 +3,7 @@
 // IndexedDB rather than localStorage, because the draft holds the picked
 // pictures themselves and a `Blob` survives the structured clone IndexedDB uses
 // while localStorage takes strings alone. That is what the board's "2 pictures
-// — saved on this device, for now" and the expiry notice's "nothing was spent"
+// — saved on this device, for now" and the expiry notice's "nothing was signed"
 // lean on. It is a BEST-EFFORT promise, not a durable one: a browser may evict
 // its storage, a private window discards it at the end of the session, and a
 // sign-out that forgets the account clears it on purpose.

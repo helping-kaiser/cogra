@@ -125,7 +125,10 @@ export function UploadStatusLine({ done, total, progress, media = "pictures", fa
    `message` is the short form `Limit reached for now.`, here and in
    `UploadStatusLine`'s `failed` gate, since `Retry` stands beside it
    (jakob 2026-12-16, point 25, in its short form). */
-export function UploadErrorLine({ message = "One picture didn't upload.", onRetry, onRemove, onUndo, node }) {
+/* `removable={false}` drops the line's own way back (jakob 2026-12-21, F4):
+   where the screen's own `Undo` already unstages the pick (`ProfileEdit`),
+   `Remove it` would be a second way to the same act on one screen. */
+export function UploadErrorLine({ message = "One picture didn't upload.", onRetry, onRemove, onUndo, removable = true, node }) {
   return (
     <p style={{ margin: 0, fontSize: "var(--text-label-small)", fontWeight: "var(--text-label-small--font-weight)", lineHeight: "var(--text-label-small--line-height)", letterSpacing: "var(--text-label-small--letter-spacing)" }} data-node={node}>
       <span style={{ color: "var(--error)" }} data-node={node && "message"}>{message}</span>{" "}
@@ -133,11 +136,16 @@ export function UploadErrorLine({ message = "One picture didn't upload.", onRetr
         <>
           <InlineAction size="sm" onClick={onRetry} node={node && "retry"}>
             Retry
-          </InlineAction>{" "}
-          <span style={{ color: "var(--text-secondary)" }}>·</span>{" "}
+          </InlineAction>
+          {removable && (
+            <>
+              {" "}
+              <span style={{ color: "var(--text-secondary)" }}>·</span>{" "}
+            </>
+          )}
         </>
       )}
-      {onUndo ? (
+      {!removable ? null : onUndo ? (
         <InlineAction size="sm" onClick={onUndo} node={node && "undo"}>
           Undo
         </InlineAction>

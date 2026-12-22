@@ -339,7 +339,7 @@ data class ReplyWizardState(
      * What this submit stages, counted the way the batch is priced —
      * each record its own signed act. A gallery adds none: attaching
      * media mints nothing (api-spec.md `PrepareContentPayload`), which
-     * is why the canonical board reads "1 signed action" beside two
+     * is why the canonical board reads "1 thing, signed" beside two
      * pictures.
      */
     val signedActionCount: Int

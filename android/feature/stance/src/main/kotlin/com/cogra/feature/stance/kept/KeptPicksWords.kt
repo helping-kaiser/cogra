@@ -27,10 +27,10 @@ const val KEPT_WRITE_RULE_TITLE = "You've reached the signing limit"
 const val KEPT_WRITE_RULE_HELP = "Why signing waits"
 const val KEPT_WRITE_RULE_FACT =
     "Only so much can be signed in a short time. " +
-        "Nothing was signed or spent — your picks are still kept."
+        "Nothing was signed — your picks are still kept."
 const val KEPT_BUG_TITLE = "This shouldn't have happened"
 const val KEPT_BUG_FACT =
-    "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it."
+    "That's a fault on our side, not yours. Nothing was signed, and telling us helps us fix it."
 const val KEPT_TRY_AGAIN = "Try again"
 const val KEPT_REPORT = "Report a problem"
 const val KEPT_NOT_NOW = "Not now"

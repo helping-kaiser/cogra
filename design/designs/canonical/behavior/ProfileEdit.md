@@ -16,25 +16,25 @@ ALWAYS Remove picture stands beside Change picture GIVEN a picture stands and no
 
 ALWAYS the picture's buttons stand side by side on one line beside the picture, never one above the other
 
-ALWAYS the two buttons read Change and Remove, or Change and Undo, GIVEN two stand, their spoken names Change picture, Remove picture and Undo removing the picture
+ALWAYS the two buttons read Change and Remove, or Change and Undo, GIVEN two stand, their spoken names Change picture, Remove picture, and Undo removing the picture after a removal or Undo after a new pick (jakob 2026-12-21, point 42)
 
 ALWAYS a lone button reads Change picture
 
 WHEN tap Remove picture -> the removal is staged AND the monogram returns on the edit at once AND Undo stands where Remove stood AND NEVER anything is signed before the seal's own commit
 
-WHEN tap Undo -> the removal is unstaged AND the picture returns as it stood AND Remove stands again
+WHEN tap Undo GIVEN a removal is staged -> the removal is unstaged AND the picture returns as it stood AND Remove stands again
 
 WHEN tap Undo GIVEN nothing else is staged -> the edit is at rest again AND the line Nothing to sign yet stands on Save AND Save is inert
 
 ALWAYS a staged removal is signed with the fields under one seal, as the picture's clearing
 
-WHEN a new picture's upload fails GIVEN it came back from the crop -> the line One picture didn't upload. stands under the picture's row with Retry and Remove it AND Save still answers
+WHEN a new picture's upload fails GIVEN it came back from the crop -> the line One picture didn't upload. stands under the picture's row with Retry AND Save still answers AND NEVER Remove it stands, Undo in the picture's row the one way back (jakob 2026-12-21, F4)
 
-WHEN the server refuses a new picture's upload GIVEN it came back from the crop -> the line One picture didn't upload. stands under the picture's row with Remove it alone AND Save still answers AND NEVER Retry stands, retrying being unable to change the answer
+WHEN the server refuses a new picture's upload GIVEN it came back from the crop -> the line One picture didn't upload. stands under the picture's row alone AND Save still answers AND NEVER Retry stands, retrying being unable to change the answer AND NEVER Remove it stands, Undo in the picture's row the one way back (jakob 2026-12-21, F4)
 
 WHEN press Retry under the picture's row -> the failed upload tries again
 
-WHEN press Remove it under the picture's row -> the new picture leaves the edit AND the picture as it stood before returns AND nothing about the picture is staged
+ALWAYS the line under the picture's row carries no Remove it, Undo in the picture's row being the one way back from a new pick (jakob 2026-12-21, F4)
 
 ALWAYS the edit signs only when a change is staged, never by comparing the fields' bytes
 
@@ -54,7 +54,7 @@ WHEN tap Save GIVEN a change is staged -> the server is asked to prepare the cha
 
 WHEN the server refuses the preparation at Save by the write rule -> the line Signing limit reached for now. stands on Save in the quiet voice with its ? AND Save dims AND NEVER the seal opens AND NEVER Retry appears AND NEVER the line takes the failure voice (jakob 2026-11-17, 2026-12-10)
 
-WHEN tap the ? beside Signing limit reached for now. -> the dialog Why signing waits opens, its second paragraph the pad's reading for a surface that keeps no draft, Nothing was signed or spent. Try again in a little while.
+WHEN tap the ? beside Signing limit reached for now. -> the dialog Why signing waits opens, its second paragraph the pad's reading for a surface that keeps no draft, Nothing was signed. Try again in a little while.
 
 ALWAYS the write rule's line on the edit is announced politely, as a status
 
@@ -108,4 +108,12 @@ WHEN the last change never lands, its did-not-land card arriving, GIVEN the edit
 
 WHEN a change that was taken never lands -> the did-not-land card Your profile change didn't land arrives in the feed, ComposeExpired's family
 
-ALWAYS the line under the picture's row reads Limit reached for now. in the place of One picture didn't upload., its Retry and Remove it staying, GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)
+ALWAYS the line under the picture's row reads Limit reached for now. in the place of One picture didn't upload., its Retry staying, GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)
+
+ALWAYS Change and Undo stand GIVEN a new picture is staged, back from the crop, Remove picture staying hidden (jakob 2026-11-17, C3; jakob 2026-12-21, point 42)
+
+WHEN tap Undo GIVEN a new picture is staged -> the new picture is unstaged AND what stood before the pick returns as it stood, the picture, the monogram or a staged removal, with its own buttons AND NEVER anything is signed (jakob 2026-12-21, point 42)
+
+WHEN the reader leaves the edit, taps Undo or picks a newer picture GIVEN a picked picture's upload still runs -> that upload is aborted (jakob 2026-12-21, seam 734)
+
+ALWAYS the picture's row shows the new picture with Change and Undo, no line under it, and Save answers GIVEN a new picture came back from the crop and its upload runs or has landed (jakob 2026-12-21, F4)

@@ -24,7 +24,7 @@ export function Screen() {
         title="How signing works"
         body={[
           "Each piece of a post — the post itself, every tag, every citation — is signed on its own, in your name. They sign together: all of them land, or none does.",
-          "Each signing is paid for — the cost is real, so each one still counts. An edit is signed too — the new version is a new record in your name, and it costs like any signing.",
+          "An edit is signed too — the new version is a new record in your name.",
         ]}
         actions={<Button>Close</Button>}
       />

@@ -24,10 +24,10 @@
    picture is weighed as CoGra encodes it, so it is never refused for its
    size in this list.
 
-   THE GRID STAYS UNDER THE REFUSALS (seam 245, ask 13 I, under the autonomy
-   order of 2026-10-28). The step still takes picks — a removed refusal or a
-   removed tile frees a place — so the roll stands where `ComposePick` draws
-   it, its ten picked tiles ringed in their order. */
+   THE REGION STAYS UNDER THE REFUSALS, LIVE (seam 245, ask 13 I; carried to
+   the region, jakob 2026-12-21). The step still takes picks — a removed
+   refusal or a removed tile frees a place — so `PickRegion` stands where
+   `ComposePick` draws it, its button still opening the picker. */
 const PICKED = [
   { src: "post-photo.jpg", alt: "The coast road" },
   { src: "gallery-market.jpg", alt: "" },
@@ -69,7 +69,7 @@ export function Screen() {
           message="That's more than a post carries — up to ten pictures."
         />
       </div>
-      <PickGrid rings={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]} />
+      <PickRegion />
       <WizardFooter />
     </>
   );

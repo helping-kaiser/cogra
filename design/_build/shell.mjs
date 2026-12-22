@@ -58,9 +58,24 @@ const fontTokens = `:root { --font-figtree: "Figtree"; --font-sans: var(--font-f
 // outranks the badge's own opacity, so every disabled commit on the canvas
 // carried a number nobody could see. The badge is restored there; it reads at
 // the control's own 38%.
+//
+// A SNACKBAR'S ACTION WEARS ITS BADGE IN THE BAR'S PADDING (jakob 2026-12-21,
+// F2): the action has no padding of its own, so the corner badge sat on the
+// last letters of `Undo` or `Retry`. `.cg-snackbar-action` moves it 16px out,
+// into the bar's right padding (or the gap before `Close`), clear of the word.
+//
+// A TEXT BUTTON THAT ENDS A ROW DOES THE SAME (jakob 2026-12-21, long-text
+// audit): `.cg-row-action` starts its badge 2px past the word's end, in the
+// row's own right padding, so a two-digit number (Sessions' `Revoke`, 10)
+// clears the word as a one-digit one does. Opt-in per placement, never on
+// `InlineAction` as a whole: where a row has no padding past its button (a
+// sheet's list, the edit's facts) the badge would be cut or land on the next
+// control, so it stays on the word.
 export const flowBadgeCss = `[data-flow]:not(.cg-sr-focusable) { position: relative; }
 [data-flow]::after { content: attr(data-flow); opacity: 1; position: absolute; top: 1px; right: 1px; left: auto; bottom: auto; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 999px; background: #e8590c; color: #fff; font-family: var(--font-sans); font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; z-index: 40; pointer-events: none; box-sizing: border-box; }
-[data-flow].cg-state:disabled::after, [data-flow].cg-state[aria-disabled="true"]::after { opacity: 1; }`;
+[data-flow].cg-state:disabled::after, [data-flow].cg-state[aria-disabled="true"]::after { opacity: 1; }
+.cg-snackbar-action[data-flow]::after { right: -16px; }
+.cg-row-action[data-flow]::after { right: auto; left: calc(100% + 2px); }`;
 
 // GEEK MODE, the second chip (readme §13, backlog item 53): the exact values of
 // the signal numbers — stance, tag and citation pairs, the Feed score, the

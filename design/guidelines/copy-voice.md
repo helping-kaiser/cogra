@@ -134,7 +134,7 @@ happen; the confirmation says what happened.**
 | `That didn't send. Try again.` | `Error: request failed (500)` |
 | `Nothing here yet — write the first post.` | `No results` |
 | `You're browsing as a guest — sign in or join to post and vouch.` | `Sign up now to unlock CoGra!` |
-| `It signs 3 things, each paid separately.` | `This may incur charges.` |
+| `It signs 3 things.` | `This may incur charges.` |
 | `You can invite once you're in.` | `Feature locked` |
 
 Sentence case everywhere. No title case, no all-caps, no exclamation
@@ -157,7 +157,9 @@ hold for a reader who never turns the digits on. The tag table's
 thirteen objects are the same thing for the other family. **Never** in
 headings, buttons, marketing copy, empty states, or documentation of
 features. The `→` in `Just looking? Browse the feed →` is the only other
-glyph used as punctuation.
+glyph used as punctuation. The ⋯ and ⋮ in the install steps (the
+landing's and the Settings install help's) are drawn icons, spoken `More`,
+never typed characters.
 
 ## Honesty phrasings to reuse verbatim
 
@@ -182,7 +184,7 @@ glyph used as punctuation.
 - `Signing needs your key, which isn't in this browser — the write waits
   as pending.`
 - `Your opinion of this post drops to nothing. It stops reaching
-  your feed, you stop earning from it, and nothing passes on through
+  your feed, and nothing passes on through
   you.`
 - `This is the only way to restore your key.`
 - `Replying also signs an opinion on what it answers.` — the reply
@@ -430,12 +432,11 @@ noun):
 - **How signing works** (the seal, post and reply): Each piece of a
   post — the post itself, every tag, every citation — is signed on
   its own, in your name. They sign together: all of them land, or
-  none does. / Each signing is paid for — the cost is real, so each
-  one still counts. An edit is signed too — the new version is a new
-  record in your name, and it costs like any signing. *(The edit's
-  sentence blessed by jakob 2026-11-13, point D. Payer-neutral by the v1.0.0 scope cut, jakob
-  2026-09-25: no copy names who pays until a pool that pays and
-  members who pay past it exist.)*
+  none does. / An edit is signed too — the new version is a new
+  record in your name. *(The edit's sentence blessed by jakob
+  2026-11-13, point D. The paragraph keeps that sentence alone,
+  jakob 2026-12-04: nothing is paid now, so no line here says a
+  signing is paid for, and none names who would pay.)*
 - **The license**: Terms for anyone who reuses what you publish —
   credit, and a public record of use. They are not a statement about
   how you made it. / The license is set when the post is first signed
@@ -474,23 +475,22 @@ noun):
 - **Why signing waits** (the signing limit's notice — the seal, the
   stance pad and Edit profile's Save): There's a limit to how many signed actions can
   go through in a short time — it keeps the network safe from flooding.
-  You've hit it for now. / Nothing was signed or spent, and your draft
+  You've hit it for now. / Nothing was signed, and your draft
   is kept. Try again in a little while. *(Blessed, jakob 2026-10-01 —
   the stopper exception's first dialog. One dialog, its draft clause
   true per surface: on the pad, which keeps no draft, the second
-  paragraph reads `Nothing was signed or spent. Try again in a little
+  paragraph reads `Nothing was signed. Try again in a little
   while.`; from a reply's seal, which keeps none either, `Nothing was
-  signed or spent, and your reply is still here. Try again in a little
-  while.`; from the kept picks' seal, `Nothing was signed or spent, and
+  signed, and your reply is still here. Try again in a little
+  while.`; from the kept picks' seal, `Nothing was signed, and
   your picks are still kept. Try again in a little while.` (blessed,
-  jakob 2026-10-05); from a comment edit, `Nothing was signed or spent,
+  jakob 2026-10-05); from a comment edit, `Nothing was signed,
   and your edit is still here. Try again in a little while.` (the edit's
   blessed ending in the reply's sentence, jakob 2026-10-05).
   Payer-neutral by the v1.0.0 scope cut. The title and the first
   paragraph are the signing limit's, and every refusal by the write rule
   opens them until the server names its cause (jakob 2026-12-11). With a
-  known waiting time the second paragraph reads `Nothing was signed or
-  spent, and your draft is kept. You can sign again in about 20
+  known waiting time the second paragraph reads `Nothing was signed, and your draft is kept. You can sign again in about 20
   minutes.`, the figure `in about 3 hours` for a daily limit, its first
   clause true per surface as above (jakob 2026-12-11); copy-only, waiting
   for a waiting time on the wire.)*
@@ -597,14 +597,13 @@ code*).
   change to it stays on your public record.
 - **Changing your picture** (the profile-picture seal): Your profile
   is a public record, and changes to it are signed actions in your
-  name. / The signing is paid for, like your posts. The record that
-  you changed it stays, like every signed action. *(Blessed, jakob
+  name. / The record that you changed it stays, like every signed
+  action. *(Blessed, jakob
   2026-10-20.)*
 - **Changing your profile** (the profile edit's seal): Your profile is
   a public record, and changes to it are signed actions in your name. /
-  Everything you change here signs together, as one change, paid for
-  like your posts. The record that you changed it stays, like every
-  signed action. *(Blessed, jakob 2026-11-17.)*
+  Everything you change here signs together, as one change. The
+  record that you changed it stays, like every signed action. *(Blessed, jakob 2026-11-17.)*
 - **The filter** (the feed's and search's filter sheets; the seen
   sentence is the surface's own, jakob 2026-10-14): What you
   let in, and in what order — the kinds combine freely, ranked or
@@ -710,10 +709,17 @@ nearest reason.
 Two removal marks, never interchangeable: `Removed by its author` —
 the line and the removal's date, nothing under it (jakob 2026-11-12:
 the thread standing around it shows what remains) — and `Removed under
-the platform's rules` —
-"A passed proposal removed it. The decision is public." Content swept
+the platform's rules` over a second line naming who removed it:
+"A passed proposal removed it. The decision is public." where a passed
+proposal did, `CoGra removed it for breaking the rules.` or `CoGra removed
+it on legal grounds.` where CoGra did, by the cause (jakob 2026-12-04). Content swept
 with its author's account deletion wears `Removed by its author` too
-(jakob 2026-10-07): the author chose the sweep.
+(jakob 2026-10-07): the author chose the sweep. Content swept with an
+account CoGra ended wears `Removed under the platform's rules` over
+CoGra's second line for the cause the account was ended for, `CoGra
+removed it for breaking the rules.` or `CoGra removed it on legal
+grounds.`, never `Removed by its author` (jakob 2026-12-04; the line by
+the cause, jakob 2026-12-21, point 37).
 
 The post's own confirm (`RemoveConfirm`; *carried over — blessed by use
 (jakob 2026-10-06)*) is titled `Remove this post?` over `The words and
@@ -855,7 +861,8 @@ the post's complete new content state, so it may flip the kind outright
 — every picture replaced by words, or the words by a gallery.
 
 The edit's Sensitive row binds only the author's own mark, never the
-moderator's verdict, so a post the platform veiled and its author did
+moderator's verdict and never CoGra's mark (jakob 2026-12-04, S2: the
+author cannot take it off), so a post the platform veiled and its author did
 not reads `Not marked` with one quiet line under the row:
 
 - `Also veiled by the platform's verdict` — blessed (jakob 2026-10-02) (jakob
@@ -874,11 +881,12 @@ recorded so the registry is whole.
   line by the pick door (`ComposeWords`, `EditWords`).
 - **The draft's card** (`ComposeDraft`) — `Your draft is here`, its
   media read back as `2 pictures — kept on this device`, `Continue`
-  beside `Discard`, the roll under the card.
-- **The pick** — no prompt line: the roll is the instruction
-  (`ComposePick` and its family); the roll's door `Your photos app`, the
-  tray's `Show all`; on the web `Choose from your files` and `…or drop
-  them here.` (`ComposePickWeb`), the reply's `…or drop pictures or a
+  beside `Discard`, the pick region under the card.
+- **The pick** — no prompt line: the region is the instruction
+  (`ComposePick` and its family); on Android the region's one button
+  `Choose from your gallery`, standing alone (jakob 2026-12-04,
+  2026-12-21), the tray's `Show all`; on the web `Choose from your
+  files` and `…or drop them here.` (`ComposePickWeb`), the reply's `…or drop pictures or a
   video here.` (`ReplyPicturesWeb`). A clip that came with its face reads
   `A video is the whole post.`
   (`ComposePickVideoCover`).
@@ -911,28 +919,29 @@ recorded so the registry is whole.
   the coast road — 2 pictures.` (`ComposeSeal` and its family).
 - **A post that didn't land** (`ComposeExpired`) — under `Your post didn't
   land`, `"Salt maps of the coast road" couldn't finish settling. Nothing
-  was spent — your draft is saved.` with `Open the draft`. Every other
+  was signed — your draft is saved.` with `Open the draft` (`signed`, jakob
+  2026-12-21, F5). Every other
   family's notice keeps the shape and names itself (FC-G6): `Your opinion
   didn't land` over `Your opinion of @ada couldn't finish settling.
-  Nothing was spent.`; `Your comment didn't land` over `Your comment on
-  "The long way home" couldn't finish settling. Nothing was spent.`;
+  Nothing was signed.`; `Your comment didn't land` over `Your comment on
+  "The long way home" couldn't finish settling. Nothing was signed.`;
   `Your edit didn't land` over `Your edit of "Salt maps of the coast
-  road" couldn't finish settling. Nothing was spent.`; `Your tag didn't
+  road" couldn't finish settling. Nothing was signed.`; `Your tag didn't
   land` over `#saltmaps on "The long way home" couldn't finish settling.
-  Nothing was spent.`; `Your citation didn't land` over `Your citation of
-  "The long way home" couldn't finish settling. Nothing was spent.`;
+  Nothing was signed.`; `Your citation didn't land` over `Your citation of
+  "The long way home" couldn't finish settling. Nothing was signed.`;
   `Your profile change didn't land` over `Your profile change couldn't
-  finish settling. Nothing was spent.` (the title jakob 2026-11-30, 21;
+  finish settling. Nothing was signed.` (the title jakob 2026-11-30, 21;
   the body the family's own words) — each with `Dismiss` alone, no draft
   being promised (*new 2026-10-12, drafted — their wording jakob's at
   review*). A vouch, a walk-back and the kept picks' batch take the same
   shape (the titles jakob 2026-12-16; backlog 398): `Your vouch didn't
   land` over `Your vouch for @rafa couldn't finish settling. Nothing was
-  spent.`; `Your walk-back didn't land` over `Your walk-back on "The long
-  way home" couldn't finish settling. Nothing was spent.`; `Your picks
+  signed.`; `Your walk-back didn't land` over `Your walk-back on "The long
+  way home" couldn't finish settling. Nothing was signed.`; `Your picks
   didn't land` over `Your 4 kept picks couldn't finish settling. Nothing
-  was spent.`, one pick `Your kept pick couldn't finish settling. Nothing
-  was spent.` (the vouch's body the family's own words; the walk-back's
+  was signed.`, one pick `Your kept pick couldn't finish settling. Nothing
+  was signed.` (the vouch's body the family's own words; the walk-back's
   and the picks' bodies and the picks' singular jakob 2026-12-16). A `Didn't sign`
   row of any of these kinds that expires turns into its card
   (`ComposeExpired`'s `kind` chip draws each).
@@ -1427,6 +1436,21 @@ doesn't know which field is wrong.
   `ResetNew` and `ChangePassword` sidecars carry it. The field's label,
   `Repeat password`, stands under the new password's own, masked like it,
   with no hint. (*New 2026-11-11, blessed (jakob 2026-11-11, J2).*)
+- `You can't create an account.` — Join's date of birth, the server's
+  answer to a date under the age: the one line under the three date
+  fields, which keep what was typed and can be corrected. It names
+  neither the age nor a date that would pass, and nothing else on the
+  form does either; no sentence on Join speaks of being 18. **Drawn** on
+  `JoinErrors`' `date` chip at `refused`. (*jakob 2026-12-04, B2;
+  2026-12-08, B4; its place 2026-12-21, O-B2.*)
+- `That date doesn't exist.` — Join's date of birth, a local failure on
+  the press for a date that is no date (31 February), the same one line
+  under the three fields. **Drawn** on `JoinErrors`' `date` chip at
+  `nonexistent`. (*jakob 2026-12-21, O-B3.*)
+
+The date's labels: `Date of birth` over the three typed fields `Day` ·
+`Month` · `Year`, empty, with no preset and no hint (*jakob 2026-12-04,
+B1; the words 2026-12-21, O-B1*).
 
 **Local format failures** — each answers on the press, under its own
 field:
@@ -1481,7 +1505,8 @@ blessed (jakob 2026-10-05)*):
 - `Waiting for your invite link` — `InviteEntry`, `JoinInvalid`.
 - `Waiting for your email` — `Reset`.
 - `Waiting for your recovery code` — `YourKeyGate`, `Restore`.
-- `Waiting for a handle, your email and a password` — `Join`.
+- `Waiting for a handle, your email, a password and your date of birth`
+  — `Join` (jakob 2026-12-21, O-B3).
 - `Waiting for a new password` — `ResetNew`.
 
 `Report a problem` carries none: its `Send by email` only prefills a
@@ -1730,7 +1755,7 @@ stands, and the rest of the surface stays readable.
   their refusals*).
 - **The surface** — a fault that leaves nothing to act on takes the
   whole screen (`ProfileNotFound`, `VerifyExpired`, `JoinInvalid`).
-- **A notice** — not a fault at all: nothing was staged or spent, so
+- **A notice** — not a fault at all: nothing was staged, so
   the tertiary panel stands in the commit's place and no Retry is
   offered (`WriteRuleFailed`). A refusal that is our bug takes the same
   panel in its own words, with `Try again` (`SealFaultBug`).
@@ -2020,29 +2045,27 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   2026-12-11). A voucher's limit of 20 funded admissions a day is a rate
   limit too, so the approval pad reads the same words (jakob 2026-12-11).
   On a seal it is `You've reached the signing limit` over
-  `Only so much can be signed in a short time. Nothing was signed or
-  spent — your draft is kept.`, with `Keep the draft, sign later` under
+  `Only so much can be signed in a short time. Nothing was signed — your draft is kept.`, with `Keep the draft, sign later` under
   it, and the panel's own "?" opening `Why signing waits` (*The "?"
   dialogs*). **Drawn** on `WriteRuleFailed`. Reached from a reply's seal,
   which keeps no draft (readme §13, *The reply pack*), the fact's last
-  clause swaps to what is true there: `Nothing was signed or spent — your
+  clause swaps to what is true there: `Nothing was signed — your
   reply is still here.`, and the way out under the panel reads `Not now`,
   back to the reply's seal with the words still there (jakob 2026-10-01).
-  Reached from the kept picks' seal, the same mirror: `Nothing was signed
-  or spent — your picks are still kept.` and `Not now`, back to the
+  Reached from the kept picks' seal, the same mirror: `Nothing was signed — your picks are still kept.` and `Not now`, back to the
   review (jakob 2026-10-02; *blessed (jakob 2026-10-02)*). Reached from a
   comment edit, which keeps no draft either, the reply's mirror:
-  `Nothing was signed or spent — your edit is still here.` and `Not now`,
+  `Nothing was signed — your edit is still here.` and `Not now`,
   back to the edit with the changes as they were (jakob 2026-10-05; the
   ending *blessed (jakob 2026-10-05)*). Reached from a post edit — which
   keeps no draft since the discard round — the same mirror: `Nothing was
-  signed or spent — your edit is still here.` and `Not now`, back to the
+  signed — your edit is still here.` and `Not now`, back to the
   edit with the batch as it was (*blessed (jakob 2026-10-16)*). The
   profile and picture seals keep no draft: their fact ends `Nothing was
-  signed or spent.` The words name no payer (the v1.0.0 scope cut). On a
+  signed.` The words name no payer (the v1.0.0 scope cut). On a
   pad the same panel stands where the landing line and Set were, in
   `PadKeyAbsent`'s shape: `You've reached the signing limit` over `Only
-  so much can be signed in a short time. Nothing was signed or spent.` —
+  so much can be signed in a short time. Nothing was signed.` —
   a pad has no draft — with the same "?" and `Not now` under it; the pick
   is not kept. **Drawn** on `PadWriteRule`; the alternates' dialog carries
   the same panel and `Not now` where its landing line and action row were
@@ -2051,7 +2074,7 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   failure voice, with no Retry. **Drawn** on `RowWriteRule`. In a dialog
   raised over the pad — the walk-back, the empty sign — the row's words
   take the fault line's place with the fact the cost line above raises,
-  `Signing limit reached for now. Nothing was signed or spent.`, in the
+  `Signing limit reached for now. Nothing was signed.`, in the
   notice's olive band in small (the tertiary container and its ink, no
   title, no "?"; jakob 2026-12-15), announced politely; the act dims and
   no Retry is offered (seam 245, ask 15). **Drawn** on
@@ -2064,7 +2087,7 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   waiting time on the wire: the signing limit answers `WRITE_RULE_FAILED`
   and carries none today. With a known time the notice's fact reads
   `Only so much can be signed in a short time. You can sign again in
-  about 20 minutes. Nothing was signed or spent — your draft is kept.`,
+  about 20 minutes. Nothing was signed — your draft is kept.`,
   the figure `in about 3 hours` for a daily limit, the last clause
   swapping per surface as above, and the "?"'s second paragraph takes the
   time (*The "?" dialogs*). The one-line places stay without it (jakob
@@ -2073,7 +2096,9 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   2026-12-11). These words apply only once the server names "cannot
   cover" as its own answer; until then every refusal by the write rule
   reads the signing limit's. "Budget" names the Layer 1 side alone, and
-  "limit" CoGra's (jakob 2026-12-11).
+  "limit" CoGra's (jakob 2026-12-11). Its lines alone say `Nothing was
+  signed or spent`: for now spending is only on the budget (jakob
+  2026-12-21, O-M1).
   - A notice: `Your budget can't cover this` over `Each signed action is
     paid for, and your budget doesn't hold enough for this one. Nothing
     was signed or spent — your draft is kept.`
@@ -2103,7 +2128,7 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   - **Any other refusal** — a bug the picking stage should have
     blocked. A notice in the commit's place, never the failure voice:
     `This shouldn't have happened` over `That's a fault on our side,
-    not yours. Nothing was signed or spent, and telling us helps us fix
+    not yours. Nothing was signed, and telling us helps us fix
     it.`, `Try again` in the panel, then `Report a problem` and `Discard
     the post` under it; the post-scale ask is `Discard this post?` · `The
     draft goes, with its pictures, tags and citations. Nothing was
@@ -2127,7 +2152,7 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
     so the page says the bug notice's first line alone, `This shouldn't
     have happened`, with one action, `Reload` (jakob 2026-11-11, T11).
     The notice's other sentences stay off it: a crash cannot promise
-    that nothing was signed or spent, and the page has no report door.
+    that nothing was signed, and the page has no report door.
     **Drawn** on `AppCrash`. (*New 2026-11-11, blessed (jakob
     2026-11-11).*)
 
@@ -2137,7 +2162,11 @@ jakob 2026-12-03, question 66 (a); not a code): it reverts, and the
 target's row says `That didn't go through.` with `Retry`, in the hold's
 vehicle, the switch's row as its second line while the failure stands.
 **Drawn** on `RowSigning`'s third card, and the switch on `Settings`'
-`unveil` = `failed`.
+`unveil` = `failed`. Where the switch was turned on by `Always show` in a
+veiled post's window there is no row: the post opens all the same, the
+switch stays off, and the error snackbar carries the same words with
+`Retry` (jakob 2026-12-21, O-V3; **drawn** on `ShowSensitiveConfirm`'s
+`failed`).
 
 ## The reset and verify landings
 
@@ -2386,6 +2415,38 @@ Every other line here is **carried over — blessed by use (jakob
   handles your data: the Privacy Policy.` (*new 2026-10-09, the notice
   drafted — its wording jakob's at review*).
 
+- **Everything is public, said before the account exists** (`Join`,
+  `JoinErrors`; jakob 2026-12-04, J1) — `Everything you put on CoGra is
+  public, to everyone.` directly above the accept sentence, under the
+  failure line when one stands (jakob 2026-12-21, O-J1), in the legal
+  lines' quiet face (**blessed**).
+
+## The landing
+
+Drawn on `Landing` and `LandingWide` (jakob 2026-12-21). Every sentence
+on it is carried from where it already stands, save the install words.
+
+| Where | Words | Status |
+|---|---|---|
+| the wordmark | `cogra` | carried (the wordmark) |
+| the title | `Your feed follows your own steps` | carried (the onboarding's first card) |
+| the lead | `CoGra is a place to read and write in public, where what reaches you is decided by the people and the things you have pointed at — never by a system guessing what will keep you here.` | carried (About, `What this is`) |
+| the doors | `Sign in` · `Enter your invite` · `Just looking? Browse the feed →` | carried (`SignIn`, `InviteEntry`) |
+| the install block's title | `Add CoGra to your home screen` | carried (Settings' install row) |
+| the wide window's line | `Open cogra.me on your phone.` | *blessed (jakob 2026-12-21, N1)* |
+| the labels | `iPhone` · `Android` | *blessed (jakob 2026-12-21, N1)* |
+| the iPhone steps | `In Safari, tap ⋯, then Share.` · `Scroll down and tap Add to Home Screen.` · `Turn on Open as Web App, then tap Add.` | *blessed (jakob 2026-12-21, N1)* |
+| the download | `On Android? Download the app (APK)` | carried (`SignIn`) |
+| the Chrome line | `Or in Chrome: tap ⋮, then Install and create shortcut, then Install.` | *blessed (jakob 2026-12-21, N1)*; Chrome's menu label changes across versions, so it is checked before launch (backlog item 412) |
+| the four stops | `Your opinions have a shape`, `Everything here is public`, `Nothing is lost`, `Someone brings you in`, each with its onboarding card's body; the third carries the public card's body of 2026-12-04 (J1); the fourth carries About's sentence on getting in | carried (onboarding, About) |
+| the foot | `CoGra is invite-only.` · `About CoGra` | carried (`InviteEntry`, `About`) |
+
+**The device decides the order** (jakob 2026-12-21, N2, N3, L10): an
+iPhone reads its three steps first and the download as one quiet line
+under them; an Android phone reads the download first, then the Chrome
+line, and no iPhone steps; a visitor whose device is not known reads both,
+each under its label.
+
 ## The settings page
 
 Drawn on `Settings`, `SettingsBackup` and `YourKey`, blessed with the
@@ -2416,8 +2477,8 @@ system theme is a platform convention (jakob 2026-11-12).
 spot.` The pad's and the sliders' background stands behind the
 heading's "?" (*The "?" dialogs*, jakob 2026-11-12).
 
-**The Writing group's footnote** carries the paying fact:
-`Every signed action is paid for separately. A post's license is settled
+**The Writing group's footnote** carries the license's one fact
+(jakob 2026-12-04): `A post's license is settled
 when it is first signed and never changes.`
 
 **The default license** row reads `Default license`, and its value is
@@ -2499,10 +2560,13 @@ group in a browser that can install the web app and is not running it
 installed: `Add CoGra to your home screen`, one line and a chevron. Where
 the browser asks by itself (Android Chrome) the tap raises its own prompt;
 where it installs only by hand (iOS Safari) the tap raises the help
-dialog's shape, titled by the row, with one paragraph: `In Safari, tap
-Share, then Add to Home Screen.` and `Close` (`SettingsInstallHelp`). The
-android app never shows the row. (*New 2026-11-11, round 39, blessed
-(jakob 2026-11-11, I1); its group stays Clearing data (I2).*)
+dialog's shape, titled by the row, with one paragraph of the landing's
+three iPhone steps: `In Safari, tap ⋯, then Share. Scroll down and tap Add
+to Home Screen. Turn on Open as Web App, then tap Add.` and `Close`
+(`SettingsInstallHelp`). The android app never shows the row. (*New
+2026-11-11, round 39, blessed (jakob 2026-11-11, I1); its group stays
+Clearing data (I2); the paragraph's three steps blessed (jakob
+2026-12-21, N1 and N8; one paragraph, L14).*)
 
 **Sessions** keeps `Revoke` and `Sign out everywhere else`, and says the
 delay before it happens rather than only after:
@@ -2520,7 +2584,7 @@ stands, no footnote: the password form says the sign-out where the act is
 **About** — the support stack (jakob, 2026-10-01; every line here
 blessed the same day). Three
 rows join the group after `About CoGra`
-and before `Privacy` and `Terms`, each one string for app and web:
+and before `Privacy Policy` and `Terms`, each one string for app and web:
 
 - `What's new`, its value the version running here (`0.1.2`). It opens
   the release chronicle, titled by the row: each release's dateline
@@ -2572,8 +2636,9 @@ and before `Privacy` and `Terms`, each one string for app and web:
 - `Contact`, its value the address it writes to — a plain mail door,
   kept apart from the report so reports stay structured.
 
-Both addresses (`reports@cogra.local`, `hello@cogra.local`) are
-placeholders until CoGra is on a server, and swap then.
+Both write to `contact@cogra.me` (jakob 2026-12-21, O-M4): a problem
+report is support's matter; `reports@` is for reports about content and
+people.
 
 *Carried over — blessed by use (jakob 2026-10-06):* the About group opens
 on `Watch the intro again`, which re-opens the intro (*The intro*,
@@ -2891,8 +2956,7 @@ The kept-picks rulings (jakob 2026-10-02) add these, each *new
   kind in the family's landing words: `This takes you back to zero.` (a
   person or a post), `This leaves you with no opinion towards it.` (a
   topic).
-- The write rule at this scale: the fact ends `Nothing was signed or
-  spent — your picks are still kept.`, and the way out reads `Not now`.
+- The write rule at this scale: the fact ends `Nothing was signed — your picks are still kept.`, and the way out reads `Not now`.
 - **A target with nothing to be named by is named by its kind** (seam
   248; *new 2026-10-29, blessed (jakob 2026-11-10)*): `A post`, `A comment`, `A person` — the row's name where the
   target's read got no answer, the review's and the seal's alike, and
@@ -2950,7 +3014,12 @@ reads `This app holds the only copy of your key. Signing out leaves
 your key, your draft and any opinions you kept pending here, locked
 until you sign in again. Erase them instead, and no one —
 including CoGra — can bring them back.` (*blessed (jakob
-2026-10-07; the custody clause jakob 2026-10-09)*).
+2026-10-07; the custody clause jakob 2026-10-09)*). Between the body and
+the answers stands the key step, the key itself shown before it can be
+locked or erased (jakob 2026-12-07, point 3; jakob 2026-12-21, point 18):
+`Your key is yours to keep. Copy it before you go.` over the key in
+`YourKey`'s two encodings with their copies, the deletion's step (below);
+the three answers keep their words and `Make a recovery code` still leads.
 
 **Signing out and clearing this browser** (`SignOutClear`, the
 don't-remember switch on and a backed key on the device, asked at every
@@ -3063,7 +3132,7 @@ feedback the surface draws:
   already, and the act is still finding its place in the order.
 - The profile and picture seals keep no draft, so the write rule's
   notice there takes the pad's reading (jakob 2026-10-05): `Nothing was
-  signed or spent.`, with `Not now` back to the seal — never `your draft
+  signed.`, with `Not now` back to the seal — never `your draft
   is kept` or `Keep the draft, sign later`. Their key-absent notice takes
   the same way out: `Not now` back to the seal, nothing kept — never `Keep
   the draft, restore later` (jakob 2026-10-05).
@@ -3094,7 +3163,7 @@ words, recorded so the registry is whole:
   alone, and with a picture standing two buttons side by side, never one
   above the other, in their short forms `Change` · `Remove` (spoken
   `Change picture` · `Remove picture`); a staged removal shows `Change` ·
-  `Undo` (spoken `Undo removing the picture`, blessed, jakob 2026-11-17), and `Remove` is hidden
+  `Undo` (spoken `Undo removing the picture`, blessed, jakob 2026-11-17), and so does a new picture staged, its `Undo` spoken `Undo` and bringing back what stood before the pick (jakob 2026-12-21, point 42); `Remove` is hidden
   while a new picture is staged (jakob 2026-11-17, his review of round
   50 and C2, C3). With nothing staged, Save stands inert under `Nothing
   to sign yet` (`EditComposeUnchanged`'s line). Save asks the server to
@@ -3111,8 +3180,11 @@ words, recorded so the registry is whole:
   While the last change settles, a change staged meanwhile is kept and
   the hold stands until it lands or its did-not-land card arrives
   (jakob 2026-12-03, questions 52 and 53). A new picture whose upload failed reads `One picture didn't
-  upload.` with `Retry · Remove it` under the picture's row
-  (`ComposeUploading`). The placements *blessed (jakob 2026-11-17)*.
+  upload.` with `Retry` under the picture's row
+  (`ComposeUploading`). The placements *blessed (jakob 2026-11-17)*. Its
+  `Remove it` is not there, nor beside a refused or limited upload:
+  `Undo` in the picture's row is the one way back from a new pick (jakob
+  2026-12-21, F4).
 - **The profile's seal** (`ProfileEditSeal`) — `Your profile`; the acts row
   `Profile` reading `A new picture, bio and website`, its count spoken
   `1 profile change`. The row's grammar (*blessed (jakob 2026-11-17)*): `A
@@ -3427,8 +3499,8 @@ both axes. A walk-back signature keeps its sentence:
 `Signed 3 things, still settling. You've walked @ada back to nothing.`
 
 **The walk-back.** Button `Walk it back`, dialog `Walk it all back?`,
-cost `It signs 3 things, each paid separately.` (`It signs 1 thing,
-paid on its own.` in the singular), and the cap aside trimmed to
+cost `It signs 3 things.` (`It signs 1 thing.`
+in the singular; jakob 2026-12-04), and the cap aside trimmed to
 `Your feed reads it capped at +1.00 / +0.85.` **These are the PERSON
 family's words** — see *the topic disconnects* below.
 
@@ -3444,9 +3516,9 @@ the pad's body in place: `It still counts among your opinions.` (on a
 person, `It still counts among your opinions — @ada stays under Your
 people.`; on a topic, `It still counts among your opinions — #saltmaps
 stays on Your tags.` — *new 2026-10-28, blessed (jakob 2026-11-10)*) /
-`It shapes no one's feed, earns nothing, and nothing passes
-on through you.` / `Walk it back is different: its own act, confirmed
-and paid for, that leaves a clean slate.` (a topic's, `Disconnect is
+`It shapes no one's feed, and nothing passes
+on through you.` / `Walk it back is different: its own act, confirmed,
+that leaves a clean slate.` (a topic's, `Disconnect is
 different: …`), then `Back to the pad`. While the reader still borrows a
 view, an unreachable or severed landing adds `You'd keep your borrowed
 view — no feed of your own yet.` (jakob's direction; `VouchBackPad`).
@@ -3465,11 +3537,11 @@ on a pick landing `(0, 0)` while nothing stands toward the target — never
 signed, or already walked back — asks its own question, never the
 walk-back's: dialog `Sign an empty opinion?`, body `This says nothing
 about @ada, shapes no feed, and leaves you where you are.` / `It signs 1
-thing, paid on its own.`, with `Keep it` filled and `Set it anyway`
+thing.`, with `Keep it` filled and `Set it anyway`
 quiet; in flight `Setting…`. Where the opinion vouches someone in —
 approving, a vouch asked for — the first line is the stronger warning,
 `@rafa would be vouched in but start out cut off: no feed can carry
-them, and community funds stay closed to them, until someone gives them
+them until someone gives them
 an opinion that says something.`, and `Set it anyway` still vouches them
 in. Signed, it is an ordinary record and nothing special answers it: the
 ordinary snackbar, `Signed, still settling. Current opinion 🤷`. A pick at
@@ -3621,9 +3693,9 @@ blessed (jakob 2026-10-05)*).
 citation` — the walk-away's slot, a text button. Over the foot, after
 the signed line:
 
-- `Removing it signs 1 thing, paid on its own.`
-- `Removing it signs 3 things, each paid separately.` — the walk-back's
-  own cost phrases, at the count `withdrawalCost` serves.
+- `Removing it signs 1 thing.`
+- `Removing it signs 3 things.` — the walk-back's own count lines, at
+  the count `withdrawalCost` serves.
 
 **A withdrawal reads back with its way back.** `Withdrawn: #coastroad`
 and `Withdrawn: Tide tables and the third headland — @juno`, one line
@@ -3683,8 +3755,8 @@ they will look for again in settings. The pair on the other side is
 
 **On a hidden person's card the row turns.** Wherever a hidden person's
 post, comment, profile card or profile still stands — History until its
-next load, Saved, the tag's page, a thread, a profile's Comments tab, a
-post or profile reached by a link or a search —
+next load, Saved, the tag's page, a profile's Comments tab, a post,
+profile or comment reached by a link or a search —
 the hide row reads `Unhide @ada`: Settings' word in the row's own form, the
 handle after it (`Unhide this account` where the actor is redacted, as
 `Hide this account` is). It answers with Settings' snackbar, `@ada is
@@ -3699,8 +3771,8 @@ unhidden.` with `Undo` (jakob
 it reaches (jakob 2026-11-12). It lands wherever the tap was made, in the same words: over the feed
 (`FeedHidden`), over the post being read (`PostDetailHidden`) and over
 the person's profile (`ProfileOtherHidden`), and over the open thread,
-where the hidden person's comments stay where they stand and the
-snackbar is the only answer (`CommentMenu`).
+which the hidden person's comments leave at once, every reply under
+them with them (`CommentMenu`; jakob 2026-12-04, H1, H2, H4).
 A deleted account has no handle to spell, so hiding one answers `This
 account is hidden.`, with the same
 `Undo` (`ProfileDeletedMenu`; *blessed (jakob 2026-10-05)*).
@@ -3737,7 +3809,9 @@ has no kinds trigger. Its header's "?" opens `Searching`. A query
 nothing saved carries reads `Nothing you've saved carries that name.`,
 the line alone, over `Show everything`, which clears the query (*blessed
 jakob 2026-10-14*: `Search what you saved`,
-`Nothing you've saved carries that name.`).
+`Nothing you've saved carries that name.`). The same line answers a
+query that matches no saved person while Saved stands narrowed to the
+people (jakob 2026-12-21, point k).
 
 **Two empty states, each one line.** `Nothing saved yet.` and
 `Nothing here yet.` — an empty state says one thing (jakob
@@ -3824,6 +3898,15 @@ nothing, the rule line standing as at rest. And the picker is the only
 place a tag's name is typed — every composer's `+ Add a tag` opens it
 (N2).
 
+**A long one never covers another element** (jakob 2026-12-21, long-text
+audit). Text a person typed that wraps breaks an unbroken word anywhere,
+a handle, a display name or a tag in it staying one unit (jakob
+2026-12-21, long-text audit, Q1). A session's device label, a kept
+draft's title on its card and the profile's website each stand on one
+line, cut with "…" (jakob 2026-12-21, long-text audit, Q2, Q3, Q5). Report a problem's `Running on` stands on one line too, cut with "…" (jakob 2026-12-21, Z1-1). The
+rest is the readme's long-names law (§13, *A long name or handle takes
+one of three cases*).
+
 ## Notifications
 
 Drawn on `Notifications`, `NotificationsEmpty` and `FeedUnread`.
@@ -3898,6 +3981,25 @@ reads `in a deleted account's removed post`, whoever removed it (*Naming a
 removed or deleted thing*: the author's part follows the author's state
 today, not the remover).
 
+**CoGra's own rows** (jakob 2026-12-04, T1; 2026-12-21, O-T1, *new
+2026-12-21*): a changed Terms version and a changed Privacy Policy are the
+two rows whose actor is CoGra itself, the one exception to "someone else's
+act that reached something of yours". CoGra is the subject and the CoGra
+mark the face, the mark a system account wears: `CoGra updated the Terms.`
+over `Accept them by 04.01.2027.` (the day the version applies, 14 days
+after it is announced, in the house's day, month and year), and `CoGra
+updated the Privacy Policy.` with no second line (`Notifications`'
+`actor` chip, `cogra`). The Terms row stays as it arrived, its second line
+included, after the version is accepted and after its day has passed
+(jakob 2026-12-21, T3). Both rows reach an applicant as they reach a
+member, and a changed version locks nothing for an applicant beyond what
+already stands locked (jakob 2026-12-21, T6).
+
+**A hidden person makes no row** (jakob 2026-12-04, H): while the reader
+hides someone, that person's rows stay out of the list and never light
+the bell, a mention of the reader included; the mention itself still
+stands on its post.
+
 **The second line is what arrived, or where it is.** The comment's and
 the reply's own words for the two that carry words; `in <title>` for the
 mention and the citation, the saved comment row's `on <title>`
@@ -3922,6 +4024,47 @@ reader can do from here fills it.
 **The surface is `Notifications`,** in the page header and wherever it
 is named. Not *Activity*, which describes a log, and not *Alerts*, which
 describes an emergency.
+
+## Changed Terms and the legal pages
+
+Drawn on `Terms`, `Privacy`, `TermsAccept`, `FeedTermsLocked` and
+`Notifications` (*new 2026-12-21*).
+
+**The pages carry the documents' own titles**: `CoGra Terms` (jakob
+2026-12-21, O-T5 and point 43, the launch documents' title) and `Privacy
+Policy` (jakob 2026-12-04, q5: "the full name is better here.. it is legal
+stuff after all"). The doors that lead there keep their words: `Terms` and
+`Privacy Policy` on Join.
+
+**A changed Terms version is accepted at the text's end** (jakob
+2026-12-04, T2; 2026-12-21, O-T2): `Accept`, after the last paragraph,
+never pinned; the reader goes back to where the page was opened from,
+where the snackbar says `Terms accepted.` `Accept` stands from every door
+while the version waits, the Terms row in settings included, and is gone
+once the version is accepted (jakob 2026-12-21, T2). A changed Privacy
+Policy asks nothing: its row opens the page.
+
+**A door that signs, locked, says what unlocks it** (jakob 2026-12-04,
+T3; 2026-12-21, O-T3): from the day a version applies, a member who has
+not accepted it reads as before, and each door that signs answers `Accept
+the new Terms to post.` with `Read them`, the verb the door's own, the
+one the applicant's line for the same door reads (*The applicant-foot
+family*). Saving, hiding, settings, signing out and deleting the account
+stay open. In the 14 days before, nothing in the app but CoGra's row
+tells of the version, and its `Accept` is open early (O-T4). A locked door
+wears no look of its own before it is pressed: it is not dimmed, and the
+snackbar is its whole answer (jakob 2026-12-21, T4).
+
+**A door an applicant never meets reads its own verb** (jakob
+2026-12-21, T5): `Accept the new Terms to` then `edit.`, `remove it.`,
+`approve.`, `close it.`, `propose.` or `vote.`, the door's own; the five
+the applicant's lines carry stay as they read. The walk-back reads `walk it back.` and `Disconnect` reads `disconnect.` (jakob 2026-12-21, Z2-2).
+
+**A failed `Accept` says why, directly above it** (jakob 2026-12-21,
+T1), the deletion's three lines by cause: no answer, `That didn't send.
+Try again.`; the server's error, `That didn't go through. Try again.`; the
+limit, `Limit reached for now. Try again in a little while.` The page
+stays as it was, and `Accept` stays, the retry.
 
 ## Deleting the account
 
@@ -3955,7 +4098,7 @@ as yours — what goes is everything that says it was you.`
 - `What goes` — `Your profile — display name, bio and picture.` ·
   `The link between you and this account. Nothing left here points back
   to you.` · `Your sessions, and what this account kept for you alone:
-  saved items, hidden accounts, what you have read.`
+  saved items, hidden accounts, what you have read, your notifications.`
 - `What stays` — `Everything you signed, and everything others signed
   about you. Your posts still route and still credit their author; what
   is removed leaves a mark saying so.` *(The wallet bullet — "Your
@@ -3974,6 +4117,8 @@ and `Reset`'s `Send reset link` said for the same mechanism. Not `Delete
 my account`, which would be a lie about a button that sends an email.
 Under it: `Nothing is deleted until you open that link. After that it
 runs in seven days, and you can cancel from any device until it does.`
+The note ends `Your recovery code stops working once the account is
+gone.` (jakob 2026-12-21, K5) when the account has a recovery code, and never when it has none (jakob 2026-12-21, K5; Z2-1).
 
 **An applicant's case is immediate** (`DeleteAccount`'s reader chip,
 jakob 2026-10-02). Nothing has landed, so nothing waits: the body reads
@@ -3991,6 +4136,26 @@ what the reader will miss. The friction is the emailed link, which is
 also the check against a session that is not theirs; a typed handle or a
 re-entered password on top would be ceremony, and ceremony here reads as
 the product trying to talk them out of it.
+
+**The key step stands above the commitment** (jakob 2026-12-07: "we try
+our very best that the user does not loose his key when deleting the
+account"), on both paths and on the grace page: `Your key is yours to
+keep. Copy it before you go.` over the key itself in `YourKey`'s two
+encodings with their copies (`PEM (PKCS#8)` · `Copy the PEM block`,
+`Raw hex — Ed25519 private key` · `Copy the raw hex`). The key is shown,
+never offered behind a door, and it never holds the commitment: going on
+without copying it is pressing the commitment (jakob 2026-12-07, points 1
+to 3). The lead is the frozen screen's blessed sentence (jakob 2026-12-21,
+point 17), one step with one lead wherever it stands (jakob 2026-12-21,
+K4). The deletion takes the
+account; the key is the person's, and the step is there so it leaves with
+them. A browser whose seed is sealed behind its backup shows the gate in
+the step's place, `YourKeyGate`'s own words. An applicant deleting at once
+on a device whose don't-remember switch is on reads a second line under
+the lead, `This device won't keep it.` (jakob 2026-12-21, K3). On Android,
+after the phone's own unlock was cancelled, the step stands with its lead
+over `Show my key`, which asks for the unlock again, in every place the
+step stands (jakob 2026-12-21, K6), outlined, so the filled action under the step stays the one filled button (jakob 2026-12-21, G3).
 
 **The mail state is the errand and the address.** `Check your mail` ·
 `We sent a link to sol@solferreira.art. Opening it confirms the deletion
@@ -4038,6 +4203,46 @@ and still credits them.` Three marks now, still never interchangeable.
 A deleted account must not read as a moderation verdict, and it must not
 read as `This profile doesn't exist.` — someone was here, and the product
 never pretends otherwise.
+
+**An account CoGra deleted says so** (jakob 2026-12-21, point 7: "we
+don't pretend. if the account was deleted by us … then we state that this
+account was deleted/redacted under the platforms rules"). Its profile
+keeps the deleted account's page, `Deleted account` in the name slot, and
+the mark in the bio's place reads `Deleted under the platform's rules`
+(jakob 2026-12-21, K1), over the same second line, `Their name and
+profile are gone. What they signed stays on the graph and still credits
+them.` The verb is the account's, the twin of `Deleted by the person whose
+account it was`; the mark is the platform's verdict, because it is one:
+the person's own mark would name a choice they never made. **drawn** on
+`ProfileDeleted`'s
+`deletedBy` = `cogra`.
+
+## The frozen account
+
+A freeze is the operator's, and it deletes nothing. The holder signs in as
+always and meets one screen, with no title, no header and no bar (jakob
+2026-12-07, Zk1; jakob 2026-12-21, point 17):
+
+- the frozen line, `This account is frozen. Write to contact@cogra.me.`
+  (jakob 2026-12-04, Z1; the address jakob 2026-12-21, point 1: a freeze
+  is support's matter, so the contact mailbox), the address never broken
+  across lines;
+- the key step, `Your key is yours to keep. Copy it before you go.` over
+  the key itself (**blessed**, jakob 2026-12-21, point 17), on every
+  freeze that is not a legal hold, a freeze for being under 18 or under
+  the house rules included;
+- `Sign out`, which signs out as Settings' row does.
+
+**A legal hold reads the same line, and says nothing more** (jakob
+2026-12-08, Zk6): `This account is frozen. Write to contact@cogra.me.`
+and `Sign out`, never a reason and no key step. Its `Sign out` clears
+nothing from the device and asks nothing (Zk7).
+
+**The screen follows the account.** When a freeze becomes a legal hold, or
+the other way, or ends, the screen simply changes: no snackbar, no dialog
+(jakob 2026-12-21, point 17). Others see no change and no mark on a frozen
+account (jakob 2026-12-04, Z2). **drawn** on `AccountFrozen` (its `gate`
+chip for a browser's sealed key) and `AccountFrozenHold`.
 
 ## The deleted actor's face
 
@@ -4333,8 +4538,8 @@ removed post`). Drawn on `FeedCommentShapes` (`answering`),
 `RefsSheet` (`target`), `CitedBy` (`citing`) and `Notifications`
 (`piece`).
 
-**A one-line place under a passed proposal** (round 80; the two removal
-marks above): where a passed proposal removed the thing, a reference or
+**A one-line place under a passed proposal or CoGra** (round 80; the two removal
+marks above): where a passed proposal or CoGra removed the thing (jakob 2026-12-21, point 36), a reference or
 citing row, a comment's head row and the chronicle's second line hold the
 platform's mark's first line, `Removed under the platform's rules`, where
 they hold `Removed by its author`, the way a removed message's quote holds
@@ -4395,10 +4600,14 @@ every card and detail already draws:
   author's reason when one was given: `The author's warning — A dead
   seabird in the second frame.`. Spoken as one name, `Sensitive — tap to
   view. The author's warning — A dead seabird in the second frame.`. The
-  compact veil over a single clip reveals with `Show`
+  compact veil over a single clip carries `Show`
   (`PostDetailVideoSensitive`, `ReelSensitive`). The words-only veil
   carries the same source line on its plate (jakob 2026-10-06, the check
-  round's 5) — no new words.
+  round's 5) — no new words. A mark CoGra set is the platform's verdict
+  with CoGra's line in the reason's place: `The platform's verdict —
+  Marked sensitive by CoGra.` (jakob 2026-12-04, S1; 2026-12-21, O-S1
+  (a); the long dash is the line's own). Drawn as `LadderStates`'
+  `source` = `operator`.
 - **Both marks at once** (round 27, seam 252) — *blessed (jakob
   2026-11-10)*. Where the author's warning and the platform's
   verdict both stand, the line names both, the author's first with its
@@ -4406,7 +4615,22 @@ every card and detail already draws:
   warning — One rubbing includes a dead seabird. Also veiled by the
   platform's verdict`, the verdict's own reason after an em dash where it
   carries one. Naming one alone would let the other hide behind it
-  (`LadderStates`' `source` chip draws all three).
+  (`LadderStates`' `source` chip draws all three, and CoGra's mark as `operator`).
+- **The veil asks first** (jakob 2026-12-04, V1, "lets make it two
+  clicks"; 2026-12-08, V2 (b), V5, V6; 2026-12-21, O-V1 to O-V3). A
+  member's tap on a veil's `Show` or face opens the window `Show
+  sensitive content?` over `Cancel` · `Show` · `Always show`, in that
+  order, `Show` the filled answer and no `?` beside it; `Always show`
+  unveils the post and turns the account's switch on, so no window comes
+  again. Where that switch's write fails the post opens all the same and
+  the error snackbar says `That didn't go through.` with `Retry`. The
+  switch asks too, `Always show sensitive content?` over `Cancel` ·
+  `Turn on`, and turning it off asks nothing (V4). The two verbs stay,
+  each in its place: `Always unveil sensitive content` on the switch,
+  `Always show` in the window. A guest's tap meets the join ask,
+  `Posting and profiles need an account.`, unchanged (V3; O-V2 (a)).
+  **Drawn** on `ShowSensitiveConfirm` (its `answer` chip's `failed` the
+  snackbar) and `AlwaysShowConfirm`.
 - **A folded body** opens with `More` (`Feed` and every card whose body
   is clamped).
 - **The tags line** (`TopicsLine`) states in words what its chips do not
@@ -4474,9 +4698,12 @@ recorded so the registry is whole.
   you are for it, and how much of it you want reaching you.`; the drawing
   names its faces by their anchors' words (`Love this`, `Show me more`,
   `Not for me`, `Good, but not in my world`) and its target `a post`.
-- **3** — `Everything here is public` · `Posts, comments, opinions — and
-  chats. Anything written on CoGra can be read, and cited, by anyone.`
-  The drawing's chat between `@ada and @tobias` is jakob's own pick:
+- **3** — `Everything here is public` · `Your profile, posts, comments,
+  opinions — and chats. Anything on CoGra can be read, and cited, by
+  anyone, with or without an account.` (the body jakob's, J1: jakob
+  2026-12-04). The drawing's chat between `@cogra_dev and @tobias` is
+  jakob's own pick (`@cogra_dev` the intro's own person, jakob
+  2026-11-30, question 27):
   `Feels weird chatting where anyone can read it.` · `Nobody here pretends
   my thumbs have privacy. Meta and TikTok just read quieter.` · `At least
   our eavesdroppers can say hi.`, and the comment citing it reads `Hi.`
@@ -4519,12 +4746,13 @@ lines*), recorded so the registry is whole:
   `When something does have to go — the law, or the author's own choice
   — the words are removed and a mark stays where they were. Nothing
   disappears quietly.`
-- `Money follows the reach you made` — `Reading and writing here can
-  earn, and what you earn is yours.` / `Advertising is pull, not push: a
-  campaign offers to pay for reach, and where that money lands is decided
-  the same way a feed is — by the graph, not by the bid. Nobody buys
-  their way into what you see.` / `Every figure opens onto what produced
-  it, down to the record that paid it.`
+- `Money follows the reach you made` — `Money is planned here. Right now
+  nothing is paid, and nobody gets paid.` (jakob 2026-12-04) / `Advertising will be pull, not
+  push: a campaign will offer to pay for reach, and where that money
+  lands will be decided the same way a feed is — by the graph, not by the
+  bid. Nobody will buy their way into what you see.` / `Every figure will
+  open onto what produced it, down to the record that paid it.` (the
+  future tense jakob 2026-12-21, O-M2; the words a draft for his blessing)
 - `Getting in, and being let in` — `CoGra is invite-only. Somebody already
   here vouches for you, and until they have, you are an applicant: you
   can read everything, and you can post and give opinions once you're
@@ -4745,8 +4973,8 @@ on screen it is a link.
 **The approval pad's two lines state what `Set` does, every time.**
 `Vouching is the act. Set signs your opinion on @rafa and brings them
 in.` — the drawn line, which copy-voice follows (jakob 2026-10-05, the
-collected brief's D3; *blessed (jakob 2026-10-05)*) — and `It is one signed, priced act.` They are not `VouchBackPad`'s one-time coaching: approving is
-rare and priced, and §3's honesty rule wants anything priced to say so
+collected brief's D3; *blessed (jakob 2026-10-05)*) — and `It is one signed act.` (jakob 2026-12-04). They are not `VouchBackPad`'s one-time coaching: approving is
+rare, and §3's honesty rule wants a signed act to say what it signs
 before it is signed. The ask link's pad carries the same two lines. The
 pad's "?" is named `How vouching works`, and its text stands in place in
 the pad (*The "?" dialogs*).
@@ -4878,7 +5106,7 @@ every topic pad says `Disconnect`, wherever either stands.
   button in the dialog it opens.
 - Dialog title `Disconnect from #saltmaps?`
 - What it does: `You end up with no opinion towards #saltmaps. It stops
-  reaching your feed, you stop earning from it, and nothing passes on
+  reaching your feed, and nothing passes on
   through you.`
 - The total: `Everything you've said about #saltmaps adds up to
   +1.40 / +0.95, and disconnecting clears all of it.`
@@ -4899,12 +5127,12 @@ code; what a reader is told is what they are left with.
 
 ## The draft's discard
 
-**The blocked roll's answer** (`ComposeDraftDiscard`, jakob 2026-09-15).
-Under an unanswered draft the picture roll is dimmed and out of reach; a
-tap on it used to reach nothing, and now it raises this:
+**The blocked region's answer** (`ComposeDraftDiscard`, jakob 2026-09-15,
+2026-12-21). Under an unanswered draft the pick region is dimmed and out
+of reach; a tap on it raises this:
 
 - Title `Discard your draft?` — the question the tap actually asked.
-  Reaching for the roll is reaching past the draft.
+  Reaching for the region is reaching past the draft.
 - `Picking pictures starts a new post.` It says why the tap did nothing;
   the title names the loss.
 - `Discard it` (quiet) and `Keep the draft` (filled) — `DiscardConfirm`'s
@@ -4912,9 +5140,9 @@ tap on it used to reach nothing, and now it raises this:
   scrim has a bare `Discard` of its own, inert under the wash, and two
   buttons reading one word on one screen is the ambiguity a dialog is
   there to remove.
-- The shield over the roll is named `Answer your draft before starting a
+- The shield over the region is named `Answer your draft before starting a
   new post` — what a screen reader meets where a sighted reader meets a
-  dimmed grid.
+  dimmed region.
 
 **The comment edit's ask** (`DiscardConfirm`, jakob 2026-10-02). The
 edit asks only when it changed since it opened, and its title says what

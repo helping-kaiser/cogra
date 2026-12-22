@@ -1,6 +1,6 @@
 # Privacy · `spec:design:behavior-privacy`
 
-ALWAYS Privacy is a plain reading page, privacy.header with its back arrow and the title Privacy, and privacy.text under it
+ALWAYS Privacy is a plain reading page, privacy.header with its back arrow and the title Privacy Policy, and privacy.text under it (jakob 2026-12-04, q5)
 
 ALWAYS privacy.text is placeholder until jakob's text replaces it before release, a drawing aid and not copy
 

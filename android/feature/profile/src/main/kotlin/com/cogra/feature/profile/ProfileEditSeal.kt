@@ -24,7 +24,7 @@ internal const val SEAL_ROW_NOUN = "profile change"
 internal const val CHANGING_YOUR_PROFILE = "Changing your profile"
 private val CHANGING_YOUR_PROFILE_TEXT = listOf(
     "Your profile is a public record, and changes to it are signed actions in your name.",
-    "Everything you change here signs together, as one change, paid for like your posts. " +
+    "Everything you change here signs together, as one change. " +
         "The record that you changed it stays, like every signed action.",
 )
 

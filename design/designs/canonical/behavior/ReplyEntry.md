@@ -57,3 +57,15 @@ ALWAYS postDetail.threadSheet.commentCard.actionRow.stance.pending reads Waiting
 ALWAYS postDetail.threadSheet.commentCard.actionRow.stance.pending reads Waiting for your review in the row-line slot under postDetail.threadSheet.commentCard.actionRow GIVEN the key is on this device and the kept picks' review was left unsigned
 
 ALWAYS the post's back arrow beneath the sheet reads Back to the profile GIVEN the thread was opened from a comment on another's profile's Comments tab — its target, Reply or its replies — and Back to your profile from one on the reader's own
+
+ALWAYS a hidden person's comment and every reply under it stand out of the thread, nothing marking where they stood (jakob 2026-12-04, H1, H2), GIVEN no door opened the thread at a hidden person's comment or into the branch under one
+
+ALWAYS a comment's View N replies and the post's comment count count only what the reader can see, a hidden person's comments and the replies under them left out (jakob 2026-12-04, H3)
+
+ALWAYS the reader's own reply under a hidden person's comment leaves the thread with that branch and still stands on the reader's own profile's Comments tab (jakob 2026-12-04, H7), GIVEN no door opened the thread at a hidden person's comment or into the branch under one
+
+WHEN a door opens the thread at one comment, a shared link, a notification, a search result or a row or card on another surface that lands on it, GIVEN the comment is a hidden person's -> the comments sheet opens with that comment standing in the thread, scrolled to and highlighted as any deep-linked comment is (jakob 2026-12-04, H5, H8)
+
+WHEN a door opens the thread at one comment, a shared link, a notification, a search result or a row or card on another surface that lands on it, GIVEN the comment stands in the branch under a hidden person's comment -> the comments sheet opens with that branch standing in the thread, the hidden person's comment it hangs from included (jakob 2026-12-04, H8)
+
+ALWAYS the hidden person's other comments in the thread, and every reply under them, stand out of it GIVEN a door opened the thread at one of their comments or into the branch under one, only the reached comment or branch standing (jakob 2026-12-21, O-H1)

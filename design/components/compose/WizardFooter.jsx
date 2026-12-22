@@ -2,13 +2,13 @@ import React from "react";
 import { Button } from "../core/Button.jsx";
 
 /* The foot of a wizard step whose CONTENT RUNS EDGE TO EDGE (jakob's ruling R9,
-   the slice-2.5 round): the pick step and its states — the device gallery, the
+   the slice-2.5 round): the pick step and its states — the pick region, the
    staged clip, the picked set, the refused batch.
 
    IT OWNS THE SIDE PADDING BECAUSE NOTHING ABOVE IT DOES. A step drawn as a
    padded column hands its footer the margins for free, and the Next button just
    sits in the column — that is the other nine wizard steps, and they are not
-   this. A step whose grid and tray band reach both edges has no column to
+   this. A step whose tray band reaches both edges has no column to
    inherit from, so the 24px sides live HERE, in the one region that must not
    touch the edge. The vertical pair is its own: 12 above, 16 below, the button
    held off the screen's bottom lip.

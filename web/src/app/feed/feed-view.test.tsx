@@ -2492,7 +2492,7 @@ describe("a profile change that did not land", () => {
 
     const card = await screen.findByTestId("compose-expired-profile");
     expect(within(card).getByRole("heading", { name: "Your profile change didn't land" })).toBeInTheDocument();
-    expect(card).toHaveTextContent("Your profile change couldn't finish settling. Nothing was spent.");
+    expect(card).toHaveTextContent("Your profile change couldn't finish settling. Nothing was signed.");
     // The post family is not raised by it.
     expect(screen.queryByTestId("compose-expired")).not.toBeInTheDocument();
     // In the list, above the posts.

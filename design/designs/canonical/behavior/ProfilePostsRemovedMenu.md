@@ -2,9 +2,9 @@
 
 WHEN tap the ⋮ on profile.posts.card GIVEN profile.tabRow.postsTab is lit and the post is someone else's and was removed -> profile.menuSheet rises over the profile AND the profile stands unchanged beneath its wash
 
-ALWAYS profile.menuSheet reads Save or Unsave, then Cite in a new post, then Hide with the author's handle, then profile.menuSheet.citedBy, then Opinions on this, then License terms, then profile.menuSheet.report at the sheet tail, the reader's post menu whole GIVEN the post was removed, by its author or by a passed proposal
+ALWAYS profile.menuSheet reads Save or Unsave, then Cite in a new post, then Hide with the author's handle, then profile.menuSheet.citedBy, then Opinions on this, then License terms, then profile.menuSheet.report at the sheet tail, the reader's post menu whole GIVEN the post was removed, by its author, by a passed proposal or by CoGra
 
-ALWAYS the rows read the same whichever removed the post, its author or a passed proposal
+ALWAYS the rows read the same whichever removed the post, its author, a passed proposal or CoGra
 
 WHEN tap profile.menuSheet.save -> the removed post is kept as any post is kept AND the sheet closes
 

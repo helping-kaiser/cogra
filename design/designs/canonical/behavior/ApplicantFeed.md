@@ -89,3 +89,5 @@ ALWAYS the newer-version snackbar announces on this feed as on the member's, onc
 WHEN the resend has not answered 200ms after feed.verifyCard.resendLine.retry -> feed.verifyCard.resendLine reads Resending the link… in the quiet voice, as a didntSign.unsigned row's Retry waits, AND feed.verifyCard.resendLine.retry goes until it answers AND NEVER a spinner appears (jakob 2026-12-16, point 18)
 
 WHEN tap feed.verifyCard.resendLine.retry -> the verification mail is asked again AND it answers as Resend the link does, the snackbar naming the address once it lands
+
+WHEN tap Resend the link GIVEN the server answers RATE_LIMITED, the caller's own attempt limit spent -> feed.verifyCard stays AND the line Limit reached for now. Try again in a little while. stands above Resend the link AND Resend the link stays, as on VerifyExpired (jakob 2026-12-21, point n)

@@ -14,7 +14,7 @@ ALWAYS nothing on the seal is removable
 
 ALWAYS a pick whose target was removed reads back by its removal mark where the name stood, Removed by its author in the system's voice, over the pair it still signs GIVEN its author removed it
 
-ALWAYS keptPicksSeal.acts.actRow.value reads Removed under the platform's rules where the name stood, wrapping to a second line and the row growing, never cut GIVEN a passed proposal removed the pick's target
+ALWAYS keptPicksSeal.acts.actRow.value reads Removed under the platform's rules where the name stood, wrapping to a second line and the row growing, never cut GIVEN a passed proposal or CoGra removed the pick's target
 
 ALWAYS a pick whose target's read gets no answer reads back by its kind alone where the name stood, A post, A comment or A person, over the pair it still signs
 
@@ -36,7 +36,7 @@ ALWAYS a target's card wears one Still settling, the card's own, its anchor's ne
 
 WHEN the signing does not go through GIVEN no answer reached the seal -> the fault line and Retry take the commit's place AND nothing is signed AND every pick stays kept
 
-WHEN the write rule refuses the batch -> nothing is staged or spent AND the notice's fact ends Nothing was signed or spent — your picks are still kept. AND its way out reads Not now AND NEVER a pick is dropped
+WHEN the write rule refuses the batch -> nothing is staged AND the notice's fact ends Nothing was signed — your picks are still kept. AND its way out reads Not now AND NEVER a pick is dropped
 
 WHEN press Not now on the write rule's notice -> the kept picks' review stands again with every pick still in it
 

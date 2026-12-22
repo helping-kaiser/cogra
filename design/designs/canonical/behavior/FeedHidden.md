@@ -4,7 +4,7 @@ WHEN tap Hide on a person in the reader's post menu opened from a feed card -> t
 
 ALWAYS nothing marks the space a hidden person's rows left in the feed
 
-ALWAYS a hidden person's profile still opens and their comments still stand in the threads under other people's posts, the feed alone dropping their comment cards
+ALWAYS a hidden person's profile still opens
 
 WHEN the reader hides a person from a post detail or their profile -> the reader stays where they were AND the feed holds none of that person's rows when the reader returns to it
 

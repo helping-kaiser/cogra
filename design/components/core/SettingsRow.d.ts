@@ -53,6 +53,8 @@ export interface SettingsRowProps {
   chevron?: boolean;
   /** The row is not the target — the word at its end is. */
   inert?: boolean;
+  /** The label is a one-line place, cut with "…": a label that is not the product's own words (a session's device label). */
+  cut?: boolean;
   /** Where the row goes, or what it toggles. */
   onOpen?: () => void;
   /** The data-node name its placer gives this row (design ⇄ impl seam 002; renders as attributes only). Given one, it also names its parts: `choice`, `label`, `status`, `value`, `switch`, `chevron`. A `trailing` control is named by its own placer. */

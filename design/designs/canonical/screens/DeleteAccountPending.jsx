@@ -19,6 +19,13 @@
    snackbar (`DeleteAccountCanceled`'s words), the band gone and the row back
    to `Delete account`. Nothing had been deleted, so nothing is restored.
 
+   THE KEY SHOWS HERE TOO (the launch round; jakob 2026-12-07, point 2: the
+   key is shown "on the seven day path", its waiting screens, not only by a
+   door). `KeyStep` stands between the deadline and `Cancel`, as it stands
+   above the request's commitment: the key this device holds, in `YourKey`'s
+   two encodings with their copies. The band and the settings row carry
+   nothing new (jakob 2026-12-21, point 19); this page is where the key is.
+
    REGISTERED under the `deleteAccount` prefix (design ⇄ impl seam 080, the
    deletion packet), named as the request screen names its column. */
 export const NODE = "deleteAccount";
@@ -52,6 +59,10 @@ export function Screen() {
         >
           Your account is deleted in 6 days, on 08.10.2026.
         </p>
+
+        <div style={{ marginTop: 24 }}>
+          <KeyStep />
+        </div>
 
         <div style={{ marginTop: 24 }}>
           <Button style={{ width: "100%" }} node="cancel">Cancel</Button>

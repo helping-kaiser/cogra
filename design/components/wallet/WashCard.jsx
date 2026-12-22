@@ -9,7 +9,9 @@ import { CgtMark } from "../core/MoneyFigure.jsx";
    charter holds: the wash dresses a page's ONE moment, never a default card
    fill — at most one WashCard per screen. The coming-soon door rides it too
    (`ComingSoonCard`, readme §13 *The V1.0 scope cut*), without the coin: a
-   door is the whole of its page's moment, and it is not money's. */
+   door is the whole of its page's moment, and it is not money's. The
+   entrance wears the wash as a region, not as this card: the upper part of
+   `Sign in` and `Enter your invite` (`EntryHead`; jakob 2026-12-21, N6). */
 
 export function WashCard({ ghost = true, style, children, node }) {
   return (

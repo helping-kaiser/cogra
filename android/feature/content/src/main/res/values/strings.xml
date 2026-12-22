@@ -314,27 +314,27 @@
         <item quantity="other">View %d replies</item>
     </plurals>
     <string name="content_expired_title">Your post didn\'t land</string>
-    <string name="content_expired_body">"%1$s" couldn\'t finish settling. Nothing was spent — your draft is saved.</string>
+    <string name="content_expired_body">"%1$s" couldn\'t finish settling. Nothing was signed — your draft is saved.</string>
     <string name="content_expired_dismiss">Dismiss</string>
     <string name="content_expired_open">Open the draft</string>
     <string name="content_profile_change_didnt_land_title">Your profile change didn\'t land</string>
-    <string name="content_profile_change_didnt_land_body">Your profile change couldn\'t finish settling. Nothing was spent.</string>
+    <string name="content_profile_change_didnt_land_body">Your profile change couldn\'t finish settling. Nothing was signed.</string>
     <!-- The other families' cards (ComposeExpired.md:13; ComposeExpired.jsx `kind`; round 88): the body names what the act was about. -->
     <string name="content_comment_didnt_land_title">Your comment didn\'t land</string>
-    <string name="content_comment_didnt_land_body">Your comment on \"%1$s\" couldn\'t finish settling. Nothing was spent.</string>
+    <string name="content_comment_didnt_land_body">Your comment on \"%1$s\" couldn\'t finish settling. Nothing was signed.</string>
     <string name="content_edit_didnt_land_title">Your edit didn\'t land</string>
-    <string name="content_edit_didnt_land_body">Your edit of \"%1$s\" couldn\'t finish settling. Nothing was spent.</string>
+    <string name="content_edit_didnt_land_body">Your edit of \"%1$s\" couldn\'t finish settling. Nothing was signed.</string>
     <string name="content_opinion_didnt_land_title">Your opinion didn\'t land</string>
-    <string name="content_opinion_didnt_land_body">Your opinion of %1$s couldn\'t finish settling. Nothing was spent.</string>
+    <string name="content_opinion_didnt_land_body">Your opinion of %1$s couldn\'t finish settling. Nothing was signed.</string>
     <string name="content_vouch_didnt_land_title">Your vouch didn\'t land</string>
-    <string name="content_vouch_didnt_land_body">Your vouch for %1$s couldn\'t finish settling. Nothing was spent.</string>
+    <string name="content_vouch_didnt_land_body">Your vouch for %1$s couldn\'t finish settling. Nothing was signed.</string>
     <!-- The walk-back's body, ruled (jakob 2026-12-16, point 19). -->
     <string name="content_walk_back_didnt_land_title">Your walk-back didn\'t land</string>
-    <string name="content_walk_back_didnt_land_body">Your walk-back on \"%1$s\" couldn\'t finish settling. Nothing was spent.</string>
+    <string name="content_walk_back_didnt_land_body">Your walk-back on \"%1$s\" couldn\'t finish settling. Nothing was signed.</string>
     <!-- The picks' body, ruled (jakob 2026-12-16, point 19); %1$s is the row's name, 4 kept picks; one pick reads the singular. -->
     <string name="content_picks_didnt_land_title">Your picks didn\'t land</string>
-    <string name="content_picks_didnt_land_body">Your %1$s couldn\'t finish settling. Nothing was spent.</string>
-    <string name="content_picks_didnt_land_body_one">Your kept pick couldn\'t finish settling. Nothing was spent.</string>
+    <string name="content_picks_didnt_land_body">Your %1$s couldn\'t finish settling. Nothing was signed.</string>
+    <string name="content_picks_didnt_land_body_one">Your kept pick couldn\'t finish settling. Nothing was signed.</string>
     <!-- The door to Didn't sign (Feed.md:3; `_shared.jsx` `DidntSignCard`). -->
     <plurals name="content_didnt_sign_title">
         <item quantity="one">%d thing didn\'t sign.</item>

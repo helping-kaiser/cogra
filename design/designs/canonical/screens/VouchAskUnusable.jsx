@@ -44,11 +44,11 @@ export function Screen() {
           }}
           data-node="title"
         >
-          @noor is already in
+          <NameInText text="@noor is already in" />
         </h1>
         <div style={{ marginTop: 24 }}>
           <Button variant="text" style={{ width: "100%" }} node="profileDoor">
-            See @noor's profile
+            <NameInLine text="See @noor's profile" />
           </Button>
         </div>
       </div>

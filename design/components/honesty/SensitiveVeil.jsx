@@ -38,6 +38,14 @@ import { Icon } from "../navigation/Icon.jsx";
    is what makes that true; a veil with no scope governs only itself, the safe
    default for a lone tile.
 
+   THE REVEAL ASKS FIRST (jakob 2026-12-04, V1, "lets make it two clicks";
+   2026-12-08, V2 (b); 2026-12-21, O-V1 to O-V3). A member whose `Always
+   unveil sensitive content` is off meets a window on the veil's tap, `Show
+   sensitive content?` over `Cancel` · `Show` · `Always show`, and the
+   reveal is the window's answer, never the tap alone; a guest's tap opens
+   the join ask instead. The window is the board's (`ShowSensitiveConfirm`);
+   this master draws the veil and the reveal the answer brings.
+
    AND IT LASTS THE SESSION (jakob's ruling, the sheets-and-video round). A reveal
    survives every move inside the app — the post unveiled in the feed is still
    unveiled after a walk to a profile and back — because the decision belongs to
@@ -75,6 +83,15 @@ const SOURCES = {
   author: "The author's warning",
   platform: "The platform's verdict",
 };
+
+/* COGRA'S OWN MARK (jakob 2026-12-04, S1 and S2; 2026-12-21, O-S1 (a)). A
+   sensitive mark CoGra set is the platform's verdict, so the source line stays
+   `The platform's verdict` and CoGra's line stands in the reason's place:
+   `The platform's verdict — Marked sensitive by CoGra.`. Where the author's
+   warning stands too, it follows `Also veiled by the platform's verdict` the
+   same way, as the verdict's reason. Being the platform's verdict, the edit's
+   Sensitive row never binds it, so its author cannot take it off. */
+export const COGRA_SENSITIVE_REASON = "Marked sensitive by CoGra.";
 
 /* BOTH MARKS STAND (round 27, seam 252, item 7). The two states are
    independent (moderation.md, *Two independent states*): neither clears the
@@ -318,6 +335,17 @@ const REASONS = {
     line: "Removed under the platform's rules",
     detail: "A passed proposal removed it. The decision is public.",
   },
+  /* Removed for cause by CoGra itself, one reason per cause (jakob 2026-12-04,
+     R1): the house rules, or the law. The first line is the platform's, the
+     same as a passed proposal's; only the second line names who struck it. */
+  operatorRules: {
+    line: "Removed under the platform's rules",
+    detail: "CoGra removed it for breaking the rules.",
+  },
+  operatorLaw: {
+    line: "Removed under the platform's rules",
+    detail: "CoGra removed it on legal grounds.",
+  },
   /* Removed by choice (erasure §1). The docs are explicit that this must read
      differently from removed-for-cause — collapsing the two would let a
      moderation verdict hide behind an author's own decision, or the reverse.
@@ -337,6 +365,17 @@ const REASONS = {
      `note` for the reading where the content sweep was opted into as well. */
   account: {
     line: "Deleted by the person whose account it was",
+    detail: "Their name and profile are gone. What they signed stays on the graph and still credits them.",
+  },
+  /* A WHOLE ACCOUNT, deleted by CoGra (the launch round; jakob 2026-12-21,
+     point 7: "we don't pretend. if the account was deleted by us … then we
+     state that this account was deleted/redacted under the platforms
+     rules"). The account's own mark would name a choice the person never
+     made, so the line is the platform's, the second line as for any deleted
+     account. The line is his (jakob 2026-12-21, K1): the account's verb,
+     the twin of the person's own mark. */
+  accountEnded: {
+    line: "Deleted under the platform's rules",
     detail: "Their name and profile are gone. What they signed stays on the graph and still credits them.",
   },
   /* A CHAT'S VERSION, REMOVED BY THE CHAT (the chats governance round,

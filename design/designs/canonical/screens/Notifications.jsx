@@ -57,10 +57,23 @@
    of the reader's comment, `@ada cited your comment`; `answers-removed` the
    comment's and the reply's rows whose words were removed since, the removal
    mark's first line by who removed it: `Removed by its author` on @ada's
-   comment, `Removed under the platform's rules` on @tobias's reply. */
+   comment, `Removed under the platform's rules` on @tobias's reply.
+   THE `actor` CHIP'S `cogra` (round 89; jakob 2026-12-04, T1; 2026-12-21,
+   O-T1 "as drafted") DRAWS COGRA'S TWO ROWS, the one exception to "someone
+   else's act that reached something of yours": CoGra is the subject and
+   the CoGra mark the face, the mark a system account wears. The newest row
+   is the changed Terms version, `CoGra updated the Terms.` over `Accept
+   them by 04.01.2027.` (the version applies 14 days after it is announced;
+   the date in the house's day, month and year), unread; the fourth is the
+   changed Privacy Policy, `CoGra updated the Privacy Policy.`, already
+   read, with no second line. They take the places of @ada's comment and
+   @mira's mention, so every row keeps its place's key, and every other row
+   stands as `live` draws it. The Terms row opens the Terms page with its
+   `Accept` (`TermsAccept`); the Privacy Policy row the Privacy Policy page,
+   which asks nothing. */
 export const NODE = "notifications";
-export const PROPS = { piece: { editor: "enum", options: ["live", "removed", "comment", "comment-removed", "cited-comment", "answers-removed"], default: "live" }, load: { editor: "enum", options: ["loaded", "loading", "failed", "more"], default: "loaded" }, actor: { editor: "enum", options: ["live", "deleted"], default: "live" } };
-export const VALS = `headShown: this.props.load === "loaded" ? "flex" : "none", footShown: this.props.load === "loaded" || this.props.load === "more" ? "flex" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", pieceLine: this.props.piece === "removed" ? "in @mira's removed post" : "in Salt maps of the coast road", pieceLineGone: this.props.piece === "removed" ? "in a deleted account's removed post" : "in Salt maps of the coast road", commentLine: this.props.piece === "answers-removed" ? "Removed by its author" : "The third headland light is real. I have a print from 2019 that almost catches it.", replyLine: this.props.piece === "answers-removed" ? "Removed under the platform's rules" : "Crust held all the way past the slipway today.", citeAct: this.props.piece === "cited-comment" ? "cited your comment" : "cited your post", citeLine: this.props.piece === "comment" ? "The glovebox is the whole trick. Mine lives in the door pocket." : this.props.piece === "comment-removed" ? "in @ada's removed comment" : "in Sunday at the tide market", citeLineGone: this.props.piece === "comment" || this.props.piece === "comment-removed" ? "in a deleted account's removed comment" : "in Sunday at the tide market", actorLive: this.props.actor === "deleted" ? "none" : "contents", actorGone: this.props.actor === "deleted" ? "contents" : "none"`;
+export const PROPS = { piece: { editor: "enum", options: ["live", "removed", "comment", "comment-removed", "cited-comment", "answers-removed"], default: "live" }, load: { editor: "enum", options: ["loaded", "loading", "failed", "more"], default: "loaded" }, actor: { editor: "enum", options: ["live", "deleted", "cogra"], default: "live" } };
+export const VALS = `headShown: this.props.load === "loaded" ? "flex" : "none", footShown: this.props.load === "loaded" || this.props.load === "more" ? "flex" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", pieceLine: this.props.piece === "removed" ? "in @mira's removed post" : "in Salt maps of the coast road", pieceLineGone: this.props.piece === "removed" ? "in a deleted account's removed post" : "in Salt maps of the coast road", commentLine: this.props.piece === "answers-removed" ? "Removed by its author" : "The third headland light is real. I have a print from 2019 that almost catches it.", replyLine: this.props.piece === "answers-removed" ? "Removed under the platform's rules" : "Crust held all the way past the slipway today.", citeAct: this.props.piece === "cited-comment" ? "cited your comment" : "cited your post", citeLine: this.props.piece === "comment" ? "The glovebox is the whole trick. Mine lives in the door pocket." : this.props.piece === "comment-removed" ? "in @ada's removed comment" : "in Sunday at the tide market", citeLineGone: this.props.piece === "comment" || this.props.piece === "comment-removed" ? "in a deleted account's removed comment" : "in Sunday at the tide market", actorLive: this.props.actor === "deleted" ? "none" : "contents", actorGone: this.props.actor === "deleted" ? "contents" : "none", actorPerson: this.props.actor === "cogra" ? "none" : "contents", actorCogra: this.props.actor === "cogra" ? "contents" : "none"`;
 /* A DELETED ACTOR'S ROW (round 62; jakob 2026-11-23, B4 (a)) is the `actor`
    chip's `deleted`: every kind's sentence opens `A deleted account` in the
    actor's place, the rest of it as it stands, and the empty disc stands in the
@@ -69,6 +82,15 @@ export const VALS = `headShown: this.props.load === "loaded" ? "flex" : "none", 
    is there and reads `in a deleted account's removed post` once swept, the
    pointers' naming. Each row is drawn twice behind the chip, keyed by its
    place in both copies. */
+/* COGRA'S ROW is the `actor` chip's `cogra` copy of its place: no deleted
+   twin (CoGra's account is never deleted), the mark in the disc. */
+function CograNotification({ title, second, nodeKey, ...row }) {
+  return (
+    <div style={{ display: "{{actorCogra}}" }} data-node-chip="actor" data-node-key="cogra">
+      <ContentRow variant="chronicle" chevron={false} mark onOpen={() => {}} node="notification" nodeKey={nodeKey} title={title} second={second} {...row} />
+    </div>
+  );
+}
 function Notification({ actor, act, second, goneSecond = second, face, nodeKey, ...row }) {
   const shared = { variant: "chronicle", chevron: false, face, onOpen: () => {}, node: "notification", nodeKey, ...row };
   return (
@@ -98,15 +120,18 @@ export function Screen() {
       <PageHeader title="Notifications" backHref="#" backLabel="Back to feed" node="header" />
       <ChronicleList node="list">
         <div style={{ ...NOTIFICATIONS_ROWS, display: "{{headShown}}" }}>
-        <Notification
-          unread
-          name="Ada Okonkwo"
-          actor="@ada"
-          act="commented on your post"
-          second="{{commentLine}}"
-          trailing="35m"
-          nodeKey="1"
-        />
+        <div style={{ display: "{{actorPerson}}" }}>
+          <Notification
+            unread
+            name="Ada Okonkwo"
+            actor="@ada"
+            act="commented on your post"
+            second="{{commentLine}}"
+            trailing="35m"
+            nodeKey="1"
+          />
+        </div>
+        <CograNotification unread title="CoGra updated the Terms." second="Accept them by 04.01.2027." trailing="20m" nodeKey="1" />
         <Notification
           unread
           name="Tobias Lindqvist"
@@ -127,15 +152,18 @@ export function Screen() {
         {/* The piece that carries the mention, removed by its author (round
             61; the pointer rule blessed 2026-11-19): named by kind and
             author, never by its title — the `piece` chip's line. */}
-        <Notification
-          image="inviter.jpg"
-          actor="@mira"
-          act="mentioned you"
-          second="{{pieceLine}}"
-          goneSecond="{{pieceLineGone}}"
-          trailing="1d"
-          nodeKey="4"
-        />
+        <div style={{ display: "{{actorPerson}}" }}>
+          <Notification
+            image="inviter.jpg"
+            actor="@mira"
+            act="mentioned you"
+            second="{{pieceLine}}"
+            goneSecond="{{pieceLineGone}}"
+            trailing="1d"
+            nodeKey="4"
+          />
+        </div>
+        <CograNotification title="CoGra updated the Privacy Policy." trailing="1d" nodeKey="4" />
         {/* THE EIGHTH KIND (the invites round, 2026-09-15): an application of
             yours became approvable. It belongs to the set by the set's own
             test — somebody else acted (the applicant attached their key, the

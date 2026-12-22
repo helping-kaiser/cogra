@@ -256,7 +256,7 @@ class ReplyWizardStateTest {
 
     /**
      * A gallery adds no acts: attaching media mints nothing, which is
-     * why the canonical board reads "1 signed action" beside two
+     * why the canonical board reads "1 thing, signed" beside two
      * pictures (api-spec.md `PrepareContentPayload`).
      */
     @Test

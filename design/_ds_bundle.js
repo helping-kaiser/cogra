@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"CoGraDesignSystem_9084ba","components":[{"name":"ActsCard","sourcePath":"components/compose/ActsCard.jsx"},{"name":"ActsFooter","sourcePath":"components/compose/ActsFooter.jsx"},{"name":"Caret","sourcePath":"components/compose/Caret.jsx"},{"name":"CitedSheet","sourcePath":"components/compose/CitedSheet.jsx"},{"name":"CoverRow","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CHANGE_COVER_NAME","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CoverTile","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CROP_ZOOM_MIN","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_ZOOM_MAX","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CropViewport","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_PAN_NAME","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_ZOOM_NAME","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CropZoom","sourcePath":"components/compose/CropViewport.jsx"},{"name":"DescribeSheet","sourcePath":"components/compose/DescribeSheet.jsx"},{"name":"MediaThumb","sourcePath":"components/compose/MediaThumb.jsx"},{"name":"PickPrompt","sourcePath":"components/compose/PickPrompt.jsx"},{"name":"PickTray","sourcePath":"components/compose/PickTray.jsx"},{"name":"PickedRow","sourcePath":"components/compose/PickedRow.jsx"},{"name":"DescribeCounter","sourcePath":"components/compose/PickedRow.jsx"},{"name":"PickedSheet","sourcePath":"components/compose/PickedSheet.jsx"},{"name":"RefusedFile","sourcePath":"components/compose/RefusedFile.jsx"},{"name":"SealFooter","sourcePath":"components/compose/SealFooter.jsx"},{"name":"StagedReference","sourcePath":"components/compose/StagedReference.jsx"},{"name":"TagsSheet","sourcePath":"components/compose/TagsSheet.jsx"},{"name":"TopicRemovable","sourcePath":"components/compose/TopicRemovable.jsx"},{"name":"UploadStatusLine","sourcePath":"components/compose/UploadNotice.jsx"},{"name":"UploadErrorLine","sourcePath":"components/compose/UploadNotice.jsx"},{"name":"WizardFooter","sourcePath":"components/compose/WizardFooter.jsx"},{"name":"WizardHeader","sourcePath":"components/compose/WizardHeader.jsx"},{"name":"CommentCard","sourcePath":"components/content/CommentCard.jsx"},{"name":"GlyphAction","sourcePath":"components/content/GlyphAction.jsx"},{"name":"OverflowMenu","sourcePath":"components/content/OverflowMenu.jsx"},{"name":"PostCard","sourcePath":"components/content/PostCard.jsx"},{"name":"NodeMark","sourcePath":"components/content/ReferenceRow.jsx"},{"name":"ReferenceRow","sourcePath":"components/content/ReferenceRow.jsx"},{"name":"ShareButton","sourcePath":"components/content/ShareButton.jsx"},{"name":"TaggedRow","sourcePath":"components/content/TaggedRow.jsx"},{"name":"TopicsLine","sourcePath":"components/content/TopicsLine.jsx"},{"name":"BottomSheet","sourcePath":"components/core/BottomSheet.jsx"},{"name":"SheetItem","sourcePath":"components/core/BottomSheet.jsx"},{"name":"SheetTitle","sourcePath":"components/core/BottomSheet.jsx"},{"name":"BUTTON_CLASS","sourcePath":"components/core/Button.jsx"},{"name":"InlineAction","sourcePath":"components/core/Button.jsx"},{"name":"Button","sourcePath":"components/core/Button.jsx"},{"name":"Card","sourcePath":"components/core/Card.jsx"},{"name":"Chip","sourcePath":"components/core/Chip.jsx"},{"name":"TopicChip","sourcePath":"components/core/Chip.jsx"},{"name":"ContentRow","sourcePath":"components/core/ContentRow.jsx"},{"name":"FactRow","sourcePath":"components/core/FactRow.jsx"},{"name":"HelpDot","sourcePath":"components/core/HelpDot.jsx"},{"name":"DialogSurface","sourcePath":"components/core/JoinPrompt.jsx"},{"name":"JoinPrompt","sourcePath":"components/core/JoinPrompt.jsx"},{"name":"CgtMark","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"MoneyFigure","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"QuietNote","sourcePath":"components/core/QuietNote.jsx"},{"name":"QuotedRow","sourcePath":"components/core/QuotedRow.jsx"},{"name":"SectionLabel","sourcePath":"components/core/SectionLabel.jsx"},{"name":"Switch","sourcePath":"components/core/SettingsRow.jsx"},{"name":"SettingsRow","sourcePath":"components/core/SettingsRow.jsx"},{"name":"SettingsGroup","sourcePath":"components/core/SettingsRow.jsx"},{"name":"Snackbar","sourcePath":"components/core/Snackbar.jsx"},{"name":"Checkbox","sourcePath":"components/forms/Checkbox.jsx"},{"name":"ATTRIBUTION_TIERS","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PROVENANCE_TIERS","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PUBLIC_DOMAIN","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LICENSE_MENU_LABEL","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LICENSE_SUMMARY","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseSummary","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseChooser","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseTerms","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PasswordField","sourcePath":"components/forms/PasswordField.jsx"},{"name":"RecoveryCode","sourcePath":"components/forms/RecoveryCode.jsx"},{"name":"SearchBar","sourcePath":"components/forms/SearchBar.jsx"},{"name":"FIELD_KINDS","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldCount","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldSupport","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldLabel","sourcePath":"components/forms/TextField.jsx"},{"name":"TextField","sourcePath":"components/forms/TextField.jsx"},{"name":"NoticePanel","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"NoticeBand","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"NoticeLine","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"PendingMarker","sourcePath":"components/honesty/PendingMarker.jsx"},{"name":"EditedMarker","sourcePath":"components/honesty/PendingMarker.jsx"},{"name":"SensitiveScope","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"SensitiveVeil","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"RedactedContent","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"TransportError","sourcePath":"components/honesty/TransportError.jsx"},{"name":"SigningPending","sourcePath":"components/honesty/TransportError.jsx"},{"name":"DetailClip","sourcePath":"components/media/DetailClip.jsx"},{"name":"MediaDisc","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaAttachment","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"PagerDots","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaGallery","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaViewer","sourcePath":"components/media/MediaViewer.jsx"},{"name":"ReelCaption","sourcePath":"components/media/ReelCaption.jsx"},{"name":"ReelPlate","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRailScore","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRailItem","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRail","sourcePath":"components/media/ReelRail.jsx"},{"name":"GESTURE_ZONE","sourcePath":"components/media/VideoControls.jsx"},{"name":"Timeline","sourcePath":"components/media/VideoControls.jsx"},{"name":"VideoTransport","sourcePath":"components/media/VideoControls.jsx"},{"name":"SeekLine","sourcePath":"components/media/VideoControls.jsx"},{"name":"BackToTop","sourcePath":"components/navigation/BackToTop.jsx"},{"name":"BorrowedViewBand","sourcePath":"components/navigation/BorrowedViewBand.jsx"},{"name":"ALL_SLOTS","sourcePath":"components/navigation/BottomNav.jsx"},{"name":"BottomNav","sourcePath":"components/navigation/BottomNav.jsx"},{"name":"BandIcon","sourcePath":"components/navigation/CograBand.jsx"},{"name":"CograBand","sourcePath":"components/navigation/CograBand.jsx"},{"name":"CollapsingTop","sourcePath":"components/navigation/CollapsingTop.jsx"},{"name":"DeletionBand","sourcePath":"components/navigation/DeletionBand.jsx"},{"name":"FEED_KINDS","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_FORMS","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_ORDER","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_ALSO","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_FILTER_DEFAULT","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_PEOPLE","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_PEOPLE_SIGN","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"BAND_CEILING_PX","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FilterTrigger","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedPeopleRows","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedFilterSheet","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FilterFoot","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedFilter","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"NODE_GLYPHS","sourcePath":"components/navigation/Icon.jsx"},{"name":"Icon","sourcePath":"components/navigation/Icon.jsx"},{"name":"FILTER_ORDER","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"FilterSection","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"OrderSection","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"PageHeader","sourcePath":"components/navigation/PageHeader.jsx"},{"name":"SegmentedFilter","sourcePath":"components/navigation/SegmentedFilter.jsx"},{"name":"TabBar","sourcePath":"components/navigation/TabBar.jsx"},{"name":"REDACTED_RING","sourcePath":"components/people/ActorChip.jsx"},{"name":"REDACTED_ACTOR_NAME","sourcePath":"components/people/ActorChip.jsx"},{"name":"HIDE_ACTOR_LABEL","sourcePath":"components/people/ActorChip.jsx"},{"name":"UNHIDE_ACTOR_LABEL","sourcePath":"components/people/ActorChip.jsx"},{"name":"MonogramAvatar","sourcePath":"components/people/ActorChip.jsx"},{"name":"ActorChip","sourcePath":"components/people/ActorChip.jsx"},{"name":"NameInText","sourcePath":"components/people/ActorChip.jsx"},{"name":"ProfileHeader","sourcePath":"components/people/ProfileHeader.jsx"},{"name":"HISTORY_DOOR_LABEL","sourcePath":"components/people/StanceRow.jsx"},{"name":"StanceRow","sourcePath":"components/people/StanceRow.jsx"},{"name":"ExplainableNumber","sourcePath":"components/proposed/ExplainableNumber.jsx"},{"name":"EMPTY_SIGN_WORDS","sourcePath":"components/stance/EmptySignConfirm.jsx"},{"name":"EmptySignConfirm","sourcePath":"components/stance/EmptySignConfirm.jsx"},{"name":"SeveranceConfirm","sourcePath":"components/stance/SeveranceConfirm.jsx"},{"name":"StanceAlternates","sourcePath":"components/stance/StanceAlternates.jsx"},{"name":"LONG_PRESS_MS","sourcePath":"components/stance/StanceControl.jsx"},{"name":"StanceRowLine","sourcePath":"components/stance/StanceControl.jsx"},{"name":"ANCHOR_NAME","sourcePath":"components/stance/StanceControl.jsx"},{"name":"StanceControl","sourcePath":"components/stance/StanceControl.jsx"},{"name":"STANCE_AXES","sourcePath":"components/stance/StancePad.jsx"},{"name":"AXIS_GUTTER_X_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"AXIS_GUTTER_Y_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"FIELD_CORNER_RADIUS_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"KNOB_DIAMETER_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"KNOB_TRAVEL_INSET_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"StancePad","sourcePath":"components/stance/StancePad.jsx"},{"name":"ATTACHMENT_FIELD_HEIGHT_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"ATTACHMENT_DETENT_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"AttachmentPad","sourcePath":"components/stance/StancePad.jsx"},{"name":"DIMENSION_MIN","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIMENSION_MAX","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ORIGIN","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_RANGES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_RELEVANCE_FLOOR","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_RANGES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAP_DEFAULT","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIRECTED_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"INTEREST_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIRECTED_POLES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"INTEREST_POLES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_AXIS_NAMES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"PICK_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"HISTORY_DOOR_TAIL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SEVERED_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"NO_STANDING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_SEVERANCE_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"WRITE_RULE_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ZERO_BUNDLE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"UNREACHABLE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"RESTING_FACE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SR_ONLY","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_ANCHORS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"VALENCE_SIX","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_ANCHORS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ZERO_BACKING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"EMPTY_PICK_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_WITHDRAWN_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceValue","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"UNREACHABLE_TAIL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"EMPTY_LANDING_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SETTLE_MS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceStanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"CURRENT_BACKING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"BACKING_AFTER_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentStanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentLandingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"BORROWED_KEPT_LINE","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceLandingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"HelpLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_PAD_HELP","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_ALTERNATES_HELP","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceSlider","sourcePath":"components/stance/StanceSlider.jsx"},{"name":"ComingSoonCard","sourcePath":"components/states/ComingSoonCard.jsx"},{"name":"EmptyState","sourcePath":"components/states/EmptyState.jsx"},{"name":"LoadingState","sourcePath":"components/states/EmptyState.jsx"},{"name":"EarnedChart","sourcePath":"components/wallet/EarnedChart.jsx"},{"name":"LedgerRow","sourcePath":"components/wallet/LedgerRow.jsx"},{"name":"PayoutAddressRow","sourcePath":"components/wallet/PayoutAddress.jsx"},{"name":"PayoutAddress","sourcePath":"components/wallet/PayoutAddress.jsx"},{"name":"WalletBalance","sourcePath":"components/wallet/WalletBalance.jsx"},{"name":"WashCard","sourcePath":"components/wallet/WashCard.jsx"}],"sourceHashes":{"components/compose/ActsCard.jsx":"8025e1ea9a4d","components/compose/ActsFooter.jsx":"3fb19573d483","components/compose/Caret.jsx":"7c8616dba407","components/compose/CitedSheet.jsx":"484cf4ec5042","components/compose/CoverRow.jsx":"e0df45cbfc45","components/compose/CropViewport.jsx":"d4bd47849636","components/compose/DescribeSheet.jsx":"ead574ef5e67","components/compose/MediaThumb.jsx":"d3ada860f896","components/compose/PickPrompt.jsx":"0421be0cfaa4","components/compose/PickTray.jsx":"047b445e1b25","components/compose/PickedRow.jsx":"b1212a429566","components/compose/PickedSheet.jsx":"b2ce3de58e4f","components/compose/RefusedFile.jsx":"6bf885333867","components/compose/SealFooter.jsx":"7b60d0e194f1","components/compose/StagedReference.jsx":"91a2aa7e8c64","components/compose/TagsSheet.jsx":"c0033f11b9b6","components/compose/TopicRemovable.jsx":"4dcf190b9870","components/compose/UploadNotice.jsx":"0974c02b4bae","components/compose/WizardFooter.jsx":"7c6eab67e4b6","components/compose/WizardHeader.jsx":"cd195992c464","components/content/CommentCard.jsx":"d1209a8bef74","components/content/GlyphAction.jsx":"745850320ac1","components/content/OverflowMenu.jsx":"ee04b6702101","components/content/PostCard.jsx":"013d7e0a3d72","components/content/ReferenceRow.jsx":"5b262dff4cdc","components/content/ShareButton.jsx":"dbac7f7213e4","components/content/TaggedRow.jsx":"f2a4d37440d5","components/content/TopicsLine.jsx":"4781430f1e11","components/core/BottomSheet.jsx":"adf723d42f4f","components/core/Button.jsx":"a8359b22860b","components/core/Card.jsx":"aad4dcc1a89a","components/core/Chip.jsx":"3a76fec8d90a","components/core/ContentRow.jsx":"b29d28867e37","components/core/FactRow.jsx":"7196fc76f42d","components/core/HelpDot.jsx":"e6633ace8617","components/core/JoinPrompt.jsx":"ac03f38b4939","components/core/MoneyFigure.jsx":"bfe6d45dca11","components/core/QuietNote.jsx":"92067c4e71ba","components/core/QuotedRow.jsx":"0f48f27cde18","components/core/SectionLabel.jsx":"596e97d7ab5d","components/core/SettingsRow.jsx":"dddf9d79285c","components/core/Snackbar.jsx":"31ce8a843164","components/forms/Checkbox.jsx":"3180057f58c7","components/forms/LicenseChooser.jsx":"10c89ad52c01","components/forms/PasswordField.jsx":"afed26cbc07c","components/forms/RecoveryCode.jsx":"2fad66ea818d","components/forms/SearchBar.jsx":"9fe2b8d63528","components/forms/TextField.jsx":"e8101b30e26e","components/honesty/NoticePanel.jsx":"66479b280b67","components/honesty/PendingMarker.jsx":"f7be64bd7cbd","components/honesty/SensitiveVeil.jsx":"537105aac115","components/honesty/TransportError.jsx":"ecaadd3d3336","components/media/DetailClip.jsx":"e2d693ecb4f2","components/media/MediaAttachment.jsx":"5024afbdf9d3","components/media/MediaViewer.jsx":"339c34b238db","components/media/ReelCaption.jsx":"5a1195e147d1","components/media/ReelRail.jsx":"00080c7c3f2c","components/media/VideoControls.jsx":"e2913e502a9a","components/navigation/BackToTop.jsx":"1c9424d17472","components/navigation/BorrowedViewBand.jsx":"0a7591691c1e","components/navigation/BottomNav.jsx":"20d45f9124c2","components/navigation/CograBand.jsx":"561da982a156","components/navigation/CollapsingTop.jsx":"496789a57ad4","components/navigation/DeletionBand.jsx":"f44a91b00954","components/navigation/FeedFilter.jsx":"a0e6dacd4db8","components/navigation/Icon.jsx":"e7d864faef91","components/navigation/OrderSection.jsx":"c9d07ac3a4dc","components/navigation/PageHeader.jsx":"f18d983bac07","components/navigation/SegmentedFilter.jsx":"2ed79a7fda3f","components/navigation/TabBar.jsx":"05778c8415f3","components/people/ActorChip.jsx":"9e3be98e83e4","components/people/ProfileHeader.jsx":"f5e0af5183f8","components/people/StanceRow.jsx":"2259b9991e3b","components/proposed/ExplainableNumber.jsx":"8f40fa8530e8","components/stance/EmptySignConfirm.jsx":"022e1f3d0c88","components/stance/SeveranceConfirm.jsx":"d51f766baead","components/stance/StanceAlternates.jsx":"c0f8d00e4237","components/stance/StanceControl.jsx":"ca8a3ec7f89b","components/stance/StancePad.jsx":"ffb7a2b6ab15","components/stance/StanceReadout.jsx":"f3974e687127","components/stance/StanceSlider.jsx":"a432f68b7a15","components/states/ComingSoonCard.jsx":"68d6b017a75e","components/states/EmptyState.jsx":"ee17e47230be","components/wallet/EarnedChart.jsx":"35896e97b452","components/wallet/LedgerRow.jsx":"f4fe11e39cc1","components/wallet/PayoutAddress.jsx":"36aaf3143ef3","components/wallet/WalletBalance.jsx":"5c0847c535ef","components/wallet/WashCard.jsx":"75438d50d294","designs/core-loop/app.jsx":"0ae04108d348","designs/core-loop/data.jsx":"d70934651528"},"inlinedExternals":[],"unexposedExports":[{"name":"alternatesHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"anchorName","sourcePath":"components/stance/StanceControl.jsx"},{"name":"attachmentFrom","sourcePath":"components/stance/StancePad.jsx"},{"name":"attachmentLanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"attachmentPercentOf","sourcePath":"components/stance/StancePad.jsx"},{"name":"bundleReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"buttonStyle","sourcePath":"components/core/Button.jsx"},{"name":"clampDimension","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"clampPair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"clipFrame","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"feedFilterSummary","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"formatCgt","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"formatDimension","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatStancePair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatStanceWords","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatTagPair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatUnsigned","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"helpKey","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"knobTravelInset","sourcePath":"components/stance/StancePad.jsx"},{"name":"landingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"landingParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"licenseReadings","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"licenseSummary","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"localLanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"measureTriggerText","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"nameFitSize","sourcePath":"components/people/ProfileHeader.jsx"},{"name":"nameInLine","sourcePath":"components/people/ActorChip.jsx"},{"name":"nameInText","sourcePath":"components/people/ActorChip.jsx"},{"name":"nearestAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"nearestTagAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"nearestValenceAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"padHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"padPairFrom","sourcePath":"components/stance/StancePad.jsx"},{"name":"padPercentOf","sourcePath":"components/stance/StancePad.jsx"},{"name":"padTravelHalfExtent","sourcePath":"components/stance/StancePad.jsx"},{"name":"readRecoveryCode","sourcePath":"components/forms/RecoveryCode.jsx"},{"name":"sensitiveSourceLine","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"severanceParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"severanceWords","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"signedLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"snapAttachment","sourcePath":"components/stance/StancePad.jsx"},{"name":"standingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"standingParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"tagReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"tagUnreachableHead","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"triggerName","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"unreachableHead","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"unreachableHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"useGlobalMute","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"useModalFocus","sourcePath":"components/core/BottomSheet.jsx"},{"name":"useSettled","sourcePath":"components/stance/StanceReadout.jsx"}]} */
+/* @ds-bundle: {"format":4,"namespace":"CoGraDesignSystem_9084ba","components":[{"name":"ENTRY_WALK_FULL","sourcePath":"components/brand/EntryHead.jsx"},{"name":"ENTRY_WALK_QUIET","sourcePath":"components/brand/EntryHead.jsx"},{"name":"ENTRY_FULL","sourcePath":"components/brand/EntryHead.jsx"},{"name":"ENTRY_QUIET","sourcePath":"components/brand/EntryHead.jsx"},{"name":"ENTRY_SHEET","sourcePath":"components/brand/EntryHead.jsx"},{"name":"EntryHead","sourcePath":"components/brand/EntryHead.jsx"},{"name":"WALK_LANDING","sourcePath":"components/brand/WalkDrawing.jsx"},{"name":"WalkDrawing","sourcePath":"components/brand/WalkDrawing.jsx"},{"name":"Wordmark","sourcePath":"components/brand/Wordmark.jsx"},{"name":"ActsCard","sourcePath":"components/compose/ActsCard.jsx"},{"name":"ActsFooter","sourcePath":"components/compose/ActsFooter.jsx"},{"name":"Caret","sourcePath":"components/compose/Caret.jsx"},{"name":"CitedSheet","sourcePath":"components/compose/CitedSheet.jsx"},{"name":"CoverRow","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CHANGE_COVER_NAME","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CoverTile","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CROP_ZOOM_MIN","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_ZOOM_MAX","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CropViewport","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_PAN_NAME","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_ZOOM_NAME","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CropZoom","sourcePath":"components/compose/CropViewport.jsx"},{"name":"DescribeSheet","sourcePath":"components/compose/DescribeSheet.jsx"},{"name":"MediaThumb","sourcePath":"components/compose/MediaThumb.jsx"},{"name":"PickPrompt","sourcePath":"components/compose/PickPrompt.jsx"},{"name":"PickTray","sourcePath":"components/compose/PickTray.jsx"},{"name":"PickedRow","sourcePath":"components/compose/PickedRow.jsx"},{"name":"DescribeCounter","sourcePath":"components/compose/PickedRow.jsx"},{"name":"PickedSheet","sourcePath":"components/compose/PickedSheet.jsx"},{"name":"RefusedFile","sourcePath":"components/compose/RefusedFile.jsx"},{"name":"SealFooter","sourcePath":"components/compose/SealFooter.jsx"},{"name":"StagedReference","sourcePath":"components/compose/StagedReference.jsx"},{"name":"TagsSheet","sourcePath":"components/compose/TagsSheet.jsx"},{"name":"TopicRemovable","sourcePath":"components/compose/TopicRemovable.jsx"},{"name":"UploadStatusLine","sourcePath":"components/compose/UploadNotice.jsx"},{"name":"UploadErrorLine","sourcePath":"components/compose/UploadNotice.jsx"},{"name":"WizardFooter","sourcePath":"components/compose/WizardFooter.jsx"},{"name":"WizardHeader","sourcePath":"components/compose/WizardHeader.jsx"},{"name":"CommentCard","sourcePath":"components/content/CommentCard.jsx"},{"name":"GlyphAction","sourcePath":"components/content/GlyphAction.jsx"},{"name":"OverflowMenu","sourcePath":"components/content/OverflowMenu.jsx"},{"name":"PostCard","sourcePath":"components/content/PostCard.jsx"},{"name":"NodeMark","sourcePath":"components/content/ReferenceRow.jsx"},{"name":"ReferenceRow","sourcePath":"components/content/ReferenceRow.jsx"},{"name":"ShareButton","sourcePath":"components/content/ShareButton.jsx"},{"name":"TaggedRow","sourcePath":"components/content/TaggedRow.jsx"},{"name":"TopicsLine","sourcePath":"components/content/TopicsLine.jsx"},{"name":"BottomSheet","sourcePath":"components/core/BottomSheet.jsx"},{"name":"SheetItem","sourcePath":"components/core/BottomSheet.jsx"},{"name":"SheetTitle","sourcePath":"components/core/BottomSheet.jsx"},{"name":"BUTTON_CLASS","sourcePath":"components/core/Button.jsx"},{"name":"InlineAction","sourcePath":"components/core/Button.jsx"},{"name":"Button","sourcePath":"components/core/Button.jsx"},{"name":"Card","sourcePath":"components/core/Card.jsx"},{"name":"Chip","sourcePath":"components/core/Chip.jsx"},{"name":"TopicChip","sourcePath":"components/core/Chip.jsx"},{"name":"ContentRow","sourcePath":"components/core/ContentRow.jsx"},{"name":"FactRow","sourcePath":"components/core/FactRow.jsx"},{"name":"HelpDot","sourcePath":"components/core/HelpDot.jsx"},{"name":"DialogSurface","sourcePath":"components/core/JoinPrompt.jsx"},{"name":"JoinPrompt","sourcePath":"components/core/JoinPrompt.jsx"},{"name":"CgtMark","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"MoneyFigure","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"QuietNote","sourcePath":"components/core/QuietNote.jsx"},{"name":"QuotedRow","sourcePath":"components/core/QuotedRow.jsx"},{"name":"SectionLabel","sourcePath":"components/core/SectionLabel.jsx"},{"name":"Switch","sourcePath":"components/core/SettingsRow.jsx"},{"name":"SettingsRow","sourcePath":"components/core/SettingsRow.jsx"},{"name":"SettingsGroup","sourcePath":"components/core/SettingsRow.jsx"},{"name":"Snackbar","sourcePath":"components/core/Snackbar.jsx"},{"name":"Checkbox","sourcePath":"components/forms/Checkbox.jsx"},{"name":"ATTRIBUTION_TIERS","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PROVENANCE_TIERS","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PUBLIC_DOMAIN","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LICENSE_MENU_LABEL","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LICENSE_SUMMARY","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseSummary","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseChooser","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseTerms","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PasswordField","sourcePath":"components/forms/PasswordField.jsx"},{"name":"RecoveryCode","sourcePath":"components/forms/RecoveryCode.jsx"},{"name":"SearchBar","sourcePath":"components/forms/SearchBar.jsx"},{"name":"FIELD_KINDS","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldCount","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldSupport","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldLabel","sourcePath":"components/forms/TextField.jsx"},{"name":"TextField","sourcePath":"components/forms/TextField.jsx"},{"name":"NoticePanel","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"NoticeBand","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"NoticeLine","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"PendingMarker","sourcePath":"components/honesty/PendingMarker.jsx"},{"name":"EditedMarker","sourcePath":"components/honesty/PendingMarker.jsx"},{"name":"SensitiveScope","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"COGRA_SENSITIVE_REASON","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"SensitiveVeil","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"RedactedContent","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"TransportError","sourcePath":"components/honesty/TransportError.jsx"},{"name":"SigningPending","sourcePath":"components/honesty/TransportError.jsx"},{"name":"DetailClip","sourcePath":"components/media/DetailClip.jsx"},{"name":"MediaDisc","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaAttachment","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"PagerDots","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaGallery","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaViewer","sourcePath":"components/media/MediaViewer.jsx"},{"name":"ReelCaption","sourcePath":"components/media/ReelCaption.jsx"},{"name":"ReelPlate","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRailScore","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRailItem","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRail","sourcePath":"components/media/ReelRail.jsx"},{"name":"GESTURE_ZONE","sourcePath":"components/media/VideoControls.jsx"},{"name":"Timeline","sourcePath":"components/media/VideoControls.jsx"},{"name":"VideoTransport","sourcePath":"components/media/VideoControls.jsx"},{"name":"SeekLine","sourcePath":"components/media/VideoControls.jsx"},{"name":"BackToTop","sourcePath":"components/navigation/BackToTop.jsx"},{"name":"BorrowedViewBand","sourcePath":"components/navigation/BorrowedViewBand.jsx"},{"name":"ALL_SLOTS","sourcePath":"components/navigation/BottomNav.jsx"},{"name":"BottomNav","sourcePath":"components/navigation/BottomNav.jsx"},{"name":"BandIcon","sourcePath":"components/navigation/CograBand.jsx"},{"name":"CograBand","sourcePath":"components/navigation/CograBand.jsx"},{"name":"CollapsingTop","sourcePath":"components/navigation/CollapsingTop.jsx"},{"name":"DeletionBand","sourcePath":"components/navigation/DeletionBand.jsx"},{"name":"FEED_KINDS","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_FORMS","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_ORDER","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_ALSO","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_FILTER_DEFAULT","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_PEOPLE","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_PEOPLE_SIGN","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"BAND_CEILING_PX","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FilterTrigger","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedPeopleRows","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedFilterSheet","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FilterFoot","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedFilter","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"NODE_GLYPHS","sourcePath":"components/navigation/Icon.jsx"},{"name":"Icon","sourcePath":"components/navigation/Icon.jsx"},{"name":"FILTER_ORDER","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"FilterSection","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"OrderSection","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"PageHeader","sourcePath":"components/navigation/PageHeader.jsx"},{"name":"SegmentedFilter","sourcePath":"components/navigation/SegmentedFilter.jsx"},{"name":"TabBar","sourcePath":"components/navigation/TabBar.jsx"},{"name":"REDACTED_RING","sourcePath":"components/people/ActorChip.jsx"},{"name":"REDACTED_ACTOR_NAME","sourcePath":"components/people/ActorChip.jsx"},{"name":"HIDE_ACTOR_LABEL","sourcePath":"components/people/ActorChip.jsx"},{"name":"UNHIDE_ACTOR_LABEL","sourcePath":"components/people/ActorChip.jsx"},{"name":"MonogramAvatar","sourcePath":"components/people/ActorChip.jsx"},{"name":"ActorChip","sourcePath":"components/people/ActorChip.jsx"},{"name":"NameInText","sourcePath":"components/people/ActorChip.jsx"},{"name":"NameInLine","sourcePath":"components/people/ActorChip.jsx"},{"name":"ProfileHeader","sourcePath":"components/people/ProfileHeader.jsx"},{"name":"HISTORY_DOOR_LABEL","sourcePath":"components/people/StanceRow.jsx"},{"name":"StanceRow","sourcePath":"components/people/StanceRow.jsx"},{"name":"ExplainableNumber","sourcePath":"components/proposed/ExplainableNumber.jsx"},{"name":"EMPTY_SIGN_WORDS","sourcePath":"components/stance/EmptySignConfirm.jsx"},{"name":"EmptySignConfirm","sourcePath":"components/stance/EmptySignConfirm.jsx"},{"name":"SeveranceConfirm","sourcePath":"components/stance/SeveranceConfirm.jsx"},{"name":"StanceAlternates","sourcePath":"components/stance/StanceAlternates.jsx"},{"name":"LONG_PRESS_MS","sourcePath":"components/stance/StanceControl.jsx"},{"name":"StanceRowLine","sourcePath":"components/stance/StanceControl.jsx"},{"name":"ANCHOR_NAME","sourcePath":"components/stance/StanceControl.jsx"},{"name":"StanceControl","sourcePath":"components/stance/StanceControl.jsx"},{"name":"STANCE_AXES","sourcePath":"components/stance/StancePad.jsx"},{"name":"AXIS_GUTTER_X_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"AXIS_GUTTER_Y_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"FIELD_CORNER_RADIUS_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"KNOB_DIAMETER_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"KNOB_TRAVEL_INSET_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"StancePad","sourcePath":"components/stance/StancePad.jsx"},{"name":"ATTACHMENT_FIELD_HEIGHT_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"ATTACHMENT_DETENT_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"AttachmentPad","sourcePath":"components/stance/StancePad.jsx"},{"name":"DIMENSION_MIN","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIMENSION_MAX","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ORIGIN","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_RANGES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_RELEVANCE_FLOOR","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_RANGES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAP_DEFAULT","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIRECTED_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"INTEREST_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIRECTED_POLES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"INTEREST_POLES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_AXIS_NAMES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"PICK_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"HISTORY_DOOR_TAIL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SEVERED_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"NO_STANDING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_SEVERANCE_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"WRITE_RULE_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ZERO_BUNDLE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"UNREACHABLE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"RESTING_FACE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SR_ONLY","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_ANCHORS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"VALENCE_SIX","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_ANCHORS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ZERO_BACKING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"EMPTY_PICK_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_WITHDRAWN_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceValue","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"UNREACHABLE_TAIL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"EMPTY_LANDING_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SETTLE_MS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceStanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"CURRENT_BACKING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"BACKING_AFTER_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentStanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentLandingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"BORROWED_KEPT_LINE","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceLandingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"HelpLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_PAD_HELP","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_ALTERNATES_HELP","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceSlider","sourcePath":"components/stance/StanceSlider.jsx"},{"name":"ComingSoonCard","sourcePath":"components/states/ComingSoonCard.jsx"},{"name":"EmptyState","sourcePath":"components/states/EmptyState.jsx"},{"name":"LoadingState","sourcePath":"components/states/EmptyState.jsx"},{"name":"EarnedChart","sourcePath":"components/wallet/EarnedChart.jsx"},{"name":"LedgerRow","sourcePath":"components/wallet/LedgerRow.jsx"},{"name":"PayoutAddressRow","sourcePath":"components/wallet/PayoutAddress.jsx"},{"name":"PayoutAddress","sourcePath":"components/wallet/PayoutAddress.jsx"},{"name":"WalletBalance","sourcePath":"components/wallet/WalletBalance.jsx"},{"name":"WashCard","sourcePath":"components/wallet/WashCard.jsx"}],"sourceHashes":{"components/brand/EntryHead.jsx":"4442cb8c25f3","components/brand/WalkDrawing.jsx":"af5fa1d633ff","components/brand/Wordmark.jsx":"dbbac271bd8c","components/compose/ActsCard.jsx":"8025e1ea9a4d","components/compose/ActsFooter.jsx":"3fb19573d483","components/compose/Caret.jsx":"7c8616dba407","components/compose/CitedSheet.jsx":"484cf4ec5042","components/compose/CoverRow.jsx":"e0df45cbfc45","components/compose/CropViewport.jsx":"d4bd47849636","components/compose/DescribeSheet.jsx":"ead574ef5e67","components/compose/MediaThumb.jsx":"d3ada860f896","components/compose/PickPrompt.jsx":"2e4d4d9e41cf","components/compose/PickTray.jsx":"41146247131a","components/compose/PickedRow.jsx":"b1212a429566","components/compose/PickedSheet.jsx":"b2ce3de58e4f","components/compose/RefusedFile.jsx":"6bf885333867","components/compose/SealFooter.jsx":"7b60d0e194f1","components/compose/StagedReference.jsx":"6fd05d7c9ea3","components/compose/TagsSheet.jsx":"c0033f11b9b6","components/compose/TopicRemovable.jsx":"4dcf190b9870","components/compose/UploadNotice.jsx":"e6cc07eb39fe","components/compose/WizardFooter.jsx":"d239d2ed2c29","components/compose/WizardHeader.jsx":"cd195992c464","components/content/CommentCard.jsx":"6d806f32480b","components/content/GlyphAction.jsx":"745850320ac1","components/content/OverflowMenu.jsx":"ee04b6702101","components/content/PostCard.jsx":"65398fc1222a","components/content/ReferenceRow.jsx":"5b262dff4cdc","components/content/ShareButton.jsx":"dbac7f7213e4","components/content/TaggedRow.jsx":"f2a4d37440d5","components/content/TopicsLine.jsx":"4781430f1e11","components/core/BottomSheet.jsx":"37c197e6f93d","components/core/Button.jsx":"a8359b22860b","components/core/Card.jsx":"aad4dcc1a89a","components/core/Chip.jsx":"3a76fec8d90a","components/core/ContentRow.jsx":"8a31fb6053be","components/core/FactRow.jsx":"5a48f2419da8","components/core/HelpDot.jsx":"e6633ace8617","components/core/JoinPrompt.jsx":"7ab1bf9967a3","components/core/MoneyFigure.jsx":"bfe6d45dca11","components/core/QuietNote.jsx":"74c37fc6e57e","components/core/QuotedRow.jsx":"27ddec395c24","components/core/SectionLabel.jsx":"596e97d7ab5d","components/core/SettingsRow.jsx":"b0a26c8a5614","components/core/Snackbar.jsx":"776ba1a294f9","components/forms/Checkbox.jsx":"3180057f58c7","components/forms/LicenseChooser.jsx":"10c89ad52c01","components/forms/PasswordField.jsx":"afed26cbc07c","components/forms/RecoveryCode.jsx":"2fad66ea818d","components/forms/SearchBar.jsx":"9fe2b8d63528","components/forms/TextField.jsx":"06d0d189df70","components/honesty/NoticePanel.jsx":"66479b280b67","components/honesty/PendingMarker.jsx":"f7be64bd7cbd","components/honesty/SensitiveVeil.jsx":"a54c8de3ba76","components/honesty/TransportError.jsx":"ecaadd3d3336","components/media/DetailClip.jsx":"e2d693ecb4f2","components/media/MediaAttachment.jsx":"5024afbdf9d3","components/media/MediaViewer.jsx":"339c34b238db","components/media/ReelCaption.jsx":"5a1195e147d1","components/media/ReelRail.jsx":"d7ee0572697c","components/media/VideoControls.jsx":"e2913e502a9a","components/navigation/BackToTop.jsx":"1c9424d17472","components/navigation/BorrowedViewBand.jsx":"0a7591691c1e","components/navigation/BottomNav.jsx":"20d45f9124c2","components/navigation/CograBand.jsx":"561da982a156","components/navigation/CollapsingTop.jsx":"496789a57ad4","components/navigation/DeletionBand.jsx":"f44a91b00954","components/navigation/FeedFilter.jsx":"a0e6dacd4db8","components/navigation/Icon.jsx":"e7d864faef91","components/navigation/OrderSection.jsx":"c9d07ac3a4dc","components/navigation/PageHeader.jsx":"cb164db45f43","components/navigation/SegmentedFilter.jsx":"2ed79a7fda3f","components/navigation/TabBar.jsx":"05778c8415f3","components/people/ActorChip.jsx":"f3d5e8272eee","components/people/ProfileHeader.jsx":"e9b7714c4b6c","components/people/StanceRow.jsx":"2259b9991e3b","components/proposed/ExplainableNumber.jsx":"8f40fa8530e8","components/stance/EmptySignConfirm.jsx":"efcdf90f9fb9","components/stance/SeveranceConfirm.jsx":"63b350ccc9af","components/stance/StanceAlternates.jsx":"c0f8d00e4237","components/stance/StanceControl.jsx":"ca8a3ec7f89b","components/stance/StancePad.jsx":"ffb7a2b6ab15","components/stance/StanceReadout.jsx":"b6194510fc7b","components/stance/StanceSlider.jsx":"a432f68b7a15","components/states/ComingSoonCard.jsx":"68d6b017a75e","components/states/EmptyState.jsx":"ee17e47230be","components/wallet/EarnedChart.jsx":"35896e97b452","components/wallet/LedgerRow.jsx":"f4fe11e39cc1","components/wallet/PayoutAddress.jsx":"7ce5881e3525","components/wallet/WalletBalance.jsx":"5c0847c535ef","components/wallet/WashCard.jsx":"526319c8738c","designs/core-loop/app.jsx":"0ae04108d348","designs/core-loop/data.jsx":"d70934651528"},"inlinedExternals":[],"unexposedExports":[{"name":"alternatesHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"anchorName","sourcePath":"components/stance/StanceControl.jsx"},{"name":"attachmentFrom","sourcePath":"components/stance/StancePad.jsx"},{"name":"attachmentLanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"attachmentPercentOf","sourcePath":"components/stance/StancePad.jsx"},{"name":"bundleReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"buttonStyle","sourcePath":"components/core/Button.jsx"},{"name":"clampDimension","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"clampPair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"clipFrame","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"feedFilterSummary","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"formatCgt","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"formatDimension","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatStancePair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatStanceWords","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatTagPair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatUnsigned","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"helpKey","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"knobTravelInset","sourcePath":"components/stance/StancePad.jsx"},{"name":"landingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"landingParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"licenseReadings","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"licenseSummary","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"localLanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"measureTriggerText","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"nameFitSize","sourcePath":"components/people/ProfileHeader.jsx"},{"name":"nameInLine","sourcePath":"components/people/ActorChip.jsx"},{"name":"nameInText","sourcePath":"components/people/ActorChip.jsx"},{"name":"nearestAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"nearestTagAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"nearestValenceAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"padHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"padPairFrom","sourcePath":"components/stance/StancePad.jsx"},{"name":"padPercentOf","sourcePath":"components/stance/StancePad.jsx"},{"name":"padTravelHalfExtent","sourcePath":"components/stance/StancePad.jsx"},{"name":"readRecoveryCode","sourcePath":"components/forms/RecoveryCode.jsx"},{"name":"sensitiveSourceLine","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"severanceParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"severanceWords","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"signedLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"snapAttachment","sourcePath":"components/stance/StancePad.jsx"},{"name":"standingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"standingParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"tagReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"tagUnreachableHead","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"triggerName","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"unreachableHead","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"unreachableHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"useGlobalMute","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"useModalFocus","sourcePath":"components/core/BottomSheet.jsx"},{"name":"useSettled","sourcePath":"components/stance/StanceReadout.jsx"}]} */
 
 (() => {
 
@@ -7,6 +7,1001 @@ const __ds_ns = (window.CoGraDesignSystem_9084ba = window.CoGraDesignSystem_9084
 const __ds_scope = {};
 
 (__ds_ns.__errors = __ds_ns.__errors || []);
+
+// components/brand/WalkDrawing.jsx
+try { (() => {
+/* THE WALK: "Your feed follows your own steps", drawn as footpaths (the
+   landing's drawing, direction B "Your own steps", jakob 2026-12-21). One
+   orange dot — the pick, the same dot that sits in the mark's bowl — and
+   dotted walks out of it: the near dots in `primary`, a softer second step,
+   one olive third step, and a quiet field of dots standing around them.
+
+   THE COMPOSITION IS DATA, NEVER GENERATED. A placement set (`steps`) pins
+   every dot in a 1000 × 1000 field: the pick, the near dots, the second and
+   third steps, the reach (what each near dot lights when it is pointed at;
+   field-coloured at rest) and the field. The trails between them are drawn
+   from those points by one rule — a gentle cubic with two turns, stopping
+   short of both dots — so the same set always draws the same picture. A
+   field dot is dropped where it would cross the drawing's edge, stand on a
+   trail or crowd a dot the walk can light; that too follows from the set and
+   the view. A reach dot the edge would cut is left out of the rest state the
+   same way.
+
+   THE VIEW IS THE PLACER'S. `view` is the window onto the field (a viewBox),
+   `width` × `height` the box it fills, `dotScale` how much larger every dot
+   and trail is drawn than its pinned radius (the phone draws them larger, so
+   they read at a thumb's distance). Every lit dot stands wholly inside the
+   view: a placer that cuts one picks another view (jakob 2026-12-21, L9: the
+   phone's olive step stands inside its strip).
+
+   WITHOUT ITS PICK. `pick={false}` draws the walks and leaves the pick's
+   place empty, for a head where something else stands there — Join's walk
+   grows out of the inviter's picture (jakob 2026-12-21, N7), the picture
+   placed by the screen over the pick's point.
+
+   DECORATION. The drawing is hidden from assistive technology and takes no
+   focus (jakob 2026-12-21, L4): nothing a reader needs lives in it. On the
+   landing it answers a pointer and a tap — a pointed near dot draws its
+   reach in — and that movement is the motion table's one named exception
+   (readme §4, *Motion*); a board draws the rest state, which is also what
+   reduced motion keeps.
+
+   COLOURS BY ROLE, light and dark: the pick `primary-container`, the near
+   dots and their trails `primary`, the second step `secondary-container`
+   (dark: `inverse-primary`, so it stays a warm step on the dark ground), the
+   third `tertiary-container`, the field `surface-container-highest` and
+   `outline-variant` (dark: `surface-container-high` and
+   `surface-container-highest`). The trails are drawing, not borders: the
+   hairline law (readme §4) governs a box's edge, not a dotted footpath. */
+
+const WALK_LANDING = {
+  pick: {
+    x: 392,
+    y: 612,
+    r: 21
+  },
+  near: [{
+    x: 226,
+    y: 488,
+    r: 10,
+    bend: -0.22,
+    wig: 0.1
+  }, {
+    x: 560,
+    y: 352,
+    r: 11,
+    bend: 0.2,
+    wig: -0.12
+  }, {
+    x: 702,
+    y: 618,
+    r: 9.5,
+    bend: -0.18,
+    wig: 0.16
+  }, {
+    x: 352,
+    y: 812,
+    r: 8.5,
+    bend: 0.24,
+    wig: -0.06
+  }],
+  second: [{
+    from: 0,
+    x: 118,
+    y: 318,
+    r: 8,
+    bend: 0.22,
+    wig: -0.1
+  }, {
+    from: 1,
+    x: 724,
+    y: 196,
+    r: 8.5,
+    bend: -0.2,
+    wig: 0.12
+  }, {
+    from: 2,
+    x: 872,
+    y: 772,
+    r: 7.5,
+    bend: 0.18,
+    wig: -0.14
+  }, {
+    from: 2,
+    x: 840,
+    y: 476,
+    r: 6.5,
+    bend: -0.14,
+    wig: 0.08
+  }],
+  third: [{
+    from: 1,
+    x: 900,
+    y: 152,
+    r: 5,
+    bend: 0.24,
+    wig: -0.1
+  }],
+  reach: [[{
+    x: 84,
+    y: 590,
+    r: 7,
+    bend: 0.2,
+    wig: -0.1,
+    next: {
+      x: 62,
+      y: 742,
+      r: 5,
+      bend: -0.22,
+      wig: 0.08
+    }
+  }, {
+    x: 300,
+    y: 300,
+    r: 7.5,
+    bend: -0.2,
+    wig: 0.14,
+    next: {
+      x: 404,
+      y: 178,
+      r: 5,
+      bend: 0.2,
+      wig: -0.1
+    }
+  }], [{
+    x: 648,
+    y: 246,
+    r: 7.5,
+    bend: -0.22,
+    wig: 0.1,
+    next: {
+      x: 816,
+      y: 268,
+      r: 5.5,
+      bend: 0.2,
+      wig: -0.12
+    }
+  }, {
+    x: 714,
+    y: 404,
+    r: 6.5,
+    bend: 0.2,
+    wig: -0.1,
+    next: null
+  }], [{
+    x: 928,
+    y: 610,
+    r: 6.5,
+    bend: 0.18,
+    wig: -0.12,
+    next: null
+  }, {
+    x: 616,
+    y: 846,
+    r: 7.5,
+    bend: -0.2,
+    wig: 0.12,
+    next: {
+      x: 520,
+      y: 950,
+      r: 5,
+      bend: 0.2,
+      wig: -0.1
+    }
+  }], [{
+    x: 166,
+    y: 846,
+    r: 7.5,
+    bend: -0.2,
+    wig: 0.1,
+    next: {
+      x: 86,
+      y: 950,
+      r: 5,
+      bend: 0.18,
+      wig: -0.1
+    }
+  }, {
+    x: 420,
+    y: 958,
+    r: 6.5,
+    bend: 0.22,
+    wig: -0.12,
+    next: null
+  }]],
+  /* [x, y, r, alt]: loose groups toward the corners, a sparse scatter between
+     them, clearings around the walk; the outermost only show on the widest views. */
+  field: [[40, 60, 4], [92, 26, 2.5, 1], [138, 108, 5], [66, 186, 3, 1], [262, 64, 2.5, 1], [338, 112, 3], [452, 34, 4, 1], [640, 46, 3], [800, 36, 5, 1], [858, 84, 3], [956, 52, 4], [1000, 196, 2.5, 1], [944, 268, 5], [1002, 420, 3.5], [968, 512, 2.5, 1], [960, 902, 5], [1012, 982, 3, 1], [896, 962, 4], [1040, 806, 2.5], [720, 984, 3, 1], [306, 1012, 4], [640, 1062, 2.5, 1], [36, 880, 4, 1], [24, 1004, 5], [128, 1062, 3], [204, 990, 2.5, 1], [478, 474, 2.5, 1], [612, 520, 3], [520, 728, 2.5, 1], [244, 654, 3], [806, 336, 2.5], [662, 258, 3, 1], [-40, 300, 4, 1], [-30, 620, 3], [1062, 640, 4, 1], [1080, 300, 3], [500, -36, 3.5, 1], [200, -44, 2.5], [880, -40, 3, 1], [780, 1112, 4], [400, 1110, 3, 1], [-50, 1080, 3]]
+};
+const WALK_CSS = `
+.cg-walk { --walk-pick: var(--primary-container); --walk-near: var(--primary); --walk-2: var(--secondary-container); --walk-3: var(--tertiary-container); --walk-field: var(--surface-container-highest); --walk-field-alt: var(--outline-variant); }
+[data-theme="dark"] .cg-walk { --walk-2: var(--inverse-primary); --walk-field: var(--surface-container-high); --walk-field-alt: var(--surface-container-highest); }
+`;
+const f1 = v => v.toFixed(1);
+
+/* A trail from a to b: a cubic with two turns, `bend` the first and `wig` the
+   second (an S when their signs differ), stopping `gap` short of both dots. */
+function trailPath(a, b, bend, gap, wig = 0) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy);
+  const ux = dx / len;
+  const uy = dy / len;
+  const s = {
+    x: a.x + ux * (a.r + gap),
+    y: a.y + uy * (a.r + gap)
+  };
+  const e = {
+    x: b.x - ux * (b.r + gap),
+    y: b.y - uy * (b.r + gap)
+  };
+  const c1x = s.x + (e.x - s.x) / 3 - uy * bend * len;
+  const c1y = s.y + (e.y - s.y) / 3 + ux * bend * len;
+  const c2x = s.x + 2 * (e.x - s.x) / 3 - uy * wig * len;
+  const c2y = s.y + 2 * (e.y - s.y) / 3 + ux * wig * len;
+  return `M${f1(s.x)} ${f1(s.y)} C${f1(c1x)} ${f1(c1y)} ${f1(c2x)} ${f1(c2y)} ${f1(e.x)} ${f1(e.y)}`;
+}
+
+/* Every segment the walk has or can grow, as [from, to, bend, wig]. */
+function segments(steps) {
+  const segs = [];
+  steps.near.forEach(n => segs.push([steps.pick, n, n.bend, n.wig]));
+  steps.second.forEach(s => segs.push([steps.near[s.from], s, s.bend, s.wig]));
+  steps.third.forEach(s => {
+    const from = steps.second.find(q => q.from === s.from);
+    if (from) segs.push([from, s, s.bend, s.wig]);
+  });
+  (steps.reach ?? []).forEach((list, i) => list.forEach(s => {
+    segs.push([steps.near[i], s, s.bend, s.wig]);
+    if (s.next) segs.push([s, s.next, s.next.bend, s.next.wig]);
+  }));
+  return segs;
+}
+
+/* Points along every trail, for the field's clearings. */
+function walkPoints(steps) {
+  const pts = [];
+  for (const [a, b, bend, wig] of segments(steps)) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy);
+    const ux = dx / len;
+    const uy = dy / len;
+    const c1 = {
+      x: a.x + dx / 3 - uy * bend * len,
+      y: a.y + dy / 3 + ux * bend * len
+    };
+    const c2 = {
+      x: a.x + 2 * dx / 3 - uy * wig * len,
+      y: a.y + 2 * dy / 3 + ux * wig * len
+    };
+    for (let i = 0; i <= 20; i += 1) {
+      const t = i / 20;
+      const u = 1 - t;
+      pts.push({
+        x: u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x,
+        y: u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y
+      });
+    }
+  }
+  return pts;
+}
+function WalkDrawing({
+  steps = WALK_LANDING,
+  view,
+  width,
+  height,
+  dotScale = 1,
+  pick = true,
+  node,
+  style
+}) {
+  const k = dotScale;
+  const v = view ?? {
+    x: 0,
+    y: 0,
+    w: 1000,
+    h: 1000
+  };
+  const sr = d => ({
+    x: d.x,
+    y: d.y,
+    r: d.r * k
+  });
+  const lit = [steps.pick, ...steps.near, ...steps.second, ...steps.third];
+  const reachDots = [];
+  (steps.reach ?? []).forEach(list => list.forEach(s => {
+    reachDots.push(s);
+    if (s.next) reachDots.push(s.next);
+  }));
+  const pts = walkPoints(steps);
+  const clear = p => pts.every(q => Math.hypot(q.x - p.x, q.y - p.y) > 44) && [...lit, ...reachDots].every(q => Math.hypot(q.x - p.x, q.y - p.y) > 64);
+  const edge = 6;
+  const inside = (p, r) => p.x - r >= v.x + edge && p.x + r <= v.x + v.w - edge && p.y - r >= v.y + edge && p.y + r <= v.y + v.h - edge;
+  const field = (steps.field ?? []).map(([x, y, r, alt]) => ({
+    x,
+    y,
+    r,
+    alt: !!alt
+  })).filter(p => inside(p, p.r * k) && clear(p));
+  const fromOf = s => steps.second.find(q => q.from === s.from);
+  return /*#__PURE__*/React.createElement("div", {
+    className: "cg-walk",
+    "aria-hidden": "true",
+    style: {
+      width,
+      height,
+      flex: "none",
+      ...style
+    },
+    "data-node": node
+  }, /*#__PURE__*/React.createElement("style", {
+    dangerouslySetInnerHTML: {
+      __html: WALK_CSS
+    }
+  }), /*#__PURE__*/React.createElement("svg", {
+    viewBox: `${f1(v.x)} ${f1(v.y)} ${f1(v.w)} ${f1(v.h)}`,
+    preserveAspectRatio: "xMidYMid slice",
+    width: "100%",
+    height: "100%",
+    focusable: "false",
+    style: {
+      display: "block"
+    }
+  }, /*#__PURE__*/React.createElement("g", {
+    fill: "none",
+    strokeLinecap: "round"
+  }, steps.near.map((n, i) => /*#__PURE__*/React.createElement("path", {
+    key: `t1-${i}`,
+    d: trailPath(sr(steps.pick), sr(n), n.bend, 14 * k, n.wig),
+    stroke: "var(--walk-near)",
+    strokeWidth: f1(5.2 * k),
+    strokeDasharray: `0 ${f1(13 * k)}`
+  })), steps.second.map((s, i) => /*#__PURE__*/React.createElement("path", {
+    key: `t2-${i}`,
+    d: trailPath(sr(steps.near[s.from]), sr(s), s.bend, 12 * k, s.wig),
+    stroke: "var(--walk-2)",
+    strokeWidth: f1(4 * k),
+    strokeDasharray: `0 ${f1(11 * k)}`
+  })), steps.third.map((s, i) => fromOf(s) ? /*#__PURE__*/React.createElement("path", {
+    key: `t3-${i}`,
+    d: trailPath(sr(fromOf(s)), sr(s), s.bend, 10 * k, s.wig),
+    stroke: "var(--walk-3)",
+    strokeWidth: f1(3.2 * k),
+    strokeDasharray: `0 ${f1(10 * k)}`
+  }) : null)), /*#__PURE__*/React.createElement("g", null, field.map((p, i) => /*#__PURE__*/React.createElement("circle", {
+    key: `f-${i}`,
+    cx: p.x,
+    cy: p.y,
+    r: f1(p.r * k),
+    fill: p.alt ? "var(--walk-field-alt)" : "var(--walk-field)"
+  })), (steps.reach ?? []).flatMap((list, i) => list.flatMap((s, j) => [inside(s, s.r * k) ? /*#__PURE__*/React.createElement("circle", {
+    key: `r-${i}-${j}`,
+    cx: s.x,
+    cy: s.y,
+    r: f1(s.r * k),
+    fill: "var(--walk-field)"
+  }) : null, s.next && inside(s.next, s.next.r * k) ? /*#__PURE__*/React.createElement("circle", {
+    key: `rn-${i}-${j}`,
+    cx: s.next.x,
+    cy: s.next.y,
+    r: f1(s.next.r * k),
+    fill: "var(--walk-field-alt)"
+  }) : null])), steps.second.map((s, i) => /*#__PURE__*/React.createElement("circle", {
+    key: `d2-${i}`,
+    cx: s.x,
+    cy: s.y,
+    r: f1(s.r * k),
+    fill: "var(--walk-2)"
+  })), steps.third.map((s, i) => /*#__PURE__*/React.createElement("circle", {
+    key: `d3-${i}`,
+    cx: s.x,
+    cy: s.y,
+    r: f1(s.r * k),
+    fill: "var(--walk-3)"
+  })), steps.near.map((n, i) => /*#__PURE__*/React.createElement("circle", {
+    key: `d1-${i}`,
+    cx: n.x,
+    cy: n.y,
+    r: f1(n.r * k),
+    fill: "var(--walk-near)"
+  })), pick && /*#__PURE__*/React.createElement("circle", {
+    cx: steps.pick.x,
+    cy: steps.pick.y,
+    r: f1(steps.pick.r * k),
+    fill: "var(--walk-pick)"
+  }))));
+}
+__ds_scope.WALK_LANDING = WALK_LANDING;
+__ds_scope.WalkDrawing = WalkDrawing;
+})(); } catch (e) { __ds_ns.__errors.push({ path: "components/brand/WalkDrawing.jsx", error: String((e && e.message) || e) }); }
+
+// components/navigation/Icon.jsx
+try { (() => {
+/* The product's Material glyphs, ALL INLINED — no icon font, no external request,
+   which is what the product itself does (`web/src/lib/ui/icons.tsx` inlines path
+   data; Android draws from `material-icons-extended`).
+
+   Path data is verbatim from Google's material-design-icons set (Apache-2.0),
+   classic FILLED 24px variant — the same set and variant the product cites — and
+   every glyph here also exists as a file in `assets/icons/`. Nothing is redrawn or
+   traced: if a glyph is missing, it gets exported, not invented.
+
+   ONE EXCEPTION: `graph_3` exists only in the newer Material *Symbols* set, so it
+   keeps that set's `0 -960 960 960` viewBox. Material ships no FILL-1 cut of it,
+   so this is a DERIVED one — the same official path with the node counters closed,
+   which turns the six hairline rings into solid dots and matches the weight of the
+   filled set. Derived, not redrawn: the geometry is Google's, only the counters
+   are gone. It now sits in a row with other glyphs without reading lighter.
+
+   TWO GLYPHS HAVE TWO CUTS, each on a control whose STATE is its fill: `person`,
+   because the bar's selected slot takes the filled one, and `lock` /
+   `lock_outline`, the chat foot's encryption toggle (post-MVP). Otherwise: one
+   weight, one fill style throughout — mixing fills is the most common way an
+   icon set starts to look accidental.
+
+   An icon never carries meaning alone: every icon-only control has a label. */
+
+const PATHS = {
+  dynamic_feed: ["M8,8H6v7c0,1.1,0.9,2,2,2h9v-2H8V8z", "M20,3h-8c-1.1,0-2,0.9-2,2v6c0,1.1,0.9,2,2,2h8c1.1,0,2-0.9,2-2V5C22,3.9,21.1,3,20,3z M20,11h-8V7h8V11z", "M4,12H2v7c0,1.1,0.9,2,2,2h9v-2H4V12z"],
+  person: ["M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"],
+  person_outline: ["M12 6c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2m0 10c2.7 0 5.8 1.29 6 2H6c.23-.72 3.31-2 6-2m0-12C9.79 4 8 5.79 8 8s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm0 10c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"],
+  add: ["M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"],
+  image: ["M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"],
+  search: ["M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"],
+  wallet: ["M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"],
+  settings: ["M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"],
+  visibility: ["M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"],
+  visibility_off: ["M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"],
+  /* Direction-sensitive: Android wraps it AutoMirrored for RTL. If RTL ever ships,
+     mirror this one with a transform at the call site — do not add a second path. */
+  arrow_back: ["M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"],
+  more_vert: ["M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"],
+  /* The comments affordance on a card. Filled, so it sits at the same weight as
+     the rest of the row. */
+  chat_bubble: ["M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"],
+  /* The checkbox's mark, and only that: never a selection indicator on a chip
+     (a check reflows every label in the row) and never decoration. */
+  check: ["M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"],
+  /* The one control a video wears. `volume_up` means sound is ON — the glyph shows
+     the CURRENT state, and the accessible name says what the tap will do. */
+  volume_up: ["M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"],
+  volume_off: ["M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"],
+  /* THE NODE-TYPE GLYPHS (readme §13, 2026-08-28): a reference row leads with
+     its node's kind. People wear their avatar and a media post its cover, so
+     these cover the rest — proposal, item, campaign, offer, chat — one per
+     kind, silhouettes deliberately distinct (an item is a box, an offer the
+     price tag). A text post wears the letter T as a tile, not a glyph. */
+  how_to_vote: ["M18 13h-.68l-2 2h1.91L19 17H5l1.78-2h2.05l-2-2H6l-3 3v4c0 1.1.89 2 1.99 2H19c1.1 0 2-.89 2-2v-4l-3-3zm-1-5.05l-4.95 4.95-3.54-3.54 4.95-4.95L17 7.95zm-4.24-5.66L6.39 8.66c-.39.39-.39 1.02 0 1.41l4.95 4.95c.39.39 1.02.39 1.41 0l6.36-6.36c.39-.39.39-1.02 0-1.41L14.16 2.3c-.38-.4-1.01-.4-1.4-.01z"],
+  inventory_2: ["M20,2H4C3,2,2,2.9,2,4v3.01C2,7.73,2.43,8.35,3,8.7V20c0,1.1,1.1,2,2,2h14c0.9,0,2-0.9,2-2V8.7c0.57-0.35,1-0.97,1-1.69V4 C22,2.9,21,2,20,2z M15,14H9v-2h6V14z M20,7H4V4h16V7z"],
+  campaign: ["M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z"],
+  sell: ["M21.41,11.41l-8.83-8.83C12.21,2.21,11.7,2,11.17,2H4C2.9,2,2,2.9,2,4v7.17c0,0.53,0.21,1.04,0.59,1.41l8.83,8.83 c0.78,0.78,2.05,0.78,2.83,0l7.17-7.17C22.2,13.46,22.2,12.2,21.41,11.41z M6.5,8C5.67,8,5,7.33,5,6.5S5.67,5,6.5,5S8,5.67,8,6.5 S7.33,8,6.5,8z"],
+  forum: ["M21 6h-2v9H6v2c0 .55.45 1 1 1h11l4 4V7c0-.55-.45-1-1-1zm-4 6V3c0-.55-.45-1-1-1H3c-.55 0-1 .45-1 1v14l4-4h10c.55 0 1-.45 1-1z"],
+  /* A chat MESSAGE, distinct from the chat that holds it (`forum`). */
+  send: ["M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"],
+  /* The band's bell — the notifications surface (notifications.md). */
+  notifications: ["M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"],
+  /* The compose media surfaces' glyphs (media slice, 2026-08-31). */
+  close: ["M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"],
+  /* The transport pair. Where a clip is the thing the reader came for — the
+     detail view, the fullscreen viewer — it carries play/pause and a timeline
+     (readme §13, the control ladder). A FEED CARD still draws neither: presence
+     on screen is the policy there, and the one exception is the play disc a
+     suppressed-autoplay card wears, where the device has already said no. */
+  play_arrow: ["M8 5v14l11-7z"],
+  pause: ["M6 19h4V5H6v14zm8-14v14h4V5h-4z"],
+  /* THE SAME SLOT'S THIRD STATE. A clip that has ended stops at its end, and
+     what play/pause held becomes `replay`. The plain glyph, never the
+     numeraled `replay_10` the skips below decline. */
+  replay: ["M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"],
+  /* The transport's flanking skips, and the toggle that hands the clip the
+     whole screen. Material ships `replay_10`/`forward_10` with the numerals
+     drawn as separate glyph paths; the plain double-triangles carry the same
+     meaning at this size without three-part path data that no one can check. */
+  fast_rewind: ["M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"],
+  fast_forward: ["M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"],
+  fullscreen: ["M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"],
+  /* THE STANCE FACE AS A GLYPH (review round 2). On the stream the anchor sits
+     on photography beside the rail's other glyphs, and an emoji — muted and
+     translucent for "no opinion yet" — is unreadable there and off-family
+     besides. `sentiment_neutral` is the same idea drawn as a line face, so the
+     rail reads as one set. The official cut draws its eyes as <circle>s; PATHS
+     holds paths only, so each is carried as an exact arc path — same geometry,
+     the `photo_camera` precedent. It is the UNSET state only: an opinion that
+     has been given still shows its own face, which is the readout. */
+  sentiment_neutral: ["M9 15.5h6v1H9v-1z", "M15.5 8a1.5 1.5 0 1 1 0 3 1.5 1.5 0 1 1 0-3z", "M8.5 8a1.5 1.5 0 1 1 0 3 1.5 1.5 0 1 1 0-3z", "M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z"],
+  /* The error snackbar's mark, before its message (jakob 2026-12-09, the
+     stream's failures): Material's `error`, a filled circle with an
+     exclamation point, in `--error-on-snackbar`. */
+  error: ["M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"],
+  /* Handing a post to the OS share sheet (reel round, 2026-09-03). */
+  share: ["M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"],
+  /* The avatar's change badge (profile round, 2026-09-01). The official cut
+     draws its lens as a <circle>; PATHS holds paths only, so that circle is
+     carried as an exact arc path — same geometry, nothing redrawn. */
+  photo_camera: ["M12 8.8a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 1 1 0-6.4z", "M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"],
+  /* The chronicle's tab glyphs (profile round, 2026-09-01): `dynamic_feed` is
+     already the posts idea, `chat_bubble` the comment's; `history` is the whole
+     record — everything, newest first. */
+  history: ["M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"],
+  drag_indicator: ["M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"],
+  lock: ["M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"],
+  /* The chat foot's lock toggle, off (the chats round, post-MVP, 2026-09-23).
+     `person`'s precedent: the one kind of place a second cut is allowed is a
+     control whose STATE is its fill — the bar's selected slot there, the
+     per-message encryption choice here (jakob: "state shown by the lock's
+     fill"). `lock_outline` from the same classic set, verbatim, so the two
+     cuts are one drawing at two fills rather than two drawings. */
+  lock_outline: ["M12,17c1.1,0,2-0.9,2-2s-0.9-2-2-2s-2,0.9-2,2S10.9,17,12,17z M18,8h-1V6c0-2.76-2.24-5-5-5S7,3.24,7,6v2H6 c-1.1,0-2,0.9-2,2v10c0,1.1,0.9,2,2,2h12c1.1,0,2-0.9,2-2V10C20,8.9,19.1,8,18,8z M8.9,6c0-1.71,1.39-3.1,3.1-3.1 s3.1,1.39,3.1,3.1v2H8.9V6z M18,20H6V10h12V20z"],
+  /* The chats list's floating New chat (the chats round, post-MVP,
+     2026-09-23). A bubble with a plus: the one glyph that says "a new
+     conversation" — `add` alone would be the bar's New post a second time on
+     the same screen, and `forum` is already the band's chats door. Classic
+     filled, verbatim. */
+  add_comment: ["M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18zM17 11h-4v4h-2v-4H7V9h4V5h2v4h4v2z"],
+  /* The chat foot's voice note (the chats integration round, post-MVP,
+     2026-09-24): hold to record. Classic filled `mic` (av/mic), verbatim from
+     material-design-icons, the background rect stripped per the set's rule. */
+  mic: ["M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"],
+  /* The locked voice recording's discard (the chats integration round's fix
+     pass, post-MVP, 2026-09-24). Classic filled `delete` (action/delete),
+     verbatim, the background rect stripped. */
+  delete: ["M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"],
+  expand_more: ["M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z"],
+  /* The saved-row unsave (the review-fix round), drawn today by post-MVP
+     `ChatSaved`'s rows. A filled bookmark is the one glyph a reader already
+     reads as "kept", so the row's unsave needs no word beside it. Classic
+     filled 24px, verbatim. */
+  bookmark: ["M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"],
+  /* The wallet's glyphs (item 12). `arrow_outward` is the direction badge —
+     outgoing as drawn, incoming rotated 180° by the badge that wears it. */
+  chevron_right: ["M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"],
+  arrow_outward: ["M6 6v2h8.59L5 17.59 6.41 19 16 9.41V18h2V6z"],
+  content_copy: ["M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"],
+  /* The Feed score's glyph. A branching graph: the score comes out of the graph,
+     and the branches hint at the paths folded up behind the number. Material
+     Symbols only, and the FILL-1 cut is derived (see the top of this file) —
+     hence the other viewBox. */
+  graph: ["M480-80q-50 0-85-35t-35-85q0-5 .5-11t1.5-11l-83-47q-16 14-36 21.5t-43 7.5q-50 0-85-35t-35-85q0-50 35-85t85-35q24 0 45 9t38 25l119-60q-3-23 2.5-45t19.5-41l-34-52q-7 2-14.5 3t-15.5 1q-50 0-85-35t-35-85q0-50 35-85t85-35q50 0 85 35t35 85q0 20-6.5 38.5T456-688l35 52q8-2 15-3t15-1q17 0 32 4t29 12l66-54q-4-10-6-20.5t-2-21.5q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35q-17 0-32-4.5T699-617l-66 55q4 10 6 20.5t2 21.5q0 50-35 85t-85 35q-24 0-45.5-9T437-434l-118 59q2 9 1.5 18t-2.5 18l84 48q16-14 35.5-21.5T480-320q50 0 85 35t35 85q0 50-35 85t-85 35Z"]
+};
+
+/* Only `graph` departs from the classic 24×24 box. */
+const VIEWBOX = {
+  graph: "0 -960 960 960"
+};
+
+/* The mark, as a glyph. Geometry copied VERBATIM from assets/cogra-mark.svg — the
+   source of truth — and never redrawn: the bowl circle, the descender path, and
+   the pick. `pickColor` defaults to the loud surface, matching the standalone
+   mark; pass "currentColor" for a monochrome cut. */
+function Mark({
+  size,
+  pickColor,
+  style
+}) {
+  return /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 100 100",
+    width: size,
+    height: size,
+    "aria-hidden": "true",
+    style: style
+  }, /*#__PURE__*/React.createElement("circle", {
+    cx: "50",
+    cy: "38.35",
+    r: "22.52",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "15.66"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M72.520 17.220 L72.520 62.560 C72.450 63.280 72.340 65.460 72.090 66.870 C71.830 68.290 71.480 69.710 70.980 71.050 C70.470 72.390 69.830 73.720 69.060 74.920 C68.280 76.130 67.360 77.280 66.330 78.270 C65.300 79.270 64.110 80.150 62.880 80.890 C61.660 81.620 60.310 82.210 58.950 82.690 C57.600 83.170 56.180 83.500 54.760 83.740 C53.340 83.980 51.890 84.080 50.450 84.140 C49.010 84.200 47.560 84.170 46.120 84.090 C44.680 84.020 42.520 83.760 41.810 83.690",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "15.66",
+    strokeLinecap: "round",
+    strokeLinejoin: "round"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "53.53",
+    cy: "34.82",
+    r: "8.52",
+    fill: pickColor
+  }));
+}
+
+/* THE SEMANTIC GLYPH ATOMS (readme §13, Masters/variants/atoms). A MEANING is
+   assigned its glyph exactly once, here — a surface never picks a glyph for a
+   node kind on its own, it asks this map. Swap one assignment (a chat message
+   moved from `forum` to `send`, 2026-08-28) and every screen that draws that
+   meaning updates. Kinds whose mark is not a glyph (a person's avatar, a media
+   post's cover, the text post's T tile, the topic's #) are `NodeMark`'s
+   business, in `content/ReferenceRow.jsx`. */
+const NODE_GLYPHS = {
+  comment: "chat_bubble",
+  proposal: "how_to_vote",
+  item: "inventory_2",
+  campaign: "campaign",
+  offer: "sell",
+  chat: "forum",
+  message: "send"
+};
+function Icon({
+  name,
+  size = 24,
+  pickColor = "var(--surface-loud)",
+  style
+}) {
+  if (name === "mark") return /*#__PURE__*/React.createElement(Mark, {
+    size: size,
+    pickColor: pickColor,
+    style: style
+  });
+  const paths = PATHS[name];
+  if (paths === undefined) return null;
+  return /*#__PURE__*/React.createElement("svg", {
+    viewBox: VIEWBOX[name] ?? "0 0 24 24",
+    width: size,
+    height: size,
+    fill: "currentColor",
+    "aria-hidden": "true",
+    style: {
+      flex: "none",
+      ...style
+    }
+  }, paths.map(d => /*#__PURE__*/React.createElement("path", {
+    key: d,
+    d: d
+  })));
+}
+__ds_scope.NODE_GLYPHS = NODE_GLYPHS;
+__ds_scope.Icon = Icon;
+})(); } catch (e) { __ds_ns.__errors.push({ path: "components/navigation/Icon.jsx", error: String((e && e.message) || e) }); }
+
+// components/brand/Wordmark.jsx
+try { (() => {
+const { Icon } = __ds_scope;
+function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
+/* THE WORDMARK: lowercase `cogra` in Figtree 700, `primary`, with the mark
+   standing in for the g (guidelines/brand-wordmark.html). The mark takes the
+   real glyph's own metrics — advance 0.601em, left sidebearing, x-height and
+   descender — so "co" and "ra" keep the font's spacing and the bowl tops out
+   level with the o and the r. The mark is `Icon name="mark"`, its geometry
+   copied verbatim from assets/cogra-mark.svg and never redrawn (readme §6):
+   the letter takes `primary`, the pick `primary-container`.
+
+   ONE SIZE IN USE, 32px (jakob 2026-12-21, L12): the landing's head and the
+   entry screens' heads wear it alike. `size` is the font size in px.
+
+   NEVER A LINK BY ITSELF. Where it names the page it is spoken through
+   `label` (an image named by its word); where it only dresses a head it
+   passes none and is hidden from assistive technology. */
+function Wordmark({
+  size = 32,
+  label,
+  node,
+  style
+}) {
+  const spoken = label ? {
+    role: "img",
+    "aria-label": label
+  } : {
+    "aria-hidden": "true"
+  };
+  return /*#__PURE__*/React.createElement("span", _extends({}, spoken, {
+    style: {
+      display: "inline-block",
+      fontFamily: "var(--font-sans)",
+      fontSize: `${size}px`,
+      fontWeight: 700,
+      lineHeight: 1,
+      letterSpacing: "-0.01em",
+      color: "var(--primary)",
+      whiteSpace: "nowrap",
+      ...style
+    },
+    "data-node": node
+  }), "co", /*#__PURE__*/React.createElement("span", {
+    style: {
+      position: "relative",
+      display: "inline-block",
+      width: "0.601em",
+      height: "1px",
+      verticalAlign: "baseline"
+    }
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "mark",
+    size: Math.round(size * 0.863 * 100) / 100,
+    pickColor: "var(--primary-container)",
+    style: {
+      position: "absolute",
+      left: "-0.140em",
+      bottom: "-0.282em",
+      overflow: "visible"
+    }
+  })), "ra");
+}
+__ds_scope.Wordmark = Wordmark;
+})(); } catch (e) { __ds_ns.__errors.push({ path: "components/brand/Wordmark.jsx", error: String((e && e.message) || e) }); }
+
+// components/brand/EntryHead.jsx
+try { (() => {
+const { WalkDrawing, Wordmark } = __ds_scope;
+/* THE ENTRY HEAD: CoGra's own picture at the top of the entrance (jakob
+   2026-12-21, N6 and N7; the look the sign-in draft drew), so the doors in
+   read as CoGra and not as a bare form. Two strengths, one per kind of
+   screen:
+
+   FULL, on `Sign in` and `Enter your invite` (N6): the upper part of the
+   screen on the brand wash, the walk standing still on it and the wordmark
+   at its left; the screen's header stands over it, and the form follows on
+   a sheet laid over the wash's foot (`ENTRY_SHEET`). The wash is the
+   screen's one wash, a full-bleed region and never a card fill (readme §13,
+   *The entrance wears the wash*); the field's dots take one step more on it
+   so they are still felt.
+
+   QUIET, on `Join` (N6, N7): the wordmark at the head's top left and the
+   walk growing out of the inviter's picture, on the plain ground. The walk
+   is drawn without its pick (`WalkDrawing pick={false}`): the screen stands
+   the picture over the pick's point, the centre of the head's width,
+   `ENTRY_QUIET.pick` from its top.
+
+   DECORATION (jakob 2026-12-21, L4): the head is hidden from assistive
+   technology, holds no control and no words a reader needs, and the
+   wordmark in it is no link. It carries no `data-node`: it names nothing,
+   and it never wraps a named element, so no registered path moves under it.
+
+   ONE WORDMARK SIZE, 32px (L12). Both stills are pinned data, the sign-in
+   draft's own two compositions set into the walk's 1000-wide field: the
+   head is 1000 field units wide at 390, so a phone narrower than that
+   slices the drawing's sides evenly and every lit dot stays inside down to
+   360. Nothing in it moves (readme §4, *Motion*). */
+
+/* The full head's still: the draft's, drawn over a 390 × 300 wash. */
+const ENTRY_WALK_FULL = {
+  pick: {
+    x: 697.4,
+    y: 384.6,
+    r: 22.5
+  },
+  near: [{
+    x: 502.6,
+    y: 307.7,
+    r: 11.3,
+    bend: -0.22,
+    wig: 0.1
+  }, {
+    x: 835.9,
+    y: 205.1,
+    r: 12.1,
+    bend: 0.2,
+    wig: -0.12
+  }, {
+    x: 902.6,
+    y: 502.6,
+    r: 10.4,
+    bend: -0.18,
+    wig: 0.16
+  }, {
+    x: 605.1,
+    y: 548.7,
+    r: 9.5,
+    bend: 0.24,
+    wig: -0.06
+  }],
+  second: [{
+    from: 0,
+    x: 323.1,
+    y: 430.8,
+    r: 8.7,
+    bend: 0.22,
+    wig: -0.1
+  }, {
+    from: 1,
+    x: 928.2,
+    y: 56.4,
+    r: 8.7,
+    bend: -0.2,
+    wig: 0.12
+  }, {
+    from: 1,
+    x: 605.1,
+    y: 112.8,
+    r: 6.9,
+    bend: 0.18,
+    wig: -0.14
+  }, {
+    from: 3,
+    x: 389.7,
+    y: 569.2,
+    r: 7.8,
+    bend: -0.14,
+    wig: 0.08
+  }],
+  third: [{
+    from: 0,
+    x: 148.7,
+    y: 512.8,
+    r: 5.5,
+    bend: 0.24,
+    wig: -0.1
+  }],
+  field: [[56.4, 384.6, 4.2, 1], [235.9, 579.5, 3.5], [76.9, 605.1, 4.5], [451.3, 71.8, 4.2], [759, 41, 3.8, 1], [543.6, 441, 3.1, 1], [984.6, 384.6, 4.5], [984.6, 184.6, 3.8], [384.6, 333.3, 3.1], [769.2, 605.1, 3.5, 1], [307.7, 46.2, 3.1, 1], [246.2, 359, 2.8]]
+};
+
+/* The quiet head's still: the draft's Join head, 390 × 132; the pick is the
+   inviter's picture's place (its radius the picture's 32px). */
+const ENTRY_WALK_QUIET = {
+  pick: {
+    x: 500,
+    y: 225.6,
+    r: 69.3
+  },
+  near: [{
+    x: 246.2,
+    y: 164.1,
+    r: 10.8,
+    bend: 0.2,
+    wig: -0.1
+  }, {
+    x: 769.2,
+    y: 128.2,
+    r: 11.9,
+    bend: -0.2,
+    wig: 0.12
+  }, {
+    x: 784.6,
+    y: 307.7,
+    r: 9.8,
+    bend: 0.16,
+    wig: -0.1
+  }, {
+    x: 282.1,
+    y: 312.8,
+    r: 9.1,
+    bend: -0.18,
+    wig: 0.1
+  }],
+  second: [{
+    from: 0,
+    x: 102.6,
+    y: 235.9,
+    r: 7.8,
+    bend: -0.2,
+    wig: 0.1
+  }, {
+    from: 1,
+    x: 928.2,
+    y: 205.1,
+    r: 8.2,
+    bend: 0.18,
+    wig: -0.12
+  }],
+  third: [{
+    from: 1,
+    x: 846.2,
+    y: 30.8,
+    r: 5.6,
+    bend: -0.2,
+    wig: 0.1
+  }],
+  field: [[384.6, 35.9, 3.9, 1], [630.8, 35.9, 4.3], [912.8, 323.1, 4.3], [76.9, 328.2, 4.8, 1], [410.3, 328.2, 3.5], [610.3, 328.2, 3.5, 1], [51.3, 112.8, 3.9]]
+};
+
+/* The geometry a placer needs. FULL: the wash's height, and where the sheet
+   starts under the 48px header (the sheet overlaps the wash's foot by 16, so
+   its rounded corners stand on the wash). QUIET: the head's height and the
+   inviter's picture's top inside it. */
+const ENTRY_FULL = {
+  height: 300,
+  sheetTop: 236
+};
+const ENTRY_QUIET = {
+  height: 132,
+  pick: 56
+};
+
+/* The fuller look's form: the screen's own body, laid on `surface` as a
+   sheet with the extra-large top corners (`BottomSheet`'s), its own 24px
+   inset, over the wash's foot. The board keeps every element, word and size
+   inside it; only the body's ground and place change. */
+const ENTRY_SHEET = {
+  position: "relative",
+  marginTop: ENTRY_FULL.sheetTop,
+  flex: 1,
+  display: "flex",
+  flexDirection: "column",
+  padding: "24px 24px 32px",
+  overflow: "hidden",
+  background: "var(--surface)",
+  borderRadius: "var(--radius-extra-large) var(--radius-extra-large) 0 0"
+};
+const HEAD_CSS = `
+.cg-entry-wash .cg-walk { --walk-field: var(--surface-container-high); --walk-field-alt: var(--surface-container-high); }
+[data-theme="dark"] .cg-entry-wash .cg-walk { --walk-field: var(--surface-variant); --walk-field-alt: var(--surface-variant); }
+`;
+function EntryHead({
+  strength = "full"
+}) {
+  if (strength === "quiet") {
+    /* Stands behind its placer's content: the placer is a positioned box
+       that isolates (`position: relative; isolation: isolate`), padded
+       `ENTRY_QUIET.pick` at its top so the picture lands on the pick's
+       point; the head reaches 24px past it on each side, to the screen's
+       edges. */
+    return /*#__PURE__*/React.createElement("div", {
+      "aria-hidden": "true",
+      style: {
+        position: "absolute",
+        top: 0,
+        left: -24,
+        right: -24,
+        height: ENTRY_QUIET.height,
+        zIndex: -1
+      }
+    }, /*#__PURE__*/React.createElement(WalkDrawing, {
+      steps: ENTRY_WALK_QUIET,
+      view: {
+        x: 0,
+        y: 0,
+        w: 1000,
+        h: 338.5
+      },
+      width: "100%",
+      height: ENTRY_QUIET.height,
+      dotScale: 1.183,
+      pick: false
+    }), /*#__PURE__*/React.createElement(Wordmark, {
+      size: 32,
+      style: {
+        position: "absolute",
+        left: 24,
+        top: 4
+      }
+    }));
+  }
+  /* Stands at the screen's top, behind the header: the placer lifts the
+     header over it (a positioned box) and lays `ENTRY_SHEET` after it. */
+  return /*#__PURE__*/React.createElement("div", {
+    className: "cg-entry-wash",
+    "aria-hidden": "true",
+    style: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      height: ENTRY_FULL.height,
+      background: "var(--surface-hero)",
+      overflow: "hidden"
+    }
+  }, /*#__PURE__*/React.createElement("style", {
+    dangerouslySetInnerHTML: {
+      __html: HEAD_CSS
+    }
+  }), /*#__PURE__*/React.createElement(WalkDrawing, {
+    steps: ENTRY_WALK_FULL,
+    view: {
+      x: 0,
+      y: 0,
+      w: 1000,
+      h: 769.2
+    },
+    width: "100%",
+    height: ENTRY_FULL.height,
+    dotScale: 1.479
+  }), /*#__PURE__*/React.createElement(Wordmark, {
+    size: 32,
+    style: {
+      position: "absolute",
+      left: 24,
+      top: 64
+    }
+  }));
+}
+__ds_scope.ENTRY_WALK_FULL = ENTRY_WALK_FULL;
+__ds_scope.ENTRY_WALK_QUIET = ENTRY_WALK_QUIET;
+__ds_scope.ENTRY_FULL = ENTRY_FULL;
+__ds_scope.ENTRY_QUIET = ENTRY_QUIET;
+__ds_scope.ENTRY_SHEET = ENTRY_SHEET;
+__ds_scope.EntryHead = EntryHead;
+})(); } catch (e) { __ds_ns.__errors.push({ path: "components/brand/EntryHead.jsx", error: String((e && e.message) || e) }); }
 
 // components/core/Button.jsx
 try { (() => {
@@ -681,6 +1676,12 @@ function nameInLine(text) {
     style: LINE_WORDS
   }, after));
 }
+/* The same, as an element, for the screens: `<NameInLine text={…} />`. */
+function NameInLine({
+  text
+}) {
+  return /*#__PURE__*/React.createElement(React.Fragment, null, nameInLine(text));
+}
 __ds_scope.REDACTED_RING = REDACTED_RING;
 __ds_scope.REDACTED_ACTOR_NAME = REDACTED_ACTOR_NAME;
 __ds_scope.HIDE_ACTOR_LABEL = HIDE_ACTOR_LABEL;
@@ -690,6 +1691,7 @@ __ds_scope.ActorChip = ActorChip;
 __ds_scope.nameInText = nameInText;
 __ds_scope.NameInText = NameInText;
 __ds_scope.nameInLine = nameInLine;
+__ds_scope.NameInLine = NameInLine;
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/people/ActorChip.jsx", error: String((e && e.message) || e) }); }
 
 // components/stance/StanceReadout.jsx
@@ -849,7 +1851,7 @@ const STANCE_SEVERANCE_WORDS = {
   /** The confirming button's label while its signing is in flight. */
   busy: "Walking it back…",
   title: () => "Walk it all back?",
-  effect: targetLabel => `Your opinion of ${targetLabel} drops to nothing. It stops reaching your feed, you stop earning from it, and nothing passes on through you.`,
+  effect: targetLabel => `Your opinion of ${targetLabel} drops to nothing. It stops reaching your feed, and nothing passes on through you.`,
   sum: (targetLabel, total) => `Everything you've said about ${targetLabel} adds up to ${total}, and that is what this walks back.`,
   /** How a bundle already at nothing reads, wherever it is read as a sentence. */
   gone: targetLabel => `You've walked ${targetLabel} back to nothing.`,
@@ -863,7 +1865,7 @@ const STANCE_SEVERANCE_WORDS = {
 
 /* THE WRITE RULE'S WORDS, AT THE STANCE FAMILY'S SCALES (copy-voice, *Faults
    by code*). The seal's panel says the draft is kept; nothing in this family
-   keeps a draft, so its fact stops at what was not signed or spent. One
+   keeps a draft, so its fact stops at what was not signed. One
    object, because the pad, the alternates, the row and the two dialogs
    raised over the pad all say the same refusal, and a sentence kept in two
    files is a sentence that drifts:
@@ -879,10 +1881,10 @@ const STANCE_SEVERANCE_WORDS = {
      ask 15). */
 const WRITE_RULE_WORDS = {
   title: "You've reached the signing limit",
-  padFact: "Only so much can be signed in a short time. Nothing was signed or spent.",
+  padFact: "Only so much can be signed in a short time. Nothing was signed.",
   help: "Why signing waits",
   row: "Signing limit reached for now.",
-  dialog: "Signing limit reached for now. Nothing was signed or spent."
+  dialog: "Signing limit reached for now. Nothing was signed."
 };
 
 /** A family's severance words, or the default family's. */
@@ -2131,7 +3133,7 @@ function alternatesHelp(names) {
    of the reader's, so its line stops at the opinion. */
 function unreachableHelp(names, targetLabel) {
   const stays = targetLabel.startsWith("@") ? `${targetLabel} stays under Your people` : targetLabel.startsWith("#") ? `${targetLabel} stays on Your tags` : null;
-  return [stays === null ? "It still counts among your opinions." : `It still counts among your opinions — ${stays}.`, "It shapes no one's feed, earns nothing, and nothing passes on through you.", `${severanceWords(names).control} is different: its own act, confirmed and paid for, that leaves a clean slate.`];
+  return [stays === null ? "It still counts among your opinions." : `It still counts among your opinions — ${stays}.`, "It shapes no one's feed, and nothing passes on through you.", `${severanceWords(names).control} is different: its own act, confirmed, that leaves a clean slate.`];
 }
 __ds_scope.DIMENSION_MIN = DIMENSION_MIN;
 __ds_scope.DIMENSION_MAX = DIMENSION_MAX;
@@ -2390,11 +3392,15 @@ function UploadStatusLine({
    `message` is the short form `Limit reached for now.`, here and in
    `UploadStatusLine`'s `failed` gate, since `Retry` stands beside it
    (jakob 2026-12-16, point 25, in its short form). */
+/* `removable={false}` drops the line's own way back (jakob 2026-12-21, F4):
+   where the screen's own `Undo` already unstages the pick (`ProfileEdit`),
+   `Remove it` would be a second way to the same act on one screen. */
 function UploadErrorLine({
   message = "One picture didn't upload.",
   onRetry,
   onRemove,
   onUndo,
+  removable = true,
   node
 }) {
   return /*#__PURE__*/React.createElement("p", {
@@ -2415,11 +3421,11 @@ function UploadErrorLine({
     size: "sm",
     onClick: onRetry,
     node: node && "retry"
-  }, "Retry"), " ", /*#__PURE__*/React.createElement("span", {
+  }, "Retry"), removable && /*#__PURE__*/React.createElement(React.Fragment, null, " ", /*#__PURE__*/React.createElement("span", {
     style: {
       color: "var(--text-secondary)"
     }
-  }, "\xB7"), " "), onUndo ? /*#__PURE__*/React.createElement(InlineAction, {
+  }, "\xB7"), " ")), !removable ? null : onUndo ? /*#__PURE__*/React.createElement(InlineAction, {
     size: "sm",
     onClick: onUndo,
     node: node && "undo"
@@ -2739,245 +3745,6 @@ function ActsCard({
 __ds_scope.ActsCard = ActsCard;
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/compose/ActsCard.jsx", error: String((e && e.message) || e) }); }
 
-// components/navigation/Icon.jsx
-try { (() => {
-/* The product's Material glyphs, ALL INLINED — no icon font, no external request,
-   which is what the product itself does (`web/src/lib/ui/icons.tsx` inlines path
-   data; Android draws from `material-icons-extended`).
-
-   Path data is verbatim from Google's material-design-icons set (Apache-2.0),
-   classic FILLED 24px variant — the same set and variant the product cites — and
-   every glyph here also exists as a file in `assets/icons/`. Nothing is redrawn or
-   traced: if a glyph is missing, it gets exported, not invented.
-
-   ONE EXCEPTION: `graph_3` exists only in the newer Material *Symbols* set, so it
-   keeps that set's `0 -960 960 960` viewBox. Material ships no FILL-1 cut of it,
-   so this is a DERIVED one — the same official path with the node counters closed,
-   which turns the six hairline rings into solid dots and matches the weight of the
-   filled set. Derived, not redrawn: the geometry is Google's, only the counters
-   are gone. It now sits in a row with other glyphs without reading lighter.
-
-   TWO GLYPHS HAVE TWO CUTS, each on a control whose STATE is its fill: `person`,
-   because the bar's selected slot takes the filled one, and `lock` /
-   `lock_outline`, the chat foot's encryption toggle (post-MVP). Otherwise: one
-   weight, one fill style throughout — mixing fills is the most common way an
-   icon set starts to look accidental.
-
-   An icon never carries meaning alone: every icon-only control has a label. */
-
-const PATHS = {
-  dynamic_feed: ["M8,8H6v7c0,1.1,0.9,2,2,2h9v-2H8V8z", "M20,3h-8c-1.1,0-2,0.9-2,2v6c0,1.1,0.9,2,2,2h8c1.1,0,2-0.9,2-2V5C22,3.9,21.1,3,20,3z M20,11h-8V7h8V11z", "M4,12H2v7c0,1.1,0.9,2,2,2h9v-2H4V12z"],
-  person: ["M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"],
-  person_outline: ["M12 6c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2m0 10c2.7 0 5.8 1.29 6 2H6c.23-.72 3.31-2 6-2m0-12C9.79 4 8 5.79 8 8s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm0 10c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"],
-  add: ["M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"],
-  image: ["M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"],
-  search: ["M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"],
-  wallet: ["M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"],
-  settings: ["M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"],
-  visibility: ["M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"],
-  visibility_off: ["M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"],
-  /* Direction-sensitive: Android wraps it AutoMirrored for RTL. If RTL ever ships,
-     mirror this one with a transform at the call site — do not add a second path. */
-  arrow_back: ["M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"],
-  more_vert: ["M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"],
-  /* The comments affordance on a card. Filled, so it sits at the same weight as
-     the rest of the row. */
-  chat_bubble: ["M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"],
-  /* The checkbox's mark, and only that: never a selection indicator on a chip
-     (a check reflows every label in the row) and never decoration. */
-  check: ["M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"],
-  /* The one control a video wears. `volume_up` means sound is ON — the glyph shows
-     the CURRENT state, and the accessible name says what the tap will do. */
-  volume_up: ["M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"],
-  volume_off: ["M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"],
-  /* THE NODE-TYPE GLYPHS (readme §13, 2026-08-28): a reference row leads with
-     its node's kind. People wear their avatar and a media post its cover, so
-     these cover the rest — proposal, item, campaign, offer, chat — one per
-     kind, silhouettes deliberately distinct (an item is a box, an offer the
-     price tag). A text post wears the letter T as a tile, not a glyph. */
-  how_to_vote: ["M18 13h-.68l-2 2h1.91L19 17H5l1.78-2h2.05l-2-2H6l-3 3v4c0 1.1.89 2 1.99 2H19c1.1 0 2-.89 2-2v-4l-3-3zm-1-5.05l-4.95 4.95-3.54-3.54 4.95-4.95L17 7.95zm-4.24-5.66L6.39 8.66c-.39.39-.39 1.02 0 1.41l4.95 4.95c.39.39 1.02.39 1.41 0l6.36-6.36c.39-.39.39-1.02 0-1.41L14.16 2.3c-.38-.4-1.01-.4-1.4-.01z"],
-  inventory_2: ["M20,2H4C3,2,2,2.9,2,4v3.01C2,7.73,2.43,8.35,3,8.7V20c0,1.1,1.1,2,2,2h14c0.9,0,2-0.9,2-2V8.7c0.57-0.35,1-0.97,1-1.69V4 C22,2.9,21,2,20,2z M15,14H9v-2h6V14z M20,7H4V4h16V7z"],
-  campaign: ["M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z"],
-  sell: ["M21.41,11.41l-8.83-8.83C12.21,2.21,11.7,2,11.17,2H4C2.9,2,2,2.9,2,4v7.17c0,0.53,0.21,1.04,0.59,1.41l8.83,8.83 c0.78,0.78,2.05,0.78,2.83,0l7.17-7.17C22.2,13.46,22.2,12.2,21.41,11.41z M6.5,8C5.67,8,5,7.33,5,6.5S5.67,5,6.5,5S8,5.67,8,6.5 S7.33,8,6.5,8z"],
-  forum: ["M21 6h-2v9H6v2c0 .55.45 1 1 1h11l4 4V7c0-.55-.45-1-1-1zm-4 6V3c0-.55-.45-1-1-1H3c-.55 0-1 .45-1 1v14l4-4h10c.55 0 1-.45 1-1z"],
-  /* A chat MESSAGE, distinct from the chat that holds it (`forum`). */
-  send: ["M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"],
-  /* The band's bell — the notifications surface (notifications.md). */
-  notifications: ["M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"],
-  /* The compose media surfaces' glyphs (media slice, 2026-08-31). */
-  close: ["M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"],
-  /* The transport pair. Where a clip is the thing the reader came for — the
-     detail view, the fullscreen viewer — it carries play/pause and a timeline
-     (readme §13, the control ladder). A FEED CARD still draws neither: presence
-     on screen is the policy there, and the one exception is the play disc a
-     suppressed-autoplay card wears, where the device has already said no. */
-  play_arrow: ["M8 5v14l11-7z"],
-  pause: ["M6 19h4V5H6v14zm8-14v14h4V5h-4z"],
-  /* THE SAME SLOT'S THIRD STATE. A clip that has ended stops at its end, and
-     what play/pause held becomes `replay`. The plain glyph, never the
-     numeraled `replay_10` the skips below decline. */
-  replay: ["M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"],
-  /* The transport's flanking skips, and the toggle that hands the clip the
-     whole screen. Material ships `replay_10`/`forward_10` with the numerals
-     drawn as separate glyph paths; the plain double-triangles carry the same
-     meaning at this size without three-part path data that no one can check. */
-  fast_rewind: ["M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"],
-  fast_forward: ["M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"],
-  fullscreen: ["M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"],
-  /* THE STANCE FACE AS A GLYPH (review round 2). On the stream the anchor sits
-     on photography beside the rail's other glyphs, and an emoji — muted and
-     translucent for "no opinion yet" — is unreadable there and off-family
-     besides. `sentiment_neutral` is the same idea drawn as a line face, so the
-     rail reads as one set. The official cut draws its eyes as <circle>s; PATHS
-     holds paths only, so each is carried as an exact arc path — same geometry,
-     the `photo_camera` precedent. It is the UNSET state only: an opinion that
-     has been given still shows its own face, which is the readout. */
-  sentiment_neutral: ["M9 15.5h6v1H9v-1z", "M15.5 8a1.5 1.5 0 1 1 0 3 1.5 1.5 0 1 1 0-3z", "M8.5 8a1.5 1.5 0 1 1 0 3 1.5 1.5 0 1 1 0-3z", "M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z"],
-  /* The error snackbar's mark, before its message (jakob 2026-12-09, the
-     stream's failures): Material's `error`, a filled circle with an
-     exclamation point, in `--error-on-snackbar`. */
-  error: ["M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"],
-  /* Handing a post to the OS share sheet (reel round, 2026-09-03). */
-  share: ["M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"],
-  /* The avatar's change badge (profile round, 2026-09-01). The official cut
-     draws its lens as a <circle>; PATHS holds paths only, so that circle is
-     carried as an exact arc path — same geometry, nothing redrawn. */
-  photo_camera: ["M12 8.8a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 1 1 0-6.4z", "M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"],
-  /* The chronicle's tab glyphs (profile round, 2026-09-01): `dynamic_feed` is
-     already the posts idea, `chat_bubble` the comment's; `history` is the whole
-     record — everything, newest first. */
-  history: ["M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"],
-  drag_indicator: ["M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"],
-  lock: ["M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"],
-  /* The chat foot's lock toggle, off (the chats round, post-MVP, 2026-09-23).
-     `person`'s precedent: the one kind of place a second cut is allowed is a
-     control whose STATE is its fill — the bar's selected slot there, the
-     per-message encryption choice here (jakob: "state shown by the lock's
-     fill"). `lock_outline` from the same classic set, verbatim, so the two
-     cuts are one drawing at two fills rather than two drawings. */
-  lock_outline: ["M12,17c1.1,0,2-0.9,2-2s-0.9-2-2-2s-2,0.9-2,2S10.9,17,12,17z M18,8h-1V6c0-2.76-2.24-5-5-5S7,3.24,7,6v2H6 c-1.1,0-2,0.9-2,2v10c0,1.1,0.9,2,2,2h12c1.1,0,2-0.9,2-2V10C20,8.9,19.1,8,18,8z M8.9,6c0-1.71,1.39-3.1,3.1-3.1 s3.1,1.39,3.1,3.1v2H8.9V6z M18,20H6V10h12V20z"],
-  /* The chats list's floating New chat (the chats round, post-MVP,
-     2026-09-23). A bubble with a plus: the one glyph that says "a new
-     conversation" — `add` alone would be the bar's New post a second time on
-     the same screen, and `forum` is already the band's chats door. Classic
-     filled, verbatim. */
-  add_comment: ["M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18zM17 11h-4v4h-2v-4H7V9h4V5h2v4h4v2z"],
-  /* The chat foot's voice note (the chats integration round, post-MVP,
-     2026-09-24): hold to record. Classic filled `mic` (av/mic), verbatim from
-     material-design-icons, the background rect stripped per the set's rule. */
-  mic: ["M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"],
-  /* The locked voice recording's discard (the chats integration round's fix
-     pass, post-MVP, 2026-09-24). Classic filled `delete` (action/delete),
-     verbatim, the background rect stripped. */
-  delete: ["M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"],
-  expand_more: ["M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z"],
-  /* The saved-row unsave (the review-fix round), drawn today by post-MVP
-     `ChatSaved`'s rows. A filled bookmark is the one glyph a reader already
-     reads as "kept", so the row's unsave needs no word beside it. Classic
-     filled 24px, verbatim. */
-  bookmark: ["M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"],
-  /* The wallet's glyphs (item 12). `arrow_outward` is the direction badge —
-     outgoing as drawn, incoming rotated 180° by the badge that wears it. */
-  chevron_right: ["M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"],
-  arrow_outward: ["M6 6v2h8.59L5 17.59 6.41 19 16 9.41V18h2V6z"],
-  content_copy: ["M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"],
-  /* The Feed score's glyph. A branching graph: the score comes out of the graph,
-     and the branches hint at the paths folded up behind the number. Material
-     Symbols only, and the FILL-1 cut is derived (see the top of this file) —
-     hence the other viewBox. */
-  graph: ["M480-80q-50 0-85-35t-35-85q0-5 .5-11t1.5-11l-83-47q-16 14-36 21.5t-43 7.5q-50 0-85-35t-35-85q0-50 35-85t85-35q24 0 45 9t38 25l119-60q-3-23 2.5-45t19.5-41l-34-52q-7 2-14.5 3t-15.5 1q-50 0-85-35t-35-85q0-50 35-85t85-35q50 0 85 35t35 85q0 20-6.5 38.5T456-688l35 52q8-2 15-3t15-1q17 0 32 4t29 12l66-54q-4-10-6-20.5t-2-21.5q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35q-17 0-32-4.5T699-617l-66 55q4 10 6 20.5t2 21.5q0 50-35 85t-85 35q-24 0-45.5-9T437-434l-118 59q2 9 1.5 18t-2.5 18l84 48q16-14 35.5-21.5T480-320q50 0 85 35t35 85q0 50-35 85t-85 35Z"]
-};
-
-/* Only `graph` departs from the classic 24×24 box. */
-const VIEWBOX = {
-  graph: "0 -960 960 960"
-};
-
-/* The mark, as a glyph. Geometry copied VERBATIM from assets/cogra-mark.svg — the
-   source of truth — and never redrawn: the bowl circle, the descender path, and
-   the pick. `pickColor` defaults to the loud surface, matching the standalone
-   mark; pass "currentColor" for a monochrome cut. */
-function Mark({
-  size,
-  pickColor,
-  style
-}) {
-  return /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 100 100",
-    width: size,
-    height: size,
-    "aria-hidden": "true",
-    style: style
-  }, /*#__PURE__*/React.createElement("circle", {
-    cx: "50",
-    cy: "38.35",
-    r: "22.52",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: "15.66"
-  }), /*#__PURE__*/React.createElement("path", {
-    d: "M72.520 17.220 L72.520 62.560 C72.450 63.280 72.340 65.460 72.090 66.870 C71.830 68.290 71.480 69.710 70.980 71.050 C70.470 72.390 69.830 73.720 69.060 74.920 C68.280 76.130 67.360 77.280 66.330 78.270 C65.300 79.270 64.110 80.150 62.880 80.890 C61.660 81.620 60.310 82.210 58.950 82.690 C57.600 83.170 56.180 83.500 54.760 83.740 C53.340 83.980 51.890 84.080 50.450 84.140 C49.010 84.200 47.560 84.170 46.120 84.090 C44.680 84.020 42.520 83.760 41.810 83.690",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: "15.66",
-    strokeLinecap: "round",
-    strokeLinejoin: "round"
-  }), /*#__PURE__*/React.createElement("circle", {
-    cx: "53.53",
-    cy: "34.82",
-    r: "8.52",
-    fill: pickColor
-  }));
-}
-
-/* THE SEMANTIC GLYPH ATOMS (readme §13, Masters/variants/atoms). A MEANING is
-   assigned its glyph exactly once, here — a surface never picks a glyph for a
-   node kind on its own, it asks this map. Swap one assignment (a chat message
-   moved from `forum` to `send`, 2026-08-28) and every screen that draws that
-   meaning updates. Kinds whose mark is not a glyph (a person's avatar, a media
-   post's cover, the text post's T tile, the topic's #) are `NodeMark`'s
-   business, in `content/ReferenceRow.jsx`. */
-const NODE_GLYPHS = {
-  comment: "chat_bubble",
-  proposal: "how_to_vote",
-  item: "inventory_2",
-  campaign: "campaign",
-  offer: "sell",
-  chat: "forum",
-  message: "send"
-};
-function Icon({
-  name,
-  size = 24,
-  pickColor = "var(--surface-loud)",
-  style
-}) {
-  if (name === "mark") return /*#__PURE__*/React.createElement(Mark, {
-    size: size,
-    pickColor: pickColor,
-    style: style
-  });
-  const paths = PATHS[name];
-  if (paths === undefined) return null;
-  return /*#__PURE__*/React.createElement("svg", {
-    viewBox: VIEWBOX[name] ?? "0 0 24 24",
-    width: size,
-    height: size,
-    fill: "currentColor",
-    "aria-hidden": "true",
-    style: {
-      flex: "none",
-      ...style
-    }
-  }, paths.map(d => /*#__PURE__*/React.createElement("path", {
-    key: d,
-    d: d
-  })));
-}
-__ds_scope.NODE_GLYPHS = NODE_GLYPHS;
-__ds_scope.Icon = Icon;
-})(); } catch (e) { __ds_ns.__errors.push({ path: "components/navigation/Icon.jsx", error: String((e && e.message) || e) }); }
-
 // components/compose/ActsFooter.jsx
 try { (() => {
 const { Icon, BUTTON_CLASS } = __ds_scope;
@@ -3172,7 +3939,7 @@ __ds_scope.Caret = Caret;
 
 // components/core/BottomSheet.jsx
 try { (() => {
-const { nameInLine } = __ds_scope;
+const { nameInLine, nameInText } = __ds_scope;
 /* The bottom sheet (backlog item 3; readme §7, *Intentional additions*). The
    product never built one, so three surfaces were each
    improvising: the overflow menu, the license terms, a filter.
@@ -3475,7 +4242,10 @@ function SheetItem({
    `cut` keeps a heading that IS a name on one line, ended with "…" where the
    name outgrows it — the tag pad's `#saltmaps` (jakob 2026-11-23, point 4: a
    tag is one line everywhere but its own page; the long-names law's case 2).
-   A name that fits draws exactly as before. */
+   A name that fits draws exactly as before. Without `cut` the heading is text
+   that wraps: a handle or a tag in it is one unit (`nameInText`), and a title
+   a person typed breaks an unbroken word anywhere (jakob 2026-12-21,
+   long-text audit, Q1). */
 function SheetTitle({
   children,
   trailing,
@@ -3492,8 +4262,11 @@ function SheetTitle({
       overflow: "hidden",
       textOverflow: "ellipsis",
       minWidth: 0
-    } : null)
+    } : {
+      overflowWrap: "anywhere"
+    })
   };
+  const words = cut ? children : nameInText(children);
   if (!trailing) {
     return /*#__PURE__*/React.createElement("h2", {
       style: {
@@ -3502,7 +4275,7 @@ function SheetTitle({
         ...heading
       },
       "data-node": node
-    }, children);
+    }, words);
   }
   return /*#__PURE__*/React.createElement("div", {
     style: {
@@ -3518,7 +4291,7 @@ function SheetTitle({
       flex: 1,
       ...heading
     }
-  }, children), trailing);
+  }, words), trailing);
 }
 __ds_scope.useModalFocus = useModalFocus;
 __ds_scope.BottomSheet = BottomSheet;
@@ -3968,7 +4741,7 @@ __ds_scope.ReferenceRow = ReferenceRow;
 
 // components/compose/StagedReference.jsx
 try { (() => {
-const { NodeMark, Icon, BUTTON_CLASS, bundleReadout, EMPTY_PICK_LABEL, formatStancePair, formatStanceWords, SR_ONLY } = __ds_scope;
+const { NodeMark, nameInLine, Icon, BUTTON_CLASS, bundleReadout, EMPTY_PICK_LABEL, formatStancePair, formatStanceWords, SR_ONLY } = __ds_scope;
 /* A reference already staged in a composer (item 17, the conformance round):
    the citation the author has committed to, shown back to them — the kind's
    mark, what it points at, the pair signed on the act, and the × that takes it
@@ -4104,10 +4877,13 @@ function Body({
       letterSpacing: "var(--text-body-small--letter-spacing)",
       fontWeight: "var(--text-body-small--font-weight)",
       lineHeight: "var(--text-body-small--line-height)",
-      color: "var(--text-secondary)"
+      color: "var(--text-secondary)",
+      whiteSpace: "nowrap",
+      overflow: "hidden",
+      textOverflow: "ellipsis"
     },
     "data-node": node && "kind"
-  }, sub), consequence && /*#__PURE__*/React.createElement("span", {
+  }, nameInLine(sub)), consequence && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: "var(--text-body-small)",
       letterSpacing: "var(--text-body-small--letter-spacing)",
@@ -5402,7 +6178,9 @@ function FieldSupport({
       fontWeight: "var(--text-body-small--font-weight)",
       lineHeight: "var(--text-body-small--line-height)",
       letterSpacing: "var(--text-body-small--letter-spacing)",
-      color: error ? "var(--error)" : "var(--text-secondary)"
+      color: error ? "var(--error)" : "var(--text-secondary)",
+      minWidth: 0,
+      overflowWrap: "anywhere"
     }
   }, error || hint), /*#__PURE__*/React.createElement(FieldCount, {
     id: countId,
@@ -5728,7 +6506,7 @@ const { Button } = __ds_scope;
    below. Picking is what this step is for; writing instead is the alternative,
    offered without being urged.
 
-   THE LINE IS OPTIONAL (jakob 2026-11-12): the roll is the instruction, so the
+   THE LINE IS OPTIONAL (jakob 2026-11-12): the region is the instruction, so the
    pick steps pass no caption and the escape keeps its end of the row alone. */
 
 function PickPrompt({
@@ -5771,9 +6549,9 @@ const { InlineAction } = __ds_scope;
    the Show all sheet, and the thumbnails themselves.
 
    IT IS THE PART OF THE STEP THAT DOES NOT CHANGE. Below the tray's hairline
-   the four pick boards diverge completely — the device gallery grid on the
-   phone, a dashed drop region on the web, an inert grid once a clip is staged,
-   a list of refusals when files were turned away. Above it they are the same
+   the four pick boards diverge completely — the region with its one button
+   on the phone, the region with its drop line on the web, the region dimmed
+   once a clip is staged, a list of refusals when files were turned away. Above it they are the same
    band to the pixel. So the tray ends where its own `borderBottom` ends, and
    what follows is the board's business, not the master's.
 
@@ -6557,13 +7335,13 @@ __ds_scope.TagsSheet = TagsSheet;
 try { (() => {
 const { Button } = __ds_scope;
 /* The foot of a wizard step whose CONTENT RUNS EDGE TO EDGE (jakob's ruling R9,
-   the slice-2.5 round): the pick step and its states — the device gallery, the
+   the slice-2.5 round): the pick step and its states — the pick region, the
    staged clip, the picked set, the refused batch.
 
    IT OWNS THE SIDE PADDING BECAUSE NOTHING ABOVE IT DOES. A step drawn as a
    padded column hands its footer the margins for free, and the Next button just
    sits in the column — that is the other nine wizard steps, and they are not
-   this. A step whose grid and tray band reach both edges has no column to
+   this. A step whose tray band reaches both edges has no column to
    inherit from, so the 24px sides live HERE, in the one region that must not
    touch the edge. The vertical pair is its own: 12 above, 16 below, the button
    held off the screen's bottom lip.
@@ -6627,6 +7405,7 @@ function PageHeader({
   backLabel,
   onBack,
   action,
+  named = false,
   node
 }) {
   /* Only a title that names a handle or a tag yields its room to the action:
@@ -6634,8 +7413,11 @@ function PageHeader({
      you sign" beside the widest trailing group). A tag's page is titled by the
      tag (`#saltmaps`), and a 128-character name is cut here on one line with
      "…" like any name in a one-line place (jakob 2026-11-23, point 3 (b)); the
-     tag page stands the whole name under the header (`TagPage`). */
-  const namesSomeone = typeof title === "string" && (/(?<![\w@])@[A-Za-z0-9_]/.test(title) || /(?<![\w#])#\S/.test(title));
+     tag page stands the whole name under the header (`TagPage`). A title a
+     board's chip draws once per state cannot be read here, so its placer says
+     it names someone (`named`) and passes each state's words through
+     `NameInLine` itself (`ProfileStances`). */
+  const namesSomeone = named || typeof title === "string" && (/(?<![\w@])@[A-Za-z0-9_]/.test(title) || /(?<![\w#])#\S/.test(title));
   return /*#__PURE__*/React.createElement("header", {
     style: {
       display: "flex",
@@ -7341,7 +8123,7 @@ function Snackbar({
   }, nameInText(message)), action && /*#__PURE__*/React.createElement("button", {
     type: "button",
     onClick: onAction,
-    className: "cg-state cg-focus cg-hit",
+    className: "cg-state cg-focus cg-hit cg-snackbar-action",
     style: {
       flex: "none",
       border: 0,
@@ -7482,7 +8264,22 @@ const asParagraphs = body => (Array.isArray(body) ? body : [body]).map((part, in
    dialog scale; seam 248): one line in the failure register between the body
    and the actions — `That didn't send. Try again.` — while the commitment's
    own slot reads `Retry`. Its own slot rather than a body paragraph, so a
-   registered dialog names it `line` beside `title` and `body`. */
+   registered dialog names it `line` beside `title` and `body`.
+
+   `step` IS A PART THAT IS NOT WORDS, between the body and the line: the key
+   step in `Sign out without a backup?` (the launch round; jakob 2026-12-21,
+   point 18), the key shown above the answers. It names itself, and a dialog
+   that carries one scrolls inside the inset when it outgrows the screen.
+
+   THREE ANSWERS STAND ONE PER ROW, end-aligned, in their order (round 89,
+   the veil's window; jakob 2026-12-21, V-a: one row if it fits, "if it does
+   not work ok.. then make it nice looking anyway"). Three answers never fit
+   the house width side by side, and a wrap that leaves two on a row and one
+   under them reads as an accident; M3's stacked actions are the platform's
+   form for answers that do not fit. The house's other three-answer dialogs
+   (`SignOutConfirm`, `EraseConfirm`) already fell one per row. Two answers
+   keep the row and its wrap. */
+const stacked = actions => React.Children.count(actions?.props?.children ?? actions) >= 3;
 function DialogSurface({
   children,
   ariaLabel,
@@ -7491,13 +8288,14 @@ function DialogSurface({
   width = "var(--dialog-max-width)",
   title,
   body,
+  step,
   line,
   actions,
   node
 }) {
   const surfaceRef = React.useRef(null);
   useModalFocus(surfaceRef, !inline, onScrimPress);
-  const slotted = title !== undefined || body !== undefined || line !== undefined || actions !== undefined;
+  const slotted = title !== undefined || body !== undefined || step !== undefined || line !== undefined || actions !== undefined;
   const surface = /*#__PURE__*/React.createElement("div", {
     ref: surfaceRef,
     tabIndex: inline ? undefined : -1,
@@ -7516,7 +8314,11 @@ function DialogSurface({
       color: "var(--on-surface)",
       padding: "var(--space-6)",
       textAlign: "left",
-      outline: "none"
+      outline: "none",
+      ...(step !== undefined ? {
+        maxHeight: "calc(100vh - 2 * var(--dialog-inset))",
+        overflowY: "auto"
+      } : {})
     },
     "data-node": node
   }, slotted ? /*#__PURE__*/React.createElement(React.Fragment, null, title !== undefined && /*#__PURE__*/React.createElement("h2", {
@@ -7528,7 +8330,11 @@ function DialogSurface({
       marginTop: title !== undefined ? "var(--space-4)" : 0
     },
     "data-node": node && "body"
-  }, asParagraphs(body)), line !== undefined && /*#__PURE__*/React.createElement("p", {
+  }, asParagraphs(body)), step !== undefined && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: title !== undefined || body !== undefined ? "var(--space-4)" : 0
+    }
+  }, step), line !== undefined && /*#__PURE__*/React.createElement("p", {
     role: "alert",
     style: {
       ...DIALOG_LINE_STYLE,
@@ -7536,7 +8342,13 @@ function DialogSurface({
     },
     "data-node": node && "line"
   }, nameInText(line)), actions !== undefined && /*#__PURE__*/React.createElement("div", {
-    style: {
+    style: stacked(actions) ? {
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "flex-end",
+      gap: "var(--space-2)",
+      marginTop: "var(--space-6)"
+    } : {
       display: "flex",
       flexWrap: "wrap",
       justifyContent: "flex-end",
@@ -9080,7 +9892,7 @@ function SeveranceConfirm({
      answers in the write rule's register: where the fault line would stand,
      the row's words in the notice's olive band (`NoticeBand`, jakob
      2026-12-15), `role="status"`, with the one fact the cost line above
-     makes a reader ask — nothing was signed or spent
+     makes a reader ask — nothing was signed
      (`WRITE_RULE_WORDS.dialog`). NO RETRY: asking again at once
      meets the same answer, so the act dims — the second true refusal this
      dialog has, beside a bundle already at nothing — and `Keep it` is the
@@ -9103,7 +9915,7 @@ function SeveranceConfirm({
   /* THE COST IS COUNTED IN THINGS, NOT IN ACTIONS (jakob's ruling, the geek
      round). "Signed action" is the repo's word for a record; what the reader
      has is a pile of things they said, each of which has to be said back. */
-  const cost = records === 1 ? "It signs 1 thing, paid on its own." : `It signs ${records} things, each paid separately.`;
+  const cost = records === 1 ? "It signs 1 thing." : `It signs ${records} things.`;
   /* The pick wears the face every pair wears (`bundleReadout`): a pick with
      one number at zero thinks, as it does on the pad. A pick of (0, 0) reaches
      this dialog only over a standing already at (0, 0) — an empty sign's —
@@ -9244,14 +10056,14 @@ const { DialogSurface, buttonStyle, BUTTON_CLASS, NoticeBand, WRITE_RULE_WORDS }
    that brings them in — and an empty one still does: `Set it anyway` is the
    act, and the vouch-in proceeds. Blocking makes no sense; the approver could
    walk it back a moment later. But the person it lands on starts cut off —
-   no feed carries them and community funds stay closed to them until someone
+   no feed carries them until someone
    holds an opinion of them that says something — and that is the one new
    fact, so it takes the first line's place. `vouchIn` draws it. */
 const EMPTY_SIGN_WORDS = {
   title: "Sign an empty opinion?",
   effect: targetLabel => `This says nothing about ${targetLabel}, shapes no feed, and leaves you where you are.`,
-  vouchIn: targetLabel => `${targetLabel} would be vouched in but start out cut off: no feed can carry them, and community funds stay closed to them, until someone gives them an opinion that says something.`,
-  cost: "It signs 1 thing, paid on its own.",
+  vouchIn: targetLabel => `${targetLabel} would be vouched in but start out cut off: no feed can carry them until someone gives them an opinion that says something.`,
+  cost: "It signs 1 thing.",
   confirm: "Set it anyway",
   busy: "Setting…",
   keep: "Keep it",
@@ -12289,6 +13101,14 @@ const { Icon } = __ds_scope;
    is what makes that true; a veil with no scope governs only itself, the safe
    default for a lone tile.
 
+   THE REVEAL ASKS FIRST (jakob 2026-12-04, V1, "lets make it two clicks";
+   2026-12-08, V2 (b); 2026-12-21, O-V1 to O-V3). A member whose `Always
+   unveil sensitive content` is off meets a window on the veil's tap, `Show
+   sensitive content?` over `Cancel` · `Show` · `Always show`, and the
+   reveal is the window's answer, never the tap alone; a guest's tap opens
+   the join ask instead. The window is the board's (`ShowSensitiveConfirm`);
+   this master draws the veil and the reveal the answer brings.
+
    AND IT LASTS THE SESSION (jakob's ruling, the sheets-and-video round). A reveal
    survives every move inside the app — the post unveiled in the feed is still
    unveiled after a walk to a profile and back — because the decision belongs to
@@ -12333,6 +13153,15 @@ const SOURCES = {
   author: "The author's warning",
   platform: "The platform's verdict"
 };
+
+/* COGRA'S OWN MARK (jakob 2026-12-04, S1 and S2; 2026-12-21, O-S1 (a)). A
+   sensitive mark CoGra set is the platform's verdict, so the source line stays
+   `The platform's verdict` and CoGra's line stands in the reason's place:
+   `The platform's verdict — Marked sensitive by CoGra.`. Where the author's
+   warning stands too, it follows `Also veiled by the platform's verdict` the
+   same way, as the verdict's reason. Being the platform's verdict, the edit's
+   Sensitive row never binds it, so its author cannot take it off. */
+const COGRA_SENSITIVE_REASON = "Marked sensitive by CoGra.";
 
 /* BOTH MARKS STAND (round 27, seam 252, item 7). The two states are
    independent (moderation.md, *Two independent states*): neither clears the
@@ -12607,6 +13436,17 @@ const REASONS = {
     line: "Removed under the platform's rules",
     detail: "A passed proposal removed it. The decision is public."
   },
+  /* Removed for cause by CoGra itself, one reason per cause (jakob 2026-12-04,
+     R1): the house rules, or the law. The first line is the platform's, the
+     same as a passed proposal's; only the second line names who struck it. */
+  operatorRules: {
+    line: "Removed under the platform's rules",
+    detail: "CoGra removed it for breaking the rules."
+  },
+  operatorLaw: {
+    line: "Removed under the platform's rules",
+    detail: "CoGra removed it on legal grounds."
+  },
   /* Removed by choice (erasure §1). The docs are explicit that this must read
      differently from removed-for-cause — collapsing the two would let a
      moderation verdict hide behind an author's own decision, or the reverse.
@@ -12626,6 +13466,17 @@ const REASONS = {
      `note` for the reading where the content sweep was opted into as well. */
   account: {
     line: "Deleted by the person whose account it was",
+    detail: "Their name and profile are gone. What they signed stays on the graph and still credits them."
+  },
+  /* A WHOLE ACCOUNT, deleted by CoGra (the launch round; jakob 2026-12-21,
+     point 7: "we don't pretend. if the account was deleted by us … then we
+     state that this account was deleted/redacted under the platforms
+     rules"). The account's own mark would name a choice the person never
+     made, so the line is the platform's, the second line as for any deleted
+     account. The line is his (jakob 2026-12-21, K1): the account's verb,
+     the twin of the person's own mark. */
+  accountEnded: {
+    line: "Deleted under the platform's rules",
     detail: "Their name and profile are gone. What they signed stays on the graph and still credits them."
   },
   /* A CHAT'S VERSION, REMOVED BY THE CHAT (the chats governance round,
@@ -12718,6 +13569,7 @@ function RedactedContent({
   }, when));
 }
 __ds_scope.SensitiveScope = SensitiveScope;
+__ds_scope.COGRA_SENSITIVE_REASON = COGRA_SENSITIVE_REASON;
 __ds_scope.sensitiveSourceLine = sensitiveSourceLine;
 __ds_scope.SensitiveVeil = SensitiveVeil;
 __ds_scope.RedactedContent = RedactedContent;
@@ -12833,7 +13685,7 @@ __ds_scope.GlyphAction = GlyphAction;
 
 // components/content/CommentCard.jsx
 try { (() => {
-const { Card, Button, ActorChip, PendingMarker, EditedMarker, LICENSE_MENU_LABEL, StanceControl, StanceRowLine, ExplainableNumber, OverflowMenu, Icon, NODE_GLYPHS, TopicsLine, MediaGallery, RedactedContent, SensitiveVeil, ShareButton, GlyphAction, NodeMark } = __ds_scope;
+const { Card, Button, ActorChip, nameInText, PendingMarker, EditedMarker, LICENSE_MENU_LABEL, StanceControl, StanceRowLine, ExplainableNumber, OverflowMenu, Icon, NODE_GLYPHS, TopicsLine, MediaGallery, RedactedContent, SensitiveVeil, ShareButton, GlyphAction, NodeMark } = __ds_scope;
 function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
 /* The comment (readme §7, *Intentional additions*) — author, body, timestamp,
    media, nested replies, stance control, in its top-level and nested variants. Extracted from
@@ -12871,17 +13723,22 @@ const TARGET_DOOR = {
 
 /* @handle tokens read as the person they name. Colour is ALL this is: a handle
    typed into a body is text, never a record — the mention that binds is the
-   structured reference the composer stages (readme §13, the menus round). */
+   structured reference the composer stages (readme §13, the menus round).
+   The body is text a person typed: it breaks an unbroken word anywhere, and a
+   handle or a tag in it is one unit that never stands on two lines
+   (`nameInText`; jakob 2026-12-21, long-text audit, Q1). */
 function withMentions(text) {
   const parts = String(text).split(/(@[a-z0-9_]+)/gi);
-  if (parts.length === 1) return text;
+  if (parts.length === 1) return nameInText(text);
   return parts.map((part, index) => part.startsWith("@") ? /*#__PURE__*/React.createElement("span", {
     key: index,
     style: {
       color: "var(--primary)",
       fontWeight: "var(--text-label-large--font-weight)"
     }
-  }, part) : part);
+  }, nameInText(part)) : /*#__PURE__*/React.createElement(React.Fragment, {
+    key: index
+  }, nameInText(part)));
 }
 
 /* A comment's pictures are squares (jakob 2026-11-17: the comment's crop
@@ -13066,6 +13923,7 @@ function CommentCard({
       letterSpacing: "var(--text-body-medium--letter-spacing)",
       fontWeight: "var(--text-body-medium--font-weight)",
       lineHeight: "var(--text-body-medium--line-height)",
+      overflowWrap: "anywhere",
       ...(folds && !unfolded ? {
         display: "-webkit-box",
         WebkitLineClamp: clampLines,
@@ -13689,7 +14547,7 @@ __ds_scope.MediaViewer = MediaViewer;
 
 // components/content/PostCard.jsx
 try { (() => {
-const { Card, ActorChip, PendingMarker, EditedMarker, LICENSE_MENU_LABEL, StanceControl, StanceRowLine, ExplainableNumber, MediaGallery, MediaViewer, RedactedContent, SensitiveScope, SensitiveVeil, OverflowMenu, ShareButton, Icon, TopicsLine } = __ds_scope;
+const { Card, ActorChip, nameInText, PendingMarker, EditedMarker, LICENSE_MENU_LABEL, StanceControl, StanceRowLine, ExplainableNumber, MediaGallery, MediaViewer, RedactedContent, SensitiveScope, SensitiveVeil, OverflowMenu, ShareButton, Icon, TopicsLine } = __ds_scope;
 function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
 /* The post card (readme §7, *Intentional additions*) — author (avatar, display
    name, handle, timestamp), optional title, optional description, body, media
@@ -13921,13 +14779,19 @@ function PostCard({
       letterSpacing: detail ? "var(--text-headline-small--letter-spacing)" : "var(--text-title-medium--letter-spacing)",
       lineHeight: detail ? "var(--text-headline-small--line-height)" : "var(--text-title-medium--line-height)",
       fontWeight: detail ? "var(--text-headline-small--font-weight)" : "var(--text-title-medium--font-weight)",
-      ...(detail ? {} : {
+      // TEXT A PERSON TYPED BREAKS AN UNBROKEN WORD ANYWHERE (jakob
+      // 2026-12-21, long-text audit, Q1): the title, the words and the
+      // description wrap, and a handle or a tag in them stays one unit
+      // (`nameInText`).
+      ...(detail ? {
+        overflowWrap: "anywhere"
+      } : {
         ...CLAMP(1),
         wordBreak: "break-word"
       })
     },
     "data-node": node && "title"
-  }, title) : null;
+  }, nameInText(title)) : null;
 
   // WORDS XOR MEDIA: the picture is the body, so a media post draws no
   // `content` even when a caller hands it one.
@@ -13942,6 +14806,7 @@ function PostCard({
     // role's own line-height comes with the role.
     lineHeight: "var(--text-body-medium--line-height)",
     color: "var(--text-secondary)",
+    overflowWrap: "anywhere",
     ...(!open && !detail ? CLAMP(DESCRIPTION_CLAMP_LINES) : null)
   };
   const contentStyle = {
@@ -13950,6 +14815,7 @@ function PostCard({
     letterSpacing: detail ? "var(--text-body-large--letter-spacing)" : "var(--text-body-medium--letter-spacing)",
     fontWeight: detail ? "var(--text-body-large--font-weight)" : "var(--text-body-medium--font-weight)",
     lineHeight: detail ? "var(--text-body-large--line-height)" : "var(--text-body-medium--line-height)",
+    overflowWrap: "anywhere",
     ...(detail ? {
       whiteSpace: "pre-wrap"
     } : open ? null : CLAMP(TEXT_BODY_CLAMP_LINES))
@@ -13971,10 +14837,10 @@ function PostCard({
   const caption = /*#__PURE__*/React.createElement(React.Fragment, null, words && veiledParagraph(/*#__PURE__*/React.createElement("p", {
     style: contentStyle,
     "data-node": node && "body"
-  }, words), true), description && veiledParagraph(/*#__PURE__*/React.createElement("p", {
+  }, nameInText(words)), true), description && veiledParagraph(/*#__PURE__*/React.createElement("p", {
     style: descriptionStyle,
     "data-node": node && "description"
-  }, description)));
+  }, nameInText(description))));
 
   // Only where there is something folded away. "More" is a text control, not a
   // link: it opens the text in place and never navigates. The law: a media
@@ -14555,6 +15421,7 @@ const TONES = {
    where the glyph sits, in the same 40px disc, at the disc's own tone. */
 function Disc({
   redacted,
+  mark,
   image,
   imageShape,
   name,
@@ -14565,6 +15432,15 @@ function Disc({
 }) {
   if (redacted) return /*#__PURE__*/React.createElement(MonogramAvatar, {
     redacted: true,
+    size: 40
+  });
+  /* `mark` IS COGRA'S OWN DISC (round 89; jakob 2026-12-21, O-T1): a row
+     whose actor is CoGra itself — the notification of a changed Terms
+     version or Privacy Policy — wears the mark a system account wears,
+     `MonogramAvatar`'s orange tile clipped round, ahead of every other
+     filling. */
+  if (mark) return /*#__PURE__*/React.createElement(MonogramAvatar, {
+    mark: true,
     size: 40
   });
   if (image) {
@@ -14654,7 +15530,8 @@ function ContentRow({
   node,
   nodeKey,
   redacted = false,
-  discRedacted = false
+  discRedacted = false,
+  mark = false
 }) {
   const shape = VARIANTS[variant] ?? VARIANTS.ledger;
   /* A DELETED ACCOUNT'S ROW (jakob 2026-10-07, HA-3): the reserved disc and
@@ -14739,6 +15616,7 @@ function ContentRow({
     "data-node": node && "disc"
   }, /*#__PURE__*/React.createElement(Disc, {
     redacted: redacted || discRedacted,
+    mark: mark,
     image: image,
     imageShape: shape.image,
     name: name,
@@ -14914,6 +15792,12 @@ const EMPHASIS = {
   }
 };
 
+/* `cut` MAKES THE VALUE A ONE-LINE PLACE, for a value that is not the product's
+   own words (jakob 2026-12-21, Z1-1): Report a problem's `Running on`, the
+   browser and system the client names, stands on one line and ends in "…",
+   as a session's device label does (`SettingsRow`'s `cut`), and the label
+   keeps its whole width. */
+
 /* NAMED BY ITS PLACER (design ⇄ impl seam 002): given `node`, the row names its
    `label`, a value it wraps `value`, and a worded action `action`. A value the
    row hands through unwrapped — a stance readout in the seal — and an action
@@ -14925,6 +15809,8 @@ function FactRow({
   onAction,
   emphasis = "seal",
   last = false,
+  endsPaddedRow = false,
+  cut = false,
   node
 }) {
   const shape = EMPHASIS[emphasis] ?? EMPHASIS.seal;
@@ -14937,7 +15823,13 @@ function FactRow({
   const wrapped = value != null && (typeof value === "string" || shape.wrapNodes) ? /*#__PURE__*/React.createElement("span", {
     style: {
       ...type,
-      ...shape.value
+      ...shape.value,
+      ...(cut ? {
+        minWidth: 0,
+        whiteSpace: "nowrap",
+        overflow: "hidden",
+        textOverflow: "ellipsis"
+      } : null)
     },
     "data-node": node && "value"
   }, value) : value;
@@ -14959,6 +15851,7 @@ function FactRow({
     "data-node": node && "label"
   }, label), wrapped, typeof action === "string" ? /*#__PURE__*/React.createElement(InlineAction, {
     onClick: onAction,
+    className: endsPaddedRow ? "cg-row-action" : undefined,
     node: node && "action"
   }, action) : action);
 }
@@ -15077,6 +15970,7 @@ __ds_scope.MoneyFigure = MoneyFigure;
 
 // components/core/QuietNote.jsx
 try { (() => {
+const { nameInText } = __ds_scope;
 /* The quiet note (item 17, the conformance round): one line in the smallest
    type the system has, telling the reader something true about the surface
    they are standing on — what it is ("Your comment on 'The long way home'"),
@@ -15100,6 +15994,10 @@ try { (() => {
    and folding a `textAlign` or a `padding` prop in here would make this the
    place layout decisions get made. */
 
+/* WHAT THE NOTE CARRIES THAT A PERSON TYPED WRAPS (jakob 2026-12-21, long-text
+   audit, Q1): a title, an e-mail address or a description in it breaks an
+   unbroken word anywhere, and a handle or a tag in it is one unit
+   (`nameInText`), so a long one never runs past the column. */
 function QuietNote({
   children,
   node
@@ -15111,10 +16009,11 @@ function QuietNote({
       lineHeight: "var(--text-label-small--line-height)",
       letterSpacing: "var(--text-label-small--letter-spacing)",
       fontWeight: "var(--text-label-small--font-weight)",
-      color: "var(--text-secondary)"
+      color: "var(--text-secondary)",
+      overflowWrap: "anywhere"
     },
     "data-node": node
-  }, children);
+  }, nameInText(children));
 }
 __ds_scope.QuietNote = QuietNote;
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/core/QuietNote.jsx", error: String((e && e.message) || e) }); }
@@ -15192,11 +16091,13 @@ function QuotedRow({
       lineHeight: "var(--text-label-large--line-height)",
       fontWeight: "var(--text-label-large--font-weight)",
       // TEXT THAT WRAPS (round 40): `The long way home — @…` wraps at its
-      // spaces; the handle is one unit (`nameInText`), whole or end-cut.
+      // spaces; the handle is one unit (`nameInText`), whole or end-cut,
+      // and so is the person's own name where the title carries it (a person
+      // origin on the score's trace).
       overflowWrap: "anywhere"
     },
     "data-node": node && "title"
-  }, nameInText(title)), snippet && /*#__PURE__*/React.createElement("span", {
+  }, nameInText(title, name ? [name] : [])), snippet && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: "var(--text-label-small)",
       letterSpacing: "var(--text-label-small--letter-spacing)",
@@ -15435,6 +16336,7 @@ function SettingsRow({
   action = false,
   chevron,
   inert = false,
+  cut = false,
   onOpen,
   node,
   nodeKey
@@ -15451,6 +16353,10 @@ function SettingsRow({
      law, case 2) — it never wraps and ends in "…" — and beside a value the
      label holds its whole width, so a long e-mail address yields and the word
      naming it never does. */
+  /* `cut` MAKES THE LABEL A ONE-LINE PLACE, for a label that is not the
+     product's own words (jakob 2026-12-21, long-text audit, Q2): a
+     session's device label, up to 100 characters from its client, stands on
+     one line and ends in "…", and the word at the row's end keeps its room. */
   const hasValue = value !== undefined;
   const words = /*#__PURE__*/React.createElement("span", {
     style: {
@@ -15465,6 +16371,11 @@ function SettingsRow({
       ...LABEL_TYPE,
       ...(hasValue ? {
         minWidth: "max-content"
+      } : null),
+      ...(cut ? {
+        whiteSpace: "nowrap",
+        overflow: "hidden",
+        textOverflow: "ellipsis"
       } : null),
       color: action ? "var(--primary)" : undefined
     },
@@ -16674,7 +17585,7 @@ function ReelRailItem({
     "aria-label": label,
     onClick: onClick ?? (() => {}),
     "data-node": node,
-    className: "cg-state cg-focus",
+    className: "cg-state cg-focus cg-hit",
     style: {
       display: "flex",
       flexDirection: "column",
@@ -16718,7 +17629,13 @@ function ReelRail({
      `rail`, its author `author`, the system's opinion control `stance`, the
      glyph controls `comments`, `share` and `menu` (the card's own ⋮ name), the
      door `score`. A failure of the face's hold is no line here: the stream
-     says it in its error snackbar (jakob 2026-12-09). */
+     says it in its error snackbar (jakob 2026-12-09).
+      EVERY ITEM PRESSES 48, NONE IS DRAWN TALLER (readme §13, the slice-3
+     round: no target on the stream falls below 48dp). The author link (44),
+     share and the menu (40 high) carry `.cg-hit`, the unseen 48 target
+     centred on the drawn item, as the opinion anchor (56 by 44) does through
+     its button class (jakob 2026-12-21, point 41). The rail's 16 gaps leave
+     each target clear of its neighbours'. */
   return /*#__PURE__*/React.createElement("div", {
     "data-node": node,
     style: {
@@ -16736,8 +17653,10 @@ function ReelRail({
     href: `/u/${author.handle}`,
     "aria-label": author.displayName,
     onClick: onOpenProfile,
+    className: "cg-hit",
     style: {
       display: "block",
+      position: "relative",
       textDecoration: "none"
     },
     "data-node": node && "author"
@@ -18566,7 +19485,7 @@ __ds_scope.TabBar = TabBar;
 
 // components/people/ProfileHeader.jsx
 try { (() => {
-const { MonogramAvatar, REDACTED_ACTOR_NAME, Button, Icon, StanceControl } = __ds_scope;
+const { MonogramAvatar, REDACTED_ACTOR_NAME, nameInText, Button, Icon, StanceControl } = __ds_scope;
 function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
 /* The profile header (backlog item 5) — specified in the source, never built (readme §7,
    *Intentional additions*).
@@ -18947,17 +19866,20 @@ function ProfileHeader({
       fontSize: "var(--text-body-medium)",
       letterSpacing: "var(--text-body-medium--letter-spacing)",
       fontWeight: "var(--text-body-medium--font-weight)",
-      lineHeight: "var(--text-body-medium--line-height)"
+      lineHeight: "var(--text-body-medium--line-height)",
+      overflowWrap: "anywhere"
     },
     "data-node": node && "bio"
-  }, bio) : bio), website && /*#__PURE__*/React.createElement("span", {
+  }, nameInText(bio)) : bio), website && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: "var(--text-body-medium)",
       letterSpacing: "var(--text-body-medium--letter-spacing)",
       fontWeight: "var(--text-body-medium--font-weight)",
       lineHeight: "var(--text-body-medium--line-height)",
       color: "var(--primary)",
-      overflowWrap: "anywhere"
+      whiteSpace: "nowrap",
+      overflow: "hidden",
+      textOverflow: "ellipsis"
     },
     "data-node": node && "website"
   }, website), /*#__PURE__*/React.createElement("div", {
@@ -19226,7 +20148,9 @@ const { CgtMark } = __ds_scope;
    charter holds: the wash dresses a page's ONE moment, never a default card
    fill — at most one WashCard per screen. The coming-soon door rides it too
    (`ComingSoonCard`, readme §13 *The V1.0 scope cut*), without the coin: a
-   door is the whole of its page's moment, and it is not money's. */
+   door is the whole of its page's moment, and it is not money's. The
+   entrance wears the wash as a region, not as this card: the upper part of
+   `Sign in` and `Enter your invite` (`EntryHead`; jakob 2026-12-21, N6). */
 
 function WashCard({
   ghost = true,
@@ -19701,6 +20625,7 @@ function PayoutAddress({
     onClick: onChange,
     busy: changeBusy,
     busyLabel: changeBusyLabel,
+    className: "cg-row-action",
     node: node && "action"
   }, changeLabel)), /*#__PURE__*/React.createElement("code", {
     style: {
@@ -19814,6 +20739,24 @@ function WalletBalance({
 }
 __ds_scope.WalletBalance = WalletBalance;
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/wallet/WalletBalance.jsx", error: String((e && e.message) || e) }); }
+
+__ds_ns.ENTRY_WALK_FULL = __ds_scope.ENTRY_WALK_FULL;
+
+__ds_ns.ENTRY_WALK_QUIET = __ds_scope.ENTRY_WALK_QUIET;
+
+__ds_ns.ENTRY_FULL = __ds_scope.ENTRY_FULL;
+
+__ds_ns.ENTRY_QUIET = __ds_scope.ENTRY_QUIET;
+
+__ds_ns.ENTRY_SHEET = __ds_scope.ENTRY_SHEET;
+
+__ds_ns.EntryHead = __ds_scope.EntryHead;
+
+__ds_ns.WALK_LANDING = __ds_scope.WALK_LANDING;
+
+__ds_ns.WalkDrawing = __ds_scope.WalkDrawing;
+
+__ds_ns.Wordmark = __ds_scope.Wordmark;
 
 __ds_ns.ActsCard = __ds_scope.ActsCard;
 
@@ -19983,6 +20926,8 @@ __ds_ns.EditedMarker = __ds_scope.EditedMarker;
 
 __ds_ns.SensitiveScope = __ds_scope.SensitiveScope;
 
+__ds_ns.COGRA_SENSITIVE_REASON = __ds_scope.COGRA_SENSITIVE_REASON;
+
 __ds_ns.SensitiveVeil = __ds_scope.SensitiveVeil;
 
 __ds_ns.RedactedContent = __ds_scope.RedactedContent;
@@ -20092,6 +21037,8 @@ __ds_ns.MonogramAvatar = __ds_scope.MonogramAvatar;
 __ds_ns.ActorChip = __ds_scope.ActorChip;
 
 __ds_ns.NameInText = __ds_scope.NameInText;
+
+__ds_ns.NameInLine = __ds_scope.NameInLine;
 
 __ds_ns.ProfileHeader = __ds_scope.ProfileHeader;
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { NodeMark } from "../content/ReferenceRow.jsx";
+import { nameInLine } from "../people/ActorChip.jsx";
 import { Icon } from "../navigation/Icon.jsx";
 import { BUTTON_CLASS } from "../core/Button.jsx";
 import { bundleReadout, EMPTY_PICK_LABEL, formatStancePair, formatStanceWords, SR_ONLY } from "../stance/StanceReadout.jsx";
@@ -113,9 +114,11 @@ function Body({ kind, name, sub, src, pair, stance, removed, consequence, axisNa
         >
           {removed || name}
         </span>
+        {/* The kind line is a one-line place (the long-names law, case 2):
+            `@ada · 3d` cuts the handle with "…" and the age keeps its room. */}
         {sub && (
-          <span style={{ fontSize: "var(--text-body-small)", letterSpacing: "var(--text-body-small--letter-spacing)", fontWeight: "var(--text-body-small--font-weight)", lineHeight: "var(--text-body-small--line-height)", color: "var(--text-secondary)" }} data-node={node && "kind"}>
-            {sub}
+          <span style={{ fontSize: "var(--text-body-small)", letterSpacing: "var(--text-body-small--letter-spacing)", fontWeight: "var(--text-body-small--font-weight)", lineHeight: "var(--text-body-small--line-height)", color: "var(--text-secondary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} data-node={node && "kind"}>
+            {nameInLine(sub)}
           </span>
         )}
         {consequence && (

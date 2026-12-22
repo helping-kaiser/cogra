@@ -1,5 +1,5 @@
 import React from "react";
-import { MonogramAvatar, REDACTED_ACTOR_NAME } from "./ActorChip.jsx";
+import { MonogramAvatar, REDACTED_ACTOR_NAME, nameInText } from "./ActorChip.jsx";
 import { Button } from "../core/Button.jsx";
 import { Icon } from "../navigation/Icon.jsx";
 import { StanceControl } from "../stance/StanceControl.jsx";
@@ -334,14 +334,17 @@ export function ProfileHeader({
           collapsing — a space kept, not a space lost. */}
       {bio &&
         (typeof bio === "string" ? (
-          <p style={{ margin: 0, fontSize: "var(--text-body-medium)", letterSpacing: "var(--text-body-medium--letter-spacing)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)" }} data-node={node && "bio"}>
-            {bio}
+          <p style={{ margin: 0, fontSize: "var(--text-body-medium)", letterSpacing: "var(--text-body-medium--letter-spacing)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", overflowWrap: "anywhere" }} data-node={node && "bio"}>
+            {nameInText(bio)}
           </p>
         ) : (
           bio
         ))}
+      {/* The bio wraps and breaks an unbroken word anywhere, a handle in it one
+          unit; the website is a one-line place, cut at its end with "…"
+          (jakob 2026-12-21, long-text audit, Q1 and Q5). */}
       {website && (
-        <span style={{ fontSize: "var(--text-body-medium)", letterSpacing: "var(--text-body-medium--letter-spacing)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", color: "var(--primary)", overflowWrap: "anywhere" }} data-node={node && "website"}>
+        <span style={{ fontSize: "var(--text-body-medium)", letterSpacing: "var(--text-body-medium--letter-spacing)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", color: "var(--primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} data-node={node && "website"}>
           {website}
         </span>
       )}

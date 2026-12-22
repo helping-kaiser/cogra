@@ -21,8 +21,9 @@
 
    THE CAPTION TAKES THE SETTLED FACT in the space the two tiles leave: the
    promise it carried has been kept. Everything else is `ComposePickVideo`,
-   unchanged — the grid is still inert, and the clip's × still gives the
-   step back, taking the cover with the clip it belongs to. */
+   unchanged — the region is still dimmed with nothing to press, and the
+   clip's × still gives the step back, taking the cover with the clip it
+   belongs to. */
 export function Screen() {
   return (
     <>
@@ -32,7 +33,7 @@ export function Screen() {
         <MediaThumb src="post-photo.jpg" alt="" width={114} height={64} video onRemove={() => {}} removeLabel="Remove this video" />
         <CoverTile src="post-photo.jpg" transform="scale(1.5)" width={114} height={64} />
       </PickTray>
-      <DeadGrid />
+      <PickRegion look="spent" />
       <WizardFooter />
     </>
   );
