@@ -15041,6 +15041,16 @@ that same clip, and play reaches assistive technology as a custom action on
 a card's frame that wears its play disc. Backlog 421 to 423 file what stays
 open.
 
+**The Sessions footnote goes (jakob 2026-12-22).** Settings' Sessions group
+said `A device you sign out can stay signed in for up to 15 minutes.`; a
+revoked session is refused at its next request, so the sentence was no
+longer true. The group carries no footnote on the boards, in the master and
+in the copy rule, and nothing stands in its place.
+
+- **Registry:** one path removed on purpose, `settings.sessions.footnote`,
+  agreed with the implementation side (seam 781); 273 boards,
+  10898 board-paths, 2623 distinct, 683 rule entries.
+
 ## 14. The canvases
 
 The canonical tree draws one app and is graded as one thing. The editor
