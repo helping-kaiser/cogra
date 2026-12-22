@@ -1,8 +1,8 @@
 // THE NEW PICTURE'S UPLOAD IS ABORTED ONCE NOTHING WAITS ON IT
-// (ProfileEdit.md:117): leaving the edit, Undo, or a newer picture ends the
+// (ProfileEdit.md:119): leaving the edit, Undo, or a newer picture ends the
 // request itself, and no late answer of it reaches the screen. A pressed
 // change is the exception: it goes on when its seal closes
-// (ProfileEditSeal.md:39), and its upload with it.
+// (ProfileEditSeal.md:41), and its upload with it.
 //
 // The requests are scripted (`fake-xhr.ts`), so a test says when an upload
 // answers and reads whether it was aborted.
@@ -192,8 +192,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("a running upload nothing waits on any more (ProfileEdit.md:117)", () => {
-  it("profile_edit_md_117_undo_aborts_the_upload_and_its_late_answer_changes_nothing", async () => {
+describe("a running upload nothing waits on any more (ProfileEdit.md:119)", () => {
+  it("profile_edit_md_119_undo_aborts_the_upload_and_its_late_answer_changes_nothing", async () => {
     installEncoder();
     server.use(myProfileHandler());
     renderEdit();
@@ -212,7 +212,7 @@ describe("a running upload nothing waits on any more (ProfileEdit.md:117)", () =
     expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
   });
 
-  it("profile_edit_md_117_a_newer_picture_aborts_the_older_upload_whose_late_answer_never_speaks_for_it", async () => {
+  it("profile_edit_md_119_a_newer_picture_aborts_the_older_upload_whose_late_answer_never_speaks_for_it", async () => {
     installEncoder();
     const named: unknown[] = [];
     server.use(myProfileHandler(), preparing(named));
@@ -261,7 +261,7 @@ describe("a running upload nothing waits on any more (ProfileEdit.md:117)", () =
     expect(FakeXhr.made).toHaveLength(1);
   });
 
-  it("profile_edit_md_117_leaving_the_edit_aborts_the_upload", async () => {
+  it("profile_edit_md_119_leaving_the_edit_aborts_the_upload", async () => {
     installEncoder();
     server.use(myProfileHandler());
     const { unmount } = renderEdit();
@@ -272,7 +272,7 @@ describe("a running upload nothing waits on any more (ProfileEdit.md:117)", () =
     expect(running.aborted).toBe(true);
   });
 
-  it("profile_edit_md_117_leaving_from_the_seal_before_the_press_aborts_the_upload", async () => {
+  it("profile_edit_md_119_leaving_from_the_seal_before_the_press_aborts_the_upload", async () => {
     installEncoder();
     server.use(myProfileHandler());
     const { unmount } = renderEdit();
@@ -307,7 +307,7 @@ describe("a running upload nothing waits on any more (ProfileEdit.md:117)", () =
   });
 });
 
-describe("a pressed change's upload (ProfileEditSeal.md:39)", () => {
+describe("a pressed change's upload (ProfileEditSeal.md:41)", () => {
   it("goes on when the seal closes and the edit is gone, and the change is signed", async () => {
     installEncoder();
     const named: unknown[] = [];

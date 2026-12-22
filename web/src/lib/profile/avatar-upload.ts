@@ -7,7 +7,7 @@
 //
 // TWO LEGS. The encode is the device's own and answers at once: a picture this
 // browser cannot read, or one over the picture cap, is refused before anything
-// leaves, so it stands where the picked file is (AvatarCrop.md:49-57, the
+// leaves, so it stands where the picked file is (AvatarCrop.md:51-59, the
 // crop's refusal line). The upload is the network's: behind the picture's own
 // seal it runs under the seal's gate (AvatarSeal.md:13-23), where a failure
 // offers Retry and a refusal by the server does not (:15, :17).
@@ -71,14 +71,14 @@ export type UploadHold = {
   /**
    * A pressed `Sign the change` waits on this upload. From the press the
    * change goes on whatever closes, and is never cancelled
-   * (ProfileEditSeal.md:39, AvatarSeal.md:71), so its upload is no longer the
+   * (ProfileEditSeal.md:41, AvatarSeal.md:73), so its upload is no longer the
    * screen's to abort.
    */
   pressed: boolean;
 };
 
 /**
- * ProfileEdit.md:117, and the picture's own flow by the same rule (jakob
+ * ProfileEdit.md:119, and the picture's own flow by the same rule (jakob
  * 2026-12-22): the upload nobody waits on any more is aborted, the request
  * itself and not only its answer. One already answered is unmoved.
  */

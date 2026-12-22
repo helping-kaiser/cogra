@@ -19,21 +19,21 @@
 // (`AvatarCrop`), whose Next brings the framed picture back here, to be
 // signed with the fields under one seal.
 //
-// SAVE ASKS THE SERVER AND SIGNS NOTHING (ProfileEdit.md:53). Save PREPARES
+// SAVE ASKS THE SERVER AND SIGNS NOTHING (ProfileEdit.md:55). Save PREPARES
 // the change — staging, never signing — so a refusal of a field still says
 // itself on the edit, where it always did (seam 325, G-A4); the seal
 // (`ProfileEditSeal`) opens only once the preparation passes, holds the
 // prepared change, and its commit signs it. A NEW PICTURE THAT IS NOT UP is
 // the exception: the seal opens at once, its gate reading the upload, running
-// (ProfileEditSeal.md:23) or already failed or refused (jakob 2026-12-22, seam
-// 750), so the other changes are never signed without the picture.
+// (ProfileEditSeal.md:23) or already failed or refused (:29, ProfileEdit.md:35),
+// so the other changes are never signed without the picture.
 //
 // TWO REFUSALS AT THAT PREPARATION DIM SAVE (jakob 2026-12-10). The write
 // rule — CoGra's rate limit on signing — puts `Signing limit reached for now.` on
 // Save until a newly staged change or the next opening of the edit, an undone
-// change never lifting it (ProfileEdit.md:55, :61, :63); a reserved display name puts `That name isn't
+// change never lifting it (ProfileEdit.md:57, :63, :65); a reserved display name puts `That name isn't
 // available.` on its field and holds Save until the Display name field is edited
-// (ProfileEdit.md:85, :87). Both are the server's answer to THIS press: no
+// (ProfileEdit.md:87, :89). Both are the server's answer to THIS press: no
 // earlier refusal is remembered to decide what Save does.
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -108,8 +108,8 @@ import {
   type ProfileMediaChoice,
 } from "./profile-media-field";
 
-// The Display name field's own line for a reserved name (ProfileEdit.md:85);
-// it stands until the next press of Save (ProfileEdit.md:91), never on typing.
+// The Display name field's own line for a reserved name (ProfileEdit.md:87);
+// it stands until the next press of Save (ProfileEdit.md:93), never on typing.
 const NAME_RESERVED_LINE = "That name isn't available.";
 
 // The Display name field's line when Save is pressed with it empty, the phone
@@ -175,7 +175,7 @@ export function ProfileEditScreen({
   const guard = useAuthGuard();
   const signer = useWriteSigner();
   const keyOnDevice = useKeyOnDevice(store);
-  // THE HOLD (ProfileEdit.md:101-107): one profile or picture change is in
+  // THE HOLD (ProfileEdit.md:103-109): one profile or picture change is in
   // flight at a time. The profile reads PENDING while the last change is
   // unlanded (`User.landing`); a change this tab is still signing holds it
   // too. An applicant's profile reads PENDING until their Registration lands,
@@ -187,7 +187,7 @@ export function ProfileEditScreen({
   const holdSettling = settling.hold;
   const settlingHeld = settling.held || changeSigning;
   // Which fields hold a staged change: a field typed in is staged, even when
-  // typed back (ProfileEdit.md:39 — the staged change, never the bytes).
+  // typed back (ProfileEdit.md:41 — the staged change, never the bytes).
   const [staged, setStaged] = useState<StagedFields>(NOTHING_STAGED);
   const [sealing, setSealing] = useState<Sealing | null>(null);
 
@@ -201,11 +201,11 @@ export function ProfileEditScreen({
   const [nameReserved, setNameReserved] = useState<string | null>(null);
   const [nameMissing, setNameMissing] = useState(false);
   // Save held after the reserved-name refusal until the Display name field is edited, any edit
-  // (ProfileEdit.md:85, :87) — apart from the field's line, which stands
-  // through typing until the next press of Save (:91).
+  // (ProfileEdit.md:87, :89) — apart from the field's line, which stands
+  // through typing until the next press of Save (:93).
   const [nameHeld, setNameHeld] = useState(false);
-  // The write rule refused this press's preparation (ProfileEdit.md:55): the
-  // line on Save and Save dimmed until a newly staged change (:61, :63).
+  // The write rule refused this press's preparation (ProfileEdit.md:57): the
+  // line on Save and Save dimmed until a newly staged change (:63, :65).
   const [writeRule, setWriteRule] = useState(false);
   const [writeRuleHelp, setWriteRuleHelp] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -215,14 +215,14 @@ export function ProfileEditScreen({
   const [standingName, setStandingName] = useState("");
   const [avatar, setAvatar] = useState<ProfileMediaChoice>(UNCHANGED);
   // What stood before the pick, which Undo brings back: the profile's own
-  // picture or monogram, or a staged removal (ProfileEdit.md:115). A newer
+  // picture or monogram, or a staged removal (ProfileEdit.md:117). A newer
   // pick over a pick leaves it alone.
   const [beforePick, setBeforePick] = useState<ProfileMediaChoice>(UNCHANGED);
   // THE NEW PICTURE GOES UP AS IT COMES BACK FROM THE CROP (ProfileEdit.md:31,
-  // :33, :35, :111): its answer stands under the picture's row as it lands,
+  // :33, :37, :113): its answer stands under the picture's row as it lands,
   // and Save takes the same upload rather than sending the bytes again.
   const pictureUpload = useRef<PictureAttempt | null>(null);
-  // LEAVING THE EDIT ABORTS A RUNNING UPLOAD (ProfileEdit.md:117), whichever
+  // LEAVING THE EDIT ABORTS A RUNNING UPLOAD (ProfileEdit.md:119), whichever
   // way it is left: the arrow, the seal's X, the browser's own back. React
   // runs this cleanup once the screen is gone (react.dev, useEffect).
   useEffect(
@@ -245,7 +245,7 @@ export function ProfileEditScreen({
   const [profileNode, setProfileNode] = useState<string | null>(null);
   // A picture on its crop screen, before Next hands it back to the row — or
   // the refusal of the picked file, which opens the crop empty
-  // (AvatarCrop.md:49, :63).
+  // (AvatarCrop.md:51, :65).
   const [cropping, setCropping] = useState<
     { readonly kind: "fine"; readonly file: File; readonly crop: Crop } | { readonly kind: "refused"; readonly line: string } | null
   >(null);
@@ -312,9 +312,9 @@ export function ProfileEditScreen({
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    // ProfileEdit.md:45: nothing staged -> NEVER the seal opens AND NEVER
+    // ProfileEdit.md:47: nothing staged -> NEVER the seal opens AND NEVER
     // anything is signed (Save is inert; an Enter in a field lands here too).
-    // A dimmed Save answers no Enter either (ProfileEdit.md:55, :85).
+    // A dimmed Save answers no Enter either (ProfileEdit.md:57, :87).
     if (settlingHeld || submitting || writeRule || nameHeld || !anythingStaged(staged, avatar)) return;
     setRefusedMessage(null);
     setNameReserved(null);
@@ -335,8 +335,8 @@ export function ProfileEditScreen({
 
     // A NEW PICTURE THAT IS NOT UP OPENS THE SEAL AT ONCE: its gate reads the
     // running upload (ProfileEditSeal.md:23), or the failure or refusal the
-    // edit already met, `Sign the change` disabled under it (jakob 2026-12-22,
-    // seam 750). A press waits for the picture, then prepares and signs.
+    // edit already met, `Sign the change` disabled under it (:29,
+    // ProfileEdit.md:35). A press waits for the picture, then prepares and signs.
     const picture = avatar.kind === "picked" && pictureAnswered ? await pictureUpload.current?.answer : undefined;
     if (avatar.kind === "picked" && picture?.kind !== "uploaded") {
       setSubmitting(false);
@@ -356,7 +356,7 @@ export function ProfileEditScreen({
     };
     const prepared = await guard.run(() => prepareProfileUpdate(client, sent));
     if (prepared.kind === "refused" && !applicant && refusedAt(prepared.errors, "input")) {
-      // ONE CHANGE IN FLIGHT (ProfileEditSeal.md:87, Profile.md:133): a
+      // ONE CHANGE IN FLIGHT (ProfileEditSeal.md:93, Profile.md:133): a
       // refusal at `input` holds the edit where the profile reads unlanded,
       // never the bug notice. The same code also refuses an update that
       // changes nothing; a landed profile says that is what this was.
@@ -429,13 +429,13 @@ export function ProfileEditScreen({
   const displayNameTooLong = displayNameProblem(displayName);
   const bioTooLong = bioProblem(bio);
   const websiteUrlTooLong = websiteUrlProblem(websiteUrl);
-  // ProfileEdit.md:41, :43: with nothing staged Save stays visible and inert
+  // ProfileEdit.md:43, :45: with nothing staged Save stays visible and inert
   // and `Nothing to sign yet` stands on it; the first staged change takes the
-  // line away and Save answers (:47).
+  // line away and Save answers (:49).
   const atRest = !anythingStaged(staged, avatar);
 
   // A newly staged change ends the write rule's line and gives Save its one
-  // fresh try (ProfileEdit.md:61). Unstaging — the picture's Undo — stages
+  // fresh try (ProfileEdit.md:63). Unstaging — the picture's Undo — stages
   // nothing, so it never does.
   const stage = (field?: keyof StagedFields) => {
     if (field !== undefined) setStaged((was) => ({ ...was, [field]: true }));
@@ -488,7 +488,7 @@ export function ProfileEditScreen({
     stage();
   };
   // Undo stages nothing, even where it brings a staged removal back, so the
-  // write rule's line stands through it (ProfileEdit.md:63).
+  // write rule's line stands through it (ProfileEdit.md:65).
   const undoPicture = () => {
     setAvatar(avatar.kind === "picked" ? beforePick : UNCHANGED);
     dropPictureUpload();
@@ -542,10 +542,10 @@ export function ProfileEditScreen({
         // A REFUSAL THE EDIT ANSWERS SENDS THE READER BACK TO IT (jakob
         // 2026-12-17, point j): the gated press ends in the edit state Save
         // reaches. A reserved name: the field's line, Save held
-        // (ProfileEdit.md:85). One change in flight: the edit held where the
-        // profile reads unlanded (ProfileEdit.md:101, Profile.md:133) — or, the
+        // (ProfileEdit.md:87). One change in flight: the edit held where the
+        // profile reads unlanded (ProfileEdit.md:103, Profile.md:133) — or, the
         // standing unread, the edit's transport line, as Save has it. The
-        // write rule, and anything else, stays the seal's (ProfileEditSeal.md:49).
+        // write rule, and anything else, stays the seal's (ProfileEditSeal.md:51).
         if (answered.errors.some((e) => e.code === "DISPLAY_NAME_RESERVED" && e.field?.[0] === "displayName")) {
           setSealing(null);
           setNameReserved(NAME_RESERVED_LINE);
@@ -650,7 +650,7 @@ export function ProfileEditScreen({
           if (cropping.kind === "fine") setCropping({ ...cropping, crop });
         }}
         onNext={() => {
-          // AvatarCrop.md:59: a refused pick moves nothing on.
+          // AvatarCrop.md:61: a refused pick moves nothing on.
           if (cropping.kind !== "fine") return;
           // AvatarCrop.md:31: the edit comes back holding the new picture, and
           // NEVER the picture's own seal opens.
@@ -660,7 +660,7 @@ export function ProfileEditScreen({
         onBack={() => setCropping(null)}
         // THE X IS THE ARROW HERE: the edit comes back as it stood, the picture
         // unused, and is never left, so an earlier pick's upload goes on
-        // (jakob 2026-12-22, seam 750). Off the badge it leaves the flow.
+        // (AvatarCrop.md:41). Off the badge it leaves the flow (:39).
         onLeave={() => setCropping(null)}
         opener="edit"
       />
@@ -706,7 +706,7 @@ export function ProfileEditScreen({
               onRemove={removePicture}
               onUndo={undoPicture}
               onPick={(file) => {
-                // The pick is screened before its crop opens (AvatarCrop.md:49):
+                // The pick is screened before its crop opens (AvatarCrop.md:51):
                 // a refused file opens the crop empty, under its line.
                 const mine = ++latestPick.current;
                 void screenAvatarPick(file).then((pick) => {
@@ -717,7 +717,7 @@ export function ProfileEditScreen({
               notice={
                 pictureProblem !== null &&
                 avatar.kind === "picked" && (
-                  // THE PICTURE'S ROW LINE (ProfileEdit.md:31-37, :111): a
+                  // THE PICTURE'S ROW LINE (ProfileEdit.md:31-39, :113): a
                   // failure a retry can change reads One picture didn't upload.
                   // with Retry; a file the server refused, the fact alone; the
                   // rate limit, the short limit line with Retry. The row's Undo
@@ -740,8 +740,8 @@ export function ProfileEditScreen({
                 setDisplayName(value);
                 stage("displayName");
                 setNameMissing(false);
-                // The changed name answers Save again (ProfileEdit.md:87); the
-                // field's line itself waits for the next press (:91).
+                // The changed name answers Save again (ProfileEdit.md:89); the
+                // field's line itself waits for the next press (:93).
                 setNameHeld(false);
               }}
               testId="profile-edit-display-name"
@@ -786,7 +786,7 @@ export function ProfileEditScreen({
             )}
             {transportFailed && displayName !== "" && <TransportError testId="profile-edit-submit-transport" />}
           </div>
-          {/* THE HOLD (ProfileEdit.md:101-107; the board's `state: settling`):
+          {/* THE HOLD (ProfileEdit.md:103-109; the board's `state: settling`):
               the line on Save, where Nothing to sign yet stands, and Save
               visible and inert until the last change lands. The write rule's
               line takes the same place (the board's `state: refused`). */}
@@ -827,7 +827,7 @@ export function ProfileEditScreen({
 }
 
 /**
- * The write rule's line on Save (ProfileEdit.md:55-59; the board's `refused`):
+ * The write rule's line on Save (ProfileEdit.md:57-61; the board's `refused`):
  * the quiet register, announced politely as a status, never the failure
  * voice, its `?` opening `Why signing waits` in the pad's no-draft reading.
  */
