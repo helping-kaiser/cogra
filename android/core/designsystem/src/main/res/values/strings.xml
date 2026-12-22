@@ -314,7 +314,7 @@
     <string name="stance_severance_title">Walk it all back?</string>
     <!-- What the pad's landing says a pick of (0, 0) would do. -->
     <string name="stance_severance_reached">This takes you back to zero.</string>
-    <string name="stance_severance_body">Your opinion of %1$s drops to nothing. It stops reaching your feed, you stop earning from it, and nothing passes on through you.</string>
+    <string name="stance_severance_body">Your opinion of %1$s drops to nothing. It stops reaching your feed, and nothing passes on through you.</string>
     <!-- The raw total leads (SeveranceConfirm.jsx); %2$s is the raw pair. -->
     <string name="stance_severance_sum">Everything you\'ve said about %1$s adds up to %2$s, and that is what this walks back.</string>
     <!-- The cap aside, only when the raw total exceeds it. -->
@@ -323,8 +323,8 @@
     <string name="stance_severance_pick">Your pick: %1$s %2$s</string>
     <string name="stance_severance_pick_spoken">Your pick: %1$s, %2$s</string>
     <plurals name="stance_severance_cost">
-        <item quantity="one">It signs %d thing, paid on its own.</item>
-        <item quantity="other">It signs %d things, each paid separately.</item>
+        <item quantity="one">It signs %d thing.</item>
+        <item quantity="other">It signs %d things.</item>
     </plurals>
     <string name="stance_severance_already">You are already at nothing here.</string>
     <string name="stance_severance_keep">Keep it</string>
@@ -349,7 +349,7 @@
     <string name="stance_disconnect_busy">Disconnecting…</string>
     <string name="stance_disconnect_title">Disconnect from %1$s?</string>
     <string name="stance_disconnect_reached">This leaves you with no opinion towards it.</string>
-    <string name="stance_disconnect_body">You end up with no opinion towards %1$s. It stops reaching your feed, you stop earning from it, and nothing passes on through you.</string>
+    <string name="stance_disconnect_body">You end up with no opinion towards %1$s. It stops reaching your feed, and nothing passes on through you.</string>
     <string name="stance_disconnect_sum">Everything you\'ve said about %1$s adds up to %2$s, and disconnecting clears all of it.</string>
     <string name="stance_disconnect_standing_zero">No opinion towards %1$s.</string>
     <string name="stance_disconnect_zero">No opinion</string>
