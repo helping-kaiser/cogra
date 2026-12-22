@@ -260,7 +260,7 @@ describe("the body XOR", () => {
     const over = withWords("x".repeat(BODY_MAX_CHARS + 1));
     const blocked = bodyGate(over);
     expect(blocked.ok).toBe(false);
-    expect(blocked.ok === false && blocked.reason).toMatch(/too long/i);
+    expect(blocked.ok === false && blocked.reason).toBe("A post's words are at most 5,000 characters.");
   });
 });
 
@@ -562,7 +562,7 @@ describe("the details and the sheets", () => {
     const over = withTitle("x".repeat(TITLE_MAX_CHARS + 1));
     const blocked = advanceGate(over);
     expect(blocked.ok).toBe(false);
-    expect(blocked.ok === false && blocked.reason).toMatch(/too long/i);
+    expect(blocked.ok === false && blocked.reason).toBe("A title is at most 100 characters.");
     // The seal is the boundary the server sees, so it refuses it too.
     expect(sealGate(uploaded(over)).ok).toBe(false);
   });
@@ -607,7 +607,7 @@ describe("the details and the sheets", () => {
     const over = withDescription("x".repeat(DESCRIPTION_MAX_CHARS + 1));
     const blocked = advanceGate(over);
     expect(blocked.ok).toBe(false);
-    expect(blocked.ok === false && blocked.reason).toMatch(/too long/i);
+    expect(blocked.ok === false && blocked.reason).toBe("A description is at most 500 characters.");
     expect(sealGate(uploaded(over)).ok).toBe(false);
   });
 
@@ -629,7 +629,7 @@ describe("the details and the sheets", () => {
     const over = withReason(true, "x".repeat(SENSITIVE_REASON_MAX_CHARS + 1));
     const blocked = sealGate(over);
     expect(blocked.ok).toBe(false);
-    expect(blocked.ok === false && blocked.reason).toMatch(/too long/i);
+    expect(blocked.ok === false && blocked.reason).toBe("A reason is at most 140 characters.");
 
     // The same over-length text, left behind by an unmark, is never sent and
     // so never refuses.

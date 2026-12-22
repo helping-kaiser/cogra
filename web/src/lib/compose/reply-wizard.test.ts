@@ -103,7 +103,7 @@ describe("the two stages", () => {
 describe("commentBodyProblem", () => {
   it("is quiet at the cap and speaks past it", () => {
     expect(commentBodyProblem("x".repeat(COMMENT_BODY_MAX_CHARS))).toBeNull();
-    expect(commentBodyProblem("x".repeat(COMMENT_BODY_MAX_CHARS + 1))).toMatch(/too long/i);
+    expect(commentBodyProblem("x".repeat(COMMENT_BODY_MAX_CHARS + 1))).toBe("A comment is at most 2,000 characters.");
   });
 });
 
@@ -136,7 +136,7 @@ describe("the gate", () => {
     const over = withWords("x".repeat(COMMENT_BODY_MAX_CHARS + 1));
     const blocked = advanceGate(over);
     expect(blocked.ok).toBe(false);
-    expect(blocked.ok === false && blocked.reason).toMatch(/too long/i);
+    expect(blocked.ok === false && blocked.reason).toBe("A comment is at most 2,000 characters.");
     // The seal is the boundary the server sees, so it refuses it too.
     expect(sealGate(over).ok).toBe(false);
   });
@@ -152,7 +152,7 @@ describe("the gate", () => {
     const over = withReason(true, "x".repeat(SENSITIVE_REASON_MAX_CHARS + 1));
     const blocked = sealGate(over);
     expect(blocked.ok).toBe(false);
-    expect(blocked.ok === false && blocked.reason).toMatch(/too long/i);
+    expect(blocked.ok === false && blocked.reason).toBe("A reason is at most 140 characters.");
 
     const unmarked = withReason(false, "x".repeat(SENSITIVE_REASON_MAX_CHARS + 1));
     expect(sealGate(unmarked).ok).toBe(true);
@@ -483,7 +483,7 @@ describe("sealUploads and sealClosed", () => {
       { type: "sensitive", sensitive: true },
       { type: "sensitiveReason", reason: "x".repeat(SENSITIVE_REASON_MAX_CHARS + 1) },
     );
-    expect(sealClosed(state)).toMatch(/too long/i);
+    expect(sealClosed(state)).toBe("A reason is at most 140 characters.");
   });
 
   it("reads a clip as one thing to wait for, naming the video", () => {

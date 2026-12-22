@@ -887,7 +887,7 @@ describe("ProfileEditPage", () => {
       const name = await screen.findByTestId("profileEdit.name.input");
       fireEvent.change(name, { target: { value: "a".repeat(51) } });
       expect(await screen.findByText("1 over")).toBeInTheDocument();
-      expect(screen.getByRole("alert")).toHaveTextContent("Too long — at most 50 characters.");
+      expect(screen.getByRole("alert")).toHaveTextContent("A display name is at most 50 characters.");
       expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
     });
 
@@ -912,7 +912,7 @@ describe("ProfileEditPage", () => {
       const bio = await screen.findByTestId("profileEdit.bio.input");
       fireEvent.change(bio, { target: { value: "a".repeat(501) } });
       expect(await screen.findByText("1 over")).toBeInTheDocument();
-      expect(screen.getByRole("alert")).toHaveTextContent("Too long — at most 500 characters.");
+      expect(screen.getByRole("alert")).toHaveTextContent("A bio is at most 500 characters.");
       expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
     });
 
@@ -937,7 +937,7 @@ describe("ProfileEditPage", () => {
       const website = await screen.findByTestId("profileEdit.website.input");
       fireEvent.change(website, { target: { value: "a".repeat(2049) } });
       expect(await screen.findByText("1 over")).toBeInTheDocument();
-      expect(screen.getByRole("alert")).toHaveTextContent("Too long — at most 2048 characters.");
+      expect(screen.getByRole("alert")).toHaveTextContent("A website address is at most 2,048 characters.");
       expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
     });
 

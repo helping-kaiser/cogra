@@ -123,7 +123,7 @@ export const COMMENT_BODY_MAX_CHARS = 2000;
  */
 export function commentBodyProblem(words: string): string | null {
   return [...words.trim()].length > COMMENT_BODY_MAX_CHARS
-    ? `Too long — at most ${COMMENT_BODY_MAX_CHARS} characters.`
+    ? `A comment is at most ${COMMENT_BODY_MAX_CHARS.toLocaleString("en-US")} characters.`
     : null;
 }
 
