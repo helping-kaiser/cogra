@@ -1,4 +1,4 @@
-import { ApolloClient, ApolloLink, InMemoryCache } from "@apollo/client";
+import { ApolloClient, InMemoryCache } from "@apollo/client";
 import { ApolloProvider } from "@apollo/client/react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { delay } from "msw/utils/delay";
@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LogInMutationVariables } from "@/__generated__/graphql";
 import type { DeviceLockEngine } from "@/lib/identity/device-lock";
+import { createGuardedClient } from "@/lib/session/browser-guard";
 import { markSessionEnded } from "@/lib/session/ended-session";
 import { INSTALLED_APP_QUERY } from "@/lib/session/installed-app";
 import { SessionProvider } from "@/lib/session/provider";
@@ -690,9 +691,15 @@ describe("the head of the sign-in", () => {
   });
 
   it("stands no arrow in markup drawn before the browser has said which it is", () => {
+    const store = createTokenStore();
+    const client = createGuardedClient(
+      store,
+      "http://localhost/graphql",
+      (link) => new ApolloClient({ cache: new InMemoryCache(), link }),
+    );
     const html = renderToString(
-      <SessionProvider store={createTokenStore()}>
-        <ApolloProvider client={new ApolloClient({ cache: new InMemoryCache(), link: ApolloLink.empty() })}>
+      <SessionProvider store={store}>
+        <ApolloProvider client={client}>
           <AuthRuntimeProvider>
             <LoginForm />
           </AuthRuntimeProvider>
