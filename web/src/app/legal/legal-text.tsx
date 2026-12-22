@@ -23,8 +23,8 @@ import Markdown, { type Components } from "react-markdown";
 type Grammar = { micromarkExtensions?: unknown[]; fromMarkdownExtensions?: unknown[] };
 
 /** Tables, registered the way `remark-gfm` registers the whole of GitHub's Markdown. */
-function remarkTables(this: { data(): Grammar }): void {
-  const data = this.data();
+function remarkTables(this: { data(): object }): void {
+  const data: Grammar = this.data();
   (data.micromarkExtensions ??= []).push(gfmTable());
   (data.fromMarkdownExtensions ??= []).push(gfmTableFromMarkdown());
 }
