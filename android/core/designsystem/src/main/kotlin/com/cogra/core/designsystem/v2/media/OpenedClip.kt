@@ -42,10 +42,14 @@ internal fun DrivesOpenedClip(url: String, token: Any, playback: DetailPlayback,
     // screen's own stop. The surface's own stop may run before this one, and
     // it pauses the clip: [clipLeft] still says what it was doing.
     var returns by remember { mutableIntStateOf(0) }
+    val headphones = rememberHeadphones()
     LifecycleStartEffect(playback, url) {
-        playback.returned { suppression.suppressed(context) }
+        playback.returned(headphonesOut = headphones.cameOut()) { suppression.suppressed(context) }
         returns++
-        onStopOrDispose { playback.left(clipLeft(url), hidden = activity?.isChangingConfigurations != true) }
+        onStopOrDispose {
+            playback.left(clipLeft(url), hidden = activity?.isChangingConfigurations != true)
+            headphones.leaving()
+        }
     }
 
     // WHAT A BIND ASSERTS ([DetailPlayback.bind]). Every return is a bind of

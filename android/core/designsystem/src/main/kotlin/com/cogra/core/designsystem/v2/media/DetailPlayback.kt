@@ -115,14 +115,16 @@ internal class DetailPlayback private constructor(
      * The reader is back. "GIVEN the device suppresses autoplay -> NEVER the
      * clip starts on its own" (:49, :57), whatever it was doing — read here, at
      * the return. An activity recreated by a turn hid nothing, so there the
-     * clip goes on as it was.
+     * clip goes on as it was. [headphonesOut] while the reader was away stops it
+     * wherever they were ([Headphones]).
      */
-    fun returned(suppressed: () -> Boolean) {
+    fun returned(headphonesOut: Boolean = false, suppressed: () -> Boolean) {
         if (!away) return
         away = false
         lent = false
         val playsOn = plays || owed
-        if (hidden && playsOn && suppressed()) {
+        val stays = headphonesOut || (hidden && playsOn && suppressed())
+        if (playsOn && stays) {
             plays = false
             owed = false
         }

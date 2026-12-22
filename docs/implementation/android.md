@@ -224,7 +224,11 @@ up is an AGP and Kotlin migration, not a dependency bump.
   ([Manage audio focus](https://developer.android.com/media/optimize/audio-focus)),
   switched on with the sound (`takesPartInAudio`), so a muted feed never
   stops the reader's music. A clip the system stopped for good counts as
-  paused; a passing interruption is waited out.
+  paused, on its screen and after leaving it; a passing interruption is
+  waited out. The system reports the headphones only while something
+  plays, so each surface compares the connected outputs at its leaving
+  and at the return (`Headphones`), and a clip whose headphones came out
+  meanwhile stands paused.
 - **The stream fits a clip by its own shape.** `streamScale` decides it,
   for the stream alone: a clip of 9:16 or taller, or within one percent
   of 9:16, stands as tall as the stage, its sides cut evenly and nothing

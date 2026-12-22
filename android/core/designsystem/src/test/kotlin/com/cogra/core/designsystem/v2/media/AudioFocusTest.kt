@@ -2,8 +2,10 @@ package com.cogra.core.designsystem.v2.media
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -28,6 +30,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.AudioDeviceInfoBuilder
+import org.robolectric.util.ReflectionHelpers
 
 /**
  * The clip and the phone's other sounds ([takesPartInAudio]): what the player is
@@ -47,6 +51,8 @@ class AudioFocusTest {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val screen = ScreenOwner()
     private var pad by mutableStateOf(false)
+    private var sheet by mutableStateOf(false)
+    private var worn = emptyList<AudioDeviceInfo>()
 
     @After
     fun tearDown() {
@@ -109,6 +115,80 @@ class AudioFocusTest {
         assertThat(plays()).isFalse()
     }
 
+    /** Away, the system sends no broadcast: nothing plays to hear it. */
+    @Test
+    fun aCardsClipStaysPausedWhenTheHeadphonesCameOutWhileTheReaderWasAway() {
+        wear(HEADPHONES)
+        show { Card() }
+        soundOn()
+
+        leaveAndComeBack { wear() }
+
+        assertThat(VideoStage.holding?.owner).isNotNull()
+        assertThat(plays()).isFalse()
+    }
+
+    @Test
+    fun theDetailsClipStaysPausedWhenTheHeadphonesCameOutWhileTheReaderWasAway() {
+        wear(HEADPHONES)
+        show { DetailClip(item = item()) }
+        soundOn()
+
+        leaveAndComeBack { wear() }
+
+        assertThat(VideoStage.holding?.owner).isNotNull()
+        assertThat(plays()).isFalse()
+    }
+
+    @Test
+    fun aClipPlaysOnWithTheHeadphonesStillIn() {
+        wear(HEADPHONES)
+        show { Card() }
+        soundOn()
+
+        leaveAndComeBack()
+
+        assertThat(plays()).isTrue()
+    }
+
+    /** Only the last private output coming out turns the sound to the speaker. */
+    @Test
+    fun aClipPlaysOnWhileAnotherHeadsetIsStillConnected() {
+        wear(HEADPHONES, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+        show { Card() }
+        soundOn()
+
+        leaveAndComeBack { shadowOf(audio).setOutputDevices(worn.drop(1)) }
+
+        assertThat(plays()).isTrue()
+    }
+
+    @Test
+    fun aMutedClipPlaysOnThoughTheHeadphonesCameOutMeanwhile() {
+        wear(HEADPHONES)
+        show { Card() }
+
+        leaveAndComeBack { wear() }
+
+        assertThat(plays()).isTrue()
+    }
+
+    /** A sheet over the surface empties the stage; the clip it covered is still the one the system stopped. */
+    @Test
+    fun aCardsClipTheHeadphonesStoppedStaysStillWhenASheetOverItCloses() {
+        show { ScrollStageHost(list = rememberLazyListState(), suspended = sheet) { Card() } }
+        soundOn()
+
+        stopByHeadphones()
+        sheet = true
+        compose.waitForIdle()
+        sheet = false
+        compose.waitForIdle()
+
+        assertThat(VideoStage.holding?.owner).isNotNull()
+        assertThat(plays()).isFalse()
+    }
+
     @Test
     fun onlyTheSystemsTwoReasonsAreItsPauses() {
         assertThat(pausedBySystem(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)).isTrue()
@@ -137,8 +217,23 @@ class AudioFocusTest {
         assertThat(plays()).isTrue()
     }
 
-    private fun leaveAndComeBack() {
+    /** What is connected besides the phone's own speaker. */
+    private fun wear(vararg types: Int) {
+        worn = types.mapIndexed { at, type ->
+            AudioDeviceInfoBuilder.newBuilder().setType(type).build().also { it.isGivenId(at + 1) }
+        }
+        shadowOf(audio).setOutputDevices(worn)
+    }
+
+    /** The builder numbers every device 0; the platform gives each connection its own. */
+    private fun AudioDeviceInfo.isGivenId(id: Int) {
+        val port = ReflectionHelpers.getField<Any>(this, "mPort")
+        ReflectionHelpers.setField(ReflectionHelpers.getField<Any>(port, "mHandle"), "mId", id)
+    }
+
+    private fun leaveAndComeBack(meanwhile: () -> Unit = {}) {
         moveTo(Lifecycle.State.CREATED)
+        meanwhile()
         moveTo(Lifecycle.State.RESUMED)
     }
 
@@ -179,6 +274,7 @@ class AudioFocusTest {
     private companion object {
         const val CLIP = "https://example.invalid/clip.mp4"
         const val TIMEOUT = 10_000L
+        const val HEADPHONES = AudioDeviceInfo.TYPE_WIRED_HEADPHONES
         val FRAME = 200.dp
     }
 }

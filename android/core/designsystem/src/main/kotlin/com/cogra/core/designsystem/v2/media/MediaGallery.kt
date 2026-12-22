@@ -212,7 +212,7 @@ private fun GalleryFrame(
     // plays when nothing qualifies. The frame's part is to say where it
     // stands, every layout pass, and which list row it stands in, so the
     // list can say when that row is no longer placed ([standOn]).
-    val key = remember(videoUrl) { Any() }
+    val key = remember(videoUrl) { StageClip(videoUrl) }
     val veiled = LocalStageVeil.current
     val stand = clipStand(videoUrl, stage, key, veiled)
     val play = { stage.handStart(key) }

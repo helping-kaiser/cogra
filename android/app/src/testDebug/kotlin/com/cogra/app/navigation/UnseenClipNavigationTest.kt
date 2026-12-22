@@ -7,6 +7,10 @@
 
 package com.cogra.app.navigation
 
+import android.content.Context
+import android.content.Intent
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -26,10 +30,12 @@ import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
+import androidx.test.core.app.ApplicationProvider
 import com.cogra.app.HiltTestActivity
 import com.cogra.app.di.ScriptedAccountRepository
 import com.cogra.app.di.ScriptedContentRepository
 import com.cogra.app.di.ScriptedProfileRepository
+import com.cogra.core.designsystem.v2.media.VideoSound
 import com.cogra.core.designsystem.v2.media.VideoStage
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.AccountState
@@ -59,7 +65,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.AudioDeviceInfoBuilder
 import javax.inject.Inject
 import com.cogra.domain.PostDetail as PostDetailView
 
@@ -90,13 +98,19 @@ class UnseenClipNavigationTest {
 
     private lateinit var navController: TestNavHostController
 
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val audio = context.getSystemService(AudioManager::class.java)
+
     @Before
     fun inject() {
         hilt.inject()
     }
 
     @After
-    fun tearDown() = VideoStage.release()
+    fun tearDown() {
+        VideoStage.release()
+        VideoSound.reset()
+    }
 
     /** The graph glyph on a card whose clip is playing — and the way back plays it on. */
     @Test
@@ -284,6 +298,85 @@ class UnseenClipNavigationTest {
         assertStandsPausedAt(reached)
     }
 
+    /** The system stopped the card's clip; the stage the reader comes back to is a new one. */
+    @Test
+    fun theFeedsClipTheHeadphonesStoppedStaysPausedAfterAnotherTab() {
+        onTheFeedPlaying()
+        val reached = seek()
+        listenOnHeadphones()
+        compose.waitUntil(30_000) {
+            context.sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+            compose.waitForIdle()
+            !plays()
+        }
+
+        tapSlot("profile")
+        waitUntil("Profile on top") { onTop<Profile>() }
+        tapSlot("feed")
+        waitUntil("Feed on top") { onTop<Feed>() }
+        assertStandsPausedAt(reached)
+    }
+
+    @Test
+    fun theFeedsClipStaysPausedWhenTheHeadphonesComeOutOnAnotherTab() {
+        onTheFeedPlaying()
+        val reached = seek()
+        listenOnHeadphones()
+
+        tapSlot("profile")
+        waitUntil("Profile on top") { onTop<Profile>() }
+        pullTheHeadphones()
+        tapSlot("feed")
+        waitUntil("Feed on top") { onTop<Feed>() }
+        assertStandsPausedAt(reached)
+    }
+
+    @Test
+    fun theDetailsClipStaysPausedWhenTheHeadphonesComeOutUnderAProfile() {
+        onTheDetailPlaying()
+        val reached = seek()
+        listenOnHeadphones()
+
+        compose.onAllNodesWithTag("postDetail.card.authorChip").onFirst().performScrollTo().performClick()
+        waitUntil("Profile on top") { onTop<Profile>() }
+        pullTheHeadphones()
+        goBack()
+        waitUntil("PostDetail on top") { onTop<PostDetail>() }
+        assertStandsPausedAt(reached)
+    }
+
+    /** It wears the play disc, and a second leaving does not start it again. */
+    @Test
+    fun theStreamsClipStaysPausedWhenTheHeadphonesComeOutUnderAProfile() {
+        onTheStreamPlaying()
+        val reached = seek()
+        listenOnHeadphones()
+
+        compose.onNodeWithTag("reel.rail.author", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil("Profile on top") { onTop<Profile>() }
+        pullTheHeadphones()
+        goBack()
+        waitUntil("Reel on top") { onTop<Reel>() }
+        waitForTag("reel.playDisc")
+        assertStandsPausedAt(reached)
+
+        backgroundAndReturn()
+        assertStandsPausedAt(reached)
+    }
+
+    @Test
+    fun theViewersClipStaysPausedWhenTheHeadphonesComeOutInTheBackground() {
+        onTheDetailPlaying()
+        openTheViewer()
+        val reached = seek()
+        listenOnHeadphones()
+
+        backgroundAndReturn(meanwhile = ::pullTheHeadphones)
+
+        assertStandsPausedAt(reached)
+    }
+
     /** The page under the viewer is left — a link the app is handed: the viewer goes with it, silent. */
     @Test
     fun theViewersClipStopsWhenItsPageIsLeft() {
@@ -324,11 +417,23 @@ class UnseenClipNavigationTest {
         assertPlays()
     }
 
-    private fun backgroundAndReturn() {
+    private fun backgroundAndReturn(meanwhile: () -> Unit = {}) {
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         assertStopped()
+        meanwhile()
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
     }
+
+    /** Sound on, into headphones: only a clip that is heard minds them. */
+    private fun listenOnHeadphones() {
+        val headphones = AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_WIRED_HEADPHONES).build()
+        shadowOf(audio).setOutputDevices(listOf(headphones))
+        compose.runOnIdle { VideoSound.toggle() }
+        compose.waitForIdle()
+        assertPlays()
+    }
+
+    private fun pullTheHeadphones() = shadowOf(audio).setOutputDevices(emptyList())
 
     /** What the transport's pause does to the one player. */
     private fun pause() {
