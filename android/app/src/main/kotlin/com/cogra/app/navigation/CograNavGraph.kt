@@ -213,7 +213,7 @@ private fun CograNavGraphContent(
         // reset or invite link signed in is already where it should be: the
         // landing is the destination (an invite link ignores sign-in,
         // Join.md:7; the verification link verifies whoever is signed in,
-        // VerifiedApp.md:17).
+        // VerifiedApp.md:17). The form is the invite landing answered first.
         val entry = navController.currentBackStackEntry
         val destination = entry?.destination
         val onLinkLanding = destination?.hasRoute(ChangeEmailLinked::class) == true ||
@@ -222,6 +222,7 @@ private fun CograNavGraphContent(
             destination?.hasRoute(ResetNew::class) == true ||
             destination?.hasRoute(ResetExpired::class) == true ||
             destination?.hasRoute(VouchAsk::class) == true ||
+            destination?.hasRoute(Join::class) == true ||
             (destination?.hasRoute(InviteEntry::class) == true && entry?.toRoute<InviteEntry>()?.inviteId != null)
         // An applicant's account deleted from here: the session ended because
         // the account is gone, so the reader lands signed out on the bare view
