@@ -1,11 +1,12 @@
 /* THE STREAM, ON A SENSITIVE CLIP (jakob 2026-09-30, the fifteen-first ruling
    round, #14): a veiled reel is full screen and looks exactly like any other
-   reel in the stream — the same clip whole at its own shape on the black, the
-   same rail, caption and bottom bar in the app's theme — but it is blurred and
-   does not play. Reached the way `Reel` is, when the clip on the stage is
-   sensitive and unrevealed: the state the record brings, not a different tap
-   or swipe. Like `Reel`'s, its black ends at the bar's top edge, and the
-   system's strip above shows the stream's dark ground (seam 169, PR-56).
+   reel in the stream — the same clip at its own shape, by the stream's own
+   fit, on the black, the same rail, caption and bottom bar in the app's theme
+   — but it is blurred and does not play. Reached the way `Reel` is, when the
+   clip on the stage is sensitive and unrevealed: the state the record brings,
+   not a different tap or swipe. Like `Reel`'s, its black ends at the bar's
+   top edge, and the system's strip above shows the stream's dark ground (seam
+   169, PR-56).
 
    A VERDICT THAT ARRIVES WHILE THE CLIP STANDS ON THE STAGE (jakob
    2026-11-30, 29.5) drops this veil over it at once and the clip stops, the
@@ -58,7 +59,7 @@ export function Screen() {
             <img
               src="clip-lakeside.jpg"
               alt="A man standing at the edge of a lake as the light drops."
-              style={REEL_CLIP_FIT}
+              style={REEL_CLIP_FILL}
             />
           </SensitiveVeil>
         </div>

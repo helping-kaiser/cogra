@@ -80,6 +80,8 @@ WHEN a veiled clip unveils GIVEN the stage is empty and the device allows autopl
 
 WHEN the page is hidden, a backgrounded app and a locked screen included -> the playing clip pauses on the frame it reached
 
+WHEN the reader leaves the feed, for another tab or for a page opened from it -> the playing clip pauses on the frame it reached AND NEVER its sound plays on (jakob 2026-12-22)
+
 WHEN the hidden page shows again GIVEN a clip was playing when it hid and the device allows autoplay -> that clip resumes from the frame it reached AND NEVER the stage re-elects
 
 WHEN the hidden page shows again GIVEN the device suppresses autoplay -> NEVER a clip plays AND the clip that was playing stands frozen on the frame it reached, wearing its play disc
