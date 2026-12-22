@@ -147,7 +147,8 @@ class KeptPicksScreenTest {
         compose.onNodeWithTag("keptPicksSeal.header.leave").assertExists()
         for (n in 1..4) compose.onNodeWithTag("keptPicksSeal.acts.actRow:$n").assertExists()
         compose.onNodeWithTag("keptPicksSeal.acts.total").assertTextEquals("4 things, signed together")
-        compose.onNodeWithTag("keptPicksSeal.acts.note").assertTextEquals("They land together, or none does.")
+        // KeptPicksSeal.md:11: no all-or-nothing line, the "?" says it.
+        compose.onNodeWithTag("keptPicksSeal.acts.note").assertDoesNotExist()
         compose.onNodeWithTag("keptPicksSeal.foot.sign").assertTextEquals(KEPT_SIGN)
         compose.onNodeWithTag("keptPicksSeal.foot.back").assertTextEquals(KEPT_BACK)
     }

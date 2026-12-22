@@ -14936,6 +14936,24 @@ open points, all as recommended:
 - **Registry (lane Z3):** unchanged, nothing lost; 273 boards, 10911
   board-paths, 2625 distinct paths, 683 rule entries.
 
+**Afterwards, 2026-12-22 (law only, no drawing).** jakob's three answers
+of that day on the profile picture:
+
+- The upload abort holds in the picture's own flow too: leaving it, or
+  `Next` pressed again on the crop, aborts an upload that still runs,
+  while `Sign the change` was not pressed; `Back` to the crop and
+  `Restore the key` abort nothing (`AvatarSeal`).
+- Save on Edit profile over an upload that already failed or was refused
+  opens the seal, whose gate reads the failure with `Sign the change`
+  disabled; the other changes are never signed without the picture
+  (`ProfileEdit`, `ProfileEditSeal`).
+- The X on the crop opened from Edit profile brings the edit back as it
+  stood, the picture unused; off the profile badge it leaves the flow
+  (`AvatarCrop`, the graph's edge).
+- `ProfileEditSeal`'s refusal line points at `Undo`, not at `Remove it`.
+- **Registry:** boards and paths unchanged, nothing lost; 273 boards, 10911
+  board-paths, 2625 distinct paths, 683 rule entries.
+
 
 ## 14. The canvases
 

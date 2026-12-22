@@ -32,6 +32,8 @@ WHEN a new picture's upload fails GIVEN it came back from the crop -> the line O
 
 WHEN the server refuses a new picture's upload GIVEN it came back from the crop -> the line One picture didn't upload. stands under the picture's row alone AND Save still answers AND NEVER Retry stands, retrying being unable to change the answer AND NEVER Remove it stands, Undo in the picture's row the one way back (jakob 2026-12-21, F4)
 
+WHEN press Save GIVEN a new picture's upload has failed or was refused -> the seal opens with its gate line reading the failure AND NEVER the other changes are signed without the picture (jakob 2026-12-22)
+
 WHEN press Retry under the picture's row -> the failed upload tries again
 
 ALWAYS the line under the picture's row carries no Remove it, Undo in the picture's row being the one way back from a new pick (jakob 2026-12-21, F4)

@@ -356,14 +356,15 @@
     <string name="stance_disconnect_help">Disconnect takes everything you\'ve said about the tag to nothing. It has its own confirmation, and each thing you\'ve said is cleared by its own signature.</string>
     <string name="stance_disconnect_help_alternates">Disconnect takes everything to nothing, and each thing you\'ve said is cleared by its own signature.</string>
 
-    <!-- The first-ever pad open's two coaching lines, verbatim from
-         copy-voice.md "The first-ever pad teaches in two coaching lines,
-         and nothing else teaches it" (`VouchBackPad`). %1$s is the face,
-         with its ` (+0.10 / +0.10)` tail only in geek mode; the spoken
-         twin says the face and the pair either way. -->
+    <!-- The first-ever pad open's one line (VouchBackPad.md:15), and the two
+         coaching lines that stand only in the help `Your vouch back`
+         (copy-voice.md, *The first-ever pad's coaching stands behind its
+         "?"*). %1$s is the face, with its ` (+0.10 / +0.10)` tail only in
+         geek mode; the spoken twin says the face and the pair either way. -->
     <string name="stance_coaching_shortcut">Later, tap the small face under a post to open this — press and hold it instead and a gentle %1$s is signed on the spot.</string>
-    <string name="stance_coaching_shortcut_spoken">Later, tap the small face under a post to open this — press and hold it instead and a gentle Nice, For or against +0.10, How much reaches you +0.10 is signed on the spot.</string>
-    <string name="stance_coaching_set">Nothing is signed until Set. Prefer sliders or exact numbers? Swap the input in settings.</string>
+    <string name="stance_coaching_shortcut_spoken">Later, tap the small face under a post to open this — press and hold it instead and a gentle Nice, For or against +0.10, How much reaches you +0.10, is signed on the spot.</string>
+    <string name="stance_coaching_input">Prefer sliders or exact numbers? Swap the input in settings.</string>
+    <string name="stance_first_pad">Nothing is signed until Set.</string>
 
     <!-- The pad's `?` (StanceControl.jsx `helpLabel`, ruling A7). -->
     <string name="stance_explain">How opinions work</string>
