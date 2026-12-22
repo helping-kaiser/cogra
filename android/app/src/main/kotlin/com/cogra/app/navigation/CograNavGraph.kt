@@ -63,7 +63,11 @@ import com.cogra.core.designsystem.LocalOnOpenKeptPicks
 import com.cogra.core.designsystem.LocalOnRestoreKey
 import com.cogra.core.designsystem.LocalPadBottomInset
 import com.cogra.core.designsystem.LocalSnackbarHostState
+import com.cogra.core.designsystem.v2.media.CoverKind
+import com.cogra.core.designsystem.v2.media.CoversSurface
 import com.cogra.core.designsystem.v2.media.LocalAlwaysUnveil
+import com.cogra.core.designsystem.v2.media.LocalCoveringLayers
+import com.cogra.core.designsystem.v2.media.rememberCoveringLayers
 import com.cogra.core.designsystem.v2.token.NavTransitions
 import com.cogra.domain.AccountState
 import com.cogra.domain.deletion.AccountDeletionState
@@ -335,9 +339,16 @@ private fun CograNavGraphContent(
         onDispose { activity?.removeOnNewIntentListener(listener) }
     }
 
-    // Above the NavHost so the login security notice shows wherever
-    // the post-login navigation lands (auth.md "Reuse detection").
-    SecurityNoticeHost()
+    // The shell's own dialogs stand over whatever page is up, so the clip under
+    // them stops as under the page's own (Feed.md:61, PostDetailVideo.md:41,
+    // Reel.md:243): they announce into the registry every page's stands in.
+    val shellLayers = rememberCoveringLayers()
+    CompositionLocalProvider(LocalCoveringLayers provides shellLayers) {
+        CoversSurface(open = shellState.joinPrompt, kind = CoverKind.Suspend)
+        // Above the NavHost so the login security notice shows wherever
+        // the post-login navigation lands (auth.md "Reuse detection").
+        SecurityNoticeHost()
+    }
     // The device lock's start-time duties (sign-out-custody §3.4-§3.5).
     DeviceLockKeeper()
     // The acts an earlier process left signing, asked after once (seam 650 point 1).
@@ -405,7 +416,7 @@ private fun CograNavGraphContent(
     val guestGate: (() -> Unit)? = remember(signedIn) {
         if (signedIn == false) ({ shellState.joinPrompt = true }) else null
     }
-    CompositionLocalProvider(LocalGuestGate provides guestGate) {
+    CompositionLocalProvider(LocalGuestGate provides guestGate, LocalCoveringLayers provides shellLayers) {
         CograShellScaffold(navController, shell, shellState, shellSnackbar, destination, barShown)
     }
 }
