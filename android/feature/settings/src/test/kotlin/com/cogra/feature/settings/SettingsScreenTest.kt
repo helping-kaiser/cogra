@@ -286,6 +286,8 @@ class SettingsScreenTest {
         node("settings.leaving.forget").performScrollTo().assertIsOff()
         // Round 84 retired the multi-action switch row: Writing holds the default license alone.
         node("settings.writing.license.label").performScrollTo().assertTextEquals("Default license")
+        node("settings.writing.footnote")
+            .assertTextEquals("A post's license is settled when it is first signed and never changes.")
         compose.onNodeWithTag("settings.writing.confirm", useUnmergedTree = true).assertDoesNotExist()
         compose.onAllNodesWithText("Confirm multi-action submits", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodes(hasAnyAncestor(hasTestTag("settings.writing")) and isToggleable(), useUnmergedTree = true)
