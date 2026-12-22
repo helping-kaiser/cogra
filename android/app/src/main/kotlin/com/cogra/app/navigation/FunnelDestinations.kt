@@ -5,7 +5,6 @@
 
 package com.cogra.app.navigation
 
-import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
@@ -261,72 +260,6 @@ private fun ShellScope.ResetExpiredDestination(entry: NavBackStackEntry) {
     )
 }
 
-/** The current screen goes and SignIn stands in its place — never a second sign-in on top of one. */
-private fun ShellScope.backToSignIn() {
-    navController.popBackStack()
-    if (navController.currentBackStackEntry?.destination?.hasRoute(Login::class) != true) {
-        navController.navigate(Login)
-    }
-}
-
-/**
- * Sign-in after a taken reset, which signed every device out, this one
- * included (ResetNew.md:35): with a session's screens beneath, sign-in opens
- * alone, so its Back never reaches what the ended session left.
- */
-private fun ShellScope.signInAfterReset() {
-    if (signedIn != true) return backToSignIn()
-    navController.navigate(Login) { popUpTo(0) { inclusive = true } }
-    navController.forgetLeftStacks()
-}
-
-/**
- * Whether [entry], the landing in front, was opened by the link that opened
- * the app, so that nothing of the reader's stands beneath it. A landing on top
- * of a running app says so itself ([openedOnTopKey]); one the shell brought
- * back after a sign-in stands over Feed's root.
- */
-private fun ShellScope.openedCold(entry: NavBackStackEntry): Boolean =
-    !entry.openedOnTop() && navController.previousBackStackEntry?.destination.tab() == null
-
-private fun NavBackStackEntry.openedOnTop(): Boolean = savedStateHandle[openedOnTopKey.name] ?: openedOnTopKey.absent
-
-/** [openedCold] as it stood when the landing came to the front: a landing leaving the stack does not ask again. */
-@Composable
-private fun ShellScope.rememberOpenedCold(entry: NavBackStackEntry): Boolean = remember(entry) { openedCold(entry) }
-
-/** Opens [route] in the place of the landing [entry], over whatever that landing stood over. */
-private fun ShellScope.replaceLanding(entry: NavBackStackEntry, route: Any) {
-    val onTop = entry.openedOnTop()
-    navController.navigate(route) { popUpTo(entry.destination.id) { inclusive = true } }
-    if (onTop) navController.reportToCurrent(openedOnTopKey, true)
-}
-
-/**
- * System Back on a mailed link's landing: the task moves back to wherever the
- * mail was opened from, and the landing leaves the stack. What stands beneath
- * is what the next open of the app shows: where the app stood when the link
- * arrived, or, for a session the link opened the app on, Feed's root, where
- * app-open lands for it, and never sign-in.
- */
-private fun ShellScope.leaveToTheMail(entry: NavBackStackEntry, activity: Activity?) {
-    if (signedIn == true && openedCold(entry)) {
-        navController.startOnFeedRoot()
-    } else {
-        navController.popBackStack()
-    }
-    activity?.moveTaskToBack(true)
-}
-
-/** A landing's way back: the state it opened over; cold, the feed's root. */
-private fun ShellScope.leaveLanding(entry: NavBackStackEntry) {
-    if (openedCold(entry)) {
-        navController.startOnFeedRoot()
-    } else {
-        navController.popBackStack()
-    }
-}
-
 @Composable
 private fun ShellScope.DeleteAccountConfirmedDestination(entry: NavBackStackEntry) {
     val token = entry.toRoute<DeleteAccountConfirmed>().token
@@ -343,10 +276,7 @@ private fun ShellScope.DeleteAccountConfirmedDestination(entry: NavBackStackEntr
             // The deletion stays confirmed; the sign-in is ordinary (:41).
             // A dead link's sign-in holds no link (DeleteLinkExpired.md:19).
             onSignIn = {
-                navController.popBackStack()
-                if (navController.currentBackStackEntry?.destination?.hasRoute(Login::class) != true) {
-                    navController.navigate(Login)
-                }
+                backToSignIn()
             },
             // A dead link with a session: settings, where the
             // deletion's state reads as it stands (DeleteLinkExpired.md:17).
@@ -375,31 +305,10 @@ private fun ShellScope.ChangeEmailLinkedDestination(entry: NavBackStackEntry) {
                 // earlier (ChangeEmailLinkedSignedOut.md).
                 holdEmailLink(token.takeIf { holdsLink })
                 // Back to the signed-out root, never a second sign-in on top of it.
-                navController.popBackStack()
-                if (navController.currentBackStackEntry?.destination?.hasRoute(Login::class) != true) {
-                    navController.navigate(Login)
-                }
+                backToSignIn()
             },
         )
     }
-}
-
-/**
- * A landing's way on into a settings page, the landing leaving the stack.
- *
- * Over a running app the page opens on the state the link found it in
- * (design/readme.md §4, *Navigation* — the layer law). Cold, it opens over the
- * reader's own profile, the gear's home, with Feed's root under that: back
- * lands on the owning tab's root, then Feed's, then leaves.
- */
-private fun ShellScope.openFromLanding(entry: NavBackStackEntry, route: Any) {
-    if (openedCold(entry)) {
-        navController.startOnFeedRoot()
-        navController.selectTab(TopLevelTab.PROFILE, onReselect = {})
-    } else {
-        navController.popBackStack()
-    }
-    navController.navigate(route)
 }
 
 /**
