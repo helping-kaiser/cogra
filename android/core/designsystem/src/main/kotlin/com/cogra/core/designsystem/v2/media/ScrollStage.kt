@@ -276,6 +276,13 @@ internal class ScrollStage(
     var rested: Any? by mutableStateOf(null)
         private set
 
+    /**
+     * The system stopped the holder's clip ([pausedBySystem]): it stays still
+     * through the pad's closing and the reader's return, for as long as it holds
+     * the stage. A clip that takes the stage anew starts as any does.
+     */
+    var stilled: Boolean by mutableStateOf(false)
+
     private var handStart: HandStart<Any>? = null
 
     /** The clip suppression kept off the stage, so a scroll past it asks once. */
@@ -312,6 +319,7 @@ internal class ScrollStage(
     fun handStart(key: Any) {
         handStart = HandStart(key, qualifiedSinceTap = places[key]?.qualifies == true)
         rested = null
+        stilled = false
         holder = key
     }
 
@@ -372,6 +380,7 @@ internal class ScrollStage(
             else -> {
                 handStart = null
                 rested = null
+                stilled = false
                 holder = next
             }
         }
@@ -393,6 +402,7 @@ internal class ScrollStage(
         }
         holder = null
         handStart = null
+        stilled = false
     }
 
     /** One consistent read of the surface: who stands where, whether the list rests at its hard top, and the rest. */

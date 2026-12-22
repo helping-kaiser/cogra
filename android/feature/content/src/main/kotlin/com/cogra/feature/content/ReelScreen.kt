@@ -857,6 +857,7 @@ private fun StreamStage(
     playing: Boolean,
     onTap: (() -> Unit)?,
     tapLabel: String,
+    onSystemPause: () -> Unit,
 ) {
     val tap by rememberUpdatedState(onTap)
     SensitiveVeil(
@@ -903,6 +904,7 @@ private fun StreamStage(
                     seekNode = REEL / "seekLine",
                     modifier = Modifier.fillMaxSize(),
                     overlay = { Washes() },
+                    onSystemPause = onSystemPause,
                 )
             }
         }
@@ -962,6 +964,8 @@ private fun BoxScope.StreamClip(
         tapLabel = stringResource(
             if (play.showsPlay) R.string.content_reel_play_action else R.string.content_reel_pause_action,
         ),
+        // Stopped by the system it stands paused as the reader's own pause does.
+        onSystemPause = onPause,
     )
     if (cannotLoad) {
         StageUnloaded(cover = clip.cover?.takeUnless { it.status.hidden() }?.url, onRetry = { retryClip(clip.url) })

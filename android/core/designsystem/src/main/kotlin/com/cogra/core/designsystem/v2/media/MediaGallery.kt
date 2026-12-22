@@ -297,8 +297,10 @@ private fun GalleryFrame(
                 // The poster is the cover asset: what the author chose
                 // as the clip's face on `ComposeCover`.
                 posterUrl = item.imageModel(),
-                // The pad over the surface stops the clip where it is, on stage.
-                autoplay = playing && !stage.paused,
+                // The pad over the surface stops the clip where it is, on stage;
+                // so does the system, for longer.
+                autoplay = playing && !stage.paused && !stage.stilled,
+                onSystemPause = { if (stage.holder === key) stage.stilled = true },
                 controls = if (playing) VideoControls.SoundOnly else VideoControls.Bare,
                 durationMs = item.durationMs,
                 // The gallery's own scale, so a clip is framed the way

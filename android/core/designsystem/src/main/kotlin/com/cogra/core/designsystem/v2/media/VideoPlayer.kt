@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -208,7 +209,14 @@ fun VideoPlayer(
      * (`Reel.jsx:116-127`, the line at `zIndex: 3`).
      */
     overlay: @Composable BoxScope.() -> Unit = {},
+    /**
+     * The system stopped the clip — another app's sound, headphones coming out
+     * ([pausedBySystem]). A caller whose own state drives [autoplay] keeps the
+     * clip still from here; the full transport needs none, its Play says it.
+     */
+    onSystemPause: () -> Unit = {},
 ) {
+    val systemPaused by rememberUpdatedState(onSystemPause)
     val muted by VideoSound.muted.collectAsState()
     var playing by remember { mutableStateOf(false) }
     var ended by remember { mutableStateOf(false) }
@@ -265,6 +273,7 @@ fun VideoPlayer(
             // ends it (developer.android.com/media/media3/exoplayer/listening-to-player-events).
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 player?.let { VideoStage.buffering(url, it.waitsForData()) }
+                if (pausedBySystem(playWhenReady, reason)) systemPaused()
             }
 
             override fun onRenderedFirstFrame() {
@@ -311,7 +320,10 @@ fun VideoPlayer(
     // surface actually showing the clip drives it — a screen on its way
     // out must not pause what its replacement just started.
     AssertsAutoplay(url, token, autoplay, controls, player)
-    LaunchedEffect(muted, player) { player?.volume = if (muted) 0f else 1f }
+    LaunchedEffect(muted, player) {
+        player?.volume = if (muted) 0f else 1f
+        player?.takesPartInAudio(on = !muted)
+    }
 
     // A FEED CLIP LOOPS AND A CLIP UNDER THE REAL TRANSPORT STOPS (jakob
     // 2026-09-14, via the design loop). It sharpens the deliberate
