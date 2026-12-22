@@ -13,7 +13,6 @@ import com.cogra.domain.content.isPostBodyTooLong
 import com.cogra.domain.content.isSensitiveReasonTooLong
 import com.cogra.domain.content.isTitleTooLong
 import com.cogra.domain.media.CropSpec
-import com.cogra.domain.media.DeviceMedia
 import com.cogra.domain.media.VideoFrame
 import com.cogra.domain.signing.KnownMedia
 import com.cogra.feature.content.ReferenceSectionState
@@ -231,7 +230,7 @@ val AssetUpload.percentOrNull: Int?
     }
 
 /**
- * One picked asset, from the grid to the gallery.
+ * One picked asset, from the picker to the gallery.
  *
  * [uri] is identity: the picker's content URI is stable for the
  * session, survives the crop step, and is what the pipeline reads. Two
@@ -351,19 +350,14 @@ sealed interface WizardOutcome {
 data class ComposeWizardState(
     val step: WizardStep = WizardStep.Body,
     /**
-     * The composer opens on the pictures. `ComposeDraft` draws its offer
-     * over the picker grid and captions the stage behind it "Or start
-     * fresh —", which is the board saying which half a fresh composer
-     * starts on; `ComposeWords` is the half reached by "Write words
-     * instead".
+     * The composer opens on the pictures; `ComposeWords` is the half reached
+     * by "Write words instead".
      */
     val mode: BodyMode = BodyMode.Media,
 
     // -- The body --
     val body: String = "",
     val picked: List<PickedAsset> = emptyList(),
-    /** The device's newest pictures, once a media permission allows them. */
-    val deviceMedia: List<DeviceMedia> = emptyList(),
 
     /**
      * Files the step would not take, listed under the tray
@@ -509,7 +503,7 @@ data class ComposeWizardState(
      * switches before the ask is answered (ComposeBodyDiscard.md).
      */
     val askingBodySwitch: BodyMode? = null,
-    /** `Discard your draft?`, raised by a tap on the dimmed roll (ComposeDraftDiscard). */
+    /** `Discard your draft?`, raised by a tap on the dimmed pick region (ComposeDraftDiscard). */
     val askingDraftDiscard: Boolean = false,
     val outcome: WizardOutcome? = null,
     /**
@@ -629,7 +623,7 @@ data class ComposeWizardState(
      * yet; never for a vertical one ([PickedAsset.isVerticalClip]).
      *
      * The shape is known in time: a picked clip's ratio is read from its
-     * header in the same step that stages it (`onTogglePick`), before
+     * header in the same step that stages it (`withPick`), before
      * `Next` can be pressed, so the decision is made on it at the
      * moment the author leaves the body.
      */
@@ -888,7 +882,7 @@ fun ComposeWizardState.withMode(next: BodyMode): ComposeWizardState =
     if (next == mode) this else copy(mode = next)
 
 /**
- * Adds or removes a pick, the way a picker grid's tile toggles.
+ * Takes a pick, by the body's law. One already in the tray changes nothing.
  *
  * Order is selection order, and the first pick is the cover — the
  * canonical board says so in as many words ("The first one is the
@@ -906,15 +900,15 @@ fun ComposeWizardState.withMode(next: BodyMode): ComposeWizardState =
  *   carries pictures or one video, not both.` — the pictures (or the clip)
  *   stay. A body is a video *or* a gallery, never a mixture.
  * - A clip over a staged clip: `A post carries one video.` — the staged clip
- *   stays (round 22, ask 13 H). The grid is dead then, so only a photos-app
+ *   stays (round 22, ask 13 H). The step takes no picks then, so only a
  *   batch carrying two clips reaches this, and its first clip is the body.
  */
-fun ComposeWizardState.togglePick(
+fun ComposeWizardState.withPick(
     uri: String,
     sourceRatio: Float? = null,
     durationMs: Int? = null,
 ): ComposeWizardState {
-    if (picked.any { it.uri == uri }) return removePick(uri)
+    if (picked.any { it.uri == uri }) return this
     val picking = PickedAsset(uri, sourceRatio, durationMs = durationMs)
     return when {
         picking.isVideo && picked.isEmpty() -> copy(picked = listOf(picking)).clearedCover()

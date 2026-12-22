@@ -202,7 +202,7 @@ class ApplicantPostGateTest {
         waitForText(POST_LOCKED)
         compose.waitUntil(timeoutMillis = 30_000) { !composerOnTheStack() }
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<Feed>()).isTrue()
-        assertThat(compose.onAllNodesWithTag("wizard_pick_grid").fetchSemanticsNodes()).isEmpty()
+        assertThat(compose.onAllNodesWithTag("wizard_pick_region").fetchSemanticsNodes()).isEmpty()
     }
 
     // A guest gets the join prompt at the same controls (copy-voice, *The

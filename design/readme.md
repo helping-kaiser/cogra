@@ -799,15 +799,28 @@ list's place and offers the way back (`ExploreNone`, `HistoryNone`,
 
 ### Orientation
 
-**Portrait everywhere but the viewer** (the K13 round). The product is
-one column read and acted on with one thumb, and every surface is drawn,
-budgeted and placed for a phone held upright — the pad's parked spot,
-the bar, the pinned footers. The viewer is the one surface whose job is
-to show a frame whole, and a landscape frame is only whole turned. So
-Android holds every screen in portrait and lets the viewer follow the
-device; **turning the phone on a detail that holds a landscape clip
-opens the viewer**, the clip filling the turned screen. The web locks
-nothing — a browser window is the reader's — and the column stays the
+**Upright everywhere but the fullscreen viewers** (the K13 round; jakob
+2026-12-22). The product is one column read and acted on with one thumb,
+and every surface is drawn, budgeted and placed for a phone held upright —
+the pad's parked spot, the bar, the pinned footers; turned sideways, any
+of them only looks broken. The picture and video viewers are the surfaces
+whose job is to show a frame whole, and a landscape frame is only whole
+turned. So every screen is held upright, in the phone app and on the web
+alike, and the viewers follow the device: there the frame stands whole,
+as large as the turned screen allows, black beside it where the shapes
+differ, and **the system status bar is hidden while a viewer stands**,
+back on every way out; where the web has no fullscreen to give, the strip
+stays and shows the viewer's black. The reel is not a viewer: it stays
+upright and keeps its status strip. **Turning the phone on a detail that
+holds a landscape clip opens the viewer**, turned, wherever the platform
+tells the page of the turn. The web holds upright where a page can: the
+installed web app by its manifest, its viewers turning in real
+fullscreen; a page in a browser tab, and any page on iOS, turns as the
+browser turns it, and nothing non-standard is built against that. The
+phone app holds upright where Android lets an app: on a display of
+600dp and more and in a split window the system, from Android 16 on,
+turns every screen regardless, and nothing is built against that
+either. A desktop window is the reader's, and the column stays the
 column at its 42rem.
 
 ### Imagery
@@ -14954,6 +14967,79 @@ of that day on the profile picture:
 - **Registry:** boards and paths unchanged, nothing lost; 273 boards, 10911
   board-paths, 2625 distinct paths, 683 rule entries.
 
+**The display name is required (jakob 2026-12-22; one board).** Edit
+profile's Display name carries no `Optional`: registration seeds every
+member's name, the server refuses the clear, and a profile always shows a
+name, so the 2026-09-08 record's "a display name is optional" no longer
+holds. `ProfileEdit` gains the `state` `name-empty`: Save pressed with
+the field empty reads `A display name can't be empty.` in the field's
+error state, nothing is signed, Save does not dim and the line goes at
+the next edit. Bio and Website keep `Optional`.
+
+- **Registry:** one path removed on purpose, `profileEdit.name.corner`,
+  agreed with the implementation side (seam 756); 273 boards, 10910
+  board-paths, 2624 distinct paths, 683 rule entries.
+
+**The fullscreen viewers (jakob 2026-12-22; law only, no drawing).** His
+hand test: a nearly square clip classed as landscape was cut in the phone
+app's turned viewer, and every screen turned with the phone. The whole
+frame and "upright everywhere but the viewer" were law already (§4,
+*Orientation*); two texts that said the clip was "filling the turned
+screen" are corrected, the rule now holds on the web as in the phone app,
+and **the viewers hide the system status bar**, on the web in the installed
+app's fullscreen (his 2026-12-17 ruling kept the strip; it stays for the
+reel, and for the web viewer where there is no fullscreen). `Landing`'s
+walk line says again what the board draws: on arrival the walk stands and
+every reach is at rest.
+
+- **Registry:** unchanged, nothing lost; 273 boards, 10910 board-paths,
+  2624 distinct paths, 683 rule entries.
+
+**The reel fills (jakob 2026-12-22; three boards' portrait clip).** A phone
+records upright video at 9:16 and its screen is taller, so in the stream
+such a clip stood with a slim black bar above and below, which read as a
+fault. An upright clip of 9:16 or taller now stands as tall as the stage,
+its sides cut evenly; one within one percent of 9:16 counts as 9:16 and
+nothing limits what the sides lose. Every wider clip stays whole with its
+plain bars. This replaces, for those clips in the stream only, his
+2026-11-30 word that the stream never shows less of a clip; the
+fullscreen viewers keep the whole frame. `Reel`, `ReelMenu` and
+`ReelSensitive` draw the lakeside clip filling. Two more from his hand
+test, law only: a stream that opens holding one clip as a post's own
+view, the landing after publishing or editing a clip included, says
+nothing of a last clip, and a clip pauses when its screen is covered by a
+page or left for another tab, or while the platform's share sheet stands
+over the stream. And one for the Terms page: an Accept
+refused because a newer version was announced meanwhile reads the newer
+text again and says nothing.
+
+- **Registry:** unchanged, nothing lost; 273 boards, 10910
+  board-paths, 2624 distinct paths, 683 rule entries.
+
+**A clip on return (law only, derived; no new ruling).** The lines for a clip
+the reader comes back to are written out where only neighbouring cases had
+them: the video post after a page opened over it, and a hidden page (a
+backgrounded app, a locked screen) on the video post, the stream and both
+fullscreen video viewers. They repeat what the feed and the sheets already
+say: a clip that was playing plays on where the device allows autoplay, and a
+clip the reader paused never starts by itself. Backlog 418 to 420 file three
+undrawn cases the implementation session met.
+
+**Links over a running app, a stopped clip, the shorter stage (law only;
+jakob 2026-12-22).** Six mailed landings (`Verified`, `VerifiedApp`,
+`VerifyExpired`, `ResetExpired`, `ResetNew`, `DeleteLinkExpired`) split
+their system Back: opened cold it still leaves to the mail, opened over the
+app as it was running it closes onto the app as it stood. The invite door
+closes onto the signed-in state the same way, and Invites' arrow reads a
+plain Back when a link opened it. A clip the device itself stopped and left
+stopped wears its play disc, on a card, a comment's card and in the thread,
+also where autoplay is allowed. In the stream an upright clip fills an
+upright stage that is less tall than the clip, cut evenly above and below,
+as in a phone browser under its bars. Derived, with no ruling of their own:
+the opinion pad over the comments sheet pauses a comment's clip and resumes
+that same clip, and play reaches assistive technology as a custom action on
+a card's frame that wears its play disc. Backlog 421 to 423 file what stays
+open.
 
 ## 14. The canvases
 

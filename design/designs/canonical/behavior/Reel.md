@@ -26,13 +26,23 @@ WHEN the reader's signed edit of a post is taken GIVEN the edit began from reel.
 
 ALWAYS no header labels the stream
 
-ALWAYS reel.stage shows the clip whole at its own shape, as large as the stage allows, centred on the stream's black, and never crops it
+ALWAYS reel.stage shows the clip at its own shape, never stretched, centred on the stream's black
 
-ALWAYS a clip whose shape the post does not state streams like any other, shown whole at the shape the player reports, and never stays out of the stream for it
+ALWAYS a clip of 9:16 or taller for its width stands as tall as reel.stage, its sides cut evenly and nothing cut above or below, GIVEN the stage is taller for its width than the clip (jakob 2026-12-22)
 
-ALWAYS the clip stands as wide as reel.stage with the stream's black above and below it, GIVEN the clip is less tall for its width than the stage, as a square or a 4:5 clip is, or a portrait clip on a screen taller than its shape
+ALWAYS a clip counts as 9:16 GIVEN its shape is within one percent of 9:16, a clip an encoder left a hair wider filling as a 9:16 clip does (jakob 2026-12-22)
 
-ALWAYS the clip stands as tall as reel.stage with the stream's black beside it, GIVEN the clip is taller for its width than the stage
+ALWAYS nothing limits how much of its sides a clip of 9:16 or taller loses to stand as tall as reel.stage (jakob 2026-12-22)
+
+ALWAYS a clip whose shape the post does not state streams like any other, shown by the same fit at the shape the player reports, and never stays out of the stream for it
+
+ALWAYS the clip stands whole, as wide as reel.stage with the stream's black above and below it, GIVEN the clip is wider for its height than 9:16 and less tall for its width than the stage, as a square, a 4:5, a 3:4 or a 2:3 clip is on a phone
+
+ALWAYS a clip of 9:16 or taller for its width stands as wide as reel.stage, cut evenly above and below and nothing cut at its sides, GIVEN the stage is taller than it is wide and less tall for its width than the clip, as a phone browser's stage is under its bars (jakob 2026-12-22)
+
+ALWAYS a clip wider for its height than 9:16 stands as tall as reel.stage with the stream's black beside it, GIVEN it is taller for its width than the stage
+
+ALWAYS the clip stands as tall as reel.stage with the stream's black beside it, GIVEN the clip is taller for its width than the stage and the stage is at least as wide as it is tall
 
 ALWAYS reel.caption, reel.rail, reel.washTop and reel.washBottom keep their places over the stream's black, wherever the clip's edges fall
 
@@ -138,7 +148,9 @@ WHEN the clip on reel.stage reaches its end -> it plays again from its start AND
 
 ALWAYS the stream carries posts' clips only, and never a comment's clip
 
-ALWAYS reel.caption.notice reads That's the last clip here. at reel.caption's head, on the stream's plate, GIVEN the list holds no clip after the one on screen
+ALWAYS reel.caption.notice reads That's the last clip here. at reel.caption's head, on the stream's plate, GIVEN the list holds no clip after the one on screen and the stream did not open holding one clip as a post's own view
+
+ALWAYS reel.caption.notice says nothing of a last clip GIVEN the stream opened holding one clip as a post's own view, the landing after the reader created a post or signed an edit of it included, that stream being the view of one post and not a list (jakob 2026-12-22)
 
 WHEN swipe up on reel.stage GIVEN it is the list's last -> the clip stays AND NEVER the stream wraps to the first
 
@@ -178,9 +190,19 @@ WHEN the stream opens as the landing after the reader created the post or signed
 
 ALWAYS a clip keeps its position between a card and the stream, both ways, standing at the frame the other reached and never starting over
 
+WHEN a page the stream opened stands over it, the trace included, or the reader leaves the stream for another tab -> the clip pauses on the frame it reached AND NEVER its sound plays on (jakob 2026-12-22)
+
 WHEN the stream comes back from a page it opened GIVEN the device suppresses autoplay and the reader had started the clip themself -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself
 
 WHEN the stream comes back from a page it opened, or a sheet or the pad over it closes, GIVEN the reader had paused the clip by a tap -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself (jakob 2026-12-16, point 5f)
+
+WHEN the page is hidden, a backgrounded app and a locked screen included -> the clip pauses on the frame it reached
+
+WHEN the hidden page shows again GIVEN the clip was playing when it hid and the device allows autoplay -> the clip plays on from the frame it reached AND NEVER it starts over
+
+WHEN the hidden page shows again GIVEN the reader had paused the clip by a tap -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself
+
+WHEN the hidden page shows again GIVEN the device suppresses autoplay -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself
 
 WHEN tap reel.playDisc -> the clip plays AND reel.soundDisc takes the disc's corner
 
@@ -236,7 +258,9 @@ ALWAYS the comments sheet the stream raises is postDetail.threadSheet, the threa
 
 WHEN back returns from a screen a control in postDetail.threadSheet over the stream opened -> postDetail.threadSheet stands open over the clip at the offset it was left AND every branch the reader expanded stands expanded, as over the post (ReplyEntry.md)
 
-WHEN tap reel.rail.share -> the platform's own share sheet opens with the post's link
+WHEN tap reel.rail.share -> the platform's own share sheet opens with the post's link AND the clip pauses, as under the opinion pad (jakob 2026-12-22)
+
+WHEN the platform's share sheet over the stream closes GIVEN the clip was playing when it rose -> the clip plays on from where it paused (jakob 2026-12-22)
 
 WHEN tap reel.rail.share GIVEN the platform has no share sheet -> the link lands on the clipboard AND reel.snackbar reads Link copied at the house snackbar's place above reel.bottomBar, save on Android 13 and later, where the system's own confirmation answers alone and reel.snackbar stays away
 

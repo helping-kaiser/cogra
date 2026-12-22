@@ -82,6 +82,7 @@ import {
 import { Button } from "@/lib/ui/button";
 import { testAttributes, type DataNode } from "@/lib/ui/data-node";
 
+import { FULL_HEIGHT, type ClipFit } from "./aspect";
 import { useAutoplaySuppressed } from "./autoplay-suppression";
 import { useVeiled } from "./body-veil";
 import * as clipMemory from "./clip-memory";
@@ -151,7 +152,7 @@ function Player({
   autoplay = true,
   surface = "full",
   framed = false,
-  fit = "cover",
+  fit: fitting = "cover",
   onOpenViewer,
   durationMs,
   safeArea = false,
@@ -250,13 +251,16 @@ function Player({
    * clamped to tall and "letterboxing exists nowhere" (the reel round). THE
    * FULLSCREEN VIEWER AND THE STREAM ARE THE EXCEPTIONS, and they are the
    * rule's other half — "the frame is never cut here… this is the surface the
-   * feed card's 4:5 clamp exists against" (`MediaViewer.jsx:15-17`); on the
-   * stream "we never show less of the video" (jakob 2026-11-30, 29.1;
-   * `streamFit`). `ViewerLandscape.jsx:5-9` states the contrast outright: a
+   * feed card's 4:5 clamp exists against" (`MediaViewer.jsx:15-17`); the
+   * stream stands an upright clip as tall as its stage (`height`) and every
+   * other whole (`streamFit`). `ViewerLandscape.jsx:5-9` states the contrast outright: a
    * 16:9 clip fills the height and leaves ground at the sides, because "a
    * card is a layout, and this is the frame itself".
+   *
+   * A surface whose fit turns on the clip's shape hands a function: it is given
+   * the shape the player reports, width over height, or null before it has.
    */
-  fit?: "cover" | "contain";
+  fit?: ClipFit | ((reported: number | null) => ClipFit);
   /**
    * The way into the fullscreen viewer, where the surface has one.
    *
@@ -281,6 +285,10 @@ function Player({
    * turn is the Screen Orientation API's `change` event — the device's own
    * rotation, which a desktop window being resized never fires
    * (https://developer.mozilla.org/en-US/docs/Web/API/ScreenOrientation/change_event).
+   *
+   * The installed web app holds its screens upright (`app/manifest.ts`), so
+   * there the turn never arrives and the tap and the toggle are the ways in
+   * (a limit jakob accepted, 2026-12-22).
    */
   openOnLandscape?: boolean;
   /**
@@ -359,6 +367,9 @@ function Player({
   const [waitSince, setWaitSince] = useState<number | null>(null);
   const [overdueSince, setOverdueSince] = useState<number | null>(null);
   const [pictured, setPictured] = useState(false);
+  // The clip's own shape as its element reports it, for a fit that asks.
+  const [reported, setReported] = useState<number | null>(null);
+  const fit = typeof fitting === "function" ? fitting(reported) : fitting;
   const [failed, setFailed] = useState(false);
   const [cover, setCover] = useState<"loading" | "loaded" | "gone">("loading");
   // THE READER'S TAP HOLDS THE CLIP STILL (`tapToggleRef`): it then wears the
@@ -393,6 +404,7 @@ function Player({
       // starts its wait now.
       const hasPicture = video.readyState >= HAVE_CURRENT_DATA;
       setPictured(hasPicture);
+      setReported(shapeOf(video));
       setWaitSince(hasPicture ? null : performance.now());
       if (carried) {
         // The controls read what the element is doing, and a carried element
@@ -519,6 +531,9 @@ function Player({
           setFailed(true);
           setWaitSince(null);
           return;
+        case "loadedmetadata":
+          setReported(shapeOf(video));
+          return;
         case "durationchange":
           // A stream whose length the browser does not know answers `Infinity`
           // or `NaN`, and a timeline against an unknown end is a knob that
@@ -574,11 +589,13 @@ function Player({
       video,
       "class",
       [
-        surface === "reading" || framed ? "block size-full" : "block w-full",
+        fit === "height" ? FULL_HEIGHT : surface === "reading" || framed ? "block size-full" : "block w-full",
         // The stream reserves nothing of its own: its ground IS the stream's black
         // (Reel.jsx:59), so the clip stands on it before its bytes land.
-        fit === "contain" ? "object-contain" : stream ? "object-cover" : "bg-surface-container-high object-cover",
-      ].join(" "),
+        fit === "height" ? null : fit === "contain" ? "object-contain" : stream ? "object-cover" : "bg-surface-container-high object-cover",
+      ]
+        .filter((part) => part !== null)
+        .join(" "),
     );
   });
 
@@ -1067,6 +1084,7 @@ const HEARD = [
   "timeupdate",
   "durationchange",
   "click",
+  "loadedmetadata",
   "loadeddata",
   "playing",
   "canplay",
@@ -1076,6 +1094,12 @@ const HEARD = [
 
 /** `HTMLMediaElement.HAVE_CURRENT_DATA`: the element holds the frame at its position. */
 const HAVE_CURRENT_DATA = 2;
+
+/** The shape `video` reports, width over height; null until its metadata tells it (`videoWidth` is 0 until then). */
+function shapeOf(video: HTMLVideoElement): number | null {
+  const { videoWidth: width, videoHeight: height } = video;
+  return width > 0 && height > 0 ? width / height : null;
+}
 
 /** How long a wait stands black before `Loading…` says so (jakob 2026-11-30, 29.2). */
 const LOADING_AFTER_MS = 200;

@@ -19,11 +19,14 @@ import {
   heldStream,
   onScreen,
   openStream,
+  saysLastClip,
   streamBack,
   streamFor,
+  streamForDoor,
   streamOriginToken,
   type LoadOrigin,
   type OriginPage,
+  type StreamOrigin,
 } from "./stream-session";
 
 afterEach(() => forgetStream());
@@ -264,6 +267,63 @@ describe("the hold across the detail, and the cold link (BD-R2; readme §13, the
 
   it("a cold link to a clip that is not a stream clip opens no stream", () => {
     expect(streamFor("w", post("w", "16:9"))).toBeNull();
+  });
+});
+
+// Reel.md:147, :149 (design round 89 reel fill, d0a3c5c6c; jakob 2026-12-22).
+describe("the stream says the last clip", () => {
+  const door = (landing: "published" | "edited" | null, comment: string | null = null) => ({
+    comment,
+    reply: false,
+    landing,
+    from: null,
+  });
+  const LISTS: StreamOrigin[] = [
+    { kind: "feed" },
+    { kind: "saved" },
+    { kind: "history" },
+    { kind: "search" },
+    { kind: "profile", handle: "ada", own: false },
+    { kind: "tag", name: "lake" },
+  ];
+
+  it.each(LISTS)("says it at the end of a real list, never before ($kind)", (origin) => {
+    const stream = openStream({ origin, rows: [post("a"), post("b")], startId: "a" });
+    expect(saysLastClip(stream.snapshot)).toBe(false);
+    stream.next();
+    expect(saysLastClip(stream.snapshot)).toBe(true);
+  });
+
+  it.each(LISTS)("says it on a list that happens to hold one clip ($kind)", (origin) => {
+    expect(saysLastClip(openStream({ origin, rows: [post("a")], startId: "a" }).snapshot)).toBe(true);
+  });
+
+  it.each([
+    ["the landing after creating", null, door("published")],
+    ["the landing after an edit", null, door("edited")],
+    ["the landing after an edit begun on Saved", "saved", door("edited")],
+    ["a notification", "notifications", door(null)],
+    ["a comment's door", "history", door(null, "c1")],
+    ["the post's shared link", null, door(null)],
+  ])("says nothing on a post's own view: %s", (_name, from, opening) => {
+    const stream = streamForDoor("a", post("a"), from, opening)!;
+    expect(atTheEnd(stream.snapshot)).toBe(true);
+    expect(saysLastClip(stream.snapshot)).toBe(false);
+  });
+
+  it("says nothing on a cold stream address, which has no list behind it", () => {
+    expect(saysLastClip(streamFor("a", post("a"))!.snapshot)).toBe(false);
+  });
+
+  it("keeps each stream's answer on a return into it", () => {
+    const own = streamForDoor("a", post("a"), null, door("published"))!;
+    own.spendOpening(own.pendingOpening);
+    expect(streamFor("a", post("a"))).toBe(own);
+    expect(saysLastClip(own.snapshot)).toBe(false);
+
+    const list = openStream({ origin: { kind: "saved" }, rows: [post("a")], startId: "a" });
+    expect(streamForDoor("a", post("a"), "stream:a/saved", door(null, "c1"))).toBe(list);
+    expect(saysLastClip(list.snapshot)).toBe(true);
   });
 });
 

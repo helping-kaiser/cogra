@@ -76,7 +76,12 @@ describe("the surface", () => {
 
   it("fits the frame whole and never crops it — the surface every crop exists against", () => {
     open();
-    expect(screen.getByTestId("media-viewer-picture").style.objectFit).toBe("contain");
+    const picture = screen.getByTestId("media-viewer-picture");
+    expect(picture.style.objectFit).toBe("contain");
+    // Fitted in the whole stage, so the screen bounds it in both dimensions.
+    expect(picture.className.split(" ")).toEqual(
+      expect.arrayContaining(["absolute", "inset-0", "size-full"]),
+    );
   });
 
   it("grows no toolbar: no acts, no description under the frame", () => {

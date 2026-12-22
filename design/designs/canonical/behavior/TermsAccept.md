@@ -27,3 +27,5 @@ WHEN press terms.text.consent GIVEN no answer reaches the device -> terms.text.f
 WHEN press terms.text.consent GIVEN the server answers INTERNAL -> terms.text.fault reads That didn't go through. Try again. above terms.text.consent AND terms.text.consent stays, the retry AND NEVER the version is accepted (jakob 2026-12-21, T1)
 
 WHEN press terms.text.consent GIVEN the server answers RATE_LIMITED -> terms.text.fault reads Limit reached for now. Try again in a little while. above terms.text.consent AND terms.text.consent stays AND NEVER the version is accepted (jakob 2026-12-21, T1)
+
+WHEN press terms.text.consent GIVEN the server refuses the version because CoGra announced a newer one while the page stood open -> the page reads the newer text in the older one's place AND terms.text.consent stays, for the newer version AND NEVER the version is accepted AND NEVER a line says so (jakob 2026-12-22)

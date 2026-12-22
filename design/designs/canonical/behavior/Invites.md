@@ -150,4 +150,6 @@ WHEN tap the back arrow -> the screen Invites was opened from comes back, in the
 
 ALWAYS the back arrow reads Back to your profile from the reader's own profile, Back to Notifications from Notifications, and Back to Kept picks from the kept picks' review or their seal
 
+ALWAYS the back arrow reads a plain Back, with no origin noun, GIVEN a link opened Invites (jakob 2026-12-22)
+
 ALWAYS a person the reader has hidden keeps their row in People you let in, the row being the reader's own record (jakob 2026-12-21, point 31; backlog 174)

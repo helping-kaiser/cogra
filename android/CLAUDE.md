@@ -32,9 +32,9 @@ Gradle modules mirror the backend's crate discipline; each unit-tests in
 isolation. Today's modules: `app` (shell, navigation, theme, the
 endpoint/web-origin build config), `core:crypto`, `core:designsystem`,
 `core:domain` (with shared test fixtures under `testFixtures/`),
-`core:media` (on-device media: the media-store picker and the image
-and video processors), `core:network`, and the feature surfaces
-`feature:onboarding`, `feature:auth`, `feature:home` (the shell's
+`core:media` (on-device media: the image and video processors),
+`core:network`, and the feature surfaces `feature:onboarding`,
+`feature:auth`, `feature:home` (the shell's
 account-status banners), `feature:invites` (the approval queue,
 invite creation, and the ask-link landing), `feature:settings`,
 `feature:content` (feed, detail, comments, composer, History),

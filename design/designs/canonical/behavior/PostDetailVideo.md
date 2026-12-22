@@ -40,6 +40,22 @@ WHEN tap the comment count -> the comments sheet opens over the post AND the cli
 
 WHEN a sheet or a dialog opens over the post -> the clip stops where it is
 
+WHEN another page opens over the post, or the reader leaves the post -> the clip stops where it is AND NEVER its sound plays on (jakob 2026-12-22)
+
+WHEN the reader comes back to the post from a page opened over it GIVEN the clip was playing when the page opened and the device allows autoplay -> the clip resumes where it stopped
+
+WHEN the reader comes back to the post from a page opened over it GIVEN the reader had paused the clip -> NEVER the clip resumes on its own
+
+WHEN the reader comes back to the post from a page opened over it GIVEN the device suppresses autoplay -> NEVER the clip starts on its own
+
+WHEN the page is hidden, a backgrounded app and a locked screen included -> the clip stops where it is
+
+WHEN the hidden page shows again GIVEN the clip was playing when it hid and the device allows autoplay -> the clip resumes where it stopped
+
+WHEN the hidden page shows again GIVEN the reader had paused the clip -> NEVER the clip resumes on its own
+
+WHEN the hidden page shows again GIVEN the device suppresses autoplay -> NEVER the clip starts on its own
+
 WHEN the sheet or the dialog over the post dismisses GIVEN the clip was playing when it rose and the device allows autoplay -> the clip resumes where it stopped
 
 WHEN the sheet or the dialog over the post dismisses GIVEN the reader had paused the clip -> NEVER the clip resumes on its own
@@ -60,7 +76,9 @@ WHEN the fullscreen viewer closes GIVEN the viewer's clip was playing -> the det
 
 WHEN the fullscreen viewer closes GIVEN the viewer's clip was paused -> the detail's clip stands paused at the position the viewer's clip reached AND NEVER the clip starts over
 
-WHEN the phone turns to landscape GIVEN the detail holds a landscape clip -> the fullscreen viewer opens on the clip, filling the turned screen
+WHEN the phone turns to landscape GIVEN the detail holds a landscape clip and the platform tells the page of the turn -> the fullscreen viewer opens on the clip, turned with the phone, the clip standing whole (jakob 2026-12-22)
+
+ALWAYS the detail itself stays upright, however the phone is held (jakob 2026-12-22)
 
 ALWAYS the detail holds the post as it opened and answers a change to the post, its tags or its citations with PostDetail's line Edited since you opened it under the header, in the page's flow, a redaction never held behind it
 
