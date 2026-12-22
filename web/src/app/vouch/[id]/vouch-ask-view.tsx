@@ -289,7 +289,7 @@ function AskCard({
       return;
     }
     if (took?.kind === "notRegistered") {
-      // Staged, the vouch kept, nothing signed or spent (VouchAskPad.md:33).
+      // Staged, the vouch kept, nothing signed (VouchAskPad.md:33).
       void keepApproval(account, took.application.id, landed);
       carryToInvites({ kind: "notRegistered", handle: bare });
       router.push("/invites");

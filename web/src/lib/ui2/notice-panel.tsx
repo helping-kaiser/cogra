@@ -1,7 +1,7 @@
 "use client";
 
 // THE TERTIARY NOTICE (design/components/honesty/NoticePanel.jsx): the honesty
-// idiom for a state where nothing was staged, signed or spent — the missing
+// idiom for a state where nothing was staged or signed — the missing
 // key, the write rule, the seal's own bug. Never the error colour and never the
 // failure voice: the reader did nothing wrong. A `title-medium` heading with
 // the stopper exception's "?" beside it when the notice carries one (an

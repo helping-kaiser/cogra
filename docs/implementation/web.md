@@ -278,7 +278,7 @@ The route map (Android parity per surface):
 | `/reset` (+`?token=` pre-fills the confirm form) | public | PasswordReset |
 | `/join` | public | InviteEntry — paste an invite to start an application |
 | `/join/<link-id>` | public, SSR for unfurl | InviteEntry + Apply (the same form signed in, auth.md §Application) |
-| `/verify?token=` | public, sessionless | email-verification result |
+| `/verify?token=` | public, sessionless | VerifyEmail — `Verified` here, `VerifiedApp` in the app; `VerifyExpired` for a dead link on both |
 | `/vouch/<link-id>` | public | VouchAsk — the ask link's landing; the id is the capability, so nothing renders about the asker until the client's own check reads it |
 | `/feed` | public | Feed — the chronological listing; the shell's root tab |
 | `/explore` (+`?q=` restores the typed query) | public | Explore — search and the at-rest door; the shell's search tab |
@@ -286,10 +286,10 @@ The route map (Android parity per surface):
 | `/wallet` | public | Wallet — the coming-soon door; the shell's wallet tab |
 | `/posts/<id>` | public | PostDetail |
 | `/topics/<name>` | public, SSR for unfurl | Topic |
-| `/trace/<id>` (+`?kind=`, `?from=`, `?settling=`) | public | the feed score's trace — four levels on one route (not built on Android) |
+| `/trace/<id>` (+`?kind=`, `?from=`, `?settling=`) | public | ScoreTrace — the feed score's trace, four levels on one route |
 | `/reel/<id>` | public | Reel — the stream of portrait and square clips, drawing its own bar |
 | `/u/<handle>` | public, SSR for unfurl | Profile(handle) |
-| `/u/<handle>/opinions` (+`?tab=by`) | public | ProfileStances — the opinions page someone's figures row opens (not built on Android) |
+| `/u/<handle>/opinions` (+`?tab=by`) | public | ProfileStances — the opinions page someone's figures row opens |
 | `/profile` | gated | Profile (the viewer's own — the shell's profile tab) |
 | `/profile/opinions` (+`?tab=by`) | gated | ProfileStances (the viewer's own) |
 | `/profile/edit` | gated | ProfileEdit |
@@ -299,7 +299,7 @@ The route map (Android parity per surface):
 | `/chats` (+`?from=`) | public | ChatsComingSoon |
 | `/about` (+`?from=`) | public | About |
 | `/compose` (+`?post=<id>` opens edit mode) | gated | ComposePost |
-| `/kept-picks` (+`?from=`) | gated | the kept picks' review and seal (not built on Android) |
+| `/kept-picks` (+`?from=`) | gated | KeptPicks — the kept picks' review and seal |
 | `/key` | gated; key attached → redirect `/` | KeyCeremony |
 | `/vouched-in` | gated | VouchedIn — the vouch-back's ceremony |
 | `/invites` | gated | Invites |
@@ -320,8 +320,10 @@ The route map (Android parity per surface):
 | `/restore` | gated | Restore |
 
 Everything else 404. `/join`, `/vouch`, `/verify`, `/reset`,
-`/email-change`, and `/delete-account` are the doc-fixed link URLs
-([auth.md "Link URLs"](auth.md#link-urls)). The web app serves a
+`/email-change`, `/delete-account`, `/posts/<id>` (with
+`?comment=`), `/u/<handle>` and `/topics/<name>` are the doc-fixed
+link URLs ([auth.md "Link URLs"](auth.md#link-urls)), each opened in
+the app where one is installed. The web app serves a
 `robots.txt` that disallows every crawler from the whole site, and every
 response carries `X-Robots-Tag: noindex` — a crawler that obeys `robots.txt`
 never fetches a page and so never sees the header; the header is for the others.
@@ -366,8 +368,7 @@ phase, rendering nothing. Phase flips replace the location,
 never push — the
 Android navigation parity. Web deltas from Android: `/invites`
 renders the applicant lock in-page (the URL is directly
-addressable), and `/verify?token=` is the web's alone — Android
-has no verification entry.
+addressable).
 
 ## The onboarding poll loop
 

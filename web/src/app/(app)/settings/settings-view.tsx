@@ -738,7 +738,7 @@ export function SettingsView({
 
         <SettingsGroup
           label="Writing"
-          footnote="Every signed action is paid for separately. A post's license is settled when it is first signed and never changes."
+          footnote="A post's license is settled when it is first signed and never changes."
           node={node("writing")}
         >
           {licenseFailed === null ? (

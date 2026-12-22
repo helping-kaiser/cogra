@@ -32,6 +32,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.ErrorLine
@@ -62,6 +64,7 @@ fun StatusBannersRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    RereadOnForeground(viewModel::onForeground)
     LaunchedEffect(actorRestoredResult) {
         if (actorRestoredResult) {
             onActorRestoredResultConsumed()
@@ -98,6 +101,19 @@ fun StatusBannersRoute(
         securityNotice = { SecurityNoticeCardRoute(onChangePassword = onChangePassword) },
         lockLostNotice = { LockLostNoticeRoute() },
     )
+}
+
+/**
+ * [onForeground] each time the banners' screen is started again: the app
+ * coming back to the foreground, or the reader coming back to the screen.
+ * `LifecycleEventEffect` on `ON_START`, the documented effect for work on a
+ * lifecycle event that needs no cleanup (developer.android.com/topic/
+ * libraries/architecture/compose, "LifecycleStartEffect"), on the screen's own
+ * lifecycle — Navigation's back-stack entry, started only while it shows.
+ */
+@Composable
+fun RereadOnForeground(onForeground: () -> Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { onForeground() }
 }
 
 /** What the application card needs from its host. */

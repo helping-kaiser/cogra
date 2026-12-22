@@ -70,6 +70,13 @@ describe("the severance confirmation", () => {
     );
   });
 
+  // JoinPrompt.jsx:93: the dialog's body lines keep a handle one unit.
+  it("keeps the handle one unit in the consequences", () => {
+    show();
+    const units = screen.getByTestId("severance-consequences").querySelectorAll("[data-name-unit]");
+    expect([...units].map((unit) => unit.textContent)).toEqual(["@ada"]);
+  });
+
   it("leads with the RAW total, and states the cap only because the sum passed it", () => {
     // §8.3, §8.5 and the master: the total is what the reader built up; the
     // cap is what the feed reads of it. Both paint in both modes — the one
