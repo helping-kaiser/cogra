@@ -18,7 +18,11 @@ export function joinHref(id: string, origin: JoinOrigin): string {
   return origin === "door" ? `/join/${id}?from=door` : `/join/${id}`;
 }
 
-/** Where the form's back arrow leads: the invite door, or the borrowed view. */
+/**
+ * Where the form's back arrow leads: the invite door, or the borrowed view. A
+ * form a link opened over the app returns to where the app stood instead
+ * (Join.md:19, :21; `useReturnBeneath`), and this is its target over nothing.
+ */
 export function joinBackHref(origin: JoinOrigin): string {
   return origin === "door" ? "/join" : "/feed";
 }
