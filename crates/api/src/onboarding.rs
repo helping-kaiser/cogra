@@ -334,6 +334,9 @@ pub async fn verify_email(pool: &PgPool, token: &str) -> Result<(), OnboardingEr
 /// verification link lives at the new address (auth.md "The unverified
 /// carve-out"), so the resend rotates that link and mails the new
 /// address; the replaced address gets nothing and its link stays dead.
+/// A frozen account is sent nothing: its link would verify nothing
+/// (auth.md "A frozen account").
+///
 /// The carve-out has no code side, so the code hash the store is offered
 /// is never written.
 pub async fn resend_verification(
@@ -349,6 +352,9 @@ pub async fn resend_verification(
     else {
         return Ok(());
     };
+    if postgres_store::freeze::standing(pool, account_id).await?.is_some() {
+        return Ok(());
+    }
     let fresh = auth::new_secret();
     let to = match store::pending_email_change(pool, account_id).await? {
         Some(change) if !change.requires_code => {
