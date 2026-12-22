@@ -546,16 +546,10 @@ class SettingsScreenTest {
     fun `contact_opens_mail_not_the_report`() {
         var contact = 0
         render(doors = SettingsDoors(onContact = { contact++ }))
-        node("settings.about.contact.value").assertTextEquals("contact@cogra.me")
+        // Settings.md: the address Report a problem writes to as well.
+        node("settings.about.contact.value").assertTextEquals(REPORT_ADDRESS)
         node("settings.about.contact").performScrollTo().performClick()
         assertThat(contact).isEqualTo(1)
-    }
-
-    // Settings.md: the address Report a problem writes to as well.
-    @Test
-    fun contactReadsTheAddressTheReportGoesTo() {
-        render()
-        node("settings.about.contact.value").assertTextEquals(REPORT_ADDRESS)
     }
 
     @Test
