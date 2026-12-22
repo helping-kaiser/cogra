@@ -16,7 +16,7 @@ import { Button } from "../core/Button.jsx";
    below. Picking is what this step is for; writing instead is the alternative,
    offered without being urged.
 
-   THE LINE IS OPTIONAL (jakob 2026-11-12): the roll is the instruction, so the
+   THE LINE IS OPTIONAL (jakob 2026-11-12): the region is the instruction, so the
    pick steps pass no caption and the escape keeps its end of the row alone. */
 
 export function PickPrompt({ caption, escapeLabel, onEscape }) {

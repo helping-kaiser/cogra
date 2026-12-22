@@ -4,7 +4,7 @@ WHEN tap a tagged post card's ⋮ on the tag's page GIVEN the post is the reader
 
 ALWAYS tagPage.menuSheet reads Save or Unsave, then Cite in a new post, then tagPage.menuSheet.citedBy, then Opinions on this, then License terms, your own post's menu less Edit, Mark as sensitive and Remove
 
-ALWAYS the rows read the same whichever removed the post, its author or a passed proposal
+ALWAYS the rows read the same whichever removed the post, its author, a passed proposal or CoGra
 
 WHEN tap tagPage.menuSheet.save -> the removed post is kept as any post is kept AND the sheet closes
 

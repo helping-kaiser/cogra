@@ -101,11 +101,26 @@ const asParagraphs = (body) =>
    dialog scale; seam 248): one line in the failure register between the body
    and the actions — `That didn't send. Try again.` — while the commitment's
    own slot reads `Retry`. Its own slot rather than a body paragraph, so a
-   registered dialog names it `line` beside `title` and `body`. */
-export function DialogSurface({ children, ariaLabel, inline = false, onScrimPress, width = "var(--dialog-max-width)", title, body, line, actions, node }) {
+   registered dialog names it `line` beside `title` and `body`.
+
+   `step` IS A PART THAT IS NOT WORDS, between the body and the line: the key
+   step in `Sign out without a backup?` (the launch round; jakob 2026-12-21,
+   point 18), the key shown above the answers. It names itself, and a dialog
+   that carries one scrolls inside the inset when it outgrows the screen.
+
+   THREE ANSWERS STAND ONE PER ROW, end-aligned, in their order (round 89,
+   the veil's window; jakob 2026-12-21, V-a: one row if it fits, "if it does
+   not work ok.. then make it nice looking anyway"). Three answers never fit
+   the house width side by side, and a wrap that leaves two on a row and one
+   under them reads as an accident; M3's stacked actions are the platform's
+   form for answers that do not fit. The house's other three-answer dialogs
+   (`SignOutConfirm`, `EraseConfirm`) already fell one per row. Two answers
+   keep the row and its wrap. */
+const stacked = (actions) => React.Children.count(actions?.props?.children ?? actions) >= 3;
+export function DialogSurface({ children, ariaLabel, inline = false, onScrimPress, width = "var(--dialog-max-width)", title, body, step, line, actions, node }) {
   const surfaceRef = React.useRef(null);
   useModalFocus(surfaceRef, !inline, onScrimPress);
-  const slotted = title !== undefined || body !== undefined || line !== undefined || actions !== undefined;
+  const slotted = title !== undefined || body !== undefined || step !== undefined || line !== undefined || actions !== undefined;
   const surface = (
     <div
       ref={surfaceRef}
@@ -126,6 +141,7 @@ export function DialogSurface({ children, ariaLabel, inline = false, onScrimPres
         padding: "var(--space-6)",
         textAlign: "left",
         outline: "none",
+        ...(step !== undefined ? { maxHeight: "calc(100vh - 2 * var(--dialog-inset))", overflowY: "auto" } : {}),
       }}
       data-node={node}
     >
@@ -133,13 +149,14 @@ export function DialogSurface({ children, ariaLabel, inline = false, onScrimPres
         <>
           {title !== undefined && <h2 style={DIALOG_TITLE_STYLE} data-node={node && "title"}>{nameInText(title)}</h2>}
           {body !== undefined && <div style={{ ...DIALOG_BODY_STYLE, marginTop: title !== undefined ? "var(--space-4)" : 0 }} data-node={node && "body"}>{asParagraphs(body)}</div>}
+          {step !== undefined && <div style={{ marginTop: title !== undefined || body !== undefined ? "var(--space-4)" : 0 }}>{step}</div>}
           {line !== undefined && (
             <p role="alert" style={{ ...DIALOG_LINE_STYLE, marginTop: title !== undefined || body !== undefined ? "var(--space-4)" : 0 }} data-node={node && "line"}>
               {nameInText(line)}
             </p>
           )}
           {actions !== undefined && (
-            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: "var(--space-2)", marginTop: "var(--space-6)" }}>{actions}</div>
+            <div style={stacked(actions) ? { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "var(--space-2)", marginTop: "var(--space-6)" } : { display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: "var(--space-2)", marginTop: "var(--space-6)" }}>{actions}</div>
           )}
         </>
       ) : (

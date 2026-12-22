@@ -1,6 +1,6 @@
 import React from "react";
 import { Card } from "../core/Card.jsx";
-import { ActorChip } from "../people/ActorChip.jsx";
+import { ActorChip, nameInText } from "../people/ActorChip.jsx";
 import { PendingMarker, EditedMarker } from "../honesty/PendingMarker.jsx";
 import { LICENSE_MENU_LABEL } from "../forms/LicenseChooser.jsx";
 import { StanceControl, StanceRowLine } from "../stance/StanceControl.jsx";
@@ -244,11 +244,15 @@ export function PostCard({
         letterSpacing: detail ? "var(--text-headline-small--letter-spacing)" : "var(--text-title-medium--letter-spacing)",
         lineHeight: detail ? "var(--text-headline-small--line-height)" : "var(--text-title-medium--line-height)",
         fontWeight: detail ? "var(--text-headline-small--font-weight)" : "var(--text-title-medium--font-weight)",
-        ...(detail ? {} : { ...CLAMP(1), wordBreak: "break-word" }),
+        // TEXT A PERSON TYPED BREAKS AN UNBROKEN WORD ANYWHERE (jakob
+        // 2026-12-21, long-text audit, Q1): the title, the words and the
+        // description wrap, and a handle or a tag in them stays one unit
+        // (`nameInText`).
+        ...(detail ? { overflowWrap: "anywhere" } : { ...CLAMP(1), wordBreak: "break-word" }),
       }}
       data-node={node && "title"}
     >
-      {title}
+      {nameInText(title)}
     </h2>
   ) : null;
 
@@ -265,6 +269,7 @@ export function PostCard({
     // role's own line-height comes with the role.
     lineHeight: "var(--text-body-medium--line-height)",
     color: "var(--text-secondary)",
+    overflowWrap: "anywhere",
     ...(!open && !detail ? CLAMP(DESCRIPTION_CLAMP_LINES) : null),
   };
   const contentStyle = {
@@ -273,6 +278,7 @@ export function PostCard({
     letterSpacing: detail ? "var(--text-body-large--letter-spacing)" : "var(--text-body-medium--letter-spacing)",
     fontWeight: detail ? "var(--text-body-large--font-weight)" : "var(--text-body-medium--font-weight)",
     lineHeight: detail ? "var(--text-body-large--line-height)" : "var(--text-body-medium--line-height)",
+    overflowWrap: "anywhere",
     ...(detail ? { whiteSpace: "pre-wrap" } : open ? null : CLAMP(TEXT_BODY_CLAMP_LINES)),
   };
   // THE VEIL WRAPS THE PARAGRAPH, never the text inside it: the clamp's
@@ -292,8 +298,8 @@ export function PostCard({
   // is the card's own gap: two fields, one visible join.
   const caption = (
     <>
-      {words && veiledParagraph(<p style={contentStyle} data-node={node && "body"}>{words}</p>, true)}
-      {description && veiledParagraph(<p style={descriptionStyle} data-node={node && "description"}>{description}</p>)}
+      {words && veiledParagraph(<p style={contentStyle} data-node={node && "body"}>{nameInText(words)}</p>, true)}
+      {description && veiledParagraph(<p style={descriptionStyle} data-node={node && "description"}>{nameInText(description)}</p>)}
     </>
   );
 

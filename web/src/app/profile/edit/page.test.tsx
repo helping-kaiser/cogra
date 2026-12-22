@@ -809,7 +809,7 @@ describe("ProfileEditPage", () => {
       const dialog = screen.getByTestId("help-dialog");
       await waitFor(() => expect(dialog).toHaveAttribute("open"));
       expect(dialog).toHaveAttribute("aria-label", "Why signing waits");
-      expect(dialog).toHaveTextContent("Nothing was signed or spent. Try again in a little while.");
+      expect(dialog).toHaveTextContent("Nothing was signed. Try again in a little while.");
     });
 
     it("answers no Enter while dimmed, asking the server nothing", async () => {

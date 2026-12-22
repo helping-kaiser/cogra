@@ -23,3 +23,7 @@ ALWAYS the back arrow reads a plain Back GIVEN About CoGra was opened from the j
 WHEN press the header back arrow GIVEN About CoGra was opened from settings -> settings returns
 
 WHEN press the header back arrow GIVEN About CoGra was opened from the join form's "?" -> the join form returns with every field as the reader left it, filled, half-filled or empty
+
+ALWAYS the back arrow reads a plain Back GIVEN About CoGra was opened from the landing (jakob 2026-12-21, L1-3)
+
+WHEN press the header back arrow GIVEN About CoGra was opened from the landing -> Landing returns (jakob 2026-12-21, L1-3)

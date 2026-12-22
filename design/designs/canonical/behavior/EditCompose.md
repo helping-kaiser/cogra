@@ -54,7 +54,7 @@ WHEN tap a staged citation's row -> the citation's pair opens in a sheet over th
 
 ALWAYS a standing citation whose target was removed keeps its row, wearing the removed-mark face in place of a live preview, with Removed by its author where the name stood GIVEN its author removed it
 
-ALWAYS postEdit.references.stagedReference.name reads Removed under the platform's rules, wrapping to a second line and the row growing, never cut GIVEN a passed proposal removed the target
+ALWAYS postEdit.references.stagedReference.name reads Removed under the platform's rules, wrapping to a second line and the row growing, never cut GIVEN a passed proposal or CoGra removed the target
 
 ALWAYS a standing citation whose target was removed keeps its pair, its sheet and its ×, and adds nothing to the batch by standing
 
@@ -134,7 +134,7 @@ WHEN press Sign the edit GIVEN the signing is taken -> the post opens with the e
 
 WHEN press Sign the edit GIVEN the signing key is not on this device -> the key-absent seal stands, its way out reading Not now, back to the edit with the batch as it was AND nothing is staged or signed AND NEVER Keep the draft, restore later stands
 
-WHEN press Sign the edit GIVEN the signing is refused by the write rule -> the notice You've reached the signing limit takes the commit's place AND the notice's fact ends Nothing was signed or spent — your edit is still here. AND the way out under the notice reads Not now AND NEVER the notice says a draft is kept AND NEVER Retry appears
+WHEN press Sign the edit GIVEN the signing is refused by the write rule -> the notice You've reached the signing limit takes the commit's place AND the notice's fact ends Nothing was signed — your edit is still here. AND the way out under the notice reads Not now AND NEVER the notice says a draft is kept AND NEVER Retry appears
 
 WHEN the signing is refused for one staged citation GIVEN the cited post never landed -> that citation's row reads This post didn't land, so it can't be cited. followed by Remove it AND NEVER Retry appears
 

@@ -88,7 +88,7 @@ WHEN the registration is refused by its rate limit, per IP or per invite link ->
 
 WHEN the registration is refused because the invite link can no longer be used -> JoinInvalid opens
 
-ALWAYS the commit stack reads, in order, the failure line, the line By creating your account you accept the Terms., then Create account GIVEN a press got no answer
+ALWAYS the commit stack reads, in order, the failure line, the line Everything you put on CoGra is public, to everyone., the line By creating your account you accept the Terms., then Create account GIVEN a press got no answer
 
 WHEN tap Already have an account? Sign in -> SignIn opens
 
@@ -108,6 +108,24 @@ WHEN tap Terms -> the Terms page opens, its back arrow a plain Back, AND the for
 
 WHEN tap Privacy Policy -> the Privacy page opens, its back arrow a plain Back, AND the form keeps every field as it was left on the way back
 
-ALWAYS Create account stands disabled with no line above it and its spoken description reads Waiting for a handle, your email and a password GIVEN Handle, Email, Password or Repeat password is empty
+ALWAYS Create account stands disabled with no failure line above it and its spoken description reads Waiting for a handle, your email, a password and your date of birth GIVEN Handle, Email, Password, Repeat password, Day, Month or Year is empty
 
-WHEN all four fields hold a character -> Create account wakes AND its spoken description Waiting for a handle, your email and a password goes
+WHEN all seven fields hold a character -> Create account wakes AND its spoken description Waiting for a handle, your email, a password and your date of birth goes
+
+ALWAYS the line Everything you put on CoGra is public, to everyone. stands directly above the Terms line, with or without a failure line above it (jakob 2026-12-04, J1; 2026-12-21, O-J1)
+
+ALWAYS the field Date of birth stands last among the fields, under Repeat password: three empty typed fields, Day, Month and Year in that order, with no preset and no hint (jakob 2026-12-04, B1; the words jakob 2026-12-21)
+
+ALWAYS nothing on the form names an age or a date that would pass, the refusal included, and no sentence on the form speaks of being 18 (jakob 2026-12-04, B2 and question 35)
+
+WHEN the registration is refused because the date of birth is under 18 -> the line You can't create an account. stands under the three date fields AND the three fields take the error state AND they keep what was typed and can be corrected AND NEVER an account is made (jakob 2026-12-04, B2; 2026-12-08, B4; 2026-12-21, O-B2)
+
+ALWAYS a refused date of birth is kept nowhere on the device, and the form can be filled in again at once (jakob 2026-12-08, B3: no hold)
+
+WHEN press Create account GIVEN Day, Month and Year name no date that exists -> the line That date doesn't exist. stands under the three date fields AND the three fields take the error state (jakob 2026-12-21, O-B3)
+
+ALWAYS the date's line, You can't create an account. or That date doesn't exist., is the one line of all three date fields, under them, and no date field carries a line of its own
+
+WHEN Join opens again in the same session GIVEN the reader left it by Already have an account? Sign in or the back arrow -> the Day, Month and Year fields are empty, as the Password and Repeat password fields are (jakob 2026-12-21, E4)
+
+ALWAYS the head's drawing and wordmark are hidden from assistive technology (jakob 2026-12-21, N6, N7, L4)

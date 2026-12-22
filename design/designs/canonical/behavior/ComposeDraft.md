@@ -16,15 +16,15 @@ WHEN the draft card is left by the header back arrow or X GIVEN Cite in a new po
 
 WHEN New post is pressed GIVEN the last composer was left holding nothing of the author's own and no draft was kept before it -> the pick step opens fresh AND NEVER the draft card stands
 
-WHEN tap anywhere on the dimmed pictures -> the ask Discard your draft? opens over the screen
+WHEN tap anywhere on the dimmed pick region -> the ask Discard your draft? opens over the screen
 
-WHEN focus reaches the dimmed pictures -> one control named Answer your draft before starting a new post stands in their place
+WHEN focus reaches the dimmed pick region -> one control named Answer your draft before starting a new post stands in its place
 
 WHEN press Continue -> the draft resumes where it was left
 
 WHEN press Continue GIVEN Cite in a new post, Mention in a new post or a tag card's compose glyph opened the wizard -> the draft resumes where it was left AND the reference or tag that door brought joins the draft, staged among its own
 
-WHEN press Discard -> the draft is discarded AND a fresh pick begins with the pictures in reach
+WHEN press Discard -> the draft is discarded AND a fresh pick begins with the pick region in reach
 
 WHEN press Discard GIVEN Cite in a new post, Mention in a new post or a tag card's compose glyph opened the wizard -> the draft is discarded AND a fresh pick begins with the reference or tag that door brought riding it, as when the door opens with no draft kept
 

@@ -3,7 +3,7 @@
 // THE WRITE RULE'S NOTICE AT THE PAD'S SCALE (PadWriteRule.md; the master's
 // `NoticePanel` in `StanceControl.jsx` and `StanceAlternates.jsx`): where the
 // landing line and the commit row stood, the tertiary panel says the signing
-// cannot go through right now and that nothing was signed or spent, with its
+// cannot go through right now and that nothing was signed, with its
 // own "?" — the seal panel's dialog, by the stopper exception. A notice, not a
 // fault: never the error colour, and no Retry, because asking again at once
 // meets the same answer. The pad and the alternates draw the same panel, so it

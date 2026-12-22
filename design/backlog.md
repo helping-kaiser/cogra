@@ -592,10 +592,13 @@ Two follow-ups the round surfaces, still open:
     `ComposeSensitive`) — check-flows verifies the attribute, not the
     paint. The badge belongs on the field's wrapper; `ComposeLicense`
     already stamps the row rather than its hidden radio.
-  - **The device-gallery grid now lives on three boards** —
+  - ~~**The device-gallery grid now lives on three boards**~~ —
     `ComposePick` live, `ComposePickVideo` dead, `ComposeDraft`
     dimmed — each screen-local by the rule that the grid exists on
     one step of one flow. Three is where that rule stops being true.
+    Closed by round 89 (jakob 2026-12-04, 2026-12-21): the grid left
+    with Android's pick step becoming the web's; the one region is the
+    master `PickRegion`, drawn by every pick board and the draft.
 - **Held rulings from the conformance round (2026-09-04)** — each a
   visible-change question the round parked rather than decided.
   Five are answered in the sources: ChipMini's tone (`Chip` gained
@@ -1443,7 +1446,9 @@ layout unoptimized until this round runs. What parked into it:
 3. **The share fallback's desktop dress.** Copy-the-link with a *Link
    copied* snackbar is ruled and ships now, unoptimized like the rest.
 
-Nothing desktop-specific is built before this round.
+Nothing desktop-specific is built before this round, save the landing:
+jakob drew it for a wide window too (2026-12-21, B4; `LandingWide`), and
+the app behind it stays the phone column.
 
 ### 39 · The UI conformance audit's undrawn states · *design* · **the states are drawn** · **closed 2026-09-09**
 
@@ -3926,9 +3931,10 @@ stack*) drew the three rows and two boards. Still unruled:
   (`WhatsNewBehind`) and one snackbar per release on a cold open
   (`FeedNewerVersion`), both lines flagged for blessing (readme §13, *The
   curate rulings*). A more obvious vehicle is item 123.
-- **The addresses' swap.** `reports@cogra.local` and
-  `hello@cogra.local` (`_shared.jsx`, the support stack's fixtures)
-  swap for real addresses once CoGra is on a server, and the store
+- ~~**The addresses' swap.**~~ — closed 2026-12-21 (jakob, O-M4):
+  `Report a problem` and `Contact` both write to `contact@cogra.me`
+  (`_shared.jsx`, the support stack's fixtures).
+- **The store listing's swap.** The store
   listing `Update now` opens (`STORE_LISTING_URL`, the placeholder id
   `local.cogra.app`; readme §13, *The filter-and-olive round*) swaps for
   CoGra's real Play Store listing once the app is published.
@@ -5709,7 +5715,7 @@ cases (readme §13, *A long name or handle takes one of three cases*), the
 masters carry them and `NamesLong` draws them; what stays open on boards
 this round did not touch is backlog 183.
 
-### 174 · People you let in: a long list, a hidden person · *design* · **filed 2026-11-11** · **narrowed 2026-11-11**
+### 174 · People you let in: a long list, a hidden person · *design* · **filed 2026-11-11** · **narrowed 2026-11-11** · **closed 2026-12-21**
 
 Round 38. The section lists every person the reader ever vouched in, newest
 first, with no cap and no paging; and nothing says whether a person the
@@ -5720,7 +5726,10 @@ account out of feeds, not out of the reader's own records). Lean: page past
 the page size the lists share; a hidden person stays, as their row is the
 reader's own record. Round 40 answers the length: three, the newest, then
 `Show all`, which opens the rest in place (`Invites`' `letIn` chip, `more`
-and `more-opened`); whether a hidden person's row stands is still open.
+and `more-opened`).
+Closed on jakob's answer of 2026-12-21 (round 89's brief, point 31): a hidden
+person stays in People you let in, as their row is the reader's own record
+(`Invites.md`, its last line).
 
 ### 175 · Settings with the install row outgrows its board · *system* · **filed 2026-11-11** · **closed 2026-11-11**
 
@@ -8007,7 +8016,7 @@ and its kin keeping their names [lean: one rule for every card]; (b) a comment's
 Waits for: jakob.
 Closed by jakob 2026-12-07, point 5 (a): `CommentCard` has `PostCard`'s slot under its action row; the kept pick's marker stands first in it (still named `stance.pending`) and every row line under it, the face level with the other actions (`History`, `Saved`, `ReplyEntry` under `pick`); the thread draws the removal closed on there (`CommentRemoveConfirm`'s `closedRemoving`, `closedFailed`) (round 83 part h).
 
-### 383 · The key shown before it is lost: the sign-out without a backup and the deletion's key step · *design* · **filed 2026-12-07**
+### 383 · The key shown before it is lost: the sign-out without a backup and the deletion's key step · *design* · **filed 2026-12-07** · **closed 2026-12-21**
 
 jakob 2026-12-07, points 3 (a) and 2, and his look at `Settings · signing out without a backup` ("still
 missing my choice of showing the user the key he is about to loose"). Two surfaces, one step: the
@@ -8016,8 +8025,9 @@ locked or erased, not only a door to `Show my key`; and the deletion shows the k
 process itself and on the seven days' waiting screens (`DeleteAccount`, `DeleteAccountPending`). Drawn in
 the launch round with the deletion's key step, one step for both (new words: proposals on the boards).
 Waits for: the launch round.
+Closed by the launch round (jakob 2026-12-07, points 1 to 3; jakob 2026-12-21, points 17 to 19): one step, `KeyStep`, shows the key itself in `YourKey`'s two encodings, led by `Your key is yours to keep. Copy it before you go.`, above the three answers of `Sign out without a backup?` (`SignOutConfirm`), above the commitment of the deletion's request on both paths (`DeleteAccount`), on the grace page (`DeleteAccountPending`) and on the frozen screen (`AccountFrozen`); it never holds an answer, and the band and the settings row carry nothing new (round 89).
 
-### 384 · What an applicant's deletion does to this device, and the deletion's export step · *design* · **filed 2026-12-07**
+### 384 · What an applicant's deletion does to this device, and the deletion's export step · *design* · **filed 2026-12-07** · **narrowed 2026-12-21** · **closed 2026-12-21**
 
 jakob 2026-12-07, points 10 ("as rec"), 1 (a) and 2. After an applicant's press of `Delete my account`, a
 "don't remember" device removes the account's key, draft and picks, and a remembered account's key stays,
@@ -8026,6 +8036,8 @@ always shown and never blocks, going on without the key being an explicit second
 in the deletion process and on the seven days' screens (item 383). `DeleteAccount.md:33` (`NEVER anything
 is erased from this device`) and `:35` change with it in the launch round; round 83 leaves both as they
 stand. Waits for: the launch round.
+Narrowed by the launch round (jakob 2026-12-07, point 10; jakob 2026-12-21, point 20): `DeleteAccount.md:33` and `:37` say that a don't-remember device removes its copy of the key, the draft, the kept picks, the rows on `Didn't sign` and the did-not-land cards at an applicant's press, and a device that remembers the account keeps them; the export step stands above `Delete my account` and never holds it (round 89). Stays open for the words of the step's line that this device will not keep the key, which no ruling gives yet. Waits for: jakob.
+Closed by the launch round (jakob 2026-12-21, K3): on a device whose don't-remember switch is on, the applicant's key step reads `This device won't keep it.` under its lead (`DeleteAccount`, `forget` = `on` with `reader` = `applicant`; `DeleteAccount.md`, round 89).
 
 ### 385 · A Revoke that did not go through has no picture on Invites · *design* · **filed 2026-12-08** · **closed 2026-12-09**
 
@@ -8344,3 +8356,43 @@ the clip, and `reel.stage` carries one action for assistive technology, `Pause` 
 a keyboard reader who tabs to it sees no focus ring. Phone first, so filed, not drawn. Options then: a
 focus ring drawn around the stage while the hidden button holds focus, or the button made visible on
 focus only. Waits for: the web's keyboard pass.
+
+### 412 · Chrome's menu label in the landing's Android line · *design* · **filed 2026-12-21**
+
+Round 89, lane L1. The landing's `Or in Chrome: tap ⋮, then Install and create shortcut, then
+Install.` (blessed, jakob 2026-12-21, N1) names Chrome's menu entry, and Chrome has renamed it across
+versions. Before launch, check the label on a current Chrome for Android and bring the line to it.
+Waits for: the launch check.
+
+### 413 · Chrome's own install prompt on Android · *design* · **filed 2026-12-21**
+
+Round 89, lane L1 (jakob 2026-12-21, L15). On Android the landing gives words only for installing the
+web app; Chrome can offer its own install prompt, which the page could raise from a button. Not drawn
+now. Options then: a button in the Android block that raises Chrome's prompt where the browser offers
+it, the words staying for where it does not; or words only, as now. Waits for: a round after launch.
+
+### 414 · The landing's QR code, drawn for real · *design* · **filed 2026-12-21**
+
+Round 89, lane L1 (jakob 2026-12-21, L3, N5). `LandingWide` marks only the place and size of the QR
+code beside `Open cogra.me on your phone.`; the web build draws the real code of `https://cogra.me`
+with a standard library, at the board's size, on the page itself (never fetched from a service). At
+the hand test: scan it from the wide window with a phone and land on the landing. Waits for: the web
+build and the hand test.
+
+### 415 · Names that reach a name-aware master through a hole · *design* · **filed 2026-12-21**
+
+Round 89, lane Z1 (the long-text audit's latent sites). A chip hole hands the master plain text, so
+the master cannot keep a handle in it one unit: Notifications' `{{pieceLine}}` and `{{citeLine}}`,
+ProfileComments' `{{targetLine}}`, RankRecords' `{{recordFirst}}` and `{{recordLater}}`, and
+TagPickerRefused's `{{typed}}`. Each passes today only because its sample is short. The fix is the
+one sites 3, 9 and 12 took: one literal per chip state, shown by a display hole, so the master sees
+the name; no path moves. Waits for: a round that touches these boards.
+
+### 416 · The post-MVP chat's `Nothing was spent.` · *design* · **filed 2026-12-21**
+
+Round 89, lane Z3 (jakob 2026-12-21, G's point 3 of round 89's eight: the chat's notice changes when
+that screen is next worked on; nothing now). Board **A chat · still settling, and a message that
+didn't land** (`designs/postmvp/screens/ChatThreadPending.jsx`, its `DidntLand` notice in postmvp
+`_shared.jsx`, and copy-voice's *Pending and didn't land*): `“{the words}” couldn't finish settling.
+Nothing was spent.` follows ComposeExpired's notice, which reads `Nothing was signed.` (F5). Waits
+for: the round that next works on the chats.

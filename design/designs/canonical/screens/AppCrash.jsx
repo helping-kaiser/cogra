@@ -6,7 +6,7 @@
    THE WORDS ARE THE BUG NOTICE'S OWN (`SealFaultBug`; copy-voice, *Faults by
    code*): `This shouldn't have happened`, the system telling on itself. Its
    other sentences are left out — a crash cannot promise that nothing was
-   signed or spent, and the page carries no report door for "telling us helps".
+   signed, and the page carries no report door for "telling us helps".
    Review-pending: jakob blesses the exact words when he sees them.
 
    THE PAGE IS THE PLAIN LANDING (`VerifyExpired`'s form): no header, no bar —

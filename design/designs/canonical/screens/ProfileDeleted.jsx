@@ -67,6 +67,14 @@
    the actor — an author chip on a post they wrote, a comment's author, a name
    in someone's chronicle. Those point at an actor, and the actor is there.
 
+   AN ACCOUNT COGRA DELETED SAYS SO (the launch round; jakob 2026-12-21,
+   point 7: "we don't pretend"). The `deletedBy` chip's `cogra` draws it: the
+   same page, the mark in the bio's place reading the platform's line,
+   `Deleted under the platform's rules`, over the same second line (jakob
+   2026-12-21, K1). Its content wears the platform's mark with CoGra's second
+   line by the cause it was ended for (point 37); the chip draws the
+   profile's line only, and the `contents` chip stays the person's own sweep.
+
    REGISTERED under the `profile` prefix (design ⇄ impl seam 059/061), named as
    `ProfileOther` is: the shells keep their paths, and the mark is
    `removalMark`. */
@@ -74,8 +82,8 @@ export const NODE = "profile";
 /* It lands on Posts, as every profile does (jakob 2026-11-17): the `tab` chip
    draws the landing and the chronicle, the `contents` chip both tabs with the
    contents kept or removed (`ProfileDeletedBody`). */
-export const PROPS = { ...TAB_CHIP, ...CONTENTS_CHIP };
-export const VALS = `${TAB_VALS}, ${CONTENTS_VALS}`;
+export const PROPS = { ...TAB_CHIP, ...CONTENTS_CHIP, ...DELETED_BY_CHIP };
+export const VALS = `${TAB_VALS}, ${CONTENTS_VALS}, ${DELETED_BY_VALS}`;
 export function Screen() {
-  return <ProfileDeletedBody tab="chip" />;
+  return <ProfileDeletedBody tab="chip" deletedByChip />;
 }

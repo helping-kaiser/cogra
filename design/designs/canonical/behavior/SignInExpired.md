@@ -10,9 +10,9 @@ ALWAYS the key, backed or not, any picks kept pending, the rows on DidntSign and
 
 ALWAYS every control on the screen is SignIn's, with SignIn's outcomes
 
-ALWAYS the header's arrow reads Back and is a link to the bare view, never history
+ALWAYS the header's arrow reads Back and is a link, never history, to Landing on the web and to the bare view in the app
 
-WHEN press the header's back arrow -> FeedBare opens
+WHEN press the header's back arrow GIVEN the sign-in stands on the web -> Landing opens (jakob 2026-12-21, L2)
 
 WHEN press the password's reveal control GIVEN the password is hidden -> the password shows AND the control is named Hide password
 
@@ -63,3 +63,5 @@ WHEN press system Back -> the screen the header's back arrow links to opens, exa
 ALWAYS Sign in stands disabled with no line above it and its spoken description reads Waiting for your email and password GIVEN Email or Password is empty
 
 WHEN both fields hold a character -> Sign in wakes AND its spoken description Waiting for your email and password goes
+
+WHEN press the header's back arrow GIVEN the sign-in stands in the app -> FeedBare opens

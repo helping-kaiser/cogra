@@ -1,5 +1,5 @@
 import React from "react";
-import { nameInLine } from "../people/ActorChip.jsx";
+import { nameInLine, nameInText } from "../people/ActorChip.jsx";
 
 /* The bottom sheet (backlog item 3; readme §7, *Intentional additions*). The
    product never built one, so three surfaces were each
@@ -281,19 +281,23 @@ export function SheetItem({ label, onSelect, ariaLabel, node }) {
    `cut` keeps a heading that IS a name on one line, ended with "…" where the
    name outgrows it — the tag pad's `#saltmaps` (jakob 2026-11-23, point 4: a
    tag is one line everywhere but its own page; the long-names law's case 2).
-   A name that fits draws exactly as before. */
+   A name that fits draws exactly as before. Without `cut` the heading is text
+   that wraps: a handle or a tag in it is one unit (`nameInText`), and a title
+   a person typed breaks an unbroken word anywhere (jakob 2026-12-21,
+   long-text audit, Q1). */
 export function SheetTitle({ children, trailing, cut = false, node }) {
-  const heading = { fontSize: "var(--text-title-medium)", letterSpacing: "var(--text-title-medium--letter-spacing)", lineHeight: "var(--text-title-medium--line-height)", fontWeight: "var(--text-title-medium--font-weight)", ...(cut ? { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 } : null) };
+  const heading = { fontSize: "var(--text-title-medium)", letterSpacing: "var(--text-title-medium--letter-spacing)", lineHeight: "var(--text-title-medium--line-height)", fontWeight: "var(--text-title-medium--font-weight)", ...(cut ? { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 } : { overflowWrap: "anywhere" }) };
+  const words = cut ? children : nameInText(children);
   if (!trailing) {
     return (
       <h2 style={{ margin: 0, padding: "0 var(--space-6) var(--space-2)", ...heading }} data-node={node}>
-        {children}
+        {words}
       </h2>
     );
   }
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", padding: "0 var(--space-6) var(--space-2)" }} data-node={node}>
-      <h2 style={{ margin: 0, flex: 1, ...heading }}>{children}</h2>
+      <h2 style={{ margin: 0, flex: 1, ...heading }}>{words}</h2>
       {trailing}
     </div>
   );

@@ -19,6 +19,7 @@ const {
   HIDE_ACTOR_LABEL,
   UNHIDE_ACTOR_LABEL,
   NameInText,
+  NameInLine,
   REDACTED_ACTOR_NAME,
   ProfileHeader,
   EmptyState,
@@ -94,6 +95,7 @@ const {
   NoticeLine,
   SensitiveVeil,
   SensitiveScope,
+  COGRA_SENSITIVE_REASON,
   RedactedContent,
   MediaDisc,
   VideoTransport,
@@ -107,6 +109,12 @@ const {
   ReelPlate,
   ReelCaption,
   DetailClip,
+  WalkDrawing,
+  WALK_LANDING,
+  Wordmark,
+  EntryHead,
+  ENTRY_SHEET,
+  ENTRY_QUIET,
   LICENSE_MENU_LABEL,
   LicenseTerms,
   ATTRIBUTION_TIERS,
@@ -466,6 +474,133 @@ function JoinPrivacyNotice() {
     >
       How CoGra handles your data: the <a href="#" data-node="open">Privacy Policy</a>.
     </p>
+  );
+}
+
+/* EVERYTHING IS PUBLIC, SAID BEFORE THE ACCOUNT EXISTS (jakob 2026-12-04,
+   J1: "eeeeeverything you upload (profile info, post, comment, etc) is fully
+   public. to everyone."). One line in the commit stack, under the failure
+   line when one stands and directly above the Terms line (jakob 2026-12-21,
+   O-J1), in the legal lines' own quiet face: it is a fact the reader accepts
+   with the account, not a warning. Named `public` under the `join` prefix. */
+function JoinPublicLine() {
+  return (
+    <p
+      style={{
+        margin: 0,
+        textAlign: "center",
+        fontSize: "var(--text-body-small)",
+        fontWeight: "var(--text-body-small--font-weight)",
+        lineHeight: "var(--text-body-small--line-height)",
+        letterSpacing: "var(--text-body-small--letter-spacing)",
+        color: "var(--text-secondary)",
+      }}
+      data-node="public"
+    >
+      Everything you put on CoGra is public, to everyone.
+    </p>
+  );
+}
+
+/* THE DATE OF BIRTH (jakob 2026-12-04, B1 and B2; 2026-12-08, B3 and B4;
+   the words 2026-12-21, O-B1 to O-B3). Three empty typed fields, `Day` ·
+   `Month` · `Year` in that order, under the one label `Date of birth`: no
+   preset, no picker that opens on a date, and no hint, because nothing on
+   the form may name an age or a date that would pass (Play's neutral age
+   screen, whose own example is exactly these three fields).
+
+   ONE GROUP, ONE LINE. The three are a `<fieldset>` whose `<legend>` is the
+   label (the W3C's grouping of related controls; GOV.UK's date input is the
+   same anatomy), each part labelled by its own word. A refusal belongs to
+   the date, not to a part, so the group carries ONE supporting line under
+   the row, `FieldSupport`'s slot (the field family's), and every part takes
+   the error state with it: `You can't create an account.` for a date under
+   the age, `That date doesn't exist.` for one that is no date. The fields
+   keep what was typed and stay open to correction (B4); nothing of a
+   refusal is kept on the device (B3).
+
+   The parts take the numeric keyboard and the platform's own birthday fill
+   tokens (`bday-day`, `bday-month`, `bday-year`, HTML's autofill field
+   names); the year, wider for its four digits, is the form's last field, so
+   its return key is `go`.
+
+   REGISTERED under the `join` prefix as `birthDate`: the group's `label`,
+   the parts `day`, `month` and `year` (each with its `label` and `input`),
+   and the group's `support`. `named` false draws an unnamed copy (Join's
+   `answer` chip's rule: the copies carry no names). */
+const BIRTH_PARTS = [
+  { key: "day", label: "Day", grow: 1, fill: "bday-day", enter: "next" },
+  { key: "month", label: "Month", grow: 1, fill: "bday-month", enter: "next" },
+  { key: "year", label: "Year", grow: 2, fill: "bday-year", enter: "go" },
+];
+
+function BirthDateFields({ id = "birth", values = ["", "", ""], error, named = true }) {
+  const supportId = `${id}-support`;
+  const n = (name) => (named ? name : undefined);
+  const labelFace = {
+    fontSize: "var(--text-body-small)",
+    fontWeight: "var(--text-body-small--font-weight)",
+    lineHeight: "var(--text-body-small--line-height)",
+    letterSpacing: "var(--text-body-small--letter-spacing)",
+    color: error ? "var(--error)" : "var(--text-secondary)",
+  };
+  return (
+    <fieldset style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: "flex", flexDirection: "column", gap: "var(--space-1)" }} data-node={n("birthDate")}>
+      <legend
+        style={{
+          padding: 0,
+          marginBottom: "var(--space-1)",
+          fontSize: "var(--text-label-large)",
+          lineHeight: "var(--text-label-large--line-height)",
+          letterSpacing: "var(--text-label-large--letter-spacing)",
+          fontWeight: "var(--text-label-large--font-weight)",
+          color: error ? "var(--error)" : undefined,
+        }}
+        data-node={n("label")}
+      >
+        Date of birth
+      </legend>
+      <div style={{ display: "flex", gap: "var(--space-3)" }}>
+        {BIRTH_PARTS.map((part, i) => (
+          <div key={part.key} data-field={part.label} style={{ flex: `${part.grow} 1 0`, minWidth: 0, display: "flex", flexDirection: "column", gap: "var(--space-1)" }} data-node={n(part.key)}>
+            <label htmlFor={`${id}-${part.key}`} style={labelFace} data-node={n("label")}>
+              {part.label}
+            </label>
+            <input
+              id={`${id}-${part.key}`}
+              type="text"
+              inputMode="numeric"
+              autoComplete={part.fill}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint={part.enter}
+              value={values[i]}
+              onChange={() => {}}
+              aria-describedby={error ? supportId : undefined}
+              aria-invalid={error ? "true" : undefined}
+              style={{
+                borderRadius: "var(--radius-extra-small)",
+                border: error ? "1px solid var(--error)" : "1px solid var(--border-field)",
+                background: "transparent",
+                color: "var(--on-surface)",
+                padding: "8px 12px",
+                fontFamily: "var(--font-sans)",
+                fontSize: "var(--text-body-large)",
+                letterSpacing: "var(--text-body-large--letter-spacing)",
+                fontWeight: "var(--text-body-large--font-weight)",
+                lineHeight: "var(--text-body-large--line-height)",
+                minWidth: 0,
+                width: "100%",
+                boxSizing: "border-box",
+              }}
+              data-node={n("input")}
+            />
+          </div>
+        ))}
+      </div>
+      <FieldSupport id={supportId} error={error} node={n("support")} />
+    </fieldset>
   );
 }
 
@@ -1725,6 +1860,13 @@ const DELETED_POST = {
 };
 const CONTENTS_CHIP = { contents: { editor: "enum", options: ["kept", "removed"], default: "kept" } };
 const CONTENTS_VALS = `contentsKept: this.props.contents === "removed" ? "none" : "contents", contentsRemoved: this.props.contents === "removed" ? "contents" : "none"`;
+/* WHO DELETED THE ACCOUNT (the launch round; jakob 2026-12-21, point 7):
+   `person`, the person whose account it was, the account's own mark; `cogra`,
+   an account CoGra deleted under the platform's rules, the platform's line in
+   the same place, `Deleted under the platform's rules` (jakob 2026-12-21,
+   K1). Drawn on `ProfileDeleted`. */
+const DELETED_BY_CHIP = { deletedBy: { editor: "enum", options: ["person", "cogra"], default: "person" } };
+const DELETED_BY_VALS = `deletedByPerson: this.props.deletedBy === "cogra" ? "none" : "contents", deletedByCogra: this.props.deletedBy === "cogra" ? "contents" : "none"`;
 /* The post menu a deleted account's card raises on its page (round 57,
    backlog 275): the card's rows with the license the card appends, before
    Report — the reader's post menu whole, Hide reading `Hide this account`. */
@@ -1732,7 +1874,7 @@ const DELETED_POST_MENU = [...DELETED_POST.menuItems.filter((row) => row !== REP
 /* `contents` fixes the `contents` chip's state for a board drawing one state
    alone (`ProfileDeletedPostMenu`, `ProfileDeletedRemovedMenu`); left as
    `chip`, both copies stand behind the chip. */
-function ProfileDeletedBody({ tab = "everything", contents = "chip" } = {}) {
+function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByChip = false } = {}) {
   /* The chronicle follows the `contents` chip too (round 58): swept, each
      post's and comment's act reads the mark's line where its words were, the
      opinion's act as it stands. */
@@ -1760,7 +1902,20 @@ function ProfileDeletedBody({ tab = "everything", contents = "chip" } = {}) {
             node="identity"
             handle="marlow"
             redacted
-            bio={<RedactedContent reason="account" when="3d" node="removalMark" />}
+            bio={
+              deletedByChip ? (
+                <>
+                  <div style={{ display: "{{deletedByPerson}}" }}>
+                    <RedactedContent reason="account" when="3d" node="removalMark" />
+                  </div>
+                  <div style={{ display: "{{deletedByCogra}}" }} data-node-chip="deletedBy" data-node-key="cogra">
+                    <RedactedContent reason="accountEnded" when="3d" node="removalMark" />
+                  </div>
+                </>
+              ) : (
+                <RedactedContent reason="account" when="3d" node="removalMark" />
+              )
+            }
             posts={7}
             stancesOn={6}
             stancesTaken={6}
@@ -1868,30 +2023,22 @@ function ReplyDraft({ target = "post" } = {}) {
    `--ring-task`, the same brand edge a `TaskCard` wears in a feed, because it
    is the same fact: this card is the product addressing the reader, and it is
    the one thing on the screen that can be acted on. The dim beneath it stays at
-   its blessed 0.55 — the ruling asked for a louder draft, not a fainter roll,
-   and both clients already hold that number.
+   its blessed 0.55 — the ruling asked for a louder draft, not a fainter
+   region, and both clients already hold that number.
 
-   AND A TAP ON THE ROLL ANSWERS (jakob: "i guess clicking the images should
-   also start the discard process (open the popup).. else people might just
-   click the images and wonder why nothing happens"). Inert content that
-   swallows taps is the failure the ruling names, so the roll carries a shield:
-   one transparent control over the whole region, named for what it will say,
-   raising the draft's own pair as a dialog. It is a CONTROL and not a handler
-   on a dead region, so the keyboard and a screen reader reach the same answer
-   the thumb does — and the tiles underneath stay unreachable, which is what
-   keeps the draft's pair the only pair on the board. */
-const DRAFT_TILE = { position: "relative", width: 125, height: 125 };
-const DRAFT_FILL = { width: "100%", height: "100%", objectFit: "cover", display: "block" };
-const DRAFT_SHADES = [
-  "var(--surface-container-low)",
-  "var(--surface-container)",
-  "var(--surface-container-high)",
-  "var(--surface-container-highest)",
-  "var(--surface-container)",
-  "var(--surface-container-highest)",
-  "var(--surface-container-low)",
-];
+   WHAT DIMS IS THE PICK STEP'S REGION (jakob 2026-12-21), `PickRegion` held:
+   the region as the fresh step draws it, its button included, at 0.55.
 
+   AND A TAP ON THE REGION ANSWERS (jakob 2026-09-15: "i guess clicking the
+   images should also start the discard process (open the popup).. else people
+   might just click the images and wonder why nothing happens"; carried to the
+   region 2026-12-21). Inert content that swallows taps is the failure the
+   ruling names, so the region carries a shield: one transparent control over
+   the whole of it, named for what it will say, raising the draft's own pair as
+   a dialog. It is a CONTROL and not a handler on a dead region, so the keyboard
+   and a screen reader reach the same answer the thumb does — and the button
+   underneath stays unreachable, which is what keeps the draft's pair the only
+   pair on the board. */
 function ComposeDraftBody() {
   return (
     <>
@@ -1912,8 +2059,10 @@ function ComposeDraftBody() {
         </h2>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <MediaThumb src="post-photo.jpg" size={40} />
-          <span style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-            <span style={{ fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)" }}>
+          {/* The draft's title is a row title: one line, cut with "…"
+              (jakob 2026-12-21, long-text audit, Q3). */}
+          <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+            <span style={{ fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               Salt maps of the coast road
             </span>
             <span style={{ fontSize: "var(--text-body-small)", fontWeight: "var(--text-body-small--font-weight)", lineHeight: "var(--text-body-small--line-height)", letterSpacing: "var(--text-body-small--letter-spacing)", color: "var(--text-secondary)" }}>
@@ -1927,19 +2076,9 @@ function ComposeDraftBody() {
         </div>
       </Card>
 
-      {/* The roll, waiting: dimmed and out of reach, with the shield over it. */}
-      <div style={{ position: "relative", flex: 1, display: "flex", overflow: "hidden" }}>
-        <div style={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 3, padding: "4px 4px 0", overflow: "hidden", alignContent: "flex-start", opacity: 0.55 }}>
-          <div style={{ ...DRAFT_TILE, overflow: "hidden" }}>
-            <img src="post-photo.jpg" alt="" style={DRAFT_FILL} />
-          </div>
-          <div style={{ ...DRAFT_TILE, overflow: "hidden" }}>
-            <img src="inviter.jpg" alt="" style={DRAFT_FILL} />
-          </div>
-          {DRAFT_SHADES.map((background, index) => (
-            <div key={index} style={{ ...DRAFT_TILE, background }} />
-          ))}
-        </div>
+      {/* The pick region, waiting: dimmed and out of reach, with the shield over it. */}
+      <div style={{ position: "relative", flex: 1, display: "flex", flexDirection: "column" }}>
+        <PickRegion look="held" foot={24} />
         <button
           type="button"
           aria-label="Answer your draft before starting a new post"
@@ -2238,10 +2377,10 @@ const REPLY_CITATION = "Tide tables and the third headland";
      the draft (`WriteRuleFailed`). */
 const SEAL_UNLANDED_CITATION = "This post didn't land, so it can't be cited.";
 const SEAL_BUG_TITLE = "This shouldn't have happened";
-const SEAL_BUG_FACT = "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it.";
+const SEAL_BUG_FACT = "That's a fault on our side, not yours. Nothing was signed, and telling us helps us fix it.";
 const WRITE_RULE_TITLE = "You've reached the signing limit";
 const WRITE_RULE_FACT =
-  "Only so much can be signed in a short time. Nothing was signed or spent — your draft is kept.";
+  "Only so much can be signed in a short time. Nothing was signed — your draft is kept.";
 /* The write rule's own "?" — the stopper exception (jakob 2026-10-01). The
    header's "?" explains signing; this one explains how the stop resolves, so
    it rides the notice panel and is named by its dialog (copy-voice, *The "?"
@@ -2327,7 +2466,7 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
         )}
 
         <div style={{ display: "flex", flexDirection: "column" }} data-node={n("facts")}>
-          <FactRow label="License" value={LICENSE_SUMMARY()} action="Change" node={n("license")} />
+          <FactRow label="License" value={LICENSE_SUMMARY()} action="Change" endsPaddedRow node={n("license")} />
           {/* One number: the post's own record is a Publish, whose one free
               parameter is the author's attachment — their backing; the second
               is pinned by the census (jakob 2026-10-16, PR-101). It starts at
@@ -2372,7 +2511,7 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
         ) : state === "bug" ? (
           <>
             {/* Not a fault in `--error`, and not the write rule's notice: the
-                reader did nothing wrong and nothing was spent, so it is the
+                reader did nothing wrong and nothing was signed, so it is the
                 tertiary panel, and its words own the bug. */}
             <NoticePanel title={SEAL_BUG_TITLE}>
               <NoticeLine>{SEAL_BUG_FACT}</NoticeLine>
@@ -2654,7 +2793,7 @@ function ReplySealBody({ cited = 0, tags = [], state, target = "post", keyAbsent
             action="Adjust"
             node={n("toward")}
           />
-          <FactRow label="License" value={LICENSE_SUMMARY()} action="Change" node={n("license")} />
+          <FactRow label="License" value={LICENSE_SUMMARY()} action="Change" endsPaddedRow node={n("license")} />
           <FactRow label="Sensitive" value="Not marked" action="Mark" last node={n("sensitive")} />
         </div>
 
@@ -2784,7 +2923,7 @@ function WordsBody({ paragraphs, cap, used, error, rows, node }) {
         {paragraphs.map((text, index) => (
           <p
             key={text}
-            style={{ margin: 0, fontSize: "var(--text-body-large)", fontWeight: "var(--text-body-large--font-weight)", lineHeight: "var(--text-body-large--line-height)", letterSpacing: "var(--text-body-large--letter-spacing)" }}
+            style={{ margin: 0, fontSize: "var(--text-body-large)", fontWeight: "var(--text-body-large--font-weight)", lineHeight: "var(--text-body-large--line-height)", letterSpacing: "var(--text-body-large--letter-spacing)", overflowWrap: "anywhere" }}
           >
             {text}
             {index === paragraphs.length - 1 && <Caret />}
@@ -2959,7 +3098,9 @@ function ComposeDetailsBody({
    `tag` chip's `refused` draws it on `EditCompose` and `CommentEdit`; the
    ring rides a box-less wrapper, so at `landed` the row is drawn as before
    (`{{tagRing}}`, `{{tagRefusedShown}}`). */
-const EDIT_TAG_RING = { display: "inline-flex", borderRadius: "var(--radius-full)", outline: "{{tagRing}}" };
+// The ring holds the pill to the row (`maxWidth`, `minWidth`), so a
+// 128-character tag is cut with "…" inside it, its × kept (long-text audit).
+const EDIT_TAG_RING = { display: "inline-flex", maxWidth: "100%", minWidth: 0, borderRadius: "var(--radius-full)", outline: "{{tagRing}}" };
 function editTagRefusedLine() {
   return (
     <div style={{ display: "{{tagRefusedShown}}" }}>
@@ -3847,7 +3988,13 @@ const NESTED_LIST = { margin: 0, padding: 0, listStyle: "none" };
 /* `solRowLine` AND `solRowLineShown` HAND @SOL'S OWN COMMENT ITS ROW LINE
    (round 83 part h; jakob 2026-12-07, point 5 (a)): the comment card's slot
    under its action row, for the removal closed on (`CommentRemoveConfirm`). */
-function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, removed = false, removedOther = false, footOpacity, replyOpacity, shown, pick = false, solRowLine, solRowLineShown, node }) {
+/* `tobiasShown` TAKES @TOBIAS'S COMMENT OUT OF THE THREAD (round 89; jakob
+   2026-12-04, H1, H2, H4): a display value for the li that holds his card
+   and for the one that holds his reply under @sol's, so `CommentMenu`'s
+   `moment` setting draws the thread just after `Hide @tobias`, his comment,
+   its branch and his reply gone with nothing in their place.
+   Given none, the card stands unwrapped, as every other board draws it. */
+function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, removed = false, removedOther = false, footOpacity, replyOpacity, shown, pick = false, solRowLine, solRowLineShown, tobiasShown, node }) {
   const card = node && "commentCard";
   /* A REPLY SENT AND CLOSED ON (round 37, `SigningAfterClose`): the branch
      opens as a landing opens it, and where the new card settles on its
@@ -3883,15 +4030,36 @@ function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, remov
     </ul>
   );
   const solComment = { ...SOL_THREAD_COMMENT, replyOpacity };
+  /* With `tobiasShown`, @sol's replies are drawn here rather than by the card,
+     in the card's own list, so @tobias's reply under @sol takes the same
+     display hole as his comment: every comment of his leaves (H1). */
+  const solReplies = tobiasShown === undefined ? undefined : (
+    <ul style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", margin: 0, padding: 0 }}>
+      {SOL_THREAD_COMMENT.replies.map((reply) =>
+        reply.author === TOBIAS ? (
+          <li key={reply.id} style={{ display: tobiasShown, flexDirection: "column", listStyle: "none" }}>
+            <ul style={NESTED_LIST}>
+              <CommentCard {...reply} depth={1} replyOpacity={replyOpacity} />
+            </ul>
+          </li>
+        ) : (
+          <CommentCard key={reply.id} {...reply} depth={1} replyOpacity={replyOpacity} />
+        ),
+      )}
+    </ul>
+  );
   const ownSol = (
     <CommentCard
       {...solComment}
+      replies={solReplies === undefined ? solComment.replies : []}
       menuItems={removed ? OWN_REMOVED_COMMENT_CARD_MENU : OWN_THREAD_MENU}
       redacted={removed ? { reason: "author", when: "now" } : undefined}
       rowLine={solRowLine}
       rowLineShown={solRowLineShown}
       node={card}
-    />
+    >
+      {solReplies}
+    </CommentCard>
   );
   const tobias = (stance) => (
     <CommentCard
@@ -3918,7 +4086,13 @@ function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, remov
   );
   return (
     <CommentsSheet scrolledBy={scrolledBy} footOpacity={footOpacity} shown={shown} node={node}>
-      {pick ? <PickCopies draw={tobias} /> : tobias({})}
+      {tobiasShown === undefined ? (
+        pick ? <PickCopies draw={tobias} /> : tobias({})
+      ) : (
+        <li style={{ display: tobiasShown, flexDirection: "column", listStyle: "none" }}>
+          <ul style={NESTED_LIST}>{tobias({})}</ul>
+        </li>
+      )}
       {/* The veiled comment sits SECOND, where the frame still shows it
           whole: the thread is taller than the sheet, and a state drawn
           below the fold is a state nobody can check. The whole body — the
@@ -4205,14 +4379,14 @@ function LicenseAxis({ axis, name, tiers, chosen, node }) {
    read the running version, and three boards disagreeing about it would be
    the drift the constant exists to stop. The repo states 0.1.0; the boards
    draw two patch releases later so the chronicle has a history to show.
-   Both addresses are placeholders until CoGra is on a server, on `.local`,
-   the repo's own genesis-account domain: real-shaped, and undeliverable, so
-   nothing sent before the swap reaches a stranger.
+   Both rows lead to one address, `contact@cogra.me` (jakob 2026-12-21,
+   O-M4): a problem report is support's matter, and `reports@` is for
+   reports about content and people.
 
-   THE STORE LISTING IS A PLACEHOLDER THE SAME WAY (jakob 2026-10-02, F2).
+   THE STORE LISTING IS A PLACEHOLDER (jakob 2026-10-02, F2).
    `Update now` opens CoGra's Play Store listing, which does not exist until
-   the app is published; until then the id is the `.local` domain's own
-   reverse name — real-shaped, and no stranger's listing can hold it. It swaps
+   the app is published; until then the id is the repo's own `.local`
+   domain's reverse name — real-shaped, and no stranger's listing can hold it. It swaps
    for the real listing when CoGra is published (backlog item 118).
 
    THE RELEASES' PUBLIC PAGES ARE THE CHRONICLE'S DEEPER LEVEL (jakob
@@ -4220,8 +4394,8 @@ function LicenseAxis({ axis, name, tiers, chosen, node }) {
    `RELEASES_URL` + `/tag/v<version>` — that release's full notes and its
    code. Only the cards lead there; `Update now` leads to the download. */
 const RUNNING_VERSION = "0.1.2";
-const REPORT_ADDRESS = "reports@cogra.local";
-const CONTACT_ADDRESS = "hello@cogra.local";
+const REPORT_ADDRESS = "contact@cogra.me";
+const CONTACT_ADDRESS = "contact@cogra.me";
 const STORE_LISTING_URL = "https://play.google.com/store/apps/details?id=local.cogra.app";
 const RELEASES_URL = "https://github.com/helping-kaiser/cogra/releases";
 
@@ -4369,9 +4543,9 @@ function WhatsNewBody({ newer }) {
    text follows). `Terms` and `Privacy` are one shape: a plain reading page,
    the header's back arrow and the title, the text scrolling under the pinned
    header, nothing else — no "?", no bottom bar, a task page like every page
-   Settings opens (`About`, `WhatsNew`). The title is the Settings row's own
-   word; the join form's door reads `Privacy Policy` for the second (listed
-   for jakob, round 83). The board draws the settings origin, `Back to
+   Settings opens (`About`, `WhatsNew`). The titles are the documents' own,
+   `CoGra Terms` and `Privacy Policy` (jakob 2026-12-04, q5; 2026-12-21,
+   O-T5 and point 43); the doors that lead here keep their words. The board draws the settings origin, `Back to
    settings`, as `About` does; from the join form the arrow is a plain `Back`.
 
    THE PARAGRAPHS ARE PLACEHOLDER, NOT COPY: a drawing aid replaced before
@@ -4380,7 +4554,14 @@ function WhatsNewBody({ newer }) {
    secondary ink.
 
    REGISTERED under the board's own prefix (`terms`, `privacy`): the header
-   and the `text` that scrolls under it. */
+   and the `text` that scrolls under it.
+
+   `consent` IS THE ACCEPT STEP (round 89; jakob 2026-12-04, T2; 2026-12-21,
+   O-T2 "as drafted"): a Terms version the member has not accepted ends its
+   text with `Accept`, the page's one filled action, standing at the text's
+   end and scrolling with it, never pinned, so the reader meets it having
+   read down to it (`TermsAccept`). `backLabel` names where the page was
+   opened from (`Back to Notifications` from CoGra's row). */
 const LEGAL_PLACEHOLDER = "Placeholder text. The text of this page is being written.";
 const LEGAL_PLACEHOLDER_SECTIONS = [
   { heading: "Placeholder heading 1", paragraphs: [`${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER}`] },
@@ -4388,10 +4569,14 @@ const LEGAL_PLACEHOLDER_SECTIONS = [
   { heading: "Placeholder heading 3", paragraphs: [`${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER}`] },
 ];
 
-function LegalPageBody({ title }) {
+/* `fault` IS A FAILED `Accept` (jakob 2026-12-21, T1): the line, by cause,
+   stands directly above `Accept`, the deletion's three lines in
+   `TransportError`'s house line, and `Accept` stays, the retry. `faultShown`
+   is the board's display value, so one line serves every chip state. */
+function LegalPageBody({ title, backLabel = "Back to settings", consent = false, fault, faultShown = "block" }) {
   return (
     <>
-      <PageHeader title={title} backHref="/settings" backLabel="Back to settings" node="header" />
+      <PageHeader title={title} backHref="/settings" backLabel={backLabel} node="header" />
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", gap: "var(--space-4)", padding: "8px 24px 32px" }} data-node="text">
         {LEGAL_PLACEHOLDER_SECTIONS.map((section) => (
           <section key={section.heading} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -4424,6 +4609,18 @@ function LegalPageBody({ title }) {
             ))}
           </section>
         ))}
+        {consent && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", marginTop: "var(--space-4)" }}>
+            {fault && (
+              <div style={{ display: faultShown }} data-node="fault">
+                <TransportError message={fault} />
+              </div>
+            )}
+            <Button style={{ width: "100%" }} node="consent">
+              Accept
+            </Button>
+          </div>
+        )}
       </div>
     </>
   );
@@ -4444,12 +4641,13 @@ function LegalPageBody({ title }) {
    is blessed (jakob 2026-10-05; copy-voice, *Commits that wait*).
 
    `waiting` false draws the live commit alone, for a state whose fields are
-   filled.
+   filled. `variant` passes to the button, `outline` for the cancelled key
+   step's `Show my key` (jakob 2026-12-21, G3).
 
    `node` names the commit where a registered board places it (design ⇄ impl
    seam 002): the button is its `action`. The spoken description is no node —
    nothing of it is drawn. */
-function WaitingCommit({ id, label, reason, waiting = true, node }) {
+function WaitingCommit({ id, label, reason, waiting = true, variant, node }) {
   return (
     <div style={{ display: "flex", flexDirection: "column" }} data-node={node}>
       {waiting && reason && (
@@ -4457,7 +4655,7 @@ function WaitingCommit({ id, label, reason, waiting = true, node }) {
           {reason}
         </span>
       )}
-      <Button style={{ width: "100%" }} disabled={waiting} describedBy={waiting && reason ? `${id}-waits` : undefined} node={node && "action"}>
+      <Button style={{ width: "100%" }} variant={variant} disabled={waiting} describedBy={waiting && reason ? `${id}-waits` : undefined} node={node && "action"}>
         {label}
       </Button>
     </div>
@@ -4590,7 +4788,7 @@ function ReportProblemBody({ words, copied }) {
         <div style={{ marginTop: 24, display: "flex", flexDirection: "column" }} data-node="facts">
           <FactRow label="To" value={REPORT_ADDRESS} action={<ReportCopyGlyph node="copy" />} node="to" />
           <FactRow label="Version" value={RUNNING_VERSION} node="version" />
-          <FactRow label="Running on" value="Firefox on Ubuntu" node="runningOn" />
+          <FactRow label="Running on" value="Firefox on Ubuntu" cut node="runningOn" />
           <FactRow label="Time" value="01.10.2026, 14:32" last node="time" />
         </div>
 
@@ -4652,6 +4850,121 @@ const DELETION_CANCEL_CHIP = { cancel: { editor: "enum", options: ["rest", "fail
 const DELETION_CANCEL_VALS = `bandFaultShown: this.props.cancel === "failed" ? "block" : "none", bandCancelShown: this.props.cancel === "failed" ? "none" : "inline-block"`;
 const DELETION_BAND_HOLES = { fault: "{{bandFaultShown}}", cancel: "{{bandCancelShown}}" };
 
+/* THE KEY STEP (the launch round; jakob 2026-12-07: "we try our very best
+   that the user does not loose his key when deleting the account"). One step
+   wherever a key could be lost or left behind: the sign-out without a backup
+   (`SignOutConfirm`, above its three answers), the deletion's request and its
+   grace page (`DeleteAccount`, `DeleteAccountPending`) and the frozen screen
+   (`AccountFrozen`). The key is SHOWN, not offered behind a door, because a
+   door is missable (jakob 2026-12-07, point 3). The step never blocks: the
+   surface's own answers stay live beside it, and going on without copying
+   is pressing one of them. The key is the person's, in their custody; the
+   step only shows what this device already holds.
+
+   ITS LEAD is the frozen screen's blessed sentence (jakob 2026-12-21, point
+   17), one step and one lead everywhere: `Your key is yours to keep. Copy it
+   before you go.` Then the two encodings, each with its copy, in `YourKey`'s
+   labels and its copy names, so the export reads the same wherever it shows.
+
+   THE GATES ARE `YourKey`'S. `gate` = `open` draws the key shown: a browser
+   that still keeps the seed asks nothing, and Android asks the phone's own
+   unlock first (a system prompt, not drawn). `code` draws a browser whose
+   seed is sealed behind its backup: `YourKeyGate`'s sentence, field and
+   `Show my key` in the step's place, the key shown once the code opens the
+   backup. `cancelled` draws Android after the phone's own unlock was
+   cancelled: the lead and `Show my key`, which asks for the unlock again
+   (jakob 2026-12-21, K6), outlined, so the filled action under the step
+   stays the one filled button (jakob 2026-12-21, G3).
+
+   `unkept` draws the second line under the lead, `This device won't keep
+   it.`, for an applicant deleting at once on a device whose don't-remember
+   switch is on (jakob 2026-12-21, K3): `true`, or a display value the host's
+   chip sets.
+
+   REGISTERED under the host's prefix as `node` (seam 002): `lead`, `unkept`,
+   the two blocks `pem` and `hex` with their `label`, `copy` and `value`; for
+   the gate `sealed`, the field `current` and the commit `show`. */
+const KEY_STEP_PEM = "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIHq2ZP9c1sVe0mQ4bT8xLp3RkA6yNfW5jChD7uXsG2vB\n-----END PRIVATE KEY-----";
+const KEY_STEP_HEX = "7ab664ff5cd6c55ed264386d3f312e9dd1900eb235f5b98c2843eee5ec1b6bc1";
+const KEY_STEP_TEXT = (role) => ({
+  fontSize: `var(--text-${role})`,
+  lineHeight: `var(--text-${role}--line-height)`,
+  letterSpacing: `var(--text-${role}--letter-spacing)`,
+  fontWeight: `var(--text-${role}--font-weight)`,
+});
+/* THE FROZEN LINE (jakob 2026-12-04, Z1; the address jakob 2026-12-21, point 1),
+   the whole statement of both frozen screens (`AccountFrozen`,
+   `AccountFrozenHold`): the same words for every kind of freeze, never a
+   reason. The address is `Contact`'s, the support mailbox, and it never
+   breaks across lines, its full stop kept with it. */
+function FrozenLine() {
+  return (
+    <p style={{ margin: 0, ...KEY_STEP_TEXT("body-large"), color: "var(--on-surface)" }} data-node="line">
+      This account is frozen. Write to <span style={{ whiteSpace: "nowrap" }}>{`${CONTACT_ADDRESS}.`}</span>
+    </p>
+  );
+}
+function KeyStepBlock({ label, value, copyLabel, node }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }} data-node={node}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <span style={{ flex: 1, ...KEY_STEP_TEXT("label-large"), color: "var(--on-surface)" }} data-node="label">
+          {label}
+        </span>
+        <InlineAction ariaLabel={copyLabel} onClick={() => {}} className="cg-row-action" node="copy">
+          Copy
+        </InlineAction>
+      </div>
+      <p
+        data-node="value"
+        style={{
+          margin: 0,
+          padding: "12px",
+          border: "1px solid var(--border-field)",
+          borderRadius: "var(--radius-extra-small)",
+          fontFamily: "var(--font-mono)",
+          ...KEY_STEP_TEXT("body-small"),
+          whiteSpace: "pre-wrap",
+          overflowWrap: "anywhere",
+          color: "var(--text-body)",
+        }}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
+function KeyStep({ gate = "open", id = "key-step", node = "export", unkept }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12, textAlign: "left" }} data-node={node}>
+      <p style={{ margin: 0, ...KEY_STEP_TEXT("body-medium"), color: "var(--text-secondary)" }} data-node="lead">
+        Your key is yours to keep. Copy it before you go.
+      </p>
+      {unkept && (
+        <p style={{ margin: 0, display: unkept === true ? undefined : unkept, ...KEY_STEP_TEXT("body-medium"), color: "var(--text-secondary)" }} data-node="unkept">
+          This device won't keep it.
+        </p>
+      )}
+      {gate === "cancelled" ? (
+        <WaitingCommit id={`${id}-show`} label="Show my key" waiting={false} variant="outline" node="show" />
+      ) : gate === "code" ? (
+        <>
+          <p style={{ margin: 0, ...KEY_STEP_TEXT("body-medium"), color: "var(--text-secondary)" }} data-node="sealed">
+            On this browser your key is sealed inside its backup.
+          </p>
+          <TextField id={`${id}-code`} label="Current recovery code" mono enterKeyHint="go" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX" value="" node="current" />
+          <WaitingCommit id={`${id}-show`} label="Show my key" reason="Waiting for your recovery code" node="show" />
+        </>
+      ) : (
+        <>
+          <KeyStepBlock label="PEM (PKCS#8)" copyLabel="Copy the PEM block" value={KEY_STEP_PEM} node="pem" />
+          <KeyStepBlock label="Raw hex — Ed25519 private key" copyLabel="Copy the raw hex" value={KEY_STEP_HEX} node="hex" />
+        </>
+      )}
+    </div>
+  );
+}
+
 function SettingsBody({ handleChip = false, formsChip = false, helpChip = false, answersChip = false, backup = "made", forget = false, keptPicks = 0, emailPending = false, deleting = false, hidden = "3", recoveryStatus, backupFootnote, clearingFootnote, install } = {}) {
   return (
     <>
@@ -4706,7 +5019,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
 
         <SettingsGroup
           label="Writing"
-          footnote="Every signed action is paid for separately. A post's license is settled when it is first signed and never changes."
+          footnote="A post's license is settled when it is first signed and never changes."
           node="writing"
         >
           <SettingsRow label="Default license" value="Public domain" onOpen={() => {}} node="license" />
@@ -4883,15 +5196,16 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
           footnote="A device you sign out can stay signed in for up to 15 minutes."
           node="sessions"
         >
-          <SettingsRow label="Firefox on Ubuntu" status="This browser" inert node="session" nodeKey="1" />
+          <SettingsRow label="Firefox on Ubuntu" status="This browser" inert cut node="session" nodeKey="1" />
           <div>
           <div style={{ display: answersChip ? "{{sessionRestShown}}" : "block" }}>
             <SettingsRow
               label="Pixel 8"
+              cut
               status="Last used 2d"
               inert
               trailing={
-                <InlineAction onClick={() => {}} node="revoke">
+                <InlineAction onClick={() => {}} className="cg-row-action" node="revoke">
                   Revoke
                 </InlineAction>
               }
@@ -4908,6 +5222,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             <div style={{ display: "{{sessionFailedShown}}" }}>
               <SettingsRow
                 label="Pixel 8"
+                cut
                 status={<>Last used 2d<br /><span role="alert" style={{ color: "var(--text-failure)" }}>That didn&apos;t go through.</span>{" "}<InlineAction size="sm" onClick={() => {}}>Retry</InlineAction></>}
                 inert
               />
@@ -4918,8 +5233,9 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             label="Unnamed device"
             status="Last used 12.08.2026"
             inert
+            cut
             trailing={
-              <InlineAction onClick={() => {}} node="revoke">
+              <InlineAction onClick={() => {}} className="cg-row-action" node="revoke">
                 Revoke
               </InlineAction>
             }
@@ -5044,7 +5360,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             says exactly what it opens.
 
             PRIVACY AND TERMS ARE DOORS ONTO PLAIN READING PAGES (jakob
-            2026-12-03, question 31 (a)): `Privacy` and `Terms`, a title, the
+            2026-12-03, question 31 (a)): `Privacy Policy` and `Terms`, a title, the
             text scrolling, Back — the shape drawn with placeholder paragraphs
             until jakob's text drops in. The join form's two doors open the
             same pages.
@@ -5055,17 +5371,15 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             report (`ReportProblem`); and `Contact`, a plain mail door kept
             apart so reports stay reports. They sit after About CoGra and
             before the legal pair — the product's own words first, then the
-            ways to answer it, then the documents. The two addresses are
-            placeholders until CoGra is on a server, the APK path's way:
-            real-shaped values on the repo's own `.local` domain, swapped
-            when the addresses exist. */}
+            ways to answer it, then the documents. Both lead to
+            `contact@cogra.me` (jakob 2026-12-21, O-M4). */}
         <SettingsGroup label="About" node="about">
           <SettingsRow label="Watch the intro again" onOpen={() => {}} node="intro" />
           <SettingsRow label="About CoGra" onOpen={() => {}} node="aboutCogra" />
           <SettingsRow label="What's new" value={RUNNING_VERSION} onOpen={() => {}} node="whatsNew" />
           <SettingsRow label="Report a problem" onOpen={() => {}} node="report" />
           <SettingsRow label="Contact" value={CONTACT_ADDRESS} onOpen={() => {}} node="contact" />
-          <SettingsRow label="Privacy" onOpen={() => {}} node="privacy" />
+          <SettingsRow label="Privacy Policy" onOpen={() => {}} node="privacy" />
           <SettingsRow label="Terms" onOpen={() => {}} node="terms" />
         </SettingsGroup>
 
@@ -5799,7 +6113,7 @@ const AFFINITY_SEVERANCE = {
   busy: "Disconnecting…",
   title: (name) => `Disconnect from ${name}?`,
   effect: (name) =>
-    `You end up with no opinion towards ${name}. It stops reaching your feed, you stop earning from it, and nothing passes on through you.`,
+    `You end up with no opinion towards ${name}. It stops reaching your feed, and nothing passes on through you.`,
   sum: (name, total) => `Everything you've said about ${name} adds up to ${total}, and disconnecting clears all of it.`,
   gone: (name) => `No opinion towards ${name}.`,
   zero: "No opinion",
@@ -6312,6 +6626,7 @@ const FEED_BIO = {
   fontWeight: "var(--text-body-medium--font-weight)",
   lineHeight: "var(--text-body-medium--line-height)",
   color: "var(--text-secondary)",
+  overflowWrap: "anywhere",
   display: "-webkit-box",
   WebkitLineClamp: 2,
   WebkitBoxOrient: "vertical",
@@ -6367,7 +6682,7 @@ function ProfileFeedCard({ person, src, bio, score, bundle, redacted = false, no
       main={
         bio && !redacted ? (
           <p style={FEED_BIO} data-node={node && "bio"}>
-            {bio}
+            <NameInText text={bio} />
           </p>
         ) : undefined
       }
@@ -6743,9 +7058,11 @@ function TagFeedCard({ id, name, through, tagged, score, bundle, composeOpacity,
         >
           {newest.title}
         </span>
-        <span style={FEED_LEAD_SMALL} data-node={node && "by"}>
-          @{newest.by.handle}
-          {rest.length > 0 && ` · and ${rest.length} more`}
+        {/* A ONE-LINE PLACE (the long-names law, case 2): the line never
+            wraps and ends in "…"; the handle is the part cut and `· and 2
+            more` keeps its room (`nameInLine`). */}
+        <span style={{ ...FEED_LEAD_SMALL, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} data-node={node && "by"}>
+          <NameInLine text={`@${newest.by.handle}${rest.length > 0 ? ` · and ${rest.length} more` : ""}`} />
         </span>
       </span>
     </span>
@@ -6880,8 +7197,8 @@ const INVITES_EMPTY_LINE = {
   letterSpacing: "var(--text-body-medium--letter-spacing)",
   color: "var(--text-secondary)",
 };
-const SOL_INVITE_LINK = `https://cogra.social/join/${SOL_INVITE_ID}`;
-const SOL_INVITE_LINK_OPEN = "https://cogra.social/join/c47b19e0-3a52-4f68-b1d9-6e0a85f37c24";
+const SOL_INVITE_LINK = `https://cogra.me/join/${SOL_INVITE_ID}`;
+const SOL_INVITE_LINK_OPEN = "https://cogra.me/join/c47b19e0-3a52-4f68-b1d9-6e0a85f37c24";
 /* @rafa came through a single-use link sol issued before the fresh one. Using
    it used it up, so it keys his group and never stands under Live links: a
    link that no longer works is not live (Invites.md). */
@@ -6897,7 +7214,7 @@ const SOL_INVITE_OLDEST_ID = "e71a0c36-9f24-4d58-b3e2-1c8d5a7f4b90";
    be used up; an ask link points at a PERSON, so it does neither. It stands
    for as long as the person is waiting to be let in, and every member who
    opens it is answering the same standing question. */
-const ASK_LINK = "https://cogra.social/vouch/5d9e7a41-b062-4c38-8e5f-1a4703cbd926";
+const ASK_LINK = "https://cogra.me/vouch/5d9e7a41-b062-4c38-8e5f-1a4703cbd926";
 
 /* THE ROW'S OWN CLOSE: icon-only,
    `ContentRow`'s `action` slot, `text-secondary`, its name only in the
@@ -7095,7 +7412,7 @@ function ApprovePadNote({ handle, node }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }} data-node={node}>
       <PadLine>Vouching is the act. Set signs your opinion on {handle} and brings them in.</PadLine>
-      <PadLine>It is one signed, priced act.</PadLine>
+      <PadLine>It is one signed act.</PadLine>
     </div>
   );
 }
@@ -7531,7 +7848,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             <>
               <PayoutAddress
                 label="Single use · not used yet"
-                address={`https://cogra.social/join/${SOL_INVITE_OLDER_ID}`}
+                address={`https://cogra.me/join/${SOL_INVITE_OLDER_ID}`}
                 onCopy={() => {}}
                 copyLabel="Copy the link"
                 onChange={() => {}}
@@ -7548,7 +7865,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
               <div style={{ display: shown.linksRest, flexDirection: "column", gap: 8 }}>
                 <PayoutAddress
                   label="Many uses"
-                  address={`https://cogra.social/join/${SOL_INVITE_OLDEST_ID}`}
+                  address={`https://cogra.me/join/${SOL_INVITE_OLDEST_ID}`}
                   onCopy={() => {}}
                   copyLabel="Copy the link"
                   onChange={() => {}}
@@ -7837,166 +8154,54 @@ function IntroPostCard({ title, timestamp = "2h", author = ADA, src = "post-phot
   );
 }
 
-/* ── THE PICK STEP'S LIVE GALLERY (seam 245, ask 13 I) ──────────────────────
-   The device-gallery grid that takes picks — the photos-app door in the first
-   cell, the roll after it, each tile's ring carrying its place in the post.
-   `ComposePick` draws it under the tray, and `ComposePickedErrors` keeps it
-   under the refusals: the step still takes picks once a refusal is removed, so
-   the grid never hides while refusals stand. `rings` is the place of each of
-   the roll's ten picture tiles, in order; the clip tile is never picked here.
-   Drawn once so the two boards cannot disagree about the roll. */
-/* The picked pair carry their position in the post; the rest wait with an
-   empty ring. A ring is drawn white because what it sits on is a photograph. */
-function PickRing({ index }) {
-  const chosen = typeof index === "number";
+/* ── THE PICK STEP'S REGION (round 89; jakob 2026-12-04, 2026-12-21) ─────────
+   The web's step, on the phone: one calm region under the tray, its add disc
+   and one button, `Choose from your gallery`, which opens the platform's own
+   photo picker; what is picked there lands in the tray. The picker never
+   opens by itself, so a words post never starts by closing a sheet, and a
+   person who leaves the picker with nothing lands back on this region. The
+   web's drop line has no twin here: a phone has no drop, so the button stands
+   alone. `ComposePickWeb` draws the browser's region with the same box and
+   disc.
+
+   ONE REGION IN THREE LOOKS, drawn once so the boards cannot disagree:
+   - `live`: `ComposePick`, and `ComposePickedErrors` under its refusals,
+     where the step still takes picks;
+   - `held`: under a kept draft's card, the region with its button at the
+     draft's blessed 0.55 (`ComposeDraftBody` lays the shield over it);
+   - `spent`: a clip staged, the region dimmed at 0.45 with nothing to press,
+     its button gone as the web's region loses its own (`ComposePickVideo`,
+     `ComposePickVideoCover`).
+   `foot` is the space under the region: on the pick boards `WizardFooter`
+   follows it, and the draft's body ends on it. */
+const PICK_REGION = {
+  flex: 1,
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 12,
+  border: "1px dashed var(--border-field)",
+  borderRadius: "var(--radius-medium)",
+  padding: 24,
+};
+const PICK_REGION_OPACITY = { live: undefined, held: 0.55, spent: 0.45 };
+
+function PickRegionDisc() {
   return (
-    <span
-      style={{
-        position: "absolute",
-        right: 6,
-        top: 6,
-        width: 20,
-        height: 20,
-        boxSizing: "border-box",
-        borderRadius: "var(--radius-full)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        border: chosen ? undefined : "1px solid #ffffff",
-        background: chosen ? "var(--primary)" : undefined,
-        color: chosen ? "var(--on-primary)" : undefined,
-        fontSize: "var(--text-label-small)",
-        letterSpacing: "var(--text-label-small--letter-spacing)",
-        lineHeight: "var(--text-label-small--line-height)",
-        fontWeight: "var(--text-label-small--font-weight)",
-      }}
-    >
-      {chosen ? index : null}
+    <span style={{ display: "inline-flex", width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: "var(--radius-full)", background: "var(--surface-container-high)", color: "var(--text-secondary)" }}>
+      <Icon name="add" />
     </span>
   );
 }
 
-const PICK_TILE = { position: "relative", width: 125, height: 125 };
-const PICK_FILL = { width: "100%", height: "100%", objectFit: "cover", display: "block" };
-/* Four rungs of the container ramp, in the roll's own order — a stand-in for
-   photographs the board does not have, monotonic so the grid reads as varied
-   rather than patterned. */
-const PICK_SHADES = [
-  "var(--surface-container)",
-  "var(--surface-container-high)",
-  "var(--surface-container-highest)",
-  "var(--surface-container)",
-  "var(--surface-container-highest)",
-  "var(--surface-container-low)",
-  "var(--surface-container-high)",
-  "var(--surface-container-low)",
-];
-
-function PickGrid({ rings = [] }) {
+function PickRegion({ look = "live", foot = 4 }) {
   return (
-    <div style={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 3, padding: "4px 4px 0", overflow: "hidden", alignContent: "flex-start" }}>
-      <button
-        type="button"
-        className="cg-state cg-focus"
-        style={{
-          width: 125,
-          height: 125,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 4,
-          border: "1px dashed var(--border-field)",
-          background: "none",
-          boxSizing: "border-box",
-          cursor: "pointer",
-          padding: 0,
-          fontFamily: "var(--font-sans)",
-          fontSize: "var(--text-label-small)",
-          lineHeight: "var(--text-label-small--line-height)",
-          fontWeight: "var(--text-label-small--font-weight)",
-          letterSpacing: "var(--text-label-small--letter-spacing)",
-          color: "var(--primary)",
-        }}
-      >
-        <Icon name="image" />
-        <span style={{ textAlign: "center" }}>Your photos app</span>
-      </button>
-
-      <div style={{ ...PICK_TILE, overflow: "hidden" }}>
-        <img src="post-photo.jpg" alt="" style={PICK_FILL} />
-        <PickRing index={rings[0]} />
+    <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: `16px 24px ${foot}px` }}>
+      <div style={{ ...PICK_REGION, opacity: PICK_REGION_OPACITY[look] }}>
+        <PickRegionDisc />
+        {look !== "spent" && <Button variant="outline">Choose from your gallery</Button>}
       </div>
-      <div style={{ ...PICK_TILE, overflow: "hidden" }}>
-        <img src="inviter.jpg" alt="" style={PICK_FILL} />
-        <PickRing index={rings[1]} />
-      </div>
-
-      <div style={{ ...PICK_TILE, background: "var(--surface-container-low)" }}>
-        <PickRing />
-        <span
-          style={{
-            position: "absolute",
-            left: 6,
-            bottom: 6,
-            padding: "1px 6px",
-            borderRadius: "var(--radius-extra-small)",
-            background: "var(--surface-snackbar, rgba(0,0,0,0.55))",
-            color: "var(--on-surface-snackbar, #ffffff)",
-            fontSize: "var(--text-label-small)",
-            lineHeight: "var(--text-label-small--line-height)",
-            fontWeight: "var(--text-label-small--font-weight)",
-            letterSpacing: "var(--text-label-small--letter-spacing)",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 3,
-          }}
-        >
-          <Icon name="play_arrow" size={10} />
-          0:42
-        </span>
-      </div>
-
-      {PICK_SHADES.map((background, index) => (
-        <div key={index} style={{ ...PICK_TILE, background }}>
-          <PickRing index={rings[index + 2]} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/* ── THE PICK STEP'S INERT GALLERY (the video conform round) ───────────────
-   The device-gallery grid with the picking turned off: no selection rings,
-   nothing to tap, because a post carries pictures OR one video and the clip
-   is already in. Both staged-clip boards draw it — the step is the same step
-   before and after a cover exists — so the markup lives here rather than
-   twice. */
-function DeadGrid() {
-  const shades = [
-    "var(--surface-container-highest)",
-    "var(--surface-container-high)",
-    "var(--surface-container-highest)",
-    "var(--surface-container)",
-    "var(--surface-container-high)",
-    "var(--surface-container-highest)",
-    "var(--surface-container-high)",
-    "var(--surface-container)",
-  ];
-  return (
-    <div style={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 3, padding: "4px 4px 0", overflow: "hidden", alignContent: "flex-start", opacity: 0.45 }}>
-      <div style={{ position: "relative", width: 125, height: 125, overflow: "hidden", outline: "1px solid var(--border-hairline)", outlineOffset: -1 }}>
-        <img src="post-photo.jpg" alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-      </div>
-      <div style={{ position: "relative", width: 125, height: 125, overflow: "hidden", outline: "1px solid var(--border-hairline)", outlineOffset: -1 }}>
-        <img src="inviter.jpg" alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-      </div>
-      <div style={{ position: "relative", width: 125, height: 125, overflow: "hidden", outline: "1px solid var(--border-hairline)", outlineOffset: -1 }}>
-        <img src="gallery-market.jpg" alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-      </div>
-      {shades.map((bg, index) => (
-        <div key={index} style={{ width: 125, height: 125, background: bg, outline: "1px solid var(--border-hairline)", outlineOffset: -1 }} />
-      ))}
     </div>
   );
 }
@@ -8349,5 +8554,283 @@ function ComposeCropBody({ stage = { width: 390, height: 488 }, pictures = COMPO
         <Button style={{ width: "100%" }} node="next">Next</Button>
       </div>
     </>
+  );
+}
+
+/* THE LANDING (round 89, direction B "Your own steps", jakob 2026-12-21): the
+   web's root for a signed-out visitor, drawn by `Landing` (a phone, 390) and
+   `LandingWide` (a browser window, 1440), one surface under one prefix. The
+   drawing is the walk (`WalkDrawing`), the words are carried over (copy-voice,
+   *The landing*), and the install block is the one new thing: nobody misses
+   the app's download nor the way to put the web app on a phone (B1).
+
+   THE DEVICE ONLY REORDERS AND HIDES (N2, N3, L10). `device` is the phone
+   board's chip: `iphone` stands the iPhone's steps first and the download as
+   one quiet line under them; `android` stands the download first, a pill on
+   the ground colour (N4), then the Chrome line, and no iPhone steps; `any`
+   draws every way, the download first, the iPhone steps after it (they fall
+   just below the first screen on a phone, accepted, L7). Every element is
+   drawn in every value, so no path moves; the wide window is the same in
+   every case and shows both ways side by side under `Open cogra.me on your
+   phone.`, with the QR code's place beside that line (L3: the board marks the
+   place and the size; the web build draws the real code).
+
+   The landing's one filled control is `Sign in` (N4), on the loud surface as
+   the draft drew it beside the walk's pick: two oranges on one screen,
+   accepted (L17). Every number below is the draft's, its viewport units read
+   at 390 × 844 and 1440 × 900. */
+const LANDING_STEP_ROW = {
+  position: "relative",
+  padding: "0 0 8px 26px",
+  fontSize: "var(--text-body-medium)",
+  lineHeight: "var(--text-body-medium--line-height)",
+  letterSpacing: "var(--text-body-medium--letter-spacing)",
+  fontWeight: "var(--text-body-medium--font-weight)",
+  color: "var(--on-surface)",
+};
+const LANDING_KEY = { fontWeight: 600, color: "var(--on-surface)" };
+const LANDING_SMALL = {
+  margin: 0,
+  fontSize: "var(--text-body-medium)",
+  lineHeight: "var(--text-body-medium--line-height)",
+  letterSpacing: "var(--text-body-medium--letter-spacing)",
+  fontWeight: "var(--text-body-medium--font-weight)",
+  color: "var(--text-secondary)",
+};
+const LANDING_OS_NAME = {
+  margin: 0,
+  fontSize: "var(--text-label-medium)",
+  lineHeight: "var(--text-label-medium--line-height)",
+  letterSpacing: "var(--text-label-medium--letter-spacing)",
+  fontWeight: 500,
+  color: "var(--text-secondary)",
+};
+
+/* The ⋯ and ⋮ a step names are drawn icons, never typed glyphs (copy-voice,
+   *Emoji*): `more_vert` as it stands, or turned level for Safari's button,
+   spoken `More` inside the sentence. */
+function LandingMenuIcon({ level }) {
+  return (
+    <span role="img" aria-label="More" style={{ display: "inline-flex", verticalAlign: "-0.22em", color: "var(--on-surface)", transform: level ? "rotate(90deg)" : undefined }}>
+      <Icon name="more_vert" size={16} />
+    </span>
+  );
+}
+
+/* One stop of the steps' trail: the orange dot and, under all but the last,
+   the dotted `primary` walk to the next — the drawing's motif, so the block
+   reads as part of the page. */
+function LandingStep({ last, children }) {
+  return (
+    <li style={{ ...LANDING_STEP_ROW, paddingBottom: last ? 0 : 8 }}>
+      <span aria-hidden="true" style={{ position: "absolute", left: 3, top: 5, width: 10, height: 10, borderRadius: "var(--radius-full)", background: "var(--primary-container)" }} />
+      {!last && (
+        <svg aria-hidden="true" width="8" style={{ position: "absolute", left: 4, top: 20, height: "calc(100% - 20px)", overflow: "visible" }}>
+          <line x1="4" y1="0" x2="4" y2="100%" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="0 6" />
+        </svg>
+      )}
+      {children}
+    </li>
+  );
+}
+
+/* The four intro cards after the first, along a trail: card 2, card 3 with
+   its body as jakob ruled it (J1, 2026-12-04), card 4, and card 5's title
+   over About's sentence (the draft's pairing, L8). */
+const LANDING_INTRO = [
+  ["Your opinions have a shape", "Give one with the pad: how much you are for it, and how much of it you want reaching you."],
+  ["Everything here is public", "Your profile, posts, comments, opinions\u00a0— and chats. Anything on CoGra can be read, and cited, by anyone, with or without an account."],
+  ["Nothing is lost", "Posts and comments keep every layer they were built from. Pictures added, words changed\u00a0— the whole history stays readable."],
+  ["Someone brings you in", "Somebody already here vouches for you, and until they have, you are an applicant: you can read everything, and you can post and give opinions once you're in."],
+];
+
+/* The phone's view onto the walk: the strip is the draft's 24svh (203 at
+   844), and the window onto the field is opened until every lit dot stands
+   inside it, the olive third step included (L9). The wide window's column
+   is the draft's own view. */
+const LANDING_WALK_PHONE = { view: { x: -172, y: 130, w: 1364, h: 710 }, width: "100%", height: 203, dotScale: 2.04 };
+const LANDING_WALK_WIDE = { view: { x: 20, y: -145, w: 960, h: 1350 }, width: 640, height: 900, dotScale: 1 };
+
+function LandingPage({ wide = false }) {
+  const gutter = wide ? 94 : 24;
+  /* The phone's `device` chip, as holes; the wide window is one case. */
+  const hole = (name, wideValue) => (wide ? wideValue : `{{${name}}}`);
+  const title = (
+    <h1
+      style={{
+        margin: 0,
+        maxWidth: wide ? "10.5em" : "11em",
+        fontSize: wide ? "var(--text-display-large)" : "var(--text-headline-large)",
+        lineHeight: wide ? "var(--text-display-large--line-height)" : "var(--text-headline-large--line-height)",
+        letterSpacing: wide ? "var(--text-display-large--letter-spacing)" : "var(--text-headline-large--letter-spacing)",
+        fontWeight: wide ? "var(--text-display-large--font-weight)" : "var(--text-headline-large--font-weight)",
+        color: "var(--on-surface)",
+        textWrap: "balance",
+      }}
+      data-node="title"
+    >
+      Your feed follows your own steps
+    </h1>
+  );
+  const ios = (
+    <div style={{ display: hole("iosShown", "flex"), flexDirection: "column", gap: 8, order: hole("iosOrder", "0"), gridColumn: wide ? 1 : undefined, gridRow: wide ? 2 : undefined }} data-node="ios">
+      <p style={{ ...LANDING_OS_NAME, display: hole("labelShown", "block") }} data-node="label">iPhone</p>
+      <ol style={{ listStyle: "none", margin: 0, padding: 0 }} data-node="steps">
+        <LandingStep>
+          In Safari, tap <LandingMenuIcon level />, then <span style={LANDING_KEY}>Share</span>.
+        </LandingStep>
+        <LandingStep>
+          Scroll down and tap <span style={LANDING_KEY}>Add to Home Screen</span>.
+        </LandingStep>
+        <LandingStep last>
+          Turn on <span style={LANDING_KEY}>Open as Web App</span>, then tap <span style={LANDING_KEY}>Add</span>.
+        </LandingStep>
+      </ol>
+    </div>
+  );
+  const android = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, order: hole("androidOrder", "0"), gridColumn: wide ? 2 : undefined, gridRow: wide ? 2 : undefined, minWidth: 0 }} data-node="android">
+      <p style={{ ...LANDING_OS_NAME, display: hole("labelShown", "block") }} data-node="label">Android</p>
+      <Button
+        variant="text"
+        style={{ alignSelf: "flex-start", justifyContent: "flex-start", textAlign: "left", maxWidth: "100%", minHeight: hole("apkHeight", "48px"), background: hole("apkGround", "var(--surface)"), padding: hole("apkPadding", "10px 16px"), gap: 8 }}
+        node="apk"
+      >
+        On Android? Download the app (APK)
+        <Icon name="arrow_outward" size={18} />
+      </Button>
+      <p style={{ ...LANDING_SMALL, display: hole("chromeShown", "block") }} data-node="chrome">
+        Or in Chrome: tap <LandingMenuIcon />, then <span style={LANDING_KEY}>Install and create shortcut</span>, then <span style={LANDING_KEY}>Install</span>.
+      </p>
+    </div>
+  );
+  const install = (
+    <section
+      style={
+        wide
+          ? { marginTop: 32, maxWidth: 672, boxSizing: "border-box", padding: 24, borderRadius: "var(--radius-large)", background: "var(--landing-ground)", display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.15fr)", columnGap: 32, rowGap: 16, alignItems: "start" }
+          : { marginTop: 24, padding: 16, borderRadius: "var(--radius-large)", background: "var(--landing-ground)", display: "flex", flexDirection: "column", gap: 12 }
+      }
+      data-node="install"
+    >
+      {wide ? (
+        <div style={{ gridColumn: "1 / -1", gridRow: 1, display: "flex", alignItems: "flex-start", gap: 24 }}>
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
+            <h2 style={{ margin: 0, fontSize: "var(--text-title-medium)", lineHeight: "var(--text-title-medium--line-height)", letterSpacing: "var(--text-title-medium--letter-spacing)", fontWeight: 500, color: "var(--on-surface)" }} data-node="title">
+              Add CoGra to your home screen
+            </h2>
+            <p style={{ ...LANDING_SMALL, fontSize: "var(--text-body-large)", lineHeight: "var(--text-body-large--line-height)", letterSpacing: "var(--text-body-large--letter-spacing)" }} data-node="open">
+              Open cogra.me on your phone.
+            </p>
+          </div>
+          {/* The QR code's place and size (L3), in the tree's placeholder idiom
+              for a picture still to come — `CoverRow`'s dashed square with the
+              picture glyph — never a pattern that looks scannable. The web
+              build draws the real code of https://cogra.me here. */}
+          <div aria-hidden="true" style={{ width: 120, height: 120, flex: "none", boxSizing: "border-box", borderRadius: "var(--radius-small)", border: "1px dashed var(--border-field)", background: "var(--surface)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-secondary)" }} data-node="qr">
+            <Icon name="image" size={24} />
+          </div>
+        </div>
+      ) : (
+        <h2 style={{ margin: 0, order: 0, fontSize: "var(--text-title-medium)", lineHeight: "var(--text-title-medium--line-height)", letterSpacing: "var(--text-title-medium--letter-spacing)", fontWeight: 500, color: "var(--on-surface)" }} data-node="title">
+          Add CoGra to your home screen
+        </h2>
+      )}
+      {ios}
+      {android}
+    </section>
+  );
+  const lead = (
+    <div style={wide ? { gridColumn: 1, gridRow: 2, alignSelf: "center", padding: `48px 32px 126px ${gutter}px` } : { padding: "8px 24px 40px" }}>
+      {title}
+      <p
+        style={{
+          margin: `${wide ? 24 : 8}px 0 0`,
+          maxWidth: 480,
+          fontSize: "var(--text-body-large)",
+          lineHeight: "var(--text-body-large--line-height)",
+          letterSpacing: "var(--text-body-large--letter-spacing)",
+          fontWeight: "var(--text-body-large--font-weight)",
+          color: "var(--text-secondary)",
+          textWrap: "pretty",
+        }}
+        data-node="lead"
+      >
+        CoGra is a place to read and write in public, where what reaches you is decided by the people and the things you have pointed at&nbsp;— never by a system guessing what will keep you here.
+      </p>
+      <div style={{ marginTop: wide ? 40 : 24, display: "flex", flexWrap: "wrap", gap: 12 }}>
+        <Button style={{ background: "var(--surface-loud)", color: "var(--on-surface-loud)" }} node="signInDoor">
+          Sign in
+        </Button>
+        <Button variant="outline" node="invite">
+          Enter your invite
+        </Button>
+      </div>
+      <div style={{ marginTop: 8 }}>
+        <Button variant="text" style={{ padding: "9px 12px", marginLeft: -12 }} node="browse">
+          Just looking? Browse the feed →
+        </Button>
+      </div>
+      {install}
+    </div>
+  );
+  return (
+    <div className="cg-landing" style={{ display: "flex", flexDirection: "column", flex: "none" }}>
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `.cg-landing { --landing-ground: var(--surface-container); } [data-theme="dark"] .cg-landing { --landing-ground: var(--surface-container-high); }`,
+        }}
+      />
+      <header style={wide ? { display: "grid", gridTemplateColumns: "800px 640px", gridTemplateRows: "auto 1fr", minHeight: 900 } : { display: "flex", flexDirection: "column" }}>
+        <div style={wide ? { gridColumn: 1, gridRow: 1, padding: `32px 0 0 ${gutter}px` } : { padding: "24px 24px 0" }}>
+          <Wordmark size={32} label="cogra" node="wordmark" />
+        </div>
+        <WalkDrawing steps={WALK_LANDING} {...(wide ? LANDING_WALK_WIDE : LANDING_WALK_PHONE)} style={wide ? { gridColumn: 2, gridRow: "1 / span 2", alignSelf: "start" } : undefined} node="walk" />
+        {lead}
+      </header>
+      <main style={{ padding: wide ? `48px ${gutter}px 96px` : "48px 24px" }} data-node="intro">
+        <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: wide ? "repeat(4, minmax(0, 1fr))" : undefined, columnGap: wide ? 48 : undefined }}>
+          {LANDING_INTRO.map(([heading, body], i) => {
+            const last = i === LANDING_INTRO.length - 1;
+            return (
+              <li key={heading} style={{ position: "relative", padding: wide ? "40px 0 0" : `0 0 ${last ? 0 : 40}px 40px` }}>
+                {wide ? (
+                  <svg aria-hidden="true" height="24" style={{ position: "absolute", left: 0, top: 0, width: last ? 24 : "calc(100% + 48px)", overflow: "visible" }}>
+                    <circle cx="12" cy="12" r="7" fill="var(--primary-container)" />
+                    {!last && <line x1="36" y1="12" x2="100%" y2="12" stroke="var(--primary)" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="0 10" />}
+                  </svg>
+                ) : (
+                  <svg aria-hidden="true" width="24" style={{ position: "absolute", left: 0, top: 0, height: "100%", overflow: "visible" }}>
+                    <circle cx="12" cy="14" r="7" fill="var(--primary-container)" />
+                    {!last && <line x1="12" y1="38" x2="12" y2="100%" stroke="var(--primary)" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="0 10" />}
+                  </svg>
+                )}
+                <h2 style={{ margin: 0, fontSize: "var(--text-title-large)", lineHeight: "var(--text-title-large--line-height)", letterSpacing: "var(--text-title-large--letter-spacing)", fontWeight: "var(--text-title-large--font-weight)", color: "var(--on-surface)" }}>{heading}</h2>
+                <p style={{ margin: "8px 0 0", maxWidth: 544, fontSize: "var(--text-body-large)", lineHeight: "var(--text-body-large--line-height)", letterSpacing: "var(--text-body-large--letter-spacing)", fontWeight: "var(--text-body-large--font-weight)", color: "var(--text-secondary)", textWrap: "pretty" }}>{body}</p>
+              </li>
+            );
+          })}
+        </ol>
+      </main>
+      <footer
+        style={{
+          margin: `0 ${gutter}px`,
+          borderTop: "1px solid var(--border-hairline)",
+          padding: "24px 0 40px",
+          display: "flex",
+          flexDirection: wide ? "row" : "column",
+          alignItems: wide ? "center" : "flex-start",
+          gap: wide ? 32 : 8,
+        }}
+        data-node="foot"
+      >
+        <p style={{ ...LANDING_SMALL, padding: "12px 0", marginRight: wide ? "auto" : undefined }} data-node="inviteOnly">
+          CoGra is invite-only.
+        </p>
+        <Button variant="text" style={{ padding: "9px 12px", marginLeft: wide ? 0 : -12 }} node="about">
+          About CoGra
+        </Button>
+      </footer>
+    </div>
   );
 }

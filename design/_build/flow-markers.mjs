@@ -35,6 +35,13 @@ const post = (at) => [
 ];
 
 const filter = { n: 1, find: 'what your feed shows"', tag: "button" };
+const landingDoors = [
+  { n: 1, find: ">Sign in</button>", tag: "button" },
+  { n: 2, find: ">Enter your invite</button>", tag: "button" },
+  { n: 3, find: ">Just looking? Browse the feed", tag: "button" },
+  { n: 4, find: ">On Android? Download the app (APK)", tag: "button" },
+  { n: 5, find: ">About CoGra</button>", tag: "button" },
+];
 const guestBand = [
   { n: 2, find: ">Sign in or join</button>", tag: "button" },
   { n: 3, find: ">On Android? Download the app (APK)</span>", tag: "span" },
@@ -962,6 +969,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 6, find: ">Cited by</button>", tag: "button" },
     { n: 7, find: ">Report</button>", tag: "button" },
     { n: 8, find: ">Hide @tobias</button>", tag: "button" },
+    { n: 9, find: ">Undo</button>", tag: "button" },
   ],
   // Your own comment's menu (the comment-removal round): CommentMenu's rows
   // keep their numbers — the badge is an identity, not a position — and
@@ -1148,10 +1156,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 4, find: ">Write words instead</button>", tag: "button" },
     { n: 5, find: ">Show all</button>", tag: "button" },
     { n: 7, find: 'aria-label="Remove this picture"', tag: "button", all: true },
-    { n: 8, find: ">Your photos app</span>", tag: "button" },
-    // Every tile of the roll is the same control repeated — one edge covers
-    // them, the way one edge covers a feed's repeated per-post affordances.
-    { n: 9, find: "position:relative;width:125px", tag: "div", all: true },
+    // The region's one button, the platform's own picker (round 89).
+    { n: 8, find: ">Choose from your gallery</button>", tag: "button" },
   ],
   ComposeCrop: [
     // The `opener` chip names both (round 52 act 3).
@@ -1204,10 +1210,12 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: 'aria-label="Leave — your draft is kept"', tag: "button" },
     { n: 3, find: ">Discard</button>", tag: "button" },
     { n: 4, find: ">Continue</button>", tag: "button" },
-    /* The roll's shield (the re-review, 2026-09-15): one control over a region
-       that is out of reach, so a tap on the pictures reaches the discard
-       instead of nothing. */
+    /* The region's shield (the re-review, 2026-09-15; the region since round
+       89): one control over a region that is out of reach, so a tap on it
+       reaches the discard instead of nothing. The dimmed button beneath the
+       shield wears the shield's number: a tap there lands on the shield. */
     { n: 5, find: 'aria-label="Answer your draft before starting a new post"', tag: "button" },
+    { n: 5, find: ">Choose from your gallery</button>", tag: "button" },
   ],
   /* The same stage with the shield's answer raised. Only the DIALOG's pair is
      stamped — the body beneath the scrim is inert and every one of its controls
@@ -1388,8 +1396,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 5, find: ">Show all</button>", tag: "button" },
     { n: 6, find: 'aria-label="Remove this picture"', tag: "button", all: true },
     { n: 7, find: ">Remove it</button>", tag: "button", all: true },
-    { n: 8, find: ">Your photos app</span>", tag: "button" },
-    { n: 9, find: "position:relative;width:125px", tag: "div", all: true },
+    { n: 8, find: ">Choose from your gallery</button>", tag: "button" },
   ],
   ComposeDescribe: [
     { n: 1, find: 'aria-label="Describing pictures"', tag: "button" },
@@ -2106,12 +2113,12 @@ Object.assign(FLOW_MARKERS, {
     // Round 50: the picture's removal, its failed upload's two ways out and
     // the write rule's "?" on Save (the `state` chip).
     { n: 7, find: 'aria-label="Remove picture"', tag: "button" },
-    // Act 3 (jakob 2026-11-17, C2): a staged removal's Undo, where Remove stood.
-    { n: 11, find: 'aria-label="Undo removing the picture"', tag: "button" },
+    // Act 3 (jakob 2026-11-17, C2): a staged removal's Undo, where Remove stood;
+    // the same Undo after a new pick (jakob 2026-12-21, point 42).
+    { n: 11, find: 'aria-label="{{undoName}}"', tag: "button" },
     { n: 8, find: ">Retry</button>", tag: "button" },
-    // Round 51: the refused upload's line (`upload-refused`) carries the same
-    // Remove it, one act.
-    { n: 9, find: ">Remove it</button>", tag: "button", all: true },
+    // 9 is retired: `Remove it` left the upload lines, Undo the one way back
+    // (jakob 2026-12-21, F4).
     { n: 10, find: 'aria-label="Why signing waits"', tag: "button" },
   ],
   ProfileEditSeal: [
@@ -2171,7 +2178,7 @@ Object.assign(FLOW_MARKERS, {
     // taking the next four free numbers rather than the four they read at.
     { n: 19, find: ">Watch the intro again</span>", tag: "button" },
     { n: 20, find: ">About CoGra</span>", tag: "button" },
-    { n: 21, find: ">Privacy</span>", tag: "button" },
+    { n: 21, find: ">Privacy Policy</span>", tag: "button" },
     { n: 22, find: ">Terms</span>", tag: "button" },
     // The support stack (2026-10-01), three rows inside the About group,
     // numbered by the same identity rule — the next three free numbers.
@@ -2641,7 +2648,16 @@ Object.assign(FLOW_MARKERS, {
     // sentence's Terms above the commit, the privacy notice at the foot.
     { n: 9, find: ">Terms</a>", tag: "a" },
     { n: 10, find: ">Privacy Policy</a>", tag: "a" },
+    // The date of birth's three typed fields (round 89; jakob 2026-12-04,
+    // B1), each its own control, on the rest form and its `failed` copy.
+    { n: 12, find: 'data-field="Day"', tag: "div", all: true },
+    { n: 13, find: 'data-field="Month"', tag: "div", all: true },
+    { n: 14, find: 'data-field="Year"', tag: "div", all: true },
   ],
+  // The landing (round 89): its five doors, the same numbers at both widths.
+  // The walk is decoration and carries no number (jakob 2026-12-21, L4).
+  Landing: landingDoors,
+  LandingWide: landingDoors,
   SignIn: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
     { n: 2, find: 'data-field="Email"', tag: "div", all: true },
@@ -2704,6 +2720,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 9, find: ">Privacy Policy</a>", tag: "a" },
     // Round 46 (seam 316): the header's "?", Join's own — the next free number.
     { n: 11, find: 'aria-label="About CoGra"', tag: "button" },
+    // Round 89: the date of birth's three fields, as on Join; the `date`
+    // chip's two groups are the same controls, so the same numbers.
+    { n: 12, find: 'data-field="Day"', tag: "div", all: true },
+    { n: 13, find: 'data-field="Month"', tag: "div", all: true },
+    { n: 14, find: 'data-field="Year"', tag: "div", all: true },
   ],
   SignInError: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
@@ -2918,7 +2939,8 @@ Object.assign(FLOW_MARKERS, {
   ],
   VouchAskUnusable: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
-    { n: 2, find: ">See @noor&#x27;s profile</button>", tag: "button" },
+    // Found by its name: the label is `NameInLine`'s line (long-text audit).
+    { n: 2, find: 'data-node="vouchAsk.profileDoor"', tag: "button" },
   ],
   // The ask link that resolves to nobody (the fix round, jakob 2026-10-02):
   // the arrow is its one control.
@@ -3334,6 +3356,10 @@ Object.assign(FLOW_MARKERS, {
     // The `load` chip's two Retries (seam 248), the next free numbers.
     { n: 17, find: 'data-node="notifications.list.moreFault.retry"', tag: "button" },
     { n: 18, find: 'data-node="notifications.list.fault.retry"', tag: "button" },
+    // CoGra's two rows, the `actor` chip's `cogra` (round 89), the next free
+    // numbers.
+    { n: 19, find: ">CoGra updated the Terms.</span>", tag: "button" },
+    { n: 20, find: ">CoGra updated the Privacy Policy.</span>", tag: "button" },
   ],
   /* ── The Feed score’s drill-down (backlog item 13) ─────────────────────
      The path rows and the step rows carry one number each: they are one control
@@ -3926,6 +3952,13 @@ Object.assign(FLOW_MARKERS, {
   // The legal pair's reading pages (round 83, question 31): the way out alone.
   Terms: [{ n: 1, find: 'aria-label="Back to settings"', tag: "a" }],
   Privacy: [{ n: 1, find: 'aria-label="Back to settings"', tag: "a" }],
+  // The accept step (round 89): the way out, then Accept at the text's end.
+  TermsAccept: [
+    { n: 1, find: 'aria-label="Back to Notifications"', tag: "a" },
+    { n: 2, find: 'data-node="terms.text.consent"', tag: "button" },
+  ],
+  // The locked door's answer (round 89): only the snackbar's action.
+  FeedTermsLocked: [{ n: 1, find: ">Read them</button>", tag: "button" }],
 });
 
 const introCard = (forward) => [
@@ -4016,6 +4049,25 @@ Object.assign(FLOW_MARKERS, {
   SignOutClear: [
     { n: 1, find: ">Cancel</button>", tag: "button" },
     { n: 2, find: ">Sign out</button>", tag: "button" },
+    { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
+  ],
+  // The veil's window (jakob 2026-12-04, V1; 2026-12-21, O-V1 to O-V3):
+  // scanExempt like every dialog board, the feed beneath wired on its own
+  // board. The window's Show stands after the words-only veil's own Show in
+  // the markup, so it is the second; the `failed` copy's snackbar carries
+  // the Retry.
+  ShowSensitiveConfirm: [
+    { n: 1, find: ">Cancel</button>", tag: "button" },
+    { n: 2, find: ">Show</button>", tag: "button", skip: 1 },
+    { n: 3, find: ">Always show</button>", tag: "button" },
+    { n: 4, find: "background:var(--scrim-dialog)", tag: "div" },
+    { n: 5, find: ">Retry</button>", tag: "button" },
+  ],
+  // The switch's window (jakob 2026-12-04, V1): scanExempt like every
+  // dialog board; the settings page beneath is wired on `Settings`.
+  AlwaysShowConfirm: [
+    { n: 1, find: ">Cancel</button>", tag: "button" },
+    { n: 2, find: ">Turn on</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
   ],
   // scanExempt like every dialog board: the settings page beneath is wired on
@@ -4726,4 +4778,33 @@ Object.assign(FLOW_MARKERS, {
     { n: 6, find: "Settled 3d", tag: "button" },
     { n: 6, find: "Settled 12.07.2026", tag: "button" },
   ],
+});
+
+// The key step and the frozen account (round 89, the launch round): the key
+// step's two copies on the boards that carry it, appended so no via
+// renumbers; the two frozen screens.
+FLOW_MARKERS.SignOutConfirm.push(
+  { n: 5, find: 'aria-label="Copy the PEM block"', tag: "button" },
+  { n: 6, find: 'aria-label="Copy the raw hex"', tag: "button" },
+);
+FLOW_MARKERS.DeleteAccount.push(
+  { n: 5, find: 'aria-label="Copy the PEM block"', tag: "button" },
+  { n: 6, find: 'aria-label="Copy the raw hex"', tag: "button" },
+);
+FLOW_MARKERS.DeleteAccountPending.push(
+  { n: 3, find: 'aria-label="Copy the PEM block"', tag: "button" },
+  { n: 4, find: 'aria-label="Copy the raw hex"', tag: "button" },
+);
+Object.assign(FLOW_MARKERS, {
+  AccountFrozen: [
+    { n: 1, find: 'aria-label="Copy the PEM block"', tag: "button" },
+    { n: 2, find: 'aria-label="Copy the raw hex"', tag: "button" },
+    { n: 3, find: 'data-field="Current recovery code"', tag: "div" },
+    { n: 4, find: ">Show my key</button>", tag: "button" },
+    { n: 5, find: ">Sign out</button>", tag: "button" },
+    // The `cancelled` gate's Show my key, which asks the phone's unlock again
+    // (jakob 2026-12-21, K6), the next free number.
+    { n: 6, find: 'data-node="frozen.export.show.action" data-node-key="cancelled"', tag: "button" },
+  ],
+  AccountFrozenHold: [{ n: 1, find: ">Sign out</button>", tag: "button" }],
 });

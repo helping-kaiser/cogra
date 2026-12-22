@@ -6,7 +6,7 @@ ALWAYS a veiled clip has no playback and no sound-control presence
 
 ALWAYS a veiled clip's post opens this veiled stream from every door that would open the stream on it, the stream holding one clip included (jakob 2026-12-16, point 5d)
 
-ALWAYS a tap on the veiled clip is reel.stage.veil's, the reveal, and never the stream's pause (jakob 2026-12-16, point 5f)
+ALWAYS a tap on the veiled clip is reel.stage.veil's, the reveal's first action, and never the stream's pause (jakob 2026-12-16, point 5f; the first action, jakob 2026-12-04, V1)
 
 ALWAYS the stream and its veil stand below the system status strip, which shows the stream's dark ground with light icons, the stream adding no paint of its own to it
 
@@ -36,11 +36,11 @@ ALWAYS reel.rail's acts stay live over the veil
 
 ALWAYS reel.rail.score wears the faces it wears on an unveiled clip — the figure, the bare glyph over Still settling, the dash — and stays the door to the trace, Why this reached you (jakob 2026-12-16, point 5a)
 
-WHEN tap reel.stage.veil GIVEN the device allows autoplay -> the clip and reel.caption unveil together AND the clip joins the stage's rotation AND it plays
+WHEN press Show or Always show in the window Show sensitive content? raised by reel.stage.veil GIVEN the device allows autoplay -> the clip and reel.caption unveil together AND the clip joins the stage's rotation AND it plays (jakob 2026-12-04, V1; 2026-12-08, V2 (b))
 
-WHEN tap reel.caption.show GIVEN the device allows autoplay -> the clip and reel.caption unveil together AND the clip joins the stage's rotation AND it plays
+WHEN press Show or Always show in the window Show sensitive content? raised by reel.caption.show GIVEN the device allows autoplay -> the clip and reel.caption unveil together AND the clip joins the stage's rotation AND it plays (jakob 2026-12-04, V1; 2026-12-08, V2 (b))
 
-WHEN tap reel.stage.veil or reel.caption.show GIVEN the device suppresses autoplay -> the clip and reel.caption unveil together AND the clip stands paused on its own frame, never its cover, with reel.playDisc, the card's own, in reel.soundDisc's corner AND NEVER it starts on its own
+WHEN press Show or Always show in the window Show sensitive content? raised by reel.stage.veil or reel.caption.show GIVEN the device suppresses autoplay -> the clip and reel.caption unveil together AND the clip stands paused on its own frame, never its cover, with reel.playDisc, the card's own, in reel.soundDisc's corner AND NEVER it starts on its own (jakob 2026-12-04, V1; 2026-12-08, V2 (b))
 
 WHEN swipe up on reel.stage -> the next clip in the same list takes the screen AND this one stays veiled
 
@@ -63,3 +63,9 @@ WHEN press reel.backDisc GIVEN the stream was opened from the feed it narrowed -
 WHEN press reel.backDisc GIVEN the stream was opened from anywhere else -> the stream closes onto where it was opened, the state the reader left exactly
 
 ALWAYS reel.backDisc reads Back to feed from the feed it narrowed, Back to Saved from Saved, Back to History from History, Back to the profile from a card on another's profile, Back to your profile from a card on the reader's own, Back to #<thattag> from a tag's page and Back to the search from Explore's search results (jakob 2026-12-16, point 9)
+
+ALWAYS reel.stage.veil's source line reads The platform's verdict — Marked sensitive by CoGra. GIVEN CoGra marked the post sensitive, CoGra's line in the reason's place (jakob 2026-12-04, S1; 2026-12-21, O-S1 (a))
+
+WHEN tap reel.stage.veil or reel.caption.show GIVEN the reader is a member and Always unveil sensitive content is off -> the window Show sensitive content? opens over the stream, the clip still veiled beneath its scrim, AND NEVER the clip unveils before an answer (ShowSensitiveConfirm.md; jakob 2026-12-04, V1)
+
+WHEN a guest taps reel.stage.veil or reel.caption.show -> the ask Join the conversation opens over the stream, unchanged, AND NEVER the clip unveils (jakob 2026-12-04, V3; 2026-12-21, O-V2 (a))

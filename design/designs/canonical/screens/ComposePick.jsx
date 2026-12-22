@@ -1,6 +1,9 @@
-/* THE PICK STEP ON THE PHONE (legacy conversion, the conformance round): the
-   device gallery, live — two pictures already picked, the rest of the roll
-   waiting, and the way out to the photos app itself in the first cell.
+/* THE PICK STEP ON THE PHONE (round 89; jakob 2026-12-04, 2026-12-21): the
+   web's step on Android — two pictures already picked in the tray, and under
+   it one region whose button, `Choose from your gallery`, opens the
+   platform's own photo picker. Nothing opens by itself: the step waits here,
+   and a person who leaves the picker with nothing comes back to it as it was.
+   Pictures and video share the one door.
 
    ABOVE THE TRAY'S HAIRLINE IT IS ITS THREE SIBLINGS TO THE PIXEL, which is
    what `PickTray` exists to guarantee: `ComposePickWeb`, `ComposePickVideo`
@@ -9,11 +12,10 @@
    the tray as a REAL BUTTON (jakob, ruling D) — it was the last inert span on
    the canvas, and the band does not move for it.
 
-   THE GRID IS `PickGrid` (`_shared.jsx`), shared with `ComposePickedErrors`,
-   which keeps it under its refusals (seam 245, ask 13 I). It differs from
-   `ComposePickVideo`'s dead one in exactly the way the states differ — this
-   one takes picks, so its tiles carry selection rings and the picked carry
-   their order. */
+   THE REGION IS `PickRegion` (`_shared.jsx`), shared with
+   `ComposePickedErrors`, which keeps it live under its refusals, and with the
+   clip boards and the draft, which dim it. The tray sets the order of the
+   post; the picker's own order is not the post's. */
 
 export function Screen() {
   return (
@@ -25,7 +27,7 @@ export function Screen() {
         <MediaThumb src="inviter.jpg" onRemove={() => {}} />
       </PickTray>
 
-      <PickGrid rings={[1, 2]} />
+      <PickRegion />
 
       <WizardFooter />
     </>

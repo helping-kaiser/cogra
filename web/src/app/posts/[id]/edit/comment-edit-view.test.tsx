@@ -333,13 +333,13 @@ describe("CommentEdit", () => {
     });
 
     // CommentEdit.md: "the write rule refuses the edit -> … the notice's fact
-    // ends Nothing was signed or spent — your edit is still here. AND the way
+    // ends Nothing was signed — your edit is still here. AND the way
     // out under the notice reads Not now AND NEVER the notice says a draft is
     // kept AND NEVER Retry appears".
     it("stands the write rule's notice in the commit's place, Not now its way out", () => {
       const props = draw({ fault: { kind: "writeRule" } });
       const notice = screen.getByTestId("comment-edit-write-rule");
-      expect(notice).toHaveTextContent(/Nothing was signed or spent — your edit is still here.$/);
+      expect(notice).toHaveTextContent(/Nothing was signed — your edit is still here.$/);
       expect(notice).not.toHaveTextContent(/draft/);
       expect(screen.queryByTestId("commentEdit.sign")).not.toBeInTheDocument();
       expect(screen.queryByText(/Retry/)).not.toBeInTheDocument();

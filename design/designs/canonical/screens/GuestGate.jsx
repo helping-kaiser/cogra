@@ -3,7 +3,9 @@
    profile, or the chats gets THIS, never a bounce — and so does every other
    slot that needs an account (jakob 2026-10-01): a menu's Save, Cite,
    Mention and Hide rows (a menu closes first), `Message`, and the comment
-   sheet's foot and its `Reply`. Share and the license terms stay open,
+   sheet's foot and its `Reply`, and a sensitive post's veil, its `Show` or
+   its face (jakob 2026-12-04, V3; the ask unchanged, 2026-12-21, O-V2 (a)).
+   Share and the license terms stay open,
    because reading needs no account. The read stays exactly
    where it was, under the wash, and the reader picks. Keep browsing closes
    the ask and gives the screen back; Sign in or join is the one committing

@@ -81,10 +81,8 @@ when CoGra is on a server and in the Play Store (backlog 118).
 
 | Placeholder | Where it shows | Swaps for |
 |---|---|---|
-| `reports@cogra.local` (`REPORT_ADDRESS`) | `ReportProblem`, `ReportProblemEmpty` | the real report address |
-| `hello@cogra.local` (`CONTACT_ADDRESS`) | Settings' `Contact` row, on `Settings` and every board drawn over it | the real contact address |
 | `STORE_LISTING_URL`, id `local.cogra.app` | `Update now` on `FeedNewerVersion` and `WhatsNewBehind` | CoGra's real Play Store listing |
-| The web's `On Android? Download the app (APK)` | `Main`, `FeedBare`, `GuestGate`, `SignIn`, `SignInError`, `SignInExpired`, `SignInLimited`, `KeyCeremonyUnsupported` | nothing: the line retires once the listing is live |
+| The web's `On Android? Download the app (APK)` | `Main`, `FeedBare`, `GuestGate`, `SignIn`, `SignInError`, `SignInExpired`, `SignInLimited`, `KeyCeremonyUnsupported`, `Landing`, `LandingWide` | nothing: the line retires once the listing is live |
 
 ## Out of the release
 

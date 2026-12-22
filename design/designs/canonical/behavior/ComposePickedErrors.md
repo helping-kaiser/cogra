@@ -2,7 +2,7 @@
 
 ALWAYS what was accepted stands in the tray and what was refused is listed under it, one line per refused file
 
-ALWAYS the device grid stands under the refusals and still takes picks
+ALWAYS the pick region stands under the refusals and its button still opens the platform's own picker (jakob 2026-12-21)
 
 ALWAYS a refused file never joins the batch
 

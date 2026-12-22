@@ -64,18 +64,25 @@ export interface SensitiveVeilProps {
 export declare function SensitiveVeil(props: SensitiveVeilProps): JSX.Element;
 
 /** The veil's source line: whose mark, then the reason; both marks read the author's first, then the verdict's. */
+/** CoGra's own sensitive mark, read as the platform's verdict's reason: `The platform's verdict — Marked sensitive by CoGra.` (jakob 2026-12-04, S1; 2026-12-21, O-S1 (a)). The edit's Sensitive row never binds it (S2). */
+export declare const COGRA_SENSITIVE_REASON: "Marked sensitive by CoGra.";
+
 export declare function sensitiveSourceLine(source?: "author" | "platform" | "both", reason?: string, verdictReason?: string): string;
 
 export interface RedactedContentProps {
   /**
-   * "illegal" — removed for cause by a passing proposal. "author" — removed by
-   * choice (erasure §1). "account" — a whole account deleted by the person who
-   * had it (erasure §2). "chat" — a chat's version removed by the chat's own
+   * "illegal" — removed for cause by a passing proposal. "operatorRules" and
+   * "operatorLaw" — removed for cause by CoGra itself, for breaking the rules
+   * or on legal grounds: the same first line, the second naming CoGra and the
+   * cause. "author" — removed by choice (erasure §1). "account" — a whole
+   * account deleted by the person who had it (erasure §2). "accountEnded" — a
+   * whole account CoGra deleted under the platform's rules (jakob 2026-12-21,
+   * point 7, K1). "chat" — a chat's version removed by the chat's own
    * passed decision (chats.md §8; a chat has no author). These must read
    * differently: collapsing them would let a moderation verdict hide behind an
    * author's decision, or the reverse.
    */
-  reason?: "illegal" | "author" | "account" | "chat";
+  reason?: "illegal" | "operatorRules" | "operatorLaw" | "author" | "account" | "accountEnded" | "chat";
   /** When it was removed, in the reader's words. */
   when?: string;
   /** Replaces the second line where a case needs its own wording. */

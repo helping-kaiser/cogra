@@ -71,10 +71,10 @@ export type { SealFault } from "@/lib/compose/seal-fault";
 // The failure pack's words, blessed (copy-voice, *Faults by code*).
 const SEAL_BUG_TITLE = "This shouldn't have happened";
 const SEAL_BUG_FACT =
-  "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it.";
+  "That's a fault on our side, not yours. Nothing was signed, and telling us helps us fix it.";
 const WRITE_RULE_TITLE = "You've reached the signing limit";
 const WRITE_RULE_FACT =
-  "Only so much can be signed in a short time. Nothing was signed or spent — your draft is kept.";
+  "Only so much can be signed in a short time. Nothing was signed — your draft is kept.";
 const OFFLINE_LINE = "That didn't send. Try again.";
 export const DISCARD_POST_TITLE = "Discard this post?";
 export const DISCARD_POST_BODY =

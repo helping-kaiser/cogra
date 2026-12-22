@@ -4,7 +4,7 @@ WHEN tap feed.card.menu GIVEN the card is the reader's own removed post -> feed.
 
 ALWAYS feed.menuSheet reads Save or Unsave, then Cite in a new post, then feed.menuSheet.citedBy, then Opinions on this, then License terms, your own post's menu less Edit, Mark as sensitive and Remove
 
-ALWAYS the rows read the same whichever removed the post, its author or a passed proposal
+ALWAYS the rows read the same whichever removed the post, its author, a passed proposal or CoGra
 
 WHEN tap feed.menuSheet.license -> the menu closes AND the terms the post was published under come up over the feed, as any post's do
 

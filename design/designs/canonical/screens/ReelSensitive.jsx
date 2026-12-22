@@ -16,7 +16,9 @@
    over the whole clip — the mark, whose mark it is, and the reason — and the
    caption's words veil the way a card's do, the handle and title staying
    readable so choosing to look is informed. ONE `SensitiveScope` spans the
-   clip and the caption: the reveal is per post, so either face reveals both.
+   clip and the caption: the reveal is per post, so either face reveals both,
+   once the window it opens is answered (`ShowSensitiveConfirm`, jakob
+   2026-12-04, V1).
 
    NOTHING PLAYS BENEATH A VEIL (backlog item 103; `MediaAttachment`'s stage
    law): a veiled clip has no playback and no sound-disc presence, so the sound

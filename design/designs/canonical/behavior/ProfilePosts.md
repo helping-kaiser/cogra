@@ -96,4 +96,4 @@ WHEN pull down GIVEN the posts view stands all the way at its top -> the profile
 
 ALWAYS profile.bottomBar keeps lit the slot of the root the profile was opened from, profile.bottomBar.feedSlot from the feed
 
-ALWAYS profile.posts.card.removalMark.line reads Removed under the platform's rules with the removal's date under it in profile.posts.card.removalMark.when, the card otherwise as an author's removal draws it, GIVEN the post was removed under the platform's rules
+ALWAYS profile.posts.card.removalMark.line reads Removed under the platform's rules with the removal's date under it in profile.posts.card.removalMark.when, the card otherwise as an author's removal draws it, GIVEN the post was removed under the platform's rules, by a passed proposal or by CoGra

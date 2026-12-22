@@ -34,8 +34,8 @@ export const EMPTY_SIGN_WORDS = {
   effect: (targetLabel: string) =>
     `This says nothing about ${targetLabel}, shapes no feed, and leaves you where you are.`,
   vouchIn: (targetLabel: string) =>
-    `${targetLabel} would be vouched in but start out cut off: no feed can carry them, and community funds stay closed to them, until someone gives them an opinion that says something.`,
-  cost: "It signs 1 thing, paid on its own.",
+    `${targetLabel} would be vouched in but start out cut off: no feed can carry them until someone gives them an opinion that says something.`,
+  cost: "It signs 1 thing.",
   confirm: "Set it anyway",
   busy: "Setting…",
   keep: "Keep it",

@@ -1,15 +1,15 @@
-/* The pick step on the WEB (media slice, round 3): browsers have no
-   device-gallery API, so the newest-images grid cannot exist there. Web's
-   equivalent is the file picker and a drop target — one calm region instead
-   of the grid, the rest of the step identical (caption, the picked tray, the
-   text path). The button opens the browser's own picker; dropping works where
-   a desktop exists and costs nothing on a phone.
+/* The pick step on the WEB (media slice, round 3): one calm region with
+   `Choose from your files` and a drop target, the rest of the step identical
+   (caption, the picked tray, the text path). The button opens the browser's
+   own picker; dropping works where a desktop exists and costs nothing on a
+   phone. The phone draws the same region (`PickRegion`, round 89) with
+   `Choose from your gallery` and no drop line.
 
    A CLIP STAGED DIMS THE REGION (seam 245, ask 13 A; the `body` chip at
-   `video`, under the autonomy order of 2026-10-28). The phone's dead grid has
-   a web analogue: the region stays where it was, inert and dimmed at the dead
-   grid's opacity, with nothing left to press — `Choose from your files` and
-   the drop line go, as the photos-app door goes on the phone. The tray takes
+   `video`, under the autonomy order of 2026-10-28). The region stays where it
+   was, inert and dimmed at 0.45, the phone's spent region's opacity, with
+   nothing left to press — `Choose from your files` and the drop line go, as
+   `Choose from your gallery` goes on the phone. The tray takes
    `ComposePickVideo`'s clip tile and line. A file dropped on the dimmed region
    anyway is refused in words like any other pick, never opened by the
    browser and never dropped in silence. */

@@ -14,11 +14,11 @@ ALWAYS postDetail.citedBySheet.citation carries the citing artifact's kind mark,
 
 ALWAYS postDetail.citedBySheet.citation.name reads Removed by its author, its mark's tile empty, and the row stays a door, still counted and in its place, GIVEN the citing post or comment was removed, a deleted account's swept one included
 
-ALWAYS postDetail.citedBySheet.citation.name reads Removed under the platform's rules in place of Removed by its author, the row otherwise as a removed one stands, GIVEN a passed proposal removed the citing post or comment
+ALWAYS postDetail.citedBySheet.citation.name reads Removed under the platform's rules in place of Removed by its author, the row otherwise as a removed one stands, GIVEN a passed proposal or CoGra removed the citing post or comment
 
 ALWAYS postDetail.citedBySheet.citation.name keeps the citing thing's title or words GIVEN it is a deleted account's and still there
 
-WHEN tap a citing comment's row -> the thread opens on the post the comment answers
+WHEN tap a citing comment's row -> the thread opens on the post the comment answers, landed at the citing comment, scrolled to and highlighted as any deep-linked comment is (jakob 2026-12-21, point 32)
 
 WHEN tap a citing post's row GIVEN the citing post was removed -> the removed post's page opens, its mark standing there (jakob 2026-12-09, hand test H1)
 
@@ -27,3 +27,7 @@ WHEN tap a citing comment's row GIVEN the citing comment was removed -> its thre
 WHEN tap the scrim, swipe the sheet down, press system Back or press Escape -> the sheet closes AND the post stands open beneath it as it was
 
 ALWAYS postDetail.citedBySheet.empty alone reads Nothing cites this yet GIVEN the sheet's read finds nothing citing the post, as when the menu's row is tapped on a post nothing cites, or the count it was opened from has gone stale
+
+ALWAYS postDetail.citedBySheet holds no postDetail.citedBySheet.citation whose citing post or comment is a hidden person's GIVEN the post or comment it lists for is the reader's own (jakob 2026-12-04, H6; jakob 2026-12-21, point 29, corrected)
+
+ALWAYS postDetail.card.citedBy counts every post and comment that cites the post, whatever its author's distance on the graph, leaving out those of a person the reader hides GIVEN the post is the reader's own (jakob 2026-12-21, point 29, corrected)

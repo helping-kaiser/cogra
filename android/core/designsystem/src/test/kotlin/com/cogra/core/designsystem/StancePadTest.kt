@@ -769,8 +769,8 @@ class StancePadTest {
             vouchesIn = true,
         )
         compose.onNodeWithTag("${TAG}_empty_sign_body").assertTextEquals(
-            "@rafa would be vouched in but start out cut off: no feed can carry them, and community funds " +
-                "stay closed to them, until someone gives them an opinion that says something.",
+            "@rafa would be vouched in but start out cut off: no feed can carry them " +
+                "until someone gives them an opinion that says something.",
         )
     }
 
@@ -826,10 +826,10 @@ class StancePadTest {
             .assertContentDescriptionEquals("Interested, no side taken")
             .performClick()
         compose.onNodeWithText("It still counts among your opinions — @mira stays under Your people.").assertExists()
-        compose.onNodeWithText("It shapes no one's feed, earns nothing, and nothing passes on through you.")
+        compose.onNodeWithText("It shapes no one's feed, and nothing passes on through you.")
             .assertExists()
         compose.onNodeWithText(
-            "Walk it back is different: its own act, confirmed and paid for, that leaves a clean slate.",
+            "Walk it back is different: its own act, confirmed, that leaves a clean slate.",
         )
             .assertExists()
         compose.field().assertDoesNotExist()
@@ -1316,7 +1316,7 @@ class StancePadTest {
         show(open.copy(writeRule = true, standing = heldStanding))
         compose.onNodeWithText("You've reached the signing limit").assertExists()
         compose.onNodeWithText(
-            "Only so much can be signed in a short time. Nothing was signed or spent.",
+            "Only so much can be signed in a short time. Nothing was signed.",
         ).assertExists()
         compose.onNodeWithTag("${TAG}_stance_set").assertDoesNotExist()
         compose.onNodeWithTag("${TAG}_stance_cancel").assertDoesNotExist()
@@ -1333,7 +1333,7 @@ class StancePadTest {
         show(open.copy(writeRule = true))
         compose.onNodeWithTag("${TAG}_stance_write_rule_help").performScrollTo().performClick()
         compose.onNodeWithText("Why signing waits").assertExists()
-        compose.onNodeWithText("Nothing was signed or spent. Try again in a little while.").assertExists()
+        compose.onNodeWithText("Nothing was signed. Try again in a little while.").assertExists()
     }
 
     @Test

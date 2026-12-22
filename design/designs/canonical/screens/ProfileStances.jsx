@@ -49,7 +49,7 @@ export const PROPS = {
   tab: { editor: "enum", options: ["on", "by"], default: "on" },
   list: { editor: "enum", options: ["rows", "empty"], default: "rows" },
 };
-export const VALS = `title: this.props.whose === "own" ? "@sol · Opinions" : this.props.whose === "deleted" ? "Opinions" : "@ada · Opinions", backLabel: this.props.whose === "own" ? "Back to your profile" : "Back to the profile", onShown: this.props.tab === "on" ? "block" : "none", byShown: this.props.tab === "by" ? "block" : "none", rowsShown: this.props.list === "rows" ? "flex" : "none", emptyShown: this.props.list === "empty" ? "block" : "none", solRow: this.props.whose === "own" ? "none" : "contents", emptyLine: this.props.tab === "on" ? "No opinions received yet." : this.props.whose === "deleted" ? "This account gave no opinions." : "No opinions given yet."`;
+export const VALS = `otherTitleShown: this.props.whose === "other" ? "block" : "none", ownTitleShown: this.props.whose === "own" ? "block" : "none", deletedTitleShown: this.props.whose === "deleted" ? "block" : "none", backLabel: this.props.whose === "own" ? "Back to your profile" : "Back to the profile", onShown: this.props.tab === "on" ? "block" : "none", byShown: this.props.tab === "by" ? "block" : "none", rowsShown: this.props.list === "rows" ? "flex" : "none", emptyShown: this.props.list === "empty" ? "block" : "none", solRow: this.props.whose === "own" ? "none" : "contents", emptyLine: this.props.tab === "on" ? "No opinions received yet." : this.props.whose === "deleted" ? "This account gave no opinions." : "No opinions given yet."`;
 
 const DIRECTIONS = [
   { id: "on", label: "Received" },
@@ -59,7 +59,22 @@ const DIRECTIONS = [
 export function Screen() {
   return (
     <>
-      <PageHeader title="{{title}}" backHref="#" backLabel="{{backLabel}}" node="header" />
+      {/* The title, drawn once per `whose` value so the header sees the
+          handle: a long one is the part cut and `· Opinions` keeps its room
+          (the long-names law, case 2). */}
+      <PageHeader
+        title={
+          <>
+            <span style={{ display: "{{otherTitleShown}}", overflow: "hidden", textOverflow: "ellipsis" }}><NameInLine text="@ada · Opinions" /></span>
+            <span style={{ display: "{{ownTitleShown}}", overflow: "hidden", textOverflow: "ellipsis" }}><NameInLine text="@sol · Opinions" /></span>
+            <span style={{ display: "{{deletedTitleShown}}", overflow: "hidden", textOverflow: "ellipsis" }}>Opinions</span>
+          </>
+        }
+        named
+        backHref="#"
+        backLabel="{{backLabel}}"
+        node="header"
+      />
       <div style={{ display: "{{onShown}}" }} data-node-chip="tab" data-node-key="on">
         <TabBar ariaLabel="Which direction" value="on" tabs={DIRECTIONS} node="tabRow" />
       </div>

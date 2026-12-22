@@ -153,7 +153,7 @@ export function Screen() {
 
       <BottomSheet open ariaLabel="#saltmaps" maxHeight="88%" node="pairSheet">
         <SheetTitle node="title" cut>#saltmaps</SheetTitle>
-        <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "0 24px 4px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "0 24px" }}>
           <button type="button" className="cg-sr-focusable cg-state cg-focus cg-hit" style={{ fontFamily: "var(--font-sans)" }}>
             Set exact values for #saltmaps
           </button>

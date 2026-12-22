@@ -268,12 +268,12 @@ instead is explain, and confirm when it matters:
   walk-back then reads as severed or as saying nothing is the docs' open
   Q60; the trigger does not wait on it.
 
-The cost is legible: each counter-record is its own priced act, so the
-dialog states the count — `It signs 3 things, each paid separately.`
+The cost is legible: each counter-record is its own signed act, so the
+dialog states the count — `It signs 3 things.` (jakob 2026-12-04)
 The count is what the route signs (jakob 2026-10-05): `Walk it back`
 stages `severanceCost`, ⌈max(|Σd|, |Σi|)⌉ of the raw sums, and a pick
-that nets to `(0, 0)` signs one record, `It signs 1 thing, paid on its
-own.` The dialog asks over the parked pad, so `Keep it` returns to the
+that nets to `(0, 0)` signs one record, `It signs 1
+thing.` The dialog asks over the parked pad, so `Keep it` returns to the
 pick as it was.
 
 ## The emoji readout
@@ -394,6 +394,6 @@ whole batch, goes on. The hold has no exit once it fires.
 commit's slot, and the write rule's notice takes the landing line's and
 the action row's place, with `Not now`. A write rule's no inside the
 walk-back or the empty sign is the row's words where the fault line
-stands — `Signing limit reached for now. Nothing was signed or spent.` — in
+stands — `Signing limit reached for now. Nothing was signed.` — in
 the notice's olive band in small (`NoticeBand`; jakob 2026-12-15), the act
 dimmed, no Retry (ask 15).

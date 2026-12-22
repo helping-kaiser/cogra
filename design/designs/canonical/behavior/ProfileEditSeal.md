@@ -46,19 +46,19 @@ WHEN the signing is taken -> the profile shows the change, met at its top (jakob
 
 WHEN the signing does not go through GIVEN no answer reached the seal -> the fault line and Retry take the place of Sign the change AND everything above the foot stays as it was
 
-WHEN the signing is refused by the write rule -> the notice You've reached the signing limit takes the place of Sign the change, over Only so much can be signed in a short time. Nothing was signed or spent. AND Not now stands under the notice AND NEVER Retry appears AND NEVER the notice takes the error colour AND NEVER the notice promises a kept draft
+WHEN the signing is refused by the write rule -> the notice You've reached the signing limit takes the place of Sign the change, over Only so much can be signed in a short time. Nothing was signed. AND Not now stands under the notice AND NEVER Retry appears AND NEVER the notice takes the error colour AND NEVER the notice promises a kept draft
 
 ALWAYS the write-rule notice carries its own ? beside the header's ?, as every seal's notice does
 
-WHEN tap the write-rule notice's ? -> the dialog Why signing waits opens, its second paragraph the pad's reading for a seal that keeps no draft, Nothing was signed or spent. Try again in a little while.
+WHEN tap the write-rule notice's ? -> the dialog Why signing waits opens, its second paragraph the pad's reading for a seal that keeps no draft, Nothing was signed. Try again in a little while.
 
-WHEN tap the write-rule notice's Not now -> the seal comes back as it stood before the press AND nothing is signed or spent
+WHEN tap the write-rule notice's Not now -> the seal comes back as it stood before the press AND nothing is signed
 
 WHEN the signing does not go through GIVEN the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> the line That didn't go through. Try again. takes the place of Sign the change AND an outlined Retry stands under it AND everything above the foot stays as it was
 
 WHEN the signer on the device refuses the change itself, with no server answer at all -> the line That didn't go through. Try again. takes the place of Sign the change AND an outlined Retry stands under it, as for an answered refusal
 
-WHEN the signing is refused GIVEN the refusal names a part of the change the edit should have stopped -> the notice This shouldn't have happened takes the place of Sign the change with Try again, Report a problem and Not now, as SealFaultBug draws it AND nothing is signed or spent
+WHEN the signing is refused GIVEN the refusal names a part of the change the edit should have stopped -> the notice This shouldn't have happened takes the place of Sign the change with Try again, Report a problem and Not now, as SealFaultBug draws it AND nothing is signed
 
 WHEN tap the bug notice's Not now -> the profile edit returns as it was left AND NEVER anything is signed
 

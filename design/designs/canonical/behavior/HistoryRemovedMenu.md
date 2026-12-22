@@ -2,9 +2,9 @@
 
 WHEN tap the ⋮ of a removed post's card in History GIVEN the post is another's -> history.menuSheet rises over History AND History stands unchanged beneath its wash
 
-ALWAYS history.menuSheet reads Save or Unsave, then Cite in a new post, then Hide with the author's handle, then history.menuSheet.citedBy, then Opinions on this, then License terms, then history.menuSheet.report at the sheet tail, the reader's post menu whole GIVEN the post was removed, by its author or by a passed proposal
+ALWAYS history.menuSheet reads Save or Unsave, then Cite in a new post, then Hide with the author's handle, then history.menuSheet.citedBy, then Opinions on this, then License terms, then history.menuSheet.report at the sheet tail, the reader's post menu whole GIVEN the post was removed, by its author, by a passed proposal or by CoGra
 
-ALWAYS the rows read the same whichever removed the post, its author or a passed proposal
+ALWAYS the rows read the same whichever removed the post, its author, a passed proposal or CoGra
 
 WHEN tap history.menuSheet.save -> the removed post is kept as any post is kept AND the sheet closes
 

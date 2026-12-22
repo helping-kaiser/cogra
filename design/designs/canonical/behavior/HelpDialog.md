@@ -19,3 +19,5 @@ WHEN tap Close -> the dialog closes onto the screen that asked, as it was AND fo
 WHEN tap the scrim -> the dialog closes onto the screen that asked, as it was AND focus returns to the "?" that opened it
 
 WHEN press system Back GIVEN the dialog is open -> the dialog closes onto the screen that asked, as it was AND NEVER the screen beneath navigates back
+
+ALWAYS the dialog's body is a Tab stop GIVEN its text scrolls, and only then, so a keyboard reader can scroll it, the title's focus on open and focus held inside the dialog unchanged (WCAG 2.1.1; seam 728)

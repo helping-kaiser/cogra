@@ -58,8 +58,8 @@ export function unreachableHelp(axes: StanceAxes | undefined, targetLabel: strin
       : null;
   return [
     stays === null ? "It still counts among your opinions." : `It still counts among your opinions — ${stays}.`,
-    "It shapes no one's feed, earns nothing, and nothing passes on through you.",
-    `${severanceWords(axes).control} is different: its own act, confirmed and paid for, that leaves a clean slate.`,
+    "It shapes no one's feed, and nothing passes on through you.",
+    `${severanceWords(axes).control} is different: its own act, confirmed, that leaves a clean slate.`,
   ];
 }
 

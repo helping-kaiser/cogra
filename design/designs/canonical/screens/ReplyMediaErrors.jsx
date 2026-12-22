@@ -37,12 +37,16 @@ export function Screen() {
             (`EditComposeVideo`): five refusals run the composer taller than
             the phone, and the foot stays where the composer's stands. */}
         <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: 16, overflow: "hidden" }}>
-          <QuotedRow
-            title="The long way home — @ada"
-            snippet="The light does something at the third headland that I have never managed…"
-            name="Ada Okonkwo"
-            src="comment-camera.jpg"
-          />
+          {/* The quoted row is never squeezed by the clipped column, so a long
+              title cannot run over the words (long-text audit, site 11). */}
+          <div style={{ flex: "none" }}>
+            <QuotedRow
+              title="The long way home — @ada"
+              snippet="The light does something at the third headland that I have never managed…"
+              name="Ada Okonkwo"
+              src="comment-camera.jpg"
+            />
+          </div>
 
           <WordsBody rows={REPLY_WORDS_ROWS} cap={REPLY_WORDS_CAP} paragraphs={["I have the whole walk on film somewhere. These four are the ones that survived."]} />
 

@@ -41,7 +41,7 @@ describe("the empty-sign ask", () => {
     expect(dialog).toHaveTextContent(
       "Sign an empty opinion?" +
         "This says nothing about @ada, shapes no feed, and leaves you where you are." +
-        "It signs 1 thing, paid on its own.",
+        "It signs 1 thing.",
     );
     expect(dialog).not.toHaveTextContent("Walk it all back?");
   });
@@ -49,9 +49,9 @@ describe("the empty-sign ask", () => {
   it("swaps the first line for the vouch-in warning where the opinion vouches someone in (:9)", () => {
     show({ targetLabel: "@rafa", vouchIn: true });
     expect(screen.getByTestId("empty-sign-effect")).toHaveTextContent(
-      "@rafa would be vouched in but start out cut off: no feed can carry them, and community funds stay closed to them, until someone gives them an opinion that says something.",
+      "@rafa would be vouched in but start out cut off: no feed can carry them until someone gives them an opinion that says something.",
     );
-    expect(screen.getByTestId("empty-sign-cost")).toHaveTextContent("It signs 1 thing, paid on its own.");
+    expect(screen.getByTestId("empty-sign-cost")).toHaveTextContent("It signs 1 thing.");
   });
 
   it("puts Keep it filled on the right and Set it anyway quiet on the left (:15)", () => {

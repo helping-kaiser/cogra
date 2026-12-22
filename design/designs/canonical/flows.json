@@ -39,6 +39,36 @@
       "end": { "board": "FeedSheet", "via": 7, "case": "narrowed — the feed re-queries once" }
     },
     {
+      "name": "arrive-and-sign-in",
+      "description": "A signed-out visitor at the web's root meets the landing; Sign in opens the sign-in, and a member with their key on this device lands in their own feed.",
+      "start": { "board": "Landing" },
+      "waypoints": [
+        { "board": "Landing", "via": 1 }
+      ],
+      "end": { "board": "SignIn", "via": 6, "case": "member, key on this device" }
+    },
+    {
+      "name": "arrive-with-an-invite",
+      "description": "From the landing, Enter your invite opens the invite door; a link that checks out opens Join, and Create account begins the applicant days.",
+      "start": { "board": "Landing" },
+      "waypoints": [
+        { "board": "Landing", "via": 2, "to": "InviteEntry" },
+        { "board": "InviteEntry", "via": 3, "case": "the link checks out" }
+      ],
+      "end": { "board": "Join", "via": 6, "case": "account created — applicant days begin" }
+    },
+    {
+      "name": "arrive-and-take-the-app",
+      "description": "The landing's install block hands an Android visitor the app's download.",
+      "start": { "board": "Landing" },
+      "end": { "board": "Landing", "via": 4 }
+    },
+    {
+      "name": "arrive-and-browse",
+      "description": "Just looking? Browse the feed takes a visitor from the landing into the bare public feed.",
+      "start": { "board": "Landing", "via": 3 }
+    },
+    {
       "name": "sign-in",
       "description": "Email and password on the sign-in screen land a member with their key on this device in their own feed.",
       "start": { "board": "SignIn" },
@@ -1012,7 +1042,7 @@
     },
     {
       "name": "discard-a-kept-draft",
-      "description": "Reaching past a kept draft to the dimmed roll is asking to discard it, and the dialog asks; Discard it brings the roll live and a fresh pick begins.",
+      "description": "Reaching past a kept draft to the dimmed pick region is asking to discard it, and the dialog asks; Discard it brings the region live and a fresh pick begins.",
       "start": { "board": "ComposeDraft", "via": 5 },
       "end": { "board": "ComposeDraftDiscard", "via": 1 }
     },
@@ -1025,13 +1055,13 @@
     {
       "name": "pick-files-that-are-refused",
       "description": "Picks over the cap or in a format nothing here reads are named on the pick step with why; what was accepted goes on to the crop.",
-      "start": { "board": "ComposePick", "via": 9, "to": "ComposePickedErrors" },
+      "start": { "board": "ComposePick", "via": 8, "to": "ComposePickedErrors" },
       "end": { "board": "ComposePickedErrors", "via": 3 }
     },
     {
-      "name": "pick-a-video-from-the-grid",
-      "description": "A video picked from the grid becomes the whole body and the step stops taking picks; a horizontal or square clip goes on to choose its face, and details and the seal follow.",
-      "start": { "board": "ComposePick", "via": 9, "to": "ComposePickVideo" },
+      "name": "pick-a-video-from-the-gallery",
+      "description": "A video picked from the gallery becomes the whole body and the step stops taking picks; a horizontal or square clip goes on to choose its face, and details and the seal follow.",
+      "start": { "board": "ComposePick", "via": 8, "to": "ComposePickVideo" },
       "waypoints": [
         { "board": "ComposePickVideo", "via": 3, "to": "ComposeCover" },
         { "board": "ComposeCover", "via": 6 },
@@ -1310,15 +1340,21 @@
     },
     {
       "name": "reveal-a-sensitive-clip-in-the-stream",
-      "description": "A sensitive clip meets the stream veiled; tapping the veil reveals clip and caption together, and the clip joins the rotation and plays.",
+      "description": "A sensitive clip meets the stream veiled; tapping the veil asks first, and the window's Show reveals clip and caption together, the clip joining the rotation and playing.",
       "start": { "board": "ReelSensitive" },
-      "end": { "board": "ReelSensitive", "via": 9, "to": "Reel" }
+      "waypoints": [
+        { "board": "ReelSensitive", "via": 9, "to": "ShowSensitiveConfirm" }
+      ],
+      "end": { "board": "ShowSensitiveConfirm", "via": 2, "to": "Reel" }
     },
     {
       "name": "reveal-a-sensitive-video-post",
-      "description": "A sensitive video post opens unrevealed; Show on the card unveils the clip and the card together.",
+      "description": "A sensitive video post opens unrevealed; Show on the card asks first, and the window's Show unveils the clip and the card together.",
       "start": { "board": "PostDetailVideoSensitive" },
-      "end": { "board": "PostDetailVideoSensitive", "via": 5 }
+      "waypoints": [
+        { "board": "PostDetailVideoSensitive", "via": 5, "to": "ShowSensitiveConfirm" }
+      ],
+      "end": { "board": "ShowSensitiveConfirm", "via": 2, "to": "PostDetailVideo" }
     },
     {
       "name": "hide-someone-from-the-feed",
@@ -1624,9 +1660,37 @@
     },
     {
       "name": "reveal-a-sensitive-words-post",
-      "description": "A words-only post its author marked sensitive meets the feed veiled, the source line on the veil plate; Show unveils the words in place for the whole post, for the session.",
+      "description": "A words-only post its author marked sensitive meets the feed veiled, the source line on the veil plate; Show asks first, and the window's Show unveils the words in place for the whole post, for the session.",
       "start": { "board": "FeedWordsSensitive" },
-      "end": { "board": "FeedWordsSensitive", "via": 19 }
+      "waypoints": [
+        { "board": "FeedWordsSensitive", "via": 19, "to": "ShowSensitiveConfirm" }
+      ],
+      "end": { "board": "ShowSensitiveConfirm", "via": 2, "to": "Feed" }
+    },
+    {
+      "name": "always-show-sensitive-content-from-a-post",
+      "description": "A veiled post's window offers Always show: the post unveils and the account's switch turns on, so no window comes again.",
+      "start": { "board": "FeedWordsSensitive", "via": 19, "to": "ShowSensitiveConfirm" },
+      "end": { "board": "ShowSensitiveConfirm", "via": 3, "to": "Feed" }
+    },
+    {
+      "name": "turn-on-always-unveil",
+      "description": "Always unveil sensitive content, off, asks first in Settings; Turn on turns it on, and sensitive content stands unveiled wherever the account reads.",
+      "start": { "board": "Settings", "via": 27, "to": "AlwaysShowConfirm" },
+      "end": { "board": "AlwaysShowConfirm", "via": 2, "case": "the switch turns on — the choice follows the account to every device, and sensitive content stands unveiled wherever it reads" }
+    },
+    {
+      "name": "accept-the-new-terms-from-notifications",
+      "description": "CoGra's row for a changed Terms version opens the Terms page; Accept at the text's end accepts it and the list comes back saying so.",
+      "start": { "board": "Notifications", "via": 19 },
+      "end": { "board": "TermsAccept", "via": 2, "to": "Notifications" }
+    },
+    {
+      "name": "accept-the-new-terms-from-a-locked-door",
+      "description": "A member who has not accepted the Terms in force presses New post: the snackbar's Read them opens the Terms page, and Accept brings the feed back with every door open.",
+      "start": { "board": "Feed", "via": 13, "to": "FeedTermsLocked" },
+      "waypoints": [{ "board": "FeedTermsLocked", "via": 1 }],
+      "end": { "board": "TermsAccept", "via": 2, "to": "Feed" }
     }
   ]
 }

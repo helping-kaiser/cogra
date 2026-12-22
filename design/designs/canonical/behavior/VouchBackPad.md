@@ -38,7 +38,7 @@ WHEN tap Set GIVEN the pad bloomed from a stance face anywhere else and the sign
 
 WHEN tap Set GIVEN the signing does not go through -> the pad stays open at the pick, the fault above the commit row and Retry in Set's place, as PadFailed draws it
 
-WHEN tap Set GIVEN the write rule refuses -> nothing is staged or spent AND the notice stands where the landing line and Set were, with Not now, as PadWriteRule draws it
+WHEN tap Set GIVEN the write rule refuses -> nothing is staged AND the notice stands where the landing line and Set were, with Not now, as PadWriteRule draws it
 
 WHEN tap Set GIVEN the key is on another device -> the pick waits as PadKeyAbsent draws it
 

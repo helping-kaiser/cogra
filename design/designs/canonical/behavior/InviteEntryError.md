@@ -6,9 +6,9 @@ ALWAYS the error line names the link and never a code
 
 WHEN typing in the field GIVEN the field carries its error line -> the field re-checks what is typed as it changes AND the line goes once the text reads as a link
 
-ALWAYS the header's arrow reads Back and is a link to the bare view, never history
+ALWAYS the header's arrow reads Back and is a link, never history, to Landing on the web and to the bare view in the app
 
-WHEN press the header's back arrow -> FeedBare opens
+WHEN press the header's back arrow GIVEN the screen stands on the web -> Landing opens (jakob 2026-12-21, L2)
 
 WHEN press Continue -> Continue refuses a second press until the link check answers AND NEVER Continue dims
 
@@ -37,3 +37,5 @@ ALWAYS the page scrolls when its content outgrows the screen at any width or tex
 ALWAYS Continue stands disabled with no line above it and its spoken description reads Waiting for your invite link GIVEN Invite link is empty
 
 WHEN the first character is typed in Invite link -> Continue wakes AND its spoken description Waiting for your invite link goes
+
+WHEN press the header's back arrow GIVEN the screen stands in the app -> FeedBare opens

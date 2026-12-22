@@ -1,7 +1,7 @@
 Use `SettingsGroup` and `SettingsRow` for every setting in the product. The group is the unit — a quiet heading, a filled card of rows, a footnote under it — and the row is one setting, drawn one way.
 
 ```jsx
-<SettingsGroup label="Writing" footnote="Every signed action is paid for separately. A post's license is settled when it is first signed and never changes.">
+<SettingsGroup label="Writing" footnote="A post's license is settled when it is first signed and never changes.">
   <SettingsRow label="Default license" value="Public domain" onOpen={openLicenseSheet} />
 </SettingsGroup>
 

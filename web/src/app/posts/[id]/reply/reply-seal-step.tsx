@@ -99,12 +99,12 @@ export const REPLY_OFFLINE_LINE = "That didn't send. Try again.";
  */
 export const REPLY_WRITE_RULE_TITLE = "You've reached the signing limit";
 export const REPLY_WRITE_RULE_FACT =
-  "Only so much can be signed in a short time. Nothing was signed or spent — your reply is still here.";
+  "Only so much can be signed in a short time. Nothing was signed — your reply is still here.";
 
 /** The bug notice, in the failure pack's blessed words (SealFaultBug.md:3). */
 export const REPLY_BUG_TITLE = "This shouldn't have happened";
 export const REPLY_BUG_FACT =
-  "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it.";
+  "That's a fault on our side, not yours. Nothing was signed, and telling us helps us fix it.";
 
 const CLOSE_GLYPH =
   "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z";

@@ -10,9 +10,9 @@ ALWAYS the dialog names its target the way the pad names it, this post on a post
 
 ALWAYS the raw total leads and the cap line follows it, and the cap line stands only when the raw total exceeds the cap
 
-ALWAYS the cost is counted in things: It signs 1 thing, paid on its own. or It signs N things, each paid separately.
+ALWAYS the cost is counted in things: It signs 1 thing. or It signs N things.
 
-ALWAYS the cost reads It signs 1 thing, paid on its own. GIVEN a pick raised the dialog, since the pick is one record
+ALWAYS the cost reads It signs 1 thing. GIVEN a pick raised the dialog, since the pick is one record
 
 ALWAYS the cost counts the counter-records the walk-back stages, the larger of the two raw sums rounded up, GIVEN Walk it back raised the dialog
 
@@ -44,7 +44,7 @@ WHEN the server answers that the attempt was not taken GIVEN Retry asked it afte
 
 WHEN press Close, tap the scrim, press the system's Back or press Escape GIVEN the walk-back's approval got no word back -> the dialog and the pad beneath it close AND the walk-back stands as a row on DidntSign in the same words, its Retry asking the server first AND NEVER the walk-back is cancelled
 
-WHEN the write rule refuses the walk-back -> the dialog stays up with its pair AND the line Signing limit reached for now. Nothing was signed or spent. stands where the fault line would AND Walk it back dims AND NEVER a Retry stands AND NEVER anything is staged, signed or spent
+WHEN the write rule refuses the walk-back -> the dialog stays up with its pair AND the line Signing limit reached for now. Nothing was signed. stands where the fault line would AND Walk it back dims AND NEVER a Retry stands AND NEVER anything is staged or signed
 
 ALWAYS the write rule's line stands in the notice's olive band, the tertiary container's ground and its ink, at the dialog body's own size with no headline, no ? and no glyph, and is announced politely, never the error colour and never as an alert (jakob 2026-12-15)
 

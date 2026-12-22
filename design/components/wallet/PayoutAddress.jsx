@@ -130,7 +130,7 @@ export function PayoutAddress({ address, label = "Payouts land at", onCopy, copy
           </button>
         )}
         {onChange && (
-          <InlineAction onClick={onChange} busy={changeBusy} busyLabel={changeBusyLabel} node={node && "action"}>
+          <InlineAction onClick={onChange} busy={changeBusy} busyLabel={changeBusyLabel} className="cg-row-action" node={node && "action"}>
             {changeLabel}
           </InlineAction>
         )}

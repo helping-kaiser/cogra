@@ -1,7 +1,8 @@
 /* The pick step with a clip staged (video conform round, 2026-09-03) — the
    post scale of "a video is the whole body". A post carries pictures OR one
    video, so the moment a clip is in, the step has nothing left to offer: the
-   grid stops taking picks and the escape to the photos app goes with it.
+   region dims with nothing to press, `Choose from your gallery` gone, as the
+   web's region dims (`PickRegion` spent; jakob 2026-12-21).
 
    AN ABSENT CONTROL EXPLAINS NOTHING ON ITS OWN (jakob 2026-09-03), so the
    tray carries the line this state needs: "A video is the whole post." It
@@ -15,9 +16,9 @@
    NO "Show all": that sheet reorders a set and names its cover. One clip is
    not a set, and its cover is the next step's whole subject.
 
-   WEB TAKES THIS STATE 1:1 — the drop region and the file dialog play the
-   grid's part, the region dimmed and emptied the way this grid is (the
-   `body` chip on `ComposePickWeb` draws it; seam 245, ask 13 A). */
+   WEB TAKES THIS STATE 1:1 — its region dims and empties the same way, the
+   drop line going with its button (the `body` chip on `ComposePickWeb` draws
+   it; seam 245, ask 13 A). */
 
 export function Screen() {
   return (
@@ -27,7 +28,7 @@ export function Screen() {
       <PickTray count={1} caption="A video is the whole post.">
         <MediaThumb src="post-photo.jpg" alt="" width={114} height={64} video onRemove={() => {}} removeLabel="Remove this video" />
       </PickTray>
-      <DeadGrid />
+      <PickRegion look="spent" />
       <WizardFooter />
     </>
   );

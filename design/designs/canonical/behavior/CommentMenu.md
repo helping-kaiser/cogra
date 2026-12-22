@@ -8,13 +8,13 @@ ALWAYS the comment's menu reads Save or Unsave, then Cite in a new post, then Hi
 
 ALWAYS the comment's menu carries Hide on someone else's comment only, a removed one included, and never on the reader's own
 
-WHEN tap postDetail.menuSheet.hide GIVEN the menu was opened in the thread -> the menu closes AND the thread stands as it was, the hidden person's comments standing where they stood AND postDetail.snackbar reads @ada is hidden. with Undo AND NEVER a confirm step appears
+WHEN tap postDetail.menuSheet.hide GIVEN the menu was opened in the thread -> the menu closes AND the hidden person's comments leave the thread at once, each with every reply under it, nothing marking where they stood (jakob 2026-12-04, H1, H2, H4) AND postDetail.snackbar reads @ada is hidden. with Undo AND NEVER a confirm step appears
 
 WHEN tap Hide with the comment's author's handle GIVEN the menu was opened from a comment's ⋮ in a list -> the menu closes AND the host answers as after a hide from a post's menu there AND the snackbar reads @ada is hidden. with Undo AND NEVER a confirm step appears
 
 WHEN tap Hide with the comment's author's handle GIVEN the hide does not go through -> the hide reverts AND the target's row says so with Retry
 
-ALWAYS the hide row reads Unhide with the comment's author's handle GIVEN the author is already hidden, wherever their comment still stands — the thread, Saved, a profile's Comments tab, and History until its next load — and keeps its one name whatever it reads
+ALWAYS the hide row reads Unhide with the comment's author's handle GIVEN the author is already hidden, wherever their comment still stands — a thread opened on purpose at their comment or into the branch under it, Saved, a profile's Comments tab, and History until its next load — and keeps its one name whatever it reads
 
 WHEN tap Unhide with the comment's author's handle -> the menu closes AND the reader stays where the menu was opened AND the author is unhidden AND the snackbar reads @ada is unhidden. with Undo AND NEVER a confirm step appears
 
@@ -47,3 +47,5 @@ WHEN tap Report GIVEN the menu was opened from a comment's ⋮ in a list -> the 
 WHEN a guest taps Save, Cite in a new post, Hide or Report on a comment's menu, on any host -> the guest gate opens AND NEVER postDetail.menuSheet.citedBy, Opinions on this or License terms raise it, a reading being open to a guest
 
 WHEN tap the scrim, swipe the menu down, press system Back or press Escape -> the menu closes AND the surface it was opened on stands beneath it as it was
+
+WHEN tap postDetail.snackbar.action GIVEN it is the Undo of a hide made in the thread -> the person is unhidden AND their comments and every reply under them come back to their places in the thread (jakob 2026-12-04, H4)

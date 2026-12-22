@@ -34,7 +34,7 @@ WHEN tap Set GIVEN the signing goes through -> the Affinity joins the bundle AND
 
 WHEN tap Set GIVEN the signing does not go through -> the pad stays open at the pick AND the fault stands above the commit row AND Retry takes Set's place
 
-WHEN tap Set GIVEN the write rule refuses -> nothing is staged or spent AND the notice stands where the landing line and Set were, with Not now
+WHEN tap Set GIVEN the write rule refuses -> nothing is staged AND the notice stands where the landing line and Set were, with Not now
 
 ALWAYS the words Walk it back, severed and severance appear nowhere on the topic's pad
 

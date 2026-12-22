@@ -137,7 +137,7 @@ export function Snackbar({ message, action, onAction, onDismiss, durationMs, ton
             <button
               type="button"
               onClick={onAction}
-              className="cg-state cg-focus cg-hit"
+              className="cg-state cg-focus cg-hit cg-snackbar-action"
               style={{
                 flex: "none",
                 border: 0,

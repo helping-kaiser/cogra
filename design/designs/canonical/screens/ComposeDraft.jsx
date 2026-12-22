@@ -12,21 +12,16 @@
    `--ring-task` edge, so the reason the screen is held is legible before a word
    of it is read.
 
-   THE FRESH-START LINE IS NOT `PickPrompt`. That master pairs the instruction
-   with the way out of the media path, and both halves are required; here there
-   is no escape to offer — the draft's own pair is the choice on this board —
-   so the line is spelled at the master's caption values and nothing else.
-
-   THE LINE ENDS ON ITS DASH (jakob's ruling, 2026-08-31, recorded 2026-09-09):
-   the grid below is the rest of the sentence — how you start a new post is
-   obvious from what the dash points at, and a clause spelling it out would
-   repeat the fresh composer's caption.
+   NO LINE STANDS BETWEEN THE CARD AND THE REGION, and no `PickPrompt`: there
+   is no escape to offer here — the draft's own pair is the choice on this
+   board — and the dimmed region beneath says how a new post starts.
 
    THE BODY IS `ComposeDraftBody`, drawn once: `ComposeDraftDiscard` is this
-   board with the roll's own answer raised over it, and a stage copied per board
-   is a stage that drifts. The shape it draws is WEB's, on both platforms —
-   dimmed and out of reach — and the roll's shield is what a tap on the pictures
-   now finds instead of nothing. */
+   board with the region's own answer raised over it, and a stage copied per
+   board is a stage that drifts. The shape it draws is WEB's, on both
+   platforms — the pick step's region (`PickRegion` held, jakob 2026-12-21),
+   dimmed and out of reach — and the region's shield is what a tap on it
+   finds. */
 export function Screen() {
   return <ComposeDraftBody />;
 }

@@ -68,7 +68,7 @@ WHEN tap a staged citation's row -> the citation's pair opens in a sheet over th
 
 ALWAYS a standing citation whose target was removed keeps its row, wearing the removed-mark face in place of a live preview, with Removed by its author where the name stood GIVEN its author removed it
 
-ALWAYS commentEdit.references.stagedReference.name reads Removed under the platform's rules, wrapping to a second line and the row growing, never cut GIVEN a passed proposal removed the target
+ALWAYS commentEdit.references.stagedReference.name reads Removed under the platform's rules, wrapping to a second line and the row growing, never cut GIVEN a passed proposal or CoGra removed the target
 
 ALWAYS a standing citation whose target was removed keeps its pair, its sheet and its ×, and adds nothing to the batch by standing
 
@@ -140,7 +140,7 @@ WHEN press commentEdit.fault.retry -> the same signing is asked again AND past 2
 
 ALWAYS the header's arrow and X are the edit's way back GIVEN commentEdit.fault stands, and no Back stands under the fault's Retry
 
-WHEN the write rule refuses the edit -> nothing is staged or spent AND the notice's fact ends Nothing was signed or spent — your edit is still here. AND the way out under the notice reads Not now AND NEVER the notice says a draft is kept AND NEVER Retry appears
+WHEN the write rule refuses the edit -> nothing is staged AND the notice's fact ends Nothing was signed — your edit is still here. AND the way out under the notice reads Not now AND NEVER the notice says a draft is kept AND NEVER Retry appears
 
 WHEN press Not now on the write rule's notice -> the notice goes AND the comment edit stands again with the changes as they were
 
