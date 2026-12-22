@@ -38,12 +38,17 @@ enum class SurfaceCover { Suspended, Paused }
  * hoisting Compose documents for state several callers write
  * (developer.android.com/develop/ui/compose/state-hoisting).
  *
+ * A page's registry also answers for the shell's own dialogs — the join
+ * prompt, a security notice — which stand over whatever page is up and are
+ * raised outside it: [beneath] is the registry the page stands in
+ * ([rememberCoveringLayers]).
+ *
  * Scoped by [CoveringLayersHost], never global: a sheet raised over the feed
  * announces into nothing, because the feed's own stage already takes its
  * suspension as a parameter ([ScrollStageHost]).
  */
 @Stable
-class CoveringLayers {
+class CoveringLayers(private val beneath: CoveringLayers? = null) {
 
     private val raised = mutableStateListOf<Raised>()
 
@@ -51,8 +56,8 @@ class CoveringLayers {
     val cover: SurfaceCover?
         get() = when {
             raised.any { it.kind == CoverKind.Suspend } -> SurfaceCover.Suspended
-            raised.isNotEmpty() -> SurfaceCover.Paused
-            else -> null
+            raised.isEmpty() -> beneath?.cover
+            else -> beneath?.cover ?: SurfaceCover.Paused
         }
 
     internal fun raise(token: Any, kind: CoverKind) {
@@ -69,10 +74,17 @@ class CoveringLayers {
 /** The layers raised over the page this composition stands on; null outside any host. */
 val LocalCoveringLayers = staticCompositionLocalOf<CoveringLayers?> { null }
 
+/** One page's registry of covering layers, over the shell's where the page stands in one. */
+@Composable
+fun rememberCoveringLayers(): CoveringLayers {
+    val shell = LocalCoveringLayers.current
+    return remember(shell) { CoveringLayers(beneath = shell) }
+}
+
 /** Gives [content] one page's registry of covering layers. */
 @Composable
 fun CoveringLayersHost(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalCoveringLayers provides remember { CoveringLayers() }, content = content)
+    CompositionLocalProvider(LocalCoveringLayers provides rememberCoveringLayers(), content = content)
 }
 
 /**

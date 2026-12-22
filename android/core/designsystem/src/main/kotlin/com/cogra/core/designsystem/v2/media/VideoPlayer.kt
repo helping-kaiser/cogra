@@ -41,7 +41,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -543,6 +545,16 @@ private fun Modifier.scaledSurface(ratio: Float, scale: ContentScale): Modifier 
  * drive it. Claiming the clip already on stage keeps the very same player — no
  * prepare, no seek — so this costs a token swap and buys the clip back alive
  * where the reader left it.
+ *
+ * **But never from a screen that is left.** Navigation stops the entry being
+ * left at once and keeps it composed until its exit transition has run, so its
+ * surface sees the stage it has just surrendered standing unowned: taking it
+ * back there started the clip again with nobody left to stop it, its sound
+ * running on under the trace and on another tab (Feed.md:83, Reel.md:189,
+ * PostDetailVideo.md:43 (design round 89 reel fill, 3872f44e6)).
+ * Only a surface whose screen is started — visible, by the lifecycle guide
+ * (developer.android.com/topic/libraries/architecture/compose) — makes the
+ * claim; one that comes back claims by its start effect.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -565,9 +577,12 @@ private fun borrowFromStage(url: String, token: Any, traced: String): ExoPlayer?
         }
     }
 
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val unowned = VideoStage.holding?.let { it.url == url && it.owner == null } == true
-    LaunchedEffect(unowned, url, token) {
-        if (unowned) VideoStage.claim(context, url, token)
+    LaunchedEffect(unowned, url, token, lifecycle) {
+        if (unowned && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            VideoStage.claim(context, url, token)
+        }
     }
 
     return VideoStage.playerFor(token, url)
