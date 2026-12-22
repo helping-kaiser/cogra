@@ -4090,6 +4090,20 @@ text's words are the documents'; these are the app's:
 - `Loading…`: the text on its way, the tree's one waiting word (readme §4,
   *Loading*). **Drawn** on the three boards' `load` = `loading`.
 
+**The doors to the legal pages, and the Imprint** (jakob 2026-12-22):
+
+- `Imprint` · `Privacy Policy` · `Terms`: one quiet line of three links on
+  every signed-out screen, in this order. **Drawn** on the signed-out boards'
+  `legal`.
+- `Imprint`: the row in Settings' About group, after `Terms`, and every other
+  door to the page. **Drawn** on `Settings`.
+- `Impressum`: the page's title, whichever door opened it. The text stands in
+  German first and in English after it. **Drawn** on `Imprint`.
+- `Can't reach the server — the Imprint can't load right now.`: the page's
+  failed read, over an outlined `Retry`, in the house line the other two legal
+  pages use. *New, not blessed: waits for jakob.* **Drawn** on `Imprint`'s
+  `load` = `failed`.
+
 ## Deleting the account
 
 Drawn on `Settings`, `DeleteAccount`, `DeleteAccountMail`,

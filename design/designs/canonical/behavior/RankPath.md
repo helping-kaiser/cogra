@@ -37,3 +37,9 @@ ALWAYS a step the reader gave reads in the second person GIVEN the feed is the r
 ALWAYS every step reads in the form another person's step takes, as Opinion of @ada, and never in the second person GIVEN the feed borrows a view
 
 ALWAYS a step's title stands on one line and is cut at its end with …, no part of it giving way first and nothing running past the row's edge
+
+ALWAYS feedEntry.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it GIVEN the reader is a guest (jakob 2026-12-22)
+
+WHEN press feedEntry.legal.imprint, feedEntry.legal.privacy or feedEntry.legal.terms GIVEN the reader is a guest -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen as the reader left it (jakob 2026-12-22)
+
+ALWAYS no feedEntry.legal stands GIVEN the reader is signed in

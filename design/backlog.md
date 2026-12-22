@@ -8474,3 +8474,15 @@ stays, and at which width.
 - Whether `Contents` reads a German word on the German text; as drawn it stays `Contents`.
 
 Waits for: jakob's word on each.
+
+### 428 · Where the legal doors sit on pages that never end, and three small gaps · *design* · **filed 2026-12-22**
+
+- **The place on the endless signed-out pages.** Drawn as a proposal: the line of three doors last in the
+  collapsing top, on `FeedBare`, `Main`, `TagPage` and `ProfileOther` for a guest. The search results, the
+  profile's other tabs and `ProfileStances` would take the same place and are not drawn. Alternatives: one
+  line pinned above the bottom bar; or no line there, the doors one tap on, at the foot `Sign in or join` leads to.
+- **The stream** (`Reel`), read signed out, fills the screen and has no foot; as drawn it has no doors.
+- **The crash surface** (`AppCrash`) cannot know whether the reader is signed in; as drawn it has no doors.
+- **A legal page opened by its address**, with nothing behind it: where `Back` leads.
+
+Waits for: jakob's word on each.

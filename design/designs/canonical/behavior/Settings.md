@@ -235,3 +235,5 @@ ALWAYS the frozen screen's Sign out runs as Sign out here runs, and the legal-ho
 WHEN tap Terms GIVEN the reader is a member or an applicant who has not accepted the Terms version CoGra announced -> the Terms page opens with Accept at the end of its text AND its back arrow reads Back to settings (jakob 2026-12-21, T2, G2)
 
 ALWAYS the Sessions group carries no footnote, a signed-out device being refused at its next request (jakob 2026-12-22)
+
+WHEN tap Imprint -> the Imprint page opens AND its back arrow reads Back to settings (jakob 2026-12-22)

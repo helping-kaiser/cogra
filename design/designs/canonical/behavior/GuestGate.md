@@ -27,3 +27,5 @@ WHEN press Sign in or join GIVEN a live invite link is held -> Join opens with t
 WHEN press Sign in or join GIVEN the invite link held no longer works -> JoinInvalid opens
 
 WHEN the guest signs in from the ask GIVEN the ask rose over an ask link's page -> the ask link's page comes back
+
+ALWAYS the three doors to the legal pages stay on the page beneath the scrim, where a press answers nothing until the gate closes

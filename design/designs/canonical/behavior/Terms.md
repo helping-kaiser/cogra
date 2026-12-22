@@ -57,3 +57,15 @@ WHEN press a link in the text to the Privacy Policy -> Privacy opens AND its bac
 ALWAYS a terms.text.list has at most two levels, bulleted or numbered (jakob 2026-12-22)
 
 ALWAYS a long heading, cell or address wraps inside the text's column, breaking a word only where it is longer than the line
+
+ALWAYS terms.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, under terms.text, terms.loading or terms.fault, whichever stands, GIVEN the reader is signed out, whichever door opened the page (jakob 2026-12-22)
+
+ALWAYS no terms.legal stands GIVEN the reader is signed in
+
+ALWAYS the back arrow reads a plain Back GIVEN Terms was opened from the foot line of a signed-out screen (jakob 2026-12-22)
+
+WHEN press the header back arrow GIVEN Terms was opened from the foot line of a signed-out screen -> that screen returns as the reader left it (jakob 2026-12-22)
+
+WHEN press terms.legal.imprint or terms.legal.privacy -> the page it names opens, its back arrow a plain Back AND that arrow returns Terms where the reader left it
+
+WHEN press terms.legal.terms -> the page returns to its top AND NEVER a second copy of it opens

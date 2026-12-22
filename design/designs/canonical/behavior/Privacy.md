@@ -61,3 +61,15 @@ ALWAYS a long heading, cell or address wraps inside the text's column, breaking 
 ALWAYS privacy.text.table is stacked GIVEN the page stands on a phone, each row a block, its first cell a bold line and every other cell under its column's name (jakob 2026-12-22)
 
 ALWAYS privacy.text.table is a real table, its columns side by side, GIVEN the page stands on a wide screen (jakob 2026-12-22)
+
+ALWAYS privacy.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, under privacy.text, privacy.loading or privacy.fault, whichever stands, GIVEN the reader is signed out, whichever door opened the page (jakob 2026-12-22)
+
+ALWAYS no privacy.legal stands GIVEN the reader is signed in
+
+ALWAYS the back arrow reads a plain Back GIVEN Privacy was opened from the foot line of a signed-out screen (jakob 2026-12-22)
+
+WHEN press the header back arrow GIVEN Privacy was opened from the foot line of a signed-out screen -> that screen returns as the reader left it (jakob 2026-12-22)
+
+WHEN press privacy.legal.imprint or privacy.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns Privacy where the reader left it
+
+WHEN press privacy.legal.privacy -> the page returns to its top AND NEVER a second copy of it opens
