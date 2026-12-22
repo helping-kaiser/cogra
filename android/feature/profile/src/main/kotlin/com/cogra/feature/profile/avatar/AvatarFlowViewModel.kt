@@ -243,8 +243,15 @@ class AvatarFlowViewModel @Inject constructor(
         val media = media
         upload = appScope.launch {
             val next = uploaded(uri, crop, processor, media) { picture -> if (attempt === answer) framed = picture }
-            // Only the running attempt answers, and only its own picture.
-            _state.update { if (attempt === answer && it.uri == uri) it.copy(upload = next) else it }
+            // Only the running attempt answers, and only its own picture: framed
+            // anew while it was on its way, the crop's Next sends the new framing.
+            _state.update {
+                when {
+                    attempt !== answer || it.uri != uri -> it
+                    it.crop != current.crop -> it.copy(upload = AvatarUpload.Idle)
+                    else -> it.copy(upload = next)
+                }
+            }
             answer.complete(next)
         }.also { job ->
             // A cancelled upload answers too, so a press never waits on it for ever.
