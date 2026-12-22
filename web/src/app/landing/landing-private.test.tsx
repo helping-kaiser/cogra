@@ -61,7 +61,7 @@ function elsewhere(root: ParentNode): string[] {
 }
 
 /** The layout's document, taken apart: jsdom keeps its own `<html>`. */
-function documentParts(tree: ReactElement<{ children: ReactNode }>): { head: ReactElement; body: ReactNode } {
+function documentParts(tree: ReactElement<{ children: ReactNode }>): { head: ReactElement<{ children: ReactNode }>; body: ReactNode } {
   const children = ([] as ReactNode[]).concat(tree.props.children);
   const part = (type: string) =>
     children.find((child) => isValidElement(child) && child.type === type) as ReactElement<{ children: ReactNode }>;
@@ -121,7 +121,7 @@ describe("the landing keeps its visitors to itself", () => {
     expect(container.querySelectorAll("[href]").length).toBeGreaterThan(4);
     expect(elsewhere(container)).toEqual([]);
     const drawnHead = document.createElement("div");
-    drawnHead.innerHTML = renderToStaticMarkup(head.props.children as ReactElement);
+    drawnHead.innerHTML = renderToStaticMarkup(<>{head.props.children}</>);
     expect(elsewhere(drawnHead)).toEqual([]);
     expect(drawnHead.innerHTML).not.toMatch(/https?:|\/\//);
   });
