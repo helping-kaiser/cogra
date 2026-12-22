@@ -20,7 +20,7 @@
 
    REGISTERED under the `privacy` prefix, as `About`'s page is `about`. */
 export const NODE = "privacy";
-export const FRAME = { width: 390, height: 5000 };
+export const FRAME = { width: 390, height: 4473 };
 export const PROPS = LEGAL_PROPS;
 export const VALS = LEGAL_VALS;
 export function Screen() {

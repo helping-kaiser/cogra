@@ -22,7 +22,7 @@
 
    REGISTERED under the `terms` prefix, as `About`'s page is `about`. */
 export const NODE = "terms";
-export const FRAME = { width: 390, height: 3000 };
+export const FRAME = { width: 390, height: 3157 };
 export const PROPS = LEGAL_PROPS;
 export const VALS = LEGAL_VALS;
 export function Screen() {

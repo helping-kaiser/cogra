@@ -34,7 +34,7 @@
    `consent`, inside the `text` it ends, and the failed press's line is
    `fault`, one element whose words follow the chip. */
 export const NODE = "terms";
-export const FRAME = { width: 390, height: 3000 };
+export const FRAME = { width: 390, height: 3257 };
 export const PROPS = { answer: { editor: "enum", options: ["rest", "accepting", "failed", "refused", "limited"], default: "rest" }, ...LEGAL_PROPS };
 export const VALS = `${LEGAL_VALS}, acceptBusy: this.props.answer === "accepting" ? "true" : "false", acceptLabel: this.props.answer === "accepting" ? "Accepting…" : "Accept", faultShown: this.props.answer === "rest" || this.props.answer === "accepting" ? "none" : "block", answerLine: this.props.answer === "refused" ? "That didn't go through. Try again." : this.props.answer === "limited" ? "Limit reached for now. Try again in a little while." : "That didn't send. Try again."`;
 export function Screen() {
