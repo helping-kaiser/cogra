@@ -721,3 +721,45 @@ async fn every_freeze_keeps_its_row(pool: PgPool) {
         Outcome::NoAccount
     );
 }
+
+/// The operator's command as the operator runs it: the handle or the id,
+/// the states it prints, a refusal's exit code, and nothing printed that is
+/// private to the holder.
+///
+/// The operator's command carries an account through every state, exits with an error when it refuses, and prints no address.
+/// ´claim:freeze:the-operator-command-moves-the-states´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_operator_command_moves_the_states(pool: PgPool) {
+    use sqlx::ConnectOptions;
+    let database_url = pool.connect_options().to_url_lossy().to_string();
+    let rig = rig(pool);
+    let (user, _) = rig.seed_member("mia", "mia@example.com").await;
+    let id = user.to_string();
+    for (command, account, succeeds, says) in [
+        ("show", "mia", true, "now: not frozen"),
+        ("release-hold", "mia", false, "under no legal hold"),
+        ("freeze", "@Mia", true, "now: ordinary freeze since "),
+        ("freeze", "mia", true, "unchanged: ordinary freeze since "),
+        ("hold", &id, true, "was: ordinary freeze"),
+        ("freeze", "mia", false, "`release-hold`"),
+        ("release-hold", "mia", true, "now: ordinary freeze since "),
+        ("unfreeze", "mia", true, "now: not frozen"),
+        ("show", &id, true, "    legal hold: "),
+        ("show", "nobody", false, "no such account"),
+    ] {
+        let ran = tokio::process::Command::new(env!("CARGO_BIN_EXE_account"))
+            .args([command, account])
+            .env("DATABASE_URL", &database_url)
+            .output()
+            .await
+            .expect("runs");
+        let said = format!(
+            "{}{}",
+            String::from_utf8_lossy(&ran.stdout),
+            String::from_utf8_lossy(&ran.stderr)
+        );
+        assert_eq!(ran.status.success(), succeeds, "{command} {account}: {said}");
+        assert!(said.contains(says), "{command} {account}: {said}");
+        assert!(!said.contains("example.com"), "{command} {account}: {said}");
+    }
+}
