@@ -96,9 +96,9 @@ import net.engawapg.lib.zoomable.zoomable
  * bar stays as it was, drawn over the black. See [StandWithoutTheStatusBar].
  * Everything the reader has to *press* is placed inside
  * [WindowInsets.safeDrawing], which holds the display cutout whether or not the
- * bar is up: a way out behind the camera or a clock is one nobody can reach. Insets rather than a drawn offset because the size of the bars is the
- * device's answer, not a number a board can hold
- * (developer.android.com/develop/ui/compose/layouts/insets).
+ * bar is up: a way out behind the camera or a clock is one nobody can reach.
+ * Insets rather than a drawn offset because the size of the bars is the device's
+ * answer, not a number a board can hold (developer.android.com/develop/ui/compose/layouts/insets).
  *
  * **A tap on the frame is not a way out** (jakob 2026-09-15, hand test; the
  * behaviour web already had). It toggles the clip's chrome and nothing else;
