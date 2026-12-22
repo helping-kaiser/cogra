@@ -28,18 +28,19 @@
    ranks two ways ever needs. What says it instead is the SCORE on the rail: the
    same number the card wore, still the reader's own reach into this post.
 
-   A CLIP IS SHOWN WHOLE, NEVER CROPPED (jakob 2026-11-30, 29.1: "we never
-   show less of the video. so we will just have some black area above and
-   below if it is not tall enough"). Every clip stands at its own shape, as
-   large as the stage allows, centred on the stream's black — this is the
-   surface the card's 4:5 clamp exists against. A portrait clip is as wide as
-   the stage; on a screen taller than 9:16 the black shows above and below it
-   too. A square stands screen-wide with the black above and below; a clip
-   taller than the stage stands whole as tall as it, the black beside it. The
-   caption, the rail and the washes keep their places over the black. The
-   `shape` chip draws the fit: `portrait`, the lakeside, `square`, the
-   grapes clip's frame, and `four-five`, the comment clip's 512 × 640 poster
-   standing in as a post's 4:5 clip (jakob 2026-12-03, question 21 (a): the
+   A CLIP FILLS THE STAGE WHERE IT CAN, AND IS OTHERWISE WHOLE (jakob
+   2026-12-22, an upright 9:16 clip "cropped a bit on both sides", over his
+   2026-11-30 word, 29.1, that the stream never shows less of a clip). A clip
+   of 9:16 or taller stands as tall as the stage: on a phone, whose stage is
+   the taller shape, its sides are cut evenly and nothing above or below, so
+   no slim bar frames it; where the stage is the wider shape the black stands
+   beside it. A clip within one percent of 9:16 counts as 9:16, and nothing
+   limits what the sides lose. Every wider clip, a square, a 4:5, a 3:4, a
+   2:3, stands whole and screen-wide with the black above and below it. The
+   caption, the rail and the washes keep their places on the stage. The
+   `shape` chip draws the fit: `portrait`, the lakeside, filling the stage,
+   `square`, the grapes clip's frame, and `four-five`, the comment clip's
+   512 × 640 poster standing in as a post's 4:5 clip (jakob 2026-12-03, question 21 (a): the
    existing comment picture, no new file), each under the same rail and
    caption, as the `title` chip borrows @tobias's title (one fit, one picture
    changed). A 4:5 clip is less tall for its width than the stage, so it
