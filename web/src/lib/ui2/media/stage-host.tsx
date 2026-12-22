@@ -3,8 +3,8 @@
 // WHERE A SCROLL SURFACE'S STAGE LIVES (tmp_dev packet `web-stage-law.md` §3.2
 // rule 14). "Each scroll surface has one stage, and a post's clip and a
 // comment's clip compete for the same one" (design/readme.md §13): the feed's
-// list, the comment thread, the topic page's list — and the profile's posts
-// view and History when the web draws them — each wrap their clips in a
+// list, the comment thread, the topic page's list — and the profile's posts and
+// comments views, History and Saved — each wrap their clips in a
 // `StageHost`, and every `VideoPlayer` inside joins that host's stage.
 //
 // The host feeds the engine (`stage.ts`) everything the platform says about

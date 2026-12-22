@@ -449,6 +449,28 @@ describe("the clip's own tap and the ways into the viewer (PostDetailVideo.md:29
     expect(viewerClip().paused).toBe(false);
   });
 
+  // A nearly square clip is wider than tall by the ratio, so it has a detail
+  // and turns into the viewer: on a turned phone it is the shape that would
+  // lose the most to a cut (jakob 2026-12-22).
+  it.each([
+    ["a nearly square clip", 1.08],
+    ["a 16:9 clip", 16 / 9],
+    ["a clip wider than the screen", 2.6],
+  ])("%s stands whole in the viewer, turned and upright again (ViewerVideo.md, ViewerLandscape.md)", (_, sourceRatio) => {
+    turnsTheScreen("portrait-primary");
+    render(<WithViewer sourceRatio={sourceRatio} />);
+    act(() => turnsTheScreen("landscape-primary"));
+    const stands = () => {
+      const worn = viewerClip().className.split(" ");
+      expect(worn).toEqual(expect.arrayContaining(["size-full", "object-contain"]));
+      // The carried element left the detail's own fit behind.
+      expect(worn).not.toContain("object-cover");
+    };
+    stands();
+    act(() => turnsTheScreen("portrait-primary"));
+    stands();
+  });
+
   it("the turn opens nothing over a portrait clip, or a veiled one (:63 'GIVEN the detail holds a landscape clip')", () => {
     turnsTheScreen("portrait-primary");
     const { unmount } = render(<WithViewer sourceRatio={9 / 16} />);

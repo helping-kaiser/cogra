@@ -120,7 +120,8 @@ mechanism itself is the same one-way transition either way.
   remains committed in the (now removed) witnessed payloads.
 - **Private per-user state** (preferences, bookmarks,
   hidden-actor lists, the seen-list, chat read state, the
-  notification list and its seen pointer) is
+  notification list and its seen pointer, the record of the
+  Terms versions it accepted) is
   **deleted outright** — the
   named operational carve-outs of
   [layers.md §4](../primitive/layers.md#4-layers-on-postgres-side-display-content).

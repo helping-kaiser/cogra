@@ -47,6 +47,11 @@ when its seal closes. The picture's own flow follows the same
 rule: leaving it, or a newly framed picture's upload, aborts the
 running one, and a pressed change keeps its own.
 
+**A failed picture stays part of the change.** Save over an upload
+that already failed or was refused opens the seal, whose gate reads
+the failure at once. Nothing is prepared or signed until `Retry`
+brings the picture up, or `Undo` on the edit takes it back.
+
 ## The Rust core — ranking on the device
 
 [miner-api.md "Transport"](miner-api.md#transport) pins where `rank`
@@ -279,6 +284,21 @@ has the owning tab's root beneath it, and a session never finds sign-in
 there; signed out, an invite's form stands over `Login`. The
 App Links filter claims `http` beside `https`, and a link of the claimed
 host is moved onto the web origin before any pattern reads it.
+
+**The app stands upright; the fullscreen viewer alone turns.** The one
+activity is `portrait` in the manifest, and `MediaViewer` lifts that with
+`Activity.setRequestedOrientation` while it stands (`ViewerTurn.kt`,
+after Android's
+[orientation recipe](https://developer.android.com/develop/adaptive-apps/cookbook/orientation-restriction)).
+A turned viewer turns the window back before it closes, so no page shows
+sideways. The viewer also hides the status bar for as long as it stands
+(`Window.hideStatusBar`, by Android's
+[immersive guide](https://developer.android.com/develop/ui/views/layout/immersive));
+the navigation bar stays. The detail of a landscape clip reads the turn from the
+orientation sensor (`PhoneTurn.kt`), under the reader's auto-rotate
+setting. On displays of 600dp and more
+[Android 16 ignores the lock](https://developer.android.com/develop/ui/compose/layouts/adaptive/app-orientation-aspect-ratio-resizability),
+and the app leaves that to the platform.
 
 ## Module layout
 
