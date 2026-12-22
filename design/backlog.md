@@ -8449,3 +8449,28 @@ a limit, if he wants one.
 `Accept` on `TermsAccept` goes on when the reader leaves the page by Back before the answer. No line says
 what follows when it then fails (impl seam 803). As built nothing follows the reader: the version stays
 unaccepted and every door still asks. Waits for: jakob's sentence.
+
+### 425 · The Terms page opened from Join over a signed-in account · *design* · **filed 2026-12-22**
+
+`TermsAccept.md:5` gives `Accept` "from whichever door the page was opened" (jakob 2026-12-21, T2), and
+`Join.md:7` lets Join stand as a layer over a signed-in state. Through the join form's door that shows
+the signed-in account's waiting version with `Accept`, which lands on that account, while `Create
+account` records the version in force for the new one (impl seam 806). It cannot occur while one
+version exists. Proposed: from the join form's door the page shows the version in force and never
+`Accept`. Waits for: jakob's word.
+
+### 426 · A real table on a wide screen has no surface · *design* · **filed 2026-12-22**
+
+`Privacy.md` keeps a real table for a wide screen (jakob 2026-12-22), and readme §2 keeps the app behind
+the landing at phone width on every screen, so no board draws one and no width is named for "wide". As
+drawn the table is stacked wherever the page stands. Waits for: jakob's word on whether the wide rule
+stays, and at which width.
+
+### 427 · Small moments on the legal pages no line decides · *design* · **filed 2026-12-22**
+
+- Whether `Contents` folds after a jump, and whether the system's Back undoes a jump.
+- The back arrow's words when one legal page was opened from the other.
+- What a legal page reads when the server answers the text's read with an error.
+- Whether `Contents` reads a German word on the German text; as drawn it stays `Contents`.
+
+Waits for: jakob's word on each.
