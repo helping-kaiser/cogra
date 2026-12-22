@@ -22,7 +22,7 @@ the 12-hex commit tag of the images.
 | `media/garage-media.toml`, `media/garage-held.toml` | `/etc/cogra/<i>/` | the two Garage stores' configuration; no secrets |
 | `health/http-health.sh` | `/usr/local/bin/http-health` in the API image; `/usr/local/libexec/cogra/<i>/http-health` for the ranker | the HTTP health probe |
 | `web/healthcheck.mjs` | `/app/healthcheck.mjs` in the web image | the web health probe |
-| `scripts/` | `/usr/local/libexec/cogra/<i>/` | install, secrets, bootstrap, deploy, backup, restore, alerts |
+| `scripts/` | `/usr/local/libexec/cogra/<i>/` | install, secrets, bootstrap, deploy, backup, restore, downloads, alerts |
 | `systemd/` | `/etc/systemd/system/cogra-<i>-*` | the backup, restore-drill, disk-watch, log-alert and media-cleanup timers; the stores' provisioning; the data check; the drill's cleanup at boot; the alert hook |
 | `host/journald-cogra.conf` | `/etc/systemd/journald.conf.d/cogra.conf` | the journal's retention and size cap, one for the host |
 | `host/nftables.conf` | `/etc/sysconfig/nftables.conf`, by the administrator | the host firewall, beside podman's tables |
@@ -30,7 +30,8 @@ the 12-hex commit tag of the images.
 
 An instance's data lives under `<data root>/cogra/` on its own
 filesystem; its scripts' state, `deploys.log` included, under
-`<data root>/cogra/state/`.
+`<data root>/cogra/state/`, and the files it serves at `/downloads`
+under `<data root>/cogra/downloads/`.
 
 ## Build and ship (off the box)
 
@@ -105,9 +106,20 @@ sudo ln -sf /dev/null /etc/systemd/system/cogra-<i>-restore-drill.timer && sudo 
 ```bash
 sudo bash ~/cogra-<c>/deploy/scripts/install.sh staging && sudo bash ~/cogra-<c>/deploy/scripts/install.sh prod
 sudo /usr/local/libexec/cogra/staging/deploy.sh <c>   # backup, retag, migrate, smoke; --no-backup without a target
+sudo /usr/local/libexec/cogra/staging/download.sh ~/<app file> app-debug.apk   # where the instance serves the phone app
 # hand test staging, then:
 sudo /usr/local/libexec/cogra/prod/deploy.sh <c>
 sudo podman exec -i cogra-prod-api release publish --component web --version <v> --notes-file /dev/stdin < notes.txt
+```
+
+## The phone app's download
+
+The web's link is `/downloads/app-debug.apk`; the proxy serves what was
+put up under that name, and 404 when nothing was. No restart:
+
+```bash
+sudo /usr/local/libexec/cogra/<i>/download.sh <file> app-debug.apk     # put up or replace; logs size and sha256
+sudo /usr/local/libexec/cogra/<i>/download.sh --remove app-debug.apk   # take down
 ```
 
 ## Rollback

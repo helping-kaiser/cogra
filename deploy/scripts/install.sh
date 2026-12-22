@@ -149,6 +149,9 @@ install -d -m 0755 -o "$sub_start" -g "$gsub_start" "$DATA_ROOT/cogra/postgres"
 # The API's /tmp: any container user writes there, as in /tmp anywhere.
 install -d -m 1777 -o "$sub_start" -g "$gsub_start" "$DATA_ROOT/cogra/tmp"
 install -d -m 0700 "$DATA_ROOT/cogra/state"
+# What the proxy serves under /downloads (download.sh). Root's, not the
+# account's: the proxy reads it and nothing in a container can change it.
+install -d -m 0755 "$DATA_ROOT/cogra/downloads"
 
 # 4. The Quadlet units, rendered into a directory the generator does not
 #    read and then swapped in whole, so a daemon-reload at any moment sees
@@ -190,7 +193,7 @@ done
 #    service without a policy of its own.
 install -d -m 0755 /usr/local/libexec/cogra "$lib"
 place "$src/scripts/lib.sh" "$lib/lib.sh" 0644
-for script in alert backup bootstrap deploy disk-watch drill-cleanup log-alert restore secret; do
+for script in alert backup bootstrap deploy disk-watch download drill-cleanup log-alert restore secret; do
   place "$src/scripts/$script.sh" "$lib/$script.sh" 0755
 done
 # The stores' provisioning runs on the host beside lib.sh, which it sources.
