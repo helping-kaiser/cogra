@@ -12,3 +12,8 @@ import android.view.Window
 @Suppress("DEPRECATION")
 internal fun Window.hidesTheStatusBar(): Boolean =
     decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_FULLSCREEN != 0
+
+/** The same reading of the navigation bar, which the viewer leaves alone. */
+@Suppress("DEPRECATION")
+internal fun Window.hidesTheNavigationBar(): Boolean =
+    decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_HIDE_NAVIGATION != 0

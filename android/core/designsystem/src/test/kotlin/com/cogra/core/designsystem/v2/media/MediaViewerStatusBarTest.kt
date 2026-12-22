@@ -1,6 +1,5 @@
 package com.cogra.core.designsystem.v2.media
 
-import android.view.View
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.WindowInsets
@@ -134,8 +133,7 @@ class MediaViewerStatusBarTest {
         // The app's own window asks for nothing, which is what brings the bar back,
         // and the navigation bar is not asked to go.
         assertThat(compose.activity.window.hidesTheStatusBar()).isFalse()
-        @Suppress("DEPRECATION")
-        assertThat(viewer.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_HIDE_NAVIGATION).isEqualTo(0)
+        assertThat(viewer.hidesTheNavigationBar()).isFalse()
     }
 
     /** The app left and come back to: the bar follows whether the viewer still stands. */
