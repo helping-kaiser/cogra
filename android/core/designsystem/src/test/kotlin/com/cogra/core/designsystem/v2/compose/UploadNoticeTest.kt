@@ -1,5 +1,6 @@
 package com.cogra.core.designsystem.v2.compose
 
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
@@ -42,5 +43,36 @@ class UploadNoticeTest {
         }
 
         compose.onNodeWithTag("line").assertExists()
+    }
+
+    // -- `UploadErrorLine`: the fact, and only the ways out its host gives it --
+
+    private fun errorLine(onRetry: (() -> Unit)?, onRemove: (() -> Unit)?) = compose.setContent {
+        Cogra2PreviewTheme { UploadErrorLine(onRemove = onRemove, onRetry = onRetry, testTag = "line") }
+    }
+
+    @Test
+    fun theFailureReadsBothWaysOut() {
+        errorLine(onRetry = {}, onRemove = {})
+        compose.onNodeWithTag("line").assertTextEquals("One picture didn't upload. Retry · Remove it")
+    }
+
+    @Test
+    fun aFailureNoRetryCanChangeReadsRemoveItAlone() {
+        errorLine(onRetry = null, onRemove = {})
+        compose.onNodeWithTag("line").assertTextEquals("One picture didn't upload. Remove it")
+    }
+
+    /** The master's `removable={false}`: the host's own Undo is the way back (ProfileEdit.md:37). */
+    @Test
+    fun aHostWithItsOwnWayBackReadsRetryAlone() {
+        errorLine(onRetry = {}, onRemove = null)
+        compose.onNodeWithTag("line").assertTextEquals("One picture didn't upload. Retry")
+    }
+
+    @Test
+    fun withNoWayOutTheFactIsTheWholeLine() {
+        errorLine(onRetry = null, onRemove = null)
+        compose.onNodeWithTag("line").assertTextEquals("One picture didn't upload.")
     }
 }
