@@ -595,10 +595,13 @@ rather than the largest.
   device serial — is gone before upload, and the server strips
   again rather than trusting it.
 - **The stream fits a clip by its shape** (`streamFit`). A clip of
-  9:16 or taller, or within one percent of 9:16, stands as tall as
-  the stage, its sides cut evenly where the stage is the taller
-  shape; every wider clip stands whole. The fit is CSS alone, so
-  nothing measures the stage. Every other surface keeps its own fit.
+  9:16 or taller, or within one percent of 9:16, fills a stage that
+  is taller than wide, cut evenly at its sides where the stage is the
+  taller shape and above and below where the clip is; on a stage at
+  least as wide as tall it stands whole, as tall as the stage. Every
+  wider clip stands whole. The fit is CSS alone, a size container
+  query on the stage, so nothing measures it. Every other surface
+  keeps its own fit.
 - **The last-clip notice has one condition** (`saysLastClip`): the
   end of a list, a list of one clip included. A stream opened on one
   post as its own view (origin `door`: a landing, a notification, a
