@@ -402,7 +402,9 @@ the web without the app.
    new account while the other account's sessions stay valid
    ("Multi-account device custody" below).
 2. **Registration.** The applicant chooses handle, email, and
-   password. The server creates a real account — the actor row
+   password and gives their date of birth. Under 18 the server
+   refuses and makes nothing ("The age check" below). Otherwise it
+   creates a real account — the actor row
    (no key yet) and its login credentials, in the **applicant**
    account state — records the application against the link,
    sends the verification email, and returns an ordinary
@@ -727,6 +729,38 @@ state: authoritative in Postgres, never a record on Layer 1, where it
 would be public and permanent. Only the account itself reads what waits
 for it. The rows are kept until the account is deleted, and both
 deletions remove them.
+
+### The age check
+
+Nobody under 18 can register. `register` takes the applicant's date of
+birth and decides before anything else it does, after its rate limits:
+
+- **Under 18** answers `UNDERAGE` at `["dateOfBirth"]`. The refusal
+  names no age and no date that would pass.
+- **No date, or one that does not exist** answers `BAD_INPUT` at
+  `["dateOfBirth"]`. A date is `YYYY-MM-DD` and a real calendar date.
+- **A refusal makes nothing**: no account, no application, no mail, and
+  the invite link stays as it was. No hold follows; the form can be sent
+  again at once.
+
+**Which day counts.** Today is the server's UTC date, and the check
+passes from the day after the eighteenth birthday. On the birthday
+itself the day is in doubt, because in the time zones west of Greenwich
+it is still the day before, so that day is refused. A 29 February
+birthday is counted on 1 March, since the eighteenth year after a leap
+year never is one.
+
+**The date is kept nowhere.** It is held in memory for the check alone,
+then dropped: no table, staged write, log line, error text or rate-limit
+key carries it. What is kept is that the account passed, and when, in
+`auth_age_checks`, written in the registration's transaction. The row is
+CoGra's own account state, never a record on Layer 1, and both deletions
+remove it with the account.
+
+**An account without a row** was not made by `register` (the genesis
+accounts) or registered before the check existed. Its holder's age is
+unknown, not refused: the check gates registration only, and nothing
+reads the row to gate anything else.
 
 ### Self-service deletion (handoff out)
 

@@ -122,6 +122,22 @@ class ReelShareTest {
         assertThat(plays()).isTrue()
     }
 
+    /** Reel.md:201 (design round 89 clip return, e976035f5) — but not after the background. */
+    @Test
+    fun aClipStartedUnderSuppressionStandsPausedAfterTheBackground() {
+        render(suppressed = true)
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        assertThat(plays()).isTrue()
+
+        activity(Lifecycle.State.CREATED)
+        activity(Lifecycle.State.RESUMED)
+
+        assertThat(plays()).isFalse()
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertExists()
+    }
+
     /** The reader picks an app: it covers this one whole, and the clip waits until the reader is back. */
     @Test
     fun theClipWaitsForTheReaderToComeBackFromTheAppTheyPicked() {

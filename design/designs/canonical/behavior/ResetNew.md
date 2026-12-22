@@ -60,7 +60,9 @@ WHEN a reset link already used or past its time is opened -> ResetExpired opens 
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
 
-WHEN press system Back -> the platform leaves to wherever the mail link was opened from AND NEVER a CoGra screen opens in its place
+WHEN press system Back GIVEN the mail link opened the app and no CoGra screen stood before this one -> the platform leaves to wherever the mail link was opened from AND NEVER a CoGra screen opens in its place
+
+WHEN press system Back GIVEN the mail link opened this screen over the app as it was running -> the screen closes onto the app as it stood, untouched AND NEVER the platform leaves the app (jakob 2026-12-22)
 
 ALWAYS Set the new password stands disabled with no line above it and its spoken description reads Waiting for a new password GIVEN New password or Repeat password is empty
 

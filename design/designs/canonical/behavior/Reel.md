@@ -38,7 +38,11 @@ ALWAYS a clip whose shape the post does not state streams like any other, shown 
 
 ALWAYS the clip stands whole, as wide as reel.stage with the stream's black above and below it, GIVEN the clip is wider for its height than 9:16 and less tall for its width than the stage, as a square, a 4:5, a 3:4 or a 2:3 clip is on a phone
 
-ALWAYS the clip stands as tall as reel.stage with the stream's black beside it, GIVEN the clip is taller for its width than the stage
+ALWAYS a clip of 9:16 or taller for its width stands as wide as reel.stage, cut evenly above and below and nothing cut at its sides, GIVEN the stage is taller than it is wide and less tall for its width than the clip, as a phone browser's stage is under its bars (jakob 2026-12-22)
+
+ALWAYS a clip wider for its height than 9:16 stands as tall as reel.stage with the stream's black beside it, GIVEN it is taller for its width than the stage
+
+ALWAYS the clip stands as tall as reel.stage with the stream's black beside it, GIVEN the clip is taller for its width than the stage and the stage is at least as wide as it is tall
 
 ALWAYS reel.caption, reel.rail, reel.washTop and reel.washBottom keep their places over the stream's black, wherever the clip's edges fall
 

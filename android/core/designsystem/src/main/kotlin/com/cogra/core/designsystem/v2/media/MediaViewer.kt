@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -263,10 +264,15 @@ private fun ViewerStage(
             // continues it on the same decoder rather than starting a second —
             // and the transport it wears is the same component, with the same
             // stop-at-end grammar.
+            val suppression = LocalAutoplaySuppression.current
+            val context = LocalContext.current
+            val opensPlaying = remember(videoUrl) { !suppression.suppressed(context) }
             VideoPlayer(
                 url = videoUrl,
                 posterUrl = item.imageModel(),
-                autoplay = true,
+                // Suppressed, the clip stands paused on its own frame
+                // (ViewerVideo.md:17 (design round 89 clip return, e976035f5)).
+                autoplay = opensPlaying,
                 durationMs = item.durationMs,
                 controls = VideoControls.Full,
                 // THE FRAME IS NEVER CUT HERE. `Fit`, not the card's `Crop`:

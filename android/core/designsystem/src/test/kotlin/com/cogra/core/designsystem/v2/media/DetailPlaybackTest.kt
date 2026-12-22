@@ -1,5 +1,6 @@
 package com.cogra.core.designsystem.v2.media
 
+import androidx.compose.runtime.saveable.SaverScope
 import com.cogra.core.designsystem.v2.media.DetailPlayback.Command
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -175,18 +176,115 @@ class DetailPlaybackTest {
 
     /**
      * Under a cover a re-binding surface asserts "still" — the app's return or
-     * the composer's, with the sheet still standing — and the open's own answer
-     * again once the last layer lifted, so nothing else a bind asserts moves.
+     * the composer's, with the sheet still standing — and what the lifting
+     * decided once the last layer lifted.
      */
     @Test
-    fun aBindUnderACoverAssertsStillAndTheOpensAnswerAfterIt() {
+    fun aBindUnderACoverAssertsStillAndTheLiftingsAnswerAfterIt() {
         val playback = DetailPlayback.open(still, suppressed = false)
-        playback.coverChanged(SurfaceCover.Suspended, still, allowed)
+        playback.coverChanged(SurfaceCover.Suspended, playing, allowed)
         assertThat(playback.bindPlays).isFalse()
 
         playback.coverChanged(null, still, allowed)
 
         assertThat(playback.bindPlays).isTrue()
+    }
+
+    /** :45 — a clip that stood paused under the sheet is bound still after it too. */
+    @Test
+    fun aClipPausedUnderTheSheetIsBoundStillAfterIt() {
+        val playback = DetailPlayback.open(still, suppressed = false)
+        playback.coverChanged(SurfaceCover.Suspended, still, allowed)
+        playback.coverChanged(null, still, allowed)
+
+        assertThat(playback.bindPlays).isFalse()
+    }
+
+    /** PostDetailVideo.md:45, :53 (design round 89 clip return, e976035f5) — it was playing: it plays on. */
+    @Test
+    fun aPlayingClipPlaysOnAtTheReturn() {
+        val playback = DetailPlayback.open(still, suppressed = false)
+        playback.left(playing, hidden = true)
+        playback.returned(allowed)
+
+        assertThat(playback.bind(carried = false)).isTrue()
+    }
+
+    /** PostDetailVideo.md:47, :55 — the reader had paused it: it stays paused. */
+    @Test
+    fun aPausedClipStaysPausedAtTheReturn() {
+        val playback = DetailPlayback.open(still, suppressed = false)
+        playback.left(still, hidden = true)
+        playback.returned(allowed)
+
+        assertThat(playback.bind(carried = true)).isFalse()
+    }
+
+    /** PostDetailVideo.md:49, :57 — suppressed, the return starts nothing. */
+    @Test
+    fun underSuppressionTheReturnStartsNothing() {
+        val playback = DetailPlayback.open(still, suppressed = false)
+        playback.left(playing, hidden = true)
+        playback.returned(suppressed)
+
+        assertThat(playback.bind(carried = true)).isFalse()
+    }
+
+    /** A turn recreates the activity and hides nothing: the clip goes on as it was, suppressed or not. */
+    @Test
+    fun aTurnedPhoneIsNoReturn() {
+        val playback = DetailPlayback.open(still, suppressed = false)
+        playback.left(playing, hidden = false)
+        playback.returned(suppressed)
+
+        assertThat(playback.bind(carried = false)).isTrue()
+    }
+
+    /** The screen's composition goes after its stop, when the clip is no longer its own: only the stop is heard. */
+    @Test
+    fun aLeavingIsToldOnce() {
+        val playback = DetailPlayback.open(still, suppressed = false)
+        playback.left(playing, hidden = true)
+        playback.left(taken, hidden = true)
+        playback.returned(allowed)
+
+        assertThat(playback.bindPlays).isTrue()
+    }
+
+    /** The sheet stands over the page that is left: its owed resume waits for its own dismissal. */
+    @Test
+    fun aLeavingUnderASheetKeepsWhatTheSheetOwes() {
+        val playback = DetailPlayback.open(still, suppressed = false)
+        playback.coverChanged(SurfaceCover.Suspended, playing, allowed)
+        playback.left(still, hidden = true)
+        playback.returned(allowed)
+        assertThat(playback.bindPlays).isFalse()
+
+        assertThat(playback.coverChanged(null, still, allowed)).isEqualTo(Command.Play)
+    }
+
+    /** PostDetailVideo.md:75, :77 — the viewer hands its own play state back. */
+    @Test
+    fun theViewersPlayStateComesBackWithTheClip() {
+        val playback = DetailPlayback.open(still, suppressed = false)
+        playback.lend()
+        assertThat(playback.bind(carried = false)).isFalse()
+
+        playback.lend()
+        assertThat(playback.bind(carried = true)).isTrue()
+    }
+
+    /** The return survives the page leaving the composition. */
+    @Test
+    fun whatTheClipWasDoingIsSavedWithThePage() {
+        val playback = DetailPlayback.open(still, suppressed = false)
+        playback.left(still, hidden = true)
+
+        val saved = with(DetailPlayback.Saver) { SaverScope { true }.save(playback) }
+        val restored = checkNotNull(DetailPlayback.Saver.restore(checkNotNull(saved)))
+        restored.returned(allowed)
+
+        assertThat(restored.bindPlays).isFalse()
     }
 
     private companion object {
