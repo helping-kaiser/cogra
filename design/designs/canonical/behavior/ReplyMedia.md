@@ -10,9 +10,15 @@ ALWAYS a comment's clip wears postDetail.threadSheet.commentCard.media.frame.sou
 
 ALWAYS a comment's clip wears the play disc in postDetail.threadSheet.commentCard.media.frame.soundDisc's place and nothing else GIVEN the device suppresses autoplay and the clip is not playing
 
+ALWAYS a comment's clip wears the play disc in postDetail.threadSheet.commentCard.media.frame.soundDisc's place and nothing else GIVEN the device itself stopped the clip and left it stopped, as after another app's sound took over or headphones came out, and the clip has not played since, where the device allows autoplay included (jakob 2026-12-22)
+
 WHEN tap a comment clip's play disc -> the clip plays where it stands in the thread AND it becomes the stage's incumbent
 
 WHEN tap postDetail.threadSheet.commentCard.media.frame.soundDisc -> sound turns on or off for every clip on every surface together
+
+WHEN the opinion pad opens over the comments sheet -> the playing comment's clip pauses on the frame it reached AND NEVER the thread's stage changes hands
+
+WHEN the opinion pad over the comments sheet closes GIVEN it paused a clip, under suppressed autoplay included -> that same clip resumes from the frame it reached AND NEVER the thread's stage re-elects
 
 ALWAYS the reader's own comment's ⋮ holds the own comment menu, Edit among its rows
 

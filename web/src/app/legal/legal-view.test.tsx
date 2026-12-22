@@ -10,7 +10,6 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import PrivacyPage, { metadata as privacyMetadata } from "../privacy/page";
 import TermsPage, { metadata as termsMetadata } from "../terms/page";
-import { LegalView } from "./legal-view";
 
 let search = new URLSearchParams();
 vi.mock("next/navigation", () => ({ useSearchParams: () => search }));
@@ -28,7 +27,7 @@ function answers(inForce: Version) {
   server.use(
     gqlLink.query("LegalDocument", ({ variables, query }) => {
       asked.push(variables.kind as string);
-      // The announced version is not even asked for (see "a reader with nothing to accept").
+      // The announced version is not even asked for (terms-accept.test.tsx has the reader who owes it).
       expect(query).not.toContain("latest");
       return HttpResponse.json({
         data: {
@@ -137,15 +136,6 @@ describe.each([
     expect(text).not.toHaveTextContent("Deutscher");
   });
 
-  it("reads the same signed in, with nothing to accept drawn", async () => {
-    answers(inEnglish(CLAUSE));
-    const store = createTokenStore();
-    store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
-    renderWithProviders(<LegalView page={page} />, { store });
-    expect(await screen.findByTestId(`${page}.text`)).toHaveTextContent(CLAUSE);
-    expect(screen.queryByTestId(`${page}.text.consent`)).toBeNull();
-  });
-
   describe("the back arrow", () => {
     const back = () => screen.getByTestId(`${page}.header.back`);
     const open = async (query: string) => {
@@ -197,6 +187,18 @@ describe.each([
     const worn = [...document.querySelectorAll(`[data-testid^="${page}."]`)].map((e) => e.getAttribute("data-testid"));
     expect(worn.sort()).toEqual(Object.keys(registry.screens[board]!.nodes).sort());
   });
+});
+
+// Privacy.md: a changed Privacy Policy asks nothing, so the account's own read
+// is not made for it (an unhandled request fails the test).
+it("the Privacy Policy reads the same signed in, with nothing to accept", async () => {
+  const asked = answers(inEnglish(CLAUSE));
+  const store = createTokenStore();
+  store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
+  renderWithProviders(<PrivacyPage />, { store });
+  expect(await screen.findByTestId("privacy.text")).toHaveTextContent(CLAUSE);
+  expect(asked).toEqual(["PRIVACY_POLICY"]);
+  expect(screen.queryByRole("button")).toBeNull();
 });
 
 // jakob 2026-12-22: the text is the API's, never the client's.
