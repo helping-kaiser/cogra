@@ -407,6 +407,7 @@ class LinksOpenOnTopTest {
     fun aColdInviteLinkSignedOutReturnsToSignIn() {
         openedBy(INVITE)
         waitForRoute(Join::class)
+        assertThat(navController.previousBackStackEntry?.destination?.hasRoute<Login>()).isTrue()
         systemBack()
         waitForRoute(Login::class)
     }

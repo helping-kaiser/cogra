@@ -352,6 +352,8 @@ private fun ShellScope.InviteEntryDestination(entry: NavBackStackEntry) {
  * (Join.md:21) is Feed's root, where app-open lands.
  */
 private fun ShellScope.openForm(entry: NavBackStackEntry, arrival: Boolean, form: Join) {
+    // A door that has already given way opens no second form.
+    if (navController.currentBackStackEntry?.id != entry.id) return
     when {
         !arrival -> navController.navigate(form)
         signedIn == true && openedCold(entry) -> {
