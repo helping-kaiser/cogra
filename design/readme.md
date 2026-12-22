@@ -14951,8 +14951,8 @@ of that day on the profile picture:
   stood, the picture unused; off the profile badge it leaves the flow
   (`AvatarCrop`, the graph's edge).
 - `ProfileEditSeal`'s refusal line points at `Undo`, not at `Remove it`.
-- **Registry:** <the four numbers you measure after the edits, in the
-  Z3 bullet's wording>.
+- **Registry:** boards and paths unchanged, nothing lost; 273 boards, 10911
+  board-paths, 2625 distinct paths, 683 rule entries.
 
 
 ## 14. The canvases
