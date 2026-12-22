@@ -171,6 +171,11 @@ version tracks the Compose and Kotlin pair the app is on rather
 than the newest release: Coil follows the toolchain, so moving it
 up is an AGP and Kotlin migration, not a dependency bump.
 
+- **The phone's own photo picker is the only way in.** Every pick
+  opens the platform picker, so the app reads just what the author
+  chose and declares no media permission. The post composer persists
+  the read access it is handed, because a kept draft outlives the
+  picker's own grant.
 - **`AsyncImage`** draws every asset, inside a
   `Modifier.aspectRatio()` driven by `options.aspectRatio`, so
   the tile's space is reserved before a byte arrives and the feed

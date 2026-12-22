@@ -666,8 +666,8 @@ class CograNavGraphTest {
         compose.onNode(barSlot("compose")).performClick()
         // Creating a post is the wizard now (D19); the shipped composer
         // is reached only by editing one. It opens images-first, so the
-        // picker grid is the stage that greets the author.
-        waitForTag("wizard_pick_grid")
+        // pick region is the stage that greets the author.
+        waitForTag("wizard_pick_region")
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<ComposePost>()).isTrue()
         // A task flow owns the screen: the bar leaves (design.md §6).
         assertThat(compose.onAllNodes(isBottomBar()).fetchSemanticsNodes()).isEmpty()

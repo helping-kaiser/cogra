@@ -16,11 +16,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -128,15 +127,19 @@ fun ComposeWizardRoute(
         }
     }
 
-    // The system photo picker, behind the board's own "Your photos app"
-    // tile — the second way in, beside the in-app grid, and the one that
-    // never needs a permission
-    // (developer.android.com/training/data-storage/shared/photopicker).
+    // The platform's own photo picker, behind the region's one button. It asks
+    // for no media permission, and where a device has none the contract falls
+    // back to the system file chooser
+    // (developer.android.com/training/data-storage/shared/photo-picker/standard).
     // It lives on the route rather than in the screen so the screen
     // stays stateless and previewable.
+    val resolver = LocalContext.current.contentResolver
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(ComposeWizardState.MAX_POST_ASSETS),
-    ) { uris -> viewModel.onPickBatch(uris.map { it.toString() }) }
+    ) { uris ->
+        resolver.keepReadAccess(uris)
+        viewModel.onPickBatch(uris.map { it.toString() })
+    }
 
     // `ComposeCover`'s "A picture" tile: one picture, images only. A
     // cover is a still by contract — "it must be an image rather than
@@ -146,25 +149,20 @@ fun ComposeWizardRoute(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri -> uri?.let { viewModel.onPickCoverPicture(it.toString()) } }
 
-    // The in-app grid's permission, which the pick stage draws around
-    // the grid rather than in front of it.
-    val permission = rememberMediaPermission(onGranted = viewModel::onMediaPermissionGranted)
-
     ComposeWizardScreen(
         state = state,
-        permission = permission,
         onBodyChange = viewModel::onBodyChange,
         onModeChange = viewModel::onModeChange,
         onOpenPicker = {
             // Pictures *and* video: "Pick one picture, several, or one
-            // video" (`ComposePick`). The one-video-or-ten-pictures rule
-            // is the toggle's, not the picker's — the system picker has
+            // video". The one-video-or-ten-pictures rule
+            // is the step's, not the picker's — the system picker has
             // no way to express it.
             picker.launch(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
             )
         },
-        onTogglePick = viewModel::onTogglePick,
+        onRemovePick = viewModel::onRemovePick,
         onShapeChange = viewModel::onShapeChange,
         onFrameAsset = viewModel::onFrameAsset,
         onCropsChanged = viewModel::onCropsCommitted,
@@ -248,11 +246,10 @@ fun ComposeWizardRoute(
 @Composable
 internal fun ComposeWizardScreen(
     state: ComposeWizardState,
-    permission: MediaPermissionController,
     onBodyChange: (String) -> Unit,
     onModeChange: (BodyMode) -> Unit,
     onOpenPicker: () -> Unit,
-    onTogglePick: (String) -> Unit,
+    onRemovePick: (String) -> Unit,
     onShapeChange: (DraftShape) -> Unit,
     onFrameAsset: (Int) -> Unit,
     onCropsChanged: (Map<String, CropSpec>) -> Unit,
@@ -381,11 +378,10 @@ internal fun ComposeWizardScreen(
                 when (state.step) {
                     WizardStep.Body -> BodyStage(
                         state = state,
-                        permission = permission,
                         onBodyChange = onBodyChange,
                         onModeChange = onModeChange,
                         onOpenPicker = onOpenPicker,
-                        onTogglePick = onTogglePick,
+                        onRemovePick = onRemovePick,
                         onManagePictures = onManagePictures,
                         onDismissRefusal = onDismissRefusal,
                         onNext = onNext,
@@ -658,12 +654,11 @@ internal fun ComposeWizardScreen(
         )
     }
 
-    // `Discard your draft?`, raised from the dimmed roll (ComposeDraftDiscard).
+    // `Discard your draft?`, raised from the dimmed pick region (ComposeDraftDiscard).
     if (state.askingDraftDiscard) {
         AskDialog(
             title = "Discard your draft?",
-            body = "Picking pictures starts a new post, and this draft is what stands in the way. " +
-                "Discarding is the only thing that loses it.",
+            body = "Picking pictures starts a new post.",
             keepLabel = "Keep the draft",
             discardLabel = "Discard it",
             onKeep = onKeepDraftOffer,
@@ -700,20 +695,17 @@ internal fun ComposeWizardScreen(
 }
 
 /**
- * `ComposeWords` and `ComposePick` share the caption band above them,
- * and nothing else: the words half sits in the 24dp screen gutter like
- * a form, and the picker's grid runs to a 4dp margin like a sheet of
- * pictures, so the pick stage lays itself out rather than borrowing
- * [WizardBody].
+ * `ComposeWords` and `ComposePick` share the prompt band above them, and
+ * nothing else: the pick stage's tray, refusals and region each carry their
+ * own gutter, so it lays itself out rather than borrowing [WizardBody].
  */
 @Composable
 private fun ColumnScope.BodyStage(
     state: ComposeWizardState,
-    permission: MediaPermissionController,
     onBodyChange: (String) -> Unit,
     onModeChange: (BodyMode) -> Unit,
     onOpenPicker: () -> Unit,
-    onTogglePick: (String) -> Unit,
+    onRemovePick: (String) -> Unit,
     onManagePictures: () -> Unit,
     onDismissRefusal: (Int) -> Unit,
     onNext: () -> Unit,
@@ -721,8 +713,7 @@ private fun ColumnScope.BodyStage(
 ) {
     when (state.mode) {
         BodyMode.Words -> {
-            WizardCaption(
-                text = "The body is your words.",
+            PickPrompt(
                 actionText = "Add pictures instead",
                 onAction = { onModeChange(BodyMode.Media) },
                 actionTestTag = "wizard_switch_media",
@@ -744,27 +735,19 @@ private fun ColumnScope.BodyStage(
             }
         }
         BodyMode.Media -> {
-            WizardCaption(
-                // `ComposeDraft` re-words the caption behind its offer and
-                // drops the branch: with a draft on the table the question
-                // is that draft, and the grid below it is the alternative.
-                // The short form is jakob's (2026-08-31) — the dash points
-                // at the grid, which says "pick pictures" better than a
-                // sentence repeating the fresh-composer caption could.
-                text = if (state.draftOffer != null) {
-                    "Or start fresh —"
-                } else {
-                    "Pick one picture, several, or one video."
-                },
-                actionText = "Write words instead".takeIf { state.draftOffer == null },
-                onAction = { onModeChange(BodyMode.Words) },
-                actionTestTag = "wizard_switch_words",
-            )
+            // Under a kept draft the card's own pair is the choice, so no escape
+            // stands between it and the region (`ComposeDraft`).
+            if (state.draftOffer == null) {
+                PickPrompt(
+                    actionText = "Write words instead",
+                    onAction = { onModeChange(BodyMode.Words) },
+                    actionTestTag = "wizard_switch_words",
+                )
+            }
             PickHalf(
                 state = state,
-                permission = permission,
                 onOpenPicker = onOpenPicker,
-                onTogglePick = onTogglePick,
+                onRemovePick = onRemovePick,
                 onManagePictures = onManagePictures,
                 onDismissRefusal = onDismissRefusal,
                 onNext = onNext,
@@ -775,44 +758,27 @@ private fun ColumnScope.BodyStage(
 }
 
 /**
- * The pick stage under its caption: the roll and its Next, or — while a kept
- * draft is offered — the roll waiting under its shield (`ComposeDraftBody`).
+ * The pick stage under its prompt: the step and its Next, or — while a kept
+ * draft is offered — the region waiting under its shield (`ComposeDraftBody`).
  */
 @Suppress("LongParameterList") // one callback per thing the stage answers
 @Composable
 private fun ColumnScope.PickHalf(
     state: ComposeWizardState,
-    permission: MediaPermissionController,
     onOpenPicker: () -> Unit,
-    onTogglePick: (String) -> Unit,
+    onRemovePick: (String) -> Unit,
     onManagePictures: () -> Unit,
     onDismissRefusal: (Int) -> Unit,
     onNext: () -> Unit,
     onAskDiscardDraft: () -> Unit,
 ) {
     if (state.draftOffer != null) {
-        // THE ROLL, WAITING (`ComposeDraftBody`): dimmed to 55% and out
-        // of reach, with ONE control over it named for what it will
-        // ask — so a tap, a keyboard and a screen reader reach the same
-        // answer (ComposeDraft.md), and the tiles underneath stay
-        // unreachable.
+        // THE REGION, WAITING (`ComposeDraftBody`): dimmed and out of reach,
+        // with ONE control over it named for what it will ask — so a tap, a
+        // keyboard and a screen reader reach the same answer (ComposeDraft.md).
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .alpha(DIMMED)
-                    .clearAndSetSemantics { },
-            ) {
-                PickStage(
-                    state = state,
-                    permission = permission.permission,
-                    onRequestPermission = permission.request,
-                    onOpenSettings = permission.openSettings,
-                    onOpenPicker = onOpenPicker,
-                    onTogglePick = onTogglePick,
-                    onShowAll = onManagePictures,
-                    onDismissRefusal = onDismissRefusal,
-                )
+            Column(Modifier.fillMaxSize()) {
+                PickRegion(look = PickRegionLook.Held, onChoose = onOpenPicker, foot = Space.x6)
             }
             Box(
                 Modifier
@@ -825,17 +791,13 @@ private fun ColumnScope.PickHalf(
     } else {
         PickStage(
             state = state,
-            permission = permission.permission,
-            onRequestPermission = permission.request,
-            onOpenSettings = permission.openSettings,
             onOpenPicker = onOpenPicker,
-            onTogglePick = onTogglePick,
+            onRemovePick = onRemovePick,
             onShowAll = onManagePictures,
             onDismissRefusal = onDismissRefusal,
         )
         // `ComposePick` and `ComposePicked` both close on the pill in
-        // its own band under the grid — the grid runs to its own
-        // margin, so the band carries the screen gutter itself.
+        // its own band under the region.
         WizardFooter {
             CograButton(
                 text = "Next",
@@ -847,8 +809,6 @@ private fun ColumnScope.PickHalf(
         }
     }
 }
-
-private const val DIMMED = 0.55f
 
 /** The stage's own name — no step counter, per design/readme.md §13. */
 internal fun ComposeWizardState.headerTitle(): String = when (step) {
