@@ -237,7 +237,10 @@ describe("a running upload nothing waits on any more (ProfileEdit.md:117)", () =
     await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
   });
 
-  it("keeps the upload while a newer pick is only being framed, and when its crop is left by the arrow", async () => {
+  it.each([
+    { way: "arrow", label: "Back to the edit" },
+    { way: "X", label: "Leave" },
+  ])("keeps the upload while a newer pick is only being framed, and when its crop is left by the $way", async ({ label }) => {
     installEncoder();
     server.use(myProfileHandler());
     renderEdit();
@@ -249,8 +252,11 @@ describe("a running upload nothing waits on any more (ProfileEdit.md:117)", () =
     });
     await screen.findByTestId("avatarCrop.next");
     expect(running.aborted).toBe(false);
-    fireEvent.click(screen.getByLabelText("Back to the edit"));
+    fireEvent.click(screen.getByLabelText(label));
     await screen.findByTestId("profile-edit");
+    // The earlier pick still stands on the edit.
+    expect(screen.getByTestId("profileEdit.undo")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
     expect(running.aborted).toBe(false);
     expect(FakeXhr.made).toHaveLength(1);
   });

@@ -224,9 +224,8 @@ export function ProfileEditScreen({
   // and Save takes the same upload rather than sending the bytes again.
   const pictureUpload = useRef<PictureAttempt | null>(null);
   // LEAVING THE EDIT ABORTS A RUNNING UPLOAD (ProfileEdit.md:117), whichever
-  // way it is left: the arrow, the crop's or the seal's X, the browser's own
-  // back. React runs this cleanup once the screen is gone (react.dev,
-  // useEffect).
+  // way it is left: the arrow, the seal's X, the browser's own back. React
+  // runs this cleanup once the screen is gone (react.dev, useEffect).
   useEffect(
     () => () => {
       if (pictureUpload.current !== null) abortUnlessPressed(pictureUpload.current);
@@ -654,7 +653,10 @@ export function ProfileEditScreen({
           setCropping(null);
         }}
         onBack={() => setCropping(null)}
-        onLeave={backToProfile}
+        // THE X IS THE ARROW HERE: the edit comes back as it stood, the picture
+        // unused, and is never left, so an earlier pick's upload goes on
+        // (jakob 2026-12-22, seam 750). Off the badge it leaves the flow.
+        onLeave={() => setCropping(null)}
         opener="edit"
       />
     );

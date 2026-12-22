@@ -392,7 +392,8 @@ describe("Change picture and the picture's crop screen", () => {
     expect(screen.getByTestId("profileEdit.remove")).toHaveTextContent("Remove");
   });
 
-  it("leaves the flow from the X, nothing signed", async () => {
+  // Jakob 2026-12-22 (seam 750): off the edit the X never leaves the edit.
+  it("brings the edit back as it stood from the X, the picture unused, nothing signed", async () => {
     installEncoder();
     const prepare = vi.fn();
     server.use(myProfileHandler(), gqlLink.mutation("PrepareProfileUpdate", () => {
@@ -401,10 +402,16 @@ describe("Change picture and the picture's crop screen", () => {
     }));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
-    fireEvent.change(await screen.findByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
+    fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
+    fireEvent.change(screen.getByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
     fireEvent.click(await screen.findByLabelText("Leave"));
 
-    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
+    expect(await screen.findByTestId("profileEdit.bio.input")).toHaveValue("A new bio");
+    expect(screen.queryByTestId("avatarCrop.next")).toBeNull();
+    // No picture was picked: the lone button stands, with no Undo.
+    expect(screen.getByTestId("profileEdit.picture")).toHaveTextContent(/^Change picture$/);
+    expect(screen.queryByTestId("profileEdit.undo")).toBeNull();
+    expect(push).not.toHaveBeenCalled();
     expect(prepare).not.toHaveBeenCalled();
   });
 
