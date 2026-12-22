@@ -501,6 +501,14 @@ rather than the largest.
   re-encode carries no metadata forward, so EXIF — location,
   device serial — is gone before upload, and the server strips
   again rather than trusting it.
+- **The stream fits a clip by its shape** (`streamFit`). A clip of
+  9:16 or taller, or within one percent of 9:16, stands as tall as
+  the stage, its sides cut evenly where the stage is the taller
+  shape; every wider clip stands whole. The fit is CSS alone, so
+  nothing measures the stage. Every other surface keeps its own fit.
+- **The last-clip notice has one condition** (`saysLastClip`): the
+  list's end, save on the stream that opened as the landing after
+  the reader created the post.
 
 ## Installing to the home screen
 
