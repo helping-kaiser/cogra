@@ -14939,9 +14939,10 @@ open points, all as recommended:
 **Afterwards, 2026-12-22 (law only, no drawing).** jakob's three answers
 of that day on the profile picture:
 
-- The upload abort holds in the picture's own flow too: leaving it, or a
-  newer picture or framing from the crop, aborts an upload that still
-  runs, while `Sign the change` was not pressed (`AvatarSeal`).
+- The upload abort holds in the picture's own flow too: leaving it, or
+  `Next` pressed again on the crop, aborts an upload that still runs,
+  while `Sign the change` was not pressed; `Back` to the crop and
+  `Restore the key` abort nothing (`AvatarSeal`).
 - Save on Edit profile over an upload that already failed or was refused
   opens the seal, whose gate reads the failure with `Sign the change`
   disabled; the other changes are never signed without the picture

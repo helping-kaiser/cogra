@@ -66,7 +66,7 @@ WHEN press Back GIVEN Sign the change was not pressed -> the picture's crop come
 
 WHEN press the header X GIVEN Sign the change was not pressed -> the flow is left AND nothing is signed
 
-WHEN the reader leaves the flow, or a newer picture or a new framing comes from the crop, GIVEN the new picture's upload still runs and Sign the change was not pressed -> that upload is aborted (jakob 2026-12-22, seam 748)
+WHEN the reader leaves the flow, or Next is pressed again on the crop, GIVEN the new picture's upload still runs and Sign the change was not pressed -> that upload is aborted AND NEVER Back from the seal to the crop aborts it AND NEVER Restore the key on the key-absent notice aborts it (jakob 2026-12-22, seam 748, seam 751)
 
 WHEN press Sign the change -> Back reads Close in its place from the press itself AND the header X is named Close AND NEVER Close dims
 
