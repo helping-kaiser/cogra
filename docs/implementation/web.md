@@ -256,6 +256,15 @@ still need on the wire at 8 kbit/s.
 Operations whose server sends mail before answering get 90 s.
 The figures live in `web/src/lib/api/bounded-fetch.ts`.
 
+**The profile edit aborts a picture upload nothing waits on.** A
+picked picture goes up as it comes back from its crop. Leaving the
+edit, `Undo`, or a newer picture back from its crop aborts the
+request itself: `uploadMedia` takes an `AbortSignal`, which rides
+Apollo's `fetchOptions` down to the `XMLHttpRequest`. No answer of
+an aborted upload reaches the screen. Once `Sign the change` is
+pressed the upload belongs to the change, which goes on when its
+seal closes.
+
 ## Routes
 
 The route map (Android parity per surface):

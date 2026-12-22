@@ -110,6 +110,7 @@ import {
   PictureDisc,
   ProfileMediaField,
   UNCHANGED,
+  type PickedPicture,
   type ProfileMediaChoice,
 } from "./profile-media-field";
 
@@ -122,6 +123,33 @@ const NODE: DataNode = { path: "profileEdit" };
 
 /** The write rule's line on Save, in the row's quiet register (`RowWriteRule`). */
 const REFUSED: DataNode = part(NODE, "refused");
+
+/** One picture's way up, from the moment its crop hands it back. */
+type PictureAttempt = {
+  readonly choice: PickedPicture;
+  /**
+   * THIS attempt's framed bytes once the encode answered: what a closed gated
+   * change's row keeps (DidntSign.md:51), gone with the attempt when a newer
+   * pick or Undo replaces it.
+   */
+  encoded: EncodedPicture | null;
+  readonly answer: Promise<PictureUpload>;
+  readonly abort: AbortController;
+  /**
+   * A pressed `Sign the change` waits on this upload. From the press the
+   * change goes on whatever closes, and is never cancelled
+   * (ProfileEditSeal.md:39), so its upload is no longer the edit's to abort.
+   */
+  pressed: boolean;
+};
+
+/**
+ * ProfileEdit.md:117: the upload nobody waits on any more is aborted, the
+ * request itself and not only its answer. One already answered is unmoved.
+ */
+function abortUnlessPressed(attempt: PictureAttempt): void {
+  if (!attempt.pressed) attempt.abort.abort();
+}
 
 /** The prepared change the seal holds and signs. */
 /** The text fields as Save sends them; the picture rides beside them. */
@@ -141,7 +169,7 @@ type Sealing =
       // picture's own seal prepares its change (`avatar-flow-screen.tsx`).
       readonly kind: "gated";
       readonly fields: SentFields;
-      readonly choice: ProfileMediaChoice;
+      readonly choice: PickedPicture;
       readonly summary: string;
     };
 
@@ -202,17 +230,24 @@ export function ProfileEditScreen({
   const [handle, setHandle] = useState("");
   const [standingName, setStandingName] = useState("");
   const [avatar, setAvatar] = useState<ProfileMediaChoice>(UNCHANGED);
+  // What stood before the pick, which Undo brings back: the profile's own
+  // picture or monogram, or a staged removal (ProfileEdit.md:115). A newer
+  // pick over a pick leaves it alone.
+  const [beforePick, setBeforePick] = useState<ProfileMediaChoice>(UNCHANGED);
   // THE NEW PICTURE GOES UP AS IT COMES BACK FROM THE CROP (ProfileEdit.md:31,
   // :33, :35, :111): its answer stands under the picture's row as it lands,
   // and Save takes the same upload rather than sending the bytes again.
-  // `encoded` holds THIS attempt's framed bytes once the encode answered: what
-  // a closed gated change's row keeps (DidntSign.md:51), gone with the attempt
-  // when a newer pick or Remove replaces it.
-  const pictureUpload = useRef<{
-    readonly choice: ProfileMediaChoice;
-    encoded: EncodedPicture | null;
-    readonly answer: Promise<PictureUpload>;
-  } | null>(null);
+  const pictureUpload = useRef<PictureAttempt | null>(null);
+  // LEAVING THE EDIT ABORTS A RUNNING UPLOAD (ProfileEdit.md:117), whichever
+  // way it is left: the arrow, the crop's or the seal's X, the browser's own
+  // back. React runs this cleanup once the screen is gone (react.dev,
+  // useEffect).
+  useEffect(
+    () => () => {
+      if (pictureUpload.current !== null) abortUnlessPressed(pictureUpload.current);
+    },
+    [],
+  );
   const [pictureProblem, setPictureProblem] = useState<PictureProblem | null>(null);
   // Whether the latest picture upload has answered: until it does, a Save
   // opens the seal with its gate reading the upload (ProfileEditSeal.md:23).
@@ -450,29 +485,36 @@ export function ProfileEditScreen({
     if (field !== undefined) setStaged((was) => ({ ...was, [field]: true }));
     setWriteRule(false);
   };
+  /**
+   * Lets go of the picture's upload: aborted if it still runs, its bytes no
+   * row's to keep, and its answer, however late, no longer the row's to show.
+   */
+  const dropPictureUpload = () => {
+    const attempt = pictureUpload.current;
+    pictureUpload.current = null;
+    setPictureProblem(null);
+    if (attempt === null) return;
+    attempt.encoded = null;
+    abortUnlessPressed(attempt);
+  };
   /** Starts the picked picture's upload; only the latest answer speaks for the row. */
-  const startPictureUpload = (choice: ProfileMediaChoice) => {
-    // A newer pick, Remove or the gate's Retry: the bytes held for the
-    // attempt before it are no row's to keep.
-    if (pictureUpload.current !== null) pictureUpload.current.encoded = null;
-    if (choice.kind !== "picked") {
-      pictureUpload.current = null;
-      setPictureProblem(null);
-      return;
-    }
+  const startPictureUpload = (choice: PickedPicture) => {
+    dropPictureUpload();
+    const abort = new AbortController();
     // The two legs of `uploadProfilePicture`, run apart so the bytes are held
     // between them.
-    const mine: NonNullable<typeof pictureUpload.current> = {
+    const mine: PictureAttempt = {
       choice,
       encoded: null,
       answer: encodeProfilePicture(choice).then((encoded) => {
         if (encoded.kind !== "encoded") return encoded;
         if (pictureUpload.current === mine) mine.encoded = encoded;
-        return uploadEncodedPicture(client, guard, encoded);
+        return uploadEncodedPicture(client, guard, encoded, abort.signal);
       }),
+      abort,
+      pressed: false,
     };
     pictureUpload.current = mine;
-    setPictureProblem(null);
     setPictureAnswered(false);
     void mine.answer.then((answer) => {
       if (pictureUpload.current !== mine) return;
@@ -480,10 +522,21 @@ export function ProfileEditScreen({
       setPictureAnswered(true);
     });
   };
-  const chooseAvatar = (next: ProfileMediaChoice) => {
+  const pickPicture = (next: PickedPicture) => {
+    if (avatar.kind !== "picked") setBeforePick(avatar);
     setAvatar(next);
-    if (next.kind !== "unchanged") stage();
+    stage();
     startPictureUpload(next);
+  };
+  const removePicture = () => {
+    setAvatar({ kind: "cleared" });
+    stage();
+  };
+  // Undo stages nothing, even where it brings a staged removal back, so the
+  // write rule's line stands through it (ProfileEdit.md:63).
+  const undoPicture = () => {
+    setAvatar(avatar.kind === "picked" ? beforePick : UNCHANGED);
+    dropPictureUpload();
   };
 
   // THE CHANGE'S SEAL stands in the edit's place; the edit waits as it was
@@ -504,7 +557,7 @@ export function ProfileEditScreen({
     const gated = async (
       progress: SigningProgress,
       fields: SentFields,
-      choice: ProfileMediaChoice,
+      choice: PickedPicture,
     ): Promise<ProfileChangeOutcome> => {
       // ONE PREPARATION PER CHANGE: once a press has prepared the change, every
       // later press (after an unanswered one, or `Try again`) asks that same
@@ -516,6 +569,7 @@ export function ProfileEditScreen({
       const ownersStill = () => tokenStore.activeAccountId() === owner;
       const current = pictureUpload.current;
       if (current === null || current.choice !== choice) return { kind: "dropped" };
+      current.pressed = true;
       const answer = await current.answer;
       // ProfileEditSeal.md:25, :27: an upload failing under a held press
       // drops it, the gate reading the fault.
@@ -645,7 +699,7 @@ export function ProfileEditScreen({
           if (cropping.kind !== "fine") return;
           // AvatarCrop.md:31: the edit comes back holding the new picture, and
           // NEVER the picture's own seal opens.
-          chooseAvatar({ kind: "picked", file: cropping.file, crop: cropping.crop });
+          pickPicture({ kind: "picked", file: cropping.file, crop: cropping.crop });
           setCropping(null);
         }}
         onBack={() => setCropping(null)}
@@ -691,7 +745,8 @@ export function ProfileEditScreen({
               name={displayName}
               currentUrl={avatarUrl}
               choice={avatar}
-              onChoice={chooseAvatar}
+              onRemove={removePicture}
+              onUndo={undoPicture}
               onPick={(file) => {
                 // The pick is screened before its crop opens (AvatarCrop.md:49):
                 // a refused file opens the crop empty, under its line.
@@ -701,23 +756,25 @@ export function ProfileEditScreen({
                   setCropping(pick.kind === "fine" ? { kind: "fine", file: pick.file, crop: CENTERED } : pick);
                 });
               }}
+              notice={
+                pictureProblem !== null &&
+                avatar.kind === "picked" && (
+                  // THE PICTURE'S ROW LINE (ProfileEdit.md:31-37, :111): a
+                  // failure a retry can change reads One picture didn't upload.
+                  // with Retry; a file the server refused, the fact alone; the
+                  // rate limit, the short limit line with Retry. The row's Undo
+                  // is the one way back, and Save still answers.
+                  <UploadErrorLine
+                    message={pictureProblem.limited === true ? UPLOAD_LIMITED : "One picture didn't upload."}
+                    onRetry={pictureProblem.refused ? undefined : () => startPictureUpload(avatar)}
+                    testId="profile-edit-upload-error"
+                    node={{ path: "profileEdit.uploadError" }}
+                  />
+                )
+              }
               testIdPrefix="profile-edit"
               node={NODE}
             />
-            {pictureProblem !== null && avatar.kind === "picked" && (
-              // THE PICTURE'S ROW LINE (ProfileEdit.md:31, :33, :35, :111), the
-              // other upload hosts' own line: a failure a retry can change
-              // reads One picture didn't upload. with Retry and Remove it; a
-              // file the server refused, the fact with Remove it alone; the
-              // rate limit, the short limit line with both. Save still answers.
-              <UploadErrorLine
-                message={pictureProblem.limited === true ? UPLOAD_LIMITED : "One picture didn't upload."}
-                onRetry={pictureProblem.refused ? undefined : () => startPictureUpload(avatar)}
-                onRemove={() => chooseAvatar(UNCHANGED)}
-                testId="profile-edit-upload-error"
-                node={{ path: "profileEdit.uploadError" }}
-              />
-            )}
             <TextField
               label="Display name"
               optional

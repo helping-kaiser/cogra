@@ -149,8 +149,9 @@ export function uploadFilename(type: string = OUTPUT_TYPE): string {
  * same at either, so a still leaves it out and the server reads POST.
  *
  * `signal` ends the request itself. It rides the operation's `fetchOptions`,
- * which the terminating link merges into the request (Apollo's HttpLink docs,
- * "Context options") and `boundedFetch` turns into `XMLHttpRequest.abort()`.
+ * which the terminating link puts on the request
+ * (https://www.apollographql.com/docs/react/api/link/apollo-link-http) and
+ * `boundedFetch` turns into `XMLHttpRequest.abort()`.
  * An aborted upload answers `failed`, as a request no answer reached does, so
  * a caller that aborts one stops listening to it.
  */
