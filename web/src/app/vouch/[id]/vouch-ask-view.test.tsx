@@ -118,13 +118,13 @@ describe("the ask (behavior/VouchAsk.md)", () => {
     asMember();
     const back = await screen.findByTestId("vouchAsk.header.back");
     expect(back).toHaveAccessibleName("Back");
-    expect(back).toHaveAttribute("href", "/");
+    expect(back).toHaveAttribute("href", "/feed");
   });
 
   it(":41 Not now leaves, nothing signed", async () => {
     const signer = asMember();
     fireEvent.click(await screen.findByTestId("vouchAsk.ask.later"));
-    expect(push).toHaveBeenCalledWith("/");
+    expect(push).toHaveBeenCalledWith("/feed");
     expect(signer.sign).not.toHaveBeenCalled();
   });
 
