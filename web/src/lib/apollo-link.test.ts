@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LogInDocument, UploadMediaDocument } from "@/__generated__/graphql";
 import { setDefaultXhrForTests } from "./api/bounded-fetch";
+import { uploadMedia } from "./api/media-api";
 import { authorizedLink } from "./apollo-link";
 import type { TokenStore } from "@/lib/session/token-store";
 import { FakeXhr } from "@/test/fake-xhr";
@@ -91,6 +92,32 @@ describe("the terminating link", () => {
     // The boundary is the browser's to choose, so the link must NOT have set a
     // content type of its own — a hand-set one would break the parse.
     expect(xhr.headers.has("content-type")).toBe(false);
+  });
+
+  it("ends an upload's own request when its signal aborts", async () => {
+    FakeXhr.reset();
+    setDefaultXhrForTests(() => new FakeXhr() as unknown as XMLHttpRequest);
+    const abort = new AbortController();
+    const blob = new Blob([new Uint8Array([1, 2, 3])], { type: "image/webp" });
+
+    const upload = uploadMedia(clientWith("t0ken"), { blob }, abort.signal);
+    await vi.waitFor(() => expect(FakeXhr.made[0]?.sends).toBe(1));
+    expect(FakeXhr.made[0]!.aborted).toBe(false);
+    abort.abort();
+
+    expect(FakeXhr.made[0]!.aborted).toBe(true);
+    expect((await upload).kind).toBe("failed");
+  });
+
+  it("never sends an upload whose signal has already aborted", async () => {
+    FakeXhr.reset();
+    setDefaultXhrForTests(() => new FakeXhr() as unknown as XMLHttpRequest);
+    const blob = new Blob([new Uint8Array([1, 2, 3])], { type: "image/webp" });
+
+    const upload = await uploadMedia(clientWith("t0ken"), { blob }, AbortSignal.abort());
+
+    expect(upload.kind).toBe("failed");
+    expect(FakeXhr.made.reduce((sends, xhr) => sends + xhr.sends, 0)).toBe(0);
   });
 
   it("leaves every fileless operation on the plain JSON POST", async () => {

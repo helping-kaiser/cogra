@@ -84,14 +84,16 @@ export async function encodeProfilePicture(picked: {
 
 /**
  * The network's leg: uploads the encoded picture and answers the asset's id
- * with the ledger the intent check holds the signed payload to.
+ * with the ledger the intent check holds the signed payload to. Aborting
+ * `signal` ends the request; what this then answers is nobody's to read.
  */
 export async function uploadEncodedPicture(
   client: ApolloClient,
   guard: AuthGuard,
   encoded: EncodedPicture,
+  signal?: AbortSignal,
 ): Promise<PictureUpload> {
-  const result = await guard.run(() => uploadMedia(client, { blob: encoded.blob }));
+  const result = await guard.run(() => uploadMedia(client, { blob: encoded.blob }, signal));
   if (result.kind === "success") {
     // The echo first: an avatar whose recorded bytes are not the ones sent is
     // never named (uploads.ts). Sending them again may land them whole, so it
