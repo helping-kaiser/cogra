@@ -55,7 +55,7 @@ import org.intellij.markdown.parser.constraints.CommonMarkdownConstraints
  * formulas and its bare tildes strike words out, and a legal text means both
  * as they are written.
  */
-internal object LegalFlavour : CommonMarkFlavourDescriptor() {
+private object LegalFlavour : CommonMarkFlavourDescriptor() {
     override val markerProcessorFactory: MarkerProcessorFactory = object : MarkerProcessorFactory {
         override fun createMarkerProcessor(productionHolder: ProductionHolder): MarkerProcessor<*> =
             GFMMarkerProcessor(productionHolder, CommonMarkdownConstraints.BASE)
