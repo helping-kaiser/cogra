@@ -19,8 +19,10 @@ import {
   heldStream,
   onScreen,
   openStream,
+  saysLastClip,
   streamBack,
   streamFor,
+  streamForDoor,
   streamOriginToken,
   type LoadOrigin,
   type OriginPage,
@@ -264,6 +266,46 @@ describe("the hold across the detail, and the cold link (BD-R2; readme §13, the
 
   it("a cold link to a clip that is not a stream clip opens no stream", () => {
     expect(streamFor("w", post("w", "16:9"))).toBeNull();
+  });
+});
+
+// Reel.md:147, :149 (design round 89 reel fill, 3872f44e6; jakob 2026-12-22).
+describe("the stream says the last clip", () => {
+  const door = (landing: "published" | "edited" | null, comment: string | null = null) => ({
+    comment,
+    reply: false,
+    landing,
+    from: null,
+  });
+
+  it("says it at a list's end and nowhere before", () => {
+    const stream = openStream({ origin: { kind: "feed" }, rows: [post("a"), post("b")], startId: "a" });
+    expect(saysLastClip(stream.snapshot)).toBe(false);
+    stream.next();
+    expect(saysLastClip(stream.snapshot)).toBe(true);
+  });
+
+  it("says nothing on the landing after the reader created the post, spent opening and return included", () => {
+    const stream = streamForDoor("a", post("a"), null, door("published"))!;
+    expect(saysLastClip(stream.snapshot)).toBe(false);
+    stream.spendOpening(stream.pendingOpening);
+    expect(streamFor("a", post("a"))).toBe(stream);
+    expect(streamForDoor("a", post("a"), "stream:a", door(null, "c1"))).toBe(stream);
+    expect(saysLastClip(stream.snapshot)).toBe(false);
+  });
+
+  it("says it on every other stream of one clip: an edit's landing, a door, a cold link", () => {
+    expect(saysLastClip(streamForDoor("a", post("a"), null, door("edited"))!.snapshot)).toBe(true);
+    expect(saysLastClip(streamForDoor("a", post("a"), "notifications", door(null))!.snapshot)).toBe(true);
+    forgetStream();
+    expect(saysLastClip(streamFor("a", post("a"))!.snapshot)).toBe(true);
+  });
+
+  it("says it again when the new post's clip is opened another way", () => {
+    streamForDoor("a", post("a"), null, door("published"));
+    expect(saysLastClip(openStream({ origin: { kind: "feed" }, rows: [post("a")], startId: "a" }).snapshot)).toBe(true);
+    streamForDoor("a", post("a"), null, door("published"));
+    expect(saysLastClip(streamForDoor("a", post("a"), "notifications", door(null))!.snapshot)).toBe(true);
   });
 });
 

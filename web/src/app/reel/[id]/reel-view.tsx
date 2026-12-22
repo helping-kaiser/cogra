@@ -2,7 +2,7 @@
 
 // THE STREAM (`design/designs/canonical/screens/Reel.jsx`, `ReelSensitive.jsx`;
 // behavior/Reel.md, behavior/ReelSensitive.md; roadmap.md:596-609). The clip's
-// fit cites Reel.md of design round 89 reel fill, 3872f44e6.
+// fit and the last-clip notice cite Reel.md of design round 89 reel fill, 3872f44e6.
 //
 // A portrait or square clip's tap opens it: the list the clip was tapped in,
 // narrowed to clips at least as tall as wide, in that list's order (Reel.md:3) — held by
@@ -65,9 +65,9 @@ import { useHiddenSet } from "@/lib/hidden/provider";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useSeenOnOpen } from "@/lib/history/seen-tracker";
 import {
-  atTheEnd,
   emptied,
   onScreen,
+  saysLastClip,
   streamBack,
   streamFor,
   streamForDoor,
@@ -868,7 +868,7 @@ function Clip({
   // the reason follows it where there is one (ReelSensitive.md:9).
   const source = veilSourceLine(veilSource(post), veilReason(post));
 
-  const notice = atTheEnd(state) ? (
+  const notice = saysLastClip(state) ? (
     <ReelPlate node={part(CAPTION, "notice")}>
       <span className="text-on-surface-variant">{LAST_CLIP_HERE}</span>
     </ReelPlate>

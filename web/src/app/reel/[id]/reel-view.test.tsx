@@ -2542,6 +2542,37 @@ describe("a door opens the stream on that one clip (Reel.md:5-15, :165-167, :251
     expect(seenQueue.hasSeen("p1")).toBe(false);
   });
 
+  // Reel.md:147, :149 (design round 89 reel fill, 3872f44e6; jakob 2026-12-22,
+  // hand test): the landing after creating is the view of the new post, not a list.
+  it("the_create_landing_says_nothing_of_a_last_clip, on a return from a page it opened too", async () => {
+    const created = reelPost("p1", "9:16", { landing: { __typename: "Landing", state: "PENDING" } });
+    server.use(served(created));
+    const view = renderWithProviders(<ReelView postId="p1" door={door({ published: true })} />, {
+      store: signedInStore(),
+      stanceData: createStubStanceData(),
+    });
+    expect(await screen.findByText(SIGNED_STILL_SETTLING)).toBeInTheDocument();
+    expect(screen.queryByText(LAST_CLIP_HERE)).toBeNull();
+    expect(screen.queryByTestId(byNode("reel.caption.notice"))).toBeNull();
+    view.unmount();
+
+    renderWithProviders(<ReelView postId="p1" />, { store: signedInStore(), stanceData: createStubStanceData() });
+    expect(screen.getByTestId(byNode("reel.caption.title"))).toHaveTextContent("Clip p1");
+    expect(screen.queryByTestId(byNode("reel.caption.notice"))).toBeNull();
+  });
+
+  it("the_new_posts_clip_opened_another_way_says_the_last_clip_again", async () => {
+    server.use(served(reelPost("p1")));
+    const view = renderWithProviders(<ReelView postId="p1" door={door({ published: true })} />, {
+      stanceData: createStubStanceData(),
+    });
+    await screen.findByTestId(byNode("reel.backDisc"));
+    view.unmount();
+
+    renderWithProviders(<ReelView postId="p1" door={door({ from: "notifications" })} />, { stanceData: createStubStanceData() });
+    expect(await screen.findByTestId(byNode("reel.caption.notice"))).toHaveTextContent(LAST_CLIP_HERE);
+  });
+
   // Reel.md:23, :263 (seam 694 point 4): the landing after an edit begun on
   // History's or Saved's own-post menu is the one-clip stream, its back disc
   // naming where the edit began and going there.
