@@ -27,9 +27,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * A CLIP NOBODY CAN SEE DOES NOT PLAY (jakob 2026-12-22; Feed.md, Reel.md and
- * PostDetailVideo.md on a screen that is left): every surface that plays a
- * clip, on a screen that is left while it is still composed.
+ * A CLIP NOBODY CAN SEE DOES NOT PLAY (jakob 2026-12-22; Feed.md:83,
+ * Reel.md:189, PostDetailVideo.md:43 (design round 89 reel fill, 3872f44e6)):
+ * every surface that plays a clip, on a screen that is left while it is still
+ * composed.
  *
  * That is what a push, a tab switch and a back all are: Navigation stops the
  * entry being left at once (`ON_STOP`) and keeps it composed until its exit
@@ -99,7 +100,7 @@ class UnseenClipTest {
         assertThat(VideoStage.holding?.owner).isNull()
     }
 
-    /** PostDetailVideo.md:43 — and the clip that sheet stopped resumes once the reader is back. */
+    /** PostDetailVideo.md:45 — and the clip that sheet stopped resumes once the reader is back. */
     @Test
     fun theClipThatSheetStoppedResumesOnTheReturn() {
         showDetailUnderASheet()
@@ -111,7 +112,7 @@ class UnseenClipTest {
     }
 
     /**
-     * Feed.md:81, :83 — a backgrounded app gives its decoder back, and the clip
+     * Feed.md:81, :85 — a backgrounded app gives its decoder back, and the clip
      * resumes from the frame it reached, not from its start.
      */
     @Test

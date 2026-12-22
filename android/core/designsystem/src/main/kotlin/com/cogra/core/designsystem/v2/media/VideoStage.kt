@@ -418,7 +418,8 @@ object VideoStage {
      *
      * [keepPlace] is the app leaving the screen: the frame the clip had reached
      * is kept, so it "resumes from the frame it reached" when the app comes
-     * back (Feed.md:83) — given back once, to that clip alone.
+     * back (Feed.md:85 (design round 89 reel fill, 3872f44e6)) — given back
+     * once, to that clip alone.
      */
     fun release(keepPlace: Boolean = false) {
         putAwayAt = holding

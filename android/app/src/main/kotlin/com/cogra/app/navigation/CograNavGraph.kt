@@ -341,7 +341,8 @@ private fun CograNavGraphContent(
 
     // The shell's own dialogs stand over whatever page is up, so the clip under
     // them stops as under the page's own (Feed.md:61, PostDetailVideo.md:41,
-    // Reel.md:243): they announce into the registry every page's stands in.
+    // Reel.md:253 (design round 89 reel fill, 3872f44e6)): they announce into
+    // the registry every page's stands in.
     val shellLayers = rememberCoveringLayers()
     CompositionLocalProvider(LocalCoveringLayers provides shellLayers) {
         CoversSurface(open = shellState.joinPrompt, kind = CoverKind.Suspend)

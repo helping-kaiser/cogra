@@ -549,8 +549,9 @@ private fun Modifier.scaledSurface(ratio: Float, scale: ContentScale): Modifier 
  * **But never from a screen that is left.** Navigation stops the entry being
  * left at once and keeps it composed until its exit transition has run, so its
  * surface sees the stage it has just surrendered standing unowned: taking it
- * back there started the clip again with nobody left to stop it (jakob
- * 2026-12-22, hand test: the sound ran on under the trace and on another tab).
+ * back there started the clip again with nobody left to stop it, its sound
+ * running on under the trace and on another tab (Feed.md:83, Reel.md:189,
+ * PostDetailVideo.md:43 (design round 89 reel fill, 3872f44e6)).
  * Only a surface whose screen is started — visible, by the lifecycle guide
  * (developer.android.com/topic/libraries/architecture/compose) — makes the
  * claim; one that comes back claims by its start effect.

@@ -1,6 +1,6 @@
 // A CLIP NOBODY CAN SEE DOES NOT PLAY AND MAKES NO SOUND (jakob 2026-12-22;
-// Feed.md, Reel.md and PostDetailVideo.md on a screen that is left), on the
-// real NavHost: the feed's clip, the detail's and the stream's, each left by a
+// Feed.md:83, Reel.md:189, PostDetailVideo.md:43 (design round 89 reel fill,
+// 3872f44e6)), on the real NavHost: the feed's clip, the detail's and the stream's, each left by a
 // screen pushed over it, by a switch of tab, by back, and by the app leaving
 // the screen (the background and a locked phone are the same ON_STOP) — and
 // each playing again where the reader comes back to it.
@@ -137,7 +137,7 @@ class UnseenClipNavigationTest {
         assertStopped()
     }
 
-    /** Feed.md:81, :83 — the background and a locked screen are one ON_STOP to the app. */
+    /** Feed.md:81, :85 — the background and a locked screen are one ON_STOP to the app. */
     @Test
     fun theFeedsClipStopsWhenTheAppLeavesTheScreen() {
         onTheFeedPlaying()
