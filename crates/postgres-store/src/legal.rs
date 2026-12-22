@@ -103,10 +103,7 @@ pub async fn texts(
 
 /// The Terms version waiting for the account's acceptance: the latest,
 /// unless the account accepted it. None when nothing waits.
-pub async fn terms_to_accept(
-    pool: &PgPool,
-    user_id: Uuid,
-) -> Result<Option<Version>, sqlx::Error> {
+pub async fn terms_to_accept(pool: &PgPool, user_id: Uuid) -> Result<Option<Version>, sqlx::Error> {
     sqlx::query_as!(
         Version,
         "SELECT latest.version, latest.announced_at, latest.applies_from
@@ -134,11 +131,7 @@ pub async fn terms_to_accept(
 /// latest or is refused. An acceptance already recorded keeps its first
 /// time and answers true again, a superseded version's included, so a
 /// retry after a lost answer reads as the first call did.
-pub async fn accept_terms(
-    pool: &PgPool,
-    user_id: Uuid,
-    version: i32,
-) -> Result<bool, sqlx::Error> {
+pub async fn accept_terms(pool: &PgPool, user_id: Uuid, version: i32) -> Result<bool, sqlx::Error> {
     sqlx::query!(
         "INSERT INTO auth_terms_acceptances (user_id, version)
          SELECT $1, latest.version

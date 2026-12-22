@@ -29,9 +29,6 @@ impl LegalDocumentKind {
     }
 }
 
-/// The Terms or the Privacy Policy, as the versions that matter now. The
-/// two differ only between a version's announcement and the day it
-/// applies.
 pub struct LegalDocument {
     kind: LegalDocumentKind,
 }
@@ -42,6 +39,9 @@ impl LegalDocument {
     }
 }
 
+/// The Terms or the Privacy Policy, as the versions that matter now. The
+/// two differ only between a version's announcement and the day it
+/// applies.
 #[Object]
 impl LegalDocument {
     async fn kind(&self) -> LegalDocumentKind {
@@ -68,7 +68,6 @@ impl LegalDocument {
     }
 }
 
-/// One announced version of a legal document.
 pub struct LegalVersion {
     document: store::Document,
     row: store::Version,
@@ -84,6 +83,7 @@ impl LegalVersion {
     }
 }
 
+/// One announced version of a legal document.
 #[Object]
 impl LegalVersion {
     /// The version's number within its document, counting up from 1 —

@@ -100,7 +100,9 @@ async fn earlier_accounts_accepted_the_first_version_at_registration(pool: PgPoo
     let waiting = legal::terms_to_accept(&pool, later).await.expect("reads");
     assert_eq!(
         waiting,
-        legal::in_force(&pool, Document::Terms).await.expect("reads")
+        legal::in_force(&pool, Document::Terms)
+            .await
+            .expect("reads")
     );
     assert_eq!(waiting.map(|v| v.version), Some(1));
 }

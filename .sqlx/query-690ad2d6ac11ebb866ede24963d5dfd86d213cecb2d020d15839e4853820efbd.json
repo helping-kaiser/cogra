@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO auth_terms_acceptances (user_id, version)\n         SELECT $1, version FROM legal_versions\n         WHERE document = 'terms' AND applies_from <= NOW()\n         ORDER BY version DESC\n         LIMIT 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "690ad2d6ac11ebb866ede24963d5dfd86d213cecb2d020d15839e4853820efbd"
+}
