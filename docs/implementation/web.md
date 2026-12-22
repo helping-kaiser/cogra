@@ -441,7 +441,8 @@ elements, with tables from `micromark-extension-gfm-table` and
 
 Anything else keeps its words and loses its look, so no word of a legal
 text goes missing in silence: raw HTML and footnote marks stand as the
-characters typed, a picture as its description.
+characters typed, a picture as its description, a link to a place inside
+the page (`#4`) as its words.
 
 The back arrow follows the door (`?from=`): `Back to settings`, a plain
 `Back` to the join form that opened the page, else to the root. The join
