@@ -121,6 +121,19 @@ class ReelScreenTest {
         assertTitle("Clip c")
     }
 
+    /** Reel.md:149 (design round 89 reel fill, d0a3c5c6c) — a post's own view says nothing of a last clip. */
+    @Test
+    fun aPostsOwnViewSaysNothingOfALastClip() {
+        var shown: StreamOrigin by mutableStateOf(StreamOrigin.Door(null))
+        render(start = "c", origin = { shown })
+        firstFrame("c")
+        notice().assertDoesNotExist()
+
+        compose.runOnIdle { shown = StreamOrigin.Saved }
+
+        notice().assertTextEquals("That's the last clip here.")
+    }
+
     /** :127 — the line stands only where nothing follows. */
     @Test
     fun noLastClipLineStandsBeforeTheEnd() {

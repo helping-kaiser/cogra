@@ -637,6 +637,7 @@ internal fun ReelScreen(
                         rail = acts?.let { StreamRailActs(it, menu.sheets, snackbar) },
                     )
                 },
+                origin = origin,
                 originFailed = originFailed,
             )
             // A HIDE THAT TOOK EVERY CLIP (ReelMenu.md:47, :49): the stream stays,
@@ -673,6 +674,7 @@ private fun StreamPages(
     pager: PagerState,
     session: StreamSession,
     page: @Composable (post: PostView, onStage: Boolean, line: StreamLine?) -> Unit,
+    origin: StreamOrigin,
     originFailed: Boolean,
 ) {
     CompositionLocalProvider(LocalVideoSurfaceType provides VideoSurfaceType.TextureView) {
@@ -682,7 +684,7 @@ private fun StreamPages(
             modifier = Modifier.fillMaxSize(),
         ) { at ->
             val line = when {
-                session.isEnd(at) -> StreamLine.End
+                session.saysLastClip(at, origin) -> StreamLine.End
                 originFailed && session.wantsMore(at) -> StreamLine.Fault
                 else -> null
             }
