@@ -15049,7 +15049,7 @@ in the copy rule, and nothing stands in its place.
 
 - **Registry:** one path removed on purpose, `settings.sessions.footnote`,
   agreed with the implementation side (seam 781); 273 boards,
-  10898 board-paths, 2623 distinct, 683 rule entries.
+  10898 board-paths, 2623 distinct paths, 683 rule entries.
 
 ## 14. The canvases
 
