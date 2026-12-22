@@ -14977,6 +14977,21 @@ the next edit. Bio and Website keep `Optional`.
   agreed with the implementation side (seam 756); 273 boards, 10910
   board-paths, 2624 distinct paths, 683 rule entries.
 
+**The fullscreen viewers (jakob 2026-12-22; law only, no drawing).** His
+hand test: a nearly square clip classed as landscape was cut in the phone
+app's turned viewer, and every screen turned with the phone. The whole
+frame and "upright everywhere but the viewer" were law already (§4,
+*Orientation*); two texts that said the clip was "filling the turned
+screen" are corrected, the rule now holds on the web as in the phone app,
+and **the viewers hide the system status bar**, on the web in the installed
+app's fullscreen (his 2026-12-17 ruling kept the strip; it stays for the
+reel, and for the web viewer where there is no fullscreen). `Landing`'s
+walk line says again what the board draws: on arrival the walk stands and
+every reach is at rest.
+
+- **Registry:** unchanged, nothing lost; 273 boards, 10910 board-paths,
+  2624 distinct paths, 683 rule entries.
+
 
 ## 14. The canvases
 
