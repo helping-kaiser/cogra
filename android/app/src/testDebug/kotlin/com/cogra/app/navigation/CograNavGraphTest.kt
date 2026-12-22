@@ -1552,6 +1552,7 @@ class CograNavGraphTest {
         liveInvite()
         render()
         compose.runOnUiThread { compose.activity.dispatchNewIntent(joinIntent("/join/$inviteId")) }
+        compose.waitForIdle()
         compose.waitUntil(timeoutMillis = 30_000) { currentJoin() != null }
         assertThat(currentJoin()?.inviteId).isEqualTo(inviteId)
     }
@@ -1569,6 +1570,7 @@ class CograNavGraphTest {
         waitFor(isBottomBar())
 
         compose.runOnUiThread { compose.activity.dispatchNewIntent(joinIntent("/join/$inviteId")) }
+        compose.waitForIdle()
         compose.waitUntil(timeoutMillis = 30_000) { currentJoin() != null }
         waitForTag("join.header.back")
         compose.onNodeWithTag("join.header.back").performClick()
@@ -1620,6 +1622,7 @@ class CograNavGraphTest {
         waitFor(isBottomBar())
 
         compose.runOnUiThread { compose.activity.dispatchNewIntent(joinIntent("/join/$inviteId")) }
+        compose.waitForIdle()
         compose.waitUntil(timeoutMillis = 30_000) {
             compose.onAllNodes(hasText("This invite link has expired.")).fetchSemanticsNodes().isNotEmpty()
         }

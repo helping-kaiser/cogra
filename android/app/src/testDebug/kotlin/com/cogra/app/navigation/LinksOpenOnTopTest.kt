@@ -389,6 +389,14 @@ class LinksOpenOnTopTest {
     fun aColdDeletionLinkOnASessionLeavesTheFeedBeneath() =
         coldBackLandsOnFeedsRoot(DELETION, DeleteAccountConfirmed::class)
 
+    /** VerifiedApp.md:3, :15 — the landing waits for the session's answer, then stands, session or none. */
+    @Test
+    fun aColdVerificationLinkSignedOutStands() {
+        openedBy(VERIFY)
+        waitForTag("verify.title")
+        compose.onNodeWithTag("verify.onward").assertTextEquals("Sign in")
+    }
+
     /** Signed out, the form a cold invite link opens stands over sign-in, the signed-out first screen. */
     @Test
     fun aColdInviteLinkSignedOutReturnsToSignIn() {

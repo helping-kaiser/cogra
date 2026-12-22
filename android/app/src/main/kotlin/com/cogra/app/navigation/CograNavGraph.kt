@@ -81,6 +81,14 @@ import com.cogra.feature.profile.R as ProfileR
 /** The app's coarse auth phase; each value owns a navigation graph root. */
 enum class AuthPhase { LOADING, SIGNED_OUT, SIGNED_IN }
 
+/** Whether a session exists; null while the token store has not answered. */
+internal val AuthPhase.signedIn: Boolean?
+    get() = when (this) {
+        AuthPhase.LOADING -> null
+        AuthPhase.SIGNED_IN -> true
+        AuthPhase.SIGNED_OUT -> false
+    }
+
 /**
  * The activity-scoped auth-state holder: the token store decides. It also
  * hands the shell the account's deletion standing, which the shell forgets
@@ -163,17 +171,14 @@ private fun CograNavGraphContent(
     onBarShown: (Boolean) -> Unit,
 ) {
     val authState: AuthStateViewModel = hiltViewModel()
-    val phase by authState.phase.collectAsStateWithLifecycle()
+    val phaseState = authState.phase.collectAsStateWithLifecycle()
+    val phase by phaseState
 
     // The read shells (Feed, PostDetail, Profile) live on both stacks
     // and swap their write affordances for join entries when anonymous
     // (android.md "Screens"). Null while the cold phase resolves:
     // neither affordance shows, the web twin's "resolving" branch.
-    val signedIn = when (phase) {
-        AuthPhase.LOADING -> null
-        AuthPhase.SIGNED_IN -> true
-        AuthPhase.SIGNED_OUT -> false
-    }
+    val signedIn = phase.signedIn
 
     // Auth drives navigation: a genuine phase flip lands on the new
     // phase's root with a cleared stack (android/CLAUDE.md
@@ -363,7 +368,7 @@ private fun CograNavGraphContent(
     val shell = Shell(
         navController = navController,
         authState = authState,
-        signedIn = signedIn,
+        phase = phaseState,
         applicant = signedIn == true && applicant,
         ownHandle = ownHandle.takeIf { signedIn == true },
         state = shellState,
