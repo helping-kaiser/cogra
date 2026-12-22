@@ -143,6 +143,7 @@ class AvatarFlowUploadAbortTest : AvatarFlowHarness() {
     fun aPressedChangesUploadGoesOnWhenItsSealClosesAndTheChangeIsSigned() = runTest(dispatcher) {
         val (vm, upload) = uploading()
         vm.seal.onSign()
+        dispatcher.scheduler.runCurrent()
         // Close: the seal goes, the entry pops, the ViewModel is cleared.
         assertThat(vm.onBack()).isFalse()
         store.clear()
