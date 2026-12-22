@@ -906,6 +906,7 @@ async fn execution_deletes_the_device_locks(pool: PgPool) {
     for statement in [
         "INSERT INTO user_preferences (user_id) VALUES ($1)",
         "INSERT INTO auth_terms_acceptances (user_id, version) VALUES ($1, 1)",
+        "INSERT INTO auth_age_checks (user_id) VALUES ($1)",
         "INSERT INTO user_view_log (user_id, content_id, kind) VALUES ($1, gen_random_uuid(), 'post')",
         "INSERT INTO user_bookmarks (user_id, content_id, kind) VALUES ($1, gen_random_uuid(), 'post')",
     ] {
@@ -932,6 +933,7 @@ async fn execution_deletes_the_device_locks(pool: PgPool) {
         ("auth_key_backup_challenges", "user_id"),
         ("user_preferences", "user_id"),
         ("auth_terms_acceptances", "user_id"),
+        ("auth_age_checks", "user_id"),
         ("user_view_log", "user_id"),
         ("user_bookmarks", "user_id"),
         ("user_hidden_actors", "viewer_id"),
@@ -1428,6 +1430,7 @@ async fn invited_applicant(rig: &WireRig, inviter: &Member, handle: &str) -> Inv
             json!({ "input": {
                 "inviteLink": link, "handle": handle,
                 "email": email, "password": MEMBER_PASSWORD,
+                "dateOfBirth": rig::ADULT_BIRTH,
             }}),
         )
         .await;

@@ -101,6 +101,7 @@ async fn applicant_with(
             json!({ "input": {
                 "inviteLink": link, "handle": handle,
                 "email": email, "password": MEMBER_PASSWORD,
+                "dateOfBirth": rig::ADULT_BIRTH,
             }}),
         )
         .await;

@@ -27,6 +27,10 @@ use postgres_store::PgPool;
 /// can mint a token the server itself could have minted — an expired one.
 pub const SESSION_SEED: [u8; 32] = [7; 32];
 
+/// A date of birth the age check passes, for suites that register an
+/// applicant and are about something else.
+pub const ADULT_BIRTH: &str = "1991-07-23";
+
 /// An access token for `user_id`, signed with the rig's session key, that
 /// expired an hour ago: well-formed and genuine, refused only for its age.
 pub fn expired_access_token(user_id: uuid::Uuid) -> String {

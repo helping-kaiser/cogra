@@ -326,10 +326,12 @@ pub enum RegisterOutcome {
 /// credentials in the applicant state, the first profile version
 /// (display name = handle until the owner edits), the account's ask link
 /// (auth.md "The ask link"), its acceptance of the Terms version in force
-/// (auth.md "Accepting the Terms"), and the application row against the
-/// link, in its issuer's queue. A dead account — never verified and past
-/// `dead_before` — holding the handle or email is deleted first, so the
-/// experience never depends on the reaper's schedule.
+/// (auth.md "Accepting the Terms"), that its holder passed the age check
+/// (auth.md "The age check": the caller ran it), and the application row
+/// against the link, in its issuer's queue. A dead account — never
+/// verified and past `dead_before` — holding the handle or email is
+/// deleted first, so the experience never depends on the reaper's
+/// schedule.
 ///
 /// The link row is locked for the transaction and its usability read
 /// again under the lock, so two registrations racing for one single-use
@@ -416,6 +418,12 @@ pub async fn register_account(
     .execute(&mut *tx)
     .await?;
     crate::legal::accept_at_registration(&mut tx, account_id).await?;
+    sqlx::query!(
+        "INSERT INTO auth_age_checks (user_id) VALUES ($1)",
+        account_id,
+    )
+    .execute(&mut *tx)
+    .await?;
     sqlx::query!(
         "INSERT INTO auth_applications (id, account_id, approver_id, invite_link_id)
          VALUES ($1, $2, $3, $4)",
