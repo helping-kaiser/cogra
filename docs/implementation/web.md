@@ -361,6 +361,13 @@ ride the feed and the own profile. Settings hangs off the
 profile's gear; invites is a standalone entry on the own
 profile.
 
+A link opened over the app returns to where the app stood
+([design/readme.md §4](../../design/readme.md#4-visual-foundations),
+*Navigation*): on Back the invite form and the ask read this window's
+history through the Navigation API and return to the nearest page
+beneath them (`web/src/lib/ui/link-return.ts`). Over nothing, and in a
+browser without the API, the arrow is a link to the feed.
+
 Gating is client-side — tokens are client-held, so the server
 never knows the auth state. The `(app)` route group's layout
 guards the gated routes and replaces a signed-out visit to

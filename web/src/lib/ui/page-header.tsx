@@ -1,7 +1,8 @@
 // The house page header (Android's TopAppBar): a back arrow, the page title,
 // and an optional trailing action — one pattern for every inner surface. The
-// arrow is a LINK, not history.back(), so a deep-linked visitor with no history
-// still lands somewhere sensible. Tab roots carry no back arrow.
+// arrow is a LINK with a target of its own, so a deep-linked visitor with no history
+// still lands somewhere sensible; a screen a link opened may take the press
+// (`returnBeneath`, `link-return.ts`). Tab roots carry no back arrow.
 //
 // THE HEADER OWNS ITS BAND (design/components/navigation/PageHeader.jsx): 48px
 // tall, 12px of its own side padding, and a 48px SQUARE back target with no
@@ -40,6 +41,7 @@ export function PageHeader({
   backTestId,
   backScroll,
   backHeld = false,
+  returnBeneath,
   action,
   node,
   deletionBand,
@@ -82,6 +84,12 @@ export function PageHeader({
    * named exception of backlog 191).
    */
   backHeld?: boolean;
+  /**
+   * Takes the arrow's press when it answers true: a screen a link opened
+   * returns to the place beneath it (`useReturnBeneath`). Asked through Next's
+   * `onNavigate`, so a modified click still opens `backHref` in a new tab.
+   */
+  returnBeneath?: () => boolean;
   action?: ReactNode;
   /**
    * The title's element, for a host that asks whether its one line cuts the
@@ -105,6 +113,12 @@ export function PageHeader({
               aria-label={backLabel}
               aria-disabled={backHeld || undefined}
               onClick={backHeld ? (event) => event.preventDefault() : undefined}
+              onNavigate={
+                returnBeneath &&
+                ((event) => {
+                  if (returnBeneath()) event.preventDefault();
+                })
+              }
               {...testAttributes(part(node, "back"), backTestId)}
               className="cg-state cg-focus grid size-12 flex-none place-items-center rounded-full text-on-surface-variant"
             >

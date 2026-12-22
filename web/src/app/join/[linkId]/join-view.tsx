@@ -45,6 +45,7 @@ import { HelpDot } from "@/lib/ui2/help-dot";
 import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { answeredFaultLine } from "@/lib/ui/error-messages";
+import { useReturnBeneath } from "@/lib/ui/link-return";
 import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
 import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 import { buttonClassName } from "@/lib/ui/button";
@@ -94,6 +95,9 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
   const phase = useAuthPhase();
 
   const inviteId = extractInviteId(linkId);
+  // The door's own way back stands (Join.md:17); only a link opens over a place.
+  const toPlaceBeneath = useReturnBeneath({ kind: "invite", id: inviteId ?? "" });
+  const returnBeneath = origin === "arrival" ? toPlaceBeneath : undefined;
 
   const [checkState, setCheckState] = useState<CheckState>({ status: "checking" });
   // Reset during render when the route param changes — the App Router
@@ -130,13 +134,13 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
   const unusable =
     inviteId === null || checkState.status === "notFound" || (check !== null && !check.usable) || spent;
 
-  if (unusable) return <InviteEntry invalid />;
+  if (inviteId === null || unusable) return <InviteEntry invalid />;
 
-  if (check === null || inviteId === null) {
+  if (check === null) {
     // The check in flight, or unanswered — neither is drawn; the page stands
     // bare under its header with the shared lines.
     return (
-      <TaskPage backHref={joinBackHref(origin)} backLabel="Back">
+      <TaskPage backHref={joinBackHref(origin)} backLabel="Back" returnBeneath={returnBeneath}>
         {checkState.status === "transportFailed" ? (
           <TransportError testId="invite_transport_error" />
         ) : (
@@ -149,7 +153,7 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
   }
 
   return (
-    <JoinPage inviteId={inviteId} inviter={inviterOf(check)} origin={origin} held={registering}>
+    <JoinPage inviteId={inviteId} inviter={inviterOf(check)} origin={origin} held={registering} returnBeneath={returnBeneath}>
       {/* AN INVITE LINK IGNORES SIGN-IN (Join.md:7, auth.md "Application"):
           one person may hold several accounts, so a signed-in reader — an
           applicant, a member, a key elsewhere alike — gets the same form,
@@ -192,6 +196,7 @@ function JoinPage({
   inviter,
   origin,
   held,
+  returnBeneath,
   children,
 }: {
   inviteId: string;
@@ -199,6 +204,8 @@ function JoinPage({
   origin: JoinOrigin;
   /** The registration is out: the arrow and the "?" refuse a press. */
   held: boolean;
+  /** Takes the arrow's press when the link opened over a place in the app. */
+  returnBeneath: (() => boolean) | undefined;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -208,6 +215,7 @@ function JoinPage({
       backHref={joinBackHref(origin)}
       backLabel="Back"
       backHeld={held}
+      returnBeneath={returnBeneath}
       headerAction={
         <HelpDot
           ariaLabel="About CoGra"
