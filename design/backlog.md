@@ -8403,3 +8403,22 @@ for: the round that next works on the chats.
 The web landing (`Landing`, `LandingWide`) has no description for the preview a messenger or a
 search result shows of `https://cogra.me`: no board draws one and the copy guide holds no words for
 it (impl seam 762). The words are jakob's to give. Waits for: his sentence.
+
+### 418 · A join prompt that is up when a link arrives · *design* · **filed 2026-12-22**
+
+A link that finds the phone app running opens its landing on top of where the app stood (impl seam
+785). No line says what becomes of a join prompt that is up at that moment; as built it stays over
+the landing. Waits for: a line, and jakob's word on whether the prompt closes.
+
+### 419 · A kept pick that can no longer be read · *design* · **filed 2026-12-22**
+
+The pick step (`ComposePick`, `ComposePickedErrors`) draws no state for a picked item that is gone
+from the phone when the step shows it again, as after its draft was kept (impl seam 786). As built it
+fails only at upload. Recommended: the item joins the refusals with a line of its own and Remove.
+Waits for: jakob's sentence.
+
+### 420 · More refusals than fit on the pick step · *design* · **filed 2026-12-22**
+
+`ComposePickedErrors` keeps the pick region under any number of refusals, and no board shows a count
+that overflows the screen or says which part scrolls (impl seam 786). As built the list scrolls and
+the region's button stays on screen. Waits for: a drawing.
