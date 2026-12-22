@@ -16,8 +16,6 @@ import com.cogra.domain.compose.fateOf
 import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.domain.didntsign.DidntSignRows
 import com.cogra.domain.media.CropSpec
-import com.cogra.domain.media.DeviceMedia
-import com.cogra.domain.media.DeviceMediaSource
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.media.VideoInfo
@@ -88,7 +86,6 @@ class ComposeWizardViewModel @Inject constructor(
     private val media: MediaRepository,
     private val processor: MediaProcessor,
     private val video: VideoProcessor,
-    private val deviceMedia: DeviceMediaSource,
     private val drafts: ComposeDraftStore,
     private val seals: SealedDraftStore,
     private val signer: WriteSigner,
@@ -147,7 +144,6 @@ class ComposeWizardViewModel @Inject constructor(
         state = _state,
         video = video,
         processor = processor,
-        deviceMedia = deviceMedia,
     )
 
     /** Every asset's journey onto the server (`WizardUploader`). */
@@ -269,14 +265,7 @@ class ComposeWizardViewModel @Inject constructor(
     fun onContinueDraft() {
         val current = _state.value
         val held = current.draftOffer ?: return
-        // The grid belongs to the device, not to the draft. Restoring
-        // replaces what was *authored*; carrying the grid across is what
-        // keeps the pick stage from emptying out under the offer — the
-        // permission effect fires on a *change* of permission, and
-        // answering the offer changes none, so a wiped grid was never
-        // refilled and the stage kept only its photos-app tile.
-        //
-        // THE CITATION CROSSES TOO, and for a sharper reason: the author
+        // THE CITATION CROSSES THE RESTORE: the author
         // reached this screen by asking to cite a node (D20), and the
         // draft is the answer to a different question — what they were
         // writing last week. Restoring it must not undo the gesture that
@@ -286,7 +275,6 @@ class ComposeWizardViewModel @Inject constructor(
         // A draft carries no license; the restored post starts from the
         // default like any new one, or from the author's pick already made.
         _state.value = ComposeWizardState.from(held).copy(
-            deviceMedia = current.deviceMedia,
             referenceSection = current.referenceSection,
             license = if (licenseTouched) current.license else startingLicense,
         )
@@ -301,9 +289,6 @@ class ComposeWizardViewModel @Inject constructor(
         // preview needs it, and the URIs may no longer resolve.
         _state.value.picked.forEach { mediaReader.readSourceRatio(it.uri) }
         mediaReader.restoreClipKind()
-        // A draft can be days old and the library has moved on since;
-        // one query is cheaper than showing a stale roll.
-        mediaReader.refreshDeviceMedia()
     }
 
     fun onDiscardDraft() {
@@ -313,14 +298,12 @@ class ComposeWizardViewModel @Inject constructor(
     }
 
     /**
-     * Authoring is the offer's third answer.
+     * A pick that lands while the offer stands answers it.
      *
-     * The board re-words the caption to "Or start fresh —" and points it
-     * at the grid, so picking a picture *is* an answer — and until it was
-     * recorded as one the offer stayed up over the work: the stage went
-     * on wearing the dim the offer puts on it, `draftToWrite` kept
-     * refusing to persist anything, and Continue was still there to
-     * replace the new pictures with the old draft.
+     * The dimmed region takes no pick, but one can still arrive: the picker
+     * is another app, and a result that comes back to a rebuilt screen finds
+     * the offer up. Unrecorded, the offer stayed up over the work and
+     * `draftToWrite` kept refusing to persist anything.
      *
      * The held draft is not cleared outright: the first write of the
      * fresh post overwrites the store, which is the same end state
@@ -402,7 +385,7 @@ class ComposeWizardViewModel @Inject constructor(
         _state.update { it.discardedHalf(next) }
     }
 
-    /** A tap on the dimmed roll raises `Discard your draft?` (ComposeDraftDiscard.md). */
+    /** A tap on the dimmed pick region raises `Discard your draft?` (ComposeDraftDiscard.md). */
     fun onAskDiscardDraft() = _state.update { it.copy(askingDraftDiscard = true) }
 
     /** `Keep the draft` or the scrim: the screen stands exactly as it was. */
@@ -410,54 +393,43 @@ class ComposeWizardViewModel @Inject constructor(
 
     fun onShapeChange(shape: DraftShape) = _state.update { it.copy(shape = shape) }
 
-    /**
-     * A tile in the device grid, or a `Cover`/remove badge in the tray.
-     * The asset's own ratio is read in the background — the crop step
-     * needs it, and reading it at pick time means the step opens
-     * already knowing every shape.
-     */
-    fun onTogglePick(uri: String) {
-        val current = _state.value
-        // A removal needs nothing read: it is the pick already in hand.
-        if (current.picked.any { it.uri == uri }) {
-            _state.update { it.togglePick(uri) }
-            // A pick removed after its upload started: cancel the work
-            // rather than leave an orphan the sweeper has to collect.
-            uploads.remove(uri)?.cancel()
-            return
-        }
-        onPickBatch(listOf(uri))
+    /** A tray tile's ×: the pick leaves, and an upload it had started stops with it. */
+    fun onRemovePick(uri: String) {
+        _state.update { it.removePick(uri) }
+        uploads.remove(uri)?.cancel()
     }
 
     /**
-     * What the photos app handed back, as ONE batch (`ComposePick.md`: "a
+     * What the picker handed back, as ONE batch (`ComposePick.md`: "a
      * fresh batch of pictures and a video is picked GIVEN nothing is in the
      * tray → the pictures are kept AND the video is refused").
      *
      * Each file is read first, then the pictures join before any clip is
      * judged — so a batch is judged as a batch, never by which file the
      * picker happened to list first. A file already in the tray is not
-     * picked twice (and never toggled off by a second pick).
+     * picked twice. A picker left with nothing hands back an empty batch,
+     * which changes nothing.
      */
     fun onPickBatch(uris: List<String>) {
         viewModelScope.launch {
             val fresh = uris.distinct().filter { uri -> _state.value.picked.none { it.uri == uri } }
-            val reads = fresh.map { it to readPick(it, _state.value.deviceMedia, video) }
-            val (clips, pictures) = reads.partition { (_, read) -> read.isClip }
-            (pictures + clips).forEach { (uri, read) -> pick(uri, read) }
+            val reads = fresh.map { it to video.info(it) }
+            val (clips, pictures) = reads.partition { (_, clip) -> clip != null }
+            (pictures + clips).forEach { (uri, clip) -> pick(uri, clip) }
         }
     }
 
-    private suspend fun pick(uri: String, read: PickRead) {
+    /** One read file, [clip] its header when it is a video, taken by the body's law. */
+    private suspend fun pick(uri: String, clip: VideoInfo?) {
         // The shared screening (`PickScale.kt`): a file nothing can read is
         // refused where it was offered rather than accepted and failed later
         // (`ComposePickedErrors`). Bytes are weighed after the pass that
         // shrinks them — a still at its upload, a clip after its transcode
         // (see `startVideoUpload`).
-        val refusal = if (read.isClip) null else screenPicture(uri, processor, knownReadable = read.known != null)
+        val refusal = if (clip != null) null else screenPicture(uri, processor)
         if (refusal != null) return _state.update { it.copy(refused = it.refused + refusal) }
         val before = _state.value.picked
-        _state.update { it.taking(uri, read) }
+        _state.update { it.withPick(uri, clip?.aspectRatio, clip?.durationMs) }
         val after = _state.value.picked
         // A refused pick never joined, so nothing below is its to do.
         if (after.none { it.uri == uri } || before.any { it.uri == uri }) return
@@ -465,7 +437,7 @@ class ComposeWizardViewModel @Inject constructor(
         // the crop preview (a clip already stated its shape). Replaced:
         // whatever the previous body was uploading is no longer this post's.
         if (after.size > before.size) settleOffer() else cancelUploadsExcept(uri)
-        if (after.size > before.size && !read.isClip) mediaReader.readSourceRatio(uri)
+        if (after.size > before.size && clip == null) mediaReader.readSourceRatio(uri)
     }
 
     /**
@@ -506,13 +478,6 @@ class ComposeWizardViewModel @Inject constructor(
     fun onFrameAsset(index: Int) = _state.update {
         it.copy(framingIndex = index.coerceIn(0, (it.picked.size - 1).coerceAtLeast(0)))
     }
-
-    /**
-     * Loads `ComposePick`'s grid. Called whenever a media permission is
-     * granted — including a re-grant, since a partial grant may have
-     * gained pictures since the last look.
-     */
-    fun onMediaPermissionGranted() = mediaReader.refreshDeviceMedia()
 
     // -- Details (`ComposeDetails`) --
 
@@ -1126,9 +1091,6 @@ class ComposeWizardViewModel @Inject constructor(
         /** Long enough that a typed word is one write, short enough to be a save. */
         const val DRAFT_SAVE_DEBOUNCE_MILLIS = 400L
 
-        /** How much of the camera roll the grid offers before the picker. */
-        const val DEVICE_MEDIA_PAGE = 300
-
         // The clip cap this surface screens against, named here for the
         // suite. It forwards to the shared screening (`PickScale.kt`),
         // where each number is written once for both composers.
@@ -1153,36 +1115,3 @@ internal fun attachmentFieldIndex(field: List<String>?): Int? =
 /** Whether one signing result is the expiry the calm notice speaks for. */
 private fun WriteResult.expired(): Boolean =
     this is WriteResult.Refused && errors.any { it.code == ErrorCode.STAGED_WRITE_EXPIRED }
-
-/** What a pick is, read before it is judged: its kind and its shape. */
-internal class PickRead(val known: DeviceMedia?, val header: VideoInfo?) {
-    val isClip: Boolean get() = known?.isVideo ?: (header != null)
-}
-
-/**
- * Reads one pick. The grid already knows the KIND, because `MediaStore` said
- * which collection the row came from; the system picker hands over a bare URI,
- * so that one is asked — a header read, not a decode.
- *
- * A CLIP'S SHAPE COMES FROM ITS OWN HEADER, grid or not. The store's
- * WIDTH/HEIGHT are the stored dimensions, with the rotation in a separate
- * ORIENTATION column (MediaProvider's `ModernMediaScanner`), so a phone's
- * portrait recording rows in as landscape — and the shape decides whether the
- * cover step stands (`hasCoverStep`). `VideoInfo` is post-rotation.
- */
-internal suspend fun readPick(uri: String, grid: List<DeviceMedia>, video: VideoProcessor): PickRead {
-    val known = grid.firstOrNull { it.uri == uri }
-    val header = if (known == null || known.isVideo) video.info(uri) else null
-    return PickRead(known, header)
-}
-
-/**
- * The pick [read] describes, taken by the body's law ([togglePick]). A grid
- * clip whose header will not read has no trustworthy shape: null, which takes
- * the cover step — the safe default `hasCoverStep` names.
- */
-internal fun ComposeWizardState.taking(uri: String, read: PickRead): ComposeWizardState = togglePick(
-    uri = uri,
-    sourceRatio = if (read.isClip) read.header?.aspectRatio else read.known?.aspectRatio,
-    durationMs = if (read.isClip) read.known?.durationMs ?: read.header?.durationMs ?: 0 else null,
-)
