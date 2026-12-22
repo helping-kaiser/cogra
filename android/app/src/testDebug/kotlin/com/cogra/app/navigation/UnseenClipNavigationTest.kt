@@ -172,7 +172,7 @@ class UnseenClipNavigationTest {
     @Test
     fun theDetailsClipStopsWithBack() {
         onTheFeedPlaying()
-        compose.runOnIdle { navController.navigate(Notifications) }
+        compose.runOnIdle { navController.navigate(Notifications()) }
         waitUntil { onTop<Notifications>() }
         compose.runOnIdle { navController.navigate(PostDetail("p1", from = "notifications")) }
         waitUntil { onTop<PostDetail>() }
@@ -238,7 +238,7 @@ class UnseenClipNavigationTest {
         onTheDetailPlaying()
         openTheViewer()
 
-        compose.runOnIdle { navController.navigate(Notifications) }
+        compose.runOnIdle { navController.navigate(Notifications()) }
         waitUntil { onTop<Notifications>() }
 
         assertStopped()
