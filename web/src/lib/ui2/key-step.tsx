@@ -29,7 +29,7 @@ import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
-import { fallbackMessage } from "@/lib/ui/error-messages";
+import { answeredFaultLine, fallbackMessage } from "@/lib/ui/error-messages";
 import { Snackbar } from "@/lib/ui/snackbar";
 
 import { FormTextField } from "./form-fields";
@@ -66,7 +66,8 @@ function revealLine(result: RevealResult): { field: string } | { fault: string }
     case "refused":
       return { fault: fallbackMessage(result.errors[0].code) };
     case "failed":
-      return { fault: NO_ANSWER };
+      // YourKeyGate.md: an INTERNAL is an answer, and only silence is no answer.
+      return { fault: answeredFaultLine(result.cause) ?? NO_ANSWER };
   }
 }
 

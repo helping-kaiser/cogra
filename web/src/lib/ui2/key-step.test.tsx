@@ -2,6 +2,7 @@
 // and the step's own lines (SignOutConfirm.md:47-61, DeleteAccount.md:51-63,
 // DeleteAccountPending.md:19-27). Each host's suite covers its own acts.
 
+import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -169,7 +170,10 @@ describe("a browser whose seed is sealed behind its backup", () => {
     ["no answer", { kind: "failed", cause: new Error("net") }, "That didn't send. Try again."],
     [
       "an INTERNAL",
-      { kind: "refused", errors: [{ code: "INTERNAL", message: "x", field: null }] },
+      {
+        kind: "failed",
+        cause: new CombinedGraphQLErrors({ errors: [{ message: "x", extensions: { code: "INTERNAL" } }] }),
+      },
       "That didn't go through. Try again.",
     ],
   ])("%s: the line stands above Show my key, the retry", async (_case, result, line) => {
