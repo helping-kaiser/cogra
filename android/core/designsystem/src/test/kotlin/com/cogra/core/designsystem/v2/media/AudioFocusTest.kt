@@ -84,8 +84,7 @@ class AudioFocusTest {
         show { DetailClip(item = item()) }
         soundOn()
 
-        headphonesOut()
-        assertStops()
+        stopByHeadphones()
         leaveAndComeBack()
 
         assertThat(VideoStage.holding?.owner).isNotNull()
@@ -98,8 +97,7 @@ class AudioFocusTest {
         show { Card() }
         soundOn()
 
-        headphonesOut()
-        assertStops()
+        stopByHeadphones()
         pad = true
         compose.waitForIdle()
         pad = false
@@ -120,12 +118,16 @@ class AudioFocusTest {
     }
 
     private fun headphonesOut() {
-        compose.runOnIdle { context.sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY)) }
+        context.sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         compose.waitForIdle()
     }
 
-    private fun assertStops() {
-        compose.waitUntil(TIMEOUT) { !plays() }
+    /** Media3 registers its receiver on the player's own thread, so the first broadcast may be too early for it. */
+    private fun stopByHeadphones() {
+        compose.waitUntil(TIMEOUT) {
+            headphonesOut()
+            !plays()
+        }
         compose.waitForIdle()
     }
 

@@ -557,11 +557,12 @@ class ReelScreenTest {
         compose.runOnIdle { VideoSound.toggle() }
         compose.waitForIdle()
 
-        compose.runOnIdle {
+        // Media3 registers its receiver on the player's own thread, so the first may be too early for it.
+        compose.waitUntil(10_000) {
             ApplicationProvider.getApplicationContext<Context>()
                 .sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+            paused == "a"
         }
-        compose.waitUntil(10_000) { paused == "a" }
         compose.waitForIdle()
 
         compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertExists()
