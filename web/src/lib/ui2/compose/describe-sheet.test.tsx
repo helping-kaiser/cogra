@@ -110,7 +110,14 @@ describe("DescribeSheet", () => {
 
   it("says when the description is past that cap", () => {
     open({ value: "x".repeat(ALT_TEXT_MAX_CHARS + 1) });
-    expect(screen.getByRole("alert")).toHaveTextContent(/too long/i);
+    expect(screen.getByRole("alert")).toHaveTextContent("A picture's description is at most 1,000 characters.");
+  });
+
+  it("says the video's own refusal past the cap", () => {
+    open({ video: true, value: "x".repeat(ALT_TEXT_MAX_CHARS + 1) });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "A video's description is at most 1,000 characters.",
+    );
   });
 
   // Visible but disabled over the cap, never hidden (the caps-affordance

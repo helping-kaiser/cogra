@@ -56,7 +56,7 @@ export function titleLength(title: string): number {
 /** The refusal an over-long title earns, or null. */
 export function titleProblem(title: string): string | null {
   return titleLength(title) > TITLE_MAX_CHARS
-    ? `Too long — at most ${TITLE_MAX_CHARS} characters.`
+    ? `A title is at most ${TITLE_MAX_CHARS.toLocaleString("en-US")} characters.`
     : null;
 }
 
@@ -69,7 +69,7 @@ export const DESCRIPTION_MAX_CHARS = 500;
 /** The refusal an over-long description earns, or null. Scalar values, as `titleProblem`. */
 export function descriptionProblem(description: string): string | null {
   return [...description.trim()].length > DESCRIPTION_MAX_CHARS
-    ? `Too long — at most ${DESCRIPTION_MAX_CHARS} characters.`
+    ? `A description is at most ${DESCRIPTION_MAX_CHARS.toLocaleString("en-US")} characters.`
     : null;
 }
 
@@ -82,7 +82,7 @@ export const BODY_MAX_CHARS = 5000;
 /** The refusal an over-long body earns, or null. Scalar values, as `titleProblem`. */
 export function bodyProblem(body: string): string | null {
   return [...body.trim()].length > BODY_MAX_CHARS
-    ? `Too long — at most ${BODY_MAX_CHARS} characters.`
+    ? `A post's words are at most ${BODY_MAX_CHARS.toLocaleString("en-US")} characters.`
     : null;
 }
 
@@ -95,7 +95,7 @@ export const SENSITIVE_REASON_MAX_CHARS = 140;
 /** The refusal an over-long reason earns, or null. Scalar values, as `titleProblem`. */
 export function sensitiveReasonProblem(reason: string): string | null {
   return [...reason.trim()].length > SENSITIVE_REASON_MAX_CHARS
-    ? `Too long — at most ${SENSITIVE_REASON_MAX_CHARS} characters.`
+    ? `A reason is at most ${SENSITIVE_REASON_MAX_CHARS.toLocaleString("en-US")} characters.`
     : null;
 }
 
