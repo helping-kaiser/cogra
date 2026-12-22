@@ -5,9 +5,15 @@
 // under its inviter's face — Android's InviteEntry/Apply folded into the link
 // route, since the route carries the id (web.md "Routes").
 //
-// A LINK THAT CANNOT BE USED reads JoinInvalid: the invite door's own field
-// and ways out under its heading (`InviteEntry invalid`), so a different link
-// can be pasted right there.
+// A LINK THAT CANNOT BE USED reads JoinInvalid where the reader pasted it, or
+// where the registration was refused for it: the invite door's own field and
+// ways out under its heading (`InviteEntry invalid`), so a different link can
+// be pasted right there. One OPENED FROM OUTSIDE never does (JoinInvalid.md:11,
+// :13; FeedBare.md): a guest lands on the bare view and a signed-in reader stays
+// where they were, each told once by a snackbar.
+//
+// THE QUIET HEAD stands behind the inviter's picture (Join.jsx): the picture is
+// the point the walk grows out of.
 //
 // THE FIELDS ANSWER ON THE PRESS. Typing never marks a field before the next
 // press of Create account; a press checks the handle's, the email's and the
@@ -34,7 +40,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import type { ErrorCode } from "@/__generated__/graphql";
@@ -48,7 +54,9 @@ import { useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { FormPasswordField, FormTextField } from "@/lib/ui2/form-fields";
 import { HelpDot } from "@/lib/ui2/help-dot";
 import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
+import { carrySnackbar, carrySnackbarAcrossLoads } from "@/lib/ui/carried-snackbar";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { ENTRY_QUIET, EntryHeadQuiet } from "@/lib/ui/entry-head";
 import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { useReturnBeneath } from "@/lib/ui/link-return";
 import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
@@ -70,6 +78,8 @@ const JOIN_BODY = part(JOIN, "body");
 const JOIN_TERMS = part(JOIN, "terms");
 const JOIN_PRIVACY = part(JOIN, "privacy");
 
+/** The one word for every dead link: expired, used up, revoked or resolving to nothing. */
+const DEAD_LINK = "This invite link has expired.";
 const HANDLE_SHAPE = "A handle is 3–30 characters: a–z, 0–9, _.";
 const EMAIL_SHAPE = "That doesn't look like an email address.";
 const LENGTH_LINES = {
@@ -115,6 +125,7 @@ type CheckState =
 export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origin?: JoinOrigin }) {
   const client = useApolloClient();
   const phase = useAuthPhase();
+  const router = useRouter();
 
   const inviteId = extractInviteId(linkId);
   // The door's own way back stands (Join.md:17); only a link opens over a place.
@@ -153,14 +164,27 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
   }, [client, inviteId]);
 
   const check = checkState.status === "found" ? checkState.check : null;
-  const unusable =
-    inviteId === null || checkState.status === "notFound" || (check !== null && !check.usable) || spent;
+  const dead = inviteId === null || checkState.status === "notFound" || (check !== null && !check.usable);
+  const deadArrival = dead && !spent && origin === "arrival";
 
-  if (inviteId === null || unusable) return <InviteEntry invalid />;
+  const leaveDeadLink = useEffectEvent(() => {
+    // A place in another document takes its words across the page load.
+    const say = (place: NavigationHistoryEntry) =>
+      (place.sameDocument ? carrySnackbar : carrySnackbarAcrossLoads)(DEAD_LINK);
+    if (phase === "signedIn" && toPlaceBeneath(say)) return;
+    carrySnackbar(DEAD_LINK);
+    router.replace("/feed");
+  });
+  const leaving = deadArrival && phase !== "resolving";
+  useEffect(() => {
+    if (leaving) leaveDeadLink();
+  }, [leaving]);
 
-  if (check === null) {
-    // The check in flight, or unanswered — neither is drawn; the page stands
-    // bare under its header with the shared lines.
+  if (spent || (dead && !deadArrival)) return <InviteEntry invalid />;
+
+  if (inviteId === null || check === null || deadArrival) {
+    // The check in flight or unanswered, or a dead link being left — none is
+    // drawn; the page stands bare under its header with the shared lines.
     return (
       <TaskPage backHref={joinBackHref(origin)} backLabel="Back" returnBeneath={returnBeneath}>
         {checkState.status === "transportFailed" ? (
@@ -247,7 +271,8 @@ function JoinPage({
         />
       }
     >
-      <div className="flex flex-col items-center text-center">
+      <div className="relative isolate flex flex-col items-center text-center" style={{ paddingTop: ENTRY_QUIET.pick }}>
+        <EntryHeadQuiet />
         <MonogramAvatar name={inviter.name} src={inviter.avatarUrl} size={64} node={JOIN_AVATAR} />
         <h1 {...testAttributes(JOIN_TITLE)} className="m-0 mt-4 text-headline-small">
           {inviter.name} invited you

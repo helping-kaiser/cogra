@@ -6,6 +6,7 @@ import { gql } from "@apollo/client";
 
 import type { RegisterMutationVariables } from "@/__generated__/graphql";
 import { createTokenStore } from "@/lib/session/token-store";
+import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { historyHolds, historyUnknown } from "@/test/history-beneath";
@@ -129,39 +130,18 @@ describe("JoinView", () => {
     expect(screen.getByTestId("join.handle.input")).toBeInTheDocument();
   });
 
-  it("refuses an unknown invite before the form", async () => {
-    server.use(
-      gqlLink.query("InviteLinkCheck", () => HttpResponse.json({ data: { inviteLinkCheck: null } })),
-    );
-    renderWithProviders(<JoinView linkId={ID} />);
+  // JoinInvalid.md:3 (the door has checked it; this is the link dying between).
+  it.each([
+    ["unknown", null],
+    ["unusable", { __typename: "InviteLinkCheck", usable: false, inviterHandle: "grace", inviter: null, expiresAt: "2026-08-08T00:00:00Z" }],
+  ])("reads JoinInvalid for an %s invite pasted at the door", async (_what, inviteLinkCheck) => {
+    server.use(gqlLink.query("InviteLinkCheck", () => HttpResponse.json({ data: { inviteLinkCheck } })));
+    renderWithProviders(<JoinView linkId={ID} origin="door" />);
     expect(await screen.findByRole("heading", { name: "This invite can't be used anymore" })).toBeInTheDocument();
     expect(screen.queryByTestId("join.handle.input")).not.toBeInTheDocument();
-  });
-
-  it("refuses an unusable invite before the form", async () => {
-    server.use(
-      gqlLink.query("InviteLinkCheck", () =>
-        HttpResponse.json({
-          data: {
-            inviteLinkCheck: {
-              __typename: "InviteLinkCheck",
-              usable: false,
-              inviterHandle: "grace",
-              expiresAt: "2026-08-08T00:00:00Z",
-            },
-          },
-        }),
-      ),
-    );
-    renderWithProviders(<JoinView linkId={ID} />);
-    expect(await screen.findByRole("heading", { name: "This invite can't be used anymore" })).toBeInTheDocument();
-    // JoinInvalid.md: the field and its ways out stand as the door's.
-    expect(screen.getByTestId("invite_input")).toBeInTheDocument();
-  });
-
-  it("flags a path segment with no invite in it without a network call", () => {
-    renderWithProviders(<JoinView linkId="not-an-invite" />);
-    expect(screen.getByRole("heading", { name: "This invite can't be used anymore" })).toBeInTheDocument();
+    // The field and its ways out stand as the door's.
+    expect(screen.getByTestId("inviteEntry.link.input")).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("surfaces a transport fault on the check", async () => {
@@ -380,6 +360,17 @@ describe("JoinView", () => {
     });
 
     // Join.md:9 — the face and the name over the form are the inviter's.
+    // Join.md:131.
+    it("wears the quiet head behind the inviter, hidden from assistive technology", async () => {
+      server.use(usableCheck);
+      renderWithProviders(<JoinView linkId={ID} />);
+      const avatar = await screen.findByTestId("join.avatar");
+      const head = avatar.previousElementSibling!;
+      expect(head).toHaveAttribute("aria-hidden", "true");
+      expect(head.querySelector(".cg-walk svg")).not.toBeNull();
+      expect(screen.queryByRole("img", { name: "cogra" })).not.toBeInTheDocument();
+    });
+
     it("the_face_and_the_name_over_the_form_are_the_links_inviters", async () => {
       server.use(usableCheck);
       renderWithProviders(<JoinView linkId={ID} />);
@@ -719,6 +710,75 @@ describe("JoinView", () => {
       expect(screen.getByTestId("join.password.input")).toHaveValue("");
       expect(screen.getByTestId("join.confirm.input")).toHaveValue("");
     });
+  });
+});
+
+// JoinInvalid.md:11, :13; FeedBare.md:21; Main.md:19-23.
+describe("a dead invite link opened from outside", () => {
+  const LINE = "This invite link has expired.";
+  const usedUp = { __typename: "InviteLinkCheck", usable: false, inviterHandle: "grace", inviter: null, expiresAt: "2026-08-08T00:00:00Z" };
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    replace.mockClear();
+    resetCarriedSnackbarForTests();
+  });
+  afterEach(historyUnknown);
+
+  function open({ signedIn, linkId = ID, check = usedUp }: { signedIn: boolean; linkId?: string; check?: object | null }) {
+    server.use(gqlLink.query("InviteLinkCheck", () => HttpResponse.json({ data: { inviteLinkCheck: check } })));
+    return renderWithProviders(
+      <>
+        <JoinView linkId={linkId} />
+        <CarriedSnackbar />
+      </>,
+      signedIn ? { store: signedInStore() } : {},
+    );
+  }
+
+  it.each<[string, { linkId?: string; check?: object | null }]>([
+    ["no longer usable", {}],
+    ["resolving to nothing", { check: null }],
+    ["carrying no invite at all", { linkId: "not-an-invite" }],
+  ])("%s lands a guest on the bare view under one snackbar, never JoinInvalid", async (_what, link) => {
+    const traversed = historyHolds("/posts/p1", `/join/${ID}`);
+    open({ signedIn: false, ...link });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/feed"));
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("carried-snackbar")).toHaveTextContent(LINE);
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(traversed).toEqual([]);
+  });
+
+  it("returns a signed-in reader to where they were, the words waiting for that document", async () => {
+    const traversed = historyHolds("/posts/p1", `/join/${ID}`);
+    const { unmount } = open({ signedIn: true });
+    await waitFor(() => expect(traversed).toEqual(["/posts/p1"]));
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("carried-snackbar")).not.toBeInTheDocument();
+    unmount();
+    const there = renderWithProviders(<CarriedSnackbar />);
+    expect(await screen.findByTestId("carried-snackbar")).toHaveTextContent(LINE);
+    there.unmount();
+    // Once: the document after that one says nothing.
+    resetCarriedSnackbarForTests();
+    renderWithProviders(<CarriedSnackbar />);
+    expect(screen.queryByTestId("carried-snackbar")).not.toBeInTheDocument();
+  });
+
+  it("says it at once where the place beneath is this same document", async () => {
+    const traversed = historyHolds("/posts/p1", `/join/${ID}`);
+    Object.assign(window.navigation.entries()[0]!, { sameDocument: true });
+    open({ signedIn: true });
+    await waitFor(() => expect(traversed).toEqual(["/posts/p1"]));
+    expect(screen.getByTestId("carried-snackbar")).toHaveTextContent(LINE);
+    expect(window.sessionStorage).toHaveLength(0);
+  });
+
+  it("opened cold lands a signed-in reader on their own feed", async () => {
+    open({ signedIn: true });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/feed"));
+    expect(screen.getByTestId("carried-snackbar")).toHaveTextContent(LINE);
   });
 });
 
