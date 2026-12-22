@@ -511,6 +511,12 @@ rather than the largest.
   through it, with `prefers-reduced-motion` dropping the smooth
   scroll. A comment's pictures never crop, so they share a fixed
   square frame and each whole frame is fitted inside it.
+- **A clip nobody can see never plays.** A route change unmounts the
+  page it leaves (`cacheComponents` stays off, so the App Router keeps
+  no hidden page), and the clip's stage pauses it on the frame it
+  reached; a sheet or a dialog over the surface and a hidden page
+  (`visibilitychange`) pause it too. So every list that draws clips
+  wraps them in a `StageHost`: a clip outside one hears no layer.
 - **A device-local preview is a plain `<img>`.** The crop step's
   source is an object URL the optimizer cannot fetch, so it is
   not asked to; `next/image` is for what the server serves.

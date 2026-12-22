@@ -25,6 +25,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { usePageVisible } from "@/lib/ui/page-visibility";
 import { PillButton } from "@/lib/ui2/pill-button";
 import { CoverRow } from "@/lib/ui2/compose/cover-row";
 import type { CoverAsset } from "@/lib/compose/wizard";
@@ -166,6 +167,14 @@ function Preview({
   useEffect(() => {
     if (ref.current) ref.current.muted = muted;
   }, [ref, muted]);
+
+  // THE PREVIEW STANDS ON NO STAGE, so it hears the page itself: a hidden page
+  // stops it where it is, as it stops every clip (Feed.md, the hidden page).
+  // Shown again it stays there — the preview only ever starts by a press.
+  const visible = usePageVisible();
+  useEffect(() => {
+    if (!visible) ref.current?.pause();
+  }, [ref, visible]);
 
   const seekTo = (to: number) => {
     const video = ref.current;
