@@ -10,6 +10,7 @@
 package com.cogra.app.navigation
 
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -49,6 +50,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.cogra.app.BuildConfig
 import com.cogra.app.R
 import com.cogra.app.ui.CograBottomBar
 import com.cogra.app.ui.DeviceLockKeeper
@@ -203,13 +205,18 @@ private fun CograNavGraphContent(
         if (phase == AuthPhase.SIGNED_OUT) authState.deletion.onSessionEnded(Instant.now())
         val from = navigatedPhase
         navigatedPhase = phase
-        // A cold start that opened an email-change, deletion or invite link
-        // signed in is already where it should be: the landing is the
-        // destination (an invite link ignores sign-in, Join.md:7).
+        // A cold start that opened an email-change, deletion, verification,
+        // reset or invite link signed in is already where it should be: the
+        // landing is the destination (an invite link ignores sign-in,
+        // Join.md:7; the verification link verifies whoever is signed in,
+        // VerifiedApp.md:17).
         val entry = navController.currentBackStackEntry
         val destination = entry?.destination
         val onLinkLanding = destination?.hasRoute(ChangeEmailLinked::class) == true ||
             destination?.hasRoute(DeleteAccountConfirmed::class) == true ||
+            destination?.hasRoute(VerifyEmail::class) == true ||
+            destination?.hasRoute(ResetNew::class) == true ||
+            destination?.hasRoute(ResetExpired::class) == true ||
             destination?.hasRoute(VouchAsk::class) == true ||
             (destination?.hasRoute(InviteEntry::class) == true && entry?.toRoute<InviteEntry>()?.inviteId != null)
         // An applicant's account deleted from here: the session ended because
@@ -256,10 +263,35 @@ private fun CograNavGraphContent(
     // deep-link docs require forwarding to handleDeepLink. Every link here
     // answers signed in as well as signed out: an invite link ignores
     // sign-in and opens over the signed-in state (Join.md:7), and the email
-    // change's, the deletion's and the reset's links answer either way (the
-    // deletion's and the reset's link is the capability, session or none).
+    // change's, the deletion's, the reset's and the verification's links
+    // answer either way (each link is the capability, session or none).
     val phaseNow by rememberUpdatedState(phase)
     val activity = LocalActivity.current as? ComponentActivity
+
+    // THE SHARED KINDS — a post, a comment, a profile, a tag (ReadLink.kt):
+    // held from the launch intent (cold) or a new intent (warm) until the
+    // phase has resolved and its own landing has run, then opened by the
+    // layer law. Saved, so a held link survives recreation and an opened one
+    // never opens twice.
+    var heldReadLink by rememberSaveable {
+        mutableStateOf(
+            activity?.intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data
+                ?.takeIf { readLinkOf(it, BuildConfig.WEB_ORIGIN) != null }
+                ?.toString(),
+        )
+    }
+    var heldReadLinkCold by rememberSaveable { mutableStateOf(heldReadLink != null) }
+    LaunchedEffect(heldReadLink, phase, graphReady, navigatedPhase) {
+        val held = heldReadLink ?: return@LaunchedEffect
+        if (!graphReady || phase == AuthPhase.LOADING || navigatedPhase != phase) return@LaunchedEffect
+        heldReadLink = null
+        val link = readLinkOf(Uri.parse(held), BuildConfig.WEB_ORIGIN) ?: return@LaunchedEffect
+        navController.openReadLink(
+            link,
+            ownHandle = ownHandle.takeIf { phase == AuthPhase.SIGNED_IN },
+            cold = heldReadLinkCold,
+        )
+    }
     // THE SYSTEM'S "MANAGE SPACE" DOOR (Settings.md: settings opens with
     // Clearing data in view, and nothing is cleared). `ManageSpaceActivity`
     // relays it here as one action, cold (the launch intent, read once) or
@@ -276,17 +308,25 @@ private fun CograNavGraphContent(
         navController.reportToCurrent(settingsClearingKey, true)
     }
     DisposableEffect(activity, navController) {
-        val listener = Consumer<Intent> { newIntent ->
-            if (newIntent.action == ACTION_MANAGE_SPACE) {
+        val listener = Consumer<Intent> { delivered ->
+            if (delivered.action == ACTION_MANAGE_SPACE) {
                 manageSpaceAsked = true
                 return@Consumer
             }
-            val path = newIntent.data?.path
+            val newIntent = delivered.onWebOrigin(BuildConfig.WEB_ORIGIN)
+            val link = newIntent.data
+            if (link != null && readLinkOf(link, BuildConfig.WEB_ORIGIN) != null) {
+                heldReadLinkCold = false
+                heldReadLink = link.toString()
+                return@Consumer
+            }
+            val path = link?.path
             val answersSignedIn = path?.startsWith(JOIN_PATH) == true ||
                 path?.startsWith(EMAIL_CHANGE_PATH) == true ||
                 path?.startsWith(DELETE_ACCOUNT_PATH) == true ||
                 path?.startsWith(VOUCH_PATH) == true ||
-                path?.startsWith(RESET_PATH) == true
+                path?.startsWith(RESET_PATH) == true ||
+                path == VERIFY_PATH
             if (phaseNow == AuthPhase.SIGNED_OUT || (answersSignedIn && phaseNow == AuthPhase.SIGNED_IN)) {
                 navController.handleDeepLink(newIntent)
             }

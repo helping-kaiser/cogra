@@ -362,10 +362,11 @@ unusable.
 
 Every emailed or shared link is a web URL on the per-environment
 web origin — the web app serves everyone the native apps don't
-reach. Every URL below but the verification URL opens the app
-where one is installed (Android App Links on the same paths); the
-web alone handles the verification URL, and the app has no
-verification entry of its own:
+reach. Every URL below opens the app where one is installed
+(Android App Links on the same paths, `http` and `https`), the
+installed web app where that is, and the browser otherwise
+(jakob 2026-12-17). The app claims these paths and no others of
+the host:
 
 - Invite: `https://<web-origin>/join/<link-id>`
 - Ask: `https://<web-origin>/vouch/<link-id>`
@@ -374,6 +375,16 @@ verification entry of its own:
 - Email change: `https://<web-origin>/email-change?token=<token>` —
   the unverified carve-out mails the verification URL instead
 - Account deletion: `https://<web-origin>/delete-account?token=<token>`
+- Post: `https://<web-origin>/posts/<post-id>`
+- Comment: `https://<web-origin>/posts/<post-id>?comment=<comment-id>`
+- Profile: `https://<web-origin>/u/<handle>`
+- Tag: `https://<web-origin>/topics/<name>`
+
+The app's verification landing is `VerifiedApp`, or `VerifyExpired`
+for a dead link: the link is the proof, and the app shows the
+verified state at once. A post, a comment, a profile or a tag opens
+as a layer over the state the app was in
+([design/readme.md §4](../../design/readme.md), *Navigation*).
 
 A mail carries the link alone: every link completes its flow on
 the web without the app.
