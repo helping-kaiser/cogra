@@ -5,6 +5,7 @@
 
 package com.cogra.feature.legal
 
+import android.text.Html
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -130,8 +131,15 @@ private fun ASTNode.leafWords(content: String): String = when (type) {
     MarkdownTokenTypes.WHITE_SPACE -> if (sibling(-1).endsLine() || sibling(1).endsLine()) "" else " "
     MarkdownTokenTypes.BLOCK_QUOTE -> ""
     MarkdownTokenTypes.HTML_TAG -> getTextInNode(content).toString()
-    else -> getUnescapedTextInNode(content)
+    else -> getUnescapedTextInNode(content).withEntitiesRead()
 }
+
+/** One character reference (`&nbsp;`, `&#167;`), which CommonMark reads as its character. */
+private val ENTITY = Regex("&(?:#\\d+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);")
+
+/** A name the platform does not know stays as typed. */
+private fun String.withEntitiesRead(): String =
+    replace(ENTITY) { Html.fromHtml(it.value, Html.FROM_HTML_MODE_LEGACY).toString() }
 
 private val LINE_ENDS = setOf(
     MarkdownTokenTypes.EOL,

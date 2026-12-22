@@ -164,6 +164,7 @@ class LegalMarkdownTest {
             "~~struck~~ and \$5 and \$10" to listOf("~~struck~~ and \$5 and \$10"),
             "snake_case, 2 * 3, a lone _ and *" to listOf("snake_case, 2 * 3, a lone _ and *"),
             "escaped \\*marks\\* and \\#" to listOf("escaped *marks* and #"),
+            "\u00a7 &#167; &amp; R&D; a&nbsp;b &lt;b&gt;" to listOf("\u00a7 \u00a7 & R&D; a\u00a0b <b>"),
             "the `code` word" to listOf("the code word"),
             "```\nline one\nline two\n```" to listOf("line one\nline two"),
             "> quoted\n> words\n>\n> twice" to listOf("quoted words", "twice"),
