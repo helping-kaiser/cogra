@@ -37,3 +37,9 @@ WHEN press terms.header.back or the system's Back GIVEN Accept was pressed and h
 WHEN the newer text cannot be read after the server refused the version for a newer one -> the older text stays AND terms.text.fault reads the line for the cause above terms.text.consent AND terms.text.consent stays, the retry AND NEVER the version is accepted
 
 WHEN the page reads the newer text in the older one's place -> the page stands at the top of the newer text AND NEVER the reader is left at terms.text.consent with a text they have not read down (jakob 2026-12-22)
+
+ALWAYS terms.loading, terms.fault, terms.text.language, terms.text.contents and the elements of the text are as on Terms
+
+ALWAYS terms.text.consent is absent GIVEN the text has not come or its read failed
+
+WHEN press terms.text.consent GIVEN the German text stands -> the same version is accepted as from the English one

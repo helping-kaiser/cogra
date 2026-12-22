@@ -15,3 +15,49 @@ ALWAYS the back arrow reads a plain Back GIVEN Privacy was opened from the join 
 WHEN press the header back arrow GIVEN Privacy was opened from settings -> settings returns
 
 WHEN press the header back arrow GIVEN Privacy was opened from the join form's Privacy Policy door -> the join form returns with every field as the reader left it, filled, half-filled or empty
+
+WHEN the text has not answered 200ms after the page opens -> privacy.loading reads Loading… where privacy.text will stand AND the header and its back arrow stand AND NEVER a spinner or a skeleton appears
+
+WHEN the text's read reaches no server -> privacy.fault reads Can't reach the server — the Privacy Policy can't load right now. in the failure voice, over an outlined privacy.fault.retry AND the header and its back arrow stand (jakob 2026-12-22)
+
+WHEN press privacy.fault.retry GIVEN the read now reaches the server -> privacy.text stands in the fault's place
+
+WHEN press privacy.fault.retry GIVEN the read still reaches no server -> privacy.fault stays in place
+
+ALWAYS privacy.text.language is one quiet line at the top of privacy.text, reading Deutsch on the English text and English on the German one (jakob 2026-12-22)
+
+WHEN press privacy.text.language -> the text stands in the other language in the same place, the same version AND privacy.header stays as it is (jakob 2026-12-22)
+
+ALWAYS the version line is the text's own first paragraph, an ordinary privacy.text.paragraph with nothing drawn for it (jakob 2026-12-22)
+
+ALWAYS a block quote of the text is privacy.text.quote, a block set apart by a quiet ground, in the text's own type and with no icon (jakob 2026-12-22)
+
+ALWAYS the summary is the first privacy.text.quote, under the version line (jakob 2026-12-22)
+
+ALWAYS the notice of the right to object is a privacy.text.quote like the summary, in its own section (jakob 2026-12-22)
+
+ALWAYS privacy.text.contents is one row reading Contents under the summary, folded when the page opens (jakob 2026-12-22)
+
+ALWAYS privacy.text.contents stands in the place of the text's own list of contents, which is not drawn a second time
+
+WHEN press privacy.text.contents.row GIVEN it is folded -> privacy.text.contents.list opens under it, one privacy.text.contents.list.jump for each section heading of the text, in the heading's own words (jakob 2026-12-22)
+
+WHEN press privacy.text.contents.row GIVEN it is open -> it folds
+
+WHEN press privacy.text.contents.list.jump -> the page moves to that section, its privacy.text.heading at the top of the text's place under the header (jakob 2026-12-22)
+
+WHEN press a link inside the text that points at a section of the same page -> the page moves to that section, as from privacy.text.contents.list.jump (jakob 2026-12-22)
+
+WHEN press a link in the text to an outside page -> that page opens outside the app AND the text stays where the reader left it
+
+WHEN press a mail address in the text -> the reader's own mail opens, addressed to it
+
+WHEN press a link in the text to the Terms -> Terms opens AND its back arrow returns to the text where the reader left it
+
+ALWAYS a privacy.text.list has at most two levels, bulleted or numbered (jakob 2026-12-22)
+
+ALWAYS a long heading, cell or address wraps inside the text's column, breaking a word only where it is longer than the line
+
+ALWAYS privacy.text.table is stacked GIVEN the page stands on a phone, each row a block, its first cell a bold line and every other cell under its column's name (jakob 2026-12-22)
+
+ALWAYS privacy.text.table is a real table, its columns side by side, GIVEN the page stands on a wide screen (jakob 2026-12-22)
