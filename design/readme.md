@@ -799,16 +799,25 @@ list's place and offers the way back (`ExploreNone`, `HistoryNone`,
 
 ### Orientation
 
-**Portrait everywhere but the viewer** (the K13 round). The product is
-one column read and acted on with one thumb, and every surface is drawn,
-budgeted and placed for a phone held upright — the pad's parked spot,
-the bar, the pinned footers. The viewer is the one surface whose job is
-to show a frame whole, and a landscape frame is only whole turned. So
-Android holds every screen in portrait and lets the viewer follow the
-device; **turning the phone on a detail that holds a landscape clip
-opens the viewer**, the clip filling the turned screen. The web locks
-nothing — a browser window is the reader's — and the column stays the
-column at its 42rem.
+**Upright everywhere but the fullscreen viewers** (the K13 round; jakob
+2026-12-22). The product is one column read and acted on with one thumb,
+and every surface is drawn, budgeted and placed for a phone held upright —
+the pad's parked spot, the bar, the pinned footers; turned sideways, any
+of them only looks broken. The picture and video viewers are the surfaces
+whose job is to show a frame whole, and a landscape frame is only whole
+turned. So every screen is held upright, in the phone app and on the web
+alike, and the viewers follow the device: there the frame stands whole,
+as large as the turned screen allows, black beside it where the shapes
+differ, and **the system status bar is hidden while a viewer stands**,
+back on every way out. The reel is not a viewer: it stays upright and
+keeps its status strip. **Turning the phone on a detail that holds a
+landscape clip opens the viewer**, turned, wherever the platform tells
+the page of the turn. The web holds upright where a page can: the
+installed web app by its manifest, its viewers turning in real
+fullscreen; a page in a browser tab, and any page on iOS, turns as the
+browser turns it, and nothing non-standard is built against that. A
+desktop window is the reader's, and the column stays the column at its
+42rem.
 
 ### Imagery
 
