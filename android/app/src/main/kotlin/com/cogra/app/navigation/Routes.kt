@@ -50,6 +50,13 @@ data class Join(
     val inviterAvatarUrl: String? = null,
 )
 
+/**
+ * The frozen account's screen, alone in place of the whole shell (AccountFrozen.md,
+ * AccountFrozenHold.md). The root of [AuthPhase.FROZEN], never navigated to by a door.
+ */
+@Serializable
+data object Frozen
+
 @Serializable
 data object Login
 

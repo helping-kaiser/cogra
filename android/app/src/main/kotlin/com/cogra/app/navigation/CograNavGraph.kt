@@ -51,6 +51,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.cogra.app.BuildConfig
 import com.cogra.app.R
+import com.cogra.app.ui.AccountFreezeKeeper
 import com.cogra.app.ui.CograBottomBar
 import com.cogra.app.ui.DeviceLockKeeper
 import com.cogra.app.ui.DidntSignKeeper
@@ -70,6 +71,7 @@ import com.cogra.core.designsystem.v2.media.rememberCoveringLayers
 import com.cogra.core.designsystem.v2.token.NavTransitions
 import com.cogra.domain.AccountState
 import com.cogra.domain.deletion.AccountDeletionState
+import com.cogra.domain.freeze.WatchReaderFreeze
 import com.cogra.domain.store.TokenStore
 import com.cogra.feature.notifications.BellViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -82,30 +84,41 @@ import java.time.Instant
 import javax.inject.Inject
 import com.cogra.feature.profile.R as ProfileR
 
-/** The app's coarse auth phase; each value owns a navigation graph root. */
-enum class AuthPhase { LOADING, SIGNED_OUT, SIGNED_IN }
+/**
+ * The app's coarse auth phase; each value owns a navigation graph root. FROZEN
+ * is a session whose account CoGra froze: the frozen screen stands in place of
+ * the whole shell until the freeze ends.
+ */
+enum class AuthPhase { LOADING, SIGNED_OUT, SIGNED_IN, FROZEN }
 
 /** Whether a session exists; null while the token store has not answered. */
 internal val AuthPhase.signedIn: Boolean?
     get() = when (this) {
         AuthPhase.LOADING -> null
-        AuthPhase.SIGNED_IN -> true
+        AuthPhase.SIGNED_IN, AuthPhase.FROZEN -> true
         AuthPhase.SIGNED_OUT -> false
     }
 
 /**
- * The activity-scoped auth-state holder: the token store decides. It also
+ * The activity-scoped auth-state holder: the token store decides, and what this
+ * device knows of the account's freeze, read together so a frozen account never
+ * passes through the open phase on its way to the frozen one. It also
  * hands the shell the account's deletion standing, which the shell forgets
  * when a session ends and reads for why it ended.
  */
 @HiltViewModel
 class AuthStateViewModel @Inject constructor(
     tokens: TokenStore,
+    watchReaderFreeze: WatchReaderFreeze,
     val deletion: AccountDeletionState,
 ) : ViewModel() {
     val phase: StateFlow<AuthPhase> =
-        tokens.tokens.map { pair ->
-            if (pair != null) AuthPhase.SIGNED_IN else AuthPhase.SIGNED_OUT
+        watchReaderFreeze().map { reader ->
+            when {
+                reader.account == null -> AuthPhase.SIGNED_OUT
+                reader.freeze != null -> AuthPhase.FROZEN
+                else -> AuthPhase.SIGNED_IN
+            }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, AuthPhase.LOADING)
 
     /** The signed-in account id; gates creator-only affordances. */
@@ -213,6 +226,9 @@ private fun CograNavGraphContent(
         if (phase == AuthPhase.SIGNED_OUT) authState.deletion.onSessionEnded(Instant.now())
         val from = navigatedPhase
         navigatedPhase = phase
+        // The frozen screen stands alone: no ask waits over it, and no link held
+        // for a sign-in opens when the freeze ends.
+        if (phase == AuthPhase.FROZEN) shellState.forgetAsks()
         // A cold start that opened an email-change, deletion, verification,
         // reset or invite link signed in is already where it should be: the
         // landing is the destination (an invite link ignores sign-in,
@@ -234,6 +250,8 @@ private fun CograNavGraphContent(
         val accountDeleted = phase == AuthPhase.SIGNED_OUT && authState.deletion.accountDeleted.value
         val root: Any = when {
             from == phase -> return@LaunchedEffect
+            // Whatever stood, a link's landing included, gives way (AccountFrozen.md).
+            phase == AuthPhase.FROZEN -> Frozen
             phase == AuthPhase.SIGNED_IN && from == AuthPhase.LOADING && onLinkLanding -> return@LaunchedEffect
             phase == AuthPhase.SIGNED_IN -> Feed
             accountDeleted -> Feed
@@ -289,6 +307,8 @@ private fun CograNavGraphContent(
         val held = heldLink?.let(Uri::parse) ?: return@LaunchedEffect
         if (!graphReady || phase == AuthPhase.LOADING || navigatedPhase != phase) return@LaunchedEffect
         heldLink = null
+        // A link that arrives while the account is frozen opens nothing.
+        if (phase == AuthPhase.FROZEN) return@LaunchedEffect
         val link = readLinkOf(held, BuildConfig.WEB_ORIGIN)
         if (link == null) {
             navController.openLandingOnTop(held)
@@ -338,12 +358,15 @@ private fun CograNavGraphContent(
         CoversSurface(open = shellState.joinPrompt, kind = CoverKind.Suspend)
         // Above the NavHost so the login security notice shows wherever
         // the post-login navigation lands (auth.md "Reuse detection").
-        SecurityNoticeHost()
+        if (phase != AuthPhase.FROZEN) SecurityNoticeHost()
     }
+    SilenceWhileFrozen(phase == AuthPhase.FROZEN, shellSnackbar)
     // The device lock's start-time duties (sign-out-custody §3.4-§3.5).
     DeviceLockKeeper()
     // The acts an earlier process left signing, asked after once (seam 650 point 1).
     DidntSignKeeper()
+    // How the account stands, asked again whenever the app comes back to the front.
+    AccountFreezeKeeper()
 
     // The guest prompt behind an account-needing slot (design.md §6):
     // ask, never bounce — the reader picks the auth flow or stays put.
@@ -451,6 +474,7 @@ private fun CograShellScaffold(
         ) {
             // The entry funnel and the mailed links' landings belong to no
             // tab: they are reached from outside, with nothing beneath.
+            frozenAccount()
             funnel(shell)
             linkLandings(shell)
             // ONE NESTED GRAPH PER DESTINATION SLOT (design/readme.md §13):

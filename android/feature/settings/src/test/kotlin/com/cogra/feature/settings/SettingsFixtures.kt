@@ -4,16 +4,31 @@ import com.cogra.domain.AccountState
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
 import com.cogra.domain.SessionInfo
+import com.cogra.domain.freeze.SignOutKeepingEverything
+import com.cogra.domain.freeze.SignOutOverSealedSet
+import com.cogra.domain.repo.SessionRepository
+import com.cogra.domain.search.ExploreDeviceStore
 import com.cogra.domain.settings.AccountEmail
 import com.cogra.domain.settings.EmailChangeLinkCheck
 import com.cogra.domain.settings.PendingEmailChange
 import com.cogra.domain.settings.SettingsAccount
+import com.cogra.domain.store.LockCustodyStore
+import com.cogra.domain.store.TokenStore
+import com.cogra.domain.testing.FakeExploreDeviceStore
 import com.cogra.domain.testing.ThrowingSessionRepository
 import com.cogra.domain.testing.ThrowingSettingsRepository
 import java.io.IOException
 import java.time.Instant
 
 internal val NOW: Instant = Instant.parse("2026-10-07T12:00:00Z")
+
+/** The sign-out of a sealed set, over a suite's own fakes. */
+internal fun sealedSetOver(
+    custody: LockCustodyStore,
+    tokens: TokenStore,
+    sessions: SessionRepository,
+    explore: ExploreDeviceStore = FakeExploreDeviceStore(),
+) = SignOutOverSealedSet(custody, explore, tokens, SignOutKeepingEverything(sessions, tokens))
 
 internal fun pending(
     codeConfirmed: Boolean = false,

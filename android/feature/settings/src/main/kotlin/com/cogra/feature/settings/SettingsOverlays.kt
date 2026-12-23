@@ -56,6 +56,36 @@ import com.cogra.domain.identity.LockFault
 private val Dialog = DataNode("settings") / "dialog"
 private val LicenseSheet = DataNode("settings") / "licenseSheet"
 
+/** Where the key step stands in `Sign out without a backup?`, on every surface that raises it. */
+internal val SignOutDialogExport = Dialog / "export"
+
+/**
+ * The two sign-out asks over whichever surface signs out: Settings' row and the
+ * frozen screen, which runs its sign-out as the row does (AccountFrozen.md).
+ */
+@Composable
+internal fun SignOutDialogs(state: SettingsUiState, actions: SettingsActions, keyStep: @Composable () -> Unit) {
+    if (state.signOutConfirmOpen) {
+        SignOutConfirm(
+            onMakeRecoveryCode = actions.onMakeRecoveryCode,
+            onLock = actions.onSignOutKeepLocked,
+            onErase = actions.onEraseAndSignOut,
+            onDismiss = actions.onDismissSignOutConfirm,
+            signingOut = state.signingOut,
+            pressed = state.signOutPressed,
+            fault = state.lockFault,
+            keyStep = keyStep,
+        )
+    }
+    if (state.signOutClearOpen) {
+        SignOutClear(
+            onLeave = actions.onSignOutClear,
+            onDismiss = actions.onDismissSignOutClear,
+            signingOut = state.signingOut,
+        )
+    }
+}
+
 /**
  * `SignOutConfirm` — asked only when the don't-remember switch is on and
  * this phone holds the only copy of an unbacked key. Focus lands on the
