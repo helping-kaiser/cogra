@@ -441,10 +441,7 @@ fun ProfileScreen(
             }
         },
     ) { padding ->
-        if (state.unread) {
-            ProfileUnread(state.notFound, onRetry, Modifier.padding(padding))
-            return@Scaffold
-        }
+        if (state.unread) return@Scaffold ProfileUnread(state.notFound, onRetry, Modifier.padding(padding))
         // The pull-to-refresh box wires up inside the Scaffold's content
         // slot (design/readme.md, "The pull-down lives on every full-screen
         // scrolling root"), and the collapsing top's gate inside IT: the
