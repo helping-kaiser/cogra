@@ -241,8 +241,8 @@ class JoinScreenTest {
         tag("join.fault").assertDoesNotExist()
     }
 
-    // Join.md:47 — the arrow, the "?" and Sign in refuse a press, never dimmed,
-    // while Create account waits on its answer (the two legal doors: JoinLegalDoorsTest).
+    // Join.md:51 — the arrow, the "?" and Sign in refuse a press, never dimmed,
+    // from 200ms until the answer (every way out, and the time before: JoinWaysOutTest).
     @Test
     fun theWaysOutRefuseAPressWhileTheRegistrationWaits() {
         val held = HeldOnboarding()
@@ -269,6 +269,7 @@ class JoinScreenTest {
         vm.onBirthDateChange(BirthDate("07", "11", "1996"))
         press("join.commit.action")
         compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(300)
         assertThat(vm.state.value.inFlight).isTrue()
         for (path in listOf("join.header.back", "join.header.help")) {
             compose.onNodeWithTag(path).assertIsEnabled().performClick()

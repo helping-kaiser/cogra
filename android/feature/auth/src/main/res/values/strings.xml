@@ -58,6 +58,9 @@
     <string name="reset_new_no_answer">That didn\'t send. Try again.</string>
     <string name="reset_new_rate_limited">Too many tries. Wait a little, then try again.</string>
     <string name="reset_new_not_through">That didn\'t go through. Try again.</string>
+    <!-- ResetNew.md:9-15: the link's check that did not answer with the link (jakob 2026-11-13, N9). -->
+    <string name="reset_new_unchecked">Can\'t reach the server — this link can\'t be checked right now.</string>
+    <string name="reset_new_retry">Retry</string>
 
     <string name="error_transport">Can\'t reach the server. Check your connection and try again.</string>
     <!-- SignIn.md:75: no answer reached the device; Sign in is the retry. -->

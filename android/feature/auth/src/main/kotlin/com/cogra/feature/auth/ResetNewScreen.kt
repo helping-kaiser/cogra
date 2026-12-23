@@ -6,6 +6,7 @@ package com.cogra.feature.auth
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,17 +36,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.withResumed
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
+import com.cogra.core.designsystem.v2.atom.ButtonKind
+import com.cogra.core.designsystem.v2.atom.ButtonSize
+import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograPasswordField
-import com.cogra.core.designsystem.v2.atom.LegalDoorsAlone
 import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
+import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
+import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.MAX_PASSWORD_LENGTH
 import com.cogra.domain.MIN_PASSWORD_LENGTH
 import com.cogra.domain.Outcome
+import com.cogra.domain.has
 import com.cogra.domain.repo.AccountRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,8 +64,17 @@ import javax.inject.Inject
 /** ResetNew's registered prefix (`nodes.json` `ResetNew` → `reset`). */
 private val RESET = DataNode("reset")
 
-/** The bare page while the link's check is out — undrawn, so no node is registered for it. */
+/** The page before the form stands, while the link's check is out or did not answer with the link. */
 const val RESET_CHECKING_TAG = "reset_checking"
+
+/** Why the link's check did not answer with the link (`ResetNew.jsx`'s `link` chip); [key] is the chip's value. */
+enum class ResetLinkFault(internal val key: String, @param:StringRes internal val line: Int) {
+    /** No answer, or an answered fault: a read's two answers read alike (ResetNew.md:9-11). */
+    UNCHECKED("fault", R.string.reset_new_unchecked),
+
+    /** Refused by its rate limit (ResetNew.md:13). */
+    LIMITED("limited", R.string.reset_new_rate_limited),
+}
 
 data class ResetNewUiState(
     val password: String = "",
@@ -76,8 +92,10 @@ data class ResetNewUiState(
     val done: Boolean = false,
     /** The link was spent or ran out — on its check, or while the form stood open. */
     val expired: Boolean = false,
-    /** The link's read-only check has answered (or found no answer): the form may stand. */
+    /** The link's read-only check found it live: the form may stand. */
     val checked: Boolean = false,
+    /** The check did not answer with the link: this stands in the form's place, over Retry. */
+    val linkFault: ResetLinkFault? = null,
 ) {
     /** ResetNew.md:49 — Set the new password waits while either field is empty. */
     val waiting: Boolean get() = password.isEmpty() || confirm.isEmpty()
@@ -109,13 +127,11 @@ private fun differLine(password: String, confirm: String): Int? =
  * the text changes; the breach line the server answered stands until the
  * next press.
  *
- * THE LINK IS READ BEFORE THE FORM STANDS (ResetNew.md:43, auth.md
+ * THE LINK IS READ BEFORE THE FORM STANDS (ResetNew.md:5-15, auth.md
  * "Password reset" step 3): [start] asks `passwordResetLinkCheck` once, and
- * a spent link opens ResetExpired without the form ever showing. A check
- * that gets no answer — no network, or the token-confirmation rate limit
- * refusing it — opens the form: the press itself still meets a spent link
- * with RESET_TOKEN_INVALID (:41), and the form has its own no-answer and
- * rate-limit lines.
+ * only a live link opens the form. A spent one opens ResetExpired without the
+ * form ever showing; a check that did not answer with the link says so in the
+ * form's place, and only [onRetry] asks again.
  */
 @HiltViewModel
 class ResetNewViewModel @Inject constructor(
@@ -130,10 +146,27 @@ class ResetNewViewModel @Inject constructor(
     fun start(token: String) {
         if (started) return
         started = true
+        check(token)
+    }
+
+    /** `Retry` on the check's fault: the same link is checked again (ResetNew.md:15). */
+    fun onRetry(token: String) {
+        if (_state.value.linkFault == null) return
+        _state.update { it.copy(linkFault = null) }
+        check(token)
+    }
+
+    private fun check(token: String) {
         viewModelScope.launch {
-            val live = account.passwordResetLinkCheck(token)
-            val spent = live is Outcome.Success && !live.value
-            _state.update { it.copy(checked = true, expired = spent) }
+            val outcome = account.passwordResetLinkCheck(token)
+            _state.update {
+                when {
+                    outcome is Outcome.Success -> it.copy(checked = outcome.value, expired = !outcome.value)
+                    outcome is Outcome.Refused && outcome.has(ErrorCode.RATE_LIMITED) ->
+                        it.copy(linkFault = ResetLinkFault.LIMITED)
+                    else -> it.copy(linkFault = ResetLinkFault.UNCHECKED)
+                }
+            }
         }
     }
 
@@ -182,7 +215,7 @@ fun ResetNewRoute(
     token: String,
     /** The new password is taken: SignIn opens (ResetNew.md:23). */
     onSignIn: () -> Unit,
-    /** The link was spent or ran out: on its check (ResetNew.md:43) or while the form stood open (:41). */
+    /** The link was spent or ran out: on its check (ResetNew.md:59) or while the form stood open (:57). */
     onExpired: () -> Unit,
     /** System Back: the platform leaves to wherever the link was opened from (ResetNew.md:47). */
     onLeave: () -> Unit,
@@ -195,12 +228,12 @@ fun ResetNewRoute(
     LaunchedEffect(state.done, lifecycle) { if (state.done) lifecycle.withResumed { onSignIn() } }
     LaunchedEffect(state.expired, lifecycle) { if (state.expired) lifecycle.withResumed { onExpired() } }
     BackHandler(onBack = onLeave)
-    // While the check is out the page holds the legal doors alone (ResetNew.md:75),
-    // as every reset screen carries no header: nothing the answer could take back.
     if (!state.checked || state.expired) {
-        Scaffold(modifier = Modifier.dataNodeSurface().testTag(RESET_CHECKING_TAG)) { padding ->
-            LegalDoorsAlone(RESET / "legal", Modifier.padding(padding), everyReader = true)
-        }
+        ResetLinkCheckScreen(
+            fault = state.linkFault,
+            waiting = !state.expired && state.linkFault == null,
+            onRetry = { viewModel.onRetry(token) },
+        )
         return
     }
     ResetNewScreen(
@@ -211,7 +244,52 @@ fun ResetNewRoute(
     )
 }
 
-/** ResetNew.md:5 — no header and no back arrow; the page scrolls (:45). */
+/**
+ * What stands before the form (ResetNew.md:5-15): nothing for the check's
+ * first 200ms, then `Loading…` at the column's head; a check that did not
+ * answer with the link reads its [fault] over an outlined `Retry`. The legal
+ * doors end the page in every one of them (:75).
+ */
+@Composable
+private fun ResetLinkCheckScreen(fault: ResetLinkFault?, waiting: Boolean, onRetry: () -> Unit) {
+    val late = rememberParticiple(waiting)
+    Scaffold(modifier = Modifier.dataNodeSurface().testTag(RESET_CHECKING_TAG)) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+        ) {
+            if (fault != null) {
+                LinkFault(fault, onRetry)
+            } else if (late) {
+                LoadingState(testTag = (RESET / "loading").tag)
+            }
+            LegalDoorsFoot(RESET / "legal", everyReader = true)
+        }
+    }
+}
+
+/** The fault family's one shape (`ResetNew.jsx` `FAULT`): the line over a `Retry` sized to its word. */
+@Composable
+private fun LinkFault(fault: ResetLinkFault, onRetry: () -> Unit) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().dataNode((RESET / "fault").keyed(fault.key)),
+    ) {
+        ErrorLine(text = fault.line, testTag = "reset_fault_line")
+        CograButton(
+            text = stringResource(R.string.reset_new_retry),
+            onClick = onRetry,
+            kind = ButtonKind.Outlined,
+            size = ButtonSize.Compact,
+            testTag = (RESET / "fault" / "retry").tag,
+        )
+    }
+}
+
+/** ResetNew.md:17 — no header and no back arrow; the page scrolls (:61). */
 @Composable
 fun ResetNewScreen(
     state: ResetNewUiState,

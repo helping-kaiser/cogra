@@ -122,7 +122,7 @@ class SignedOutDoorsTest {
         assertThat(line.top.value).isAtLeast(notice.bottom.value)
     }
 
-    // InviteEntry.md:33, Join.md:53, VerifyExpired.md:49.
+    // InviteEntry.md:33, Join.md:51, VerifyExpired.md:49.
     @Test
     fun theDoorsRefuseAPressWhileTheScreenWaitsOnItsAnswer() {
         val waiting = VerifyEmailUiState(check = VerifyCheck.Expired, resending = true)

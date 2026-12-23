@@ -83,6 +83,7 @@ class JoinLegalDoorsTest {
         vm.onBirthDateChange(BirthDate("07", "11", "1996"))
         press("join.commit.action")
         compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(300)
         assertThat(vm.state.value.inFlight).isTrue()
         press("join.terms.open")
         press("join.privacy.open")
