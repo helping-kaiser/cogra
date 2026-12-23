@@ -38,7 +38,7 @@ use super::types::{
 use crate::auth::{self, AuthConfig, RefreshError, Viewer};
 use crate::breach::BreachCorpus;
 use crate::l1::StandInBoundary;
-use crate::mailer::{Mail, Mailer, WebOrigin};
+use crate::mailer::{Mailer, WebOrigin, letters};
 use crate::media::{self, BlobStore, MediaAreas, MediaConfig, resumable};
 use crate::onboarding::{self, OnboardingConfig, OnboardingError};
 use crate::prepare::Staging;
@@ -49,19 +49,6 @@ use crate::relay::{self, RelayError};
 use crate::stance::{self, StanceError};
 use crate::write_gate::Refusal;
 
-/// An email change stays live this long, and its code with it (auth.md
-/// "Email change"). A day, not an hour: mail can lag, and the two sides
-/// may be proven from two inboxes on two devices — the same outage
-/// reasoning that gives an unverified account its 7 days.
-const EMAIL_CHANGE_TTL_HOURS: i64 = 24;
-/// Password-reset tokens stay live this long (auth.md default).
-const PASSWORD_RESET_TTL_MINUTES: i64 = 15;
-/// An unopened account-deletion link dies this long after its request
-/// (auth.md "Self-service deletion", in the email-change family).
-const DELETION_LINK_TTL_DAYS: i64 = 7;
-/// The grace period a confirmed deletion waits out before it executes
-/// (erasure.md §5).
-const DELETION_GRACE_DAYS: i64 = 7;
 /// Key-backup blob cap (auth.md "Blob format (v1)"): the v1 container is
 /// tens of bytes, so 4 KiB leaves format headroom while denying a
 /// hostile client unbounded rows.
@@ -74,79 +61,6 @@ fn viewer(ctx: &Context<'_>) -> async_graphql::Result<Viewer> {
         .as_ref()
         .copied()
         .ok_or_else(unauthenticated)
-}
-
-/// The current-address half of an email change. The code ends the body
-/// after the last `: `, where the dev mailer's reader finds bare tokens.
-pub(crate) fn code_mail(to: String, code: &str) -> Mail {
-    Mail {
-        to,
-        subject: "Confirm your CoGra email change".into(),
-        body: format!("Your confirmation code (valid {EMAIL_CHANGE_TTL_HOURS} h): {code}"),
-    }
-}
-
-/// The new-address half of an email change: the change link, or — on the
-/// unverified carve-out — the account's verification link, which is the
-/// carve-out's whole proof (auth.md "Link URLs").
-pub(crate) fn link_mail(to: String, requires_code: bool, web_origin: &str, token: &str) -> Mail {
-    let (subject, line, path) = if requires_code {
-        (
-            "Confirm your new CoGra address",
-            "Confirm your new address",
-            "email-change",
-        )
-    } else {
-        ("Verify your CoGra email", "Verify your email", "verify")
-    };
-    Mail {
-        to,
-        subject: subject.into(),
-        body: format!(
-            "{line} (valid {EMAIL_CHANGE_TTL_HOURS} h): {web_origin}/{path}?token={token}"
-        ),
-    }
-}
-
-/// The account-deletion confirmation, to the verified address on file
-/// (auth.md "Self-service deletion"). The link is the capability
-/// (auth.md "Link URLs").
-pub(crate) fn deletion_mail(to: String, web_origin: &str, token: &str) -> Mail {
-    Mail {
-        to,
-        subject: "Confirm the deletion of your CoGra account".into(),
-        body: format!(
-            "Confirm the deletion of your account (link valid {DELETION_LINK_TTL_DAYS} days): {web_origin}/delete-account?token={token}\n\nOpening the link starts a {DELETION_GRACE_DAYS}-day grace period; until it ends, you can cancel from any device."
-        ),
-    }
-}
-
-/// The password-reset link (auth.md "Password reset").
-pub(crate) fn reset_mail(to: String, web_origin: &str, token: &str) -> Mail {
-    Mail {
-        to,
-        subject: "Reset your CoGra password".into(),
-        body: format!(
-            "Reset your password: {web_origin}/reset?token={token}\n\nValid {PASSWORD_RESET_TTL_MINUTES} minutes."
-        ),
-    }
-}
-
-/// The notice that the key backup's recovery code was replaced, to the
-/// account's address on file.
-pub(crate) fn recovery_code_replaced_mail(to: String) -> Mail {
-    Mail {
-        to,
-        subject: "Your CoGra recovery code was replaced".into(),
-        body: "Someone replaced the recovery code on your CoGra \
-               account just now. Your previous code no longer opens \
-               your key backup.\n\n\
-               If that was you, nothing to do — keep the new code safe.\n\n\
-               If it wasn't, someone has access to a device holding \
-               your actor key. Sign out every session and change your \
-               password from Settings."
-            .into(),
-    }
 }
 
 /// The transport-tier refusal of a deletion verb the account's state does
@@ -2386,12 +2300,12 @@ impl Mutation {
                 Uuid::new_v4(),
                 credentials.actor_id,
                 &secret.hash,
-                Utc::now() + Duration::minutes(PASSWORD_RESET_TTL_MINUTES),
+                Utc::now() + Duration::minutes(auth::PASSWORD_RESET_TTL_MINUTES),
             )
             .await?;
             let web_origin = ctx.data::<WebOrigin>()?;
             mailer
-                .send(reset_mail(email, &web_origin.0, &secret.token))
+                .send(letters::reset_mail(email, &web_origin.0, &secret.token))
                 .await;
         }
         Ok(RequestPasswordResetPayload { ok: true })
@@ -2569,14 +2483,16 @@ impl Mutation {
                 original_code_hash: &code.hash,
                 new_email_token_hash: &link.hash,
             },
-            Utc::now() + Duration::hours(EMAIL_CHANGE_TTL_HOURS),
+            Utc::now() + Duration::hours(auth::EMAIL_CHANGE_TTL_HOURS),
         )
         .await?;
         if requires_code {
-            mailer.send(code_mail(credentials.email, &code.token)).await;
+            mailer
+                .send(letters::code_mail(credentials.email, &code.token))
+                .await;
         }
         mailer
-            .send(link_mail(
+            .send(letters::link_mail(
                 new_email,
                 requires_code,
                 &web_origin.0,
@@ -2739,11 +2655,13 @@ impl Mutation {
                 let Some(credentials) = store::credentials_by_actor(pool, v.user_id).await? else {
                     return Err(unauthenticated());
                 };
-                mailer.send(code_mail(credentials.email, &code.token)).await;
+                mailer
+                    .send(letters::code_mail(credentials.email, &code.token))
+                    .await;
             }
             if sent.link {
                 mailer
-                    .send(link_mail(
+                    .send(letters::link_mail(
                         change.new_email.clone(),
                         change.requires_code,
                         &web_origin.0,
@@ -3334,7 +3252,7 @@ impl Mutation {
         store::upload_key_backup(pool, v.user_id, &blob).await?;
         if replaced && let Some(credentials) = store::credentials_by_actor(pool, v.user_id).await? {
             mailer
-                .send(recovery_code_replaced_mail(credentials.email))
+                .send(letters::recovery_code_replaced_mail(credentials.email))
                 .await;
         }
         Ok(UploadKeyBackupPayload {
@@ -3568,7 +3486,7 @@ impl Mutation {
             v.user_id,
             &link.hash,
             input.include_content.unwrap_or(false),
-            Utc::now() + Duration::days(DELETION_LINK_TTL_DAYS),
+            Utc::now() + Duration::days(auth::DELETION_LINK_TTL_DAYS),
         )
         .await?
         {
@@ -3579,7 +3497,11 @@ impl Mutation {
             Some(store::DeletionRequest::WrongPath(path)) => Err(path_refusal(path)),
             Some(store::DeletionRequest::Opened) => {
                 mailer
-                    .send(deletion_mail(credentials.email, &web_origin.0, &link.token))
+                    .send(letters::deletion_mail(
+                        credentials.email,
+                        &web_origin.0,
+                        &link.token,
+                    ))
                     .await;
                 Ok(AccountDeletionPayload::standing(None))
             }
@@ -3605,7 +3527,7 @@ impl Mutation {
         guard_window(ctx, scope::CONFIRM_IP, &request_ip(ctx)?, limits.confirm_ip).await?;
         let link = auth::hash_of(&input.deletion_token);
         refuse_frozen(freeze::of_deletion_link(pool, &link).await?)?;
-        let grace_secs = Duration::days(DELETION_GRACE_DAYS).num_seconds() as f64;
+        let grace_secs = Duration::days(auth::DELETION_GRACE_DAYS).num_seconds() as f64;
         match store::confirm_account_deletion(
             pool,
             &link,
