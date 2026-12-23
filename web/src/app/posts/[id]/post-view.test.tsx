@@ -4612,11 +4612,6 @@ describe("PostView — references", () => {
               {away ? <p>A profile.</p> : <PostView postId="p1" />}
             </>
           );
-        }| "profile") => void = () => {};
-        function Routes() {
-          const [page, setPage] = useState<"post" | "profile">("post");
-          show = setPage;
-          return page === "post" ? <PostView postId="p1" /> : <p>A profile.</p>;
         }
         renderWithProviders(<Routes />, { writeSigner: fakeWriteSigner() });
         const media = async () => {
