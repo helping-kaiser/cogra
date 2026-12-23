@@ -33,7 +33,7 @@ import { PostView } from "./post-view";
 import { byNode } from "@/test/data-node";
 import { borrowedViewHandler } from "@/test/borrowed-view";
 import { commentsOrigin } from "@/lib/ui/back-origin";
-import { forgetThread } from "@/app/comments/thread-memory";
+import { forgetThread, holdThread, NO_DOOR, recallThread } from "@/app/comments/thread-memory";
 import { bookmarkHandlers, bookmarkLog } from "@/test/saved";
 import { citingRecord, citingRecords } from "@/test/inbound";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
@@ -3377,6 +3377,9 @@ describe("PostView", () => {
       await screen.findByTestId("reply-wizard");
       await waitFor(() => expect(sheet).not.toBeVisible());
       body.scrollTop = 0;
+      // The thread as it was left before a restore, without this reply.
+      const left = { reader: "acct-1", postId: "p1", landOn: "c1", from: "saved" };
+      holdThread({ ...left, anchor: "c1", via: "saved", overDetail: false, comments: [], endCursor: null, hasMore: false, branches: {}, door: NO_DOOR, readUnder: 0, place: { offset: 0, anchorId: null, anchorTop: 0 } });
 
       fireEvent.change(screen.getByTestId("reply-words"), {
         target: { value: "Mine, settling" },
@@ -3396,6 +3399,8 @@ describe("PostView", () => {
       expect(screen.getByTestId("postDetail.snackbar.message")).toHaveTextContent("still settling");
       // ...and the reader is where they left off, not back at the top.
       await waitFor(() => expect(body.scrollTop).toBe(320));
+      // A way back reads the thread with the reply in it, never the one held before.
+      expect(recallThread(left)).toBeNull();
     });
 
     // Q6, jakob 2026-09-15: "we must extend for edit aswell.. editing sth and
@@ -6321,28 +6326,81 @@ describe("a post opened through this post's own sheets names this post", () => {
   });
 });
 
-// ReplySealKeyAbsent.md:7, PostDetail.md:75: the page a restored key returns a
-// reply to names where its thread was raised.
-describe("the restore begun at a reply's seal carries the thread's origin", () => {
+// ReplySealKeyAbsent.md:7, ProfileUnreachable.md:13: the page a restored key returns a
+// reply to leads back to the thread, up as it was left.
+describe("the restore begun at a reply's seal leads back to the thread", () => {
   afterEach(() => forgetHeldReply());
+  const asPost = { id: "p1", kind: "post" as const, label: "The title", authorHandle: "alice", authorName: "Alice", avatarUrl: null, snippet: "" };
+  const asComment = { ...asPost, id: "c1", kind: "comment" as const, snippet: "First!" };
 
-  it.each([
-    ["saved", "/posts/p1?from=saved"],
-    ["tag:coast/search", "/posts/p1?from=tag%3Acoast%2Fsearch"],
-    [null, "/posts/p1"],
-  ])("from %s it returns to %s", async (from, address) => {
-    holdReplyForRestore("u2", "p1", {
-      ...emptyReply({ id: "p1", kind: "post", label: "The title", authorHandle: "alice", authorName: "Alice", avatarUrl: null, snippet: "" }),
-      step: "seal",
-      words: "Kept across the restore.",
-    });
-    server.use(...thread("u1", []));
-    renderWithProviders(<PostView postId="p1" from={from} store={fakeIdentityStore({ keyOnDevice: false })} />, {
+  function atItsSeal(from: string | null, target: typeof asPost | typeof asComment, path: string) {
+    onTestFinished(() => window.history.replaceState(null, "", "/"));
+    window.history.replaceState(null, "", path);
+    holdReplyForRestore("u2", "p1", { ...emptyReply(target), step: "seal", words: "Kept across the restore." });
+    server.use(...thread("u1", [{ id: "c1", body: "First!" }]));
+    return renderWithProviders(<PostView postId="p1" from={from} store={fakeIdentityStore({ keyOnDevice: false })} />, {
       store: storeFor("u2"),
       writeSigner: fakeWriteSigner(),
     });
+  }
+
+  it.each([
+    ["the post, over Saved", "saved", asPost, commentsOrigin("p1", "p1", "saved")],
+    ["a comment, over Saved", "saved", asComment, commentsOrigin("p1", "c1", "saved")],
+    ["a comment, over a tag's page", "tag:coast/search", asComment, commentsOrigin("p1", "c1", "tag:coast/search")],
+    ["the post, over the feed", null, asPost, commentsOrigin("p1", "p1")],
+  ])("a reply to %s", async (_name, from, target, origin) => {
+    atItsSeal(from, target, "/saved");
+    fireEvent.click(await screen.findByTestId("reply-restore-key"));
+    const address = `/posts/p1?from=${encodeURIComponent(origin)}`;
+    expect(routerPush).toHaveBeenLastCalledWith(`/restore?from=${encodeURIComponent(address)}`);
+  });
+
+  // The thread stands on the post's own page: the restored page is that very
+  // page, so its arrow names what it named.
+  it.each([
+    ["saved", "/posts/p1?from=saved"],
+    [null, "/posts/p1"],
+  ])("over the post's own page, opened from %s, it is that page again", async (from, address) => {
+    atItsSeal(from, asPost, "/posts/p1");
     fireEvent.click(await screen.findByTestId("reply-restore-key"));
     expect(routerPush).toHaveBeenLastCalledWith(`/restore?from=${encodeURIComponent(address)}`);
+  });
+
+  it("the way back raises the thread as it was left", async () => {
+    const first = atItsSeal("saved", asPost, "/saved");
+    await screen.findByTestId("post-comment-c1");
+    fireEvent.click(await screen.findByTestId("reply-restore-key"));
+    first.unmount();
+    let threadReads = 0;
+    server.use(
+      gqlLink.query("PostComments", () => {
+        threadReads += 1;
+        return HttpResponse.json({ data: { post: null } });
+      }),
+    );
+    forgetHeldReply();
+    renderWithProviders(<PostView postId="p1" from="saved" landOn="p1" />, { store: storeFor("u2") });
+    expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
+    expect(screen.getByTestId("post-comment-c1")).toHaveTextContent("First!");
+    expect(threadReads).toBe(0);
+  });
+
+  // Nothing held, a reload: the post's own id names the thread, not a comment,
+  // so it rises at its top and no comment is asked for.
+  it("with nothing held the thread rises at its top", async () => {
+    let asked = 0;
+    server.use(
+      ...thread("u1", [{ id: "c1", body: "First!" }]),
+      gqlLink.query("CommentParent", () => {
+        asked += 1;
+        return HttpResponse.json({ data: { comment: null } });
+      }),
+    );
+    renderWithProviders(<PostView postId="p1" from="saved" landOn="p1" />, { store: storeFor("u2") });
+    expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
+    expect(await screen.findByTestId("post-comment-c1")).toHaveTextContent("First!");
+    expect(asked).toBe(0);
   });
 });
 
