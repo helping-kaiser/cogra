@@ -78,6 +78,17 @@ class HiddenSet @Inject constructor(
     /** The origin of a comfort that reverted — the host clears the snackbar that announced it. */
     val reverts: SharedFlow<String> = _reverts.asSharedFlow()
 
+    private val _changes = MutableStateFlow(0)
+
+    /**
+     * How often what the SERVER leaves out for this reader has changed since the
+     * set was made: a hide or an unhide it took, or a fresh read that found
+     * another set (another device's act). A read made before a change is stale
+     * after it. The tap itself does not count, for the server does not know it
+     * yet; nor does the set's first read, which every earlier read already followed.
+     */
+    val changes: StateFlow<Int> = _changes.asStateFlow()
+
     init {
         scope.launch {
             tokens.tokens

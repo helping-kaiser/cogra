@@ -9,6 +9,8 @@ import com.cogra.domain.Outcome
 import com.cogra.domain.ReaderStanding
 import com.cogra.domain.content.SensitiveMark
 import com.cogra.domain.content.SensitiveReveals
+import com.cogra.domain.hidden.HiddenSet
+import com.cogra.domain.hidden.HiddenView
 import com.cogra.domain.repo.AccountRepository
 import com.cogra.domain.repo.ContentRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -83,6 +85,9 @@ data class CommentsUiState(
      * the read failed or the server names none: then the foot stands without it.
      */
     val lender: ActorRef? = null,
+    val aside: List<AsideComment> = emptyList(),
+    val hides: HiddenView = HiddenView(),
+    val door: ThreadDoor? = null,
 )
 
 /**
@@ -108,6 +113,8 @@ class CommentsViewModel @Inject constructor(
     private val standing: ReaderStanding,
     /** Whose view a guest borrows, read for the foot's face. */
     private val account: AccountRepository,
+    /** Who the reader hides. */
+    private val hidden: HiddenSet,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CommentsUiState())
