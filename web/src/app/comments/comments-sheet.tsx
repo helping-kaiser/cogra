@@ -95,6 +95,7 @@ import {
   type ThreadBeneathAsk,
   type ThreadDoor,
 } from "./thread-memory";
+import { leaveThreadOverList } from "./thread-over-list";
 import { appendPage, placeReached, placeRow, readThrough, weave, type RowPage, type ThreadOrder } from "./thread-rows";
 import { useBorrowedFace } from "./borrowed-face";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
@@ -257,6 +258,8 @@ export function CommentsSheet({
   node,
   from = null,
   overDetail = false,
+  overList = false,
+  holdList,
   resume = null,
   resumeEdit = null,
 }: {
@@ -275,6 +278,13 @@ export function CommentsSheet({
   from?: string | null;
   /** The host is the post's own detail (`thread-memory.ts`'s `overDetail`). */
   overDetail?: boolean;
+  /**
+   * The host is a list and `from` its token: the way back of the thread's doors
+   * is that list, the sheet over it (`thread-over-list.ts`).
+   */
+  overList?: boolean;
+  /** Holds the list as it stands, as a door out of the thread is followed. */
+  holdList?: () => void;
   /**
    * The thread as the reader left it by one of its doors, on their way back
    * (`recallThread`): the sheet rises on it — its page, its unfolded branches,
@@ -890,7 +900,7 @@ export function CommentsSheet({
    * from the comments sheet): the post, the comment the door was taken from,
    * and the host's own origin, which the way back keeps.
    */
-  const doorFrom = (commentId: string) => commentsOrigin(post.id, commentId, from);
+  const doorFrom = (commentId: string) => commentsOrigin(post.id, commentId, from, overList);
 
   /**
    * A DOOR FOLLOWED OUT OF THE THREAD HOLDS IT (`thread-memory.ts`), so the way
@@ -932,6 +942,10 @@ export function CommentsSheet({
     if (query < 0) return;
     const origin = parseCommentsOrigin(new URLSearchParams(href.slice(query + 1)).get("from"));
     if (origin === null || origin.postId !== post.id || origin.via !== from) return;
+    if (overList) {
+      holdList?.();
+      leaveThreadOverList({ reader: viewerId, from, postId: post.id, commentId: origin.commentId });
+    }
     // A thread not read yet is nothing to hold: the way back reads it.
     if (comments.length === 0 && (loading || transportFault !== null)) return;
     holdThread(threadAsLeft(origin.commentId));
@@ -1795,7 +1809,7 @@ export function CommentsSheet({
           // that very page, it is that page again.
           restoreFrom={() => {
             if (window.location.pathname === `/posts/${post.id}`) return from;
-            const origin = threadReturnOrigin(from, post.id, replying.kind === "comment" ? replying.id : post.id);
+            const origin = threadReturnOrigin(from, post.id, replying.kind === "comment" ? replying.id : post.id, overList);
             holdForDoor(postPageHref(post.id, origin));
             return origin;
           }}
@@ -1833,7 +1847,7 @@ export function CommentsSheet({
               setEditing(null);
               // Never the thread held before, without the mark.
               releaseThread(post.id);
-              setRowDoor({ route: postPageHref(post.id, threadReturnOrigin(from, post.id, editing.comment.id)) });
+              setRowDoor({ route: postPageHref(post.id, threadReturnOrigin(from, post.id, editing.comment.id, overList)) });
             }
           }}
           // The edit settles IN THE THREAD (`CommentEdit` → the thread), so the

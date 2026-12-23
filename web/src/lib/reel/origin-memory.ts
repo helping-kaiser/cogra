@@ -18,6 +18,10 @@
 // link — lands as it always has. One stream is open at a time, so one list is
 // held at a time.
 //
+// A LIST LEFT THROUGH THE COMMENTS SHEET OVER IT is held here too, by the door
+// followed in the sheet, and comes back only to that thread's own way back
+// (`app/comments/thread-over-list.ts`): any other arrival lands as it always has.
+//
 // THE MEMORY IS ONE READER'S AND ONE LIST'S. Each surface names its list with
 // a key (`saved`, `history`, `tag:<name>:<from>`); a different reader or a
 // different key is a list that has not been left yet.
@@ -35,6 +39,8 @@ export type OriginMemory<Held> = {
   readonly held: Held;
   /** The reader's place, as the pin last recorded it. */
   readonly place: ScrollPlace;
+  /** Held by a door in the comments sheet over the list, for that thread's way back alone. */
+  readonly byThread?: boolean;
 };
 
 let memory: OriginMemory<unknown> | null = null;
@@ -49,10 +55,13 @@ export function holdOrigin<Held>(left: OriginMemory<Held>): void {
  * state initializer may run twice (React StrictMode), so the surface lets it
  * go with {@link forgetOrigin} once it stands again.
  */
-export function recallOrigin<Held>(key: string, reader: string | null): OriginMemory<Held> | null {
-  return memory !== null && memory.key === key && memory.reader === reader
-    ? (memory as OriginMemory<Held>)
-    : null;
+export function recallOrigin<Held>(
+  key: string,
+  reader: string | null,
+  threadBack = false,
+): OriginMemory<Held> | null {
+  if (memory === null || memory.key !== key || memory.reader !== reader) return null;
+  return memory.byThread === true && !threadBack ? null : (memory as OriginMemory<Held>);
 }
 
 /** The list stands again — or the reader left it for good: it comes back once. */
@@ -80,8 +89,14 @@ export function useOriginPlace<Held>(
   key: string,
   reader: string | null,
   host: RefObject<HTMLElement | null> | null,
-): { readonly returned: Held | null; readonly hold: (held: Held) => void; readonly release: () => void } {
-  const [returned] = useState(() => recallOrigin<Held>(key, reader));
+  /** Whether this arrival is the way back of a thread over the list. */
+  threadBack = false,
+): {
+  readonly returned: Held | null;
+  readonly hold: (held: Held, byThread?: boolean) => void;
+  readonly release: () => void;
+} {
+  const [returned] = useState(() => recallOrigin<Held>(key, reader, threadBack));
   const place = useRef<ScrollPlace>(returned?.place ?? TOP);
   const record = useCallback((at: ScrollPlace) => {
     place.current = at;
@@ -91,7 +106,7 @@ export function useOriginPlace<Held>(
     if (returned !== null) forgetOrigin(key, reader);
   }, [returned, key, reader]);
   const hold = useCallback(
-    (held: Held) => holdOrigin({ key, reader, held, place: place.current }),
+    (held: Held, byThread = false) => holdOrigin({ key, reader, held, place: place.current, byThread }),
     [key, reader],
   );
   return { returned: returned?.held ?? null, hold, release };

@@ -153,36 +153,68 @@ export function parsePostOrigin(from: string | null | undefined): { postId: stri
  * followed, so a way back with nothing held still lands on it. The post's own
  * id in its place names the thread itself, no comment of it: a reply to the
  * post, left for the restore.
+ *
+ * A thread raised over a list names that list in `via` and says so in its head,
+ * `comments-list:`, since a post's own page opened from the same list carries
+ * the same `via`: the one returns to the list, the other to the page
+ * (PostDetail.md:77).
  */
-export function commentsOrigin(postId: string, commentId: string, via: string | null = null): string {
-  const head = `comments:${postId}:${commentId}`;
-  return via === null || via === "" ? head : `${head}:${via}`;
+export function commentsOrigin(
+  postId: string,
+  commentId: string,
+  via: string | null = null,
+  overList = false,
+): string {
+  if (via === null || via === "") return `comments:${postId}:${commentId}`;
+  return `${overList ? "comments-list" : "comments"}:${postId}:${commentId}:${via}`;
 }
 
 /**
  * The origin a page opened out of the thread of `postId` carries where that
  * page is the same post's own — a removed comment's edit closing onto it, a
  * reply back from the restore — so its way back raises the thread the reader
- * left: over the stream it stood on, and over the post's own page where it
- * stood on that page or on a list (the web's own way for a list). `from` is the
- * origin the thread's host carries. A page opened that way already leads
+ * left: over the stream or the list it stood on, and over the post's own page
+ * where it stood on that page or on a tag's. `from` is the origin the thread's
+ * host carries, `overList` where that is a list the thread comes back over
+ * (`app/comments/thread-over-list.ts`). A page opened that way already leads
  * back to this thread, through the stream holding its one clip too: what is
  * opened out of it carries that same origin, never the thread twice.
  */
-export function threadReturnOrigin(from: string | null, postId: string, commentId: string): string | null {
+export function threadReturnOrigin(
+  from: string | null,
+  postId: string,
+  commentId: string,
+  overList = false,
+): string | null {
   const host = streamClipOf(from) === postId ? streamViaOf(from) : from;
-  return parseCommentsOrigin(host)?.postId === postId ? host : commentsOrigin(postId, commentId, from);
+  return parseCommentsOrigin(host)?.postId === postId ? host : commentsOrigin(postId, commentId, from, overList);
 }
 
-/** The thread a `from` names, with the origin its host was opened with; null where it names none. */
+/**
+ * The thread a `from` names, with the origin its host was opened with, or the
+ * list it stood over (`overList`); null where it names none.
+ */
 export function parseCommentsOrigin(
   from: string | null | undefined,
-): { postId: string; commentId: string; via: string | null } | null {
-  if (typeof from !== "string" || !from.startsWith("comments:")) return null;
-  const [postId, commentId, ...via] = from.slice("comments:".length).split(":");
+): { postId: string; commentId: string; via: string | null; overList: boolean } | null {
+  if (typeof from !== "string") return null;
+  const overList = from.startsWith("comments-list:");
+  if (!overList && !from.startsWith("comments:")) return null;
+  const [, postId, commentId, ...rest] = from.split(":");
   if (postId === undefined || postId === "" || commentId === undefined || commentId === "") return null;
-  return { postId, commentId, via: via.length > 0 ? via.join(":") : null };
+  const via = rest.length > 0 ? rest.join(":") : null;
+  return overList && (via === null || via === "") ? null : { postId, commentId, via, overList };
 }
+
+/** A post's own page with its thread up, landed on a comment of it, opened with `via`. */
+export function threadOnPostHref(postId: string, commentId: string, via: string | null): string {
+  const from = via === null ? "" : `&from=${encodeURIComponent(via)}`;
+  return `/posts/${encodeURIComponent(postId)}?comment=${encodeURIComponent(commentId)}${from}`;
+}
+
+/** The two names a list's address carries on the way back to a thread over it. */
+export const THREAD_PARAM = "thread";
+export const THREAD_COMMENT_PARAM = "comment";
 
 /**
  * The origin a chained `from` carries — the one its page was opened with,
@@ -262,14 +294,19 @@ export function backFor(from: string | null | undefined, cold: BackTarget = FEED
   // (TagPage.md:91, ProfileOther.md:113) and returns to the post with its
   // thread up, landed on the comment the door was taken from: as the reader
   // left it where the thread is held (`thread-memory.ts`), at the comment
-  // otherwise (design/readme.md, the back rule and its cold fallbacks).
+  // otherwise (design/readme.md, the back rule and its cold fallbacks). A
+  // thread raised over a list returns to that list (`thread-over-list.ts`).
   const thread = parseCommentsOrigin(from);
   if (thread !== null) {
-    const via = thread.via === null ? "" : `&from=${encodeURIComponent(thread.via)}`;
-    return {
-      href: `/posts/${encodeURIComponent(thread.postId)}?comment=${encodeURIComponent(thread.commentId)}${via}`,
-      label: "Back to the comments",
-    };
+    if (!thread.overList) {
+      return { href: threadOnPostHref(thread.postId, thread.commentId, thread.via), label: "Back to the comments" };
+    }
+    const list = backFor(thread.via).href;
+    const named = new URLSearchParams({
+      [THREAD_PARAM]: thread.postId,
+      [THREAD_COMMENT_PARAM]: thread.commentId,
+    });
+    return { href: `${list}${list.includes("?") ? "&" : "?"}${named}`, label: "Back to the comments" };
   }
   return ORIGINS[from] ?? cold;
 }
