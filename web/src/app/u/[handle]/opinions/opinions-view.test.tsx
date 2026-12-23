@@ -9,7 +9,6 @@ import { missingFrom } from "@/test/board-walk";
 import { byNode } from "@/test/data-node";
 import { opinionGiven, opinionRecord, userOpinions } from "@/test/inbound";
 import { wornStepPaths } from "@/test/key-reveal";
-import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { wholeText } from "@/test/text";
@@ -391,27 +390,6 @@ describe("OpinionsScreen", () => {
     const row = await screen.findByTestId(byNode("profileStances.list.redactedRow", DELETED_ID));
     expect(row).toHaveTextContent("Deleted account");
     expect(row.getAttribute("href")).toContain(`/u/${DELETED_ROUTE}?from=`);
-  });
-
-  // ProfileStances.md:61.
-  it("ends a guest's collapsing top with the legal doors on either tab, and never a reader's (:61)", async () => {
-    server.use(theirProfile(), userOpinions("on", [theBoardsFive()]), userOpinions("by", [[]]));
-    const guest = renderWithProviders(<OpinionsScreen handle="ada" />);
-    await screen.findByTestId(byNode("profileStances.list"));
-    const top = screen.getByTestId("collapsing-top");
-    const line = theLegalDoors("profileStances.legal")[0]!.parentElement!;
-    expect(top.lastElementChild).toBe(line);
-    expect(
-      screen.getByTestId("profileStances.tabRow").compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    fireEvent.click(screen.getByTestId("profileStances.tabRow.byTab"));
-    await screen.findByTestId("profileStances.empty");
-    expect(top.lastElementChild).toBe(theLegalDoors("profileStances.legal")[0]!.parentElement);
-    guest.unmount();
-    server.use(me("u-me", "me"));
-    renderWithProviders(<OpinionsScreen handle="ada" />, { store: signedInStore() });
-    await screen.findByTestId(byNode("profileStances.list"));
-    expectNoLegalDoors();
   });
 
   // nodes.json `ProfileStances`.

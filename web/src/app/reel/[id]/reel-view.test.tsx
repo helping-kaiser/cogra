@@ -52,10 +52,12 @@ import { StageHost } from "@/lib/ui2/media/stage-host";
 import { VideoPlayer } from "@/lib/ui2/media/video-player";
 import { resetVideoStageForTests } from "@/lib/ui2/media/video-stage";
 import { declared } from "@/test/css";
+import { tripByTheAsk } from "@/test/ask-trip";
 import { byNode } from "@/test/data-node";
 import { fakeClampLayout } from "@/test/fake-clamp-layout";
 import { intersectEach, setsPageVisibility, suppressesAutoplay, turnsTheScreen, whenObserved } from "@/test/media-env";
 import { hiddenHandlers, hiddenLog, type HiddenLog } from "@/test/hidden";
+import { historyUnknown } from "@/test/history-beneath";
 import { fakeIdentityStore } from "@/test/identity";
 import type { IdentityStore } from "@/lib/identity/store";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -2967,6 +2969,17 @@ describe("a reply back from the restore begun at its seal, on the stream", () =>
 // every expanded branch, as ReplyEntry.md:43 has it over the post.
 describe("the thread over the stream comes back as it was left", () => {
   afterEach(() => forgetThread());
+
+  // GuestGate.md:35, :11.
+  it("the_way_back_of_a_guests_ask_over_the_thread_brings_the_thread", async () => {
+    mountStream({ signedIn: false });
+    fireEvent.click(screen.getByTestId(byNode("reel.rail.comments")));
+    await waitFor(() => expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toHaveAttribute("open"));
+    tripByTheAsk("/reel/p1", cleanup);
+    renderWithProviders(<ReelView postId="p1" />, { stanceData: createStubStanceData() });
+    expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toHaveAttribute("open");
+    historyUnknown();
+  });
 
   it("reel_md_back_through_a_thread_door_raises_the_thread_as_it_was_left_never_relanded", async () => {
     let resolves = 0;

@@ -564,15 +564,17 @@ the app can tell: a way out of the form, a move to a page that does not lead
 back to it, another invite, an account change.
 
 **The line of three doors** (`Imprint`, `Privacy Policy`, `Terms`;
-`src/lib/ui2/legal-doors.tsx`) stands on the signed-out screens whose rule files
-give it: at the end of a page that ends, as the last line of the collapsing
-top on one that does not (the feed, a profile and its opinions, a tag's page,
-Explore over results). A door's address names nothing about the screen, which
-may hold a mail link's secret. A screen that keeps no state of its own across a
-visit leaves it with `src/lib/legal/left-screen.ts` for the one trip, in memory
-and by its history entry, so Back finds the fields, the link's answer and the
-place. The trip leads through legal pages alone: a move to any other page drops
-what was held.
+`src/lib/ui2/legal-doors.tsx`) stands in key places only: the landing, sign in,
+About CoGra signed out, the three legal pages, and the foot of the guest's ask
+to join or sign in (`src/lib/ui/join-prompt.tsx`), whichever screen it rose
+over. `src/lib/ui2/legal-doors-hosts.test.ts` fails when another screen draws
+it. A door's address names nothing about the screen it stands on. Sign in,
+About and the screen beneath an ask are left with `src/lib/legal/left-screen.ts`
+for the one trip, in memory and by their history entry, so Back finds the
+fields, what the screen had read and the place; Back to an ask also raises the
+ask again, over the comments sheet it stood on
+(`src/lib/ui/returned-ask.tsx`). The trip leads through legal pages alone: a
+move to any other page drops what was held.
 
 The join form's date of birth is three typed fields, sent as one
 `YYYY-MM-DD`. The client decides only whether the date exists, a four-digit

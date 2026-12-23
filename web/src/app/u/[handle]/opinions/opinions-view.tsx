@@ -38,7 +38,7 @@ import {
   opinionsOrigin,
   type OpinionDirection,
 } from "@/lib/profile/opinions-route";
-import { useLeftScreen } from "@/lib/legal/left-screen";
+import { useHoldBeneathAsk, useLeftScreen } from "@/lib/legal/left-screen";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useAuthPhase } from "@/lib/session/provider";
 import { Button } from "@/lib/ui/button";
@@ -49,7 +49,6 @@ import { PageHeader } from "@/lib/ui/page-header";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
 import { useScrollHost } from "@/lib/ui/scroll-host";
 import { TransportError } from "@/lib/ui/transport-error";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { StanceRow } from "@/lib/ui2/stance-row";
 import { TabBar, type Tab } from "@/lib/ui2/tab-bar";
 
@@ -95,7 +94,7 @@ export function emptyLine(direction: OpinionDirection, whose: "own" | "other" | 
 
 type Rows = { readonly direction: OpinionDirection; readonly rows: readonly HeldOpinionView[] };
 
-/** What the page shows while its reader is on a legal page its doors opened (ProfileStances.md:63). */
+/** What the page shows while its reader is on a legal page the guest's ask opened (GuestGate.md:35). */
 type LeftOpinions = {
   readonly profile: Profile | null;
   readonly own: boolean;
@@ -128,6 +127,7 @@ export function OpinionsScreen({
   const [listed, setListed] = useState<Rows | null>(returned?.listed ?? null);
   const [loading, setLoading] = useState(returned?.listed == null);
   const [failed, setFailed] = useState(false);
+  useHoldBeneathAsk(() => leave({ profile, own, direction, listed }));
 
   // Which read is the live one: a tab switched mid-read must not have the
   // previous tab's rows land on it.
@@ -264,12 +264,6 @@ export function OpinionsScreen({
             testId="opinions-tabs"
           />
         </div>
-        {/* The last line of the collapsing top, for a guest (ProfileStances.md:61). */}
-        <GuestLegalDoors
-          node={part(PAGE, "legal")}
-          place="top"
-          onLeave={() => leave({ profile, own, direction, listed })}
-        />
       </CollapsingTop>
       {notFound && (
         <p data-testid="opinions-not-found" className="px-4 py-2">

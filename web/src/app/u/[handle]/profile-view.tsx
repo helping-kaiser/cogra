@@ -33,6 +33,7 @@ import { appendDeduped } from "@/lib/api/pagination";
 import { useSeenOnOpen } from "@/lib/history/seen-tracker";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
+import { useHoldBeneathAsk } from "@/lib/legal/left-screen";
 import { RestoreCard } from "@/app/applicant-status";
 import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import type { PostView } from "@/lib/api/content-api";
@@ -76,7 +77,6 @@ import { Button, buttonClassName } from "@/lib/ui/button";
 import { CograBand } from "@/lib/ui/cogra-band";
 import { instance, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { InlineAction } from "@/lib/ui2/inline-action";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { Icon } from "@/lib/ui/icons";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
@@ -602,6 +602,11 @@ export function ProfileScreen({
       if (leftForGood.current) forgetProfileView(memoryReader, handle);
     };
   }, [memoryReader, handle]);
+  // A door of the guest's ask comes back here, also from the ask the bottom bar
+  // raised, outside the page's own tree (GuestGate.md:35).
+  useHoldBeneathAsk(() => {
+    leftForGood.current = false;
+  });
 
   // A PORTRAIT CLIP'S TAP OPENS THE STREAM OVER THE POSTS VIEW (Reel.md:3,
   // ProfilePosts.md:45-47), in its order, and past the page on screen through
@@ -687,7 +692,7 @@ export function ProfileScreen({
   const titleHandle = profile !== null ? (deleted ? null : profile.handle) : unanswered ? handle : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-2" onClickCapture={onPageClick}>
+    <main className="mx-auto flex w-full max-w-2xl flex-col pb-2" onClickCapture={onPageClick}>
       <CollapsingTop
         flush
         // A return lands scrolled where it was left: the header is collapsed
@@ -742,10 +747,6 @@ export function ProfileScreen({
                 <RestoreCard />
               </div>
             )}
-            {/* The rows never end, so a guest's doors to the legal pages are the
-                last line of the collapsing top (ProfileOther.md:147; jakob
-                2026-12-23, D), a deleted account's too (ProfileDeleted.md:95). */}
-            {!unanswered && <GuestLegalDoors node={{ path: "profile.legal" }} place="top" />}
           </>
         )}
       </CollapsingTop>
@@ -783,8 +784,6 @@ export function ProfileScreen({
           </Button>
         </div>
       )}
-      {/* ProfileNotFound.md:21, ProfileUnreachable.md:19. */}
-      {unanswered && handle !== null && <GuestLegalDoors />}
       {profile && head && (
         <>
           <div className="px-4">

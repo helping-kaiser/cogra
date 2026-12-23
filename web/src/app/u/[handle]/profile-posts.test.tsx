@@ -28,7 +28,9 @@ import { originOf, traceBack } from "@/lib/score/trace-session";
 import { createTokenStore } from "@/lib/session/token-store";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { missingFrom } from "@/test/board-walk";
+import { tripByTheAsk } from "@/test/ask-trip";
 import { byNode } from "@/test/data-node";
+import { historyUnknown } from "@/test/history-beneath";
 import { wornStepPaths } from "@/test/key-reveal";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { chroniclePage } from "@/test/chronicle";
@@ -559,6 +561,43 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
     // Neither view is read again.
     expect(families).toHaveLength(1);
     expect(reads).toHaveLength(1);
+  });
+
+  // GuestGate.md:35, :11: the bottom bar's ask stands outside the page's own tree.
+  it("a_profile_left_by_a_door_of_the_ask_comes_back_on_the_tab_it_stood_on", async () => {
+    serveAda();
+    const families = serveChronicle();
+    servePosts({ "": { posts: [adas("p1")], next: null } });
+    const left = renderWithProviders(<ProfileScreen handle="ada" from="feed" />);
+    await screen.findByTestId("profile-posts");
+    fireEvent.click(screen.getByTestId(byNode("profile.tabRow.everythingTab")));
+    await screen.findByTestId(byNode("profile.chronicle.act", "1"));
+    const door = document.createElement("a");
+    document.body.appendChild(door);
+    fireEvent.click(door);
+    door.remove();
+    tripByTheAsk("/u/ada?from=feed", left.unmount);
+    renderWithProviders(<ProfileScreen handle="ada" from="feed" />);
+    expect(lit("everythingTab")).toBe("true");
+    await screen.findByTestId(byNode("profile.identity.name"));
+    expect(families).toHaveLength(1);
+    historyUnknown();
+  });
+
+  it("the_way_back_of_the_ask_over_a_cards_thread_brings_the_thread", async () => {
+    serveAda();
+    serveChronicle();
+    servePosts({ "": { posts: [adas("p1")], next: null } });
+    server.use(gqlLink.query("PostComments", () => HttpResponse.json({ data: { post: null } })));
+    const left = renderWithProviders(<ProfileScreen handle="ada" from="feed" />);
+    await screen.findByTestId("profile-posts");
+    fireEvent.click(screen.getByTestId(byNode("profile.posts.card.actionRow.comments", "p1")));
+    expect(await screen.findByTestId("comments-sheet")).toHaveAttribute("open");
+    tripByTheAsk("/u/ada?from=feed", left.unmount);
+    renderWithProviders(<ProfileScreen handle="ada" from="feed" />);
+    expect(screen.getByTestId("comments-sheet")).toHaveAttribute("open");
+    await screen.findByTestId(byNode("profile.identity.name"));
+    historyUnknown();
   });
 
   it("a_profile_left_by_its_own_back_arrow_lands_on_posts_when_opened_again", async () => {

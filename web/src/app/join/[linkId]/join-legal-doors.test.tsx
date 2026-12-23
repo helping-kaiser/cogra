@@ -91,14 +91,7 @@ describe.each(LEGAL)("the $name door", ({ door, name, path }) => {
   });
 });
 
-// The line of three doors at the page's end takes the same trip (Join.md:135).
-const FOOT = [
-  { door: "join.legal.imprint", name: "Imprint", path: "/imprint" },
-  { door: "join.legal.privacy", name: "Privacy Policy", path: "/privacy" },
-  { door: "join.legal.terms", name: "Terms", path: "/terms" },
-];
-
-describe.each([...LEGAL, ...FOOT, { door: "join.header.help", name: "About CoGra", path: "/about" }])("the trip to $name", ({ door }) => {
+describe.each([...LEGAL, { door: "join.header.help", name: "About CoGra", path: "/about" }])("the trip to $name", ({ door }) => {
   it.each([
     { state: "filled", typed: FILLED },
     { state: "half-filled", typed: ["ada", "", "correct ho", "", "12", "", ""] },

@@ -22,7 +22,6 @@ import { missingFrom } from "@/test/board-walk";
 import { byNode } from "@/test/data-node";
 import { settleFetches } from "@/test/fetch";
 import { wornStepPaths } from "@/test/key-reveal";
-import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import {
@@ -366,34 +365,6 @@ describe("Explore at rest", () => {
     renderExplore({ guest: true });
     expect(screen.queryByTestId(byNode("explore.band.bell"))).toBeNull();
     expect(screen.queryByTestId(byNode("explore.yourTagsDoor"))).toBeNull();
-  });
-
-  it("explore_md_57_61_the_legal_doors_end_a_guests_page_and_no_members", () => {
-    rememberSearch(null, "coast road");
-    const guest = renderExplore({ guest: true });
-    const line = theLegalDoors("explore.legal")[0]!.parentElement!;
-    const recent = screen.getByTestId(byNode("explore.recent", "coast-road"));
-    expect(recent.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    guest.unmount();
-    renderExplore();
-    expectNoLegalDoors();
-  });
-
-  // ExploreNone.md:9 ends the page with them; ExploreSearch.md:107 puts them in
-  // the collapsing top once rows stand.
-  it("explore_none_md_9_the_doors_end_a_guests_empty_answer_and_ride_the_top_over_rows", async () => {
-    let hits: Hit[] = [];
-    serveSearch(() => answer(hits));
-    renderExplore({ guest: true });
-    type("slipwaylight");
-    const empty = await screen.findByTestId(byNode("explore.empty"));
-    const line = theLegalDoors("explore.legal")[0]!.parentElement!;
-    expect(empty.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(screen.getByTestId("collapsing-top")).not.toContainElement(line);
-    hits = [{ node: tag("saltmaps") }];
-    type("salt");
-    await waitFor(() => expect(rowNames()).toHaveLength(1));
-    expect(screen.getByTestId("collapsing-top").lastElementChild).toBe(theLegalDoors("explore.legal")[0]!.parentElement);
   });
 
   it("explore_md_41_your_topics_second_line_counts_the_topics_held_and_the_door_opens_the_list", async () => {
@@ -949,60 +920,8 @@ describe("nothing found, and comments without a scope", () => {
   });
 });
 
-// THE DOORS OVER RESULTS (jakob 2026-12-23, D): ExploreSearch.md:107-109,
-// ExploreFilter.md:43-45, ExploreUnscoped.md:15-17.
-describe("a guest's legal doors while searching", () => {
-  const theLine = () => theLegalDoors("explore.legal")[0]!.parentElement!;
-  const expectInTheTop = () => expect(screen.getByTestId("collapsing-top").lastElementChild).toBe(theLine());
-  const expectAtTheEnd = () => {
-    const line = theLine();
-    expect(screen.getByTestId("collapsing-top")).not.toContainElement(line);
-    expect(screen.getByRole("region", { name: "Results" }).compareDocumentPosition(line)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-  };
-  const openSheet = () => {
-    fireEvent.click(screen.getByTestId("explore.filterTrigger"));
-    return screen.getByTestId("explore.filterSheet").closest("dialog")!;
-  };
-  const show = (...chips: string[]) => {
-    openSheet();
-    for (const chip of chips) fireEvent.click(screen.getByTestId(`explore.filterSheet.kinds.${chip}`));
-    fireEvent.click(screen.getByTestId("explore.filterSheet.foot.done"));
-  };
-
-  it("explore_search_md_107_they_are_the_last_line_of_the_collapsing_top_from_the_first_keystroke", async () => {
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    serveSearch(async () => {
-      await held;
-      return answer([{ node: post("p1", "Salt maps") }]);
-    });
-    renderExplore({ guest: true });
-    type("salt");
-    expectInTheTop();
-    release();
-    await waitFor(() => expect(rowNames()).toEqual(["Salt maps"]));
-    expectInTheTop();
-  });
-
-  it("explore_search_md_107_they_stay_in_the_top_where_the_results_did_not_arrive", async () => {
-    serveSearch(() => null);
-    renderExplore({ guest: true });
-    type("salt");
-    await screen.findByTestId("explore-transport-error");
-    expectInTheTop();
-  });
-
-  it("no doors stand over a signed-in reader's results", async () => {
-    serveSearch(() => answer([{ node: post("p1", "Salt maps") }]));
-    renderExplore();
-    type("salt");
-    await waitFor(() => expect(rowNames()).toHaveLength(1));
-    expectNoLegalDoors();
-  });
-
-  it("explore_search_md_109_the_way_back_finds_the_rows_and_the_place", async () => {
+describe("a way back to a search, and the open filter sheet", () => {
+  it("the_way_back_finds_the_rows_and_the_place", async () => {
     const asks = serveSearch(() => answer([{ node: post("p1", "Salt maps") }]));
     const scroller = document.createElement("div");
     document.body.append(scroller);
@@ -1021,54 +940,23 @@ describe("a guest's legal doors while searching", () => {
     expect(rowNames()).toEqual(["Salt maps"]);
     expect(field()).toHaveValue("salt");
     expect(scroller.scrollTop).toBe(420);
-    await waitFor(expectInTheTop);
     expect(asks).toHaveLength(1);
     scroller.remove();
   });
 
-  // The sheet is a modal dialog, so the browser makes the page beneath inert.
-  it("explore_filter_md_43_45_they_stay_on_the_page_under_the_open_sheet", async () => {
+  // A modal dialog: the browser makes the page beneath inert.
+  it("the_filter_sheet_opens_as_a_modal_dialog", async () => {
     const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
     serveSearch(() => answer([{ node: post("p1", "Salt maps") }]));
     renderExplore({ guest: true });
     type("salt");
     await waitFor(() => expect(rowNames()).toHaveLength(1));
     showModal.mockClear();
-    const sheet = openSheet();
+    fireEvent.click(screen.getByTestId("explore.filterTrigger"));
+    const sheet = screen.getByTestId("explore.filterSheet").closest("dialog")!;
     expect(showModal.mock.contexts).toContain(sheet);
     expect(sheet.open).toBe(true);
-    const line = screen.getByTestId("explore.legal");
-    expect(screen.getByTestId("collapsing-top").lastElementChild).toBe(line);
-    expect(sheet).not.toContainElement(line);
     showModal.mockRestore();
-  });
-
-  it("explore_unscoped_md_15_they_end_the_page_where_no_row_stands", async () => {
-    serveSearch(() => answer([{ node: post("p1", "never drawn") }]));
-    renderExplore({ guest: true });
-    type("salt flats");
-    await waitFor(() => expect(rowNames()).toHaveLength(1));
-    show("commentsChip");
-    await screen.findByTestId("explore.empty");
-    expect(rowNames()).toEqual([]);
-    expectAtTheEnd();
-  });
-
-  it("explore_unscoped_md_15_they_ride_the_top_where_other_kinds_rows_stand_and_end_the_page_where_none_does", async () => {
-    let hits: Hit[] = [{ node: post("p1", "Salt flats") }];
-    serveSearch(() => answer(hits));
-    renderExplore({ guest: true });
-    type("salt flats");
-    await waitFor(() => expect(rowNames()).toHaveLength(1));
-    show("postsChip", "commentsChip");
-    await screen.findByTestId("explore.empty");
-    expect(rowNames()).toEqual(["Salt flats"]);
-    expectInTheTop();
-    hits = [];
-    type("salt flat");
-    await waitFor(() => expect(rowNames()).toEqual([]));
-    expect(screen.getByTestId("explore.empty")).toBeInTheDocument();
-    expectAtTheEnd();
   });
 });
 

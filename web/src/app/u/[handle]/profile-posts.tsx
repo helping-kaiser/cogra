@@ -25,8 +25,10 @@
 import { useMemo, useRef, useState } from "react";
 
 import { CommentsSheet } from "@/app/comments/comments-sheet";
+import type { ThreadBeneathAsk } from "@/app/comments/thread-memory";
 import type { PostView } from "@/lib/api/content-api";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
+import { sheetBeneathAsk } from "@/lib/legal/left-screen";
 import { streamHref } from "@/lib/reel/stream-origin";
 import type { Notify } from "@/lib/saved/save-row";
 import type { TraceOrigin } from "@/lib/score/trace-session";
@@ -69,8 +71,11 @@ export function ProfilePostsList({
   // comment count raises — over the profile, as over the feed.
   const [menuPost, setMenuPost] = useState<PostView | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [commentsPost, setCommentsPost] = useState<PostView | null>(null);
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  // The way back of the guest's ask raised over the thread brings the thread too
+  // (GuestGate.md:35).
+  const [beneathAsk] = useState(() => sheetBeneathAsk<ThreadBeneathAsk>());
+  const [commentsPost, setCommentsPost] = useState<PostView | null>(beneathAsk?.post ?? null);
+  const [commentsOpen, setCommentsOpen] = useState(beneathAsk !== null);
   const [liveComments, setLiveComments] = useState<{ id: string; total: number } | null>(null);
   const href = (id: string) => `/posts/${id}?from=${encodeURIComponent(from)}`;
   // A PROFILE'S POSTS JOIN HISTORY ONLY AS THE READER SCROLLS EACH FULLY INTO
@@ -142,6 +147,7 @@ export function ProfilePostsList({
           onCount={(total) => setLiveComments({ id: commentsPost.id, total })}
           // Its doors come back to the post, opened from this profile.
           from={from}
+          resume={beneathAsk?.thread ?? null}
         />
       )}
     </>

@@ -18,9 +18,10 @@ import {
 import { buttonClassName } from "@/lib/ui/button";
 import { createTokenStore } from "@/lib/session/token-store";
 import { toBase64 } from "@/lib/crypto/bytes";
+import { tripByTheAsk } from "@/test/ask-trip";
+import { historyUnknown } from "@/test/history-beneath";
 import { FAKE_SLOT_PUBLIC_KEY, fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere, meHandler as sharedMeHandler } from "@/test/invites";
-import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { stanceHandlers } from "@/test/stance";
@@ -351,6 +352,42 @@ describe("FeedView", () => {
     expect(screen.getByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
   });
 
+  // GuestGate.md:35, :11: the ask over a thread over the feed.
+  it("brings the thread back over the feed on the way back of the ask raised over it", async () => {
+    let threadReads = 0;
+    server.use(
+      ...rankedFeed([post("p1", "First", false, [], 2)]),
+      gqlLink.query("PostComments", () => {
+        threadReads += 1;
+        return HttpResponse.json({
+          data: {
+            post: {
+              __typename: "Post",
+              id: "p1",
+              comments: {
+                __typename: "CommentConnection",
+                totalCount: 0,
+                edges: [],
+                pageInfo: { __typename: "PageInfo", hasNextPage: false, endCursor: null },
+              },
+            },
+          },
+        });
+      }),
+    );
+    const first = renderWithProviders(<FeedView />);
+    fireEvent.click(await screen.findByTestId(byNode("feed.card.actionRow.comments", "p1")));
+    await waitFor(() => expect(screen.queryByTestId("comments-loading")).not.toBeInTheDocument());
+    expect(threadReads).toBe(1);
+    tripByTheAsk("/feed", first.unmount);
+    renderWithProviders(<FeedView />);
+    expect(screen.getByTestId("comments-sheet")).toHaveAttribute("open");
+    expect(screen.getByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(threadReads).toBe(1);
+    historyUnknown();
+  });
+
   // THE SHEET IS A LAYER, NOT A DESTINATION. The feed is never left, so its
   // pages and the reader's place in them stand through a raise, a dismissal,
   // and the composer the thread opens on top of it.
@@ -664,24 +701,6 @@ describe("FeedView", () => {
     renderWithProviders(<FeedView />);
     fireEvent.click(await screen.findByTestId(byNode("feed.card.actionRow.stance.anchor", "p1")));
     expect(await screen.findByTestId("join-prompt")).toBeInTheDocument();
-  });
-
-  // FeedBare.md:45, Main.md:73, GuestGate.md:33: the last line of the
-  // collapsing top, over no signed-in reader's list.
-  it("ends a guest's collapsing top with the three legal doors, and no member's", async () => {
-    server.use(...rankedFeed([]));
-    const guest = renderWithProviders(<FeedView />);
-    await screen.findByTestId("feed.legal");
-    const line = theLegalDoors("feed.legal")[0]!.parentElement!;
-    const top = screen.getByTestId("collapsing-top");
-    expect(top).toContainElement(line);
-    const links = [...top.querySelectorAll("a, button")];
-    expect(links.at(-1)).toBe(line.lastElementChild);
-    guest.unmount();
-    server.use(meHandler(), borrowedViewHandler(null));
-    renderWithProviders(<FeedView />, { store: signedInStore() });
-    await screen.findByTestId(byNode("feed.band.chats"));
-    expectNoLegalDoors();
   });
 
   // The chats affordance (jakob 2026-09-01). A signed-out tap opens the

@@ -92,7 +92,6 @@ import { ContentRow } from "@/lib/ui2/content-row";
 import { FilterFoot, FilterSection, FilterTrigger, OrderSection, triggerName } from "@/lib/ui2/filter-sheet";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
 import { HelpDot } from "@/lib/ui2/help-dot";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { ReferenceRow } from "@/lib/ui2/reference-row";
 import { readPostCards, searchPages, searchPostIds } from "@/lib/reel/search-stream";
 import { isStreamClip } from "@/lib/reel/stream-clip";
@@ -567,12 +566,6 @@ export function ExploreView({
   /** Opening a result writes the query into the recents (Explore.md:23). */
   const onOpen = useCallback(() => remember(asked), [remember, asked]);
 
-  // WHERE A GUEST'S DOORS STAND. Explore at rest and a search no row answers
-  // end, and end with them (Explore.md:57, ExploreNone.md:9,
-  // ExploreUnscoped.md:15); results never end, so over them, and until a first
-  // answer comes, they are the last line of the collapsing top
-  // (ExploreSearch.md:107). The last answer decides, so a keystroke moves nothing.
-  const doorsEndThePage = !searching || (results !== null && rowCount === 0);
   const answered = results !== null && results.query === asked;
   const shownRows = results !== null && !(slow && pending);
   const unscopedLine = results !== null && unscopedComments(results.query, results.filter.kinds);
@@ -595,7 +588,7 @@ export function ExploreView({
   );
 
   return (
-    <main className="flex w-full flex-1 flex-col">
+    <main className="flex w-full flex-col">
       {/* THE BAND GIVES WAY TO THE FIELD (ExploreSearch.jsx). The field keeps one
           place in the tree in both states, so the typing that takes the screen
           never unmounts the input it is typed into. */}
@@ -637,7 +630,6 @@ export function ExploreView({
             </div>
           )}
         </div>
-        {!doorsEndThePage && <GuestLegalDoors node={node("legal")} place="top" />}
       </CollapsingTop>
 
       {!searching && (
@@ -716,8 +708,6 @@ export function ExploreView({
           )}
         </section>
       )}
-
-      {doorsEndThePage && <GuestLegalDoors node={node("legal")} />}
 
       {/* THE APPLY IS SAID ONCE (FeedFilter.jsx; WCAG 4.1.3): Done leaves the
           trigger's new name in a polite region mounted from the start. */}

@@ -16,8 +16,9 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { forgetReveals } from "@/lib/ui2/media/reveal";
 import { PULL_THRESHOLD } from "@/lib/ui/pull-to-refresh";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
+import { tripByTheAsk } from "@/test/ask-trip";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
-import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
+import { historyUnknown } from "@/test/history-beneath";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeIdentityStore } from "@/test/identity";
@@ -1645,14 +1646,6 @@ describe("PostView", () => {
         expect(await screen.findByTestId("join-prompt")).toBeInTheDocument();
       });
 
-      // RemovedOther.md:17-21.
-      it("the_legal_doors_end_a_guests_removed_post", async () => {
-        server.use(...removedPost("someone-else"));
-        renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
-        await screen.findByTestId(byNode("postDetail.card.removalMark"));
-        theLegalDoors("postDetail.legal");
-      });
-
       it("a_guests_removed_post_license_row_opens_the_terms", async () => {
         server.use(...removedPost("someone-else"));
         renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
@@ -2342,6 +2335,55 @@ describe("PostView", () => {
     // The read beneath the ask stays exactly where it was.
     expect(sheet).toBeVisible();
     expect(routerPush.mock.calls.length).toBe(pushedBefore);
+  });
+
+  // GuestGate.md:35, :11.
+  it("the_way_back_of_a_guests_ask_over_the_thread_brings_the_thread_as_it_stood", async () => {
+    let threadReads = 0;
+    const data = detail("u1", [{ id: "c1", body: "First!" }]);
+    server.use(
+      gqlLink.query("PostDetail", () => HttpResponse.json({ data })),
+      gqlLink.query("PostComments", () => {
+        threadReads += 1;
+        return HttpResponse.json({ data: commentsOf(data) });
+      }),
+    );
+    const cache = new InMemoryCache();
+    const first = renderWithProviders(<PostView postId="p1" landOn="gone" />, { cache });
+    await openComments();
+    const body = screen.getByTestId("comments-sheet-body");
+    body.scrollTop = 320;
+    fireEvent.scroll(body);
+    tripByTheAsk("/posts/p1?comment=gone", first.unmount);
+    renderWithProviders(<PostView postId="p1" landOn="gone" />, { cache });
+    expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
+    expect(screen.getByTestId("post-comment-c1")).toHaveTextContent("First!");
+    await waitFor(() => expect(screen.getByTestId("comments-sheet-body").scrollTop).toBe(320));
+    expect(threadReads).toBe(1);
+    historyUnknown();
+  });
+
+  it("the_way_back_of_a_guests_ask_over_the_post_alone_raises_no_thread_and_keeps_the_place", async () => {
+    server.use(...thread("u1", [{ id: "c1", body: "First!" }]));
+    const scroller = document.createElement("div");
+    document.body.append(scroller);
+    const mount = () =>
+      renderWithProviders(
+        <ScrollHostProvider value={{ current: scroller }}>
+          <PostView postId="p1" />
+        </ScrollHostProvider>,
+      );
+    const first = mount();
+    await screen.findByTestId(byNode("postDetail.card"));
+    scroller.scrollTop = 410;
+    tripByTheAsk("/posts/p1", first.unmount);
+    scroller.scrollTop = 0;
+    mount();
+    await screen.findByTestId(byNode("postDetail.card"));
+    await waitFor(() => expect(scroller.scrollTop).toBe(410));
+    expect(screen.queryByTestId("postDetail.threadSheet")?.hasAttribute("open") ?? false).toBe(false);
+    scroller.remove();
+    historyUnknown();
   });
 
   it("keeps the thread readable and faults at the load-more slot when a comments page fails", async () => {
@@ -5787,31 +5829,6 @@ describe("PostView — a link that names nothing", () => {
     expect(column).toContainElement(retry);
     expect(column.className).toContain("flex-col");
     expect(line.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  // PostDetail.md:77-81.
-  it("PostDetail:77 the_legal_doors_end_a_guests_page_and_no_members", async () => {
-    server.use(...thread("u1", []));
-    const guest = renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
-    const card = await screen.findByTestId(byNode("postDetail.card"));
-    const line = theLegalDoors("postDetail.legal")[0]!.parentElement!;
-    expect(card.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    guest.unmount();
-    renderWithProviders(<PostView postId="p1" />, { store: storeFor("acct-1"), writeSigner: fakeWriteSigner() });
-    await screen.findByTestId(byNode("postDetail.card"));
-    expectNoLegalDoors();
-  });
-
-  // PostNotFound.md:29, PostUnreachable.md:31, CommentNotFound.md:29: boards that name no node.
-  it.each([
-    ["PostNotFound:29", () => server.use(gqlLink.query("PostDetail", () => HttpResponse.json({ data: { post: null } }))), undefined, "postDetail.notFound"],
-    ["PostUnreachable:31", () => server.use(gqlLink.query("PostDetail", () => HttpResponse.error())), undefined, "post-transport-error"],
-    ["CommentNotFound:29", () => server.use(...thread("u1", []), commentAnswers(null)), "gone", "postDetail.commentNotFound"],
-  ])("%s the_legal_doors_end_a_guests_page_unnamed", async (_, arrange, landOn, shown) => {
-    arrange();
-    renderWithProviders(<PostView postId="p1" landOn={landOn} />, { writeSigner: fakeWriteSigner() });
-    await screen.findByTestId(shown);
-    theLegalDoors(null);
   });
 
   it("a_comment_link_that_resolves_to_nothing_is_the_whole_screen_and_never_a_thread", async () => {
