@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
@@ -37,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.ReferenceChip
-import com.cogra.core.designsystem.ReferenceParameterSliders
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.InlineSize
@@ -73,13 +71,6 @@ internal fun ReferenceEntry(
     onReferenceSupportChange: (String, Double) -> Unit,
     /** The comment surfaces sit inside a card; the heading would only repeat. */
     showHeading: Boolean = true,
-    /**
-     * A chip opens its pair in `RefPair`'s sheet, staged until Done, rather
-     * than the write-through dialog. The compose Details stage opts in
-     * (ComposeDetails.md); the other surfaces keep the dialog until their
-     * own boards are built.
-     */
-    pairSheet: Boolean = false,
     /**
      * The composer's own drawing (`ComposeDetailsBody`): `FieldLabel`
      * `References`, each staged citation a [StagedReferenceRow], 6 apart, and
@@ -183,27 +174,17 @@ internal fun ReferenceEntry(
         )
     }
     section.references.firstOrNull { it.targetId == section.tuning }?.let { row ->
-        if (pairSheet) {
-            ReferencePairSheet(
-                row = row,
-                testTagPrefix = testTagPrefix,
-                node = pairSheetNode,
-                onDone = { relevance, support ->
-                    onReferenceRelevanceChange(row.targetId, relevance)
-                    onReferenceSupportChange(row.targetId, support)
-                    onDoneTuningReference()
-                },
-                onDismiss = onDoneTuningReference,
-            )
-        } else {
-            ReferenceParametersDialog(
-                row = row,
-                testTagPrefix = testTagPrefix,
-                onRelevanceChange = { onReferenceRelevanceChange(row.targetId, it) },
-                onSupportChange = { onReferenceSupportChange(row.targetId, it) },
-                onDone = onDoneTuningReference,
-            )
-        }
+        ReferencePairSheet(
+            row = row,
+            testTagPrefix = testTagPrefix,
+            node = pairSheetNode,
+            onDone = { relevance, support ->
+                onReferenceRelevanceChange(row.targetId, relevance)
+                onReferenceSupportChange(row.targetId, support)
+                onDoneTuningReference()
+            },
+            onDismiss = onDoneTuningReference,
+        )
     }
 }
 
@@ -297,46 +278,6 @@ private fun ReferenceFinderSheet(
             }
         }
     }
-}
-
-/**
- * One chip's two parameters. The dialog only closes the editor — every
- * change is already in the draft, and nothing here signs.
- *
- * Shared with [CitedSheet], which re-pairs a staged citation from the seal:
- * one pair editor, or the two surfaces would drift into two ways of moving
- * one pair.
- */
-@Composable
-internal fun ReferenceParametersDialog(
-    row: ReferenceRow,
-    testTagPrefix: String,
-    onRelevanceChange: (Double) -> Unit,
-    onSupportChange: (Double) -> Unit,
-    onDone: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDone,
-        modifier = Modifier.testTag("${testTagPrefix}_reference_params"),
-        title = { Text(removedCitationName(row.target) ?: referenceLabel(row.target)) },
-        text = {
-            ReferenceParameterSliders(
-                relevance = row.relevance,
-                support = row.support,
-                onRelevanceChange = onRelevanceChange,
-                onSupportChange = onSupportChange,
-                testTagPrefix = "${testTagPrefix}_reference_params",
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onDone,
-                modifier = Modifier.testTag("${testTagPrefix}_reference_params_done"),
-            ) {
-                Text(stringResource(R.string.content_references_params_done))
-            }
-        },
-    )
 }
 
 /**
