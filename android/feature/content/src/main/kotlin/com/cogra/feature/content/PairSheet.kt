@@ -1,8 +1,8 @@
-// THE COMPOSER'S PAIR SHEETS — `TagPadCompose` over a staged tag and `RefPair`
-// over a staged citation (ComposeDetails.md: "tap the tag -> the tag's pair
-// opens in a sheet over the stage"; seam 218/219 — the dialog with its
-// write-through sliders and its −1 relevance floor was build drift). The web
-// built the same pair (#234's `PairSheet`); this mirrors it.
+// THE PAIR SHEETS — `TagPadCompose` over a staged tag and `RefPair` over a
+// staged citation on the composers, `TagPad` and `RefPairEdit` over the same
+// two on the edits (ComposeDetails.md, EditCompose.md, CommentEdit.md: the
+// pair "opens in a sheet over" the surface). The web built the same sheet
+// (#234's `PairSheet`); this mirrors it.
 //
 // ONE SHEET, TWO FAMILIES. The boards are the same gesture: a sheet titled by
 // what it edits, the pick's readout above a two-axis field, `Done` at the foot.
@@ -14,6 +14,10 @@
 //
 // THE SHEET HOLDS ITS OWN COPY UNTIL DONE. `Done` hands the pair over once;
 // the scrim, a swipe down and Back close it and nothing staged in it applies.
+//
+// AN EDIT ADDS TWO THINGS. The foot's line names what opened the sheet, the
+// post or the comment; and over a tag or a citation that already stands, the
+// foot carries its removal, the act its × stages.
 
 package com.cogra.feature.content
 
@@ -40,6 +44,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
@@ -58,6 +63,7 @@ import com.cogra.core.designsystem.pair
 import com.cogra.core.designsystem.tagReadout
 import com.cogra.core.designsystem.twoPlaces
 import com.cogra.core.designsystem.twoPlacesUnsigned
+import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograSheetHost
 import com.cogra.core.designsystem.v2.atom.CograSheetSurface
@@ -69,20 +75,41 @@ import com.cogra.core.designsystem.v2.token.TypeTokens
 /** The foot's line on both boards: nothing signs here; the pair rides its own act at the seal. */
 const val PAIR_SHEET_FOOT = "Signed with the post, as its own action."
 
+/** What opened the sheet; the foot's line takes its noun (TagPad.md:17-23, RefPairEdit.md:5-11). */
+internal enum class PairOpener(val signedWith: String) {
+    Post(PAIR_SHEET_FOOT),
+    Comment("Signed with the comment, as its own action."),
+}
+
+/** A standing citation's way off its content: how many records that signs, and the act that stages it. */
+internal class CitationRemoval(val cost: Int, val onRemove: () -> Unit)
+
+/** The foot's left control over something that already stands; [cost] follows the foot's line. */
+private class PairRemoval(val label: String, val testTag: String, val onRemove: () -> Unit, val cost: String? = null)
+
 /** The readout's label, as the boards draw it. */
 private const val PICK_LABEL = "Your pick"
 
 /** What a readout draws and says for one pick. */
 private data class PairReading(val face: String, val pair: String, val spoken: String)
 
-/** `TagPadCompose` — a staged tag's pair, titled `#name`, its field floored at +0.01. */
+/**
+ * `TagPadCompose` — a staged tag's pair, titled `#name`, its field floored at
+ * +0.01 — and `TagPad`, the same sheet over a tag that already stands, where
+ * [onUntag] draws `Un-tag`.
+ */
 @Composable
 internal fun TagPairSheet(
     row: TagRow,
     testTagPrefix: String,
     onDone: (relevance: Double, confidence: Double) -> Unit,
     onDismiss: () -> Unit,
+    opener: PairOpener = PairOpener.Post,
+    /** `postEdit.pairSheet` where the edit's board registers it (TagPad.jsx); else the prefix tags. */
+    node: DataNode? = null,
+    onUntag: (() -> Unit)? = null,
 ) {
+    val prefix = "${testTagPrefix}_tag_pair"
     PairSheet(
         title = "#${row.name}",
         initial = PairPoint(row.relevance, row.confidence),
@@ -101,11 +128,18 @@ internal fun TagPairSheet(
         },
         onDone = { onDone(it.directed, it.interest) },
         onDismiss = onDismiss,
-        testTagPrefix = "${testTagPrefix}_tag_pair",
+        testTagPrefix = prefix,
+        opener = opener,
+        node = node,
+        removal = onUntag?.let { PairRemoval("Un-tag", node?.div("untag")?.tag ?: "${prefix}_untag", it) },
     )
 }
 
-/** `RefPair` — a staged citation's pair, titled by what it cites, on the signed square. */
+/**
+ * `RefPair` — a staged citation's pair, titled by what it cites, on the signed
+ * square. Over a citation that already stands, [removal] draws `Remove
+ * citation` and what it costs, as `RefPairEdit`'s foot does.
+ */
 @Composable
 internal fun ReferencePairSheet(
     row: ReferenceRow,
@@ -114,7 +148,10 @@ internal fun ReferencePairSheet(
     onDismiss: () -> Unit,
     /** `composeDetails.pairSheet` where the composer's board registers it (RefPair.jsx); else the prefix tags. */
     node: DataNode? = null,
+    opener: PairOpener = PairOpener.Post,
+    removal: CitationRemoval? = null,
 ) {
+    val prefix = "${testTagPrefix}_reference_pair"
     val label = referenceLabel(row.target)
     // A removed target's sheet is titled by its kind and the mark, never its
     // name (RefPairEdit.md:17-21); its exact-values route reads the same.
@@ -140,10 +177,18 @@ internal fun ReferencePairSheet(
         },
         onDone = { onDone(it.directed, it.interest) },
         onDismiss = onDismiss,
-        testTagPrefix = "${testTagPrefix}_reference_pair",
+        testTagPrefix = prefix,
+        opener = opener,
         node = node,
+        removal = removal?.let {
+            PairRemoval("Remove citation", "${prefix}_remove", it.onRemove, removalCostLine(it.cost))
+        },
     )
 }
+
+/** What taking a citation off signs (copy-voice, "Removing a citation says its cost where the control is"). */
+private fun removalCostLine(cost: Int): String =
+    if (cost == 1) "Removing it signs 1 thing." else "Removing it signs $cost things."
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -156,7 +201,9 @@ private fun PairSheet(
     onDone: (PairPoint) -> Unit,
     onDismiss: () -> Unit,
     testTagPrefix: String,
-    node: DataNode? = null,
+    opener: PairOpener,
+    node: DataNode?,
+    removal: PairRemoval?,
 ) {
     // The sheet's own copy: it survives a configuration change, and nothing
     // outside the sheet sees it until Done.
@@ -207,27 +254,69 @@ private fun PairSheet(
             // hairline's top (round 88, H8). The column's last 4 stand under it.
             Column(Modifier.padding(bottom = Space.x1).testTag("${testTagPrefix}_foot")) {
                 Hairline()
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = PAIR_SHEET_FOOT,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f).dataNode(node?.div("note")),
-                    )
-                    CograButton("Done", { onDone(pick) }, testTag = tags.done, drawnBox = true)
-                }
+                PairSheetFoot(opener, removal, tags, note = node?.div("note"), onDone = { onDone(pick) })
             }
         }
     }
 }
 
 /**
+ * The foot under its hairline. With nothing to remove, the line stands beside
+ * `Done` (TagPadCompose.jsx, RefPair.jsx); with a removal it stands over the
+ * row, 10 apart, the removal pushed left and `Done` kept right (TagPad.jsx,
+ * RefPairEdit.jsx).
+ */
+@Composable
+private fun PairSheetFoot(
+    opener: PairOpener,
+    removal: PairRemoval?,
+    tags: PairSheetTags,
+    note: DataNode?,
+    onDone: () -> Unit,
+) {
+    if (removal == null) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FootLine(opener.signedWith, Modifier.weight(1f).dataNode(note))
+            CograButton("Done", onDone, testTag = tags.done, drawnBox = true)
+        }
+        return
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        FootLine(listOfNotNull(opener.signedWith, removal.cost).joinToString(" "), Modifier.dataNode(note))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            CograButton(
+                text = removal.label,
+                onClick = removal.onRemove,
+                // The cost is the control's spoken description (RefPairEdit.jsx, `describedBy`).
+                modifier = Modifier.semantics { removal.cost?.let { stateDescription = it } },
+                kind = ButtonKind.Text,
+                testTag = removal.testTag,
+                drawnBox = true,
+            )
+            CograButton("Done", onDone, testTag = tags.done, drawnBox = true)
+        }
+    }
+}
+
+@Composable
+private fun FootLine(text: String, modifier: Modifier) = Text(
+    text = text,
+    style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = modifier,
+)
+
+/**
  * The sheet's tags: the registered paths where its board registers it
- * (`composeDetails.pairSheet`, RefPair), the prefix tags everywhere else.
+ * (`composeDetails.pairSheet`, RefPair; `postEdit.pairSheet`, TagPad), the
+ * prefix tags everywhere else.
  */
 private class PairSheetTags(node: DataNode?, prefix: String) {
     val sheet: String = node?.tag ?: "${prefix}_sheet"
