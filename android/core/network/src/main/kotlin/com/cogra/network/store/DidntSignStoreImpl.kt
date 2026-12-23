@@ -12,11 +12,9 @@
 //
 // EVERY CHANGE IS ONE `DataStore.edit`: the list is read and written in the
 // same transaction, so two writes never take the same place and a process
-// death leaves the list before or after a change, never between.
-//
-// A VALUE THAT WILL NOT DECODE reads as no row, no card and no kept press, stays
-// in place, and marks the storage loss once (android.md "Degrade, never crash"),
-// as the kept picks' does.
+// death leaves the list before or after a change, never between. A value
+// this build cannot read back is no row at all, never a fault — the same rule
+// the draft and the kept picks follow.
 //
 // THE DID-NOT-LAND CARDS ride the same value too (`Stored.cards`;
 // ComposeExpired.md:23, jakob 2026-12-17): a card is what an act that expired
@@ -88,26 +86,14 @@ class DidntSignStoreImpl @Inject constructor(
                 flowOf(emptyList())
             } else {
                 store.watch(didntSignKey(account)).map { bytes ->
-                    rowsOf(read(account, bytes)).map { it.entry.row }.filter { it.state != DidntSignState.IN_FLIGHT }
+                    decode(bytes).map { it.entry.row }.filter { it.state != DidntSignState.IN_FLIGHT }
                 }
             }
         }
         .distinctUntilChanged()
 
     override suspend fun entries(account: String): List<DidntSignEntry> =
-        rowsOf(read(account, store.get(didntSignKey(account)))).map { it.entry }
-
-    /**
-     * What [bytes] hold. A value that will not decode is read again inside the
-     * edit that marks the loss, so one replaced since is not told as lost.
-     */
-    private suspend fun read(account: String, bytes: ByteArray?): Stored {
-        if (bytes == null) return Stored()
-        decodeOrNull(bytes)?.let { return it }
-        val name = didntSignKey(account)
-        store.edit { if (get(name)?.let(::decodeOrNull) == null) markLostOnce(name) }
-        return Stored()
-    }
+        decode(store.get(didntSignKey(account))).map { it.entry }
 
     override suspend fun add(account: String, row: NewDidntSignRow, state: DidntSignState, process: String?): String {
         val id = newId()
@@ -194,7 +180,7 @@ class DidntSignStoreImpl @Inject constructor(
     }
 
     override suspend fun newestPress(account: String, kind: DidntSignKind): Long? =
-        read(account, store.get(didntSignKey(account))).pressed[kind.name]
+        decodeStored(store.get(didntSignKey(account))).pressed[kind.name]
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun watchCards(): Flow<List<DidntLandCard>> = tokens.tokens
@@ -204,7 +190,7 @@ class DidntSignStoreImpl @Inject constructor(
             if (account == null) {
                 flowOf(emptyList())
             } else {
-                store.watch(didntSignKey(account)).map { bytes -> cardsOf(read(account, bytes)) }
+                store.watch(didntSignKey(account)).map { bytes -> cardsOf(decodeStored(bytes)) }
             }
         }
         .distinctUntilChanged()
@@ -240,7 +226,7 @@ class DidntSignStoreImpl @Inject constructor(
             val gone = taken.map { it.first.id }.toSet()
             // Raised in the rows' own order, oldest press first, whatever order the caller
             // handed: of one moment's cards the newest stands first and takes a single kind's
-            // place (ComposeExpired.md:19, the rows' order as `rowsOf` reads it).
+            // place (ComposeExpired.md:19, the rows' order as `decode` reads it).
             val cards = taken
                 .sortedWith(compareBy<Pair<RowRecord, CardRecord>> { it.first.pressedAt }.thenBy { it.first.order })
                 .fold(stored.cards) { held, (_, card) -> held.raised(card) }
@@ -433,19 +419,15 @@ private data class CardRecord(
 
 private fun encode(stored: Stored): ByteArray = json.encodeToString(stored).encodeToByteArray()
 
-/** What a write's own edit finds: nothing for an absent value, and for one that will not read back. */
-private fun decodeStored(bytes: ByteArray?): Stored = bytes?.let(::decodeOrNull) ?: Stored()
-
-/**
- * The value as stored, or null for one that will not decode; a bare list is
- * the shape before the mark was kept, and is read as its rows.
- */
-private fun decodeOrNull(bytes: ByteArray): Stored? {
+/** The value as stored; a bare list is the shape before the mark was kept, and is read as its rows. */
+private fun decodeStored(bytes: ByteArray?): Stored {
+    if (bytes == null) return Stored()
     val text = bytes.decodeToString()
     return readOrNull { json.decodeFromString<Stored>(text) }
         ?: readOrNull(onFault = { logUndecodable("didnt_sign", it) }) {
             Stored(rows = json.decodeFromString<List<RowRecord>>(text))
         }
+        ?: Stored()
 }
 
 private fun <T> readOrNull(onFault: (Exception) -> Unit = {}, read: () -> T): T? = try {
@@ -459,7 +441,7 @@ private fun <T> readOrNull(onFault: (Exception) -> Unit = {}, read: () -> T): T?
 }
 
 /** Newest first (DidntSign.md:5): the later press, and of two in one millisecond the later written. */
-private fun rowsOf(stored: Stored): List<DecodedRow> = stored.rows
+private fun decode(bytes: ByteArray?): List<DecodedRow> = decodeStored(bytes).rows
     .mapNotNull { it.toDomain() }
     .sortedWith(compareByDescending<DecodedRow> { it.entry.row.pressedAt }.thenByDescending { it.order })
 

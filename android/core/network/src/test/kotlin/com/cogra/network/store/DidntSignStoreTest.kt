@@ -717,13 +717,9 @@ class DidntSignStoreTest {
         assertThat(store.cardNames()).containsExactly("newer post", "a reply", "a vouch").inOrder()
     }
 
-    /**
-     * docs/implementation/android.md "Degrade, never crash": a value that will
-     * not decode reads as absent, stays where it is, and sets the storage-loss
-     * mark, on every read of it.
-     */
+    /** A value this build cannot read back is no row, no card and no kept press, and never a fault. */
     @Test
-    fun aDamagedValueReadsAsNothingStaysInPlaceAndMarksTheLossOnEveryRead() = runTest {
+    fun aDamagedValueReadsAsNothingAndNoReadWritesOrMarksALoss() = runTest {
         val w = world()
         w.signIn(A)
         val store = w.rows()
@@ -740,32 +736,31 @@ class DidntSignStoreTest {
                 // Padded, so each read meets a value of its own.
                 val value = text + " ".repeat(i)
                 w.encrypted.put(didntSignKey(A), value.encodeToByteArray())
+                val before = w.counter.data.first().asMap()
                 assertWithMessage("read $i of $text").that(read()).isNull()
-                assertWithMessage("read $i of $text").that(health.storageLost.first()).isTrue()
+                assertWithMessage("read $i of $text").that(w.counter.data.first().asMap()).isEqualTo(before)
                 assertThat(w.encrypted.get(didntSignKey(A))?.decodeToString()).isEqualTo(value)
-                health.acknowledge()
+                assertWithMessage("read $i of $text").that(health.storageLost.first()).isFalse()
             }
         }
     }
 
-    /** The notice is one-time (android.md, the same lines), though the value stays in place. */
+    /** The value stays in place, and each later read, a fresh store's too, says the same. */
     @Test
-    fun anAcknowledgedLossIsNotToldAgain() = runTest {
+    fun everyLaterReadOfADamagedValueIsEmptyAndMarksNoLoss() = runTest {
         val w = world()
         w.signIn(A)
         val health = StorageHealthImpl(w.counter)
         w.encrypted.put(didntSignKey(A), "not json".encodeToByteArray())
-        w.rows().entries(A)
-        assertThat(health.storageLost.first()).isTrue()
-        health.acknowledge()
-
-        w.rows().entries(A)
-        w.rows().watch().first()
-        w.rows().watchCards().first()
+        repeat(2) {
+            assertThat(w.rows().entries(A)).isEmpty()
+            assertThat(w.rows().watch().first()).isEmpty()
+            assertThat(w.rows().watchCards().first()).isEmpty()
+        }
         assertThat(health.storageLost.first()).isFalse()
     }
 
-    /** What a write does to a damaged value nothing has read, as it stands: these three replace it, unmarked. */
+    /** What a write does to a damaged value, as it stands: these three replace it, unmarked. */
     @Test
     fun aWriteReplacesADamagedValueUnmarked() = runTest {
         val writes = listOf<suspend (DidntSignStoreImpl) -> Unit>(
