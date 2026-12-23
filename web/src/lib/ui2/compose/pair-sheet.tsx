@@ -1,9 +1,9 @@
 "use client";
 
-// THE PAIR SHEETS — `TagPadCompose` (a staged tag's pair) and `RefPair` (a
-// staged citation's pair) on the composers, `TagPad` (a tag's pair) on an edit,
-// whose citations open this sheet too: design/designs/canonical/screens/, with
-// their behaviour sidecars.
+// THE PAIR SHEETS — `TagPadCompose` (a staged tag's pair) and `RefPair` (the
+// pair of a citation not yet signed), and `TagPad` (a tag's pair on an edit):
+// design/designs/canonical/screens/, with their behaviour sidecars. A citation
+// that already stands opens `RefPairEdit` (`ref-pair-edit-sheet.tsx`).
 //
 // ONE SHEET, TWO FAMILIES. The two boards are the same gesture on the same
 // kind of surface — a sheet titled by the thing it edits, the pick's readout
@@ -139,7 +139,7 @@ export const CITATION_FAMILY: PairFamily = {
 };
 
 /** The line over the foot, by what opened the sheet (TagPad.md:17-19, RefPairEdit.md:5-7). */
-const SIGNED_WITH = {
+export const SIGNED_WITH = {
   post: "Signed with the post, as its own action.",
   comment: "Signed with the comment, as its own action.",
 } as const;
@@ -331,7 +331,7 @@ export function PairSheet({
  * reach with its questions and poles, and typing one quiet tap away — never
  * both at once (`StanceAlternates.jsx`, "one control at a time").
  */
-function ExactTracks({
+export function ExactTracks({
   pick,
   onPick,
   family,

@@ -435,6 +435,7 @@ export function PostEditView({
 
         <ReferenceEntryField
           references={state.references}
+          loaded={state.loadedReferences}
           onChange={onReferences}
           fieldErrors={referenceErrors}
           cap={null}

@@ -786,6 +786,7 @@ export function CommentEditView({
 
               <ReferenceEntryField
                 references={references}
+                loaded={loadedReferences}
                 onChange={onReferences}
                 fieldErrors={referenceErrors}
                 cap={null}

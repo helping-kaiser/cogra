@@ -82,6 +82,8 @@ function referenceClaim(id: string, handle: string, withdrawalCost = 1) {
     relevance: 0.1,
     support: 0.1,
     withdrawalCost,
+    rawRelevance: 0.1,
+    rawSupport: 0.1,
     pending: false,
     target: {
       __typename: "User",
@@ -805,6 +807,80 @@ describe("PostEditRoute — one batch (EditCompose, EditActs)", () => {
     fireEvent.click(await screen.findByTestId("postEdit.references.stagedReference.remove"));
     expect(screen.getByText(/Withdrawn:/)).toBeInTheDocument();
     expect(footer()).toHaveTextContent("You're signing 2 things");
+  });
+
+  /** Answers `PrepareReference`, keeping what was asked. */
+  function referencePrepared() {
+    const inputs: unknown[] = [];
+    server.use(
+      gqlLink.mutation("PrepareReference", ({ variables }) => {
+        inputs.push(variables.input);
+        return HttpResponse.json({
+          data: {
+            prepareReference: { __typename: "PreparePayload", writes: writes(1, "REFERENCE"), userErrors: [] },
+          },
+        });
+      }),
+    );
+    return inputs;
+  }
+
+  /** Opens the first citation's sheet and moves its pick by the two tracks. */
+  function pickOnCitation(directed: number, interest: number) {
+    fireEvent.click(screen.getByTestId("post-edit-reference-0-select"));
+    fireEvent.click(screen.getByTestId("post-edit-reference-pair-exact-route"));
+    fireEvent.change(screen.getByTestId("post-edit-reference-pair-tracks-directed"), {
+      target: { value: String(directed) },
+    });
+    fireEvent.change(screen.getByTestId("post-edit-reference-pair-tracks-interest"), {
+      target: { value: String(interest) },
+    });
+  }
+
+  // RefPairEdit.md:25: a citation's records net, so the record carries the
+  // pick. Standing +0.10, picked +0.20, resulting +0.30.
+  it("signs a standing citation's pick, never the pair it comes to", async () => {
+    serve(editablePost({ references: [referenceClaim("u-juno", "juno")] }));
+    const inputs = referencePrepared();
+    const signer = draw();
+    await screen.findByTestId("post-edit");
+    pickOnCitation(0.2, 0);
+    expect(screen.getByTestId("post-edit-reference-pair-landing-exact")).toHaveTextContent("+0.30 / +0.10");
+    expect(footer()).toHaveTextContent("Nothing to sign yet");
+    fireEvent.click(screen.getByTestId("post-edit-reference-pair-done"));
+    expect(footer()).toHaveTextContent("You're signing 1 thing");
+
+    fireEvent.click(sign());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
+    expect(inputs).toEqual([{ artifact: "p1", target: "u-juno", relevance: 0.2, support: 0 }]);
+    const expected = vi.mocked(signer.sign).mock.calls[0]![1] as unknown as {
+      writes: { family: string; pDirected: number; pInterest: number }[];
+    };
+    expect(expected.writes).toHaveLength(1);
+    expect(expected.writes[0]).toMatchObject({ family: "reference", pDirected: 0.2, pInterest: 0 });
+  });
+
+  it("RefPairEdit.md:27 leaves the batch empty on Done over an unmoved pick", async () => {
+    serve(editablePost({ references: [referenceClaim("u-juno", "juno")] }));
+    draw();
+    await screen.findByTestId("post-edit");
+    fireEvent.click(screen.getByTestId("post-edit-reference-0-select"));
+    fireEvent.click(screen.getByTestId("post-edit-reference-pair-done"));
+    expect(footer()).toHaveTextContent("Nothing to sign yet");
+    expect(sign()).toBeDisabled();
+  });
+
+  it("Remove citation counts what the × counts, and Undo gives the row back as it stood", async () => {
+    serve(editablePost({ references: [referenceClaim("u-juno", "juno", 2)] }));
+    draw();
+    await screen.findByTestId("post-edit");
+    pickOnCitation(0.2, 0);
+    fireEvent.click(screen.getByTestId("post-edit-reference-pair-remove"));
+    expect(screen.getByText(/Withdrawn:/)).toBeInTheDocument();
+    expect(footer()).toHaveTextContent("You're signing 2 things");
+    fireEvent.click(screen.getByTestId("postEdit.references.withdrawn.undo"));
+    expect(footer()).toHaveTextContent("Nothing to sign yet");
+    expect(screen.getByTestId(byNode("postEdit.references.stagedReference"))).toHaveTextContent("+0.10 / +0.10");
   });
 
   it("opens the acts sheet from the foot, every kind counted in records", async () => {
