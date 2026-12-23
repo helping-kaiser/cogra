@@ -73,6 +73,7 @@ import { ShareButton } from "./share-button";
 import { StanceControl } from "./stance-control";
 import { shortTimestamp } from "./timestamp";
 import { TopicsLine } from "./topics-line";
+import { nameInText } from "./names";
 import { WRITTEN } from "./written";
 
 /** The tags-and-references sheet as the detail registers it (nodes.json, RefsSheet). */
@@ -339,14 +340,14 @@ export function PostCard({
   const heading =
     title === null ? null : detail ? (
       <h1 className={`cg-selectable text-headline-small ${WRITTEN}`} {...testAttributes(part(node, "title"), `${testId}-title`)}>
-        {title}
+        {nameInText(title)}
       </h1>
     ) : (
       <h2
         className={`line-clamp-1 text-title-medium ${WRITTEN}`}
         {...testAttributes(part(node, "title"), `${testId}-title`)}
       >
-        {title}
+        {nameInText(title)}
       </h2>
     );
 
@@ -389,7 +390,7 @@ export function PostCard({
                 : `text-body-medium ${WRITTEN} ${open ? "" : "line-clamp-[18]"}`
             }
           >
-            {words}
+            {nameInText(words)}
           </p>,
           "text",
           !media,
@@ -406,7 +407,7 @@ export function PostCard({
               detail || open ? "" : "line-clamp-2"
             }`}
           >
-            {description}
+            {nameInText(description)}
           </p>,
           "text",
           !media && !hasWords,
