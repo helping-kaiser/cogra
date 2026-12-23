@@ -57,8 +57,8 @@ export type ReferenceTargetView = {
   readonly createdAt?: string;
   readonly cover?: string | null;
   /**
-   * The cited post or comment was removed: `label` is the removal mark, the
-   * name is gone, and `href` is null (`normalize.ts`, `removedTargetView`).
+   * The cited post or comment was removed: `label` is the removal mark and the
+   * name is gone; `href` still opens it (`normalize.ts`, `removedTargetView`).
    */
   readonly removed?: boolean;
   /**

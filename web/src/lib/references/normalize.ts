@@ -132,8 +132,11 @@ export function targetView(
   node: ReferenceTargetNode,
   targetId: string,
 ): ReferenceTargetView {
-  if ((node.__typename === "Post" || node.__typename === "Comment") && node.removal) {
-    return removedTargetView(node.__typename, node.removal.by);
+  if (node.__typename === "Post" && node.removal) {
+    return removedTargetView("Post", node.removal.by, postDoor(node.id));
+  }
+  if (node.__typename === "Comment" && node.removal) {
+    return removedTargetView("Comment", node.removal.by, commentDoor(node.id, node.post));
   }
   switch (node.__typename) {
     case "User": {
@@ -173,15 +176,16 @@ export function targetView(
  * A cited post or comment since removed. The citation stands, so its row
  * keeps its place, its kind and its pair, and the removal mark stands where
  * the name stood: the label carries the mark and never the removed name
- * (RefPairEdit.md:21), and the row opens nothing, because the name was the
- * page's address (RefsSheet.md:11). `removedBy` keeps the agent: the
+ * (RefPairEdit.md:21). The row stays a door (RefsSheet.md:11): the removed
+ * post's page and the removed comment's place in its thread show the mark
+ * themselves (RefsSheet.md:31, :33). `removedBy` keeps the agent: the
  * reference row reads a moderation verdict's own line by it (seam 546).
  * What CoGra removed never reads as its author's act (EditCompose.md:57,
  * CommentEdit.md:71).
  */
-function removedTargetView(kind: "Post" | "Comment", by: string): ReferenceTargetView {
+function removedTargetView(kind: "Post" | "Comment", by: string, href: string | null): ReferenceTargetView {
   const label = by === "PLATFORM" ? REMOVED_UNDER_RULES : REMOVED_BY_AUTHOR;
-  return { kind, label, href: null, removed: true, removedBy: by };
+  return { kind, label, href, removed: true, removedBy: by };
 }
 
 /**

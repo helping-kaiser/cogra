@@ -316,10 +316,9 @@ export function RefsSheet({
               kind="post"
               name={view.removed && view.removedBy === "MODERATION" ? REMOVED_UNDER_RULES : view.label}
               // A removed target's mark stands in the name's place in the
-              // system's voice, and the row opens nothing (RefsSheet.md:11):
-              // `href` is null for it, so the row is a plain row. A passed
-              // proposal's removal reads the platform's line (copy-voice, *Two
-              // removal marks*; seam 546).
+              // system's voice, and the row stays a door (RefsSheet.md:11, :31,
+              // :33). A passed proposal's removal reads the platform's line
+              // (RefsSheet.md:13).
               quiet={view.removed === true}
               spokenKind={referenceKind(view)}
               mark={referenceMark(view, row)}

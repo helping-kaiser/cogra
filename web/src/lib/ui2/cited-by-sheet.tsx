@@ -61,8 +61,9 @@ const EMPTY = "Nothing cites this yet";
  * A citing artifact this client cannot type still counts and still shows: it
  * keeps its row and simply offers no destination, the same contract
  * `RefsSheet` gives a citation whose far end it cannot address. A REMOVED
- * artifact keeps its row too, its mark emptied and its name the removal's own
- * mark — the citation is still a fact, its payload is what went.
+ * artifact keeps its row and its door too, its mark emptied and its name the
+ * removal's own mark (CitedBy.md:15, :23, :25) — the citation is still a fact,
+ * its payload is what went.
  */
 function citingView(target: CitingTarget | null): {
   kind: ReferenceKind;
@@ -150,6 +151,7 @@ export function CitedBySheet({
             name={view.name}
             src={view.src}
             redacted={view.redacted}
+            quiet={view.redacted}
             href={doorWithOrigin(view.href, from)}
             // The sheet is the door, not the destination: dropped as a row is
             // followed, so Back lands where the reader opened it from.
