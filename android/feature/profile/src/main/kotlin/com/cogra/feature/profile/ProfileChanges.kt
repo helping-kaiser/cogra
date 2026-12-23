@@ -56,6 +56,7 @@
 
 package com.cogra.feature.profile
 
+import com.cogra.domain.CograLog
 import com.cogra.domain.Outcome
 import com.cogra.domain.ProfileView
 import com.cogra.domain.di.ApplicationScope
@@ -68,6 +69,7 @@ import com.cogra.domain.didntsign.InFlightDidntSign
 import com.cogra.domain.didntsign.InFlightVerdict
 import com.cogra.domain.didntsign.NewDidntSignRow
 import com.cogra.domain.didntsign.closedOfflineVerdict
+import com.cogra.domain.faultClasses
 import com.cogra.domain.repo.ProfileRepository
 import com.cogra.domain.store.TokenStore
 import kotlinx.coroutines.CoroutineScope
@@ -303,7 +305,8 @@ class ProfileChanges @Inject constructor(
         if (ids.isEmpty()) return outcome
         val fates = try {
             rows.fates(ids)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            logUnanswered("a closed change's writes were not asked after", e)
             return outcome
         }
         return when (closedOfflineVerdict(fates)) {
@@ -342,7 +345,8 @@ class ProfileChanges @Inject constructor(
         if (known != null && pressedAt < known) return true
         return try {
             rows.superseded(account, DidntSignKind.PROFILE_CHANGE, pressedAt)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            logUnanswered("a newer change's press was not read", e)
             false
         }
     }
@@ -350,8 +354,9 @@ class ProfileChanges @Inject constructor(
     private suspend fun supersedeOlder(account: String, at: Long) {
         try {
             rows.supersede(account, DidntSignKind.PROFILE_CHANGE, at)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // The device's own store did not answer: this process still knows the press.
+            logUnanswered("the older changes' rows stay", e)
         }
     }
 
@@ -419,8 +424,9 @@ class ProfileChanges @Inject constructor(
                     account,
                     NewDidntSignRow(DidntSignKind.PROFILE_CHANGE, named.name, named.mark, pressedAt, retry),
                 )
-            } catch (_: IOException) {
+            } catch (e: IOException) {
                 // The device's own store did not answer: nothing to write down into.
+                logUnanswered("a closed change was not written down", e)
                 null
             }
             return entry
@@ -444,8 +450,9 @@ class ProfileChanges @Inject constructor(
                     ProfileChangeOutcome.Expired -> entry.expired()
                     else -> becomeRow(outcome, entry)
                 }
-            } catch (_: IOException) {
+            } catch (e: IOException) {
                 // Left as an in-flight entry: the next start asks after it once.
+                logUnanswered("a closed change's entry was not settled", e)
             }
         }
 
@@ -455,8 +462,9 @@ class ProfileChanges @Inject constructor(
             try {
                 // The profile change's card names nothing (ComposeExpired.md:13), so no seed is read for it.
                 rows.raiseCard(account, DidntSignKind.PROFILE_CHANGE, name = "")
-            } catch (_: IOException) {
+            } catch (e: IOException) {
                 // no card to keep; nothing was signed
+                logUnanswered("an expired change raised no card", e)
             }
         }
 
@@ -476,3 +484,7 @@ class ProfileChanges @Inject constructor(
         }
     }
 }
+
+/** What a swallowed fault left undone: its classes only, never its words. */
+internal fun logUnanswered(undone: String, fault: IOException) =
+    CograLog.w("ProfileChanges") { "$undone: ${fault.faultClasses()}" }

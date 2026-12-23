@@ -2,6 +2,7 @@ package com.cogra.feature.content.wizard
 
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.AttachmentClaim
+import com.cogra.domain.CograLog
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.LicenseChoice
@@ -16,6 +17,9 @@ import com.cogra.domain.WriteState
 import com.cogra.domain.compose.ComposeDraft
 import com.cogra.domain.compose.DraftAsset
 import com.cogra.domain.compose.DraftBodyKind
+import com.cogra.domain.compose.SealedDraftStore
+import com.cogra.domain.compose.StagedFate
+import com.cogra.domain.didntsign.DidntSignRows
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.CropWindow
 import com.cogra.domain.media.MediaDestination
@@ -33,8 +37,10 @@ import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.known
 import com.cogra.domain.signing.postExpectation
 import com.cogra.domain.testing.FakeIdentityStore
+import com.cogra.domain.testing.FaultingDidntSignStore
 import com.cogra.domain.testing.InMemoryComposeDraftStore
 import com.cogra.domain.testing.InMemorySealedDraftStore
+import com.cogra.domain.testing.SECRET_FAULT_WORDS
 import com.cogra.domain.testing.SealingWriteRepository
 import com.cogra.domain.testing.TEST_NODE_ID
 import com.cogra.domain.testing.ThrowingContentRepository
@@ -311,7 +317,10 @@ class ComposeWizardViewModelTest {
         override suspend fun defaultLicense(): Outcome<LicenseChoice?> = Outcome.Success(accountDefault)
     }
 
-    private fun viewModel() = ComposeWizardViewModel(
+    private fun viewModel(
+        seals: SealedDraftStore = this.seals,
+        didntSign: DidntSignRows = didntSignRows,
+    ) = ComposeWizardViewModel(
         content = content,
         references = references,
         media = media,
@@ -325,7 +334,7 @@ class ComposeWizardViewModelTest {
         search = com.cogra.domain.testing.ScriptedSearchRepository(),
         identity = identity,
         tokens = com.cogra.domain.testing.signedInSession(),
-        didntSign = didntSignRows,
+        didntSign = didntSign,
     )
 
     /** SettingsLicense.md: "a new post starts from the account's default license". */
@@ -903,6 +912,38 @@ class ComposeWizardViewModelTest {
         assertThat(vm.state.value.draftOffer).isNull()
         assertThat(seals.copies).isEmpty()
         assertThat(drafts.held).isNull()
+    }
+
+    /** The device's store failing under a signed post: the draft is kept, and the log says why by class alone. */
+    @Test
+    fun aStoreThatDoesNotAnswerIsWrittenDownByItsClassAlone() = runTest(dispatcher) {
+        val brokenSeals = object : SealedDraftStore by seals {
+            override suspend fun seal(draft: ComposeDraft, node: String, writes: List<String>): Unit =
+                throw IOException(SECRET_FAULT_WORDS)
+
+            override suspend fun settle(fate: suspend (writeId: String) -> StagedFate): Unit =
+                throw IOException(SECRET_FAULT_WORDS)
+        }
+        val brokenRows = DidntSignRows(FaultingDidntSignStore(didntSignStore), sealer)
+        val lines = mutableListOf<String>()
+        CograLog.install { _, message, cause -> lines += message + (cause?.toString() ?: "") }
+        try {
+            viewModel(seals = brokenSeals).signWords()
+            assertThat(lines).containsExactly(
+                "the sealed drafts were not settled: IOException",
+                "a signed post's draft was not sealed: IOException",
+            )
+            assertThat(drafts.held?.body).isEqualTo("Salt maps of the coast road")
+
+            lines.clear()
+            drafts.held = null
+            sealer.expireOnSubmit = true
+            viewModel(didntSign = brokenRows).signWords()
+            assertThat(lines).contains("an expired post raised no card: IOException")
+        } finally {
+            CograLog.uninstall()
+        }
+        assertThat(lines.none { SECRET_FAULT_WORDS in it }).isTrue()
     }
 
     @Test
