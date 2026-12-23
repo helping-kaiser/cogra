@@ -1032,8 +1032,9 @@ Added by the post detail's and the profile's tables, each blessed (jakob 2026-10
   (`@ada · Opinions`), the list named by what it holds.
 - `Back to your draft` — from the composer's already-published marker: the
   post it names opens over the composer, and the arrow returns to the draft
-  as it was left. The draft is the reader's own, so the name says so, as
-  `Back to your profile` does (blessed, jakob 2026-12-23).
+  as it was left. A clip it names opens the stream, and the stream's back
+  disc reads the same. The draft is the reader's own, so the name says so,
+  as `Back to your profile` does (blessed, jakob 2026-12-23).
 - `Share this post` — the share control everywhere it appears. The
   completed name, never a bare "Share": a glyph with one word beside it
   in the accessibility tree tells a listener the verb but not the
