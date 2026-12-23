@@ -68,12 +68,12 @@ const val RESET_STATUS_TAG = "reset_requested"
 data class ResetUiState(
     val email: String = "",
     val inFlight: Boolean = false,
-    /** A press was answered: the status line stands (Reset.md:11, :31). */
+    /** A press was answered: the status line stands (Reset.md:11, :29). */
     val requested: Boolean = false,
     /** The form's own fault above the commit; the field keeps what was typed (:19). */
     @StringRes val fault: Int? = null,
 ) {
-    /** Reset.md:35 — Send reset link waits while Email is empty. */
+    /** Reset.md:33 — Send reset link waits while Email is empty. */
     val waiting: Boolean get() = email.isEmpty()
 }
 
@@ -116,7 +116,7 @@ class PasswordResetViewModel @Inject constructor(
 
 @Composable
 fun PasswordResetRoute(
-    /** The header's back arrow: SignIn opens (Reset.md:3). */
+    /** The header's back arrow: SignIn opens (Reset.md:5). */
     onBack: () -> Unit,
     viewModel: PasswordResetViewModel = hiltViewModel(),
 ) {

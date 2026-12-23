@@ -46,7 +46,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.hilt.navigation.compose)
-    // ResetNew's system Back leaves the app (ResetNew.md:47): `BackHandler` is activity-compose.
+    // ResetNew's system Back leaves the app (ResetNew.md:63): `BackHandler` is activity-compose.
     implementation(libs.androidx.activity.compose)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

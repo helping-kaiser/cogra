@@ -39,7 +39,7 @@ class ResetExpiredScreenTest {
 
     @Test
     fun oneScreenNeverSayingWhichHappenedOrWhose() {
-        // ResetExpired.md:3, :7, :9.
+        // ResetExpired.md:5, :9, :11.
         compose.setContent { ResetExpiredScreen(onReset = {}, onSignIn = {}) }
         tag("reset.title").assertTextEquals("This link doesn't work anymore")
         tag("reset.title").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
@@ -48,7 +48,7 @@ class ResetExpiredScreenTest {
 
     @Test
     fun noHeaderNoBackArrowNoMark() {
-        // ResetExpired.md:5.
+        // ResetExpired.md:7.
         compose.setContent { ResetExpiredScreen(onReset = {}, onSignIn = {}) }
         compose.onNode(hasContentDescription("Back")).assertDoesNotExist()
         absent("reset.header")
@@ -57,7 +57,7 @@ class ResetExpiredScreenTest {
 
     @Test
     fun resetYourPasswordStandsOverAPlainSignInBelowTheWords() {
-        // ResetExpired.md:11-17.
+        // ResetExpired.md:13-17.
         var resets = 0
         var signIns = 0
         compose.setContent { ResetExpiredScreen(onReset = { resets++ }, onSignIn = { signIns++ }) }

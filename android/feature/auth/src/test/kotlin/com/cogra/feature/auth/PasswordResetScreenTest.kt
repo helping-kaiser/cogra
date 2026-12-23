@@ -77,7 +77,7 @@ class PasswordResetScreenTest {
 
     @Test
     fun theHeadersBackArrowIsTheWayOut() {
-        // Reset.md:3.
+        // Reset.md:5.
         var backs = 0
         show(onBack = { backs++ })
         tag("reset.header.back").performClick()
@@ -109,7 +109,7 @@ class PasswordResetScreenTest {
 
     @Test
     fun theCommitWaitsWithoutDimmingOrASpinnerAndReadsItsParticiple() {
-        // Reset.md:5-7, :25, :27.
+        // Reset.md:7-9, :25, :27.
         var presses = 0
         var backs = 0
         compose.mainClock.autoAdvance = false
@@ -131,7 +131,7 @@ class PasswordResetScreenTest {
 
     @Test
     fun theStatusLineNeverStandsAtRest() {
-        // Reset.md:31.
+        // Reset.md:29.
         show(ResetUiState(email = "a@b.c"))
         absent(RESET_STATUS_TAG)
     }
@@ -160,7 +160,7 @@ class PasswordResetScreenTest {
 
     @Test
     fun thePageScrolls() {
-        // Reset.md:33.
+        // Reset.md:31.
         show()
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy)).assertExists()
     }

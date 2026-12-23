@@ -82,7 +82,7 @@ data class JoinUiState(
     val inFlight: Boolean = false,
     /** Lines a press's own check said: they re-check as the text changes. */
     val local: JoinLines = JoinLines(),
-    /** Lines the server answered: they stand until the next press (Join.md:85). */
+    /** Lines the server answered: they stand until the next press (Join.md:97). */
     val answered: JoinLines = JoinLines(),
     val fault: JoinFault? = null,
     /** Handles and emails the server has refused as taken: a later press re-says them (JoinErrors.md:3). */
@@ -151,7 +151,7 @@ class JoinViewModel @Inject constructor(
 
     /**
      * Repeat password's mismatch line re-checks as either password changes
-     * and goes once the two match (Join.md:73); before a press it never shows.
+     * and goes once the two match (Join.md:77); before a press it never shows.
      */
     fun onConfirmChange(value: String) {
         _state.update {
@@ -180,7 +180,7 @@ class JoinViewModel @Inject constructor(
         if (current.inFlight || current.waiting) return
         val handle = current.handle.trim()
         val email = sanitizedEmail(current.email)
-        // Each field is checked on its own (JoinErrors.md:5): the mismatch
+        // Each field is checked on its own (JoinErrors.md:13): the mismatch
         // line stands beside Password's own line.
         val lines = JoinLines(
             handleLine(handle),
