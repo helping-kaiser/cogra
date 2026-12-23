@@ -141,20 +141,18 @@ Your topics (`User.heldTopics`) behind Explore's door are built, and
 the five-slot bar ships whole, its Wallet slot opening the
 coming-soon door.
 
-**Slice 3 is built on both clients except the readout and its
-siblings.** The `ranker` crate and the `ranker-server` container;
-`feedSlice`, `feedRanking`, and `feed`; borrowed-view ranking; the
-people cut on the device; the feed filter sheet (kinds, forms of
-post, the one order with the seen toggle, what else is admitted,
-whose people, one topic), which also sets the reader's default from
-Settings; and the comment, profile, and tag cards in the feed.
+**Slice 3, built on both clients:** the `ranker` crate and the
+`ranker-server` container; `feedSlice`, `feedRanking`, and `feed`;
+borrowed-view ranking; the people cut on the device; the feed filter
+sheet (kinds, forms of post, the one order with the seen toggle, what
+else is admitted, whose people), which also sets the reader's default
+from Settings; and the comment, profile, and tag cards in the feed.
 The Reel stream opens from the feed, Saved, History, the profile and
-a tag page on both clients. Web alone has the score readout
-(`/trace/<id>` over `feedTrace`), the Reel's rail with its stance,
-comments and share, the detail's opinions and cited-by rows, the
-opinions pages (ProfileStances), the profile's Posts and Comments
-tabs as card lists, the tag and reference pickers, and the kept
-picks with their review and seal.
+a tag page, its rail carrying the stance, comments and share. Also
+built on both: the score readout over `feedTrace`, the detail's
+opinions and cited-by rows, the opinions pages (ProfileStances), the
+profile's Posts and Comments tabs as card lists, the tag and
+reference pickers, and the kept picks with their review and seal.
 
 **Slice 3.1 is built on both clients:** the bell and the
 notifications list, with no push channel.
@@ -166,9 +164,9 @@ with the removal marks and tombstones on every surface that draws
 them. The backend executes a confirmed deletion at its deadline —
 the identity level always, the content sweep when opted into
 ([erasure.md §2](../instances/erasure.md#2-account-deletion-two-redaction-levels)).
-The husk's wire shape — `User.removal` and its fields served
-`REDACTED` — is not built: an executed account still serves its
-stored `redacted-user-{uuid}` handle.
+`User.removal` and a handle served `REDACTED` are not built: an
+executed account still serves its stored `redacted-user-{uuid}`
+handle.
 
 **The application registry and the invite lifecycle are built on
 both clients.** The registry: What's new, Update now, and the
@@ -180,22 +178,16 @@ VouchAsk landing, and the applicant cards.
 Android's tabs are nested graphs under one `NavHost`, with the
 re-tap ladders and platform back as ruled.
 
-**Conformance** has landed on web through design round 27 and on
-Android through round 24.
-
 **Slice 9's engineering half is on main:** the SMTP mailer and the
 `deploy/` tree — images, Quadlet units, Caddy, backup, restore and
-deploy scripts, and `deployment.md`. The server, the domain, and the
-mail vendor are not stood up. **Slice 10** has no code yet: the
-release build is unsigned and unshrunk.
+deploy scripts, and `deployment.md`. The server, the domain and the
+mail vendor are stood up, and a staging instance runs on them;
+production is not installed. **Slice 10:** the release build signs
+from a keystore outside the checkout; it is unshrunk.
 
-**Queued.** Android: the score readout, the Reel's
-rail acts and its veiled and unloaded faces, the detail's
-opinions and cited-by rows, ProfileStances, the tag and reference
-pickers, the kept picks, and the profile's card lists. Both
-clients: the invite-link vantage, the settings, entry, applicant,
-About, and What's new conformance re-audits, and the W8 copy sweep,
-last.
+**Queued.** Both clients: the invite-link vantage, the settings,
+entry, applicant, About, and What's new conformance re-audits, and
+the W8 copy sweep, last.
 
 ## The stand-in and the swap
 
@@ -619,7 +611,7 @@ The non-media rulings the compose session produced, separable
 from the media path and carrying their own doc write-back:
 
 - The **default-license account setting**, which the wizard
-  promises and the contract does not yet carry.
+  promises.
 - **Edit as one batch**: an edit carrying its topic and citation
   acts together.
 - Media in the **comment composer**, and the full feed-card
