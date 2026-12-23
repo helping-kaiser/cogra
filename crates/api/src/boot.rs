@@ -16,6 +16,21 @@ use anyhow::Context;
 use axum_client_ip::ClientIpSource;
 use tokio::task::JoinHandle;
 
+/// The database `DATABASE_URL` names, connected and migrated. The
+/// operator's account command does not come through here: it checks the
+/// migrations instead of running them.
+pub async fn database() -> anyhow::Result<postgres_store::PgPool> {
+    let database_url =
+        std::env::var("DATABASE_URL").context("DATABASE_URL must be set (see .env.example)")?;
+    let pool = postgres_store::connect(&database_url)
+        .await
+        .context("connecting to PostgreSQL")?;
+    postgres_store::run_migrations(&pool)
+        .await
+        .context("running Postgres migrations")?;
+    Ok(pool)
+}
+
 /// The stand-in's operating config from the environment: the admission
 /// burns' settlement delay (`L1_STANDIN_SETTLEMENT_DELAY_EPOCHS`) and the
 /// epoch clock (`L1_EPOCH_CLOSE_INTERVAL_SECS`, unset for none). Every
