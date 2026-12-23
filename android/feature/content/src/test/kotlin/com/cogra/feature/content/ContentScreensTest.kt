@@ -3030,6 +3030,7 @@ class ContentScreensTest {
             RemovalAgent.AUTHOR to "Removed by its author",
             RemovalAgent.ACCOUNT to "Removed by its author",
             RemovalAgent.MODERATION to "Removed under the platform's rules",
+            RemovalAgent.PLATFORM to "Removed under the platform's rules",
         )
         val claims = lines.keys.mapIndexed { i, by ->
             testReferenceClaim(

@@ -221,7 +221,7 @@ the mechanism's shape:
   (``prop:graph:removable-projection-invariance``). Redaction never
   changes what a record *does*; it changes what it *shows*.
 
-**Who removes.** Removal authority lies with the act's author —
+**Who removes.** The payload controller of an act is its author —
 CoGra follows the Layer 1 standard
 ``def:graph:act-payload-controller``: a hyper-edge carries one act
 payload, owned by its initiating author; there is no per-leg
@@ -268,10 +268,10 @@ Implementation specifics belong in
 
 Three surfaces, three rules:
 
-- **Invariant — the shared graph: no record is ever removed.** There is no
-  API path, no admin escape hatch, no court-order path that
-  deletes a record. The only permitted transition is the payload
-  reduction above, and it leaves the structural record intact.
+- **Invariant — the shared graph: no record is ever removed.** No API
+  path, no act of the operator and no court order deletes a record.
+  The only permitted transition is the payload reduction above, and it
+  leaves the structural record intact.
 - **CoGra's stores: almost nothing is removed.** The overlay is
   append-only layered (§3); the mirror is a rebuildable cache of
   L1 records; Postgres display content is append-only versioned,
@@ -304,7 +304,7 @@ content is still illegal and still findable."
 
 This section defines the redaction *mechanism*; the
 *authorization* — who decides what gets redacted, by what process
-— runs through separate instance docs by scope. Three paths exist
+— runs through separate instance docs by scope. Four paths exist
 today:
 
 - **Illegal content.** Network-level governance per
@@ -321,10 +321,16 @@ today:
   account be removed from public view, per
   [erasure.md §2](../instances/erasure.md#2-account-deletion-two-redaction-levels)
   — identity-level by default, content-level on opt-in.
+- **Account deletion by CoGra.** For a rules case or a legal case
+  CoGra's operator deletes a frozen account, with every post and
+  comment it wrote, per
+  [erasure.md §5](../instances/erasure.md#5-the-self-service-triggers).
+  The account and every piece removed with it are marked as removed
+  by CoGra.
 
-External pressure (court orders, legal demands) does not bypass
-the moderation mechanism; the principle that all external demands
-enter as ordinary Proposals lives in
+External pressure (court orders, legal demands) enters as an
+ordinary Proposal; the principle, and the one path the operator
+keeps beside it, live in
 [governance.md §7 "External demands enter as Proposals"](governance.md#external-demands-enter-as-proposals).
 Court-ordered user-anonymization is a separate path planned in
 erasure.md, also routed through Proposals.

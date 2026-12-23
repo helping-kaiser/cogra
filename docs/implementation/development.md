@@ -448,24 +448,37 @@ behind state.
 
 ### The account CLI
 
-Freezes an account and ends the freeze
-([auth.md "A frozen account"](auth.md#a-frozen-account)). Operator state
+Freezes an account, ends the freeze
+([auth.md "A frozen account"](auth.md#a-frozen-account)), and deletes a
+frozen account for good
+([auth.md "Deletion by CoGra"](auth.md#deletion-by-cogra)). Operator state
 like a release row, so it is written by this binary against whatever
-`DATABASE_URL` names; the running server follows at the account's next
-request.
+`DATABASE_URL` names; the running server follows a freeze at the
+account's next request, and finishes a deletion within about a minute.
 
 ```bash
 cargo run -p api --bin account -- freeze <handle|id>        # an ordinary freeze
 cargo run -p api --bin account -- hold <handle|id>          # a legal hold, from either other state
 cargo run -p api --bin account -- release-hold <handle|id>  # the hold becomes an ordinary freeze
 cargo run -p api --bin account -- unfreeze <handle|id>      # ends whichever stands
-cargo run -p api --bin account -- show <handle|id>          # what stands, and every earlier freeze
+cargo run -p api --bin account -- show <handle|id>          # what stands, every earlier freeze, its deletion
+cargo run -p api --bin account -- delete <handle|id> --cause <rules|legal>  # a frozen account, for good
 ```
 
 Each act can be repeated. `freeze` on a held account and `release-hold`
 without a hold change nothing and exit with an error. The output names
 the handle, the id, the states with their times, and a confirmed
 deletion's date if one is running.
+
+`delete` prints what it will do, that it cannot be undone, and that
+CoGra loses the holder's mail address with it, so anything they must be
+told is sent first. It then reads the account's full handle from
+standard input, and deletes only if that is what was typed; there is no
+flag that skips it, and a container needs its input attached
+(`exec -i`). Deleting again changes nothing and is no error. **Do not use
+it before the released web and Android clients know the removal agent
+`PLATFORM`**: an older one tells readers that the author removed the
+posts.
 
 The command never migrates, `show` included. Before it reads or writes
 an account it compares the database's applied migrations with the ones

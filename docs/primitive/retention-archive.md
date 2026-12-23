@@ -59,10 +59,13 @@ Postgres-side redaction writes the prior row contents.
   only when no other held unit references it.
 - `redaction_reason` records the trigger
   (`'illegal-content-cascade'`, `'user-content-removal'`,
-  `'user-account-deletion'`, `'court-order'`, etc.).
+  `'user-account-deletion'`, `'platform-rules'`,
+  `'platform-legal'`, `'court-order'`, etc.). The two platform
+  reasons are the causes of an account deletion by CoGra.
 - `redacted_by` identifies the initiator — the requesting User
   for self-service, the authorizing Proposal for moderation
-  cascades.
+  cascades, and the fixed word `cogra` for an account deletion by
+  CoGra: no row says who ran it.
 - `redacted_at` is the timestamp.
 - `legal_hold_until` is the per-row deadline.
 

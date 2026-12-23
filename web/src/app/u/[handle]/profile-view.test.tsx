@@ -739,8 +739,16 @@ describe("ProfileScreen", () => {
       expect(mark.textContent).toBe(DETAIL);
     });
 
-    it("by an agent this build does not know, the second sentence stands alone", async () => {
+    // ProfileDeleted.md:93.
+    it("deleted by CoGra, it says so with the moment, and never as the person's own act", async () => {
       const { mark, line, when } = await markOf({ at: daysAgo(3), by: "PLATFORM" });
+      expect(line).toHaveTextContent(/^Deleted under the platform's rules$/);
+      expect(when).toHaveTextContent(/^3d$/);
+      expect(mark.textContent).toBe(`Deleted under the platform's rules${DETAIL}3d`);
+    });
+
+    it("by an agent this build does not know, the second sentence stands alone", async () => {
+      const { mark, line, when } = await markOf({ at: daysAgo(3), by: "COURT" });
       expect(line).toBeNull();
       expect(when).toBeNull();
       expect(mark.textContent).toBe(DETAIL);

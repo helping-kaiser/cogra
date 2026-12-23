@@ -247,6 +247,11 @@ payload-removal mark** — no L1 deletion gesture exists
   mark. Redaction of authored content never propagates to the
   profile unless a Proposal targets it separately.
 
+- **Deletion by CoGra.** For a rules case or a legal case CoGra
+  deletes a frozen account itself, with everything it wrote, through
+  the same mechanism and with a mark that says so
+  ([auth.md "Deletion by CoGra"](../implementation/auth.md#deletion-by-cogra)).
+
 Future triggers — court order, next-of-kin under applicable
 inheritance law — are listed in
 [erasure.md](../instances/erasure.md) as planned

@@ -409,6 +409,13 @@ class ProfileRepositoryTest {
         assertThat(server.takeRequest().body.readUtf8()).contains("removal { at by }")
     }
 
+    /** ProfileDeleted.md:93 — an account CoGra deleted. */
+    @Test
+    fun anAccountCograDeletedCarriesThePlatform() = runTest {
+        val at = Instant.parse("2026-10-19T12:00:00Z")
+        assertThat(removalRead(accountRemoval("PLATFORM"))).isEqualTo(AccountRemoval(at, AccountRemovalAgent.PLATFORM))
+    }
+
     /** An agent this build cannot name is never read as the person whose account it was. */
     @Test
     fun anAgentThisBuildDoesNotKnowIsNeverTheHolder() = runTest {

@@ -137,8 +137,10 @@ export function StagedRow({
     <>
       <Mark kind={kind} name={markName ?? name} src={src} removed={Boolean(removed)} node={node} />
       <span className="flex min-w-0 flex-1 flex-col">
+        {/* A name is cut at the row's width; a removal mark wraps and the row
+            grows (EditCompose.md:57, CommentEdit.md:71, KeptPicksReview.md:17). */}
         <span
-          className={`truncate text-body-medium${removed ? " text-on-surface-variant" : ""}`}
+          className={`text-body-medium ${removed ? "text-on-surface-variant" : "truncate"}`}
           {...testAttributes(part(node, "name"), testId === undefined ? undefined : `${testId}-name`)}
         >
           {removed || name}

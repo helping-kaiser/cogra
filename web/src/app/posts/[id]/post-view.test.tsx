@@ -1539,6 +1539,23 @@ describe("PostView", () => {
       );
     });
 
+    // LadderStates.md:33, :35, :37 (jakob 2026-12-23, record 140):
+    // CoGra's own second line and the date, on the post and in its thread;
+    // never a cause, never the passed proposal's sentence.
+    it("reads CoGra's sweep as removed by CoGra under the platform's rules, on the post and a comment", async () => {
+      const removal = { at: removedAt(), by: "PLATFORM" };
+      server.use(
+        ...thread("u1", [{ id: "c1", body: "gone", removal }], undefined, false, [], [], { content: null, removal }),
+      );
+      renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+      const mark = await screen.findByTestId(byNode("postDetail.card.removalMark"));
+      expect(mark.textContent).toBe("Removed under the platform's rulesCoGra removed it.now");
+      await openComments();
+      expect(
+        screen.getByTestId(byNode("postDetail.threadSheet.commentCard.removalMark", "c1")).textContent,
+      ).toBe("Removed under the platform's rulesCoGra removed it.now");
+    });
+
     // The mark is read off `removal`, never `moderationStatus` (the packet's
     // item 11): a removed post whose fields still read NORMAL wears it.
     it("reads the mark off the node's removal, whatever its fields still say", async () => {
