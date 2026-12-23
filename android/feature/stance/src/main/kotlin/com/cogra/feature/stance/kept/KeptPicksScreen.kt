@@ -16,7 +16,6 @@ package com.cogra.feature.stance.kept
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,11 +29,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,11 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -84,6 +77,7 @@ import com.cogra.core.designsystem.v2.atom.InlineSize
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
 import com.cogra.core.designsystem.v2.atom.PageHeader
+import com.cogra.core.designsystem.v2.atom.RemoveCross
 import com.cogra.core.designsystem.v2.atom.SEAL_BUG_FACT
 import com.cogra.core.designsystem.v2.atom.SEAL_BUG_TITLE
 import com.cogra.core.designsystem.v2.atom.SEAL_OFFLINE_LINE
@@ -92,7 +86,6 @@ import com.cogra.core.designsystem.v2.atom.SEAL_TRY_AGAIN
 import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
 import com.cogra.core.designsystem.v2.atom.WRITE_RULE_TITLE
 import com.cogra.core.designsystem.v2.atom.WizardHeader
-import com.cogra.core.designsystem.v2.atom.hitTarget
 import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.atom.rememberWaitedPast
 import com.cogra.core.designsystem.v2.compose.HelpTopic
@@ -330,34 +323,7 @@ private fun KeptPickRow(row: KeptRow, onRemove: () -> Unit, node: DataNode, remo
             if (row.severs) KindLine(stringResource(zero.reached), node / "consequence")
         }
         KeptPair(point, axes, node / "pair")
-        RemoveCross(removeName, onRemove, removeFocus, node / "remove")
-    }
-}
-
-/** The × that drops a kept pick, named for what it drops; 32 drawn, answering at 48. */
-@Composable
-private fun RemoveCross(name: String, onRemove: () -> Unit, focus: FocusRequester, node: DataNode) {
-    Box(
-        modifier = Modifier
-            .dataNode(node)
-            .focusRequester(focus)
-            .hitTarget(
-                interactive = Modifier
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onRemove)
-                    .semantics { contentDescription = name },
-                drawnWidth = REMOVE_BOX,
-                drawnHeight = REMOVE_BOX,
-            )
-            .size(REMOVE_BOX),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Filled.Close,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(REMOVE_GLYPH),
-        )
+        RemoveCross(removeName, onRemove, tag = (node / "remove").tag, focus = removeFocus)
     }
 }
 
@@ -624,10 +590,6 @@ private fun FootText(text: String, onClick: () -> Unit, testTag: String) {
         testTag = testTag,
     )
 }
-
-/** `StagedReference`'s × box: 32 drawn, 18 glyph. */
-private val REMOVE_BOX = 32.dp
-private val REMOVE_GLYPH = 18.dp
 
 /** `NodeMark` at the staged row's size. */
 private val MARK = 32.dp
