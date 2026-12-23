@@ -687,7 +687,7 @@ describe("ProfileScreen", () => {
     );
   });
 
-  // ProfileDeleted.md — the mark says who deleted the account and when, once
+  // ProfileDeleted.md:101 — the mark says who deleted the account and when, once
   // the API's own record has it; until then, and for an agent this build has
   // no words for, its body stands alone (jakob 2026-12-23, record 139, 3).
   describe("a deleted account's mark", () => {

@@ -305,7 +305,7 @@ describe("ProfileHeader's figures", () => {
   });
 });
 
-// ProfileDeleted.md; the body alone until a record says who deleted the
+// ProfileDeleted.md:101; the body alone until a record says who deleted the
 // account (jakob 2026-12-23, record 139, 3).
 describe("a deleted account's mark", () => {
   const NOW = Date.parse("2026-12-23T12:00:00Z");
