@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -220,10 +221,14 @@ class KeyExportViewModelTest {
         val device = KeyStepDevice()
         device.reading = { null }
         val stands = mutableListOf<KeyStepStand>()
-        backgroundScope.launch { device.holder.state.collect { stands += it.stand } }
+        // Unconfined, so no state in between is missed: ASKING would raise the unlock.
+        val watch = launch(UnconfinedTestDispatcher(testScheduler)) {
+            device.holder.state.collect { stands += it.stand }
+        }
 
         device.holder.onStepOpened()
         idle()
+        watch.cancel()
 
         assertThat(stands).containsExactly(KeyStepStand.NONE, KeyStepStand.NOT_GIVEN).inOrder()
         assertThat(device.holder.state.value.secrets.isEmpty()).isTrue()
