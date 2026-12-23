@@ -13,7 +13,7 @@
 //   suspending, the pad pausing, a hidden page, ruling 96): `stage.ts`'s
 //   suites; here, each is pinned once on the stream itself.
 
-import { forgetThread, holdThread, recallThread } from "@/app/comments/thread-memory";
+import { forgetThread, holdThread, NO_DOOR, recallThread } from "@/app/comments/thread-memory";
 import { InMemoryCache } from "@apollo/client";
 import { streamFor } from "@/lib/reel/stream-session";
 import { forgetHeldReply, holdReplyForRestore } from "@/lib/compose/reply-hold";
@@ -2992,6 +2992,8 @@ describe("the thread over the stream comes back as it was left", () => {
       endCursor: null,
       hasMore: false,
       branches: {},
+      door: NO_DOOR,
+      readUnder: 0,
       place: { offset: 240, anchorId: null, anchorTop: 0 },
     });
     renderWithProviders(

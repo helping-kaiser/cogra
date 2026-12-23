@@ -20,7 +20,7 @@ import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { stanceHandlers } from "@/test/stance";
 import { CommentsSheet } from "./comments-sheet";
-import { forgetThread } from "./thread-memory";
+import { forgetThread, recallThread, type HeldThread } from "./thread-memory";
 
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
@@ -208,9 +208,11 @@ const POST = {
 
 function Thread({
   landOn = null,
+  resume = null,
   onCount,
 }: {
   landOn?: string | null;
+  resume?: HeldThread | null;
   onCount?: (total: number) => void;
 }) {
   const [open, setOpen] = useState(true);
@@ -226,6 +228,7 @@ function Thread({
         post={POST}
         store={fakeIdentityStore({ keyOnDevice: true })}
         landOn={landOn}
+        resume={resume}
         onCount={onCount}
         refreshToken={pulls}
       />
@@ -481,4 +484,21 @@ it("a comment of another post is not stood in the thread", async () => {
   await waitFor(() => expect(w.byId).toEqual(["x1"]));
   await settle();
   expect(standing()).toEqual(["c3", "c2", "c1"]);
+});
+
+// A door out of the thread and back raises it as it was left.
+it("back from a door out of the thread, the comment it was opened at still stands", async () => {
+  world(true, THREAD, { hidden: new Set(["bob"]) });
+  const { unmount } = open({ landOn: "b1" });
+  await waitFor(() => expect(screen.getByTestId("post-comment-b1")).toHaveFocus());
+  await settle();
+  const author = screen.getByTestId("post-comment-b1").querySelector<HTMLAnchorElement>('a[href*="from="]')!;
+  fireEvent.click(author);
+  const held = recallThread({ reader: "me", postId: "p1", landOn: "b1", from: null });
+  expect(held).not.toBeNull();
+  unmount();
+  open({ resume: held });
+  await stands("c3", "c2", "b1", "c1");
+  await settle();
+  expect(standing()).toEqual(["c3", "c2", "b1", "c1"]);
 });
