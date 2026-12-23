@@ -35,7 +35,7 @@ class RestoreScreenTest {
     fun theRestoreWaitsWithNoLineAboveItAndTheReasonSpoken() {
         val waits = "Waiting for your recovery code"
         show(RestoreUiState())
-        compose.onNodeWithTag("restore_submit")
+        compose.onNodeWithTag("restore_submit.action")
             .assertIsNotEnabled()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, waits))
         compose.onNode(hasText(waits), useUnmergedTree = true).assertDoesNotExist()
@@ -44,8 +44,8 @@ class RestoreScreenTest {
     // Restore.md:57.
     @Test
     fun theFirstCharacterWakesTheRestoreAndTheDescriptionGoes() {
-        show(RestoreUiState(code = "7"))
-        compose.onNodeWithTag("restore_submit")
+        show(RestoreUiState(code = " "))
+        compose.onNodeWithTag("restore_submit.action")
             .assertIsEnabled()
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
     }
