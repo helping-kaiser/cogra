@@ -966,7 +966,11 @@ two motions, both in the transaction that reduces the act:
 
 A node is removed when its current version is tombstoned. Its
 `updated_at` stays the instant of the newest version before the
-head tombstone: a removal is no edit. The rows, their junction rows
+head tombstone: a removal is no edit. A deleted account is marked the
+same way ([erasure.md §2](../instances/erasure.md#2-account-deletion-two-redaction-levels)):
+its profile rows are blanked, and the deletion's last transaction
+appends the tombstone whose reason and instant are the account's mark,
+and redacts the handle. The rows, their junction rows
 and the asset rows all stay; nothing is deleted. An author's
 own sensitive mark is part of the content state and rides the
 version row; a *moderator's* per-field flags and the verdict
