@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.NameInText
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
@@ -61,6 +62,8 @@ import com.cogra.core.designsystem.v2.atom.CograPasswordField
 import com.cogra.core.designsystem.v2.atom.CograRowButton
 import com.cogra.core.designsystem.v2.atom.CograTextField
 import com.cogra.core.designsystem.v2.atom.DatePart
+import com.cogra.core.designsystem.v2.atom.EntryHeadQuiet
+import com.cogra.core.designsystem.v2.atom.EntryQuietPick
 import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
@@ -249,32 +252,40 @@ private fun PublicLine() {
  * them by their written name, else their handle with its @ (the monogram keeps
  * the bare letter). The line under it keeps the
  * handle — `@mira's approval brings you in`, as the board writes it.
+ *
+ * The quiet entry head stands behind the block, its walk growing out of the
+ * picture (`EntryHeadQuiet`; jakob 2026-12-21, N7).
  */
 @Composable
 private fun Inviter(inviter: InviterView) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        CograAvatar(name = inviter.name, size = 64.dp, url = inviter.avatarUrl, testTag = (JOIN / "avatar").tag)
-        Text(
-            text = stringResource(R.string.join_heading, inviter.displayName ?: "@${inviter.handle}"),
-            style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center,
+    Box(Modifier.fillMaxWidth()) {
+        EntryHeadQuiet()
+        Column(
             modifier = Modifier
-                .padding(top = 16.dp)
-                .semantics { heading() }
-                .dataNode(JOIN / "title"),
-        )
-        Text(
-            text = stringResource(R.string.join_lead, inviter.handle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .padding(top = 8.dp)
-                .dataNode(JOIN / "body"),
-        )
+                .fillMaxWidth()
+                .padding(top = EntryQuietPick),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CograAvatar(name = inviter.name, size = 64.dp, url = inviter.avatarUrl, testTag = (JOIN / "avatar").tag)
+            // Join.md:13 — the name wraps as one unit, whole on a line or cut at its end.
+            NameInText(
+                text = stringResource(R.string.join_heading, inviter.displayName ?: "@${inviter.handle}"),
+                names = listOfNotNull(inviter.displayName),
+                style = MaterialTheme.typography.headlineSmall.copy(textAlign = TextAlign.Center),
+                modifier = Modifier
+                    .padding(top = 16.dp)
+                    .semantics { heading() }
+                    .dataNode(JOIN / "title"),
+            )
+            NameInText(
+                text = stringResource(R.string.join_lead, inviter.handle),
+                style = MaterialTheme.typography.bodyMedium.copy(textAlign = TextAlign.Center),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .dataNode(JOIN / "body"),
+            )
+        }
     }
 }
 
