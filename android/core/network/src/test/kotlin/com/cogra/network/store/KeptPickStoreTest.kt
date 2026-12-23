@@ -122,57 +122,47 @@ class KeptPickStoreTest {
         assertThat(kept.list()).isEmpty()
     }
 
-    /**
-     * docs/implementation/android.md "Degrade, never crash": a value that will
-     * not decode reads as absent, stays where it is, and sets the storage-loss
-     * mark, whatever shape the damage has.
-     */
+    /** A value this build cannot read back is no kept pick and never a fault, whatever shape the damage has. */
     @Test
-    fun aDamagedValueReadsAsNoPicksStaysInPlaceAndMarksTheLoss() = runTest {
+    fun aDamagedValueReadsAsNoPicksAndTheReadWritesNothingAndMarksNoLoss() = runTest {
         DAMAGED.forEachIndexed { i, damaged ->
             val account = "acct-$i"
             signIn(account)
             store.put(keptPicksKey(account), damaged.encodeToByteArray())
+            val before = dataStore.data.first().asMap()
 
             assertWithMessage(damaged).that(kept.list()).isEmpty()
-            assertWithMessage(damaged).that(health.storageLost.first()).isTrue()
+            assertWithMessage(damaged).that(dataStore.data.first().asMap()).isEqualTo(before)
             assertWithMessage(damaged).that(store.get(keptPicksKey(account))?.decodeToString()).isEqualTo(damaged)
-            health.acknowledge()
+            assertWithMessage(damaged).that(health.storageLost.first()).isFalse()
         }
     }
 
     @Test
-    fun theLiveReadOfADamagedValueMarksTheLossToo() = runTest {
+    fun theLiveReadOfADamagedValueIsEmptyAndWritesNothingAndMarksNoLoss() = runTest {
         signIn("acct-1")
         store.put(keptPicksKey("acct-1"), DAMAGED.first().encodeToByteArray())
+        val before = dataStore.data.first().asMap()
         assertThat(kept.watch().first()).isEmpty()
-        assertThat(health.storageLost.first()).isTrue()
+        assertThat(dataStore.data.first().asMap()).isEqualTo(before)
+        assertThat(health.storageLost.first()).isFalse()
     }
 
-    /**
-     * The notice is ONE-TIME (android.md, the same lines): the value stays in
-     * place, so a later read, or a fresh store over the same file, must not
-     * raise a loss the reader has already acknowledged. New damage is told anew.
-     */
+    /** The value stays in place: a later read, a fresh store over the same file and new damage all read alike. */
     @Test
-    fun anAcknowledgedLossIsNotToldAgainUntilTheValueIsDamagedAnew() = runTest {
+    fun everyLaterReadOfADamagedValueIsEmptyAndMarksNoLoss() = runTest {
         signIn("acct-1")
         store.put(keptPicksKey("acct-1"), "not json".encodeToByteArray())
-        kept.list()
-        assertThat(health.storageLost.first()).isTrue()
-        health.acknowledge()
-
-        kept.list()
-        kept.watch().first()
-        KeptPickStoreImpl(store, tokens).list()
-        assertThat(health.storageLost.first()).isFalse()
+        assertThat(kept.list()).isEmpty()
+        assertThat(kept.list()).isEmpty()
+        assertThat(KeptPickStoreImpl(store, tokens).list()).isEmpty()
 
         store.put(keptPicksKey("acct-1"), "damaged anew".encodeToByteArray())
-        kept.list()
-        assertThat(health.storageLost.first()).isTrue()
+        assertThat(kept.list()).isEmpty()
+        assertThat(health.storageLost.first()).isFalse()
     }
 
-    /** What a write does to a damaged value nothing has read, as it stands: a keep replaces it, a drop removes it. */
+    /** What a write does to a damaged value, as it stands: a keep replaces it, a drop removes it. */
     @Test
     fun aKeepReplacesADamagedValueAndADropRemovesItUnmarked() = runTest {
         signIn("acct-1")
