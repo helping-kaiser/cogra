@@ -269,6 +269,15 @@ const val POST_FROM_DRAFT = "draft"
 /** The `from` the reader's own profile opens a post with (`Back to your profile`, ProfilePosts.md:49). */
 const val POST_FROM_OWN_PROFILE = "profile"
 
+/** The `from` a card on Saved opens a post with (`Back to Saved`). */
+const val POST_FROM_SAVED = "saved"
+
+/** The `from` a card on History opens a post with (`Back to History`). */
+const val POST_FROM_HISTORY = "history"
+
+/** The `from` a notification opens a post with (`Back to Notifications`). */
+const val POST_FROM_NOTIFICATIONS = "notifications"
+
 /**
  * The `from` a card on a tag's page opens a post or a comment with (`Back to
  * #name`, PostDetail.md:75: "a comment card on a list taking its list's own
@@ -283,9 +292,9 @@ fun postFromProfile(handle: String): String = "u:$handle"
 
 /** The origins with a noun of their own; a profile and a tag carry theirs behind a prefix. */
 private val ORIGIN_NOUNS: Map<String?, Int> = mapOf(
-    "saved" to R.string.content_back_saved,
-    "history" to R.string.content_back_history,
-    "notifications" to R.string.content_back_notifications,
+    POST_FROM_SAVED to R.string.content_back_saved,
+    POST_FROM_HISTORY to R.string.content_back_history,
+    POST_FROM_NOTIFICATIONS to R.string.content_back_notifications,
     // A result opened from a standing search (PostDetail's origin nouns; Explore.md:19).
     POST_FROM_SEARCH to R.string.content_back_search,
     POST_FROM_DRAFT to R.string.content_back_draft,
