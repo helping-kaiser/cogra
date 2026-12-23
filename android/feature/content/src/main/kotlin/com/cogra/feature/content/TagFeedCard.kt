@@ -54,6 +54,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.NameInLine
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.FieldStatus
@@ -243,12 +244,11 @@ private fun Glimpse(topic: TagCardTopic, card: DataNode) {
             )
             val more = topic.tagged.size - 1
             val by = newest.authorHandle?.let { "@$it" }.orEmpty()
-            Text(
+            // A one-line place: the handle yields, `and N more` stays.
+            NameInLine(
                 text = if (more > 0) pluralStringResource(R.plurals.content_tag_glimpse_more, more, by, more) else by,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().dataNode(glimpse / "by"),
             )
         }
