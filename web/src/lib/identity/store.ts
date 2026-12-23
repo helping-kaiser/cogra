@@ -188,11 +188,11 @@ export type IdentityStore = {
    */
   clearHandshakes(): Promise<void>;
   /**
-   * The sign-out (and session-invalidation) custody step: when the
-   * active account is flagged ephemeral, purge its records — actor,
-   * parked blob, handshake material, ux. Unflagged accounts keep
-   * everything; signing out is an auth act, not an identity act
-   * (auth.md "Sign-out"). Runs while the account is still active.
+   * The custody step of the account's own sign-out and of its deletion:
+   * when the store's active account is flagged ephemeral, purge its
+   * records — actor, parked blob, handshake material, ux, held lock key.
+   * A locked set stays. Unflagged accounts keep everything; signing out
+   * is an auth act, not an identity act (auth.md "Sign-out").
    */
   purgeIfEphemeral(): Promise<void>;
 
@@ -256,9 +256,9 @@ export type IdentityStore = {
    */
   commitUnlock(account: string, custody: UnlockedCustody): Promise<void>;
   /**
-   * DELETES A LOCKED SET THE SERVER CAN NO LONGER OPEN — the one deletion of
-   * key material this engine makes (PR-62: complete the sign-in, delete the
-   * dead ciphertext, say so once). The lock's id goes with it.
+   * DELETES A LOCKED SET, and the lock's id with it: the engine's deletion of
+   * a set nothing can open (PR-62: complete the sign-in, delete the dead
+   * ciphertext, say so once), and account deletion's (`device-removal.ts`).
    */
   deleteDeadLockedSet(account: string): Promise<void>;
   /** Every account whose slot is locked or holds an unfinished lock. */

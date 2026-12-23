@@ -22,8 +22,8 @@
 //   refused. Never asks, never purges.
 // - UNLOCK (the sign-in's leg): release the secret with the fresh session's
 //   token and the password still in hand, decrypt, put everything back — all
-//   before the tokens are committed, so no signed-in render reads a locked
-//   slot.
+//   before the tokens are committed. While the account is frozen the server
+//   keeps the lock shut: the sign-in completes over a slot still locked.
 // - RECOVER (every start): finish a lock a crash interrupted; delete a
 //   plaintext draft a locked slot left behind.
 //
