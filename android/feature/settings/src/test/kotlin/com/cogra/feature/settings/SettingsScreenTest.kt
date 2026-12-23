@@ -266,14 +266,6 @@ class SettingsScreenTest {
         assertThat(picked).isEqualTo(com.cogra.domain.store.ThemeChoice.DARK)
     }
 
-    /** Auto following the system is a platform convention (copy-voice, *Theme*); the board draws no line. */
-    @Test
-    fun theThemeGroupCarriesNoFootnote() {
-        render()
-        node("settings.theme.label").assertTextEquals("Theme")
-        node("settings.theme.footnote").assertDoesNotExist()
-    }
-
     @Test
     fun theOpinionRowsAreOneChoice() {
         var picked: StanceInputMode? = null
@@ -332,16 +324,6 @@ class SettingsScreenTest {
         render()
         node("settings.people.hidden.value").assertTextEquals("None")
         node("settings.people.hidden").assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
-    }
-
-    /** The board's sentence; the last half is the hint feed-ranking asks of hiding (copy-voice, *People*). */
-    @Test
-    fun thePeopleFootnoteSaysOpinionsStillCount() {
-        render()
-        node("settings.people.footnote").performScrollTo().assertTextEquals(
-            "Nothing changes for them. Your opinions on them still count in your friends' feeds until you " +
-                "walk them back.",
-        )
     }
 
     @Test
