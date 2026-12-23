@@ -206,7 +206,9 @@ pub async fn apply(pool: &PgPool, user_id: Uuid, act: Act) -> Result<Outcome, sq
     })
 }
 
-async fn has_login(conn: &mut PgConnection, user_id: Uuid) -> Result<bool, sqlx::Error> {
+/// Whether the account can sign in at all. A deletion's claim takes the
+/// password, so it is false from then on.
+pub(crate) async fn has_login(conn: &mut PgConnection, user_id: Uuid) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar!(
         r#"SELECT EXISTS(
                SELECT 1 FROM user_credentials

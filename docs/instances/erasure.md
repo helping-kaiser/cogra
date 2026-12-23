@@ -13,11 +13,11 @@ legal hold until statutory destruction.
 
 This doc specifies the **user self-service authorization paths**
 — parallel to [moderation.md](moderation.md)'s community-driven
-authorization for illegal content. Future triggers — court order,
+authorization for illegal content — and what CoGra's own deletion
+of an account takes from them (§5). Future triggers — court order,
 next-of-kin under applicable inheritance law (e.g., § 1922 BGB in
-Germany), network-admin emergency action — reuse the same
-redaction scope and archive mechanism; each gets its own
-authorization rules.
+Germany) — reuse the same redaction scope and archive mechanism;
+each gets its own authorization rules.
 
 ## 1. Per-content removal
 
@@ -230,9 +230,10 @@ stay verifiable against their records' public witnesses
 
 ## 5. The self-service triggers
 
-Two triggers are spec'd here. Future triggers reuse the same
-redaction scopes (§1, §2) and archive (§4); only their
-authorization differs.
+Two self-service triggers are spec'd here, and CoGra's own
+deletion of an account, which reuses the second one's execution.
+Future triggers reuse the same redaction scopes (§1, §2) and
+archive (§4); only their authorization differs.
 
 **Per-content removal.** A single authenticated mutation naming
 the target record — or the record plus its revision chain — from
@@ -289,6 +290,16 @@ surfaces clear quickly, long enough that an affected user
 typically notices. A single record's removal carries no such
 blast radius, so §1 runs without one.
 
+**An account deleted by CoGra** goes through the same execution (§6)
+at content level, always: the profile and every post and comment.
+There is no request, no mailed link and no grace, because the person
+does not ask for it. Only a frozen account is deleted, never one under
+a legal hold, and the operator names a cause, `rules` or `legal`, which
+is recorded and not served. The account and its pieces are marked as
+removed by CoGra; a piece its author had removed before keeps the
+author's mark. Who may run it, what refuses it and what is recorded:
+[auth.md "Deletion by CoGra"](../implementation/auth.md#deletion-by-cogra).
+
 **The realization address stays with the person.** One account =
 one realization address, self-custodied — no part of the platform
 holds the key ([ledger.md](../implementation/ledger.md)). Account
@@ -335,13 +346,13 @@ the payload-removal mechanism
 ([layers.md §5](../primitive/layers.md#5-deletion-policy)) but
 differ in authorization, scope, and archive treatment:
 
-|                | Moderation (illegal)                                              | Per-content removal                               | Account deletion                                  |
-|----------------|-------------------------------------------------------------------|---------------------------------------------------|---------------------------------------------------|
-| Authorization  | Network governance + mod gate                                     | Author self-service (immediate)                   | User self-service (with grace)                    |
-| Scope          | The specific record(s) a Proposal targets                         | The targeted own record(s) / revision chain       | Registration bundle + (opt-in) all authored content |
-| Archive hold   | Set asynchronously by `legal_admin` per case ([retention-archive.md §4](../primitive/retention-archive.md#4-access-path)) | Per data class (§4) — never requester-shortenable | Per data class (§4)                               |
-| Initiator      | Any active Network member                                         | The record's author                               | The account owner                                 |
-| Public mark    | Reduced projection + tombstone + Tag verdict                      | Reduced projection + tombstone                    | Reduced projection + tombstone                    |
+|                | Moderation (illegal)                                              | Per-content removal                               | Account deletion                                  | Account deletion by CoGra |
+|----------------|-------------------------------------------------------------------|---------------------------------------------------|---------------------------------------------------|---------------------------|
+| Authorization  | Network governance + mod gate                                     | Author self-service (immediate)                   | User self-service (with grace)                    | The operator, on a frozen account (immediate) |
+| Scope          | The specific record(s) a Proposal targets                         | The targeted own record(s) / revision chain       | Registration bundle + (opt-in) all authored content | Registration bundle + all authored content |
+| Archive hold   | Set asynchronously by `legal_admin` per case ([retention-archive.md §4](../primitive/retention-archive.md#4-access-path)) | Per data class (§4) — never requester-shortenable | Per data class (§4)                               | Per data class (§4) |
+| Initiator      | Any active Network member                                         | The record's author                               | The account owner                                 | CoGra |
+| Public mark    | Reduced projection + tombstone + Tag verdict                      | Reduced projection + tombstone                    | Reduced projection + tombstone                    | Reduced projection + tombstone |
 
 The paths run independently. A user under active moderation can
 still request erasure. Conversely, illegal-content classification
@@ -368,7 +379,6 @@ retention for illegal content specifically.
   under which `legal_admin` reaches the archive live in
   [data-model.md](../implementation/data-model.md) and
   [retention-archive.md](../primitive/retention-archive.md).
-- **Not the future triggers.** Court order, next-of-kin
-  (§ 1922 BGB), and network-admin emergency action are listed
-  here as planned reusers of the redaction scopes; each warrants
-  its own authorization spec when designed.
+- **Not the future triggers.** Court order and next-of-kin
+  (§ 1922 BGB) are listed here as planned reusers of the redaction
+  scopes; each warrants its own authorization spec when designed.

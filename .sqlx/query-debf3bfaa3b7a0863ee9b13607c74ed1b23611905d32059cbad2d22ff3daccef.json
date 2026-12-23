@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.executed_at AS \"executed_at!\", d.cause,\n                  a.handle = 'redacted-user-' || a.id::text AS \"finished!\"\n           FROM auth_account_deletions d\n           JOIN actors a ON a.id = d.user_id\n           WHERE d.user_id = $1 AND d.executed_at IS NOT NULL\n           ORDER BY d.executed_at DESC\n           LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "executed_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "cause",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "finished!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "debf3bfaa3b7a0863ee9b13607c74ed1b23611905d32059cbad2d22ff3daccef"
+}

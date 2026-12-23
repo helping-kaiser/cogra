@@ -3,7 +3,9 @@
 //! Account deletion's execution (erasure.md §5 step 4, §6): the deadline
 //! executor that carries out a confirmed deletion once its seven-day grace
 //! has passed, leaving the L1 husk — every record, the standing, the
-//! title, the actor's key and address — with the names and words gone.
+//! title, the actor's key and address — with the names and words gone. A
+//! deletion by CoGra (auth.md "Deletion by CoGra") arrives claimed, and
+//! the same tick finishes it as it finishes an interrupted one.
 //!
 //! **Three motions, each resumable** (the store half is
 //! `postgres_store::deletion`):
@@ -31,19 +33,19 @@
 //! **Nothing is authored, severed or deleted on the graph.** Payloads drop
 //! to their reduced projection, Postgres rows are tombstoned or blanked in
 //! place, and every removal leaves its mark: the reduced payload state,
-//! the profile tombstone, the content tombstones read `by: ACCOUNT`.
+//! the profile tombstone, the content tombstones read `by: ACCOUNT`, or
+//! `by: PLATFORM` when CoGra deleted the account.
 
 use common::l1::census::Family;
 use postgres_store::PgPool;
 use postgres_store::deletion::{self as store, Execution};
-use postgres_store::removal::ACCOUNT_REMOVAL;
 use uuid::Uuid;
 
 use crate::l1::L1Boundary;
 use crate::media::MediaAreas;
 use crate::media::areas as media_areas;
 use crate::redaction::{self, Redacted, Redaction, RedactionError};
-use crate::removal::{self, RemovalError};
+use crate::removal::{self, RemovalError, Trigger};
 
 /// How many due deletions one tick claims. A deletion redacts every act
 /// of its account one transaction at a time, so a tick stays bounded and
@@ -133,11 +135,17 @@ pub async fn finish<B: L1Boundary>(
 ) -> Result<Finished, ExecutionError> {
     let mut finished = Finished::default();
     if let Some(address) = execution.address.as_deref() {
+        let redacted_by = execution.redacted_by();
+        let trigger = Trigger {
+            reason: execution.reason(),
+            redacted_by: &redacted_by,
+        };
+        let user_id = execution.user_id;
         finished.registration_acts =
-            redact_identity(boundary, pool, areas, execution.user_id, address).await?;
+            redact_identity(boundary, pool, areas, user_id, address, trigger).await?;
         if execution.include_content {
             finished.content_acts =
-                sweep_content(boundary, pool, areas, execution.user_id, address).await?;
+                sweep_content(boundary, pool, areas, user_id, address, trigger).await?;
         }
     }
     let closed = store::close(pool, execution).await?;
@@ -157,20 +165,20 @@ async fn redact_identity<B: L1Boundary>(
     areas: &MediaAreas,
     user_id: Uuid,
     address: &str,
+    trigger: Trigger<'_>,
 ) -> Result<Vec<String>, ExecutionError> {
     let acts = store::registration_acts(pool, user_id, address).await?;
-    let redacted_by = user_id.to_string();
     let mut done: Vec<Redacted> = Vec::with_capacity(acts.len());
     for act in &acts {
         let r = Redaction {
             actor_id: user_id,
             act_id: &act.act_id,
-            reason: ACCOUNT_REMOVAL,
-            redacted_by: &redacted_by,
+            reason: trigger.reason,
+            redacted_by: trigger.redacted_by,
         };
         let mut tx = pool.begin().await?;
         let reduced = redaction::reduce_in(&mut tx, &r).await?;
-        store::blank_profile_rows(&mut tx, user_id, &act.rows).await?;
+        store::blank_profile_rows(&mut tx, user_id, &act.rows, trigger.reason).await?;
         done.push(reduced.hold_in(&mut tx).await?);
         tx.commit().await?;
     }
@@ -180,14 +188,16 @@ async fn redact_identity<B: L1Boundary>(
 }
 
 /// The content level (erasure.md §2 "Content-level"): every post and
-/// comment chain the account wrote, removed whole under the account
-/// deletion's reason, so each reads `by: ACCOUNT`.
+/// comment chain the account wrote, removed whole under the deletion's
+/// reason, so each reads `by: ACCOUNT`, or `by: PLATFORM` when CoGra
+/// deleted the account.
 async fn sweep_content<B: L1Boundary>(
     boundary: &B,
     pool: &PgPool,
     areas: &MediaAreas,
     user_id: Uuid,
     address: &str,
+    trigger: Trigger<'_>,
 ) -> Result<Vec<String>, ExecutionError> {
     let nodes = store::authored_content_nodes(pool, user_id, address, &CONTENT_FAMILIES).await?;
     let mut acts = Vec::new();
@@ -196,14 +206,7 @@ async fn sweep_content<B: L1Boundary>(
             continue;
         };
         let removed = removal::remove_authored_chain(
-            boundary,
-            pool,
-            areas,
-            user_id,
-            address,
-            family,
-            &n.node,
-            ACCOUNT_REMOVAL,
+            boundary, pool, areas, user_id, address, family, &n.node, trigger,
         )
         .await?;
         acts.extend(removed.acts);
