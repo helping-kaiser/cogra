@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import com.cogra.core.designsystem.LocalShowExactValues
@@ -124,6 +126,12 @@ class EditPairSheetTest {
         references = ReferenceSectionState(references = listOf(row), loaded = listOf(row), tuning = tuning)
     }
 
+    /** Pressed by its action, as `ContentScreensTest` does: text measures near zero wide on the JVM. */
+    private fun openTheTag() {
+        compose.onNodeWithContentDescription("#saltmaps — set how it relates").performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
+    }
+
     private fun node(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
 
     private fun bounds(tag: String) = node(tag).getUnclippedBoundsInRoot()
@@ -135,7 +143,7 @@ class EditPairSheetTest {
     fun aStagedTagOfThePostEditOpensItsPairInTheSheet() {
         standingTags()
         postEdit()
-        compose.onNodeWithContentDescription("#saltmaps — set how it relates").performScrollTo().performClick()
+        openTheTag()
 
         node("postEdit.pairSheet").assertExists()
         compose.onNodeWithTag("post_edit_tag_params").assertDoesNotExist()
@@ -149,7 +157,7 @@ class EditPairSheetTest {
     fun aStagedTagOfTheCommentEditOpensTheSameSheetNamedForTheComment() {
         standingTags()
         commentEdit()
-        compose.onNodeWithContentDescription("#saltmaps — set how it relates").performScrollTo().performClick()
+        openTheTag()
 
         node("comment_edit_tag_pair_sheet").assertExists()
         compose.onNodeWithTag("comment_edit_tag_params").assertDoesNotExist()
