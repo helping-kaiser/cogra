@@ -37,7 +37,7 @@ let current: Owner | null = null;
  */
 export function claim(token: object, video: HTMLVideoElement): void {
   if (current && current.token !== token && current.video !== video && !current.video.paused) {
-    current.video.pause();
+    pauseByApp(current.video);
   }
   current = { token, video };
 }
@@ -99,6 +99,7 @@ export function surrender(token: object): void {
 // write would (the era rule of `clip-memory.ts`).
 
 import * as clipMemory from "./clip-memory";
+import { pauseByApp, takesBackPlay } from "./device-stops";
 
 /** Who holds an element, and what it is. */
 type Lease = {
@@ -149,6 +150,9 @@ export function takeElement(
       ) {
         lease.holder = holder;
         lease.carried = true;
+        // Parked across tasks it was paused by leaving the document, whose
+        // `pause` may still be on its way: no stop of the device's.
+        if (waiting.paused) takesBackPlay(waiting);
         return { video: waiting, carried: true };
       }
       unload(waiting);
@@ -216,7 +220,7 @@ export function carriedOver(video: HTMLVideoElement): boolean {
  */
 function unload(video: HTMLVideoElement): void {
   leases.delete(video);
-  if (!video.paused) video.pause();
+  pauseByApp(video);
   video.removeAttribute("src");
   video.load();
 }

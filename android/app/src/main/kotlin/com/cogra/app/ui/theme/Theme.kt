@@ -5,6 +5,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import com.cogra.core.designsystem.LocalErrorOnSnackbar
 import com.cogra.domain.store.ThemeChoice
 
 internal val LightColors = lightColorScheme(
@@ -99,11 +101,15 @@ fun CograTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = CograTypography,
-        content = content,
-    )
+    CompositionLocalProvider(
+        LocalErrorOnSnackbar provides if (darkTheme) DarkTokens.inverseError else LightTokens.inverseError,
+    ) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkColors else LightColors,
+            typography = CograTypography,
+            content = content,
+        )
+    }
 }
 
 /**

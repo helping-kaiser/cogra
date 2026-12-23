@@ -162,6 +162,13 @@ internal class ShellState(
     /** The guest prompt is up (design.md §6): ask, never bounce. */
     var joinPrompt by mutableStateOf(false)
 
+    /** The account is frozen: the guest prompt is down, and no link is held for a later landing. */
+    fun forgetAsks() {
+        joinPrompt = false
+        heldEmailLink = null
+        heldAskLink = null
+    }
+
     fun reselects(tab: TopLevelTab): Int = reselects[tab.ordinal]
 
     /** The slot of [tab] tapped over the tab's own root. */

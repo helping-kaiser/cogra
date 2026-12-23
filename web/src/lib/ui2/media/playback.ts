@@ -26,6 +26,7 @@
 // on a stage that freezes the outgoing clip mid-scroll is the law working, not
 // a fault — so it is let go without a word.
 
+import { takesBackPlay, tellsPlay } from "./device-stops";
 import { isMuted, setMuted } from "./mute";
 
 /** Whether a `play()` rejection is the browser refusing it. */
@@ -44,14 +45,19 @@ function isRefusal(error: unknown): boolean {
 export function startPlayback(video: HTMLVideoElement, stillWanted: () => boolean = () => true): void {
   const sound = !isMuted();
   video.muted = !sound;
+  tellsPlay(video);
   void video.play().catch((error: unknown) => {
-    if (!isRefusal(error) || !sound) return;
+    if (!isRefusal(error)) return;
+    takesBackPlay(video);
+    if (!sound) return;
     // The decision is the reader's, and every disc reads it: flipping the one
     // store turns the sound off everywhere and every disc offers it back.
     setMuted(true);
     video.muted = true;
     if (!stillWanted()) return;
-    void video.play().catch(() => {
+    tellsPlay(video);
+    void video.play().catch((again: unknown) => {
+      if (isRefusal(again)) takesBackPlay(video);
       // Refused even muted — the browser's hard no (a power-saving mode, a
       // policy). Nothing further is the page's to try; the clip stands on its
       // frame with its disc, which is what a reader can act on.
