@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +27,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.NameInText
+import com.cogra.core.designsystem.SelectableNames
 import com.cogra.core.designsystem.v2.atom.bleedHorizontally
 import com.cogra.core.designsystem.v2.atom.hitTarget
 import com.cogra.core.designsystem.v2.media.MediaGallery
@@ -369,7 +370,7 @@ private fun CaptionTexts(
             }
         }
     }
-    if (reading.selectable) SelectionContainer { texts() } else texts()
+    if (reading.selectable) SelectableNames(listOfNotNull(words, description), texts) else texts()
 }
 
 /** The opener's drawn height: `label-medium`'s 16dp line on its `4px 0` padding. */
@@ -407,7 +408,9 @@ private fun ClampedText(
     onClampedLayout: (folds: Boolean) -> Unit,
     testTag: String,
 ) {
-    Text(
+    // TEXT THAT WRAPS (design/readme.md §13): a handle or a tag a person typed
+    // in it is one unit, whole or cut past a full line.
+    NameInText(
         text = text,
         style = style,
         color = color,

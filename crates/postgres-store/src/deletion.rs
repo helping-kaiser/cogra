@@ -38,6 +38,7 @@ use uuid::Uuid;
 use crate::PgPool;
 use crate::auth::{self, RevokedReason};
 use crate::content::LandingOrder;
+use crate::freeze::{self, FreezeKind};
 use crate::removal::{ACCOUNT_REMOVAL, ActRows};
 use crate::retention;
 
@@ -66,13 +67,20 @@ pub struct Execution {
 }
 
 /// The accounts whose confirmed deletion is due — oldest deadline first,
-/// at most `limit`. A read only: [`claim`] decides under the lock.
+/// at most `limit`. A read only: [`claim`] decides under the lock. A
+/// deletion of an account under a legal hold waits, however long overdue,
+/// and is due again once the hold ends (auth.md "A frozen account").
 pub async fn due(pool: &PgPool, limit: i64) -> Result<Vec<Uuid>, sqlx::Error> {
     sqlx::query_scalar!(
         "SELECT user_id FROM auth_account_deletions
          WHERE confirmed_at IS NOT NULL AND cancelled_at IS NULL
            AND superseded_at IS NULL AND executed_at IS NULL
            AND scheduled_for <= NOW()
+           AND NOT EXISTS (
+               SELECT 1 FROM auth_account_freezes f
+               WHERE f.user_id = auth_account_deletions.user_id
+                 AND f.kind = 'hold' AND f.ended_at IS NULL
+           )
          ORDER BY scheduled_for
          LIMIT $1",
         limit,
@@ -101,7 +109,8 @@ pub async fn incomplete(pool: &PgPool) -> Result<Vec<Execution>, sqlx::Error> {
 
 /// Claims the account's due deletion and forgets its identity
 /// association, in one transaction. None when nothing is due any more —
-/// a cancel committed first, or another executor claimed it.
+/// a cancel committed first, another executor claimed it, or a legal hold
+/// was put on the account, which takes the same account lock.
 ///
 /// The account lock comes first and the deletion row second, the order
 /// `open_account_deletion` takes them in, so a request, a landing and a
@@ -119,6 +128,10 @@ pub async fn incomplete(pool: &PgPool) -> Result<Vec<Execution>, sqlx::Error> {
 pub async fn claim(pool: &PgPool, user_id: Uuid) -> Result<Option<Execution>, sqlx::Error> {
     let mut tx = pool.begin().await?;
     if !auth::lock_account(&mut tx, user_id).await? {
+        return Ok(None);
+    }
+    let freeze = freeze::standing(&mut *tx, user_id).await?;
+    if freeze.is_some_and(|f| f.kind == FreezeKind::Hold) {
         return Ok(None);
     }
     let Some(row) = sqlx::query!(
@@ -444,8 +457,9 @@ pub async fn close(pool: &PgPool, execution: &Execution) -> Result<Closed, sqlx:
 
 /// The private per-user state an executed account loses outright — rows
 /// that feed only its own frontend and carry no graph structure, and the
-/// record of the Terms versions it accepted, kept until the account is
-/// deleted (auth.md "Accepting the Terms"). Its own
+/// records of the Terms versions it accepted, of the age check it passed
+/// and of the freezes it was under, kept until the account is deleted
+/// (auth.md "Accepting the Terms", "The age check", "A frozen account"). Its own
 /// notification list goes with them: only the account ever reads it, and
 /// nobody signs in as the account again. Other readers' rows naming the
 /// account stay: their hides of it, their bookmarks of it, their
@@ -472,6 +486,15 @@ async fn delete_private_state(conn: &mut PgConnection, user_id: Uuid) -> Result<
         .await?;
     sqlx::query!(
         "DELETE FROM auth_terms_acceptances WHERE user_id = $1",
+        user_id
+    )
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query!("DELETE FROM auth_age_checks WHERE user_id = $1", user_id)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query!(
+        "DELETE FROM auth_account_freezes WHERE user_id = $1",
         user_id
     )
     .execute(&mut *conn)

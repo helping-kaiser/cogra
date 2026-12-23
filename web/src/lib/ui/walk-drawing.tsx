@@ -25,6 +25,7 @@ import {
   thirdFrom,
   trailPath,
   WALK_LANDING,
+  type WalkSteps,
   type WalkView,
 } from "@/lib/ui/walk-geometry";
 
@@ -47,21 +48,109 @@ export const WIDE_QUERY = "(min-width: 900px)";
 /** Half the house's 48px touch target. */
 const PRESS_RADIUS = 24;
 
+/** A dot at the radius it is drawn with. */
+const drawnAt =
+  (k: number) =>
+  (dot: { readonly x: number; readonly y: number; readonly r: number }) => ({ x: dot.x, y: dot.y, r: dot.r * k });
+
+const nearTrail = (k: number) => ({ strokeWidth: 5.2 * k, strokeDasharray: `0 ${13 * k}` });
+const secondTrail = (k: number) => ({ strokeWidth: 4 * k, strokeDasharray: `0 ${11 * k}` });
+const thirdTrail = (k: number) => ({ strokeWidth: 3.2 * k, strokeDasharray: `0 ${10 * k}` });
+
+/** The trails that stand at rest, pick to near to second to third. */
+function RestTrails({ steps, k }: { steps: WalkSteps; k: number }) {
+  const drawn = drawnAt(k);
+  const { pick, near, second, third } = steps;
+  return (
+    <>
+      {near.map((dot, i) => (
+        <path key={`n${i}`} d={trailPath(drawn(pick), drawn(dot), dot.bend, 14 * k, dot.wig)} stroke="var(--walk-near)" {...nearTrail(k)} />
+      ))}
+      {second.map((dot, i) => (
+        <path key={`s${i}`} d={trailPath(drawn(near[dot.from]!), drawn(dot), dot.bend, 12 * k, dot.wig)} stroke="var(--walk-2)" {...secondTrail(k)} />
+      ))}
+      {third.map((dot, i) => (
+        <path key={`t${i}`} d={trailPath(drawn(thirdFrom(steps, dot)), drawn(dot), dot.bend, 10 * k, dot.wig)} stroke="var(--walk-3)" {...thirdTrail(k)} />
+      ))}
+    </>
+  );
+}
+
+function Field({ steps, view, k }: { steps: WalkSteps; view: WalkView; k: number }) {
+  return fieldDots(steps, view, k).map((dot) => (
+    <circle key={`f${dot.x},${dot.y}`} cx={dot.x} cy={dot.y} r={dot.r * k} fill={dot.faint ? "var(--walk-field-faint)" : "var(--walk-field)"} />
+  ));
+}
+
+/** The lit dots, the pick last; without it, its place is left empty. */
+function LitDots({ steps, k, pick }: { steps: WalkSteps; k: number; pick: boolean }) {
+  return (
+    <>
+      {steps.second.map((dot, i) => (
+        <circle key={`s${i}`} cx={dot.x} cy={dot.y} r={dot.r * k} fill="var(--walk-2)" />
+      ))}
+      {steps.third.map((dot, i) => (
+        <circle key={`t${i}`} cx={dot.x} cy={dot.y} r={dot.r * k} fill="var(--walk-3)" />
+      ))}
+      {steps.near.map((dot, i) => (
+        <circle key={`n${i}`} cx={dot.x} cy={dot.y} r={dot.r * k} fill="var(--walk-near)" />
+      ))}
+      {pick && <circle cx={steps.pick.x} cy={steps.pick.y} r={steps.pick.r * k} fill="var(--walk-pick)" />}
+    </>
+  );
+}
+
+/**
+ * A composition that stands still, filling its placer's box: no reach, no press,
+ * nothing that moves (the entry heads, `entry-head.tsx`). Its box is cut to the
+ * drawing's width, so a narrower phone slices the sides evenly.
+ */
+export function WalkStill({
+  steps,
+  view,
+  dotScale: k,
+  pick = true,
+  className,
+}: {
+  steps: WalkSteps;
+  view: WalkView;
+  dotScale: number;
+  /** `false` leaves the pick's place empty for what the placer stands there. */
+  pick?: boolean;
+  className?: string;
+}) {
+  return (
+    <div aria-hidden="true" className={`cg-walk ${className ?? ""}`}>
+      <svg
+        viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+        preserveAspectRatio="xMidYMid slice"
+        focusable="false"
+        className="block size-full"
+      >
+        <g fill="none" strokeLinecap="round">
+          <RestTrails steps={steps} k={k} />
+        </g>
+        <g>
+          <Field steps={steps} view={view} k={k} />
+          <LitDots steps={steps} k={k} pick={pick} />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
 export function WalkDrawing({ className, node }: { className?: string; node?: DataNode }) {
   const placed = useMediaQuery(WIDE_QUERY) === true ? WALK_WIDE : WALK_PHONE;
   const [lit, setLit] = useState<number | null>(null);
   const id = useId();
   const { view, dotScale: k } = placed;
-  const { pick, near, second, third, reach } = WALK_LANDING;
-  const drawn = <Dot extends { x: number; y: number; r: number }>(dot: Dot) => ({ x: dot.x, y: dot.y, r: dot.r * k });
+  const { near, reach } = WALK_LANDING;
+  const drawn = drawnAt(k);
   const press = (PRESS_RADIUS * view.w) / placed.width;
-  const nearTrail = { strokeWidth: 5.2 * k, strokeDasharray: `0 ${13 * k}` };
-  const secondTrail = { strokeWidth: 4 * k, strokeDasharray: `0 ${11 * k}` };
-  const thirdTrail = { strokeWidth: 3.2 * k, strokeDasharray: `0 ${10 * k}` };
   const litMark = (i: number) => (lit === i ? "" : undefined);
 
   /** One trail of a reach and the mask that draws it in from its start. */
-  const reachTrail = (key: string, path: string, style: typeof secondTrail, further: boolean) => (
+  const reachTrail = (key: string, path: string, style: ReturnType<typeof secondTrail>, further: boolean) => (
     <g key={key}>
       <mask id={`${id}-${key}`} maskUnits="userSpaceOnUse" x={view.x} y={view.y} width={view.w} height={view.h}>
         <path
@@ -92,30 +181,20 @@ export function WalkDrawing({ className, node }: { className?: string; node?: Da
         className="absolute inset-0 size-full"
       >
         <g fill="none" strokeLinecap="round">
-          {near.map((dot, i) => (
-            <path key={`n${i}`} d={trailPath(drawn(pick), drawn(dot), dot.bend, 14 * k, dot.wig)} stroke="var(--walk-near)" {...nearTrail} />
-          ))}
-          {second.map((dot, i) => (
-            <path key={`s${i}`} d={trailPath(drawn(near[dot.from]!), drawn(dot), dot.bend, 12 * k, dot.wig)} stroke="var(--walk-2)" {...secondTrail} />
-          ))}
-          {third.map((dot, i) => (
-            <path key={`t${i}`} d={trailPath(drawn(thirdFrom(WALK_LANDING, dot)), drawn(dot), dot.bend, 10 * k, dot.wig)} stroke="var(--walk-3)" {...thirdTrail} />
-          ))}
+          <RestTrails steps={WALK_LANDING} k={k} />
           {reach.map((steps, i) => (
             <g key={`r${i}`} className="cg-walk-reach" data-lit={litMark(i)} data-reach={i}>
               {steps.flatMap((step, j) => [
-                reachTrail(`${i}-${j}`, trailPath(drawn(near[i]!), drawn(step), step.bend, 12 * k, step.wig), secondTrail, false),
+                reachTrail(`${i}-${j}`, trailPath(drawn(near[i]!), drawn(step), step.bend, 12 * k, step.wig), secondTrail(k), false),
                 step.next === null
                   ? null
-                  : reachTrail(`${i}-${j}-further`, trailPath(drawn(step), drawn(step.next), step.next.bend, 10 * k, step.next.wig), thirdTrail, true),
+                  : reachTrail(`${i}-${j}-further`, trailPath(drawn(step), drawn(step.next), step.next.bend, 10 * k, step.next.wig), thirdTrail(k), true),
               ])}
             </g>
           ))}
         </g>
         <g>
-          {fieldDots(WALK_LANDING, view, k).map((dot) => (
-            <circle key={`f${dot.x},${dot.y}`} cx={dot.x} cy={dot.y} r={dot.r * k} fill={dot.faint ? "var(--walk-field-faint)" : "var(--walk-field)"} />
-          ))}
+          <Field steps={WALK_LANDING} view={view} k={k} />
           {reach.map((steps, i) => (
             <g key={`d${i}`} className="cg-walk-reach" data-lit={litMark(i)}>
               {steps.flatMap((step, j) => [
@@ -128,16 +207,7 @@ export function WalkDrawing({ className, node }: { className?: string; node?: Da
               ])}
             </g>
           ))}
-          {second.map((dot, i) => (
-            <circle key={`s${i}`} cx={dot.x} cy={dot.y} r={dot.r * k} fill="var(--walk-2)" />
-          ))}
-          {third.map((dot, i) => (
-            <circle key={`t${i}`} cx={dot.x} cy={dot.y} r={dot.r * k} fill="var(--walk-3)" />
-          ))}
-          {near.map((dot, i) => (
-            <circle key={`n${i}`} cx={dot.x} cy={dot.y} r={dot.r * k} fill="var(--walk-near)" />
-          ))}
-          <circle cx={pick.x} cy={pick.y} r={pick.r * k} fill="var(--walk-pick)" />
+          <LitDots steps={WALK_LANDING} k={k} pick />
           {near.map((dot, i) => (
             <circle
               key={`p${i}`}

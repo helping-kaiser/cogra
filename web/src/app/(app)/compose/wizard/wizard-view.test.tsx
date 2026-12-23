@@ -12,6 +12,7 @@ import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { expiredCardsOf } from "@/lib/didnt-sign/expired-cards";
+import { watchFreeze } from "@/lib/session/account-freeze";
 import { createTokenStore } from "@/lib/session/token-store";
 import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
@@ -853,6 +854,16 @@ describe("the compose wizard", () => {
     expect(screen.queryByTestId("wizard-draft-card")).not.toBeInTheDocument();
   });
 
+  // `_shared.jsx` `ComposeDraftBody` (jakob 2026-12-21, long-text audit, Q3):
+  // the title is one line, cut with "…", in a column that may shrink.
+  it("stands a held draft's long title on one line, cut at its end", async () => {
+    const title = "W".repeat(300);
+    render(fakeDrafts({ ...emptyWizard(), mode: "words", words: "an unfinished thought", title }));
+    const line = await within(await screen.findByTestId("wizard-draft-card")).findByText(title);
+    expect(line).toHaveClass("truncate");
+    expect(line.parentElement).toHaveClass("min-w-0", "flex-1");
+  });
+
   // CW-42 (ComposeDraft.jsx): the pick step underneath the offer is present,
   // dimmed to 55%, and not the subject — Android's ComposeWizardScreen.kt
   // gates the same alpha on `draftOffer != null`.
@@ -1075,6 +1086,20 @@ describe("the compose wizard", () => {
     window.dispatchEvent(new Event("pagehide"));
 
     await waitFor(() => expect(drafts.held()?.words).toBe("unsaved yet"));
+  });
+
+  // AccountFrozen.md: "the app falls straight to the frozen screen" — the shell
+  // goes with the composer in it, and the draft stays on this device.
+  it("hands the draft to disk when a freeze takes the composer away", async () => {
+    const drafts = fakeDrafts();
+    const { unmount } = render(drafts);
+
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "cut off mid" } });
+    watchFreeze().told("acct-1", "HOLD");
+    unmount();
+
+    await waitFor(() => expect(drafts.held()?.words).toBe("cut off mid"));
   });
 
   it("keeps the draft when the reader simply leaves", async () => {

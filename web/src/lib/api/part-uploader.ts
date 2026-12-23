@@ -20,6 +20,8 @@
 // (https://developer.mozilla.org/en-US/docs/Web/API/Blob/slice), so a 90 MiB
 // video is never held twice.
 
+import { ACCOUNT_FROZEN } from "@/lib/session/account-freeze";
+
 import { boundedFetch } from "./bounded-fetch";
 import { delayMs, retryable } from "./upload-retry";
 
@@ -35,6 +37,7 @@ const said = (message: string): PartsFailure => ({ message, limited: false });
 const OCTET_STREAM = "application/octet-stream";
 
 const UNAUTHORIZED = 401;
+const FORBIDDEN = 403;
 const TOO_MANY_REQUESTS = 429;
 const SERVER_ERROR = 500;
 
@@ -157,6 +160,12 @@ export function createPartUploader(deps: {
    * already made is not spent twice (`session/refresher.ts`).
    */
   refresh: (staleAccess: string | null) => Promise<boolean>;
+  /**
+   * Called as each part leaves; what it answers hears a 403 that names a
+   * freeze. The route speaks no GraphQL, so this is its half of
+   * `apollo-link.ts`'s witness. The part is refused either way.
+   */
+  watchFreeze?: () => (kind: unknown) => void;
   /** Injected so the suites drive the backoff on a virtual clock; it honours `signal`. */
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   /** Injected so a test can pin `Retry-After`'s HTTP-date. */
@@ -197,6 +206,7 @@ export function createPartUploader(deps: {
     token: string | null,
     signal: AbortSignal | undefined,
   ): Promise<PartResult> {
+    const frozen = deps.watchFreeze?.();
     let response: Response;
     try {
       response = await doFetch(partUrl(uploadId, partNumber), {
@@ -223,6 +233,13 @@ export function createPartUploader(deps: {
     // before making a new request"; it is honoured when present.
     if (response.status === TOO_MANY_REQUESTS) {
       return { limited: retryAfterMs(response.headers.get("retry-after"), now()) };
+    }
+    if (response.status === FORBIDDEN && frozen !== undefined) {
+      const said = (await response.json().catch(() => null)) as {
+        code?: unknown;
+        accountFreeze?: unknown;
+      } | null;
+      if (said?.code === ACCOUNT_FROZEN) frozen(said.accountFreeze);
     }
     if (response.status < SERVER_ERROR) return "refused";
     return "transient";

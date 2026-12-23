@@ -11,6 +11,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -114,6 +115,41 @@ class IntroScreenTest {
         compose.onNodeWithTag("onboarding.next").assertTextEquals(words.getString(R.string.intro_start_reading))
         show(IntroCard.Layers)
         compose.onNodeWithTag("onboarding.next").assertTextEquals(words.getString(R.string.intro_next))
+    }
+
+    // OnboardingSteps.jsx, OnboardingShape.jsx, OnboardingPublic.jsx,
+    // OnboardingLayers.jsx (jakob 2026-11-30, question 27): the second person
+    // on every stage is the official account, and the posts are its own.
+    @Test
+    fun theStagesNameTheOfficialAccountAndItsPosts() {
+        val drawn = mapOf(
+            IntroCard.Steps to listOf("@cogra_dev", "Up at the lake on Sunday, anyone coming?"),
+            IntroCard.Shape to listOf("@cogra_dev"),
+            IntroCard.Public to listOf("@cogra_dev and @tobias"),
+            IntroCard.Layers to listOf("@cogra_dev", "From the workbench"),
+        )
+        drawn.forEach { (card, texts) ->
+            show(card)
+            texts.forEach { compose.onNode(hasText(it), useUnmergedTree = true).assertExists() }
+        }
+    }
+
+    // The same boards' pictures, copied from the canvas under their own names.
+    @Test
+    fun theStagesCarryTheBoardsPictures() {
+        listOf("intro_flower", "intro_lake", "intro_earrings", "intro_cup", "intro_workbench").forEach {
+            assertThat(words.resources.getIdentifier(it, "drawable", words.packageName)).isNotEqualTo(0)
+        }
+    }
+
+    // OnboardingPublic.jsx — intro card 3's words, as the board writes them.
+    @Test
+    fun theThirdCardSaysWhatIsPublicInTheBoardsWords() {
+        show(IntroCard.Public)
+        compose.onNodeWithTag("onboarding.body").assertTextEquals(
+            "Your profile, posts, comments, opinions — and chats. Anything on CoGra can be read, " +
+                "and cited, by anyone, with or without an account.",
+        )
     }
 
     @Test

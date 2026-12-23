@@ -5,19 +5,20 @@
 // so neither is on the type ramp.
 //
 // NEVER A LINK BY ITSELF. Where it names the page it is spoken as an image of
-// the word; the tab roots' band keeps its own identity (`cogra-band.tsx`).
+// the word, and a head that is decoration hides it whole (`entry-head.tsx`);
+// the tab roots' band keeps its own identity (`cogra-band.tsx`).
 
 import { testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
 
 const SIZE = 32;
 
-export function Wordmark({ node }: { node?: DataNode }) {
+export function Wordmark({ node, className = "" }: { node?: DataNode; className?: string }) {
   return (
     <span
       role="img"
       aria-label="cogra"
-      className="inline-block whitespace-nowrap font-sans text-primary"
+      className={`inline-block whitespace-nowrap font-sans text-primary ${className}`}
       style={{ fontSize: SIZE, fontWeight: 700, lineHeight: 1, letterSpacing: "-0.01em" }}
       {...testAttributes(node)}
     >

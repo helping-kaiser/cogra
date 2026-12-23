@@ -2277,6 +2277,35 @@ CREATE TABLE auth_terms_acceptances (
     FOREIGN KEY (document, version) REFERENCES legal_versions (document, version)
 );
 
+-- That an account passed the age check at registration, and when (auth.md
+-- "The age check"). The date of birth is stored nowhere, here or in any
+-- other table. Written in the registration's transaction, never changed;
+-- the row goes with the account. No row means that register did not make
+-- the account, or made it before the check existed.
+CREATE TABLE auth_age_checks (
+    user_id   UUID        PRIMARY KEY REFERENCES actors(id) ON DELETE CASCADE,
+    passed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- The freezes CoGra put on accounts, one row per freeze and kind, and when
+-- each began and ended (auth.md "A frozen account"). The row without an end
+-- is the one that stands; a hold that becomes an ordinary freeze ends its
+-- row and begins another at the same instant. A row is never rewritten to
+-- another kind and never deleted while its account exists.
+CREATE TABLE auth_account_freezes (
+    id       UUID        PRIMARY KEY,
+    user_id  UUID        NOT NULL REFERENCES actors(id) ON DELETE CASCADE,
+    kind     TEXT        NOT NULL CHECK (kind IN ('ordinary', 'hold')),
+    began_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ended_at TIMESTAMPTZ,
+    CONSTRAINT auth_account_freezes_ends_after_it_began
+        CHECK (ended_at >= began_at)
+);
+CREATE UNIQUE INDEX auth_account_freezes_one_standing
+    ON auth_account_freezes (user_id) WHERE ended_at IS NULL;
+CREATE INDEX auth_account_freezes_user_idx
+    ON auth_account_freezes (user_id, began_at);
+
 -- Auth-endpoint throttle state (auth.md "Rate limiting"): one row per
 -- (scope, key). Counted limits use window_start + count as a fixed
 -- window; the login backoff uses failures + blocked_until, with
@@ -2501,7 +2530,8 @@ Every user-scoped table (`auth_refresh_tokens`,
 `auth_password_resets`, `auth_email_changes`,
 `auth_account_deletions`, `auth_key_backups`,
 `auth_key_backup_challenges`, `auth_device_locks`,
-`auth_terms_acceptances`, `user_view_log`,
+`auth_terms_acceptances`, `auth_age_checks`,
+`auth_account_freezes`, `user_view_log`,
 `user_hidden_actors`, `chat_read_state`, `user_bookmarks`,
 `user_notifications`, `user_notification_state`,
 `user_preferences`) carries

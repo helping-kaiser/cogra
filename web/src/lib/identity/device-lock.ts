@@ -44,7 +44,7 @@
 // plaintext only in the same transaction that writes its ciphertext.
 
 import type { Outcome } from "@/lib/api/outcome";
-import { answerLost, hasCode } from "@/lib/api/outcome";
+import { answerLost, hasCode, refusedAsFrozen } from "@/lib/api/outcome";
 import type { IssuedLock } from "@/lib/api/device-lock-api";
 import { importLockSecret, openLockRecord, sealLockRecord } from "@/lib/crypto/device-lock";
 import {
@@ -115,6 +115,12 @@ export type UnlockOutcome =
   | { readonly kind: "unlocked"; readonly lock: HeldLock }
   /** PR-62: the server could no longer open the lock; its ciphertext is deleted. */
   | { readonly kind: "dead" }
+  /**
+   * The server keeps the lock shut while the account is frozen (auth.md "A
+   * frozen account"). The locked set and its lock id stay as they are, for the
+   * first sign-in after the freeze.
+   */
+  | { readonly kind: "shut" }
   /** No answer, or one that settles nothing: keep the session in hand and retry. */
   | { readonly kind: "failed" };
 
@@ -278,6 +284,10 @@ export function createDeviceLockEngine(deps: DeviceLockDeps): DeviceLockEngine {
     async signIn(account, password, accessToken, forget) {
       const unlocked = await engine.unlock(account, password, accessToken);
       if (unlocked.kind === "failed") return { ready: false, lockLost: false };
+      // THE SIGN-IN COMPLETES WITH THE SET STILL LOCKED, ticked or not: the
+      // slot keeps the one lock that opens it, so it is neither re-keyed nor
+      // discarded here (the invariant at `holdInSection`).
+      if (unlocked.kind === "shut") return { ready: true, lockLost: false };
       // The notice says the locked KEY is gone (`LOCK_LOST_NOTICE`), so it is
       // posted only when no key is left here: a backed key a session ended
       // elsewhere kept in place outlives its dead set, and claiming its loss
@@ -382,7 +392,8 @@ export function createDeviceLockEngine(deps: DeviceLockDeps): DeviceLockEngine {
         const released =
           lockId === null ? null : await api.release(lockId, password, accessToken);
         if (released !== null && released.kind !== "success") {
-          return hasCode(released, "NOT_FOUND") ? dead(account) : { kind: "failed" };
+          if (hasCode(released, "NOT_FOUND")) return dead(account);
+          return { kind: refusedAsFrozen(released) ? "shut" : "failed" };
         }
         if (released === null || lockId === null) return dead(account);
         const key = await importLockSecret(released.value);

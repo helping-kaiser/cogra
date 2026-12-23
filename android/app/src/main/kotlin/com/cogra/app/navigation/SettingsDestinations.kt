@@ -6,11 +6,15 @@ package com.cogra.app.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.cogra.app.BuildConfig
+import com.cogra.domain.legal.LegalDocumentKind
+import com.cogra.feature.legal.LegalDoor
+import com.cogra.feature.legal.LegalRoute
 import com.cogra.feature.onboarding.intro.IntroRoute
 import com.cogra.feature.settings.AboutScreen
 import com.cogra.feature.settings.BackupRoute
@@ -28,6 +32,7 @@ import com.cogra.feature.settings.ReportProblemRoute
 import com.cogra.feature.settings.SettingsDoors
 import com.cogra.feature.settings.SettingsRoute
 import com.cogra.feature.settings.WhatsNewRoute
+import com.cogra.feature.legal.R as LegalR
 
 /** Settings and its pages: the gear's whole subtree. */
 internal fun NavGraphBuilder.settingsFlows(shell: ShellScope) {
@@ -41,7 +46,7 @@ internal fun NavGraphBuilder.settingsFlows(shell: ShellScope) {
     accountDeletion(shell)
 }
 
-/** The pages that only read or reveal: About, What's new, the key, the backup. */
+/** The pages that only read or reveal: About, the legal texts, What's new, the key, the backup. */
 private fun NavGraphBuilder.settingsPages(shell: ShellScope) = with(shell) {
     composable<About> { entry ->
         AboutScreen(
@@ -49,6 +54,10 @@ private fun NavGraphBuilder.settingsPages(shell: ShellScope) = with(shell) {
             plainBack = entry.toRoute<About>().plainBack,
             deletionBand = deletionBand(node = null),
         )
+    }
+    composable<Terms> { entry -> LegalDestination(LegalDocumentKind.TERMS, entry.toRoute<Terms>().door) }
+    composable<PrivacyPolicy> { entry ->
+        LegalDestination(LegalDocumentKind.PRIVACY_POLICY, entry.toRoute<PrivacyPolicy>().door)
     }
     composable<KeyExport> {
         // Arriving reveals nothing; the screen's own gate does.
@@ -82,6 +91,30 @@ private fun NavGraphBuilder.settingsPages(shell: ShellScope) = with(shell) {
             deletionBand = deletionBand(node = null),
         )
     }
+}
+
+/**
+ * One legal text, over whichever surface opened it; back returns there
+ * (Terms.md, Privacy.md), and so does an accepted Terms version, said on that
+ * surface's snackbar (TermsAccept.md:15).
+ */
+@Composable
+private fun ShellScope.LegalDestination(kind: LegalDocumentKind, door: LegalDoor) {
+    val accepted = stringResource(LegalR.string.legal_accepted)
+    LegalRoute(
+        kind = kind,
+        door = door,
+        onBack = { navController.navigateUp() },
+        onAccepted = {
+            when (door) {
+                LegalDoor.SETTINGS -> navController.report(settingsNoticeKey, accepted)
+                // The form reads no result: the shell's snackbar stands over it.
+                LegalDoor.JOIN -> announce(accepted)
+            }
+            navController.popBackStack()
+        },
+        deletionBand = deletionBand(node = null),
+    )
 }
 
 /** The credential changes: password, handle, email. */
@@ -195,6 +228,8 @@ private fun ShellScope.SettingsDestination(entry: NavBackStackEntry) {
             onWatchIntro = { navController.navigate(Intro(fromSettings = true)) },
             onOpenWhatsNew = { navController.navigate(WhatsNew) },
             onOpenReport = { navController.navigate(ReportProblem) },
+            onOpenPrivacy = { navController.navigate(PrivacyPolicy(LegalDoor.SETTINGS)) },
+            onOpenTerms = { navController.navigate(Terms(LegalDoor.SETTINGS)) },
             onOpenKeptPicks = { navController.navigate(KeptPicks) },
             onOpenDeletion = { door ->
                 navController.navigate(

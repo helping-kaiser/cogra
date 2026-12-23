@@ -3,6 +3,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { declared } from "@/test/css";
+import { expectWrapsLongWords } from "@/test/written";
 import { countReading, TextField } from "./text-field";
 
 function Host({ multiline = false }: { multiline?: boolean }) {
@@ -23,6 +24,13 @@ describe("TextField", () => {
   it("labels the control, so the label is what a reader lands on", () => {
     render(<TextField label="Title" value="" onChange={() => {}} testId="title" />);
     expect(screen.getByLabelText("Title")).toBe(screen.getByTestId("title"));
+  });
+
+  // TextField.jsx `FieldSupport` (`overflowWrap: anywhere`).
+  it("breaks an unbroken word in its error line", () => {
+    render(<TextField label="Title" value="" onChange={() => {}} testId="title" error={"W".repeat(80)} />);
+    expectWrapsLongWords(screen.getByRole("alert"));
+    expect(screen.getByRole("alert")).toHaveClass("min-w-0");
   });
 
   it("says Optional beside the label rather than inside the box", () => {

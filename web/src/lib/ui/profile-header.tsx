@@ -60,6 +60,7 @@ import { Icon } from "@/lib/ui/icons";
 import { useNameFit } from "@/lib/ui/name-fit";
 import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { REDACTED_ACTOR_NAME } from "@/lib/ui2/content-row";
+import { nameInText } from "./names";
 import { WRITTEN } from "./written";
 
 /** `RedactedContent`'s `account` reason (SensitiveVeil.jsx), the mark in the bio's place. */
@@ -306,7 +307,7 @@ export function ProfileHeader({
       ) : (
         bio?.trim() && (
           <p {...testAttributes(part(node, "bio"), "profile-bio")} className={`cg-selectable m-0 text-body-medium ${WRITTEN}`}>
-            {bio}
+            {nameInText(bio)}
           </p>
         )
       )}
@@ -321,11 +322,12 @@ export function ProfileHeader({
 /**
  * The website row: a block in the header's column, so it spans the column's
  * width as the master's row does (ProfileHeader.jsx: no `alignSelf`, the
- * column's stretch), its words in primary.
+ * column's stretch), its words in primary. It is a ONE-LINE PLACE, cut
+ * at its end with "…" (jakob 2026-12-21, long-text audit, Q5).
  */
 function Website({ value, node }: { value: string; node?: DataNode }) {
   const href = websiteHref(value);
-  const className = "text-body-medium text-primary no-underline [overflow-wrap:anywhere]";
+  const className = "truncate text-body-medium text-primary no-underline";
   return href === null ? (
     <span {...testAttributes(node, "profile-website")} className={className}>
       {value}

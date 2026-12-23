@@ -18,10 +18,12 @@ import com.cogra.domain.deletion.AccountDeletionRepository
 import com.cogra.domain.feed.CommittedFilterStore
 import com.cogra.domain.feed.FeedRepository
 import com.cogra.domain.feed.ReaderDefaultStore
+import com.cogra.domain.freeze.AccountFreezeStore
 import com.cogra.domain.history.SeenHistorySource
 import com.cogra.domain.history.SeenRecordStore
 import com.cogra.domain.history.HistoryRepository
 import com.cogra.domain.history.ViewHistoryRepository
+import com.cogra.domain.legal.LegalDocumentRepository
 import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.repo.AccountRepository
 import com.cogra.domain.repo.BorrowedStanceRepository
@@ -60,9 +62,11 @@ import com.cogra.domain.store.StorageHealth
 import com.cogra.domain.store.TokenStore
 import com.cogra.domain.topics.HeldTopicsRepository
 import com.cogra.network.RequestBound
+import com.cogra.network.auth.AccountFreezeInterceptor
 import com.cogra.network.auth.BearerInterceptor
 import com.cogra.network.requestBound
 import com.cogra.network.auth.ElapsedClock
+import com.cogra.network.auth.FreezeHearing
 import com.cogra.network.auth.SessionGate
 import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.AccountDeletionRepositoryImpl
@@ -70,6 +74,7 @@ import com.cogra.network.repo.AccountRepositoryImpl
 import com.cogra.network.repo.BorrowedStanceRepositoryImpl
 import com.cogra.network.repo.ContentRepositoryImpl
 import com.cogra.network.repo.DeviceLockRepositoryImpl
+import com.cogra.network.repo.LegalDocumentRepositoryImpl
 import com.cogra.network.repo.MediaRepositoryImpl
 import com.cogra.network.repo.PartUploader
 import com.cogra.network.repo.ProfileRepositoryImpl
@@ -96,6 +101,7 @@ import com.cogra.network.repo.HistoryRepositoryImpl
 import com.cogra.network.repo.ViewHistoryRepositoryImpl
 import com.cogra.network.repo.FeedRepositoryImpl
 import com.cogra.network.repo.TraceRepositoryImpl
+import com.cogra.network.store.AccountFreezeStoreImpl
 import com.cogra.network.store.CommittedFilterStoreImpl
 import com.cogra.network.store.KeptPickStoreImpl
 import com.cogra.network.store.DidntSignStoreImpl
@@ -154,11 +160,14 @@ internal object NetworkProvidesModule {
         @GraphqlEndpoint endpoint: String,
         gate: SessionGate,
         bound: RequestBound,
+        tokens: TokenStore,
+        hearing: FreezeHearing,
     ): ApolloClient =
         ApolloClient.Builder()
             .serverUrl(endpoint)
             .requestBound(bound)
             .addHttpInterceptor(BearerInterceptor(gate))
+            .addInterceptor(AccountFreezeInterceptor(tokens, hearing))
             .build()
 
     /**
@@ -175,7 +184,8 @@ internal object NetworkProvidesModule {
         refresher: Provider<SessionRefresher>,
         @GraphqlEndpoint endpoint: String,
         bound: RequestBound,
-    ): PartUploader = PartUploader(tokens, refresher, endpoint, bound)
+        hearing: FreezeHearing,
+    ): PartUploader = PartUploader(tokens, refresher, endpoint, bound, hearing = hearing)
 
     @Provides
     @Singleton
@@ -320,6 +330,9 @@ abstract class NetworkBindsModule {
     abstract fun readerDefaultStore(impl: ReaderDefaultStoreImpl): ReaderDefaultStore
 
     @Binds
+    abstract fun accountFreezeStore(impl: AccountFreezeStoreImpl): AccountFreezeStore
+
+    @Binds
     abstract fun committedFilterStore(impl: CommittedFilterStoreImpl): CommittedFilterStore
 
     @Binds
@@ -339,6 +352,9 @@ abstract class NetworkBindsModule {
 
     @Binds
     abstract fun releaseRegistry(impl: ReleaseRegistryImpl): ReleaseRegistry
+
+    @Binds
+    abstract fun legalDocumentRepository(impl: LegalDocumentRepositoryImpl): LegalDocumentRepository
 
     @Binds
     abstract fun announcedReleaseStore(impl: AnnouncedReleaseStoreImpl): AnnouncedReleaseStore

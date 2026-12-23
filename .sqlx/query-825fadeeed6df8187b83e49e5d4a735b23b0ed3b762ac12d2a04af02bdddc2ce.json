@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT actor_id FROM user_credentials\n         WHERE email_verified_at IS NULL AND created_at < $1\n         ORDER BY actor_id\n         FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "actor_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "825fadeeed6df8187b83e49e5d4a735b23b0ed3b762ac12d2a04af02bdddc2ce"
+}

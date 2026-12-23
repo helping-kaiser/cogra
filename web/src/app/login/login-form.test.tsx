@@ -1,14 +1,22 @@
+import { ApolloClient, InMemoryCache } from "@apollo/client";
+import { ApolloProvider } from "@apollo/client/react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { delay } from "msw/utils/delay";
 import { HttpResponse } from "msw/http";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LogInMutationVariables } from "@/__generated__/graphql";
 import type { DeviceLockEngine } from "@/lib/identity/device-lock";
+import { createGuardedClient } from "@/lib/session/browser-guard";
 import { markSessionEnded } from "@/lib/session/ended-session";
+import { INSTALLED_APP_QUERY } from "@/lib/session/installed-app";
+import { SessionProvider } from "@/lib/session/provider";
+import { AuthRuntimeProvider } from "@/lib/session/runtime";
 import { createSecurityNotices } from "@/lib/session/security-notices";
 import { createTokenStore } from "@/lib/session/token-store";
 import { fakeIdentityStore } from "@/test/identity";
+import { stubMatchMedia } from "@/test/match-media";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { LoginForm } from "./login-form";
@@ -37,7 +45,7 @@ const loginSuccessWithNotice = (
             __typename: "AuthSession",
             accessToken: "access-1",
             refreshToken: "refresh-1",
-            user: { __typename: "User", id: "acct-1" },
+            user: { __typename: "User", id: "acct-1", accountFreeze: null },
           },
           reuseDetectedAt,
           userErrors: [],
@@ -397,7 +405,7 @@ describe("LoginForm", () => {
                 __typename: "AuthSession",
                 accessToken: `access-${logins}`,
                 refreshToken: `refresh-${logins}`,
-                user: { __typename: "User", id: `acct-${logins}` },
+                user: { __typename: "User", id: `acct-${logins}`, accountFreeze: null },
               },
               reuseDetectedAt: null,
               userErrors: [],
@@ -506,10 +514,10 @@ describe("the sign-in screen (SignIn)", () => {
     expect(screen.queryByTestId("signIn.body")).not.toBeInTheDocument();
   });
 
-  it("heads with Back to the bare view and the title, with no line under it", () => {
+  it("heads with Back to the landing and the title, with no line under it", () => {
     renderWithProviders(<LoginForm />);
     const back = screen.getByRole("link", { name: "Back" });
-    expect(back).toHaveAttribute("href", "/feed");
+    expect(back).toHaveAttribute("href", "/");
     expect(screen.getByRole("heading", { level: 1, name: "Sign in to CoGra" })).toBeInTheDocument();
     expect(screen.queryByText(/Welcome back/)).not.toBeInTheDocument();
   });
@@ -656,8 +664,57 @@ describe("LoginForm over the join layer", () => {
     expect(revoked).toBe(0);
   });
 
-  it("not_from_the_join_layer_the_arrow_links_to_the_bare_view", () => {
+  it("not_from_the_join_layer_the_arrow_links_to_the_landing", () => {
     renderWithProviders(<LoginForm />);
-    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/feed");
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/");
+  });
+});
+
+// SignIn.md:3, :5, :97-101.
+describe("the head of the sign-in", () => {
+  const LAYER = "/join/0198c9a2-1f6b-7c31-9d70-3a4f5b6c7d8e";
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("stands no arrow in the installed web app, whose first screen it is, and keeps its band", () => {
+    stubMatchMedia(INSTALLED_APP_QUERY);
+    renderWithProviders(<LoginForm />);
+    expect(screen.getByTestId("signIn.header")).toBeInTheDocument();
+    expect(screen.queryByTestId("signIn.header.back")).not.toBeInTheDocument();
+  });
+
+  it("keeps the arrow back to the join layer there", () => {
+    stubMatchMedia(INSTALLED_APP_QUERY);
+    renderWithProviders(<LoginForm joinLayer={LAYER} />);
+    expect(screen.getByTestId("signIn.header.back")).toHaveAttribute("href", LAYER);
+  });
+
+  it("stands no arrow in markup drawn before the browser has said which it is", () => {
+    const store = createTokenStore();
+    const client = createGuardedClient(
+      store,
+      "http://localhost/graphql",
+      (link) => new ApolloClient({ cache: new InMemoryCache(), link }),
+    );
+    const html = renderToString(
+      <SessionProvider store={store}>
+        <ApolloProvider client={client}>
+          <AuthRuntimeProvider>
+            <LoginForm />
+          </AuthRuntimeProvider>
+        </ApolloProvider>
+      </SessionProvider>,
+    );
+    expect(html).toContain("signIn.header");
+    expect(html).not.toContain("signIn.header.back");
+  });
+
+  it("wears the entry head, hidden from assistive technology", () => {
+    const { container } = renderWithProviders(<LoginForm />);
+    const head = container.querySelector(".cg-entry-wash");
+    expect(head).toHaveAttribute("aria-hidden", "true");
+    expect(head!.querySelector(".cg-walk svg")).not.toBeNull();
+    expect(screen.queryByRole("img", { name: "cogra" })).not.toBeInTheDocument();
   });
 });

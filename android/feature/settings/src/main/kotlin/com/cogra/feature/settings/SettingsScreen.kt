@@ -89,6 +89,8 @@ data class SettingsDoors(
     val onOpenReport: () -> Unit = {},
     /** The reader's own mail, addressed to the contact address — never the report. */
     val onContact: () -> Unit = {},
+    val onOpenPrivacy: () -> Unit = {},
+    val onOpenTerms: () -> Unit = {},
     /** The Delete account row's two doors: the request screen, or the grace page. */
     val onOpenDeletion: (DeletionDoor) -> Unit = {},
     /** The kept picks' review, reopened from the Key backup group (Settings.md:83). */
@@ -106,6 +108,7 @@ fun SettingsRoute(
     clearingInView: Boolean = false,
     onClearingShown: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
+    keyHolder: KeyExportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Every arrival re-reads, so a subpage's change reads on return.
@@ -120,6 +123,7 @@ fun SettingsRoute(
         onNoticeShown = onNoticeShown,
         clearingInView = clearingInView,
         onClearingShown = onClearingShown,
+        keyStep = { KeyStepRoute(SignOutDialogExport, keyHolder) },
         actions = settingsActions(viewModel, doors),
         doors = doors.copy(
             onContact = {
@@ -133,7 +137,7 @@ fun SettingsRoute(
 }
 
 /** The page's answers, each wired to its ViewModel act (the two recovery-code answers open Backup too). */
-private fun settingsActions(viewModel: SettingsViewModel, doors: SettingsDoors) = SettingsActions(
+internal fun settingsActions(viewModel: SettingsViewModel, doors: SettingsDoors) = SettingsActions(
     onTheme = viewModel::onTheme,
     onStanceInputMode = viewModel::onStanceInputMode,
     onOpenLicense = viewModel::onOpenLicense,
@@ -228,6 +232,8 @@ fun SettingsScreen(
     onClearingShown: () -> Unit = {},
     /** The reader's hidden set: the People row's count and the Hidden accounts sheet. */
     hidden: HiddenSet? = null,
+    /** The key step in `Sign out without a backup?`; it answers nothing back. */
+    keyStep: @Composable () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     val hiddenAccounts = rememberHiddenAccounts(hidden, snackbar)
@@ -278,7 +284,7 @@ fun SettingsScreen(
         }
     }
 
-    SettingsDialogs(state, actions, readingFocus)
+    SettingsDialogs(state, actions, readingFocus, keyStep)
     HiddenAccountsSheet(hiddenAccounts)
     state.licenseSheet?.let { staged ->
         SettingsLicenseSheet(
@@ -298,26 +304,14 @@ fun SettingsScreen(
  * dialogs — the two sign-out asks and the erase (`SettingsOverlays.kt`).
  */
 @Composable
-private fun SettingsDialogs(state: SettingsUiState, actions: SettingsActions, readingFocus: FocusRequester) {
+private fun SettingsDialogs(
+    state: SettingsUiState,
+    actions: SettingsActions,
+    readingFocus: FocusRequester,
+    keyStep: @Composable () -> Unit,
+) {
     SettingsReadingSheet(state, actions, readingFocus)
-    if (state.signOutConfirmOpen) {
-        SignOutConfirm(
-            onMakeRecoveryCode = actions.onMakeRecoveryCode,
-            onLock = actions.onSignOutKeepLocked,
-            onErase = actions.onEraseAndSignOut,
-            onDismiss = actions.onDismissSignOutConfirm,
-            signingOut = state.signingOut,
-            pressed = state.signOutPressed,
-            fault = state.lockFault,
-        )
-    }
-    if (state.signOutClearOpen) {
-        SignOutClear(
-            onLeave = actions.onSignOutClear,
-            onDismiss = actions.onDismissSignOutClear,
-            signingOut = state.signingOut,
-        )
-    }
+    SignOutDialogs(state, actions, keyStep)
     if (state.eraseConfirmOpen) {
         EraseConfirm(
             backupMade = state.backupMade,
@@ -772,6 +766,7 @@ private fun SessionRow(
             )
         },
         kind = SettingsRowKind.Inert,
+        cut = true,
         // While the line stands its Retry is the row's one act (`Settings.jsx`
         // `session` `failed`), so Revoke gives way.
         trailing = if (session.isCurrent || failed) {
@@ -822,7 +817,6 @@ private fun SessionsGroup(
     }
     SettingsGroup(
         label = stringResource(R.string.settings_sessions),
-        footnote = stringResource(R.string.settings_sessions_footnote),
         node = group,
         rows = rows + listOf<@Composable () -> Unit>(
             {
@@ -926,10 +920,8 @@ private fun AboutGroup(versionName: String, doors: SettingsDoors) {
                 value = CONTACT_ADDRESS,
                 onClick = doors.onContact,
             ),
-            // DRIFT (the legal documents): Privacy and Terms open written
-            // documents nobody in this repo writes yet.
-            row(R.string.settings_about_privacy, "privacy") {},
-            row(R.string.settings_about_terms, "terms") {},
+            row(R.string.settings_about_privacy, "privacy", onClick = doors.onOpenPrivacy),
+            row(R.string.settings_about_terms, "terms", onClick = doors.onOpenTerms),
         ),
     )
 }

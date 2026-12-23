@@ -54,11 +54,13 @@ import com.cogra.domain.InviteCheck
 import com.cogra.domain.Outcome
 import com.cogra.domain.UserProfile
 import com.cogra.domain.identity.SecurityNotices
+import com.cogra.domain.legal.LegalDocumentKind
 import com.cogra.domain.stance.StancePair
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeStorageHealth
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.ScriptedInvitesRepository
+import com.cogra.domain.testing.ScriptedLegalDocumentRepository
 import com.cogra.feature.profile.COMMENTS_ORIGIN
 import com.cogra.feature.profile.FEED_ORIGIN
 import java.time.Instant
@@ -72,6 +74,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
 @OptIn(ExperimentalTestApi::class)
 @HiltAndroidTest
@@ -105,6 +108,8 @@ class CograNavGraphTest {
     @Inject lateinit var storageHealth: FakeStorageHealth
 
     @Inject lateinit var invites: ScriptedInvitesRepository
+
+    @Inject lateinit var legal: ScriptedLegalDocumentRepository
 
     /** The key the fake write repository seals against. */
     @Inject lateinit var actor: ActorKey
@@ -1396,7 +1401,7 @@ class CograNavGraphTest {
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<KeyExport>()).isTrue()
         // Arriving reveals nothing: the screen's own gate stands first.
         compose.onNodeWithTag("key_export_reveal").assertExists()
-        compose.onNodeWithTag("key_export_pem").assertDoesNotExist()
+        compose.onNodeWithTag("yourKey.exportCard.pem").assertDoesNotExist()
 
         compose.onNodeWithTag("key_export_back").performClick()
         compose.waitForIdle()
@@ -1529,7 +1534,9 @@ class CograNavGraphTest {
             compose.onAllNodes(hasText("This invite link has expired.")).fetchSemanticsNodes().isNotEmpty()
         }
         assertThat(currentInviteEntry()).isNull()
-        assertThat(compose.onAllNodesWithTag("joinInvalid.header").fetchSemanticsNodes()).isEmpty()
+        // The door wears one set of names in both readings: its title tells the unusable one.
+        val unusable = compose.activity.getString(com.cogra.feature.onboarding.R.string.invite_invalid_title)
+        assertThat(compose.onAllNodes(hasText(unusable)).fetchSemanticsNodes()).isEmpty()
         assertThat(compose.onAllNodes(hasText("This invite link has expired.")).fetchSemanticsNodes()).hasSize(1)
     }
 
@@ -1591,7 +1598,7 @@ class CograNavGraphTest {
         compose.runOnUiThread { navController.navigate(InviteEntry()) }
         waitForTag("inviteEntry.link.input")
         compose.onNodeWithTag("inviteEntry.link.input").performTextInput(inviteId)
-        compose.onNodeWithTag("inviteEntry.commit.action").performClick()
+        compose.onNodeWithTag("inviteEntry.commit.action").performScrollTo().performClick()
         compose.waitUntil(timeoutMillis = 30_000) { currentJoin() != null }
         waitForTag("join.handle.input")
         compose.onNodeWithTag("join.handle.input").performTextInput("noor")
@@ -1609,6 +1616,65 @@ class CograNavGraphTest {
         compose.onNodeWithTag("join.handle.input").assertTextEquals("noor")
         compose.onNodeWithTag("join.header.back").performClick()
         compose.waitUntil(timeoutMillis = 30_000) { currentInviteEntry() != null }
+    }
+
+    // Native graphics: a door is pressed where its words stand, and they need a width.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun theJoinFormsLegalDoorsOpenOverItAndLeaveEveryFieldAsTyped() {
+        // Join.md:107, 109: a plain Back, and every field as it was left on the
+        // way back, both passwords among them.
+        liveInvite()
+        render()
+        compose.runOnUiThread { navController.navigate(Join(inviteId, "mira", "Mira Voss")) }
+        waitForTag("join.handle.input")
+        val typed = mapOf(
+            "join.handle" to "noor",
+            "join.email" to "noor@fieldmail.org",
+            "join.password" to "fielddayfield",
+            "join.confirm" to "fielddayfeld",
+        )
+        typed.forEach { (field, words) ->
+            compose.onNodeWithTag("$field.input").performScrollTo().performTextInput(words)
+        }
+        // A masked field reads as dots; the reveals show what each one holds.
+        compose.onNodeWithTag("join.password.reveal").performScrollTo().performClick()
+        compose.onNodeWithTag("join.confirm.reveal").performScrollTo().performClick()
+
+        for ((door, page) in listOf("join.terms.open" to "terms", "join.privacy.open" to "privacy")) {
+            compose.onNodeWithTag(door, useUnmergedTree = true).performScrollTo().performClick()
+            waitForTag("$page.text")
+            assertThat(currentJoin()).isNull()
+            compose.onNodeWithTag("$page.header.back").assertContentDescriptionEquals("Back").performClick()
+            compose.waitUntil(timeoutMillis = 30_000) { currentJoin() != null }
+            waitForTag("join.handle.input")
+            typed.forEach { (field, words) -> compose.onNodeWithTag("$field.input").assertTextEquals(words) }
+        }
+        assertThat(legal.reads).containsExactly(LegalDocumentKind.TERMS, LegalDocumentKind.PRIVACY_POLICY).inOrder()
+    }
+
+    @Test
+    fun settingsLegalRowsOpenTheirPagesAndBackReturnsToSettings() {
+        // Terms.md, Privacy.md: from Settings the arrow reads Back to settings.
+        signIn()
+        identity.seed = ActorKey.generate().seed()
+        account.profile = member()
+        render()
+        waitFor(barSlot("profile"))
+        compose.runOnUiThread { navController.navigate(Settings) }
+        waitForTag("settings.header")
+
+        for ((row, page) in listOf("settings.about.privacy" to "privacy", "settings.about.terms" to "terms")) {
+            compose.onNodeWithTag(row).performScrollTo().performClick()
+            waitForTag("$page.text")
+            compose.onNodeWithTag("$page.header.back")
+                .assertContentDescriptionEquals("Back to settings")
+                .performClick()
+            compose.waitUntil(timeoutMillis = 30_000) {
+                navController.currentBackStackEntry?.destination?.hasRoute<Settings>() == true
+            }
+            waitForTag("settings.header")
+        }
     }
 
     @Test
@@ -1949,6 +2015,8 @@ class CograNavGraphTest {
         }
         waitForText("@noor is already waiting in your invites.")
         waitForTag("invites.application:application-noor")
+        // A link opened the page, so the arrow names no origin (Invites.md:153).
+        compose.onNodeWithContentDescription("Back").assertExists()
     }
 
     /** VouchAsk.md:13 — an applicant lands where app-open lands for them, with their line. */
@@ -2019,7 +2087,25 @@ class CograNavGraphTest {
         waitForTag("vouchAsk.ask.title")
     }
 
-    /** Invites.md:97 — the back arrow names the door Invites came through. */
+    /** Invites.md:151 — the own profile's door names the profile, and the arrow returns there. */
+    @Test
+    fun `invites_opened_from_the_own_profile_names_it`() {
+        signIn()
+        identity.seed = ActorKey.generate().seed()
+        account.profile = member()
+        render()
+        waitFor(barSlot("profile"))
+        compose.onNode(barSlot("profile")).performClick()
+        waitForTag("profile.identity.actionRow.invites")
+        compose.onNodeWithTag("profile.identity.actionRow.invites").performScrollTo().performClick()
+        waitForTag("invites.header")
+        compose.onNodeWithContentDescription("Back to your profile").performClick()
+        compose.waitUntil(timeoutMillis = 30_000) {
+            navController.currentBackStackEntry?.destination?.hasRoute<Profile>() == true
+        }
+    }
+
+    /** Invites.md:151 — the back arrow names the door Invites came through. */
     @Test
     fun `invites_opened_from_notifications_names_its_door`() {
         signIn()

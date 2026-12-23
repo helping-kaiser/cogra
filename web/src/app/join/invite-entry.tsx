@@ -3,49 +3,94 @@
 // THE INVITE DOOR (design/designs/canonical/screens/InviteEntry.jsx,
 // InviteEntryError.jsx, JoinInvalid.jsx; their behavior sidecars): paste an
 // invite (auth.md "Link URLs") to start an application — reached from the
-// sign-in screen's "New here?" row and by the bare /join landing. The
-// /join/<id> route does the actual check; this screen only finds the id.
+// landing, from the sign-in screen's "New here?" row and by the bare /join
+// address. The link is checked here, under the entry head, and only one that
+// checks out opens the join form.
 //
-// ONE DOOR, TWO HEADS. A link read and refused as unusable brings the same
-// field and the same ways out back under JoinInvalid's heading and paragraph
-// (`invalid`), so a different link can be pasted right there.
+// ONE DOOR, TWO HEADINGS. A link read and refused as unusable stands the same
+// field and the same ways out under JoinInvalid's heading and paragraph, so a
+// different link can be pasted right there.
 //
 // The local format line answers on the press and, once it stands, re-checks
 // as the text changes — it goes the moment the text reads as a link
 // (InviteEntryError.md). The word token never reaches the screen.
+//
+// BACK LEADS TO THE LANDING, always a link. Only the door standing over a
+// signed-in account closes onto where the app stood instead (InviteEntry.md:45),
+// as the join form does.
 
+import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { checkInviteLink } from "@/lib/api/onboarding-api";
 import { extractInviteId } from "@/lib/onboarding/invite-input";
 import { joinHref } from "@/lib/onboarding/join-origin";
+import { useAuthPhase } from "@/lib/session/provider";
+import { part, type DataNode } from "@/lib/ui/data-node";
+import { answeredFaultLine } from "@/lib/ui/error-messages";
+import { useReturnBeneath } from "@/lib/ui/link-return";
 import { FormTextField } from "@/lib/ui2/form-fields";
 import { LinkRow, LinkStack } from "@/lib/ui2/link-stack";
-import { TaskPage } from "@/lib/ui2/task-page";
-import { WaitingCommit } from "@/lib/ui2/waiting-commit";
+import { NO_ANSWER, TaskPage } from "@/lib/ui2/task-page";
+import { useSlowAnswer, WaitingCommit } from "@/lib/ui2/waiting-commit";
+
+/** The entry step's registered prefix — InviteEntry, InviteEntryError, JoinInvalid (nodes.json `inviteEntry`, round 28). */
+const INVITE_ENTRY: DataNode = { path: "inviteEntry" };
 
 const NOT_A_LINK = "That doesn't look like an invite link.";
 
-export function InviteEntry({ invalid = false }: { invalid?: boolean } = {}) {
+export function InviteEntry({ invalid: opensInvalid = false }: { invalid?: boolean } = {}) {
+  const client = useApolloClient();
   const router = useRouter();
+  const phase = useAuthPhase();
+  const toPlaceBeneath = useReturnBeneath({ kind: "door" });
+
+  const [invalid, setInvalid] = useState(opensInvalid);
   const [input, setInput] = useState("");
   const [malformed, setMalformed] = useState(false);
+  const [checking, setChecking] = useState(false);
+  /** The line of a check that brought no verdict on the link. */
+  const [failedLine, setFailedLine] = useState<string | null>(null);
+  // The ways out refuse a press from 200ms after Continue until the answer.
+  const exitsHeld = useSlowAnswer(checking);
 
-  const onContinue = (event: React.FormEvent) => {
+  // Before those 200ms the reader may leave, and the answer then opens nothing.
+  const standing = useRef(false);
+  useEffect(() => {
+    standing.current = true;
+    return () => {
+      standing.current = false;
+    };
+  }, []);
+
+  const onContinue = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (input === "") return;
+    if (input === "" || checking) return;
+    setFailedLine(null);
     const id = extractInviteId(input);
-    if (id === null) {
-      setMalformed(true);
-      return;
-    }
-    router.push(joinHref(id, "door"));
+    setMalformed(id === null);
+    if (id === null) return;
+    setChecking(true);
+    const outcome = await checkInviteLink(client, id);
+    if (!standing.current) return;
+    setChecking(false);
+    if (outcome.kind === "failed") setFailedLine(answeredFaultLine(outcome.cause) ?? NO_ANSWER);
+    else if (outcome.kind === "success" && outcome.value?.usable === true) router.push(joinHref(id, "door"));
+    else setInvalid(true);
   };
+
+  // JoinInvalid's arrow leads to the landing whoever reads it (JoinInvalid.md:17).
+  const overSignedIn = phase === "signedIn" && !invalid;
 
   return (
     <TaskPage
-      backHref="/feed"
+      node={INVITE_ENTRY}
+      entrance
+      backHref={overSignedIn ? "/feed" : "/"}
       backLabel="Back"
+      backHeld={exitsHeld}
+      returnBeneath={overSignedIn ? toPlaceBeneath : undefined}
       title={invalid ? "This invite can't be used anymore" : "Enter your invite"}
       lead={
         invalid
@@ -65,7 +110,7 @@ export function InviteEntry({ invalid = false }: { invalid?: boolean } = {}) {
               if (malformed) setMalformed(extractInviteId(value) === null);
             }}
             error={malformed ? NOT_A_LINK : null}
-            testId="invite_input"
+            node={part(INVITE_ENTRY, "link")}
           />
         </div>
         <div className="mt-6">
@@ -74,15 +119,17 @@ export function InviteEntry({ invalid = false }: { invalid?: boolean } = {}) {
             busyLabel="Continuing…"
             reason="Waiting for your invite link"
             waiting={input === ""}
-            testId="invite_continue"
+            busy={checking}
+            fault={failedLine}
+            node={part(INVITE_ENTRY, "commit")}
           />
         </div>
       </form>
       <LinkStack>
-        <LinkRow href="/login" testId="invite_login">
+        <LinkRow href="/login" node={part(INVITE_ENTRY, "signInDoor")} held={exitsHeld}>
           Already have an account? Sign in
         </LinkRow>
-        <LinkRow href="/feed" testId="invite_browse">
+        <LinkRow href="/feed" node={part(INVITE_ENTRY, "browse")} held={exitsHeld}>
           Just looking? Browse the feed →
         </LinkRow>
       </LinkStack>

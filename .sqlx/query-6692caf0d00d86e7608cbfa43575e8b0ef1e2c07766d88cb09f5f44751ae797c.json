@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.kind, f.began_at, f.ended_at FROM user_credentials c\n         JOIN auth_account_freezes f ON f.user_id = c.actor_id AND f.ended_at IS NULL\n         WHERE c.email_verified_at IS NULL\n           AND (c.email_verification_token_hash = $1\n                OR EXISTS (SELECT 1 FROM auth_email_changes e\n                           WHERE e.user_id = c.actor_id AND e.new_email_token_hash = $1))\n         LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "began_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "ended_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "6692caf0d00d86e7608cbfa43575e8b0ef1e2c07766d88cb09f5f44751ae797c"
+}

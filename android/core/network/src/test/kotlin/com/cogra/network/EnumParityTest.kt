@@ -22,6 +22,7 @@ import com.cogra.domain.MediaAssetState
 import com.cogra.domain.RemovalAgent
 import com.cogra.domain.WriteState
 import com.cogra.domain.feed.PeopleMark
+import com.cogra.domain.freeze.AccountFreeze
 import com.cogra.network.graphql.type.MediaAttachmentState
 import com.cogra.network.graphql.type.RecordFamily
 import com.cogra.network.graphql.type.StagedWriteState
@@ -30,6 +31,7 @@ import org.junit.Test
 
 private typealias GeneratedAccountState = com.cogra.network.graphql.type.AccountState
 private typealias GeneratedAccountDeletionPath = com.cogra.network.graphql.type.AccountDeletionPath
+private typealias GeneratedAccountFreeze = com.cogra.network.graphql.type.AccountFreeze
 private typealias GeneratedErrorCode = com.cogra.network.graphql.type.ErrorCode
 private typealias GeneratedPeopleMark = com.cogra.network.graphql.type.PeopleMark
 private typealias GeneratedRemovalAgent = com.cogra.network.graphql.type.RemovalAgent
@@ -85,6 +87,11 @@ class EnumParityTest {
             "RemovalAgent",
             GeneratedRemovalAgent.knownValues().map { it.rawValue },
             RemovalAgent.entries.filter { it != RemovalAgent.UNKNOWN }.map { it.name },
+        )
+        assertParity(
+            "AccountFreeze",
+            GeneratedAccountFreeze.knownValues().map { it.rawValue },
+            AccountFreeze.entries.map { it.name },
         )
     }
 }

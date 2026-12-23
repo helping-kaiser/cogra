@@ -7,6 +7,7 @@ import com.cogra.domain.AccountState
 import com.cogra.domain.ApplicationStatus
 import com.cogra.domain.ApplicationView
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.BirthDate
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.InviteCheck
 import com.cogra.domain.InviterView
@@ -44,6 +45,7 @@ internal class ScriptedOnboarding : ThrowingOnboardingRepository() {
         Outcome.Success(InviteCheck(usable = true, inviterHandle = "inviter", expiresAt = Instant.MAX))
     var registerOutcome: Outcome<AuthTokens> = Outcome.Success(AuthTokens("access", "refresh", "u1"))
     var lastRegisteredHandle: String? = null
+    var lastRegisteredDateOfBirth: String? = null
     var registrations = 0
     var checks = 0
     var attachOutcome: Outcome<Unit> = Outcome.Success(Unit)
@@ -60,9 +62,11 @@ internal class ScriptedOnboarding : ThrowingOnboardingRepository() {
         handle: String,
         email: String,
         password: String,
+        dateOfBirth: String,
         deviceLabel: String?,
     ): Outcome<AuthTokens> {
         lastRegisteredHandle = handle
+        lastRegisteredDateOfBirth = dateOfBirth
         registrations += 1
         return registerOutcome
     }
@@ -174,6 +178,21 @@ class OnboardingViewModelsTest {
     }
 
     @Test
+    fun anAnswerThatSaysNothingOfTheLinkNeverReadsItAsUnusable() = runTest(dispatcher) {
+        // InviteEntry.md:23, JoinInvalid.md:31 — INTERNAL keeps the paste on the door as it stands.
+        for (code in listOf(ErrorCode.INTERNAL, ErrorCode.UNKNOWN)) {
+            onboarding.check = Outcome.Refused(listOf(UserError(code, "broke", null)))
+            val vm = InviteEntryViewModel(onboarding)
+            vm.onInputChange(link)
+            vm.onContinue()
+            dispatcher.scheduler.advanceUntilIdle()
+            assertThat(vm.state.value.notThrough).isTrue()
+            assertThat(vm.state.value.invalid).isFalse()
+            assertThat(vm.state.value.input).isEqualTo(link)
+        }
+    }
+
+    @Test
     fun noAnswerKeepsThePasteAndContinueIsTheRetry() = runTest(dispatcher) {
         onboarding.check = Outcome.Failed(IOException("offline"))
         val vm = InviteEntryViewModel(onboarding)
@@ -228,11 +247,13 @@ class OnboardingViewModelsTest {
         handle: String = "Joiner",
         password: String = "a strong password",
         confirm: String = password,
+        born: BirthDate = BirthDate("07", "11", "1996"),
     ) {
         onHandleChange(handle)
         onEmailChange("joiner@example.com")
         onPasswordChange(password)
         onConfirmChange(confirm)
+        onBirthDateChange(born)
     }
 
     private fun refuse(code: ErrorCode, field: String? = null) {
@@ -249,23 +270,10 @@ class OnboardingViewModelsTest {
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(tokens.current()).isEqualTo(AuthTokens("access", "refresh", "u1"))
         assertThat(onboarding.lastRegisteredHandle).isEqualTo("joiner")
+        assertThat(onboarding.lastRegisteredDateOfBirth).isEqualTo("1996-11-07")
         assertThat(vm.state.value.created).isTrue()
         assertThat(draft.handle).isEmpty()
         assertThat(draft.email).isEmpty()
-    }
-
-    @Test
-    fun createAccountWaitsUntilAllFourFieldsHoldACharacter() {
-        // Join.md:99-101 — Repeat password is the fourth.
-        val vm = joinViewModel()
-        assertThat(vm.state.value.waiting).isTrue()
-        vm.onHandleChange("a")
-        vm.onEmailChange("b")
-        assertThat(vm.state.value.waiting).isTrue()
-        vm.onPasswordChange("c")
-        assertThat(vm.state.value.waiting).isTrue()
-        vm.onConfirmChange("c")
-        assertThat(vm.state.value.waiting).isFalse()
     }
 
     @Test

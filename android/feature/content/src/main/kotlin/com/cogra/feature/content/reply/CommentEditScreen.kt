@@ -58,6 +58,7 @@ import com.cogra.domain.media.MAX_ALT_TEXT_CHARS
 import com.cogra.domain.removal.RemovedWhileOpen
 import com.cogra.feature.content.InertReferencePicker
 import com.cogra.feature.content.InertTagPicker
+import com.cogra.feature.content.PairOpener
 import com.cogra.feature.content.PickerInPlace
 import com.cogra.feature.content.PickerOrigin
 import com.cogra.feature.content.R
@@ -566,6 +567,7 @@ private fun Tags(state: CommentEditState, actions: CommentEditActions) {
             onTagConfidenceChange = actions.onTagConfidenceChange,
             showHeading = false,
             onOpenPicker = actions.tagPicker::onOpenTagPicker,
+            pairOpener = PairOpener.Comment,
         )
         state.tagSection.withdrawn().forEach { name ->
             WithdrawnLine(
@@ -601,6 +603,7 @@ private fun References(state: CommentEditState, actions: CommentEditActions) {
             onReferenceSupportChange = actions.onReferenceSupportChange,
             showHeading = false,
             onOpenPicker = actions.referencePicker::onOpenReferencePicker,
+            pairOpener = PairOpener.Comment,
         )
         // CommentEdit.md: a staged citation whose cited post never landed
         // reads `This post didn't land, so it can't be cited.` followed by

@@ -20,8 +20,9 @@ class Register @Inject constructor(
         handle: String,
         email: String,
         password: String,
+        dateOfBirth: String,
         deviceLabel: String?,
     ): Outcome<Unit> =
-        onboarding.register(inviteLink, handle, email, password, deviceLabel)
+        onboarding.register(inviteLink, handle, email, password, dateOfBirth, deviceLabel)
             .map { tokens.save(it) }
 }

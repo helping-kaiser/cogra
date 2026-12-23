@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.FittedName
+import com.cogra.core.designsystem.NameInText
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.hitTarget
 import com.cogra.core.designsystem.v2.media.CograAvatar
@@ -316,11 +317,12 @@ private fun AvatarAndName(
     }
 }
 
-/** Their own words: the bio, unclamped, then the website in `primary`. */
+/** Their own words: the bio, unclamped, then the website on one line in `primary`. */
 @Composable
 private fun OwnWords(profile: ProfileView, node: DataNode) {
     profile.bio.value?.takeIf { it.isNotBlank() }?.let { bio ->
-        Text(
+        // A handle or a tag in it is one unit (`ProfileHeader.jsx` `nameInText`).
+        NameInText(
             text = bio,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.fillMaxWidth().dataNode(node / "bio"),
@@ -331,6 +333,8 @@ private fun OwnWords(profile: ProfileView, node: DataNode) {
             text = url,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth().dataNode(node / "website"),
         )
     }

@@ -6,6 +6,7 @@ import type { ComposeDraftStore } from "@/lib/compose/draft-store";
 import { settleReaderState } from "@/lib/session/reader-state";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
 import { byNode } from "@/test/data-node";
+import { expectWrapsLongWords } from "@/test/written";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -129,6 +130,13 @@ describe("ActNotLandedNotice", () => {
     render(<ActNotLandedNotice card={{ id: "c1", kind, name, at: 1 }} onDismiss={() => {}} />);
     const body = screen.getByTestId(byNode("feed.didntLand.body"));
     expect([...body.querySelectorAll("[data-name-unit]")].map((unit) => unit.textContent)).toEqual(units);
+  });
+
+  // `_shared.jsx` `TaskCard` (`overflowWrap: anywhere`): the quoted title is a
+  // person's own words, so an unbroken one breaks inside the card.
+  it("breaks an unbroken word in the title it quotes", () => {
+    render(<ActNotLandedNotice card={{ id: "c1", kind: "edit", name: "W".repeat(80), at: 1 }} onDismiss={() => {}} />);
+    expectWrapsLongWords(screen.getByTestId(byNode("feed.didntLand.body")));
   });
 
   it("the words are the board's own (ComposeExpired.jsx kind chip)", () => {

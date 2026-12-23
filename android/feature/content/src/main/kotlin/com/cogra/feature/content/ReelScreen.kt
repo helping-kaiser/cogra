@@ -64,6 +64,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import coil3.compose.AsyncImage
@@ -95,6 +96,7 @@ import com.cogra.core.designsystem.v2.media.ReelRailAuthor
 import com.cogra.core.designsystem.v2.media.RemovedPlaceholder
 import com.cogra.core.designsystem.v2.media.SensitiveVeil
 import com.cogra.core.designsystem.v2.media.SoundDisc
+import com.cogra.core.designsystem.v2.media.VeilFaultsSpeakOn
 import com.cogra.core.designsystem.v2.media.VideoControls
 import com.cogra.core.designsystem.v2.media.VideoPlayer
 import com.cogra.core.designsystem.v2.media.VideoSurfaceType
@@ -103,6 +105,7 @@ import com.cogra.core.designsystem.v2.media.clipHasFrame
 import com.cogra.core.designsystem.v2.media.clipIsStalled
 import com.cogra.core.designsystem.v2.media.clipShape
 import com.cogra.core.designsystem.v2.media.rememberCoveringLayers
+import com.cogra.core.designsystem.v2.media.rememberHeadphones
 import com.cogra.core.designsystem.v2.media.retryClip
 import com.cogra.core.designsystem.v2.token.StreamOverlay
 import com.cogra.domain.MediaAssetView
@@ -596,6 +599,7 @@ internal fun ReelScreen(
     // think-twice dialog — each a window of its own — announce themselves here,
     // and the clip stops under any of them ([CoveringLayers]).
     val layers = rememberCoveringLayers()
+    VeilFaultsSpeakOn(snackbar)
     val sheetUp = covered || refsFor != null || layers.cover != null
     val menu = rememberStreamMenuSheets()
     // THE STATUS STRIP SHOWS THE STREAM'S DARK GROUND with light icons while
@@ -814,6 +818,8 @@ private class ClipPlay(
     suppressed: Boolean,
     paused: Boolean,
     private val started: MutableState<Boolean>,
+    /** A layer covers the clip, or its lifting is still to be answered ([rememberHeadphones]). */
+    val held: Boolean,
     private val onPlay: () -> Unit,
 ) {
     val showsPlay: Boolean = (suppressed && !started.value) || paused
@@ -825,13 +831,59 @@ private class ClipPlay(
 }
 
 @Composable
-private fun rememberClipPlay(postId: String, onStage: Boolean, paused: Boolean, onPlay: () -> Unit): ClipPlay {
+private fun rememberClipPlay(
+    postId: String,
+    onStage: Boolean,
+    paused: Boolean,
+    covered: Boolean,
+    onPause: () -> Unit,
+    onPlay: () -> Unit,
+): ClipPlay {
     val context = LocalContext.current
     val suppression = LocalAutoplaySuppression.current
-    val suppressed = remember(postId, onStage) { onStage && suppression.suppressed(context) }
+    var suppressed by remember(postId, onStage) { mutableStateOf(onStage && suppression.suppressed(context)) }
     val started = remember(postId, onStage) { mutableStateOf(false) }
+    // COMING BACK IS AN ARRIVAL TOO, from a page the stream opened and from the
+    // background alike: suppressed, the clip stands paused though the reader had
+    // started it (Reel.md:191, :201 (design round 89 clip return, e976035f5)).
+    var left by remember { mutableStateOf(false) }
+    // The headphones came out meanwhile: the system's pause, held with the
+    // stream like the reader's own, and standing from this frame on.
+    val headphones = rememberHeadphones()
+    val pause by rememberUpdatedState(onPause)
+    val under by rememberUpdatedState(covered)
+    fun hearHeadphones() {
+        if (headphones.cameOut() && onStage) {
+            suppressed = true
+            started.value = false
+            pause()
+        }
+    }
+    LifecycleStartEffect(postId, onStage) {
+        if (left) {
+            suppressed = onStage && suppression.suppressed(context)
+            started.value = false
+            left = false
+        }
+        hearHeadphones()
+        // The layer still stands over the clip: its lifting is a return too.
+        if (under) headphones.leaving()
+        onStopOrDispose {
+            left = true
+            headphones.leaving()
+        }
+    }
+    // Held until the lifting is answered, so a stopped clip never plays for a frame.
+    var held by remember { mutableStateOf(false) }
+    LaunchedEffect(covered, onStage) {
+        when {
+            covered -> headphones.leaving()
+            held -> hearHeadphones()
+        }
+        held = covered
+    }
     val play by rememberUpdatedState(onPlay)
-    return ClipPlay(suppressed, paused, started) { play() }
+    return ClipPlay(suppressed, paused, started, held = covered || held) { play() }
 }
 
 /** The clip on its stage, under its veil; [onTap] null takes no tap. */
@@ -844,6 +896,7 @@ private fun StreamStage(
     playing: Boolean,
     onTap: (() -> Unit)?,
     tapLabel: String,
+    onSystemPause: () -> Unit,
 ) {
     val tap by rememberUpdatedState(onTap)
     SensitiveVeil(
@@ -890,6 +943,7 @@ private fun StreamStage(
                     seekNode = REEL / "seekLine",
                     modifier = Modifier.fillMaxSize(),
                     overlay = { Washes() },
+                    onSystemPause = onSystemPause,
                 )
             }
         }
@@ -926,7 +980,7 @@ private fun BoxScope.StreamClip(
     covered: Boolean,
 ) {
     val clip = post.attachments.single()
-    val play = rememberClipPlay(post.id, onStage, paused, onPlay)
+    val play = rememberClipPlay(post.id, onStage, paused, covered, onPause, onPlay)
     val live = onStage && !veiled
     val cannotLoad = live && clipCannotLoad(clip.url)
     StreamStage(
@@ -936,7 +990,7 @@ private fun BoxScope.StreamClip(
         onReveal = onReveal,
         // Stopped under a sheet; played on when it closes only if the
         // reader had not paused it (`Reel.md:85`, `:169`).
-        playing = !play.showsPlay && !covered,
+        playing = !play.showsPlay && !play.held,
         // A TAP ON THE CLIP PAUSES IT, A TAP AGAIN PLAYS IT (`Reel.md:39`,
         // `:41`): only once its first picture has come, so a clip still
         // loading — or one that cannot load — answers nothing, and carries no
@@ -949,6 +1003,8 @@ private fun BoxScope.StreamClip(
         tapLabel = stringResource(
             if (play.showsPlay) R.string.content_reel_play_action else R.string.content_reel_pause_action,
         ),
+        // Stopped by the system it stands paused as the reader's own pause does.
+        onSystemPause = onPause,
     )
     if (cannotLoad) {
         StageUnloaded(cover = clip.cover?.takeUnless { it.status.hidden() }?.url, onRetry = { retryClip(clip.url) })

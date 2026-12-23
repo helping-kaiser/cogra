@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  citationLanding,
   DEFAULT_RELEVANCE,
   DEFAULT_SUPPORT,
   newReferenceDraft,
@@ -54,13 +55,29 @@ describe("referenceChanges", () => {
     expect(changes[0]).toMatchObject({ kind: "reference" });
   });
 
-  it("re-declares a reference whose parameters moved", () => {
-    const changes = referenceChanges([draft("a")], [draft("a", 0.9, -0.4)]);
+  // RefPairEdit.md:25-27: a citation's records net, so a revision is the one
+  // record it adds and never the pair the citation reads afterwards.
+  it("stages a standing citation's revision as the record it adds", () => {
+    const revised = { ...draft("a", 0.3, 0.1), added: { pDirected: 0.2, pInterest: 0 } };
+    const changes = referenceChanges([draft("a")], [revised]);
     expect(changes).toHaveLength(1);
-    expect(changes[0]).toMatchObject({ kind: "reference" });
-    expect(
-      changes[0].kind === "reference" ? changes[0].reference.relevance : null,
-    ).toBe(0.9);
+    expect(changes[0]).toMatchObject({
+      kind: "reference",
+      reference: { targetId: "a", relevance: 0.2, support: 0 },
+    });
+    expect(referenceActs(changes)).toBe(1);
+  });
+
+  it("stages nothing for a pick that never moved off the origin", () => {
+    const untouched = { ...draft("a"), added: { pDirected: 0, pInterest: 0 } };
+    expect(referenceChanges([draft("a")], [untouched])).toEqual([]);
+  });
+
+  // ReferencePicker.md:21: the withdrawal is unstaged and never a second
+  // record is staged, whatever pair the target stands at.
+  it("stages nothing for a withdrawn citation picked again", () => {
+    const standing = draft("a", 0.4, -0.2);
+    expect(referenceChanges([standing], [newReferenceDraft("a", postTarget)])).toEqual([]);
   });
 
   it("stages a withdrawal for a reference the author took off", () => {
@@ -98,5 +115,45 @@ describe("referenceActs", () => {
 
   it("counts nothing for an untouched section", () => {
     expect(referenceActs([])).toBe(0);
+  });
+});
+
+// The server's own order (crates/common/src/l1/fold.rs `project`): the exact
+// decimal sum first, then the clip. Every expectation is worked out by hand.
+describe("citationLanding", () => {
+  const standing = (rawRelevance: number, rawSupport: number) => ({ rawRelevance, rawSupport });
+
+  it.each([
+    // 0.10 + 0.20 = 0.30 exactly, where the doubles sum to 0.30000000000000004.
+    ["adds the pick to what stands", [0.1, 0.1], [0.2, 0.1], [0.3, 0.2]],
+    // 0.90 + 0.50 = 1.40, clipped to 1.
+    ["clips past the top", [0.9, 0.1], [0.5, 0], [1, 0.1]],
+    // -0.90 - 0.50 = -1.40, clipped to -1.
+    ["clips past the bottom", [0.1, -0.9], [0, -0.5], [0.1, -1]],
+    // 1.40 - 0.50 = 0.90: off the raw sum, never off the +1.00 it reads as.
+    ["starts from the raw sum", [1.4, 0.1], [-0.5, 0], [0.9, 0.1]],
+    // 2.60 - 1.00 = 1.60, still clipped to 1.
+    ["may not move a citation far past the clip", [2.6, 0.1], [-1, 0], [1, 0.1]],
+  ] as const)("%s", (_, raw, pick, landing) => {
+    expect(
+      citationLanding(standing(raw[0], raw[1]), { pDirected: pick[0], pInterest: pick[1] }),
+    ).toMatchObject({
+      landing: { pDirected: landing[0], pInterest: landing[1] },
+      inert: false,
+      severed: false,
+    });
+  });
+
+  it("says when the pick takes the citation to nothing, and when one number ends at zero", () => {
+    // 0.10 - 0.10 = 0 on both; 0.30 - 0.30 = 0 on one.
+    expect(citationLanding(standing(0.1, 0.1), { pDirected: -0.1, pInterest: -0.1 })).toMatchObject({
+      landing: { pDirected: 0, pInterest: 0 },
+      severed: true,
+    });
+    expect(citationLanding(standing(0.3, 0.1), { pDirected: -0.3, pInterest: 0 })).toMatchObject({
+      landing: { pDirected: 0, pInterest: 0.1 },
+      inert: true,
+      severed: false,
+    });
   });
 });
