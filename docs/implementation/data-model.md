@@ -2370,15 +2370,16 @@ CREATE INDEX versions_current_idx
 ### Legal texts
 
 ```sql
--- The Terms and the Privacy Policy, one row per version. The number
--- counts up within its document, in the order announced. announced_at
--- is the moment the version becomes readable; applies_from is when it
--- comes into force. The version in force is the highest number whose
--- applies_from has passed; the latest is the highest whose announced_at
--- has. Every version stays, so what an account accepted can always be
--- read back.
+-- The Terms, the Privacy Policy and the Imprint, one row per version.
+-- The number counts up within its document, in the order announced.
+-- announced_at is the moment the version becomes readable;
+-- applies_from is when it comes into force. The version in force is
+-- the highest number whose applies_from has passed; the latest is the
+-- highest whose announced_at has. Every version stays, so what an
+-- account accepted can always be read back.
 CREATE TABLE legal_versions (
-    document     TEXT        NOT NULL CHECK (document IN ('terms', 'privacy_policy')),
+    document     TEXT        NOT NULL
+                             CHECK (document IN ('terms', 'privacy_policy', 'imprint')),
     version      INTEGER     NOT NULL CHECK (version > 0),
     announced_at TIMESTAMPTZ NOT NULL,
     applies_from TIMESTAMPTZ NOT NULL,
@@ -2386,7 +2387,9 @@ CREATE TABLE legal_versions (
     CHECK (applies_from >= announced_at)
 );
 
--- A version's text, one row per language (a BCP 47 tag). body is
+-- A version's text, one row per language (a BCP 47 tag). The Imprint's
+-- is one row tagged `mul`, multiple languages: the German text first and
+-- the English after it, in the one text. body is
 -- Markdown, its sections from the second heading level down; the page
 -- supplies the document's title. The text of a version in use never
 -- changes: a change is a new version.
@@ -2400,10 +2403,11 @@ CREATE TABLE legal_texts (
 );
 ```
 
-The migration that creates the tables seeds version 1 of each document,
-in force at once, with placeholder text in English that says it is one.
-A later migration puts the final text in its place before release — the
-one change a version's text ever takes.
+Migrations seed version 1 of each document, in force at once, with
+placeholder text that says it is one: the Terms and the Privacy Policy
+in English, the Imprint in German and English. A later migration puts
+the final text in its place before release — the one change a version's
+text ever takes.
 
 ---
 

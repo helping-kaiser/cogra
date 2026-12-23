@@ -2787,7 +2787,8 @@ type AppVersionEdge {
 
 ### Legal texts
 
-The Terms and the Privacy Policy, published in numbered versions
+The Terms, the Privacy Policy and the Imprint, published in numbered
+versions
 ([auth.md "Accepting the Terms"](auth.md#accepting-the-terms),
 [data-model.md "Legal texts"](data-model.md#legal-texts)). The text a
 reader is shown and the version they accept come from one object, so a
@@ -2800,15 +2801,19 @@ enum LegalDocumentKind {
   TERMS
   "The Privacy Policy: a notice, never accepted."
   PRIVACY_POLICY
+  "The Imprint, who runs CoGra: never accepted. Its one text holds the
+   German first and the English after it."
+  IMPRINT
 }
 
-"The Terms or the Privacy Policy, as the versions that matter now. The
- two differ only between a version's announcement and the day it
- applies."
+"The Terms, the Privacy Policy or the Imprint, as the versions that
+ matter now. The two versions differ only between a version's
+ announcement and the day it applies."
 type LegalDocument {
   kind: LegalDocumentKind!
-  "The version that applies today — the one a registration accepts, so
-   the one a signed-out reader is shown. Null while none applies."
+  "The version that applies today — of the Terms, the one a
+   registration accepts, so the one a signed-out reader is shown.
+   Null while none applies."
   inForce: LegalVersion
   "The version CoGra announced last, in force or not yet — the one a
    signed-in reader is shown, and the only Terms version `acceptTerms`
@@ -2830,9 +2835,10 @@ type LegalVersion {
   texts: [LegalText!]!
 }
 
-"A legal version's text in one language."
+"One text of a legal version, with its language."
 type LegalText {
-  "The text's language, a BCP 47 tag such as `en`."
+  "The text's language, a BCP 47 tag such as `en`; `mul` for one text
+   that holds several languages."
   language: String!
   "The text as Markdown, its sections from the second heading level
    down; the page supplies the document's title."
@@ -3073,9 +3079,9 @@ type Query {
     first: Int, after: String, last: Int, before: String
   ): AppVersionConnection!
 
-  "The Terms or the Privacy Policy as CoGra publishes them: the version
-   in force and the one announced last. Readable anonymously — the Join
-   form opens both before an account exists."
+  "The Terms, the Privacy Policy or the Imprint as CoGra publishes
+   them: the version in force and the one announced last. Readable
+   anonymously — the signed-out screens open all three."
   legalDocument(kind: LegalDocumentKind!): LegalDocument!
 
   "Any actor's weight-bounded relevant subgraph — the raw material a
