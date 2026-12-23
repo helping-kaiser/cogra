@@ -678,7 +678,8 @@ application, any key backup — freeing the handle and email.
 Deletion is legitimate exactly because nothing has touched L1: a
 pre-member account is pure L2 service state. Verified accounts
 are never reaped. The reaper is the normal
-cleanup path; it does not run as part of any user-facing request.
+cleanup path; it does not run as part of any user-facing request. An
+account under a freeze is not reaped ("A frozen account").
 
 **Registration collision.** `actors.handle` and
 `user_credentials.email` are UNIQUE; a duplicate registration
@@ -686,7 +687,8 @@ refuses at the form (`HANDLE_TAKEN` / `EMAIL_IN_USE`). One
 carve-out keeps the experience independent of the sweep
 schedule: a never-verified account past its 7-day bound is
 dead even before the reaper sweeps it, so a registration
-claiming its handle or email replaces it in place. The
+claiming its handle or email replaces it in place, unless the account
+is frozen. The
 constraints and replacement handling live with the schema in
 [data-model.md](data-model.md).
 
@@ -761,6 +763,65 @@ remove it with the account.
 accounts) or registered before the check existed. Its holder's age is
 unknown, not refused: the check gates registration only, and nothing
 reads the row to gate anything else.
+
+### A frozen account
+
+CoGra can freeze an account, in one of two kinds:
+
+- an **ordinary freeze** stops the account from writing;
+- a **legal hold** does the same, and nothing of the account is deleted
+  or unlocked while it stands.
+
+A freeze is CoGra's own account state, set by the operator's `account`
+command ([development.md](development.md#the-account-cli)): never a
+record on Layer 1, and not the freeze of a key described under "Key
+recovery". The account state (`guest`, `applicant`, `member`) stays as it
+is. No other viewer is told.
+
+**The session lives on.** Neither kind revokes a session or refuses a
+refresh. The holder signs in, refreshes and reads as before, and the
+kind is on `User.accountFreeze`, which the sign-in's and the refresh's
+own answers carry too.
+
+**Every write is refused** with the transport code `ACCOUNT_FROZEN`,
+which names the kind beside it. One gate in front of all mutations
+decides (`crates/api/src/write_gate.rs`): a mutation is refused unless
+its table exempts it, and the table names every one
+([api-spec.md "What a frozen account may call"](api-spec.md#what-a-frozen-account-may-call)).
+Both ways media bytes come in ask the same gate. Open stay signing in,
+the password reset, refreshing, ending a session, and the device locks.
+A freeze that cannot be read refuses too, as `INTERNAL`.
+
+**Mailed links act on the account behind them**, whoever opens them: a
+live verification or deletion link of a frozen account answers
+`ACCOUNT_FROZEN` and changes nothing, and works again after the freeze
+if it is still live. `resendVerificationEmail` sends nothing and, as
+always, does not say so.
+
+**Device locks under a legal hold.** A lock made before the hold began
+stays shut: behind the right password `releaseDeviceLock` answers
+`ACCOUNT_FROZEN`, never `NOT_FOUND`, because a device takes `NOT_FOUND`
+as the loss of its locked key and deletes it. `discardDeviceLock`
+refuses such a lock for the same reason. A lock issued under the hold
+works, so a new sign-in is not stuck. Once the hold ends, or becomes an
+ordinary freeze, the earlier locks open again. An ordinary freeze
+touches no lock.
+
+**What is not deleted.** While a legal hold stands, a deletion confirmed
+before it is not carried out, however long its deadline has passed; it
+is due again once the hold ends. An ordinary freeze does not stop a
+confirmed deletion. Under either kind an unverified account past its
+7-day bound is neither reaped nor replaced by a new registration, since
+its holder could not verify it.
+
+**The operator's four acts**: put an ordinary freeze on, put a legal
+hold on (from either other state), turn a hold into an ordinary freeze,
+and end whichever stands. Freezing an account already under a hold is
+refused, so a hold is loosened only by the act that names it. Repeating
+an act changes nothing. Every freeze keeps its row in
+`auth_account_freezes` with when it began and ended; the rows go with
+the account. Every change and everything that must not race it (issuing a
+device lock, carrying out a deletion) runs under the account lock.
 
 ### Self-service deletion (handoff out)
 
@@ -1209,6 +1270,16 @@ key ([web.md "Key custody — WebCrypto"](web.md#key-custody--webcrypto))
 that device again. An invalidation ends sessions; it is never a remote wipe.
 A remembered account's sign-out clears nothing, its draft
 included.
+
+**An applicant's immediate account deletion** follows the same
+opt-in on the device it was pressed on. The account is gone and its
+device lock with it. A flagged account's copy of the key, backed or
+not, its draft, kept picks, `Didn't sign` rows and did-not-land
+cards are removed from that device, found by the deleted account's id
+and never in another account's slot; a remembered account's all stay.
+The web does this (`lib/deletion/device-removal.ts`); the phone app
+does not yet, and leaves a flagged account's things as a session
+ended elsewhere does.
 
 ### Multi-account device custody
 

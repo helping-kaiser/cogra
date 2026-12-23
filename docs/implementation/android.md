@@ -251,11 +251,14 @@ up is an AGP and Kotlin migration, not a dependency bump.
   ([Manage audio focus](https://developer.android.com/media/optimize/audio-focus)),
   switched on with the sound (`takesPartInAudio`), so a muted feed never
   stops the reader's music. A clip the system stopped for good counts as
-  paused, on its screen and after leaving it; a passing interruption is
-  waited out. The system reports the headphones only while something
-  plays, so each surface compares the connected outputs at its leaving
-  and at the return (`Headphones`), and a clip whose headphones came out
-  meanwhile stands paused.
+  paused (`DeviceStops`, kept by the clip until it plays again): on a card
+  and on a comment it stands still with its play disc, where autoplay is
+  allowed too, and it keeps the stage while it qualifies. A passing
+  interruption is waited out and shows nothing. The system reports the
+  headphones only while something plays, so each surface compares the
+  connected outputs when it is left or covered by a sheet or the pad, and
+  at the return (`Headphones`); a clip whose headphones came out meanwhile
+  is one the system stopped.
 - **The stream fits a clip by its own shape.** `streamScale` decides it,
   for the stream alone: a clip of 9:16 or taller, or within one percent
   of 9:16, stands as tall as the stage, its sides cut evenly and nothing
@@ -293,7 +296,10 @@ every read surface with the bottom bar
 ([design/readme.md §7](../../design/readme.md#7-components)) — the tabs plus the read
 drill-ins `PostDetail` and `Profile(handle)`; the task flows drop
 it. Tabs carry no back
-arrow, every inner screen carries one over `navigateUp()`. The
+arrow, every inner screen carries one over `navigateUp()`.
+`Invites(from)` carries the door's name for that arrow's words
+(`profile`, `notifications`, `kept-picks`); a link passes none and the
+arrow reads a plain `Back`. The
 account-status banners (the application cards, husk/restore, the
 reciprocation prompt — `feature:home`) ride above whichever tab
 is active until resolved.
@@ -319,7 +325,7 @@ is active until resolved.
 | `ComposePost(postId?)` (the bar's center action) | signed in | `/compose` (+`?post=<id>`) |
 | `Invites` (entry on the own profile) | signed in | `/invites` |
 | `Settings` (gear on the own profile) | signed in | `/settings` |
-| `Terms(plainBack)`, `PrivacyPolicy(plainBack)` | both (public read) | `/terms`, `/privacy` |
+| `Terms(door)`, `PrivacyPolicy(door)` | both (public read) | `/terms`, `/privacy` |
 | `KeyExport` | signed in | `/settings/key` |
 | `KeyCeremony` | signed in | `/key` |
 | `Restore` | signed in | `/restore` |
@@ -391,9 +397,26 @@ of them (raw HTML, a picture's description, a long table cell), so
 through Compose's `LinkAnnotation.Url`; a target inside the page is plain
 words.
 
-The back arrow is a plain `Back` over the join form and `Back to settings`
-over Settings (`plainBack`). The join form's fields, passwords included,
+The route names the door the page was opened from (`LegalDoor`), and the door
+names the back arrow: a plain `Back` over the join form, `Back to settings`
+over Settings. The join form's fields, passwords included,
 stay in its own ViewModel under the page: in memory, never saved.
+
+**A Terms version that waits for the account** (`User.termsToAccept`) is the
+text the Terms page shows, with `Accept` at its end
+(`design/designs/canonical/behavior/TermsAccept.md`). One query brings the
+text and what waits, so the text never stands without its question; signed
+out, and on the Privacy Policy, no account is asked for. The press names the
+version shown, and an accepted one returns the reader to the page's door,
+whose snackbar reads `Terms accepted.`: Settings takes it as a navigation
+result, the join form has it on the shell's. A press that fails keeps the text
+and says why above `Accept`; one refused because CoGra announced a newer
+version reads that text in place, from its top, and says nothing.
+
+The press belongs to the app, not to the page (`TermsAcceptance`,
+`core:domain`): going back never calls it off. An acceptance that lands after
+the page was left is said on the shell's snackbar wherever the reader is, to
+the account that pressed and to no other, and moves nobody.
 
 ## Module layout
 

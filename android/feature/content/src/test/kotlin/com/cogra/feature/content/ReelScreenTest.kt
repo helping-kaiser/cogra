@@ -2,6 +2,7 @@ package com.cogra.feature.content
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -51,7 +52,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.AudioDeviceInfoBuilder
 
 /**
  * THE STREAM (`behavior/Reel.md`), line by line for what slice 1 carries,
@@ -566,6 +569,30 @@ class ReelScreenTest {
         }
         compose.waitForIdle()
 
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertExists()
+    }
+
+    /** The headphones came out under a sheet or the pad: its closing does not play the clip on. */
+    @Test
+    fun aClipStaysStoppedWhenTheHeadphonesCameOutUnderASheet() {
+        val audio = shadowOf(
+            ApplicationProvider.getApplicationContext<Context>().getSystemService(AudioManager::class.java),
+        )
+        audio.setOutputDevices(
+            listOf(AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_WIRED_HEADPHONES).build()),
+        )
+        render(start = "a")
+        compose.runOnIdle { VideoSound.toggle() }
+        compose.waitForIdle()
+
+        covered = true
+        compose.waitForIdle()
+        audio.setOutputDevices(emptyList())
+        covered = false
+        compose.waitForIdle()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+        assertThat(paused).isEqualTo("a")
         compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertExists()
     }
 
