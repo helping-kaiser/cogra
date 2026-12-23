@@ -40,6 +40,7 @@ const LICENSED: Record<string, string> = {
   "lib/ui/comment-feed-card.tsx [font-weight:400]": "CommentCard.jsx removed target title: fontWeight 400",
   "lib/ui2/compose/media-thumb.tsx [font-weight:700]": "MediaThumb.jsx failed badge: fontWeight 700",
   "lib/ui2/compose/acts-card.tsx [font-weight:var(--text-label-large--font-weight)]": "ActsCard.jsx total: label-large's weight on body-medium",
+  "lib/ui/names.tsx [font-weight:var(--text-label-large--font-weight)]": "CommentCard.jsx withMentions: label-large's weight on body-medium",
   "lib/ui2/content-row.tsx [line-height:1]": "ContentRow.jsx face and letter discs: lineHeight 1",
   "lib/ui2/pair-readout.tsx [line-height:1]": "ReferenceRow.jsx pair face: lineHeight 1",
   "lib/ui2/reference-row.tsx [line-height:1]": "ReferenceRow.jsx pair face: lineHeight 1",

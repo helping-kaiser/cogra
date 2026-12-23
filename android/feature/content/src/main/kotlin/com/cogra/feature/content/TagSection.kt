@@ -18,7 +18,7 @@ const val MAX_TAGS = 10
 
 /**
  * One tag a submit will declare: the canonical name, the two parameters
- * its sliders carry, and the server's own words about it when the write
+ * its pair sheet sets, and the server's own words about it when the write
  * was refused on this chip (F2).
  */
 data class TagRow(
@@ -46,7 +46,7 @@ data class TagSectionState(
     val tags: List<TagRow> = emptyList(),
     /** What a read loaded — what a change is measured against. */
     val loaded: List<TagRow> = emptyList(),
-    /** Which chip has its parameter sliders open; null when none. */
+    /** Which chip has its pair sheet open; null when none. */
     val tuning: String? = null,
     /** The tag picker, while it is open (`+ Add a tag`); null when it is closed. */
     val picker: TagPickerState? = null,

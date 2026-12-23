@@ -203,10 +203,10 @@ class RemoveViewModel @Inject constructor(
  */
 val LocalRemoval = compositionLocalOf<RemoveViewModel?> { null }
 
-/** Provides [LocalRemoval] — the destination's own [RemoveViewModel] — to [content]. */
+/** Provides [LocalRemoval] — the destination's own [RemoveViewModel] — and [LocalThreadCounts] to [content]. */
 @Composable
 fun ProvideRemoval(viewModel: RemoveViewModel = hiltViewModel(), content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalRemoval provides viewModel, content = content)
+    CompositionLocalProvider(LocalRemoval provides viewModel) { ProvideThreadCounts(content = content) }
 }
 
 /** The marks this device has seen taken, as the host reads them now. */

@@ -9,13 +9,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.testTag
 import com.cogra.core.designsystem.v2.atom.HouseSlider
 import com.cogra.core.designsystem.v2.token.Space
 
@@ -88,8 +85,7 @@ fun StanceSlider(
  * One dimension of the uniform two-parameter grammar over its
  * census-bounded range: the value in the label, and the same reading as
  * the slider's `stateDescription` so TalkBack announces the number
- * rather than a bare percentage. [scale] renders under the track, for a
- * range whose endpoints or centre are worth marking.
+ * rather than a bare percentage.
  */
 @Composable
 internal fun LabeledSlider(
@@ -99,7 +95,6 @@ internal fun LabeledSlider(
     testTag: String,
     modifier: Modifier = Modifier,
     valueRange: ClosedFloatingPointRange<Float> = -1f..1f,
-    scale: @Composable (() -> Unit)? = null,
 ) {
     val reading = twoPlacesUnsigned(value)
     Column(modifier) {
@@ -119,36 +114,5 @@ internal fun LabeledSlider(
                     stateDescription = reading
                 },
         )
-        scale?.invoke()
-    }
-}
-
-private val BIPOLAR_SCALE = listOf(
-    R.string.scale_min,
-    R.string.scale_zero,
-    R.string.scale_max,
-)
-
-/**
- * The marks under a bipolar parameter's track. Its centre is the
- * meaningful one: zero is withdrawal, not "a little". The endpoints
- * and that centre ride as plain text — the slider itself already
- * announces its value, so the scale stays out of the semantics tree.
- */
-@Composable
-internal fun BipolarScale(testTag: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clearAndSetSemantics { this.testTag = testTag },
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        for (mark in BIPOLAR_SCALE) {
-            Text(
-                stringResource(mark),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }

@@ -20,7 +20,7 @@ import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { nameInText } from "@/lib/ui/names";
 
 import { useCoversSurface } from "./covering-layer";
-import { pressIsOnScrim } from "./sheet-drag";
+import { useScrimPress } from "./sheet-drag";
 
 /**
  * The surface's own box, shared with `HelpDialog`: `min(100vw − 2 × the dialog
@@ -99,8 +99,12 @@ export function DialogSurface({
 }) {
   const ref = useRef<HTMLDialogElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
-  const pressBegunInside = useRef(false);
   useCoversSurface(true, "suspend");
+  // Only a press on the scrim dismisses: the surface's own padding targets the
+  // dialog too, and is not the scrim (`useScrimPress`).
+  const scrim = useScrimPress(ref, () => {
+    if (!locked) onDismiss();
+  });
   const stepped = step !== undefined;
 
   useEffect(() => {
@@ -120,16 +124,7 @@ export function DialogSurface({
         event.preventDefault();
         if (!locked) onDismiss();
       }}
-      // A press on the surface's own padding targets the dialog too, and is
-      // not one on the scrim. Nor is a press begun inside and let go outside:
-      // its click lands on the dialog, at the release point, so where it began
-      // is read as well. Capture, so no child can keep the press from it.
-      onPointerDownCapture={(event) => {
-        pressBegunInside.current = ref.current !== null && !pressIsOnScrim(ref.current, event);
-      }}
-      onClick={(event) => {
-        if (ref.current !== null && !pressBegunInside.current && pressIsOnScrim(ref.current, event) && !locked) onDismiss();
-      }}
+      {...scrim}
       {...testAttributes(node, testId)}
       className={stepped ? `${DIALOG_SURFACE_BOX} ${DIALOG_SURFACE_SCROLLS}` : DIALOG_SURFACE_BOX}
       // A step can answer with a snackbar, which is `position: fixed`. A

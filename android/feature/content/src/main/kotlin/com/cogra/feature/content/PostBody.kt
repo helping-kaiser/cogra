@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -197,6 +198,7 @@ internal fun PostBody(
         // The detail reads its words at `body-large` (`PostCard.jsx:235`).
         detailWords = surface == BodySurface.Post && !collapsed,
         selectable = selectable,
+        mentions = surface == BodySurface.Comment,
     )
 
     val body: @Composable () -> Unit = {
@@ -356,6 +358,7 @@ private fun CaptionTexts(
                     maxLines = if (clamping) reading.wordsClampLines else Int.MAX_VALUE,
                     onClampedLayout = { folds -> if (clamping) onWordsFold(folds) },
                     testTag = node.partTag("body", "${testTagPrefix}_words"),
+                    mention = mentionLook().takeIf { reading.mentions },
                 )
             }
             description?.let {
@@ -407,6 +410,7 @@ private fun ClampedText(
     maxLines: Int,
     onClampedLayout: (folds: Boolean) -> Unit,
     testTag: String,
+    mention: SpanStyle? = null,
 ) {
     // TEXT THAT WRAPS (design/readme.md §13): a handle or a tag a person typed
     // in it is one unit, whole or cut past a full line.
@@ -418,8 +422,21 @@ private fun ClampedText(
         overflow = TextOverflow.Ellipsis,
         onTextLayout = { onClampedLayout(it.hasVisualOverflow) },
         modifier = Modifier.testTag(testTag),
+        mention = mention,
     )
 }
+
+/**
+ * A mention in a comment's words (`CommentCard.jsx` `withMentions`): `primary` at
+ * the label-large weight. Colour is all it is — a handle typed in text is no
+ * reference, so it opens nothing (design/readme.md, "Citing and mentioning are
+ * one fact").
+ */
+@Composable
+private fun mentionLook(): SpanStyle = SpanStyle(
+    color = MaterialTheme.colorScheme.primary,
+    fontWeight = MaterialTheme.typography.labelLarge.fontWeight,
+)
 
 /**
  * The gallery at the rung its surface gives it.
@@ -599,6 +616,8 @@ private data class CaptionReading(
     val collapsed: Boolean,
     val wordsClampLines: Int,
     val detailWords: Boolean,
+    /** A handle in the words reads in the mention's look: a comment's words alone. */
+    val mentions: Boolean,
 )
 
 /** `More` / `Less`: drawn on its `4px 0` padding, answering at 48dp (`PostCard.jsx:269-291`, `cg-hit`). */

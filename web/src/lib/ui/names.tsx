@@ -21,6 +21,11 @@
 // next line, and a unit longer than a full line is cut at its end with "…"
 // (`max-width: 100%`). Punctuation right after it (`?`, `.`, `,`, `'s`) rides
 // with it, whole and never swallowed by the cut.
+//
+// A COMMENT'S WORDS (`mentionsInText`, the web twin of `withMentions` in
+// design/components/content/CommentCard.jsx) are that same text with each
+// handle in primary. The colour is all of it: a typed handle is text, never a
+// door and never a record (design/readme.md §13).
 
 import { Fragment, type ReactNode } from "react";
 
@@ -32,6 +37,8 @@ const HANDLE_IN_LINE = new RegExp(HANDLE);
 // hold dots, so it ends on a non-dot and a dot after it rides as punctuation.
 const TAG = "(?<![\\w#&])#[A-Za-z0-9_-](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?";
 const IN_TEXT = `${HANDLE}|${TAG}`;
+/** A mention's look: primary, at label-large's weight on the words' own size. */
+const MENTION = "text-primary [font-weight:var(--text-label-large--font-weight)]";
 const UNIT_TAIL = /^(?:['’]s\b|[?.,!:;)’]+)/;
 
 /** Marks a wrapping-text unit, for tests and the conformance harness. */
@@ -71,8 +78,23 @@ export function nameInLine(text: ReactNode): ReactNode {
  * string (an array maps part by part), returns untouched.
  */
 export function nameInText(text: ReactNode, names: readonly string[] = []): ReactNode {
+  return unitsInText(text, names, "");
+}
+
+/**
+ * A comment's words: `nameInText`, with every `@handle` drawn as a mention.
+ * Its punctuation and a tag keep the words' own look.
+ */
+export function mentionsInText(text: ReactNode): ReactNode {
+  return unitsInText(text, [], MENTION);
+}
+
+/** The one parser of both; `handleLook` is what a handle's own part wears. */
+function unitsInText(text: ReactNode, names: readonly string[], handleLook: string): ReactNode {
   if (Array.isArray(text)) {
-    return text.map((piece: ReactNode, index) => <Fragment key={index}>{nameInText(piece, names)}</Fragment>);
+    return text.map((piece: ReactNode, index) => (
+      <Fragment key={index}>{unitsInText(piece, names, handleLook)}</Fragment>
+    ));
   }
   if (typeof text !== "string") return text;
   const given = names.filter((name) => name.trim() !== "").map(escapeName);
@@ -82,6 +104,7 @@ export function nameInText(text: ReactNode, names: readonly string[] = []): Reac
   for (let found = pattern.exec(text); found !== null; found = pattern.exec(text)) {
     const end = found.index + found[0].length;
     const tail = UNIT_TAIL.exec(text.slice(end))?.[0] ?? "";
+    const look = handleLook !== "" && found[0].startsWith("@") ? ` ${handleLook}` : "";
     out.push(text.slice(last, found.index));
     out.push(
       <span
@@ -89,7 +112,7 @@ export function nameInText(text: ReactNode, names: readonly string[] = []): Reac
         className="inline-flex max-w-full whitespace-nowrap align-top"
         {...{ [NAME_UNIT_ATTRIBUTE]: "" }}
       >
-        <span className="min-w-0 overflow-hidden text-ellipsis">{found[0]}</span>
+        <span className={`min-w-0 overflow-hidden text-ellipsis${look}`}>{found[0]}</span>
         {tail !== "" && <span className="flex-none">{tail}</span>}
       </span>,
     );

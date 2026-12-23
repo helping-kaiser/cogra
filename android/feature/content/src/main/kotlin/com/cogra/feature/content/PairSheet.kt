@@ -533,7 +533,7 @@ private fun PairSheet(
     val tags = PairSheetTags(node, testTagPrefix)
     CograSheetHost(onDismissRequest = onDismiss) {
         // TagPadCompose.jsx and RefPair.jsx: `SheetTitle`'s `0 24 8`, then one
-        // column at `gap: 16` (readout, pad, foot) padded `0 24 4`. The surface
+        // column at `gap: 16` (readout, pad, foot) padded `0 24`. The surface
         // stands its children 8 apart, so the readout sits 8 under the title.
         CograSheetSurface(testTag = tags.sheet, handleTestTag = tags.handle, gap = Space.x2) {
             SheetTitle(text = title, modifier = Modifier.dataNode(node?.div("title")))
@@ -566,8 +566,9 @@ private fun PairSheet(
             // THE FOOT: its hairline, then 10dp over the line and Done, as every
             // pair board draws it (`borderTop`, `paddingTop: 10`; TagPadCompose,
             // RefPair, RefPairEdit), so the controls stand 11 under the
-            // hairline's top (round 88, H8). The column's last 4 stand under it.
-            Column(Modifier.padding(bottom = Space.x1).testTag("${testTagPrefix}_foot")) {
+            // hairline's top (round 88, H8). The surface's 24 alone stands under
+            // it (jakob 2026-12-21, point m).
+            Column(Modifier.testTag("${testTagPrefix}_foot")) {
                 Hairline()
                 PairSheetFoot(opener, removal, tags, note = node?.div("note"), onDone = { onDone(pick) })
             }

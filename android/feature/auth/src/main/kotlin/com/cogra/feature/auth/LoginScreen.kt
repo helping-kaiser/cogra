@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -43,10 +44,13 @@ fun LoginRoute(
     onForgotPassword: () -> Unit,
     onJoin: () -> Unit,
     onBrowse: () -> Unit,
+    /** The sign-in is taken and its session stored. */
+    onSignedIn: () -> Unit,
     onBack: (() -> Unit)? = null,
     viewModel: LoginViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.signedIn) { if (state.signedIn) onSignedIn() }
     LoginScreen(
         onBack = onBack,
         state = state,

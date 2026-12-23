@@ -34,12 +34,11 @@ export const STAGE_SIZE: Readonly<Record<IntroCardId, { width: number; height: n
 
 /** The fixture photographs the boards draw with, served beside the app. */
 const PHOTO = {
-  camera: "/intro/comment-camera.jpg",
-  post: "/intro/post-photo.jpg",
-  honey: "/intro/gallery-honey.jpg",
-  grapes: "/intro/gallery-grapes.jpg",
-  market: "/intro/gallery-market.jpg",
-  inviter: "/intro/inviter.jpg",
+  flower: "/intro/intro-flower.jpg",
+  lake: "/intro/intro-lake.jpg",
+  earrings: "/intro/intro-earrings.jpg",
+  cup: "/intro/intro-cup.jpg",
+  workbench: "/intro/intro-workbench.jpg",
 } as const;
 
 const STROKE = "var(--border-field)";
@@ -128,10 +127,10 @@ function StepsStage() {
         <polygon points="166,118 176,118 171,128" fill={STROKE} />
       </Lines>
       <Face x={61} y={44} name="Sol Ferreira" />
-      <Face x={171} y={44} name="Ada Okonkwo" src={PHOTO.camera} />
+      <Face x={171} y={44} name="CoGra Dev" src={PHOTO.flower} />
       <Face x={281} y={44} name="Tobias Lindqvist" />
       <Caption x={61} y={72}>you</Caption>
-      <Caption x={171} y={72}>@ada</Caption>
+      <Caption x={171} y={72}>@cogra_dev</Caption>
       <Caption x={281} y={72}>@tobias</Caption>
       <div style={{ position: "absolute", left: 0, top: 130, width: "100%" }}>
         <div
@@ -140,9 +139,9 @@ function StepsStage() {
         >
           <AuthorLine name="Tobias Lindqvist" handle="tobias" age="1h" />
           <div className="text-body-medium" style={{ padding: "0 12px 10px" }}>
-            Low tide at six tomorrow — anyone walking the flats?
+            Up at the lake on Sunday, anyone coming?
           </div>
-          <Photo src={PHOTO.post} style={{ width: "100%", height: 130 }} />
+          <Photo src={PHOTO.lake} style={{ width: "100%", height: 130 }} />
         </div>
       </div>
     </>
@@ -203,8 +202,8 @@ function ShapeStage() {
           <span className="sr-only">{edge.label}</span>
         </span>
       ))}
-      <Face x={40} y={352} size={30} name="Ada Okonkwo" src={PHOTO.camera} />
-      <Photo src={PHOTO.post} style={{ position: "absolute", left: 112, top: 337, width: 30, height: 30, borderRadius: "var(--radius-small)" }} />
+      <Face x={40} y={352} size={30} name="CoGra Dev" src={PHOTO.flower} />
+      <Photo src={PHOTO.lake} style={{ position: "absolute", left: 112, top: 337, width: 30, height: 30, borderRadius: "var(--radius-small)" }} />
       <span
         aria-hidden="true"
         className="flex items-center justify-center text-label-large"
@@ -222,7 +221,7 @@ function ShapeStage() {
         #
       </span>
       <Face x={302} y={352} size={30} name="Tobias Lindqvist" />
-      <Caption x={40} y={370} width={80}>@ada</Caption>
+      <Caption x={40} y={370} width={80}>@cogra_dev</Caption>
       <Caption x={127} y={370} width={80}>a post</Caption>
       <Caption x={215} y={370} width={80}>#coastroad</Caption>
       <Caption x={302} y={370} width={80}>@tobias</Caption>
@@ -242,10 +241,10 @@ function PublicStage() {
         style={{ width: 342, boxSizing: "border-box", background: "var(--surface-container)", padding: 12 }}
       >
         <div className="flex items-center gap-2">
-          <MonogramAvatar name="Ada Okonkwo" src={PHOTO.camera} {...SMALL_DISC} />
+          <MonogramAvatar name="CoGra Dev" src={PHOTO.flower} {...SMALL_DISC} />
           <MonogramAvatar name="Tobias Lindqvist" {...SMALL_DISC} />
           <span className="text-label-small" style={{ color: "var(--text-secondary)" }}>
-            @ada and @tobias
+            @cogra_dev and @tobias
           </span>
         </div>
         <div className="flex flex-col text-body-small" style={{ gap: 12, marginTop: 12 }}>
@@ -310,8 +309,8 @@ const PLATE: CSSProperties = {
 function LayersStage() {
   return (
     <>
-      <Photo src={PHOTO.honey} style={{ position: "absolute", left: 44, top: 0, width: 100, height: 76, borderRadius: "var(--radius-small)" }} />
-      <Photo src={PHOTO.grapes} style={{ position: "absolute", left: 198, top: 0, width: 100, height: 76, borderRadius: "var(--radius-small)" }} />
+      <Photo src={PHOTO.earrings} style={{ position: "absolute", left: 44, top: 0, width: 100, height: 76, borderRadius: "var(--radius-small)" }} />
+      <Photo src={PHOTO.cup} style={{ position: "absolute", left: 198, top: 0, width: 100, height: 76, borderRadius: "var(--radius-small)" }} />
       <Lines {...STAGE_SIZE.layers}>
         <path d="M 94 84 C 94 102, 140 96, 140 104" stroke={STROKE} strokeWidth="2" fill="none" />
         <polygon points="135,104 145,104 140,114" fill={STROKE} />
@@ -324,14 +323,14 @@ function LayersStage() {
         className="overflow-hidden rounded-medium"
         style={{ position: "absolute", left: 0, top: 140, width: 342, boxSizing: "border-box", background: "var(--surface-card)", border: "1px solid var(--border-hairline)" }}
       >
-        <AuthorLine name="Mira Voss" handle="mira" src={PHOTO.inviter} age="4h" />
+        <AuthorLine name="CoGra Dev" handle="cogra_dev" src={PHOTO.flower} age="4h" />
         <div className="text-body-medium" style={{ padding: "0 12px 10px" }}>
-          Sunday at the tide market
+          From the workbench
         </div>
         <div className="flex" style={{ gap: 2 }}>
-          <Photo src={PHOTO.market} style={{ width: "33.34%", height: 88 }} />
-          <Photo src={PHOTO.honey} style={{ width: "33.33%", height: 88 }} />
-          <Photo src={PHOTO.grapes} style={{ width: "33.33%", height: 88 }} />
+          <Photo src={PHOTO.workbench} style={{ width: "33.34%", height: 88 }} />
+          <Photo src={PHOTO.earrings} style={{ width: "33.33%", height: 88 }} />
+          <Photo src={PHOTO.cup} style={{ width: "33.33%", height: 88 }} />
         </div>
       </div>
     </>

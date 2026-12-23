@@ -188,11 +188,11 @@ export type IdentityStore = {
    */
   clearHandshakes(): Promise<void>;
   /**
-   * The sign-out (and session-invalidation) custody step: when the
-   * active account is flagged ephemeral, purge its records — actor,
-   * parked blob, handshake material, ux. Unflagged accounts keep
-   * everything; signing out is an auth act, not an identity act
-   * (auth.md "Sign-out"). Runs while the account is still active.
+   * The custody step of the account's own sign-out and of its deletion:
+   * when the store's active account is flagged ephemeral, purge its
+   * records — actor, parked blob, handshake material, ux, held lock key.
+   * A locked set stays. Unflagged accounts keep everything; signing out
+   * is an auth act, not an identity act (auth.md "Sign-out").
    */
   purgeIfEphemeral(): Promise<void>;
 
@@ -256,9 +256,9 @@ export type IdentityStore = {
    */
   commitUnlock(account: string, custody: UnlockedCustody): Promise<void>;
   /**
-   * DELETES A LOCKED SET THE SERVER CAN NO LONGER OPEN — the one deletion of
-   * key material this engine makes (PR-62: complete the sign-in, delete the
-   * dead ciphertext, say so once). The lock's id goes with it.
+   * DELETES A LOCKED SET, and the lock's id with it: the engine's deletion of
+   * a set nothing can open (PR-62: complete the sign-in, delete the dead
+   * ciphertext, say so once), and account deletion's (`device-removal.ts`).
    */
   deleteDeadLockedSet(account: string): Promise<void>;
   /** Every account whose slot is locked or holds an unfinished lock. */
@@ -750,11 +750,12 @@ export function createIdentityStore(deps: {
         tx.objectStore(ACTOR).delete(account);
         tx.objectStore(BACKUP).delete(account);
         tx.objectStore(UX).delete(account);
-        // The held lock's local half goes with the slot it guarded; the
-        // caller discards the server half first (sign-out-custody §3.3,
-        // "living until it is discarded"). A locked set is never in this
-        // transaction — a purge runs while signed in, and no signed-in
-        // slot is locked.
+        // The held lock's local half goes with the slot it guarded; its
+        // server half is discarded by the sign-out before this, or went with
+        // a deleted account. A locked set is not in this transaction, yet the
+        // ux record deleted above holds its lock id, and a signed-in slot can
+        // be locked (a freeze keeps the lock shut): the sign-out skips a
+        // locked slot, and account deletion deletes the set too.
         tx.objectStore(LOCK_KEY).delete(account);
         const handshakes = tx.objectStore(HANDSHAKE);
         const keys = handshakes.getAllKeys();
