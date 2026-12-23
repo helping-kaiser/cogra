@@ -848,7 +848,29 @@ the migrator checksums each one and refuses an edited file.
 
 `restore.sh production <snapshot> --overwrite-production` is the same
 restore alone, for a disaster: it replaces the instance's database
-and buckets and leaves its API, web and ranker stopped.
+and buckets and leaves its API, web and ranker stopped. Both run in
+this order:
+
+1. check the room: the restore drill's figure
+   ([Restore drill](#restore-drill)), whose last 1 GiB is
+   `COGRA_RESTORE_MARGIN`, in bytes;
+2. load the dump into a side database, `<database>_restore_new`,
+   while the instance serves on; a dump that does not load, or holds
+   no applied migration, ends the restore here;
+3. stop web, ranker and API;
+4. end whatever is still connected to the live database, naming it in
+   the log, and exchange the two databases by renaming both in one
+   transaction;
+5. drop the replaced database, `<database>_restore_old`: no copy of it
+   is kept;
+6. mirror the snapshot's buckets into the stores.
+
+A failure before step 4's transaction commits leaves the live
+database and media as they were; the last lines say how far the
+restore came and whether the units are stopped. A restore cut off at
+any point is repeated with the same command, which removes the two
+named databases first. What the instance writes during the load is
+lost: to stop it earlier, stop its web, ranker and API by hand first.
 
 ## Release publish
 
