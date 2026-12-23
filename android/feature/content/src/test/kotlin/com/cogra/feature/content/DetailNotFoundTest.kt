@@ -3,9 +3,11 @@ package com.cogra.feature.content
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -35,6 +37,7 @@ class DetailNotFoundTest {
         landOn: String? = null,
         onBack: () -> Unit = {},
         onRefresh: () -> Unit = {},
+        backDescription: String? = null,
     ) {
         compose.setContent {
             PostDetailScreen(
@@ -51,6 +54,7 @@ class DetailNotFoundTest {
                 onBack = onBack,
                 commentsSheet = { Box(Modifier.testTag(THREAD)) },
                 landOn = landOn,
+                backDescription = backDescription,
             )
         }
     }
@@ -140,6 +144,36 @@ class DetailNotFoundTest {
         assertThat(chip.fetchSemanticsNodes()).isNotEmpty()
     }
 
+    // PostNotFound.jsx: the state leads the page under the header, padding 8 / 24 and its own 8.
+    @Test
+    fun theAnswerNoLeadsThePage() {
+        render(missingPost)
+        val header = compose.onNodeWithTag("postDetail.header").getUnclippedBoundsInRoot()
+        val line = compose.onNodeWithTag("detail_not_found").getUnclippedBoundsInRoot()
+        assertThat(line.top.value - header.bottom.value).isWithin(HALF_DP).of(8f)
+        assertThat(line.left.value).isWithin(HALF_DP).of(24f)
+    }
+
+    // PostNotFound.md:15, CommentNotFound.md:15 — with no origin named, the arrow reads Back to feed.
+    @Test
+    fun aMissingPostsArrowReadsBackToFeedWhereNoOriginIsNamed() {
+        render(missingPost)
+        compose.onNodeWithTag("postDetail.header.back").assertContentDescriptionEquals("Back to feed")
+    }
+
+    @Test
+    fun aMissingCommentsArrowReadsBackToFeedWhereNoOriginIsNamed() {
+        render(PostDetailUiState(loading = false, post = testPost("p1"), commentNotFound = true))
+        compose.onNodeWithTag("postDetail.header.back").assertContentDescriptionEquals("Back to feed")
+    }
+
+    // PostNotFound.md:17 — else it names the origin.
+    @Test
+    fun theArrowNamesItsOrigin() {
+        render(missingPost, backDescription = "Back to Notifications")
+        compose.onNodeWithTag("postDetail.header.back").assertContentDescriptionEquals("Back to Notifications")
+    }
+
     // PostNotFound.md:5 — the answer no is never the failure voice: a load
     // fault keeps its own line and its Retry.
     @Test
@@ -158,5 +192,6 @@ class DetailNotFoundTest {
 
     private companion object {
         const val THREAD = "thread_slot"
+        const val HALF_DP = 0.5f
     }
 }
