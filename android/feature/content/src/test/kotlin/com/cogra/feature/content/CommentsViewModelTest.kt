@@ -7,10 +7,14 @@ import com.cogra.domain.CommentView
 import com.cogra.domain.Outcome
 import com.cogra.domain.Page
 import com.cogra.domain.content.SensitiveReveals
+import com.cogra.domain.hidden.HiddenSet
+import com.cogra.domain.testing.FakeTokenStore
+import com.cogra.domain.testing.RecordingHiddenRepository
 import com.cogra.domain.testing.ThrowingAccountRepository
 import com.cogra.domain.testing.ThrowingContentRepository
 import com.cogra.domain.testing.testComment
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -92,8 +96,10 @@ class CommentsViewModelTest {
         }
     }
 
+    private val hidden = HiddenSet(RecordingHiddenRepository(), FakeTokenStore(), CoroutineScope(dispatcher))
+
     private fun viewModel() =
-        CommentsViewModel(content = content, reveals = reveals, standing = standing, account = account)
+        CommentsViewModel(content, reveals, standing, account, hidden)
 
     @Before
     fun setUp() {

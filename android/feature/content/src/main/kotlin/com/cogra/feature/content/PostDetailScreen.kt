@@ -941,7 +941,7 @@ private fun PostDetailBody(
                 DetailCard(
                     post = post,
                     removed = removed,
-                    commentCount = (state.newer ?: post).commentCount,
+                    commentCount = rememberThreadCount(post.id, (state.newer ?: post).commentCount),
                     mediaAbove = clip != null,
                     // THE POST'S TAP OPENS THE FRAME (graph.json, `PostDetail`
                     // via 4), on the page the reader was looking at.
