@@ -12,6 +12,7 @@ import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FeedPostFragmentDoc, type FeedPostFragment } from "@/__generated__/graphql";
+import { DeleteAccountPendingView } from "@/app/(app)/settings/delete/pending/delete-account-pending-view";
 import { NotificationsScreen } from "@/app/notifications/notifications-view";
 import { PostView } from "@/app/posts/[id]/post-view";
 import TermsPage from "@/app/terms/page";
@@ -28,6 +29,8 @@ import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
 import { CograBand } from "@/lib/ui/cogra-band";
 import { StanceControl } from "@/lib/ui/stance-control";
 import { byNode } from "@/test/data-node";
+import { fakeIdentityStore } from "@/test/identity";
+import { fakeReveals } from "@/test/key-reveal";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { reelPost } from "@/test/reel";
@@ -451,22 +454,53 @@ describe("the account's deletion", () => {
     expect(screen.queryByTestId("feed.deletionBand.fault")).toBeNull();
   });
 
-  it.each(TO_B)("answers A's Cancel to nobody else once $way", async ({ go }) => {
+  /** A Cancel whose answer waits for the test. */
+  function heldCancel() {
     const answer = held();
+    const cancel = { sent: 0, release: answer.release };
     server.use(
       gqlLink.mutation("CancelAccountDeletion", async () => {
+        cancel.sent += 1;
         await answer.gate;
         return HttpResponse.json({
           data: { cancelAccountDeletion: { __typename: "AccountDeletionPayload", accountDeletion: null, userErrors: [] } },
         });
       }),
     );
+    return cancel;
+  }
+
+  it.each(TO_B)("answers A's Cancel to nobody else once $way", async ({ go }) => {
+    const cancel = heldCancel();
     const { client } = await deletingA(6, () => standingOf(B, null));
     fireEvent.click(screen.getByTestId("feed.deletionBand.cancel"));
+    await waitFor(() => expect(cancel.sent).toBe(1));
     await go(client);
-    answer.release();
+    cancel.release();
     await landed();
     expect(screen.queryByText("Canceled — your account stays.")).toBeNull();
+  });
+
+  it.each([...TO_GUEST, ...TO_B])("moves nobody else to settings for A's Cancel once $way", async ({ go }) => {
+    const cancel = heldCancel();
+    server.use(
+      gqlLink.query("AccountDeletion", ({ request }) =>
+        senderOf(request) === A ? standingOf(A, grace(6)) : HttpResponse.error(),
+      ),
+    );
+    signInAs(A);
+    const { client } = renderWithProviders(
+      <AccountDeletionProvider>
+        <DeleteAccountPendingView store={fakeIdentityStore({ keyOnDevice: false, seed: null })} backup={fakeReveals()} />
+      </AccountDeletionProvider>,
+      { store: tokenStore },
+    );
+    fireEvent.click(await screen.findByTestId("deleteAccount.cancel"));
+    await waitFor(() => expect(cancel.sent).toBe(1));
+    await go(client);
+    cancel.release();
+    await landed();
+    expect(router.push).not.toHaveBeenCalled();
   });
 });
 
