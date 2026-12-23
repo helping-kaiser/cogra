@@ -601,6 +601,7 @@ private fun ProfileUnread(notFound: Boolean, onRetry: () -> Unit, modifier: Modi
                     kind = ButtonKind.Outlined,
                     size = ButtonSize.Compact,
                     testTag = "profile_retry",
+                    drawnBox = true,
                 )
             }
         }

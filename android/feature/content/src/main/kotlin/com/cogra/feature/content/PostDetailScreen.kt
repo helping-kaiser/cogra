@@ -758,6 +758,7 @@ private fun UnreachablePage(onRetry: () -> Unit) {
                 kind = ButtonKind.Outlined,
                 size = ButtonSize.Compact,
                 testTag = "detail_retry",
+                drawnBox = true,
             )
         }
         LegalDoorsFoot(node = null)
