@@ -15,8 +15,8 @@
 //   recovery code before anything is shown;
 // - no key here → YOUR KEY ABSENT: the notice leads, no key card is drawn,
 //   and `Restore the key` stands only where a backup exists to restore from.
-//   Where this browser knows the account's only key is gone, the notice says
-//   that the account can't sign anymore (YourKeyAbsent.md:29, :31).
+//   Where this browser lost the key for good and the server holds no backup,
+//   the notice says that the account can't sign anymore (YourKeyAbsent.md:29, :31).
 
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -86,8 +86,9 @@ function AccountKeyExport({ store = identityStore, backup, notices = securityNot
 
   const absent = custody === "none";
   const noBackup = absent && backedUp === false;
-  // A backup the server names can still bring the key back, whatever this browser kept.
-  const gone = useSyncExternalStore(notices.subscribe, notices.keyGone, () => false) && backedUp !== true;
+  // The lost lock is kept for every account whose lock could not be opened, one with a backup too.
+  // Only the server's word that there is no backup makes the key gone; an unread or failed answer does not.
+  const gone = useSyncExternalStore(notices.subscribe, notices.keyGone, () => false) && noBackup;
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
