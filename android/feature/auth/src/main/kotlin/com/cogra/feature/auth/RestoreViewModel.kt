@@ -20,9 +20,13 @@ data class RestoreUiState(
     val inProgress: Boolean = false,
     val result: RestoreResult? = null,
 ) {
-    /** Restore.md:55-57 — any character wakes the button, a space included. */
-    val canSubmit: Boolean get() = code.isNotEmpty() && !inProgress
     val restored: Boolean get() = result == RestoreResult.Restored
+
+    /** The press is taken: until its answer, and once restored until the screen has left. */
+    val held: Boolean get() = inProgress || restored
+
+    /** Restore.md:55-57 — any character wakes the button, a space included. */
+    val canSubmit: Boolean get() = code.isNotEmpty() && !held
 }
 
 /**

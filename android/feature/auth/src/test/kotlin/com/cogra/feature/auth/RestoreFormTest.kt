@@ -146,6 +146,16 @@ class RestoreFormTest {
         assertThat(compose.activity.isFinishing).isFalse()
     }
 
+    // The host leaves a moment after the key lands; nothing is pressed twice meanwhile.
+    @Test
+    fun aRestoredScreenStaysHeldUntilItIsLeft() {
+        show(RestoreUiState(code = "7K3M", result = RestoreResult.Restored))
+        compose.onNodeWithTag("restore_submit.action").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        assertThat(submits).isEqualTo(0)
+        assertThat(backs).isEqualTo(0)
+    }
+
     @Test
     fun theArrowLeavesWhenNothingWaits() {
         show(RestoreUiState(code = "7K3M"))

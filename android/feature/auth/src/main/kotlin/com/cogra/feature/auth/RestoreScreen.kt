@@ -64,9 +64,9 @@ fun RestoreScreen(
     onBack: () -> Unit = {},
 ) {
     // Restore.md:49 — the ways out refuse a press, undimmed, while the restore waits.
-    BackHandler(enabled = state.inProgress) {}
+    BackHandler(enabled = state.held) {}
     Scaffold(
-        topBar = { PageHeader(onBack = { if (!state.inProgress) onBack() }, testTag = "restore_header") },
+        topBar = { PageHeader(onBack = { if (!state.held) onBack() }, testTag = "restore_header") },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -141,7 +141,7 @@ private fun RestoreCommit(state: RestoreUiState, onSubmit: () -> Unit) {
         spokenReason = stringResource(R.string.restore_waiting),
         waiting = state.code.isEmpty(),
         onCommit = onSubmit,
-        inFlight = state.inProgress,
+        inFlight = state.held,
         inFlightLabel = stringResource(R.string.restore_in_flight),
         fault = line?.let { stringResource(it) },
         faultTestTag = "restore_fault",
