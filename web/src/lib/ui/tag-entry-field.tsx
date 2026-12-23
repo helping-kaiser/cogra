@@ -33,7 +33,14 @@ export function TagEntryField({
   node,
   onOpenPicker,
   after,
+  edit,
 }: {
+  /**
+   * Which edit the section stands on; absent on a composer. An edit's sheet is
+   * `TagPad`: its foot names the edit, and it offers `Un-tag`. A composer's is
+   * `TagPadCompose`, which offers none (TagPadCompose.md:9).
+   */
+  edit?: "post" | "comment";
   /**
    * What the section holds under its own controls: the edit's `Withdrawn:`
    * lines, which the edit boards draw inside the section (`postEdit.tags.withdrawn`).
@@ -58,13 +65,14 @@ export function TagEntryField({
 }) {
   // Which chip has its pair sheet open.
   const [adjusting, setAdjusting] = useState<number | null>(null);
-  // The chip the sheet last showed, kept past its close so the title holds
-  // through the sheet's exit rather than blanking mid-drop.
-  const [sheetIndex, setSheetIndex] = useState(0);
-  const sheetTag = tags[sheetIndex];
+  // The tag the sheet was opened on, kept past its close AND past its leaving
+  // the row (`Un-tag`), so the title holds through the sheet's exit rather than
+  // blanking or taking the next chip's name mid-drop.
+  const [shownTag, setShownTag] = useState<TagDraft | null>(null);
+  const sheetTag = shownTag ?? tags[0];
 
   const select = (index: number) => {
-    setSheetIndex(index);
+    setShownTag(tags[index]);
     setAdjusting(index);
   };
 
@@ -127,11 +135,24 @@ export function TagEntryField({
           family={TAG_FAMILY}
           // Done is the one way the sheet's pair reaches the staged chip.
           onDone={(pair) => {
-            adjustAt(sheetIndex, { relevance: pair.pDirected, confidence: pair.pInterest });
+            if (adjusting !== null) {
+              adjustAt(adjusting, { relevance: pair.pDirected, confidence: pair.pInterest });
+            }
             setAdjusting(null);
           }}
           // Scrim, swipe down, Back, Escape: the chip keeps what it had.
           onDiscard={() => setAdjusting(null)}
+          signedWith={edit}
+          // TWO DOORS, ONE ACT (TagPad.jsx): the chip's × without the row, so the
+          // edit reads a standing tag's withdrawal, or a fresh pick unstaged, off
+          // the same change.
+          onUntag={
+            edit === undefined
+              ? undefined
+              : () => {
+                  if (adjusting !== null) removeAt(adjusting);
+                }
+          }
           testId={`${testIdPrefix}-tag-pair`}
           // The raised class on the composer and on an edit alike
           // (TagPadCompose.md:7, TagPad.md:7).

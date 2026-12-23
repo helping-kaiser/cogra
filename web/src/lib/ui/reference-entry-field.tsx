@@ -44,7 +44,13 @@ export function ReferenceEntryField({
   pairs = "inline",
   onOpenPicker,
   after,
+  edit,
 }: {
+  /**
+   * Which edit the section stands on, named over its sheet's foot
+   * (RefPairEdit.md:5-7); absent on a composer.
+   */
+  edit?: "post" | "comment";
   /**
    * What the section holds under its own controls: the edit's `Withdrawn:`
    * lines, which the edit boards draw inside the section (`postEdit.references.withdrawn`).
@@ -178,6 +184,7 @@ export function ReferenceEntryField({
           // Scrim, swipe down, Back, Escape: the citation keeps what it had.
           onDiscard={() => setAdjusting(null)}
           testId={`${testIdPrefix}-reference-pair`}
+          signedWith={edit}
           // An edit's pair (no batch cap) is `RefPairEdit`, drawn at the raised
           // 88% class; the composer's `RefPair` keeps the default.
           maxHeight={cap === null ? SHEET_RAISED : undefined}
