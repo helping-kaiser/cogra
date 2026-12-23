@@ -80,9 +80,6 @@ data class PostDetailUiState(
     /** The first read reached no server and nothing is held (PostUnreachable.md:3). */
     val unreachable: Boolean get() = transportFault != null && post == null
 
-    /** One of the three pages that stand in the post's place, whose header names the feed for a cold entry. */
-    val nothingToRead: Boolean get() = unresolved || unreachable
-
     /** The thread may stand over the post: it is there, and so is any comment to land on. */
     val threadMayOpen: Boolean get() = !unresolved && !landingPending
 }
@@ -288,10 +285,8 @@ class PostDetailViewModel @Inject constructor(
                         }
                     }
                 }
-                is Outcome.Refused -> _state.update {
-                    it.copy(loading = false, refreshing = false, notFound = true)
-                }
-                is Outcome.Failed -> _state.update {
+                // A refusal is no answer about the post, so never the answer no.
+                is Outcome.Refused, is Outcome.Failed -> _state.update {
                     it.copy(loading = false, refreshing = false, transportFault = TransportFault.REFRESH)
                 }
             }

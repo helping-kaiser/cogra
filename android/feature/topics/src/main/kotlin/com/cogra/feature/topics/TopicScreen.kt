@@ -450,6 +450,7 @@ private fun UnreadPage(notFound: Boolean, onRetry: () -> Unit) {
                     kind = ButtonKind.Outlined,
                     size = ButtonSize.Compact,
                     testTag = "topic_retry",
+                    drawnBox = true,
                 )
             }
         }

@@ -271,7 +271,6 @@
     <string name="content_error_refused">The server refused this write.</string>
     <string name="content_error_signing">Signing did not finish — the write stays pending.</string>
     <string name="content_error_signing_no_key">Signing needs your key, which isn\'t on this device — the write waits as pending. Restore your key to finish it.</string>
-    <string name="content_error_transport">Can\'t reach the server. Check the connection and retry.</string>
     <!-- No noun and no Retry beside it: the house long line (copy-voice, *No answer at all*). -->
     <string name="content_comments_transport">Can\'t reach the server. Check your connection and try again.</string>
     <!-- Feed.md:17 and :21: the first page, or a refresh with posts on screen, did not arrive. -->
@@ -289,7 +288,6 @@
          its tags or its citations changed since the detail opened. -->
     <string name="content_detail_newer_version">Edited since you opened it — tap for the newest version.</string>
     <string name="content_retry">Retry</string>
-    <string name="content_back">Back</string>
     <!-- A Saved row's post reads its origin (the origin-naming table). -->
     <string name="content_back_saved">Back to Saved</string>
     <string name="content_back_notifications">Back to Notifications</string>
@@ -501,4 +499,6 @@
     <string name="content_back_stream">Back to the stream</string>
     <!-- A post opened from a comment's references or Cited by sheet in the thread (PostDetail.md:75; readme origin table). -->
     <string name="content_back_comments">Back to the comments</string>
+    <!-- The references sheet's rows that did not arrive, a post's and a comment's (RefsSheet.md:41; CommentRefsSheet.md:21). -->
+    <string name="content_refs_fault">Can\'t reach the server — references can\'t load right now.</string>
 </resources>

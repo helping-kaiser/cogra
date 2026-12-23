@@ -1,6 +1,7 @@
 package com.cogra.feature.topics
 
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.HashtagView
 import com.cogra.domain.ModeratedField
@@ -11,6 +12,7 @@ import com.cogra.domain.RemovalAgent
 import com.cogra.domain.TaggedContentKind
 import com.cogra.domain.TaggedContentView
 import com.cogra.domain.TaggedNode
+import com.cogra.domain.UserError
 import com.cogra.domain.feed.CommittedFeedFilter
 import com.cogra.domain.feed.FeedFilter
 import com.cogra.domain.feed.ReaderDefaults
@@ -130,6 +132,35 @@ class TopicViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertThat(vm.state.value.transportFailed).isTrue()
+    }
+
+    // A read the server refuses is no answer about the tag, as on the web
+    // (`topic-view.tsx`): the fault over Retry, never `This tag doesn't exist.`.
+    @Test
+    fun aRefusedFirstReadIsTheFaultNeverNotFound() = runTest(dispatcher) {
+        listOf(ErrorCode.RATE_LIMITED, ErrorCode.UNAUTHENTICATED).forEach { code ->
+            topics.hashtagOutcome = Outcome.Refused(listOf(UserError(code, "no")))
+            val vm = viewModel()
+            vm.start(NAME)
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(vm.state.value.transportFailed).isTrue()
+            assertThat(vm.state.value.notFound).isFalse()
+        }
+    }
+
+    @Test
+    fun aRefusedLaterReadKeepsThePage() = runTest(dispatcher) {
+        topics.contentOutcome = Outcome.Success(listOf(taggedPost("p1")))
+        val vm = viewModel()
+        vm.start(NAME)
+        dispatcher.scheduler.advanceUntilIdle()
+        topics.hashtagOutcome = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "no")))
+        vm.refresh()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.unread).isFalse()
+        assertThat(vm.state.value.content).hasSize(1)
     }
 
     // The stance row's share hands over the tag's own web address, the one a
