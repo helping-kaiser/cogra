@@ -14,7 +14,7 @@ import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { fakeWriteSigner } from "@/test/registration";
-import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock } from "@/test/key-gone";
+import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { byNode } from "@/test/data-node";
@@ -1007,6 +1007,18 @@ describe("the reply wizard", () => {
       expect(screen.queryByTestId("reply-sign")).not.toBeInTheDocument();
       fireEvent.click(screen.getByTestId("reply-restore-key"));
       expect(push).toHaveBeenCalledWith("/restore");
+    });
+
+    // KeyElsewhereNoBackup.md:17: in place of the seal's restore line.
+    it("says at the seal that there is no backup, with no restore", async () => {
+      server.use(backupAnswers("none"));
+      draw({ keyed: false });
+      await toSeal();
+      await waitFor(() => expect(screen.getByTestId("reply-key-absent")).toHaveTextContent(NO_BACKUP_LAW));
+      expect(screen.getByTestId("reply-key-absent")).not.toHaveTextContent("restore the key to sign this one");
+      expect(screen.queryByTestId("reply-restore-key")).not.toBeInTheDocument();
+      expect(screen.getByTestId("reply-key-help")).toBeInTheDocument();
+      expect(screen.getByTestId("reply-discard")).toBeInTheDocument();
     });
 
     // ReplySealKeyAbsent.md:15; `Discard the reply` stays its way out (:3).

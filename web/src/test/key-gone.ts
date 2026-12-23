@@ -40,3 +40,7 @@ export function backupAnswers(backup: "none" | "one" | "failed") {
         }),
   );
 }
+
+/** The no-backup sentence, the same on every key-absent notice (KeyElsewhereNoBackup.md:9, :17). */
+export const NO_BACKUP_LAW =
+  "This account has no backup, so the key can't be brought here yet. Make a recovery code on the device that holds it, then restore it here. Until then, anything you sign waits as pending.";
