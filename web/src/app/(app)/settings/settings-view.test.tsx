@@ -504,8 +504,8 @@ describe("the settings page", () => {
       }),
     );
     renderSettings();
-    const row = await waitFor(() => byNode("settings.sessions.session", "2"));
-    const shown = within(row).getByTestId("settings.sessions.session.label");
+    expect(await screen.findAllByTestId("settings.sessions.session.label")).toHaveLength(2);
+    const shown = within(byNode("settings.sessions.session", "2")).getByTestId("settings.sessions.session.label");
     expect(shown).toHaveTextContent(label);
     expect(shown).toHaveClass("truncate");
     expect(shown.parentElement).toHaveClass("min-w-0");
