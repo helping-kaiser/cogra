@@ -20,7 +20,7 @@ use api::prepare::Prepared;
 use api::ratelimit::{RateLimitConfig, SigningRateLimit};
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
-use postgres_store::staged::{self, PreSignedParts, StagedState};
+use postgres_store::staged::{self, StagedState};
 use postgres_store::{PgPool, auth as store};
 use rig::{MEMBER_PASSWORD, WireRig};
 use serde_json::{Value, json};
@@ -158,22 +158,6 @@ async fn vouch(rig: &WireRig, voucher: &Member, path: Uuid) -> Prepared {
     .remove(0)
 }
 
-/// The device's two signing legs over one staged write.
-async fn sign(rig: &WireRig, key: &ActorKey, staged_id: Uuid) {
-    let boundary = StandInBoundary(rig.standin.clone());
-    let write = staged::load(&rig.pool, staged_id).await.expect("loads");
-    let pre = common::l1::proposal::PreSigned::sign(key, write.proposal.clone());
-    let sealed =
-        api::relay::submit_pre_signed(&boundary, &rig.pool, staged_id, PreSignedParts::from(&pre))
-            .await
-            .expect("seals");
-    let host_key = rig.standin.host_public_key().await.expect("host key");
-    let witness = pre.approve(key, &sealed, &host_key).expect("approves");
-    api::relay::submit_approval(&boundary, &rig.pool, staged_id, witness.approval_signature)
-        .await
-        .expect("relays");
-}
-
 /// The applicant's device signs its admission Registration, and the epoch
 /// lands it.
 async fn land_registration(rig: &WireRig, person: &Person) {
@@ -187,13 +171,13 @@ async fn land_registration(rig: &WireRig, person: &Person) {
                 && w.state != StagedState::Expired
         })
         .expect("a staged admission Registration");
-    sign(rig, &person.key, registration.id).await;
+    rig.sign_staged(&person.key, registration.id).await;
     rig.close_and_ingest().await;
 }
 
 /// The voucher's device signs the vouch, and the epoch lands it.
 async fn land_vouch(rig: &WireRig, voucher: &Member, vouch: &Prepared) {
-    sign(rig, &voucher.key, vouch.id).await;
+    rig.sign_staged(&voucher.key, vouch.id).await;
     rig.close_and_ingest().await;
 }
 

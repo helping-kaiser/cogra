@@ -137,7 +137,7 @@ async fn member(rig: &WireRig, handle: &str) -> Member {
     )
     .await
     .expect("prepares the admission Registration");
-    sign(rig, &key, anchor.id).await;
+    rig.sign_staged(&key, anchor.id).await;
     rig.close_and_ingest().await;
     let token = rig.log_in(&email).await;
     Member {
@@ -1227,7 +1227,7 @@ async fn an_executed_applicant_never_lands(pool: PgPool) {
         "the carried acts are deleted at execution"
     );
 
-    sign(&rig, &mira.key, vouch).await;
+    rig.sign_staged(&mira.key, vouch).await;
     rig.close_and_ingest().await;
     let vouch_act: String = sqlx::query_scalar("SELECT act_id FROM staged_writes WHERE id = $1")
         .bind(vouch)
@@ -1285,7 +1285,7 @@ async fn an_executed_applicant_gathers_no_decision_rows(pool: PgPool) {
     assert_eq!(tick(&rig).await.executed, vec![noa.id]);
     let own = "SELECT COUNT(*) FROM user_notifications WHERE user_id = $1";
 
-    sign(&rig, &mira.key, noa.vouch).await;
+    rig.sign_staged(&mira.key, noa.vouch).await;
     assert_eq!(
         count(
             &rig,
@@ -1391,7 +1391,7 @@ async fn registered_applicant(rig: &WireRig, inviter: &Member, handle: &str) -> 
                 && w.state != StagedState::Expired
         })
         .expect("a staged admission Registration");
-    sign(rig, &key, registration.id).await;
+    rig.sign_staged(&key, registration.id).await;
     rig.close_and_ingest().await;
     Registered {
         id,
@@ -1463,22 +1463,6 @@ async fn application_of(rig: &WireRig, account: Uuid) -> Uuid {
     .fetch_one(&rig.pool)
     .await
     .expect("path")
-}
-
-/// The device's two signing legs over one staged write.
-async fn sign(rig: &WireRig, key: &ActorKey, staged_id: Uuid) {
-    let boundary = StandInBoundary(rig.standin.clone());
-    let write = staged::load(&rig.pool, staged_id).await.expect("loads");
-    let pre = common::l1::proposal::PreSigned::sign(key, write.proposal.clone());
-    let sealed =
-        api::relay::submit_pre_signed(&boundary, &rig.pool, staged_id, PreSignedParts::from(&pre))
-            .await
-            .expect("seals");
-    let host_key = rig.standin.host_public_key().await.expect("host key");
-    let witness = pre.approve(key, &sealed, &host_key).expect("approves");
-    api::relay::submit_approval(&boundary, &rig.pool, staged_id, witness.approval_signature)
-        .await
-        .expect("relays");
 }
 
 /// Seals a staged write and marks its approval sent with the device's

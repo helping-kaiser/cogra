@@ -22,7 +22,7 @@ use api::ratelimit::{RateLimitConfig, SigningRateLimit, Window};
 use chrono::{DateTime, Duration, Utc};
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
-use postgres_store::staged::{self, PreSignedParts, StagedState};
+use postgres_store::staged::{self, StagedState};
 use postgres_store::{PgPool, auth as store};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -231,22 +231,6 @@ async fn count(rig: &WireRig, sql: &str, id: Uuid) -> i64 {
         .unwrap_or_else(|e| panic!("{sql}: {e}"))
 }
 
-/// The device's two signing legs over one staged write.
-async fn sign(rig: &WireRig, key: &ActorKey, staged_id: Uuid) {
-    let boundary = StandInBoundary(rig.standin.clone());
-    let write = staged::load(&rig.pool, staged_id).await.expect("loads");
-    let pre = common::l1::proposal::PreSigned::sign(key, write.proposal.clone());
-    let sealed =
-        api::relay::submit_pre_signed(&boundary, &rig.pool, staged_id, PreSignedParts::from(&pre))
-            .await
-            .expect("seals");
-    let host_key = rig.standin.host_public_key().await.expect("host key");
-    let witness = pre.approve(key, &sealed, &host_key).expect("approves");
-    api::relay::submit_approval(&boundary, &rig.pool, staged_id, witness.approval_signature)
-        .await
-        .expect("relays");
-}
-
 /// The voucher decides the applicant's registration path: the approval
 /// funds the address and stages the Registration. Returns the vouch's
 /// staged id.
@@ -287,7 +271,7 @@ async fn sign_registration(rig: &WireRig, who: &Applicant) {
                 && w.state != StagedState::Expired
         })
         .expect("a staged admission Registration");
-    sign(rig, &who.key, registration.id).await;
+    rig.sign_staged(&who.key, registration.id).await;
 }
 
 async fn account_state(rig: &WireRig, id: Uuid) -> String {
@@ -1394,7 +1378,7 @@ async fn after_landing_the_member_path_opens(pool: PgPool) {
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     let vouch = approve(&rig, &mira, &noa).await;
-    sign(&rig, &mira.key, vouch).await;
+    rig.sign_staged(&mira.key, vouch).await;
     sign_registration(&rig, &noa).await;
     rig.close_and_ingest().await;
     assert_eq!(account_state(&rig, noa.id).await, "member");

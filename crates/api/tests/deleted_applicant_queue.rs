@@ -13,7 +13,7 @@ use api::ratelimit::{RateLimitConfig, SigningRateLimit};
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
 use common::l1::identifier::NodeId;
-use postgres_store::staged::{self, PreSignedParts, StagedState};
+use postgres_store::staged::{self, StagedState};
 use postgres_store::{PgPool, auth as store};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -81,7 +81,7 @@ async fn member(rig: &WireRig, handle: &str) -> Member {
     )
     .await
     .expect("prepares the admission Registration");
-    sign(rig, &key, anchor.id).await;
+    rig.sign_staged(&key, anchor.id).await;
     rig.close_and_ingest().await;
     let token = rig.log_in(&email).await;
     Member { id, token }
@@ -169,7 +169,7 @@ async fn registered_and_asked(
                 && w.state != StagedState::Expired
         })
         .expect("a staged admission Registration");
-    sign(rig, &key, registration.id).await;
+    rig.sign_staged(&key, registration.id).await;
     rig.close_and_ingest().await;
 
     let ask_link = store::ask_link_of(&rig.pool, id)
@@ -658,20 +658,4 @@ async fn a_deletion_in_its_grace_leaves_the_applicant_approvable(pool: PgPool) {
         )
         .await;
     no_errors(&approved["approveApplicants"]);
-}
-
-/// The device's two signing legs over one staged write.
-async fn sign(rig: &WireRig, key: &ActorKey, staged_id: Uuid) {
-    let boundary = StandInBoundary(rig.standin.clone());
-    let write = staged::load(&rig.pool, staged_id).await.expect("loads");
-    let pre = common::l1::proposal::PreSigned::sign(key, write.proposal.clone());
-    let sealed =
-        api::relay::submit_pre_signed(&boundary, &rig.pool, staged_id, PreSignedParts::from(&pre))
-            .await
-            .expect("seals");
-    let host_key = rig.standin.host_public_key().await.expect("host key");
-    let witness = pre.approve(key, &sealed, &host_key).expect("approves");
-    api::relay::submit_approval(&boundary, &rig.pool, staged_id, witness.approval_signature)
-        .await
-        .expect("relays");
 }

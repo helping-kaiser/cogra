@@ -544,6 +544,34 @@ impl WireRig {
         }
     }
 
+    /// The device's two signing legs over one staged write, taken straight
+    /// through the relay rather than the session mutations.
+    pub async fn sign_staged(&self, key: &common::l1::client::ActorKey, staged_id: uuid::Uuid) {
+        let boundary = api::l1::StandInBoundary(self.standin.clone());
+        let write = postgres_store::staged::load(&self.pool, staged_id)
+            .await
+            .expect("loads");
+        let pre = common::l1::proposal::PreSigned::sign(key, write.proposal.clone());
+        let sealed = api::relay::submit_pre_signed(
+            &boundary,
+            &self.pool,
+            staged_id,
+            postgres_store::staged::PreSignedParts::from(&pre),
+        )
+        .await
+        .expect("seals");
+        let host_key = self.standin.host_public_key().await.expect("host key");
+        let witness = pre.approve(key, &sealed, &host_key).expect("approves");
+        api::relay::submit_approval(
+            &boundary,
+            &self.pool,
+            staged_id,
+            witness.approval_signature,
+        )
+        .await
+        .expect("relays");
+    }
+
     /// One `uploadMedia` multipart request, built to the multipart-request
     /// specification `Upload` implements; returned whole.
     pub async fn upload_media_raw(&self, token: &str, file: &[u8]) -> serde_json::Value {

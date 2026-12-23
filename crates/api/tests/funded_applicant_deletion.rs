@@ -200,19 +200,6 @@ async fn seal(rig: &WireRig, key: &ActorKey, staged_id: Uuid) -> Vec<u8> {
         .approval_signature
 }
 
-/// Both legs, through the relay.
-async fn sign(rig: &WireRig, key: &ActorKey, staged_id: Uuid) {
-    let signature = seal(rig, key, staged_id).await;
-    api::relay::submit_approval(
-        &StandInBoundary(rig.standin.clone()),
-        &rig.pool,
-        staged_id,
-        signature,
-    )
-    .await
-    .expect("relays");
-}
-
 async fn deletion_path(rig: &WireRig, token: &str) -> String {
     let data = rig.gql(Some(token), PATH, json!({})).await;
     data["me"]["deletionPath"]
@@ -568,7 +555,7 @@ async fn a_relayed_registration_locks_until_it_lands(pool: PgPool) {
     let noa = applicant(&rig, &mira, "noa").await;
     approve(&rig, &mira, &noa).await;
     let reg = registration(&rig, noa.id).await;
-    sign(&rig, &noa.key, reg.id).await;
+    rig.sign_staged(&noa.key, reg.id).await;
     assert_eq!(deletion_path(&rig, &noa.token).await, "LOCKED");
     let answer = delete(&rig, &noa.token).await;
     assert_eq!(transport_code(&answer), Some("FORBIDDEN"), "{answer}");
