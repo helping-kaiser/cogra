@@ -115,6 +115,7 @@ fun SettingsRoute(
     keyHolder: KeyExportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val keyStand by keyHolder.state.collectAsStateWithLifecycle()
     // Every arrival re-reads, so a subpage's change reads on return.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     val uriHandler = LocalUriHandler.current
@@ -127,6 +128,7 @@ fun SettingsRoute(
         onNoticeShown = onNoticeShown,
         clearingInView = clearingInView,
         onClearingShown = onClearingShown,
+        keyNotGiven = keyStand.stand == KeyStepStand.NOT_GIVEN,
         keyStep = { KeyStepRoute(SignOutDialogExport, keyHolder) },
         actions = settingsActions(viewModel, doors),
         doors = doors.copy(
@@ -243,6 +245,8 @@ fun SettingsScreen(
     onClearingShown: () -> Unit = {},
     /** The reader's hidden set: the People row's count and the Hidden accounts sheet. */
     hidden: HiddenSet? = null,
+    /** The dialog's key step stands with its fault: words alone turn on it, never an answer. */
+    keyNotGiven: Boolean = false,
     /** The key step in `Sign out without a backup?`; it answers nothing back. */
     keyStep: @Composable () -> Unit = {},
     keyGate: KeyGate = rememberKeyGate(),
@@ -291,7 +295,7 @@ fun SettingsScreen(
         }
     }
 
-    SettingsDialogs(state, actions, readingFocus, keyStep)
+    SettingsDialogs(state, actions, readingFocus, keyNotGiven, keyStep)
     HiddenAccountsSheet(hiddenAccounts)
     state.licenseSheet?.let { staged ->
         SettingsLicenseSheet(
@@ -327,10 +331,11 @@ private fun SettingsDialogs(
     state: SettingsUiState,
     actions: SettingsActions,
     readingFocus: FocusRequester,
+    keyNotGiven: Boolean,
     keyStep: @Composable () -> Unit,
 ) {
     SettingsReadingSheet(state, actions, readingFocus)
-    SignOutDialogs(state, actions, keyStep)
+    SignOutDialogs(state, actions, keyNotGiven, keyStep)
     if (state.eraseConfirmOpen) {
         EraseConfirm(
             backupMade = state.backupMade,

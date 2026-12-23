@@ -194,6 +194,8 @@
     <!-- SignOutConfirm -->
     <string name="sign_out_confirm_title">Sign out without a backup?</string>
     <string name="sign_out_confirm_body">This app holds the only copy of your key. Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.</string>
+    <!-- The same without its first sentence, under the step's fault (SignOutConfirm.md:69). -->
+    <string name="sign_out_confirm_body_not_given">Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.</string>
     <string name="sign_out_confirm_recovery">Make a recovery code</string>
     <string name="sign_out_confirm_erase">Erase them and sign out</string>
     <string name="sign_out_confirm_lock">Sign out, keep them locked</string>

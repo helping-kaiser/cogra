@@ -32,6 +32,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.IOException
 
 private const val LINE = "This account is frozen. Write to contact@cogra.me."
 private const val ROUNDS = 3
@@ -55,7 +56,7 @@ class FrozenScreenTest {
 
     @Composable
     private fun Step(holder: KeyExportViewModel = device.holder) =
-        KeyStepRoute(DataNode("frozen.export"), holder, saysNotGiven = false, keyGate = gate)
+        KeyStepRoute(DataNode("frozen.export"), holder, keyGate = gate)
 
     private fun ordinary() = compose.setContent {
         FrozenScreen(signingOut = false, onLeave = { left++ }, keyStep = { Step() })
@@ -150,28 +151,47 @@ class FrozenScreenTest {
         assertThat(left).isEqualTo(1)
     }
 
-    /** M12 names three hosts and not this one (design backlog 432): a key not given draws no step here. */
+    /** AccountFrozen.md:47: Your key's own line under the lead, and `Sign out` waits on nothing of it. */
+    private fun saysTheKeyIsNotGiven() {
+        node("frozen.export.lead").assertTextEquals("Your key is yours to keep. Copy it before you go.")
+        node("frozen.export.fault")
+            .assertTextEquals("This phone doesn't hold your key. Restore it first from the home screen.")
+        assertThat(top("frozen.export.fault")).isGreaterThan(top("frozen.export.lead"))
+        assertThat(top("frozen.leave")).isGreaterThan(top("frozen.export.fault"))
+        listOf("pem", "hex", "show").forEach { none("frozen.export.$it") }
+        compose.onNodeWithTag("frozen.leave").performScrollTo().assertIsEnabled().performClick()
+        assertThat(left).isEqualTo(1)
+    }
+
     @Test
-    fun `a kept key that is not given draws no step`() {
+    fun `a kept key that is not given behind the unlock reads the fault under the lead`() {
         ordinary()
         compose.waitForIdle()
         device.reading = { null }
         gate.answer(KeyGateResult.Granted)
         compose.waitForIdle()
-        none("frozen.export")
-        none("frozen.export.fault")
-        compose.onNodeWithTag("frozen.leave").performClick()
-        assertThat(left).isEqualTo(1)
+        saysTheKeyIsNotGiven()
     }
 
     @Test
-    fun `a kept key that will not open draws no step and asks no unlock`() {
+    fun `a kept key that will not open reads the fault and asks no unlock`() {
         device.reading = { null }
         ordinary()
         compose.waitForIdle()
-        none("frozen.export")
-        none("frozen.export.fault")
+        saysTheKeyIsNotGiven()
         assertThat(gate.asked).isEqualTo(0)
+    }
+
+    /** AccountFrozen.md:45 on the phone: a store that cannot be read says nothing of a key. */
+    @Test
+    fun `a store that cannot be read draws no step`() {
+        device.reading = { throw IOException("disk") }
+        ordinary()
+        compose.waitForIdle()
+        none("frozen.export")
+        assertThat(gate.asked).isEqualTo(0)
+        compose.onNodeWithTag("frozen.leave").performClick()
+        assertThat(left).isEqualTo(1)
     }
 
     @Test

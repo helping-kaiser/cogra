@@ -72,6 +72,7 @@ private fun OrdinaryFrozenRoute(
     dialogKeyHolder: KeyExportViewModel = hiltViewModel(key = DIALOG_KEY_HOLDER),
 ) {
     val state by settings.state.collectAsStateWithLifecycle()
+    val dialogKey by dialogKeyHolder.state.collectAsStateWithLifecycle()
     // The read `Sign out` decides its dialog from, as Settings takes it.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { settings.refresh() }
     val leaveFocus = remember { FocusRequester() }
@@ -84,12 +85,14 @@ private fun OrdinaryFrozenRoute(
         signingOut = state.signingOut,
         onLeave = settings::onSignOut,
         leaveFocus = leaveFocus,
-        keyStep = {
-            KeyStepRoute(FrozenPage / "export", keyHolder, Modifier.padding(top = 32.dp), saysNotGiven = false)
-        },
+        keyStep = { KeyStepRoute(FrozenPage / "export", keyHolder, Modifier.padding(top = 32.dp)) },
     )
     // No other screen may stand here, so the recovery answer opens none.
-    SignOutDialogs(state, settingsActions(settings, SettingsDoors())) {
+    SignOutDialogs(
+        state = state,
+        actions = settingsActions(settings, SettingsDoors()),
+        keyNotGiven = dialogKey.stand == KeyStepStand.NOT_GIVEN,
+    ) {
         KeyStepRoute(SignOutDialogExport, dialogKeyHolder)
     }
 }

@@ -63,9 +63,15 @@ internal val SignOutDialogExport = Dialog / "export"
 /**
  * The two sign-out asks over whichever surface signs out: Settings' row and the
  * frozen screen, which runs its sign-out as the row does (AccountFrozen.md).
+ * [keyNotGiven]: the step's fault stands, which the first ask's words answer.
  */
 @Composable
-internal fun SignOutDialogs(state: SettingsUiState, actions: SettingsActions, keyStep: @Composable () -> Unit) {
+internal fun SignOutDialogs(
+    state: SettingsUiState,
+    actions: SettingsActions,
+    keyNotGiven: Boolean = false,
+    keyStep: @Composable () -> Unit,
+) {
     if (state.signOutConfirmOpen) {
         SignOutConfirm(
             onMakeRecoveryCode = actions.onMakeRecoveryCode,
@@ -75,6 +81,7 @@ internal fun SignOutDialogs(state: SettingsUiState, actions: SettingsActions, ke
             signingOut = state.signingOut,
             pressed = state.signOutPressed,
             fault = state.lockFault,
+            keyNotGiven = keyNotGiven,
             keyStep = keyStep,
         )
     }
@@ -111,6 +118,9 @@ internal fun SignOutDialogs(state: SettingsUiState, actions: SettingsActions, ke
  * THE KEY STANDS ABOVE THE ANSWERS: [keyStep] is a place between the body and
  * the answers and gives nothing back, so each answer acts as it reads whether
  * or not the key was unlocked or copied. The window is secure for the key.
+ *
+ * WHERE THE STEP SAYS THE KEY IS NOT GIVEN ([keyNotGiven]), the body stands
+ * without its first sentence, which speaks of the copy held here (`:69`).
  */
 @Composable
 internal fun SignOutConfirm(
@@ -121,6 +131,7 @@ internal fun SignOutConfirm(
     signingOut: Boolean = false,
     pressed: SignOutAnswer? = null,
     fault: LockFault? = null,
+    keyNotGiven: Boolean = false,
     keyStep: @Composable () -> Unit = {},
 ) {
     val titleFocus = remember { FocusRequester() }
@@ -142,7 +153,7 @@ internal fun SignOutConfirm(
     // whole headline-small role.
     DialogSurface(
         title = stringResource(R.string.sign_out_confirm_title),
-        paragraphs = listOf(stringResource(R.string.sign_out_confirm_body)),
+        paragraphs = listOf(stringResource(bodyOf(keyNotGiven))),
         onScrimPress = held(onDismiss),
         node = if (key != null) Dialog.keyed(key) else Dialog,
         titleFocus = titleFocus,
@@ -174,6 +185,10 @@ internal fun SignOutConfirm(
         },
     )
 }
+
+/** The body, its first sentence gone where the step says the key is not given (SignOutConfirm.md:69). */
+private fun bodyOf(keyNotGiven: Boolean): Int =
+    if (keyNotGiven) R.string.sign_out_confirm_body_not_given else R.string.sign_out_confirm_body
 
 /**
  * The lock answer's word: `Signing out…` while it waits (SignOutConfirm.md:25), `Retry` after no
