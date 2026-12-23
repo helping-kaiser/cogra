@@ -2569,7 +2569,8 @@ async fn the_deletion_command_asks_for_the_full_handle(pool: PgPool) {
     let question =
         format!("Type the account's full handle to delete sol_brine ({id}), within 5 minutes:\n");
     let wrong = "nothing changed: that is not the account's handle";
-    let unread = "nothing changed: no answer could be read. The command's input may not be attached";
+    let unread =
+        "nothing changed: no answer could be read. The command's input may not be attached";
 
     for (typed, answer, other) in [
         ("", unread, wrong),
