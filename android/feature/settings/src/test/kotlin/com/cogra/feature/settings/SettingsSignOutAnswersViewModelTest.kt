@@ -79,6 +79,7 @@ class SettingsSignOutAnswersViewModelTest {
         deviceLock,
         ReaderDefaults(InMemoryReaderDefaultStore(), tokens),
         InMemoryKeptPickStore(),
+        sealedSetOver(custody, tokens, sessions),
     ).also { it.refresh() }
 
     private fun idle() = dispatcher.scheduler.advanceUntilIdle()
@@ -158,6 +159,47 @@ class SettingsSignOutAnswersViewModelTest {
         assertThat(identity.custodyPurges).isEqualTo(0)
         assertThat(events).contains(SettingsEvent.FocusSignOut)
         collecting.cancel()
+    }
+
+    // ------------------------------------------------- a set still sealed
+
+    /**
+     * A sign-in under a legal hold left the set sealed and the hold ended with
+     * the session open: no key here, and still the only copy. No dialog, and
+     * neither the set nor the lock id that opens it is purged.
+     */
+    @Test
+    fun aSignOutOverASealedSetPurgesNothing() = runTest(dispatcher) {
+        signedIn()
+        custody.custodyOf("u1")["seed"] = byteArrayOf(1)
+        deviceLock.hold("u1")
+        val lock = custody.lockId("u1")
+        custody.lock("u1")
+        identity.seed = null
+        val vm = viewModel()
+        idle()
+
+        vm.onSignOut()
+        idle()
+
+        assertThat(tokens.current()).isNull()
+        assertThat(sessions.revoked).hasSize(1)
+        assertThat(identity.custodyPurges).isEqualTo(0)
+        assertThat(custody.isLocked("u1")).isTrue()
+        assertThat(custody.lockId("u1")).isEqualTo(lock)
+    }
+
+    /** No key and nothing sealed: the set is cleared with no dialog, as ever (Settings.md:189). */
+    @Test
+    fun aSignOutWithNoKeyAndNothingSealedStillClears() = runTest(dispatcher) {
+        signedIn()
+        identity.seed = null
+        val vm = viewModel()
+        idle()
+        vm.onSignOut()
+        idle()
+        assertThat(identity.custodyPurges).isEqualTo(1)
+        assertThat(tokens.current()).isNull()
     }
 
     // ------------------------------------------------------ keep them locked

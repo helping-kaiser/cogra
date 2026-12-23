@@ -76,6 +76,7 @@ class SettingsSignOutReportWordsTest {
         deviceLock,
         ReaderDefaults(InMemoryReaderDefaultStore(), tokens),
         InMemoryKeptPickStore(),
+        sealedSetOver(custody, tokens, sessions),
     ).also { it.refresh() }
 
     private fun idle() = dispatcher.scheduler.advanceUntilIdle()

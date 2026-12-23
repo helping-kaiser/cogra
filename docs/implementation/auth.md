@@ -807,6 +807,11 @@ works, so a new sign-in is not stuck. Once the hold ends, or becomes an
 ordinary freeze, the earlier locks open again. An ordinary freeze
 touches no lock.
 
+The Android app takes that `ACCOUNT_FROZEN` as "not now": it keeps the
+locked key and its lock id as they are, asks for no new lock, and finishes
+the sign-in with the key still locked. The first sign-in after the hold
+opens it. A sign-out before that ends the session and leaves the locked key.
+
 **What is not deleted.** While a legal hold stands, a deletion confirmed
 before it is not carried out, however long its deadline has passed; it
 is due again once the hold ends. An ordinary freeze does not stop a
@@ -1361,6 +1366,14 @@ blob's posture.
   elsewhere — the switch flipped offline, an issue that never
   landed — keeps its material, refused by the app until the
   account signs in there again, and never destroyed.
+- **A lock kept shut by a legal hold completes the sign-in too.**
+  The release answers `ACCOUNT_FROZEN`, and the device leaves the
+  slot exactly as it stands: the ciphertext and its lock id stay, and
+  no new lock is requested, because a slot has room for one lock id
+  and replacing it would strand the ciphertext. The key stays sealed
+  until the first sign-in after the hold. A slot that is not locked
+  obtains its lock as on any sign-in. Until then the don't-remember
+  sign-out leaves that slot's custody sealed too.
 - **The seen record is never locked.** It is a cache of the
   server's view log, so a flagged account's session ending —
   locked or not — drops that account's record and watermark, as

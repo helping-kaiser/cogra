@@ -1,5 +1,8 @@
 package com.cogra.domain.stance
 
+import com.cogra.domain.di.ApplicationScope
+import com.cogra.domain.store.TokenStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -8,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,7 +29,22 @@ import javax.inject.Singleton
  * re-deriving the rule from what was signed.
  */
 @Singleton
-class StanceSignals @Inject constructor() {
+class StanceSignals() {
+
+    @Inject constructor(
+        tokens: TokenStore,
+        @ApplicationScope scope: CoroutineScope,
+    ) : this() {
+        // Signing IN clears nothing, as in `RegistrationFlow`.
+        scope.launch {
+            var current: String? = null
+            tokens.tokens.collect { pair ->
+                val previous = current
+                current = pair?.accountId
+                if (previous != null && current != previous) _settling.value = emptySet()
+            }
+        }
+    }
 
     // Dropping the oldest keeps the emit non-suspending: a re-read asked
     // twice is the same re-read.
@@ -48,6 +67,8 @@ class StanceSignals @Inject constructor() {
      * screen, and each target's anchor elsewhere wears `Still settling` until
      * an ordered read counts its record. The anchors read it here; the
      * process holds it, as the web's `settling.ts` holds it per tab.
+     * They are the signing account's: they go when its session ends or another
+     * account takes its place, and a token refresh keeps them.
      */
     val settling: StateFlow<Set<StanceTarget>> = _settling.asStateFlow()
 

@@ -36,7 +36,7 @@ vi.mock("next/navigation", () => ({
 /** The account's deletion standing, as the server reads it (OS-15). */
 function deletionHandler(deletionPath: string, accountDeletion: unknown = null) {
   return gqlLink.query("AccountDeletion", () =>
-    HttpResponse.json({ data: { me: { __typename: "User", id: "u1", deletionPath, accountDeletion } } }),
+    HttpResponse.json({ data: { me: { __typename: "User", id: "u1", accountFreeze: null, deletionPath, accountDeletion } } }),
   );
 }
 

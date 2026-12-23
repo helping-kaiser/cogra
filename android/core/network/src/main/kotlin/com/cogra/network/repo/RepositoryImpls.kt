@@ -149,9 +149,7 @@ class OnboardingRepositoryImpl @Inject constructor(private val client: ApolloCli
                     usable = check.usable,
                     inviterHandle = check.inviterHandle,
                     expiresAt = check.expiresAt,
-                    inviterName = inviter?.displayName?.value?.trim()?.takeIf { it.isNotEmpty() }
-                        ?: inviter?.handle
-                        ?: check.inviterHandle,
+                    inviterName = inviter?.displayName?.value?.trim()?.takeIf { it.isNotEmpty() },
                     inviterAvatarUrl = avatar?.url,
                 )
             }
@@ -162,6 +160,7 @@ class OnboardingRepositoryImpl @Inject constructor(private val client: ApolloCli
         handle: String,
         email: String,
         password: String,
+        dateOfBirth: String,
         deviceLabel: String?,
     ): Outcome<AuthTokens> = client.mutation(
         RegisterMutation(
@@ -170,6 +169,7 @@ class OnboardingRepositoryImpl @Inject constructor(private val client: ApolloCli
                 handle = handle,
                 email = email,
                 password = password,
+                dateOfBirth = Optional.present(dateOfBirth),
                 deviceLabel = Optional.presentIfNotNull(deviceLabel),
             ),
         ),

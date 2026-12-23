@@ -45,10 +45,20 @@ function fakeServer() {
   ]);
   const calls = { issue: 0, release: 0, discard: 0 };
   // `issueAnswer`, when set, is what the next issues answer instead (a refusal, a fault).
-  const state: { online: boolean; issueAnswer: (() => Outcome<IssuedLock>) | null } = {
-    online: true,
-    issueAnswer: null,
-  };
+  // `heldShut` holds the locks a legal hold keeps shut: those issued before it.
+  const state: {
+    online: boolean;
+    issueAnswer: (() => Outcome<IssuedLock>) | null;
+    heldShut: ReadonlySet<string>;
+  } = { online: true, issueAnswer: null, heldShut: new Set() };
+  /** Every lock id a release named, in order. */
+  const releases: string[] = [];
+  const frozen = () =>
+    failed(
+      new CombinedGraphQLErrors({
+        errors: [{ message: "frozen", extensions: { code: "ACCOUNT_FROZEN", accountFreeze: "HOLD" } }],
+      }),
+    );
   // A token names its account; the tab's own session is whoever is active.
   const accountOf = (token: string | undefined, active: () => string | null) =>
     token === undefined ? active() : token.replace(/^token-/, "");
@@ -68,6 +78,7 @@ function fakeServer() {
       },
       async release(lock: string, password: string, token?: string): Promise<Outcome<Uint8Array>> {
         calls.release += 1;
+        releases.push(lock);
         if (!state.online) return failed(new Error("offline"));
         const account = accountOf(token, active);
         if (account === null || passwords.get(account) !== password) {
@@ -77,18 +88,27 @@ function fakeServer() {
         if (row === undefined || row.account !== account) {
           return refused([{ code: "NOT_FOUND", message: "no lock", field: ["lock"] }]);
         }
+        if (state.heldShut.has(lock)) return frozen();
         return success(row.secret.slice());
       },
       async discard(lock: string, token?: string): Promise<Outcome<true>> {
         calls.discard += 1;
         if (!state.online) return failed(new Error("offline"));
         const account = accountOf(token, active);
+        if (state.heldShut.has(lock)) return frozen();
         if (locks.get(lock)?.account === account) locks.delete(lock);
         return success(true as const);
       },
     };
   }
-  return { locks, passwords, calls, state, api };
+  /** The operator puts the hold on: every lock standing now is shut; ones issued later are not. */
+  const putHold = () => {
+    state.heldShut = new Set(locks.keys());
+  };
+  const endHold = () => {
+    state.heldShut = new Set();
+  };
+  return { locks, passwords, calls, releases, state, api, putHold, endHold };
 }
 
 type World = {
@@ -805,6 +825,101 @@ describe("UNLOCK (§3.5)", () => {
     expect(w.server.locks.has(id)).toBe(true);
     expect(await w.identity.lockIdOf(A)).toBe(id);
     expect(await w.engine.ensureHeld(A)).toBe("failed");
+  });
+});
+
+/** Everything the identity database holds under one account's slot, store by store. */
+async function slotOf(world: World, account: string): Promise<Record<string, unknown>> {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const req = world.idb.open("cogra.identity");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  const slot: Record<string, unknown> = {};
+  const tx = db.transaction([...db.objectStoreNames], "readonly");
+  for (const name of db.objectStoreNames) {
+    const cursor = tx.objectStore(name).openCursor();
+    cursor.onsuccess = () => {
+      const at = cursor.result;
+      if (at === null) return;
+      if (String(at.key).startsWith(account)) slot[`${name}:${String(at.key)}`] = at.value;
+      at.continue();
+    };
+  }
+  await new Promise<void>((resolve) => (tx.oncomplete = () => resolve()));
+  db.close();
+  return slot;
+}
+
+// auth.md "A frozen account", "Device locks under a legal hold";
+// AccountFrozenHold.md: "signing in still reaches the legal-hold screen while
+// the hold stands … and a device lock made before the hold stays shut until
+// the hold ends".
+describe("a lock a legal hold keeps shut", () => {
+  async function lockedUnderHold() {
+    const { seed } = await signedInForget(w);
+    const id = (await w.identity.lockIdOf(A))!;
+    await w.engine.lock(A, clearTokens(w));
+    w.server.putHold();
+    return { seed, id, slot: await slotOf(w, A) };
+  }
+
+  it.each([true, false])(
+    "completes the sign-in with the set and its lock id byte-identical (don't remember %s)",
+    async (forget) => {
+      const { id, slot } = await lockedUnderHold();
+      const { issue, discard } = w.server.calls;
+      expect(Object.keys(slot).some((key) => key.startsWith("lockedCustody:"))).toBe(true);
+
+      expect(await signInAgain(w, A, forget)).toEqual({ ready: true, lockLost: false });
+      // …a second sign-in, and every page load after it, change nothing either.
+      expect(await signInAgain(w, A, forget)).toEqual({ ready: true, lockLost: false });
+      await w.engine.recover();
+      expect(await w.engine.ensureHeld(A)).toBe("failed");
+      await w.engine.discard(A);
+      expect(await w.engine.endLocalSession(A, clearTokens(w))).toBe("refused");
+
+      expect(await slotOf(w, A)).toEqual(slot);
+      expect(await w.identity.lockIdOf(A)).toBe(id);
+      // No lock was asked for a slot that is locked, and none was given up.
+      expect(w.server.calls).toMatchObject({ issue, discard });
+      expect(w.server.locks.has(id)).toBe(true);
+    },
+  );
+
+  it("releases that same lock once the hold has ended, and the key is back", async () => {
+    const { seed, id } = await lockedUnderHold();
+    await signInAgain(w, A, false);
+    expect(await w.identity.actorKey()).toBeNull();
+    w.active.account = null;
+    w.server.endHold();
+    expect(await signInAgain(w, A, false)).toEqual({ ready: true, lockLost: false });
+    expect(equalBytes((await w.identity.actorSeed())!, seed)).toBe(true);
+    expect((await w.drafts.load())?.words).toBe("working draft");
+    // The slot never asked a lock that did not seal the set.
+    expect(new Set(w.server.releases)).toEqual(new Set([id]));
+  });
+
+  it("a wrong password under the hold answers as before, and keeps everything", async () => {
+    const { slot } = await lockedUnderHold();
+    expect(await signInAgain(w, A, false, "wrong")).toEqual({ ready: false, lockLost: false });
+    expect(await slotOf(w, A)).toEqual(slot);
+  });
+
+  it("a slot that is not locked obtains its lock under the hold as on any day", async () => {
+    w.server.putHold();
+    w.active.account = null;
+    expect(await signInAgain(w, A, true)).toEqual({ ready: true, lockLost: false });
+    expect(await w.identity.heldLock(A)).not.toBeNull();
+    expect(w.server.calls.issue).toBe(1);
+  });
+
+  it("a refused discard costs a slot that is not locked no key and no draft", async () => {
+    const { seed } = await signedInForget(w);
+    w.server.putHold();
+    expect(await signInAgain(w, A, false)).toEqual({ ready: true, lockLost: false });
+    expect(equalBytes((await w.identity.actorSeed())!, seed)).toBe(true);
+    expect((await w.drafts.load())?.words).toBe("working draft");
   });
 });
 
