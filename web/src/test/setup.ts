@@ -20,6 +20,7 @@ import { forgetAllOrigins } from "@/lib/reel/origin-memory";
 import { resetReaderStateForTests } from "@/lib/session/reader-state";
 import { resetClipMemoryForTests } from "@/lib/ui2/media/clip-memory";
 import { resetDeviceStopsForTests } from "@/lib/ui2/media/device-stops";
+import { resetClipReturnsForTests } from "@/lib/ui2/media/stage";
 import { resetElementPoolForTests } from "@/lib/ui2/media/video-stage";
 
 import { setDefaultXhrForTests } from "@/lib/api/bounded-fetch";
@@ -46,6 +47,8 @@ beforeEach(resetClipMemoryForTests);
 beforeEach(resetElementPoolForTests);
 // And the clips the device stopped (`device-stops.ts`).
 beforeEach(resetDeviceStopsForTests);
+// And how each post's page left its clip (`stage.ts`).
+beforeEach(resetClipReturnsForTests);
 // The device's seen record is module state over its own IndexedDB store: a
 // card one test saw would otherwise be cut from the next test's ranked feed.
 // Each test gets a fresh record over a fresh store, and a page load that has

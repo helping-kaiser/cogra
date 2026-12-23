@@ -286,14 +286,37 @@ function useBandDeletion(): AccountDeletion | null {
 export function DeletionBandSlot({ node, bleed = false }: { node?: DataNode; bleed?: boolean }) {
   const status = useContext(StatusContext);
   const deletion = useBandDeletion();
+  if (status === null || deletion === null) return null;
+  return <StandingBand status={status} deletion={deletion} node={node} bleed={bleed} />;
+}
+
+/**
+ * The band while it stands. Its Cancel's own state goes with it: an account's
+ * standing is null for any other until that one's is read, so the next
+ * account's band never opens on this one's failed Cancel.
+ */
+function StandingBand({
+  status,
+  deletion,
+  node,
+  bleed,
+}: {
+  status: AccountDeletionStatus;
+  deletion: AccountDeletion;
+  node?: DataNode;
+  bleed: boolean;
+}) {
+  const tokens = useTokenStore();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  if (status === null || deletion === null) return null;
 
   const onCancel = async () => {
     if (busy) return;
     setBusy(true);
+    const pressedBy = tokens.activeAccountId();
     const outcome = await status.cancel();
+    // The answer is the account's that pressed; whoever is here now hears nothing of it.
+    if (tokens.activeAccountId() !== pressedBy) return;
     setBusy(false);
     if (outcome.kind === "success") {
       setFailed(false);
