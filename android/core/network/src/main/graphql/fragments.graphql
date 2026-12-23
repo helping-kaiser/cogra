@@ -31,6 +31,8 @@ fragment AuthSessionFields on AuthSession {
   refreshToken
   user {
     id
+    # Null while the account is not frozen.
+    accountFreeze
   }
 }
 

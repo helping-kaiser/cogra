@@ -41,6 +41,7 @@ import { newTagDraft } from "@/lib/topics/draft";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { raiseExpiredCard } from "@/lib/didnt-sign/expired-cards";
+import { readAccountFreeze } from "@/lib/session/account-freeze";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -579,6 +580,17 @@ export function ComposeWizard({
       window.removeEventListener("pagehide", keep);
     };
   }, [keep]);
+
+  // A FREEZE TAKES THE COMPOSER AWAY UNDER THE WRITER'S HANDS: the frozen
+  // screen stands in the shell's place (`app/account-frozen-gate.tsx`), and no
+  // press led there to write the draft first. What the 200ms window still
+  // held is written as the composer goes.
+  useEffect(
+    () => () => {
+      if (readAccountFreeze(account) !== null) keep();
+    },
+    [account, keep],
+  );
 
   // ---- the uploads ---------------------------------------------------------
 

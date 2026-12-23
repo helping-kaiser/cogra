@@ -712,7 +712,7 @@ describe("ProfileScreen", () => {
                 __typename: "AuthSession",
                 accessToken: "access-2",
                 refreshToken: "refresh-2",
-                user: { __typename: "User", id: "u1" },
+                user: { __typename: "User", id: "u1", accountFreeze: null },
               },
               userErrors: [],
             },

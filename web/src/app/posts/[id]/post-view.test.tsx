@@ -2772,7 +2772,7 @@ describe("PostView", () => {
                 __typename: "AuthSession",
                 accessToken: "access-2",
                 refreshToken: "refresh-2",
-                user: { __typename: "User", id: "u2" },
+                user: { __typename: "User", id: "u2", accountFreeze: null },
               },
               userErrors: [],
             },

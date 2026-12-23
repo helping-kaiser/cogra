@@ -84,6 +84,37 @@ describe("uploadsOrigin", () => {
   });
 });
 
+describe("a part refused to a frozen account", () => {
+  function refusedWith(answer: Response) {
+    const heard: unknown[] = [];
+    const uploader = createPartUploader({
+      origin: "",
+      accessToken: () => "tok",
+      refresh: async () => false,
+      watchFreeze: () => (kind) => heard.push(kind),
+      fetchImpl: (async () => answer) as unknown as typeof fetch,
+    });
+    const run = uploader.sendAll("up-1", new Blob([new Uint8Array(4) as BlobPart]), 4, 1);
+    return { heard, run };
+  }
+
+  it("hands the kind on and ends the upload as any refusal does", async () => {
+    const body = { code: "ACCOUNT_FROZEN", message: "frozen", field: null, accountFreeze: "HOLD" };
+    const { heard, run } = refusedWith(new Response(JSON.stringify(body), { status: 403 }));
+    expect((await run)?.message).toBe("The server would not take that video.");
+    expect(heard).toEqual(["HOLD"]);
+  });
+
+  it.each([
+    ["another code", new Response(JSON.stringify({ code: "FORBIDDEN" }), { status: 403 })],
+    ["no body it can read", new Response("no", { status: 403 })],
+  ])("hears nothing in a 403 with %s", async (_name, answer) => {
+    const { heard, run } = refusedWith(answer);
+    expect(await run).not.toBeNull();
+    expect(heard).toEqual([]);
+  });
+});
+
 describe("sendAll", () => {
   it("sends every part in order, sequentially, at the dictated cut", async () => {
     const h = harness([ok()]);
