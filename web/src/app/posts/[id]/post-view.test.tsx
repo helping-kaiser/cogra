@@ -4597,6 +4597,34 @@ describe("PostView — references", () => {
         expect(element.paused).toBe(false);
       });
 
+      // The App Router unmounts the page another one is opened over, and mounts
+      // it anew on the way back (PostDetailVideo.md:45, :47).
+      it.each([
+        ["the reader had paused stands paused", true],
+        ["that was playing resumes", false],
+      ])("back from a page opened over the post, a clip %s", async (_, paused) => {
+        server.use(...withBody({ content: null, attachments: [clip("m1")] }));
+        let show: (page: "post" | "profile") => void = () => {};
+        function Routes() {
+          const [page, setPage] = useState<"post" | "profile">("post");
+          show = setPage;
+          return page === "post" ? <PostView postId="p1" /> : <p>A profile.</p>;
+        }
+        renderWithProviders(<Routes />, { writeSigner: fakeWriteSigner() });
+        const media = async () => {
+          const element = (await screen.findByTestId("post-detail-clip-media")) as HTMLVideoElement;
+          await whenObserved(element);
+          return element;
+        };
+        expect((await media()).paused).toBe(false);
+        if (paused) fireEvent.click(screen.getByTestId("post-detail-clip-media-transport-play"));
+
+        act(() => show("profile"));
+        expect(screen.queryByTestId("post-detail-clip-media")).toBeNull();
+        act(() => show("post"));
+        expect((await media()).paused).toBe(paused);
+      });
+
       // THE DETAIL CLIP'S VEIL FACE (jakob 2026-09-24): a sensitive video
       // post's clip veils IN PLACE — never demoted into the card — and ONE
       // scope spans the clip and the card body, sharing the post's own
