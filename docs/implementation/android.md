@@ -284,7 +284,10 @@ every read surface with the bottom bar
 ([design/readme.md §7](../../design/readme.md#7-components)) — the tabs plus the read
 drill-ins `PostDetail` and `Profile(handle)`; the task flows drop
 it. Tabs carry no back
-arrow, every inner screen carries one over `navigateUp()`. The
+arrow, every inner screen carries one over `navigateUp()`.
+`Invites(from)` carries the door's name for that arrow's words
+(`profile`, `notifications`, `kept-picks`); a link passes none and the
+arrow reads a plain `Back`. The
 account-status banners (the application cards, husk/restore, the
 reciprocation prompt — `feature:home`) ride above whichever tab
 is active until resolved.

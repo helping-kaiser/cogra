@@ -468,7 +468,7 @@ private fun ShellScope.ProfileDestination(entry: NavBackStackEntry) {
         onProfileSavedResultConsumed = consumeProfileSaved,
         onEdit = { navController.navigate(ProfileEdit) },
         onOpenSettings = { navController.navigate(Settings) },
-        onOpenInvites = { navController.navigate(Invites()) },
+        onOpenInvites = { navController.navigate(Invites(from = INVITES_FROM_PROFILE)) },
         // THE EVERYTHING TAB IS A LIST THE STREAM WALKS (Reel.md:7, :19; lanes F
         // and G): a card's clip at least as tall as it is wide opens the tab's
         // stream, a card that opens a comment with the thread up on it.
