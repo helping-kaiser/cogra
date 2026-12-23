@@ -560,7 +560,8 @@ Contents row for its entry in the window's history
 it at its top again. The join form comes back with every field as it was left, from About as from a legal
 page; its passwords and date of birth make that one trip in memory, never in
 an address or in storage, and are dropped when the trip ends any other way
-the app can tell: a way out of the form, another invite, an account change.
+the app can tell: a way out of the form, a move to a page that does not lead
+back to it, another invite, an account change.
 
 **The line of three doors** (`Imprint`, `Privacy Policy`, `Terms`;
 `src/lib/ui2/legal-doors.tsx`) stands on the signed-out screens whose rule files
