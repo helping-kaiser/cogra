@@ -331,18 +331,19 @@ class RemovalScreensTest {
     }
 
     /**
-     * A post that went with an account CoGra deleted: the platform's first line and
-     * the moment, never the author's line, never the passed proposal's sentence. Its own
-     * second line is not built (LadderStates.md:37; record 139).
+     * A post CoGra removed: the platform's line over `CoGra removed it.` and the moment,
+     * never a cause, never the author's line, never the passed proposal's sentence
+     * (LadderStates.md:33, :35, :37; jakob 2026-12-23, record 140).
      */
     @Test
-    fun aPostCograRemovedReadsThePlatformsLineAlone() {
+    fun aPostCograRemovedReadsThePlatformsLineOverCograRemovedIt() {
         val at = Instant.now().minus(Duration.ofDays(3))
         renderDetail(post = ownPost.copy(removal = Removal(at, RemovalAgent.PLATFORM)))
         compose.onNodeWithText("Removed under the platform's rules").assertExists()
         compose.onNodeWithText("3d").assertExists()
         compose.onNodeWithText(AUTHOR_MARK).assertDoesNotExist()
-        compose.onNodeWithText("removed it", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("CoGra removed it.").assertExists()
+        compose.onNodeWithText("passed proposal", substring = true).assertDoesNotExist()
     }
 
     /** The trace cover quotes the mark's first line alone, by who removed the thing. */
