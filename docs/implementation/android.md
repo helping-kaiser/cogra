@@ -183,6 +183,9 @@ Three failure classes the app absorbs instead of dying:
   read fault. The fault reflects the last *completed* fetch — it
   clears on success, never eagerly at fetch start, so a failed
   retry never flashes the error surface.
+  The copy of a post a surface opens on (`SeenPosts`) goes when the account's
+  session on the device ends or another account takes its place.
+  The score traces the deeper levels read (`TraceSession`) go with it.
 
 ## Media
 
