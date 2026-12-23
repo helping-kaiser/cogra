@@ -13,12 +13,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.token.Space
 
 /**
@@ -30,7 +33,9 @@ import com.cogra.core.designsystem.v2.token.Space
  * Its anatomy is the master's: the title in `title-medium`, the panel's one
  * "?" in the panel's own ink beside it ([HelpDot]'s `inverse`), then the
  * lines in `body-medium` ([NoticeLine]). `medium` corner rung by default —
- * the rung the panel takes beside other content.
+ * the rung the panel takes beside other content; [shape] is the `large` one
+ * where it leads a page. [node] is the panel's registered path, whose `title`
+ * and `help` its parts then wear in place of the tags.
  */
 @Composable
 fun NoticePanel(
@@ -40,16 +45,19 @@ fun NoticePanel(
     onHelp: () -> Unit = {},
     helpTestTag: String? = null,
     testTag: String? = null,
+    node: DataNode? = null,
+    shape: Shape = RoundedCornerShape(12.dp),
     content: @Composable () -> Unit,
 ) {
+    val panelTag = node?.tag ?: testTag
     val ink = MaterialTheme.colorScheme.onTertiaryContainer
     Column(
         verticalArrangement = Arrangement.spacedBy(Space.x3),
         // The tag names the panel, its ground included.
         modifier = modifier
             .fillMaxWidth()
-            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .clip(RoundedCornerShape(12.dp))
+            .then(if (panelTag != null) Modifier.testTag(panelTag) else Modifier)
+            .clip(shape)
             .background(MaterialTheme.colorScheme.tertiaryContainer)
             .padding(Space.x4),
     ) {
@@ -60,9 +68,12 @@ fun NoticePanel(
                 color = ink,
                 modifier = Modifier
                     .weight(1f)
-                    .semantics { heading() },
+                    .semantics { heading() }
+                    .dataNode(node?.div("title")),
             )
-            if (helpLabel != null) HelpDot(onHelp, helpLabel, testTag = helpTestTag, tint = ink)
+            if (helpLabel != null) {
+                HelpDot(onHelp, helpLabel, testTag = node?.div("help")?.tag ?: helpTestTag, tint = ink)
+            }
         }
         content()
     }

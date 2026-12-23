@@ -50,18 +50,27 @@ fun KeyExportRoute(
     onBack: () -> Unit,
     /** Whether the phone's own unlock passed for this opening; asked once, and spent by the asking. */
     takeUnlock: () -> Boolean,
+    onRestoreKey: () -> Unit,
     /** The deletion band under the header, while a confirmed deletion runs its grace. */
     deletionBand: @Composable () -> Unit = {},
     viewModel: KeyExportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.onPageOpened(takeUnlock()) }
-    KeyExportScreen(state = state, onReveal = viewModel::onReveal, onBack = onBack, deletionBand = deletionBand)
+    KeyExportScreen(
+        state = state,
+        onReveal = viewModel::onReveal,
+        onBack = onBack,
+        noBackup = state.absent && rememberNoBackup(),
+        onRestoreKey = onRestoreKey,
+        deletionBand = deletionBand,
+    )
 }
 
 /**
  * The paragraph, then the key in its card over the quiet note. A page the
  * system brought back has no unlock behind it: `Show my key` asks for one.
+ * Without the key the notice leads instead, and no card is drawn.
  */
 @Composable
 fun KeyExportScreen(
@@ -69,6 +78,9 @@ fun KeyExportScreen(
     onReveal: () -> Unit,
     onBack: () -> Unit,
     keyGate: KeyGate = rememberKeyGate(),
+    /** The account has no backup to restore from; read only where the key is absent. */
+    noBackup: Boolean = false,
+    onRestoreKey: () -> Unit = {},
     deletionBand: @Composable () -> Unit = {},
 ) {
     SecureWindow()
@@ -99,8 +111,9 @@ fun KeyExportScreen(
                 .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (state.absent) KeyAbsentNotice(noBackup, onRestoreKey, Page / "notice")
             Text(
-                text = stringResource(R.string.key_export_body),
+                text = stringResource(if (state.absent) R.string.key_absent_body else R.string.key_export_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.dataNode(Page / "body"),
@@ -127,10 +140,6 @@ private fun KeyExportStand(
             QuietNote(stringResource(R.string.key_export_note), Modifier.dataNode(Page / "note"))
         }
         state.stand == KeyStepStand.NOT_GIVEN -> KeyNotGiven("key_export_no_actor")
-        state.revealed -> Text(
-            text = stringResource(R.string.key_export_no_actor),
-            modifier = Modifier.testTag("key_export_no_actor"),
-        )
         state.refused -> Button(
             onClick = { gate.run(revealSubtitle, onReveal) },
             modifier = Modifier.testTag("key_export_reveal"),
