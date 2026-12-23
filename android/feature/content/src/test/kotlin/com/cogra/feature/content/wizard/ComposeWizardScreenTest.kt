@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import com.cogra.core.designsystem.v2.compose.HelpTopic
+import com.cogra.core.designsystem.v2.media.formatRunningTime
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.cogra.core.designsystem.v2.token.MediaShape
 import com.cogra.crypto.ActorKey
@@ -1774,10 +1775,10 @@ class ComposeWizardScreenTest {
 
     @Test
     fun theRunningTimeIsWrittenTheWayTheBoardWritesIt() {
-        assertThat(formatDuration(42_000)).isEqualTo("0:42")
-        assertThat(formatDuration(95_000)).isEqualTo("1:35")
+        assertThat(formatRunningTime(42_000)).isEqualTo("0:42")
+        assertThat(formatRunningTime(95_000)).isEqualTo("1:35")
         // No duration cap, so an hour is a case rather than an accident.
-        assertThat(formatDuration(3_725_000)).isEqualTo("1:02:05")
+        assertThat(formatRunningTime(3_725_000)).isEqualTo("1:02:05")
     }
 }
 
