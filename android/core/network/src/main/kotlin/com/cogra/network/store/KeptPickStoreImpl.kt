@@ -138,9 +138,11 @@ private fun encode(picks: List<KeptPick>): ByteArray = json.encodeToString(
 private fun decode(bytes: ByteArray): List<KeptPick>? {
     val stored = try {
         json.decodeFromString<List<StoredPick>>(bytes.decodeToString())
-    } catch (_: SerializationException) {
+    } catch (e: SerializationException) {
+        logUndecodable("kept_picks", e)
         return null
-    } catch (_: IllegalArgumentException) {
+    } catch (e: IllegalArgumentException) {
+        logUndecodable("kept_picks", e)
         return null
     }
     return stored.mapNotNull { it.toDomain() }.sortedBy { it.keptAt }

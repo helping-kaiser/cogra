@@ -13,6 +13,8 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.cogra.domain.CograLog
+import com.cogra.domain.faultClasses
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeyTemplates
 import com.google.crypto.tink.aead.AeadConfig
@@ -70,6 +72,27 @@ sealed interface StoredValue {
     data object Absent : StoredValue
 
     data object Unreadable : StoredValue
+}
+
+private const val TAG = "SecureStore"
+
+/**
+ * What kind of value [name] holds, without whose it is: a name is `kind`,
+ * `kind:<account>...` or `acct:<account>:kind...`, and the account and
+ * whatever follows the kind never reach the log.
+ */
+private fun kindOf(name: String): String {
+    val parts = name.split(':')
+    return if ("${parts[0]}:" == LockCustodyStoreImpl.ACCT_PREFIX) parts.getOrElse(2) { "acct" } else parts[0]
+}
+
+private fun logUnopened(name: String, fault: Exception) {
+    CograLog.w(TAG) { "a stored value of kind ${kindOf(name)} would not open: ${fault.faultClasses()}" }
+}
+
+/** A stored value of [kind] opened and did not decode. Classes only: a parser's message quotes the stored text. */
+internal fun logUndecodable(kind: String, fault: Exception) {
+    CograLog.w(TAG) { "a stored value of kind $kind would not decode: ${fault.faultClasses()}" }
 }
 
 /** Named encrypted values over one Preferences DataStore. */
@@ -142,9 +165,11 @@ class EncryptedStore(
             val sealed = prefs[stringPreferencesKey(name)] ?: return null
             return try {
                 cipher.open(Base64.getDecoder().decode(sealed))
-            } catch (_: GeneralSecurityException) {
+            } catch (e: GeneralSecurityException) {
+                logUnopened(name, e)
                 null
-            } catch (_: IllegalArgumentException) {
+            } catch (e: IllegalArgumentException) {
+                logUnopened(name, e)
                 null
             }
         }
@@ -193,13 +218,16 @@ class EncryptedStore(
         val sealed = prefs[stringPreferencesKey(name)] ?: return StoredValue.Absent
         return try {
             StoredValue.Present(cipher.open(Base64.getDecoder().decode(sealed)))
-        } catch (_: GeneralSecurityException) {
+        } catch (e: GeneralSecurityException) {
+            logUnopened(name, e)
             markStorageLost()
             StoredValue.Unreadable
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            logUnopened(name, e)
             markStorageLost()
             StoredValue.Unreadable
-        } catch (_: IllegalArgumentException) {
+        } catch (e: IllegalArgumentException) {
+            logUnopened(name, e)
             markStorageLost()
             StoredValue.Unreadable
         }
