@@ -1814,6 +1814,8 @@ export function CommentsSheet({
             if (window.location.pathname === `/posts/${post.id}`) backToThread({ place: place.current, unfolding: null });
             else {
               setEditing(null);
+              // Never the thread held before, without the mark.
+              releaseThread(post.id);
               setRowDoor({ route: postPageHref(post.id, threadReturnOrigin(from, post.id, editing.comment.id)) });
             }
           }}

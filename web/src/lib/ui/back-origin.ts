@@ -163,11 +163,14 @@ export function commentsOrigin(postId: string, commentId: string, via: string | 
  * The origin a page opened out of the thread of `postId` carries where that
  * page is the same post's own — a removed comment's edit closing onto it, a
  * reply back from the restore — so its way back raises the thread the reader
- * left ("in the state they left it", ProfileUnreachable.md:13). `from` is the origin the thread's host carries.
- * Over that clip's own stream it names the list the stream narrowed.
+ * left ("in the state they left it", ProfileUnreachable.md:13). `from` is the
+ * origin the thread's host carries. A page opened that way already leads
+ * back to this thread, through the stream holding its one clip too: what is
+ * opened out of it carries that same origin, never the thread twice.
  */
 export function threadReturnOrigin(from: string | null, postId: string, commentId: string): string | null {
-  return streamClipOf(from) === postId ? streamViaOf(from) : commentsOrigin(postId, commentId, from);
+  const host = streamClipOf(from) === postId ? streamViaOf(from) : from;
+  return parseCommentsOrigin(host)?.postId === postId ? host : commentsOrigin(postId, commentId, from);
 }
 
 /** The thread a `from` names, with the origin its host was opened with; null where it names none. */

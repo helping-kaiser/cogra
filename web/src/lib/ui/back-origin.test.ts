@@ -12,6 +12,7 @@ import {
   postOrigin,
   postPageHref,
   tagOrigin,
+  threadReturnOrigin,
 } from "./back-origin";
 
 // The origin-naming table (design/readme.md "Back labels"; ProfileOther.md:63;
@@ -139,6 +140,19 @@ describe("backFor", () => {
     expect(postPageHref("p1", "")).toBe("/posts/p1");
     expect(postPageHref("p1", "saved")).toBe("/posts/p1?from=saved");
     expect(postPageHref("p1", tagOrigin("coast", "search"))).toBe("/posts/p1?from=tag%3Acoast%2Fsearch");
+  });
+
+  // ProfileUnreachable.md:13 ("in the state they left it"): the post's own page,
+  // opened out of its thread, leads back to that thread.
+  it("leads the post's own page back to the thread it was opened from", () => {
+    expect(threadReturnOrigin("saved", "p1", "c1")).toBe("comments:p1:c1:saved");
+    expect(threadReturnOrigin(null, "p1", "c1")).toBe("comments:p1:c1");
+    // Over a stream, at this clip or at another: the thread over that stream.
+    expect(threadReturnOrigin("stream:p1/saved", "p1", "c1")).toBe("comments:p1:c1:stream:p1/saved");
+    expect(threadReturnOrigin("stream:p2/saved", "p1", "c1")).toBe("comments:p1:c1:stream:p2/saved");
+    // Opened out of this thread already: never the thread twice.
+    expect(threadReturnOrigin("comments:p1:c1:saved", "p1", "c2")).toBe("comments:p1:c1:saved");
+    expect(threadReturnOrigin("stream:p1/comments:p1:c1:stream:p1/saved", "p1", "c2")).toBe("comments:p1:c1:stream:p1/saved");
   });
 
   // TagPage.md:91 (`Back to the comments` from a comment in the thread, by its

@@ -40,15 +40,6 @@ export function streamViaOf(from: string | null | undefined): string | null {
   return at < 0 || at === rest.length - 1 ? null : rest.slice(at + 1);
 }
 
-/**
- * The origin a post's own page carries when its thread stood on `from`. The
- * page of a clip returns as the stream holding that one clip, so over that
- * clip's own stream it names the list the stream narrowed, never itself.
- */
-export function threadHostOrigin(from: string | null, postId: string): string | null {
-  return streamClipOf(from) === postId ? streamViaOf(from) : from;
-}
-
 /** The way back into the stream at `postId`. */
 export function streamHref(postId: string): string {
   return `/reel/${encodeURIComponent(postId)}`;
