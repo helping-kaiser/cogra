@@ -31,3 +31,5 @@ WHEN press Copy the PEM block or Copy the raw hex -> the copy lands and answers 
 WHEN the phone's own unlock is cancelled GIVEN the grace page is open -> deleteAccount.export stands with deleteAccount.export.lead over a Show my key button in the key's place, outlined, so Cancel under it stays the one filled button (jakob 2026-12-21, K6, G3)
 
 WHEN press Show my key GIVEN the phone's own unlock was cancelled -> the phone's own unlock is asked again AND deleteAccount.export shows the key once it passes (jakob 2026-12-21, K6)
+
+ALWAYS deleteAccount.body is one paragraph of two sentences, reading Your account is deleted in 6 days, on 08.10.2026. Until then nothing changes, and you can cancel from any device. over the sample's deadline (jakob 2026-12-23, M11)

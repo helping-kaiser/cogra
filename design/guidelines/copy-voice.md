@@ -4238,7 +4238,9 @@ in` instead of `Go to the feed`.
 **During the grace the settings row reads the deadline** —
 `Deletion in 6 days`, the forward ladder — and the group's footnote
 goes, since it describes a request not yet made (`SettingsDeleting`).
-The row opens `DeleteAccountPending`: `Delete account` · `Your account is deleted in 6 days, on 08.10.2026.` · `Cancel`, the band's word, which
+The row opens `DeleteAccountPending`: `Delete account` · `Your account is deleted in 6 days, on 08.10.2026. Until then nothing
+changes, and you can cancel from any device.` (one paragraph, the second
+sentence jakob 2026-12-23, M11) · `Cancel`, the band's word, which
 ends in the canceled snackbar below.
 
 **The cancel says what happened, and offers no way back.** `Canceled — your account stays.` Every other snackbar in the

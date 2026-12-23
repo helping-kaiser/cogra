@@ -66,7 +66,7 @@ export function Screen() {
           }}
           data-node="body"
         >
-          Your account is deleted in 6 days, on 08.10.2026.
+          Your account is deleted in 6 days, on 08.10.2026. Until then nothing changes, and you can cancel from any device.
         </p>
 
         <div style={{ marginTop: 24, display: "{{openShown}}" }}>
