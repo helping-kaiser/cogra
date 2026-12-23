@@ -114,6 +114,11 @@ export type HoldFault = "noAnswer" | "refused" | "limited";
 /** HOLD's answer with its reason (the phone app's `HoldAnswer`). */
 export type HoldAnswer = { readonly kind: "held" } | { readonly kind: "notHeld"; readonly fault: HoldFault };
 
+/** The sign-in leg's answer; not ready, `fault` says why no lock is held, or null when the locked set could not be opened. */
+export type SignInLeg =
+  | { readonly ready: true; readonly lockLost: boolean }
+  | { readonly ready: false; readonly lockLost: boolean; readonly fault: HoldFault | null };
+
 export type UnlockOutcome =
   /** The slot was not locked. */
   | { readonly kind: "none" }
@@ -162,7 +167,7 @@ export type DeviceLockEngine = {
     password: string,
     accessToken: string,
     forget: boolean,
-  ): Promise<{ ready: boolean; lockLost: boolean }>;
+  ): Promise<SignInLeg>;
   /** On every start: interrupted locks finished, leftover plaintext drafts of locked slots removed. */
   recover(): Promise<void>;
 };
@@ -289,7 +294,7 @@ export function createDeviceLockEngine(deps: DeviceLockDeps): DeviceLockEngine {
   const engine: DeviceLockEngine = {
     async signIn(account, password, accessToken, forget) {
       const unlocked = await engine.unlock(account, password, accessToken);
-      if (unlocked.kind === "failed") return { ready: false, lockLost: false };
+      if (unlocked.kind === "failed") return { ready: false, lockLost: false, fault: null };
       // THE SIGN-IN COMPLETES WITH THE SET STILL LOCKED, ticked or not: the
       // slot keeps the one lock that opens it, so it is neither re-keyed nor
       // discarded here (the invariant at `holdInSection`).
@@ -302,10 +307,12 @@ export function createDeviceLockEngine(deps: DeviceLockDeps): DeviceLockEngine {
       if (unlocked.kind === "unlocked" && forget) {
         // The released lock stays this slot's lock: it is held again, and no
         // new one is minted (§3.5 UNLOCK step 3).
-        return { ready: await holdInSection(account, unlocked.lock, accessToken), lockLost };
+        const held = await holdInSection(account, unlocked.lock, accessToken);
+        return held ? { ready: true, lockLost } : { ready: false, lockLost, fault: null };
       }
       if (forget) {
-        return { ready: (await engine.ensureHeld(account, accessToken)) === "held", lockLost };
+        const answer = await engine.hold(account, accessToken);
+        return answer.kind === "held" ? { ready: true, lockLost } : { ready: false, lockLost, fault: null };
       }
       await engine.discard(account, accessToken);
       return { ready: true, lockLost };
