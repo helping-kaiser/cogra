@@ -628,6 +628,16 @@ default `ERROR`); it carries placeholders, because the statements pass their
 values as bind parameters, and bind values stay out of the log
 (`log_parameter_max_length_on_error`, default `0`).
 
+The proxy writes no access log: no site in
+[`deploy/proxy/Caddyfile`](../../deploy/proxy/Caddyfile) has a `log`
+directive. The one line it writes about a request is the error line for
+an answer it gives itself with a server error, the `502` while an
+upstream is down, as in every deploy's window. The proxy's log setting
+drops the request from that line, so it names the unreachable upstream,
+the status and an error id, and carries no client address, path, query
+or header; the mailed links keep their token in the query, an invite its
+secret in the path.
+
 ---
 
 ## Monitoring

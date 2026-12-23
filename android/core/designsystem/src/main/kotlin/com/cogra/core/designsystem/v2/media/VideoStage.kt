@@ -75,6 +75,12 @@ object VideoStage {
         val url: String,
         val player: ExoPlayer,
         val owner: Any?,
+        /**
+         * Whether the clip was playing when its last surface let it go
+         * ([surrender] pauses it): what a surface that takes it back reads to
+         * know the reader's last word on it.
+         */
+        val playedWhenLetGo: Boolean = false,
     )
 
     /**
@@ -111,8 +117,11 @@ object VideoStage {
      * **Call this from an effect, never while composing.** It writes
      * Compose state, and a write during composition is a side effect in
      * the one place Compose does not allow one.
+     *
+     * [startMs] is where the claiming surface left this clip, for one another
+     * clip has put out of the player since.
      */
-    fun claim(context: Context, url: String, token: Any) {
+    fun claim(context: Context, url: String, token: Any, startMs: Long? = null) {
         val current = holding
         if (current != null && current.url == url) {
             if (current.owner !== token) holding = current.copy(owner = token)
@@ -141,8 +150,9 @@ object VideoStage {
         val source = VideoPreload.sourceFor(context, url)
         sourceOnStage = source
         // Where the background left this clip, if it is the one it left
-        // ([release]); every other clip starts from its beginning.
-        val startMs = putAwayAt?.takeIf { it.url == url }?.positionMs ?: 0L
+        // ([release]), else where its surface left it; every other clip
+        // starts from its beginning.
+        val standsAt = putAwayAt?.takeIf { it.url == url }?.positionMs ?: startMs ?: 0L
         if (putAwayAt?.url == url) putAwayAt = null
         player.apply {
             // Each clip starts as a freshly built player would: still until
@@ -161,7 +171,7 @@ object VideoStage {
             // `prepare` is what a fresh player needs and what a player the
             // last clip left failed (idle, with its error) needs again; on a
             // player that is already prepared it does nothing.
-            setMediaSource(if (current != null) fenced(source, player) else source, startMs)
+            setMediaSource(if (current != null) fenced(source, player) else source, standsAt)
             prepare()
         }
         holding = Holding(url = url, player = player, owner = token)
@@ -323,8 +333,10 @@ object VideoStage {
     fun surrender(token: Any) {
         val current = holding ?: return
         if (current.owner !== token) return
-        current.player.pause()
-        holding = current.copy(owner = null)
+        val player = current.player
+        val played = player.playWhenReady && player.playbackState != Player.STATE_ENDED
+        player.pause()
+        holding = current.copy(owner = null, playedWhenLetGo = played)
     }
 
     /**

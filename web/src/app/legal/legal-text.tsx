@@ -83,10 +83,11 @@ const ELEMENTS = [...Object.keys(COMPONENTS), "strong", "em", "br", "thead", "tb
 /**
  * A link opens outside, as `See it on GitHub` does, so the page and a join form
  * waiting behind it stay where they are. An address opens the reader's mail,
- * which needs no tab. A target the library refused (`javascript:`) is no link.
+ * which needs no tab. A target the library refused (`javascript:`) is no link,
+ * nor is one inside the page (`#4`): the text has no anchors to lead to.
  */
 function LegalLink({ href, children }: { href?: string; children?: ReactNode }) {
-  if (href === undefined || href === "") return children;
+  if (href === undefined || href === "" || href.startsWith("#")) return children;
   const outside = /^mailto:/i.test(href) ? {} : { target: "_blank", rel: "noopener noreferrer" };
   return (
     <a href={href} {...outside} className="cg-focus text-primary underline">

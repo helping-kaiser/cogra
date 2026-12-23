@@ -100,4 +100,10 @@ describe("what never renders, its words kept", () => {
     expect(tags(root)).toEqual(["p"]);
     expect(root).toHaveTextContent("press data");
   });
+
+  it("a target inside the page is words, no link: the text has no anchors", () => {
+    const root = show("As [section 4](#4) says, and [the top](#).");
+    expect(tags(root)).toEqual(["p"]);
+    expect(root).toHaveTextContent("As section 4 says, and the top.");
+  });
 });
