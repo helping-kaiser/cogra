@@ -1,3 +1,4 @@
+import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -51,8 +52,35 @@ function fakeLock(): DeviceLockEngine {
   };
 }
 
-function submit(code = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE") {
-  fireEvent.change(screen.getByTestId("restore_code"), { target: { value: code } });
+const CODE = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE";
+const LENGTH = "A recovery code is 26 characters.";
+const WRONG = "That code doesn't check out.";
+
+const field = () => screen.getByTestId("restore_code") as HTMLInputElement;
+const typeCode = (value: string) => fireEvent.change(field(), { target: { value } });
+
+/** The field wears `line` in its error state, and it is the only line on the page. */
+function expectFieldLine(line: string) {
+  expect(screen.getByRole("alert")).toHaveTextContent(line);
+  expect(field()).toHaveAttribute("aria-invalid", "true");
+  expect(field()).toHaveAccessibleDescription(line);
+  expect(screen.getByText("Recovery code")).toHaveClass("text-error");
+}
+
+/** `line` stands above the button, the field unmarked, the button there to press again. */
+function expectLineAboveTheButton(line: string) {
+  const said = screen.getByRole("alert");
+  const commit = screen.getByTestId("restore_submit");
+  expect(said).toHaveTextContent(line);
+  expect(field().compareDocumentPosition(said)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(said.compareDocumentPosition(commit)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(field()).not.toHaveAttribute("aria-invalid");
+  expect(commit).toBeEnabled();
+  expect(commit).toHaveTextContent(/^Restore the key$/);
+}
+
+function submit(code = CODE) {
+  typeCode(code);
   fireEvent.click(screen.getByTestId("restore_submit"));
 }
 
@@ -102,6 +130,21 @@ describe("RestoreForm", () => {
     submit();
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
     expect(flow.ensureAdvancing).toHaveBeenCalled();
+  });
+
+  // Restore.md:39: "the snackbar reads Your key is on this browser now. on the web".
+  it("a_restore_with_nothing_waiting_says_so_where_the_reader_lands", async () => {
+    renderWithProviders(
+      <>
+        <RestoreForm />
+        <CarriedSnackbar />
+      </>,
+      { store: signedInStore(), flow: fakeFlow().flow },
+    );
+    submit();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(screen.getByTestId("carried-snackbar")).toHaveTextContent("Your key is on this browser now.");
+    expect(screen.queryByText("Your key is back on this browser.")).not.toBeInTheDocument();
   });
 
   it("opens the kept picks' review under the restore's snackbar when picks wait, signing none", async () => {
@@ -159,35 +202,132 @@ describe("RestoreForm", () => {
     renderWithProviders(<RestoreForm store={identity} />, { store: signedInStore() });
     fireEvent.click(screen.getByLabelText(/don't remember this account/i));
     submit();
-    await screen.findByTestId("restore_error");
+    await screen.findByRole("alert");
     expect(setEphemeral).not.toHaveBeenCalled();
   });
 
+  // Restore.md:27, :29, :31; RestoreError.md:3; RestoreLength.md:3.
   it.each([
-    ["malformedCode", /26 letters and digits/],
-    ["wrongCode", /doesn't open your backup/],
-    ["noBackup", /no key backup/],
-  ] as const)("surfaces %s", async (kind, message) => {
-    restoreResult.value = { kind } as RestoreResult;
+    ["a code of the wrong length", "malformedCode", LENGTH],
+    ["a code that does not open the backup", "wrongCode", WRONG],
+  ] as const)("%s reads on the field, which keeps what was typed", async (_what, kind, line) => {
+    restoreResult.value = { kind };
     renderWithProviders(<RestoreForm />, { store: signedInStore() });
     submit();
-    expect(await screen.findByTestId("restore_error")).toHaveTextContent(message);
+    await screen.findByRole("alert");
+    expectFieldLine(line);
+    // Compared as a boolean, so a failure never prints a code.
+    expect(field().value === CODE).toBe(true);
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it("surfaces a transport failure", async () => {
-    restoreResult.value = { kind: "failed", cause: new Error("net") };
+  // Restore.md:15.
+  it("typing_brings_no_line_before_the_press", () => {
     renderWithProviders(<RestoreForm />, { store: signedInStore() });
-    submit();
-    expect(await screen.findByTestId("restore_error")).toHaveTextContent(/reach the server/);
+    for (const typed of ["A", "AAAAA-BBB", `${CODE}AAA`]) {
+      typeCode(typed);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(field()).not.toHaveAttribute("aria-invalid");
+    }
   });
 
-  it("renders a rate-limited restore as a backoff, not a connectivity failure", async () => {
-    restoreResult.value = { kind: "rateLimited" };
+  // RestoreLength.md:7, :9: the length is counted once the dashes and spaces are out.
+  it("the_length_line_rechecks_as_the_reader_types_and_goes_at_26", async () => {
+    restoreResult.value = { kind: "malformedCode" };
+    renderWithProviders(<RestoreForm />, { store: signedInStore() });
+    submit("AAAAA-BBBBB");
+    await screen.findByRole("alert");
+    typeCode("aaaaa bbbbb-ccccc ddddd-eeeee");
+    expectFieldLine(LENGTH);
+    typeCode("aaaaa bbbbb-ccccc ddddd-eeeeee");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(field()).not.toHaveAttribute("aria-invalid");
+  });
+
+  // Restore.md:45; RestoreError.md:7.
+  it("the_wrong_code_line_stands_while_typing_and_goes_at_the_next_press", async () => {
+    restoreResult.value = { kind: "wrongCode" };
     renderWithProviders(<RestoreForm />, { store: signedInStore() });
     submit();
-    expect(await screen.findByTestId("restore_error")).toHaveTextContent(
-      "Too many attempts — wait a moment and try again.",
+    await screen.findByRole("alert");
+    typeCode("FFFFF-BBBBB-CCCCC-DDDDD-EEEEEE");
+    expectFieldLine(WRONG);
+    vi.mocked(restoreActor).mockImplementationOnce(() => new Promise(() => {}));
+    fireEvent.click(screen.getByTestId("restore_submit"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  // Restore.md:33, :35; NetworkError.md:5 (an answered refusal, and one this
+  // device makes itself, are the not-through line).
+  it.each([
+    ["no answer reaches the device", new TypeError("fetch failed"), "That didn't send. Try again."],
+    [
+      "the server answers INTERNAL",
+      new CombinedGraphQLErrors({ errors: [{ message: "x", extensions: { code: "INTERNAL" } }] }),
+      "That didn't go through. Try again.",
+    ],
+    ["the server refuses the read", new Error("keyBackup read was refused"), "That didn't go through. Try again."],
+  ])("when %s the line stands above Restore the key, the retry", async (_when, cause, line) => {
+    restoreResult.value = { kind: "failed", cause };
+    renderWithProviders(<RestoreForm />, { store: signedInStore(), flow: fakeFlow().flow });
+    submit();
+    await screen.findByRole("alert");
+    expectLineAboveTheButton(line);
+    expect(field().value === CODE).toBe(true);
+    // The server's answer stands until the next press (:45), typing or not.
+    typeCode("FFFFF-BBBBB-CCCCC-DDDDD-EEEEEE");
+    expectLineAboveTheButton(line);
+    restoreResult.value = { kind: "restored" };
+    fireEvent.click(screen.getByTestId("restore_submit"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+  });
+
+  // No rule words these two yet; they stand where every line about the whole act stands.
+  it.each([
+    ["noBackup", "This account has no key backup to restore from."],
+    ["rateLimited", "Too many attempts — wait a moment and try again."],
+  ] as const)("says %s above Restore the key", async (kind, line) => {
+    restoreResult.value = { kind };
+    renderWithProviders(<RestoreForm />, { store: signedInStore() });
+    submit();
+    await screen.findByRole("alert");
+    expectLineAboveTheButton(line);
+  });
+
+  // Restore.md:7, :49: held from the press itself, not from 200ms after it.
+  it("the_arrow_reads_back_links_home_and_refuses_a_press_undimmed_until_the_answer", async () => {
+    let answer: (result: RestoreResult) => void = () => {};
+    vi.mocked(restoreActor).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    search.value = "from=%2Fsettings%2Fbackup";
+    renderWithProviders(<RestoreForm />, { store: signedInStore() });
+    const back = screen.getByRole("link", { name: "Back" });
+    expect(back).toHaveAttribute("href", "/");
+    expect(back).not.toHaveAttribute("aria-disabled");
+    const face = back.className;
+    submit();
+    expect(back).toHaveAttribute("aria-disabled", "true");
+    expect(fireEvent.click(back)).toBe(false);
+    expect(back.className).toBe(face);
+    answer({ kind: "wrongCode" });
+    await screen.findByRole("alert");
+    expect(back).not.toHaveAttribute("aria-disabled");
+  });
+
+  // Restore.jsx: the code's shape in the field, the box unticked, the closing words last.
+  it("draws_the_placeholder_the_box_and_the_closing_words_as_the_board_does", () => {
+    renderWithProviders(<RestoreForm />, { store: signedInStore() });
+    expect(field()).toHaveAttribute("placeholder", "XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX");
+    expect(field()).toHaveAttribute("enterkeyhint", "go");
+    // The browser is told to keep no copy of a code typed here.
+    expect(field()).toHaveAttribute("autocomplete", "off");
+    expect(field()).not.toHaveAttribute("aria-describedby");
+    expect(screen.getByLabelText("Don't remember this account on this device")).not.toBeChecked();
+    const closing = screen.getByText(
+      "This is the only way to restore your key. If the code is gone too, the key can't be brought back — your sign-in still works.",
+    );
+    expect(screen.getByTestId("restore_submit").compareDocumentPosition(closing)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
     );
   });
 
@@ -234,7 +374,7 @@ describe("RestoreForm", () => {
     await waitFor(() => expect(commit).toHaveTextContent(/^Restoring the key…$/));
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     answer({ kind: "wrongCode" });
-    expect(await screen.findByTestId("restore_error")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(commit).toHaveTextContent(/^Restore the key$/);
   });
 
