@@ -408,7 +408,7 @@ describe("JoinView", () => {
       fillForm();
       createAccount();
       fireEvent.click(screen.getByTestId(exit));
-      expect(followed.map((href) => new URL(href).pathname)).toEqual([target]);
+      expect(followed).toEqual([target]);
       unmount();
       release();
       await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
