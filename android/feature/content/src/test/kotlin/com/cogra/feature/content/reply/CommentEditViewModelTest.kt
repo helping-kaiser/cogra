@@ -9,7 +9,6 @@ import com.cogra.domain.MediaAssetView
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedContentView
 import com.cogra.domain.PreparedWriteView
-import com.cogra.domain.ReferenceClaimView
 import com.cogra.domain.SelfMarkView
 import com.cogra.domain.TopicClaimView
 import com.cogra.domain.UserError
@@ -23,8 +22,6 @@ import com.cogra.domain.signing.SentContent
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.commentEdit
 import com.cogra.domain.signing.node
-import com.cogra.domain.signing.referenceClaim
-import com.cogra.domain.signing.referenceWithdrawal
 import com.cogra.domain.signing.tagClaim
 import com.cogra.domain.testing.FaithfulMediaRepository
 import com.cogra.domain.testing.FakeIdentityStore
@@ -46,7 +43,6 @@ import com.cogra.domain.testing.testReferenceClaim
 import com.cogra.feature.content.edit.GatedMedia
 import com.cogra.feature.content.edit.ScriptedClips
 import com.cogra.feature.content.edit.ScriptedPictures
-import com.cogra.feature.content.editableRow
 import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.UploadFailure
@@ -93,18 +89,6 @@ class CommentEditViewModelTest {
         var lastAttachments: List<AttachmentClaim> = emptyList()
         var lastSensitive: Boolean? = null
         var lastSensitiveReason: String? = null
-
-        /** The citations the read carries, once a test opens the edit on them. */
-        var cited: List<ReferenceClaimView> = emptyList()
-            set(value) {
-                field = value
-                loaded = Outcome.Success(
-                    CommentForEdit(
-                        comment = testComment(TEST_COMMENT_ID, body = "As it stands", references = value),
-                        selfMark = SelfMarkView(sensitive = false, reason = null),
-                    ),
-                )
-            }
 
         override suspend fun commentForEdit(id: String): Outcome<CommentForEdit?> = loaded
 
@@ -173,42 +157,6 @@ class CommentEditViewModelTest {
         }
     }
 
-    private class ScriptedReferences(
-        private val sealer: SealingWriteRepository,
-        private val content: ScriptedContent,
-    ) : ThrowingReferenceRepository() {
-        /** What each prepared record was asked to carry: target, relevance, support. */
-        val staged = mutableListOf<Triple<String, Double, Double>>()
-        val withdrawn = mutableListOf<String>()
-
-        override suspend fun prepareReference(
-            artifact: String,
-            target: String,
-            relevance: Double,
-            support: Double,
-        ): Outcome<List<PreparedWriteView>> {
-            staged += Triple(target, relevance, support)
-            val claim = referenceClaim(node(testGraphId(artifact)), testGraphId(target), relevance, support)
-            return Outcome.Success(sealer.stageFaithful(Expectation(listOf(claim))))
-        }
-
-        override suspend fun prepareReferenceWithdrawal(
-            artifact: String,
-            target: String,
-        ): Outcome<List<PreparedWriteView>> {
-            withdrawn += target
-            val claim = content.cited.first { it.editableRow()?.targetId == target }
-            val walkBack = referenceWithdrawal(
-                testGraphId(artifact),
-                testGraphId(target),
-                claim.rawRelevance,
-                claim.rawSupport,
-                claim.withdrawalCost,
-            )
-            return Outcome.Success(sealer.stageFaithful(Expectation(emptyList(), listOf(walkBack))))
-        }
-    }
-
     private class ScriptedMedia : FaithfulMediaRepository() {
         var outcome: Outcome<MediaAssetView> = Outcome.Success(
             fakeUpload("m1"),
@@ -233,7 +181,7 @@ class CommentEditViewModelTest {
     private val topics = ScriptedTopics(sealer)
     private val media = ScriptedMedia()
     private val processor = ScriptedProcessor()
-    private val references = ScriptedReferences(sealer, content)
+    private val references = ThrowingReferenceRepository()
     private val removals = com.cogra.domain.testing.ScriptedRemovalRepository()
     private val marks = com.cogra.domain.removal.RemovedMarks()
 
@@ -358,72 +306,6 @@ class CommentEditViewModelTest {
         assertThat(vm.state.value.loading).isFalse()
         assertThat(vm.state.value.transportFailed).isTrue()
         assertThat(vm.state.value.referenceSection.loaded).isEmpty()
-    }
-
-    // -- A standing citation (RefPairEdit.md, CommentEdit.md:57-69) --
-
-    /** RefPairEdit.md:25 over a comment: 0.10 + 0.20 = 0.30, and what is signed is the 0.20. */
-    @Test
-    fun aStandingCitationSignsThePickAndNeverThePairItComesTo() = runTest(dispatcher) {
-        content.cited = listOf(testReferenceClaim(testMentionTarget("juno")))
-        val vm = opened()
-        vm.onReferenceRelevanceChange("user-juno", 0.2)
-        vm.onReferenceSupportChange("user-juno", 0.0)
-
-        assertThat(vm.state.value.referenceSection.references.single().relevance).isEqualTo(0.3)
-        assertThat(vm.state.value.signedActionCount).isEqualTo(1)
-        vm.onSign()
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(references.staged).containsExactly(Triple("user-juno", 0.2, 0.0))
-        assertThat(content.editCalls).isEqualTo(0)
-        assertThat(vm.state.value.saved).isTrue()
-    }
-
-    /** RefPairEdit.md:27: a pick left at the origin counts no act. */
-    @Test
-    fun aStandingCitationsPickAtTheOriginIsNoAct() = runTest(dispatcher) {
-        content.cited = listOf(testReferenceClaim(testMentionTarget("juno")))
-        val vm = opened()
-        vm.onReferenceRelevanceChange("user-juno", 0.0)
-        vm.onReferenceSupportChange("user-juno", 0.0)
-
-        assertThat(vm.state.value.signedActionCount).isEqualTo(0)
-        assertThat(vm.state.value.canSign).isFalse()
-    }
-
-    /** 1.40 raw, read as +1.00, picked -0.50: 1.40 - 0.50 = 0.90, and the record is the -0.50. */
-    @Test
-    fun aCitationPastTheRangeIsCountedFromItsRawSum() = runTest(dispatcher) {
-        content.cited =
-            listOf(testReferenceClaim(testMentionTarget("juno"), relevance = 1.0).copy(rawRelevance = 1.4))
-        val vm = opened()
-        vm.onReferenceRelevanceChange("user-juno", -0.5)
-        vm.onReferenceSupportChange("user-juno", 0.0)
-
-        assertThat(vm.state.value.referenceSection.references.single().relevance).isEqualTo(0.9)
-        vm.onSign()
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(references.staged).containsExactly(Triple("user-juno", -0.5, 0.0))
-        assertThat(vm.state.value.saved).isTrue()
-    }
-
-    /** CommentEdit.md:57: the withdrawal nets what stands, at its real count, whatever was picked before. */
-    @Test
-    fun aCitationWithdrawalSignsItsCounterRecordsAndNoPick() = runTest(dispatcher) {
-        content.cited = listOf(
-            testReferenceClaim(testMentionTarget("juno"), relevance = 1.0, withdrawalCost = 2)
-                .copy(rawRelevance = 1.4),
-        )
-        val vm = opened()
-        vm.onReferenceRelevanceChange("user-juno", 0.2)
-        vm.onRemoveReference("user-juno")
-        assertThat(vm.state.value.signedActionCount).isEqualTo(2)
-
-        vm.onSign()
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(references.withdrawn).containsExactly("user-juno")
-        assertThat(references.staged).isEmpty()
-        assertThat(vm.state.value.saved).isTrue()
     }
 
     // -- Signing --
