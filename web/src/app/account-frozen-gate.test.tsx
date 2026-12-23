@@ -179,6 +179,23 @@ describe("the ordinary frozen screen", () => {
     expect(screen.queryByTestId("frozen.export")).not.toBeInTheDocument();
     expect(leave()).toBeInTheDocument();
   });
+
+  // The failed read's line is ruled for the deletion pages and the sign-out
+  // dialog (jakob 2026-12-23, M12); AccountFrozen.md says none.
+  it("draws no key step where reading the kept key fails", async () => {
+    renderApp({
+      freeze: "ORDINARY",
+      store: fakeIdentityStore({ keyOnDevice: true, seed: TEST_SEED }),
+      backup: fakeReveals({
+        revealRetained: vi.fn(() => Promise.resolve({ kind: "failed", cause: new Error("read") } as const)),
+      }),
+    });
+    await line();
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 30))));
+    expect(screen.queryByTestId("frozen.export")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(leave()).toBeEnabled();
+  });
 });
 
 describe("the legal-hold screen", () => {

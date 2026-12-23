@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BackupManager, RevealResult } from "@/lib/identity/backup";
 import { createTokenStore } from "@/lib/session/token-store";
 import { fakeIdentityStore } from "@/test/identity";
+import { keyInDocument, seedGoneAtTheRead, unreadableStorage } from "@/test/key-reveal";
 import { startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { KeyExportView } from "./key-export-view";
@@ -34,8 +35,8 @@ function renderExport({
   seed = null as Uint8Array | null,
   keyOnDevice = false,
   backup = fakeBackup(),
+  identity = fakeIdentityStore({ keyOnDevice, seed }),
 } = {}) {
-  const identity = fakeIdentityStore({ keyOnDevice, seed });
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
   const rendered = renderWithProviders(<KeyExportView store={identity} backup={backup} />, { store });
@@ -192,6 +193,58 @@ describe("KeyExportView", () => {
     });
     fireEvent.click(screen.getByTestId("key_export_reveal"));
     expect(await screen.findByRole("alert")).toHaveTextContent("That didn't send. Try again.");
+  });
+
+  // YourKey.md:41, whatever this browser holds once the seed is found gone.
+  it.each([["none"], ["sealed"], ["unreadable"]] as const)(
+    "a seed gone at the read says this browser no longer holds the key (then: %s)",
+    async (leaving) => {
+      const { backup } = renderExport({
+        identity: seedGoneAtTheRead(leaving),
+        backup: fakeBackup({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as RevealResult)) }),
+      });
+      const line = await screen.findByTestId("key_export_error");
+      expect(line).toHaveTextContent(/^This browser no longer holds your key\.$/);
+      expect(line).toHaveAttribute("role", "alert");
+      if (leaving === "none") expect(await screen.findByTestId("key_export_no_actor")).toBeInTheDocument();
+      if (leaving === "sealed") expect(await screen.findByTestId("key_export_code")).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(screen.getByTestId("key_export_error")).toBeInTheDocument();
+      expect(screen.queryByTestId("key_export_pem")).toBeNull();
+      expect(backup.revealRetained).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("a kept key whose read fails says so and shows nothing of it", async () => {
+    renderExport({
+      seed: new Uint8Array(32),
+      backup: fakeBackup({ revealRetained: vi.fn(() => Promise.reject(new Error("broke"))) }),
+    });
+    expect(await screen.findByTestId("key_export_error")).toHaveTextContent(/^That didn't send\. Try again\.$/);
+    expect(screen.queryByTestId("key_export_pem")).toBeNull();
+    expect(keyInDocument()).toBe(false);
+  });
+
+  it("a browser whose storage cannot be read shows no key and no line", async () => {
+    renderExport({ identity: unreadableStorage() });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByTestId("key_export_error")).toBeNull();
+    expect(screen.queryByTestId("key_export_pem")).toBeNull();
+  });
+
+  // YourKeyGate.md:45
+  it("a gate with no backup on the server says so above the commit and keeps the code", async () => {
+    renderExport({
+      keyOnDevice: true,
+      backup: fakeBackup({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as RevealResult)) }),
+    });
+    fireEvent.change(await screen.findByTestId("key_export_code"), {
+      target: { value: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE" },
+    });
+    fireEvent.click(screen.getByTestId("key_export_reveal"));
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(/^There's no backup on the server to open\.$/);
+    expect(screen.getByTestId("key_export_code")).toHaveValue("AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE");
+    expect(screen.queryByTestId("key_export_pem")).toBeNull();
   });
 
   // YourKeyAbsent.jsx / .md

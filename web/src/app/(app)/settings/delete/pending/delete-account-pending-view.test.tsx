@@ -4,10 +4,22 @@ import { delay } from "msw/utils/delay";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
+import type { IdentityStore } from "@/lib/identity/store";
 import { createTokenStore } from "@/lib/session/token-store";
 import { dateline } from "@/lib/ui/timestamp";
 import { fakeIdentityStore } from "@/test/identity";
-import { fakeReveals, keyInDocument, setClipboard, TEST_CODE, TEST_HEX, TEST_PEM, TEST_SEED } from "@/test/key-reveal";
+import {
+  fakeReveals,
+  keyInDocument,
+  registeredStepPaths,
+  setClipboard,
+  TEST_CODE,
+  TEST_HEX,
+  TEST_PEM,
+  TEST_SEED,
+  unreadableStorage,
+  wornStepPaths,
+} from "@/test/key-reveal";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 
@@ -44,12 +56,18 @@ function renderScreen({
   seed = null,
   keyOnDevice = false,
   backup = fakeReveals(),
-}: { seed?: Uint8Array | null; keyOnDevice?: boolean; backup?: ReturnType<typeof fakeReveals> } = {}) {
+  identity = fakeIdentityStore({ keyOnDevice, seed }),
+}: {
+  seed?: Uint8Array | null;
+  keyOnDevice?: boolean;
+  backup?: ReturnType<typeof fakeReveals>;
+  identity?: IdentityStore;
+} = {}) {
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
   return renderWithProviders(
     <AccountDeletionProvider>
-      <DeleteAccountPendingView store={fakeIdentityStore({ keyOnDevice, seed })} backup={backup} />
+      <DeleteAccountPendingView store={identity} backup={backup} />
     </AccountDeletionProvider>,
     { store },
   );
@@ -120,6 +138,46 @@ describe("DeleteAccountPending, the key step", () => {
     expect(keyInDocument()).toBe(false);
     fireEvent.click(screen.getByTestId("deleteAccount.export.show.action"));
     expect(await screen.findByTestId("deleteAccount.export.hex.value")).toHaveTextContent(TEST_HEX);
+  });
+
+  // nodes.json `DeleteAccountPending`: the step's paths in its two web states.
+  it("wears every path the board registers for the step", async () => {
+    const shown = renderScreen({ keyOnDevice: true, seed: TEST_SEED });
+    await screen.findByTestId("deleteAccount.export.pem.value");
+    const worn = wornStepPaths("deleteAccount.export");
+    shown.unmount();
+    renderScreen({ keyOnDevice: true });
+    await screen.findByTestId("deleteAccount.export.sealed");
+    worn.push(...wornStepPaths("deleteAccount.export"));
+    expect([...new Set(worn)].sort()).toEqual(registeredStepPaths("DeleteAccountPending", "deleteAccount.export"));
+  });
+
+  // DeleteAccountPending.md:37
+  it("a browser whose storage cannot be read draws no step, and Cancel never waits", async () => {
+    server.use(cancelAnswers());
+    renderScreen({ identity: unreadableStorage() });
+    const cancel = await screen.findByTestId("deleteAccount.cancel");
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.queryByTestId("deleteAccount.export")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(cancel);
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/settings?done=deletionCanceled"));
+  });
+
+  // DeleteAccountPending.md:39
+  it("a kept key that cannot be read says so under the lead, and Cancel never waits", async () => {
+    server.use(cancelAnswers());
+    renderScreen({
+      keyOnDevice: true,
+      seed: TEST_SEED,
+      backup: fakeReveals({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as const)) }),
+    });
+    const line = await screen.findByTestId("key-step-fault");
+    expect(line).toHaveTextContent(/^This browser no longer holds your key\.$/);
+    expect(line.previousElementSibling).toBe(screen.getByTestId("deleteAccount.export.lead"));
+    expect(keyInDocument()).toBe(false);
+    fireEvent.click(screen.getByTestId("deleteAccount.cancel"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/settings?done=deletionCanceled"));
   });
 
   // DeleteAccountPending.md:29
