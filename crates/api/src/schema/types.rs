@@ -3235,28 +3235,38 @@ pub enum PayloadState {
 }
 
 /// Who removed a node's payload. AUTHOR: `removeContent`. ACCOUNT: the
-/// author's account deletion with the content sweep. MODERATION: a passed
-/// moderation verdict. AUTHOR and ACCOUNT both read `Removed by its
-/// author`; the data keeps them distinct.
+/// author's account deletion with the content sweep. PLATFORM: CoGra, which
+/// deleted the author's account. MODERATION: a passed moderation verdict.
+/// AUTHOR and ACCOUNT both read `Removed by its author`; the data keeps
+/// them distinct.
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum RemovalAgent {
     Author,
     Account,
+    Platform,
     Moderation,
 }
 
 impl RemovalAgent {
     /// The agent a tombstone's reason names (retention-archive.md §1):
-    /// the two self-service reasons by name, every other reason a
-    /// moderation or legal trigger.
+    /// the two self-service reasons by name, the two platform reasons as
+    /// one agent, every other reason a moderation trigger.
     fn of(reason: &str) -> Self {
         match reason {
             postgres_store::removal::AUTHOR_REMOVAL => Self::Author,
             postgres_store::removal::ACCOUNT_REMOVAL => Self::Account,
+            _ if platform_deletion(reason) => Self::Platform,
             _ => Self::Moderation,
         }
     }
+}
+
+/// Whether a tombstone's reason says CoGra deleted the account. Which of
+/// the two causes it was is recorded and never served, so every answer
+/// goes through here and none tells them apart.
+fn platform_deletion(reason: &str) -> bool {
+    postgres_store::removal::PlatformCause::of_removal_reason(reason).is_some()
 }
 
 /// A content node's payload removal, read off the node itself —
