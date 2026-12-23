@@ -64,6 +64,10 @@
 
     <string name="settings_sensitive">Sensitive content</string>
     <string name="settings_sensitive_unveil">Always unveil sensitive content</string>
+    <!-- AlwaysShowConfirm (AlwaysShowConfirm.md:3, :5). -->
+    <string name="always_show_confirm_title">Always show sensitive content?</string>
+    <string name="always_show_confirm_cancel">Cancel</string>
+    <string name="always_show_confirm_turn_on">Turn on</string>
 
     <string name="settings_backup">Key backup</string>
     <string name="settings_backup_recovery">Recovery code</string>

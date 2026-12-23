@@ -93,12 +93,13 @@ class SettingsRowFaultsViewModelTest {
         val events = mutableListOf<SettingsEvent>()
         val collecting = launch { vm.events.toList(events) }
         vm.onAlwaysUnveil()
+        vm.onTurnOnUnveil()
         assertThat(sensitive.alwaysUnveil.value).isTrue()
         idle()
         assertThat(vm.state.value.alwaysUnveil).isFalse()
         assertThat(sensitive.level.value).isNull()
         assertThat(vm.state.value.unveilFailed).isTrue()
-        assertThat(events).isEmpty()
+        assertThat(events).containsExactly(SettingsEvent.FocusUnveil)
         collecting.cancel()
     }
 
@@ -109,6 +110,7 @@ class SettingsRowFaultsViewModelTest {
         val vm = viewModel()
         idle()
         vm.onAlwaysUnveil()
+        vm.onTurnOnUnveil()
         idle()
         assertThat(vm.state.value.alwaysUnveil).isFalse()
         assertThat(vm.state.value.unveilFailed).isTrue()
@@ -121,9 +123,11 @@ class SettingsRowFaultsViewModelTest {
         val vm = viewModel()
         idle()
         vm.onAlwaysUnveil()
+        vm.onTurnOnUnveil()
         idle()
         settings.saveUnveil = null
         vm.onRetryUnveil()
+        assertThat(vm.state.value.unveilConfirmOpen).isFalse()
         assertThat(vm.state.value.unveilFailed).isNull()
         idle()
         assertThat(settings.unveilSaves).containsExactly(true, true).inOrder()
