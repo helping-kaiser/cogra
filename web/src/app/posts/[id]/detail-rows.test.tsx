@@ -309,11 +309,12 @@ describe("the cited-by line and sheet (PostDetail.md, CitedBy.md)", () => {
     expect(screen.getByTestId(byNode("postDetail.card.tagsLine"))).not.toHaveTextContent("2");
   });
 
-  it("sends a citing comment's row to the thread it answers", async () => {
+  // PostDetail.md:75: that page reads `Back to the post`.
+  it("sends a citing comment's row to the thread it answers, naming this post", async () => {
     server.use(citingRecords(boardCitations()));
     await openPost();
     fireEvent.click(await citedByLine());
     const rows = screen.getAllByTestId(byNode("postDetail.citedBySheet.citation"));
-    expect(rows[1]).toHaveAttribute("href", "/posts/p-root");
+    expect(rows[1]).toHaveAttribute("href", "/posts/p-root?from=post%3Ap1");
   });
 });
