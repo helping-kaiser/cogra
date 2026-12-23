@@ -27,9 +27,11 @@
 //   device custody"), so another account signing in here is never told its
 //   lock was lost.
 //
-// AFTER `Got it` ON THE DEAD LOCK ONE FACT STAYS, that this account's only key
-// is gone, for `Your key` to say (FeedLockLost.md:41, YourKeyAbsent.md:31). It
-// is under `cogra.keyGone.<account>`, bound and forgotten as the notices are.
+// AFTER `Got it` ON THE DEAD LOCK ONE FACT STAYS, that this account's key went
+// with its lock here (FeedLockLost.md:41, YourKeyAbsent.md:31). It is kept for an
+// account with a backup too, so `Your key` says the key is gone only where the
+// server holds none. It is under `cogra.keyGone.<account>`, bound and forgotten
+// as the notices are.
 
 import { safeStorage, type SafeStorage } from "@/lib/safe-storage";
 import { tokenStore, type TokenStore } from "./token-store";
@@ -50,9 +52,9 @@ export type SecurityNotices = {
   lockLost(): boolean;
   /** Holds the dead lock's notice for `account`, the account whose lock it was. */
   postLockLost(account: string): void;
-  /** `Got it`: removes the active account's dead-lock notice and keeps that its key is gone. */
+  /** `Got it`: removes the active account's dead-lock notice and keeps that its key went with the lock. */
   dismissLockLost(): void;
-  /** Whether the active account's only key went with a dead lock here, its notice put away or not. */
+  /** Whether the active account's key went with a dead lock here, its notice put away or not; a backup may still hold it. */
   keyGone(): boolean;
   subscribe(listener: () => void): () => void;
 };
