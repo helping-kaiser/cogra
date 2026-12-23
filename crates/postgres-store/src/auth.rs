@@ -340,7 +340,10 @@ pub enum RegisterOutcome {
 /// stamp and refuses (PostgreSQL "Explicit Locking", row-level locks
 /// under Read Committed). The stamp is the first registration's instant;
 /// a multi-use link keeps it too, as the time it was first used.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the arguments are the values of the one registration the transaction writes, and a struct would only repeat them"
+)]
 pub async fn register_account(
     pool: &PgPool,
     account_id: Uuid,

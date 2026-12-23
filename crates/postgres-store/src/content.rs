@@ -279,7 +279,10 @@ impl Listed for Comment {
 /// already there — so a retried pre-sign neither duplicates the version
 /// row nor moves the authoring instant. The caller needs the id because a
 /// gallery hangs off the version, not the post.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the arguments are the columns of the post and its first version, and a struct would only repeat them"
+)]
 pub async fn insert_post(
     tx: &mut Transaction<'_, Postgres>,
     id: Uuid,
@@ -345,7 +348,10 @@ pub async fn insert_post(
 ///
 /// Returns the new row's id, or None when a row for this authoring instant
 /// was already there; the caller hangs the edit's gallery off the id.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the arguments are the version row's columns, and a struct would only repeat them"
+)]
 pub async fn insert_post_version(
     tx: &mut Transaction<'_, Postgres>,
     post_id: Uuid,
@@ -381,7 +387,10 @@ pub async fn insert_post_version(
 
 /// Inserts a comment's entity row and its first version row; same
 /// pending/idempotence contract as [`insert_post`].
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the arguments are the columns of the comment and its first version, and a struct would only repeat them"
+)]
 pub async fn insert_comment(
     tx: &mut Transaction<'_, Postgres>,
     id: Uuid,
