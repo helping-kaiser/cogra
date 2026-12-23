@@ -4,17 +4,12 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.InviterView
 import com.cogra.domain.Outcome
 import com.cogra.domain.WriteState
-import com.cogra.domain.identity.EndLocalSession
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.AccountRepositoryImpl
 import com.cogra.network.repo.OnboardingRepositoryImpl
 import com.cogra.network.repo.SessionRepositoryImpl
@@ -22,46 +17,24 @@ import com.cogra.network.repo.WriteRepositoryImpl
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
 import java.util.Base64
-import javax.inject.Provider
 
 class RepositoriesTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
-
-    private fun enqueue(json: String) {
-        server.enqueue(MockResponse().setBody(json).addHeader("Content-Type", "application/json"))
-    }
-
-    private fun guard() = AuthGuard(
-        tokenStore,
-        SessionRefresher(tokenStore, EndLocalSession(FakeLockCustodyStore(), tokenStore), Provider { client }),
-    )
+    private fun guard() = api.guard()
 
     @Test
     fun inviteCheckMapsBothBranches() = runTest {
-        val onboarding = OnboardingRepositoryImpl(client, guard())
-        enqueue(
+        val onboarding = OnboardingRepositoryImpl(api.client, guard())
+        api.enqueue(
             """{"data":{"inviteLinkCheck":{"__typename":"InviteLinkCheck",
                "usable":true,"inviterHandle":"inviter","expiresAt":"2027-01-01T00:00:00+00:00"}}}""",
         )
@@ -70,7 +43,7 @@ class RepositoriesTest {
         assertThat(check.inviterHandle).isEqualTo("inviter")
         assertThat(check.expiresAt.toString()).isEqualTo("2027-01-01T00:00:00Z")
 
-        enqueue("""{"data":{"inviteLinkCheck":null}}""")
+        api.enqueue("""{"data":{"inviteLinkCheck":null}}""")
         assertThat((onboarding.checkInviteLink("id") as Outcome.Success).value).isNull()
     }
 
@@ -78,8 +51,8 @@ class RepositoriesTest {
     // written name, else the handle, and the picture unless it is redacted.
     @Test
     fun inviteCheckCarriesTheInvitersFaceAndName() = runTest {
-        val onboarding = OnboardingRepositoryImpl(client, guard())
-        fun answer(name: String, avatarStatus: String) = enqueue(
+        val onboarding = OnboardingRepositoryImpl(api.client, guard())
+        fun answer(name: String, avatarStatus: String) = api.enqueue(
             """{"data":{"inviteLinkCheck":{"__typename":"InviteLinkCheck",
                "usable":true,"inviterHandle":"mira","expiresAt":"2027-01-01T00:00:00+00:00",
                "inviter":{"__typename":"User","handle":"mira",
@@ -94,13 +67,13 @@ class RepositoriesTest {
         answer(" ", "REDACTED")
         val bare = checkNotNull((onboarding.checkInviteLink("id") as Outcome.Success).value)
         assertThat(bare.inviter).isEqualTo(InviterView("mira"))
-        assertThat(server.takeRequest().body.readUtf8()).contains("inviter")
+        assertThat(api.server.takeRequest().body.readUtf8()).contains("inviter")
     }
 
     @Test
     fun registerReturnsTheOrdinarySessionPair() = runTest {
-        val onboarding = OnboardingRepositoryImpl(client, guard())
-        enqueue(
+        val onboarding = OnboardingRepositoryImpl(api.client, guard())
+        api.enqueue(
             """{"data":{"register":{"__typename":"RegisterPayload",
                "auth":{"__typename":"AuthSession","accessToken":"a","refreshToken":"r",
                "user":{"__typename":"User","id":"u1"}},
@@ -108,15 +81,15 @@ class RepositoriesTest {
         )
         val outcome = onboarding.register("l", "h", "e@x.com", "p".repeat(12), "1996-11-07", "phone")
         val tokens = (outcome as Outcome.Success).value
-        assertThat(server.takeRequest().body.readUtf8()).contains("\"dateOfBirth\":\"1996-11-07\"")
+        assertThat(api.server.takeRequest().body.readUtf8()).contains("\"dateOfBirth\":\"1996-11-07\"")
         // The pair carries the account it authenticates.
         assertThat(tokens).isEqualTo(AuthTokens("a", "r", "u1"))
     }
 
     @Test
     fun logInMapsTheGrantWithAndWithoutTheNotice() = runTest {
-        val sessions = SessionRepositoryImpl(client, guard())
-        enqueue(
+        val sessions = SessionRepositoryImpl(api.client, guard())
+        api.enqueue(
             """{"data":{"logIn":{"__typename":"LogInPayload",
                "auth":{"__typename":"AuthSession","accessToken":"a","refreshToken":"r",
                "user":{"__typename":"User","id":"u1"}},
@@ -125,7 +98,7 @@ class RepositoriesTest {
         val notified = (sessions.logIn("e@x.com", "pw", null) as Outcome.Success).value
         assertThat(notified.tokens).isEqualTo(AuthTokens("a", "r", "u1"))
         assertThat(notified.reuseDetectedAt).isEqualTo(Instant.parse("2026-08-10T09:30:00Z"))
-        enqueue(
+        api.enqueue(
             """{"data":{"logIn":{"__typename":"LogInPayload",
                "auth":{"__typename":"AuthSession","accessToken":"a","refreshToken":"r",
                "user":{"__typename":"User","id":"u1"}},
@@ -137,8 +110,8 @@ class RepositoriesTest {
 
     @Test
     fun aRefusalCarriesCodeAndFieldPath() = runTest {
-        val onboarding = OnboardingRepositoryImpl(client, guard())
-        enqueue(
+        val onboarding = OnboardingRepositoryImpl(api.client, guard())
+        api.enqueue(
             """{"data":{"register":{"__typename":"RegisterPayload",
                "auth":null,"expiresAt":null,
                "userErrors":[{"__typename":"UserError","message":"taken",
@@ -153,8 +126,8 @@ class RepositoriesTest {
 
     @Test
     fun anUnderageRefusalCarriesItsCodeAndTheDatesPath() = runTest {
-        val onboarding = OnboardingRepositoryImpl(client, guard())
-        enqueue(
+        val onboarding = OnboardingRepositoryImpl(api.client, guard())
+        api.enqueue(
             """{"data":{"register":{"__typename":"RegisterPayload",
                "auth":null,"expiresAt":null,
                "userErrors":[{"__typename":"UserError","message":"no",
@@ -168,8 +141,8 @@ class RepositoriesTest {
 
     @Test
     fun anUnknownErrorCodeDegradesToUnknown() = runTest {
-        val onboarding = OnboardingRepositoryImpl(client, guard())
-        enqueue(
+        val onboarding = OnboardingRepositoryImpl(api.client, guard())
+        api.enqueue(
             """{"data":{"register":{"__typename":"RegisterPayload",
                "auth":null,"expiresAt":null,
                "userErrors":[{"__typename":"UserError","message":"new refusal",
@@ -182,10 +155,10 @@ class RepositoriesTest {
 
     @Test
     fun applicationStatusMapsTheViewerAndPicksTheLiveRegistration() = runTest {
-        val onboarding = OnboardingRepositoryImpl(client, guard())
+        val onboarding = OnboardingRepositoryImpl(api.client, guard())
         tokenStore.save(AuthTokens("a", "r", "u1"))
         val proposal = Base64.getEncoder().encodeToString(byteArrayOf(1))
-        enqueue(
+        api.enqueue(
             """{"data":{"me":{"__typename":"User","id":"u1","accountState":"APPLICANT","actorPubkey":"attached-key",
                "application":{"__typename":"Application","id":"app1","handle":"joiner",
                  "emailVerified":true,"keyAttached":false,"graphId":null,"approvedAt":null,"landedAt":null,
@@ -212,37 +185,37 @@ class RepositoriesTest {
     /** The viewer read carries the attached key the husk check compares the slot with. */
     @Test
     fun meCarriesTheAttachedKey() = runTest {
-        val account = AccountRepositoryImpl(client, guard())
+        val account = AccountRepositoryImpl(api.client, guard())
         tokenStore.save(AuthTokens("a", "r", "u1"))
-        enqueue(
+        api.enqueue(
             """{"data":{"me":{"__typename":"User","id":"u1","handle":"joiner",
                "displayName":{"__typename":"ModeratedText","value":null},"accountState":"MEMBER",
                "hasReciprocated":true,"vouchBackDismissed":false,"actorPubkey":"attached-key",
                "invitedBy":null,"preferences":null}}}""",
         )
         assertThat((account.me() as Outcome.Success).value?.actorPubkey).isEqualTo("attached-key")
-        assertThat(server.takeRequest().body.readUtf8()).contains("actorPubkey")
+        assertThat(api.server.takeRequest().body.readUtf8()).contains("actorPubkey")
     }
 
     @Test
     fun applicationStatusWithoutAViewerRefuses() = runTest {
-        val onboarding = OnboardingRepositoryImpl(client, guard())
-        enqueue("""{"data":{"me":null}}""")
+        val onboarding = OnboardingRepositoryImpl(api.client, guard())
+        api.enqueue("""{"data":{"me":null}}""")
         val refused = onboarding.applicationStatus() as Outcome.Refused
         assertThat(refused.errors.single().code).isEqualTo(ErrorCode.UNAUTHENTICATED)
     }
 
     @Test
     fun attachActorKeyMapsSuccessAndRefusal() = runTest {
-        val onboarding = OnboardingRepositoryImpl(client, guard())
+        val onboarding = OnboardingRepositoryImpl(api.client, guard())
         tokenStore.save(AuthTokens("a", "r", "u1"))
-        enqueue(
+        api.enqueue(
             """{"data":{"attachActorKey":{"__typename":"AttachActorKeyPayload",
                "user":{"__typename":"User","id":"u1"},"userErrors":[]}}}""",
         )
         assertThat(onboarding.attachActorKey("pk", "addr")).isInstanceOf(Outcome.Success::class.java)
 
-        enqueue(
+        api.enqueue(
             """{"data":{"attachActorKey":{"__typename":"AttachActorKeyPayload",
                "user":null,"userErrors":[{"__typename":"UserError","message":"bound",
                "code":"FORBIDDEN","field":null}]}}}""",
@@ -253,26 +226,26 @@ class RepositoriesTest {
 
     @Test
     fun transportFaultsAreFailed() = runTest {
-        val writes = WriteRepositoryImpl(client, guard())
-        server.enqueue(MockResponse().setResponseCode(500))
+        val writes = WriteRepositoryImpl(api.client, guard())
+        api.server.enqueue(MockResponse().setResponseCode(500))
         assertThat(writes.hostPublicKey()).isInstanceOf(Outcome.Failed::class.java)
 
         // The GraphQL errors array is the transport tier too.
-        enqueue("""{"errors":[{"message":"internal error"}],"data":null}""")
+        api.enqueue("""{"errors":[{"message":"internal error"}],"data":null}""")
         assertThat(writes.stagedWrite("id")).isInstanceOf(Outcome.Failed::class.java)
     }
 
     @Test
     fun anErrorsArrayUnauthenticatedBecomesARefusal() = runTest {
-        val writes = WriteRepositoryImpl(client, guard())
-        enqueue(
+        val writes = WriteRepositoryImpl(api.client, guard())
+        api.enqueue(
             """{"data":null,"errors":[{"message":"authentication required",
                "extensions":{"code":"UNAUTHENTICATED"}}]}""",
         )
         val refused = writes.stagedWrite("id") as Outcome.Refused
         assertThat(refused.errors.single().code).isEqualTo(ErrorCode.UNAUTHENTICATED)
         // Signed out → no refresh, no replay.
-        assertThat(server.requestCount).isEqualTo(1)
+        assertThat(api.server.requestCount).isEqualTo(1)
     }
 
     // ResetNew.md:43, auth.md "Password reset" step 3 — the read-only check
@@ -280,16 +253,16 @@ class RepositoriesTest {
     // unknown), and the token-confirmation rate limit refusing visibly.
     @Test
     fun theResetLinkCheckAnswersLiveSpentOrRateLimited() = runTest {
-        val account = AccountRepositoryImpl(client, guard())
-        enqueue("""{"data":{"passwordResetLinkCheck":true}}""")
+        val account = AccountRepositoryImpl(api.client, guard())
+        api.enqueue("""{"data":{"passwordResetLinkCheck":true}}""")
         assertThat((account.passwordResetLinkCheck("live-token") as Outcome.Success).value).isTrue()
-        assertThat(server.takeRequest().body.readUtf8()).contains("live-token")
+        assertThat(api.server.takeRequest().body.readUtf8()).contains("live-token")
 
-        enqueue("""{"data":{"passwordResetLinkCheck":false}}""")
+        api.enqueue("""{"data":{"passwordResetLinkCheck":false}}""")
         assertThat((account.passwordResetLinkCheck("spent") as Outcome.Success).value).isFalse()
-        server.takeRequest()
+        api.server.takeRequest()
 
-        enqueue(
+        api.enqueue(
             """{"data":null,"errors":[{"message":"too many attempts",
                "extensions":{"code":"RATE_LIMITED"}}]}""",
         )
@@ -302,24 +275,24 @@ class RepositoriesTest {
         // The rate limiter refuses at the transport tier; the client
         // must render "too many attempts", not a connectivity error —
         // and, unlike UNAUTHENTICATED, never refresh-and-replay.
-        val writes = WriteRepositoryImpl(client, guard())
+        val writes = WriteRepositoryImpl(api.client, guard())
         tokenStore.save(AuthTokens("a", "r", "u1"))
-        enqueue(
+        api.enqueue(
             """{"data":null,"errors":[{"message":"too many attempts",
                "extensions":{"code":"RATE_LIMITED"}}]}""",
         )
         val refused = writes.stagedWrite("id") as Outcome.Refused
         assertThat(refused.errors.single().code).isEqualTo(ErrorCode.RATE_LIMITED)
         // Even signed in: one request — no refresh, no replay.
-        assertThat(server.requestCount).isEqualTo(1)
+        assertThat(api.server.requestCount).isEqualTo(1)
     }
 
     @Test
     fun stagedWriteFieldsMapToTheDomainView() = runTest {
-        val writes = WriteRepositoryImpl(client, guard())
+        val writes = WriteRepositoryImpl(api.client, guard())
         tokenStore.save(AuthTokens("a", "r", "u1"))
         val proposal = Base64.getEncoder().encodeToString(byteArrayOf(1, 2, 3))
-        enqueue(
+        api.enqueue(
             """{"data":{"stagedWrite":{"__typename":"StagedWrite","carried":false,"id":"w1",
                "state":"AWAITING_APPROVAL","family":"OPINION",
                "canonicalProposal":"$proposal","verifiedAct":null,"record":null}}}""",
@@ -334,11 +307,11 @@ class RepositoriesTest {
 
     @Test
     fun theHostKeyIsCachedPerProcess() = runTest {
-        val writes = WriteRepositoryImpl(client, guard())
+        val writes = WriteRepositoryImpl(api.client, guard())
         val key = Base64.getEncoder().encodeToString(ByteArray(32) { 7 })
-        enqueue("""{"data":{"hostPublicKey":"$key"}}""")
+        api.enqueue("""{"data":{"hostPublicKey":"$key"}}""")
         assertThat((writes.hostPublicKey() as Outcome.Success).value).isEqualTo(ByteArray(32) { 7 })
         assertThat((writes.hostPublicKey() as Outcome.Success).value).isEqualTo(ByteArray(32) { 7 })
-        assertThat(server.requestCount).isEqualTo(1)
+        assertThat(api.server.requestCount).isEqualTo(1)
     }
 }

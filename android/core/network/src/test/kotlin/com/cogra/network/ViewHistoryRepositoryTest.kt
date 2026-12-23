@@ -4,73 +4,42 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.has
 import com.cogra.domain.history.SeenEntry
 import com.cogra.domain.history.SeenPage
-import com.cogra.domain.identity.EndLocalSession
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.ViewHistoryRepositoryImpl
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
-import javax.inject.Provider
 
 class ViewHistoryRepositoryTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
-
-    private fun enqueue(json: String) {
-        server.enqueue(MockResponse().setBody(json).addHeader("Content-Type", "application/json"))
-    }
-
-    private fun repo() = ViewHistoryRepositoryImpl(
-        client,
-        AuthGuard(
-            tokenStore,
-            SessionRefresher(tokenStore, EndLocalSession(FakeLockCustodyStore(), tokenStore), Provider { client }),
-        ),
-    )
+    private fun repo() = ViewHistoryRepositoryImpl(api.client, api.guard())
 
     @Test
     fun aBatchTravelsInTheOrderItWasSeen() = runTest {
-        enqueue("""{"data":{"markSeen":{"__typename":"MarkSeenPayload","ok":true,"userErrors":[]}}}""")
+        api.enqueue("""{"data":{"markSeen":{"__typename":"MarkSeenPayload","ok":true,"userErrors":[]}}}""")
 
         val outcome = repo().markSeen(listOf("c3", "p1", "p2"))
 
         assertThat(outcome).isEqualTo(Outcome.Success(Unit))
-        val body = server.takeRequest().body.readUtf8()
+        val body = api.server.takeRequest().body.readUtf8()
         assertThat(body).contains("\"nodes\":[\"c3\",\"p1\",\"p2\"]")
     }
 
     @Test
     fun aTrippedRateLimitIsARateLimitedRefusal() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":null,"errors":[{"message":"too many requests",
                "extensions":{"code":"RATE_LIMITED"}}]}""",
         )
@@ -83,7 +52,7 @@ class ViewHistoryRepositoryTest {
 
     @Test
     fun anOverLongBatchIsABadInputRefusal() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"markSeen":{"__typename":"MarkSeenPayload","ok":null,"userErrors":[
                {"__typename":"UserError","code":"BAD_INPUT","message":"at most 100","field":["nodes"]}]}}}""",
         )
@@ -99,7 +68,7 @@ class ViewHistoryRepositoryTest {
 
     @Test
     fun aSeenPageCarriesTheReaderTheIdsAndTheCursor() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"me":{"__typename":"User","id":"u1","viewHistory":{"__typename":"ViewHistoryConnection",
                "edges":[
                  {"__typename":"ViewHistoryEdge","firstSeenAt":"2026-10-13T09:00:00+00:00",
@@ -122,14 +91,14 @@ class ViewHistoryRepositoryTest {
                 hasNextPage = true,
             ),
         )
-        val body = server.takeRequest().body.readUtf8()
+        val body = api.server.takeRequest().body.readUtf8()
         assertThat(body).contains("\"first\":100")
         assertThat(body).contains("\"after\":\"c1\"")
     }
 
     @Test
     fun aSeenPageWithNoReaderIsNull() = runTest {
-        enqueue("""{"data":{"me":null}}""")
+        api.enqueue("""{"data":{"me":null}}""")
 
         assertThat(repo().seenPage(100, after = null)).isEqualTo(Outcome.Success(null))
     }

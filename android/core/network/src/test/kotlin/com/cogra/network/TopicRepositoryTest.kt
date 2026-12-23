@@ -5,60 +5,30 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.Outcome
 import com.cogra.domain.TaggedContentKind
 import com.cogra.domain.TaggedNode
-import com.cogra.domain.identity.EndLocalSession
 import com.cogra.domain.saved.CommentTarget
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.TopicRepositoryImpl
 import com.google.common.truth.Truth.assertThat
-import javax.inject.Provider
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
 class TopicRepositoryTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
-
-    private fun enqueue(json: String) {
-        server.enqueue(MockResponse().setBody(json).addHeader("Content-Type", "application/json"))
-    }
-
-    private fun repo() = TopicRepositoryImpl(
-        client,
-        AuthGuard(
-            tokenStore,
-            SessionRefresher(tokenStore, EndLocalSession(FakeLockCustodyStore(), tokenStore), Provider { client }),
-        ),
-    )
+    private fun repo() = TopicRepositoryImpl(api.client, api.guard())
 
     @Test
     fun hashtagResolvesTheCanonicalName() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"hashtag":{"__typename":"Hashtag","id":"h1",
                "name":{"__typename":"ModeratedText","value":"rust","status":"NORMAL"},
                "taggedContent":[]}}}""",
@@ -73,7 +43,7 @@ class TopicRepositoryTest {
 
     @Test
     fun aNameTheSubstrateCannotCarryResolvesNull() = runTest {
-        enqueue("""{"data":{"hashtag":null}}""")
+        api.enqueue("""{"data":{"hashtag":null}}""")
         val outcome = repo().hashtag("münchen")
         assertThat((outcome as Outcome.Success).value).isNull()
     }
@@ -93,8 +63,8 @@ class TopicRepositoryTest {
 
     @Test
     fun taggedContentMapsBothPostsAndComments() = runTest {
-        enqueue(hashtagJson(row(taggedPostJson(), 0.1, 1.0, false), row(namedComment, 0.4, 0.9, true)))
-        enqueue(commentCardsJson())
+        api.enqueue(hashtagJson(row(taggedPostJson(), 0.1, 1.0, false), row(namedComment, 0.4, 0.9, true)))
+        api.enqueue(commentCardsJson())
         val entries = (repo().taggedContent("rust") as Outcome.Success).value
         assertThat(entries).hasSize(2)
         val post = entries.first { it.kind == TaggedContentKind.POST }
@@ -119,8 +89,8 @@ class TopicRepositoryTest {
      */
     @Test
     fun taggedContentCarriesEachNodeAsItsCardReadsIt() = runTest {
-        enqueue(hashtagJson(row(taggedPostJson(), 0.1, 1.0, false), row(namedComment, 0.4, 0.9, true)))
-        enqueue(commentCardsJson())
+        api.enqueue(hashtagJson(row(taggedPostJson(), 0.1, 1.0, false), row(namedComment, 0.4, 0.9, true)))
+        api.enqueue(commentCardsJson())
         val entries = (repo().taggedContent("rust") as Outcome.Success).value
         val post = (entries[0].node as TaggedNode.Post).post
         assertThat(post.id).isEqualTo("p1")
@@ -136,8 +106,8 @@ class TopicRepositoryTest {
         assertThat(target.title.value).isEqualTo("Salt maps")
         assertThat(target.authorHandle).isEqualTo("sol")
         // The second read asks for exactly the comment rows the first named.
-        server.takeRequest()
-        val second = server.takeRequest().body.readUtf8()
+        api.server.takeRequest()
+        val second = api.server.takeRequest().body.readUtf8()
         assertThat(second).contains("TaggedComments")
         assertThat(second).contains("\"ids\":[\"c1\"]")
     }
@@ -145,36 +115,36 @@ class TopicRepositoryTest {
     // A page that tags no comment sends one read: the posts' cards ride it.
     @Test
     fun aPageWithOnlyPostsSendsNoCommentRead() = runTest {
-        enqueue(hashtagJson(row(taggedPostJson(), 0.1, 1.0, false)))
+        api.enqueue(hashtagJson(row(taggedPostJson(), 0.1, 1.0, false)))
         val entries = (repo().taggedContent("rust") as Outcome.Success).value
         assertThat((entries.single().node as TaggedNode.Post).post.id).isEqualTo("p1")
-        assertThat(server.requestCount).isEqualTo(1)
+        assertThat(api.server.requestCount).isEqualTo(1)
     }
 
     // A page of comments alone takes every card from the second read.
     @Test
     fun aPageWithOnlyCommentsFillsEveryCardFromTheSecondRead() = runTest {
-        enqueue(hashtagJson(row(namedComment, 0.4, 0.9, false)))
-        enqueue(commentCardsJson())
+        api.enqueue(hashtagJson(row(namedComment, 0.4, 0.9, false)))
+        api.enqueue(commentCardsJson())
         val entries = (repo().taggedContent("rust") as Outcome.Success).value
         assertThat((entries.single().node as TaggedNode.Comment).listed.comment.id).isEqualTo("c1")
-        assertThat(server.requestCount).isEqualTo(2)
+        assertThat(api.server.requestCount).isEqualTo(2)
     }
 
     // Either read failing fails the page, as the one read did (TagPage's
     // states): no page of posts with its comment rows silently missing.
     @Test
     fun aFailedCommentReadFailsThePage() = runTest {
-        enqueue(hashtagJson(row(taggedPostJson(), 0.1, 1.0, false), row(namedComment, 0.4, 0.9, false)))
-        server.enqueue(MockResponse().setResponseCode(500))
+        api.enqueue(hashtagJson(row(taggedPostJson(), 0.1, 1.0, false), row(namedComment, 0.4, 0.9, false)))
+        api.server.enqueue(MockResponse().setResponseCode(500))
         assertThat(repo().taggedContent("rust")).isInstanceOf(Outcome.Failed::class.java)
     }
 
     // A comment slot that resolves to nothing leaves its row without a card.
     @Test
     fun aCommentThatNoLongerResolvesStandsWithoutACard() = runTest {
-        enqueue(hashtagJson(row(namedComment, 0.4, 0.9, false)))
-        enqueue("""{"data":{"nodes":[null]}}""")
+        api.enqueue(hashtagJson(row(namedComment, 0.4, 0.9, false)))
+        api.enqueue("""{"data":{"nodes":[null]}}""")
         val entries = (repo().taggedContent("rust") as Outcome.Success).value
         assertThat(entries.single().node).isNull()
     }
@@ -225,7 +195,7 @@ class TopicRepositoryTest {
 
     @Test
     fun prepareTagSendsTheTargetAndNameOnTheWire() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"prepareTag":{"__typename":"PreparePayload",
                "writes":[{"__typename":"PreparedWrite","id":"w1","family":"TAG",
                           "canonicalProposal":"AA==","gcAfterEpochs":8}],
@@ -235,7 +205,7 @@ class TopicRepositoryTest {
         // — the wire requires them and fills nothing in.
         val outcome = repo().prepareTag("post-1", "rust", pDirected = 0.0, pInterest = 0.0)
         assertThat(outcome).isInstanceOf(Outcome.Success::class.java)
-        val body = server.takeRequest().body.readUtf8()
+        val body = api.server.takeRequest().body.readUtf8()
         assertThat(body).contains("\"target\":\"post-1\"")
         assertThat(body).contains("\"name\":\"rust\"")
         assertThat(body).contains("\"pDirected\":0.0")
@@ -244,14 +214,14 @@ class TopicRepositoryTest {
 
     @Test
     fun prepareTagCarriesBothParametersWhenTheSlidersWereUsed() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"prepareTag":{"__typename":"PreparePayload",
                "writes":[{"__typename":"PreparedWrite","id":"w1","family":"TAG",
                           "canonicalProposal":"AA==","gcAfterEpochs":8}],
                "userErrors":[]}}}""",
         )
         repo().prepareTag("post-1", "rust", pDirected = 0.4, pInterest = 0.75)
-        val body = server.takeRequest().body.readUtf8()
+        val body = api.server.takeRequest().body.readUtf8()
         assertThat(body).contains("\"pDirected\":0.4")
         assertThat(body).contains("\"pInterest\":0.75")
     }
