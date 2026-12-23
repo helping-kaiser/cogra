@@ -68,7 +68,6 @@ const typeNew = (value: string) => {
 
 const GOOD = "a fresh strong password";
 const MISMATCH = "The two passwords don't match.";
-const WAITS = "Waiting for both passwords";
 
 beforeEach(() => {
   push.mockReset();
@@ -186,30 +185,23 @@ describe("ChangePassword", () => {
     expect(screen.getByTestId("hidden-username")).toHaveAttribute("autocomplete", "username");
   });
 
-  // ChangePassword.md: "ALWAYS Change password stands disabled with no line
-  // above it and its spoken description reads Waiting for both passwords GIVEN
-  // any password field is empty" and "WHEN all three password fields hold a
-  // character -> Change password wakes AND its spoken description Waiting for
-  // both passwords goes".
+  // ChangePassword.md: "ALWAYS Change password stands disabled, with no line
+  // above it, GIVEN any password field is empty" and "WHEN all three password
+  // fields hold a character -> Change password wakes".
   it("change_password_stands_disabled_with_no_line_until_all_three_fields_hold_a_character", () => {
     renderPage();
     const commit = screen.getByTestId("changePassword.commit.action");
     expect(commit).toBeDisabled();
     expect(screen.queryByTestId("changePassword.commit.reason")).not.toBeInTheDocument();
-    expect(commit).toHaveTextContent(/^Change password$/);
-    expect(commit).toHaveAccessibleDescription(WAITS);
-    expect(screen.getByText(WAITS)).toHaveClass("sr-only");
+    expect(commit).not.toHaveAttribute("aria-describedby");
+    expect(screen.getByTestId("changePassword.commit")).toHaveTextContent(/^Change password$/);
     type("current", "x");
     type("password", "y");
     expect(commit).toBeDisabled();
-    expect(commit).toHaveAccessibleDescription(WAITS);
     type("confirm", "z");
     expect(commit).toBeEnabled();
-    expect(commit).not.toHaveAccessibleDescription();
-    expect(screen.queryByText(WAITS)).not.toBeInTheDocument();
     type("current", "");
     expect(commit).toBeDisabled();
-    expect(commit).toHaveAccessibleDescription(WAITS);
     expect(screen.queryByTestId("changePassword.commit.reason")).not.toBeInTheDocument();
   });
 
