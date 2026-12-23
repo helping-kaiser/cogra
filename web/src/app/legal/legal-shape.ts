@@ -12,6 +12,7 @@
 //   can produce), one jump for each section.
 // - A table is stacked: a row is a block, its first cell a bold line, every
 //   other cell under its column's name.
+// - A mail address written bare becomes a link to the reader's mail.
 // - The text's own elements wear their registered names, each keyed by its
 //   place among its own kind; what stands inside another element has none.
 // - The Imprint is one text in two languages: a half for each, its elements
@@ -94,6 +95,32 @@ function stackedTable(table: MdNode): void {
   );
   table.type = "legal-table";
   become(table, "div", { className: "flex flex-col border-t border-outline-variant" });
+}
+
+/**
+ * An address in running words, as GitHub's Markdown finds one in its "extended
+ * email autolink" (https://github.github.com/gfm/#autolinks-extension-): its
+ * pattern and its two refusals, a slash before it and a domain that ends in a
+ * hyphen, an underscore or a digit. The published extension for it is not taken
+ * because it links bare web addresses with it, which no rule asks for.
+ */
+const MAIL_ADDRESS = /(?<=^|\s|(?!\/)[\p{P}\p{S}])[-.\w+]+@[-\w]+(?:\.[-\w]+)+/gu;
+const NO_DOMAIN_END = /[-_\d]$/;
+
+/** Running words with every mail address in them a link to it. */
+function withMailLinks(words: MdNode): MdNode[] {
+  const value = words.value ?? "";
+  const parts: MdNode[] = [];
+  let from = 0;
+  for (const { 0: address, index } of value.matchAll(MAIL_ADDRESS)) {
+    if (NO_DOMAIN_END.test(address)) continue;
+    if (index > from) parts.push({ type: "text", value: value.slice(from, index) });
+    parts.push({ type: "link", url: `mailto:${address}`, children: [{ type: "text", value: address }] });
+    from = index + address.length;
+  }
+  if (from === 0) return [words];
+  if (from < value.length) parts.push({ type: "text", value: value.slice(from) });
+  return parts;
 }
 
 const LISTS = { bullets: "list-disc ps-5", inner: "list-[circle] ps-5", numbers: "list-decimal ps-7" };
@@ -220,11 +247,16 @@ function shaped(
     return testAttributes(instance(text, kind, String(place)));
   };
 
-  const walk = (node: MdNode, listLevel: number) => {
+  const walk = (node: MdNode, listLevel: number, inLink = false) => {
     if (node.type === "link" || node.type === "definition") node.url = insideTarget(node.url ?? "");
     dress(node, listLevel);
+    // A link holds no other.
+    const linked = inLink || node.type === "link" || node.type === "linkReference";
+    if (!linked && node.children !== undefined) {
+      node.children = node.children.flatMap((child) => (child.type === "text" ? withMailLinks(child) : [child]));
+    }
     const inner = node.type === "list" ? listLevel + 1 : listLevel;
-    for (const child of node.children ?? []) walk(child, inner);
+    for (const child of node.children ?? []) walk(child, inner, linked);
   };
 
   const head: MdNode[] = [];

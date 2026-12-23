@@ -41,7 +41,6 @@
     <ID>MatchingDeclarationName:TopicChip.kt:TagChipValues</ID>
     <ID>MaxLineLength:StancePadTest.kt:StancePadTest$landing = StanceLanding(StancePoint(0.0, 0.4), inertDirected = true, inertInterest = false, severance = false)</ID>
     <ID>MaxLineLength:StancePadTest.kt:StancePadTest$landing = StanceLanding(StancePoint.Origin, inertDirected = true, inertInterest = true, severance = true)</ID>
-    <ID>SwallowedException:KeyGate.kt:e: ActivityNotFoundException</ID>
     <ID>TooManyFunctions:CropState.kt:CropState</ID>
   </CurrentIssues>
 </SmellBaseline>

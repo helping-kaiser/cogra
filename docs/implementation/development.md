@@ -467,6 +467,13 @@ without a hold change nothing and exit with an error. The output names
 the handle, the id, the states with their times, and a confirmed
 deletion's date if one is running.
 
+The command never migrates, `show` included. Before it reads or writes
+an account it compares the database's applied migrations with the ones
+in its own binary, and refuses with an error when the database is
+behind, is ahead, or has applied another text of a migration; the line
+says which, and what to do. A dev database is migrated first with
+`make migrate`.
+
 ### Postgres
 
 Connect with any Postgres client using credentials from `.env`:

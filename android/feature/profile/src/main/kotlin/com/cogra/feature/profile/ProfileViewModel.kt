@@ -41,6 +41,8 @@ enum class ProfileTab(val id: String) {
 }
 
 data class ProfileUiState(
+    /** The handle the page was opened by; null on the reader's own root, which asks for none. */
+    val asked: String? = null,
     val loading: Boolean = true,
     /** The read in flight, not the empty screen (PostDetail's twin field). */
     val refreshing: Boolean = false,
@@ -94,6 +96,13 @@ data class ProfileUiState(
 ) {
     /** Nobody by this name, or no answer with nothing held: there is no profile to read. */
     val unread: Boolean get() = !loading && (notFound || (transportFailed && profile == null))
+
+    /**
+     * The handle the header is titled with: the person's (ProfileOther.md:3), none on
+     * a deleted account (ProfileDeleted.md:9), and on a page with no profile to read
+     * the one that was asked for (ProfileUnreachable.md:5, ProfileNotFound.md:5).
+     */
+    val titleHandle: String? get() = if (unread) asked else profile?.takeUnless { it.deleted }?.handle
 
     /** How many cards or acts the standing tab lists. */
     val listed: Int
@@ -173,6 +182,7 @@ class ProfileViewModel @Inject constructor(
         if (started) return
         started = true
         this.handle = handle
+        _state.update { it.copy(asked = handle) }
         refresh()
     }
 

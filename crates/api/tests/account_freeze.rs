@@ -12,8 +12,9 @@ use async_graphql::parser::types::{BaseType, Type, TypeKind, TypeSystemDefinitio
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use postgres_store::freeze::{self, Act, Freeze, FreezeKind, Outcome};
-use postgres_store::{PgPool, auth as store};
+use postgres_store::{MIGRATOR, PgPool, auth as store};
 use serde_json::{Value, json};
+use sqlx::migrate::{Migrate, Migration, MigrationType};
 use std::collections::{BTreeSet, HashMap};
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -721,6 +722,27 @@ async fn every_freeze_keeps_its_row(pool: PgPool) {
     );
 }
 
+/// Runs the operator's command on the pool's database, as the operator
+/// does: whether it succeeded, and everything it printed.
+async fn operate(pool: &PgPool, command: &str, account: &str) -> (bool, String) {
+    use sqlx::ConnectOptions;
+    let ran = tokio::process::Command::new(env!("CARGO_BIN_EXE_account"))
+        .args([command, account])
+        .env(
+            "DATABASE_URL",
+            pool.connect_options().to_url_lossy().as_str(),
+        )
+        .output()
+        .await
+        .expect("runs");
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    (ran.status.success(), said)
+}
+
 /// The operator's command as the operator runs it: the handle or the id,
 /// the states it prints, a refusal's exit code, and nothing printed that is
 /// private to the holder.
@@ -729,8 +751,6 @@ async fn every_freeze_keeps_its_row(pool: PgPool) {
 /// ´claim:freeze:the-operator-command-moves-the-states´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_operator_command_moves_the_states(pool: PgPool) {
-    use sqlx::ConnectOptions;
-    let database_url = pool.connect_options().to_url_lossy().to_string();
     let rig = rig(pool);
     let (user, _) = rig.seed_member("mia", "mia@example.com").await;
     let id = user.to_string();
@@ -746,23 +766,141 @@ async fn the_operator_command_moves_the_states(pool: PgPool) {
         ("show", &id, true, "    legal hold: "),
         ("show", "nobody", false, "no such account"),
     ] {
-        let ran = tokio::process::Command::new(env!("CARGO_BIN_EXE_account"))
-            .args([command, account])
-            .env("DATABASE_URL", &database_url)
-            .output()
-            .await
-            .expect("runs");
-        let said = format!(
-            "{}{}",
-            String::from_utf8_lossy(&ran.stdout),
-            String::from_utf8_lossy(&ran.stderr)
-        );
-        assert_eq!(
-            ran.status.success(),
-            succeeds,
-            "{command} {account}: {said}"
-        );
+        let (succeeded, said) = operate(&rig.pool, command, account).await;
+        assert_eq!(succeeded, succeeds, "{command} {account}: {said}");
         assert!(said.contains(says), "{command} {account}: {said}");
         assert!(!said.contains("example.com"), "{command} {account}: {said}");
     }
+}
+
+const COMMANDS: [&str; 5] = ["freeze", "hold", "release-hold", "unfreeze", "show"];
+
+/// Every subcommand exits with an error and prints `line`.
+async fn every_command_refuses(pool: &PgPool, account: &str, line: &str) {
+    for command in COMMANDS {
+        let (succeeded, said) = operate(pool, command, account).await;
+        assert!(!succeeded, "{command} {account}: {said}");
+        assert!(said.contains(line), "{command} {account}: {said}");
+    }
+}
+
+/// The migrations the database has applied, with their checksums.
+async fn applied(pool: &PgPool) -> Vec<(i64, Vec<u8>)> {
+    let mut conn = pool.acquire().await.expect("conn");
+    conn.list_applied_migrations()
+        .await
+        .expect("the applied migrations")
+        .into_iter()
+        .map(|m| (m.version, m.checksum.into_owned()))
+        .collect()
+}
+
+/// Two databases are behind: one nothing has migrated, and one that lacks
+/// only the newest migration. Neither gains a table or a migration.
+///
+/// On a database behind it the operator's command refuses, names both sides and migrates nothing.
+/// ´claim:freeze:the-operator-command-refuses-a-database-behind-it´
+#[sqlx::test(migrations = false)]
+async fn the_operator_command_refuses_a_database_behind_it(pool: PgPool) {
+    let carried: Vec<&Migration> = MIGRATOR.iter().collect();
+    let (newest, earlier) = carried.split_last().expect("migrations");
+    let command_side = format!("{} migrations, newest {}", carried.len(), newest.version);
+    let ending = "Starting the API of the same version migrates it; \
+                  on a dev machine: `make migrate`";
+
+    let line = format!(
+        "refused, nothing changed: the database is behind this command: migration {} is not \
+         applied (database: no migrations; command: {command_side}). {ending}\n",
+        carried[0].version
+    );
+    every_command_refuses(&pool, "mia", &line).await;
+    let tables: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public'",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("counts");
+    assert_eq!(tables, 0);
+
+    let mut conn = pool.acquire().await.expect("conn");
+    conn.ensure_migrations_table().await.expect("the table");
+    for migration in earlier {
+        conn.apply(migration).await.expect("applies");
+    }
+    drop(conn);
+    let before = applied(&pool).await;
+    let line = format!(
+        "refused, nothing changed: the database is behind this command: migration {} is not \
+         applied (database: {} migrations, newest {}; command: {command_side}). {ending}\n",
+        newest.version,
+        earlier.len(),
+        earlier.last().expect("an earlier one").version
+    );
+    every_command_refuses(&pool, "mia", &line).await;
+    assert_eq!(applied(&pool).await, before);
+}
+
+/// The state after an older image meets a newer database, and the one after
+/// an applied migration's file was changed. One account is held and one is
+/// free, so that every act would have something to write.
+///
+/// On a database that is ahead of it or holds another text of a migration the operator's command refuses, says which, and leaves every freeze as it was.
+/// ´claim:freeze:the-operator-command-refuses-a-database-it-does-not-know´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_operator_command_refuses_a_database_it_does_not_know(pool: PgPool) {
+    let rig = rig(pool);
+    let (held, _) = rig.seed_member("mia", "mia@example.com").await;
+    let (free, _) = rig.seed_member("noa", "noa@example.com").await;
+    change(&rig, held, Act::Hold).await;
+    let history = freeze::history(&rig.pool, held).await.expect("reads");
+    let newest = MIGRATOR.iter().last().expect("migrations").version;
+    let count = MIGRATOR.iter().count();
+
+    let later = Migration::new(
+        99990101000000,
+        "later".into(),
+        MigrationType::Simple,
+        "SELECT 1".into(),
+        false,
+    );
+    let mut conn = rig.pool.acquire().await.expect("conn");
+    conn.apply(&later).await.expect("applies");
+    drop(conn);
+    let ahead = format!(
+        "refused, nothing changed: the database is ahead of this command: it has migration \
+         99990101000000, which this command does not know (database: {} migrations, newest \
+         99990101000000; command: {count} migrations, newest {newest}). Use the image that \
+         matches the database\n",
+        count + 1
+    );
+    for account in ["mia", "noa"] {
+        every_command_refuses(&rig.pool, account, &ahead).await;
+    }
+
+    sqlx::query("DELETE FROM _sqlx_migrations WHERE version = $1")
+        .bind(later.version)
+        .execute(&rig.pool)
+        .await
+        .expect("deletes");
+    sqlx::query("UPDATE _sqlx_migrations SET checksum = '\\x00' WHERE version = $1")
+        .bind(newest)
+        .execute(&rig.pool)
+        .await
+        .expect("updates");
+    let changed = format!(
+        "refused, nothing changed: migration {newest} in the database differs from the one this \
+         command carries (checksum). Use the image that matches the database\n"
+    );
+    for account in ["mia", "noa"] {
+        every_command_refuses(&rig.pool, account, &changed).await;
+    }
+
+    assert_eq!(
+        freeze::history(&rig.pool, held).await.expect("reads"),
+        history
+    );
+    assert_eq!(
+        freeze::history(&rig.pool, free).await.expect("reads"),
+        vec![]
+    );
 }

@@ -1258,15 +1258,19 @@ class CograNavGraphTest {
         assertThat(navController.previousBackStackEntry?.destination?.hasRoute<ResetNew>()).isNotEqualTo(true)
     }
 
-    /** The check finds no answer: the form stands — its press still meets a spent link (design gap, named). */
+    /** ResetNew.md:9, :15 — a check with no answer opens no form; Retry checks the link again. */
     @Test
-    fun `a_reset_link_check_without_an_answer_opens_the_form`() {
+    fun `a_reset_link_check_without_an_answer_offers_retry_and_never_the_form`() {
         account.resetLinkCheck = com.cogra.domain.Outcome.Failed(java.io.IOException("offline"))
         render()
         waitForTag("login_email")
         navController.handleDeepLink(joinIntent("/reset?token=unchecked"))
-        waitForTag("reset.password.input")
+        waitForTag("reset.fault.retry")
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<ResetNew>()).isTrue()
+        assertThat(compose.onAllNodesWithTag("reset.password.input").fetchSemanticsNodes()).isEmpty()
+        account.resetLinkCheck = com.cogra.domain.Outcome.Success(true)
+        compose.onNodeWithTag("reset.fault.retry").performClick()
+        waitForTag("reset.password.input")
     }
 
     /** ResetExpired.md:15 — Reset your password opens Reset with its field empty, in this screen's place. */

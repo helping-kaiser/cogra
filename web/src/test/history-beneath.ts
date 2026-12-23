@@ -4,7 +4,10 @@
 
 const ORIGIN = "http://localhost:3000";
 
-/** Stands the history up and returns the address each traversal goes to, in order. */
+/** One window has one history, so whoever listens hears every later standing of it. */
+const listeners = new EventTarget();
+
+/** Stands the history up, tells the window it moved, and returns the address each traversal goes to, in order. */
 export function historyHolds(...paths: readonly (string | null)[]): string[] {
   const traversed: string[] = [];
   const entries = paths.map((path, index) => ({
@@ -22,8 +25,12 @@ export function historyHolds(...paths: readonly (string | null)[]): string[] {
         // Overtaken by another navigation, as a browser may answer.
         return { committed: Promise.reject(new Error("aborted")), finished: Promise.reject(new Error("aborted")) };
       },
+      addEventListener: listeners.addEventListener.bind(listeners),
+      dispatchEvent: listeners.dispatchEvent.bind(listeners),
+      removeEventListener: listeners.removeEventListener.bind(listeners),
     },
   });
+  listeners.dispatchEvent(new Event("currententrychange"));
   return traversed;
 }
 

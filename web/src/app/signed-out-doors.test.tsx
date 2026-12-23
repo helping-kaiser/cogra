@@ -453,7 +453,63 @@ describe("Back from a door's page", () => {
   });
 });
 
-// SignIn.md:83, InviteEntry.md:33, Reset.md:27, Join.md:55: a form's ways out
+// Imprint.md:23, :29, SignIn.md:105: the way back is held for one trip. Once
+// the reader stands where that trip does not lead, nothing is held, so a later
+// arrival at the same history entry finds the fields empty.
+describe("what a form held for the way back", () => {
+  /** Fills the sign-in form and leaves it by its door to the Terms. */
+  function leaveSignIn() {
+    const at = trip(<LoginForm />, "/login");
+    typeInto("signIn.email.input", "ada@example.org");
+    typeInto("signIn.password.input", "correct horse battery");
+    at.leaveBy("signIn.legal.terms");
+    return at;
+  }
+  const fields = () => [valueOf("signIn.email.input"), valueOf("signIn.password.input")];
+
+  it.each([
+    ["a page opened over the legal one", ["/feed", "/login", "/terms", "/explore"]],
+    ["a jump past the form, down the history", ["/feed"]],
+    ["another page in the legal one's place", ["/feed", "/login", "/explore"]],
+    ["another page in the form's own place", ["/feed", "/feed"]],
+    ["a legal page beneath the form, which no trip from it opened", ["/terms"]],
+  ])("is dropped by %s", (_way, history) => {
+    const at = leaveSignIn();
+    historyHolds(...history);
+    at.comeBack();
+    expect(fields()).toEqual(["", ""]);
+  });
+
+  it("is dropped by a page opened from a second legal page", () => {
+    const at = leaveSignIn();
+    historyHolds("/feed", "/login", "/terms", "/privacy?from=terms");
+    historyHolds("/feed", "/login", "/terms", "/privacy?from=terms", "/explore");
+    at.comeBack();
+    expect(fields()).toEqual(["", ""]);
+  });
+
+  it("survives a trip through two legal pages and Back twice", () => {
+    const at = leaveSignIn();
+    historyHolds("/feed", "/login", "/terms", "/imprint?from=terms");
+    historyHolds("/feed", "/login", "/terms");
+    at.comeBack();
+    expect(fields()).toEqual(["ada@example.org", "correct horse battery"]);
+  });
+
+  it("survives the browser letting its oldest entry go", () => {
+    const at = leaveSignIn();
+    // A full history drops its first entry, and every other one moves down by one.
+    const [, form, page] = window.navigation.entries();
+    Object.assign(form!, { index: 0 });
+    Object.assign(page!, { index: 1 });
+    Object.assign(window.navigation, { entries: () => [form, page] });
+    window.navigation.dispatchEvent(new Event("currententrychange"));
+    at.comeBack();
+    expect(fields()).toEqual(["ada@example.org", "correct horse battery"]);
+  });
+});
+
+// SignIn.md:83, InviteEntry.md:33, Reset.md:27, Join.md:51: a form's ways out
 // refuse a press while it waits on its answer, undimmed.
 describe("the doors hold with the screen's other ways out", () => {
   const pending = () => new Promise<never>(() => {});
