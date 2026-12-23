@@ -95,11 +95,13 @@ export function commentCover(comment: {
   readonly content: Text;
   readonly author?: Author;
   readonly createdAt?: string | null;
+  readonly removal?: { readonly by: string } | null;
 }): TraceCover {
+  const removed = comment.removal?.by === "PLATFORM" ? REMOVED_WORDS.cogra : REMOVED_WORDS.author;
   return {
     kind: "comment",
     title: comment.author ? `@${comment.author.handle}` : "Deleted account",
-    snippet: comment.content.status === "REDACTED" ? REMOVED_WORDS.author : words(comment.content.value),
+    snippet: comment.content.status === "REDACTED" ? removed : words(comment.content.value),
     disc: discOf(comment.author ?? null),
     markSrc: null,
     createdAt: comment.createdAt ?? null,
