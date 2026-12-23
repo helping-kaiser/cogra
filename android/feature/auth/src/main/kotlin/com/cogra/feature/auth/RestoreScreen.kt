@@ -1,34 +1,39 @@
+// Restore (`_shared.jsx` `RestoreBody`, `Restore.md`): the recovery code
+// opens the account's backup on this device. The board registers no
+// data-node, so the tags here are the screen's own.
+
 package com.cogra.feature.auth
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.cogra.core.designsystem.ErrorLine
+import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.RecoveryCodeKeyboardOptions
+import com.cogra.core.designsystem.v2.atom.CograTextField
 import com.cogra.core.designsystem.v2.atom.PageHeader
+import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.domain.identity.RestoreResult
 
 @Composable
@@ -58,60 +63,97 @@ fun RestoreScreen(
     onSubmit: () -> Unit,
     onBack: () -> Unit = {},
 ) {
-    Scaffold(topBar = { PageHeader(onBack = onBack, testTag = "restore_header") }) { padding ->
+    // Restore.md:49 — the ways out refuse a press, undimmed, while the restore waits.
+    BackHandler(enabled = state.inProgress) {}
+    Scaffold(
+        topBar = { PageHeader(onBack = { if (!state.inProgress) onBack() }, testTag = "restore_header") },
+    ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 32.dp),
         ) {
             Text(
                 text = stringResource(R.string.restore_title),
                 style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(stringResource(R.string.restore_explainer))
-            OutlinedTextField(
-                value = state.code,
-                onValueChange = onCodeChange,
-                label = { Text(stringResource(R.string.restore_code)) },
-                singleLine = true,
-                keyboardOptions = RecoveryCodeKeyboardOptions,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("restore_code"),
+                    .semantics { heading() },
             )
+            Spacer(Modifier.height(32.dp))
+            CodeField(state, onCodeChange, onSubmit)
+            Spacer(Modifier.height(16.dp))
             ForgetOnSignOutRow(
                 checked = state.forgetOnSignOut,
                 onCheckedChange = onForgetOnSignOutChange,
                 testTag = "restore_dont_remember",
             )
-            when (state.result) {
-                is RestoreResult.MalformedCode -> ErrorLine(R.string.restore_malformed, testTag = "restore_error")
-                RestoreResult.WrongCode -> ErrorLine(R.string.restore_wrong_code, testTag = "restore_error")
-                RestoreResult.NoBackup -> ErrorLine(R.string.restore_no_backup, testTag = "restore_error")
-                is RestoreResult.Failed -> ErrorLine(R.string.error_transport, testTag = "restore_error")
-                RestoreResult.Restored, null -> Unit
-            }
-            if (state.inProgress) {
-                CircularProgressIndicator(modifier = Modifier.testTag("restore_progress"))
-            }
-            // Restore.md:55 — no line above the button: what it waits for is spoken alone.
-            val waits = stringResource(R.string.restore_waiting)
-            Button(
-                onClick = onSubmit,
-                enabled = state.canSubmit,
+            Spacer(Modifier.height(16.dp))
+            RestoreCommit(state, onSubmit)
+            Text(
+                text = stringResource(R.string.restore_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("restore_submit")
-                    .semantics { if (state.code.isEmpty()) stateDescription = waits },
-            ) {
-                Text(stringResource(R.string.restore_submit))
-            }
+                    .padding(top = 24.dp),
+            )
         }
     }
 }
+
+/** The code's field, wearing the two lines that are about the code itself (Restore.md:27-31). */
+@Composable
+private fun CodeField(state: RestoreUiState, onCodeChange: (String) -> Unit, onSubmit: () -> Unit) {
+    val line = when (state.result) {
+        is RestoreResult.MalformedCode -> R.string.restore_malformed
+        RestoreResult.WrongCode -> R.string.restore_wrong_code
+        else -> null
+    }
+    CograTextField(
+        value = state.code,
+        onValueChange = onCodeChange,
+        label = stringResource(R.string.restore_code),
+        placeholder = stringResource(R.string.restore_code_shape),
+        error = line?.let { stringResource(it) },
+        monospace = true,
+        keyboardOptions = RecoveryCodeKeyboardOptions.copy(imeAction = ImeAction.Go),
+        keyboardActions = KeyboardActions(onGo = { onSubmit() }),
+        testTag = "restore_code",
+    )
+}
+
+/** The commit, its own lines above it, itself the retry (Restore.md:33-35). */
+@Composable
+private fun RestoreCommit(state: RestoreUiState, onSubmit: () -> Unit) {
+    val line = when (val result = state.result) {
+        RestoreResult.NoBackup -> R.string.restore_no_backup
+        is RestoreResult.Failed -> result.line()
+        else -> null
+    }
+    WaitingCommit(
+        label = stringResource(R.string.restore_submit),
+        // Restore.md:55 — no line above the button: what it waits for is spoken alone.
+        reason = null,
+        spokenReason = stringResource(R.string.restore_waiting),
+        waiting = state.code.isEmpty(),
+        onCommit = onSubmit,
+        inFlight = state.inProgress,
+        inFlightLabel = stringResource(R.string.restore_in_flight),
+        fault = line?.let { stringResource(it) },
+        faultTestTag = "restore_fault",
+        node = DataNode("restore_submit"),
+    )
+}
+
+/**
+ * A server that answered without a backup to read reaches the restore as an
+ * `IllegalStateException` (`ActorRestorer.restore`); any other cause is a call
+ * that got no answer.
+ */
+private fun RestoreResult.Failed.line(): Int =
+    if (cause is IllegalStateException) R.string.restore_not_through else R.string.restore_no_answer
 
