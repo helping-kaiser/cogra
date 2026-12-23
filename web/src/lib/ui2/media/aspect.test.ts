@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   cssRatio,
   fitFor,
-  FULL_HEIGHT,
+  STAGE_FIT,
   nearestPostShape,
   parseAspectRatio,
   PORTRAIT_CAP,
@@ -106,7 +106,7 @@ describe("nearestPostShape", () => {
 describe("the upright clip's fit, as Tailwind compiles it", () => {
   it("covers the frame, contains on one at least as wide as tall, and declares the container", async () => {
     const compiler = await compile("@tailwind utilities;");
-    const css = compiler.build([...FULL_HEIGHT.split(" "), "[container-type:size]"]).replace(/\s+/g, " ");
+    const css = compiler.build([...STAGE_FIT.split(" "), "[container-type:size]"]).replace(/\s+/g, " ");
     expect(css).toMatch(/object-fit: cover/);
     // Tailwind nests the class's rule inside the query's block.
     expect(css).toMatch(/@container \(min-aspect-ratio:1\/1\) \{ [^{}]+\{ object-fit: contain; \} \}/);

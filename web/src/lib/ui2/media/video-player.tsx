@@ -88,7 +88,7 @@ import {
 import { Button } from "@/lib/ui/button";
 import { testAttributes, type DataNode } from "@/lib/ui/data-node";
 
-import { FULL_HEIGHT, type ClipFit } from "./aspect";
+import { STAGE_FIT, type ClipFit } from "./aspect";
 import { useAutoplaySuppressed } from "./autoplay-suppression";
 import { useVeiled } from "./body-veil";
 import * as clipMemory from "./clip-memory";
@@ -268,7 +268,7 @@ function Player({
    * FULLSCREEN VIEWER AND THE STREAM ARE THE EXCEPTIONS, and they are the
    * rule's other half — "the frame is never cut here… this is the surface the
    * feed card's 4:5 clamp exists against" (`MediaViewer.jsx:15-17`); the
-   * stream fits an upright clip by its stage's shape (`height`, `FULL_HEIGHT`)
+   * stream fits an upright clip by its stage's shape (`stage`, `STAGE_FIT`)
    * and every other whole (`streamFit`). `ViewerLandscape.jsx:5-9` states the contrast outright: a
    * 16:9 clip fills the height and leaves ground at the sides, because "a
    * card is a layout, and this is the frame itself".
@@ -620,10 +620,10 @@ function Player({
       video,
       "class",
       [
-        fit === "height" ? FULL_HEIGHT : surface === "reading" || framed ? "block size-full" : "block w-full",
+        fit === "stage" ? STAGE_FIT : surface === "reading" || framed ? "block size-full" : "block w-full",
         // The stream reserves nothing of its own: its ground IS the stream's black
         // (Reel.jsx:59), so the clip stands on it before its bytes land.
-        fit === "height" ? null : fit === "contain" ? "object-contain" : stream ? "object-cover" : "bg-surface-container-high object-cover",
+        fit === "stage" ? null : fit === "contain" ? "object-contain" : stream ? "object-cover" : "bg-surface-container-high object-cover",
       ]
         .filter((part) => part !== null)
         .join(" "),
