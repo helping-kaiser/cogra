@@ -19,6 +19,7 @@
 import { useState, type ReactNode } from "react";
 
 import type { TagDraft } from "@/lib/topics/draft";
+import { SHEET_RAISED } from "@/lib/ui2/bottom-sheet";
 import { PairSheet, TAG_FAMILY } from "@/lib/ui2/compose/pair-sheet";
 import { InlineAction } from "@/lib/ui2/inline-action";
 import { TopicRemovable } from "@/lib/ui2/compose/topic-removable";
@@ -132,6 +133,9 @@ export function TagEntryField({
           // Scrim, swipe down, Back, Escape: the chip keeps what it had.
           onDiscard={() => setAdjusting(null)}
           testId={`${testIdPrefix}-tag-pair`}
+          // The raised class on the composer and on an edit alike
+          // (TagPadCompose.md:7, TagPad.md:7).
+          maxHeight={SHEET_RAISED}
         />
       )}
     </div>

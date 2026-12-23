@@ -153,7 +153,7 @@ describe("TagEntryField — the tag's sheet on the composer and on an edit", () 
   const pairSheet = () => screen.getByTestId("t-tag-pair") as HTMLDialogElement;
 
   it.each([[undefined], ["post"], ["comment"]] as const)(
-    "TagPad.md:7, TagPadCompose.md:7 takes the raised 88%% class (edit: %s)",
+    "TagPad.md:7, TagPadCompose.md:7 takes the raised class (edit: %s)",
     (edit) => {
       render(<Harness initial={[rust]} edit={edit} />);
       fireEvent.click(screen.getByTestId("t-tag-0-select"));
