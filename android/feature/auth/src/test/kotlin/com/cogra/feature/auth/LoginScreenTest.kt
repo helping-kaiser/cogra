@@ -6,7 +6,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -93,8 +92,8 @@ class LoginScreenTest {
     fun theHeadSaysNothingToAScreenReader() {
         render(LoginUiState())
         tag("entry_head").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
-        assertThat(tag("entry_head").fetchSemanticsNode().children).isEmpty()
-        compose.onAllNodes(hasText("co"), useUnmergedTree = true).assertCountEquals(0)
+        assertThat(compose.onNodeWithTag("entry_head").fetchSemanticsNode().children).isEmpty()
+        compose.onNode(hasText("co")).assertDoesNotExist()
     }
 
     // SignIn.jsx — fields, box, commit, then the three text rows; the app

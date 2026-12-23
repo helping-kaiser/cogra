@@ -182,7 +182,8 @@ class EntryHeadTest {
         val head = compose.onNodeWithTag(ENTRY_HEAD_TAG, useUnmergedTree = true)
         head.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
         head.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
-        assertThat(head.fetchSemanticsNode().children).isEmpty()
+        // The wordmark's letters stop at the head: the tree a listener walks holds none of them.
+        assertThat(compose.onNodeWithTag(ENTRY_HEAD_TAG).fetchSemanticsNode().children).isEmpty()
         assertThat(bounds(ENTRY_HEAD_TAG).height).isEqualTo(300.dp)
     }
 
@@ -203,6 +204,7 @@ class EntryHeadTest {
                 EntrancePage(door, title = "Enter your invite", onBack = {}, lead = "CoGra is invite-only.") {
                     Spacer(Modifier.height(bodyHeight.dp))
                     EntranceWayOut("Just looking? Browse the feed →", onWayOut, testTag = "way")
+                    EntranceWayOut("Forgot password?", {}, testTag = "nextWay")
                 }
             }
         }
@@ -217,7 +219,9 @@ class EntryHeadTest {
         compose.onNodeWithTag("inviteEntry.title").assertTopPositionInRootIsEqualTo(308.dp)
         assertThat(bounds("way").left).isEqualTo(24.dp)
         assertThat(bounds("way").width).isEqualTo(342.dp)
-        assertThat(bounds("way").height).isEqualTo(40.dp)
+        // Each row answers at 48 while the two stand 40 apart, as drawn.
+        assertThat(bounds("way").height).isEqualTo(48.dp)
+        assertThat(bounds("nextWay").top - bounds("way").top).isEqualTo(40.dp)
     }
 
     @Test

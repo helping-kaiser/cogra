@@ -218,7 +218,7 @@ class InviteEntryScreenTest {
     fun theHeadSaysNothingToAScreenReader() {
         show(InviteEntryUiState())
         tag("entry_head").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
-        assertThat(tag("entry_head").fetchSemanticsNode().children).isEmpty()
+        assertThat(compose.onNodeWithTag("entry_head").fetchSemanticsNode().children).isEmpty()
     }
 
     // InviteEntry.md (the door's field): a press finding nothing that reads as

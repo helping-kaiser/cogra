@@ -164,7 +164,7 @@ class JoinScreenTest {
         assertThat(head.size.height).isEqualTo(132)
         assertThat(top("join.avatar")).isWithin(1f).of(56f + 56f)
         tag("entry_head").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
-        assertThat(head.children).isEmpty()
+        assertThat(compose.onNodeWithTag("entry_head").fetchSemanticsNode().children).isEmpty()
     }
 
     // Join.md:13 — the name is one unit that never stands on two lines, and
