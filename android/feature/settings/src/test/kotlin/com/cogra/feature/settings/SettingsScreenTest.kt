@@ -32,8 +32,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
-import com.cogra.core.designsystem.KeyGate
-import com.cogra.core.designsystem.KeyGateResult
 import com.cogra.domain.AccountDeletionPath
 import com.cogra.domain.AccountState
 import com.cogra.domain.LicenseChoice
@@ -60,17 +58,9 @@ class SettingsScreenTest {
         actions: SettingsActions = SettingsActions(),
         doors: SettingsDoors = SettingsDoors(),
         events: MutableSharedFlow<SettingsEvent> = MutableSharedFlow(),
-        keyGate: KeyGate = FakeKeyGate(KeyGateResult.Granted),
     ) {
         compose.setContent {
-            SettingsScreen(
-                state = state,
-                versionName = "0.1.0",
-                actions = actions,
-                doors = doors,
-                events = events,
-                keyGate = keyGate,
-            )
+            SettingsScreen(state = state, versionName = "0.1.0", actions = actions, doors = doors, events = events)
         }
     }
 
@@ -431,46 +421,6 @@ class SettingsScreenTest {
             "Your key signs everything you publish and lives only in this app. " +
                 "Until you make a recovery code, it can't be brought back.",
         )
-    }
-
-    /** The Your key row pressed under [answer]; what its door was told, press by press. */
-    private fun yourKeyOpened(answer: KeyGateResult, keyHere: Boolean = true): Pair<List<Boolean>, Int> {
-        val told = mutableListOf<Boolean>()
-        val gate = FakeKeyGate(answer)
-        render(
-            SettingsUiState(account = account(), actorKeyHere = keyHere, now = NOW),
-            doors = SettingsDoors(onExportKey = { told += it }),
-            keyGate = gate,
-        )
-        node("settings.backup.key").performScrollTo().performClick()
-        compose.waitForIdle()
-        return told to gate.asked
-    }
-
-    /** Settings.md:75. */
-    @Test
-    fun yourKeyOpensOnceThePhonesOwnUnlockPasses() {
-        assertThat(yourKeyOpened(KeyGateResult.Granted)).isEqualTo(listOf(true) to 1)
-    }
-
-    /** Settings.md:77 (YourKey.md:5). */
-    @Test
-    fun aCancelledUnlockLeavesSettingsAsItWas() {
-        assertThat(yourKeyOpened(KeyGateResult.Denied)).isEqualTo(emptyList<Boolean>() to 1)
-        node("key_gate_no_lock").assertDoesNotExist()
-    }
-
-    /** Settings.md:79: a phone with no lock is warned over Settings, before anything opens. */
-    @Test
-    fun aPhoneWithNoLockIsWarnedBeforeYourKeyOpens() {
-        assertThat(yourKeyOpened(KeyGateResult.Unavailable).first).isEmpty()
-        node("key_gate_no_lock").assertExists()
-    }
-
-    /** Settings.md:85: "NEVER an unlock is asked for". */
-    @Test
-    fun withTheKeyElsewhereYourKeyOpensUnasked() {
-        assertThat(yourKeyOpened(KeyGateResult.Granted, keyHere = false)).isEqualTo(listOf(false) to 0)
     }
 
     @Test
