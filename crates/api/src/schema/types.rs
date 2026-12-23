@@ -590,7 +590,9 @@ impl UserError {
     }
 
     /// Maps a flow refusal onto the shared vocabulary, rooted at `root`.
-    pub fn from_onboarding(e: &OnboardingError, root: &str) -> Self {
+    /// `operation` is the mutation's schema name, for the log line of a
+    /// server fault.
+    pub fn from_onboarding(operation: &'static str, e: &OnboardingError, root: &str) -> Self {
         let path = |f: &str| {
             if root.is_empty() {
                 Some(vec![f.to_string()])
@@ -654,7 +656,7 @@ impl UserError {
             OnboardingError::Auth(_)
             | OnboardingError::Storage(_)
             | OnboardingError::Internal(_) => {
-                tracing::error!(error = %e, "onboarding internal fault");
+                tracing::error!(operation, error = %e, "onboarding internal fault");
                 UserError::new(ErrorCode::Internal, "internal error")
             }
         }

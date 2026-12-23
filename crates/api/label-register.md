@@ -206,6 +206,7 @@ label.
 | `test:integration:a-mixed-viewer-batch-equals-the-single-reads`                                                | a_mixed_viewer_batch_equals_the_single_reads                                                |
 | `test:integration:a-modest-connection-query-fits-the-budget`                                                   | a_modest_connection_query_fits_the_budget                                                   |
 | `test:integration:a-multi-record-bundle-sums-rather-than-taking-the-newest`                                    | a_multi_record_bundle_sums_rather_than_taking_the_newest                                    |
+| `test:integration:a-mutation-fault-names-its-mutation-and-entry`                                               | a_mutation_fault_names_its_mutation_and_entry                                               |
 | `test:integration:a-name-the-substrate-could-never-carry-resolves-to-nothing`                                  | a_name_the_substrate_could_never_carry_resolves_to_nothing                                  |
 | `test:integration:a-narrowed-history-caps-its-people-at-three`                                                 | a_narrowed_history_caps_its_people_at_three                                                 |
 | `test:integration:a-narrowed-history-caps-its-topics-at-three`                                                 | a_narrowed_history_caps_its_topics_at_three                                                 |

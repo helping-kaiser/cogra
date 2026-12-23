@@ -402,7 +402,10 @@ async fn acting_viewer(ctx: &Context<'_>) -> async_graphql::Result<Acting> {
 /// A carried staging that did not open, as the mutation answers it: the
 /// account-state refusals at the transport tier, as every acting gate
 /// answers them; the once-each rule and a missing key as a userError.
-fn carry_refusal(e: onboarding::CarryOpenError) -> Result<UserError, async_graphql::Error> {
+fn carry_refusal(
+    operation: &'static str,
+    e: onboarding::CarryOpenError,
+) -> Result<UserError, async_graphql::Error> {
     use onboarding::CarryRefusal;
     match e {
         onboarding::CarryOpenError::Refused(CarryRefusal::NotApplicant) => Err(forbidden()),
@@ -419,12 +422,21 @@ fn carry_refusal(e: onboarding::CarryOpenError) -> Result<UserError, async_graph
                 format!("one {family} already waits with the application"),
             ))
         }
-        other => Ok(internal(other)),
+        other => Ok(internal(operation, other)),
     }
 }
 
-fn internal(e: impl std::fmt::Display) -> UserError {
-    tracing::error!(error = %e, "mutation internal fault");
+/// A server fault as a mutation answers it. The log line names the
+/// mutation by its schema name; the answer says nothing of the cause.
+fn internal(operation: &'static str, e: impl std::fmt::Display) -> UserError {
+    tracing::error!(operation, error = %e, "mutation internal fault");
+    UserError::new(ErrorCode::Internal, "internal error")
+}
+
+/// [`internal`] for one entry of a mutation's input list: the log line
+/// also says which.
+fn internal_at(operation: &'static str, index: usize, e: impl std::fmt::Display) -> UserError {
+    tracing::error!(operation, index, error = %e, "mutation internal fault");
     UserError::new(ErrorCode::Internal, "internal error")
 }
 
@@ -457,15 +469,17 @@ fn decode_b64(field: &'static str, value: &str) -> Result<Vec<u8>, UserError> {
 
 /// A refused stance gesture as its payload. Both stance mutations map
 /// every refusal the same way, so the mapping lives once.
-fn stance_refusal(e: StanceError) -> PreparePayload {
+fn stance_refusal(operation: &'static str, e: StanceError) -> PreparePayload {
     PreparePayload {
         writes: None,
         user_errors: vec![match e {
             StanceError::BadInput { field, message } => {
                 UserError::at(ErrorCode::BadInput, message, vec![field.to_string()])
             }
-            StanceError::Prepare(e) => UserError::from_onboarding(&OnboardingError::from(e), ""),
-            e => internal(e),
+            StanceError::Prepare(e) => {
+                UserError::from_onboarding(operation, &OnboardingError::from(e), "")
+            }
+            e => internal(operation, e),
         }],
     }
 }
@@ -476,15 +490,15 @@ fn stance_refusal(e: StanceError) -> PreparePayload {
 /// `BadInput` already carries the path into the input that names the
 /// offender — `target`, `artifact`, `relevance`, `support` — so it is
 /// forwarded rather than flattened onto a single field.
-fn reference_refusal(e: ReferencesError) -> PreparePayload {
+fn reference_refusal(operation: &'static str, e: ReferencesError) -> PreparePayload {
     PreparePayload {
         writes: None,
         user_errors: vec![match e {
             ReferencesError::BadInput(e) => UserError::at(ErrorCode::BadInput, e.message, e.path),
             ReferencesError::Prepare(e) => {
-                UserError::from_onboarding(&OnboardingError::from(e), "")
+                UserError::from_onboarding(operation, &OnboardingError::from(e), "")
             }
-            e => internal(e),
+            e => internal(operation, e),
         }],
     }
 }
@@ -493,7 +507,7 @@ fn reference_refusal(e: ReferencesError) -> PreparePayload {
 /// input list the entry came in (`proposals` on `submitProposals`,
 /// `approvals` on `approveActs`): `UserError.field` is the path to the
 /// offending input field (api-spec.md "Error types").
-fn relay_error(e: RelayError, list: &str, index: usize) -> UserError {
+fn relay_error(operation: &'static str, e: RelayError, list: &str, index: usize) -> UserError {
     let path = vec![list.to_string(), index.to_string()];
     match e {
         RelayError::SignatureInvalid(m) => UserError::at(ErrorCode::SignatureInvalid, m, path),
@@ -526,7 +540,7 @@ fn relay_error(e: RelayError, list: &str, index: usize) -> UserError {
             path,
         ),
         RelayError::OutcomeUnknown { reason, .. } => {
-            tracing::warn!(reason = %reason, "an approval's outcome is unknown");
+            tracing::warn!(operation, index, reason = %reason, "an approval's outcome is unknown");
             UserError::at(
                 ErrorCode::ApprovalOutcomeUnknown,
                 "the approval may have reached the host; its outcome is not recorded",
@@ -534,14 +548,19 @@ fn relay_error(e: RelayError, list: &str, index: usize) -> UserError {
             )
         }
         RelayError::CarriedMediaUnpublished { reason, .. } => {
-            tracing::warn!(reason = %reason, "a released carried write waits on its media");
+            tracing::warn!(
+                operation,
+                index,
+                reason = %reason,
+                "a released carried write waits on its media"
+            );
             UserError::at(
                 ErrorCode::CarriedMediaUnpublished,
                 "the write's media is not published yet; retry",
                 path,
             )
         }
-        other => internal(other),
+        other => internal_at(operation, index, other),
     }
 }
 
@@ -1235,7 +1254,7 @@ struct AbortMediaUploadPayload {
 /// is the one a single-shot upload would give, but the input has no
 /// `file` field to hang it on, and a path that names nothing in the
 /// input is worse than one that names the upload it was about.
-fn session_refusal(e: resumable::SessionError) -> UserError {
+fn session_refusal(operation: &'static str, e: resumable::SessionError) -> UserError {
     match e {
         resumable::SessionError::NotFound => UserError::at(
             ErrorCode::NotFound,
@@ -1248,7 +1267,7 @@ fn session_refusal(e: resumable::SessionError) -> UserError {
         resumable::SessionError::Refused(e) => {
             UserError::at(ErrorCode::BadInput, e.to_string(), vec!["uploadId".into()])
         }
-        resumable::SessionError::Internal(e) => internal(e),
+        resumable::SessionError::Internal(e) => internal(operation, e),
     }
 }
 
@@ -1305,7 +1324,7 @@ impl PrepareContentPayload {
         }
     }
 
-    fn from_error(e: crate::content::ContentError) -> Self {
+    fn from_error(operation: &'static str, e: crate::content::ContentError) -> Self {
         use crate::content::ContentError;
         Self::refused(vec![match e {
             ContentError::BadInput { field, message } => {
@@ -1319,8 +1338,10 @@ impl PrepareContentPayload {
             ContentError::Tags(e) => UserError::at(ErrorCode::BadInput, e.message, e.path),
             ContentError::References(e) => UserError::at(ErrorCode::BadInput, e.message, e.path),
             ContentError::Gallery(e) => UserError::at(ErrorCode::BadInput, e.message, e.path),
-            ContentError::Prepare(e) => UserError::from_onboarding(&OnboardingError::from(e), ""),
-            e @ (ContentError::Reaped | ContentError::Internal(_)) => internal(e),
+            ContentError::Prepare(e) => {
+                UserError::from_onboarding(operation, &OnboardingError::from(e), "")
+            }
+            e @ (ContentError::Reaped | ContentError::Internal(_)) => internal(operation, e),
         }])
     }
 }
@@ -1943,7 +1964,7 @@ impl Mutation {
             Err(e) => Ok(RegisterPayload {
                 auth: None,
                 expires_at: None,
-                user_errors: vec![UserError::from_onboarding(&e, "")],
+                user_errors: vec![UserError::from_onboarding("register", &e, "")],
             }),
         }
     }
@@ -1980,7 +2001,7 @@ impl Mutation {
             }),
             Err(e) => Ok(VerifyEmailPayload {
                 ok: false,
-                user_errors: vec![UserError::from_onboarding(&e, "")],
+                user_errors: vec![UserError::from_onboarding("verifyEmail", &e, "")],
             }),
         }
     }
@@ -2018,7 +2039,7 @@ impl Mutation {
             Err(OnboardingError::Forbidden) => Err(forbidden()),
             Err(e) => Ok(AttachActorKeyPayload {
                 user: None,
-                user_errors: vec![UserError::from_onboarding(&e, "")],
+                user_errors: vec![UserError::from_onboarding("attachActorKey", &e, "")],
             }),
         }
     }
@@ -2079,7 +2100,7 @@ impl Mutation {
             }),
             Err(e) => Ok(StageApplicantPayload {
                 application: None,
-                user_errors: vec![UserError::from_onboarding(&e, "")],
+                user_errors: vec![UserError::from_onboarding("stageApplicant", &e, "")],
             }),
         }
     }
@@ -2148,7 +2169,7 @@ impl Mutation {
                 user_errors: errors
                     .into_iter()
                     .map(|(i, e)| {
-                        let mut err = UserError::from_onboarding(&e, "");
+                        let mut err = UserError::from_onboarding("approveApplicants", &e, "");
                         let mut path = vec!["approvals".to_string()];
                         path.extend(i.map(|i| i.to_string()));
                         if let Some(inner) = err.field.take() {
@@ -2186,7 +2207,7 @@ impl Mutation {
             }),
             Err(e) => Ok(RejectApplicationPayload {
                 application: None,
-                user_errors: vec![UserError::from_onboarding(&e, "")],
+                user_errors: vec![UserError::from_onboarding("rejectApplication", &e, "")],
             }),
         }
     }
@@ -2331,7 +2352,7 @@ impl Mutation {
             }),
             Err(e) => Ok(RefreshPayload {
                 auth: None,
-                user_errors: vec![internal(e)],
+                user_errors: vec![internal("refreshSession", e)],
             }),
         }
     }
@@ -3327,7 +3348,10 @@ impl Mutation {
             return Err(forbidden());
         };
         let Some(verifying) = crypto::verifying_key_from_bytes(&pubkey) else {
-            return refuse(internal("the stored actor pubkey is not an Ed25519 key"));
+            return refuse(internal(
+                "uploadKeyBackup",
+                "the stored actor pubkey is not an Ed25519 key",
+            ));
         };
         if !key_backup::verify_upload(&verifying, &challenge, &blob, &signature) {
             return refuse(UserError::at(
@@ -3520,7 +3544,7 @@ impl Mutation {
                     "a record carried with an application is deleted with it, not removed",
                 )));
             }
-            Err(e) => return Ok(RemoveContentPayload::refused(internal(e))),
+            Err(e) => return Ok(RemoveContentPayload::refused(internal("removeContent", e))),
         };
         let mut landed = postgres_store::mirror::records_by_ids(pool, &removed.acts).await?;
         Ok(RemoveContentPayload {
@@ -3766,21 +3790,21 @@ impl Mutation {
         let staging = staging(ctx)?;
         let target = match stance::TargetRef::of(input.target, input.topic_name) {
             Ok(target) => target,
-            Err(e) => return Ok(stance_refusal(e)),
+            Err(e) => return Ok(stance_refusal("prepareStance", e)),
         };
         let v = match acting {
             Acting::Member(v) => v,
             Acting::Applicant(v) => {
                 let family = match stance::resolve_target(pool, &target).await {
                     Ok(resolved) => resolved.family,
-                    Err(e) => return Ok(stance_refusal(e)),
+                    Err(e) => return Ok(stance_refusal("prepareStance", e)),
                 };
                 let lock = match onboarding::open_carry(pool, v.user_id, family).await {
                     Ok(lock) => lock,
                     Err(e) => {
                         return Ok(PreparePayload {
                             writes: None,
-                            user_errors: vec![carry_refusal(e)?],
+                            user_errors: vec![carry_refusal("prepareStance", e)?],
                         });
                     }
                 };
@@ -3796,12 +3820,12 @@ impl Mutation {
                 .await
                 {
                     Ok(prepared) => prepared,
-                    Err(e) => return Ok(stance_refusal(e)),
+                    Err(e) => return Ok(stance_refusal("prepareStance", e)),
                 };
                 if let Err(e) = onboarding::close_carry(lock, &[prepared.id]).await {
                     return Ok(PreparePayload {
                         writes: None,
-                        user_errors: vec![carry_refusal(e)?],
+                        user_errors: vec![carry_refusal("prepareStance", e)?],
                     });
                 }
                 return Ok(PreparePayload {
@@ -3825,7 +3849,7 @@ impl Mutation {
                 writes: Some(vec![PreparedWrite::from_prepared(prepared)]),
                 user_errors: vec![],
             }),
-            Err(e) => Ok(stance_refusal(e)),
+            Err(e) => Ok(stance_refusal("prepareStance", e)),
         }
     }
 
@@ -3849,7 +3873,7 @@ impl Mutation {
         let staging = staging(ctx)?;
         let target = match stance::TargetRef::of(input.target, input.topic_name) {
             Ok(target) => target,
-            Err(e) => return Ok(stance_refusal(e)),
+            Err(e) => return Ok(stance_refusal("prepareSeverance", e)),
         };
         match stance::prepare_severance(pool, boundary, staging, v.user_id, &target).await {
             Ok(prepared) => Ok(PreparePayload {
@@ -3861,7 +3885,7 @@ impl Mutation {
                 ),
                 user_errors: vec![],
             }),
-            Err(e) => Ok(stance_refusal(e)),
+            Err(e) => Ok(stance_refusal("prepareSeverance", e)),
         }
     }
 
@@ -4006,7 +4030,7 @@ impl Mutation {
             }),
             Err(e) => Ok(BeginMediaUploadPayload {
                 upload: None,
-                user_errors: vec![session_refusal(e)],
+                user_errors: vec![session_refusal("beginMediaUpload", e)],
             }),
         }
     }
@@ -4040,7 +4064,10 @@ impl Mutation {
                 media: Some(MediaAttachmentType::asset(row)),
                 user_errors: vec![],
             }),
-            Err(e) => Ok(UploadMediaPayload::refused(session_refusal(e))),
+            Err(e) => Ok(UploadMediaPayload::refused(session_refusal(
+                "completeMediaUpload",
+                e,
+            ))),
         }
     }
 
@@ -4065,7 +4092,7 @@ impl Mutation {
             }),
             Err(e) => Ok(AbortMediaUploadPayload {
                 aborted: false,
-                user_errors: vec![session_refusal(e)],
+                user_errors: vec![session_refusal("abortMediaUpload", e)],
             }),
         }
     }
@@ -4088,7 +4115,7 @@ impl Mutation {
         let staging = staging(ctx)?;
         let license = match input.license.to_content() {
             Ok(license) => license,
-            Err(e) => return Ok(PrepareContentPayload::from_error(e)),
+            Err(e) => return Ok(PrepareContentPayload::from_error("preparePost", e)),
         };
         let draft = crate::content::PostDraft {
             title: input.title,
@@ -4112,7 +4139,12 @@ impl Mutation {
                 .await
                 {
                     Ok(lock) => lock,
-                    Err(e) => return Ok(PrepareContentPayload::refused(vec![carry_refusal(e)?])),
+                    Err(e) => {
+                        return Ok(PrepareContentPayload::refused(vec![carry_refusal(
+                            "preparePost",
+                            e,
+                        )?]));
+                    }
                 };
                 let prepared = match crate::content::prepare_post(
                     pool,
@@ -4124,18 +4156,21 @@ impl Mutation {
                 .await
                 {
                     Ok(prepared) => prepared,
-                    Err(e) => return Ok(PrepareContentPayload::from_error(e)),
+                    Err(e) => return Ok(PrepareContentPayload::from_error("preparePost", e)),
                 };
                 let ids: Vec<Uuid> = prepared.writes.iter().map(|w| w.id).collect();
                 if let Err(e) = onboarding::close_carry(lock, &ids).await {
-                    return Ok(PrepareContentPayload::refused(vec![carry_refusal(e)?]));
+                    return Ok(PrepareContentPayload::refused(vec![carry_refusal(
+                        "preparePost",
+                        e,
+                    )?]));
                 }
                 return Ok(PrepareContentPayload::carried(prepared));
             }
         };
         match crate::content::prepare_post(pool, boundary, staging, v.user_id, draft).await {
             Ok(prepared) => Ok(PrepareContentPayload::ok(prepared)),
-            Err(e) => Ok(PrepareContentPayload::from_error(e)),
+            Err(e) => Ok(PrepareContentPayload::from_error("preparePost", e)),
         }
     }
 
@@ -4164,7 +4199,7 @@ impl Mutation {
         };
         match crate::content::prepare_post_edit(pool, boundary, staging, v.user_id, draft).await {
             Ok(prepared) => Ok(PrepareContentPayload::ok(prepared)),
-            Err(e) => Ok(PrepareContentPayload::from_error(e)),
+            Err(e) => Ok(PrepareContentPayload::from_error("preparePostEdit", e)),
         }
     }
 
@@ -4181,7 +4216,7 @@ impl Mutation {
         let staging = staging(ctx)?;
         let license = match input.license.to_content() {
             Ok(license) => license,
-            Err(e) => return Ok(PrepareContentPayload::from_error(e)),
+            Err(e) => return Ok(PrepareContentPayload::from_error("prepareComment", e)),
         };
         let draft = crate::content::CommentDraft {
             target: input.target,
@@ -4196,7 +4231,7 @@ impl Mutation {
         };
         match crate::content::prepare_comment(pool, boundary, staging, v.user_id, draft).await {
             Ok(prepared) => Ok(PrepareContentPayload::ok(prepared)),
-            Err(e) => Ok(PrepareContentPayload::from_error(e)),
+            Err(e) => Ok(PrepareContentPayload::from_error("prepareComment", e)),
         }
     }
 
@@ -4235,11 +4270,15 @@ impl Mutation {
             }),
             Err(crate::topics::TopicsError::Prepare(e)) => Ok(PreparePayload {
                 writes: None,
-                user_errors: vec![UserError::from_onboarding(&OnboardingError::from(e), "")],
+                user_errors: vec![UserError::from_onboarding(
+                    "prepareTag",
+                    &OnboardingError::from(e),
+                    "",
+                )],
             }),
             Err(e) => Ok(PreparePayload {
                 writes: None,
-                user_errors: vec![internal(e)],
+                user_errors: vec![internal("prepareTag", e)],
             }),
         }
     }
@@ -4272,7 +4311,7 @@ impl Mutation {
                 writes: Some(vec![PreparedWrite::from_prepared(prepared)]),
                 user_errors: vec![],
             }),
-            Err(e) => Ok(reference_refusal(e)),
+            Err(e) => Ok(reference_refusal("prepareReference", e)),
         }
     }
 
@@ -4311,7 +4350,7 @@ impl Mutation {
                 ),
                 user_errors: vec![],
             }),
-            Err(e) => Ok(reference_refusal(e)),
+            Err(e) => Ok(reference_refusal("prepareReferenceWithdrawal", e)),
         }
     }
 
@@ -4336,7 +4375,7 @@ impl Mutation {
         match crate::content::prepare_comment_edit(pool, boundary, staging, v.user_id, draft).await
         {
             Ok(prepared) => Ok(PrepareContentPayload::ok(prepared)),
-            Err(e) => Ok(PrepareContentPayload::from_error(e)),
+            Err(e) => Ok(PrepareContentPayload::from_error("prepareCommentEdit", e)),
         }
     }
 
@@ -4390,11 +4429,15 @@ impl Mutation {
             }),
             Err(ProfileError::Prepare(e)) => Ok(PreparePayload {
                 writes: None,
-                user_errors: vec![UserError::from_onboarding(&OnboardingError::from(e), "")],
+                user_errors: vec![UserError::from_onboarding(
+                    "prepareProfileUpdate",
+                    &OnboardingError::from(e),
+                    "",
+                )],
             }),
             Err(e) => Ok(PreparePayload {
                 writes: None,
-                user_errors: vec![internal(e)],
+                user_errors: vec![internal("prepareProfileUpdate", e)],
             }),
         }
     }
@@ -4457,7 +4500,7 @@ impl Mutation {
                     continue;
                 }
                 Err(e) => {
-                    user_errors.push(internal(e));
+                    user_errors.push(internal_at("submitProposals", i, e));
                     continue;
                 }
             };
@@ -4478,7 +4521,7 @@ impl Mutation {
                 }
             };
             if let Err(e) = relay::gate_carried_media(pool, areas, &owned).await {
-                user_errors.push(relay_error(e, "proposals", i));
+                user_errors.push(relay_error("submitProposals", e, "proposals", i));
                 continue;
             }
             match relay::submit_pre_signed(
@@ -4496,9 +4539,9 @@ impl Mutation {
             {
                 Ok(_) => match staged::load(pool, owned.id).await {
                     Ok(w) => writes.push(StagedWriteType(w)),
-                    Err(e) => user_errors.push(internal(e)),
+                    Err(e) => user_errors.push(internal_at("submitProposals", i, e)),
                 },
-                Err(e) => user_errors.push(relay_error(e, "proposals", i)),
+                Err(e) => user_errors.push(relay_error("submitProposals", e, "proposals", i)),
             }
         }
         if user_errors.is_empty() {
@@ -4551,7 +4594,7 @@ impl Mutation {
                     continue;
                 }
                 Err(e) => {
-                    user_errors.push(internal(e));
+                    user_errors.push(internal_at("approveActs", i, e));
                     continue;
                 }
             };
@@ -4567,6 +4610,7 @@ impl Mutation {
                 Ok(()) => match staged::load(pool, owned.id).await {
                     Ok(w) => writes.push(StagedWriteType(w)),
                     Err(e) => user_errors.push(relay_error(
+                        "approveActs",
                         RelayError::OutcomeUnknown {
                             id: owned.id,
                             reason: format!("relayed, then the write could not be read: {e}"),
@@ -4575,7 +4619,7 @@ impl Mutation {
                         i,
                     )),
                 },
-                Err(e) => user_errors.push(relay_error(e, "approvals", i)),
+                Err(e) => user_errors.push(relay_error("approveActs", e, "approvals", i)),
             }
         }
         if user_errors.is_empty() {
