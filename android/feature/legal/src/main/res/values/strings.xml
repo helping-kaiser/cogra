@@ -21,4 +21,8 @@
     <string name="legal_accepting">Accepting…</string>
     <string name="legal_accepted">Terms accepted.</string>
     <string name="legal_accept_not_sent">That didn\'t send. Try again.</string>
+
+    <!-- Imprint.md: the page is titled in German in every language; its doors read Imprint. -->
+    <string name="legal_imprint_title" translatable="false">Impressum</string>
+    <string name="legal_imprint_error">Can\'t reach the server — the Imprint can\'t load right now.</string>
 </resources>

@@ -105,6 +105,7 @@ internal fun parseLegal(body: String): ASTNode =
  * The text of a legal page as it is drawn (`LegalPageBody`): what stands before
  * its sections with the folded contents under it, then the sections, 24 apart.
  * [language] is the line that swaps the text, where there is another to swap to.
+ * [above]: the text that stands over this one on the same page.
  */
 @Composable
 internal fun LegalMarkdown(
@@ -113,16 +114,18 @@ internal fun LegalMarkdown(
     node: DataNode = DataNode("text"),
     links: LegalLinks = LegalLinks(LegalDocumentKind.TERMS, webOrigin = "", onOpen = {}),
     places: LegalPlaces = remember { LegalPlaces() },
+    contents: Boolean = true,
     contentsOpen: Boolean = false,
     onContents: () -> Unit = {},
     language: (@Composable () -> Unit)? = null,
+    above: LegalText? = null,
 ) {
     val tree = remember(text.body) { parseLegal(text.body) }
     val typography = legalTypography(text.language)
     val strong = SpanStyle(fontWeight = TypeTokens.LabelInTextWeight, color = MaterialTheme.colorScheme.onSurface)
-    val outline = remember(text.body, tree) {
-        val plain = LegalInline(linkDefinitions(text.body, tree), strong, link = { null })
-        outlineOf(text.body, tree) { plain.words(text.body, it).text }
+    val outline = remember(text.body, tree, above) {
+        val over = above?.let { LegalAbove() + outlineOf(it.body, parseLegal(it.body), strong) } ?: LegalAbove()
+        outlineOf(text.body, tree, strong, over)
     }
     val inline = remember(tree, typography, strong, outline, links, places) {
         LegalInline(linkDefinitions(text.body, tree), strong) { target ->
@@ -154,7 +157,7 @@ internal fun LegalMarkdown(
                 ) {
                     language?.invoke()
                     outline.head.forEach { LegalBlockView(it, text.body, inline, components, node, places) }
-                    if (outline.sections.isNotEmpty()) {
+                    if (contents && outline.sections.isNotEmpty()) {
                         LegalContents(
                             sections = outline.sections.map { inline.words(text.body, it.heading.node).text },
                             language = text.language,
@@ -168,6 +171,11 @@ internal fun LegalMarkdown(
             }
         },
     )
+}
+
+private fun outlineOf(body: String, tree: ASTNode, strong: SpanStyle, above: LegalAbove = LegalAbove()): LegalOutline {
+    val plain = LegalInline(linkDefinitions(body, tree), strong, link = { null })
+    return outlineOf(body, tree, above) { plain.words(body, it).text }
 }
 
 /** The [head] over the sections. No text at all has neither. */

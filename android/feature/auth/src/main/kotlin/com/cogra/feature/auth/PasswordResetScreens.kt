@@ -5,6 +5,7 @@
 
 package com.cogra.feature.auth
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -42,9 +43,11 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.CograTextField
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
+import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.has
@@ -134,9 +137,13 @@ fun PasswordResetScreen(
     onRequest: () -> Unit,
     onBack: () -> Unit = {},
 ) {
+    // Reset.md:27: every way out refuses a press, undimmed, from 200ms after
+    // the press of Send reset link until its answer.
+    val held = rememberParticiple(state.inFlight)
+    BackHandler(enabled = held) {}
     Scaffold(
         modifier = Modifier.dataNodeSurface(),
-        topBar = { PageHeader(onBack = onBack, node = RESET / "header") },
+        topBar = { PageHeader(onBack = { if (!held) onBack() }, node = RESET / "header") },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -209,6 +216,7 @@ fun PasswordResetScreen(
                 text = stringResource(R.string.reset_note),
                 modifier = Modifier.dataNode(RESET / "note"),
             )
+            LegalDoorsFoot(RESET / "legal", everyReader = true, held = held)
         }
     }
 }

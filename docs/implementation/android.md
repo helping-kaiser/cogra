@@ -470,15 +470,17 @@ an `Undo` fills them again without a read.
 
 ### The legal pages
 
-The Terms and the Privacy Policy are one reading page (`feature:legal`),
-opened from the join form's two legal lines, from the Settings rows and from
-each other's text. **The text is the API's, never the app's**:
+The Terms, the Privacy Policy and the Imprint are one reading page
+(`feature:legal`), opened from the join form's two legal lines, from the
+Settings rows, from each other's text and from the line of doors below. **The text is the API's, never the app's**:
 `Query.legalDocument` ([api-spec.md "Legal texts"](api-spec.md#legal-texts))
 serves it. A read that brings none says why over `Retry`, a server out of
 reach apart from one that answered with an error. The reader gets the version
 in force, in the app's language where it is published and in English
 otherwise (`core:domain`, `forReader`); one line above the text swaps between
-the German and the English of the same version, with nothing read again.
+the German and the English of the same version, with nothing read again. The
+Imprint, titled `Impressum`, is one text for every reader: the German, then the
+English (`germanThenEnglish`), with no language line and no `Contents` row.
 
 The body is Markdown, drawn in Compose by
 [multiplatform-markdown-renderer](https://github.com/mikepenz/multiplatform-markdown-renderer)
@@ -497,10 +499,20 @@ of contents, a heading over nothing but such links, is not drawn: a folded
 the page and puts the focus on the heading; it is no navigation, so Back
 leaves the page.
 
-A link to `/terms` or `/privacy` opens that page in the app over the one it
+A link to `/terms`, `/privacy` or `/imprint` opens that page in the app over the one it
 stands on. Any other address, a mail address written bare among them, leaves
 the app through Compose's `LinkAnnotation.Url`. A target the text has no
 section for, and any scheme but `http`, `https` and `mailto`, is plain words.
+
+**The line of three doors** (`Imprint`, `Privacy Policy`, `Terms`;
+`LegalDoors` in `core:designsystem`) stands on the signed-out screens. The
+shell hands it the session and the press through `LocalLegalDoors`; each screen
+says where it stands and when it holds. A page that ends carries it at its foot
+(`LegalDoorsFoot`, `legalDoorsFoot` in a lazy list), a list that never ends as
+the last line of its collapsing top (`LegalDoorsTop`). A legal page opens over
+the screen the line stands on, whose back stack entry keeps its ViewModel and
+its saved state, so Back finds the form and the scroll as they were left. On a
+legal page its own door returns it to its top.
 
 The route names the door the page was opened from (`LegalDoor`), and the door
 names the back arrow: a plain `Back` over the join form and over the other

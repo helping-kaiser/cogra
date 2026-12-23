@@ -86,4 +86,5 @@ private fun <T> Outcome<T>.faultAsAnswer(): Outcome<T> {
 private fun LegalDocumentKind.wire(): WireKind = when (this) {
     LegalDocumentKind.TERMS -> WireKind.TERMS
     LegalDocumentKind.PRIVACY_POLICY -> WireKind.PRIVACY_POLICY
+    LegalDocumentKind.IMPRINT -> WireKind.IMPRINT
 }

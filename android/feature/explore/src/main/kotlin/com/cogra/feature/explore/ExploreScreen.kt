@@ -108,6 +108,9 @@ import com.cogra.core.designsystem.v2.atom.SegmentedFilter
 import com.cogra.core.designsystem.v2.atom.SegmentedOption
 import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.atom.filterTriggerName
+import com.cogra.core.designsystem.v2.atom.legalDoorsArrangement
+import com.cogra.core.designsystem.v2.atom.legalDoorsFoot
+import com.cogra.core.designsystem.v2.atom.legalDoorsStand
 import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.token.Layout
 import com.cogra.core.designsystem.v2.token.Space
@@ -370,7 +373,12 @@ private fun AppliedAnnouncement(applied: SearchFilter, default: SearchFilter, pu
 /** Explore at rest (Explore.md:3): the Sky's card, the door into Your topics, then Recent. No pull-down. */
 @Composable
 private fun AtRest(state: ExploreUiState, list: LazyListState, doors: ExploreDoors, actions: ExploreActions) {
-    LazyColumn(state = list, modifier = Modifier.fillMaxSize().testTag("explore_rest")) {
+    val doorsStand = legalDoorsStand()
+    LazyColumn(
+        state = list,
+        modifier = Modifier.fillMaxSize().testTag("explore_rest"),
+        verticalArrangement = legalDoorsArrangement(doorsStand),
+    ) {
         item(key = "sky") { SkyCard() }
         // NO DOOR FOR A GUEST (Explore.md:37): no guest can hold a topic.
         if (state.resolved && !state.guest) {
@@ -401,6 +409,7 @@ private fun AtRest(state: ExploreUiState, list: LazyListState, doors: ExploreDoo
                 item(key = "recent-$recent") { RecentRow(recent) { actions.onRecent(recent) } }
             }
         }
+        legalDoorsFoot(EXPLORE / "legal", doorsStand)
     }
 }
 
@@ -547,6 +556,8 @@ private fun Results(
 ) {
     val items = rememberResultItems(state, now)
     val rowCount = items.count { it is ResultItem.Row }
+    // Nothing found is a page that ends (ExploreNone.md:9); a list of results never does.
+    val doorsStand = legalDoorsStand() && state.rowsShown && state.nothingLine
     LoadNextAtTheTail(list, rowCount, state.results?.hasNextPage == true && !state.moreFailed, actions.onLoadMore)
     PullToRefreshBox(
         isRefreshing = state.refreshing,
@@ -557,6 +568,7 @@ private fun Results(
         LazyColumn(
             state = list,
             modifier = Modifier.fillMaxSize().collapsingTop(collapsingTop).testTag("explore_results"),
+            verticalArrangement = legalDoorsArrangement(doorsStand),
         ) {
             resultsHead(state, rowCount, actions)
             if (state.rowsShown) {
@@ -567,6 +579,7 @@ private fun Results(
                 if (state.nothingLine) item(key = "none") { ResultsLine(stringResource(R.string.explore_none)) }
             }
             resultsTail(state, actions)
+            legalDoorsFoot(EXPLORE / "legal", doorsStand, Modifier.padding(bottom = Space.x2))
         }
     }
 }

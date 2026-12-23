@@ -44,6 +44,7 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.Hairline
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.R as DesignR
 
@@ -183,6 +184,7 @@ fun AboutScreen(
                 val isOpen = topic.key in open
                 Topic(topic, isOpen) { if (isOpen) open.remove(topic.key) else open.add(topic.key) }
             }
+            LegalDoorsFoot(Page / "legal")
         }
     }
 }

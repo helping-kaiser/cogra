@@ -92,6 +92,9 @@ data class ProfileUiState(
      */
     val changeLine: ProfileChangeLine? = null,
 ) {
+    /** Nobody by this name, or no answer with nothing held: there is no profile to read. */
+    val unread: Boolean get() = !loading && (notFound || (transportFailed && profile == null))
+
     /** How many cards or acts the standing tab lists. */
     val listed: Int
         get() = when (tab) {

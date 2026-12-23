@@ -9,6 +9,7 @@ import android.hardware.biometrics.BiometricManager
 import android.net.Uri
 import androidx.activity.BackEventCompat
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -1726,7 +1727,12 @@ class CograNavGraphTest {
         compose.runOnUiThread { navController.navigate(Settings) }
         waitForTag("settings.header")
 
-        for ((row, page) in listOf("settings.about.privacy" to "privacy", "settings.about.terms" to "terms")) {
+        val rows = listOf(
+            "settings.about.privacy" to "privacy",
+            "settings.about.terms" to "terms",
+            "settings.about.imprint" to "imprint",
+        )
+        for ((row, page) in rows) {
             compose.onNodeWithTag(row).performScrollTo().performClick()
             waitForTag("$page.text")
             compose.onNodeWithTag("$page.header.back")
@@ -1736,6 +1742,61 @@ class CograNavGraphTest {
                 navController.currentBackStackEntry?.destination?.hasRoute<Settings>() == true
             }
             waitForTag("settings.header")
+        }
+    }
+
+    // Imprint.md:21, :23; Join.md:135; SignIn.md:103.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun theFootLinesDoorsOpenOverAFormAndLeaveItAsTyped() {
+        render()
+        waitForTag("login_email")
+        val typed = mapOf("login_email" to "noor@fieldmail.org", "signIn.password.input" to "fielddayfield")
+        typed.forEach { (field, words) -> compose.onNodeWithTag(field).performScrollTo().performTextInput(words) }
+        compose.onNodeWithTag("signIn.password.reveal").performScrollTo().performClick()
+        for (page in listOf("imprint", "privacy", "terms")) {
+            compose.onNodeWithTag("signIn.legal.$page").performScrollTo().performClick()
+            waitForTag("$page.text")
+            compose.onNodeWithTag("$page.header.back").assertContentDescriptionEquals("Back").performClick()
+            compose.waitUntil(timeoutMillis = 30_000) {
+                navController.currentBackStackEntry?.destination?.hasRoute<Login>() == true
+            }
+            waitForTag("login_email")
+            typed.forEach { (field, words) -> compose.onNodeWithTag(field).assertTextEquals(words) }
+        }
+        assertThat(navController.previousBackStackEntry).isNull()
+    }
+
+    // Terms.md:61: the pages open over one another, and each Back returns the one before.
+    @Test
+    fun aLegalPagesOwnDoorsOpenTheOthersOverIt() {
+        render()
+        waitForTag("signIn.legal")
+        compose.onNodeWithTag("signIn.legal.terms").performScrollTo().performClick()
+        waitForTag("terms.legal.imprint")
+        compose.onNodeWithTag("terms.legal.imprint").performScrollTo().performClick()
+        waitForTag("imprint.text")
+        compose.onNodeWithTag("imprint.header.back").assertContentDescriptionEquals("Back").performClick()
+        waitForTag("terms.text")
+        compose.onNodeWithTag("terms.header.back").performClick()
+        waitForTag("signIn.legal")
+    }
+
+    // Two presses in one go open one page.
+    @Test
+    fun aSecondPressWhileAPageOpensOpensNothingMore() {
+        render()
+        waitForTag("signIn.legal")
+        val imprint = compose.onNodeWithTag("signIn.legal.imprint").performScrollTo()
+        val press = checkNotNull(imprint.fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+        compose.runOnUiThread {
+            press()
+            press()
+        }
+        waitForTag("imprint.text")
+        compose.onNodeWithTag("imprint.header.back").performClick()
+        compose.waitUntil(timeoutMillis = 30_000) {
+            navController.currentBackStackEntry?.destination?.hasRoute<Login>() == true
         }
     }
 

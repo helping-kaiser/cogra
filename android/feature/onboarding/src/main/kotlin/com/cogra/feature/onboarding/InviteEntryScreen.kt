@@ -28,6 +28,7 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.v2.atom.CograTextField
 import com.cogra.core.designsystem.v2.atom.EntrancePage
 import com.cogra.core.designsystem.v2.atom.EntranceWayOut
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.domain.InviterView
@@ -140,5 +141,6 @@ fun InviteEntryScreen(
             onClick = unlessHeld(onBrowseFeed),
             testTag = (INVITE_ENTRY / "browse").tag,
         )
+        LegalDoorsFoot(INVITE_ENTRY / "legal", everyReader = true, held = held)
     }
 }

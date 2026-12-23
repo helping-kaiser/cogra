@@ -381,4 +381,7 @@
 
     <!-- `This phone has no screen lock` (NoScreenLock.jsx): the filled answer beside `key_gate_no_lock_continue`. -->
     <string name="key_gate_no_lock_cancel">Cancel</string>
+
+    <!-- The Imprint's row in the About group (Settings.md:239). -->
+    <string name="settings_about_imprint">Imprint</string>
 </resources>

@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -38,6 +40,7 @@ import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.media.CograAvatar
 import com.cogra.core.designsystem.v2.token.Space
@@ -107,49 +110,70 @@ fun VouchAskScreen(
                 backContentDescription = stringResource(R.string.vouch_ask_back),
                 node = VOUCH_ASK / "header",
             )
-            when (landing) {
-                AskLanding.Reading -> Text(
-                    stringResource(R.string.invites_loading),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = Space.x4).testTag("vouch_ask_loading"),
-                )
-                AskLanding.Fault -> ErrorLine(
-                    R.string.invites_transport,
-                    testTag = "vouch_ask_error",
-                    modifier = Modifier.padding(horizontal = Space.x4),
-                )
-                // VOUCHASKINVALID: no cause named, no error colour, the back
-                // arrow the only way out (VouchAskInvalid.md).
-                AskLanding.Invalid -> Statement(
-                    title = stringResource(R.string.vouch_ask_invalid_title),
-                    body = stringResource(R.string.vouch_ask_invalid_body),
-                )
-                // VOUCHASKUNUSABLE: the one case the link reaches now — the
-                // asker is in — and the door to their profile (:15-17).
-                is AskLanding.Landed -> Statement(
-                    title = stringResource(R.string.vouch_ask_landed_title, "@${landing.handle}"),
-                    body = stringResource(R.string.vouch_ask_landed_body),
-                ) {
-                    CograButton(
-                        text = stringResource(R.string.vouch_ask_profile_door, "@${landing.handle}"),
-                        onClick = { onOpenProfile(landing.handle) },
-                        kind = ButtonKind.Text,
-                        // 24 to the pill's ink: it answers at 48, so 4 already stand inside it.
-                        modifier = Modifier.padding(top = Space.x5).fillMaxWidth(),
-                        testTag = (VOUCH_ASK / "profileDoor").tag,
-                    )
-                }
-                is AskLanding.Ask -> AskCard(landing.handle, padState, approvalPad, onBack, onRequireAccount)
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = Space.x8),
+            ) {
+                Landing(landing, padState, approvalPad, onBack, onOpenProfile, onRequireAccount)
+                LegalDoorsFoot(VOUCH_ASK / "legal")
             }
         }
+    }
+}
+
+/** What stands under the header, by where the link landed. */
+@Composable
+private fun Landing(
+    landing: AskLanding,
+    padState: ApprovalPadState?,
+    approvalPad: () -> ApprovalPad?,
+    onBack: () -> Unit,
+    onOpenProfile: (String) -> Unit,
+    onRequireAccount: (() -> Unit)?,
+) {
+    when (landing) {
+        AskLanding.Reading -> Text(
+            stringResource(R.string.invites_loading),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Space.x4).testTag("vouch_ask_loading"),
+        )
+        AskLanding.Fault -> ErrorLine(
+            R.string.invites_transport,
+            testTag = "vouch_ask_error",
+            modifier = Modifier.padding(horizontal = Space.x4),
+        )
+        // VOUCHASKINVALID: no cause named, no error colour, the back
+        // arrow the only way out (VouchAskInvalid.md).
+        AskLanding.Invalid -> Statement(
+            title = stringResource(R.string.vouch_ask_invalid_title),
+            body = stringResource(R.string.vouch_ask_invalid_body),
+        )
+        // VOUCHASKUNUSABLE: the one case the link reaches now — the
+        // asker is in — and the door to their profile (:15-17).
+        is AskLanding.Landed -> Statement(
+            title = stringResource(R.string.vouch_ask_landed_title, "@${landing.handle}"),
+            body = stringResource(R.string.vouch_ask_landed_body),
+        ) {
+            CograButton(
+                text = stringResource(R.string.vouch_ask_profile_door, "@${landing.handle}"),
+                onClick = { onOpenProfile(landing.handle) },
+                kind = ButtonKind.Text,
+                // 24 to the pill's ink: it answers at 48, so 4 already stand inside it.
+                modifier = Modifier.padding(top = Space.x5).fillMaxWidth(),
+                testTag = (VOUCH_ASK / "profileDoor").tag,
+            )
+        }
+        is AskLanding.Ask -> AskCard(landing.handle, padState, approvalPad, onBack, onRequireAccount)
     }
 }
 
 /** The headline and paragraph of the two dead ends, in the error-free voice. */
 @Composable
 private fun Statement(title: String, body: String, way: (@Composable () -> Unit)? = null) {
-    Column(Modifier.padding(start = Space.x6, end = Space.x6, top = Space.x2, bottom = Space.x8)) {
+    Column(Modifier.padding(start = Space.x6, end = Space.x6, top = Space.x2)) {
         // A heading that wraps holds the asker's handle whole.
         NameInText(
             text = title,
