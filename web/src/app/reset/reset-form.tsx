@@ -275,6 +275,8 @@ function ResetNew({
   const [repeatLine, setRepeatLine] = useState<string | null>(left?.repeatLine ?? null);
   const [fault, setFault] = useState<string | null>(left?.fault ?? null);
   const [busy, setBusy] = useState(false);
+  // ResetNew.md:77: the ways out refuse a press from 200ms after the press until the answer.
+  const held = useSlowAnswer(busy);
   // An answer that comes once the reader is on another page moves nobody.
   const standing = useRef(false);
   useEffect(() => {
@@ -380,7 +382,7 @@ function ResetNew({
           <QuietNote node={part(RESET, "note")}>{SIGN_IN_ONLY}</QuietNote>
         </div>
       </form>
-      <Doors onLeave={() => onLeave({ password, line, repeat, repeatLine, fault })} />
+      <Doors held={held} onLeave={() => onLeave({ password, line, repeat, repeatLine, fault })} />
     </TaskPage>
   );
 }

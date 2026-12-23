@@ -11,6 +11,7 @@ import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
 import { createTokenStore } from "@/lib/session/token-store";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { historyHolds, historyUnknown } from "@/test/history-beneath";
+import { opinionGiven, opinionRecord, userOpinions } from "@/test/inbound";
 import { addressesOf, expectNoLegalDoors, PLAIN_ADDRESSES, theLegalDoors } from "@/test/legal-doors";
 import { followed } from "@/test/mock-link";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -25,6 +26,7 @@ import { InviteEntry } from "./join/invite-entry";
 import { Landing } from "./landing/landing";
 import { LoginForm } from "./login/login-form";
 import { ResetForm } from "./reset/reset-form";
+import { OpinionsScreen } from "./u/[handle]/opinions/opinions-view";
 import { VerifyView } from "./verify/verify-view";
 import { WalletView } from "./wallet/wallet-view";
 
@@ -451,6 +453,54 @@ describe("Back from a door's page", () => {
     expect(scroller.scrollTop).toBe(310);
     scroller.remove();
   });
+
+  it("ProfileStances.md:63 returns the opinions on the tab they stood on, at the same place, asking nothing again", async () => {
+    let asked = 0;
+    const words = (value: string | null) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
+    server.use(
+      gqlLink.query("UserProfile", () => {
+        asked += 1;
+        return HttpResponse.json({
+          data: {
+            user: {
+              __typename: "User",
+              id: "u-ada",
+              handle: "ada",
+              displayName: words("Ada Okonkwo"),
+              bio: words(null),
+              websiteUrl: words(null),
+              viewerBookmarkedAt: null,
+            },
+          },
+        });
+      }),
+      userOpinions("on", [[opinionRecord("sol", 0.6, 0.3, { displayName: "Sol Ferreira" })]], () => (asked += 1)),
+      userOpinions("by", [[opinionGiven("rafa", 0.3, 0.2, { displayName: "Rafa Quintero" })]], () => (asked += 1)),
+    );
+    const scroller = document.createElement("div");
+    document.body.append(scroller);
+    const at = trip(
+      <ScrollHostProvider value={{ current: scroller }}>
+        <OpinionsScreen handle="ada" />
+      </ScrollHostProvider>,
+      "/u/ada/opinions",
+    );
+    await screen.findByText("Sol Ferreira");
+    fireEvent.click(screen.getByTestId("profileStances.tabRow.byTab"));
+    await screen.findByText("Rafa Quintero");
+    scroller.scrollTop = 310;
+    at.leaveBy("profileStances.legal.privacy");
+    expect(followed[0]).toMatch(/\/privacy$/);
+    scroller.scrollTop = 0;
+    const before = asked;
+    at.comeBack();
+    expect(screen.getByText("Rafa Quintero")).toBeInTheDocument();
+    expect(screen.getByTestId("profileStances.tabRow.byTab")).toHaveAttribute("aria-pressed", "true");
+    expect(scroller.scrollTop).toBe(310);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(asked).toBe(before);
+    scroller.remove();
+  });
 });
 
 // Imprint.md:23, :29, SignIn.md:105: the way back is held for one trip. Once
@@ -509,8 +559,8 @@ describe("what a form held for the way back", () => {
   });
 });
 
-// SignIn.md:83, InviteEntry.md:33, Reset.md:27, Join.md:51: a form's ways out
-// refuse a press while it waits on its answer, undimmed.
+// SignIn.md:83, InviteEntry.md:33, Reset.md:27, ResetNew.md:77, Join.md:51: a form's ways
+// out refuse a press while it waits on its answer, undimmed.
 describe("the doors hold with the screen's other ways out", () => {
   const pending = () => new Promise<never>(() => {});
   it.each([
@@ -545,9 +595,23 @@ describe("the doors hold with the screen's other ways out", () => {
         fireEvent.click(screen.getByTestId("reset.commit.action"));
       },
     },
-  ])("on $name", async ({ ui, door, send }) => {
+    {
+      name: "the new password",
+      ui: <ResetForm />,
+      link: "token=t",
+      door: "reset.legal.terms",
+      send: async () => {
+        server.use(gqlLink.mutation("ConfirmPasswordReset", pending));
+        await screen.findByTestId("reset.password.input");
+        typeInto("reset.password.input", "correct horse battery");
+        typeInto("reset.confirm.input", "correct horse battery");
+        fireEvent.click(screen.getByTestId("reset.commit.action"));
+      },
+    },
+  ])("on $name", async ({ ui, link = "", door, send }) => {
+    search = new URLSearchParams(link);
     renderWithProviders(ui);
-    send();
+    await send();
     await waitFor(() => expect(screen.getByTestId(door)).toHaveAttribute("aria-disabled", "true"));
     fireEvent.click(screen.getByTestId(door));
     expect(followed).toEqual([]);

@@ -233,7 +233,7 @@ export function KeyEncodings({
 }: {
   secret: ExportedSecret;
   onCopy: (value: string) => void;
-  node?: DataNode;
+  node: DataNode;
 }) {
   return (
     <>
@@ -241,7 +241,6 @@ export function KeyEncodings({
         label="PEM (PKCS#8)"
         copyLabel="Copy the PEM block"
         value={secret.pem}
-        testId="key_export_pem"
         node={part(node, "pem")}
         onCopy={onCopy}
       />
@@ -249,7 +248,6 @@ export function KeyEncodings({
         label="Raw hex — Ed25519 private key"
         copyLabel="Copy the raw hex"
         value={secret.hex}
-        testId="key_export_hex"
         node={part(node, "hex")}
         onCopy={onCopy}
       />
@@ -261,16 +259,13 @@ function SecretBlock({
   label,
   copyLabel,
   value,
-  testId,
   node,
   onCopy,
 }: {
   label: string;
   copyLabel: string;
   value: string;
-  /** The value's own test id, on a screen that registers no node. */
-  testId: string;
-  node?: DataNode;
+  node: DataNode;
   onCopy: (value: string) => void;
 }) {
   return (
@@ -284,7 +279,7 @@ function SecretBlock({
         </InlineAction>
       </div>
       <p
-        {...testAttributes(part(node, "value"), testId)}
+        {...testAttributes(part(node, "value"))}
         className="cg-selectable m-0 whitespace-pre-wrap rounded-extra-small border border-outline p-3 font-mono text-body-small text-on-surface [overflow-wrap:anywhere]"
       >
         {value}
@@ -293,8 +288,26 @@ function SecretBlock({
   );
 }
 
-/** The gate's field and its `Show my key` (YourKeyGate.md); the sentence above them is the caller's to place. */
-export function KeyGate({ gate, className, node }: { gate: KeyGateState; className: string; node?: DataNode }) {
+/**
+ * The gate's field and its `Show my key` (YourKeyGate.md); the sentence above
+ * them is the caller's to place. `Your key` registers the gate's own refusal as
+ * a line between the two (`fault`); the step's boards register none, and it
+ * stands in the commit's.
+ */
+export function KeyGate({
+  gate,
+  className,
+  node,
+  commit,
+  fault,
+}: {
+  gate: KeyGateState;
+  className: string;
+  node: DataNode;
+  /** The press's registered node: `commit` on `Your key`, `show` in the step. */
+  commit: DataNode;
+  fault?: DataNode;
+}) {
   return (
     <form onSubmit={gate.onSubmit} className={className} noValidate>
       <FormTextField
@@ -307,17 +320,21 @@ export function KeyGate({ gate, className, node }: { gate: KeyGateState; classNa
         onChange={gate.onCode}
         error={gate.fieldLine}
         node={part(node, "current")}
-        testId="key_export_code"
       />
+      {/* A commit that waits for the code wears no line above it. */}
+      {fault !== undefined && gate.fault !== null && gate.code !== "" && (
+        <p role="alert" {...testAttributes(fault)} className="m-0 text-body-medium text-error">
+          {gate.fault}
+        </p>
+      )}
       <WaitingCommit
         label="Show my key"
         busyLabel="Showing my key…"
         reason="Waiting for your recovery code"
         waiting={gate.code === ""}
         busy={gate.busy}
-        fault={gate.fault}
-        node={part(node, "show")}
-        testId="key_export_reveal"
+        fault={fault === undefined ? gate.fault : null}
+        node={commit}
       />
     </form>
   );
@@ -378,7 +395,7 @@ function AccountKeyStep({
           </p>
         )}
         {line !== null && (
-          <p role="alert" data-testid="key-step-fault" className="m-0 text-body-medium text-error">
+          <p role="alert" {...testAttributes(part(node, "fault"))} className="m-0 text-body-medium text-error">
             {line}
           </p>
         )}
@@ -388,7 +405,7 @@ function AccountKeyStep({
             <p className="m-0 text-body-medium text-on-surface-variant" {...testAttributes(part(node, "sealed"))}>
               {SEALED_LINE}
             </p>
-            <KeyGate gate={gate} className="flex flex-col gap-3" node={node} />
+            <KeyGate gate={gate} className="flex flex-col gap-3" node={node} commit={part(node, "show")} />
           </>
         )}
       </div>

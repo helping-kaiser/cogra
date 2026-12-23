@@ -241,7 +241,7 @@ describe("where there is nothing to show", () => {
 // DeleteAccount.md:75, DeleteAccountPending.md:39, SignOutConfirm.md:67: the
 // line Your key reads for the same failure, under the lead.
 describe("a kept key whose read fails", () => {
-  const FAULT = "key-step-fault";
+  const FAULT = at("fault");
 
   it("a seed gone at the read, no key left: the line alone under the lead", async () => {
     renderStep({ identity: seedGoneAtTheRead("none") });

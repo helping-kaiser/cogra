@@ -189,8 +189,8 @@ describe("DeleteAccount, the key step", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  // nodes.json `DeleteAccount`: the step's paths in its two web states, the key
-  // shown and the seed sealed, are the registered ones and no others.
+  // nodes.json `DeleteAccount`: the step's paths in its web states, the key
+  // shown, the seed sealed and the kept key's read failed, are the registered ones and no others.
   it("wears every path the board registers for the step", async () => {
     server.use(standing("IMMEDIATE"));
     const shown = renderScreen({ keyOnDevice: true, seed: TEST_SEED, ephemeral: true });
@@ -198,8 +198,12 @@ describe("DeleteAccount, the key step", () => {
     await screen.findByTestId("deleteAccount.export.unkept");
     const worn = wornStepPaths("deleteAccount.export");
     shown.unmount();
-    renderScreen({ keyOnDevice: true, ephemeral: true });
+    const sealed = renderScreen({ keyOnDevice: true, ephemeral: true });
     await screen.findByTestId("deleteAccount.export.sealed");
+    worn.push(...wornStepPaths("deleteAccount.export"));
+    sealed.unmount();
+    renderScreen({ keyOnDevice: true, seed: TEST_SEED, ephemeral: true, backup: fakeReveals({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as const)) }) });
+    await screen.findByTestId("deleteAccount.export.fault");
     worn.push(...wornStepPaths("deleteAccount.export"));
     expect([...new Set(worn)].sort()).toEqual(registeredStepPaths("DeleteAccount", "deleteAccount.export"));
   });
@@ -223,7 +227,7 @@ describe("DeleteAccount, the key step", () => {
       seed: TEST_SEED,
       backup: fakeReveals({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as const)) }),
     });
-    const line = await screen.findByTestId("key-step-fault");
+    const line = await screen.findByTestId("deleteAccount.export.fault");
     expect(line).toHaveTextContent(/^This browser no longer holds your key\.$/);
     expect(line.previousElementSibling).toBe(screen.getByTestId("deleteAccount.export.lead"));
     expect(keyInDocument()).toBe(false);
