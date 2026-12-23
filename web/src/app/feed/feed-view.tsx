@@ -47,6 +47,7 @@ import { seenRecord } from "@/lib/history/seen-record";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
+import { sheetBeneathAsk } from "@/lib/legal/left-screen";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useRegistrationProgress } from "@/lib/signing/provider";
@@ -76,7 +77,6 @@ import { useReaderIsApplicant } from "@/lib/session/reader-state";
 import { FeedFilterSheet, WHAT_YOUR_FEED_SHOWS } from "@/lib/ui2/feed-filter-sheet";
 import { FilterTrigger, triggerName } from "@/lib/ui2/filter-sheet";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
 import { scrollHostToTopAnimated, scrollOffsetOf, useScrollHost } from "@/lib/ui/scroll-host";
@@ -92,6 +92,8 @@ import type { PostMenuRow } from "@/lib/ui2/post-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
+import type { ThreadBeneathAsk } from "@/app/comments/thread-memory";
+import { useNamedThread, useThreadArrival, useThreadOverList } from "@/app/comments/thread-over-list";
 import { feedOrigin } from "@/lib/reel/origins";
 import { openStream } from "@/lib/reel/stream-session";
 import { streamHref } from "@/lib/reel/stream-origin";
@@ -613,8 +615,17 @@ export function FeedView({
   // the sheet is still on screen through its own exit animation, and a sheet
   // whose post vanished mid-exit would blank out. It is also what lets a
   // second raise of the same thread keep what the reader had already unfolded.
-  const [commentsPost, setCommentsPost] = useState<PostView | null>(null);
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  //
+  // The way back of the guest's ask raised over the sheet brings the sheet too
+  // (GuestGate.md:35).
+  const [beneathAsk] = useState(() => sheetBeneathAsk<ThreadBeneathAsk>());
+  // So does the way back of a door followed in it (PostDetail.md:77).
+  const arrival = useThreadArrival(reader, (list) => list === FROM, useNamedThread());
+  const raised = useThreadOverList(reader, FROM, beneathAsk === null ? arrival : null, () =>
+    posts.filter((item) => !hides(item)),
+  );
+  const [commentsPost, setCommentsPost] = useState<PostView | null>(beneathAsk?.post ?? raised?.post ?? null);
+  const [commentsOpen, setCommentsOpen] = useState(beneathAsk !== null || raised !== null);
   // What the raised thread last said its length was, and which post's it is:
   // one sheet answers whichever count was tapped, so the number it reports
   // belongs to that card alone and not to whatever card is drawn next.
@@ -1022,10 +1033,6 @@ export function FeedView({
               onVantage={setBorrowedHandle}
             />
           )}
-          {/* The list never ends, so a guest's doors to the legal pages are the
-              last line of the collapsing top (FeedBare.md:45; jakob
-              2026-12-23, D). */}
-          <GuestLegalDoors node={{ path: "feed.legal" }} place="top" />
           {/* Must-act, so it collapses into the header and follows the
               reader back up instead of living only at the top. It stands as
               the head of the list does (KeyElsewhere.jsx: first in `FeedList`,
@@ -1351,8 +1358,11 @@ export function FeedView({
           post={commentsPost}
           store={store}
           onCount={(total) => setLiveComments({ id: commentsPost.id, total })}
-          // Its doors come back to the post, opened from the feed.
+          // Its doors come back to it, over the feed.
           from={FROM}
+          overList
+          resume={beneathAsk?.thread ?? raised?.thread ?? null}
+          landOn={raised?.post.id === commentsPost.id ? raised.landOn : null}
         />
       )}
     </main>

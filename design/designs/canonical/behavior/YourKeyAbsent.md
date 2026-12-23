@@ -27,3 +27,5 @@ WHEN press the header's back arrow -> Settings opens
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
 
 ALWAYS the key-absent notice says the standing card's own title and sentences, This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., as ComposeKeyAbsent's key gone draws them, with no ? and no Restore the key, GIVEN the account can never sign again
+
+WHEN Your key opens GIVEN feed.lockLostNotice told this device that the account can never sign again and its Got it was pressed -> the notice reads This account can't sign anymore as the key-gone card does, from that sign-in on, this device keeping that one fact AND NEVER Restore the key stands (jakob 2026-12-23, answers 137, 4)

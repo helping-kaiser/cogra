@@ -3,14 +3,18 @@
 // The guest prompt behind an account-needing slot (design.md §6):
 // ask, never bounce — the reader picks the auth flow or stays put.
 // A native <dialog>, so focus trapping, Esc, and the backdrop come
-// from the platform; both actions are text buttons, M3's dialog
-// vocabulary.
+// from the platform. Joining is the one committing answer, so it wears the
+// filled button and stands second (GuestGate.md:15); the three doors to the
+// legal pages are the last line, under the answers (:33).
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
+import { leaveByAsk } from "@/lib/legal/left-screen";
 import { buttonClassName } from "@/lib/ui/button";
 import { useCoversSurface } from "@/lib/ui2/covering-layer";
+import { DIALOG_SURFACE_ACTIONS, DIALOG_SURFACE_BODY, DIALOG_SURFACE_BOX } from "@/lib/ui2/dialog-surface";
+import { LegalDoors } from "@/lib/ui2/legal-doors";
 import { useScrimPress } from "@/lib/ui2/sheet-drag";
 
 export function JoinPrompt({
@@ -40,18 +44,16 @@ export function JoinPrompt({
       // the dialog's: nothing beneath hears it. A press on the surface's own
       // padding targets the dialog too, and is not one.
       {...scrim}
-      className="cg-dialog-in m-auto w-[min(90vw,20rem)] rounded-extra-large bg-surface-container-high p-6 text-left text-on-surface backdrop:bg-scrim/50"
+      className={DIALOG_SURFACE_BOX}
     >
-      <h2 className="text-headline-small">Join the conversation</h2>
-      <p className="mt-2 text-body-medium text-on-surface-variant">
-        Posting and profiles need an account.
-      </p>
-      <div className="mt-6 flex justify-end gap-2">
+      <h2 className="m-0 text-headline-small">Join the conversation</h2>
+      <p className={DIALOG_SURFACE_BODY}>Posting and profiles need an account.</p>
+      <div className={DIALOG_SURFACE_ACTIONS}>
         <button
           type="button"
           data-testid="join-prompt-dismiss"
           onClick={onClose}
-          className={buttonClassName({ variant: "text", size: "sm" })}
+          className={buttonClassName({ variant: "text" })}
         >
           Keep browsing
         </button>
@@ -59,11 +61,23 @@ export function JoinPrompt({
           href="/login"
           data-testid="join-prompt-signin"
           onClick={onClose}
-          className={buttonClassName({ variant: "text", size: "sm" })}
+          className={buttonClassName({})}
         >
           Sign in or join
         </Link>
       </div>
+      {/* A host may keep its ask mounted while it is down, and another raise its
+          own, so only the one that is up wears the registered names. */}
+      {open && (
+        <LegalDoors
+          node={{ path: "guestGate.legal" }}
+          place="ask"
+          onLeave={() => {
+            leaveByAsk();
+            onClose();
+          }}
+        />
+      )}
     </dialog>
   );
 }

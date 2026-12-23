@@ -1,6 +1,5 @@
 package com.cogra.feature.auth
 
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -11,9 +10,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import com.cogra.core.designsystem.v2.atom.LegalDoorPage
-import com.cogra.core.designsystem.v2.atom.LegalDoorsHost
-import com.cogra.core.designsystem.v2.atom.LocalLegalDoors
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.UserError
@@ -31,7 +27,7 @@ import java.io.File
 import java.io.IOException
 
 /**
- * The reset link's check, before the form stands (ResetNew.md:5-15, :75),
+ * The reset link's check, before the form stands (ResetNew.md:5-15),
  * through the route a mailed link opens. The clock is the test's own, and each
  * check answers when the test lets it. A tall screen, so nothing has to scroll.
  */
@@ -52,7 +48,6 @@ class ResetNewLinkCheckTest {
         }
     }
     private val vm = ResetNewViewModel(account)
-    private val opened = mutableListOf<LegalDoorPage>()
     private var expired = 0
 
     private val live = Outcome.Success(true)
@@ -63,9 +58,7 @@ class ResetNewLinkCheckTest {
     private fun show() {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            CompositionLocalProvider(LocalLegalDoors provides LegalDoorsHost(signedOut = true) { opened += it }) {
-                ResetNewRoute(token = TOKEN, onSignIn = {}, onExpired = { expired++ }, onLeave = {}, viewModel = vm)
-            }
+            ResetNewRoute(token = TOKEN, onSignIn = {}, onExpired = { expired++ }, onLeave = {}, viewModel = vm)
         }
         advance(FRAMES)
     }
@@ -86,11 +79,11 @@ class ResetNewLinkCheckTest {
     private fun stands(tag: String) =
         compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
-    private fun onlyTheDoorsStand() {
+    private fun nothingStands() {
         for (path in listOf(LOADING, FAULT, LIMITED, RETRY, "reset.title", "reset.password", "reset.commit")) {
             assertWithMessage(path).that(stands(path)).isFalse()
         }
-        tag("reset.legal").assertIsDisplayed()
+        noHeaderStands()
     }
 
     private fun theFormStands() {
@@ -99,7 +92,7 @@ class ResetNewLinkCheckTest {
         for (path in listOf(LOADING, FAULT, LIMITED, RETRY)) assertWithMessage(path).that(stands(path)).isFalse()
     }
 
-    /** The fault in the form's place: its line over Retry, the doors under both. */
+    /** The fault in the form's place: its line over Retry. */
     private fun theFaultStands(fault: String, line: String) {
         val heads = tag(fault).assertIsDisplayed().getUnclippedBoundsInRoot()
         compose.onNodeWithTag(RETRY).assertIsDisplayed().assertTextEquals("Retry")
@@ -108,7 +101,6 @@ class ResetNewLinkCheckTest {
         val retry = tag(RETRY).getUnclippedBoundsInRoot()
         assertThat(words.top.value).isWithin(0.5f).of(heads.top.value)
         assertThat(retry.top.value).isAtLeast(words.bottom.value)
-        assertThat(tag("reset.legal").getUnclippedBoundsInRoot().top.value).isAtLeast(retry.bottom.value)
         for (path in listOf(LOADING, "reset.title", "reset.password", "reset.commit")) {
             assertWithMessage(path).that(stands(path)).isFalse()
         }
@@ -125,14 +117,12 @@ class ResetNewLinkCheckTest {
     @Test
     fun nothingStandsForTheFirst200msThenLoadingHeadsTheColumn() {
         show()
-        onlyTheDoorsStand()
+        nothingStands()
         advance(100)
-        onlyTheDoorsStand()
+        nothingStands()
         advance(200)
         tag(LOADING).assertIsDisplayed().assertTextEquals("Loading…")
         assertThat(stands("reset.title")).isFalse()
-        assertThat(tag("reset.legal").getUnclippedBoundsInRoot().top.value)
-            .isAtLeast(tag(LOADING).getUnclippedBoundsInRoot().bottom.value)
         compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
         noHeaderStands()
         advance(5_000)
@@ -183,6 +173,29 @@ class ResetNewLinkCheckTest {
         assertThat(expired).isEqualTo(0)
     }
 
+    // ResetNew.md:73: the fault until the new check is 200ms late, then the one word, and never a blank page.
+    @Test
+    fun theFaultStandsUntilARetryIsLateThenLoadingInItsPlace() {
+        show()
+        answer(noAnswer)
+        tag(RETRY).performClick()
+        advance(100)
+        theFaultStands(FAULT, UNCHECKED)
+        // A second press while the first is on its way asks nothing more.
+        tag(RETRY).performClick()
+        advance(FRAMES)
+        assertThat(asked).containsExactly(TOKEN, TOKEN)
+
+        advance(100)
+        assertThat(stands(FAULT)).isFalse()
+        assertThat(stands(RETRY)).isFalse()
+        tag(LOADING).assertIsDisplayed().assertTextEquals("Loading…")
+        compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
+
+        answer(refused(ErrorCode.RATE_LIMITED))
+        theFaultStands(LIMITED, "Too many tries. Wait a little, then try again.")
+    }
+
     // ResetNew.md:15, :59.
     @Test
     fun retryOnASpentLinkOpensResetExpiredAndNeverTheForm() {
@@ -193,18 +206,7 @@ class ResetNewLinkCheckTest {
         answer(spent)
         advance(300)
         assertThat(expired).isEqualTo(1)
-        onlyTheDoorsStand()
-    }
-
-    // ResetNew.md:75: the doors stand, and open, beside the wait and beside a failed check.
-    @Test
-    fun theDoorsOpenWhileTheLinkIsCheckedAndBesideItsFault() {
-        show()
-        advance(300)
-        tag("reset.legal.imprint").performClick()
-        answer(noAnswer)
-        tag("reset.legal.terms").performClick()
-        assertThat(opened).containsExactly(LegalDoorPage.IMPRINT, LegalDoorPage.TERMS).inOrder()
+        nothingStands()
     }
 
     /** Every path the registry gives ResetNew is worn in one of the link's four states, each fault by its key. */

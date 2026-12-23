@@ -477,28 +477,25 @@ function JoinPrivacyNotice() {
   );
 }
 
-/* THE DOORS TO THE LEGAL PAGES, SIGNED OUT (jakob 2026-12-22): one quiet foot
-   line of three links, `Imprint`, `Privacy Policy`, `Terms`, on every
-   signed-out screen, on the web and in the app. A signed-in reader's doors
-   are Settings' About rows, so a screen both can read draws the line for the
-   signed-out reader alone (`shown`, the board's own display hole).
+/* THE DOORS TO THE LEGAL PAGES, SIGNED OUT (jakob 2026-12-23): one quiet line
+   of three links, `Imprint`, `Privacy Policy`, `Terms`, in key places only, on
+   the web and in the app: the landing, sign in in all its states, About CoGra,
+   the three legal pages, and the foot of the ask `Join the conversation`
+   (`GuestGate`). A signed-in reader's doors are Settings' About rows, so a
+   page both can read draws the line for the signed-out reader alone (`shown`,
+   the board's own display hole).
 
    THE FOOT IS THE CONTENT'S END, never a pinned bar: at the screen's bottom
    where the content is shorter than the screen, after the last line where it
    is longer, scrolling with it, so it never stands over a field's keyboard.
    The landing's foot takes it among what that foot holds (`place` =
-   `landing`).
-
-   A PAGE WHOSE LIST NEVER ENDS HAS NO FOOT TO REACH (`place` = `top`): the
-   same line stands as the last line of the collapsing top, leaving and
-   returning with it, on every one of them (jakob 2026-12-23, D). The stream
-   of reels and the crash screen carry no doors.
+   `landing`); the ask carries it as its last line, under its answers
+   (`place` = `ask`).
 
    `here` is the legal page the line stands on: its own door stays, marked as
    the current page, and a press returns the page to its top.
 
-   Named `legal` under the board's own prefix, each door by its document;
-   `named` false draws a second copy of a page's line without names. */
+   Named `legal` under the board's own prefix, each door by its document. */
 const LEGAL_DOORS = [
   ["imprint", "Imprint"],
   ["privacy", "Privacy Policy"],
@@ -507,11 +504,11 @@ const LEGAL_DOORS = [
 const LEGAL_DOORS_PLACE = {
   foot: { justifyContent: "center", marginTop: "auto", paddingTop: "var(--space-6)" },
   landing: { justifyContent: "flex-start", marginLeft: "calc(-1 * var(--space-2))" },
-  top: { justifyContent: "flex-start", padding: "0 var(--space-2)" },
+  ask: { justifyContent: "center", marginTop: "var(--space-2)" },
 };
-function LegalDoors({ shown = "flex", place = "foot", here, style, named = true }) {
+function LegalDoors({ shown = "flex", place = "foot", here, style }) {
   return (
-    <div style={{ flex: "none", display: shown, flexWrap: "wrap", columnGap: "var(--space-2)", ...LEGAL_DOORS_PLACE[place], ...style }} data-node={named ? "legal" : undefined}>
+    <div style={{ flex: "none", display: shown, flexWrap: "wrap", columnGap: "var(--space-2)", ...LEGAL_DOORS_PLACE[place], ...style }} data-node="legal">
       {LEGAL_DOORS.map(([page, words]) => (
         <a
           key={page}
@@ -534,7 +531,7 @@ function LegalDoors({ shown = "flex", place = "foot", here, style, named = true 
             color: "var(--text-secondary)",
             textDecoration: "underline",
           }}
-          data-node={named ? page : undefined}
+          data-node={page}
         >
           {words}
         </a>
@@ -543,12 +540,12 @@ function LegalDoors({ shown = "flex", place = "foot", here, style, named = true 
   );
 }
 
-/* The chips that draw the line on a screen a signed-in reader also sees: who
-   is reading (`reader`), whether this device holds a session (`session`), and
-   which door opened a reading page (`from`, whose back arrow it words). */
-const READER_DOORS_VALS = `doorsShown: this.props.reader === "guest" ? "flex" : "none", memberDrawn: this.props.reader === "guest" ? "none" : "contents", guestDrawn: this.props.reader === "guest" ? "contents" : "none"`;
+/* What a chip draws for a signed-out reader on a screen a signed-in one also
+   sees: who is reading (`reader`), whether this device holds a session
+   (`session`), and which door opened a reading page (`from`, which words its
+   back arrow and draws the legal doors). */
+const READER_DRAWN_VALS = `memberDrawn: this.props.reader === "guest" ? "none" : "contents", guestDrawn: this.props.reader === "guest" ? "contents" : "none"`;
 const SESSION_CHIP = { session: { editor: "enum", options: ["in", "out"], default: "in" } };
-const SESSION_DOORS_VALS = `doorsShown: this.props.session === "out" ? "flex" : "none"`;
 const LEGAL_FROM_CHIP = { from: { editor: "enum", options: ["settings", "signed-out"], default: "settings" } };
 const LEGAL_FROM_VALS = `doorsShown: this.props.from === "signed-out" ? "flex" : "none", pageBack: this.props.from === "signed-out" ? "Back" : "Back to settings"`;
 
@@ -1837,11 +1834,10 @@ function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle
 
    Named as `ProfileOwnBody` names its page, under the same `profile` prefix:
    `ProfileOther` and `ProfileMenu` register it. */
-function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "Ada Okonkwo", nameSize, nameLineHeight, tab = "posts", chronicle = false, aside = false, vantageHoles, load = false, doorsShown } = {}) {
+function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "Ada Okonkwo", nameSize, nameLineHeight, tab = "posts", chronicle = false, aside = false, vantageHoles, load = false } = {}) {
   return (
     <>
       <PageHeader title="@ada" backHref="#" backLabel={backLabel} node="header" />
-      {doorsShown && <LegalDoors place="top" shown={doorsShown} />}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
         <div style={{ padding: "0 16px" }}>
           <ProfileHeader
@@ -1940,9 +1936,12 @@ const CONTENTS_VALS = `contentsKept: this.props.contents === "removed" ? "none" 
    `person`, the person whose account it was, the account's own mark; `cogra`,
    an account CoGra deleted under the platform's rules, the platform's line in
    the same place, `Deleted under the platform's rules` (jakob 2026-12-21,
-   K1). Drawn on `ProfileDeleted`. */
-const DELETED_BY_CHIP = { deletedBy: { editor: "enum", options: ["person", "cogra"], default: "person" } };
-const DELETED_BY_VALS = `deletedByPerson: this.props.deletedBy === "cogra" ? "none" : "contents", deletedByCogra: this.props.deletedBy === "cogra" ? "contents" : "none"`;
+   K1); `unknown`, the short window while a deletion runs, before the server
+   says who deleted the account: the mark's two body sentences alone, no first
+   line and no moment (jakob 2026-12-23, answers 139, 3). Drawn on
+   `ProfileDeleted`. */
+const DELETED_BY_CHIP = { deletedBy: { editor: "enum", options: ["person", "cogra", "unknown"], default: "person" } };
+const DELETED_BY_VALS = `deletedByPerson: this.props.deletedBy === "cogra" || this.props.deletedBy === "unknown" ? "none" : "contents", deletedByCogra: this.props.deletedBy === "cogra" ? "contents" : "none", deletedByUnknown: this.props.deletedBy === "unknown" ? "contents" : "none"`;
 /* The post menu a deleted account's card raises on its page (round 57,
    backlog 275): the card's rows with the license the card appends, before
    Report — the reader's post menu whole, Hide reading `Hide this account`. */
@@ -1950,7 +1949,9 @@ const DELETED_POST_MENU = [...DELETED_POST.menuItems.filter((row) => row !== REP
 /* `contents` fixes the `contents` chip's state for a board drawing one state
    alone (`ProfileDeletedPostMenu`, `ProfileDeletedRemovedMenu`); left as
    `chip`, both copies stand behind the chip. */
-function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByChip = false } = {}) {
+/* `vantageHoles` is `ProfileOtherBody's`: the `reader` chip's guest names the
+   borrowed view on the wide anchor and in each face's spoken name. */
+function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByChip = false, vantageHoles } = {}) {
   /* The chronicle follows the `contents` chip too (round 58): swept, each
      post's and comment's act reads the mark's line where its words were, the
      opinion's act as it stands. */
@@ -1962,10 +1963,10 @@ function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByCh
   ) : (
     <>
       <div style={{ display: "{{contentsKept}}" }} data-node-chip="contents" data-node-key="kept">
-        <PostCard {...DELETED_POST} node="card" />
+        <PostCard {...DELETED_POST} stanceVantageHoles={vantageHoles && { label: "{{readerPostName}}" }} node="card" />
       </div>
       <div style={{ display: "{{contentsRemoved}}" }} data-node-chip="contents" data-node-key="removed">
-        <PostCard id={DELETED_POST.id} author={DELETED_POST.author} timestamp="9d" redacted={{ reason: "author", when: "3d" }} score="3.20" comments={2} menuItems={DELETED_POST.menuItems} node="card" />
+        <PostCard id={DELETED_POST.id} author={DELETED_POST.author} timestamp="9d" redacted={{ reason: "author", when: "3d" }} score="3.20" comments={2} menuItems={DELETED_POST.menuItems} stanceVantageHoles={vantageHoles && { label: "{{readerPostName}}" }} node="card" />
       </div>
     </>
   );
@@ -1987,6 +1988,9 @@ function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByCh
                   <div style={{ display: "{{deletedByCogra}}" }} data-node-chip="deletedBy" data-node-key="cogra">
                     <RedactedContent reason="accountEnded" when="3d" node="removalMark" />
                   </div>
+                  <div style={{ display: "{{deletedByUnknown}}" }} data-node-chip="deletedBy" data-node-key="unknown">
+                    <RedactedContent reason="accountUnknown" node="removalMark" />
+                  </div>
                 </>
               ) : (
                 <RedactedContent reason="account" when="3d" node="removalMark" />
@@ -1998,6 +2002,8 @@ function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByCh
             onCounts={() => {}}
             onCommit={() => {}}
             menu={deletedProfileMenu()}
+            vantage={vantageHoles ? GUEST_VANTAGE : undefined}
+            vantageHoles={vantageHoles && { ...vantageHoles, label: "{{readerPersonName}}" }}
             showHandle={false}
           />
         </div>
@@ -5333,10 +5339,16 @@ const DELETION_BAND_HOLES = { fault: "{{bandFaultShown}}", cancel: "{{bandCancel
    unlock first (a system prompt, not drawn). `code` draws a browser whose
    seed is sealed behind its backup: `YourKeyGate`'s sentence, field and
    `Show my key` in the step's place, the key shown once the code opens the
-   backup. `cancelled` draws Android after the phone's own unlock was
+   backup. `no-backup` is that form after `Show my key` found no backup on
+   the server: the field keeps what was typed and `YourKeyGate`'s line stands
+   between it and `Show my key` (jakob 2026-12-23, answers 137, 2).
+   `cancelled` draws Android after the phone's own unlock was
    cancelled: the lead and `Show my key`, which asks for the unlock again
    (jakob 2026-12-21, K6), outlined, so the filled action under the step
-   stays the one filled button (jakob 2026-12-21, G3).
+   stays the one filled button (jakob 2026-12-21, G3). `fault` draws a kept
+   key that could not be read: the lead, and under it the line `YourKey` reads
+   for that failure, `This browser no longer holds your key.`, in the failure
+   voice, with no key, no field and no button (jakob 2026-12-23, M12 and M14).
 
    `unkept` draws the second line under the lead, `This device won't keep
    it.`, for an applicant deleting at once on a device whose don't-remember
@@ -5345,7 +5357,9 @@ const DELETION_BAND_HOLES = { fault: "{{bandFaultShown}}", cancel: "{{bandCancel
 
    REGISTERED under the host's prefix as `node` (seam 002): `lead`, `unkept`,
    the two blocks `pem` and `hex` with their `label`, `copy` and `value`; for
-   the gate `sealed`, the field `current` and the commit `show`. */
+   the gate `sealed`, the field `current` and the commit `show`; for the
+   failed read and for the missing backup the line, `fault`, the two never
+   standing together. */
 const KEY_STEP_PEM = "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIHq2ZP9c1sVe0mQ4bT8xLp3RkA6yNfW5jChD7uXsG2vB\n-----END PRIVATE KEY-----";
 const KEY_STEP_HEX = "7ab664ff5cd6c55ed264386d3f312e9dd1900eb235f5b98c2843eee5ec1b6bc1";
 const KEY_STEP_TEXT = (role) => ({
@@ -5409,14 +5423,23 @@ function KeyStep({ gate = "open", id = "key-step", node = "export", unkept }) {
       )}
       {gate === "cancelled" ? (
         <WaitingCommit id={`${id}-show`} label="Show my key" waiting={false} variant="outline" node="show" />
-      ) : gate === "code" ? (
+      ) : gate === "code" || gate === "no-backup" ? (
         <>
           <p style={{ margin: 0, ...KEY_STEP_TEXT("body-medium"), color: "var(--text-secondary)" }} data-node="sealed">
             On this browser your key is sealed inside its backup.
           </p>
-          <TextField id={`${id}-code`} label="Current recovery code" mono enterKeyHint="go" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX" value="" node="current" />
-          <WaitingCommit id={`${id}-show`} label="Show my key" reason="Waiting for your recovery code" node="show" />
+          <TextField id={`${id}-code`} label="Current recovery code" mono enterKeyHint="go" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX" value={gate === "no-backup" ? "7Q3ZD-XK9P2-M4TVE-0RH8N-1WYB6G" : ""} node="current" />
+          {gate === "no-backup" && (
+            <div data-node="fault">
+              <TransportError message="There's no backup on the server to open." />
+            </div>
+          )}
+          <WaitingCommit id={`${id}-show`} label="Show my key" reason="Waiting for your recovery code" waiting={gate !== "no-backup"} node="show" />
         </>
+      ) : gate === "fault" ? (
+        <div data-node="fault">
+          <TransportError message="This browser no longer holds your key." />
+        </div>
       ) : (
         <>
           <KeyStepBlock label="PEM (PKCS#8)" copyLabel="Copy the PEM block" value={KEY_STEP_PEM} node="pem" />
@@ -5934,8 +5957,10 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
    whose line answers something typed; `error` is the field's M3 error line;
    `lockRefused` a device lock the server would not issue (round 82, jakob
    2026-12-03, question 38): the box ticked, the limit line above
-   the commit in `SignInLimited`'s voice. */
-function RestoreBody({ value = "", error, lockRefused = false }) {
+   the commit in `SignInLimited`'s voice. `fault` is any other line in that
+   place, the box as the reader left it (jakob 2026-12-23, answers 137, 5 and 6). */
+function RestoreBody({ value = "", error, lockRefused = false, fault }) {
+  const line = lockRefused ? "Limit reached for now. Try again in a little while." : fault;
   return (
     <>
       <PageHeader backHref="#" backLabel="Back" />
@@ -5959,9 +5984,9 @@ function RestoreBody({ value = "", error, lockRefused = false }) {
           <Checkbox label="Don't remember this account on this device" checked={lockRefused} />
         </div>
 
-        {lockRefused && (
+        {line && (
           <p role="alert" style={{ margin: "16px 0 0", fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)", color: "var(--error)" }}>
-            Limit reached for now. Try again in a little while.
+            {line}
           </p>
         )}
 
@@ -6737,7 +6762,7 @@ function TagFullName({ name, display, size = "var(--text-title-large)", lineHeig
     </p>
   );
 }
-function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, leftOut = false, removed, commentRemoved, ownComment, scrolledBy = 0, vantageHoles, title = "#saltmaps", heading, headingSize, headingLineHeight, doorsShown } = {}) {
+function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, leftOut = false, removed, commentRemoved, ownComment, scrolledBy = 0, vantageHoles, title = "#saltmaps", heading, headingSize, headingLineHeight } = {}) {
   /* A guest's page (`vantageHoles`, the `reader` chip): the topic hollow for
      both readers, @tobias's post held for both (the view holds the member's
      opinion there), @sol's post and @ada's comment held for the member and
@@ -6855,7 +6880,6 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, lef
   return (
     <>
       <PageHeader title={title} backHref="#" backLabel="Back to Explore" node={named ? "header" : undefined} />
-      {doorsShown && <LegalDoors place="top" shown={doorsShown} />}
       {scrolledBy > 0 ? (
         <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
           <div aria-hidden="true" style={{ flex: "none", height: 0, marginTop: -scrolledBy }} />

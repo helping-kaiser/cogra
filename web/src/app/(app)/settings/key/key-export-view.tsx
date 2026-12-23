@@ -15,9 +15,11 @@
 //   recovery code before anything is shown;
 // - no key here → YOUR KEY ABSENT: the notice leads, no key card is drawn,
 //   and `Restore the key` stands only where a backup exists to restore from.
+//   Where this browser lost the key for good and the server holds no backup,
+//   the notice says that the account can't sign anymore (YourKeyAbsent.md:29, :31).
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import { fetchSettingsAccount } from "@/lib/api/settings-api";
@@ -26,7 +28,9 @@ import type { ExportedSecret } from "@/lib/identity/key-export";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
+import { securityNotices, type SecurityNotices } from "@/lib/session/security-notices";
 import { Card } from "@/lib/ui/card";
+import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { PageHeader } from "@/lib/ui/page-header";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
@@ -37,6 +41,16 @@ import { QuietNote } from "@/lib/ui2/quiet-note";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
 
+/** nodes.json `YourKey`, `YourKeyGate`: one page, one prefix. */
+const PAGE: DataNode = { path: "yourKey" };
+const FAULT = part(PAGE, "fault");
+const CARD = part(PAGE, "exportCard");
+
+/** The key-gone card's own title and sentences (FeedLockLost.md:27, ComposeKeyAbsent). */
+export const KEY_GONE_TITLE = "This account can't sign anymore";
+export const KEY_GONE_LINE =
+  "Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.";
+
 const SECRET_NAMES: Record<ExportedSecret["kind"], string> = {
   actorKey: "Your actor key",
 };
@@ -45,6 +59,7 @@ type KeyExportProps = {
   /** Test injection. */
   store?: IdentityStore;
   backup?: BackupManager;
+  notices?: SecurityNotices;
 };
 
 export function KeyExportView(props: KeyExportProps = {}) {
@@ -54,7 +69,7 @@ export function KeyExportView(props: KeyExportProps = {}) {
   return <AccountKeyExport key={account ?? ""} {...props} />;
 }
 
-function AccountKeyExport({ store = identityStore, backup }: KeyExportProps) {
+function AccountKeyExport({ store = identityStore, backup, notices = securityNotices }: KeyExportProps) {
   const client = useApolloClient();
   const guard = useAuthGuard();
   const { custody, secrets, gate, readFault } = useKeyReveal({ store, backup });
@@ -71,6 +86,9 @@ function AccountKeyExport({ store = identityStore, backup }: KeyExportProps) {
 
   const absent = custody === "none";
   const noBackup = absent && backedUp === false;
+  // The lost lock is kept for every account whose lock could not be opened, one with a backup too.
+  // Only the server's word that there is no backup makes the key gone; an unread or failed answer does not.
+  const gone = useSyncExternalStore(notices.subscribe, notices.keyGone, () => false) && noBackup;
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
@@ -78,10 +96,15 @@ function AccountKeyExport({ store = identityStore, backup }: KeyExportProps) {
           on web "pinned means `position: sticky`" — the bar rides the page's
           edge and never hides), as settings' and About's do. */}
       <div className="sticky top-0 z-10 bg-surface" data-testid="key-export-header-bar">
-        <PageHeader title="Your key" backHref="/settings" backLabel="Back to settings" backTestId="key_export_back" />
+        <PageHeader title="Your key" backHref="/settings" backLabel="Back to settings" node={part(PAGE, "header")} />
       </div>
       <div className="flex flex-col gap-4 px-6 pb-8 pt-2">
-        {absent && (
+        {absent && gone && (
+          <NoticePanel title={KEY_GONE_TITLE} corner="large" testId="key_export_no_actor">
+            <NoticeLine>{KEY_GONE_LINE}</NoticeLine>
+          </NoticePanel>
+        )}
+        {absent && !gone && (
           <NoticePanel
             title="Your key isn't on this browser"
             help={{ label: "Your key", onOpen: () => setHelpOpen(true) }}
@@ -102,7 +125,7 @@ function AccountKeyExport({ store = identityStore, backup }: KeyExportProps) {
         )}
 
         {custody !== null && (
-          <p className="m-0 text-body-medium text-on-surface-variant">
+          <p className="m-0 text-body-medium text-on-surface-variant" {...testAttributes(part(PAGE, "body"))}>
             {custody === "sealed" && secrets === null
               ? SEALED_LINE
               : absent
@@ -116,17 +139,27 @@ function AccountKeyExport({ store = identityStore, backup }: KeyExportProps) {
             {secrets.map((secret) => (
               <SecretCard key={secret.kind} secret={secret} onCopy={copy} />
             ))}
-            <QuietNote>Nothing here is sent anywhere — the key is read from this browser and shown.</QuietNote>
+            <QuietNote node={part(PAGE, "note")}>
+              Nothing here is sent anywhere — the key is read from this browser and shown.
+            </QuietNote>
           </>
         )}
 
         {readFault !== null && (
-          <p role="alert" data-testid="key_export_error" className="m-0 text-body-medium text-error">
+          <p role="alert" {...testAttributes(FAULT)} className="m-0 text-body-medium text-error">
             {readFault}
           </p>
         )}
 
-        {secrets === null && custody === "sealed" && <KeyGate gate={gate} className="mt-4 flex flex-col gap-4" />}
+        {secrets === null && custody === "sealed" && (
+          <KeyGate
+            gate={gate}
+            className="mt-4 flex flex-col gap-4"
+            node={PAGE}
+            commit={part(PAGE, "commit")}
+            fault={FAULT}
+          />
+        )}
       </div>
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} topic={HELP_TOPICS.yourKey} />
       {answer}
@@ -138,11 +171,11 @@ function AccountKeyExport({ store = identityStore, backup }: KeyExportProps) {
 function SecretCard({ secret, onCopy }: { secret: ExportedSecret; onCopy: (value: string) => void }) {
   return (
     <section aria-labelledby={`secret-${secret.kind}`}>
-      <Card>
-        <h2 id={`secret-${secret.kind}`} className="m-0 text-title-medium">
+      <Card node={CARD}>
+        <h2 id={`secret-${secret.kind}`} className="m-0 text-title-medium" {...testAttributes(part(CARD, "title"))}>
           {SECRET_NAMES[secret.kind]}
         </h2>
-        <KeyEncodings secret={secret} onCopy={onCopy} />
+        <KeyEncodings secret={secret} onCopy={onCopy} node={CARD} />
       </Card>
     </section>
   );

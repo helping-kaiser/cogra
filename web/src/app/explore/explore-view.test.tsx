@@ -16,10 +16,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readRecents, recentNodeKey, rememberSearch, RECENTS_KEPT, withRecent } from "@/lib/search/recents";
 import { detailRoot } from "@/app/shell";
 import { createTokenStore } from "@/lib/session/token-store";
+import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { CLEAR_SEARCH } from "@/lib/ui2/search-bar";
+import { missingFrom } from "@/test/board-walk";
 import { byNode } from "@/test/data-node";
 import { settleFetches } from "@/test/fetch";
-import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
+import { wornStepPaths } from "@/test/key-reveal";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import {
@@ -363,32 +365,6 @@ describe("Explore at rest", () => {
     renderExplore({ guest: true });
     expect(screen.queryByTestId(byNode("explore.band.bell"))).toBeNull();
     expect(screen.queryByTestId(byNode("explore.yourTagsDoor"))).toBeNull();
-  });
-
-  it("explore_md_57_61_the_legal_doors_end_a_guests_page_and_no_members", () => {
-    rememberSearch(null, "coast road");
-    const guest = renderExplore({ guest: true });
-    const line = theLegalDoors("explore.legal")[0]!.parentElement!;
-    const recent = screen.getByTestId(byNode("explore.recent", "coast-road"));
-    expect(recent.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    guest.unmount();
-    renderExplore();
-    expectNoLegalDoors();
-  });
-
-  // ExploreNone.md:9; the board of results draws none.
-  it("explore_none_md_9_the_doors_end_a_guests_empty_answer_and_stand_under_no_results", async () => {
-    let hits: Hit[] = [];
-    serveSearch(() => answer(hits));
-    renderExplore({ guest: true });
-    type("slipwaylight");
-    const empty = await screen.findByTestId(byNode("explore.empty"));
-    const line = theLegalDoors("explore.legal")[0]!.parentElement!;
-    expect(empty.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    hits = [{ node: tag("saltmaps") }];
-    type("salt");
-    await waitFor(() => expect(rowNames()).toHaveLength(1));
-    expectNoLegalDoors();
   });
 
   it("explore_md_41_your_topics_second_line_counts_the_topics_held_and_the_door_opens_the_list", async () => {
@@ -941,6 +917,99 @@ describe("nothing found, and comments without a scope", () => {
     type("@sol salt");
     await waitFor(() => expect(rowNames()).toEqual(["Wax sticks"]));
     expect(screen.queryByTestId(byNode("explore.empty"))).toBeNull();
+  });
+});
+
+describe("a way back to a search, and the open filter sheet", () => {
+  it("the_way_back_finds_the_rows_and_the_place", async () => {
+    const asks = serveSearch(() => answer([{ node: post("p1", "Salt maps") }]));
+    const scroller = document.createElement("div");
+    document.body.append(scroller);
+    const page = (
+      <ScrollHostProvider value={{ current: scroller }}>
+        <ExploreView initialQuery={null} debounceMs={0} now={NOW} />
+      </ScrollHostProvider>
+    );
+    const left = renderWithProviders(page);
+    type("salt");
+    await waitFor(() => expect(rowNames()).toHaveLength(1));
+    scroller.scrollTop = 420;
+    left.unmount();
+    scroller.scrollTop = 0;
+    renderWithProviders(page);
+    expect(rowNames()).toEqual(["Salt maps"]);
+    expect(field()).toHaveValue("salt");
+    expect(scroller.scrollTop).toBe(420);
+    expect(asks).toHaveLength(1);
+    scroller.remove();
+  });
+
+  // A modal dialog: the browser makes the page beneath inert.
+  it("the_filter_sheet_opens_as_a_modal_dialog", async () => {
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
+    serveSearch(() => answer([{ node: post("p1", "Salt maps") }]));
+    renderExplore({ guest: true });
+    type("salt");
+    await waitFor(() => expect(rowNames()).toHaveLength(1));
+    showModal.mockClear();
+    fireEvent.click(screen.getByTestId("explore.filterTrigger"));
+    const sheet = screen.getByTestId("explore.filterSheet").closest("dialog")!;
+    expect(showModal.mock.contexts).toContain(sheet);
+    expect(sheet.open).toBe(true);
+    showModal.mockRestore();
+  });
+});
+
+// nodes.json: each path the three boards register stands on the page in one of
+// its states, the reader's and the guest's together.
+describe("every path the registry gives", () => {
+  const HITS: Hit[] = [
+    { node: tag("saltmaps"), score: 3.3 },
+    { node: post("p1", "Salt maps of the coast road"), score: 9.1 },
+    { node: comment("c1", "The wax-stick ones", "Salt flats at first light"), score: 2.1 },
+    { node: post("p2", "Salt rubbing"), score: null },
+  ];
+
+  async function searching(guest: boolean) {
+    serveSearch(() => answer(HITS));
+    const view = renderExplore({ guest });
+    type("salt");
+    await waitFor(() => expect(rowNames()).toHaveLength(4));
+    return view;
+  }
+
+  it("ExploreSearch", async () => {
+    // The guest first: a session, once saved, is the browser's.
+    const guest = await searching(true);
+    const worn = wornStepPaths("explore");
+    guest.unmount();
+    resetExploreMemory();
+    await searching(false);
+    worn.push(...wornStepPaths("explore"));
+    expect(missingFrom("ExploreSearch", "explore", worn)).toEqual([]);
+  });
+
+  it("ExploreFilter", async () => {
+    const guest = await searching(true);
+    fireEvent.click(screen.getByTestId("explore.filterTrigger"));
+    const worn = wornStepPaths("explore");
+    // ExploreFilter.md:41: a guest's sheet carries no order.
+    expect(worn.filter((path) => path.startsWith("explore.filterSheet.order"))).toEqual([]);
+    guest.unmount();
+    resetExploreMemory();
+    await searching(false);
+    fireEvent.click(screen.getByTestId("explore.filterTrigger"));
+    worn.push(...wornStepPaths("explore"));
+    expect(missingFrom("ExploreFilter", "explore", worn)).toEqual([]);
+  });
+
+  it("ExploreUnscoped", async () => {
+    await searching(true);
+    fireEvent.click(screen.getByTestId("explore.filterTrigger"));
+    fireEvent.click(screen.getByTestId("explore.filterSheet.kinds.commentsChip"));
+    fireEvent.click(screen.getByTestId("explore.filterSheet.foot.done"));
+    await screen.findByTestId("explore.empty");
+    expect(missingFrom("ExploreUnscoped", "explore", wornStepPaths("explore"))).toEqual([]);
   });
 });
 

@@ -2,14 +2,11 @@ package com.cogra.feature.onboarding
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import com.cogra.core.designsystem.v2.atom.LegalDoorsHost
-import com.cogra.core.designsystem.v2.atom.LocalLegalDoors
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.BirthDate
 import com.cogra.domain.InviterView
@@ -65,9 +62,6 @@ class JoinWaysOutTest {
         "join.signInDoor" to "signIn",
         "join.terms.open" to "terms",
         "join.privacy.open" to "privacy",
-        "join.legal.imprint" to "IMPRINT",
-        "join.legal.privacy" to "PRIVACY",
-        "join.legal.terms" to "TERMS",
     )
 
     private fun show() {
@@ -77,20 +71,18 @@ class JoinWaysOutTest {
             pressSystemBack = dispatcher::onBackPressed
             // What stands under the form in the app: the shell, which system Back returns to.
             BackHandler { left += SYSTEM_BACK }
-            CompositionLocalProvider(LocalLegalDoors provides LegalDoorsHost(signedOut = true) { left += it.name }) {
-                JoinRoute(
-                    inviteId = "0d9e4a71-2f4b-4a1e-9c53-8d54f0a3b2c1",
-                    inviter = InviterView(handle = "mira", displayName = "Mira Voss"),
-                    onBack = { left += "back" },
-                    onAbout = { left += "about" },
-                    onTerms = { left += "terms" },
-                    onPrivacy = { left += "privacy" },
-                    onSignIn = { left += "signIn" },
-                    onSpent = {},
-                    onCreated = {},
-                    viewModel = vm,
-                )
-            }
+            JoinRoute(
+                inviteId = "0d9e4a71-2f4b-4a1e-9c53-8d54f0a3b2c1",
+                inviter = InviterView(handle = "mira", displayName = "Mira Voss"),
+                onBack = { left += "back" },
+                onAbout = { left += "about" },
+                onTerms = { left += "terms" },
+                onPrivacy = { left += "privacy" },
+                onSignIn = { left += "signIn" },
+                onSpent = {},
+                onCreated = {},
+                viewModel = vm,
+            )
         }
         compose.mainClock.advanceTimeBy(FRAMES)
     }

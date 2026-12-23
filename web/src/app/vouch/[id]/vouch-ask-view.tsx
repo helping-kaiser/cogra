@@ -55,7 +55,6 @@ import { NameInText } from "@/lib/ui/names";
 import { PageHeader } from "@/lib/ui/page-header";
 import { StanceControl } from "@/lib/ui/stance-control";
 import { TransportError } from "@/lib/ui/transport-error";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 
 const ROOT: DataNode = { path: "vouchAsk" };
 const ASK = part(ROOT, "ask");
@@ -233,7 +232,6 @@ function Frame({ id, title, children }: { id: string; title?: string; children: 
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-8">
       <PageHeader title={title} backHref={BACK_HREF} backLabel="Back" returnBeneath={returnBeneath} node={part(ROOT, "header")} />
       {children}
-      <GuestLegalDoors node={part(ROOT, "legal")} />
     </main>
   );
 }
@@ -362,7 +360,6 @@ function AskCard({
           </div>
         </Card>
       </div>
-      <GuestLegalDoors node={part(ROOT, "legal")} />
     </main>
   );
 }

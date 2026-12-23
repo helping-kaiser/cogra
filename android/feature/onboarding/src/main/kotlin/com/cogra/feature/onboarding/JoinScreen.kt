@@ -66,7 +66,6 @@ import com.cogra.core.designsystem.v2.atom.DatePart
 import com.cogra.core.designsystem.v2.atom.EntryHeadQuiet
 import com.cogra.core.designsystem.v2.atom.EntryQuietPick
 import com.cogra.core.designsystem.v2.atom.HelpDot
-import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.core.designsystem.v2.atom.rememberParticiple
@@ -133,8 +132,8 @@ fun JoinScreen(
     onPrivacy: () -> Unit = {},
     onSignIn: () -> Unit = {},
 ) {
-    // Join.md:51: every way out refuses a press, undimmed, from 200ms after
-    // the press of Create account until its answer.
+    // Join.md:51, :55: every way out refuses a press, never dimmed, from 200ms
+    // after the press of Create account until its answer comes.
     val held = rememberParticiple(state.inFlight)
     BackHandler(enabled = held) {}
     val unlessHeld: (() -> Unit) -> () -> Unit = { action -> { if (!held) action() } }
@@ -169,7 +168,6 @@ fun JoinScreen(
             Fields(state, edits, onSubmit)
             Spacer(Modifier.height(24.dp))
             Actions(state, onSubmit, unlessHeld(onSignIn), unlessHeld(onTerms), unlessHeld(onPrivacy))
-            LegalDoorsFoot(JOIN / "legal", everyReader = true, held = held)
         }
     }
 }

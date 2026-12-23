@@ -42,7 +42,6 @@ import {
   SWEEP_LABEL,
 } from "@/lib/deletion/deletion-copy";
 import { useAccountDeletion } from "@/lib/deletion/deletion-status";
-import { useLeftScreen } from "@/lib/legal/left-screen";
 import { useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { Button, buttonClassName } from "@/lib/ui/button";
@@ -50,7 +49,6 @@ import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-nod
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TransportError } from "@/lib/ui/transport-error";
 import { Checkbox } from "@/lib/ui2/checkbox";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
@@ -89,18 +87,6 @@ function landingOf(outcome: Outcome<AccountDeletion>): Landing {
   return { kind: "unreachable" };
 }
 
-/** The one request an attempt sends, by its token and number, with its answer once that comes. */
-type Sent = { readonly key: string; readonly answer: Promise<Outcome<AccountDeletion>> };
-
-/** What the landing holds while its reader is on a legal page it opened (DeleteAccountConfirmed.md:55). */
-type LeftLanding = {
-  readonly landing: Landing;
-  readonly attempt: number;
-  readonly sent: Sent | null;
-  readonly sweep: boolean;
-  readonly fault: string | null;
-};
-
 export function DeleteAccountConfirmedView() {
   const client = useApolloClient();
   const guard = useAuthGuard();
@@ -110,34 +96,24 @@ export function DeleteAccountConfirmedView() {
   const refreshStanding = status.refresh;
   const token = useSearchParams().get("token");
 
-  const { returned, leave } = useLeftScreen<LeftLanding>("deleteAccount");
-  const [landing, setLanding] = useState<Landing>(
-    returned?.landing ?? (token === null ? { kind: "dead" } : { kind: "confirming" }),
-  );
-  const [attempt, setAttempt] = useState(returned?.attempt ?? 0);
-  const [sweep, setSweep] = useState(returned?.sweep ?? false);
+  const [landing, setLanding] = useState<Landing>(token === null ? { kind: "dead" } : { kind: "confirming" });
+  const [attempt, setAttempt] = useState(0);
+  const [sweep, setSweep] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [fault, setFault] = useState<string | null>(returned?.fault ?? null);
+  const [fault, setFault] = useState<string | null>(null);
   const [snackbar, setSnackbar] = useState<string | null>(null);
   const slow = useSlowAnswer(adding);
   const dismiss = useCallback(() => setSnackbar(null), []);
-  // A link is confirmed once per attempt; neither React's double-invoked dev
-  // effects nor a reader back from a legal page spends the per-IP rate limit
-  // twice. A return to a landing whose answer stands waits for nothing.
-  const sent = useRef<Sent | null>(returned?.sent ?? null);
-  const fired = useRef<string | null>(
-    returned !== null && returned.landing.kind !== "confirming" ? (returned.sent?.key ?? null) : null,
-  );
+  // A link is confirmed once per attempt; React's double-invoked dev effects
+  // must not spend the per-IP rate limit twice.
+  const fired = useRef<string | null>(null);
 
   useEffect(() => {
     if (token === null) return;
     const key = `${token}:${attempt}`;
     if (fired.current === key) return;
     fired.current = key;
-    if (sent.current?.key !== key) {
-      sent.current = { key, answer: guard.run(() => confirmAccountDeletion(client, token)) };
-    }
-    void sent.current.answer.then((outcome) => {
+    void guard.run(() => confirmAccountDeletion(client, token)).then((outcome) => {
       setLanding(landingOf(outcome));
       // Signed in here, the band now rides every surface: read it fresh.
       if (outcome.kind === "success") void refreshStanding();
@@ -256,11 +232,6 @@ export function DeleteAccountConfirmedView() {
           <TransportError testId="delete-account-unreachable" message={UNREACHABLE_LINE} />
         </Fault>
       )}
-
-      <GuestLegalDoors
-        node={node("legal")}
-        onLeave={() => leave({ landing, attempt, sent: sent.current, sweep, fault })}
-      />
 
       <Snackbar testId="delete-account-snackbar" message={snackbar} onDismiss={dismiss} />
     </main>

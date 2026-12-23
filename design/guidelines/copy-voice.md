@@ -711,15 +711,16 @@ the line and the removal's date, nothing under it (jakob 2026-11-12:
 the thread standing around it shows what remains) — and `Removed under
 the platform's rules` over a second line naming who removed it:
 "A passed proposal removed it. The decision is public." where a passed
-proposal did, `CoGra removed it for breaking the rules.` or `CoGra removed
-it on legal grounds.` where CoGra did, by the cause (jakob 2026-12-04). Content swept
+proposal did, `CoGra removed it.` where CoGra did (jakob 2026-12-04;
+2026-12-23). No cause is ever stated for a removal or a deletion CoGra
+made, one reading for all of them: a cause can be somebody's personal
+matter, and one shown beside one withheld would give the withheld one
+away (jakob 2026-12-23). Content swept
 with its author's account deletion wears `Removed by its author` too
 (jakob 2026-10-07): the author chose the sweep. Content swept with an
 account CoGra ended wears `Removed under the platform's rules` over
-CoGra's second line for the cause the account was ended for, `CoGra
-removed it for breaking the rules.` or `CoGra removed it on legal
-grounds.`, never `Removed by its author` (jakob 2026-12-04; the line by
-the cause, jakob 2026-12-21, point 37).
+`CoGra removed it.` as well, never `Removed by its author` (jakob
+2026-12-04; 2026-12-23).
 
 The post's own confirm (`RemoveConfirm`; *carried over — blessed by use
 (jakob 2026-10-06)*) is titled `Remove this post?` over `The words and
@@ -1022,11 +1023,17 @@ Added by the post detail's and the profile's tables, each blessed (jakob 2026-10
 
 - `Back to Saved` · `Back to History` · `Back to Notifications` — the
   three named surfaces, by their titles.
-- `Back to the stream` — from the reel (its score's trace, an author
-  chip, a tag or a reference from its tags-and-references sheet), the
-  stream's own common noun.
+- `Back to the stream` — from the reel: every page opened from the
+  stream itself or from a references or cited-by sheet raised over it
+  (its score's trace, an author chip, a tag, a reference, a citing
+  post), the stream's own common noun. A page reached from inside the
+  comments raised over it reads `Back to the comments`.
 - `Back to the opinions` — from a profile's opinions list
   (`@ada · Opinions`), the list named by what it holds.
+- `Back to your draft` — from the composer's already-published marker: the
+  post it names opens over the composer, and the arrow returns to the draft
+  as it was left. The draft is the reader's own, so the name says so, as
+  `Back to your profile` does (blessed, jakob 2026-12-23).
 - `Share this post` — the share control everywhere it appears. The
   completed name, never a bare "Share": a glyph with one word beside it
   in the accessibility tree tells a listener the verb but not the
@@ -3012,9 +3019,21 @@ recovery code is 26 characters.` (jakob 2026-10-05). Either copy on `YourKey` an
 longer holds your key.` where this browser holds no seed, and `There's no
 backup on the server to open.` where the account has no backup there
 (*blessed (jakob 2026-12-23, M14)*). The key step on the deletion pages and
-the sign-out dialog reads the same line for the same failure, under its
-lead, and draws nothing where the browser's storage cannot be read (jakob
-2026-12-23, M12).
+the sign-out dialog, and on the frozen screen, reads the first line for a
+key that cannot be read, under its lead, and draws nothing where the
+browser's storage cannot be read (jakob 2026-12-23, M12; answers 137, 3).
+The second stands inside the step between the field and `Show my key`, the
+field keeping what was typed (jakob 2026-12-23, answers 137, 2).
+
+**Restore's lines above `Restore the key`** (`Restore`): `There's no
+backup on the server to open.` where the account has no backup there, and
+`Too many tries. Wait a little, then try again.` past the restore's rate
+limit, with no `Retry`, the field keeping what was typed (**drawn** on
+`Restore`'s `fault`). With `Don't remember this account on this device`
+ticked the device lock is asked for first, and every answer that is not a
+held lock, no answer among them, reads `Limit reached for now. Try again in
+a little while.`; a fault of the device's own storage reads `That didn't go
+through. Try again.` (jakob 2026-12-23, answers 137, 5 to 7).
 
 **Signing out without a backup** (`SignOutConfirm`, the don't-remember
 switch on and no recovery code): `Sign out without a backup?` / `This
@@ -3033,7 +3052,9 @@ reads `This app holds the only copy of your key. Signing out leaves
 your key, your draft and any opinions you kept pending here, locked
 until you sign in again. Erase them instead, and no one —
 including CoGra — can bring them back.` (*blessed (jakob
-2026-10-07; the custody clause jakob 2026-10-09)*). Between the body and
+2026-10-07; the custody clause jakob 2026-10-09)*). Where the key step
+reads its failed read's line, the body drops its first sentence, the only
+copy's (jakob 2026-12-23, answers 137, 1). Between the body and
 the answers stands the key step, the key itself shown before it can be
 locked or erased (jakob 2026-12-07, point 3; jakob 2026-12-21, point 18):
 `Your key is yours to keep. Copy it before you go.` over the key in
@@ -3061,7 +3082,9 @@ another device (which never erases a key, jakob 2026-12-03), can no
 longer open: its release answers that it is gone, the device holds the
 set but no lock id, or the released secret does not open it (auth.md,
 Device lock). The sign-in completes and the account is told once, in the
-security notice's vehicle, `Got it` its one control. With no recovery
+security notice's vehicle, `Got it` its one control. Where the account can
+never sign again, the device keeps that one fact after `Got it`, and its
+Your key page says so from then on (jakob 2026-12-23, answers 137, 4). With no recovery
 code: `Your key is gone for good` / `This browser held the only copy of
 your key, and it has no recovery code. Its lock can't be opened anymore.
 Your key, your draft and any opinions you kept pending here are gone — no
@@ -3468,11 +3491,12 @@ the round was ruled under and never reaches the screen.
 behind the faces.` Pairs, because that is the whole of what the setting
 governs — a score and a rank keep their digits either way.
 
-**The Reading group's footnote carries both rows' facts.** `Every feed
-starts from what it shows, and a change made inside a feed lasts until
-you change it back. Both choices stay on this device.` *Stays on this
-device* is the theme group's own spelling for a client-local choice,
-said once under the group rather than inside either row.
+**The Reading group's help carries both rows' facts**, behind the "?"
+beside the section's heading: `Every feed starts from what it shows, and
+a change made inside a feed lasts until you change it back. Both choices
+stay on this device.` *Stay on this device* is the theme group's own
+spelling for a client-local choice, said once for the group rather than
+inside either row.
 
 ## The opinion pad and its surroundings
 
@@ -4107,13 +4131,14 @@ text's words are the documents'; these are the app's:
   by its address with nothing behind it, where it leads to the app's root
   (jakob 2026-12-23, M6, M9).
 
-**The doors to the legal pages, and the Imprint** (jakob 2026-12-22):
+**The doors to the legal pages, and the Imprint** (jakob 2026-12-22;
+2026-12-23):
 
-- `Imprint` · `Privacy Policy` · `Terms`: one quiet line of three links on
-  every signed-out screen, in this order, save the stream of reels and the
-  crash screen; on a page whose list never ends, the last line of the
-  collapsing top (jakob 2026-12-23, D). **Drawn** on the signed-out boards'
-  `legal`.
+- `Imprint` · `Privacy Policy` · `Terms`: one quiet line of three links, in
+  this order, in key places only: the landing, sign in in all its states,
+  About CoGra read signed out, the three legal pages read signed out, and
+  the last line of the ask `Join the conversation` (jakob 2026-12-23).
+  **Drawn** on those boards' `legal`.
 - `Imprint`: the row in Settings' About group, after `Terms`, and every other
   door to the page. **Drawn** on `Settings`.
 - `Impressum`: the page's title, whichever door opened it. The text stands in
@@ -4274,7 +4299,10 @@ them.` The verb is the account's, the twin of `Deleted by the person whose
 account it was`; the mark is the platform's verdict, because it is one:
 the person's own mark would name a choice they never made. **drawn** on
 `ProfileDeleted`'s
-`deletedBy` = `cogra`.
+`deletedBy` = `cogra`. While a deletion runs and the server has not yet
+said who deleted the account, the mark is that second line alone, with no
+first line and no moment (jakob 2026-12-23); **drawn** as `deletedBy` =
+`unknown`.
 
 ## The frozen account
 

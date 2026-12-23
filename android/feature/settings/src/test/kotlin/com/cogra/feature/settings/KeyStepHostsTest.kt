@@ -308,8 +308,8 @@ class KeyStepHostsTest {
         compose.waitForIdle()
 
         node("$step.lead").assertExists()
-        node("key_step_no_key").assertTextEquals(NO_KEY)
-        assertThat(top("key_step_no_key")).isGreaterThan(top("$step.lead"))
+        node("$step.fault").assertTextEquals(NO_KEY)
+        assertThat(top("$step.fault")).isGreaterThan(top("$step.lead"))
         listOf("pem", "hex", "show").forEach { node("$step.$it").assertDoesNotExist() }
         tags.forEach(::press)
         assertThat(acts).hasSize(tags.size)
@@ -346,8 +346,8 @@ class KeyStepHostsTest {
         compose.waitForIdle()
         assertThat(gate.asked).isEqualTo(0)
         node("$step.lead").assertTextEquals("Your key is yours to keep. Copy it before you go.")
-        node("key_step_no_key").assertTextEquals(NO_KEY)
-        assertThat(top("key_step_no_key")).isGreaterThan(top("$step.lead"))
+        node("$step.fault").assertTextEquals(NO_KEY)
+        assertThat(top("$step.fault")).isGreaterThan(top("$step.lead"))
         listOf("pem", "hex", "show").forEach { node("$step.$it").assertDoesNotExist() }
         tags.forEach(::press)
         assertThat(acts).hasSize(tags.size)
@@ -395,7 +395,7 @@ class KeyStepHostsTest {
         gate.answer(KeyGateResult.Granted)
         compose.waitForIdle()
 
-        node("key_step_no_key").assertDoesNotExist()
+        node("settings.dialog.export.fault").assertDoesNotExist()
         device.reading = { it }
         press("settings.dialog.export.show.action")
         gate.answer(KeyGateResult.Granted)

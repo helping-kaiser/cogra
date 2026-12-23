@@ -33,7 +33,3 @@ ALWAYS the page scrolls when its content outgrows the screen at any width or tex
 ALWAYS Send reset link stands disabled with no line above it and its spoken description reads Waiting for your email GIVEN Email is empty
 
 WHEN the first character is typed in Email -> Send reset link wakes AND its spoken description Waiting for your email goes
-
-ALWAYS reset.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it (jakob 2026-12-22)
-
-WHEN press reset.legal.imprint, reset.legal.privacy or reset.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen with every field as the reader left it (jakob 2026-12-22)

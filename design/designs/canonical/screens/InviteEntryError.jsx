@@ -23,8 +23,6 @@
    The live commit is `WaitingCommit` with nothing to wait for, so it keeps
    `InviteEntry`'s `commit.action`. */
 /* THE PARENT'S LOOK (jakob 2026-12-21, L6): `InviteEntry`'s full entry head, as there. */
-/* THE LEGAL DOORS (jakob 2026-12-22): `LegalDoors` ends the page, at the
-   screen's bottom. */
 export const NODE = "inviteEntry";
 export function Screen() {
   return (
@@ -76,7 +74,6 @@ export function Screen() {
             Just looking? Browse the feed →
           </Button>
         </div>
-        <LegalDoors />
       </div>
     </>
   );

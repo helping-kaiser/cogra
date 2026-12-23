@@ -17,8 +17,6 @@
    path, number, word and order stays, and the fields keep their 32px under
    the title (L13). Its states, `InviteEntryError` and `JoinInvalid`, wear
    the same look (L6). */
-/* THE LEGAL DOORS (jakob 2026-12-22): `LegalDoors` ends the page, at the
-   screen's bottom. */
 export const NODE = "inviteEntry";
 export function Screen() {
   return (
@@ -70,7 +68,6 @@ export function Screen() {
             Just looking? Browse the feed →
           </Button>
         </div>
-        <LegalDoors />
       </div>
     </>
   );

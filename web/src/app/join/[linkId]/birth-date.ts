@@ -1,6 +1,6 @@
 // Join's date of birth as typed: three fields, sent as one `YYYY-MM-DD`
 // (schema `RegisterInput.dateOfBirth`). Only whether the date exists is
-// decided here, and a date more than 120 years back does not (Join.md:143);
+// decided here, and a date more than 120 years back does not (Join.md:137);
 // who is old enough is the server's answer alone (auth.md "The age check").
 // The date is never written anywhere on the device.
 

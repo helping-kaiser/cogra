@@ -24,7 +24,7 @@ export function LegalLoading({ node }: { node: DataNode }) {
   );
 }
 
-/** A read that brought no text. It stays in place while it is read again (Terms.md, Privacy.md, Imprint.md). */
+/** A read that brought no text. A press of Retry leaves it until the new read is late (Terms.md:85, Privacy.md:87, Imprint.md:55). */
 export function LegalFault({ line, onRetry, node }: { line: string; onRetry: () => void; node: DataNode }) {
   return (
     <div className="flex flex-col items-start gap-3 px-6 py-4" {...testAttributes(part(node, "fault"))}>

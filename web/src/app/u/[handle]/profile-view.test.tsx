@@ -19,7 +19,6 @@ import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { PULL_THRESHOLD } from "@/lib/ui/pull-to-refresh";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
-import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
@@ -27,7 +26,7 @@ import { renderWithProviders } from "@/test/providers";
 import { borrowedViewHandler } from "@/test/borrowed-view";
 import { byNode } from "@/test/data-node";
 import { bookmarkHandlers, bookmarkLog } from "@/test/saved";
-import { stanceBundle, stanceHandlers } from "@/test/stance";
+import { borrowedStanceHandlers, stanceBundle, stanceHandlers } from "@/test/stance";
 import { chroniclePage, settlingCommentEntry, settlingPostEntry } from "@/test/chronicle";
 import { CarriedSnackbar, carrySnackbar } from "@/lib/ui/carried-snackbar";
 import {
@@ -591,34 +590,15 @@ describe("ProfileScreen", () => {
     expect(await screen.findByTestId("join-prompt")).toBeInTheDocument();
   });
 
-  // ProfileOther.md:147-151.
-  it("profileother_md_147_the_legal_doors_are_the_last_line_of_a_guests_collapsing_top", async () => {
-    server.use(
-      gqlLink.query("UserProfile", () => HttpResponse.json({ data: { user: profile("u2", "bea") } })),
-      recordsHandler([]),
-    );
-    const guest = renderWithProviders(<ProfileScreen handle="bea" />);
-    await screen.findByTestId(byNode("profile.identity.actionRow.message"));
-    expect(screen.getByTestId("collapsing-top").lastElementChild).toBe(theLegalDoors("profile.legal")[0]!.parentElement);
-    guest.unmount();
-    server.use(meHandler());
-    const store = createTokenStore();
-    store.save({ accessToken: "a", refreshToken: "r", accountId: "u1" });
-    renderWithProviders(<ProfileScreen handle="bea" />, { store });
-    await screen.findByTestId(byNode("profile.identity.actionRow.message"));
-    expectNoLegalDoors();
-  });
-
-  // ProfileNotFound.md:3-9, :21; ProfileUnreachable.md:3-5, :19.
+  // ProfileNotFound.md:3-9; ProfileUnreachable.md:3-5.
   it.each([
     ["not found", () => HttpResponse.json({ data: { user: null } }), "profile-not-found", "This profile doesn't exist."],
     ["unreachable", () => HttpResponse.error(), "profile-transport-error", "Can't reach the server — this profile can't load right now."],
-  ])("a profile %s keeps the asked handle, says its line and ends a guest's page with the doors", async (_, answer, shown, line) => {
+  ])("a profile %s keeps the asked handle and says its line", async (_, answer, shown, line) => {
     server.use(gqlLink.query("UserProfile", answer));
     renderWithProviders(<ProfileScreen handle="ada" />);
     expect(await screen.findByTestId(shown)).toHaveTextContent(line);
     expect(screen.getByTestId(byNode("profile.header.title"))).toHaveTextContent("@ada");
-    expect(screen.getByTestId("collapsing-top")).not.toContainElement(theLegalDoors(null)[0]!);
   });
 
   it("asks a guest to join on Message", async () => {
@@ -632,6 +612,8 @@ describe("ProfileScreen", () => {
     fireEvent.click(await screen.findByTestId(byNode("profile.identity.actionRow.message")));
     expect(await screen.findByTestId("join-prompt")).toBeInTheDocument();
   });
+
+  const gone = { __typename: "ModeratedText", value: null, status: "REDACTED" };
 
   // A DELETED ACCOUNT KEEPS THE SHELLS (ProfileDeleted.md): the reserved disc,
   // `Deleted account`, no handle anywhere — the bar's title included — the
@@ -669,7 +651,43 @@ describe("ProfileScreen", () => {
     expect(screen.getByRole("main")).not.toHaveTextContent("@marlow");
   });
 
-  // ProfileDeleted.md — the mark says who deleted the account and when, once
+  // ProfileDeleted.md:95, :97, :99
+  it("a guest's anchor on a deleted account names the borrowed view, in print and spoken", async () => {
+    server.use(
+      borrowedViewHandler("genesis_mod"),
+      gqlLink.query("UserProfile", () =>
+        HttpResponse.json({ data: { user: { ...profile("u2", "marlow", null), displayName: gone } } }),
+      ),
+      recordsHandler([]),
+    );
+    renderWithProviders(<ProfileScreen handle="marlow" />);
+    const anchor = await screen.findByTestId(byNode("profile.identity.actionRow.stance.anchor"));
+    await waitFor(() => expect(anchor).toHaveAccessibleName("@genesis_mod's opinion on this account"));
+    expect(anchor).toHaveTextContent("@genesis_mod's opinion");
+    expect(screen.getByTestId(byNode("profile.identity.actionRow.stance.anchor.face"))).toHaveTextContent("🫥");
+    // Only the handle gives way, never `'s opinion`.
+    expect(screen.getByTestId("profile-stance-words-handle").className).toContain("truncate");
+    expect(screen.getByTestId("profile-stance-words-suffix").className).toContain("flex-none");
+  });
+
+  // ProfileDeleted.md:97
+  it("a guest's anchor on a deleted account speaks the borrowed view's reading after its name", async () => {
+    server.use(
+      borrowedViewHandler("genesis_mod"),
+      gqlLink.query("UserProfile", () =>
+        HttpResponse.json({ data: { user: { ...profile("u2", "marlow", null), displayName: gone } } }),
+      ),
+      recordsHandler([]),
+      ...borrowedStanceHandlers({ u2: { pDirected: 0.6, pInterest: 0.65 } }),
+    );
+    renderWithProviders(<ProfileScreen handle="marlow" />);
+    const anchor = await screen.findByTestId(byNode("profile.identity.actionRow.stance.anchor"));
+    await waitFor(() =>
+      expect(anchor).toHaveAccessibleName("@genesis_mod's opinion on this account: Really into this, +0.60 / +0.65."),
+    );
+  });
+
+  // ProfileDeleted.md:101 — the mark says who deleted the account and when, once
   // the API's own record has it; until then, and for an agent this build has
   // no words for, its body stands alone (jakob 2026-12-23, record 139, 3).
   describe("a deleted account's mark", () => {

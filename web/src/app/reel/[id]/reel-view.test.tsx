@@ -52,10 +52,12 @@ import { StageHost } from "@/lib/ui2/media/stage-host";
 import { VideoPlayer } from "@/lib/ui2/media/video-player";
 import { resetVideoStageForTests } from "@/lib/ui2/media/video-stage";
 import { declared } from "@/test/css";
+import { tripByTheAsk } from "@/test/ask-trip";
 import { byNode } from "@/test/data-node";
 import { fakeClampLayout } from "@/test/fake-clamp-layout";
 import { intersectEach, setsPageVisibility, suppressesAutoplay, turnsTheScreen, whenObserved } from "@/test/media-env";
 import { hiddenHandlers, hiddenLog, type HiddenLog } from "@/test/hidden";
+import { historyUnknown } from "@/test/history-beneath";
 import { fakeIdentityStore } from "@/test/identity";
 import type { IdentityStore } from "@/lib/identity/store";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -3088,6 +3090,66 @@ describe("the restore begun at a reply's seal over the stream", () => {
 // every expanded branch, as ReplyEntry.md:43 has it over the post.
 describe("the thread over the stream comes back as it was left", () => {
   afterEach(() => forgetThread());
+
+  // GuestGate.md:35, :11.
+  it("the_way_back_of_a_guests_ask_over_the_thread_brings_the_thread", async () => {
+    mountStream({ signedIn: false });
+    fireEvent.click(screen.getByTestId(byNode("reel.rail.comments")));
+    await waitFor(() => expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toHaveAttribute("open"));
+    tripByTheAsk("/reel/p1", cleanup);
+    renderWithProviders(<ReelView postId="p1" />, { stanceData: createStubStanceData() });
+    expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toHaveAttribute("open");
+    historyUnknown();
+  });
+
+  it("the_ask_over_a_thread_that_was_itself_a_return_brings_that_thread_as_it_stood", async () => {
+    let threadReads = 0;
+    let resolves = 0;
+    server.use(
+      gqlLink.query("PostComments", () => {
+        threadReads += 1;
+        return HttpResponse.json({ data: { post: null } });
+      }),
+      gqlLink.query("CommentParent", () => {
+        resolves += 1;
+        return HttpResponse.json({ data: { comment: { __typename: "Comment", id: "c1" } } });
+      }),
+    );
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p1"), reelPost("p2")], startId: "p1" });
+    holdThread({
+      reader: null,
+      postId: "p1",
+      anchor: "c1",
+      via: "stream:p1/saved",
+      overDetail: false,
+      comments: [],
+      endCursor: null,
+      hasMore: false,
+      branches: {},
+      door: NO_DOOR,
+      readUnder: 0,
+      place: { offset: 240, anchorId: null, anchorTop: 0 },
+    });
+    const arrive = () =>
+      renderWithProviders(
+        <ReelView
+          postId="p1"
+          door={{ from: "stream:p1/saved", comment: "c1", reply: false, published: false, edited: false }}
+        />,
+        { stanceData: createStubStanceData() },
+      );
+    arrive();
+    await waitFor(() => expect(recallThread({ reader: null, postId: "p1", landOn: "c1", from: "stream:p1/saved" })).toBeNull());
+    tripByTheAsk("/reel/p1?comment=c1&from=stream%3Ap1%2Fsaved", cleanup);
+    arrive();
+    expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toHaveAttribute("open");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(threadReads).toBe(0);
+    expect(resolves).toBe(0);
+    historyUnknown();
+  });
 
   it("reel_md_back_through_a_thread_door_raises_the_thread_as_it_was_left_never_relanded", async () => {
     let resolves = 0;

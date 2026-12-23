@@ -120,6 +120,8 @@ fun DialogSurface(
      * stands them"). Two keep the row and its wrap.
      */
     stacked: Boolean = false,
+    /** A last line under the actions (JoinPrompt.jsx's `foot`): the guest's ask carries the legal doors there. */
+    foot: (@Composable () -> Unit)? = null,
 ) {
     BasicAlertDialog(
         onDismissRequest = onScrimPress,
@@ -146,6 +148,7 @@ fun DialogSurface(
                 DialogTitle(title, titleFocus, node)
                 DialogParts(paragraphs, paragraph, node?.div("body"), bodyScroll(scrollBody), step, extra)
                 DialogActions(stacked, actions)
+                foot?.invoke()
             }
         }
     }

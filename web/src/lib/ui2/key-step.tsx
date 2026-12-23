@@ -16,10 +16,11 @@
 // component or the account it belongs to. It is handed to no host, written
 // nowhere and logged nowhere; the one way out is the reader's own copy.
 //
-// THE STEP HOLDS NOTHING BACK. It tells its host nothing, so no answer and no
-// commitment beside it can come to wait on it.
+// THE STEP HOLDS NOTHING BACK. It tells its host one thing at most, that its
+// fault stands (`onFault`), for the words around it (SignOutConfirm.md:69);
+// no answer and no commitment beside it waits on it.
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import { RecoveryCode as RecoveryCodeCodec } from "@/lib/crypto/key-backup";
@@ -47,6 +48,9 @@ const LEAD = "Your key is yours to keep. Copy it before you go.";
 /** DeleteAccount.md:63. */
 const UNKEPT = "This device won't keep it.";
 
+/** YourKeyGate.md:45, Restore.md:59: a code, and no backup for it to open. */
+export const NO_BACKUP_TO_OPEN = "There's no backup on the server to open.";
+
 const WRONG_CODE = "That code doesn't check out.";
 const CODE_LENGTH = "A recovery code is 26 characters.";
 
@@ -62,7 +66,7 @@ function revealLine(result: RevealResult): { field: string } | { fault: string }
     case "noSeed":
       return { fault: "This browser no longer holds your key." };
     case "noBackup":
-      return { fault: "There's no backup on the server to open." };
+      return { fault: NO_BACKUP_TO_OPEN };
     case "refused":
       return { fault: fallbackMessage(result.errors[0].code) };
     case "failed":
@@ -233,7 +237,7 @@ export function KeyEncodings({
 }: {
   secret: ExportedSecret;
   onCopy: (value: string) => void;
-  node?: DataNode;
+  node: DataNode;
 }) {
   return (
     <>
@@ -241,7 +245,6 @@ export function KeyEncodings({
         label="PEM (PKCS#8)"
         copyLabel="Copy the PEM block"
         value={secret.pem}
-        testId="key_export_pem"
         node={part(node, "pem")}
         onCopy={onCopy}
       />
@@ -249,7 +252,6 @@ export function KeyEncodings({
         label="Raw hex — Ed25519 private key"
         copyLabel="Copy the raw hex"
         value={secret.hex}
-        testId="key_export_hex"
         node={part(node, "hex")}
         onCopy={onCopy}
       />
@@ -261,16 +263,13 @@ function SecretBlock({
   label,
   copyLabel,
   value,
-  testId,
   node,
   onCopy,
 }: {
   label: string;
   copyLabel: string;
   value: string;
-  /** The value's own test id, on a screen that registers no node. */
-  testId: string;
-  node?: DataNode;
+  node: DataNode;
   onCopy: (value: string) => void;
 }) {
   return (
@@ -284,7 +283,7 @@ function SecretBlock({
         </InlineAction>
       </div>
       <p
-        {...testAttributes(part(node, "value"), testId)}
+        {...testAttributes(part(node, "value"))}
         className="cg-selectable m-0 whitespace-pre-wrap rounded-extra-small border border-outline p-3 font-mono text-body-small text-on-surface [overflow-wrap:anywhere]"
       >
         {value}
@@ -293,8 +292,28 @@ function SecretBlock({
   );
 }
 
-/** The gate's field and its `Show my key` (YourKeyGate.md); the sentence above them is the caller's to place. */
-export function KeyGate({ gate, className, node }: { gate: KeyGateState; className: string; node?: DataNode }) {
+/** The gate's refusal goes with the code it answered. */
+const gateFaultStands = (gate: KeyGateState) => gate.fault !== null && gate.code !== "";
+
+/**
+ * The gate's field and its `Show my key` (YourKeyGate.md); the sentence above
+ * them is the caller's to place. `fault` is the registered node of the gate's
+ * own refusal, a line between the two.
+ */
+export function KeyGate({
+  gate,
+  className,
+  node,
+  commit,
+  fault,
+}: {
+  gate: KeyGateState;
+  className: string;
+  node: DataNode;
+  /** The press's registered node: `commit` on `Your key`, `show` in the step. */
+  commit: DataNode;
+  fault: DataNode;
+}) {
   return (
     <form onSubmit={gate.onSubmit} className={className} noValidate>
       <FormTextField
@@ -307,17 +326,21 @@ export function KeyGate({ gate, className, node }: { gate: KeyGateState; classNa
         onChange={gate.onCode}
         error={gate.fieldLine}
         node={part(node, "current")}
-        testId="key_export_code"
       />
+      {/* A commit that waits for the code wears no line above it. */}
+      {gateFaultStands(gate) && (
+        <p role="alert" {...testAttributes(fault)} className="m-0 text-body-medium text-error">
+          {gate.fault}
+        </p>
+      )}
       <WaitingCommit
         label="Show my key"
         busyLabel="Showing my key…"
         reason="Waiting for your recovery code"
         waiting={gate.code === ""}
         busy={gate.busy}
-        fault={gate.fault}
-        node={part(node, "show")}
-        testId="key_export_reveal"
+        fault={null}
+        node={commit}
       />
     </form>
   );
@@ -330,8 +353,8 @@ type KeyStepProps = {
   className?: string;
   /** This device drops its copy with the act: the second line under the lead (DeleteAccount.md:63). */
   unkept?: boolean;
-  /** The frozen screen has no words for a failed read (AccountFrozen.md): the step then draws nothing of it. */
-  quietReadFault?: boolean;
+  /** Hears whether the step's `fault` stands; never anything of the key. */
+  onFault?: (standing: boolean) => void;
   /** Test injection. */
   store?: IdentityStore;
   backup?: BackupManager;
@@ -341,9 +364,11 @@ type KeyStepProps = {
  * The key step: the lead over the key, or over the gate where the seed is
  * sealed. Where reading the kept key fails, the line `Your key` reads for that
  * failure stands under the lead (DeleteAccount.md:75, DeleteAccountPending.md:39,
- * SignOutConfirm.md:67). It draws nothing on a browser that holds no key or
- * whose storage cannot be read (DeleteAccount.md:73, DeleteAccountPending.md:37,
- * SignOutConfirm.md:65), and nothing until there is something under the lead.
+ * SignOutConfirm.md:67, AccountFrozen.md:47); the gate's own refusal wears the
+ * same node. It draws nothing on a browser that holds no key or whose storage
+ * cannot be read (DeleteAccount.md:73, DeleteAccountPending.md:37,
+ * SignOutConfirm.md:65, AccountFrozen.md:45), and
+ * nothing until there is something under the lead.
  */
 export function KeyStep(props: KeyStepProps) {
   // The key is one account's. Keyed by it, the step starts over when the active
@@ -358,14 +383,24 @@ function AccountKeyStep({
   node,
   className = "",
   unkept = false,
-  quietReadFault = false,
+  onFault,
   store = identityStore,
   backup,
 }: KeyStepProps) {
   const { custody, secrets, gate, readFault } = useKeyReveal({ store, backup });
-  const line = quietReadFault ? null : readFault;
+  // Both lines wear the step's one `fault` node and never stand together:
+  // `useKeyReveal` holds a single fault. The last line alone places the gate's
+  // refusal; `{ lead: readFault ?? gate.fault, gate: null }` stands it under the lead.
+  const lines = { lead: readFault, gate: gate.fault };
+  const faultStands = lines.lead !== null || (secrets === null && custody === "sealed" && gateFaultStands(gate));
+  // Before the paint, so the host's words never stand beside a line they contradict.
+  useLayoutEffect(() => {
+    if (!faultStands) return;
+    onFault?.(true);
+    return () => onFault?.(false);
+  }, [faultStands, onFault]);
   const { copy, answer } = useKeyCopy("key-step-snackbar");
-  if (secrets === null && custody !== "sealed" && line === null) return null;
+  if (secrets === null && custody !== "sealed" && lines.lead === null) return null;
   return (
     <>
       <div className={`flex flex-col gap-3 text-left ${className}`} {...testAttributes(node)}>
@@ -377,9 +412,9 @@ function AccountKeyStep({
             {UNKEPT}
           </p>
         )}
-        {line !== null && (
-          <p role="alert" data-testid="key-step-fault" className="m-0 text-body-medium text-error">
-            {line}
+        {lines.lead !== null && (
+          <p role="alert" {...testAttributes(part(node, "fault"))} className="m-0 text-body-medium text-error">
+            {lines.lead}
           </p>
         )}
         {secrets?.map((secret) => <KeyEncodings key={secret.kind} secret={secret} onCopy={copy} node={node} />)}
@@ -388,7 +423,13 @@ function AccountKeyStep({
             <p className="m-0 text-body-medium text-on-surface-variant" {...testAttributes(part(node, "sealed"))}>
               {SEALED_LINE}
             </p>
-            <KeyGate gate={gate} className="flex flex-col gap-3" node={node} />
+            <KeyGate
+              gate={{ ...gate, fault: lines.gate }}
+              className="flex flex-col gap-3"
+              node={node}
+              commit={part(node, "show")}
+              fault={part(node, "fault")}
+            />
           </>
         )}
       </div>

@@ -130,7 +130,8 @@ internal interface ShellScope {
  * The shell's own state: the counts its readers answer and the link a
  * signed-out landing held through sign-in, saved with the shell. The join
  * prompt is held here too but never saved — a dialog that was up is a
- * transient, and a transient never comes back (design/readme.md §13).
+ * transient, and a transient never comes back (design/readme.md §13) — but for
+ * the reader who left it for a legal page ([askOver]).
  */
 @Stable
 internal class ShellState(
@@ -138,6 +139,7 @@ internal class ShellState(
     reselects: IntArray = IntArray(TopLevelTab.entries.size),
     heldEmailLink: String? = null,
     heldAskLink: String? = null,
+    askOver: String? = null,
 ) {
     /** The feed's own pulls, counted: the readers riding the feed (the band, the vouch card) read again with each. */
     var feedPulls by mutableIntStateOf(feedPulls)
@@ -162,9 +164,16 @@ internal class ShellState(
     /** The guest prompt is up (design.md §6): ask, never bounce. */
     var joinPrompt by mutableStateOf(false)
 
+    /**
+     * The back stack entry the ask stood over when one of its legal doors was
+     * pressed: the reader's return to it brings the ask back (GuestGate.md:35).
+     */
+    var askOver by mutableStateOf(askOver)
+
     /** The account is frozen: the guest prompt is down, and no link is held for a later landing. */
     fun forgetAsks() {
         joinPrompt = false
+        askOver = null
         heldEmailLink = null
         heldAskLink = null
     }
@@ -178,8 +187,10 @@ internal class ShellState(
 
     companion object {
         val Saver: Saver<ShellState, Any> = listSaver(
-            save = { listOf(it.feedPulls, it.reselects.toIntArray(), it.heldEmailLink, it.heldAskLink) },
-            restore = { ShellState(it[0] as Int, it[1] as IntArray, it[2] as String?, it[3] as String?) },
+            save = { listOf(it.feedPulls, it.reselects.toIntArray(), it.heldEmailLink, it.heldAskLink, it.askOver) },
+            restore = {
+                ShellState(it[0] as Int, it[1] as IntArray, it[2] as String?, it[3] as String?, it[4] as String?)
+            },
         )
     }
 }

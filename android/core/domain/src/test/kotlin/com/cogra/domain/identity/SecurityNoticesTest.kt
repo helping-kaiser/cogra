@@ -144,6 +144,42 @@ class SecurityNoticesTest {
         assertThat(held.lockLost.first()).isFalse()
     }
 
+    // FeedLockLost.md:41: that one fact stays, over a restart, for its own account alone.
+    @Test
+    fun thatTheOnlyKeyIsGoneStaysKnownOnceItsNoticeIsPutAway() = runTest {
+        activate("u1")
+        notices.postLockLost("u1")
+        assertThat(notices.keyGone.first()).isFalse()
+        notices.dismissLockLost(onlyKeyGone = true)
+        assertThat(notices.lockLost.first()).isFalse()
+        assertThat(notices.keyGone.first()).isTrue()
+        assertThat(SecurityNotices(identity, tokens).keyGone.first()).isTrue()
+    }
+
+    // The notice of an account with a recovery code speaks of no lost key (:15).
+    @Test
+    fun aNoticeThatNamesNoLostKeyLeavesNothingBehind() = runTest {
+        activate("u1")
+        notices.postLockLost("u1")
+        notices.dismissLockLost()
+        assertThat(notices.keyGone.first()).isFalse()
+    }
+
+    @Test
+    fun aStoreThatCannotKeepTheLostKeyStillKnowsItForTheSession() = runTest {
+        val broken = object : IdentityStore by identity {
+            override suspend fun keepKeyGone() = throw IOException("disk full")
+        }
+        val held = SecurityNotices(broken, tokens)
+        activate("u1")
+        held.postLockLost("u1")
+        held.dismissLockLost(onlyKeyGone = true)
+        assertThat(held.lockLost.first()).isFalse()
+        assertThat(held.keyGone.first()).isTrue()
+        activate("u2")
+        assertThat(held.keyGone.first()).isFalse()
+    }
+
     @Test
     fun signedOutNoLockNoticeShows() = runTest {
         lockNotices.postLockLost("u1")

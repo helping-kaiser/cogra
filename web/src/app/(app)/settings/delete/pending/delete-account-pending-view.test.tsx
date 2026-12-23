@@ -140,14 +140,21 @@ describe("DeleteAccountPending, the key step", () => {
     expect(await screen.findByTestId("deleteAccount.export.hex.value")).toHaveTextContent(TEST_HEX);
   });
 
-  // nodes.json `DeleteAccountPending`: the step's paths in its two web states.
+  // nodes.json `DeleteAccountPending`: the step's paths in its web states, the
+  // key shown, the seed sealed and the kept key's read failed.
   it("wears every path the board registers for the step", async () => {
     const shown = renderScreen({ keyOnDevice: true, seed: TEST_SEED });
     await screen.findByTestId("deleteAccount.export.pem.value");
     const worn = wornStepPaths("deleteAccount.export");
     shown.unmount();
-    renderScreen({ keyOnDevice: true });
-    await screen.findByTestId("deleteAccount.export.sealed");
+    const sealed = renderScreen({ keyOnDevice: true, backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as const)) }) });
+    fireEvent.change(await screen.findByTestId("deleteAccount.export.current.input"), { target: { value: TEST_CODE } });
+    fireEvent.click(screen.getByTestId("deleteAccount.export.show.action"));
+    await screen.findByTestId("deleteAccount.export.fault");
+    worn.push(...wornStepPaths("deleteAccount.export"));
+    sealed.unmount();
+    renderScreen({ keyOnDevice: true, seed: TEST_SEED, backup: fakeReveals({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as const)) }) });
+    await screen.findByTestId("deleteAccount.export.fault");
     worn.push(...wornStepPaths("deleteAccount.export"));
     expect([...new Set(worn)].sort()).toEqual(registeredStepPaths("DeleteAccountPending", "deleteAccount.export"));
   });
@@ -164,6 +171,20 @@ describe("DeleteAccountPending, the key step", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/settings?done=deletionCanceled"));
   });
 
+  // DeleteAccountPending.md:39, YourKeyGate.md:45
+  it("a gate with no backup to open says so above Show my key, and Cancel never waits", async () => {
+    renderScreen({ keyOnDevice: true, backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as const)) }) });
+    fireEvent.change(await screen.findByTestId("deleteAccount.export.current.input"), { target: { value: TEST_CODE } });
+    fireEvent.click(screen.getByTestId("deleteAccount.export.show.action"));
+    const line = await screen.findByTestId("deleteAccount.export.fault");
+    expect(line).toHaveTextContent(/^There's no backup on the server to open\.$/);
+    expect(line.previousElementSibling).toBe(screen.getByTestId("deleteAccount.export.current"));
+    expect(line.nextElementSibling).toBe(screen.getByTestId("deleteAccount.export.show"));
+    expect(screen.getAllByRole("alert")).toEqual([line]);
+    expect(keyInDocument()).toBe(false);
+    expect(screen.getByTestId("deleteAccount.cancel")).toBeEnabled();
+  });
+
   // DeleteAccountPending.md:39
   it("a kept key that cannot be read says so under the lead, and Cancel never waits", async () => {
     server.use(cancelAnswers());
@@ -172,7 +193,7 @@ describe("DeleteAccountPending, the key step", () => {
       seed: TEST_SEED,
       backup: fakeReveals({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as const)) }),
     });
-    const line = await screen.findByTestId("key-step-fault");
+    const line = await screen.findByTestId("deleteAccount.export.fault");
     expect(line).toHaveTextContent(/^This browser no longer holds your key\.$/);
     expect(line.previousElementSibling).toBe(screen.getByTestId("deleteAccount.export.lead"));
     expect(keyInDocument()).toBe(false);

@@ -24,24 +24,13 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_auto">Auto</string>
-    <string name="settings_theme_footnote">Auto follows your device\'s own setting, and the choice stays on this device.</string>
 
     <string name="settings_stance">Giving an opinion</string>
     <string name="settings_stance_pad">The pad</string>
-    <!-- DRIFT (stance-pad packet; settings-surface §11.3 HELD): the drawn
-         line, "A tap opens it; drift to where it feels right.", describes
-         the inverted gesture, which has not shipped. Until it does, the
-         pad keeps the line that is true of the gesture it has. -->
-    <string name="settings_stance_pad_status">Press and hold, then drift to where you stand.</string>
     <string name="settings_stance_sliders">Sliders</string>
-    <string name="settings_stance_sliders_status">One slider per side of the opinion.</string>
     <string name="settings_stance_typed">Typed values</string>
-    <string name="settings_stance_typed_status">Type both numbers exactly.</string>
-    <!-- DRIFT (stance-pad packet; §11.3 HELD): the drawn footnote, "A tap
-         opens this, everywhere. Press and hold instead, and a small
-         positive one is signed on the spot.", waits for the inverted
-         gesture; this is the line true of the shipped one. -->
-    <string name="settings_stance_footnote">A tap always adds a small positive one. This is what a longer press opens, everywhere.</string>
+    <string name="settings_stance_help">Three ways to give an opinion: the pad opens on a tap, and you drift to where it feels right; sliders give each side of the opinion its own slider; typed values take both numbers exactly.</string>
+    <string name="settings_stance_footnote">Press and hold instead, and a small positive one is signed on the spot.</string>
 
     <string name="settings_writing">Writing</string>
     <string name="settings_writing_license">Default license</string>
@@ -52,7 +41,7 @@
     <string name="settings_reading_feed">What your feed shows</string>
     <string name="settings_reading_exact">Show exact values</string>
     <string name="settings_reading_exact_status">The number pairs behind the faces.</string>
-    <string name="settings_reading_footnote">Every feed starts from what it shows, and a change made inside a feed lasts until you change it back. Both choices stay on this device.</string>
+    <string name="settings_reading_help">Every feed starts from what it shows, and a change made inside a feed lasts until you change it back. Both choices stay on this device.</string>
 
     <string name="settings_people">People</string>
     <string name="settings_people_hidden">Hidden accounts</string>
@@ -60,7 +49,7 @@
     <!-- SettingsHidden (hidden-actors packet §6): a row's age and its one control. -->
     <string name="settings_hidden_age">Hidden %1$s</string>
     <string name="settings_hidden_unhide">Unhide</string>
-    <string name="settings_people_footnote">Hiding someone clears your own feed of them. Nothing changes for them, and their profile still opens if you go looking.</string>
+    <string name="settings_people_footnote">Nothing changes for them. Your opinions on them still count in your friends\' feeds until you walk them back.</string>
 
     <string name="settings_sensitive">Sensitive content</string>
     <string name="settings_sensitive_unveil">Always unveil sensitive content</string>
@@ -205,6 +194,8 @@
     <!-- SignOutConfirm -->
     <string name="sign_out_confirm_title">Sign out without a backup?</string>
     <string name="sign_out_confirm_body">This app holds the only copy of your key. Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.</string>
+    <!-- The same without its first sentence, under the step's fault (SignOutConfirm.md:69). -->
+    <string name="sign_out_confirm_body_not_given">Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.</string>
     <string name="sign_out_confirm_recovery">Make a recovery code</string>
     <string name="sign_out_confirm_erase">Erase them and sign out</string>
     <string name="sign_out_confirm_lock">Sign out, keep them locked</string>
@@ -379,6 +370,9 @@
     <string name="key_absent_title">Your key isn\'t in this app</string>
     <string name="key_absent_body">This key signs everything you publish, and it lives only on the device it was made on. Store a copy somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you.</string>
     <string name="key_absent_restore">Restore the key</string>
+    <!-- The standing card's own title and sentences (YourKeyAbsent.md:29). -->
+    <string name="key_gone_title">This account can\'t sign anymore</string>
+    <string name="key_gone_body">Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.</string>
 
     <!-- `This phone has no screen lock` (NoScreenLock.jsx): the filled answer beside `key_gate_no_lock_continue`. -->
     <string name="key_gate_no_lock_cancel">Cancel</string>

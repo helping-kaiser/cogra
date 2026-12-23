@@ -71,16 +71,25 @@
       "nodes": {
         "frozen.export": [
           "code",
-          "cancelled"
+          "no-backup",
+          "cancelled",
+          "fault"
         ],
         "frozen.export.current": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "frozen.export.current.input": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "frozen.export.current.label": [
-          "code"
+          "code",
+          "no-backup"
+        ],
+        "frozen.export.fault": [
+          "no-backup",
+          "fault"
         ],
         "frozen.export.hex": [],
         "frozen.export.hex.copy": [],
@@ -88,21 +97,26 @@
         "frozen.export.hex.value": [],
         "frozen.export.lead": [
           "code",
-          "cancelled"
+          "no-backup",
+          "cancelled",
+          "fault"
         ],
         "frozen.export.pem": [],
         "frozen.export.pem.copy": [],
         "frozen.export.pem.label": [],
         "frozen.export.pem.value": [],
         "frozen.export.sealed": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "frozen.export.show": [
           "code",
+          "no-backup",
           "cancelled"
         ],
         "frozen.export.show.action": [
           "code",
+          "no-backup",
           "cancelled"
         ],
         "frozen.leave": [],
@@ -1430,10 +1444,6 @@
       "keys": {},
       "nodes": {
         "changeEmail.body": [],
-        "changeEmail.legal": [],
-        "changeEmail.legal.imprint": [],
-        "changeEmail.legal.privacy": [],
-        "changeEmail.legal.terms": [],
         "changeEmail.onward": [],
         "changeEmail.title": []
       }
@@ -4553,16 +4563,25 @@
         ],
         "deleteAccount.export": [
           "code",
-          "cancelled"
+          "no-backup",
+          "cancelled",
+          "fault"
         ],
         "deleteAccount.export.current": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "deleteAccount.export.current.input": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "deleteAccount.export.current.label": [
-          "code"
+          "code",
+          "no-backup"
+        ],
+        "deleteAccount.export.fault": [
+          "no-backup",
+          "fault"
         ],
         "deleteAccount.export.hex": [],
         "deleteAccount.export.hex.copy": [],
@@ -4570,26 +4589,33 @@
         "deleteAccount.export.hex.value": [],
         "deleteAccount.export.lead": [
           "code",
-          "cancelled"
+          "no-backup",
+          "cancelled",
+          "fault"
         ],
         "deleteAccount.export.pem": [],
         "deleteAccount.export.pem.copy": [],
         "deleteAccount.export.pem.label": [],
         "deleteAccount.export.pem.value": [],
         "deleteAccount.export.sealed": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "deleteAccount.export.show": [
           "code",
+          "no-backup",
           "cancelled"
         ],
         "deleteAccount.export.show.action": [
           "code",
+          "no-backup",
           "cancelled"
         ],
         "deleteAccount.export.unkept": [
           "code",
-          "cancelled"
+          "no-backup",
+          "cancelled",
+          "fault"
         ],
         "deleteAccount.goes": [],
         "deleteAccount.goes.label": [],
@@ -4741,10 +4767,6 @@
           "fault",
           "limited"
         ],
-        "deleteAccount.legal": [],
-        "deleteAccount.legal.imprint": [],
-        "deleteAccount.legal.privacy": [],
-        "deleteAccount.legal.terms": [],
         "deleteAccount.onward": [],
         "deleteAccount.proof": [],
         "deleteAccount.sweep": [],
@@ -4775,16 +4797,25 @@
         "deleteAccount.cancel": [],
         "deleteAccount.export": [
           "code",
-          "cancelled"
+          "no-backup",
+          "cancelled",
+          "fault"
         ],
         "deleteAccount.export.current": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "deleteAccount.export.current.input": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "deleteAccount.export.current.label": [
-          "code"
+          "code",
+          "no-backup"
+        ],
+        "deleteAccount.export.fault": [
+          "no-backup",
+          "fault"
         ],
         "deleteAccount.export.hex": [],
         "deleteAccount.export.hex.copy": [],
@@ -4792,21 +4823,26 @@
         "deleteAccount.export.hex.value": [],
         "deleteAccount.export.lead": [
           "code",
-          "cancelled"
+          "no-backup",
+          "cancelled",
+          "fault"
         ],
         "deleteAccount.export.pem": [],
         "deleteAccount.export.pem.copy": [],
         "deleteAccount.export.pem.label": [],
         "deleteAccount.export.pem.value": [],
         "deleteAccount.export.sealed": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "deleteAccount.export.show": [
           "code",
+          "no-backup",
           "cancelled"
         ],
         "deleteAccount.export.show.action": [
           "code",
+          "no-backup",
           "cancelled"
         ],
         "deleteAccount.header": [],
@@ -4819,10 +4855,6 @@
       "keys": {},
       "nodes": {
         "deleteAccount.body": [],
-        "deleteAccount.legal": [],
-        "deleteAccount.legal.imprint": [],
-        "deleteAccount.legal.privacy": [],
-        "deleteAccount.legal.terms": [],
         "deleteAccount.onward": [],
         "deleteAccount.title": []
       }
@@ -5656,10 +5688,6 @@
         "explore.bottomBar.profileSlot": [],
         "explore.bottomBar.searchSlot": [],
         "explore.bottomBar.walletSlot": [],
-        "explore.legal": [],
-        "explore.legal.imprint": [],
-        "explore.legal.privacy": [],
-        "explore.legal.terms": [],
         "explore.recent": [
           "sol-salt",
           "saltmaps",
@@ -5785,10 +5813,6 @@
         "explore.empty.title": [],
         "explore.filterTrigger": [],
         "explore.help": [],
-        "explore.legal": [],
-        "explore.legal.imprint": [],
-        "explore.legal.privacy": [],
-        "explore.legal.terms": [],
         "explore.searchField": [],
         "explore.searchField.clear": [],
         "explore.searchField.glyph": [],
@@ -6247,11 +6271,7 @@
         ],
         "feed.card.title": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
-        ],
-        "feed.legal": [],
-        "feed.legal.imprint": [],
-        "feed.legal.privacy": [],
-        "feed.legal.terms": []
+        ]
       }
     },
     "FeedCommentMenu": {
@@ -6920,10 +6940,6 @@
         "feedEntry.header": [],
         "feedEntry.header.back": [],
         "feedEntry.header.title": [],
-        "feedEntry.legal": [],
-        "feedEntry.legal.imprint": [],
-        "feedEntry.legal.privacy": [],
-        "feedEntry.legal.terms": [],
         "feedEntry.note": [],
         "feedEntry.origin": [],
         "feedEntry.origin.flag": [],
@@ -7077,10 +7093,6 @@
         "feedEntry.header": [],
         "feedEntry.header.back": [],
         "feedEntry.header.title": [],
-        "feedEntry.legal": [],
-        "feedEntry.legal.imprint": [],
-        "feedEntry.legal.privacy": [],
-        "feedEntry.legal.terms": [],
         "feedEntry.note": [],
         "feedEntry.origin": [],
         "feedEntry.origin.flag": [],
@@ -9911,6 +9923,16 @@
         ]
       }
     },
+    "GuestGate": {
+      "prefix": "guestGate",
+      "keys": {},
+      "nodes": {
+        "guestGate.legal": [],
+        "guestGate.legal.imprint": [],
+        "guestGate.legal.privacy": [],
+        "guestGate.legal.terms": []
+      }
+    },
     "History": {
       "prefix": "history",
       "keys": {
@@ -12152,10 +12174,6 @@
         "inviteEntry.commit.action": [],
         "inviteEntry.header": [],
         "inviteEntry.header.back": [],
-        "inviteEntry.legal": [],
-        "inviteEntry.legal.imprint": [],
-        "inviteEntry.legal.privacy": [],
-        "inviteEntry.legal.terms": [],
         "inviteEntry.link": [],
         "inviteEntry.link.input": [],
         "inviteEntry.link.label": [],
@@ -12173,10 +12191,6 @@
         "inviteEntry.commit.action": [],
         "inviteEntry.header": [],
         "inviteEntry.header.back": [],
-        "inviteEntry.legal": [],
-        "inviteEntry.legal.imprint": [],
-        "inviteEntry.legal.privacy": [],
-        "inviteEntry.legal.terms": [],
         "inviteEntry.link": [],
         "inviteEntry.link.input": [],
         "inviteEntry.link.label": [],
@@ -12661,10 +12675,6 @@
         "join.header": [],
         "join.header.back": [],
         "join.header.help": [],
-        "join.legal": [],
-        "join.legal.imprint": [],
-        "join.legal.privacy": [],
-        "join.legal.terms": [],
         "join.password": [],
         "join.password.input": [],
         "join.password.label": [],
@@ -12714,10 +12724,6 @@
         "join.header": [],
         "join.header.back": [],
         "join.header.help": [],
-        "join.legal": [],
-        "join.legal.imprint": [],
-        "join.legal.privacy": [],
-        "join.legal.terms": [],
         "join.password": [],
         "join.password.input": [],
         "join.password.label": [],
@@ -12742,10 +12748,6 @@
         "inviteEntry.commit.action": [],
         "inviteEntry.header": [],
         "inviteEntry.header.back": [],
-        "inviteEntry.legal": [],
-        "inviteEntry.legal.imprint": [],
-        "inviteEntry.legal.privacy": [],
-        "inviteEntry.legal.terms": [],
         "inviteEntry.link": [],
         "inviteEntry.link.input": [],
         "inviteEntry.link.label": [],
@@ -14376,10 +14378,6 @@
         "postDetail.header": [],
         "postDetail.header.back": [],
         "postDetail.header.menu": [],
-        "postDetail.legal": [],
-        "postDetail.legal.imprint": [],
-        "postDetail.legal.privacy": [],
-        "postDetail.legal.terms": [],
         "postDetail.newerVersion": [],
         "postDetail.refreshFault": [
           "refresh-failed",
@@ -15923,10 +15921,12 @@
         "profile.identity.figures.stancesTaken.value": [],
         "profile.identity.name": [],
         "profile.identity.removalMark": [
-          "cogra"
+          "cogra",
+          "unknown"
         ],
         "profile.identity.removalMark.detail": [
-          "cogra"
+          "cogra",
+          "unknown"
         ],
         "profile.identity.removalMark.line": [
           "cogra"
@@ -16734,10 +16734,6 @@
         "profile.identity.figures.stancesTaken.label": [],
         "profile.identity.figures.stancesTaken.value": [],
         "profile.identity.name": [],
-        "profile.legal": [],
-        "profile.legal.imprint": [],
-        "profile.legal.privacy": [],
-        "profile.legal.terms": [],
         "profile.posts": [],
         "profile.posts.card": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
@@ -18271,10 +18267,6 @@
         "feedEntry.header": [],
         "feedEntry.header.back": [],
         "feedEntry.header.title": [],
-        "feedEntry.legal": [],
-        "feedEntry.legal.imprint": [],
-        "feedEntry.legal.privacy": [],
-        "feedEntry.legal.terms": [],
         "feedEntry.newest": [],
         "feedEntry.newest.label": [],
         "feedEntry.newest.value": [],
@@ -18307,10 +18299,6 @@
         "feedEntry.header": [],
         "feedEntry.header.back": [],
         "feedEntry.header.title": [],
-        "feedEntry.legal": [],
-        "feedEntry.legal.imprint": [],
-        "feedEntry.legal.privacy": [],
-        "feedEntry.legal.terms": [],
         "feedEntry.newest": [],
         "feedEntry.newest.label": [],
         "feedEntry.newest.value": [],
@@ -18365,10 +18353,6 @@
         "feedEntry.header": [],
         "feedEntry.header.back": [],
         "feedEntry.header.title": [],
-        "feedEntry.legal": [],
-        "feedEntry.legal.imprint": [],
-        "feedEntry.legal.privacy": [],
-        "feedEntry.legal.terms": [],
         "feedEntry.note": [],
         "feedEntry.origin": [],
         "feedEntry.origin.flag": [],
@@ -19950,11 +19934,7 @@
         ],
         "postDetail.header": [],
         "postDetail.header.back": [],
-        "postDetail.header.menu": [],
-        "postDetail.legal": [],
-        "postDetail.legal.imprint": [],
-        "postDetail.legal.privacy": [],
-        "postDetail.legal.terms": []
+        "postDetail.header.menu": []
       }
     },
     "ReplyCrop": {
@@ -20970,10 +20950,6 @@
         "reset.email.label": [],
         "reset.header": [],
         "reset.header.back": [],
-        "reset.legal": [],
-        "reset.legal.imprint": [],
-        "reset.legal.privacy": [],
-        "reset.legal.terms": [],
         "reset.note": [],
         "reset.status": [],
         "reset.title": []
@@ -20985,10 +20961,6 @@
       "nodes": {
         "reset.again": [],
         "reset.body": [],
-        "reset.legal": [],
-        "reset.legal.imprint": [],
-        "reset.legal.privacy": [],
-        "reset.legal.terms": [],
         "reset.onward": [],
         "reset.title": []
       }
@@ -21014,10 +20986,6 @@
           "fault",
           "limited"
         ],
-        "reset.legal": [],
-        "reset.legal.imprint": [],
-        "reset.legal.privacy": [],
-        "reset.legal.terms": [],
         "reset.loading": [],
         "reset.note": [],
         "reset.password": [],
@@ -21040,10 +21008,6 @@
         "reset.confirm.label": [],
         "reset.confirm.reveal": [],
         "reset.confirm.support": [],
-        "reset.legal": [],
-        "reset.legal.imprint": [],
-        "reset.legal.privacy": [],
-        "reset.legal.terms": [],
         "reset.note": [],
         "reset.password": [],
         "reset.password.input": [],
@@ -24415,6 +24379,7 @@
       "prefix": "settings",
       "keys": {
         "settings.dialog": "the answer chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "settings.dialog.export": "the gate chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "settings.sessions.session": "the session's position in the list, this device first, counted from 1 (Settings' sessions)"
       },
       "nodes": {
@@ -24494,10 +24459,22 @@
           "limited"
         ],
         "settings.dialog.export": [
+          "fault",
           "signing",
+          "signing/fault",
           "failed",
+          "failed/fault",
           "refused",
-          "limited"
+          "refused/fault",
+          "limited",
+          "limited/fault"
+        ],
+        "settings.dialog.export.fault": [
+          "fault",
+          "signing/fault",
+          "failed/fault",
+          "refused/fault",
+          "limited/fault"
         ],
         "settings.dialog.export.hex": [
           "signing",
@@ -24524,10 +24501,15 @@
           "limited"
         ],
         "settings.dialog.export.lead": [
+          "fault",
           "signing",
+          "signing/fault",
           "failed",
+          "failed/fault",
           "refused",
-          "limited"
+          "refused/fault",
+          "limited",
+          "limited/fault"
         ],
         "settings.dialog.export.pem": [
           "signing",
@@ -25008,10 +24990,6 @@
         "tagPage.leftOut.line": [
           "all"
         ],
-        "tagPage.legal": [],
-        "tagPage.legal.imprint": [],
-        "tagPage.legal.privacy": [],
-        "tagPage.legal.terms": [],
         "tagPage.name": []
       }
     },
@@ -25086,11 +25064,7 @@
         "tagPage.empty.title": [],
         "tagPage.header": [],
         "tagPage.header.back": [],
-        "tagPage.header.title": [],
-        "tagPage.legal": [],
-        "tagPage.legal.imprint": [],
-        "tagPage.legal.privacy": [],
-        "tagPage.legal.terms": []
+        "tagPage.header.title": []
       }
     },
     "TagPageHeldPad": {
@@ -25725,10 +25699,6 @@
           "limited",
           "fault"
         ],
-        "verify.legal": [],
-        "verify.legal.imprint": [],
-        "verify.legal.privacy": [],
-        "verify.legal.terms": [],
         "verify.mark": [],
         "verify.onward": [],
         "verify.title": []
@@ -25748,10 +25718,6 @@
           "limited",
           "fault"
         ],
-        "verify.legal": [],
-        "verify.legal.imprint": [],
-        "verify.legal.privacy": [],
-        "verify.legal.terms": [],
         "verify.mark": [],
         "verify.onward": [],
         "verify.title": []
@@ -25762,10 +25728,6 @@
       "keys": {},
       "nodes": {
         "verify.body": [],
-        "verify.legal": [],
-        "verify.legal.imprint": [],
-        "verify.legal.privacy": [],
-        "verify.legal.terms": [],
         "verify.onward": [],
         "verify.resend": [],
         "verify.title": []
@@ -25785,11 +25747,7 @@
         "vouchAsk.ask.title": [],
         "vouchAsk.header": [],
         "vouchAsk.header.back": [],
-        "vouchAsk.header.title": [],
-        "vouchAsk.legal": [],
-        "vouchAsk.legal.imprint": [],
-        "vouchAsk.legal.privacy": [],
-        "vouchAsk.legal.terms": []
+        "vouchAsk.header.title": []
       }
     },
     "VouchAskInvalid": {
@@ -25799,10 +25757,6 @@
         "vouchAsk.body": [],
         "vouchAsk.header": [],
         "vouchAsk.header.back": [],
-        "vouchAsk.legal": [],
-        "vouchAsk.legal.imprint": [],
-        "vouchAsk.legal.privacy": [],
-        "vouchAsk.legal.terms": [],
         "vouchAsk.title": []
       }
     },
@@ -25853,10 +25807,6 @@
       "nodes": {
         "vouchAsk.header": [],
         "vouchAsk.header.back": [],
-        "vouchAsk.legal": [],
-        "vouchAsk.legal.imprint": [],
-        "vouchAsk.legal.privacy": [],
-        "vouchAsk.legal.terms": [],
         "vouchAsk.profileDoor": [],
         "vouchAsk.title": []
       }
@@ -26052,11 +26002,7 @@
         "wallet.bottomBar.searchSlot": [],
         "wallet.bottomBar.walletSlot": [],
         "wallet.comingSoonCard": [],
-        "wallet.comingSoonCard.title": [],
-        "wallet.legal": [],
-        "wallet.legal.imprint": [],
-        "wallet.legal.privacy": [],
-        "wallet.legal.terms": []
+        "wallet.comingSoonCard.title": []
       }
     },
     "WhatsNew": {
@@ -26133,6 +26079,7 @@
         "yourKey.exportCard.pem.label": [],
         "yourKey.exportCard.pem.value": [],
         "yourKey.exportCard.title": [],
+        "yourKey.fault": [],
         "yourKey.header": [],
         "yourKey.header.back": [],
         "yourKey.header.title": [],
@@ -26155,14 +26102,31 @@
     },
     "YourKeyGate": {
       "prefix": "yourKey",
-      "keys": {},
+      "keys": {
+        "yourKey.commit": "the fault chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "yourKey.current": "the fault chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "yourKey.fault": "the fault chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+      },
       "nodes": {
         "yourKey.body": [],
-        "yourKey.commit": [],
-        "yourKey.commit.action": [],
-        "yourKey.current": [],
-        "yourKey.current.input": [],
-        "yourKey.current.label": [],
+        "yourKey.commit": [
+          "no-backup"
+        ],
+        "yourKey.commit.action": [
+          "no-backup"
+        ],
+        "yourKey.current": [
+          "no-backup"
+        ],
+        "yourKey.current.input": [
+          "no-backup"
+        ],
+        "yourKey.current.label": [
+          "no-backup"
+        ],
+        "yourKey.fault": [
+          "no-backup"
+        ],
         "yourKey.header": [],
         "yourKey.header.back": [],
         "yourKey.header.title": []

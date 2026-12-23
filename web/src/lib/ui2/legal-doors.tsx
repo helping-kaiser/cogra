@@ -1,15 +1,14 @@
 "use client";
 
 // THE DOORS TO THE LEGAL PAGES, SIGNED OUT (`_shared.jsx` `LegalDoors`; jakob
-// 2026-12-22): one quiet line of three links, `Imprint`, `Privacy Policy`,
-// `Terms`, on every signed-out screen. A signed-in reader's doors are Settings'
-// rows, so a screen both can read hands the line to `GuestLegalDoors`.
+// 2026-12-23): one quiet line of three links, `Imprint`, `Privacy Policy`,
+// `Terms`, in key places only: the landing, sign in, About CoGra, the three legal
+// pages and the foot of the guest's ask. A signed-in reader's doors are Settings'
+// rows, so a page both can read hands the line to `GuestLegalDoors`.
 //
 // THE FOOT IS THE CONTENT'S END, never a pinned bar: at the screen's bottom
 // where the content is shorter than the screen, after the last line where it is
-// longer. So the column it closes has to fill the screen. A page whose list
-// never ends has no foot to reach, and takes the line as the last one of its
-// collapsing top (jakob 2026-12-23, D).
+// longer. So the column it closes has to fill the screen.
 //
 // A DOOR'S ADDRESS NAMES NOTHING about the screen it stands on, whose own may
 // hold a mail link's secret: the page asks the browser what is beneath
@@ -31,7 +30,7 @@ const DOORS: readonly { readonly page: LegalPage; readonly words: string }[] = [
 const PLACE = {
   foot: "mt-auto justify-center",
   landing: "-ml-2 justify-start",
-  top: "justify-start px-2",
+  ask: "mt-2 justify-center",
 } as const;
 
 const DOOR =

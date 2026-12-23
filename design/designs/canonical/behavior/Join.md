@@ -52,7 +52,7 @@ ALWAYS the screen's ways out refuse a press, undimmed and unchanged in face, fro
 
 WHEN the registration has not answered 5s after the press -> Create account still reads Creating account… AND NEVER a slow line or a progress indicator appears
 
-ALWAYS the header's arrow, the "?" and Already have an account? Sign in refuse a press, never dimmed, while Create account waits on its answer
+ALWAYS the header's arrow, the "?", Already have an account? Sign in and, on the phone, system Back refuse a press, never dimmed, from 200ms after the press of Create account until its answer comes (jakob 2026-11-11)
 
 WHEN the account is created -> the applicant days begin on ApplicantFeed
 
@@ -130,13 +130,7 @@ WHEN Join opens again in the same session GIVEN the reader left it by Already ha
 
 ALWAYS the head's drawing and wordmark are hidden from assistive technology (jakob 2026-12-21, N6, N7, L4)
 
-ALWAYS join.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it (jakob 2026-12-22)
-
-WHEN press join.legal.imprint, join.legal.privacy or join.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns the join form with every field as the reader left it (jakob 2026-12-22)
-
-ALWAYS join.terms and join.privacy keep their own doors above join.legal
-
-WHEN tap Terms or join.legal.terms GIVEN another account is signed in behind the form -> the Terms page reads the version in force AND NEVER Accept stands on it (jakob 2026-12-23, M1)
+WHEN tap Terms GIVEN another account is signed in behind the form -> the Terms page reads the version in force AND NEVER Accept stands on it (jakob 2026-12-23, M1)
 
 WHEN press Create account GIVEN Year is not four digits, or Day, Month or Year holds a character that is no digit -> the line That date doesn't exist. stands under the three date fields AND the three fields take the error state (jakob 2026-12-23, M17)
 
@@ -147,3 +141,5 @@ WHEN Day, Month or Year is corrected so that the three name a date GIVEN That da
 WHEN typing in Day, Month or Year GIVEN You can't create an account. stands -> the line stands until the next press of Create account (jakob 2026-12-23, M17)
 
 WHEN the reader comes back from the Terms page, the Privacy page or About GIVEN the server refused the date -> Day, Month and Year hold the refused date, kept in memory only AND NEVER CoGra writes it to the device's storage (jakob 2026-12-23, M17)
+
+WHEN Terms opens from Privacy or the Imprint GIVEN the trip through the legal pages began at the form -> the Terms page reads the version in force AND NEVER Accept stands on it, also where another account is signed in behind the form (jakob 2026-12-23, answers 137, 11)

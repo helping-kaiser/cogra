@@ -175,9 +175,9 @@ behind: in the sign-out dialog that asks about an unbacked key, on
 `/settings/delete/pending` above `Cancel`, and on the frozen screen
 above `Sign out`. One component draws all
 of it (`lib/ui2/key-step.tsx`), with the custody gate above. It
-holds the key in its own memory, tells its host nothing, and drops
-it with the surface or on an account change; no answer beside it
-waits on a copy.
+holds the key in its own memory, tells its host no more than that
+its fault stands, and drops the key with the surface or on an
+account change; no answer beside it waits on a copy.
 
 ## Session tokens in the browser
 
@@ -505,7 +505,9 @@ one is published (`src/lib/legal/language.ts`). The Imprint, titled
 `Impressum`, shows both at once, the German text first, with no such line and
 no Contents row. A read the server answered with an error says
 `That didn't go through. Try again.`; only a read with no answer says that the
-server cannot be reached.
+server cannot be reached. A press of `Retry` leaves the line standing for
+200 ms, then `Loading…` takes its place until the answer, as on the reset
+link's check and on a post, a profile or a tag page that could not be read.
 
 **A Terms version that waits for the account** (`User.termsToAccept`,
 [auth.md "Accepting the Terms"](auth.md#accepting-the-terms)) stands in its
@@ -513,8 +515,10 @@ place for that account, from whichever door but the join form's, with
 `Accept` at the text's end
 ([TermsAccept.md](../../design/designs/canonical/behavior/TermsAccept.md)).
 The text and the waiting version come from one read, `TermsForAccount`; a
-signed-out reader's page never asks, nor does the page the join form opens:
-the form accepts the version in force. `acceptTerms` names the version whose
+signed-out reader's page never asks, nor does the page the join form opens,
+directly or by way of the Privacy Policy or the Imprint: the form accepts the
+version in force, and each legal page's address hands on the form its trip
+began at. `acceptTerms` names the version whose
 text is shown, and the page then returns to where its back arrow leads,
 under `Terms accepted.` on the shell's snackbar. A failed press reads its
 line by cause above `Accept`. A `BAD_INPUT`, a newer version announced
@@ -564,19 +568,34 @@ the app can tell: a way out of the form, a move to a page that does not lead
 back to it, another invite, an account change.
 
 **The line of three doors** (`Imprint`, `Privacy Policy`, `Terms`;
-`src/lib/ui2/legal-doors.tsx`) stands on the signed-out screens whose rule files
-give it: at the end of a page that ends, as the last line of the collapsing
-top on one that does not (the feed, a profile, a tag's page). A door's address
-names nothing about the screen, which may hold a mail link's secret. A screen
-that keeps no state of its own across a visit leaves it with
-`src/lib/legal/left-screen.ts` for the one trip, in memory and by its history
-entry, so Back finds the fields, the link's answer and the place. The trip
-leads through legal pages alone: a move to any other page drops what was held.
+`src/lib/ui2/legal-doors.tsx`) stands in key places only: the landing, sign in,
+About CoGra signed out, the three legal pages, and the foot of the guest's ask
+to join or sign in (`src/lib/ui/join-prompt.tsx`), whichever screen it rose
+over. `src/lib/ui2/legal-doors-hosts.test.ts` fails when another screen draws
+it. A door's address names nothing about the screen it stands on. Sign in,
+About and the screen beneath an ask are left with `src/lib/legal/left-screen.ts`
+for the one trip, in memory and by their history entry, so Back finds the
+fields, what the screen had read and the place; Back to an ask also raises the
+ask again, over the comments sheet it stood on
+(`src/lib/ui/returned-ask.tsx`). The trip leads through legal pages alone: a
+move to any other page drops what was held.
 
 The join form's date of birth is three typed fields, sent as one
 `YYYY-MM-DD`. The client decides only whether the date exists, a four-digit
 year included, and a date more than 120 years back does not; the age check is
 the server's ([auth.md "The age check"](auth.md#the-age-check)).
+
+### The way back to a thread over a list
+
+A door followed in the comments sheet over the feed, Saved, History or a
+profile's posts comes back to that list with the sheet over it, both where the
+reader left them (`src/app/comments/thread-over-list.ts`). The arrow's address
+names the post and the comment, and is the list's own again once the sheet
+stands. Where the list no longer holds the post (a reload, a shared link, its
+pages let go), the same address opens the post's page with its thread up. The
+browser's own Back finds the sheet by its history entry; a browser without the
+Navigation API finds the list without it. A thread over a tag's page comes back
+over the post's page.
 
 ### Hidden people in an open thread
 

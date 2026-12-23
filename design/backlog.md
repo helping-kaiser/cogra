@@ -8496,24 +8496,23 @@ reads `Inhalt` on the German text (`Terms.md:39`, `Privacy.md:39`).
 - **A legal page opened by its address**, with nothing behind it: where `Back` leads.
 
 Waits for: jakob's word on each.
-Closed on jakob's answer of 2026-12-23 (D, as recommended, and M9): the doors are the last line of the
-collapsing top on every signed-out page whose list never ends, and the stream and the crash surface carry
-none (`GuestGate.md:33` and `:35`); a legal page opened by its address leads `Back` to the app's root, the
-landing signed out and the feed signed in (`Terms.md:81`, `Privacy.md:83`, `Imprint.md:51`). Item 430
-files the pages not drawn with the doors.
+Closed on jakob's answers of 2026-12-23: the line of three doors stands in key places only, the landing, sign
+in, About, the legal pages and the foot of the ask `Join the conversation` (`GuestGate.md:33`), so the endless
+pages, the stream and the crash surface carry none; a legal page opened by its address leads `Back` to the
+app's root, the landing signed out and the feed signed in (`Terms.md:81`, `Privacy.md:83`, `Imprint.md:51`; M9).
 
 ### 429 · The score trace's words for a guest · *design* · **filed 2026-12-23**
 
 `RankHop.md:7` gives a guest the borrowed view's words ("@mira's opinion of @ada under a borrowed
-view"). `RankPath`, `RankHop` and `RankRecords` draw no borrowed state: their `guest` state, added for
-the legal doors, still reads the member's words (`Your opinion of @ada`, `You have given @ada two
-opinions`). Waits for: the borrowed words drawn on the three boards.
+view"). `RankPath`, `RankHop` and `RankRecords` draw no borrowed state: they read the member's words alone
+(`Your opinion of @ada`, `You have given @ada two opinions`). Waits for: the borrowed words drawn on the three boards.
 
-### 430 · The legal doors on the endless pages not drawn with them · *design* · **filed 2026-12-23**
+### 430 · The legal doors on the endless pages not drawn with them · *design* · **filed 2026-12-23** · **closed 2026-12-23**
 
-The search results, the profile's other tabs and `ProfileStances`, read signed out, never end, so the line
-of three doors stands last in their collapsing top (jakob 2026-12-23, D; `GuestGate.md:33`). Their boards
-do not draw it: it stands on `FeedBare`, `Main`, `TagPage` and `ProfileOther`. Waits for: the drawing.
+Whether the line of three doors stands on the search results, the profile's other tabs and `ProfileStances`,
+read signed out, whose lists never end.
+Closed (jakob 2026-12-23): the line stands in key places only, the landing, sign in, About, the legal pages
+and the foot of the ask `Join the conversation`, so none of these pages carries it.
 
 ### 431 · A real table on a wide screen, if wide layouts are ever drawn · *design* · **filed 2026-12-23**
 
@@ -8521,9 +8520,27 @@ The legal pages' tables are stacked at every width (jakob 2026-12-23, M3, "fine 
 keeps the app behind the landing at phone width. If a wide layout is ever drawn, a real table, its columns
 side by side, can come back with it. Waits for: a wide layout.
 
-### 432 · The frozen screen's key step with nothing to show · *design* · **filed 2026-12-23**
+### 432 · The frozen screen's key step with nothing to show · *design* · **filed 2026-12-23** · **closed 2026-12-23**
 
 On the deletion's request, its grace page and the sign-out dialog the key step draws nothing where the
 browser's storage cannot be read, and reads the Your key page's line where reading a kept key fails (jakob
 2026-12-23, M12). `AccountFrozen` carries the same step (`frozen.export`) and no line says either for it;
-his answer covered the other three. Recommended: the same two lines. Waits for: jakob's word.
+his answer covered the other three. Recommended: the same two lines.
+Closed (jakob 2026-12-23, answers 137, 3): the frozen screen's step takes the same two rules, its failed
+read drawn as `AccountFrozen`'s `gate` = `fault`.
+
+### 433 · A guest's view of the pages that have none · *design* · **filed 2026-12-23**
+
+Three boards a signed-out reader can reach draw only the member's view, so a guest's page is undrawn there:
+`ExplorePerson` (its rows carry ranks and its sections seams, which a guest's
+results never do, `ExploreSearch.md:93`), and `ProfilePosts` and `ProfileComments`, the tabs' own boards.
+`ProfileDeleted` draws a guest's anchor as `ProfileOther` does, by its `reader` chip (jakob 2026-12-23,
+answers 137, 9). Waits for: a drawing lane.
+
+### 434 · The sign-out dialog's body when the key cannot be read · *design* · **filed 2026-12-23** · **closed 2026-12-23**
+
+With the key step's failure line drawn (`SignOutConfirm`, `gate` = `fault`), the dialog reads
+`This browser holds the only copy of your key.` in its body and `This browser no longer holds your key.`
+under the step. The two rules are `SignOutConfirm.md:67` (jakob 2026-12-23, M12) and the body's own; no line
+says what the body reads in that state.
+Closed (jakob 2026-12-23, answers 137, 1): the body drops its first sentence in that state.

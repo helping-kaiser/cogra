@@ -3,10 +3,12 @@
 // deletion request and on the grace page, and its two encodings are Your
 // key's own blocks.
 //
-// IT TELLS ITS HOST NOTHING: a host hands over a place and gets no answer
+// IT ANSWERS ITS HOST NOTHING: a host hands over a place and gets no answer
 // back, so none of its acts can come to wait on the unlock or on a copy
 // (SignOutConfirm.md, DeleteAccount.md, DeleteAccountPending.md: "the key
-// step never holds ...").
+// step never holds ..."). The sign-out dialog alone reads one thing beside
+// it, that the kept key is not given, and only for its own words
+// (SignOutConfirm.md:69).
 
 package com.cogra.feature.settings
 
@@ -33,11 +35,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -45,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
 import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.KeyGate
 import com.cogra.core.designsystem.KeyGateResult
 import com.cogra.core.designsystem.LocalSnackbarHostState
@@ -63,8 +62,6 @@ import kotlinx.coroutines.launch
 /**
  * The step on a host's surface, opened with it and closed with it. [node] is
  * the host's registered `export`; [unkept] draws `This device won't keep it.`
- * [saysNotGiven] is off on the frozen screen alone: no rule gives it a line
- * for a kept key that is not given, so it draws no step there.
  */
 @Composable
 internal fun KeyStepRoute(
@@ -72,7 +69,6 @@ internal fun KeyStepRoute(
     viewModel: KeyExportViewModel,
     modifier: Modifier = Modifier,
     unkept: Boolean = false,
-    saysNotGiven: Boolean = true,
     keyGate: KeyGate = rememberKeyGate(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -80,7 +76,6 @@ internal fun KeyStepRoute(
         viewModel.onStepOpened()
         onDispose { viewModel.onStepClosed() }
     }
-    if (state.stand == KeyStepStand.NOT_GIVEN && !saysNotGiven) return
     KeyStep(
         state = state,
         onReveal = viewModel::onReveal,
@@ -123,7 +118,7 @@ internal fun KeyStep(
             when (stand) {
                 KeyStepStand.SHOWN -> state.secrets.forEach { KeyEncodings(it, node, snackbar) }
                 KeyStepStand.REFUSED -> ShowMyKey(keyGate, onReveal, node / "show")
-                KeyStepStand.NOT_GIVEN -> KeyNotGiven("key_step_no_key")
+                KeyStepStand.NOT_GIVEN -> KeyNotGiven(node / "fault")
                 KeyStepStand.ASKING, KeyStepStand.NONE -> Unit
             }
         }
@@ -139,19 +134,10 @@ internal fun KeyStep(
  * A key this device keeps and whose read fails, as the step opens or behind
  * the unlock: one line in the failure voice, the same on Your key and in the
  * step (DeleteAccount.md:75, DeleteAccountPending.md:39,
- * SignOutConfirm.md:67). No board registers it.
+ * AccountFrozen.md:47, SignOutConfirm.md:67), worn as [node], the `fault` of whichever draws it.
  */
 @Composable
-internal fun KeyNotGiven(tag: String) {
-    Text(
-        text = stringResource(R.string.key_export_no_actor),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier
-            .semantics { liveRegion = LiveRegionMode.Polite }
-            .testTag(tag),
-    )
-}
+internal fun KeyNotGiven(node: DataNode) = ErrorLine(R.string.key_export_no_actor, node.tag)
 
 /** A line of the step: `body-medium` in the secondary ink. */
 @Composable

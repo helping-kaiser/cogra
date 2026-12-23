@@ -1242,6 +1242,27 @@ describe("the stream from Saved", () => {
     scroller.remove();
     forgetStream();
   });
+
+  // SavedSearch.md:7: the door closes the people section while more match, on
+  // the way back too.
+  it("keeps See all profiles on a narrowed list's way back", async () => {
+    const { forgetAllOrigins } = await import("@/lib/reel/origin-memory");
+    forgetAllOrigins();
+    serveSaved(({ query }) =>
+      query === null
+        ? page(THREE)
+        : page([THREE[2]!, { node: clip("v1", "9:16", SAVED[0]), bookmarkedAt: SAVED[0] }], undefined, true),
+    );
+    const left = renderWithProviders(<SavedScreen searchDebounceMs={0} />, { store: signedIn() });
+    await screen.findByTestId("saved-list");
+    search("mira");
+    await screen.findByTestId("saved.profilesDoor");
+    fireEvent.click(screen.getByTestId("saved-post-v1-stream-link"));
+    left.unmount();
+    renderWithProviders(<SavedScreen searchDebounceMs={0} />, { store: signedIn() });
+    expect(screen.getByTestId("saved.profilesDoor")).toBeInTheDocument();
+    await act(async () => {});
+  });
 });
 
 // A COMMENT'S MEDIA ON SAVED (round 65, seam 424/444; Saved.jsx:66-70, :101;

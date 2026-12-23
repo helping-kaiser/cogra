@@ -13,12 +13,14 @@ import { fakeIdentityStore } from "@/test/identity";
 import {
   fakeReveals,
   keyInDocument,
+  registeredStepPaths,
   setClipboard,
   TEST_CODE,
   TEST_HEX,
   TEST_PEM,
   TEST_SEED,
   unreadableStorage,
+  wornStepPaths,
 } from "@/test/key-reveal";
 import { renderWithProviders } from "@/test/providers";
 import { SignOutConfirm } from "./sign-out-confirm";
@@ -47,7 +49,7 @@ function renderWithKey({
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
   const answers = { onMakeCode: vi.fn(), onLock: vi.fn(), onErase: vi.fn(), onDismiss: vi.fn() };
-  renderWithProviders(
+  const { unmount } = renderWithProviders(
     <SignOutConfirm
       {...answers}
       {...props}
@@ -56,7 +58,7 @@ function renderWithKey({
     />,
     { store },
   );
-  return { ...answers, backup };
+  return { ...answers, backup, unmount };
 }
 
 const follows = (first: Element, second: Element) =>
@@ -173,12 +175,85 @@ describe("the sign-out dialog's key step", () => {
     const answers = renderWithKey({
       backup: fakeReveals({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as const)) }),
     });
-    const line = await screen.findByTestId("key-step-fault");
+    const line = await screen.findByTestId("settings.dialog.export.fault");
     expect(line).toHaveTextContent(/^This browser no longer holds your key\.$/);
     expect(line.previousElementSibling).toBe(screen.getByTestId("settings.dialog.export.lead"));
     expect(screen.getByTestId("settings.dialog")).toContainElement(line);
     expect(keyInDocument()).toBe(false);
     pressEach(answers);
+  });
+
+  // SignOutConfirm.md:67, YourKeyGate.md:45
+  it("says above Show my key that the gate has no backup to open, and holds no answer", async () => {
+    const answers = renderWithKey({
+      sealed: true,
+      backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as const)) }),
+    });
+    fireEvent.change(await screen.findByTestId("settings.dialog.export.current.input"), { target: { value: TEST_CODE } });
+    fireEvent.click(screen.getByTestId("settings.dialog.export.show.action"));
+    const line = await screen.findByTestId("settings.dialog.export.fault");
+    expect(line).toHaveTextContent(/^There's no backup on the server to open\.$/);
+    expect(line.previousElementSibling).toBe(screen.getByTestId("settings.dialog.export.current"));
+    expect(line.nextElementSibling).toBe(screen.getByTestId("settings.dialog.export.show"));
+    expect(screen.getAllByRole("alert")).toEqual([line]);
+    expect(keyInDocument()).toBe(false);
+    expect(screen.getByTestId("settings.dialog")).toContainElement(line);
+    pressEach(answers);
+  });
+
+  const REST =
+    "Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.";
+  const WHOLE = `This browser holds the only copy of your key. ${REST}`;
+  const body = () => screen.getByTestId("settings.dialog.body").textContent;
+
+  // SignOutConfirm.md:69
+  it("claims no copy while the kept key's failed read stands", async () => {
+    renderWithKey({
+      backup: fakeReveals({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as const)) }),
+    });
+    await screen.findByTestId("settings.dialog.export.fault");
+    expect(body()).toBe(REST);
+  });
+
+  // SignOutConfirm.md:69: the gate's refusal wears the same path, and goes with the code it answered.
+  it("claims no copy while the gate's refusal stands, and does again once it is gone", async () => {
+    renderWithKey({
+      sealed: true,
+      backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as const)) }),
+    });
+    const code = await screen.findByTestId("settings.dialog.export.current.input");
+    expect(body()).toBe(WHOLE);
+    fireEvent.change(code, { target: { value: TEST_CODE } });
+    fireEvent.click(screen.getByTestId("settings.dialog.export.show.action"));
+    await screen.findByTestId("settings.dialog.export.fault");
+    expect(body()).toBe(REST);
+    fireEvent.change(code, { target: { value: "" } });
+    expect(screen.queryByTestId("settings.dialog.export.fault")).not.toBeInTheDocument();
+    expect(body()).toBe(WHOLE);
+  });
+
+  // SignOutConfirm.md:65, :69: no fault stands there, so the body reads whole.
+  it("reads its whole body over a shown key and over storage that cannot be read", async () => {
+    const shown = renderWithKey();
+    await screen.findByTestId("settings.dialog.export.hex.value");
+    expect(body()).toBe(WHOLE);
+    shown.unmount();
+    renderWithKey({ identity: unreadableStorage() });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(body()).toBe(WHOLE);
+  });
+
+  // nodes.json `SignOutConfirm`: the step's paths with the key shown and with
+  // the kept key's read failed. The board draws no sealed state.
+  it("wears every path the board registers for the step", async () => {
+    const shown = renderWithKey();
+    await screen.findByTestId("settings.dialog.export.pem.value");
+    const worn = wornStepPaths("settings.dialog.export");
+    shown.unmount();
+    renderWithKey({ backup: fakeReveals({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as const)) }) });
+    await screen.findByTestId("settings.dialog.export.fault");
+    worn.push(...wornStepPaths("settings.dialog.export"));
+    expect([...new Set(worn)].sort()).toEqual(registeredStepPaths("SignOutConfirm", "settings.dialog.export"));
   });
 
   // JoinPrompt.jsx `DialogSurface`: a dialog with a step scrolls inside its

@@ -91,3 +91,11 @@ WHEN tap the back arrow -> the reader returns to where they came from, in the st
 ALWAYS the back arrow reads Back to feed and leads to the feed GIVEN the page was entered with no history behind it
 
 ALWAYS profile.identity.removalMark stands in the bio's place, reading Deleted under the platform's rules over Their name and profile are gone. What they signed stays on the graph and still credits them. with the moment of the deletion GIVEN CoGra deleted the account under the platform's rules (jakob 2026-12-21, point 7; jakob 2026-12-21, K1)
+
+ALWAYS the wide anchor's words beside the hollow face name the borrowed view, as @genesis_mod's opinion, its handle ellipsized before 's opinion where the name outgrows the anchor, as @genesis…'s opinion, GIVEN the reader is a guest and the borrowed view holds no opinion on the account (jakob 2026-12-23, answers 137, 9)
+
+ALWAYS every stance anchor on the page is spoken as the borrowed view's opinion, as @genesis_mod's opinion on this account, its reading after it where the view holds one, GIVEN the reader is a guest (jakob 2026-12-23, answers 137, 9)
+
+ALWAYS the wide anchor's accessible name keeps the borrowed view's full handle, never ellipsized GIVEN the reader is a guest (jakob 2026-12-23, answers 137, 9)
+
+ALWAYS profile.identity.removalMark stands in the bio's place with its two body sentences alone, Their name and profile are gone. What they signed stays on the graph and still credits them., no first line and no moment, GIVEN the server has not yet said who deleted the account (jakob 2026-12-23, answers 139, 3)

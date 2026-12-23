@@ -33,6 +33,7 @@ import { appendDeduped } from "@/lib/api/pagination";
 import { useSeenOnOpen } from "@/lib/history/seen-tracker";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
+import { useHoldBeneathAsk } from "@/lib/legal/left-screen";
 import { RestoreCard } from "@/app/applicant-status";
 import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import type { PostView } from "@/lib/api/content-api";
@@ -53,6 +54,7 @@ import {
 } from "@/lib/api/profile-api";
 import {
   forgetProfileView,
+  holdProfileUnderThread,
   recallProfileView,
   rememberProfilePlace,
   rememberProfileView,
@@ -66,6 +68,7 @@ import type { PostView as StreamCard } from "@/lib/api/content-api";
 import { openStream } from "@/lib/reel/stream-session";
 import type { TraceOrigin } from "@/lib/score/trace-session";
 import { usePinnedPlace, type ScrollPlace } from "@/lib/ui/scroll-pin";
+import { useThreadArrival, useThreadOverList, type NamedThread } from "@/app/comments/thread-over-list";
 import { COMMENTS_NODE, ProfileCommentsList } from "./profile-comments";
 import { POSTS_NODE, ProfilePostsList } from "./profile-posts";
 import { useReaderIsApplicant } from "@/lib/session/reader-state";
@@ -76,7 +79,6 @@ import { Button, buttonClassName } from "@/lib/ui/button";
 import { CograBand } from "@/lib/ui/cogra-band";
 import { instance, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { InlineAction } from "@/lib/ui2/inline-action";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { Icon } from "@/lib/ui/icons";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
@@ -104,7 +106,7 @@ import {
 import { usePicturePick } from "@/app/profile/picture/use-picture-pick";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 import { Snackbar } from "@/lib/ui/snackbar";
-import { backFor, personOrigin } from "@/lib/ui/back-origin";
+import { backFor, parsePersonOrigin, personOrigin } from "@/lib/ui/back-origin";
 import { opinionsHref } from "@/lib/profile/opinions-route";
 import { knownOwnHandle, OWN_PROFILE_ROOT } from "@/lib/profile/own-profile-route";
 import { notificationsHref } from "@/lib/notifications/origin";
@@ -178,7 +180,10 @@ export function ProfileScreen({
   handle,
   store = identityStore,
   from = null,
+  thread = null,
 }: {
+  /** The thread the address names, on the way back to it over the posts view. */
+  thread?: NamedThread | null;
   handle: string | null;
   /** Test injection. */
   store?: IdentityStore;
@@ -211,8 +216,25 @@ export function ProfileScreen({
   // view, its cards, its paging and its place, and its own back arrow keeps the
   // origin it was opened with (`profile-memory.ts`). Read once, at mount.
   const memoryReader = phase === "signedIn" ? account : null;
-  const [returned] = useState(() => recallProfileView(memoryReader, handle, from));
+  const arrival = useThreadArrival(
+    memoryReader,
+    (list) =>
+      handle === null
+        ? list === "profile"
+        : parsePersonOrigin(list)?.handle.toLowerCase() === handle.toLowerCase(),
+    thread,
+  );
+  const [returned] = useState(() => recallProfileView(memoryReader, handle, from, arrival !== null));
   const openedFrom = from ?? returned?.from ?? null;
+  // A door followed in the thread over the posts view comes back to it there
+  // (PostDetail.md:77), once: a turn of the tabs is no way back.
+  const raised = useThreadOverList(
+    memoryReader,
+    handle === null ? "profile" : personOrigin(returned?.profile.handle ?? handle, openedFrom),
+    arrival,
+    () => (returned?.list.tab === "posts" ? returned.list.posts : []),
+  );
+  const [threadAgain, setThreadAgain] = useState(raised);
   const held: HeldProfileList | null = returned?.list ?? null;
 
   const [profile, setProfile] = useState<Profile | null>(returned?.profile ?? null);
@@ -222,6 +244,10 @@ export function ProfileScreen({
   // comment card's Reply all read it, never a verdict of this page's own.
   const applicant = useReaderIsApplicant();
   const [loading, setLoading] = useState(returned === null);
+  // The unreachable page's own Retry: its fault stands until the read is
+  // 200ms late (ProfileUnreachable.md:19).
+  const [retrying, setRetrying] = useState(false);
+  const retryLate = useSlowAnswer(retrying);
   const [notFound, setNotFound] = useState(false);
   const [transportFailed, setTransportFailed] = useState(false);
   // EVERY PROFILE LANDS ON POSTS, from any door (ProfilePosts.md:7,
@@ -356,6 +382,7 @@ export function ProfileScreen({
           : await fetchProfileByHandle(client, handle);
       if (cancelled) return;
       setLoading(false);
+      setRetrying(false);
       if (outcome.kind === "success") {
         const loaded = outcome.value;
         if (loaded === null) {
@@ -462,6 +489,7 @@ export function ProfileScreen({
     // Off the view that was held, the profile's landing is the tab's own
     // again; the view now standing is held afresh, at its top.
     forgetProfileView(memoryReader, handle);
+    setThreadAgain(null);
     setFilter(next);
     setRows([]);
     setPosts([]);
@@ -602,6 +630,11 @@ export function ProfileScreen({
       if (leftForGood.current) forgetProfileView(memoryReader, handle);
     };
   }, [memoryReader, handle]);
+  // A door of the guest's ask comes back here, also from the ask the bottom bar
+  // raised, outside the page's own tree (GuestGate.md:35).
+  useHoldBeneathAsk(() => {
+    leftForGood.current = false;
+  });
 
   // A PORTRAIT CLIP'S TAP OPENS THE STREAM OVER THE POSTS VIEW (Reel.md:3,
   // ProfilePosts.md:45-47), in its order, and past the page on screen through
@@ -682,12 +715,12 @@ export function ProfileScreen({
 
   // THE TWO PAGES THAT HOLD NO PROFILE keep the asked handle in the bar
   // (ProfileNotFound.md:5, ProfileUnreachable.md:5).
-  const unreachable = transportFailed && profile === null && !loading && !notFound;
+  const unreachable = transportFailed && profile === null && !loading && !retryLate && !notFound;
   const unanswered = notFound || unreachable;
   const titleHandle = profile !== null ? (deleted ? null : profile.handle) : unanswered ? handle : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-2" onClickCapture={onPageClick}>
+    <main className="mx-auto flex w-full max-w-2xl flex-col pb-2" onClickCapture={onPageClick}>
       <CollapsingTop
         flush
         // A return lands scrolled where it was left: the header is collapsed
@@ -742,10 +775,6 @@ export function ProfileScreen({
                 <RestoreCard />
               </div>
             )}
-            {/* The rows never end, so a guest's doors to the legal pages are the
-                last line of the collapsing top (ProfileOther.md:147; jakob
-                2026-12-23, D). No board draws them on a deleted account. */}
-            {!unanswered && !deleted && <GuestLegalDoors node={{ path: "profile.legal" }} place="top" />}
           </>
         )}
       </CollapsingTop>
@@ -756,7 +785,7 @@ export function ProfileScreen({
           <StatusBanners surface="profile" />
         </div>
       )}
-      {loading && (
+      {(loading || retryLate) && (
         <p role="status" aria-live="polite" data-testid="profile-loading" className="px-4 py-2">
           Loading…
         </p>
@@ -775,7 +804,8 @@ export function ProfileScreen({
             size="sm"
             selfStart
             onClick={() => {
-              setLoading(true);
+              if (retrying) return;
+              setRetrying(true);
               refresh("land");
             }}
           >
@@ -783,8 +813,6 @@ export function ProfileScreen({
           </Button>
         </div>
       )}
-      {/* ProfileNotFound.md:21, ProfileUnreachable.md:19. */}
-      {unanswered && handle !== null && <GuestLegalDoors />}
       {profile && head && (
         <>
           <div className="px-4">
@@ -986,6 +1014,8 @@ export function ProfileScreen({
                   scoreOrigin={scoreOrigin}
                   notify={notify}
                   onOpenStream={openPostsStream}
+                  raised={threadAgain}
+                  holdList={() => holdProfileUnderThread(memoryReader, handle)}
                   // The author's own Remove from a card's ⋮: the card stands as
                   // its mark where it stood (RM-G9's build word).
                   onRemoved={(removed) =>

@@ -16,8 +16,4 @@ ALWAYS the back arrow reads Back to feed and leads to the feed GIVEN the page wa
 
 WHEN tap the Profile slot -> the reader's own profile opens
 
-ALWAYS the foot line is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it GIVEN the reader is a guest (jakob 2026-12-22)
-
-WHEN press Imprint, Privacy Policy or Terms GIVEN the reader is a guest -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen as the reader left it (jakob 2026-12-22)
-
-ALWAYS no foot line stands GIVEN the reader is signed in
+WHEN tap Retry -> the fault stands until the read is 200ms late AND Loading… then stands in its place until the answer AND NEVER a spinner appears (jakob 2026-12-23, answers 137, 8)

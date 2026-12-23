@@ -209,7 +209,13 @@ describe("a browser whose seed is sealed behind its backup", () => {
     renderStep({ backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as const)) }) });
     await typeCode();
     press();
-    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(/^There's no backup on the server to open\.$/);
+    const line = await screen.findByTestId(at("fault"));
+    expect(line).toHaveTextContent(/^There's no backup on the server to open\.$/);
+    expect(line).toHaveAttribute("role", "alert");
+    // Where the gate has it on Your key: between the field and the press.
+    expect(line.previousElementSibling).toBe(screen.getByTestId(at("current")));
+    expect(line.nextElementSibling).toBe(screen.getByTestId(at("show")));
+    expect(screen.queryByTestId("commit-fault")).not.toBeInTheDocument();
     expect(screen.getByTestId(at("current.input"))).toHaveValue(TEST_CODE);
     expect(screen.getByTestId(at("show.action"))).toHaveTextContent(/^Show my key$/);
     expect(keyInDocument()).toBe(false);
@@ -219,7 +225,7 @@ describe("a browser whose seed is sealed behind its backup", () => {
     renderStep({ backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.reject(new Error("broke"))) }) });
     await typeCode();
     press();
-    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(/^That didn't send\. Try again\.$/);
+    expect(await screen.findByTestId(at("fault"))).toHaveTextContent(/^That didn't send\. Try again\.$/);
     expect(screen.getByTestId(at("show.action"))).not.toHaveAttribute("aria-busy");
   });
 });
@@ -241,7 +247,7 @@ describe("where there is nothing to show", () => {
 // DeleteAccount.md:75, DeleteAccountPending.md:39, SignOutConfirm.md:67: the
 // line Your key reads for the same failure, under the lead.
 describe("a kept key whose read fails", () => {
-  const FAULT = "key-step-fault";
+  const FAULT = at("fault");
 
   it("a seed gone at the read, no key left: the line alone under the lead", async () => {
     renderStep({ identity: seedGoneAtTheRead("none") });
@@ -264,6 +270,25 @@ describe("a kept key whose read fails", () => {
     press();
     expect(await screen.findByTestId(at("hex.value"))).toHaveTextContent(TEST_HEX);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  // Both lines wear the step's one `fault` path, so they never stand together.
+  it("a gate's refusal takes the read's place, never beside it", async () => {
+    let answer: (result: RevealResult) => void = () => {};
+    const revealFromBackup = vi.fn(() => new Promise<RevealResult>((resolve) => (answer = resolve)));
+    renderStep({
+      identity: seedGoneAtTheRead("sealed"),
+      backup: fakeReveals({ revealRetained: noSeed(), revealFromBackup }),
+    });
+    await typeCode();
+    expect(screen.getAllByTestId(FAULT)).toHaveLength(1);
+    expect(screen.getByTestId(FAULT)).toHaveTextContent(/^This browser no longer holds your key\.$/);
+    press();
+    // While the press is out neither line stands.
+    expect(screen.queryByTestId(FAULT)).not.toBeInTheDocument();
+    await act(async () => answer({ kind: "noBackup" }));
+    expect(screen.getAllByRole("alert")).toEqual([screen.getByTestId(FAULT)]);
+    expect(screen.getByTestId(FAULT)).toHaveTextContent(/^There's no backup on the server to open\.$/);
   });
 
   it.each([

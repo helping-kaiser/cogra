@@ -635,9 +635,10 @@ describe("JoinView", () => {
 
     // Join.md:51 — "ALWAYS the screen's ways out refuse a press, undimmed and
     // unchanged in face, from 200ms after the press of Create account until
-    // its answer comes" · :47 "WHEN press Create account -> Create account
-    // refuses a second press until the registration answers AND NEVER Create
-    // account dims".
+    // its answer comes" · :55 names the header's arrow, the "?" and Sign in, and
+    // system Back, which the browser keeps · :47 "WHEN press Create account ->
+    // Create account refuses a second press until the registration answers AND
+    // NEVER Create account dims".
     it("the_exits_refuse_a_press_undimmed_from_200ms_after_create_account_until_the_answer", async () => {
       let calls = 0;
       let release: () => void = () => {};

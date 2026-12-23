@@ -85,8 +85,17 @@ import { BottomSheet } from "@/lib/ui2/bottom-sheet";
 import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
 import { RefsSheet } from "@/lib/ui2/refs-sheet";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
+import { useSheetBeneathAsk } from "@/lib/legal/left-screen";
 import { commentsOrigin, parseCommentsOrigin, postPageHref, threadReturnOrigin } from "@/lib/ui/back-origin";
-import { holdThread, NO_DOOR, releaseThread, type HeldThread, type ThreadDoor } from "./thread-memory";
+import {
+  holdThread,
+  NO_DOOR,
+  releaseThread,
+  type HeldThread,
+  type ThreadBeneathAsk,
+  type ThreadDoor,
+} from "./thread-memory";
+import { leaveThreadOverList } from "./thread-over-list";
 import { appendPage, placeReached, placeRow, readThrough, weave, type RowPage, type ThreadOrder } from "./thread-rows";
 import { useBorrowedFace } from "./borrowed-face";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
@@ -249,6 +258,8 @@ export function CommentsSheet({
   node,
   from = null,
   overDetail = false,
+  overList = false,
+  holdList,
   resume = null,
   resumeEdit = null,
 }: {
@@ -267,6 +278,13 @@ export function CommentsSheet({
   from?: string | null;
   /** The host is the post's own detail (`thread-memory.ts`'s `overDetail`). */
   overDetail?: boolean;
+  /**
+   * The host is a list and `from` its token: the way back of the thread's doors
+   * is that list, the sheet over it (`thread-over-list.ts`).
+   */
+  overList?: boolean;
+  /** Holds the list as it stands, as a door out of the thread is followed. */
+  holdList?: () => void;
   /**
    * The thread as the reader left it by one of its doors, on their way back
    * (`recallThread`): the sheet rises on it — its page, its unfolded branches,
@@ -882,7 +900,7 @@ export function CommentsSheet({
    * from the comments sheet): the post, the comment the door was taken from,
    * and the host's own origin, which the way back keeps.
    */
-  const doorFrom = (commentId: string) => commentsOrigin(post.id, commentId, from);
+  const doorFrom = (commentId: string) => commentsOrigin(post.id, commentId, from, overList);
 
   /**
    * A DOOR FOLLOWED OUT OF THE THREAD HOLDS IT (`thread-memory.ts`), so the way
@@ -899,20 +917,13 @@ export function CommentsSheet({
     holdForDoor(link.getAttribute("href") ?? "");
   };
 
-  /** Hold the thread for a door whose route carries this thread's comments origin. */
-  const holdForDoor = (href: string) => {
-    const query = href.indexOf("?");
-    if (query < 0) return;
-    const origin = parseCommentsOrigin(new URLSearchParams(href.slice(query + 1)).get("from"));
-    if (origin === null || origin.postId !== post.id || origin.via !== from) return;
-    // A thread not read yet is nothing to hold: the way back reads it.
-    if (comments.length === 0 && (loading || transportFault !== null)) return;
+  const threadAsLeft = (anchor: string): HeldThread => {
     // Down, the sheet keeps the place taken as it went (`depart`).
     if (open) measurePlace();
-    holdThread({
+    return {
       reader: viewerId,
       postId: post.id,
-      anchor: origin.commentId,
+      anchor,
       via: from,
       overDetail,
       comments,
@@ -922,8 +933,28 @@ export function CommentsSheet({
       door,
       readUnder,
       place: place.current,
-    });
+    };
   };
+
+  /** Hold the thread for a door whose route carries this thread's comments origin. */
+  const holdForDoor = (href: string) => {
+    const query = href.indexOf("?");
+    if (query < 0) return;
+    const origin = parseCommentsOrigin(new URLSearchParams(href.slice(query + 1)).get("from"));
+    if (origin === null || origin.postId !== post.id || origin.via !== from) return;
+    if (overList) {
+      holdList?.();
+      leaveThreadOverList({ reader: viewerId, from, postId: post.id, commentId: origin.commentId });
+    }
+    // A thread not read yet is nothing to hold: the way back reads it.
+    if (comments.length === 0 && (loading || transportFault !== null)) return;
+    holdThread(threadAsLeft(origin.commentId));
+  };
+
+  // The guest's ask over the thread comes back over the thread (GuestGate.md:35).
+  useSheetBeneathAsk((): ThreadBeneathAsk | null =>
+    open ? { post, thread: loading || transportFault !== null ? null : threadAsLeft("") } : null,
+  );
 
   /**
    * A ⋮ ROW THAT LEAVES THE THREAD (Cite in a new post), and the page a removed
@@ -1778,7 +1809,7 @@ export function CommentsSheet({
           // that very page, it is that page again.
           restoreFrom={() => {
             if (window.location.pathname === `/posts/${post.id}`) return from;
-            const origin = threadReturnOrigin(from, post.id, replying.kind === "comment" ? replying.id : post.id);
+            const origin = threadReturnOrigin(from, post.id, replying.kind === "comment" ? replying.id : post.id, overList);
             holdForDoor(postPageHref(post.id, origin));
             return origin;
           }}
@@ -1816,7 +1847,7 @@ export function CommentsSheet({
               setEditing(null);
               // Never the thread held before, without the mark.
               releaseThread(post.id);
-              setRowDoor({ route: postPageHref(post.id, threadReturnOrigin(from, post.id, editing.comment.id)) });
+              setRowDoor({ route: postPageHref(post.id, threadReturnOrigin(from, post.id, editing.comment.id, overList)) });
             }
           }}
           // The edit settles IN THE THREAD (`CommentEdit` → the thread), so the

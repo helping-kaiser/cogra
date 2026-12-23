@@ -155,6 +155,10 @@ tasks.withType<Test>().configureEach {
     inputs.file(file("../../design/tokens/scheme.json"))
         .withPropertyName("designScheme")
         .withPathSensitivity(PathSensitivity.NONE)
+    // JoinPromptLegalDoorsTest and LegalDoorsKeyPlacesTest read the design's registry.
+    inputs.file(file("../../design/designs/canonical/nodes.json"))
+        .withPropertyName("designNodes")
+        .withPathSensitivity(PathSensitivity.NONE)
     // SystemBarOwnershipTest reads every module's production sources to pin
     // the single owner of the system-bar appearance; declared for the same
     // reason as the token files above.

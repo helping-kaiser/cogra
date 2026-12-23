@@ -40,7 +40,13 @@
    `YourKeyAbsent` and `YourKeyGate`: the key paragraph `body`, the card
    `exportCard` (a name that does not bar the sidecar's `actor key`) with its
    `title` and its two blocks `pem` and `hex` — each its
-   `label`, `copy` and `value` — and the quiet note `note`. */
+   `label`, `copy` and `value` — and the quiet note `note`.
+
+   A KEY THAT COULD NOT BE READ is the `read` chip's `failed` (jakob
+   2026-12-23, M14; `YourKey.md:41`): the paragraph, and under it
+   `This browser no longer holds your key.` in the failure voice, registered
+   `fault`. The card and the note, which speaks of a key shown, are not
+   drawn. */
 
 function SecretBlock({ label, value, copyLabel, node }) {
   return (
@@ -85,8 +91,8 @@ function SecretBlock({ label, value, copyLabel, node }) {
   );
 }
 
-export const PROPS = { wording: { editor: "enum", options: ["browser", "app"], default: "browser" } };
-export const VALS = `keyLives: this.props.wording === "app" ? "This key signs everything you publish, and it lives only in this app. Store a copy somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you." : "This key signs everything you publish, and it lives only in this browser. Store a copy somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you.", keyRead: this.props.wording === "app" ? "Nothing here is sent anywhere — the key is read from this app and shown." : "Nothing here is sent anywhere — the key is read from this browser and shown."`;
+export const PROPS = { wording: { editor: "enum", options: ["browser", "app"], default: "browser" }, read: { editor: "enum", options: ["shown", "failed"], default: "shown" } };
+export const VALS = `keyLives: this.props.wording === "app" ? "This key signs everything you publish, and it lives only in this app. Store a copy somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you." : "This key signs everything you publish, and it lives only in this browser. Store a copy somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you.", keyRead: this.props.wording === "app" ? "Nothing here is sent anywhere — the key is read from this app and shown." : "Nothing here is sent anywhere — the key is read from this browser and shown.", readShown: this.props.read === "failed" ? "none" : "contents", failedShown: this.props.read === "failed" ? "block" : "none"`;
 
 export const NODE = "yourKey";
 export function Screen() {
@@ -108,34 +114,40 @@ export function Screen() {
           {"{{keyLives}}"}
         </p>
 
-        <Card ariaLabel="Your actor key" node="exportCard">
-          <h2
-            style={{
-              margin: 0,
-              fontSize: "var(--text-title-medium)",
-              letterSpacing: "var(--text-title-medium--letter-spacing)",
-              lineHeight: "var(--text-title-medium--line-height)",
-              fontWeight: "var(--text-title-medium--font-weight)",
-            }}
-            data-node="title"
-          >
-            Your actor key
-          </h2>
-          <SecretBlock
-            label="PEM (PKCS#8)"
-            copyLabel="Copy the PEM block"
-            value={"-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIHq2ZP9c1sVe0mQ4bT8xLp3RkA6yNfW5jChD7uXsG2vB\n-----END PRIVATE KEY-----"}
-            node="pem"
-          />
-          <SecretBlock
-            label="Raw hex — Ed25519 private key"
-            copyLabel="Copy the raw hex"
-            value="7ab664ff5cd6c55ed264386d3f312e9dd1900eb235f5b98c2843eee5ec1b6bc1"
-            node="hex"
-          />
-        </Card>
+        <div style={{ display: "{{failedShown}}" }} data-node="fault">
+          <TransportError message="This browser no longer holds your key." />
+        </div>
 
-        <QuietNote node="note">{"{{keyRead}}"}</QuietNote>
+        <div style={{ display: "{{readShown}}" }}>
+          <Card ariaLabel="Your actor key" node="exportCard">
+            <h2
+              style={{
+                margin: 0,
+                fontSize: "var(--text-title-medium)",
+                letterSpacing: "var(--text-title-medium--letter-spacing)",
+                lineHeight: "var(--text-title-medium--line-height)",
+                fontWeight: "var(--text-title-medium--font-weight)",
+              }}
+              data-node="title"
+            >
+              Your actor key
+            </h2>
+            <SecretBlock
+              label="PEM (PKCS#8)"
+              copyLabel="Copy the PEM block"
+              value={"-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIHq2ZP9c1sVe0mQ4bT8xLp3RkA6yNfW5jChD7uXsG2vB\n-----END PRIVATE KEY-----"}
+              node="pem"
+            />
+            <SecretBlock
+              label="Raw hex — Ed25519 private key"
+              copyLabel="Copy the raw hex"
+              value="7ab664ff5cd6c55ed264386d3f312e9dd1900eb235f5b98c2843eee5ec1b6bc1"
+              node="hex"
+            />
+          </Card>
+
+          <QuietNote node="note">{"{{keyRead}}"}</QuietNote>
+        </div>
       </div>
     </>
   );

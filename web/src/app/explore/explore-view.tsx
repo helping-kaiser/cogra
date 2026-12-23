@@ -92,7 +92,6 @@ import { ContentRow } from "@/lib/ui2/content-row";
 import { FilterFoot, FilterSection, FilterTrigger, OrderSection, triggerName } from "@/lib/ui2/filter-sheet";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
 import { HelpDot } from "@/lib/ui2/help-dot";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { ReferenceRow } from "@/lib/ui2/reference-row";
 import { readPostCards, searchPages, searchPostIds } from "@/lib/reel/search-stream";
 import { isStreamClip } from "@/lib/reel/stream-clip";
@@ -589,7 +588,7 @@ export function ExploreView({
   );
 
   return (
-    <main className="flex w-full flex-1 flex-col">
+    <main className="flex w-full flex-col">
       {/* THE BAND GIVES WAY TO THE FIELD (ExploreSearch.jsx). The field keeps one
           place in the tree in both states, so the typing that takes the screen
           never unmounts the input it is typed into. */}
@@ -709,11 +708,6 @@ export function ExploreView({
           )}
         </section>
       )}
-
-      {/* A guest's page that ends, at rest and with nothing found, ends with the
-          doors to the legal pages (Explore.md:57, ExploreNone.md:9). No board
-          draws them over results. */}
-      {(!searching || (shownRows && nothing)) && <GuestLegalDoors node={node("legal")} />}
 
       {/* THE APPLY IS SAID ONCE (FeedFilter.jsx; WCAG 4.1.3): Done leaves the
           trigger's new name in a polite region mounted from the start. */}

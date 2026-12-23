@@ -47,6 +47,7 @@ import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
 import com.cogra.feature.content.LANDED_SNACKBAR
+import com.cogra.feature.content.POST_FROM_DRAFT
 import com.cogra.feature.content.StreamOrigin
 import com.cogra.feature.content.postFromTag
 import com.google.common.truth.Truth.assertThat
@@ -131,6 +132,8 @@ class ReelDoorsNavigationTest {
             // A tag page's cards name the tag (PostDetail.md:75; round 88 rail slice).
             postFromTag("rust") to "Back to #rust",
             null to "Back to feed",
+            // A clip from the composer's marker: no label is ruled for it.
+            POST_FROM_DRAFT to "Back to feed",
         )
         table.forEach { (from, label) ->
             open(PostDetail("q1", from = from))

@@ -37,3 +37,5 @@ WHEN press feed.keyCard.deleteAccount -> the DeleteAccount page opens on what go
 ALWAYS every signing door on the account shows the standing card's own sentences in its key notice's place, nothing staged or signed, and offers neither Keep it pending, restore later nor Keep the draft, and never Restore the key, GIVEN the account can never sign again
 
 ALWAYS feed.band, the posts and feed.bottomBar beneath the cards answer as they do on the feed
+
+WHEN press feed.lockLostNotice.dismiss GIVEN the account can never sign again -> this device keeps that one fact AND its Your key page reads This account can't sign anymore from then on (YourKeyAbsent.md; jakob 2026-12-23, answers 137, 4)

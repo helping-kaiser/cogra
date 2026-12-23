@@ -45,7 +45,3 @@ WHEN press the header's back arrow GIVEN the screen stands in the app and no sig
 WHEN press the header's back arrow GIVEN the screen opened over the signed-in state -> the layer closes onto the signed-in state, untouched, as Join's does (jakob 2026-12-22)
 
 ALWAYS the head's drawing and wordmark are hidden from assistive technology (jakob 2026-12-21, N6, L4)
-
-ALWAYS inviteEntry.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it (jakob 2026-12-22)
-
-WHEN press inviteEntry.legal.imprint, inviteEntry.legal.privacy or inviteEntry.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen with every field as the reader left it (jakob 2026-12-22)

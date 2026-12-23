@@ -512,6 +512,24 @@ class TopicScreenTest {
         assertThat(reads).isEqualTo(1)
     }
 
+    // :121 — the fault until the read is 200ms late, then Loading… until the answer, no spinner.
+    @Test
+    fun theFaultStandsUntilTheRetryIsLateThenLoading() {
+        compose.mainClock.autoAdvance = false
+        render(TopicUiState(loading = false, contentLoading = true, retrying = true), stanceControl = row)
+        compose.mainClock.advanceTimeBy(100)
+        compose.waitForIdle()
+        assertThat(shown("topic_transport_error")).isTrue()
+        assertThat(shown("topic_retry_loading")).isFalse()
+
+        compose.mainClock.advanceTimeBy(200)
+        compose.waitForIdle()
+        assertThat(shown("topic_transport_error")).isFalse()
+        compose.onNodeWithTag("topic_retry_loading").assertTextEquals("Loading…")
+        listOf("topic_loading", "topic_content_loading", "tagPage.actionRow")
+            .forEach { assertThat(shown(it)).isFalse() }
+    }
+
     // :69 — a name that cannot be a tag: the header keeps the name asked for,
     // the page reads `This tag doesn't exist.`, and no row, card or Retry stands.
     @Test
