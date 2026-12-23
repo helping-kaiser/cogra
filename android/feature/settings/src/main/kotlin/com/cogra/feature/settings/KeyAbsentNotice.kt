@@ -1,6 +1,5 @@
 // Your key with the key elsewhere (YourKeyAbsent.jsx, YourKeyAbsent.md): the
-// notice that leads the page, and the one fact it needs beside the key's
-// absence, whether the account has a backup to restore from.
+// notice that leads the page.
 
 package com.cogra.feature.settings
 
@@ -16,9 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.ButtonKind
@@ -27,33 +24,7 @@ import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
 import com.cogra.core.designsystem.v2.compose.HelpTopic
-import com.cogra.domain.Outcome
-import com.cogra.domain.settings.SettingsRepository
-import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import javax.inject.Inject
 import com.cogra.core.designsystem.R as DesignR
-
-/**
- * Whether the account has no backup, by the account's own answer alone: a
- * read that is out or failed says nothing of it. Apart from
- * [KeyExportViewModel], so the holder of a shown key asks no server.
- */
-@HiltViewModel
-class KeyAbsentViewModel @Inject constructor(private val settings: SettingsRepository) : ViewModel() {
-
-    private val _noBackup = MutableStateFlow(false)
-    val noBackup = _noBackup.asStateFlow()
-
-    fun onAbsent() {
-        viewModelScope.launch {
-            val account = (settings.settingsAccount() as? Outcome.Success)?.value ?: return@launch
-            _noBackup.value = account.keyBackupCreatedAt == null
-        }
-    }
-}
 
 /** [KeyAbsentViewModel]'s answer, asked for each time the notice comes to stand. */
 @Composable
@@ -75,7 +46,10 @@ internal fun KeyAbsentNotice(noBackup: Boolean, onRestoreKey: () -> Unit, node: 
         shape = MaterialTheme.shapes.large,
     ) {
         if (noBackup) {
-            NoticeLine(stringResource(DesignR.string.stance_key_absent_no_backup), Modifier.testTag("key_absent_no_backup"))
+            NoticeLine(
+                text = stringResource(DesignR.string.stance_key_absent_no_backup),
+                modifier = Modifier.testTag("key_absent_no_backup"),
+            )
         } else {
             CograButton(
                 text = stringResource(R.string.key_absent_restore),

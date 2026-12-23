@@ -190,7 +190,7 @@ class DeletionNavGraphTest {
         loseTheKeyOn("deleteAccount.export")
     }
 
-    /** The key was already out of reach when the step opened: said at once, over a phone whose unlock is never asked. */
+    /** The key was already out of reach when the step opened: said at once, and no unlock is asked. */
     @Test
     fun `both_deletion_pages_say_a_kept_key_that_will_not_open`() {
         signInAs(AccountState.MEMBER)
