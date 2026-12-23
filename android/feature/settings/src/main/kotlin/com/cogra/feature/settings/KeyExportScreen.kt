@@ -139,7 +139,7 @@ private fun KeyExportStand(
             state.secrets.forEach { secret -> SecretCard(secret, snackbar) }
             QuietNote(stringResource(R.string.key_export_note), Modifier.dataNode(Page / "note"))
         }
-        state.stand == KeyStepStand.NOT_GIVEN -> KeyNotGiven("key_export_no_actor")
+        state.stand == KeyStepStand.NOT_GIVEN -> KeyNotGiven(Page / "fault")
         state.refused -> Button(
             onClick = { gate.run(revealSubtitle, onReveal) },
             modifier = Modifier.testTag("key_export_reveal"),
