@@ -123,7 +123,7 @@ fun SettingsRoute(
         onNoticeShown = onNoticeShown,
         clearingInView = clearingInView,
         onClearingShown = onClearingShown,
-        keyStep = { KeyStepRoute(Page / "dialog" / "export", keyHolder) },
+        keyStep = { KeyStepRoute(SignOutDialogExport, keyHolder) },
         actions = settingsActions(viewModel, doors),
         doors = doors.copy(
             onContact = {
@@ -137,7 +137,7 @@ fun SettingsRoute(
 }
 
 /** The page's answers, each wired to its ViewModel act (the two recovery-code answers open Backup too). */
-private fun settingsActions(viewModel: SettingsViewModel, doors: SettingsDoors) = SettingsActions(
+internal fun settingsActions(viewModel: SettingsViewModel, doors: SettingsDoors) = SettingsActions(
     onTheme = viewModel::onTheme,
     onStanceInputMode = viewModel::onStanceInputMode,
     onOpenLicense = viewModel::onOpenLicense,
@@ -311,25 +311,7 @@ private fun SettingsDialogs(
     keyStep: @Composable () -> Unit,
 ) {
     SettingsReadingSheet(state, actions, readingFocus)
-    if (state.signOutConfirmOpen) {
-        SignOutConfirm(
-            onMakeRecoveryCode = actions.onMakeRecoveryCode,
-            onLock = actions.onSignOutKeepLocked,
-            onErase = actions.onEraseAndSignOut,
-            onDismiss = actions.onDismissSignOutConfirm,
-            signingOut = state.signingOut,
-            pressed = state.signOutPressed,
-            fault = state.lockFault,
-            keyStep = keyStep,
-        )
-    }
-    if (state.signOutClearOpen) {
-        SignOutClear(
-            onLeave = actions.onSignOutClear,
-            onDismiss = actions.onDismissSignOutClear,
-            signingOut = state.signingOut,
-        )
-    }
+    SignOutDialogs(state, actions, keyStep)
     if (state.eraseConfirmOpen) {
         EraseConfirm(
             backupMade = state.backupMade,
