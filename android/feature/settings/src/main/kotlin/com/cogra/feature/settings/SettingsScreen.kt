@@ -418,7 +418,6 @@ private fun ThemeGroup(state: SettingsUiState, actions: SettingsActions) {
     val group = Page / "theme"
     SettingsGroup(
         label = stringResource(R.string.settings_theme),
-        footnote = stringResource(R.string.settings_theme_footnote),
         bare = true,
         node = group,
         rows = listOf(
