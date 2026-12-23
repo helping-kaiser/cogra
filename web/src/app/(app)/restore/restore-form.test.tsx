@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DeviceLockEngine } from "@/lib/identity/device-lock";
-import type { RestoreResult } from "@/lib/identity/restorer";
+import { restoreActor, type RestoreResult } from "@/lib/identity/restorer";
 import { createTokenStore } from "@/lib/session/token-store";
 import { keepPick, listKeptPicks } from "@/lib/stance/kept-picks";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
@@ -191,9 +191,51 @@ describe("RestoreForm", () => {
     );
   });
 
-  it("disables submit while the code is empty", () => {
+  // Restore.md: "ALWAYS Restore the key stands disabled with no line above it
+  // and its spoken description reads Waiting for your recovery code GIVEN
+  // Recovery code is empty" and "WHEN the first character is typed in Recovery
+  // code -> Restore the key wakes AND its spoken description Waiting for your
+  // recovery code goes".
+  it("restore_the_key_waits_for_the_code_and_only_says_so_aloud", () => {
+    const waits = "Waiting for your recovery code";
     renderWithProviders(<RestoreForm />, { store: signedInStore() });
-    expect(screen.getByTestId("restore_submit")).toBeDisabled();
+    const commit = screen.getByRole("button", { name: "Restore the key" });
+    expect(commit).toBe(screen.getByTestId("restore_submit"));
+    expect(commit).toBeDisabled();
+    expect(commit).toHaveAccessibleDescription(waits);
+    expect(screen.getByText(waits)).toHaveClass("sr-only");
+    fireEvent.change(screen.getByTestId("restore_code"), { target: { value: "A" } });
+    expect(commit).toBeEnabled();
+    expect(commit).not.toHaveAccessibleDescription();
+    expect(screen.queryByText(waits)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByTestId("restore_code"), { target: { value: "" } });
+    expect(commit).toBeDisabled();
+    expect(commit).toHaveAccessibleDescription(waits);
+  });
+
+  // Restore.md: "WHEN press Restore the key -> Restore the key refuses a second
+  // press until the restore answers AND NEVER Restore the key dims" and "WHEN
+  // the restore has not answered 200ms after the press -> Restore the key reads
+  // Restoring the key… AND NEVER a spinner appears".
+  it("restore_the_key_refuses_a_second_press_undimmed_and_reads_restoring_the_key", async () => {
+    let answer: (result: RestoreResult) => void = () => {};
+    const asked = vi.mocked(restoreActor);
+    asked.mockClear();
+    asked.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    renderWithProviders(<RestoreForm />, { store: signedInStore() });
+    submit();
+    const commit = screen.getByTestId("restore_submit");
+    expect(commit).toHaveTextContent(/^Restore the key$/);
+    expect(commit).not.toBeDisabled();
+    expect(commit).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(commit);
+    fireEvent.submit(commit.closest("form") as HTMLFormElement);
+    expect(asked).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(commit).toHaveTextContent(/^Restoring the key…$/));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    answer({ kind: "wrongCode" });
+    expect(await screen.findByTestId("restore_error")).toBeInTheDocument();
+    expect(commit).toHaveTextContent(/^Restore the key$/);
   });
 
   it("draws no line between the title and the field (Restore)", () => {
