@@ -10,9 +10,10 @@
 //
 // EVERY CHANGE IS ONE `DataStore.edit`: the list is read and written in the
 // same transaction, so two keeps never take the same place and a process death
-// leaves the list before or after a change, never between. A value this build
-// cannot read back is no kept pick at all, never a fault — the same rule the
-// draft follows.
+// leaves the list before or after a change, never between.
+//
+// A VALUE THAT WILL NOT DECODE reads as no kept pick at all, stays in place, and
+// marks the storage loss once (android.md "Degrade, never crash").
 
 package com.cogra.network.store
 
@@ -49,20 +50,32 @@ class KeptPickStoreImpl @Inject constructor(
         .map { it?.accountId }
         .distinctUntilChanged()
         .flatMapLatest { account ->
-            if (account == null) flowOf(emptyList()) else store.watch(keptPicksKey(account)).map(::decode)
+            if (account == null) flowOf(emptyList()) else store.watch(keptPicksKey(account)).map { picks(account, it) }
         }
         .distinctUntilChanged()
 
     override suspend fun list(): List<KeptPick> {
         val account = tokens.current()?.accountId ?: return emptyList()
-        return decode(store.get(keptPicksKey(account)))
+        return picks(account, store.get(keptPicksKey(account)))
+    }
+
+    /**
+     * The picks [bytes] hold. A value that will not decode is read again inside
+     * the edit that marks the loss, so one replaced since is not told as lost.
+     */
+    private suspend fun picks(account: String, bytes: ByteArray?): List<KeptPick> {
+        if (bytes == null) return emptyList()
+        decode(bytes)?.let { return it }
+        val name = keptPicksKey(account)
+        store.edit { if (get(name)?.let(::decode) == null) markLostOnce(name) }
+        return emptyList()
     }
 
     override suspend fun keep(target: StanceTarget, pick: StancePair, family: KeptFamily, kind: StanceKind?) {
         val account = tokens.current()?.accountId ?: return
         val name = keptPicksKey(account)
         store.edit {
-            val others = decode(get(name)).filterNot { it.target == target && it.family == family }
+            val others = stored(name).filterNot { it.target == target && it.family == family }
             // THE ORDER THEY WERE KEPT IN, strictly: a pick kept in the same
             // millisecond as the last still comes after it.
             val at = maxOf(now(), (others.maxOfOrNull { it.keptAt } ?: 0L) + 1)
@@ -74,11 +87,14 @@ class KeptPickStoreImpl @Inject constructor(
         val account = tokens.current()?.accountId ?: return
         val name = keptPicksKey(account)
         store.edit {
-            val left = decode(get(name)).filterNot { it.family == family && it.target in targets }
+            val left = stored(name).filterNot { it.family == family && it.target in targets }
             if (left.isEmpty()) remove(name) else put(name, encode(left))
         }
     }
 }
+
+/** The picks under [name] as this transaction sees them; none for a value that will not read back. */
+private fun EncryptedStore.Editor.stored(name: String): List<KeptPick> = get(name)?.let(::decode).orEmpty()
 
 /**
  * Where an account's kept picks live. Named once, because the custody set
@@ -118,14 +134,14 @@ private fun encode(picks: List<KeptPick>): ByteArray = json.encodeToString(
     },
 ).encodeToByteArray()
 
-private fun decode(bytes: ByteArray?): List<KeptPick> {
-    if (bytes == null) return emptyList()
+/** The picks as stored, or null for a value that is no list of them. */
+private fun decode(bytes: ByteArray): List<KeptPick>? {
     val stored = try {
         json.decodeFromString<List<StoredPick>>(bytes.decodeToString())
     } catch (_: SerializationException) {
-        return emptyList()
+        return null
     } catch (_: IllegalArgumentException) {
-        return emptyList()
+        return null
     }
     return stored.mapNotNull { it.toDomain() }.sortedBy { it.keptAt }
 }

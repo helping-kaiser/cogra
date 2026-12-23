@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.preferencesOf
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.cogra.domain.store.StorageHealth
 import java.io.File
 import javax.inject.Inject
@@ -25,6 +26,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 internal val STORAGE_LOST_KEY = booleanPreferencesKey("storage_lost_notice")
+
+/** The losses already marked, for values that stay in place (`EncryptedStore.Editor.markLostOnce`). */
+internal val STORAGE_LOSS_TOLD_KEY = stringSetPreferencesKey("storage_loss_told")
 
 /**
  * The one secure Preferences DataStore: a corrupt file is replaced, not

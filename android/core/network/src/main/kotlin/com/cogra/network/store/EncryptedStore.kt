@@ -19,6 +19,7 @@ import com.google.crypto.tink.aead.AeadConfig
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
 import java.io.IOException
 import java.security.GeneralSecurityException
+import java.security.MessageDigest
 import java.util.Base64
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -158,6 +159,22 @@ class EncryptedStore(
 
         fun remove(name: String) {
             prefs.remove(stringPreferencesKey(name))
+        }
+
+        /**
+         * Marks the loss of [name]'s value, once for the value as it stands
+         * sealed: it stays in place, so every later read meets it again, and
+         * the shell's notice is a one-time one. What was told is known by a
+         * digest of the ciphertext, which names no account and no content.
+         */
+        fun markLostOnce(name: String) {
+            val sealed = prefs[stringPreferencesKey(name)] ?: return
+            val digest = MessageDigest.getInstance("SHA-256").digest(sealed.encodeToByteArray())
+            val told = prefs[STORAGE_LOSS_TOLD_KEY].orEmpty()
+            val loss = Base64.getEncoder().encodeToString(digest)
+            if (loss in told) return
+            prefs[STORAGE_LOSS_TOLD_KEY] = told + loss
+            prefs[STORAGE_LOST_KEY] = true
         }
     }
 
