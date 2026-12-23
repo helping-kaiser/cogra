@@ -162,6 +162,7 @@ export function PostEditView({
   onWriteRuleHelp,
   onWriteRuleNotNow,
   onSign,
+  backLabel,
   onLeave,
   keyCard,
 }: {
@@ -238,6 +239,8 @@ export function PostEditView({
   /** `Not now` under the write rule's notice: the edit stands again as it was. */
   onWriteRuleNotNow: () => void;
   onSign: () => void;
+  /** Where the back arrow goes, by name: where the edit began. */
+  backLabel: string;
   /** The back arrow and the X alike: the route decides whether leaving asks. */
   onLeave: () => void;
   /** The key-absent seal, standing in the commit's place. */
@@ -294,7 +297,7 @@ export function PostEditView({
           signs). */}
       <HeaderBar
         title="Edit post"
-        backLabel="Back to the post"
+        backLabel={backLabel}
         onBack={leave}
         onLeave={leave}
         leaveLabel={EDIT_LEAVE_LABEL}

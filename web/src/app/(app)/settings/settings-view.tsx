@@ -82,6 +82,7 @@ import { HelpDot } from "@/lib/ui2/help-dot";
 import { InlineAction } from "@/lib/ui2/inline-action";
 import { SegmentedFilter } from "@/lib/ui2/segmented-filter";
 import { SettingsGroup, SettingsRow, Switch } from "@/lib/ui2/settings-row";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 import { AlwaysShowConfirm } from "./always-show-confirm";
@@ -402,9 +403,27 @@ export function SettingsView({
 
   // ---------------------------------------------------------------- sign out
 
+  /**
+   * The press whose refused lock may put the switch back. A refusal that comes
+   * late must not turn the flag off behind the reader: that would keep a key
+   * they asked to have cleared. So another press of the switch, `Sign out`,
+   * `Erase everything` and leaving the page each move it on.
+   */
+  const forgetPress = useRef(0);
+  useEffect(
+    () => () => {
+      forgetPress.current += 1;
+    },
+    [],
+  );
+  /** The switch went back on a refused lock; its row says so until its next press (Settings.md:183). */
+  const [forgetRefused, setForgetRefused] = useState(false);
+
   const onForget = async () => {
+    const press = ++forgetPress.current;
     const next = !forget;
     setForget(next);
+    setForgetRefused(false);
     try {
       await store.setEphemeral(next);
     } catch {
@@ -412,16 +431,34 @@ export function SettingsView({
       return;
     }
     // The switch flips with no dialog and never waits on the network
-    // (Settings.md:119): the lock follows behind, best effort — obtained
-    // when on (retried at the next start if it did not arrive), discarded
-    // when off (sign-out-custody §3.4).
+    // (Settings.md:181): the lock follows behind — obtained when on, asked for
+    // again at the next start when no answer came (auth.md "Device lock"),
+    // discarded when off (sign-out-custody §3.4).
     const account = tokens.activeAccountId();
     if (account === null) return;
     try {
-      if (next) await lock.ensureHeld(account);
-      else await lock.discard(account);
+      if (!next) {
+        await lock.discard(account);
+        return;
+      }
+      const answer = await lock.hold(account);
+      if (answer.kind === "held" || answer.fault === "noAnswer") return;
     } catch {
       // the next start retries the hold; a stale server half opens nothing
+      return;
+    }
+    // REFUSED (Settings.md:183): the switch goes back, unless the reader has
+    // moved on since (`forgetPress`) or another account is the active one.
+    if (press !== forgetPress.current || tokens.activeAccountId() !== account) return;
+    setForget(false);
+    setForgetRefused(true);
+    try {
+      await store.setEphemeral(false);
+    } catch {
+      // Still flagged, so the switch reads on.
+      if (press !== forgetPress.current) return;
+      setForget(true);
+      setForgetRefused(false);
     }
   };
 
@@ -434,6 +471,7 @@ export function SettingsView({
    */
   const onEraseEverything = async () => {
     setEraseOpen(false);
+    forgetPress.current += 1;
     signOut.begin();
     // The erase gains one step (sign-out-custody §3.5 ERASE): the lock's
     // server half is discarded while a session still exists to name it.
@@ -818,10 +856,17 @@ export function SettingsView({
         </SettingsGroup>
 
         <SettingsGroup ariaLabel="Sign out" node={node("leaving")}>
+          {/* Refused, the row stays a switch the reader can press again; the
+              board's is inert only because it is a drawn copy. */}
           <SettingsRow
             checked={forget}
             label="Don't remember this account on this device"
-            status="Your key, your draft, any kept picks and what you've seen are cleared from this browser when you sign out."
+            status={
+              forgetRefused
+                ? NOT_A_RETRY_LIMIT_LINE
+                : "Your key, your draft, any kept picks and what you've seen are cleared from this browser when you sign out."
+            }
+            statusTone={forgetRefused ? "error" : "quiet"}
             onOpen={() => void onForget()}
             node={node("leaving.forget")}
           />
@@ -829,7 +874,10 @@ export function SettingsView({
             action
             label={signOut.slow ? SIGNING_OUT : "Sign out"}
             busy={signOut.busy}
-            onOpen={() => void signOut.signOut()}
+            onOpen={() => {
+              forgetPress.current += 1;
+              void signOut.signOut();
+            }}
             rowRef={signOutRow}
             node={node("leaving.leave")}
           />

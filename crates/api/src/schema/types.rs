@@ -34,9 +34,10 @@ use super::legal::LegalVersion;
 use crate::auth::Viewer;
 use crate::l1::StandInBoundary;
 use crate::loaders::{
-    ActorByAddressLoader, ActorByIdLoader, CommentByNodeLoader, CommentGalleryLoader,
-    CommentRemovalLoader, MediaByIdLoader, PayloadStateLoader, PostByNodeLoader, PostGalleryLoader,
-    PostRemovalLoader, ReferenceCountLoader, SeveringRecordLoader,
+    AccountRemovalLoader, ActorByAddressLoader, ActorByIdLoader, CommentByNodeLoader,
+    CommentGalleryLoader, CommentRemovalLoader, MediaByIdLoader, PayloadStateLoader,
+    PostByNodeLoader, PostGalleryLoader, PostRemovalLoader, ReferenceCountLoader,
+    SeveringRecordLoader,
 };
 use crate::onboarding::{self, OnboardingConfig, OnboardingError};
 
@@ -1474,6 +1475,17 @@ impl User {
         }
     }
 
+    /// The account's deletion as its tombstone records it. A living account
+    /// is known by its handle and costs no read.
+    async fn account_removal(
+        &self,
+        ctx: &Context<'_>,
+    ) -> async_graphql::Result<Option<postgres_store::removal::Removal>> {
+        let id = self.identity.id;
+        let deleted = self.identity.handle == postgres_store::deletion::redacted_handle(id);
+        node_removal::<AccountRemovalLoader>(ctx, deleted, id).await
+    }
+
     fn is_viewer(&self, ctx: &Context<'_>) -> bool {
         match (self.viewer_session, ctx.data_opt::<Option<Viewer>>()) {
             (Some(_), _) => true,
@@ -1527,12 +1539,18 @@ impl User {
     /// The current profile version's authoring instant — the update's
     /// pre-commitment signature, pending or landed alike, so the date
     /// never jumps when the update lands; equals `createdAt` for an actor
-    /// whose profile has never changed.
+    /// whose profile has never changed. The account's deletion is no
+    /// update and never moves it.
     async fn updated_at(&self, ctx: &Context<'_>) -> async_graphql::Result<DateTime<Utc>> {
-        Ok(match self.profile(ctx).await? {
-            Some(p) => p.created_at.max(self.identity.created_at),
-            None => self.identity.created_at,
-        })
+        let Some(profile) = self.profile(ctx).await? else {
+            return Ok(self.identity.created_at);
+        };
+        let removal = self.account_removal(ctx).await?;
+        Ok(updated_at(
+            self.identity.created_at,
+            profile.created_at,
+            removal.as_ref(),
+        ))
     }
 
     /// Where this actor's Profile stands relative to L1 finality. A
@@ -1765,6 +1783,18 @@ impl User {
             Some(p) => ModeratedText::from_version(p.bio, p.redaction_reason.is_some()),
             None => ModeratedText::from_version(None, false),
         })
+    }
+
+    /// The account's deletion, if it was deleted — the visible mark it
+    /// leaves (never erase silently), which stands in the bio's place.
+    /// Readable by everyone. Null while the account stands, a deletion's
+    /// grace period included, and on a deleted account whose record does
+    /// not say who deleted it.
+    async fn removal(&self, ctx: &Context<'_>) -> async_graphql::Result<Option<AccountRemoval>> {
+        Ok(self
+            .account_removal(ctx)
+            .await?
+            .and_then(AccountRemoval::from_store))
     }
 
     /// The profile picture — the profile's one image (the newest profile
@@ -3237,6 +3267,43 @@ pub struct Removal {
     /// When the payload was removed — the removal's own instant.
     pub at: DateTime<Utc>,
     pub by: RemovalAgent,
+}
+
+/// Who deleted an account. HOLDER: the person whose account it was.
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum AccountRemovalAgent {
+    Holder,
+}
+
+impl AccountRemovalAgent {
+    /// Who the deletion's recorded reason names. None for a reason that
+    /// names nobody: who deleted an account is never guessed.
+    fn of(reason: &str) -> Option<Self> {
+        match reason {
+            postgres_store::removal::ACCOUNT_REMOVAL => Some(Self::Holder),
+            _ => None,
+        }
+    }
+}
+
+/// An account's deletion, read off the account itself — `User.removal`,
+/// the counterpart of a post's or a comment's `Removal`. The account still
+/// resolves, and wears this mark where its bio stood.
+#[derive(SimpleObject, Debug, Clone)]
+pub struct AccountRemoval {
+    /// When the account was deleted — the deletion's own instant.
+    pub at: DateTime<Utc>,
+    pub by: AccountRemovalAgent,
+}
+
+impl AccountRemoval {
+    fn from_store(removal: postgres_store::removal::Removal) -> Option<Self> {
+        Some(Self {
+            at: removal.at,
+            by: AccountRemovalAgent::of(&removal.reason)?,
+        })
+    }
 }
 
 /// A node's removal mark and the `updatedAt` it keeps, read once per
