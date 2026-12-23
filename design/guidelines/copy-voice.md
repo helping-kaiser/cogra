@@ -4670,8 +4670,9 @@ every card and detail already draws:
   `Turn on`, and turning it off asks nothing (V4). The two verbs stay,
   each in its place: `Always unveil sensitive content` on the switch,
   `Always show` in the window. A guest's tap meets the join ask,
-  `Posting and profiles need an account.`, unchanged (V3; O-V2 (a)).
-  **Drawn** on `ShowSensitiveConfirm` (its `answer` chip's `failed` the
+  `Posting and profiles need an account.`, unchanged (V3; O-V2 (a)). A
+  comment's veil takes the same window and the same ask, `Show` unveiling
+  that comment only (jakob 2026-12-23, M2). **Drawn** on `ShowSensitiveConfirm` (its `answer` chip's `failed` the
   snackbar) and `AlwaysShowConfirm`.
 - **A folded body** opens with `More` (`Feed` and every card whose body
   is clamped).
