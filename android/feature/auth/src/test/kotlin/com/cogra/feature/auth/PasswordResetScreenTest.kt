@@ -107,7 +107,7 @@ class PasswordResetScreenTest {
 
     @Test
     fun theCommitWaitsWithoutDimmingOrASpinnerAndReadsItsParticiple() {
-        // Reset.md:5-7, :21, :23.
+        // Reset.md:5-7, :25, :27.
         var presses = 0
         var backs = 0
         compose.mainClock.autoAdvance = false
@@ -122,9 +122,9 @@ class PasswordResetScreenTest {
         compose.onNodeWithTag("reset.commit.action").assertIsEnabled().performScrollTo().performClick()
         assertThat(presses).isEqualTo(0)
         compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
-        // :25 — the ways out stay live while the commit waits.
+        // :27 — the ways out refuse a press while the commit waits.
         tag("reset.header.back").performClick()
-        assertThat(backs).isEqualTo(1)
+        assertThat(backs).isEqualTo(0)
     }
 
     @Test

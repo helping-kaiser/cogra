@@ -118,7 +118,7 @@ class ImprintScreenTest {
     fun aReadThatDidNotComeSaysWhy() {
         show(LegalUiState.Failed(ReadFault.NO_SERVER))
         tag("legal_error").assertTextEquals("Can't reach the server — the Imprint can't load right now.")
-        tag("imprint.fault.retry").assertTextEquals("Retry")
+        compose.onNodeWithTag("imprint.fault.retry").assertTextEquals("Retry")
     }
 
     @Test
