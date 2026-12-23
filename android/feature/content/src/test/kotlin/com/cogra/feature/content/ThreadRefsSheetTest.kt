@@ -156,16 +156,17 @@ class ThreadRefsSheetTest {
         compose.onNodeWithTag("comment_c1_refs_loading").assertDoesNotExist()
     }
 
+    // CommentRefsSheet.md:21, :23.
     @Test
-    fun aReadWithNoAnswerSaysTheHouseLineOverRetry() {
+    fun aReadWithNoAnswerNamesTheReferencesOverRetry() {
         reads.answer = Outcome.Failed(IOException("offline"))
         thread(counted(1))
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("comment_c1_refs_error")
-            .assertTextEquals("Can't reach the server. Check the connection and retry.")
+            .assertTextEquals("Can't reach the server — references can't load right now.")
         compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertDoesNotExist()
         reads.answer = Outcome.Success(listOf(testReferenceClaim(testContentTarget("p7"))))
-        compose.onNodeWithTag("comment_c1_refs_retry").performClick()
+        compose.onNodeWithTag("postDetail.refsSheet.fault.retry").performClick()
         compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertExists()
         compose.onNodeWithTag("comment_c1_refs_error").assertDoesNotExist()
         assertThat(reads.asked).hasSize(2)

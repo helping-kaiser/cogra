@@ -282,8 +282,8 @@ private const val POST_FROM_TAG_PREFIX = "tag:"
 fun postFromProfile(handle: String): String = "u:$handle"
 
 /**
- * The origin-naming table (`Back to Saved`, `Back to Notifications`); null for
- * the plain arrow. The stream holding one clip names where its door stood by
+ * The origin-naming table (`Back to Saved`, `Back to Notifications`); null where
+ * no origin is named. The stream holding one clip names where its door stood by
  * the same table (Reel.md:247). The page that opens as the landing after an
  * edit begun elsewhere than `postDetail.menuSheet` names where the edit began
  * by it too, `Back to History` or `Back to Saved` among them: the edit's return
@@ -308,13 +308,12 @@ internal fun postOriginBack(from: String?): String? = when {
 }
 
 /**
- * The back arrow's spoken name: the origin's when one is named. With none, a
- * page with no post to read names the feed (PostUnreachable.md:17,
- * PostNotFound.md:15, CommentNotFound.md:15); any other keeps the plain `Back`.
+ * The back arrow's spoken name: the origin's when one is named, else the
+ * feed's, which the origin table gives to a post opened from the feed and to
+ * one opened from a link (design/readme.md; PostDetail.md:75).
  */
 @Composable
-private fun backLabel(named: String?, nothingToRead: Boolean): String =
-    named ?: stringResource(if (nothingToRead) R.string.content_trace_back_feed else R.string.content_back)
+private fun backLabel(named: String?): String = named ?: stringResource(R.string.content_trace_back_feed)
 
 /** The thread the detail raises over the post: the same sheet the feed raises. */
 @Composable
@@ -538,7 +537,7 @@ fun PostDetailScreen(
                     // post's title is the card's heading, above its media.
                     PageHeader(
                         onBack = onBack,
-                        backContentDescription = backLabel(backDescription, nothingToRead = state.nothingToRead),
+                        backContentDescription = backLabel(backDescription),
                         node = header,
                         action = {
                             DetailMenu(

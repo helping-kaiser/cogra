@@ -199,7 +199,7 @@ private fun Actions(
             )
         }
         PublicLine()
-        // THE TERMS ARE ACCEPTED BY THE PRESS (Join.md:89-91): the line
+        // THE TERMS ARE ACCEPTED BY THE PRESS (Join.md:101-103): the line
         // stands directly above Create account, and no checkbox stands
         // anywhere on the form.
         LegalLine(
@@ -210,7 +210,8 @@ private fun Actions(
         )
         WaitingCommit(
             label = stringResource(R.string.join_create),
-            reason = stringResource(R.string.join_waiting),
+            reason = null,
+            spokenReason = stringResource(R.string.join_waiting),
             waiting = state.waiting,
             onCommit = onSubmit,
             inFlight = state.inFlight,
@@ -228,7 +229,7 @@ private fun Actions(
             testTag = (JOIN / "signInDoor").tag,
         )
         // The Privacy Policy is a notice, never part of the acceptance
-        // (Join.md:93): its own line at the form's foot.
+        // (Join.md:105): its own line at the form's foot.
         LegalLine(
             sentence = stringResource(R.string.join_privacy),
             door = stringResource(R.string.join_privacy_door),

@@ -7,6 +7,9 @@ package com.cogra.feature.settings
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -44,6 +47,21 @@ class SubpageScreensTest {
 
     private fun top(tag: String): Float = node(tag).fetchSemanticsNode().positionInRoot.y
 
+    /** The commit waits with no line above it: [reason] is its spoken description alone. */
+    private fun waitsUnseen(commit: String, reason: String) {
+        node(commit)
+            .assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, reason))
+        compose.onNode(hasText(reason), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** The commit is awake, and its spoken description gone. */
+    private fun awake(commit: String) {
+        node(commit)
+            .assertIsEnabled()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+    }
+
     // ---------------------------------------------------- ChangePassword
 
     private fun password(state: ChangePasswordUiState) = compose.setContent {
@@ -54,7 +72,7 @@ class SubpageScreensTest {
     fun thePasswordPageReadsAsDrawn() {
         password(ChangePasswordUiState(account = "sol@solferreira.art"))
         node("changePassword.title").assertTextEquals("Change your password")
-        // ChangePassword.md:45 — disabled, with no line above it.
+        // ChangePassword.md:55 — disabled, with no line above it.
         absent("changePassword.commit.reason")
         node("changePassword.commit.action").assertIsNotEnabled()
         // ChangePassword.md:5 — the new password twice, Repeat password with no hint.
@@ -66,6 +84,20 @@ class SubpageScreensTest {
         node("changePassword.password.support").assertTextEquals("At least 12 characters.")
         // No title in the band, and back says where it goes.
         absent("changePassword.header.title")
+    }
+
+    // ChangePassword.md:55.
+    @Test
+    fun changePasswordWaitsWithNoLineAboveItAndTheReasonSpoken() {
+        password(ChangePasswordUiState(current = "a", newPassword = "b"))
+        waitsUnseen("changePassword.commit.action", "Waiting for both passwords")
+    }
+
+    // ChangePassword.md:57.
+    @Test
+    fun allThreePasswordFieldsWakeTheCommitAndTheDescriptionGoes() {
+        password(ChangePasswordUiState(current = "a", newPassword = "b", confirm = "c"))
+        awake("changePassword.commit.action")
     }
 
     @Test
@@ -133,7 +165,20 @@ class SubpageScreensTest {
             "@sol is how people mention and find you. Everything you have published stays yours — the handle is a " +
                 "name, not the account.",
         )
-        node("changeHandle.commit.reason").assertTextEquals("Waiting for a new handle")
+    }
+
+    // ChangeHandle.md:19.
+    @Test
+    fun changeHandleWaitsWithNoLineAboveItAndTheReasonSpoken() {
+        handle(ChangeHandleUiState(current = "sol"))
+        waitsUnseen("changeHandle.commit.action", "Waiting for a new handle")
+    }
+
+    // ChangeHandle.md:21.
+    @Test
+    fun aTypedHandleWakesTheCommitAndTheDescriptionGoes() {
+        handle(ChangeHandleUiState(current = "sol", handle = "s"))
+        awake("changeHandle.commit.action")
     }
 
     @Test
@@ -189,6 +234,27 @@ class SubpageScreensTest {
         node("changeEmail.commit:none").assertExists()
     }
 
+    // ChangeEmail.md:41.
+    @Test
+    fun changeEmailWaitsWithNoLineAboveItAndTheReasonSpoken() {
+        email(ChangeEmailUiState(address = "sol@solferreira.art", newEmail = "a@b.c"))
+        waitsUnseen("changeEmail.commit.action", "Waiting for a new email and your password")
+    }
+
+    // ApplicantEmail.md:39.
+    @Test
+    fun anApplicantsChangeEmailWaitsTheSame() {
+        email(ChangeEmailUiState(address = "noor@fieldmail.org"), applicant = true)
+        waitsUnseen("changeEmail.commit.action", "Waiting for a new email and your password")
+    }
+
+    // ChangeEmail.md:43.
+    @Test
+    fun bothEmailFieldsWakeTheCommitAndTheDescriptionGoes() {
+        email(ChangeEmailUiState(address = "sol@solferreira.art", newEmail = "a@b.c", password = "x"))
+        awake("changeEmail.commit.action")
+    }
+
     @Test
     fun theWrongPasswordChipKeysThePasswordFault() {
         email(
@@ -224,8 +290,16 @@ class SubpageScreensTest {
     fun `commit_reads_confirm_the_code`() {
         confirm(ConfirmEmailUiState(email = "sol@solferreira.art", pending = pending()))
         button("changeEmail.commit.action").assertTextEquals("Confirm the code")
-        node("changeEmail.commit.reason").assertTextEquals("Waiting for the code")
+        // ChangeEmailConfirm.md:74.
+        waitsUnseen("changeEmail.commit.action", "Waiting for the code")
         node("changeEmail.code.support").assertTextEquals("From the message to sol@solferreira.art.")
+    }
+
+    // ChangeEmailConfirm.md:76.
+    @Test
+    fun aTypedCodeWakesTheCommitAndTheDescriptionGoes() {
+        confirm(ConfirmEmailUiState(email = "sol@solferreira.art", pending = pending(), code = "1"))
+        awake("changeEmail.commit.action")
     }
 
     @Test

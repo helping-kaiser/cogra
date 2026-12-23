@@ -81,7 +81,7 @@ data class ResetNewUiState(
     val confirm: String = "",
     /** New password's local length line: from a press it re-checks as the text changes. */
     @StringRes val passwordLine: Int? = null,
-    /** The breach line the server answered: it stands until the next press (ResetNew.md:35). */
+    /** The breach line the server answered: it stands until the next press (ResetNew.md:51). */
     @StringRes val breachLine: Int? = null,
     /** Repeat password's mismatch line: re-checks as either password changes, goes once they match. */
     @StringRes val confirmLine: Int? = null,
@@ -97,7 +97,7 @@ data class ResetNewUiState(
     /** The check did not answer with the link: this stands in the form's place, over Retry. */
     val linkFault: ResetLinkFault? = null,
 ) {
-    /** ResetNew.md:49 — Set the new password waits while either field is empty. */
+    /** ResetNew.md:67 — Set the new password waits while either field is empty. */
     val waiting: Boolean get() = password.isEmpty() || confirm.isEmpty()
 
     val newPasswordLine: Int? get() = breachLine ?: passwordLine
@@ -188,7 +188,7 @@ class ResetNewViewModel @Inject constructor(
         val length = lengthLine(current.password)
         val differ = differLine(current.password, current.confirm)
         _state.update { it.copy(passwordLine = length, confirmLine = differ, breachLine = null, fault = null) }
-        // ResetNew.md:27 — a mismatch NEVER changes the password.
+        // ResetNew.md:39 — a mismatch NEVER changes the password.
         if (length != null || differ != null) return
         _state.update { it.copy(inFlight = true) }
         viewModelScope.launch {
@@ -213,11 +213,11 @@ class ResetNewViewModel @Inject constructor(
 @Composable
 fun ResetNewRoute(
     token: String,
-    /** The new password is taken: SignIn opens (ResetNew.md:23). */
+    /** The new password is taken: SignIn opens (ResetNew.md:35). */
     onSignIn: () -> Unit,
     /** The link was spent or ran out: on its check (ResetNew.md:59) or while the form stood open (:57). */
     onExpired: () -> Unit,
-    /** System Back: the platform leaves to wherever the link was opened from (ResetNew.md:47). */
+    /** System Back: the platform leaves to wherever the link was opened from (ResetNew.md:63). */
     onLeave: () -> Unit,
     viewModel: ResetNewViewModel = hiltViewModel(),
 ) {
@@ -328,7 +328,8 @@ fun ResetNewScreen(
             Spacer(Modifier.height(24.dp))
             WaitingCommit(
                 label = stringResource(R.string.reset_new_commit),
-                reason = stringResource(R.string.reset_new_waiting),
+                reason = null,
+                spokenReason = stringResource(R.string.reset_new_waiting),
                 waiting = state.waiting,
                 onCommit = onSubmit,
                 inFlight = state.inFlight,
@@ -347,7 +348,7 @@ fun ResetNewScreen(
     }
 }
 
-/** New password and, under it, Repeat password (ResetNew.md:7-11). */
+/** New password and, under it, Repeat password (ResetNew.md:19-23). */
 @Composable
 private fun PasswordPair(
     state: ResetNewUiState,
@@ -369,7 +370,7 @@ private fun PasswordPair(
         node = RESET / "password",
     )
     Spacer(Modifier.height(24.dp))
-    // ResetNew.md:7, 11 — masked alike, its own reveal, no hint.
+    // ResetNew.md:19, 23 — masked alike, its own reveal, no hint.
     CograPasswordField(
         value = state.confirm,
         onValueChange = onConfirmChange,

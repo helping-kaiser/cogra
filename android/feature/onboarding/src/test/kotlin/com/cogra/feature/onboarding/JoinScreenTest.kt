@@ -176,7 +176,7 @@ class JoinScreenTest {
         tag("join.body").assert(SemanticsMatcher.keyIsDefined(NameUnits))
     }
 
-    // Join.md:11 — ALWAYS the header's arrow reads a plain Back, with no origin noun.
+    // Join.md:15 — ALWAYS the header's arrow reads a plain Back, with no origin noun.
     @Test
     fun theHeadersArrowReadsAPlainBack() {
         var back = 0
@@ -187,7 +187,7 @@ class JoinScreenTest {
         assertThat(back).isEqualTo(1)
     }
 
-    // Join.md:19-21 — the header's "?" is the screen's one explanation, named
+    // Join.md:23-25 — the header's "?" is the screen's one explanation, named
     // About CoGra; a tap opens About.
     @Test
     fun theHeadersQuestionMarkIsNamedAboutCograAndOpensIt() {
@@ -198,7 +198,7 @@ class JoinScreenTest {
         assertThat(about).isEqualTo(1)
     }
 
-    // Join.md:31, 33 — the hints, GIVEN the field carries no error line.
+    // Join.md:35, 37 — the hints, GIVEN the field carries no error line.
     @Test
     fun theHandleAndPasswordFieldsCarryTheirHints() {
         show()
@@ -207,7 +207,7 @@ class JoinScreenTest {
         tag("join.email.support").assertDoesNotExist()
     }
 
-    // Join.md:35-37 — the reveal control shows and hides, named for what it does next.
+    // Join.md:41-43 — the reveal control shows and hides, named for what it does next.
     @Test
     fun theRevealControlIsNamedForWhatItDoes() {
         show(filled)
@@ -218,7 +218,7 @@ class JoinScreenTest {
         reveal("join.password", "Show password").assertExists()
     }
 
-    // Join.md:41-45 — a second press is refused, the commit never dims, reads
+    // Join.md:47-49, 53 — a second press is refused, the commit never dims, reads
     // Creating account… past 200ms, and still at 5s, with no spinner or slow line.
     @Test
     fun createAccountWaitsWithoutDimmingASpinnerOrASlowLine() {
@@ -283,7 +283,7 @@ class JoinScreenTest {
         assertThat(left).isEqualTo(1)
     }
 
-    // Join.md:49 — WHEN the account is created -> the applicant days begin.
+    // Join.md:57 — WHEN the account is created -> the applicant days begin.
     @Test
     fun aMadeAccountHandsOnToTheApplicantDays() {
         val held = HeldOnboarding()
@@ -314,7 +314,7 @@ class JoinScreenTest {
         assertThat(created).isEqualTo(1)
     }
 
-    // Join.md:53-67, JoinErrors.md:5-7 — an errored field's line replaces its
+    // Join.md:81, JoinErrors.md:15-17 — an errored field's line replaces its
     // hint; an unerrored field keeps its own.
     @Test
     fun anErroredFieldsLineReplacesItsHintAndTheOthersKeepTheirs() {
@@ -330,7 +330,7 @@ class JoinScreenTest {
         compose.onNode(hasText("3–30 characters: a–z, 0–9, _"), useUnmergedTree = true).assertDoesNotExist()
     }
 
-    // Join.md:53-65 — each line reads its copy-voice words.
+    // Join.md:61-79 — each line reads its copy-voice words.
     @Test
     fun eachLineReadsItsOwnWords() {
         val words = mapOf(
@@ -359,7 +359,7 @@ class JoinScreenTest {
         }
     }
 
-    // Join.md:69 — no answer: the line stands above Create account, which stays, the retry.
+    // Join.md:83 — no answer: the line stands above Create account, which stays, the retry.
     @Test
     fun noAnswerStandsAboveCreateAccountWhichStaysTheRetry() {
         var presses = 0
@@ -380,7 +380,7 @@ class JoinScreenTest {
         compose.onNodeWithTag("join.commit.action").assertIsEnabled()
     }
 
-    // Join.md:71, 73 — Already have an account? Sign in stands, and opens SignIn.
+    // Join.md:93, 95 — Already have an account? Sign in stands, and opens SignIn.
     @Test
     fun alreadyHaveAnAccountOpensSignIn() {
         var signIn = 0
@@ -390,27 +390,27 @@ class JoinScreenTest {
         assertThat(signIn).isEqualTo(1)
     }
 
-    // Join.md:77 — the page scrolls, so its action stays within reach.
+    // Join.md:99 — the page scrolls, so its action stays within reach.
     @Test
     fun thePageScrolls() {
         show()
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy)).assertExists()
     }
 
-    // Join.md:79 — the accept sentence stands directly above Create account,
-    // Terms a door; Join.md:81 — no checkbox stands on the form.
+    // Join.md:101 — the accept sentence stands directly above Create account,
+    // Terms a door; Join.md:103 — no checkbox stands on the form.
     @Test
     fun theAcceptSentenceStandsDirectlyAboveCreateAccountWithTermsADoor() {
         show()
         assertThat(text("join.terms")).isEqualTo("By creating your account you accept the Terms.")
         assertThat(doors("join.terms")).containsExactly("Terms")
-        assertThat(top("join.terms")).isLessThan(top("join.commit.action"))
-        // Only the commit's own waiting line stands between them (the board's order).
-        assertThat(top("join.commit.reason")).isAtLeast(top("join.terms"))
+        // The commit follows the sentence and holds its button alone: nothing stands between.
+        assertThat(top("join.terms")).isLessThan(top("join.commit"))
+        assertThat(top("join.commit.action")).isEqualTo(top("join.commit"))
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).assertDoesNotExist()
     }
 
-    // Join.md:83 — the privacy notice stands at the form's foot, its own line
+    // Join.md:105 — the privacy notice stands at the form's foot, its own line
     // with Privacy Policy a door, and never inside the accept sentence.
     @Test
     fun thePrivacyNoticeIsItsOwnLineAtTheFoot() {
@@ -421,12 +421,13 @@ class JoinScreenTest {
         assertThat(top("join.privacy")).isGreaterThan(top("join.signInDoor"))
     }
 
-    // Join.md — ALWAYS Create account stands disabled with no failure line above
+    // Join.md:111, :113 — ALWAYS Create account stands disabled with no failure line above
     // it and its spoken description reads Waiting for a handle, your email, a
     // password and your date of birth, GIVEN any of the seven fields is empty;
     // WHEN all seven hold a character it wakes and the description goes.
     @Test
     fun createAccountWaitsOnItsSevenFieldsThenWakes() {
+        val waits = "Waiting for a handle, your email, a password and your date of birth"
         var state by mutableStateOf(filled.copy(password = ""))
         compose.setContent { JoinScreen(state, mira, {}, {}, {}, {}) }
         val born = filled.birthDate
@@ -442,15 +443,17 @@ class JoinScreenTest {
         for (missing in oneEmpty) {
             state = missing
             compose.waitForIdle()
-            tag("join.commit.action").assertIsNotEnabled()
-            tag("join.commit.reason")
-                .assertTextEquals("Waiting for a handle, your email, a password and your date of birth")
+            tag("join.commit.action")
+                .assertIsNotEnabled()
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, waits))
+            compose.onNode(hasText(waits), useUnmergedTree = true).assertDoesNotExist()
             tag("join.fault").assertDoesNotExist()
         }
         state = filled
         compose.waitForIdle()
-        tag("join.commit.action").assertIsEnabled()
-        tag("join.commit.reason").assertDoesNotExist()
+        tag("join.commit.action")
+            .assertIsEnabled()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
     }
 
     // Join.md — ALWAYS the field Date of birth stands last among the fields,
@@ -560,7 +563,7 @@ class JoinScreenTest {
         reveal("join.password", "Show password").assertExists()
     }
 
-    // Join.md:71, JoinErrors.md:7,15 — the mismatch line is the field's only
+    // Join.md:75, JoinErrors.md:13,15 — the mismatch line is the field's only
     // line, in M3's error state, beside Password's own line.
     @Test
     fun theMismatchLineStandsOnRepeatPasswordInItsErrorState() {
@@ -571,7 +574,7 @@ class JoinScreenTest {
         tag("join.password.input").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
     }
 
-    // Join.md:71 — the press that finds the two apart says so and sends nothing.
+    // Join.md:75 — the press that finds the two apart says so and sends nothing.
     @Test
     fun aPressWithThePasswordsApartSaysSoAndSendsNothing() {
         val held = HeldOnboarding()
@@ -601,7 +604,7 @@ class JoinScreenTest {
         assertThat(vm.state.value.inFlight).isFalse()
     }
 
-    // Join.md:89, 93 — the Terms and the Privacy Policy are doors of their own,
+    // Join.md:101, 105 — the Terms and the Privacy Policy are doors of their own,
     // each inside its line (registered `join.terms.open`, `join.privacy.open`).
     @Test
     fun theTwoLegalDoorsAreNodesInsideTheirLines() {

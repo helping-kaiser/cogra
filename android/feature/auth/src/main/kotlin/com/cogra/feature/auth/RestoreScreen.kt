@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -98,12 +99,15 @@ fun RestoreScreen(
             if (state.inProgress) {
                 CircularProgressIndicator(modifier = Modifier.testTag("restore_progress"))
             }
+            // Restore.md:55 — no line above the button: what it waits for is spoken alone.
+            val waits = stringResource(R.string.restore_waiting)
             Button(
                 onClick = onSubmit,
                 enabled = state.canSubmit,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("restore_submit"),
+                    .testTag("restore_submit")
+                    .semantics { if (state.code.isEmpty()) stateDescription = waits },
             ) {
                 Text(stringResource(R.string.restore_submit))
             }
