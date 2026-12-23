@@ -86,6 +86,16 @@ class RefsSheetFinalHeightTest {
         compose.onNodeWithTag("p_refs_rows_place").assertHeightIsEqualTo(48.dp * 2)
     }
 
+    // nodes.json RefsSheet: `postDetail.refsSheet.loading`, the load chip's value.
+    @Test
+    fun theRegisteredSheetsWaitWearsItsRegisteredPath() {
+        reads.gate = CompletableDeferred()
+        sheet(count = 2, registered = DataNode("postDetail.refsSheet"))
+        compose.mainClock.advanceTimeBy(SLOW_ANSWER_MS * 2)
+        compose.onNodeWithTag("postDetail.refsSheet.loading", useUnmergedTree = true).assertTextEquals("Loading…")
+        compose.onNodeWithTag("p_refs_loading", useUnmergedTree = true).assertDoesNotExist()
+    }
+
     @Test
     fun theSheetDoesNotGrowWhenTheRowsArrive() {
         val gate = CompletableDeferred<Unit>()
