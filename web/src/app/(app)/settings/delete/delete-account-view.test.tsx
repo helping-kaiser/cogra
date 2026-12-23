@@ -198,8 +198,10 @@ describe("DeleteAccount, the key step", () => {
     await screen.findByTestId("deleteAccount.export.unkept");
     const worn = wornStepPaths("deleteAccount.export");
     shown.unmount();
-    const sealed = renderScreen({ keyOnDevice: true, ephemeral: true });
-    await screen.findByTestId("deleteAccount.export.sealed");
+    const sealed = renderScreen({ keyOnDevice: true, ephemeral: true, backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as const)) }) });
+    fireEvent.change(await screen.findByTestId("deleteAccount.export.current.input"), { target: { value: TEST_CODE } });
+    fireEvent.click(screen.getByTestId("deleteAccount.export.show.action"));
+    await screen.findByTestId("deleteAccount.export.fault");
     worn.push(...wornStepPaths("deleteAccount.export"));
     sealed.unmount();
     renderScreen({ keyOnDevice: true, seed: TEST_SEED, ephemeral: true, backup: fakeReveals({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as const)) }) });
@@ -234,6 +236,21 @@ describe("DeleteAccount, the key step", () => {
     fireEvent.click(screen.getByTestId(byNode("deleteAccount.commit", reader)));
     if (path === "BY_LINK") await waitFor(() => expect(push).toHaveBeenCalledWith(mailRoute(false)));
     else await waitFor(() => expect(store.hasSession()).toBe(false));
+  });
+
+  // DeleteAccount.md:75, YourKeyGate.md:45
+  it.each(PATHS)("%s: a gate with no backup to open says so above Show my key and never waits", async (path, reader) => {
+    server.use(standing(path));
+    renderScreen({ keyOnDevice: true, backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as const)) }) });
+    fireEvent.change(await screen.findByTestId("deleteAccount.export.current.input"), { target: { value: TEST_CODE } });
+    fireEvent.click(screen.getByTestId("deleteAccount.export.show.action"));
+    const line = await screen.findByTestId("deleteAccount.export.fault");
+    expect(line).toHaveTextContent(/^There's no backup on the server to open\.$/);
+    expect(line.previousElementSibling).toBe(screen.getByTestId("deleteAccount.export.current"));
+    expect(line.nextElementSibling).toBe(screen.getByTestId("deleteAccount.export.show"));
+    expect(screen.getAllByRole("alert")).toEqual([line]);
+    expect(keyInDocument()).toBe(false);
+    expect(screen.getByTestId(byNode("deleteAccount.commit", reader))).toBeEnabled();
   });
 
   // DeleteAccount.md:61

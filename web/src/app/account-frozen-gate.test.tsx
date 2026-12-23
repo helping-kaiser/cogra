@@ -172,6 +172,20 @@ describe("the ordinary frozen screen", () => {
     expect(leave()).toBeEnabled();
   });
 
+  // AccountFrozen.md:21. nodes.json `AccountFrozen` registers no `frozen.export.fault`.
+  it("a gate with no backup to open says so in the commit's block, under no unregistered path", async () => {
+    renderApp({
+      freeze: "ORDINARY",
+      store: fakeIdentityStore({ keyOnDevice: true, seed: null }),
+      backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as const)) }),
+    });
+    fireEvent.change(await screen.findByTestId("frozen.export.current.input"), { target: { value: TEST_CODE } });
+    fireEvent.click(screen.getByTestId("frozen.export.show.action"));
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(/^There's no backup on the server to open\.$/);
+    expect(screen.queryByTestId("frozen.export.fault")).not.toBeInTheDocument();
+    expect(leave()).toBeEnabled();
+  });
+
   it("draws no key step where this browser holds no key", async () => {
     renderApp({ freeze: "ORDINARY", store: fakeIdentityStore({ keyOnDevice: false }) });
     await line();
