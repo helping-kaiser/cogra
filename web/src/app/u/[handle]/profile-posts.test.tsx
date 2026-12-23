@@ -806,12 +806,13 @@ describe("ProfileDeleted, the registry", () => {
     });
     servePosts({ "": { posts: [live, removed], next: null } });
     const worn: string[] = [];
-    for (const store of [undefined, signedIn()]) {
-      const view = renderWithProviders(<ProfileScreen handle="marlow" />, { store });
+    // The guest first: a session, once saved, is the browser's.
+    for (const reader of [false, true]) {
+      const view = renderWithProviders(<ProfileScreen handle="marlow" />, reader ? { store: signedIn() } : {});
       await openPostsTab();
       await screen.findByTestId(byNode("profile.posts.card", "p1"));
       await screen.findByTestId("profile.identity.figures.posts");
-      if (store !== undefined) {
+      if (reader) {
         await waitFor(() =>
           expect(screen.getByTestId(byNode("profile.posts.card.actionRow.score.value", "p2"))).toHaveTextContent("3.20"),
         );

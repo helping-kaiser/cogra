@@ -1090,27 +1090,28 @@ describe("every path the registry gives", () => {
   }
 
   it("ExploreSearch", async () => {
-    const reader = await searching(false);
+    // The guest first: a session, once saved, is the browser's.
+    const guest = await searching(true);
     const worn = wornStepPaths("explore");
-    reader.unmount();
+    guest.unmount();
     resetExploreMemory();
-    await searching(true);
+    await searching(false);
     worn.push(...wornStepPaths("explore"));
     expect(missingFrom("ExploreSearch", "explore", worn)).toEqual([]);
   });
 
   it("ExploreFilter", async () => {
-    const reader = await searching(false);
+    const guest = await searching(true);
     fireEvent.click(screen.getByTestId("explore.filterTrigger"));
     const worn = wornStepPaths("explore");
-    reader.unmount();
-    resetExploreMemory();
-    await searching(true);
-    fireEvent.click(screen.getByTestId("explore.filterTrigger"));
-    const guest = wornStepPaths("explore");
     // ExploreFilter.md:41: a guest's sheet carries no order.
-    expect(guest.filter((path) => path.startsWith("explore.filterSheet.order"))).toEqual([]);
-    expect(missingFrom("ExploreFilter", "explore", [...worn, ...guest])).toEqual([]);
+    expect(worn.filter((path) => path.startsWith("explore.filterSheet.order"))).toEqual([]);
+    guest.unmount();
+    resetExploreMemory();
+    await searching(false);
+    fireEvent.click(screen.getByTestId("explore.filterTrigger"));
+    worn.push(...wornStepPaths("explore"));
+    expect(missingFrom("ExploreFilter", "explore", worn)).toEqual([]);
   });
 
   it("ExploreUnscoped", async () => {
