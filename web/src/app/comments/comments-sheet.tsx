@@ -249,6 +249,7 @@ async function standIn<R extends ThreadComment>(
 export function CommentsSheet({
   open,
   onOpenChange,
+  onClosed,
   post,
   store = identityStore,
   onCount,
@@ -305,6 +306,8 @@ export function CommentsSheet({
    * halves of that are this one flag.
    */
   onOpenChange: (open: boolean) => void;
+  /** The reader closed the sheet, as against its composer taking the screen. */
+  onClosed?: () => void;
   /** The post whose thread this is — whichever surface's count was tapped. */
   post: PostView;
   /** Test injection, for the composer this sheet opens. */
@@ -1524,6 +1527,7 @@ export function CommentsSheet({
         open={open}
         onClose={() => {
           dismissed.current = true;
+          onClosed?.();
           onOpenChange(false);
         }}
         title="Comments"

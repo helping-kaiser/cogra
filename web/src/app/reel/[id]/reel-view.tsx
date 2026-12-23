@@ -123,6 +123,7 @@ import { useVeilGate } from "@/lib/ui2/media/veil-gate";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { VideoPlayer } from "@/lib/ui2/media/video-player";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
+import { noteThreadClosed, threadClosedHere } from "@/app/comments/thread-closed";
 import { recallThread, spendThread, type ThreadBeneathAsk } from "@/app/comments/thread-memory";
 import { fetchHeldOpinions } from "@/lib/api/opinions-api";
 import { fetchCitingArtifacts } from "@/lib/api/references-api";
@@ -368,8 +369,15 @@ function Stream({ session, store }: { session: StreamSession; store: IdentitySto
   // WHAT THE DOOR THAT OPENED THE STREAM ASKED (`stream-door.ts`), read as
   // the stream first shows and spent once acted on, so a return from a page
   // the stream opened is a return, never the door again.
-  const [opening] = useState(() => session.pendingOpening);
-  useEffect(() => session.spendOpening(opening), [opening, session]);
+  // A thread the reader closed at this entry is no longer asked for
+  // (`thread-closed.ts`).
+  const [asked] = useState(() => session.pendingOpening);
+  useEffect(() => session.spendOpening(asked), [asked, session]);
+  const [opening] = useState(() =>
+    asked !== null && clip !== undefined && threadClosedHere(clip.id)
+      ? { ...asked, comment: null, reply: false, editing: null }
+      : asked,
+  );
   // THE LANDING AFTER THE READER CREATED THE POST says so on the stream's
   // snackbar, the score in its settling face (Reel.md:13; ComposeLanded.md).
   const { snack, notify, dismiss } = useHostSnack(
@@ -474,6 +482,13 @@ function Stream({ session, store }: { session: StreamSession; store: IdentitySto
   }, [resumedThread]);
   const [commentsOpen, setCommentsOpen] = useState(
     () => opening?.comment != null || beneathAsk !== null || (clip !== undefined && hasHeldReply(reader, clip.id)),
+  );
+  const changeComments = useCallback(
+    (open: boolean) => {
+      setCommentsOpen(open);
+      if (open && clip !== undefined) noteThreadClosed(clip.id, false);
+    },
+    [clip],
   );
   const [menuOpen, setMenuOpen] = useState(false);
   // The post's tags-and-references sheet over the stream (Reel.md:87).
@@ -729,7 +744,7 @@ function Stream({ session, store }: { session: StreamSession; store: IdentitySto
               state={state}
               entrance={moved}
               onRetry={() => session.retry()}
-              onOpenComments={() => setCommentsOpen(true)}
+              onOpenComments={() => changeComments(true)}
               comments={comments}
               onCopied={() => notifyOver(LINK_COPIED)}
               onLocked={(message) => notifyOver(message)}
@@ -771,7 +786,8 @@ function Stream({ session, store }: { session: StreamSession; store: IdentitySto
         // (Reel.md:225).
         node={THREAD_SHEET}
         open={commentsOpen}
-        onOpenChange={setCommentsOpen}
+        onOpenChange={changeComments}
+        onClosed={() => noteThreadClosed(clip.id, true)}
         post={clip}
         store={store}
         // The clip's own id is the thread itself, no comment to land on
