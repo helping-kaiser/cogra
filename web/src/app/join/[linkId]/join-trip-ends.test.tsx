@@ -1,15 +1,16 @@
 // WHEN THE TRIP TO A PAGE THE FORM OPENED ENDS WITHOUT ITS BACK (Join.md; About.md,
 // Terms.md, Privacy.md). The passwords and the date of birth ride that one
 // trip, for the reader who left the form; whoever opens the invite's form by
-// any other way finds those fields empty. The way back itself is
+// any other way finds those fields empty. The fields of each way back are
 // `join-legal-doors.test.tsx`'s.
 
 import { fireEvent, screen } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { tokenStore } from "@/lib/session/token-store";
+import { historyHolds, historyUnknown } from "@/test/history-beneath";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { forgetTyped, JoinView } from "./join-view";
@@ -95,6 +96,10 @@ beforeEach(() => {
   tokenStore.clear();
   forgetTyped();
   checkAnswers("usable");
+});
+afterEach(() => {
+  historyUnknown();
+  window.history.replaceState(null, "", "/");
 });
 
 describe("an account that begins, ends or changes while the reader is on the page", () => {
@@ -258,5 +263,134 @@ describe("a way out pressed before the page has opened", () => {
     leave();
     await openForm();
     expect(values()).toEqual(["ada", "ada@example.org", ...EMPTY]);
+  });
+});
+
+/** How much of what only the trip carries the form holds, told without its values. */
+function carried(): "all" | "some" | "none" {
+  if (unkept().every((value) => value === "")) return "none";
+  return unkept().every((value, at) => value === FILLED[at + 2]) ? "all" : "some";
+}
+
+const FORM = `/join/${ID}`;
+const FROM_FORM = `from=join&invite=${ID}`;
+const TERMS = `/terms?${FROM_FORM}`;
+const ABOUT = `/about?${FROM_FORM}`;
+/** The policy opened from the form's Terms, as `legalHref` writes it. */
+const POLICY_FROM_TERMS = `/privacy?from=terms&opener=${encodeURIComponent(FROM_FORM)}`;
+
+/** Fills the form at the top of `beneath`, leaves it by its door to `page`, and stands there. */
+async function leaveAt(page: string, beneath: readonly string[] = ["/feed", FORM]) {
+  historyHolds(...beneath);
+  await leaveOnTrip(page.startsWith("/about") ? "join.header.help" : "join.terms.open");
+  historyHolds(...beneath, page);
+}
+
+/** Stands the reader at each history in turn, then at the form, which opens. */
+async function goBy(...histories: readonly (readonly string[])[]) {
+  histories.forEach((history) => historyHolds(...history));
+  await openForm();
+}
+
+// What is carried goes with the move that ends the trip, so even an arrival at
+// the form's own entry later finds nothing.
+describe("the reader goes on from the page to where the trip does not lead back", () => {
+  it.each([
+    { way: "a page opened over the Terms", page: TERMS, on: [["/feed", FORM, TERMS, "/explore"]] },
+    { way: "a page opened over About", page: ABOUT, on: [["/feed", FORM, ABOUT, "/explore"]] },
+    { way: "a page in the Terms' place", page: TERMS, on: [["/feed", FORM, "/explore"]] },
+    { way: "a page in the form's own place", page: TERMS, on: [["/feed", "/explore"]] },
+    { way: "a jump down past the form", page: TERMS, on: [["/feed"]] },
+    { way: "another invite's page", page: TERMS, on: [["/feed", FORM, TERMS, `/about?from=join&invite=${OTHER_ID}`]] },
+    { way: "the sign-in over the form", page: TERMS, on: [["/feed", FORM, `/login?${FROM_FORM}`]] },
+    { way: "About with no way to the form", page: TERMS, on: [["/feed", FORM, "/explore", "/about"]] },
+    {
+      way: "a page opened over a second legal page",
+      page: TERMS,
+      on: [
+        ["/feed", FORM, TERMS, POLICY_FROM_TERMS],
+        ["/feed", FORM, TERMS, POLICY_FROM_TERMS, "/explore"],
+      ],
+    },
+  ])("$way ends it", async ({ page, on }) => {
+    await leaveAt(page);
+    await goBy(...on, ["/feed", FORM]);
+    expect(carried()).toBe("none");
+  });
+
+  it("a jump down to a legal page the form did not open ends it", async () => {
+    await leaveAt(TERMS, ["/feed", "/terms", FORM]);
+    await goBy(["/feed", "/terms"], ["/feed", "/terms", FORM]);
+    expect(carried()).toBe("none");
+  });
+
+  // A browser without the Navigation API still tells a step through its history.
+  it("a step through the history ends it where the browser tells no more", async () => {
+    await leaveOnTrip();
+    window.history.replaceState(null, "", "/explore");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await openForm();
+    expect(carried()).toBe("none");
+  });
+});
+
+// Join.md:27, :107, :109, :135: every way back the pages have finds the form
+// as it was left.
+describe("a way back that finds the form as it was left", () => {
+  it.each([
+    { way: "Back from the Terms", page: TERMS, on: [["/feed", FORM]] },
+    { way: "the Terms' arrow, which opens the form anew", page: TERMS, on: [["/feed", FORM, TERMS, FORM]] },
+    { way: "About's arrow, which opens the form anew", page: ABOUT, on: [["/feed", FORM, ABOUT, FORM]] },
+    {
+      way: "two legal pages and Back twice",
+      page: TERMS,
+      on: [
+        ["/feed", FORM, TERMS, POLICY_FROM_TERMS],
+        ["/feed", FORM, TERMS],
+        ["/feed", FORM],
+      ],
+    },
+    {
+      way: "a legal page opened from About, and Back twice",
+      page: ABOUT,
+      on: [
+        ["/feed", FORM, ABOUT, "/terms"],
+        ["/feed", FORM, ABOUT, "/terms", "/imprint?from=terms"],
+        ["/feed", FORM, ABOUT, "/terms"],
+        ["/feed", FORM, ABOUT],
+        ["/feed", FORM],
+      ],
+    },
+    {
+      way: "a second legal page whose own beneath is gone",
+      page: TERMS,
+      on: [[POLICY_FROM_TERMS], [POLICY_FROM_TERMS, TERMS], [POLICY_FROM_TERMS, TERMS, FORM]],
+    },
+    { way: "a full history that let the form's entry go", page: TERMS, on: [[TERMS, "/imprint?from=terms"], [TERMS], [TERMS, FORM]] },
+  ])("$way", async ({ page, on }) => {
+    await leaveAt(page);
+    await goBy(...on);
+    expect(carried()).toBe("all");
+  });
+
+  it("a jump down to a page of an earlier trip, whose arrow leads to the form too", async () => {
+    await leaveAt(TERMS, [FORM, ABOUT, FORM]);
+    await goBy([FORM, ABOUT], [FORM, ABOUT, FORM]);
+    expect(carried()).toBe("all");
+  });
+
+  it("the form at an address written another way", async () => {
+    const written = `/join/${ID.toUpperCase()}?utm_source=mail`;
+    await leaveAt(TERMS, ["/feed", written]);
+    await goBy(["/feed", written]);
+    expect(carried()).toBe("all");
+  });
+
+  it.each(["/terms", ABOUT, FORM])("a step through the history to %s where the browser tells no more", async (address) => {
+    await leaveOnTrip();
+    window.history.replaceState(null, "", address);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await openForm();
+    expect(carried()).toBe("all");
   });
 });
