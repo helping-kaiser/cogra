@@ -4,6 +4,12 @@ import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -19,6 +25,30 @@ class RestoreScreenTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    private fun show(state: RestoreUiState) = compose.setContent {
+        RestoreScreen(state = state, onCodeChange = {}, onForgetOnSignOutChange = {}, onSubmit = {})
+    }
+
+    // Restore.md:55.
+    @Test
+    fun theRestoreWaitsWithNoLineAboveItAndTheReasonSpoken() {
+        val waits = "Waiting for your recovery code"
+        show(RestoreUiState())
+        compose.onNodeWithTag("restore_submit")
+            .assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, waits))
+        compose.onNode(hasText(waits), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    // Restore.md:57.
+    @Test
+    fun theFirstCharacterWakesTheRestoreAndTheDescriptionGoes() {
+        show(RestoreUiState(code = "7"))
+        compose.onNodeWithTag("restore_submit")
+            .assertIsEnabled()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+    }
 
     // What the IME is told when the field takes focus: the editor info is the
     // only place the keyboard type and autocorrect choice are observable.

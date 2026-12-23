@@ -85,9 +85,6 @@ data class JoinUiState(
     /** Lines the server answered: they stand until the next press (Join.md:97). */
     val answered: JoinLines = JoinLines(),
     val fault: JoinFault? = null,
-    /** Handles and emails the server has refused as taken: a later press re-says them (JoinErrors.md:3). */
-    val taken: Set<String> = emptySet(),
-    val inUse: Set<String> = emptySet(),
     /** The registration said the link is spent: the door's unusable reading takes over. */
     val spent: Boolean = false,
     /** The account is made: the applicant days begin. */
@@ -189,15 +186,11 @@ class JoinViewModel @Inject constructor(
             confirmLine(current.password, current.confirm),
             dateLine(current.birthDate),
         )
-        // A refusal the server already gave for this very value is said again
-        // rather than asked again, so a press can show it beside a local line.
-        val known = JoinLines(
-            handle = JoinLine.HANDLE_TAKEN.takeIf { handle in current.taken },
-            email = JoinLine.EMAIL_IN_USE.takeIf { email in current.inUse },
-        )
-        _state.update { it.copy(local = lines, answered = known, fault = null) }
+        // Only this press's answers stand: the server's earlier lines go
+        // whether or not anything is sent (JoinErrors.md:9, 11).
+        _state.update { it.copy(local = lines, answered = JoinLines(), fault = null) }
         val born = current.birthDate.iso()
-        if (lines.any || known.any || born == null) return
+        if (lines.any || born == null) return
         _state.update { it.copy(inFlight = true) }
         viewModelScope.launch {
             val outcome = register.register(
@@ -213,23 +206,17 @@ class JoinViewModel @Inject constructor(
                     draft.forget()
                     _state.update { it.copy(inFlight = false, created = true) }
                 }
-                is Outcome.Refused -> _state.update { refused(it.copy(inFlight = false), outcome, handle, email) }
+                is Outcome.Refused -> _state.update { refused(it.copy(inFlight = false), outcome) }
                 is Outcome.Failed -> _state.update { it.copy(inFlight = false, fault = JoinFault.NO_ANSWER) }
             }
         }
     }
 
-    private fun refused(state: JoinUiState, outcome: Outcome.Refused, handle: String, email: String): JoinUiState {
+    private fun refused(state: JoinUiState, outcome: Outcome.Refused): JoinUiState {
         val error = outcome.errors.first()
         return when (error.code) {
-            ErrorCode.HANDLE_TAKEN -> state.copy(
-                answered = JoinLines(handle = JoinLine.HANDLE_TAKEN),
-                taken = state.taken + handle,
-            )
-            ErrorCode.EMAIL_IN_USE -> state.copy(
-                answered = JoinLines(email = JoinLine.EMAIL_IN_USE),
-                inUse = state.inUse + email,
-            )
+            ErrorCode.HANDLE_TAKEN -> state.copy(answered = JoinLines(handle = JoinLine.HANDLE_TAKEN))
+            ErrorCode.EMAIL_IN_USE -> state.copy(answered = JoinLines(email = JoinLine.EMAIL_IN_USE))
             // The length half never reaches the server: the press checked it.
             ErrorCode.WEAK_PASSWORD -> state.copy(answered = JoinLines(password = JoinLine.PASSWORD_BREACHED))
             ErrorCode.UNDERAGE -> state.copy(answered = JoinLines(date = JoinLine.DATE_UNDERAGE))
