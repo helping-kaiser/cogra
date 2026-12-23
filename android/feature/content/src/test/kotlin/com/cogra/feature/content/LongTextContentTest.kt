@@ -90,7 +90,12 @@ class LongTextContentTest {
     }
 
     @Composable
-    private fun Body(words: String, description: String? = null, collapsed: Boolean = true, selectable: Boolean = false) {
+    private fun Body(
+        words: String,
+        description: String? = null,
+        collapsed: Boolean = true,
+        selectable: Boolean = false,
+    ) {
         PostBody(
             content = testModeratedField(words),
             description = description?.let(::testModeratedField),
