@@ -97,6 +97,7 @@ import com.cogra.core.designsystem.v2.atom.FilterSection
 import com.cogra.core.designsystem.v2.atom.FilterTrigger
 import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.HelpDot
+import com.cogra.core.designsystem.v2.atom.LegalDoorsTop
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.MarkKind
 import com.cogra.core.designsystem.v2.atom.ReferenceRow
@@ -242,6 +243,7 @@ fun ExploreScreen(
             onHelp = { help = HelpTopic.Searching },
         )
         if (state.searching) {
+            if (!state.rowless) LegalDoorsTop(collapsingTop, EXPLORE / "legal")
             Results(state, resultsList, doors, actions, now, collapsingTop)
         } else {
             AtRest(state, restList, doors, actions)
@@ -556,8 +558,8 @@ private fun Results(
 ) {
     val items = rememberResultItems(state, now)
     val rowCount = items.count { it is ResultItem.Row }
-    // Nothing found is a page that ends (ExploreNone.md:9); a list of results never does.
-    val doorsStand = legalDoorsStand() && state.rowsShown && state.nothingLine
+    // With no result row the page ends, and so do the doors (ExploreNone.md:9, ExploreUnscoped.md:15).
+    val doorsStand = legalDoorsStand() && state.rowless
     LoadNextAtTheTail(list, rowCount, state.results?.hasNextPage == true && !state.moreFailed, actions.onLoadMore)
     PullToRefreshBox(
         isRefreshing = state.refreshing,

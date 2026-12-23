@@ -241,8 +241,9 @@ class JoinScreenTest {
         tag("join.fault").assertDoesNotExist()
     }
 
-    // Join.md:51 — the arrow, the "?" and Sign in refuse a press, never dimmed,
-    // from 200ms until the answer (every way out, and the time before: JoinWaysOutTest).
+    // Join.md:55, JoinErrors.md:73 — the header's arrow, the "?" and Already have an
+    // account? Sign in refuse a press, never dimmed, from 200ms after the press of Create
+    // account until its answer comes (system Back, and the time before: JoinWaysOutTest).
     @Test
     fun theWaysOutRefuseAPressWhileTheRegistrationWaits() {
         val held = HeldOnboarding()

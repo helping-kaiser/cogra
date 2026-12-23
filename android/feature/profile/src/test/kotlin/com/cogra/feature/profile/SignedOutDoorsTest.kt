@@ -7,6 +7,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import com.cogra.core.designsystem.v2.atom.LegalDoorPage
 import com.cogra.core.designsystem.v2.atom.LegalDoorsHost
@@ -23,6 +25,10 @@ import com.cogra.crypto.Family
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.RecordRow
+import com.cogra.domain.stance.HeldOpinion
+import com.cogra.domain.stance.OpinionDirection
+import com.cogra.domain.stance.OpinionHolder
+import com.cogra.domain.stance.StancePair
 import com.cogra.domain.testing.testProfile
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -35,8 +41,9 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * The three legal doors on a guest's profile
- * (ProfileOther.md:147, ProfileNotFound.md:21, ProfileUnreachable.md:19).
+ * The three legal doors on a guest's profile and its opinions page
+ * (ProfileOther.md:147, ProfileDeleted.md:95, ProfileStances.md:61,
+ * ProfileNotFound.md:21, ProfileUnreachable.md:19).
  * A tall screen, so a page's end is on it.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -103,38 +110,108 @@ class SignedOutDoorsTest {
         rows = List(60) { RecordRow("r$it", Family.PUBLISH, true, "Act $it", null) },
     )
 
+    /** ProfileDeleted.md:95: the shells stay, and so does the line. */
+    private val gone = ada.copy(
+        profile = testProfile(id = "u1", handle = "ada").copy(displayName = ModeratedField(null, FieldStatus.REDACTED)),
+    )
+
+    private fun opinions(state: ProfileStancesUiState): @Composable () -> Unit = {
+        ProfileStancesScreen(state = state, onBack = {}, onDirection = {}, onRefresh = {}, onOpenPerson = {})
+    }
+
+    private val stances = ProfileStancesUiState(
+        loading = false,
+        profile = testProfile(id = "u1", handle = "ada"),
+        direction = OpinionDirection.ON,
+        rows = List(60) {
+            HeldOpinion(
+                holderId = "addr-$it",
+                holder = OpinionHolder("id-$it", "person$it", null, null, redacted = false),
+                pair = StancePair(0.5, 0.2),
+                severed = false,
+            )
+        },
+    )
+
+    /** The pages whose list never ends: the line is the last of the collapsing top. */
+    private val endless = mapOf(
+        "ProfileOther" to profile(ada),
+        "ProfileDeleted" to profile(gone),
+        "ProfileStances" to opinions(stances),
+    )
+
     private val unread = mapOf(
         "ProfileNotFound" to profile(ProfileUiState(loading = false, notFound = true)),
         "ProfileUnreachable" to profile(ProfileUiState(loading = false, transportFailed = true)),
     )
 
     @Test
-    fun everyBoardsDoorsStandAndOpen() = everyDoorStandsAndOpens(mapOf("ProfileOther" to profile(ada)))
+    fun everyBoardsDoorsStandAndOpen() = everyDoorStandsAndOpens(endless)
 
     @Test
     fun aProfileThatDidNotComeEndsWithTheDoors() = theDoorsStandUnnamed(unread)
 
     @Test
-    fun aSignedInReaderHasNoDoors() = noDoorStandsSignedIn(unread + ("ProfileOther" to profile(ada)))
+    fun aSignedInReaderHasNoDoors() = noDoorStandsSignedIn(unread + endless)
 
-    @Test
-    fun theLineIsTheLastOfTheTopAndLeavesWithIt() {
-        show(mapOf("ProfileOther" to profile(ada)))
-        val line = compose.onNodeWithTag("profile.legal", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val list = compose.onNodeWithTag("profile.chronicle").getUnclippedBoundsInRoot()
-        assertThat(line.bottom.value).isAtMost(list.top.value + 1f)
-        compose.onNodeWithTag("profile.chronicle").performTouchInput { swipeUp() }
+    private fun line(path: String) = compose.onNodeWithTag(path, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+    private fun lines(path: String) = compose.onAllNodesWithTag(path, useUnmergedTree = true).fetchSemanticsNodes()
+
+    /** Under [above], over [below]; gone once [below] scrolls down, and back in its place on the way up. */
+    private fun theLineEndsTheTop(path: String, above: String, below: String) {
+        fun assertInPlace(what: String) {
+            assertWithMessage(what).that(lines(path)).hasSize(1)
+            val list = compose.onNodeWithTag(below).getUnclippedBoundsInRoot()
+            assertWithMessage(what).that(line(path).top.value).isAtLeast(line(above).bottom.value - 1f)
+            assertWithMessage(what).that(line(path).bottom.value).isAtMost(list.top.value + 1f)
+        }
+        assertInPlace("as it opens")
+        compose.onNodeWithTag(below).performTouchInput { swipeUp() }
         compose.waitForIdle()
-        assertThat(compose.onAllNodesWithTag("profile.legal").fetchSemanticsNodes()).isEmpty()
+        assertThat(lines(path)).isEmpty()
+        repeat(3) { compose.onNodeWithTag(below).performTouchInput { swipeDown() } }
+        compose.waitForIdle()
+        assertInPlace("on the way up")
     }
 
-    // No board draws the line on a deleted account's page.
     @Test
-    fun aDeletedAccountsPageHasNoDoors() {
-        val gone = testProfile(id = "u1", handle = "ada")
-            .copy(displayName = ModeratedField(null, FieldStatus.REDACTED))
-        show(mapOf("deleted" to profile(ada.copy(profile = gone))))
-        assertThat(compose.onAllNodesWithText("Imprint").fetchSemanticsNodes()).isEmpty()
+    fun theLineIsTheLastOfAProfilesTopAndLeavesWithIt() {
+        show(mapOf("ProfileOther" to profile(ada)))
+        theLineEndsTheTop("profile.legal", above = "profile.header", below = "profile.chronicle")
+    }
+
+    // ProfileDeleted.md:95.
+    @Test
+    fun aDeletedAccountsPageCarriesTheLineAsAnyProfileDoes() {
+        show(mapOf("ProfileDeleted" to profile(gone)))
+        compose.onNodeWithTag("profile.identity.name").assertTextEquals("Deleted account")
+        theLineEndsTheTop("profile.legal", above = "profile.header", below = "profile.chronicle")
+    }
+
+    // ProfileStances.md:61: under the tab row, which stands directly under the bar (:59).
+    @Test
+    fun theOpinionsPageCarriesTheLineUnderItsTabs() {
+        show(mapOf("ProfileStances" to opinions(stances)))
+        theLineEndsTheTop("profileStances.legal", above = "profileStances.tabRow:on", below = "profileStances.list")
+    }
+
+    // The line is the top's, so it stands whatever the page has under it, on either tab.
+    @Test
+    fun theOpinionsPageCarriesTheLineInEveryState() {
+        val states = mapOf(
+            "given" to stances.copy(direction = OpinionDirection.BY),
+            "empty" to stances.copy(rows = emptyList()),
+            "loading" to stances.copy(loading = true, rows = null),
+            "failed" to stances.copy(rows = null, failed = true),
+            "nobody" to stances.copy(profile = null, rows = null, notFound = true),
+        )
+        show(states.mapValues { (_, state) -> opinions(state) })
+        for (name in states.keys) {
+            board = name
+            compose.waitForIdle()
+            assertWithMessage(name).that(lines("profileStances.legal")).hasSize(1)
+        }
     }
 
     private fun noDoorStandsSignedIn(screens: Map<String, @Composable () -> Unit>) {

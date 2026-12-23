@@ -297,6 +297,10 @@ fun ResetNewScreen(
     onConfirmChange: (String) -> Unit,
     onSubmit: () -> Unit,
 ) {
+    // ResetNew.md:77: every way out refuses a press, undimmed, from 200ms after
+    // the press of Set the new password until its answer.
+    val held = rememberParticiple(state.inFlight)
+    BackHandler(enabled = held) {}
     Scaffold(modifier = Modifier.dataNodeSurface()) { padding ->
         Column(
             modifier = Modifier
@@ -343,7 +347,7 @@ fun ResetNewScreen(
                 text = stringResource(R.string.reset_new_note),
                 modifier = Modifier.dataNode(RESET / "note"),
             )
-            LegalDoorsFoot(RESET / "legal", everyReader = true)
+            LegalDoorsFoot(RESET / "legal", everyReader = true, held = held)
         }
     }
 }

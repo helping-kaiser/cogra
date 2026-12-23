@@ -33,11 +33,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -45,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
 import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.KeyGate
 import com.cogra.core.designsystem.KeyGateResult
 import com.cogra.core.designsystem.LocalSnackbarHostState
@@ -123,7 +120,7 @@ internal fun KeyStep(
             when (stand) {
                 KeyStepStand.SHOWN -> state.secrets.forEach { KeyEncodings(it, node, snackbar) }
                 KeyStepStand.REFUSED -> ShowMyKey(keyGate, onReveal, node / "show")
-                KeyStepStand.NOT_GIVEN -> KeyNotGiven("key_step_no_key")
+                KeyStepStand.NOT_GIVEN -> KeyNotGiven(node / "fault")
                 KeyStepStand.ASKING, KeyStepStand.NONE -> Unit
             }
         }
@@ -139,19 +136,10 @@ internal fun KeyStep(
  * A key this device keeps and whose read fails, as the step opens or behind
  * the unlock: one line in the failure voice, the same on Your key and in the
  * step (DeleteAccount.md:75, DeleteAccountPending.md:39,
- * SignOutConfirm.md:67). No board registers it.
+ * SignOutConfirm.md:67), worn as [node], the `fault` of whichever draws it.
  */
 @Composable
-internal fun KeyNotGiven(tag: String) {
-    Text(
-        text = stringResource(R.string.key_export_no_actor),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier
-            .semantics { liveRegion = LiveRegionMode.Polite }
-            .testTag(tag),
-    )
-}
+internal fun KeyNotGiven(node: DataNode) = ErrorLine(R.string.key_export_no_actor, node.tag)
 
 /** A line of the step: `body-medium` in the secondary ink. */
 @Composable

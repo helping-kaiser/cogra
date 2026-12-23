@@ -133,8 +133,8 @@ fun JoinScreen(
     onPrivacy: () -> Unit = {},
     onSignIn: () -> Unit = {},
 ) {
-    // Join.md:51: every way out refuses a press, undimmed, from 200ms after
-    // the press of Create account until its answer.
+    // Join.md:51, :55: every way out refuses a press, never dimmed, from 200ms
+    // after the press of Create account until its answer comes.
     val held = rememberParticiple(state.inFlight)
     BackHandler(enabled = held) {}
     val unlessHeld: (() -> Unit) -> () -> Unit = { action -> { if (!held) action() } }

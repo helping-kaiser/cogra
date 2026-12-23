@@ -159,7 +159,7 @@ class FrozenScreenTest {
         gate.answer(KeyGateResult.Granted)
         compose.waitForIdle()
         none("frozen.export")
-        none("key_step_no_key")
+        none("frozen.export.fault")
         compose.onNodeWithTag("frozen.leave").performClick()
         assertThat(left).isEqualTo(1)
     }
@@ -170,7 +170,7 @@ class FrozenScreenTest {
         ordinary()
         compose.waitForIdle()
         none("frozen.export")
-        none("key_step_no_key")
+        none("frozen.export.fault")
         assertThat(gate.asked).isEqualTo(0)
     }
 

@@ -73,7 +73,7 @@ class KeyAbsentNoticeTest {
     fun noCardNoNoteAndNoUnlockStand() {
         render()
         compose.waitForIdle()
-        listOf("yourKey.exportCard", "yourKey.note", "key_export_reveal", "key_export_no_actor")
+        listOf("yourKey.exportCard", "yourKey.note", "key_export_reveal", "yourKey.fault")
             .forEach { node(it).assertDoesNotExist() }
         assertThat(gate.asked).isEqualTo(0)
     }
