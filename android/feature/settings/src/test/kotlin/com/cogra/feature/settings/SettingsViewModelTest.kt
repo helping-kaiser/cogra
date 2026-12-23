@@ -124,19 +124,28 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `unveil_switch_flips_without_a_dialog_and_saves_to_the_account`() = runTest(dispatcher) {
+    fun `unveil_switch_asks_before_it_turns_on_and_saves_to_the_account`() = runTest(dispatcher) {
         val vm = viewModel()
         idle()
         vm.onAlwaysUnveil()
+        idle()
+        assertThat(vm.state.value.unveilConfirmOpen).isTrue()
+        assertThat(sensitive.alwaysUnveil.value).isFalse()
+        assertThat(settings.unveilSaves).isEmpty()
+
+        vm.onTurnOnUnveil()
+        // The window is gone with the first press: a second one saves nothing.
+        vm.onTurnOnUnveil()
         // Optimistic: every veil answers before the save does.
         assertThat(sensitive.alwaysUnveil.value).isTrue()
         idle()
         assertThat(vm.state.value.alwaysUnveil).isTrue()
         assertThat(settings.unveilSaves).containsExactly(true)
         assertThat(sensitive.level.value).isEqualTo(0)
-        assertThat(vm.state.value.signOutConfirmOpen).isFalse()
+        assertThat(vm.state.value.unveilConfirmOpen).isFalse()
 
         vm.onAlwaysUnveil()
+        assertThat(vm.state.value.unveilConfirmOpen).isFalse()
         idle()
         // Off saves the explicit null that restores the veil.
         assertThat(settings.unveilSaves).containsExactly(true, false).inOrder()

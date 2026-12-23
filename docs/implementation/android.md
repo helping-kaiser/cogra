@@ -290,6 +290,8 @@ up is an AGP and Kotlin migration, not a dependency bump.
   switch only when the write has gone through; a write that fails says so
   on the error snackbar with `Retry`, on the topmost surface's own host
   (`VeilFaultsSpeakOn`). The window goes with its screen and its account.
+  Settings' switch asks before it turns on, saves optimistically, and
+  turns off at one tap.
   A composition without the shell has no gate, and its veils lift at a tap.
 
 ## Accessibility
