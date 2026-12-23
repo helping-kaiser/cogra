@@ -171,6 +171,19 @@ class DeleteApplicantAccountCustodyTest {
         assertThat(w.atRest(B)).isNotEmpty()
     }
 
+    /** Another request that met the ended session may be halfway through its own lock (`lockHeld`). */
+    @Test
+    fun `a lock still on its way finds nothing to seal after the removal`() = runTest {
+        val w = world()
+        w.fill(A)
+        w.custody.setLockPending(A, true)
+        w.tokens.clear()
+        w.custody.purgeIfForgets(A)
+        assertThat(w.custody.lock(A)).isFalse()
+        w.custody.setLockPending(A, false)
+        assertThat(w.atRest(A)).isEmpty()
+    }
+
     // ----------------------------------------------- the switch off (:37)
 
     @Test
