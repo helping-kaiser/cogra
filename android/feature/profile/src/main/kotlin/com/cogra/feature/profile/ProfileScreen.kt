@@ -558,7 +558,7 @@ private fun ProfileBand(
     )
 }
 
-/** What stands directly under the header, collapsing with it (FeedDeleting.md:5; ProfileOther.md:147). */
+/** What stands under the header, collapsing with it (FeedDeleting.md:5; ProfileOther.md:147, ProfileDeleted.md:95). */
 @Composable
 private fun ProfileTopLines(
     state: ProfileUiState,
@@ -568,9 +568,8 @@ private fun ProfileTopLines(
 ) {
     CollapsingTopBand(top) { deletionBand() }
     CollapsingTopBanner(top) { keyBanner() }
-    // A page with nothing to read ends, and carries the doors at its foot; a
-    // deleted account's page is drawn with none.
-    if (!state.unread && state.profile?.deleted != true) LegalDoorsTop(top, PROFILE / "legal")
+    // A page with nothing to read ends, and carries the doors at its foot.
+    if (!state.unread) LegalDoorsTop(top, PROFILE / "legal")
 }
 
 /**
