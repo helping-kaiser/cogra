@@ -61,12 +61,36 @@ import { useNameFit } from "@/lib/ui/name-fit";
 import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { REDACTED_ACTOR_NAME } from "@/lib/ui2/content-row";
 import { nameInText } from "./names";
+import { ladderAge } from "./timestamp";
 import { WRITTEN } from "./written";
 
 /** `RedactedContent`'s `account` reason (SensitiveVeil.jsx), the mark in the bio's place. */
 export const ACCOUNT_REMOVAL_LINE = "Deleted by the person whose account it was";
 export const ACCOUNT_REMOVAL_DETAIL =
   "Their name and profile are gone. What they signed stays on the graph and still credits them.";
+
+/**
+ * An account's removal as it arrives (`User.removal`). `by` is a plain string
+ * on purpose: the generated union is checked when this code is built, and an
+ * agent added to the API since then still arrives as its own word.
+ */
+export type AccountRemoval = { readonly at: string; readonly by: string };
+
+/**
+ * What the mark says of who and when (ProfileDeleted.md). HOLDER is the
+ * person whose account it was, with the deletion's own moment in the one age
+ * ladder. Everything else says neither, so the body stands alone and never
+ * reads as the person's own act: no record yet (a deletion still running, or
+ * one that does not say who; jakob 2026-12-23, record 139, 3), and an agent
+ * this build has no words for.
+ */
+export function accountMark(
+  removal: AccountRemoval | null | undefined,
+  now: number = Date.now(),
+): { readonly line: string | null; readonly when: string | null } {
+  if (removal?.by !== "HOLDER") return { line: null, when: null };
+  return { line: ACCOUNT_REMOVAL_LINE, when: ladderAge(removal.at, now) || null };
+}
 
 /*
  * THE FIGURES MOVE UNDER WHEN THEY DO NOT FIT (ProfileHeader.jsx
@@ -163,6 +187,7 @@ export function ProfileHeader({
   bio,
   website,
   redacted = false,
+  removal,
   showHandle = true,
   figures,
   figuresHref,
@@ -187,6 +212,8 @@ export function ProfileHeader({
   website?: string | null;
   /** A deleted account: the identity placeholdered, the shells kept. */
   redacted?: boolean;
+  /** Who deleted the account and when, for the mark of a `redacted` one. */
+  removal?: AccountRemoval | null;
   /** Off where the screen's own bar already carries `@handle`. */
   showHandle?: boolean;
   /** `profile.identity`; its parts are named under it. */
@@ -203,6 +230,7 @@ export function ProfileHeader({
     : displayName?.trim()
       ? displayName
       : handle;
+  const mark = redacted ? accountMark(removal) : null;
   const [nameRef, nameFit] = useNameFit<HTMLHeadingElement>(name);
   return (
     <header
@@ -287,22 +315,32 @@ export function ProfileHeader({
         )}
       </div>
       </div>
-      {redacted ? (
+      {mark !== null ? (
         // The mark lives where the payload was (ProfileDeleted.md:13), worded
         // so it can never read as a moderation verdict or a dead link.
         <div
           {...testAttributes(part(node, "removalMark"), "profile-removal-mark")}
           className="flex flex-col gap-1 rounded-medium bg-surface-container-high p-4"
         >
-          <span {...testAttributes(part(node, "removalMark.line"))} className="text-body-medium text-on-surface">
-            {ACCOUNT_REMOVAL_LINE}
-          </span>
+          {mark.line !== null && (
+            <span {...testAttributes(part(node, "removalMark.line"))} className="text-body-medium text-on-surface">
+              {mark.line}
+            </span>
+          )}
           <span
             {...testAttributes(part(node, "removalMark.detail"))}
             className="text-body-small text-on-surface-variant [text-wrap:pretty]"
           >
             {ACCOUNT_REMOVAL_DETAIL}
           </span>
+          {mark.when !== null && (
+            <span
+              {...testAttributes(part(node, "removalMark.when"))}
+              className="text-label-small text-on-surface-variant"
+            >
+              {mark.when}
+            </span>
+          )}
         </div>
       ) : (
         bio?.trim() && (

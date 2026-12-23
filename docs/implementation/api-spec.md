@@ -4851,10 +4851,10 @@ Correcting a description is an **edit of the parent**, exactly as
 correcting a typo in the body is. The manifest the act witnesses
 carries the description, promotion writes it onto the version's
 junction row, and a superseded version keeps the row it landed
-with — so `MediaAttachment.altText` resolves per placement, from
-the referencing version's row, and a landed record says what it
-said. The asset row holds no description at all and is immutable
-after upload.
+with until it is removed — so `MediaAttachment.altText` resolves
+per placement, from the referencing version's row, and a landed
+record says what it said. The asset row holds no description at
+all and is immutable after upload.
 
 Blank is not a description: a description is trimmed, folded to
 absent when it is empty, and capped at **1000 characters** —

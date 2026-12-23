@@ -955,7 +955,8 @@ two motions, both in the transaction that reduces the act:
 
 - **Every version row of a removed act is blanked in place** —
   content, title, description and the sensitive mark emptied, the
-  reason set. The row keeps its landing coordinates and its pending
+  description of each of its pictures emptied on the junction rows,
+  the reason set. The row keeps its landing coordinates and its pending
   mark, so a record that lands after the removal finds its own row
   and lands onto one that shows nothing.
 - **The head act appends one tombstone row** whose `created_at` is
@@ -971,7 +972,7 @@ same way ([erasure.md §2](../instances/erasure.md#2-account-deletion-two-redact
 its profile rows are blanked, and the deletion's last transaction
 appends the tombstone whose reason and instant are the account's mark,
 and redacts the handle. The rows, their junction rows
-and the asset rows all stay; nothing is deleted. An author's
+and the asset rows all stay; no row is deleted. An author's
 own sensitive mark is part of the content state and rides the
 version row; a *moderator's* per-field flags and the verdict
 vocabulary are operational metadata rows, and the
@@ -1550,7 +1551,8 @@ arrive with their version and go with it — which is what
 the version row and the gallery follows without a statement of
 its own. The assets themselves are never deleted (redaction
 tombstones them in place), so a superseded version keeps its
-gallery rows and renders as it stood.
+gallery rows and renders as it stood until it is removed; a removed
+version keeps the rows without their descriptions.
 
 ```sql
 -- Junction: post versions → attachments (ordered, optionally a cover,

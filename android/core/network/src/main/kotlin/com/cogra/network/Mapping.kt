@@ -19,6 +19,8 @@ import com.apollographql.apollo.ApolloCall
 import com.apollographql.apollo.api.Operation
 import com.cogra.crypto.Family
 import com.cogra.domain.AccountDeletionPath
+import com.cogra.domain.AccountRemoval
+import com.cogra.domain.AccountRemovalAgent
 import com.cogra.domain.AccountState
 import com.cogra.domain.ActorRef
 import com.cogra.domain.ApplicationView
@@ -237,6 +239,16 @@ internal fun com.cogra.network.graphql.type.RemovalAgent.toDomain(): RemovalAgen
 /** A node's mark, from whichever selection read it. */
 internal fun removalOf(at: java.time.Instant, by: com.cogra.network.graphql.type.RemovalAgent): Removal =
     Removal(at = at, by = by.toDomain())
+
+/** An agent this build cannot name is never read as the person whose account it was. */
+internal fun com.cogra.network.graphql.type.AccountRemovalAgent.toDomain(): AccountRemovalAgent =
+    runCatching { AccountRemovalAgent.valueOf(rawValue) }.getOrDefault(AccountRemovalAgent.UNKNOWN)
+
+/** An account's deletion, from whichever profile read carried it. */
+internal fun accountRemovalOf(
+    at: java.time.Instant,
+    by: com.cogra.network.graphql.type.AccountRemovalAgent,
+): AccountRemoval = AccountRemoval(at = at, by = by.toDomain())
 
 /** A state this client version does not know is never read as READY. */
 internal fun com.cogra.network.graphql.type.MediaAttachmentState.toDomain(): MediaAssetState =
