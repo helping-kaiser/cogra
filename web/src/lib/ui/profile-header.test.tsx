@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { expectKeepsNameUnits } from "@/test/names";
 import { expectWrapsLongWords } from "@/test/written";
 import { nameFitSize } from "./name-fit";
-import { ProfileHeader } from "./profile-header";
+import { ACCOUNT_REMOVAL_DETAIL, ACCOUNT_REMOVAL_LINE, accountMark, ProfileHeader } from "./profile-header";
 
 const IDENTITY = { path: "profile.identity" };
 const HANDLE = "maximiliana_featherstone_haugh";
@@ -302,6 +302,42 @@ describe("ProfileHeader's figures", () => {
       </ProfileHeader>,
     );
     expect(screen.queryAllByRole("link")).toHaveLength(0);
+  });
+});
+
+describe("a deleted account's mark (ProfileDeleted.md:19)", () => {
+  const NOW = Date.parse("2026-12-23T12:00:00Z");
+  const at = "2026-12-20T11:00:00Z";
+
+  it("names the person and the moment for HOLDER", () => {
+    expect(accountMark({ at, by: "HOLDER" }, NOW)).toEqual({ line: ACCOUNT_REMOVAL_LINE, when: "3d" });
+  });
+
+  it("keeps the undated line where no record says who", () => {
+    expect(accountMark(null, NOW)).toEqual({ line: ACCOUNT_REMOVAL_LINE, when: null });
+    expect(accountMark(undefined, NOW)).toEqual({ line: ACCOUNT_REMOVAL_LINE, when: null });
+  });
+
+  it.each(["PLATFORM", "", "holder"])("says neither for an agent it does not know: %j", (by) => {
+    expect(accountMark({ at, by }, NOW)).toEqual({ line: null, when: null });
+  });
+
+  it("draws the second sentence alone for such an agent", () => {
+    render(
+      <ProfileHeader node={IDENTITY} handle="ada" redacted removal={{ at, by: "PLATFORM" }}>
+        <span />
+      </ProfileHeader>,
+    );
+    expect(screen.getByTestId("profile.identity.removalMark").textContent).toBe(ACCOUNT_REMOVAL_DETAIL);
+  });
+
+  it("draws no mark on an account that stands", () => {
+    render(
+      <ProfileHeader node={IDENTITY} handle="ada" bio="Her own words">
+        <span />
+      </ProfileHeader>,
+    );
+    expect(screen.queryByTestId("profile.identity.removalMark")).toBeNull();
   });
 });
 
