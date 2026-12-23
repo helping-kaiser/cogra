@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.BirthDate
 import com.cogra.domain.InviterView
 import com.cogra.domain.Outcome
 import com.cogra.domain.identity.Register
@@ -79,6 +80,7 @@ class JoinLegalDoorsTest {
         vm.onEmailChange("noor@fieldmail.org")
         vm.onPasswordChange("fielddayfield")
         vm.onConfirmChange("fielddayfield")
+        vm.onBirthDateChange(BirthDate("07", "11", "1996"))
         press("join.commit.action")
         compose.waitForIdle()
         assertThat(vm.state.value.inFlight).isTrue()

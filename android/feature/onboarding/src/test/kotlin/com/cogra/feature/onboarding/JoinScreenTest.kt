@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.BirthDate
 import com.cogra.domain.InviterView
 import com.cogra.domain.Outcome
 import com.cogra.domain.identity.Register
@@ -71,6 +72,7 @@ class JoinScreenTest {
         email = "noor@fieldmail.org",
         password = "fielddayfield",
         confirm = "fielddayfield",
+        birthDate = BirthDate("07", "11", "1996"),
     )
 
     private fun show(
@@ -224,6 +226,7 @@ class JoinScreenTest {
         vm.onEmailChange("noor@fieldmail.org")
         vm.onPasswordChange("fielddayfield")
         vm.onConfirmChange("fielddayfield")
+        vm.onBirthDateChange(BirthDate("07", "11", "1996"))
         press("join.commit.action")
         compose.waitForIdle()
         assertThat(vm.state.value.inFlight).isTrue()
@@ -263,6 +266,7 @@ class JoinScreenTest {
         vm.onEmailChange("noor@fieldmail.org")
         vm.onPasswordChange("fielddayfield")
         vm.onConfirmChange("fielddayfield")
+        vm.onBirthDateChange(BirthDate("07", "11", "1996"))
         press("join.commit.action")
         held.answer.complete(Outcome.Success(AuthTokens("a", "r", "u2")))
         compose.waitForIdle()
@@ -376,23 +380,121 @@ class JoinScreenTest {
         assertThat(top("join.privacy")).isGreaterThan(top("join.signInDoor"))
     }
 
-    // Join.md:99-101 — Create account stands disabled with its waiting line
-    // until all four fields hold a character, then wakes and the line goes.
+    // Join.md — ALWAYS Create account stands disabled with no failure line above
+    // it and its spoken description reads Waiting for a handle, your email, a
+    // password and your date of birth, GIVEN any of the seven fields is empty;
+    // WHEN all seven hold a character it wakes and the description goes.
     @Test
-    fun createAccountWaitsOnItsFieldsThenWakes() {
+    fun createAccountWaitsOnItsSevenFieldsThenWakes() {
         var state by mutableStateOf(filled.copy(password = ""))
         compose.setContent { JoinScreen(state, mira, {}, {}, {}, {}) }
-        tag("join.commit.action").assertIsNotEnabled()
-        tag("join.commit.reason").assertTextEquals("Waiting for a handle, your email and a password")
-        // Join.md:99 — an empty Repeat password keeps it waiting, under the same line.
-        state = filled.copy(confirm = "")
-        compose.waitForIdle()
-        tag("join.commit.action").assertIsNotEnabled()
-        tag("join.commit.reason").assertTextEquals("Waiting for a handle, your email and a password")
+        val born = filled.birthDate
+        val oneEmpty = listOf(
+            filled.copy(handle = ""),
+            filled.copy(email = ""),
+            filled.copy(password = ""),
+            filled.copy(confirm = ""),
+            filled.copy(birthDate = born.copy(day = "")),
+            filled.copy(birthDate = born.copy(month = "")),
+            filled.copy(birthDate = born.copy(year = "")),
+        )
+        for (missing in oneEmpty) {
+            state = missing
+            compose.waitForIdle()
+            tag("join.commit.action").assertIsNotEnabled()
+            tag("join.commit.reason")
+                .assertTextEquals("Waiting for a handle, your email, a password and your date of birth")
+            tag("join.fault").assertDoesNotExist()
+        }
         state = filled
         compose.waitForIdle()
         tag("join.commit.action").assertIsEnabled()
         tag("join.commit.reason").assertDoesNotExist()
+    }
+
+    // Join.md — ALWAYS the field Date of birth stands last among the fields,
+    // under Repeat password: three empty typed fields, Day, Month and Year in
+    // that order, with no preset and no hint.
+    @Test
+    fun theDateOfBirthStandsLastAsThreeEmptyFieldsWithNoHint() {
+        show()
+        tag("join.birthDate.label").assertTextEquals("Date of birth")
+        assertThat(top("join.birthDate")).isGreaterThan(top("join.confirm"))
+        assertThat(top("join.birthDate")).isLessThan(top("join.public"))
+        val parts = listOf("day" to "Day", "month" to "Month", "year" to "Year")
+        for ((part, word) in parts) {
+            tag("join.birthDate.$part.label").assertTextEquals(word)
+            assertThat(typed("join.birthDate.$part.input")).isEmpty()
+        }
+        val lefts = parts.map { (part, _) -> tag("join.birthDate.$part").fetchSemanticsNode().positionInRoot.x }
+        assertThat(lefts).isInStrictOrder()
+        tag("join.birthDate.support").assertDoesNotExist()
+    }
+
+    // Join.md — ALWAYS the line Everything you put on CoGra is public, to
+    // everyone. stands directly above the Terms line, with or without a failure
+    // line above it.
+    @Test
+    fun thePublicLineStandsAboveTheTermsLineUnderAnyFailureLine() {
+        show(filled.copy(fault = JoinFault.NO_ANSWER))
+        tag("join.public").assertTextEquals("Everything you put on CoGra is public, to everyone.")
+        assertThat(top("join.fault")).isLessThan(top("join.public"))
+        assertThat(top("join.public")).isLessThan(top("join.terms"))
+    }
+
+    // Join.md — the date's line is the one line of all three date fields, under
+    // them, and each takes the error state, keeping what was typed; nothing on
+    // the form names an age or a date that would pass.
+    @Test
+    fun theDatesOneLineStandsUnderAllThreeFieldsWhichKeepWhatWasTyped() {
+        var state by mutableStateOf(filled.copy(answered = JoinLines(date = JoinLine.DATE_UNDERAGE)))
+        compose.setContent { JoinScreen(state, mira, {}, {}, {}, {}) }
+        val lines = mapOf(
+            JoinLine.DATE_UNDERAGE to "You can't create an account.",
+            JoinLine.DATE_NONEXISTENT to "That date doesn't exist.",
+        )
+        for ((line, words) in lines) {
+            state = filled.copy(answered = JoinLines(date = line))
+            compose.waitForIdle()
+            tag("join.birthDate.support").assertTextEquals(words)
+            for ((part, value) in listOf("day" to "07", "month" to "11", "year" to "1996")) {
+                tag("join.birthDate.$part.input").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
+                assertThat(typed("join.birthDate.$part.input")).isEqualTo(value)
+                tag("join.birthDate.$part.support").assertDoesNotExist()
+                assertThat(top("join.birthDate.support")).isGreaterThan(top("join.birthDate.$part.input"))
+            }
+        }
+    }
+
+    // Join.md — WHEN press Create account GIVEN Day, Month and Year name no date
+    // that exists -> That date doesn't exist. under the three fields.
+    @Test
+    fun aPressWithADateThatDoesNotExistSaysSoAndSendsNothing() {
+        val held = HeldOnboarding()
+        val vm = JoinViewModel(Register(held, FakeTokenStore()), JoinDraft())
+        compose.setContent {
+            JoinRoute(
+                inviteId = "0d9e4a71-2f4b-4a1e-9c53-8d54f0a3b2c1",
+                inviter = mira,
+                onBack = {},
+                onAbout = {},
+                onTerms = {},
+                onPrivacy = {},
+                onSignIn = {},
+                onSpent = {},
+                onCreated = {},
+                viewModel = vm,
+            )
+        }
+        vm.onHandleChange("noor")
+        vm.onEmailChange("noor@fieldmail.org")
+        vm.onPasswordChange("fielddayfield")
+        vm.onConfirmChange("fielddayfield")
+        vm.onBirthDateChange(BirthDate("31", "02", "1996"))
+        press("join.commit.action")
+        compose.waitForIdle()
+        tag("join.birthDate.support").assertTextEquals("That date doesn't exist.")
+        assertThat(vm.state.value.inFlight).isFalse()
     }
 
     // Join.md:39 — Repeat password stands under Password, masked like it, with
@@ -451,6 +553,7 @@ class JoinScreenTest {
         vm.onEmailChange("noor@fieldmail.org")
         vm.onPasswordChange("fielddayfield")
         vm.onConfirmChange("fielddayfeld")
+        vm.onBirthDateChange(BirthDate("07", "11", "1996"))
         press("join.commit.action")
         compose.waitForIdle()
         tag("join.confirm.support").assertTextEquals("The two passwords don't match.")
@@ -478,6 +581,10 @@ class JoinScreenTest {
         hasContentDescription(name) and hasAnyAncestor(hasTestTag("$field.reveal")),
         useUnmergedTree = true,
     )
+
+    /** What an input holds. */
+    private fun typed(path: String): String =
+        tag(path).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
 
     /** Whether the input carries the password semantics (masked kind, password keyboard). */
     private fun masked(path: String): Boolean =
