@@ -22,7 +22,8 @@ import { useAuthPhase, type AuthPhase } from "@/lib/session/provider";
  */
 export type LinkLanding =
   | { readonly kind: "invite" | "ask"; readonly id: string }
-  | { readonly kind: "door" | "signIn" };
+  | { readonly kind: "door" }
+  | { readonly kind: "signIn" };
 
 /**
  * Whether an entry is the landing's own and not the place it opened over: the
