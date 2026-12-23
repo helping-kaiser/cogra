@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expiredCardsOf } from "@/lib/didnt-sign/expired-cards";
 import { watchFreeze } from "@/lib/session/account-freeze";
 import { createTokenStore } from "@/lib/session/token-store";
+import { backFor } from "@/lib/ui/back-origin";
 import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
 import { echoedMedia } from "@/test/media-echo";
@@ -1988,8 +1989,31 @@ describe("the already-published marker", () => {
     expect(door).toHaveTextContent(/^Already in your post from .*12.*\.$/);
     expect(screen.getByTestId(byNode("composeDetails.next"))).not.toBeDisabled();
     fireEvent.click(door);
-    expect(push).toHaveBeenCalledWith("/posts/p-old");
+    expect(push).toHaveBeenCalledWith("/posts/p-old?from=draft");
     expect(asked).toContainEqual({ mediaIds: ["m-held"] });
+  });
+
+  // ComposeDetailsReused.md:11, :19: the arrow of the post it opened comes back
+  // to the draft as it was left, and the composer still leaves for where it was
+  // opened from (ComposePick.md:9).
+  it("comes back to the draft on its stage, unasked, the composer's own door kept", async () => {
+    searchParams = new URLSearchParams("from=saved");
+    placement({ id: "p-old", createdAt: "2026-09-12T10:00:00Z" });
+    const drafts = fakeDrafts(landed());
+    const left = render(drafts);
+    fireEvent.click(await screen.findByTestId("wizard-draft-continue"));
+    fireEvent.click(await screen.findByTestId("composeDetails.published"));
+    const opened = String(push.mock.lastCall?.[0]);
+    expect(opened).toBe("/posts/p-old?from=draft%2Fsaved");
+    left.unmount();
+
+    const back = backFor(new URLSearchParams(opened.split("?")[1]).get("from"));
+    expect(back.label).toBe("Back to your draft");
+    searchParams = new URLSearchParams(back.href.split("?")[1]);
+    render(drafts);
+    expect(await screen.findByTestId("composeDetails.published")).toBeInTheDocument();
+    expect(screen.queryByTestId("wizard-draft-continue")).toBeNull();
+    expect(replace).toHaveBeenLastCalledWith("/compose?from=saved", { scroll: false });
   });
 
   it("draws nothing when no published post carries it", async () => {

@@ -6194,6 +6194,14 @@ describe("a square or vertical clip's post opens the stream instead (Reel.md:5-1
     expect(screen.queryByTestId(byNode("postDetail.card"))).toBeNull();
   });
 
+  // The composer's already-published marker on a clip: no rule names the
+  // stream's way back to a draft, so the stream opens as from no origin.
+  it("hands the stream no draft to name", async () => {
+    server.use(...clipPost("9:16"));
+    renderWithProviders(<PostView postId="p1" from="draft/saved" />, { writeSigner: fakeWriteSigner() });
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/reel/p1?door=1"));
+  });
+
   it("reel_md_13_15_the_landings_ride_on_to_the_stream", async () => {
     server.use(...clipPost("9:16"));
     renderWithProviders(<PostView postId="p1" published="1" />, { writeSigner: fakeWriteSigner() });

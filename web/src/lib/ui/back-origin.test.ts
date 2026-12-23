@@ -154,6 +154,16 @@ describe("backFor", () => {
     expect(threadReturnOrigin("stream:p1/comments:p1:c1:stream:p1/saved", "p1", "c2")).toBe("comments:p1:c1:stream:p1/saved");
   });
 
+  // PostDetail.md:81, ComposeDetailsReused.md:19: the post opened from the
+  // composer's already-published marker.
+  it("names the reader's draft, taking it up again with the composer's own origin", () => {
+    expect(backFor("draft")).toEqual({ href: "/compose?resume=1", label: "Back to your draft" });
+    expect(backFor("draft/tag:coast/saved").href).toBe("/compose?resume=1&from=tag%3Acoast%2Fsaved");
+    expect(carriedOrigin("draft/saved")).toBe("saved");
+    expect(carriedOrigin("draft")).toBeNull();
+    expect(backFor("drafts", EXPLORE_COLD)).toEqual(EXPLORE_COLD);
+  });
+
   // PostDetail.md:77: a thread raised over a list comes back over that list.
   it("returns to the list a thread stood over, naming the post and the comment", () => {
     const over = (via: string) => backFor(`comments-list:p1:c1:${via}`);
