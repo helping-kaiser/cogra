@@ -27,7 +27,9 @@ import { forgetStandings, holdRanking } from "@/lib/score/standing";
 import { originOf, traceBack } from "@/lib/score/trace-session";
 import { createTokenStore } from "@/lib/session/token-store";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
+import { missingFrom } from "@/test/board-walk";
 import { byNode } from "@/test/data-node";
+import { wornStepPaths } from "@/test/key-reveal";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { chroniclePage } from "@/test/chronicle";
 import { commentsPage, profileComment } from "@/test/profile-comment";
@@ -716,6 +718,112 @@ describe("ProfilePosts — a post card's menu (ProfilePostsMenu.md)", () => {
       ["profile.menuSheet.opinions", "Opinions on this"],
       ["profile.menuSheet.license", "License terms"],
     ]);
+  });
+});
+
+// A DELETED ACCOUNT'S PAGE (nodes.json `ProfileDeleted`): each path the
+// registry gives stands on the page in one of its states.
+describe("ProfileDeleted, the registry", () => {
+  beforeEach(() => {
+    Object.defineProperty(navigator, "share", { value: vi.fn(), configurable: true });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "share");
+  });
+
+  it("wears every path but the mark's moment, which no read serves", async () => {
+    const gone = { __typename: "ModeratedText", value: null, status: "REDACTED" };
+    const entry = (id: string, family: string, over: Record<string, unknown>) => ({
+      __typename: "Record",
+      id,
+      family,
+      act: "GENESIS",
+      targetId: `t:${id}`,
+      terminalId: null,
+      topic: null,
+      landedAt: new Date(Date.now() - 86_400_000).toISOString(),
+      pDirected: 0,
+      pInterest: 0,
+      severed: null,
+      target: null,
+      terminal: null,
+      ...over,
+    });
+    holdRanking(
+      "u1",
+      {
+        asOfEpoch: 3,
+        entries: [{ targetId: "p2", kind: "POST", score: 3.2, mark: null, newestIndex: 0 }],
+        settling: [],
+      },
+      "u1",
+    );
+    server.use(
+      meAs("u1", "pixel"),
+      gqlLink.query("UserProfile", () =>
+        HttpResponse.json({
+          data: { user: { ...person("u-ada", "marlow"), displayName: gone, bio: moderated(null) } },
+        }),
+      ),
+      gqlLink.query("ProfileFigures", () =>
+        HttpResponse.json({
+          data: {
+            user: {
+              __typename: "User",
+              id: "u-ada",
+              posts: { __typename: "PostConnection", totalCount: 7 },
+              opinionsOn: { __typename: "RecordConnection", bundleCount: 6 },
+              opinionsBy: { __typename: "RecordConnection", bundleCount: 6 },
+            },
+          },
+        }),
+      ),
+      gqlLink.query("ProfileChronicle", () =>
+        HttpResponse.json(
+          chroniclePage([
+            entry("a1", "PUBLISH", {
+              target: { __typename: "Post", id: "p2", title: moderated("Low sun"), content: moderated("Body"), removal: null },
+            }),
+            entry("a2", "OPINION", {
+              act: "ORDINARY",
+              targetId: "prof:sol",
+              pDirected: 0.5,
+              pInterest: 0.3,
+              severed: false,
+              target: { __typename: "User", id: "u-sol", handle: "sol" },
+            }),
+          ]),
+        ),
+      ),
+    );
+    const live = reelPost("p2", "photo", { author: ADA, attachments: [], content: moderated("Low sun on the salt crust.") });
+    const removed = reelPost("p1", "photo", {
+      author: ADA,
+      title: gone,
+      description: gone,
+      attachments: [],
+      removal: { __typename: "Removal", at: new Date(Date.now() - 3 * 3_600_000).toISOString(), by: "AUTHOR" },
+    });
+    servePosts({ "": { posts: [live, removed], next: null } });
+    const worn: string[] = [];
+    for (const store of [undefined, signedIn()]) {
+      const view = renderWithProviders(<ProfileScreen handle="marlow" />, { store });
+      await openPostsTab();
+      await screen.findByTestId(byNode("profile.posts.card", "p1"));
+      await screen.findByTestId("profile.identity.figures.posts");
+      if (store !== undefined) {
+        await waitFor(() =>
+          expect(screen.getByTestId(byNode("profile.posts.card.actionRow.score.value", "p2"))).toHaveTextContent("3.20"),
+        );
+      }
+      worn.push(...wornStepPaths("profile"));
+      fireEvent.click(screen.getByTestId("profile.tabRow.everythingTab"));
+      await screen.findByTestId(byNode("profile.chronicle.act", "2"));
+      worn.push(...wornStepPaths("profile"));
+      view.unmount();
+      forgetAllProfileViews();
+    }
+    expect(missingFrom("ProfileDeleted", "profile", worn)).toEqual(["profile.identity.removalMark.when"]);
   });
 });
 

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BackupManager, RevealResult } from "@/lib/identity/backup";
 import { createTokenStore } from "@/lib/session/token-store";
 import { fakeIdentityStore } from "@/test/identity";
-import { keyInDocument, seedGoneAtTheRead, unreadableStorage } from "@/test/key-reveal";
+import { keyInDocument, registeredStepPaths, seedGoneAtTheRead, unreadableStorage, wornStepPaths } from "@/test/key-reveal";
 import { startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { KeyExportView } from "./key-export-view";
@@ -47,11 +47,11 @@ describe("KeyExportView", () => {
   // YourKey.md: a browser that still keeps the seed opens the key, asking nothing first.
   it("a retained seed reveals at once without asking for a code", async () => {
     const { backup } = renderExport({ seed: new Uint8Array(32) });
-    expect(screen.queryByTestId("key_export_code")).toBeNull();
-    expect(screen.queryByTestId("key_export_reveal")).toBeNull();
+    expect(screen.queryByTestId("yourKey.current.input")).toBeNull();
+    expect(screen.queryByTestId("yourKey.commit.action")).toBeNull();
 
-    expect(await screen.findByTestId("key_export_pem")).toHaveTextContent("BEGIN PRIVATE KEY");
-    expect(screen.getByTestId("key_export_hex")).toHaveTextContent("d4ee72db");
+    expect(await screen.findByTestId("yourKey.exportCard.pem.value")).toHaveTextContent("BEGIN PRIVATE KEY");
+    expect(screen.getByTestId("yourKey.exportCard.hex.value")).toHaveTextContent("d4ee72db");
     expect(backup.revealRetained).toHaveBeenCalled();
   });
 
@@ -59,17 +59,17 @@ describe("KeyExportView", () => {
   // Copy beside it — content, selectable; the page around it stays chrome.
   it("offers both forms of the key as selectable content", async () => {
     renderExport({ seed: new Uint8Array(32) });
-    expect((await screen.findByTestId("key_export_pem")).className).toContain("cg-selectable");
-    expect(screen.getByTestId("key_export_hex").className).toContain("cg-selectable");
+    expect((await screen.findByTestId("yourKey.exportCard.pem.value")).className).toContain("cg-selectable");
+    expect(screen.getByTestId("yourKey.exportCard.hex.value").className).toContain("cg-selectable");
   });
 
   it("a sealed key asks for the current code first", async () => {
     const { backup } = renderExport({ keyOnDevice: true });
-    const field = await screen.findByTestId("key_export_code");
+    const field = await screen.findByTestId("yourKey.current.input");
     fireEvent.change(field, { target: { value: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE" } });
-    fireEvent.click(screen.getByTestId("key_export_reveal"));
+    fireEvent.click(screen.getByTestId("yourKey.commit.action"));
 
-    await screen.findByTestId("key_export_pem");
+    await screen.findByTestId("yourKey.exportCard.pem.value");
     expect(backup.revealFromBackup).toHaveBeenCalledWith("AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE");
   });
 
@@ -78,39 +78,39 @@ describe("KeyExportView", () => {
       revealFromBackup: vi.fn(() => Promise.resolve({ kind: "wrongCode" } as RevealResult)),
     });
     renderExport({ keyOnDevice: true, backup });
-    fireEvent.change(await screen.findByTestId("key_export_code"), {
+    fireEvent.change(await screen.findByTestId("yourKey.current.input"), {
       target: { value: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE" },
     });
-    fireEvent.click(screen.getByTestId("key_export_reveal"));
+    fireEvent.click(screen.getByTestId("yourKey.commit.action"));
 
     // YourKeyGate.md: the field's own line, and the field keeps what was typed.
     expect(await screen.findByText("That code doesn't check out.")).toBeInTheDocument();
-    expect(screen.getByTestId("key_export_code")).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByTestId("key_export_code")).toHaveValue("AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE");
-    expect(screen.queryByTestId("key_export_pem")).toBeNull();
+    expect(screen.getByTestId("yourKey.current.input")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByTestId("yourKey.current.input")).toHaveValue("AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE");
+    expect(screen.queryByTestId("yourKey.exportCard.pem.value")).toBeNull();
   });
 
   it("a browser without the key offers restore instead", async () => {
     renderExport();
     expect(await screen.findByTestId("key_export_no_actor")).toBeInTheDocument();
     expect(screen.getByTestId("key_export_restore")).toHaveAttribute("href", "/restore?from=%2Fsettings%2Fkey");
-    expect(screen.queryByTestId("key_export_reveal")).toBeNull();
+    expect(screen.queryByTestId("yourKey.commit.action")).toBeNull();
     expect(screen.getByTestId("key_export_no_actor")).toHaveTextContent("There is no key on this browser to show.");
   });
 
   it("the entered code does not linger after the reveal", async () => {
     renderExport({ keyOnDevice: true });
-    const field = await screen.findByTestId("key_export_code");
+    const field = await screen.findByTestId("yourKey.current.input");
     fireEvent.change(field, { target: { value: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE" } });
-    fireEvent.click(screen.getByTestId("key_export_reveal"));
+    fireEvent.click(screen.getByTestId("yourKey.commit.action"));
 
-    await screen.findByTestId("key_export_pem");
-    await waitFor(() => expect(screen.queryByTestId("key_export_code")).toBeNull());
+    await screen.findByTestId("yourKey.exportCard.pem.value");
+    await waitFor(() => expect(screen.queryByTestId("yourKey.current.input")).toBeNull());
   });
 
   it("the header returns to settings", async () => {
     renderExport({ seed: new Uint8Array(32) });
-    expect(await screen.findByTestId("key_export_back")).toHaveAttribute("href", "/settings");
+    expect(await screen.findByTestId("yourKey.header.back")).toHaveAttribute("href", "/settings");
   });
 
   // design/readme.md §4, "Browse collapses, task pins": a ceremony pins, and on
@@ -118,7 +118,7 @@ describe("KeyExportView", () => {
   // never hides.
   it("pins its header: the bar rides the page's edge and never collapses", async () => {
     renderExport({ seed: new Uint8Array(32) });
-    const back = await screen.findByTestId("key_export_back");
+    const back = await screen.findByTestId("yourKey.header.back");
     const bar = screen.getByTestId("key-export-header-bar");
     expect(bar.className).toMatch(/\bsticky\b/);
     expect(bar.className).toMatch(/\btop-0\b/);
@@ -131,7 +131,7 @@ describe("KeyExportView", () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     renderExport({ seed: new Uint8Array(32) });
-    await screen.findByTestId("key_export_pem");
+    await screen.findByTestId("yourKey.exportCard.pem.value");
     expect(
       screen.getByText(
         "This key signs everything you publish, and it lives only in this browser. Store a copy somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you.",
@@ -154,7 +154,7 @@ describe("KeyExportView", () => {
   ])("a browser that %s says nothing at either copy", async (_case, clipboard) => {
     Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
     renderExport({ seed: new Uint8Array(32) });
-    await screen.findByTestId("key_export_pem");
+    await screen.findByTestId("yourKey.exportCard.pem.value");
     const before = document.body.textContent;
     fireEvent.click(screen.getByRole("button", { name: "Copy the PEM block" }));
     fireEvent.click(screen.getByRole("button", { name: "Copy the raw hex" }));
@@ -162,7 +162,7 @@ describe("KeyExportView", () => {
     expect(screen.queryByText("Copied")).toBeNull();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     expect(document.body.textContent).toBe(before);
-    expect(screen.getByTestId("key_export_pem")).toBeInTheDocument();
+    expect(screen.getByTestId("yourKey.exportCard.pem.value")).toBeInTheDocument();
   });
 
   // YourKeyGate.jsx / .md
@@ -174,12 +174,12 @@ describe("KeyExportView", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Waiting for your recovery code")).toBeInTheDocument();
-    expect(screen.getByTestId("key_export_reveal")).toBeDisabled();
-    fireEvent.change(screen.getByTestId("key_export_code"), { target: { value: "AAAAA" } });
-    fireEvent.click(screen.getByTestId("key_export_reveal"));
+    expect(screen.getByTestId("yourKey.commit.action")).toBeDisabled();
+    fireEvent.change(screen.getByTestId("yourKey.current.input"), { target: { value: "AAAAA" } });
+    fireEvent.click(screen.getByTestId("yourKey.commit.action"));
     expect(await screen.findByText("A recovery code is 26 characters.")).toBeInTheDocument();
     expect(backup.revealFromBackup).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByTestId("key_export_code"), { target: { value: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE" } });
+    fireEvent.change(screen.getByTestId("yourKey.current.input"), { target: { value: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE" } });
     expect(screen.queryByText("A recovery code is 26 characters.")).not.toBeInTheDocument();
   });
 
@@ -188,10 +188,10 @@ describe("KeyExportView", () => {
       revealFromBackup: vi.fn(() => Promise.resolve({ kind: "failed", cause: new Error("net") } as RevealResult)),
     });
     renderExport({ keyOnDevice: true, backup });
-    fireEvent.change(await screen.findByTestId("key_export_code"), {
+    fireEvent.change(await screen.findByTestId("yourKey.current.input"), {
       target: { value: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE" },
     });
-    fireEvent.click(screen.getByTestId("key_export_reveal"));
+    fireEvent.click(screen.getByTestId("yourKey.commit.action"));
     expect(await screen.findByRole("alert")).toHaveTextContent("That didn't send. Try again.");
   });
 
@@ -203,14 +203,14 @@ describe("KeyExportView", () => {
         identity: seedGoneAtTheRead(leaving),
         backup: fakeBackup({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as RevealResult)) }),
       });
-      const line = await screen.findByTestId("key_export_error");
+      const line = await screen.findByTestId("yourKey.fault");
       expect(line).toHaveTextContent(/^This browser no longer holds your key\.$/);
       expect(line).toHaveAttribute("role", "alert");
       if (leaving === "none") expect(await screen.findByTestId("key_export_no_actor")).toBeInTheDocument();
-      if (leaving === "sealed") expect(await screen.findByTestId("key_export_code")).toBeInTheDocument();
+      if (leaving === "sealed") expect(await screen.findByTestId("yourKey.current.input")).toBeInTheDocument();
       await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(screen.getByTestId("key_export_error")).toBeInTheDocument();
-      expect(screen.queryByTestId("key_export_pem")).toBeNull();
+      expect(screen.getByTestId("yourKey.fault")).toBeInTheDocument();
+      expect(screen.queryByTestId("yourKey.exportCard.pem.value")).toBeNull();
       expect(backup.revealRetained).toHaveBeenCalledTimes(1);
     },
   );
@@ -220,16 +220,16 @@ describe("KeyExportView", () => {
       seed: new Uint8Array(32),
       backup: fakeBackup({ revealRetained: vi.fn(() => Promise.reject(new Error("broke"))) }),
     });
-    expect(await screen.findByTestId("key_export_error")).toHaveTextContent(/^That didn't send\. Try again\.$/);
-    expect(screen.queryByTestId("key_export_pem")).toBeNull();
+    expect(await screen.findByTestId("yourKey.fault")).toHaveTextContent(/^That didn't send\. Try again\.$/);
+    expect(screen.queryByTestId("yourKey.exportCard.pem.value")).toBeNull();
     expect(keyInDocument()).toBe(false);
   });
 
   it("a browser whose storage cannot be read shows no key and no line", async () => {
     renderExport({ identity: unreadableStorage() });
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(screen.queryByTestId("key_export_error")).toBeNull();
-    expect(screen.queryByTestId("key_export_pem")).toBeNull();
+    expect(screen.queryByTestId("yourKey.fault")).toBeNull();
+    expect(screen.queryByTestId("yourKey.exportCard.pem.value")).toBeNull();
   });
 
   // YourKeyGate.md:45
@@ -238,13 +238,73 @@ describe("KeyExportView", () => {
       keyOnDevice: true,
       backup: fakeBackup({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as RevealResult)) }),
     });
-    fireEvent.change(await screen.findByTestId("key_export_code"), {
+    fireEvent.change(await screen.findByTestId("yourKey.current.input"), {
       target: { value: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE" },
     });
-    fireEvent.click(screen.getByTestId("key_export_reveal"));
-    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(/^There's no backup on the server to open\.$/);
-    expect(screen.getByTestId("key_export_code")).toHaveValue("AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE");
-    expect(screen.queryByTestId("key_export_pem")).toBeNull();
+    fireEvent.click(screen.getByTestId("yourKey.commit.action"));
+    expect(await screen.findByTestId("yourKey.fault")).toHaveTextContent(/^There's no backup on the server to open\.$/);
+    expect(screen.getByTestId("yourKey.current.input")).toHaveValue("AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE");
+    expect(screen.queryByTestId("yourKey.exportCard.pem.value")).toBeNull();
+  });
+
+  // YourKeyGate.jsx: the line stands on its own between the field and the commit.
+  it("the gate's line stands between the field and Show my key", async () => {
+    renderExport({
+      keyOnDevice: true,
+      backup: fakeBackup({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as RevealResult)) }),
+    });
+    const field = await screen.findByTestId("yourKey.current.input");
+    fireEvent.change(field, { target: { value: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE" } });
+    fireEvent.click(screen.getByTestId("yourKey.commit.action"));
+    const line = await screen.findByTestId("yourKey.fault");
+    expect(line).toHaveAttribute("role", "alert");
+    expect(line.className).toContain("text-error");
+    expect(line.previousElementSibling).toBe(screen.getByTestId("yourKey.current"));
+    expect(line.nextElementSibling).toBe(screen.getByTestId("yourKey.commit"));
+    expect(screen.getByTestId("yourKey.commit.action")).toBeEnabled();
+    // YourKeyGate.md: a disabled commit wears no line above it.
+    fireEvent.change(field, { target: { value: "" } });
+    expect(screen.queryByTestId("yourKey.fault")).toBeNull();
+  });
+
+  // YourKey.jsx, the `read` chip's `failed`: the paragraph, and the line right under it.
+  it("a failed read stands under the paragraph, with no card and no note", async () => {
+    renderExport({
+      seed: new Uint8Array(32),
+      backup: fakeBackup({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as RevealResult)) }),
+    });
+    const line = await screen.findByTestId("yourKey.fault");
+    expect(line.previousElementSibling).toBe(screen.getByTestId("yourKey.body"));
+    expect(screen.queryByTestId("yourKey.exportCard")).toBeNull();
+    expect(screen.queryByTestId("yourKey.note")).toBeNull();
+  });
+
+  // nodes.json `YourKey` and `YourKeyGate`: each path the registry gives stands
+  // on the page in one of its states, and no other does.
+  it("wears every path the two boards register", async () => {
+    const { unmount } = renderExport({ seed: new Uint8Array(32) });
+    await screen.findByTestId("yourKey.exportCard.pem.value");
+    const key = wornStepPaths("yourKey");
+    unmount();
+    const failed = renderExport({
+      seed: new Uint8Array(32),
+      backup: fakeBackup({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as RevealResult)) }),
+    });
+    await screen.findByTestId("yourKey.fault");
+    key.push(...wornStepPaths("yourKey"));
+    failed.unmount();
+    expect([...new Set(key)].sort()).toEqual(registeredStepPaths("YourKey", "yourKey"));
+
+    renderExport({
+      keyOnDevice: true,
+      backup: fakeBackup({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as RevealResult)) }),
+    });
+    fireEvent.change(await screen.findByTestId("yourKey.current.input"), {
+      target: { value: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE" },
+    });
+    fireEvent.click(screen.getByTestId("yourKey.commit.action"));
+    await screen.findByTestId("yourKey.fault");
+    expect([...new Set(wornStepPaths("yourKey"))].sort()).toEqual(registeredStepPaths("YourKeyGate", "yourKey"));
   });
 
   // YourKeyAbsent.jsx / .md

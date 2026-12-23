@@ -13,12 +13,14 @@ import { fakeIdentityStore } from "@/test/identity";
 import {
   fakeReveals,
   keyInDocument,
+  registeredStepPaths,
   setClipboard,
   TEST_CODE,
   TEST_HEX,
   TEST_PEM,
   TEST_SEED,
   unreadableStorage,
+  wornStepPaths,
 } from "@/test/key-reveal";
 import { renderWithProviders } from "@/test/providers";
 import { SignOutConfirm } from "./sign-out-confirm";
@@ -47,7 +49,7 @@ function renderWithKey({
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
   const answers = { onMakeCode: vi.fn(), onLock: vi.fn(), onErase: vi.fn(), onDismiss: vi.fn() };
-  renderWithProviders(
+  const { unmount } = renderWithProviders(
     <SignOutConfirm
       {...answers}
       {...props}
@@ -56,7 +58,7 @@ function renderWithKey({
     />,
     { store },
   );
-  return { ...answers, backup };
+  return { ...answers, backup, unmount };
 }
 
 const follows = (first: Element, second: Element) =>
@@ -173,12 +175,25 @@ describe("the sign-out dialog's key step", () => {
     const answers = renderWithKey({
       backup: fakeReveals({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as const)) }),
     });
-    const line = await screen.findByTestId("key-step-fault");
+    const line = await screen.findByTestId("settings.dialog.export.fault");
     expect(line).toHaveTextContent(/^This browser no longer holds your key\.$/);
     expect(line.previousElementSibling).toBe(screen.getByTestId("settings.dialog.export.lead"));
     expect(screen.getByTestId("settings.dialog")).toContainElement(line);
     expect(keyInDocument()).toBe(false);
     pressEach(answers);
+  });
+
+  // nodes.json `SignOutConfirm`: the step's paths with the key shown and with
+  // the kept key's read failed. The board draws no sealed state.
+  it("wears every path the board registers for the step", async () => {
+    const shown = renderWithKey();
+    await screen.findByTestId("settings.dialog.export.pem.value");
+    const worn = wornStepPaths("settings.dialog.export");
+    shown.unmount();
+    renderWithKey({ backup: fakeReveals({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as const)) }) });
+    await screen.findByTestId("settings.dialog.export.fault");
+    worn.push(...wornStepPaths("settings.dialog.export"));
+    expect([...new Set(worn)].sort()).toEqual(registeredStepPaths("SignOutConfirm", "settings.dialog.export"));
   });
 
   // JoinPrompt.jsx `DialogSurface`: a dialog with a step scrolls inside its

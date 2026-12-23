@@ -671,6 +671,32 @@ describe("ProfileScreen", () => {
     expect(screen.getByRole("main")).not.toHaveTextContent("@marlow");
   });
 
+  // ProfileDeleted.md:95.
+  it("a deleted account's page ends a guest's collapsing top with the legal doors, and no reader's", async () => {
+    server.use(
+      gqlLink.query("UserProfile", () =>
+        HttpResponse.json({
+          data: {
+            user: {
+              ...profile("u2", "marlow", null),
+              displayName: { __typename: "ModeratedText", value: null, status: "REDACTED" },
+              websiteUrl: moderated(null),
+            },
+          },
+        }),
+      ),
+      recordsHandler([]),
+    );
+    const guest = renderWithProviders(<ProfileScreen handle="marlow" />);
+    await screen.findByTestId(byNode("profile.identity.removalMark"));
+    expect(screen.getByTestId("collapsing-top").lastElementChild).toBe(theLegalDoors("profile.legal")[0]!.parentElement);
+    guest.unmount();
+    server.use(meHandler());
+    renderWithProviders(<ProfileScreen handle="marlow" />, { store: signedInStore() });
+    await screen.findByTestId(byNode("profile.identity.removalMark"));
+    expectNoLegalDoors();
+  });
+
   it("makes the stance the header's primary action on another actor", async () => {
     server.use(
       gqlLink.query("UserProfile", () =>
