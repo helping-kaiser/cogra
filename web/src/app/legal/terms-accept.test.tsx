@@ -127,6 +127,18 @@ afterEach(() => {
 });
 
 describe("who meets Accept", () => {
+  it("Terms.md:53 finds a bare mail address in the text to accept a link to their mail, in both languages", async () => {
+    const bare = version(2, "Write to mail@example.org.");
+    bare.texts[0]!.body = "Schreib an post@example.org.";
+    waits(bare);
+    openTerms();
+    await text();
+    expect(accept()).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "mail@example.org" })).toHaveAttribute("href", "mailto:mail@example.org");
+    fireEvent.click(screen.getByTestId("terms.text.language"));
+    expect(screen.getByRole("link", { name: "post@example.org" })).toHaveAttribute("href", "mailto:post@example.org");
+  });
+
   it("the account the announced version waits for, at the end of that version's text", async () => {
     waits(version(2, NEW));
     openTerms();
