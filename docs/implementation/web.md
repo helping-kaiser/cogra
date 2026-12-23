@@ -705,6 +705,26 @@ from existing assets, never redrawn: the tile (`icon.svg`) for the
 `any` icons, and Android's adaptive launcher icon for the `maskable`
 one, so the installed web app wears the native app's icon.
 
+**Settings offers it.** `Add CoGra to your home screen` leads the
+Clearing data group where the browser can install the app and does not
+run it installed. How it installs is read in one place
+(`src/lib/session/install-app.ts`):
+
+| Browser | How it is known | The tap |
+|---|---|---|
+| Chromium: Chrome, Edge, Samsung Internet, on a phone or a desktop | it fires `beforeinstallprompt`, once, usually at page load | the browser's own install prompt |
+| Safari on an iPhone | its user agent, matched whole; no API says it | the dialog with the steps (`SettingsInstallHelp`) |
+| Any other, a page inside another app, and the installed app | neither | no row |
+
+An iPad reports a Mac, and an iPhone asked for the desktop site does too,
+so neither is recognised. The root layout mounts `InstallOfferKeeper` so
+the event is heard on whichever page the visit began. It is not
+cancelled: the browser's own install hint is the browser's to show. An
+offer is spent by its prompt, and the row goes until the browser makes
+another. The dialog stands on a history entry of its own
+(`src/lib/compose/stage-history.ts`), since Safari's Back is a step in
+the history and would otherwise leave Settings.
+
 **The status bar takes the app's ground.** The app respects the
 status bar's strip — nothing is drawn under it — and colours it with
 the theme the app paints, as the Android app does (its system-bar
