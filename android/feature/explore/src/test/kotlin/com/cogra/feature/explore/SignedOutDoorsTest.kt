@@ -83,6 +83,8 @@ class SignedOutDoorsTest {
         results = ExploreResults(emptyList(), null, false, false, "brackish", guest.filter),
     )
 
+    /** What each board leaves free under the line. */
+    private val under = mapOf("Explore" to 0f, "ExploreNone" to 8f)
     private val pages = mapOf("Explore" to explore(guest), "ExploreNone" to explore(nothing))
 
     @Test
@@ -98,7 +100,7 @@ class SignedOutDoorsTest {
             board = name
             compose.waitForIdle()
             val line = compose.onNodeWithTag("explore.legal", useUnmergedTree = true).getUnclippedBoundsInRoot()
-            assertWithMessage(name).that(line.bottom.value)
+            assertWithMessage(name).that(line.bottom.value + under.getValue(name))
                 .isWithin(1f).of(compose.onRoot().getUnclippedBoundsInRoot().bottom.value)
         }
     }

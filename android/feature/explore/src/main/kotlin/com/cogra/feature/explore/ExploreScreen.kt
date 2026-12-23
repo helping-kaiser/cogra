@@ -579,7 +579,7 @@ private fun Results(
                 if (state.nothingLine) item(key = "none") { ResultsLine(stringResource(R.string.explore_none)) }
             }
             resultsTail(state, actions)
-            legalDoorsFoot(EXPLORE / "legal", doorsStand)
+            legalDoorsFoot(EXPLORE / "legal", doorsStand, Modifier.padding(bottom = Space.x2))
         }
     }
 }

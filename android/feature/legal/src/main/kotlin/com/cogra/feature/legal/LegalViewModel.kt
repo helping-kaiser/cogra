@@ -219,12 +219,12 @@ class LegalViewModel @Inject constructor(
         }
     }
 
-    /** Not a server out of reach, so the page does not say it is one. */
-    private fun noAnswerToShow(why: String): Outcome<Nothing> =
-        Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, why)))
-
     private data class Request(val kind: LegalDocumentKind, val languageTag: String, val versionInForce: Boolean)
 }
+
+/** Not a server out of reach, so the page does not say it is one. */
+private fun noAnswerToShow(why: String): Outcome<Nothing> =
+    Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, why)))
 
 private fun Outcome<*>.fault(): ConsentFault? = when (this) {
     is Outcome.Success -> null

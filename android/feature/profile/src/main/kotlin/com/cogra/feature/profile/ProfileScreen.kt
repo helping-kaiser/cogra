@@ -437,14 +437,7 @@ fun ProfileScreen(
                 } else {
                     ProfileHeaderBar(state.profile, collapsingTop, onBack, backDescription)
                 }
-                // Directly under the header, collapsing with it (FeedDeleting.md:5).
-                CollapsingTopBand(collapsingTop) { deletionBand() }
-                CollapsingTopBanner(collapsingTop) { keyBanner() }
-                // A page with nothing to read ends, and carries the doors at its foot; a
-                // deleted account's page is drawn with none.
-                if (!state.unread && state.profile?.deleted != true) {
-                    LegalDoorsTop(collapsingTop, PROFILE / "legal")
-                }
+                ProfileTopLines(state, collapsingTop, deletionBand, keyBanner)
             }
         },
     ) { padding ->
@@ -565,6 +558,21 @@ private fun ProfileBand(
         colors = surfaceTopAppBarColors(),
         scrollBehavior = collapsingTop.scrollBehavior,
     )
+}
+
+/** What stands directly under the header, collapsing with it (FeedDeleting.md:5; ProfileOther.md:147). */
+@Composable
+private fun ProfileTopLines(
+    state: ProfileUiState,
+    top: CollapsingTop,
+    deletionBand: @Composable () -> Unit,
+    keyBanner: @Composable () -> Unit,
+) {
+    CollapsingTopBand(top) { deletionBand() }
+    CollapsingTopBanner(top) { keyBanner() }
+    // A page with nothing to read ends, and carries the doors at its foot; a
+    // deleted account's page is drawn with none.
+    if (!state.unread && state.profile?.deleted != true) LegalDoorsTop(top, PROFILE / "legal")
 }
 
 /** Nobody by this name, or no answer: nothing to read, and nothing a pull refreshes. */
