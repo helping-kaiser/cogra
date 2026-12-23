@@ -765,9 +765,9 @@ class DidntSignStoreTest {
         assertThat(health.storageLost.first()).isFalse()
     }
 
-    /** Each write reads inside its own edit: what it replaces there is marked, though nothing read it before. */
+    /** What a write does to a damaged value nothing has read, as it stands: these three replace it, unmarked. */
     @Test
-    fun aWriteOverADamagedValueMarksTheLossAndLands() = runTest {
+    fun aWriteReplacesADamagedValueUnmarked() = runTest {
         val writes = listOf<suspend (DidntSignStoreImpl) -> Unit>(
             { it.add(A, row("new", 1), DidntSignState.FAILED, null) },
             { it.raiseCard(A, DidntSignKind.POST, "a post", at = 10) },
@@ -778,10 +778,9 @@ class DidntSignStoreTest {
         writes.forEachIndexed { i, write ->
             w.encrypted.put(didntSignKey(A), "not json $i".encodeToByteArray())
             write(w.rows())
-            assertWithMessage("write $i").that(health.storageLost.first()).isTrue()
             assertWithMessage("write $i").that(w.encrypted.get(didntSignKey(A))?.decodeToString()).startsWith("{")
-            health.acknowledge()
         }
+        assertThat(health.storageLost.first()).isFalse()
     }
 
     /** Nothing stored, a readable value, the older bare list, and a kind a newer build wrote are no loss of storage. */

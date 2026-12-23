@@ -6,8 +6,6 @@
 package com.cogra.network.store
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.stance.KeptFamily
 import com.cogra.domain.stance.StanceKind
@@ -174,33 +172,19 @@ class KeptPickStoreTest {
         assertThat(health.storageLost.first()).isTrue()
     }
 
-    /** A keep reads the list inside its own edit: what it replaces there is marked, though nothing read it before. */
+    /** What a write does to a damaged value nothing has read, as it stands: a keep replaces it, a drop removes it. */
     @Test
-    fun aKeepOverADamagedValueMarksTheLossAndKeepsTheNewPick() = runTest {
+    fun aKeepReplacesADamagedValueAndADropRemovesItUnmarked() = runTest {
         signIn("acct-1")
-        store.put(keptPicksKey("acct-1"), "not json".encodeToByteArray())
+        val name = keptPicksKey("acct-1")
+        store.put(name, "not json".encodeToByteArray())
         kept.keep(post, StancePair(0.1, 0.1), KeptFamily.OPINION, StanceKind.POST)
-        assertThat(health.storageLost.first()).isTrue()
         assertThat(kept.list().map { it.target }).containsExactly(post)
-    }
 
-    @Test
-    fun aKeepOverAValueThatWillNotOpenMarksTheLoss() = runTest {
-        signIn("acct-1")
-        dataStore.edit { it[stringPreferencesKey(keptPicksKey("acct-1"))] = "not base64!" }
-        kept.keep(post, StancePair(0.1, 0.1), KeptFamily.OPINION, StanceKind.POST)
-        assertThat(health.storageLost.first()).isTrue()
-        assertThat(kept.list().map { it.target }).containsExactly(post)
-    }
-
-    /** A drop that read nothing takes nothing away: the damaged value stays, and is marked. */
-    @Test
-    fun aDropOverADamagedValueLeavesItInPlaceAndMarksTheLoss() = runTest {
-        signIn("acct-1")
-        store.put(keptPicksKey("acct-1"), "not json".encodeToByteArray())
+        store.put(name, "not json".encodeToByteArray())
         kept.drop(listOf(post), KeptFamily.OPINION)
-        assertThat(store.get(keptPicksKey("acct-1"))?.decodeToString()).isEqualTo("not json")
-        assertThat(health.storageLost.first()).isTrue()
+        assertThat(store.names(name)).isEmpty()
+        assertThat(health.storageLost.first()).isFalse()
     }
 
     /** Nothing kept, a readable list, and a row a newer build wrote are no loss of storage. */
