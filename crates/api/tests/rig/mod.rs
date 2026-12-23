@@ -562,14 +562,9 @@ impl WireRig {
         .expect("seals");
         let host_key = self.standin.host_public_key().await.expect("host key");
         let witness = pre.approve(key, &sealed, &host_key).expect("approves");
-        api::relay::submit_approval(
-            &boundary,
-            &self.pool,
-            staged_id,
-            witness.approval_signature,
-        )
-        .await
-        .expect("relays");
+        api::relay::submit_approval(&boundary, &self.pool, staged_id, witness.approval_signature)
+            .await
+            .expect("relays");
     }
 
     /// One `uploadMedia` multipart request, built to the multipart-request
