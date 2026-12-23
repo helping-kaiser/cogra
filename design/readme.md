@@ -15088,9 +15088,7 @@ Imprint is a third reading page on the legal pages' body: the door reads
 English after it, with no language line, no version line, no `Contents` and
 no `Accept`; its words are placeholder and name nobody. On a page whose list
 never ends (`FeedBare`, `Main`, `TagPage`, `ProfileOther`) no foot can be
-reached: the line drawn last in the collapsing top is a proposal, and its
-place waits for jakob (backlog 428), as does his blessing of the Imprint's
-fault sentence.
+reached: the line stands last in the collapsing top (jakob 2026-12-23).
 
 - **Registry:** nothing lost; 274 boards, 11158 board-paths, 2747 distinct
   paths, 704 rule entries. Added: `legal` with `imprint`, `privacy` and

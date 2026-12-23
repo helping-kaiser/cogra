@@ -65,9 +65,8 @@
    REGISTERED under the `profile` prefix (design ⇄ impl seam 059/061): another
    person's page is the same surface as your own, named by the same body
    names. */
-/* THE LEGAL DOORS: on a page whose list never ends, the
-   line stands last in the collapsing top. PROPOSED, not ruled: the place on
-   these pages waits for jakob. */
+/* THE LEGAL DOORS (jakob 2026-12-23, D): on a page whose list never ends,
+   the line stands last in the collapsing top. */
 export const NODE = "profile";
 export const PROPS = {
   from: { editor: "enum", options: ["feed", "profile", "stream"], default: "feed" },

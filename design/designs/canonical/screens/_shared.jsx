@@ -491,8 +491,8 @@ function JoinPrivacyNotice() {
 
    A PAGE WHOSE LIST NEVER ENDS HAS NO FOOT TO REACH (`place` = `top`): the
    same line stands as the last line of the collapsing top, leaving and
-   returning with it. PROPOSED, not ruled: where the doors sit on those pages
-   waits for jakob.
+   returning with it, on every one of them (jakob 2026-12-23, D). The stream
+   of reels and the crash screen carry no doors.
 
    `here` is the legal page the line stands on: its own door stays, marked as
    the current page, and a press returns the page to its top.

@@ -14,9 +14,8 @@
    prefix and body names — `band`, `filterTrigger`, `card`, `bottomBar` — and
    the borrowed-view band by `ApplicantFeed`'s name, `borrowedViewBand`. The
    APK line carries no name: no board registers it. */
-/* THE LEGAL DOORS: on a page whose list never ends, the
-   line stands last in the collapsing top. PROPOSED, not ruled: the place on
-   these pages waits for jakob. */
+/* THE LEGAL DOORS (jakob 2026-12-23, D): on a page whose list never ends,
+   the line stands last in the collapsing top. */
 export const NODE = "feed";
 export function Screen() {
   return (

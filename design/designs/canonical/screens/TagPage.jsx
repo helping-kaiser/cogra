@@ -188,9 +188,8 @@
 const LONG_NAME ="salt_maps_of_the_coast_road_and_the_third_headland_light_and_the_third_headland_light_and_the_third_headland_light_and_the_third";
 const MIDDLE_NAME = LONG_NAME.slice(0, 85);
 
-/* THE LEGAL DOORS: on a page whose list never ends, the
-   line stands last in the collapsing top. PROPOSED, not ruled: the place on
-   these pages waits for jakob. The read that failed and
+/* THE LEGAL DOORS (jakob 2026-12-23, D): on a page whose list never ends,
+   the line stands last in the collapsing top. The read that failed and
    the tag that doesn't exist end, so the line is their foot. */
 export const NODE = "tagPage";
 export const FRAME = { width: 390, height: 1344 };

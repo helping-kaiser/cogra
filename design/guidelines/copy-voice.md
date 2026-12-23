@@ -4093,7 +4093,9 @@ text's words are the documents'; these are the app's:
 **The doors to the legal pages, and the Imprint** (jakob 2026-12-22):
 
 - `Imprint` · `Privacy Policy` · `Terms`: one quiet line of three links on
-  every signed-out screen, in this order. **Drawn** on the signed-out boards'
+  every signed-out screen, in this order, save the stream of reels and the
+  crash screen; on a page whose list never ends, the last line of the
+  collapsing top (jakob 2026-12-23, D). **Drawn** on the signed-out boards'
   `legal`.
 - `Imprint`: the row in Settings' About group, after `Terms`, and every other
   door to the page. **Drawn** on `Settings`.
