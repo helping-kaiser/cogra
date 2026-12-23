@@ -1,6 +1,8 @@
 package com.cogra.feature.legal
 
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
+import com.cogra.domain.UserError
 import com.cogra.domain.legal.LegalDocumentKind
 import com.cogra.domain.legal.LegalText
 import com.cogra.domain.legal.TermsAcceptance
@@ -45,7 +47,7 @@ class LegalViewModelTest {
         vm.open(LegalDocumentKind.TERMS, "de-AT")
         assertThat(vm.state.value).isEqualTo(LegalUiState.Loading)
         advanceUntilIdle()
-        assertThat(vm.state.value).isEqualTo(LegalUiState.Ready(german))
+        assertThat(vm.state.value).isEqualTo(LegalUiState.Ready(german, other = english))
     }
 
     @Test
@@ -53,7 +55,7 @@ class LegalViewModelTest {
         vm.open(LegalDocumentKind.TERMS, "en")
         advanceUntilIdle()
         vm.open(LegalDocumentKind.TERMS, "en")
-        assertThat(vm.state.value).isEqualTo(LegalUiState.Ready(english))
+        assertThat(vm.state.value).isEqualTo(LegalUiState.Ready(english, other = german))
         advanceUntilIdle()
         assertThat(documents.reads).containsExactly(LegalDocumentKind.TERMS)
     }
@@ -64,33 +66,65 @@ class LegalViewModelTest {
         advanceUntilIdle()
         vm.open(LegalDocumentKind.TERMS, "de")
         advanceUntilIdle()
-        assertThat(vm.state.value).isEqualTo(LegalUiState.Ready(german))
+        assertThat(vm.state.value).isEqualTo(LegalUiState.Ready(german, other = english))
     }
 
     @Test
-    fun retryAsksAgainForTheSameDocument() = runTest(dispatcher) {
+    fun theFaultStandsUntilARetryBringsTheText() = runTest(dispatcher) {
+        val offline = LegalUiState.Failed(ReadFault.NO_SERVER)
         documents.answer = { Outcome.Failed(IOException("offline")) }
         vm.open(LegalDocumentKind.PRIVACY_POLICY, "en")
         advanceUntilIdle()
-        assertThat(vm.state.value).isEqualTo(LegalUiState.Failed)
+        assertThat(vm.state.value).isEqualTo(offline)
 
+        vm.onRetry()
+        assertThat(vm.state.value).isEqualTo(offline)
+        advanceUntilIdle()
+        assertThat(vm.state.value).isEqualTo(offline)
+
+        // A second press while the first is on its way asks nothing more.
         documents.answer = { Outcome.Success(listOf(english)) }
         vm.onRetry()
-        assertThat(vm.state.value).isEqualTo(LegalUiState.Loading)
+        vm.onRetry()
         advanceUntilIdle()
         assertThat(vm.state.value).isEqualTo(LegalUiState.Ready(english))
-        assertThat(documents.reads)
-            .containsExactly(LegalDocumentKind.PRIVACY_POLICY, LegalDocumentKind.PRIVACY_POLICY)
+        assertThat(documents.reads).isEqualTo(List(3) { LegalDocumentKind.PRIVACY_POLICY })
+    }
+
+    // Terms.md:79 (jakob 2026-12-23, M7): an answer, at the opening or at a press of Retry.
+    @Test
+    fun anErrorTheServerAnsweredIsNotAServerOutOfReach() = runTest(dispatcher) {
+        val error = Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, "no")))
+        documents.answer = { error }
+        vm.open(LegalDocumentKind.TERMS, "en")
+        advanceUntilIdle()
+        assertThat(vm.state.value).isEqualTo(LegalUiState.Failed(ReadFault.NOT_THROUGH))
+        documents.answer = { Outcome.Failed(IOException("offline")) }
+        vm.onRetry()
+        advanceUntilIdle()
+        assertThat(vm.state.value).isEqualTo(LegalUiState.Failed(ReadFault.NO_SERVER))
+    }
+
+    // Terms.md:31: the same version, in the same place, with nothing read again.
+    @Test
+    fun theLanguageLineSwapsTheTextWithoutARead() = runTest(dispatcher) {
+        vm.open(LegalDocumentKind.TERMS, "en")
+        advanceUntilIdle()
+        vm.onLanguage()
+        assertThat(vm.state.value).isEqualTo(LegalUiState.Ready(german, other = english))
+        vm.onLanguage()
+        assertThat(vm.state.value).isEqualTo(LegalUiState.Ready(english, other = german))
+        assertThat(documents.reads).hasSize(1)
     }
 
     @Test
-    fun noVersionInForceAndNoLanguageToFallBackOnAreFailedReads() = runTest(dispatcher) {
+    fun noVersionInForceAndNoLanguageToFallBackOnAreAnswersWithoutAText() = runTest(dispatcher) {
         for (texts in listOf(emptyList(), listOf(german))) {
             documents.answer = { Outcome.Success(texts) }
             val page = viewModel()
             page.open(LegalDocumentKind.TERMS, "fr")
             advanceUntilIdle()
-            assertThat(page.state.value).isEqualTo(LegalUiState.Failed)
+            assertThat(page.state.value).isEqualTo(LegalUiState.Failed(ReadFault.NOT_THROUGH))
         }
     }
 }

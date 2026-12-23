@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.ComposeNavigator
@@ -24,6 +25,7 @@ import com.cogra.domain.AccountState
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.UserProfile
+import com.cogra.domain.legal.LegalText
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.ScriptedLegalDocumentRepository
@@ -191,19 +193,39 @@ class TermsAcceptNavigationTest {
         assertThat(theWordStands()).isFalse()
     }
 
-    // The form can stand over a signed-in account (Join.md:7), and the law gives
-    // `Accept` from whichever door the page was opened (TermsAccept.md:5).
+    // TermsAccept.md:47 (jakob 2026-12-23, M1): the form can stand over a
+    // signed-in account (Join.md:7), and its page is the form's all the same.
     @Test
-    fun anAcceptanceFromTheJoinFormReturnsToTheForm() {
+    fun theJoinFormsTermsAreTheVersionInForceWithNothingToAccept() {
         open(Join("0b54c8ea-9f10-4c4e-8d67-2a1f3f6de901", "mira", "Mira Voss"))
         waitForTag("join.handle.input")
         open(Terms(LegalDoor.JOIN))
+        waitForTag("terms.text")
+        compose.onNode(hasText("Words."), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("terms.text.consent").assertDoesNotExist()
+        compose.onNodeWithTag("terms.header.back").assertContentDescriptionEquals("Back").performClick()
+        waitForRoute<Join>()
+        assertThat(legal.accepted).isEmpty()
+    }
+
+    // The Terms opened from the Privacy Policy's text ask as from any door but
+    // the join form's; the page beneath has nothing left to ask.
+    @Test
+    fun anAcceptanceOnTheTermsOpenedFromThePrivacyPolicyReturnsThere() {
+        legal.answer = { Outcome.Success(listOf(LegalText("en", "[The Terms](/terms) say more."))) }
+        openFromSettings()
+        open(PrivacyPolicy(LegalDoor.LEGAL_PAGE))
+        waitForTag("privacy.text")
+        compose.onNode(hasText("The Terms say more."), useUnmergedTree = true).performFirstLinkClick()
         waitForTag("terms.text.consent")
         compose.onNodeWithTag("terms.header.back").assertContentDescriptionEquals("Back")
         accept()
-        waitForRoute<Join>()
+        waitForRoute<PrivacyPolicy>()
         waitForTheWord()
-        waitForTag("shell_snackbar")
+        compose.onNodeWithTag("privacy.header.back").performClick()
+        waitForRoute<Terms>()
+        waitForTag("terms.text")
+        compose.onNodeWithTag("terms.text.consent").assertDoesNotExist()
     }
 
     private companion object {

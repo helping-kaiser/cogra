@@ -104,6 +104,13 @@ class LegalDocumentRepositoryTest {
         assertThat(read()).isInstanceOf(Outcome.Failed::class.java)
     }
 
+    // Terms.md:79: the page says it did not go through, never that no server was reached.
+    @Test
+    fun aServerFaultOnTheReadIsAnAnswer() = runTest {
+        enqueue("""{"data":null,"errors":[{"message":"no","extensions":{"code":"INTERNAL"}}]}""")
+        assertThat(codes(read())).containsExactly(ErrorCode.INTERNAL)
+    }
+
     private fun version(number: Int, body: String) =
         """{"__typename":"LegalVersion","version":$number,"texts":[
            {"__typename":"LegalText","language":"en","body":"$body"}]}"""

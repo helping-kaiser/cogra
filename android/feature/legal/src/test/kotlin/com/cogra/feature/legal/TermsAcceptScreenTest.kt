@@ -36,8 +36,12 @@ class TermsAcceptScreenTest {
     private var presses = 0
 
     /** Version [number], longer than the screen: `<word> 1` to `<word> 80`. */
-    private fun version(number: Int?, word: String) =
-        LegalUiState.Ready(LegalText("en", (1..80).joinToString("\n\n") { "$word $it" }), toAccept = number)
+    private fun version(number: Int?, word: String, swaps: Int = 0) =
+        LegalUiState.Ready(
+            LegalText("en", (1..80).joinToString("\n\n") { "$word $it" }),
+            toAccept = number,
+            swaps = swaps,
+        )
 
     private fun show() = compose.setContent {
         LegalScreen(
@@ -92,7 +96,7 @@ class TermsAcceptScreenTest {
         state = LegalUiState.Loading
         show()
         accept().assertDoesNotExist()
-        state = LegalUiState.Failed
+        state = LegalUiState.Failed(ReadFault.NO_SERVER)
         compose.waitForIdle()
         accept().assertDoesNotExist()
     }
@@ -141,7 +145,7 @@ class TermsAcceptScreenTest {
         show()
         accept().performScrollTo()
         words("Two 1").assertIsNotDisplayed()
-        state = version(3, "Three")
+        state = version(3, "Three", swaps = 1)
         compose.waitForIdle()
         words("Three 1").assertIsDisplayed()
         accept().assertIsNotDisplayed()

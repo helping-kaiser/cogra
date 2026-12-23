@@ -48,7 +48,8 @@ class TermsAcceptViewModelTest {
 
     private fun refused(code: ErrorCode) = Outcome.Refused(listOf(UserError(code, "the server's own words")))
 
-    private fun ready(body: String, toAccept: Int?) = LegalUiState.Ready(LegalText("en", body), toAccept)
+    private fun ready(body: String, toAccept: Int?, swaps: Int = 0) =
+        LegalUiState.Ready(LegalText("en", body), toAccept, swaps = swaps)
 
     private fun TestScope.openTerms() {
         vm.open(LegalDocumentKind.TERMS, "en")
@@ -67,6 +68,50 @@ class TermsAcceptViewModelTest {
         // One read decides both the text and the question.
         assertThat(documents.accountReads).isEqualTo(1)
         assertThat(documents.reads).isEmpty()
+    }
+
+    // TermsAccept.md:47 (jakob 2026-12-23, M1): the form's own page, whoever is signed in behind it.
+    @Test
+    fun fromTheJoinFormTheVersionInForceStandsAndNothingWaits() = runTest(dispatcher) {
+        documents.answer = { Outcome.Success(listOf(LegalText("en", "In force"))) }
+        vm.open(LegalDocumentKind.TERMS, "en", versionInForce = true)
+        advanceUntilIdle()
+        assertThat(vm.state.value).isEqualTo(ready("In force", toAccept = null))
+        assertThat(documents.accountReads).isEqualTo(0)
+        vm.onAccept()
+        advanceUntilIdle()
+        assertThat(documents.accepted).isEmpty()
+    }
+
+    // TermsAccept.md:45; and the newer text keeps the language the reader chose.
+    @Test
+    fun theGermanTextAcceptsTheSameVersionAndANewerOneStaysGerman() = runTest(dispatcher) {
+        fun both(version: Int) = Outcome.Success(
+            AccountTerms(listOf(LegalText("en", "v$version"), LegalText("de", "V$version")), version),
+        )
+        documents.accountTerms = { both(2) }
+        openTerms()
+        vm.onLanguage()
+        assertThat((vm.state.value as LegalUiState.Ready).toAccept).isEqualTo(2)
+        documents.acceptance = { version -> if (version == 2) newerAnnounced else Outcome.Success(Unit) }
+        documents.accountTerms = { both(3) }
+        vm.onAccept()
+        advanceUntilIdle()
+        assertThat(vm.state.value).isEqualTo(
+            LegalUiState.Ready(LegalText("de", "V3"), toAccept = 3, other = LegalText("en", "v3"), swaps = 1),
+        )
+        vm.onAccept()
+        advanceUntilIdle()
+        assertThat(documents.accepted).containsExactly(2, 3).inOrder()
+    }
+
+    // TermsAccept.md:21: a page left open under the one the version was accepted on asks no more.
+    @Test
+    fun aVersionAcceptedOnAnotherPageLeavesNothingToAccept() = runTest(dispatcher) {
+        openTerms()
+        acceptance.press(2)
+        advanceUntilIdle()
+        assertThat(vm.state.value).isEqualTo(ready(NEW, toAccept = null))
     }
 
     @Test
@@ -93,7 +138,7 @@ class TermsAcceptViewModelTest {
     fun aReadThatDidNotAnswerIsAFailedRead() = runTest(dispatcher) {
         documents.accountTerms = { Outcome.Failed(IOException("offline")) }
         openTerms()
-        assertThat(vm.state.value).isEqualTo(LegalUiState.Failed)
+        assertThat(vm.state.value).isEqualTo(LegalUiState.Failed(ReadFault.NO_SERVER))
         documents.waits(2, NEW)
         vm.onRetry()
         advanceUntilIdle()
@@ -108,7 +153,7 @@ class TermsAcceptViewModelTest {
         val page = LegalViewModel(documents, acceptance, unreadable)
         page.open(LegalDocumentKind.TERMS, "en")
         advanceUntilIdle()
-        assertThat(page.state.value).isEqualTo(LegalUiState.Failed)
+        assertThat(page.state.value).isEqualTo(LegalUiState.Failed(ReadFault.NO_SERVER))
         assertThat(documents.reads).isEmpty()
     }
 
@@ -170,7 +215,7 @@ class TermsAcceptViewModelTest {
 
         again.complete(Outcome.Success(AccountTerms(listOf(LegalText("en", NEWEST)), toAccept = 3)))
         advanceUntilIdle()
-        assertThat(vm.state.value).isEqualTo(ready(NEWEST, toAccept = 3))
+        assertThat(vm.state.value).isEqualTo(ready(NEWEST, toAccept = 3, swaps = 1))
         assertThat(vm.consent.value).isEqualTo(ConsentUiState())
 
         vm.onAccept()
@@ -192,7 +237,7 @@ class TermsAcceptViewModelTest {
         documents.waits(3, NEWEST)
         vm.onAccept()
         advanceUntilIdle()
-        assertThat(vm.state.value).isEqualTo(ready(NEWEST, toAccept = 3))
+        assertThat(vm.state.value).isEqualTo(ready(NEWEST, toAccept = 3, swaps = 1))
         assertThat(vm.consent.value).isEqualTo(ConsentUiState())
     }
 
@@ -207,7 +252,9 @@ class TermsAcceptViewModelTest {
         }
         vm.open(LegalDocumentKind.TERMS, "de")
         advanceUntilIdle()
-        assertThat(vm.state.value).isEqualTo(LegalUiState.Ready(LegalText("de", "Neu"), toAccept = 2))
+        assertThat(vm.state.value).isEqualTo(
+            LegalUiState.Ready(LegalText("de", "Neu"), toAccept = 2, other = LegalText("en", NEW)),
+        )
         assertThat(vm.consent.value.sending).isTrue()
         held.complete(Outcome.Success(Unit))
         advanceUntilIdle()
