@@ -116,6 +116,15 @@ describe("the reader had paused the clip: coming back never starts it (:47)", ()
     expect(clip().paused).toBe(true);
   });
 
+  it("from the reader's own profile, which the app shows at an address naming no origin", () => {
+    const go = visit("/feed", list("feed"));
+    go(POST, <Post />);
+    press();
+    go("/profile", list("profile"));
+    go(POST, <Post />);
+    expect(clip().paused).toBe(true);
+  });
+
   it("from one page after another", () => {
     const go = visit(POST, <Post />);
     press();
@@ -251,6 +260,14 @@ describe("opening the post anew is no coming back: the clip plays (:9)", () => {
     press();
     go(PROFILE, list("profile"));
     go(POST, <Post />);
+    go("/feed", list("feed"));
+    go(POST, <Post />);
+    expect(clip().paused).toBe(false);
+  });
+
+  it("from the feed, though a link had opened the post first", () => {
+    const go = visit(POST, <Post />);
+    press();
     go("/feed", list("feed"));
     go(POST, <Post />);
     expect(clip().paused).toBe(false);

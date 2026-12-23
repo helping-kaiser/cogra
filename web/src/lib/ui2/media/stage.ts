@@ -98,6 +98,61 @@ import { startPlayback } from "./playback";
 import { claim, holds, surrender } from "./video-stage";
 import type { SurfaceCover } from "../covering-layer";
 
+// ---- the way back to the post -----------------------------------------------
+//
+// THE POST'S PAGE IS BUILT ANEW EVERY TIME IT IS SHOWN, so coming back to it
+// from a page opened over it would read as an open and start a clip the reader
+// had paused: "GIVEN the reader had paused the clip -> NEVER the clip resumes
+// on its own" (PostDetailVideo.md:47), "GIVEN the clip was playing when the
+// page opened ... -> the clip resumes" (:45). So the detail says how its clip
+// stood as it leaves (`Stage.leaves`), and the next one reads it (`Stage.open`).
+//
+// WHAT TELLS A RETURN FROM AN OPEN IS THE ADDRESS. A way back leads to the
+// post's own address, its `from` included, while each list opens the post under
+// a `from` of its own, the feed under none (`back-origin.ts`). Only the list the
+// post was opened from uses the same address twice, so the clip's card standing
+// on THAT list again says the reader left the post, and what follows is an open
+// (:9). Its card on any other list says nothing: the author's profile opened
+// over the post shows this very clip.
+
+/** How a detail left its clip. */
+type Departure = {
+  readonly address: string;
+  /** The list that last showed the clip's card before the post was opened; null for a post no list opened. */
+  readonly openedFrom: string | null;
+  /** It stood still, and nothing the app did was why. */
+  readonly still: boolean;
+};
+
+const departures = new Map<ClipKey, Departure>();
+const lastList = new Map<ClipKey, string>();
+
+/** The page's address as far as it names the page and its way in. */
+function addressNow(): { readonly address: string; readonly from: string | null } {
+  const { pathname, search } = window.location;
+  const from = new URLSearchParams(search).get("from");
+  return { address: from === null ? pathname : `${pathname}?from=${from}`, from };
+}
+
+/**
+ * The clip's card stands on a list. For a post no list opened, any list that no
+ * `from` led to is the reader gone: a page opened over a post carries one.
+ */
+function standsOnList(clip: ClipKey): void {
+  // Media that is no record's has no page to come back to.
+  if (typeof clip !== "string") return;
+  const { address, from } = addressNow();
+  const openedFrom = departures.get(clip)?.openedFrom ?? null;
+  if (openedFrom === null ? from === null : openedFrom === address) departures.delete(clip);
+  lastList.set(clip, address);
+}
+
+/** Test seam: only a new document forgets every departure. */
+export function resetClipReturnsForTests(): void {
+  departures.clear();
+  lastList.clear();
+}
+
 /** A clip on the surface: its element, and where it stood at the last batch. */
 type Place = StagePlace & { readonly video: HTMLVideoElement; readonly clip: ClipKey };
 
@@ -131,6 +186,8 @@ export class Stage {
   private readonly detail: boolean;
   /** Whether the detail's open has been answered — it is the only start. */
   private opened = false;
+  /** Where the detail stands, and the list it was opened from. */
+  private opening: Omit<Departure, "still"> | null = null;
   /** The clip a covering layer stopped while it played, which the lifting may resume. */
   private coverStopped: object | null = null;
   /**
@@ -316,7 +373,11 @@ export class Stage {
    */
   arrive(key: object, carried: boolean): void {
     if (this.detail) this.open(key);
-    else if (carried) this.arrivePlaying(key);
+    else {
+      const clip = this.places.get(key)?.clip;
+      if (clip !== undefined) standsOnList(clip);
+      if (carried) this.arrivePlaying(key);
+    }
   }
 
   /**
@@ -338,8 +399,13 @@ export class Stage {
     const place = this.places.get(key);
     if (place === undefined || !this.detail || this.opened) return;
     this.opened = true;
+    const stood = this.comesBackStill(place.clip);
     if (place.veiled) {
       this.freeze(key);
+      return;
+    }
+    if (stood) {
+      this.seat(key);
       return;
     }
     // Back on the detail the device stopped it on: not an open (`takesPlace`).
@@ -350,6 +416,27 @@ export class Stage {
     const playing = !place.video.paused && holds(key, place.video);
     if (!this.allowed && !playing) return;
     this.seatOpened(key, playing);
+  }
+
+  /** Whether this open is a return to a clip that stood still as the reader left. */
+  private comesBackStill(clip: ClipKey): boolean {
+    const { address } = addressNow();
+    const left = departures.get(clip);
+    const back = left?.address === address;
+    this.opening = { address, openedFrom: back ? left.openedFrom : (lastList.get(clip) ?? null) };
+    return back && left.still;
+  }
+
+  /**
+   * The detail's page goes, said while the element still does what it did: a
+   * clip a layer or the hidden page stopped was playing, as far as the reader's
+   * word goes, and a veiled one has not been opened yet.
+   */
+  leaves(key: object): void {
+    const place = this.places.get(key);
+    if (place === undefined || this.opening === null) return;
+    const owed = this.coverStopped === key || this.hiddenPlaying === key;
+    departures.set(place.clip, { ...this.opening, still: place.video.paused && !owed && !place.veiled });
   }
 
   /**
@@ -389,6 +476,7 @@ export class Stage {
     place.qualifiedSinceTap = place.ratio >= GATE;
     this.stilled.delete(key);
     playsAgain(place.clip);
+    departures.delete(place.clip);
     this.padPaused = null;
     this.hiddenPlaying = null;
     this.coverStopped = null;
@@ -646,6 +734,7 @@ export class Stage {
     this.arrived.clear();
     this.stilled.clear();
     this.opened = false;
+    this.opening = null;
   }
 
   // ---- the machinery -----------------------------------------------------
