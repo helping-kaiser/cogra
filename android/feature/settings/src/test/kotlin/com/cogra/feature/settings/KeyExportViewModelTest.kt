@@ -1,10 +1,11 @@
 package com.cogra.feature.settings
 
-import com.cogra.crypto.ActorKey
 import com.cogra.domain.identity.ExportActorKey
 import com.cogra.domain.identity.SecretKind
+import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.testing.FakeIdentityStore
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -14,12 +15,12 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class KeyExportViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
-    private val identity = FakeIdentityStore()
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -27,24 +28,23 @@ class KeyExportViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = KeyExportViewModel(ExportActorKey(identity))
+    private fun idle() = dispatcher.scheduler.advanceUntilIdle()
 
     @Test
     fun nothingIsHeldBeforeTheReveal() = runTest(dispatcher) {
-        identity.seed = ActorKey.generate().seed()
-        val vm = viewModel()
+        val vm = KeyStepDevice().holder
+        idle()
 
-        assertThat(vm.state.value.secrets).isEmpty()
+        assertThat(vm.state.value.secrets.isEmpty()).isTrue()
         assertThat(vm.state.value.revealed).isFalse()
     }
 
     @Test
     fun theRevealCarriesTheActorKey() = runTest(dispatcher) {
-        identity.seed = ActorKey.generate().seed()
-        val vm = viewModel()
+        val vm = KeyStepDevice().holder
 
         vm.onReveal()
-        testScheduler.advanceUntilIdle()
+        idle()
 
         assertThat(vm.state.value.secrets.map { it.kind }).containsExactly(SecretKind.ACTOR_KEY)
         assertThat(vm.state.value.revealed).isTrue()
@@ -52,13 +52,165 @@ class KeyExportViewModelTest {
 
     @Test
     fun aDeviceWithoutTheKeyRevealsAnEmptyList() = runTest(dispatcher) {
-        val vm = viewModel()
+        val vm = KeyStepDevice(holdsKey = false).holder
 
         vm.onReveal()
-        testScheduler.advanceUntilIdle()
+        idle()
 
-        assertThat(vm.state.value.secrets).isEmpty()
+        assertThat(vm.state.value.secrets.isEmpty()).isTrue()
         // Revealed-and-empty is what tells "no key here" from "not yet".
         assertThat(vm.state.value.revealed).isTrue()
     }
+
+    // ------------------------------------------------------- the key step
+
+    @Test
+    fun anOpenedStepAsksOnlyWhereThisDeviceHoldsTheKey() = runTest(dispatcher) {
+        val with = KeyStepDevice().holder
+        val without = KeyStepDevice(holdsKey = false).holder
+        assertThat(with.state.value.stand).isEqualTo(KeyStepStand.NONE)
+
+        with.onStepOpened()
+        without.onStepOpened()
+        idle()
+
+        assertThat(with.state.value.stand).isEqualTo(KeyStepStand.ASKING)
+        assertThat(with.state.value.secrets.isEmpty()).isTrue()
+        assertThat(without.state.value.stand).isEqualTo(KeyStepStand.NONE)
+    }
+
+    @Test
+    fun aRefusedUnlockHoldsNoKeyAndALaterOneShowsIt() = runTest(dispatcher) {
+        val vm = KeyStepDevice().holder
+        vm.onStepOpened()
+        idle()
+
+        vm.onUnlockRefused()
+        assertThat(vm.state.value.stand).isEqualTo(KeyStepStand.REFUSED)
+        assertThat(vm.state.value.secrets.isEmpty()).isTrue()
+
+        vm.onReveal()
+        idle()
+        assertThat(vm.state.value.stand).isEqualTo(KeyStepStand.SHOWN)
+    }
+
+    @Test
+    fun theClosedStepLeavesNothingAndOpensSealedAgain() = runTest(dispatcher) {
+        val vm = KeyStepDevice().holder
+        vm.onStepOpened()
+        idle()
+        vm.onReveal()
+        idle()
+
+        vm.onStepClosed()
+        assertThat(vm.state.value == KeyExportUiState()).isTrue()
+
+        vm.onStepOpened()
+        idle()
+        assertThat(vm.state.value.stand).isEqualTo(KeyStepStand.ASKING)
+    }
+
+    @Test
+    fun aRevealStillReadingWhenTheStepClosesNeverLands() = runTest(dispatcher) {
+        val device = KeyStepDevice()
+        val answer = CompletableDeferred<ByteArray?>()
+        val slow = slowStore { answer.await() }
+        val vm = KeyExportViewModel(ExportActorKey(slow), slow, device.tokens)
+        idle()
+
+        vm.onReveal()
+        idle()
+        vm.onStepClosed()
+        answer.complete(device.identity.seed)
+        idle()
+
+        assertThat(vm.state.value == KeyExportUiState()).isTrue()
+    }
+
+    @Test
+    fun anotherAccountDropsTheKeyAndAsksForItsOwn() = runTest(dispatcher) {
+        val device = KeyStepDevice()
+        device.holder.onStepOpened()
+        idle()
+        device.holder.onReveal()
+        idle()
+        assertThat(device.holder.state.value.stand).isEqualTo(KeyStepStand.SHOWN)
+
+        device.tokens.save(KeyStepDevice.session("u2"))
+        idle()
+
+        assertThat(device.holder.state.value.secrets.isEmpty()).isTrue()
+        assertThat(device.holder.state.value.stand).isEqualTo(KeyStepStand.ASKING)
+    }
+
+    @Test
+    fun theSessionsEndDropsAKeyShownOnItsOwnPage() = runTest(dispatcher) {
+        val device = KeyStepDevice()
+        idle()
+        device.holder.onReveal()
+        idle()
+
+        device.tokens.clear()
+        idle()
+
+        assertThat(device.holder.state.value == KeyExportUiState()).isTrue()
+    }
+
+    @Test
+    fun aRotatedTokenOfTheSameAccountKeepsTheStep() = runTest(dispatcher) {
+        val device = KeyStepDevice()
+        device.holder.onStepOpened()
+        idle()
+        device.holder.onReveal()
+        idle()
+
+        device.tokens.save(KeyStepDevice.session("u1").copy(accessToken = "rotated"))
+        idle()
+
+        assertThat(device.holder.state.value.stand).isEqualTo(KeyStepStand.SHOWN)
+    }
+
+    @Test
+    fun aStoreThatCannotAnswerDrawsNoStep() = runTest(dispatcher) {
+        val broken = slowStore { throw IOException("disk") }
+        val vm = KeyExportViewModel(ExportActorKey(broken), broken, KeyStepDevice().tokens)
+
+        vm.onStepOpened()
+        idle()
+
+        assertThat(vm.state.value.stand).isEqualTo(KeyStepStand.NONE)
+    }
+
+    @Test
+    fun aRevealThatCannotReadLeavesTheButton() = runTest(dispatcher) {
+        val device = KeyStepDevice()
+        var fails = false
+        val store = slowStore { if (fails) throw IOException("disk") else device.identity.seed }
+        val vm = KeyExportViewModel(ExportActorKey(store), store, device.tokens)
+        vm.onStepOpened()
+        idle()
+
+        fails = true
+        vm.onReveal()
+        idle()
+
+        assertThat(vm.state.value.stand).isEqualTo(KeyStepStand.REFUSED)
+    }
+
+    @Test
+    fun aPrintedStateNamesNoKey() = runTest(dispatcher) {
+        val vm = KeyStepDevice().holder
+        vm.onReveal()
+        idle()
+
+        val printed = vm.state.value.toString()
+        val secret = vm.state.value.secrets.single()
+        assertThat(printed.contains(secret.hex)).isFalse()
+        assertThat(printed.contains(secret.pem.lines()[1])).isFalse()
+    }
+
+    private fun slowStore(seed: suspend () -> ByteArray?): IdentityStore =
+        object : IdentityStore by FakeIdentityStore() {
+            override suspend fun actorSeed(): ByteArray? = seed()
+        }
 }

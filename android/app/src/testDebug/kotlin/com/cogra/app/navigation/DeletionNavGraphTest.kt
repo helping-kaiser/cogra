@@ -133,6 +133,57 @@ class DeletionNavGraphTest {
         waitForRoute<Settings>()
     }
 
+    /**
+     * The key step on its three hosts, over the real holder: this device has no
+     * screen lock, so nothing is shown until the reader presses past the warning.
+     */
+    private fun showTheKeyOn(step: String) {
+        waitForTag("$step.show.action")
+        compose.onNodeWithTag("$step.pem.value", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("$step.show.action", useUnmergedTree = true).performScrollTo().performClick()
+        waitForTag("key_gate_continue")
+        compose.onNodeWithTag("key_gate_continue").performClick()
+        waitForTag("$step.pem.value")
+        compose.onNodeWithTag("$step.hex.value", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `the_request_shows_the_key_above_its_commitment`() {
+        signInAs(AccountState.MEMBER)
+        deletions.standing = Outcome.Success(DeletionStanding(AccountDeletionPath.BY_LINK, null))
+        render()
+        waitForRoute<Feed>()
+        open(DeleteAccount)
+        showTheKeyOn("deleteAccount.export")
+        assertThat(deletions.requests).isEmpty()
+    }
+
+    @Test
+    fun `the_grace_page_shows_the_key_above_cancel`() {
+        signInAs(AccountState.MEMBER)
+        deletions.standing = Outcome.Success(DeletionStanding(AccountDeletionPath.BY_LINK, grace))
+        render()
+        waitForRoute<Feed>()
+        open(DeleteAccountPending)
+        showTheKeyOn("deleteAccount.export")
+        assertThat(deletions.cancels).isEqualTo(0)
+    }
+
+    @Test
+    fun `signing_out_without_a_backup_shows_the_key_and_stays_signed_in`() {
+        signInAs(AccountState.MEMBER)
+        identity.forgetOnSignOut = true
+        render()
+        waitForRoute<Feed>()
+        open(Settings)
+        waitForTag("settings.leaving.leave")
+        compose.onNodeWithTag("settings.leaving.leave", useUnmergedTree = true).performScrollTo().performClick()
+        waitForTag("settings.dialog.recovery")
+        showTheKeyOn("settings.dialog.export")
+        compose.onNodeWithTag("settings.dialog", useUnmergedTree = true).assertExists()
+        assertThat(runBlocking { tokens.current() }).isNotNull()
+    }
+
     @Test
     fun `a_locked_row_answers_on_settings_and_opens_nothing`() {
         signInAs(AccountState.APPLICANT)
@@ -157,7 +208,7 @@ class DeletionNavGraphTest {
         waitForRoute<Feed>()
         open(DeleteAccount)
         waitForTag("deleteAccount.commit:applicant")
-        compose.onNodeWithTag("deleteAccount.commit:applicant", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("deleteAccount.commit:applicant", useUnmergedTree = true).performScrollTo().performClick()
 
         compose.waitUntilAtLeastOneExists(hasText("Your account is deleted."), timeoutMillis = 30_000)
         assertThat(deletions.applicantDeletes).isEqualTo(1)
@@ -275,7 +326,7 @@ class DeletionNavGraphTest {
         waitForTag("deleteAccount.cancel")
 
         deletions.standing = Outcome.Success(DeletionStanding(AccountDeletionPath.BY_LINK, null))
-        compose.onNodeWithTag("deleteAccount.cancel", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("deleteAccount.cancel", useUnmergedTree = true).performScrollTo().performClick()
         waitForRoute<Settings>()
         compose.waitUntilAtLeastOneExists(
             hasText("Canceled — your account stays."),

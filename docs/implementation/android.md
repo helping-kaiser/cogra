@@ -79,14 +79,19 @@ steps of every write — the proposal pre-commitment, then the
 approval witness over the act the host sealed — its body and both
 commitments, not the seal
 ([substrate.md §6](../primitive/substrate.md#6-authoring-path-and-admission)).
-The key leaves the device only when its holder asks it to — the
-`KeyExport` screen, gated on `BiometricPrompt` with the device
-credential, over a `FLAG_SECURE` window
-([auth.md "Key export"](auth.md#key-export)) — and never over the
-wire. The same gate stands in front of replacing the recovery
-code, so no single tap destroys a backup. A displayed code is
-dismissed only by being typed or pasted back, and the copy button
-beside it flags its clip sensitive
+The key leaves the device only when its holder asks it to — on the
+`KeyExport` screen, or in the key step (`KeyStep`) of the surfaces
+that can leave the key behind: signing out without a backup, the
+deletion request and its grace page. Both are gated on
+`BiometricPrompt` with the device credential, over a `FLAG_SECURE`
+window ([auth.md "Key export"](auth.md#key-export)), and never send
+it over the wire. One holder, `KeyExportViewModel`, keeps a shown key
+in memory only, until its surface closes or the active account changes.
+The step reports nothing to the surface it stands on, so none of that
+surface's acts can wait on the unlock or on a copy. The same gate
+stands in front of replacing the recovery code, so no single tap
+destroys a backup. A displayed code is dismissed only by being typed
+or pasted back, and the copy button beside it flags its clip sensitive
 ([auth.md "Key recovery"](auth.md#key-recovery)); both live in
 `core:designsystem`, since the ceremony and settings show the
 same code the same way.

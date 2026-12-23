@@ -1,6 +1,8 @@
 package com.cogra.core.designsystem.v2.atom
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -9,6 +11,8 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -96,6 +100,52 @@ class DialogSurfaceTest {
             assertThat((keep.top - body.bottom).toDp().value).isWithin(0.5f).of(24f)
             assertThat((surface.bottom - keep.bottom).toDp().value).isWithin(0.5f).of(24f)
         }
+    }
+
+    /** JoinPrompt.jsx's `step`: under the body, over the line, each 16 apart, the actions still 24 under. */
+    @Test
+    fun aStepStandsBetweenTheBodyAndTheLine() {
+        compose.setContent {
+            Cogra2PreviewTheme {
+                DialogSurface(
+                    title = "Sign out?",
+                    paragraphs = listOf("Body."),
+                    onScrimPress = {},
+                    node = DataNode("d"),
+                    step = { Text("Step", modifier = Modifier.testTag("step")) },
+                    extra = { Text("Line", modifier = Modifier.testTag("line")) },
+                    actions = { CograButton("Keep it", {}, testTag = "keep") },
+                )
+            }
+        }
+        val step = bounds("step")
+        val line = bounds("line")
+        with(compose.density) {
+            assertThat((step.top - bounds("d.body").bottom).toDp().value).isWithin(0.5f).of(16f)
+            assertThat((line.top - step.bottom).toDp().value).isWithin(0.5f).of(16f)
+            assertThat((bounds("keep").top - line.bottom).toDp().value).isWithin(0.5f).of(24f)
+        }
+    }
+
+    /** `max-height: calc(100vh - 2 * --dialog-inset)`, `overflow-y: auto`: a tall step never costs an answer. */
+    @Test
+    fun aTallStepKeepsTheInsetAndTheAnswersInReach() {
+        var kept = 0
+        compose.setContent {
+            Cogra2PreviewTheme {
+                DialogSurface(
+                    title = "Sign out?",
+                    paragraphs = listOf("Body."),
+                    onScrimPress = {},
+                    node = DataNode("d"),
+                    step = { Box(Modifier.fillMaxWidth().height(2_000.dp)) },
+                    actions = { CograButton("Keep it", { kept++ }, testTag = "keep") },
+                )
+            }
+        }
+        with(compose.density) { assertThat(bounds("d").height.toDp().value).isAtMost(891f - 64f) }
+        compose.onNodeWithTag("keep").performScrollTo().performClick()
+        assertThat(kept).isEqualTo(1)
     }
 
     /** A pair that wraps keeps the master's `gap: var(--space-2)` between its lines too. */
