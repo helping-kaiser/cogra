@@ -53,7 +53,10 @@ for c in "${components[@]}"; do
 done
 
 backup=yes
-if [ "$rollback" = no ] && ! backup_configured; then
+if [ "$rollback" = yes ]; then
+  # A rollback takes no pair: it returns to one.
+  backup=no
+elif ! backup_configured; then
   if [ "$no_backup" = yes ]; then
     backup=no
     log "WARNING: NO BACKUP TARGET IS CONFIGURED for $COGRA_INSTANCE ($COGRA_ETC/backup.env, secret $P-restic-password)."
@@ -153,7 +156,7 @@ trap on_exit EXIT
 timed "stop" systemctl stop "$(unit web)" "$(unit ranker)" "$(unit api)"
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
-if [ "$rollback" = no ] && [ "$backup" = yes ]; then
+if [ "$backup" = yes ]; then
   snapshot=$(timed "pre-deploy backup pair" "$COGRA_LIB/backup.sh" --tag pre-deploy) \
     || die "the pre-deploy backup pair failed: no restore point, so no switch"
   [ -n "$snapshot" ] || die "the pre-deploy backup pair named no snapshot: no restore point, so no switch"
