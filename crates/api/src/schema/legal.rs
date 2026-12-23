@@ -18,8 +18,8 @@ pub enum LegalDocumentKind {
     Terms,
     /// The Privacy Policy: a notice, never accepted.
     PrivacyPolicy,
-    /// The Imprint, who runs CoGra: never accepted. Its one text holds the
-    /// German first and the English after it.
+    /// The Imprint, who runs CoGra: never accepted. Its text is published
+    /// in German and in English, and the page shows both, the German first.
     Imprint,
 }
 
@@ -123,11 +123,10 @@ impl LegalVersion {
     }
 }
 
-/// One text of a legal version, with its language.
+/// A legal version's text in one language.
 #[derive(SimpleObject, Debug, Clone)]
 pub struct LegalText {
-    /// The text's language, a BCP 47 tag such as `en`; `mul` for one text
-    /// that holds several languages.
+    /// The text's language, a BCP 47 tag such as `en`.
     pub language: String,
     /// The text as Markdown, its sections from the second heading level
     /// down; the page supplies the document's title.

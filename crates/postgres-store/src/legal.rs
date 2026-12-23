@@ -46,10 +46,10 @@ pub struct Version {
     pub applies_from: DateTime<Utc>,
 }
 
-/// One text of a version, with its language.
+/// A version's text in one language.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Text {
-    /// A BCP 47 tag; `mul` for one text that holds several languages.
+    /// A BCP 47 tag.
     pub language: String,
     /// Markdown.
     pub body: String,
