@@ -346,13 +346,22 @@ class RemovalScreensTest {
         compose.onNodeWithText("passed proposal", substring = true).assertDoesNotExist()
     }
 
-    /** The trace cover quotes the mark's first line alone, by who removed the thing. */
+    /**
+     * The trace cover quotes the mark's first line alone, by who removed the
+     * thing (copy-voice, *Two removal marks, never interchangeable*).
+     */
     @Test
-    fun aTraceCoverOfAThingCograRemovedReadsThePlatformsLine() {
-        val removal = Removal(Instant.now(), RemovalAgent.PLATFORM)
-        assertThat(postCover(ownPost.copy(removal = removal)).snippet).isEqualTo("Removed under the platform's rules")
-        assertThat(commentCover(testComment("c1").copy(removal = removal)).snippet)
-            .isEqualTo("Removed under the platform's rules")
+    fun aTraceCoverReadsTheMarkByWhoRemovedTheThing() {
+        mapOf(
+            RemovalAgent.AUTHOR to "Removed by its author",
+            RemovalAgent.ACCOUNT to "Removed by its author",
+            RemovalAgent.MODERATION to "Removed under the platform's rules",
+            RemovalAgent.PLATFORM to "Removed under the platform's rules",
+        ).forEach { (by, mark) ->
+            val removal = Removal(Instant.now(), by)
+            assertThat(postCover(ownPost.copy(removal = removal)).snippet).isEqualTo(mark)
+            assertThat(commentCover(testComment("c1").copy(removal = removal)).snippet).isEqualTo(mark)
+        }
     }
 
     /**
