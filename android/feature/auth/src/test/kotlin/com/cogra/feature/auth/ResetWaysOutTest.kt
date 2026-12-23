@@ -68,21 +68,27 @@ class ResetWaysOutTest {
                 {},
             )
         }
+        /** The clock is the test's own, so what is written reaches the screen in these frames alone. */
+        fun advance(millis: Long) {
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(millis)
+            compose.waitForIdle()
+        }
         fun systemBack(): Int {
             left = 0
             compose.runOnUiThread { pressSystemBack() }
             return left
         }
-        compose.mainClock.advanceTimeBy(FRAMES)
+        advance(FRAMES)
         sending = true
-        compose.mainClock.advanceTimeBy(FRAMES)
+        advance(FRAMES)
         assertWithMessage("inside 200ms").that(systemBack()).isEqualTo(1)
 
-        compose.mainClock.advanceTimeBy(PAST_THE_HOLD)
+        advance(PAST_THE_HOLD)
         assertWithMessage("held").that(systemBack()).isEqualTo(0)
 
         sending = false
-        compose.mainClock.advanceTimeBy(FRAMES)
+        advance(FRAMES)
         assertWithMessage("answered").that(systemBack()).isEqualTo(1)
     }
 

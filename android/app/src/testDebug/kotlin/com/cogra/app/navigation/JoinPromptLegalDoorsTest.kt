@@ -22,6 +22,8 @@ import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
 import com.cogra.app.HiltTestActivity
 import com.cogra.app.di.ScriptedContentRepository
+import com.cogra.domain.Page
+import com.cogra.domain.testing.testComment
 import com.cogra.domain.testing.testPost
 import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -35,6 +37,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import javax.inject.Inject
+import com.cogra.domain.PostDetail as PostDetailView
 
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
@@ -145,6 +148,30 @@ class JoinPromptLegalDoorsTest {
     @Test
     fun theArrowBringsTheAskBackOverExplore() = everyDoorBringsTheAskBackOver(Explore)
 
+    // The comment sheet's foot raises the ask over the sheet, and the sheet is what it comes back over.
+    @Test
+    fun theArrowBringsTheAskBackOverAnOpenCommentSheet() {
+        content.details["p1"] = PostDetailView(
+            post = testPost("p1"),
+            comments = Page(listOf(testComment("c1")), endCursor = null, hasNextPage = false),
+        )
+        guestOn(PostDetail("p1"))
+        waitForTag("postDetail.card.actionRow.comments")
+        compose.onNodeWithTag("postDetail.card.actionRow.comments").performClick()
+        waitForTag(SHEET_FOOT)
+        compose.onNodeWithTag(SHEET_FOOT).performClick()
+        waitForTag(ASK)
+        openFromTheAsk("privacy")
+        compose.onNodeWithTag("privacy.header.back").performClick()
+        waitForTag(ASK)
+        assertThat(shows(SHEET_FOOT)).isTrue()
+        // The ask is the topmost window: its answer is what a press reaches.
+        compose.onNodeWithTag("join_prompt_dismiss").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        assertThat(shows(ASK)).isFalse()
+        assertThat(shows(SHEET_FOOT)).isTrue()
+    }
+
     @Test
     fun systemBackBringsTheAskBackToo() {
         guestOn(Feed)
@@ -187,6 +214,7 @@ class JoinPromptLegalDoorsTest {
 
     private companion object {
         const val ASK = "join_prompt"
+        const val SHEET_FOOT = "postDetail.threadSheet.foot.addComment"
         val PAGES = listOf("imprint", "privacy", "terms")
     }
 }
