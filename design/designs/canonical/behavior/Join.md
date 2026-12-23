@@ -52,7 +52,7 @@ ALWAYS the screen's ways out refuse a press, undimmed and unchanged in face, fro
 
 WHEN the registration has not answered 5s after the press -> Create account still reads Creating account… AND NEVER a slow line or a progress indicator appears
 
-ALWAYS the header's arrow, the "?" and Already have an account? Sign in refuse a press, never dimmed, while Create account waits on its answer
+ALWAYS the header's arrow, the "?", Already have an account? Sign in and system Back refuse a press, never dimmed, from 200ms after the press of Create account until its answer comes (jakob 2026-11-11)
 
 WHEN the account is created -> the applicant days begin on ApplicantFeed
 

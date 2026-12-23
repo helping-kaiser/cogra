@@ -73,3 +73,5 @@ ALWAYS reset.legal is one quiet line of three doors reading Imprint, Privacy Pol
 WHEN press reset.legal.imprint, reset.legal.privacy or reset.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen with every field as the reader left it (jakob 2026-12-22)
 
 ALWAYS reset.legal stands while the link is checked and beside a check that failed, as beside the form
+
+ALWAYS the screen's ways out refuse a press, undimmed and unchanged in face, from 200ms after the press of Set the new password until its answer comes — an entry form keeps its exits held while it submits, the named exception to Close (jakob 2026-11-11)
