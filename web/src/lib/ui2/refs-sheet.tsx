@@ -147,9 +147,10 @@ export function RefsSheet({
   testId = "refs-sheet",
 }: {
   /**
-   * The origin a cited post or comment's door carries, given where its own
-   * back arrow is drawn: over a comment, `Back to the comments` (readme
-   * origin table; PostDetail.md:75, round 87). Absent, the door is plain.
+   * The origin a cited post or comment's door carries: over a comment in the
+   * thread, `Back to the comments`; over a post's own page, `Back to the post`;
+   * over a card, its list's label; over the stream, `Back to the stream`
+   * (readme origin table; PostDetail.md:75). Absent, the door is plain.
    */
   citedPostFrom?: string | null;
   open: boolean;

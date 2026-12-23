@@ -48,7 +48,10 @@ export const NO_DOOR: ThreadDoor = { reached: new Set(), placed: new Set() };
 export type HeldThread = {
   readonly reader: string | null;
   readonly postId: string;
-  /** The comment whose door was followed — what the arrow's link lands on. */
+  /**
+   * The comment whose door was followed — what the arrow's link lands on; the
+   * post's own id where the thread itself was left, no comment of it.
+   */
   readonly anchor: string;
   /** The origin the thread's host was opened with, which the way back keeps. */
   readonly via: string | null;
@@ -103,6 +106,11 @@ export function recallThread(arrival: {
 /** The return took the thread it found: a later arrival is no return to it. */
 export function spendThread(thread: HeldThread): void {
   if (held === thread) held = null;
+}
+
+/** The thread of `postId` moved on — a comment or an edit signed in it: the one held before is let go. */
+export function releaseThread(postId: string): void {
+  if (held?.postId === postId) held = null;
 }
 
 /** Let any held thread go (tests). */

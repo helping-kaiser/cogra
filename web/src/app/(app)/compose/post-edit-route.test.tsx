@@ -249,6 +249,9 @@ describe("PostEditRoute — the guard is the acts batch (EditComposeUnchanged)",
     // a clip on to the one-clip stream, which names them (reel-view.test).
     ["history", "/posts/p1?edited=1&from=history"],
     ["saved", "/posts/p1?edited=1&from=saved"],
+    // Begun on the post's own page: that page again, with its own way back.
+    ["post:p1", "/posts/p1?edited=1"],
+    ["post:p1:saved", "/posts/p1?edited=1&from=saved"],
   ])("reel_md_point_29_an_edit_begun_at_%s_lands_at_%s", async (from, landing) => {
     serve(editablePost());
     server.use(gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })));
@@ -565,10 +568,43 @@ describe("PostEditRoute — leaving (EditCompose, EditWords, DiscardConfirm): th
     draw();
     await screen.findByTestId("post-edit");
     fireEvent.click(screen.getByTestId("postEdit.header.leave"));
-    expect(push).toHaveBeenCalledWith("/posts/p1");
+    expect(push).toHaveBeenCalledWith("/feed");
     fireEvent.click(screen.getByTestId("postEdit.header.back"));
     expect(push).toHaveBeenCalledTimes(2);
     expect(ask()).not.toHaveAttribute("open");
+  });
+
+  // EditCompose.md:179, :183: the edit is left toward where it began, and its
+  // arrow names where it goes (design/readme.md, the header's arrow).
+  const BEGAN = [
+    ["the post's page", "post:p1:saved", "/posts/p1?from=saved", "Back to the post"],
+    ["the post's page, no origin", "post:p1", "/posts/p1", "Back to the post"],
+    ["the feed", undefined, "/feed", "Back to feed"],
+    ["Saved", "saved", "/saved", "Back to Saved"],
+    ["History", "history", "/history", "Back to History"],
+    ["a tag's page", "tag:coast/search", "/topics/coast?from=search", "Back to #coast"],
+    ["a profile", "u:ada", "/u/ada", "Back to the profile"],
+    ["the stream", "stream:p1/saved", "/reel/p1", "Back to the stream"],
+  ] as const;
+
+  it.each(BEGAN)("an_empty_batch_is_left_toward_where_it_began: %s", async (_name, from, href, label) => {
+    serve(editablePost());
+    draw({ from });
+    await screen.findByTestId("post-edit");
+    const back = screen.getByTestId("postEdit.header.back");
+    expect(back).toHaveAccessibleName(label);
+    fireEvent.click(back);
+    expect(push).toHaveBeenLastCalledWith(href);
+  });
+
+  it.each(BEGAN)("discard_is_left_toward_where_it_began: %s", async (_name, from, href) => {
+    serve(editablePost());
+    draw({ from });
+    fireEvent.change(await screen.findByTestId("postEdit.title.input"), { target: { value: "New title" } });
+    fireEvent.click(screen.getByTestId("postEdit.header.back"));
+    fireEvent.click(screen.getByTestId("post-edit-discard-confirm-discard"));
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenLastCalledWith(href);
   });
 
   it("a_staged_batch_asks_discard_the_changes_before_the_x_leaves", async () => {
@@ -613,7 +649,7 @@ describe("PostEditRoute — leaving (EditCompose, EditWords, DiscardConfirm): th
     expect(footer()).toHaveTextContent("You're signing 1 thing");
   });
 
-  it("discard_leaves_toward_the_post_and_stages_or_signs_nothing", async () => {
+  it("discard_stages_or_signs_nothing", async () => {
     let prepared = false;
     serve(editablePost());
     server.use(
@@ -627,7 +663,6 @@ describe("PostEditRoute — leaving (EditCompose, EditWords, DiscardConfirm): th
     fireEvent.click(screen.getByTestId("postEdit.header.leave"));
     fireEvent.click(screen.getByTestId("post-edit-discard-confirm-discard"));
     expect(push).toHaveBeenCalledTimes(1);
-    expect(push).toHaveBeenCalledWith("/posts/p1");
     expect(prepared).toBe(false);
     expect(signer.signStaged).not.toHaveBeenCalled();
 
@@ -2039,6 +2074,38 @@ describe("PostEditRoute — Retry after a signing that did not answer", () => {
     expect(screen.queryByTestId("post-edit-retry")).toBeNull();
     expect(screen.queryByTestId("post-edit-refused")).toBeNull();
     expect(screen.queryByText("This shouldn't have happened")).toBeNull();
+  });
+
+  // PostDetail.md:75: that page names where the edit began, as a taken edit's
+  // landing does.
+  it.each([
+    ["saved", "/posts/p1?from=saved"],
+    ["post:p1:saved", "/posts/p1?from=saved"],
+    ["tag:coast/search", "/posts/p1?from=tag%3Acoast%2Fsearch"],
+    ["stream:p1/saved", "/posts/p1?from=stream%3Ap1%2Fsaved"],
+  ])("a removed post's page names where the edit began: %s", async (from, address) => {
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () =>
+        HttpResponse.json({
+          data: {
+            preparePostEdit: {
+              __typename: "PrepareContentPayload",
+              node: null,
+              writes: null,
+              userErrors: [
+                { __typename: "UserError", code: "BAD_INPUT", message: "removed content takes no edit", field: ["id"] },
+              ],
+            },
+          },
+        }),
+      ),
+      standing({ landed: false, removed: true }),
+    );
+    draw({ from });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    await waitFor(() => expect(push).toHaveBeenLastCalledWith(address));
   });
 
   it("a refused edit record stages nothing else: no tag is prepared for it", async () => {
