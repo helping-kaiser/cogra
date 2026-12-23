@@ -869,8 +869,10 @@ A failure before step 4's transaction commits leaves the live
 database and media as they were; the last lines say how far the
 restore came and whether the units are stopped. A restore cut off at
 any point is repeated with the same command, which removes the two
-named databases first. What the instance writes during the load is
-lost: to stop it earlier, stop its web, ranker and API by hand first.
+named databases first; the lock refuses it while the cut-off run's
+last statement still runs in the container. What the instance writes
+during the load is lost: to stop it earlier, stop its web, ranker and
+API by hand first.
 
 ## Release publish
 
