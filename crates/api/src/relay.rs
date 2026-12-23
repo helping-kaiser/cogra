@@ -548,7 +548,8 @@ fn definite_refusal(e: BoundaryError) -> Result<BoundaryError, String> {
 /// re-send reads only the act identifier and the stored bytes, both kept
 /// by the reap, and a reduced act that lands lands reduced, its words
 /// gone, as any redacted act lands (data-model.md "Redacting an act").
-/// No account can be frozen today; nothing is built for one.
+/// A freeze stops the account from approving anything further (auth.md
+/// "A frozen account"); it takes back nothing already approved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ResendFate {
     pub state: Option<StagedState>,

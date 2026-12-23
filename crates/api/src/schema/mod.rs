@@ -42,6 +42,7 @@ use crate::media::{BlobStore, MediaAreas, MediaConfig};
 use crate::onboarding::OnboardingConfig;
 use crate::ranker_pod::RankerClient;
 use crate::ratelimit::RateLimitConfig;
+use crate::write_gate::WriteGate;
 use feed::SliceReadLog;
 
 pub type ApiSchema = Schema<Query, Mutation, EmptySubscription>;
@@ -216,6 +217,7 @@ pub fn build_with(ctx: ApiContext, budgets: QueryBudgets) -> ApiSchema {
         .limit_depth(budgets.depth)
         .limit_complexity(budgets.complexity)
         .extension(AttemptRateLimit(ctx.attempts))
+        .extension(WriteGate)
         .extension(faults::InternalFaults);
     if !budgets.introspection_enabled {
         builder = builder.disable_introspection();

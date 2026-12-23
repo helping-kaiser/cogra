@@ -10,6 +10,7 @@ enum class ErrorCode {
     UNAUTHENTICATED,
     FORBIDDEN,
     EMAIL_NOT_VERIFIED,
+    ACCOUNT_FROZEN,
     NOT_FOUND,
     BAD_INPUT,
     RATE_LIMITED,
