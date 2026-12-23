@@ -51,18 +51,19 @@ internal fun ShellScope.replaceLanding(entry: NavBackStackEntry, route: Any) {
 }
 
 /**
- * System Back on a mailed link's landing: the task moves back to wherever the
- * mail was opened from, and the landing leaves the stack. What stands beneath
- * is what the next open of the app shows: where the app stood when the link
- * arrived, or, for a session the link opened the app on, Feed's root, where
- * app-open lands for it, and never sign-in.
+ * System Back on a mailed link's landing (jakob 2026-12-22). Over a running
+ * app the landing closes onto that app as it stood, and the task stays. A link
+ * that opened the app leaves with the task, back to wherever the mail was
+ * opened from; what stands beneath is then what the next open of the app
+ * shows: for a session, Feed's root, where app-open lands for it, and never
+ * sign-in.
  */
 internal fun ShellScope.leaveToTheMail(entry: NavBackStackEntry, activity: Activity?) {
-    if (signedIn == true && openedCold(entry)) {
-        navController.startOnFeedRoot()
-    } else {
+    if (!openedCold(entry)) {
         navController.popBackStack()
+        return
     }
+    if (signedIn == true) navController.startOnFeedRoot() else navController.popBackStack()
     activity?.moveTaskToBack(true)
 }
 

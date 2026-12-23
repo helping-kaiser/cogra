@@ -343,8 +343,8 @@ stands**, signed in or out, and leaving its screen finds the app as it was
 a running app therefore do not ride Navigation's deep-link handling, which
 rebuilds the task's back stack for a link that arrives with
 `FLAG_ACTIVITY_NEW_TASK`: `ReadLink.kt` opens them with an ordinary
-`navigate`. System Back on the verification, reset and dead-deletion
-landings also moves the task back to the mail. A link that opens the app
+`navigate`. System Back on a mailed link's landing leaves the app
+for the mail only when the link opened the app. A link that opens the app
 has the owning tab's root beneath it, and a session never finds sign-in
 there; signed out, an invite's form stands over `Login`. The
 App Links filter claims `http` beside `https`, and a link of the claimed
