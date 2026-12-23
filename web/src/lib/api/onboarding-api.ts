@@ -65,6 +65,8 @@ export type RegisterInputFields = {
   email: string;
   password: string;
   deviceLabel: string | null;
+  /** `YYYY-MM-DD`; checked by the server and kept nowhere (auth.md "The age check"). */
+  dateOfBirth: string;
 };
 
 export function register(

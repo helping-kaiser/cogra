@@ -20,6 +20,7 @@ import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { nameInText } from "@/lib/ui/names";
 
 import { useCoversSurface } from "./covering-layer";
+import { pressIsOnScrim } from "./sheet-drag";
 
 /**
  * The surface's own box, shared with `HelpDialog`: `min(100vw − 2 × the dialog
@@ -28,6 +29,9 @@ import { useCoversSurface } from "./covering-layer";
  */
 export const DIALOG_SURFACE_BOX =
   "cg-dialog-in m-auto w-[min(calc(100vw_-_4rem),20rem)] rounded-extra-large border-0 bg-surface-container-high p-6 text-left text-on-surface backdrop:bg-scrim/50";
+
+/** A dialog that carries a step never outgrows the inset: it scrolls inside it. */
+const DIALOG_SURFACE_SCROLLS = "max-h-[calc(100dvh_-_4rem)] overflow-y-auto";
 
 /** The body's ink and rhythm: the secondary ink, `space-4` between paragraphs. */
 export const DIALOG_SURFACE_BODY = "mt-4 flex flex-col gap-4 text-body-medium text-on-surface-variant [overflow-wrap:anywhere]";
@@ -45,6 +49,7 @@ export const DIALOG_SURFACE_STACKED_ACTIONS = "mt-6 flex flex-col items-end gap-
 export function DialogSurface({
   title,
   body = [],
+  step,
   actions,
   stacked = false,
   onDismiss,
@@ -62,6 +67,13 @@ export function DialogSurface({
    * words (the master's `asParagraphs`). None where the title is the question.
    */
   body?: readonly ReactNode[];
+  /**
+   * A PART THAT IS NOT WORDS, between the body and the line (the master's
+   * `step`): the key step in `Sign out without a backup?`. It names and spaces
+   * itself, and a dialog that carries one scrolls inside the inset when it
+   * outgrows the screen.
+   */
+  step?: ReactNode;
   /** The answers, right-aligned on one row. */
   actions: ReactNode;
   /** Three answers stand one per row (`DIALOG_SURFACE_STACKED_ACTIONS`). */
@@ -87,7 +99,9 @@ export function DialogSurface({
 }) {
   const ref = useRef<HTMLDialogElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const pressBegunInside = useRef(false);
   useCoversSurface(true, "suspend");
+  const stepped = step !== undefined;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -106,11 +120,24 @@ export function DialogSurface({
         event.preventDefault();
         if (!locked) onDismiss();
       }}
+      // A press on the surface's own padding targets the dialog too, and is
+      // not one on the scrim. Nor is a press begun inside and let go outside:
+      // its click lands on the dialog, at the release point, so where it began
+      // is read as well. Capture, so no child can keep the press from it.
+      onPointerDownCapture={(event) => {
+        pressBegunInside.current = ref.current !== null && !pressIsOnScrim(ref.current, event);
+      }}
       onClick={(event) => {
-        if (event.target === ref.current && !locked) onDismiss();
+        if (ref.current !== null && !pressBegunInside.current && pressIsOnScrim(ref.current, event) && !locked) onDismiss();
       }}
       {...testAttributes(node, testId)}
-      className={DIALOG_SURFACE_BOX}
+      className={stepped ? `${DIALOG_SURFACE_BOX} ${DIALOG_SURFACE_SCROLLS}` : DIALOG_SURFACE_BOX}
+      // A step can answer with a snackbar, which is `position: fixed`. A
+      // transform animation held by its fill makes the dialog that snackbar's
+      // containing block (CSS Animations 1, "act as if will-change"), and the
+      // bar would scroll away with the words. The entrance ends on the resting
+      // look, so nothing needs holding once it has run.
+      style={stepped ? { animationFillMode: "backwards" } : undefined}
     >
       <h2
         id="dialog-surface-title"
@@ -137,6 +164,7 @@ export function DialogSurface({
           )}
         </div>
       )}
+      {step}
       {line !== undefined && (
         <p
           role="alert"

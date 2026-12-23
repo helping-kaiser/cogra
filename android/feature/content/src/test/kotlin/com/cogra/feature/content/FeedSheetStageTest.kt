@@ -14,6 +14,7 @@ import com.cogra.core.designsystem.StanceControl
 import com.cogra.core.designsystem.StanceControlState
 import com.cogra.core.designsystem.StancePadMode
 import com.cogra.core.designsystem.v2.media.AutoplaySuppression
+import com.cogra.core.designsystem.v2.media.DeviceStops
 import com.cogra.core.designsystem.v2.media.LocalAutoplaySuppression
 import com.cogra.core.designsystem.v2.media.VideoSound
 import com.cogra.core.designsystem.v2.media.VideoStage
@@ -21,6 +22,7 @@ import com.cogra.domain.CommentView
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.MediaAssetView
 import com.cogra.domain.PostView
+import com.cogra.domain.feed.FeedCard
 import com.cogra.domain.testing.testComment
 import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
@@ -137,13 +139,62 @@ class FeedSheetStageTest {
         compose.onNodeWithTag(PLAY_DISC, useUnmergedTree = true).assertDoesNotExist()
     }
 
+    /** FeedCommentShapes.md:11, :15 — a comment's clip on its own card, autoplay allowed. */
+    @Test
+    fun aCommentCardsClipTheDeviceStoppedWearsItsPlayDisc() {
+        renderFeed(thread = emptyList(), state = feedOf(clipComment()))
+        assertHolds(COMMENT_CLIP)
+
+        deviceStops(COMMENT_CLIP)
+
+        assertDiscStarts("feed.commentCard.media.frame.playDisc", COMMENT_CLIP)
+        assertThat(opened).isEqualTo(0)
+    }
+
+    /** ReplyMedia.md:13, :15 — a comment's clip in the thread. */
+    @Test
+    fun aThreadsClipTheDeviceStoppedWearsItsPlayDisc() {
+        renderFeed(thread = listOf(clipComment()))
+        openThread()
+        assertHolds(COMMENT_CLIP)
+
+        deviceStops(COMMENT_CLIP)
+
+        assertDiscStarts("postDetail.threadSheet.commentCard.media.frame.playDisc", COMMENT_CLIP)
+    }
+
+    /** What the player's report of the device's stop leaves behind (`AudioFocusTest` has the report). */
+    private fun deviceStops(url: String) {
+        compose.runOnIdle {
+            VideoStage.holding?.player?.pause()
+            DeviceStops.stopped(url)
+        }
+        compose.waitForIdle()
+    }
+
+    private fun assertDiscStarts(disc: String, url: String) {
+        assertHolds(url)
+        assertThat(plays()).isFalse()
+        compose.onNodeWithTag(disc, useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertHolds(url)
+        assertThat(plays()).isTrue()
+        compose.onNodeWithTag(disc, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private fun feedOf(comment: CommentView) =
+        FeedUiState(loading = false, cards = listOf(FeedCard.Comment(comment, target = null, threadPostId = POST)))
+
     private fun plays(): Boolean = VideoStage.holding?.player?.playWhenReady == true
 
-    private fun renderFeed(thread: List<CommentView>) {
+    private fun renderFeed(
+        thread: List<CommentView>,
+        state: FeedUiState = FeedUiState(loading = false, posts = listOf(clipPost())),
+    ) {
         compose.setContent {
             CompositionLocalProvider(LocalAutoplaySuppression provides AutoplaySuppression { suppressed }) {
                 FeedScreen(
-                    state = FeedUiState(loading = false, posts = listOf(clipPost())),
+                    state = state,
                     onRefresh = {},
                     onLoadMore = {},
                     onOpenPost = { opened++ },

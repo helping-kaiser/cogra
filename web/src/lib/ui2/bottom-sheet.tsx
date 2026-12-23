@@ -28,7 +28,7 @@ import { nameInLine, nameInText } from "@/lib/ui/names";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 
 import { CoveringLayerProvider, useCoversSurface } from "./covering-layer";
-import { pressIsOnScrim, useSheetDrag } from "./sheet-drag";
+import { useScrimPress, useSheetDrag } from "./sheet-drag";
 import type { KeyboardClass } from "./screen-layer";
 
 /**
@@ -386,6 +386,7 @@ export function BottomSheet({
   // the sheet draws no title.
   const handleZone = useRef<HTMLElement | null>(null);
   const drag = useSheetDrag({ sheet: ref, handleZone, handleOnly: dragFromHandle, open, onDismiss: onClose });
+  const scrim = useScrimPress(ref, onClose);
 
   return (
     <dialog
@@ -396,9 +397,7 @@ export function BottomSheet({
       // A press outside drops the sheet — the same gesture as the back arrow,
       // because a sheet is a drawer rather than a decision. A press on the
       // surface's own padding targets the dialog too, and is not one.
-      onClick={(event) => {
-        if (ref.current && pressIsOnScrim(ref.current, event)) onClose();
-      }}
+      {...scrim}
       style={
         {
           // The drag's offset rides `translate`, which composes with the
