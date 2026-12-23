@@ -16,26 +16,31 @@
 // the edit surfaces stage each change as its own act — and a REMOVAL
 // there is a withdrawal batch, not a deletion.
 //
-// TWO WAYS A STAGED CITATION'S PAIR IS SET, BY HOST (`pairs`), the tag
-// section's split: the composer's details stage draws `RefPair`
+// A STAGED CITATION'S PAIR IS SET IN A SHEET (`pairs="sheet"`), and which one
+// follows from the citation. One nobody has signed yet opens `RefPair`
 // (ComposeDetails.md: "WHEN tap composeDetails.references.stagedReference
-// -> the citation's pair opens in a sheet over the stage"), committed on
-// Done and discarded on every other way out; the edit surfaces keep their
-// inline sliders until their own sheet (`RefPairEdit`) is built.
+// -> the citation's pair opens in a sheet over the stage"): the pair is the
+// whole of its first record. One the edited content already carries (`loaded`)
+// opens `RefPairEdit`: its records net, so the sheet stages the record to add.
+// Both commit on Done and drop everything on every other way out.
 
 import { useState, type ReactNode } from "react";
 
-import { type ReferenceDraft } from "@/lib/references/draft";
+import { withAddedPick, type ReferenceDraft } from "@/lib/references/draft";
 import { REFERENCE_BATCH_CAP } from "@/lib/references/normalize";
 import { SHEET_RAISED } from "@/lib/ui2/bottom-sheet";
 import { CITATION_FAMILY, PairSheet } from "@/lib/ui2/compose/pair-sheet";
+import { RefPairEditSheet } from "@/lib/ui2/compose/ref-pair-edit-sheet";
 import { InlineAction } from "@/lib/ui2/inline-action";
 import { instance, part, testAttributes, type DataNode } from "./data-node";
 import { citationName, StagedReference } from "@/lib/ui2/compose/staged-reference";
 import { ReferenceParamSliders } from "./reference-param-sliders";
 
+const NONE: readonly ReferenceDraft[] = [];
+
 export function ReferenceEntryField({
   references,
+  loaded = NONE,
   onChange,
   fieldErrors,
   cap = REFERENCE_BATCH_CAP,
@@ -69,12 +74,17 @@ export function ReferenceEntryField({
    */
   node?: DataNode;
   /**
-   * Where a staged citation's pair is set: `"sheet"` is the composer's
-   * `RefPair` (tap the citation, set the pair, Done); `"inline"` is the
-   * edit surfaces' sliders.
+   * Where a staged citation's pair is set: `"sheet"` opens it over the host
+   * (tap the citation, set the pair, Done); `"inline"` draws sliders under
+   * the row, for citations nobody has signed yet.
    */
   pairs?: "sheet" | "inline";
   references: readonly ReferenceDraft[];
+  /**
+   * What the edited content already carries, as the edit read it: a citation
+   * found here stands, and its pair is revised by a record added to it.
+   */
+  loaded?: readonly ReferenceDraft[];
   onChange: (references: readonly ReferenceDraft[]) => void;
   /** Per-index refusal, keyed by the server's `["references", i, …]` path. */
   fieldErrors?: Readonly<Record<number, string>>;
@@ -92,10 +102,16 @@ export function ReferenceEntryField({
   // holds through the sheet's exit.
   const [sheetIndex, setSheetIndex] = useState(0);
   const sheetReference = pairs === "sheet" ? references[sheetIndex] : undefined;
+  // The standing citation whose sheet was opened last, kept past its leaving
+  // the row (`Remove citation`) for the same reason.
+  const [standing, setStanding] = useState<ReferenceDraft | null>(null);
+  const standingOf = (reference: ReferenceDraft) =>
+    loaded.find((claim) => claim.targetId === reference.targetId);
 
   const select = (index: number) => {
     if (pairs === "sheet") {
       setSheetIndex(index);
+      setStanding(standingOf(references[index]!) ?? null);
       setAdjusting(index);
       return;
     }
@@ -123,38 +139,44 @@ export function ReferenceEntryField({
       </span>
       {references.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0" data-testid={`${testIdPrefix}-reference-list`}>
-          {references.map((reference, index) => (
-            <li key={reference.targetId} className="flex flex-col gap-1">
-              <StagedReference
-                target={reference.target}
-                relevance={reference.relevance}
-                support={reference.support}
-                onRemove={() => removeAt(index)}
-                onEdit={() => select(index)}
-                expanded={adjusting === index}
-                testId={`${testIdPrefix}-reference-${index}`}
-                node={instance(node, "stagedReference", String(index + 1))}
-              />
-              {pairs === "inline" && adjusting === index && (
-                <ReferenceParamSliders
-                  relevance={reference.relevance}
-                  support={reference.support}
-                  onChange={(next) => adjustAt(index, next)}
-                  forLabel={citationName(reference.target)}
-                  testIdPrefix={`${testIdPrefix}-reference-${index}`}
+          {references.map((reference, index) => {
+            // A standing citation this edit has not revised reads as it was
+            // served, one taken off and picked again included.
+            const claim = standingOf(reference);
+            const shown = claim === undefined || reference.added !== undefined ? reference : claim;
+            return (
+              <li key={reference.targetId} className="flex flex-col gap-1">
+                <StagedReference
+                  target={reference.target}
+                  relevance={shown.relevance}
+                  support={shown.support}
+                  onRemove={() => removeAt(index)}
+                  onEdit={() => select(index)}
+                  expanded={adjusting === index}
+                  testId={`${testIdPrefix}-reference-${index}`}
+                  node={instance(node, "stagedReference", String(index + 1))}
                 />
-              )}
-              {fieldErrors?.[index] !== undefined && (
-                <p
-                  role="alert"
-                  data-testid={`${testIdPrefix}-reference-error-${index}`}
-                  className="text-body-small text-error"
-                >
-                  {fieldErrors[index]}
-                </p>
-              )}
-            </li>
-          ))}
+                {pairs === "inline" && adjusting === index && (
+                  <ReferenceParamSliders
+                    relevance={reference.relevance}
+                    support={reference.support}
+                    onChange={(next) => adjustAt(index, next)}
+                    forLabel={citationName(reference.target)}
+                    testIdPrefix={`${testIdPrefix}-reference-${index}`}
+                  />
+                )}
+                {fieldErrors?.[index] !== undefined && (
+                  <p
+                    role="alert"
+                    data-testid={`${testIdPrefix}-reference-error-${index}`}
+                    className="text-body-small text-error"
+                  >
+                    {fieldErrors[index]}
+                  </p>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       {/* The composers' own word and weight (`ComposeDetailsBody`, `EditCompose`,
@@ -170,7 +192,26 @@ export function ReferenceEntryField({
         + Cite something
       </InlineAction>
       {after}
-      {sheetReference !== undefined && (
+      {standing !== null && (
+        <RefPairEditSheet
+          open={adjusting !== null}
+          standing={standing}
+          // One record to add: a later pick takes an earlier one's place.
+          onDone={(pick) => {
+            onChange(
+              references.map((reference) =>
+                reference.targetId === standing.targetId ? withAddedPick(standing, pick) : reference,
+              ),
+            );
+            setAdjusting(null);
+          }}
+          onRemove={() => removeAt(sheetIndex)}
+          onDiscard={() => setAdjusting(null)}
+          testId={`${testIdPrefix}-reference-pair`}
+          signedWith={edit}
+        />
+      )}
+      {standing === null && sheetReference !== undefined && standingOf(sheetReference) === undefined && (
         <PairSheet
           open={adjusting !== null}
           title={citationName(sheetReference.target)}
@@ -185,7 +226,7 @@ export function ReferenceEntryField({
           onDiscard={() => setAdjusting(null)}
           testId={`${testIdPrefix}-reference-pair`}
           signedWith={edit}
-          // An edit's pair (no batch cap) is `RefPairEdit`, drawn at the raised
+          // A citation added on an edit (no batch cap) takes the edit's raised
           // 88% class; the composer's `RefPair` keeps the default.
           maxHeight={cap === null ? SHEET_RAISED : undefined}
         />
