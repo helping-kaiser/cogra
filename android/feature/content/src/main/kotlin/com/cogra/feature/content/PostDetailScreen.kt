@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,8 +21,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -67,6 +64,9 @@ import com.cogra.core.designsystem.SelectableNames
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.rememberRowLineSlot
+import com.cogra.core.designsystem.v2.atom.ButtonKind
+import com.cogra.core.designsystem.v2.atom.ButtonSize
+import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograOverflowMenu
 import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
@@ -307,9 +307,14 @@ internal fun postOriginBack(from: String?): String? = when {
     else -> null
 }
 
-/** The back arrow's spoken name: the origin's when one is named, else the plain `Back`. */
+/**
+ * The back arrow's spoken name: the origin's when one is named. With none, a
+ * page with no post to read names the feed (PostUnreachable.md:17,
+ * PostNotFound.md:15, CommentNotFound.md:15); any other keeps the plain `Back`.
+ */
 @Composable
-private fun backLabel(named: String?): String = named ?: stringResource(R.string.content_back)
+private fun backLabel(named: String?, nothingToRead: Boolean): String =
+    named ?: stringResource(if (nothingToRead) R.string.content_trace_back_feed else R.string.content_back)
 
 /** The thread the detail raises over the post: the same sheet the feed raises. */
 @Composable
@@ -533,7 +538,7 @@ fun PostDetailScreen(
                     // post's title is the card's heading, above its media.
                     PageHeader(
                         onBack = onBack,
-                        backContentDescription = backLabel(backDescription),
+                        backContentDescription = backLabel(backDescription, nothingToRead = state.nothingToRead),
                         node = header,
                         action = {
                             DetailMenu(
@@ -600,23 +605,7 @@ fun PostDetailScreen(
                 Box(Modifier.fillMaxSize()) {
                     when {
                         unresolved -> NotFoundPage(comment = state.commentNotFound)
-                        state.transportFault != null && state.post == null -> Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Spacer(Modifier.weight(1f))
-                            ErrorLine(R.string.content_error_transport, "detail_transport_error")
-                            TextButton(
-                                onClick = onRefresh,
-                                modifier = Modifier.testTag("detail_retry"),
-                            ) {
-                                Text(stringResource(R.string.content_retry))
-                            }
-                            LegalDoorsFoot(node = null)
-                        }
+                        state.unreachable -> UnreachablePage(onRetry = onRefresh)
                         // Nothing held and nothing arrived: the reader opened
                         // a post this device has never read. The surface says
                         // what it is doing in a line of text — the boards
@@ -744,6 +733,34 @@ private fun NotFoundPage(comment: Boolean) {
     ) {
         // The screen's column stretches the state across its gutters.
         EmptyState(testTag = testTag, title = stringResource(title), modifier = Modifier.fillMaxWidth())
+        LegalDoorsFoot(node = null)
+    }
+}
+
+/**
+ * NO ANSWER AT ALL, `PostUnreachable`: the post's first read reached no server
+ * and nothing is held, so the fault stands in the post's place over the one
+ * way on, Retry (PostUnreachable.md:3-11; its board's `16px 24px` column).
+ */
+@Composable
+private fun UnreachablePage(onRetry: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Space.x6, vertical = Space.x4),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.x3)) {
+            ErrorLine(R.string.content_post_refresh_fault, "detail_transport_error")
+            CograButton(
+                text = stringResource(R.string.content_retry),
+                onClick = onRetry,
+                kind = ButtonKind.Outlined,
+                size = ButtonSize.Compact,
+                testTag = "detail_retry",
+                drawnBox = true,
+            )
+        }
         LegalDoorsFoot(node = null)
     }
 }

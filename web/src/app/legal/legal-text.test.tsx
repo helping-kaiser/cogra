@@ -121,6 +121,74 @@ describe("what a legal text's Markdown becomes", () => {
   });
 });
 
+// Terms.md:53, Privacy.md:53, Imprint.md:43 — the reader's mail opens from an
+// address in the text, marked as a link or not.
+describe("a mail address written bare", () => {
+  const links = () =>
+    screen.queryAllByRole("link").map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("target")]);
+  const mail = (address: string) => [address, `mailto:${address}`, null];
+
+  it.each([
+    ["in a sentence, its full stop left out", "Write to mail@example.org.", "mail@example.org"],
+    ["in brackets", "Us (mail@example.org), always.", "mail@example.org"],
+    ["alone, with a tag, dots and a hyphen", "first.last+law@mail.my-host.example", "first.last+law@mail.my-host.example"],
+    ["in bold", "**mail@example.org**", "mail@example.org"],
+    ["in a heading", "## Write to mail@example.org", "mail@example.org"],
+    ["in a list", "- mail@example.org", "mail@example.org"],
+    ["in a quote", "> mail@example.org", "mail@example.org"],
+    ["behind an escaped sign", "mail\\@example.org", "mail@example.org"],
+  ])("%s", (_where, body, address) => {
+    const words = show(body).textContent;
+    expect(links()).toEqual([mail(address)]);
+    // Not a word of the text moves.
+    expect(words).toContain(address);
+  });
+
+  it("keeps the words around it, and takes every address of a line", () => {
+    const root = show("Ask a@example.org or b@example.org, not c.");
+    expect(root).toHaveTextContent(/^Ask a@example\.org or b@example\.org, not c\.$/);
+    expect(links()).toEqual([mail("a@example.org"), mail("b@example.org")]);
+  });
+
+  it("in a table, in every row and under every column's name", () => {
+    show("| Who | Mail for a@example.org |\n| --- | --- |\n| b@example.org | c@example.org |\n| You | d@example.org |");
+    expect(links().map(([words]) => words)).toEqual([
+      "b@example.org",
+      "a@example.org",
+      "c@example.org",
+      "a@example.org",
+      "d@example.org",
+    ]);
+  });
+
+  it("stays as it is in a code span and inside a link", () => {
+    const root = show(
+      "`code@example.org` [write to a@example.org](https://example.org/form) [**b@example.org**](mailto:c@example.org)",
+    );
+    expect(links()).toEqual([
+      ["write to a@example.org", "https://example.org/form", "_blank"],
+      ["b@example.org", "mailto:c@example.org", null],
+    ]);
+    expect(root).toHaveTextContent("code@example.org");
+  });
+
+  it("makes no link of a web address, a number, a handle or half an address", () => {
+    show(
+      "https://example.org/a www.example.org example.org +49 30 1234567 @ada mail@localhost https://example.org/u/mail@example.org grüße@example.org",
+    );
+    expect(links()).toEqual([]);
+  });
+
+  it("leaves the jump to a heading that holds one a jump", () => {
+    show("## Write to mail@example.org");
+    fireEvent.click(screen.getByTestId("privacy.text.contents.row"));
+    const jump = screen.getByTestId("privacy.text.contents.list.jump");
+    expect(jump).toHaveTextContent("Write to mail@example.org");
+    fireEvent.click(jump);
+    expect(onJump).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("what never renders, its words kept", () => {
   it("raw HTML stands as the characters typed", () => {
     const root = show(

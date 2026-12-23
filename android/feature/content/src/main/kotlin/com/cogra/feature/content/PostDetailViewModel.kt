@@ -77,6 +77,12 @@ data class PostDetailUiState(
      */
     val unresolved: Boolean get() = notFound || commentNotFound
 
+    /** The first read reached no server and nothing is held (PostUnreachable.md:3). */
+    val unreachable: Boolean get() = transportFault != null && post == null
+
+    /** One of the three pages that stand in the post's place, whose header names the feed for a cold entry. */
+    val nothingToRead: Boolean get() = unresolved || unreachable
+
     /** The thread may stand over the post: it is there, and so is any comment to land on. */
     val threadMayOpen: Boolean get() = !unresolved && !landingPending
 }

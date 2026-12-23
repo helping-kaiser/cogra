@@ -16,6 +16,7 @@
 
 package com.cogra.feature.profile
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
@@ -37,11 +38,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -63,6 +61,7 @@ import com.cogra.core.designsystem.CollapsingTopBand
 import com.cogra.core.designsystem.CollapsingTopBanner
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.EdgeSighting
+import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.RootReselectEffect
 import com.cogra.core.designsystem.RowLine
@@ -73,11 +72,13 @@ import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.rememberCollapsingTop
 import com.cogra.core.designsystem.surfaceTopAppBarColors
 import com.cogra.core.designsystem.v2.atom.BandBell
+import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograBandBell
 import com.cogra.core.designsystem.v2.atom.CograBandChats
 import com.cogra.core.designsystem.v2.atom.CograBandIcon
 import com.cogra.core.designsystem.v2.atom.CograBandIdentity
+import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograRowButton
 import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
@@ -435,7 +436,7 @@ fun ProfileScreen(
                 if (onBack == null) {
                     ProfileBand(collapsingTop, onOpenSettings, onChats, bell)
                 } else {
-                    ProfileHeaderBar(state.profile, collapsingTop, onBack, backDescription)
+                    ProfileHeaderBar(state, collapsingTop, onBack, backDescription)
                 }
                 ProfileTopLines(state, collapsingTop, deletionBand, keyBanner)
             }
@@ -572,29 +573,36 @@ private fun ProfileTopLines(
     if (!state.unread && state.profile?.deleted != true) LegalDoorsTop(top, PROFILE / "legal")
 }
 
-/** Nobody by this name, or no answer: nothing to read, and nothing a pull refreshes. */
+/**
+ * Nothing to read, and nothing a pull refreshes. Nobody by this name is the
+ * answer no, `EmptyState` with no way on (ProfileNotFound.md:3-11); no answer
+ * at all is the fault over Retry (ProfileUnreachable.md:3).
+ */
 @Composable
 private fun ProfileUnread(notFound: Boolean, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(horizontal = Space.x6, vertical = if (notFound) Space.x2 else Space.x4),
     ) {
         if (notFound) {
-            Text(
-                text = stringResource(R.string.profile_not_found),
-                modifier = Modifier.testTag("profile_not_found"),
+            EmptyState(
+                testTag = "profile_not_found",
+                title = stringResource(R.string.profile_not_found),
+                modifier = Modifier.fillMaxWidth(),
             )
         } else {
-            Text(
-                text = stringResource(R.string.error_transport),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag("profile_transport_error"),
-            )
-            TextButton(onClick = onRetry, modifier = Modifier.testTag("profile_retry")) {
-                Text(stringResource(R.string.profile_retry))
+            Column(verticalArrangement = Arrangement.spacedBy(Space.x3)) {
+                ErrorLine(R.string.profile_refresh_fault, "profile_transport_error")
+                CograButton(
+                    text = stringResource(R.string.profile_more_retry),
+                    onClick = onRetry,
+                    kind = ButtonKind.Outlined,
+                    size = ButtonSize.Compact,
+                    testTag = "profile_retry",
+                    drawnBox = true,
+                )
             }
         }
         LegalDoorsFoot(node = null)
@@ -994,14 +1002,14 @@ private val LIST_GAP = 8.dp
  */
 @Composable
 private fun ProfileHeaderBar(
-    profile: ProfileView?,
+    state: ProfileUiState,
     collapsingTop: CollapsingTop,
     onBack: () -> Unit,
     backDescription: String?,
 ) {
     CollapsingTopBand(collapsingTop) {
         PageHeader(
-            title = profile?.takeUnless { it.deleted }?.let { "@${it.handle}" },
+            title = state.titleHandle?.let { "@$it" },
             onBack = onBack,
             backContentDescription = backDescription ?: stringResource(R.string.profile_back_feed),
             node = PROFILE / "header",

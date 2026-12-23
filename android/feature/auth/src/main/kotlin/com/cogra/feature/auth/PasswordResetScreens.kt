@@ -190,7 +190,8 @@ fun PasswordResetScreen(
             Spacer(Modifier.height(24.dp))
             WaitingCommit(
                 label = stringResource(R.string.reset_request),
-                reason = stringResource(R.string.reset_waiting),
+                reason = null,
+                spokenReason = stringResource(R.string.reset_waiting),
                 waiting = state.waiting,
                 onCommit = onRequest,
                 inFlight = state.inFlight,

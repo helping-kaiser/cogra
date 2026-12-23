@@ -11,25 +11,51 @@
 // IT IS THE HISTORY ENTRY'S, by the key the Navigation API gives it: going back
 // finds it, and the same screen opened anew starts afresh. A browser without
 // the API holds nothing.
+//
+// THE TRIP LEADS THROUGH LEGAL PAGES ALONE, however many, each above the screen
+// in the window's history. The API says when the window moves to another entry
+// (https://developer.mozilla.org/en-US/docs/Web/API/Navigation/currententrychange_event),
+// and a move to any other place ends the trip and drops what was held.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { onAccountChange } from "@/lib/session/account-change";
 import { scrollHostTo, scrollOffsetOf, useScrollHost } from "@/lib/ui/scroll-host";
 
+import { isLegalAddress } from "./pages";
 import { entryOnScreen } from "./reading-place";
 
 type Left = {
   readonly screen: string;
   readonly entry: string;
+  /** Where the entry stood: another page can take its place. */
+  readonly address: string;
   readonly held: unknown;
   readonly offset: number;
 };
 
 let left: Left | null = null;
 
+const navigation = () => window.navigation as Navigation | undefined;
+
 function forget() {
+  if (left === null) return;
   left = null;
+  navigation()?.removeEventListener("currententrychange", forgetOffTrip);
+}
+
+/** Drops what is held where the window has come to neither the screen nor a legal page above it. */
+function forgetOffTrip() {
+  const current = navigation()?.currentEntry;
+  if (left === null || !current?.url) return forget();
+  const { entry, address } = left;
+  if (current.key === entry) {
+    if (current.url !== address) forget();
+    return;
+  }
+  // Asked anew each time: a full history lets its oldest entries go.
+  const beneath = navigation()?.entries().find(({ key }) => key === entry);
+  if (beneath === undefined || beneath.index > current.index || !isLegalAddress(current.url)) forget();
 }
 
 onAccountChange(forget);
@@ -67,8 +93,10 @@ export function useLeftScreen<Held>(
 
   const leave = useCallback(
     (held: Held) => {
-      const entry = entryOnScreen();
-      left = entry === null ? null : { screen, entry, held, offset: scrollOffsetOf(host) };
+      const current = navigation()?.currentEntry;
+      if (!current?.url) return forget();
+      left = { screen, entry: current.key, address: current.url, held, offset: scrollOffsetOf(host) };
+      navigation()?.addEventListener("currententrychange", forgetOffTrip);
     },
     [host, screen],
   );

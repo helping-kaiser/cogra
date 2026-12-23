@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -53,10 +54,7 @@ class PasswordResetScreenTest {
     fun theScreenReadsAsDrawn() {
         show()
         tag("reset.title").assertTextEquals("Reset your password")
-        tag("reset.body").assertTextEquals(
-            "Enter the email you signed up with and we send a reset link. " +
-                "Resetting the password signs out every device.",
-        )
+        tag("reset.body").assertTextEquals("Resetting the password signs out every device.")
         tag("reset.email.label").assertTextEquals("Email")
         compose.onNodeWithTag("reset.commit.action").assertTextEquals("Send reset link")
         // Reset.md:15 — the reset restores the sign-in only, never the key.
@@ -87,20 +85,24 @@ class PasswordResetScreenTest {
     }
 
     @Test
-    fun anEmptyEmailWaitsUnderItsLine() {
-        // Reset.md:35.
+    fun anEmptyEmailWaitsWithNoLineAboveTheCommitAndTheReasonSpoken() {
+        // Reset.md:33.
+        val waits = "Waiting for your email"
         show()
-        tag("reset.commit.action").assertIsNotEnabled()
-        tag("reset.commit.reason").assertTextEquals("Waiting for your email")
+        tag("reset.commit.action")
+            .assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, waits))
+        compose.onNode(hasText(waits), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
-    fun aTypedEmailWakesTheCommitAndTheLineGoes() {
-        // Reset.md:37.
+    fun aTypedEmailWakesTheCommitAndTheDescriptionGoes() {
+        // Reset.md:35.
         var presses = 0
         show(ResetUiState(email = "a"), onRequest = { presses++ })
-        tag("reset.commit.action").assertIsEnabled()
-        absent("reset.commit.reason")
+        tag("reset.commit.action")
+            .assertIsEnabled()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
         compose.onNodeWithTag("reset.commit.action").performScrollTo().performClick()
         assertThat(presses).isEqualTo(1)
     }

@@ -8,11 +8,7 @@
 
 package com.cogra.core.designsystem
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
@@ -58,30 +54,6 @@ interface KeyGate {
 private val AUTHENTICATORS: Int =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) BIOMETRIC_STRONG or DEVICE_CREDENTIAL
     else BIOMETRIC_WEAK or DEVICE_CREDENTIAL
-
-/**
- * Sends the user where a lock is set up — the documented enrolment
- * intent from API 30, the security settings below it. Best effort: a
- * device that cannot show either simply stays as it is, since the gate
- * warns rather than blocks.
- */
-fun openScreenLockSettings(context: Context) {
-    val enroll = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        Intent(Settings.ACTION_BIOMETRIC_ENROLL)
-            .putExtra(Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED, AUTHENTICATORS)
-    } else {
-        Intent(Settings.ACTION_SECURITY_SETTINGS)
-    }
-    try {
-        context.startActivity(enroll)
-    } catch (e: ActivityNotFoundException) {
-        try {
-            context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
-        } catch (e: ActivityNotFoundException) {
-            // Nothing to open; the warning already said what to do.
-        }
-    }
-}
 
 /** The real gate, bound to the hosting activity. */
 @Composable

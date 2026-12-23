@@ -241,8 +241,8 @@ class JoinScreenTest {
         tag("join.fault").assertDoesNotExist()
     }
 
-    // Join.md:47 — the arrow, the "?" and Sign in refuse a press, never dimmed,
-    // while Create account waits on its answer (the two legal doors: JoinLegalDoorsTest).
+    // Join.md:51 — the arrow, the "?" and Sign in refuse a press, never dimmed,
+    // from 200ms until the answer (every way out, and the time before: JoinWaysOutTest).
     @Test
     fun theWaysOutRefuseAPressWhileTheRegistrationWaits() {
         val held = HeldOnboarding()
@@ -269,6 +269,7 @@ class JoinScreenTest {
         vm.onBirthDateChange(BirthDate("07", "11", "1996"))
         press("join.commit.action")
         compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(300)
         assertThat(vm.state.value.inFlight).isTrue()
         for (path in listOf("join.header.back", "join.header.help")) {
             compose.onNodeWithTag(path).assertIsEnabled().performClick()
@@ -396,16 +397,16 @@ class JoinScreenTest {
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy)).assertExists()
     }
 
-    // Join.md:79 — the accept sentence stands directly above Create account,
-    // Terms a door; Join.md:81 — no checkbox stands on the form.
+    // Join.md:101 — the accept sentence stands directly above Create account,
+    // Terms a door; Join.md:103 — no checkbox stands on the form.
     @Test
     fun theAcceptSentenceStandsDirectlyAboveCreateAccountWithTermsADoor() {
         show()
         assertThat(text("join.terms")).isEqualTo("By creating your account you accept the Terms.")
         assertThat(doors("join.terms")).containsExactly("Terms")
-        assertThat(top("join.terms")).isLessThan(top("join.commit.action"))
-        // Only the commit's own waiting line stands between them (the board's order).
-        assertThat(top("join.commit.reason")).isAtLeast(top("join.terms"))
+        // The commit follows the sentence and holds its button alone: nothing stands between.
+        assertThat(top("join.terms")).isLessThan(top("join.commit"))
+        assertThat(top("join.commit.action")).isEqualTo(top("join.commit"))
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).assertDoesNotExist()
     }
 
@@ -420,12 +421,13 @@ class JoinScreenTest {
         assertThat(top("join.privacy")).isGreaterThan(top("join.signInDoor"))
     }
 
-    // Join.md — ALWAYS Create account stands disabled with no failure line above
+    // Join.md:111, :113 — ALWAYS Create account stands disabled with no failure line above
     // it and its spoken description reads Waiting for a handle, your email, a
     // password and your date of birth, GIVEN any of the seven fields is empty;
     // WHEN all seven hold a character it wakes and the description goes.
     @Test
     fun createAccountWaitsOnItsSevenFieldsThenWakes() {
+        val waits = "Waiting for a handle, your email, a password and your date of birth"
         var state by mutableStateOf(filled.copy(password = ""))
         compose.setContent { JoinScreen(state, mira, {}, {}, {}, {}) }
         val born = filled.birthDate
@@ -441,15 +443,17 @@ class JoinScreenTest {
         for (missing in oneEmpty) {
             state = missing
             compose.waitForIdle()
-            tag("join.commit.action").assertIsNotEnabled()
-            tag("join.commit.reason")
-                .assertTextEquals("Waiting for a handle, your email, a password and your date of birth")
+            tag("join.commit.action")
+                .assertIsNotEnabled()
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, waits))
+            compose.onNode(hasText(waits), useUnmergedTree = true).assertDoesNotExist()
             tag("join.fault").assertDoesNotExist()
         }
         state = filled
         compose.waitForIdle()
-        tag("join.commit.action").assertIsEnabled()
-        tag("join.commit.reason").assertDoesNotExist()
+        tag("join.commit.action")
+            .assertIsEnabled()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
     }
 
     // Join.md — ALWAYS the field Date of birth stands last among the fields,

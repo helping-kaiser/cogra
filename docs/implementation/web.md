@@ -547,8 +547,9 @@ A jump moves the page and never the address, so Back leaves the page.
 Anything else keeps its words and loses its look, so no word of a legal
 text goes missing in silence: raw HTML and footnote marks stand as the
 characters typed, a picture as its description, a link to a section the text
-does not have as its words. A mail address is a link only where the Markdown
-makes it one (`<privacy@cogra.me>`).
+does not have as its words. A mail address opens the reader's mail, marked as a
+link (`<privacy@cogra.me>`) or written bare, except in a code span; a bare web
+address stays words.
 
 The back arrow follows the door (`?from=`): `Back to settings`, a plain
 `Back` to the join form or another legal page. A page whose address names no
@@ -559,7 +560,8 @@ Contents row for its entry in the window's history
 it at its top again. The join form comes back with every field as it was left, from About as from a legal
 page; its passwords and date of birth make that one trip in memory, never in
 an address or in storage, and are dropped when the trip ends any other way
-the app can tell: a way out of the form, another invite, an account change.
+the app can tell: a way out of the form, a move to a page that does not lead
+back to it, another invite, an account change.
 
 **The line of three doors** (`Imprint`, `Privacy Policy`, `Terms`;
 `src/lib/ui2/legal-doors.tsx`) stands on the signed-out screens whose rule files
@@ -568,7 +570,8 @@ top on one that does not (the feed, a profile, a tag's page). A door's address
 names nothing about the screen, which may hold a mail link's secret. A screen
 that keeps no state of its own across a visit leaves it with
 `src/lib/legal/left-screen.ts` for the one trip, in memory and by its history
-entry, so Back finds the fields, the link's answer and the place.
+entry, so Back finds the fields, the link's answer and the place. The trip
+leads through legal pages alone: a move to any other page drops what was held.
 
 The join form's date of birth is three typed fields, sent as one
 `YYYY-MM-DD`. The client decides only whether the date exists, a four-digit

@@ -25,10 +25,11 @@
 // taken handle or email, a breached password, no answer) stands until the
 // next press.
 //
-// THE EXITS HOLD WHILE THE ACCOUNT IS MADE (Join.md): the back arrow, the "?"
-// and Sign in refuse a press, never dimmed, until the registration answers —
-// a guest who left would have nowhere the answer could reach them (the entry
-// forms' named exception, design backlog 191).
+// THE EXITS HOLD WHILE THE ACCOUNT IS MADE (Join.md:51): the back arrow, the
+// "?", Sign in and the legal doors refuse a press, never dimmed, from 200ms
+// after the press until the registration answers (the entry forms' named
+// exception, design backlog 191). A press before that leaves, and the account
+// is made all the same (Join.md:57).
 //
 // WHAT WAS TYPED OUTLIVES A WAY OUT (Join.md): leaving by Sign in or the back
 // arrow and coming back in the same session finds the handle and the email as
@@ -41,8 +42,9 @@
 // every field as it was left, so the passwords and the date of birth make that
 // one trip too, in this module's memory alone and never in the URL or the
 // browser's storage. The next invite to open here takes them or drops them, and
-// any other end of the trip drops them too: a way out of the form, or an account
-// that begins, ends or changes in this browser.
+// any other end of the trip drops them too: a way out of the form, a move to a
+// place the trip does not lead back from (`trip.ts`), or an account that begins,
+// ends or changes in this browser.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -54,7 +56,7 @@ import { checkInviteLink, register, type InviteCheck } from "@/lib/api/onboardin
 import { returnsTo } from "@/lib/legal/left-screen";
 import type { LegalPage } from "@/lib/legal/pages";
 import { extractInviteId } from "@/lib/onboarding/invite-input";
-import { joinBackHref, signInOverJoinHref, type JoinOrigin } from "@/lib/onboarding/join-origin";
+import { joinBackHref, joinHref, signInOverJoinHref, type JoinOrigin } from "@/lib/onboarding/join-origin";
 import { emailValid, handleValid, passwordLength } from "@/lib/onboarding/registration-rules";
 import { mismatchAfterEdit, mismatchOnPress } from "@/lib/onboarding/repeat-password";
 import { onAccountChange } from "@/lib/session/account-change";
@@ -72,13 +74,14 @@ import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { useReturnBeneath } from "@/lib/ui/link-return";
 import { NameInText } from "@/lib/ui/names";
 import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
-import { WaitingCommit } from "@/lib/ui2/waiting-commit";
+import { useSlowAnswer, WaitingCommit } from "@/lib/ui2/waiting-commit";
 import { buttonClassName } from "@/lib/ui/button";
 import { TransportError } from "@/lib/ui/transport-error";
 
 import { INVITE_DOOR, InviteEntry } from "../invite-entry";
 import { birthDateWire, NO_BIRTH_DATE, type BirthDate } from "./birth-date";
 import { BirthDateFields } from "./birth-date-fields";
+import { watchTrip } from "./trip";
 
 // The board's registered nodes (nodes.json `join`, round 28, with Repeat
 // password's `confirm` from round 38): the header and its "?", the inviter's
@@ -114,6 +117,7 @@ type Unkept = { readonly password: string; readonly repeat: string; readonly bir
 
 /** The passwords and date of birth of a form whose reader is on a page it opened, and whose form it is. */
 let onTrip: (Unkept & { readonly inviteId: string; readonly origin: JoinOrigin }) | null = null;
+let stopWatching = () => {};
 
 /**
  * What the form `inviteId` left behind for the page it opened, or empty fields.
@@ -126,11 +130,14 @@ function leftBehind(inviteId: string | null, origin: JoinOrigin): Unkept {
 }
 
 function leaveForPage(inviteId: string, origin: JoinOrigin, { password, repeat, birth }: Unkept) {
+  endTrip();
   onTrip = { inviteId, origin, password, repeat, birth };
+  stopWatching = watchTrip(joinHref(inviteId, origin), endTrip);
 }
 
 function endTrip() {
   onTrip = null;
+  stopWatching();
 }
 
 onAccountChange(endTrip);
@@ -180,8 +187,9 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
   }
   // Here and not in the form: an invite whose check fails never draws one.
   useEffect(endTrip, [inviteId]);
-  // The registration out: the page's exits hold until it answers.
   const [registering, setRegistering] = useState(false);
+  // Join.md:51: the ways out refuse a press from 200ms after the press until the answer.
+  const exitsHeld = useSlowAnswer(registering);
 
   useEffect(() => {
     if (inviteId === null) return;
@@ -246,7 +254,7 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
       inviteId={inviteId}
       inviter={inviterOf(check)}
       origin={origin}
-      held={registering}
+      held={exitsHeld}
       returnBeneath={() => {
         endTrip();
         return returnBeneath?.() ?? false;
@@ -268,11 +276,12 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
           onSpent={() => setSpent(true)}
           busy={registering}
           onBusy={setRegistering}
+          held={exitsHeld}
         />
       )}
       <LegalDoors
         node={part(JOIN, "legal")}
-        held={registering}
+        held={exitsHeld}
         hrefOf={legalHrefFrom(inviteId, origin)}
         onLeave={() => leaveForPage(inviteId, origin, unkept)}
       />
@@ -315,7 +324,7 @@ function JoinPage({
   inviteId: string;
   inviter: Inviter;
   origin: JoinOrigin;
-  /** The registration is out: the arrow and the "?" refuse a press. */
+  /** The arrow and the "?" refuse a press. */
   held: boolean;
   /** Hears the arrow's press, and takes it when the link opened over a place in the app. */
   returnBeneath: () => boolean;
@@ -418,6 +427,7 @@ function ApplyForm({
   onSpent,
   busy,
   onBusy: setBusy,
+  held,
 }: {
   inviteId: string;
   origin: JoinOrigin;
@@ -426,9 +436,11 @@ function ApplyForm({
   unkept: Unkept;
   onUnkept: (next: Unkept) => void;
   onSpent: () => void;
-  /** The registration is out — held by the page, whose exits hold with it. */
+  /** The registration is out — kept by the page, whose ways out hold on it. */
   busy: boolean;
   onBusy: (busy: boolean) => void;
+  /** The form's own ways out refuse a press. */
+  held: boolean;
 }) {
   const client = useApolloClient();
   const store = useTokenStore();
@@ -526,7 +538,7 @@ function ApplyForm({
   const legalDoor = {
     inviteId,
     origin,
-    held: busy,
+    held,
     onLeave: () => leaveForPage(inviteId, origin, unkept),
   };
 
@@ -607,8 +619,8 @@ function ApplyForm({
         />
         <Link
           href={overSignedIn ? signInOverJoinHref(inviteId, origin) : "/login"}
-          aria-disabled={busy || undefined}
-          onClick={busy ? (event) => event.preventDefault() : undefined}
+          aria-disabled={held || undefined}
+          onClick={held ? (event) => event.preventDefault() : undefined}
           onNavigate={endTrip}
           className={`${buttonClassName({ variant: "text" })} w-full`}
           {...testAttributes(part(JOIN, "signInDoor"))}
@@ -629,7 +641,7 @@ function ApplyForm({
 
 /**
  * A legal page's door in the form's running text. It holds with the page's other
- * ways out while the registration is out.
+ * ways out.
  */
 function LegalDoor({
   page,
