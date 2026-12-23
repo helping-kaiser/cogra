@@ -20,6 +20,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { backFor } from "@/lib/ui/back-origin";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { tripByTheAsk } from "@/test/ask-trip";
+import { borrowedViewHandler } from "@/test/borrowed-view";
 import { byNode } from "@/test/data-node";
 import { historyHolds, historyUnknown } from "@/test/history-beneath";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -61,7 +62,23 @@ let threadReads = 0;
 
 startMswServer(
   ...stanceHandlers(),
-  gqlLink.query("BorrowedView", () => HttpResponse.json({ data: { borrowedView: null } })),
+  borrowedViewHandler("ada"),
+  gqlLink.query("Me", () =>
+    HttpResponse.json({
+      data: {
+        me: {
+          __typename: "User",
+          id: "me",
+          handle: "me",
+          displayName: words(null),
+          accountState: "MEMBER",
+          hasReciprocated: true,
+          vouchBackDismissed: false,
+          invitedBy: null,
+        },
+      },
+    }),
+  ),
   gqlLink.query("ProfileFigures", () => HttpResponse.json({ data: { user: null } })),
   gqlLink.mutation("MarkSeen", () =>
     HttpResponse.json({ data: { markSeen: { __typename: "MarkSeenPayload", ok: true, userErrors: [] } } }),
@@ -410,7 +427,8 @@ it("a thread closed after its way back stays closed under a guest's ask", async 
   left.unmount();
   const back = await arrive(list, href, guest);
   expect(isUp()).toBe(true);
-  fireEvent(screen.getByTestId("comments-sheet"), new Event("cancel", { cancelable: true }));
+  // Escape: the platform closes the dialog itself.
+  act(() => screen.getByTestId<HTMLDialogElement>("comments-sheet").close());
   await waitFor(() => expect(isUp()).toBe(false));
   const address = here();
   tripByTheAsk(address, back.unmount);
