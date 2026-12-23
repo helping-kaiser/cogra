@@ -2143,10 +2143,7 @@ async fn comments_pending(
 /// is an inner join, so an entry with no version passing the gate is
 /// absent from the page and must be absent from the count. The reader's
 /// hides are restated the same way.
-pub async fn count_comments_for_target(
-    pool: &PgPool,
-    thread: Thread,
-) -> Result<i64, ContentError> {
+pub async fn count_comments_for_target(pool: &PgPool, thread: Thread) -> Result<i64, ContentError> {
     Ok(sqlx::query_scalar!(
         r#"SELECT COUNT(*)::bigint AS "total!"
            FROM comments c

@@ -681,10 +681,7 @@ async fn a_hidden_persons_things_still_open_directly(pool: PgPool) {
     assert_eq!(counted(&his["comments"]), vec![t.his_reply, t.his]);
     assert_eq!(counted(&his["posts"]), vec![his_post]);
 
-    let mine = rig
-        .gql(Some(&token), AUTHORED, json!({ "user": me }))
-        .await["user"]
-        .clone();
+    let mine = rig.gql(Some(&token), AUTHORED, json!({ "user": me })).await["user"].clone();
     assert_eq!(
         counted(&mine["comments"]),
         vec![t.my_reply],

@@ -1173,16 +1173,10 @@ async fn hide(pool: &PgPool, reader: Uuid, actor: Uuid) {
 /// The thread as `reader` reads it, oldest first, after checking that the
 /// count beside it answers for exactly those rows.
 async fn counted(pool: &PgPool, thread: Thread) -> Vec<Uuid> {
-    let page = content::comments_for_target(
-        pool,
-        thread,
-        None,
-        false,
-        50,
-        ThreadOrder::OldestFirst,
-    )
-    .await
-    .expect("thread");
+    let page =
+        content::comments_for_target(pool, thread, None, false, 50, ThreadOrder::OldestFirst)
+            .await
+            .expect("thread");
     let total = content::count_comments_for_target(pool, thread)
         .await
         .expect("count");
@@ -1253,10 +1247,9 @@ async fn a_thread_walk_fills_its_pages_past_hidden_rows(pool: PgPool) {
         let mut seen = Vec::new();
         let mut cursor = None;
         while seen.len() <= expected.len() {
-            let page =
-                content::comments_for_target(&pool, thread, cursor, backward, 1, order)
-                    .await
-                    .expect("thread");
+            let page = content::comments_for_target(&pool, thread, cursor, backward, 1, order)
+                .await
+                .expect("thread");
             if page.items.is_empty() {
                 break;
             }
