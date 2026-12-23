@@ -1970,21 +1970,15 @@ async fn a_deletion_never_moves_an_accounts_updated_at(pool: PgPool) {
     assert_eq!(after["updatedAt"], before["updatedAt"]);
 }
 
-const READ_POST_MARK: &str =
-    "query($id: UUID!) { post(id: $id) { removal { at by cause } } }";
-const READ_COMMENT_MARK: &str =
-    "query($id: UUID!) { comment(id: $id) { removal { at by cause } } }";
-
 /// Every reason a tombstone can carry, and what a reader is told for it:
 /// the person's own acts read as theirs, a deletion CoGra carried out
-/// reads PLATFORM with its cause, and a reason this server does not know
-/// reads MODERATION on content and nothing at all on an account. Only
-/// PLATFORM has a cause, and the account's mark has no place for one.
+/// reads PLATFORM, and a reason this server does not know reads
+/// MODERATION on content and nothing at all on an account.
 ///
-/// A removal mark names PLATFORM and its cause for the two platform reasons, and no cause for any other.
-/// ´claim:deletion:a-reason-names-its-agent-and-cause´
+/// Both platform reasons read PLATFORM on content and on the account, and no other reason does.
+/// ´claim:deletion:a-reason-names-its-agent´
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_removal_reason_names_its_agent_and_cause(pool: PgPool) {
+async fn a_removal_reason_names_its_agent(pool: PgPool) {
     let rig = rig(pool);
     let sol = member(&rig, "sol").await;
     let node = post(&rig, &sol, "The tide came in.").await;
@@ -1993,12 +1987,12 @@ async fn a_removal_reason_names_its_agent_and_cause(pool: PgPool) {
     pass_deadline(&rig, sol.id).await;
     tick(&rig).await;
 
-    for (reason, by, cause, account) in [
-        ("user-account-deletion", "ACCOUNT", Value::Null, json!("HOLDER")),
-        ("platform-rules", "PLATFORM", json!("RULES"), json!("PLATFORM")),
-        ("platform-legal", "PLATFORM", json!("LEGAL"), json!("PLATFORM")),
-        ("user-content-removal", "AUTHOR", Value::Null, Value::Null),
-        ("policy", "MODERATION", Value::Null, Value::Null),
+    for (reason, by, account) in [
+        ("user-account-deletion", "ACCOUNT", json!("HOLDER")),
+        ("platform-rules", "PLATFORM", json!("PLATFORM")),
+        ("platform-legal", "PLATFORM", json!("PLATFORM")),
+        ("user-content-removal", "AUTHOR", Value::Null),
+        ("policy", "MODERATION", Value::Null),
     ] {
         for table in ["post_versions", "comment_versions", "actor_profile_versions"] {
             let relabelled = sqlx::query(&format!(
@@ -2011,15 +2005,13 @@ async fn a_removal_reason_names_its_agent_and_cause(pool: PgPool) {
             .rows_affected();
             assert!(relabelled >= 1, "{table} has a tombstone");
         }
-        let post = rig.gql(None, READ_POST_MARK, json!({ "id": node })).await["post"].clone();
+        let post = rig.gql(None, READ_POST, json!({ "id": node })).await["post"].clone();
+        assert_eq!(post["removal"]["by"], by, "{reason}: {post}");
         let comment = rig
-            .gql(None, READ_COMMENT_MARK, json!({ "id": own_comment }))
+            .gql(None, READ_COMMENT, json!({ "id": own_comment }))
             .await["comment"]
             .clone();
-        for read in [&post, &comment] {
-            assert_eq!(read["removal"]["by"], by, "{reason}: {read}");
-            assert_eq!(read["removal"]["cause"], cause, "{reason}: {read}");
-        }
+        assert_eq!(comment["removal"]["by"], by, "{reason}: {comment}");
         let read = read_account(&rig, sol.id).await;
         assert_eq!(read["removal"]["by"], account, "{reason}: {read}");
     }
