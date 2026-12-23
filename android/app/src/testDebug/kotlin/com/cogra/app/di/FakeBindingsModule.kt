@@ -396,6 +396,15 @@ class ScriptedSettingsRepository(private val accounts: ScriptedAccountRepository
         return Outcome.Success(license)
     }
 
+    /** What each save of `Always unveil` answers; a test may hold it open. */
+    var unveilSave: suspend (Boolean) -> Outcome<Int?> = { on -> Outcome.Success(if (on) 0 else null) }
+    val unveilSaves = mutableListOf<Boolean>()
+
+    override suspend fun setAlwaysUnveil(on: Boolean): Outcome<Int?> {
+        unveilSaves += on
+        return unveilSave(on)
+    }
+
     override suspend fun confirmEmailChange(code: String): Outcome<AccountEmail> {
         confirmedTokens += code
         return confirm

@@ -271,6 +271,16 @@ up is an AGP and Kotlin migration, not a dependency bump.
   the opinion pad does (`CoversSurface`). The sheet is another
   [activity](https://developer.android.com/guide/components/activities/activity-lifecycle)
   over the app's, so the screen's next `ON_RESUME` says it is down.
+- **A sensitive veil never unveils at one press.** Every veil hands its
+  tap to one gate in the shell (`LocalVeilGate`, `VeilWindow.kt`): a
+  signed-in reader is asked `Show sensitive content?` (`Show` unveils the
+  post for the session, `Always show` also turns the account's switch on),
+  a guest is asked to join and never unveils, and nothing answers while
+  the session resolves. `Always show` unveils at once and records the
+  switch only when the write has gone through; a write that fails says so
+  on the error snackbar with `Retry`, on the topmost surface's own host
+  (`VeilFaultsSpeakOn`). The window goes with its screen and its account.
+  A composition without the shell has no gate, and its veils lift at a tap.
 
 ## Accessibility
 
