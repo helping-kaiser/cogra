@@ -107,7 +107,10 @@ class LegalViewModel @Inject constructor(
         val request = Request(kind, languageTag, versionInForce)
         if (request == asked) return
         asked = request
-        load(request)
+        chosen = null
+        _consent.update { it.copy(fault = null) }
+        _state.value = LegalUiState.Loading
+        read(request)
     }
 
     /** The language line: the text that stands gives way to the same version in the other language. */
@@ -154,13 +157,6 @@ class LegalViewModel @Inject constructor(
 
     override fun onCleared() {
         press?.let(acceptance::leave)
-    }
-
-    private fun load(request: Request) {
-        chosen = null
-        _consent.update { it.copy(fault = null) }
-        _state.value = LegalUiState.Loading
-        read(request)
     }
 
     private fun read(request: Request) {

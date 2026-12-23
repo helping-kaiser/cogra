@@ -129,6 +129,6 @@ private class Addresses {
     }
 
     private companion object {
-        val PUNCTUATION = Regex("[^\\p{L}\\p{M}\\p{N}\\p{Pc} -]")
+        val PUNCTUATION = Regex("""[^\p{L}\p{M}\p{N}\p{Pc} -]""")
     }
 }
