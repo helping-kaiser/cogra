@@ -15,6 +15,7 @@ use api::l1::StandInBoundary;
 use api::media::MediaAreas;
 use api::onboarding::{self, Approval, OnboardingConfig};
 use api::ratelimit::{RateLimitConfig, SigningRateLimit};
+use chrono::{DateTime, Utc};
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
 use common::l1::identifier::NodeId;
@@ -1739,4 +1740,209 @@ async fn without_content_an_approval_in_doubt_lands_its_post_whole(pool: PgPool)
     let read = rig.gql(None, READ_POST, json!({ "id": node })).await["post"].clone();
     assert_eq!(read["content"]["value"], "Words in doubt.", "{read}");
     assert!(read["removal"].is_null(), "{read}");
+}
+
+/// The profile read of an account, as any reader makes it.
+const READ_ACCOUNT: &str = "query($id: UUID!) { user(id: $id) {
+    createdAt updatedAt displayName { status } removal { at by }
+} }";
+
+/// The account read by a guest: the mark is public.
+async fn read_account(rig: &WireRig, id: Uuid) -> Value {
+    let read = rig.gql(None, READ_ACCOUNT, json!({ "id": id })).await["user"].clone();
+    assert!(read.is_object(), "the account resolves");
+    read
+}
+
+fn instant(value: &Value) -> DateTime<Utc> {
+    value
+        .as_str()
+        .unwrap_or_else(|| panic!("no instant: {value}"))
+        .parse()
+        .expect("an instant")
+}
+
+/// The instant of the tombstone the close appended — the account's newest
+/// version row.
+async fn tombstone_instant(rig: &WireRig, id: Uuid) -> DateTime<Utc> {
+    sqlx::query_scalar(
+        "SELECT created_at FROM actor_profile_versions WHERE actor_id = $1
+         ORDER BY version_id DESC LIMIT 1",
+    )
+    .bind(id)
+    .fetch_one(&rig.pool)
+    .await
+    .expect("tombstone")
+}
+
+/// The mark an executed account wears says the person whose account it was
+/// deleted it, and when: the tombstone's instant, whatever the deletion
+/// took. The rows read here are the ones every execution writes, so an
+/// account deleted before the mark was served reads the same.
+///
+/// A deleted account says who deleted it and when.
+/// ´claim:deletion:a-deleted-account-says-who-and-when´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_deleted_account_says_who_deleted_it_and_when(pool: PgPool) {
+    let rig = rig(pool);
+    for (handle, include_content) in [("sol", false), ("kel", true)] {
+        let m = executed_member(&rig, handle, include_content).await;
+        assert_eq!(tick(&rig).await.executed, vec![m.id]);
+
+        let read = read_account(&rig, m.id).await;
+        assert_eq!(read["displayName"]["status"], "REDACTED", "{read}");
+        assert_eq!(read["removal"]["by"], "HOLDER", "{read}");
+        assert_eq!(
+            instant(&read["removal"]["at"]),
+            tombstone_instant(&rig, m.id).await,
+            "{read}"
+        );
+    }
+}
+
+/// Nothing is marked while the account stands: before a request, with one
+/// open, and through a confirmed deletion's grace.
+///
+/// An account that stands wears no removal mark.
+/// ´claim:deletion:a-standing-account-wears-no-mark´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_standing_account_wears_no_removal_mark(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = member(&rig, "sol").await;
+    assert_eq!(read_account(&rig, sol.id).await["removal"], Value::Null);
+
+    let requested = rig
+        .gql(
+            Some(&sol.token),
+            REQUEST,
+            json!({ "input": { "includeContent": false } }),
+        )
+        .await;
+    no_errors(&requested["requestAccountDeletion"]);
+    assert_eq!(read_account(&rig, sol.id).await["removal"], Value::Null);
+
+    confirmed(&rig, &sol.token, &sol.email, false).await;
+    assert_eq!(read_account(&rig, sol.id).await["removal"], Value::Null);
+}
+
+/// An execution that stopped between its claim and its close has blanked
+/// rows that carry the deletion's reason and still the instants they were
+/// authored at. No mark is read off them: it is there once the close is.
+///
+/// An unfinished execution serves no removal mark.
+/// ´claim:deletion:an-unfinished-execution-serves-no-mark´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_unfinished_execution_serves_no_removal_mark(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = executed_member(&rig, "sol", false).await;
+    store::claim(&rig.pool, sol.id)
+        .await
+        .expect("claims")
+        .expect("due");
+    let acts = store::registration_acts(&rig.pool, sol.id, &sol.key.address())
+        .await
+        .expect("acts");
+    let mut blanked = 0;
+    for act in &acts {
+        let mut tx = rig.pool.begin().await.expect("begin");
+        blanked += store::blank_profile_rows(&mut tx, sol.id, &act.rows)
+            .await
+            .expect("blanks");
+        tx.commit().await.expect("commit");
+    }
+    assert!(blanked >= 1, "a row carries the reason already");
+    assert_eq!(read_account(&rig, sol.id).await["removal"], Value::Null);
+
+    assert_eq!(tick(&rig).await.resumed, vec![sol.id]);
+    let read = read_account(&rig, sol.id).await;
+    assert_eq!(read["removal"]["by"], "HOLDER", "{read}");
+    assert_eq!(
+        instant(&read["removal"]["at"]),
+        tombstone_instant(&rig, sol.id).await
+    );
+}
+
+/// A profile update still in flight at the claim keeps its blanked row,
+/// pending and so the current version, with its own authoring instant,
+/// until its record lands. The mark says the deletion's instant before
+/// that landing and after it.
+///
+/// An update in flight at the deletion never dates the mark.
+/// ´claim:deletion:an-update-in-flight-never-dates-the-mark´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_update_in_flight_never_dates_the_removal_mark(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = member(&rig, "sol").await;
+    let prepared = rig
+        .gql(
+            Some(&sol.token),
+            PREPARE_PROFILE,
+            json!({ "input": { "displayName": "Late Name" } }),
+        )
+        .await;
+    no_errors(&prepared["prepareProfileUpdate"]);
+    rig.sign_prepared(
+        &sol.token,
+        &sol.key,
+        &prepared["prepareProfileUpdate"]["writes"],
+    )
+    .await;
+    confirmed(&rig, &sol.token, &sol.email, false).await;
+    pass_deadline(&rig, sol.id).await;
+    tick(&rig).await;
+    let deleted_at = tombstone_instant(&rig, sol.id).await;
+    let current = postgres_store::profile::current_profile(&rig.pool, sol.id)
+        .await
+        .expect("reads")
+        .expect("profile");
+    assert!(
+        current.pending && current.created_at < deleted_at,
+        "the update in flight is the current version: {current:?}"
+    );
+    let before = read_account(&rig, sol.id).await;
+    assert_eq!(instant(&before["removal"]["at"]), deleted_at, "{before}");
+
+    rig.close_and_ingest().await;
+    let after = read_account(&rig, sol.id).await;
+    assert_eq!(after["removal"], before["removal"]);
+}
+
+/// A tombstone whose reason names no account deletion says nothing about
+/// who deleted the account, and neither does a redacted account without a
+/// tombstone: both read null, never a guess.
+///
+/// An account whose deletion nothing records reads no mark.
+/// ´claim:deletion:an-unrecorded-deletion-is-never-guessed´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_unrecorded_deletion_is_never_guessed(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = executed_member(&rig, "sol", false).await;
+    tick(&rig).await;
+    assert_eq!(
+        read_account(&rig, sol.id).await["removal"]["by"],
+        "HOLDER",
+        "the mark stands before its row is changed"
+    );
+    let newest = "version_id = (SELECT MAX(version_id) FROM actor_profile_versions
+                                WHERE actor_id = $1)";
+
+    sqlx::query(&format!(
+        "UPDATE actor_profile_versions SET redaction_reason = 'policy' WHERE {newest}"
+    ))
+    .bind(sol.id)
+    .execute(&rig.pool)
+    .await
+    .expect("another reason");
+    let read = read_account(&rig, sol.id).await;
+    assert_eq!(read["removal"], Value::Null, "{read}");
+    assert_eq!(read["displayName"]["status"], "REDACTED", "{read}");
+
+    sqlx::query(&format!("DELETE FROM actor_profile_versions WHERE {newest}"))
+        .bind(sol.id)
+        .execute(&rig.pool)
+        .await
+        .expect("no tombstone");
+    let read = read_account(&rig, sol.id).await;
+    assert_eq!(read["removal"], Value::Null, "{read}");
+    assert_eq!(read["displayName"]["status"], "REDACTED", "{read}");
 }
