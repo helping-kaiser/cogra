@@ -53,8 +53,11 @@ data class MediaItem(
  *
  * [Account] is the third mark (`SensitiveVeil.jsx` `REASONS.account`): a whole
  * account deleted by the person who had it, standing in a profile's bio place.
+ * [AccountUnnamed] is that mark where who deleted the account is a value this
+ * build cannot name: it says nothing of who, neither the person's choice nor a
+ * verdict.
  */
-enum class RemovalReason { Author, Platform, Account }
+enum class RemovalReason { Author, Platform, Account, AccountUnnamed }
 
 /**
  * The 4:5 cap of design/readme.md §12, applied to a tile.

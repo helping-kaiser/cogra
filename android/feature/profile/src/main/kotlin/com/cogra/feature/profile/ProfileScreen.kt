@@ -747,6 +747,7 @@ private fun ProfileColumn(
                 profile = profile,
                 showHandle = !drillIn,
                 node = identity,
+                now = now,
                 actions = {
                     if (state.own) {
                         OwnActions(state, profile, savedHost, snackbarHostState, actions, identity)

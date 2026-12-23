@@ -66,7 +66,7 @@ fun RemovedPlaceholder(
     val detail = when (reason) {
         RemovalReason.Author -> null
         RemovalReason.Platform -> "A passed proposal removed it. The decision is public."
-        RemovalReason.Account ->
+        RemovalReason.Account, RemovalReason.AccountUnnamed ->
             "Their name and profile are gone. What they signed stays on the graph and still credits them."
     }
 
@@ -81,12 +81,14 @@ fun RemovedPlaceholder(
             .then(if (node == null && testTag != null) Modifier.testTag(testTag) else Modifier),
         verticalArrangement = Arrangement.spacedBy(Space.x1),
     ) {
-        Text(
-            text = headline,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.fillMaxWidth().dataNode(node?.div("line")),
-        )
+        if (headline != null) {
+            Text(
+                text = headline,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth().dataNode(node?.div("line")),
+            )
+        }
         if (detail != null) {
             Text(
                 text = detail,
@@ -116,7 +118,7 @@ private fun RemovedPlaceholderReasons() {
         PreviewMediaColumn {
             RemovedPlaceholder(RemovalReason.Author, timestamp = "2h")
             RemovedPlaceholder(RemovalReason.Platform, timestamp = "20d")
-            RemovedPlaceholder(RemovalReason.Account)
+            RemovedPlaceholder(RemovalReason.Account, timestamp = "3d")
         }
     }
 }
@@ -124,10 +126,12 @@ private fun RemovedPlaceholderReasons() {
 /**
  * The mark's own words for [this] reason — the placeholder's headline, and
  * what a quoted removed thing reads in its body's place (the score's trace
- * cover): the removed words never reach a quote.
+ * cover): the removed words never reach a quote. Null where who did it cannot
+ * be named ([RemovalReason.AccountUnnamed]).
  */
-fun RemovalReason.headline(): String = when (this) {
+fun RemovalReason.headline(): String? = when (this) {
     RemovalReason.Author -> "Removed by its author"
     RemovalReason.Platform -> "Removed under the platform's rules"
     RemovalReason.Account -> "Deleted by the person whose account it was"
+    RemovalReason.AccountUnnamed -> null
 }

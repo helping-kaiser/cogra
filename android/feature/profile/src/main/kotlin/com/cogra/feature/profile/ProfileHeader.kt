@@ -56,9 +56,12 @@ import com.cogra.core.designsystem.v2.media.CograAvatar
 import com.cogra.core.designsystem.v2.media.RemovalReason
 import com.cogra.core.designsystem.v2.media.RemovedPlaceholder
 import com.cogra.core.designsystem.v2.token.Space
+import com.cogra.domain.AccountRemovalAgent
 import com.cogra.domain.ProfileFigures
 import com.cogra.domain.ProfileView
+import com.cogra.domain.ageLadder
 import com.cogra.domain.stance.OpinionDirection
+import java.time.Instant
 import com.cogra.core.designsystem.R as DesignR
 
 private val AVATAR = 80.dp
@@ -85,6 +88,8 @@ internal fun ProfileHeader(
      * (`onCounts`; Profile.md:13, :67, :69); null draws them inert.
      */
     onFigures: ((OpinionDirection) -> Unit)? = null,
+    /** The instant the deletion's age is counted from. */
+    now: Instant = Instant.now(),
 ) {
     Column(
         modifier = Modifier
@@ -98,8 +103,13 @@ internal fun ProfileHeader(
         Identity(profile, showHandle, node, figures?.let { profileFigures(it) }.orEmpty(), onFigures)
         if (profile.deleted) {
             // THE MARK STANDS IN THE BIO'S PLACE — a space kept, not lost
-            // (ProfileDeleted.md:11). Its moment is not on the wire yet.
-            RemovedPlaceholder(RemovalReason.Account, node = node / "removalMark")
+            // (ProfileDeleted.md:19), the deletion's own moment in the one age
+            // ladder, as a removed post's mark reads its own.
+            RemovedPlaceholder(
+                reason = accountRemovalReason(profile.removal?.by),
+                timestamp = profile.removal?.let { ageLadder(it.at, now) },
+                node = node / "removalMark",
+            )
         } else {
             OwnWords(profile, node)
         }
@@ -113,6 +123,16 @@ internal fun ProfileHeader(
             under()
         }
     }
+}
+
+/**
+ * Whose deletion the mark names. With no removal served (a deletion still
+ * running) it reads the person's line, with no moment to give; an agent this
+ * build cannot name is never given the person's line.
+ */
+private fun accountRemovalReason(by: AccountRemovalAgent?): RemovalReason = when (by) {
+    AccountRemovalAgent.HOLDER, null -> RemovalReason.Account
+    AccountRemovalAgent.UNKNOWN -> RemovalReason.AccountUnnamed
 }
 
 /**
