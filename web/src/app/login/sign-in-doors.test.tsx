@@ -140,7 +140,7 @@ describe("leaving sign-in in the installed web app", () => {
     opened("/feed", "/login");
     renderWithProviders(<LoginForm />);
     press();
-    await screen.findByText("Signing in…");
+    await waitFor(() => expect(arrow()).toHaveAttribute("aria-disabled", "true"));
     await pressBack();
     expect(replace).not.toHaveBeenCalled();
     expect(onAddedEntry()).toBe(true);
