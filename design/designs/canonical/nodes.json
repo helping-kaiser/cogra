@@ -15921,10 +15921,12 @@
         "profile.identity.figures.stancesTaken.value": [],
         "profile.identity.name": [],
         "profile.identity.removalMark": [
-          "cogra"
+          "cogra",
+          "unknown"
         ],
         "profile.identity.removalMark.detail": [
-          "cogra"
+          "cogra",
+          "unknown"
         ],
         "profile.identity.removalMark.line": [
           "cogra"
