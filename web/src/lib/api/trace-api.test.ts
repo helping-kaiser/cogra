@@ -59,11 +59,14 @@ describe("fetchTraceNodes", () => {
     });
   });
 
-  // A removed thing's cover reads its mark's own words (cover.ts): a comment
-  // CoGra removed is never the author's own act.
+  // A removed thing's cover reads its mark's own words, the two marks never
+  // interchangeable (copy-voice.md:709-722): what a passed proposal or CoGra
+  // removed is never the author's own act.
   it.each([
     ["AUTHOR", "Removed by its author"],
+    ["ACCOUNT", "Removed by its author"],
     ["PLATFORM", "Removed under the platform's rules"],
+    ["MODERATION", "Removed under the platform's rules"],
   ])("covers a comment removed by %s with its mark's words", async (by, words) => {
     server.use(
       gqlLink.query("TraceNodes", () =>

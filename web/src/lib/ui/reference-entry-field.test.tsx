@@ -248,9 +248,11 @@ describe("ReferenceEntryField", () => {
       expect(document.body).not.toHaveTextContent("Sunday at the tide market");
     });
 
-    // The row's words for a passed proposal's removal are as built; the rule
-    // now asks for the platform's line there too (EditCompose.md:57).
-    it("keeps the staged row's line unchanged for a target a passed proposal removed", () => {
+    // EditCompose.md:57, CommentEdit.md:71 name the row for a passed proposal's
+    // removal, and the row's controls are named by its mark. The sheet's title
+    // and its non-drag route have RefPairEdit.md:17, :19 alone, which give the
+    // author's words for every removed target.
+    it.each(["Post", "Comment"])("reads a %s a passed proposal removed by the platform's line in the row, whole", (typename) => {
       const [removed] = referenceDrafts([
         {
           targetId: "l1-tide",
@@ -261,20 +263,32 @@ describe("ReferenceEntryField", () => {
           rawSupport: 0.2,
           pending: false,
           target: {
-            __typename: "Post",
+            __typename: typename,
             id: "p-tide",
             title: { value: "Sunday at the tide market" },
+            content: { value: "What the tide left" },
             author: { handle: "mira" },
             removal: { by: "MODERATION" },
           },
         },
       ]);
       render(<SheetHost initial={[removed!]} />);
-      expect(screen.getByTestId("compose-reference-0-name")).toHaveTextContent("Removed by its author");
-      expect(screen.getByTestId("compose-reference-0")).not.toHaveTextContent("platform's rules");
+      const name = screen.getByTestId("compose-reference-0-name");
+      expect(name).toHaveTextContent(/^Removed under the platform's rules$/);
+      expect(name).not.toHaveClass("truncate");
+      expect(screen.getByTestId("compose-reference-0")).not.toHaveTextContent("Removed by its author");
       expect(screen.getByTestId("compose-reference-0-remove")).toHaveAccessibleName(
-        "Remove this citation: Post, Removed by its author",
+        `Remove this citation: ${typename}, Removed under the platform's rules`,
       );
+      const select = screen.getByTestId("compose-reference-0-select");
+      expect(select).toHaveAccessibleName(`${typename}, Removed under the platform's rules — set how it relates`);
+      fireEvent.click(select);
+      expect(pairSheet()).toHaveAttribute("aria-label", `${typename}, Removed by its author`);
+      expect(screen.getByTestId("compose-reference-pair-exact-route")).toHaveTextContent(
+        `Set exact values for ${typename}, Removed by its author`,
+      );
+      expect(document.body).not.toHaveTextContent("Sunday at the tide market");
+      expect(document.body).not.toHaveTextContent("What the tide left");
     });
   });
 
