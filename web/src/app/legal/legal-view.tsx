@@ -11,8 +11,8 @@
 //
 // ONE READER MEETS ANOTHER TEXT: the account a Terms version is waiting for
 // reads that version, with `Accept` at its end, whichever door opened the page
-// but the join form's (jakob 2026-12-23, M1). Everyone else reads the version
-// in force.
+// but the join form's (jakob 2026-12-23, M1), for the whole trip that began
+// there (Terms.md:83). Everyone else reads the version in force.
 //
 // The back arrow follows the door, as About's does: `Back to settings` from
 // Settings, a plain `Back` to the join form, to another legal page or to the
@@ -38,7 +38,7 @@ import type { LegalDocumentKind } from "@/__generated__/graphql";
 import { fetchLegalText, fetchTermsForAccount, type LegalReading } from "@/lib/api/legal-api";
 import { answerLost } from "@/lib/api/outcome";
 import { CLIENT_LANGUAGE, type LegalLanguage } from "@/lib/legal/language";
-import { legalHref, openerOf, returnToOpener, returnToPlace } from "@/lib/legal/pages";
+import { joinTripOf, legalHref, openerOf, returnToOpener, returnToPlace } from "@/lib/legal/pages";
 import { entryOnScreen, keepReadingPlace, readingPlaceAt } from "@/lib/legal/reading-place";
 import { joinLayerOf } from "@/lib/onboarding/join-origin";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
@@ -110,7 +110,7 @@ export function LegalView({ page }: { page: keyof typeof PAGES }) {
   const backHref = fromSettings ? "/settings" : (joinForm ?? opener?.href ?? "/");
   // The form accepts the version in force, so its door shows that one to
   // everybody, an account signed in behind it included.
-  const forAccount = page === "terms" && joinForm === null;
+  const forAccount = page === "terms" && joinTripOf(params) === null;
   const band = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   // Settings and the join form are named by the address and opened by it. A

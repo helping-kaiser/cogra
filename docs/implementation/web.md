@@ -515,8 +515,10 @@ place for that account, from whichever door but the join form's, with
 `Accept` at the text's end
 ([TermsAccept.md](../../design/designs/canonical/behavior/TermsAccept.md)).
 The text and the waiting version come from one read, `TermsForAccount`; a
-signed-out reader's page never asks, nor does the page the join form opens:
-the form accepts the version in force. `acceptTerms` names the version whose
+signed-out reader's page never asks, nor does the page the join form opens,
+directly or by way of the Privacy Policy or the Imprint: the form accepts the
+version in force, and each legal page's address hands on the form its trip
+began at. `acceptTerms` names the version whose
 text is shown, and the page then returns to where its back arrow leads,
 under `Terms accepted.` on the shell's snackbar. A failed press reads its
 line by cause above `Accept`. A `BAD_INPUT`, a newer version announced
