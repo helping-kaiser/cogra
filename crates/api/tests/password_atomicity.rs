@@ -107,9 +107,7 @@ async fn mailed_reset_token(rig: &WireRig) -> String {
 }
 
 async fn link_live(rig: &WireRig, token: &str) -> bool {
-    !rig.gql(None, LINK_LIVE, json!({ "token": token }))
-        .await["passwordResetLink"]
-        .is_null()
+    !rig.gql(None, LINK_LIVE, json!({ "token": token })).await["passwordResetLink"].is_null()
 }
 
 async fn confirm_reset(rig: &WireRig, token: &str) -> Value {
@@ -226,6 +224,24 @@ async fn a_change_whose_session_step_fails_keeps_the_old_password(pool: PgPool) 
     assert!(log_in(&rig, NEW_PASSWORD).await.is_some());
 }
 
+/// Returns once some connection to the test's database waits for a lock,
+/// or after ten seconds; the assertions then judge what happened.
+async fn until_a_lock_is_waited_for(pool: &PgPool) {
+    for _ in 0..200 {
+        let waiting: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+             WHERE datname = current_database() AND wait_event_type = 'Lock')",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("activity");
+        if waiting {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+}
+
 /// An executing deletion holds the credentials row and then deletes the
 /// account's reset links. A reset that took the link first and the
 /// credentials second would meet it the other way round, a lock cycle
@@ -248,20 +264,7 @@ async fn a_reset_meeting_a_deletion_is_refused_without_a_fault(pool: PgPool) {
             .expect("holds the credentials row")
     );
     let deleting = async {
-        // Until the reset waits for the credentials row.
-        for _ in 0..200 {
-            let waiting: bool = sqlx::query_scalar(
-                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-                 WHERE datname = current_database() AND wait_event_type = 'Lock')",
-            )
-            .fetch_one(&pool)
-            .await
-            .expect("activity");
-            if waiting {
-                break;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        }
+        until_a_lock_is_waited_for(&pool).await;
         sqlx::query("DELETE FROM auth_password_resets WHERE user_id = $1")
             .bind(user)
             .execute(&mut *deletion)
