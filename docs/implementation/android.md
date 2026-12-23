@@ -82,14 +82,17 @@ commitments, not the seal
 The key leaves the device only when its holder asks it to — on the
 `KeyExport` screen, or in the key step (`KeyStep`) of the surfaces
 that can leave the key behind: signing out without a backup, the
-deletion request and its grace page. Both are gated on
-`BiometricPrompt` with the device credential, over a `FLAG_SECURE`
-window ([auth.md "Key export"](auth.md#key-export)), and never send
-it over the wire. `KeyExport` opens once the unlock has passed on the
-page that leads to it, and shows the key at once; the pass is spent by
-the opening and is worth nothing to a later process, so a page the
-system restores asks for its own. One holder, `KeyExportViewModel`, keeps a shown key
-in memory only, until its surface closes or the active account changes.
+deletion request, its grace page and the frozen screen. Both are gated
+on `BiometricPrompt` with the device credential, over a `FLAG_SECURE`
+window ([auth.md "Key export"](auth.md#key-export)), and never send it
+over the wire. `KeyExport` opens once the unlock has passed on the page
+that leads to it, and shows the key at once; the pass is spent by the
+opening and is worth nothing to a later process, so a page the system
+restores asks for its own. A kept key the unlock does not bring out is
+said in one line, the same on `KeyExport` and in the step; the frozen
+screen draws no step then. A read that breaks leaves the button that
+asks again. One holder, `KeyExportViewModel`, keeps a shown key in
+memory only, until its surface closes or the active account changes.
 The step reports nothing to the surface it stands on, so none of that
 surface's acts can wait on the unlock or on a copy. The same gate
 stands in front of replacing the recovery code, so no single tap
