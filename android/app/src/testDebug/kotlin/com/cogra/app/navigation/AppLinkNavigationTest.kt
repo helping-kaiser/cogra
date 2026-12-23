@@ -14,6 +14,7 @@ package com.cogra.app.navigation
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -171,6 +172,9 @@ class AppLinkNavigationTest {
         waitUntilOn { onPost("p1") }
         assertThat(current()?.destination.tab()).isEqualTo(TopLevelTab.EXPLORE)
         assertThat(below()?.destination?.hasRoute<Explore>()).isTrue()
+        // "nowhere — a link": `Back to feed`, wherever the reader stood (the post detail's origin table).
+        waitForTag("postDetail.header.back")
+        compose.onNodeWithTag("postDetail.header.back").assertContentDescriptionEquals("Back to feed")
 
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         waitUntilOn { current()?.destination?.hasRoute<Explore>() == true }
@@ -315,7 +319,7 @@ class AppLinkNavigationTest {
 
     // -- The verification link (VerifiedApp.md, VerifyExpired.md) --
 
-    /** VerifiedApp.md:3, :13-15 — signed out, the link verifies and the way on reads Sign in. */
+    /** VerifiedApp.md:3, :15, :17 — signed out, the link verifies and the way on reads Sign in. */
     @Test
     fun theVerificationLinkVerifiesSignedOutAndItsWayOnIsSignIn() {
         render()
@@ -328,7 +332,7 @@ class AppLinkNavigationTest {
         waitUntilOn { current()?.destination?.hasRoute<Login>() == true }
     }
 
-    /** VerifiedApp.md:9-11, :17-19 — warm and signed in, Go to the feed lands where app-open lands. */
+    /** VerifiedApp.md:9, :13 — warm and signed in, Go to the feed lands where app-open lands. */
     @Test
     fun aWarmVerificationLinkSignedInGoesToTheFeed() {
         member()
@@ -342,7 +346,7 @@ class AppLinkNavigationTest {
         waitUntilOn { current()?.destination?.hasRoute<Feed>() == true }
     }
 
-    /** VerifiedApp.md:3, :17 — opened cold with a session, the landing stands where the feed would have opened. */
+    /** VerifiedApp.md:3 — opened cold with a session, the landing stands where the feed would have opened. */
     @Test
     fun aColdVerificationLinkSignedInStandsAndGoesToTheFeed() {
         member()

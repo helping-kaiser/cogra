@@ -129,7 +129,7 @@ class OwnEditLandingTest {
         return current().toRoute<PostDetail>()
     }
 
-    // PostDetail.md:75, PostDetailVideo.md:67 (jakob 2026-12-17): on the page
+    // PostDetail.md:75, PostDetailVideo.md:85 (jakob 2026-12-17): on the page
     // that opens as the landing after an edit begun elsewhere than the page's
     // own menu, the back arrow names where the edit began.
     @Test
@@ -154,7 +154,7 @@ class OwnEditLandingTest {
         assertThat(landingFromAnEditBegunOn(Topic("saltmaps")).from).isEqualTo(postFromTag("saltmaps"))
     }
 
-    // The feed names nothing on the page's arrow: the plain Back.
+    // The feed hands no origin over: the page's arrow reads `Back to feed`.
     @Test
     fun anEditBegunOnTheFeedLandsWithThePlainArrow() {
         assertThat(landingFromAnEditBegunOn(Feed).from).isNull()

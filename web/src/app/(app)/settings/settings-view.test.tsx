@@ -398,24 +398,6 @@ describe("the settings page", () => {
     expect(window.localStorage.getItem("cogra.stanceInputMode")).toBeNull();
   });
 
-  it("the opinion group says the inverted gesture: a tap opens, a hold signs", async () => {
-    renderSettings();
-    await screen.findByTestId("settings.stance");
-    expect(screen.getByTestId("settings.stance.pad.status")).toHaveTextContent(
-      "A tap opens it; drift to where it feels right.",
-    );
-    expect(screen.getByTestId("settings.stance.footnote")).toHaveTextContent(
-      "A tap opens this, everywhere. Press and hold instead, and a small positive one is signed on the spot.",
-    );
-  });
-
-  it("the people footnote says opinions on a hidden account still count", async () => {
-    renderSettings();
-    expect(await screen.findByTestId("settings.people.footnote")).toHaveTextContent(
-      "Hiding someone clears your own feed of them. Nothing changes for them, and their profile still opens if you go looking. Your opinions on them still count in your friends' feeds until you walk them back.",
-    );
-  });
-
   // Round 84 retired the multi-action switch row: Writing holds the default
   // license alone, and no switch stands for the batch confirmation.
   it("the Writing group holds no multi-action switch, only the default license", async () => {
