@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.EMPTY_PICK_LABEL
+import com.cogra.core.designsystem.NameInLine
 import com.cogra.core.designsystem.R
 import com.cogra.core.designsystem.SEVERED_LABEL
 import com.cogra.core.designsystem.StancePoint
@@ -94,15 +94,17 @@ fun StanceRow(
         }
         // The name column takes what the avatar and value leave, and each line
         // spans it (`flex: 1; flex-direction: column` stretches its spans).
+        // Both are one-line places (design/readme.md §13, `ONE_LINE`): cut at the end
+        // with "…", the opinion keeping its room.
         Column(Modifier.weight(1f)) {
-            Text(
+            NameInLine(
                 text = shown,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.let { if (redacted) it.onSurfaceVariant else it.onSurface },
                 modifier = Modifier.fillMaxWidth().dataNode(node?.div("name")),
             )
             if (!redacted && handle != null) {
-                Text(
+                NameInLine(
                     text = "@$handle",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

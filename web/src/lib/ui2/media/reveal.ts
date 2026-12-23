@@ -23,12 +23,16 @@
 //     AT THE MOMENT OF THE REVEAL, and a reveal counts only while the state
 //     still matches.
 //
-// PER SESSION means exactly this module's lifetime — a tab. Nothing is written
-// to storage: a decision to look at one sensitive post is not a preference, and
+// PER SESSION means the account's session in this page. Nothing is written to
+// storage: a decision to look at one sensitive post is not a preference, and
 // persisting it across visits would quietly turn a single "yes" into a
-// standing one.
+// standing one. And a sign-out keeps the page, so the reveals are let go when
+// the active account ends or changes: a guest never unveils anything
+// (ShowSensitiveConfirm.md:25), and the next account has chosen nothing yet.
 
 import { useSyncExternalStore } from "react";
+
+import { onAccountChange } from "@/lib/session/account-change";
 
 /** Node id → the sensitive state it was revealed at. */
 const revealed = new Map<string, string>();
@@ -42,6 +46,8 @@ const listeners = new Set<() => void>();
 function emit() {
   for (const listener of listeners) listener();
 }
+
+onAccountChange(forgetReveals);
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -95,7 +101,7 @@ export function useRevealed(nodeId: string, signature: string): boolean {
   );
 }
 
-/** Tests only: the map is a session, and a suite is many sessions. */
+/** Lets every reveal go: the session they were made in is over. */
 export function forgetReveals(): void {
   revealed.clear();
   emit();

@@ -50,7 +50,8 @@ import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
 import { recallThread, spendThread } from "@/app/comments/thread-memory";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
-import { useActiveAccountId } from "@/lib/session/provider";
+import { onAccountChange } from "@/lib/session/account-change";
+import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TransportError, type TransportFault } from "@/lib/ui/transport-error";
@@ -255,7 +256,22 @@ export function PostView({
     };
   }, [client, postId]);
 
-  useEffect(() => refresh(), [refresh]);
+  // ANOTHER READER BEFORE THE STANDING PAGE — the session ended elsewhere, or
+  // another tab signed out or switched — reads the post anew, and that read
+  // lands as a first one does: they opened no version for the page to hold.
+  const tokens = useTokenStore();
+  useEffect(() => {
+    let cancel = refresh();
+    const unsubscribe = onAccountChange(() => {
+      cancel();
+      land({ kind: "reader" });
+      cancel = refresh(true);
+    }, tokens);
+    return () => {
+      unsubscribe();
+      cancel();
+    };
+  }, [refresh, tokens]);
 
   // The lists ride their own reads: neither is a field of the post, and each
   // is folded from the records behind it (`held-opinions.ts`,

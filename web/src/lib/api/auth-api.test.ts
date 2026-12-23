@@ -35,7 +35,7 @@ function authPayload(over: Record<string, unknown> = {}) {
     __typename: "AuthSession",
     accessToken: "access-1",
     refreshToken: "refresh-1",
-    user: { __typename: "User", id: "u-1" },
+    user: { __typename: "User", id: "u-1", accountFreeze: null },
     ...over,
   };
 }

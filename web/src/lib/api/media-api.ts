@@ -26,6 +26,7 @@ import {
 } from "@/__generated__/graphql";
 import { toHex } from "@/lib/crypto/bytes";
 import { graphqlUri } from "@/lib/graphql-uri";
+import { watchFreeze } from "@/lib/session/account-freeze";
 import { tokenStore } from "@/lib/session/token-store";
 import type { AuthGuard } from "@/lib/session/guard";
 import { RESUMABLE_THRESHOLD_BYTES } from "@/lib/ui2/media/caps";
@@ -196,6 +197,13 @@ function defaultUploader(guard: AuthGuard): PartUploader {
     origin: uploadsOrigin(graphqlUri()),
     accessToken: () => tokenStore.accessToken(),
     refresh: (staleAccess) => guard.refresh(staleAccess),
+    watchFreeze: () => {
+      const watch = watchFreeze();
+      const account = tokenStore.activeAccountId();
+      return (kind) => {
+        if (account !== null && account === tokenStore.activeAccountId()) watch.refused(account, kind);
+      };
+    },
   });
 }
 

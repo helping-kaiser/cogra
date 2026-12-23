@@ -50,7 +50,6 @@
     <string name="content_topics_add">Add</string>
     <string name="content_topics_preview">Will be added as #%1$s</string>
     <string name="content_topics_cap_reached">Up to %1$d tags per post.</string>
-    <string name="content_topics_params_done">Done</string>
     <!-- The topics line on a card: two chips whole, then everything
          else in words (TopicsLine.jsx). The two counts join with the
          same "·" that opens the string. -->
@@ -116,7 +115,6 @@
     <string name="reference_chip_unresolved">Referenced node</string>
     <string name="content_references_add">Add a reference</string>
     <string name="content_references_cap_reached">Up to %1$d references per post</string>
-    <string name="content_references_params_done">Done</string>
     <string name="content_references_finder_title">Find something to reference</string>
     <string name="content_references_finder_field">Handle or id</string>
     <string name="content_references_finder_hint">Type a full handle, like @ada, or paste an id.</string>

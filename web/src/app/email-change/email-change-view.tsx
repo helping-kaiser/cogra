@@ -265,7 +265,7 @@ export function EmailChangeView() {
             {landing.title}
           </h1>
           <p
-            className="m-0 mt-2 max-w-[300px] text-body-medium text-on-surface-variant"
+            className="m-0 mt-2 max-w-[300px] text-body-medium text-on-surface-variant [overflow-wrap:anywhere]"
             {...testAttributes(node("body"))}
           >
             {landing.body}

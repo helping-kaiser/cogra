@@ -36,7 +36,7 @@ vi.mock("next/navigation", () => ({
 /** The account's deletion standing, as the server reads it (OS-15). */
 function deletionHandler(deletionPath: string, accountDeletion: unknown = null) {
   return gqlLink.query("AccountDeletion", () =>
-    HttpResponse.json({ data: { me: { __typename: "User", id: "u1", deletionPath, accountDeletion } } }),
+    HttpResponse.json({ data: { me: { __typename: "User", id: "u1", accountFreeze: null, deletionPath, accountDeletion } } }),
   );
 }
 
@@ -492,6 +492,25 @@ describe("the settings page", () => {
     const third = byNode("settings.sessions.session", "3");
     expect(third).toHaveTextContent("Unnamed device");
     expect(third).toHaveTextContent(/Last used \d\d\.\d\d\.\d{4}/);
+  });
+
+  // SettingsRow.jsx `cut` (jakob 2026-12-21, long-text audit, Q2): the label is
+  // the client's own text, so it is one line and `Revoke` keeps its room.
+  it("a_long_device_label_stands_on_one_line_cut_at_its_end", async () => {
+    const label = "W".repeat(100);
+    server.use(
+      accountHandler({
+        sessions: [{ __typename: "Session", ...SESSIONS[1] }, { __typename: "Session", ...SESSIONS[0], deviceLabel: label }],
+      }),
+    );
+    renderSettings();
+    expect(await screen.findAllByTestId("settings.sessions.session.label")).toHaveLength(2);
+    const shown = within(byNode("settings.sessions.session", "2")).getByTestId("settings.sessions.session.label");
+    expect(shown).toHaveTextContent(label);
+    expect(shown).toHaveClass("truncate");
+    expect(shown.parentElement).toHaveClass("min-w-0");
+    // The product's own labels keep wrapping.
+    expect(screen.getByTestId("settings.credentials.password.label")).not.toHaveClass("truncate");
   });
 
   it("the_sessions_group_carries_no_footnote", async () => {

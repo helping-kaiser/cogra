@@ -171,8 +171,9 @@ nothing.
 
 The same export stands as a step wherever a key could be left
 behind: in the sign-out dialog that asks about an unbacked key, on
-`/settings/delete` above its commitment, and on
-`/settings/delete/pending` above `Cancel`. One component draws all
+`/settings/delete` above its commitment, on
+`/settings/delete/pending` above `Cancel`, and on the frozen screen
+above `Sign out`. One component draws all
 of it (`lib/ui2/key-step.tsx`), with the custody gate above. It
 holds the key in its own memory, tells its host nothing, and drops
 it with the surface or on an account change; no answer beside it
@@ -220,7 +221,10 @@ tab's sign-out or switch, a sign-in or join over a session — the
 cache is reset, and a query answered after the account it was
 sent as has ended is refused before the cache sees it. A read
 parked on the session gate through a refused refresh is sent and
-answered as the guest the tab then is.
+answered as the guest the tab then is. A post page left standing at
+that moment drops the last reader's save mark and reads the post
+again, and a save still waiting behind one in flight is dropped,
+never sent as the next account's.
 
 **Nothing leaves a tab before its session has settled.** The
 access token is per-tab memory, minted by a refresh, so a freshly
@@ -250,6 +254,29 @@ needs a secure context; without it the in-tab mutex still holds.
 Only a `REFRESH_TOKEN_INVALID` refusal clears the tokens (the
 global sign-out); transport failures and other refusals keep the
 session — offline never signs out.
+
+**A freeze replaces the shell.** While the signed-in account is
+frozen ([auth.md "A frozen account"](auth.md#a-frozen-account)), one
+screen stands in place of the whole app shell on every route
+(`app/account-frozen-gate.tsx`, `app/account-frozen.tsx`); the
+address stays, so the end of the freeze opens the app where it was.
+One link in the request chain hears the freeze
+(`lib/apollo-link.ts`): `accountFreeze` on the sign-in's, the
+refresh's and the deletion standing's answers, and an
+`ACCOUNT_FROZEN` refusal of any write, the video part route's 403
+included. No surface handles that refusal itself: the write fails as
+an unanswered one does and keeps what it keeps for its next try. The
+refusal behind a mailed link is about the link's account and is left
+out. The kind is kept per account in `localStorage` for as long as
+the session lives (`lib/session/account-freeze.ts`), so every tab
+follows it and a reload opens on the right screen; an answer sent
+before the newest one heard is ignored. The end of a freeze is heard
+the same way, by the read made when the page comes back on screen,
+gets focus, or comes back online.
+
+The ordinary screen's `Sign out` is Settings' own
+(`app/(app)/settings/use-sign-out.tsx`), dialogs and clearing
+included. A legal hold's ends the session and clears nothing.
 
 The browser talks GraphQL same-origin: a Next.js rewrite proxies
 `/graphql` to `GRAPHQL_URL`, so no CORS configuration and no
@@ -300,7 +327,7 @@ The route map (Android parity per surface):
 | `/posts/<id>` | public | PostDetail |
 | `/topics/<name>` | public, SSR for unfurl | Topic |
 | `/trace/<id>` (+`?kind=`, `?from=`, `?settling=`) | public | ScoreTrace — the feed score's trace, four levels on one route |
-| `/reel/<id>` | public | Reel — the stream of portrait and square clips, drawing its own bar |
+| `/reel/<id>` | public | Reel — the stream of portrait and square clips and of clips whose post states no shape, drawing its own bar |
 | `/u/<handle>` | public, SSR for unfurl | Profile(handle) |
 | `/u/<handle>/opinions` (+`?tab=by`) | public | ProfileStances — the opinions page someone's figures row opens |
 | `/profile` | gated | Profile (the viewer's own — the shell's profile tab) |
@@ -499,7 +526,8 @@ The back arrow follows the door (`?from=`): `Back to settings`, a plain
 `Back` to the join form that opened the page, else to the root. The join
 form comes back with every field as it was left, from About as from a legal
 page; its passwords and date of birth make that one trip in memory, never in
-an address or in storage.
+an address or in storage, and are dropped when the trip ends any other way
+the app can tell: a way out of the form, another invite, an account change.
 
 The join form's date of birth is three typed fields, sent as one
 `YYYY-MM-DD`. The client decides only whether the date exists, a four-digit
@@ -565,6 +593,13 @@ Web-side: the Material 3 roles land as CSS custom properties in
 raw Tailwind palette class in a component is a bug — screens
 read roles, never colours.
 
+**Long text a person typed never covers another element**
+([design/readme.md](../../design/readme.md) §13). A box that wraps it
+wears `WRITTEN` (`src/lib/ui/written.ts`), which breaks an unbroken word
+anywhere, and hands its words to `nameInText` (`src/lib/ui/names.tsx`),
+which keeps a handle or a tag one unit; a one-line place wears
+`truncate` and keeps the whole value as its text.
+
 **Transport faults never blank loaded content** (the shared rule —
 [android.md "Degrade, never crash"](android.md#degrade-never-crash)):
 a read surface that already holds content keeps showing it when a
@@ -619,6 +654,10 @@ rather than the largest.
   A `pause` counts as the browser's when the app's last word on the
   element was play, so every pause of the app's own goes through
   `pauseByApp`.
+- **Coming back to a post is not opening it** (`stage.ts`). The page is
+  built anew either way, so the detail remembers how its clip stood as
+  the page went, under the post's address with its `from`: a clip that
+  stood still stands, one that was playing resumes.
 - **A device-local preview is a plain `<img>`.** The crop step's
   source is an object URL the optimizer cannot fetch, so it is
   not asked to; `next/image` is for what the server serves.
@@ -664,7 +703,8 @@ rather than the largest.
   tap to one gate in the app shell (`VeilGate`): a signed-in reader is
   asked `Show sensitive content?` (`Show` unveils the post for the
   session, `Always show` also turns the account's switch on), a guest is
-  asked to join and never unveils. `Always show` unveils at once and
+  asked to join and never unveils. What a reader unveiled ends when the
+  tab's active account ends or changes. `Always show` unveils at once and
   turns the switch on in the tab only when the write has gone through; a
   write that fails says so on an error snackbar with `Retry`, inside the
   sheet where the veil stands in one. Settings' switch asks before it

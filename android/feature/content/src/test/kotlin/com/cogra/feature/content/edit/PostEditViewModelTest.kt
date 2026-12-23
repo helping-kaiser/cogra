@@ -30,6 +30,7 @@ import com.cogra.domain.signing.SentContent
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.node
 import com.cogra.domain.signing.postEdit
+import com.cogra.domain.signing.referenceClaim
 import com.cogra.domain.signing.referenceWithdrawal
 import com.cogra.domain.signing.tagClaim
 import com.cogra.domain.testing.FakeIdentityStore
@@ -179,6 +180,20 @@ class PostEditViewModelTest {
     private val references = object : ThrowingReferenceRepository() {
         val withdrawn = mutableListOf<String>()
         var withdrawalRecords = 1
+
+        /** What each prepared record was asked to carry: target, relevance, support. */
+        val staged = mutableListOf<Triple<String, Double, Double>>()
+
+        override suspend fun prepareReference(
+            artifact: String,
+            target: String,
+            relevance: Double,
+            support: Double,
+        ): Outcome<List<PreparedWriteView>> {
+            staged += Triple(target, relevance, support)
+            val claim = referenceClaim(node(testGraphId(artifact)), testGraphId(target), relevance, support)
+            return Outcome.Success(sealer.stageFaithful(Expectation(listOf(claim))))
+        }
 
         override suspend fun prepareReferenceWithdrawal(
             artifact: String,
@@ -340,6 +355,70 @@ class PostEditViewModelTest {
         vm.signed()
         assertThat(references.withdrawn).containsExactly("user-juno")
         assertThat(vm.state.value.saved).isTrue()
+    }
+
+    /**
+     * RefPairEdit.md:25: a citation's records net, so the record carries the
+     * pick. Standing +0.10 / +0.10, picked +0.20 / 0.00: 0.10 + 0.20 = 0.30,
+     * and what is signed is the 0.20.
+     */
+    @Test
+    fun aStandingCitationSignsThePickAndNeverThePairItComesTo() = runTest(dispatcher) {
+        content.loadedReferences = listOf(testReferenceClaim(testMentionTarget("juno")))
+        val vm = opened()
+        vm.onReferenceRelevanceChange("user-juno", 0.2)
+        vm.onReferenceSupportChange("user-juno", 0.0)
+
+        assertThat(vm.state.value.referenceSection.references.single().relevance).isEqualTo(0.3)
+        assertThat(vm.state.value.actRows.map { it.kind }).containsExactly(EditActKind.CitationsRevised)
+        assertThat(vm.state.value.signedActionCount).isEqualTo(1)
+        vm.signed()
+        assertThat(references.staged).containsExactly(Triple("user-juno", 0.2, 0.0))
+        assertThat(vm.state.value.saved).isTrue()
+    }
+
+    /** RefPairEdit.md:27: a pick left at the origin counts no act and signs nothing. */
+    @Test
+    fun aStandingCitationsPickAtTheOriginIsNoAct() = runTest(dispatcher) {
+        content.loadedReferences = listOf(testReferenceClaim(testMentionTarget("juno")))
+        val vm = opened()
+        vm.onReferenceRelevanceChange("user-juno", 0.0)
+        vm.onReferenceSupportChange("user-juno", 0.0)
+
+        assertThat(vm.state.value.signedActionCount).isEqualTo(0)
+        assertThat(vm.state.value.canSign).isFalse()
+        vm.signed()
+        assertThat(references.staged).isEmpty()
+    }
+
+    /** 1.40 raw, read as +1.00, picked +0.50: 1.90, still read as +1.00, and the record is the +0.50. */
+    @Test
+    fun aCitationPastTheRangeReadsClippedAndSignsThePickWhole() = runTest(dispatcher) {
+        content.loadedReferences =
+            listOf(testReferenceClaim(testMentionTarget("juno"), relevance = 1.0).copy(rawRelevance = 1.4))
+        val vm = opened()
+        vm.onReferenceRelevanceChange("user-juno", 0.5)
+        vm.onReferenceSupportChange("user-juno", 0.0)
+
+        assertThat(vm.state.value.referenceSection.references.single().relevance).isEqualTo(1.0)
+        vm.signed()
+        assertThat(references.staged).containsExactly(Triple("user-juno", 0.5, 0.0))
+        assertThat(vm.state.value.saved).isTrue()
+    }
+
+    /** EditCompose.md:43, :49: the × after a pick withdraws what stands, and Undo returns the row as it stood. */
+    @Test
+    fun undoAfterAPickedCitationWasTakenOffReturnsItAsItStood() = runTest(dispatcher) {
+        content.loadedReferences = listOf(testReferenceClaim(testMentionTarget("juno"), withdrawalCost = 2))
+        val vm = opened()
+        vm.onReferenceRelevanceChange("user-juno", 0.2)
+        vm.onRemoveReference("user-juno")
+        assertThat(vm.state.value.signedActionCount).isEqualTo(2)
+
+        vm.onUndoReferenceWithdrawal("user-juno")
+        assertThat(vm.state.value.signedActionCount).isEqualTo(0)
+        assertThat(vm.state.value.referenceSection.references)
+            .isEqualTo(vm.state.value.referenceSection.loaded)
     }
 
     @Test

@@ -71,7 +71,7 @@ describe("the edit batch", () => {
     const rows = editActRows(
       batch({
         tags: [{ ...newTagDraft("fieldnotes"), relevance: 0.5 }, newTagDraft("coastroad")],
-        references: [{ ...cited[0]!, relevance: 0.6 }],
+        references: [{ ...cited[0]!, relevance: 0.6, added: { pDirected: 0.5, pInterest: 0 } }],
       }),
     );
     expect(rows.map((row) => row.label)).toEqual(["Tags revised", "Citations revised"]);

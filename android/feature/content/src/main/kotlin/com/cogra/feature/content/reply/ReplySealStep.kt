@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.EMPTY_PICK_LABEL
+import com.cogra.core.designsystem.NameInText
 import com.cogra.core.designsystem.StancePadField
 import com.cogra.core.designsystem.StancePoint
 import com.cogra.core.designsystem.bundleReadout
@@ -97,7 +98,8 @@ internal fun ColumnScope.ReplySealStepBody(
     onTuneReference: (String) -> Unit,
     onRemoveReference: (String) -> Unit,
 ) {
-    Text(
+    // It carries the answered thing's title, a person's words.
+    NameInText(
         text = "${state.sealSummary}.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

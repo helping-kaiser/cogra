@@ -112,7 +112,7 @@ fun ReportProblemScreen(
         Column(Modifier.fillMaxWidth().dataNode(Page / "facts")) {
             Fact(R.string.report_to, REPORT_ADDRESS, "to")
             Fact(R.string.report_version, state.version, "version")
-            Fact(R.string.report_running_on, runningOn, "runningOn")
+            Fact(R.string.report_running_on, runningOn, "runningOn", cut = true)
             Fact(R.string.report_time, state.time, "time")
             Hairline()
         }
@@ -133,8 +133,8 @@ fun ReportProblemScreen(
 }
 
 @Composable
-private fun Fact(label: Int, value: String, name: String) {
-    SettingRow(label = stringResource(label), value = value, node = Page / "facts" / name)
+private fun Fact(label: Int, value: String, name: String, cut: Boolean = false) {
+    SettingRow(label = stringResource(label), value = value, node = Page / "facts" / name, cut = cut)
 }
 
 /**

@@ -1,12 +1,16 @@
 package com.cogra.domain.content
 
 import com.cogra.domain.FieldStatus
+import com.cogra.domain.di.ApplicationScope
+import com.cogra.domain.store.TokenStore
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /**
  * The sensitive state of one node's body, as a reader's choice was made
@@ -48,12 +52,35 @@ data class SensitiveMark(
  *   none, veils it again. A consent given about one thing is not
  *   consent about a different one.
  *
+ * THE SESSION IS THE ACCOUNT'S: what one account unveiled goes when it signs
+ * out, when its session ends elsewhere or when another account takes its
+ * place, so a guest and the next account meet every veil
+ * (ShowSensitiveConfirm.md, "for the rest of the session"). A token refresh
+ * keeps the account and with it the reveals.
+ *
  * In memory and app-wide, on the `LandingSignal` pattern: a plain
  * `@Singleton` Hilt builds, holding a `StateFlow` every surface's
  * ViewModel folds into its own state.
  */
 @Singleton
-class SensitiveReveals @Inject constructor() {
+class SensitiveReveals() {
+
+    @Inject constructor(
+        tokens: TokenStore,
+        @ApplicationScope scope: CoroutineScope,
+    ) : this() {
+        // Signing IN clears nothing, as in `RegistrationFlow`: a guest unveils
+        // nothing, and a late first look at the store must not take back what
+        // the account it finds has just unveiled.
+        scope.launch {
+            var current: String? = null
+            tokens.tokens.collect { pair ->
+                val previous = current
+                current = pair?.accountId
+                if (previous != null && current != previous) _revealed.value = emptyMap()
+            }
+        }
+    }
 
     private val _revealed = MutableStateFlow<Map<String, SensitiveMark>>(emptyMap())
 

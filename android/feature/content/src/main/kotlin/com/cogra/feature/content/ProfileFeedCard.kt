@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.NameInText
 import com.cogra.core.designsystem.RowLine
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.CograOverflowMenu
@@ -107,7 +108,7 @@ internal fun ProfileFeedCard(
                 )
             }
             bioOf(profile)?.let {
-                Text(
+                NameInText(
                     text = it,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -19,11 +19,13 @@
 //   most ten pictures, or one video" (MediaAttachment.prompt.md:13);
 // - nothing of it is removed: a redacted payload draws its mark, never a
 //   clip to stream;
-// - its probed shape is AT LEAST AS TALL AS WIDE: `MediaOptions.aspectRatio`,
-//   which the server derives from the bytes, parses to w:h with h >= w — a
-//   square is a stream clip as a portrait one is (Reel.md:3; squares since
-//   jakob's 2026-11-11 ruling). An UNPROBED shape is the post's: admitting a
-//   shape nobody measured would put the stream's narrowing on a guess.
+// - its shape is AT LEAST AS TALL AS WIDE, or the post states none:
+//   `MediaOptions.aspectRatio`, which the server derives from the bytes, parses
+//   to w:h with h >= w — a square is a stream clip as a portrait one is
+//   (Reel.md:3; squares since jakob's 2026-11-11 ruling). A clip whose shape
+//   the post does not state streams like any other and is fitted at the shape
+//   the player reports (Reel.md:37); a value `parseAspectRatio` cannot read
+//   states no shape.
 //
 // THE ROUTER AND THE NARROWING CALL THIS SAME FUNCTION, so a clip whose tap
 // opens the stream is always one the stream carries, and the reverse.
@@ -50,7 +52,7 @@ export function isStreamClip(row: StreamCandidate | null | undefined): boolean {
   const [clip] = attachments;
   if (!clip.mimeType.startsWith("video/") || clip.status === "REDACTED") return false;
   const ratio = parseAspectRatio(clip.options.aspectRatio);
-  return ratio !== null && ratio <= 1;
+  return ratio === null || ratio <= 1;
 }
 
 /** An upright phone clip's shape, width over height. */

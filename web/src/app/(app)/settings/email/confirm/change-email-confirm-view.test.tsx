@@ -8,6 +8,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { setsPageVisibility } from "@/test/media-env";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
+import { expectWrapsLongWords } from "@/test/written";
 import { ChangeEmailConfirmView, resendMessage } from "./change-email-confirm-view";
 
 const push = vi.fn();
@@ -90,6 +91,13 @@ describe("ChangeEmailConfirm", () => {
     expect(screen.getByTestId("changeEmail.title")).toHaveTextContent("Confirm the change");
     // The false "either message's code" line is gone.
     expect(document.body).not.toHaveTextContent("either message");
+  });
+
+  // ChangeEmailConfirm.jsx: both sides carry `overflowWrap: anywhere`.
+  it("pair_breaks_a_long_address_inside_it", async () => {
+    rendered();
+    expectWrapsLongWords(await screen.findByTestId("changeEmail.pair.codeSide"));
+    expectWrapsLongWords(screen.getByTestId("changeEmail.pair.linkSide"));
   });
 
   it("pair_names_both_addresses_still_waiting", async () => {

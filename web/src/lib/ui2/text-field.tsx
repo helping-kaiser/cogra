@@ -318,7 +318,7 @@ export function TextField({
       {(error || reading) && (
         <div className="flex flex-none items-baseline gap-2">
           {error && (
-            <span id={errorId} role="alert" className="text-body-small text-error">
+            <span id={errorId} role="alert" className="min-w-0 text-body-small text-error [overflow-wrap:anywhere]">
               {error}
             </span>
           )}

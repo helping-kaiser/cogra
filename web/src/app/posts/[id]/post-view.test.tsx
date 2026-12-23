@@ -35,6 +35,7 @@ import { forgetThread } from "@/app/comments/thread-memory";
 import { bookmarkHandlers, bookmarkLog } from "@/test/saved";
 import { citingRecord, citingRecords } from "@/test/inbound";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
+import { expectKeepsNameUnits, LONG_HANDLE } from "@/test/names";
 import { expectWrapsLongWords } from "@/test/written";
 
 // The menu rows that go somewhere navigate rather than link, because a sheet
@@ -436,6 +437,17 @@ describe("PostView", () => {
     renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
     await openComments();
     expectWrapsLongWords(await within(await screen.findByTestId("post-comment-c1")).findByText(long));
+  });
+
+  // CommentCard.jsx `withMentions` (jakob 2026-12-21, long-text audit, Q1).
+  it("keeps a mention and a tag in a thread comment one unit each", async () => {
+    server.use(...thread("u1", [{ id: "c1", body: `Ask @${LONG_HANDLE}, it is under #saltmaps too` }]));
+    renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+    await openComments();
+    expectKeepsNameUnits(await within(await screen.findByTestId("post-comment-c1")).findByText(/^Ask/), [
+      `@${LONG_HANDLE}`,
+      "#saltmaps",
+    ]);
   });
 
   // ROUND 27 REGISTERS `stance.pending` on the detail and the thread: a pick
@@ -2772,7 +2784,7 @@ describe("PostView", () => {
                 __typename: "AuthSession",
                 accessToken: "access-2",
                 refreshToken: "refresh-2",
-                user: { __typename: "User", id: "u2" },
+                user: { __typename: "User", id: "u2", accountFreeze: null },
               },
               userErrors: [],
             },
@@ -4595,6 +4607,37 @@ describe("PostView — references", () => {
         expect(screen.queryByTestId("post-media-viewer")).toBeNull();
         expect(element.currentTime).toBe(15);
         expect(element.paused).toBe(false);
+      });
+
+      // The App Router unmounts the page another one is opened over, and mounts
+      // it anew on the way back (PostDetailVideo.md:45, :47).
+      it.each([
+        ["the reader had paused stands paused", true],
+        ["that was playing resumes", false],
+      ])("back from a page opened over the post, a clip %s", async (_, paused) => {
+        server.use(...withBody({ content: null, attachments: [clip("m1")] }));
+        function Routes() {
+          const [away, setAway] = useState(false);
+          return (
+            <>
+              <button data-testid="navigate" onClick={() => setAway(!away)} />
+              {away ? <p>A profile.</p> : <PostView postId="p1" />}
+            </>
+          );
+        }
+        renderWithProviders(<Routes />, { writeSigner: fakeWriteSigner() });
+        const media = async () => {
+          const element = (await screen.findByTestId("post-detail-clip-media")) as HTMLVideoElement;
+          await whenObserved(element);
+          return element;
+        };
+        expect((await media()).paused).toBe(false);
+        if (paused) fireEvent.click(screen.getByTestId("post-detail-clip-media-transport-play"));
+
+        fireEvent.click(screen.getByTestId("navigate"));
+        expect(screen.queryByTestId("post-detail-clip-media")).toBeNull();
+        fireEvent.click(screen.getByTestId("navigate"));
+        expect((await media()).paused).toBe(paused);
       });
 
       // THE DETAIL CLIP'S VEIL FACE (jakob 2026-09-24): a sensitive video

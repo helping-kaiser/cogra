@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -18,8 +17,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.ErrorLine
-import com.cogra.core.designsystem.NameInText
-import com.cogra.core.designsystem.TagParameterSliders
 import com.cogra.core.designsystem.TopicChip
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.InlineAction
@@ -54,13 +51,6 @@ internal fun TopicEntry(
     /** The comment surfaces sit inside a card; the heading would only repeat. */
     showHeading: Boolean = true,
     /**
-     * A chip opens its pair in `TagPadCompose`'s sheet, staged until Done,
-     * rather than the write-through dialog. The compose Details stage opts in
-     * (ComposeDetails.md); the edit, reply and comment surfaces keep the
-     * dialog until their own boards (`TagPad`, `RefPairEdit`) are built.
-     */
-    pairSheet: Boolean = false,
-    /**
      * The composer's own drawing (`ComposeDetailsBody`): the block headed by
      * `FieldLabel` `Tags`, 6 apart, and each staged tag a `TopicRemovable`
      * pill — the composer's and the post and comment edits'; the reply keeps
@@ -84,6 +74,10 @@ internal fun TopicEntry(
     onOpenPicker: (() -> Unit)? = null,
     /** False where the host's own group wears [node] — its label and lines beside the section (the edit). */
     wearsRoot: Boolean = true,
+    /** What the tag's pair sheet was opened from: the noun of its foot's line (TagPad.md:17-19). */
+    pairOpener: PairOpener = PairOpener.Post,
+    /** The pair sheet's data-node where its board registers it (`postEdit.pairSheet`, TagPad). */
+    pairSheetNode: DataNode? = null,
 ) {
     val tagInput = section.input
     Column(
@@ -176,26 +170,20 @@ internal fun TopicEntry(
         }
     }
     section.tags.firstOrNull { it.name == section.tuning }?.let { row ->
-        if (pairSheet) {
-            TagPairSheet(
-                row = row,
-                testTagPrefix = testTagPrefix,
-                onDone = { relevance, confidence ->
-                    onTagRelevanceChange(row.name, relevance)
-                    onTagConfidenceChange(row.name, confidence)
-                    onDoneTuningTag()
-                },
-                onDismiss = onDoneTuningTag,
-            )
-        } else {
-            TagParametersDialog(
-                row = row,
-                testTagPrefix = testTagPrefix,
-                onRelevanceChange = { onTagRelevanceChange(row.name, it) },
-                onConfidenceChange = { onTagConfidenceChange(row.name, it) },
-                onDone = onDoneTuningTag,
-            )
-        }
+        TagPairSheet(
+            row = row,
+            testTagPrefix = testTagPrefix,
+            onDone = { relevance, confidence ->
+                onTagRelevanceChange(row.name, relevance)
+                onTagConfidenceChange(row.name, confidence)
+                onDoneTuningTag()
+            },
+            onDismiss = onDoneTuningTag,
+            opener = pairOpener,
+            node = pairSheetNode,
+            // Only a tag the content already carries has a record to withdraw.
+            onUntag = { onRemoveTag(row.name) }.takeIf { section.loaded.any { it.name == row.name } },
+        )
     }
 }
 
@@ -208,43 +196,6 @@ private fun TagNameProblem.message(): String = stringResource(
         TagNameProblem.ILLEGAL_CHARSET -> R.string.content_topics_illegal_charset
     },
 )
-
-/**
- * One chip's two parameters (F6). The dialog only closes the editor —
- * every change is already in the draft, and nothing here signs.
- */
-@Composable
-private fun TagParametersDialog(
-    row: TagRow,
-    testTagPrefix: String,
-    onRelevanceChange: (Double) -> Unit,
-    onConfidenceChange: (Double) -> Unit,
-    onDone: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDone,
-        modifier = Modifier.testTag("${testTagPrefix}_tag_params"),
-        // A dialog's title wraps; the tag it is is one unit (NamesLong.md; round 63).
-        title = { NameInText("#${row.name}") },
-        text = {
-            TagParameterSliders(
-                relevance = row.relevance,
-                confidence = row.confidence,
-                onRelevanceChange = onRelevanceChange,
-                onConfidenceChange = onConfidenceChange,
-                testTagPrefix = "${testTagPrefix}_tag_params",
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onDone,
-                modifier = Modifier.testTag("${testTagPrefix}_tag_params_done"),
-            ) {
-                Text(stringResource(R.string.content_topics_params_done))
-            }
-        },
-    )
-}
 
 /** One axis of a license, as the read surface says it. */
 internal data class LicenseReading(val axis: String, val reading: String)

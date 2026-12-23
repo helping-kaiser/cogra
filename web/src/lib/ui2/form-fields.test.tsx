@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { expectWrapsLongWords } from "@/test/written";
 import { FormPasswordField, FormTextField } from "./form-fields";
 
 describe("the fields' supporting line", () => {
@@ -22,4 +23,13 @@ describe("the fields' supporting line", () => {
     );
     expect(screen.getByTestId("p.support").parentElement).toHaveAttribute("data-testid", "p");
   });
+});
+
+// TextField.jsx `FieldSupport` (`overflowWrap: anywhere`): a line that carries
+// an email breaks inside it rather than running off the field.
+it.each(["hint", "error"] as const)("a_text_fields_%s_breaks_a_long_email", (slot) => {
+  const line = `From the message to ${"m".repeat(80)}@example.com.`;
+  render(<FormTextField label="Code" kind="digits" value="" onChange={() => {}} {...{ [slot]: line }} node={{ path: "f" }} />);
+  expectWrapsLongWords(screen.getByTestId("f.support"));
+  expect(screen.getByTestId("f.support")).toHaveClass("min-w-0");
 });

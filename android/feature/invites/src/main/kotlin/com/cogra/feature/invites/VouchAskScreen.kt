@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.LocalOnRestoreKey
+import com.cogra.core.designsystem.NameInText
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
@@ -149,7 +150,8 @@ fun VouchAskScreen(
 @Composable
 private fun Statement(title: String, body: String, way: (@Composable () -> Unit)? = null) {
     Column(Modifier.padding(start = Space.x6, end = Space.x6, top = Space.x2, bottom = Space.x8)) {
-        Text(
+        // A heading that wraps holds the asker's handle whole.
+        NameInText(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
@@ -200,7 +202,7 @@ private fun AskCard(
                 horizontalArrangement = Arrangement.spacedBy(Space.x3),
             ) {
                 CograAvatar(name = handle, size = 64.dp, testTag = (ASK / "avatar").tag)
-                Text(
+                NameInText(
                     text = stringResource(R.string.vouch_ask_asking, asker),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,

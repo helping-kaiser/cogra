@@ -2,8 +2,14 @@ package com.cogra.core.designsystem.v2.atom
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.click
@@ -85,5 +91,34 @@ class WaitingCommitTest {
         }
         compose.waitForIdle()
         assertThat(commits).isEqualTo(1)
+    }
+
+    // SignIn.md, InviteEntry.md: "no line above it and its spoken description reads…".
+    @Test
+    fun aSpokenReasonDrawsNoLineAndGoesOnceTheCommitWakes() {
+        var waiting by mutableStateOf(true)
+        compose.setContent {
+            Cogra2PreviewTheme {
+                WaitingCommit(
+                    label = "Sign in",
+                    reason = null,
+                    spokenReason = "Waiting for your email and password",
+                    waiting = waiting,
+                    onCommit = {},
+                    node = commit,
+                )
+            }
+        }
+        val action = compose.onNodeWithTag((commit / "action").tag)
+        action.assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                "Waiting for your email and password",
+            ),
+        )
+        compose.onNodeWithTag(commit.tag).assertHeightIsEqualTo(40.dp)
+        waiting = false
+        compose.waitForIdle()
+        action.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
     }
 }
