@@ -2344,6 +2344,18 @@ describe("the stream's menu (ReelMenu.md)", () => {
     expect(screen.getByTestId("reel-ground")).toBeInTheDocument();
   });
 
+  // design/readme.md, the post detail's origin table; Reel.md:111: a post opened
+  // from a sheet raised over the stream reads `Back to the stream`.
+  it("a_post_opened_through_the_menus_cited_by_names_the_stream", async () => {
+    server.use(citingRecords([citingRecord("sol", { kind: "post", id: "p9", title: "A reply" }, 0.3, 0.3)]));
+    mountStream({ signedIn: true, origin: { kind: "saved" } });
+    openMenu();
+    await waitFor(() => expect(sheet().open).toBe(true));
+    fireEvent.click(within(sheet()).getByTestId("reel.menuSheet.citedBy"));
+    const row = await screen.findByTestId(byNode("postDetail.citedBySheet.citation", "1"));
+    expect(row.closest("a") ?? row).toHaveAttribute("href", "/posts/p9?from=stream%3Ap1%2Fsaved");
+  });
+
   describe("hide (ReelMenu.md:33; jakob 2026-11-30, 29.4)", () => {
     const mixed = () => [reelPost("p1"), by("p2", SOL), reelPost("p3"), by("p4", SOL)];
 
@@ -2959,6 +2971,26 @@ describe("a reply back from the restore begun at its seal, on the stream", () =>
     expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("reply-back"));
     expect(await screen.findByTestId("reply-words")).toHaveValue("Kept across the restore.");
+  });
+});
+
+// ReplySealKeyAbsent.md:7: the restored reply stands over the stream holding its
+// one clip, so the way back it is given is the list that stream narrowed.
+describe("the restore begun at a reply's seal over the stream", () => {
+  afterEach(() => forgetHeldReply());
+
+  it.each([
+    [{ kind: "saved" } as StreamOrigin, "/posts/p1?from=saved"],
+    [{ kind: "feed" } as StreamOrigin, "/posts/p1"],
+  ])("returns to the post naming the list the stream narrowed: %o", async (origin, address) => {
+    holdReplyForRestore("u1", "p1", {
+      ...emptyReply({ id: "p1", kind: "post", label: "Clip p1", authorHandle: "mira", authorName: "Mira Voss", avatarUrl: null, snippet: "" }),
+      step: "seal",
+      words: "Kept across the restore.",
+    });
+    mountStream({ signedIn: true, origin, identity: fakeIdentityStore({ keyOnDevice: false }) });
+    fireEvent.click(await screen.findByTestId("reply-restore-key"));
+    expect(push).toHaveBeenLastCalledWith(`/restore?from=${encodeURIComponent(address)}`);
   });
 });
 

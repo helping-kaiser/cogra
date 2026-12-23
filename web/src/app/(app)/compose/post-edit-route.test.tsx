@@ -2041,6 +2041,37 @@ describe("PostEditRoute — Retry after a signing that did not answer", () => {
     expect(screen.queryByText("This shouldn't have happened")).toBeNull();
   });
 
+  // PostDetail.md:75: that page names where the edit began, as a taken edit's
+  // landing does.
+  it.each([
+    ["saved", "/posts/p1?from=saved"],
+    ["tag:coast/search", "/posts/p1?from=tag%3Acoast%2Fsearch"],
+    ["stream:p1/saved", "/posts/p1?from=stream%3Ap1%2Fsaved"],
+  ])("a removed post's page names where the edit began: %s", async (from, address) => {
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () =>
+        HttpResponse.json({
+          data: {
+            preparePostEdit: {
+              __typename: "PrepareContentPayload",
+              node: null,
+              writes: null,
+              userErrors: [
+                { __typename: "UserError", code: "BAD_INPUT", message: "removed content takes no edit", field: ["id"] },
+              ],
+            },
+          },
+        }),
+      ),
+      standing({ landed: false, removed: true }),
+    );
+    draw({ from });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    await waitFor(() => expect(push).toHaveBeenLastCalledWith(address));
+  });
+
   it("a refused edit record stages nothing else: no tag is prepared for it", async () => {
     let tagPrepares = 0;
     serve(editablePost());

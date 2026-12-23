@@ -6281,3 +6281,110 @@ describe("a comment edit back from the restore begun at its seal", () => {
     expect(screen.getByTestId("postDetail.threadSheet")).toBeInTheDocument();
   });
 });
+
+// PostDetail.md:75; design/readme.md, "The post detail's way back names its
+// origin": another post, through its references or Cited by sheet, reads
+// `Back to the post`, and the way back returns to this page opened as it was.
+describe("a post opened through this post's own sheets names this post", () => {
+  const linkOf = (row: HTMLElement) => row.closest("a") ?? row;
+
+  it("postdetail_md_75_from_its_references", async () => {
+    server.use(...thread("u1", [], undefined, false, [topicClaim("rust")], [referenceClaim(postTarget("p-salt", "Salt maps"))]));
+    renderWithProviders(<PostView postId="p1" from="saved" />, { writeSigner: fakeWriteSigner() });
+    fireEvent.click(await screen.findByTestId(byNode("postDetail.card.tagsLine")));
+    expect(linkOf(await screen.findByTestId(byNode("postDetail.refsSheet.reference", "1")))).toHaveAttribute(
+      "href",
+      "/posts/p-salt?from=post%3Ap1%3Asaved",
+    );
+  });
+
+  it("postdetail_md_75_from_its_cited_by", async () => {
+    server.use(
+      ...thread("u1", []),
+      citingRecords([citingRecord("bob", { kind: "post", id: "p9", title: "A reply post" }, 0.5, 0.5)]),
+    );
+    renderWithProviders(<PostView postId="p1" from="saved" />, { writeSigner: fakeWriteSigner() });
+    fireEvent.click(await screen.findByTestId(byNode("postDetail.card.citedBy")));
+    expect(linkOf(await screen.findByTestId(byNode("postDetail.citedBySheet.citation", "1")))).toHaveAttribute(
+      "href",
+      "/posts/p9?from=post%3Ap1%3Asaved",
+    );
+  });
+
+  it("reads Back to the post on the page it opens", async () => {
+    server.use(...thread("u1", []));
+    renderWithProviders(<PostView postId="p9" from="post:p1:saved" />, { writeSigner: fakeWriteSigner() });
+    const back = await screen.findByTestId("postDetail.header.back");
+    expect(back).toHaveAccessibleName("Back to the post");
+    expect(back).toHaveAttribute("href", "/posts/p1?from=saved");
+  });
+});
+
+// ReplySealKeyAbsent.md:7, PostDetail.md:75: the page a restored key returns a
+// reply to names where its thread was raised.
+describe("the restore begun at a reply's seal carries the thread's origin", () => {
+  afterEach(() => forgetHeldReply());
+
+  it.each([
+    ["saved", "/posts/p1?from=saved"],
+    ["tag:coast/search", "/posts/p1?from=tag%3Acoast%2Fsearch"],
+    [null, "/posts/p1"],
+  ])("from %s it returns to %s", async (from, address) => {
+    holdReplyForRestore("u2", "p1", {
+      ...emptyReply({ id: "p1", kind: "post", label: "The title", authorHandle: "alice", authorName: "Alice", avatarUrl: null, snippet: "" }),
+      step: "seal",
+      words: "Kept across the restore.",
+    });
+    server.use(...thread("u1", []));
+    renderWithProviders(<PostView postId="p1" from={from} store={fakeIdentityStore({ keyOnDevice: false })} />, {
+      store: storeFor("u2"),
+      writeSigner: fakeWriteSigner(),
+    });
+    fireEvent.click(await screen.findByTestId("reply-restore-key"));
+    expect(routerPush).toHaveBeenLastCalledWith(`/restore?from=${encodeURIComponent(address)}`);
+  });
+});
+
+// CommentEdit.md:175, PostDetail.md:75: a comment removed under its edit, the
+// thread raised over a list: the post's page opens, naming that list.
+it("a comment edit closed by a removal opens the post's page naming the list under the thread", async () => {
+  window.history.replaceState(null, "", "/saved");
+  server.use(
+    ...threadFrom(() => detail("author-1", [{ id: "c1", body: "old words", authorId: "acct-1" }])),
+    gqlLink.mutation("PrepareCommentEdit", () =>
+      HttpResponse.json({
+        data: {
+          prepareCommentEdit: {
+            __typename: "PrepareContentPayload",
+            node: null,
+            writes: null,
+            userErrors: [
+              { __typename: "UserError", code: "BAD_INPUT", message: "removed content takes no edit", field: ["id"] },
+            ],
+          },
+        },
+      }),
+    ),
+    gqlLink.query("CommentEditStanding", () =>
+      HttpResponse.json({
+        data: {
+          comment: {
+            __typename: "Comment",
+            id: "c1",
+            landing: { __typename: "Landing", state: "LANDED" },
+            removal: { __typename: "Removal", at: "2026-12-01T10:00:00Z", by: "AUTHOR" },
+          },
+        },
+      }),
+    ),
+  );
+  renderWithProviders(<PostView postId="p1" from="saved" store={fakeIdentityStore({ keyOnDevice: true })} />, {
+    store: storeFor("acct-1"),
+    writeSigner: fakeWriteSigner(),
+  });
+  await openComments();
+  await editFromMenu("c1");
+  fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
+  fireEvent.click(screen.getByTestId("commentEdit.sign"));
+  await waitFor(() => expect(routerPush).toHaveBeenLastCalledWith("/posts/p1?from=saved"));
+});
