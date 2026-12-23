@@ -4832,9 +4832,14 @@ pub(super) async fn resolve_reference_target(
 /// (api-spec.md "Identity and actor interfaces"). Posts, comments and
 /// users implement it today; further node types join as their slices
 /// land.
+///
+/// The `duplicated_attributes` allow answers a named clippy false
+/// positive (rust-clippy #12537): the lint misfires on derive-helper
+/// fields that share a value, and `createdAt` and `updatedAt` genuinely
+/// have the same GraphQL type.
 #[expect(
     clippy::duplicated_attributes,
-    reason = "a named clippy false positive (rust-clippy #12537): the lint misfires on derive-helper fields that share a value, and createdAt and updatedAt genuinely have the same GraphQL type"
+    reason = "a named clippy false positive (rust-clippy #12537): the lint misfires on derive-helper fields that share a value"
 )]
 #[derive(Interface)]
 #[graphql(
