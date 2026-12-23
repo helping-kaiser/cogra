@@ -71,16 +71,25 @@
       "nodes": {
         "frozen.export": [
           "code",
-          "cancelled"
+          "no-backup",
+          "cancelled",
+          "fault"
         ],
         "frozen.export.current": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "frozen.export.current.input": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "frozen.export.current.label": [
-          "code"
+          "code",
+          "no-backup"
+        ],
+        "frozen.export.fault": [
+          "no-backup",
+          "fault"
         ],
         "frozen.export.hex": [],
         "frozen.export.hex.copy": [],
@@ -88,21 +97,26 @@
         "frozen.export.hex.value": [],
         "frozen.export.lead": [
           "code",
-          "cancelled"
+          "no-backup",
+          "cancelled",
+          "fault"
         ],
         "frozen.export.pem": [],
         "frozen.export.pem.copy": [],
         "frozen.export.pem.label": [],
         "frozen.export.pem.value": [],
         "frozen.export.sealed": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "frozen.export.show": [
           "code",
+          "no-backup",
           "cancelled"
         ],
         "frozen.export.show.action": [
           "code",
+          "no-backup",
           "cancelled"
         ],
         "frozen.leave": [],
@@ -4549,19 +4563,24 @@
         ],
         "deleteAccount.export": [
           "code",
+          "no-backup",
           "cancelled",
           "fault"
         ],
         "deleteAccount.export.current": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "deleteAccount.export.current.input": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "deleteAccount.export.current.label": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "deleteAccount.export.fault": [
+          "no-backup",
           "fault"
         ],
         "deleteAccount.export.hex": [],
@@ -4570,6 +4589,7 @@
         "deleteAccount.export.hex.value": [],
         "deleteAccount.export.lead": [
           "code",
+          "no-backup",
           "cancelled",
           "fault"
         ],
@@ -4578,18 +4598,22 @@
         "deleteAccount.export.pem.label": [],
         "deleteAccount.export.pem.value": [],
         "deleteAccount.export.sealed": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "deleteAccount.export.show": [
           "code",
+          "no-backup",
           "cancelled"
         ],
         "deleteAccount.export.show.action": [
           "code",
+          "no-backup",
           "cancelled"
         ],
         "deleteAccount.export.unkept": [
           "code",
+          "no-backup",
           "cancelled",
           "fault"
         ],
@@ -4773,19 +4797,24 @@
         "deleteAccount.cancel": [],
         "deleteAccount.export": [
           "code",
+          "no-backup",
           "cancelled",
           "fault"
         ],
         "deleteAccount.export.current": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "deleteAccount.export.current.input": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "deleteAccount.export.current.label": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "deleteAccount.export.fault": [
+          "no-backup",
           "fault"
         ],
         "deleteAccount.export.hex": [],
@@ -4794,6 +4823,7 @@
         "deleteAccount.export.hex.value": [],
         "deleteAccount.export.lead": [
           "code",
+          "no-backup",
           "cancelled",
           "fault"
         ],
@@ -4802,14 +4832,17 @@
         "deleteAccount.export.pem.label": [],
         "deleteAccount.export.pem.value": [],
         "deleteAccount.export.sealed": [
-          "code"
+          "code",
+          "no-backup"
         ],
         "deleteAccount.export.show": [
           "code",
+          "no-backup",
           "cancelled"
         ],
         "deleteAccount.export.show.action": [
           "code",
+          "no-backup",
           "cancelled"
         ],
         "deleteAccount.header": [],
