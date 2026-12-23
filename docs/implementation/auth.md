@@ -807,6 +807,11 @@ works, so a new sign-in is not stuck. Once the hold ends, or becomes an
 ordinary freeze, the earlier locks open again. An ordinary freeze
 touches no lock.
 
+The Android app takes that `ACCOUNT_FROZEN` as "not now": it keeps the
+locked key and its lock id as they are, asks for no new lock, and finishes
+the sign-in with the key still locked. The first sign-in after the hold
+opens it. A sign-out before that ends the session and leaves the locked key.
+
 **What is not deleted.** While a legal hold stands, a deletion confirmed
 before it is not carried out, however long its deadline has passed; it
 is due again once the hold ends. An ordinary freeze does not stop a
@@ -1260,18 +1265,26 @@ answer:
 
 A session ended from anywhere else — `Sign out everywhere else`,
 a session revoked from another device, a password changed or
-reset, a reused refresh token, an expired session, an applicant's
-immediate account deletion — never erases key material, backed or
-not. The device locks what it can ("Device lock" below), the key,
-draft, kept picks, `Didn't sign` rows and did-not-land cards
-included; a
-key it holds in no form it can lock — on the web, a backed key,
-kept only as a non-extractable key
-([web.md "Key custody — WebCrypto"](web.md#key-custody--webcrypto)) — stays in place,
-refused by the app until the account signs in on that device
-again. An invalidation ends sessions; it is never a remote wipe.
+reset, a reused refresh token, an expired session — never erases
+key material, backed or not. The device locks what it can
+("Device lock" below), the key, draft, kept picks, `Didn't sign`
+rows and did-not-land cards included; a key it holds in no form it
+can lock — on the web, a backed key, kept only as a non-extractable
+key ([web.md "Key custody — WebCrypto"](web.md#key-custody--webcrypto))
+— stays in place, refused by the app until the account signs in on
+that device again. An invalidation ends sessions; it is never a remote wipe.
 A remembered account's sign-out clears nothing, its draft
 included.
+
+**An applicant's immediate account deletion** follows the same
+opt-in on the device it was pressed on. The account is gone and its
+device lock with it. A flagged account's copy of the key, backed or
+not, its draft, kept picks, `Didn't sign` rows and did-not-land
+cards are removed from that device, found by the deleted account's id
+and never in another account's slot; a remembered account's all stay.
+The web does this (`lib/deletion/device-removal.ts`); the phone app
+does not yet, and leaves a flagged account's things as a session
+ended elsewhere does.
 
 ### Multi-account device custody
 
@@ -1354,6 +1367,14 @@ blob's posture.
   elsewhere — the switch flipped offline, an issue that never
   landed — keeps its material, refused by the app until the
   account signs in there again, and never destroyed.
+- **A lock kept shut by a legal hold completes the sign-in too.**
+  The release answers `ACCOUNT_FROZEN`, and the device leaves the
+  slot exactly as it stands: the ciphertext and its lock id stay, and
+  no new lock is requested, because a slot has room for one lock id
+  and replacing it would strand the ciphertext. The key stays sealed
+  until the first sign-in after the hold. A slot that is not locked
+  obtains its lock as on any sign-in. Until then the don't-remember
+  sign-out leaves that slot's custody sealed too.
 - **The seen record is never locked.** It is a cache of the
   server's view log, so a flagged account's session ending —
   locked or not — drops that account's record and watermark, as

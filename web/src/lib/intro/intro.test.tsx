@@ -55,6 +55,14 @@ describe("Intro", () => {
     );
   });
 
+  it("the third card says who can read what, its words the board's own (OnboardingPublic.jsx)", () => {
+    renderAt(3);
+    expect(screen.getByTestId("onboarding.title")).toHaveTextContent("Everything here is public");
+    expect(screen.getByTestId("onboarding.body").textContent).toBe(
+      "Your profile, posts, comments, opinions — and chats. Anything on CoGra can be read, and cited, by anyone, with or without an account.",
+    );
+  });
+
   it("walks the five cards in their drawn order with Next", () => {
     renderIntro();
     const seen = [card()];

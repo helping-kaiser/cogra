@@ -10,6 +10,9 @@
 // ASKS NOTHING: settings returns with the band gone, the row back to `Delete
 // account` and the canceled snackbar, never with Undo (`:11`). Offline, the
 // network error answers and the deletion stands (`:13`).
+//
+// THE KEY SHOWS HERE TOO (`:19`, `:21`): the shared key step between the
+// deadline and `Cancel`, holding neither `Cancel` nor the back arrow.
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -17,14 +20,24 @@ import { useEffect, useState } from "react";
 import { DeletionCommit } from "@/lib/deletion/deletion-commit";
 import { NO_ANSWER, pendingBody } from "@/lib/deletion/deletion-copy";
 import { useAccountDeletion } from "@/lib/deletion/deletion-status";
+import type { BackupManager } from "@/lib/identity/backup";
+import type { IdentityStore } from "@/lib/identity/store";
 import { part, type DataNode } from "@/lib/ui/data-node";
+import { KeyStep } from "@/lib/ui2/key-step";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 import { NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
 
 const NODE: DataNode = { path: "deleteAccount" };
 
-export function DeleteAccountPendingView() {
+export function DeleteAccountPendingView({
+  store,
+  backup,
+}: {
+  /** Test injection, for the key step. */
+  store?: IdentityStore;
+  backup?: BackupManager;
+} = {}) {
   const router = useRouter();
   const status = useAccountDeletion();
   const refresh = status.refresh;
@@ -72,14 +85,17 @@ export function DeleteAccountPendingView() {
       deletionBand={false}
     >
       {grace !== null && (
-        <DeletionCommit
-          label="Cancel"
-          busyLabel={slow ? "Canceling…" : undefined}
-          busy={canceling}
-          fault={fault}
-          onCommit={() => void onCancel()}
-          node={part(NODE, "cancel")}
-        />
+        <>
+          <KeyStep node={part(NODE, "export")} className="mt-6" store={store} backup={backup} />
+          <DeletionCommit
+            label="Cancel"
+            busyLabel={slow ? "Canceling…" : undefined}
+            busy={canceling}
+            fault={fault}
+            onCommit={() => void onCancel()}
+            node={part(NODE, "cancel")}
+          />
+        </>
       )}
     </TaskPage>
   );

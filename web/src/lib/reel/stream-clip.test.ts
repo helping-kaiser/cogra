@@ -25,10 +25,11 @@ describe("the stream's predicate (Reel.md:3)", () => {
     expect(isStreamClip(clip("101:100"))).toBe(false);
   });
 
-  it("refuses an unprobed or malformed shape", () => {
-    expect(isStreamClip(clip(null))).toBe(false);
-    expect(isStreamClip(clip("9:16:1"))).toBe(false);
-    expect(isStreamClip(clip("0:16"))).toBe(false);
+  // Reel.md:37. A value the parser cannot read states no shape either.
+  it("admits a clip whose shape the post does not state", () => {
+    expect(isStreamClip(clip(null))).toBe(true);
+    expect(isStreamClip(clip("9:16:1"))).toBe(true);
+    expect(isStreamClip(clip("0:16"))).toBe(true);
   });
 
   it("refuses pictures, a comment's clip and a removed clip", () => {

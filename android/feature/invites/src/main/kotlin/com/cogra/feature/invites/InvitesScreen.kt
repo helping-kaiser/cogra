@@ -24,7 +24,8 @@
 // answers with a snackbar and never opens the pad (:39).
 //
 // NO BOTTOM BAR (Invites.md:3): a task flow takes the back arrow, which names
-// the door it came through (:95-97).
+// the door it came through, or reads a plain `Back` when a link opened the
+// page (:149-153).
 
 package com.cogra.feature.invites
 
@@ -127,17 +128,22 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import java.time.Instant
+import com.cogra.core.designsystem.R as DesignR
 
 internal val INVITES = DataNode("invites")
 
-/** The door Invites was opened from, which the back arrow names (Invites.md:95-97). */
-enum class InvitesDoor { PROFILE, NOTIFICATIONS, KEPT_PICKS }
+/**
+ * The door Invites was opened from, which the back arrow names (Invites.md:151).
+ * [PLAIN] is a page a link opened: it has no origin to name (Invites.md:153).
+ */
+enum class InvitesDoor { PROFILE, NOTIFICATIONS, KEPT_PICKS, PLAIN }
 
-/** A `from` route value as the door it names; anything else is the reader's own profile. */
+/** A `from` route value as the door it names; an absent or unknown one names none. */
 fun invitesDoorOf(from: String?): InvitesDoor = when (from) {
+    "profile" -> InvitesDoor.PROFILE
     "notifications" -> InvitesDoor.NOTIFICATIONS
     "kept-picks" -> InvitesDoor.KEPT_PICKS
-    else -> InvitesDoor.PROFILE
+    else -> InvitesDoor.PLAIN
 }
 
 @Composable
@@ -361,6 +367,7 @@ private fun InvitesTopBar(
                         InvitesDoor.PROFILE -> R.string.invites_back_profile
                         InvitesDoor.NOTIFICATIONS -> R.string.invites_back_notifications
                         InvitesDoor.KEPT_PICKS -> R.string.invites_back_kept_picks
+                        InvitesDoor.PLAIN -> DesignR.string.page_header_back
                     },
                 ),
                 node = INVITES / "header",

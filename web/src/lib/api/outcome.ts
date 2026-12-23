@@ -55,6 +55,21 @@ export function hasCode(outcome: Outcome<unknown>, code: ErrorCode): boolean {
   return outcome.kind === "refused" && outcome.errors.some((e) => e.code === code);
 }
 
+/**
+ * Whether CoGra refused this because the account is frozen (auth.md "A frozen
+ * account"). It stays in the `failed` tier on purpose: a frozen account's
+ * write is not answered for good, so whatever a caller keeps for its next try
+ * it keeps here, and the screen itself follows the freeze
+ * (`session/account-freeze.ts`).
+ */
+export function refusedAsFrozen(outcome: Outcome<unknown>): boolean {
+  return (
+    outcome.kind === "failed" &&
+    CombinedGraphQLErrors.is(outcome.cause) &&
+    outcome.cause.errors.some((e) => e.extensions?.code === "ACCOUNT_FROZEN")
+  );
+}
+
 // Four deliberate lifts out of the transport tier: UNAUTHENTICATED, so
 // the auth guard can refresh-and-replay on it; RATE_LIMITED, because a
 // deliberate backoff rendered as "can't reach the server" misleads; and

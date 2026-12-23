@@ -8,7 +8,11 @@
 package com.cogra.domain.score
 
 import com.cogra.domain.Outcome
+import com.cogra.domain.di.ApplicationScope
 import com.cogra.domain.feed.FeedViewer
+import com.cogra.domain.store.TokenStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -92,9 +96,29 @@ sealed interface TraceRead {
  * The answers the opens fetched, by thing, for the deeper levels to read
  * without asking again (CD-SR2). The last few only: an open is a walk down and
  * back up, and a fresh open replaces its thing's answer.
+ *
+ * THE ANSWERS ARE THE ACCOUNT'S: its own paths go when it signs out, when its
+ * session ends elsewhere or when another account takes its place; a token
+ * refresh keeps them. A deeper level then finds nothing held and asks afresh.
  */
 @Singleton
-class TraceSession @Inject constructor() {
+class TraceSession() {
+
+    @Inject constructor(
+        tokens: TokenStore,
+        @ApplicationScope scope: CoroutineScope,
+    ) : this() {
+        // Signing IN clears nothing, as in `RegistrationFlow`.
+        scope.launch {
+            var current: String? = null
+            tokens.tokens.collect { pair ->
+                val previous = current
+                current = pair?.accountId
+                if (previous != null && current != previous) forget()
+            }
+        }
+    }
+
     private val held = LinkedHashMap<String, TraceHeld>()
 
     @Synchronized
@@ -106,6 +130,9 @@ class TraceSession @Inject constructor() {
 
     @Synchronized
     fun heldFor(targetId: String): TraceHeld? = held[targetId]
+
+    @Synchronized
+    private fun forget() = held.clear()
 
     private companion object {
         const val KEPT = 8

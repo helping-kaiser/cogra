@@ -38,7 +38,7 @@ export const INTRO_CARDS: readonly IntroCard[] = [
     id: "public",
     headline: "Everything here is public",
     line: () =>
-      "Posts, comments, opinions — and chats. Anything written on CoGra can be read, and cited, by anyone.",
+      "Your profile, posts, comments, opinions — and chats. Anything on CoGra can be read, and cited, by anyone, with or without an account.",
     cta: "Next",
   },
   {
