@@ -21,6 +21,7 @@
 // direction (an author's choice shown as a platform verdict) is the worse error.
 
 import type React from "react";
+import { useState } from "react";
 
 import { testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { ladderAge } from "@/lib/ui/timestamp";
@@ -30,6 +31,7 @@ import { MediaGallery, type GalleryItem, type PlayerSurface } from "@/lib/ui2/me
 import { RemovedPlaceholder, type RemovalReason } from "@/lib/ui2/media/removed-placeholder";
 import { useAlwaysUnveil } from "@/lib/settings/sensitive-content";
 import { rememberReveal, sensitiveSignature, useRevealed } from "@/lib/ui2/media/reveal";
+import { useVeilGate } from "@/lib/ui2/media/veil-gate";
 
 type Attachment = {
   id: string;
@@ -411,19 +413,19 @@ function SharedVeil({
   // mounted surface showing it lifts its veil together. An unshared veil still
   // has to call the hook — the empty key never matches a remembered reveal.
   const revealed = useRevealed(nodeId ?? "", signature ?? "");
+  // A tap asks first (`veil-gate.tsx`): a member its window, a guest to join.
+  const ask = useVeilGate();
+  // A veil that names no node keeps its own reveal.
+  const [lone, setLone] = useState(false);
   const veilId = testId ? `${testId}-veil` : undefined;
   const faceProps = { source, reason, face, named, testId: veilId, radius: face === "media" ? "0px" : undefined };
-
-  if (!shared) {
-    return <BodyVeil {...faceProps}>{children}</BodyVeil>;
-  }
 
   return (
     <BodyVeil
       {...faceProps}
-      revealed={revealed}
-      onReveal={() => {
-        rememberReveal(nodeId, signature);
+      revealed={shared ? revealed : lone}
+      onReveal={(veil) => {
+        ask(() => (shared ? rememberReveal(nodeId, signature) : setLone(true)), veil);
       }}
     >
       {children}
