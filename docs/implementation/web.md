@@ -540,8 +540,8 @@ the app can tell: a way out of the form, another invite, an account change.
 
 The join form's date of birth is three typed fields, sent as one
 `YYYY-MM-DD`. The client decides only whether the date exists, a four-digit
-year included; the age check is the server's
-([auth.md "The age check"](auth.md#the-age-check)).
+year included, and a date more than 120 years back does not; the age check is
+the server's ([auth.md "The age check"](auth.md#the-age-check)).
 
 ### Hidden people in an open thread
 
