@@ -28,20 +28,10 @@
 
     <string name="settings_stance">Giving an opinion</string>
     <string name="settings_stance_pad">The pad</string>
-    <!-- DRIFT (stance-pad packet; settings-surface §11.3 HELD): the drawn
-         line, "A tap opens it; drift to where it feels right.", describes
-         the inverted gesture, which has not shipped. Until it does, the
-         pad keeps the line that is true of the gesture it has. -->
-    <string name="settings_stance_pad_status">Press and hold, then drift to where you stand.</string>
     <string name="settings_stance_sliders">Sliders</string>
-    <string name="settings_stance_sliders_status">One slider per side of the opinion.</string>
     <string name="settings_stance_typed">Typed values</string>
-    <string name="settings_stance_typed_status">Type both numbers exactly.</string>
-    <!-- DRIFT (stance-pad packet; §11.3 HELD): the drawn footnote, "A tap
-         opens this, everywhere. Press and hold instead, and a small
-         positive one is signed on the spot.", waits for the inverted
-         gesture; this is the line true of the shipped one. -->
-    <string name="settings_stance_footnote">A tap always adds a small positive one. This is what a longer press opens, everywhere.</string>
+    <string name="settings_stance_help">Three ways to give an opinion: the pad opens on a tap, and you drift to where it feels right; sliders give each side of the opinion its own slider; typed values take both numbers exactly.</string>
+    <string name="settings_stance_footnote">Press and hold instead, and a small positive one is signed on the spot.</string>
 
     <string name="settings_writing">Writing</string>
     <string name="settings_writing_license">Default license</string>
@@ -52,7 +42,7 @@
     <string name="settings_reading_feed">What your feed shows</string>
     <string name="settings_reading_exact">Show exact values</string>
     <string name="settings_reading_exact_status">The number pairs behind the faces.</string>
-    <string name="settings_reading_footnote">Every feed starts from what it shows, and a change made inside a feed lasts until you change it back. Both choices stay on this device.</string>
+    <string name="settings_reading_help">Every feed starts from what it shows, and a change made inside a feed lasts until you change it back. Both choices stay on this device.</string>
 
     <string name="settings_people">People</string>
     <string name="settings_people_hidden">Hidden accounts</string>

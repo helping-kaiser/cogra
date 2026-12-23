@@ -448,33 +448,24 @@ private fun StanceGroup(state: SettingsUiState, actions: SettingsActions) {
     val group = Page / "stance"
 
     @Composable
-    fun choice(mode: StanceInputMode, label: Int, status: Int, name: String): @Composable () -> Unit = {
+    fun choice(mode: StanceInputMode, label: Int, name: String): @Composable () -> Unit = {
         SettingsRow(
             label = stringResource(label),
-            status = stringResource(status),
             kind = SettingsRowKind.Choice(selected = state.stanceInputMode == mode),
             onClick = { actions.onStanceInputMode(mode) },
             node = group / name,
         )
     }
-    SettingsGroup(
+    SettingsHelpGroup(
         label = stringResource(R.string.settings_stance),
+        help = stringResource(R.string.settings_stance_help),
         footnote = stringResource(R.string.settings_stance_footnote),
         node = group,
+        dialogTag = "settings_stance_help_dialog",
         rows = listOf(
-            choice(StanceInputMode.PAD, R.string.settings_stance_pad, R.string.settings_stance_pad_status, "pad"),
-            choice(
-                StanceInputMode.SLIDERS,
-                R.string.settings_stance_sliders,
-                R.string.settings_stance_sliders_status,
-                "sliders",
-            ),
-            choice(
-                StanceInputMode.ENTRY,
-                R.string.settings_stance_typed,
-                R.string.settings_stance_typed_status,
-                "typed",
-            ),
+            choice(StanceInputMode.PAD, R.string.settings_stance_pad, "pad"),
+            choice(StanceInputMode.SLIDERS, R.string.settings_stance_sliders, "sliders"),
+            choice(StanceInputMode.ENTRY, R.string.settings_stance_typed, "typed"),
         ),
     )
 }
@@ -521,10 +512,11 @@ private fun WritingGroup(state: SettingsUiState, actions: SettingsActions, licen
 @Composable
 private fun ReadingGroup(state: SettingsUiState, actions: SettingsActions, readingFocus: FocusRequester) {
     val group = Page / "reading"
-    SettingsGroup(
+    SettingsHelpGroup(
         label = stringResource(R.string.settings_reading),
-        footnote = stringResource(R.string.settings_reading_footnote),
+        help = stringResource(R.string.settings_reading_help),
         node = group,
+        dialogTag = "settings_reading_help_dialog",
         rows = listOf(
             {
                 SettingsRow(
@@ -598,7 +590,7 @@ private fun PeopleGroup(hidden: HiddenAccounts) {
 
 /**
  * THE VEIL IS THE ACCOUNT'S CHOICE, NOT THIS PHONE'S (#141): a group of its
- * own, because Reading's footnote promises "this device" and this does not.
+ * own, because Reading's "?" promises "this device" and this does not.
  * One switch, off by default, never a sheet — live in the app, since Play
  * has no web-only rule. No second line on or off and no footnote: a setting
  * that follows the account never says so (Settings.md:55, :57). Turned on, it
