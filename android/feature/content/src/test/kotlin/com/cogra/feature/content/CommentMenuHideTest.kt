@@ -47,6 +47,7 @@ import com.cogra.domain.testing.testModeratedField
 import com.cogra.feature.saved.LocalSavedHost
 import com.cogra.feature.saved.SavedUiState
 import com.cogra.feature.saved.rememberSavedHost
+import com.cogra.feature.saved.viewState
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -113,12 +114,23 @@ class CommentMenuHideTest {
     private fun renderThread(
         comments: List<CommentView> = listOf(byAda, mine),
         adaHidden: Boolean = false,
+        /** The comment a door opened the thread at. */
+        openedAt: String? = null,
+        branches: Map<String, ReplyThread> = emptyMap(),
         onRequireAccount: (() -> Unit)? = null,
     ) {
         val store = hiddenSet(adaHidden)
+        val door = openedAt?.let { ThreadDoor(setOf(it)).knowing(store.view.value) }
         compose.setContent {
             CommentsSheet(
-                state = CommentsUiState(loading = false, comments = comments, total = comments.size),
+                state = CommentsUiState(
+                    loading = false,
+                    comments = comments,
+                    total = comments.size,
+                    replyThreads = branches,
+                    hides = store.viewState(),
+                    door = door,
+                ).shown(),
                 viewerId = reader,
                 signedIn = onRequireAccount == null,
                 onDismiss = {},
@@ -174,23 +186,25 @@ class CommentMenuHideTest {
     }
 
     /**
-     * CommentMenu.md:11 — the menu closes, the thread stands as it was, the
-     * hidden person's comments where they stood, and the snackbar names them
-     * with Undo; no confirm.
+     * CommentMenu.md:11, :49 — the menu closes, the hidden person's comments leave
+     * the thread at once and the snackbar names them with Undo, which puts them
+     * back; no confirm.
      */
     @Test
-    fun hidingFromTheThreadKeepsTheirCommentsAndSaysSoWithUndo() {
+    fun hidingFromTheThreadTakesTheirCommentsOutUntilUndone() {
         renderThread()
         openThreadMenu("c1")
         compose.onNodeWithTag("postDetail.menuSheet.hide").performClick()
         compose.waitForIdle()
         assertThat(hiddenRepository.hides).containsExactly(ada.id to null)
         compose.onNodeWithTag("postDetail.menuSheet").assertDoesNotExist()
-        compose.onNodeWithTag("postDetail.threadSheet.commentCard:c1").assertExists()
+        compose.onNodeWithTag("postDetail.threadSheet.commentCard:c1").assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.threadSheet.commentCard:mine").assertExists()
         compose.onNodeWithText("@ada is hidden.").assertExists()
         compose.onNodeWithText("Undo").performClick()
         compose.waitForIdle()
         assertThat(hiddenRepository.unhides).containsExactly(ada.id)
+        compose.onNodeWithTag("postDetail.threadSheet.commentCard:c1").assertExists()
     }
 
     /**
@@ -208,15 +222,24 @@ class CommentMenuHideTest {
         compose.onNodeWithTag("postDetail.snackbar.action", useUnmergedTree = true).assertExists()
     }
 
-    /** CommentMenu.md:17, :19 — hidden, the row reads Unhide @ada and its tap unhides. */
+    /** CommentMenu.md:17, :19 — in a thread opened at their comment, the row reads Unhide @ada and its tap unhides. */
     @Test
     fun theThreadsRowReadsUnhideWhileTheAuthorIsHidden() {
-        renderThread(adaHidden = true)
+        renderThread(adaHidden = true, openedAt = "c1")
         openThreadMenu("c1")
         compose.onNodeWithTag("postDetail.menuSheet.hide").assertTextEquals("Unhide @ada").performClick()
         compose.waitForIdle()
         assertThat(hiddenRepository.unhides).containsExactly(ada.id)
         compose.onNodeWithText("@ada is unhidden.").assertExists()
+    }
+
+    /** ReplyEntry.md:63 — a branch read to its end with nothing in it the reader sees offers no replies. */
+    @Test
+    fun aBranchOfHiddenRepliesOnlyOffersNone() {
+        val asked = testComment("asked", author = ActorRef("bo-id", "bo")).copy(replyCount = 1)
+        renderThread(comments = listOf(asked), adaHidden = true, branches = mapOf("asked" to ReplyThread(listOf(byAda))))
+        compose.onNodeWithTag("postDetail.threadSheet.commentCard:asked").assertExists()
+        compose.onNodeWithTag("replies_more_asked", useUnmergedTree = true).assertDoesNotExist()
     }
 
     /** CommentMenu.md:15 — a hide that does not go through reverts, and the comment's row says so with Retry. */
