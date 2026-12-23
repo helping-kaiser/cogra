@@ -11,14 +11,18 @@ import { ApolloClient, InMemoryCache } from "@apollo/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LogInDocument, UploadMediaDocument } from "@/__generated__/graphql";
+import { readAccountFreeze } from "@/lib/session/account-freeze";
+import { logIn, refreshExecutor } from "./api/auth-api";
 import { setDefaultXhrForTests } from "./api/bounded-fetch";
+import { confirmAccountDeletion, fetchDeletionStanding } from "./api/deletion-api";
 import { uploadMedia } from "./api/media-api";
+import { revokeOtherSessions } from "./api/settings-api";
 import { authorizedLink } from "./apollo-link";
 import type { TokenStore } from "@/lib/session/token-store";
 import { FakeXhr } from "@/test/fake-xhr";
 
 function store(token: string | null): TokenStore {
-  return { accessToken: () => token } as TokenStore;
+  return { accessToken: () => token, activeAccountId: () => null } as unknown as TokenStore;
 }
 
 /** Captures the one request the link makes, and answers it with an empty body. */
@@ -136,5 +140,80 @@ describe("the terminating link", () => {
     // No token in this tab: the request goes out anonymous rather than with an
     // empty bearer.
     expect(headers.authorization).toBeUndefined();
+  });
+});
+
+// auth.md "A frozen account"; AccountFrozen.md: "a signed-in device makes its
+// next request GIVEN the account was frozen meanwhile".
+describe("the freeze the answers carry", () => {
+  const signedIn = { accessToken: () => "t0ken", activeAccountId: () => "acct-1" } as TokenStore;
+
+  function answering(body: unknown) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify(body), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+      ),
+    );
+    return new ApolloClient({
+      cache: new InMemoryCache(),
+      link: authorizedLink(signedIn, "/graphql", async () => {}),
+    });
+  }
+
+  const refusal = (kind: string) => ({
+    data: null,
+    errors: [{ message: "frozen", extensions: { code: "ACCOUNT_FROZEN", accountFreeze: kind } }],
+  });
+  const auth = (kind: string | null) => ({
+    __typename: "AuthSession",
+    accessToken: "a",
+    refreshToken: "r",
+    user: { __typename: "User", id: "acct-1", accountFreeze: kind },
+  });
+
+  it.each(["ORDINARY", "HOLD"])("a write refused %s is heard, and still fails", async (kind) => {
+    const client = answering(refusal(kind));
+    const outcome = await revokeOtherSessions(client);
+    expect(outcome.kind).toBe("failed");
+    expect(readAccountFreeze("acct-1")).toBe(kind);
+  });
+
+  it("the sign-in's answer says it before its session is saved", async () => {
+    const client = answering({
+      data: { logIn: { __typename: "LogInPayload", auth: auth("HOLD"), reuseDetectedAt: null, userErrors: [] } },
+    });
+    await logIn(client, "a@example.test", "p", null);
+    expect(readAccountFreeze("acct-1")).toBe("HOLD");
+  });
+
+  it("a refresh says it, and says it is over", async () => {
+    const refresh = (kind: string | null) =>
+      refreshExecutor(
+        answering({ data: { refreshSession: { __typename: "RefreshSessionPayload", auth: auth(kind), userErrors: [] } } }),
+      )("r");
+    await refresh("ORDINARY");
+    expect(readAccountFreeze("acct-1")).toBe("ORDINARY");
+    await refresh(null);
+    expect(readAccountFreeze("acct-1")).toBeNull();
+  });
+
+  it("the account's own read says it", async () => {
+    const client = answering({
+      data: {
+        me: { __typename: "User", id: "acct-1", accountFreeze: "HOLD", deletionPath: null, accountDeletion: null },
+      },
+    });
+    await fetchDeletionStanding(client);
+    expect(readAccountFreeze("acct-1")).toBe("HOLD");
+  });
+
+  it("a mailed link's refusal is about the account behind the link, not this one", async () => {
+    await confirmAccountDeletion(answering(refusal("HOLD")), "token");
+    expect(readAccountFreeze("acct-1")).toBeNull();
   });
 });

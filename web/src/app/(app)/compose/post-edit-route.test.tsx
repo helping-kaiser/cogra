@@ -433,7 +433,7 @@ describe("PostEditRoute — your backing (EditCompose, EditPad)", () => {
                 refreshToken: "refresh-2",
                 // The account the stored pair names: a refresh rotates a
                 // session, it never hands the tab another account.
-                user: { __typename: "User", id: "acct-1" },
+                user: { __typename: "User", id: "acct-1", accountFreeze: null },
               },
               userErrors: [],
             },
