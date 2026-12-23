@@ -589,6 +589,8 @@ describe("the sign-in screen (SignIn)", () => {
     fillAndSubmit();
     for (const exit of exits) expect(exit).not.toHaveAttribute("aria-disabled");
     expect(await screen.findByText("Signing in…")).toBeInTheDocument();
+    // The label and the exits each count their own 200ms, the label first.
+    await waitFor(() => expect(exits[0]).toHaveAttribute("aria-disabled", "true"));
     for (const exit of exits) {
       expect(exit).toHaveAttribute("aria-disabled", "true");
       expect(fireEvent.click(exit)).toBe(false);
