@@ -276,7 +276,7 @@
     <string name="content_comments_transport">Can\'t reach the server. Check your connection and try again.</string>
     <!-- Feed.md:17 and :21: the first page, or a refresh with posts on screen, did not arrive. -->
     <string name="content_feed_fault">Can\'t reach the server — the feed can\'t load right now.</string>
-    <!-- PostDetail.md:15: a refresh that did not arrive with the post on screen. -->
+    <!-- PostUnreachable.md:3: the first read reached no server. PostDetail.md:15: a refresh did not, with the post on screen. -->
     <string name="content_post_refresh_fault">Can\'t reach the server — this post can\'t load right now.</string>
     <string name="content_thread_stale">Can\'t reach the server — more comments can\'t load right now.</string>
     <string name="content_error_not_found">This post no longer resolves.</string>
