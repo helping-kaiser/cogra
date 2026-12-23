@@ -1,5 +1,9 @@
 package com.cogra.feature.content
 
+import android.content.Context
+import android.content.Intent
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +32,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.test.core.app.ApplicationProvider
 import com.cogra.core.designsystem.v2.media.AutoplaySuppression
 import com.cogra.core.designsystem.v2.media.LocalAutoplaySuppression
 import com.cogra.core.designsystem.v2.media.VideoSound
@@ -47,7 +52,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.AudioDeviceInfoBuilder
 
 /**
  * THE STREAM (`behavior/Reel.md`), line by line for what slice 1 carries,
@@ -544,6 +551,49 @@ class ReelScreenTest {
         covered = false
         compose.waitForIdle()
         assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    /** Headphones coming out stop a clip with its sound on: it stands paused with its play disc. */
+    @Test
+    fun aClipTheHeadphonesStoppedStandsPausedWithThePlayDisc() {
+        render(start = "a")
+        compose.runOnIdle { VideoSound.toggle() }
+        compose.waitForIdle()
+
+        // Media3 registers its receiver on the player's own thread, so the first may be too early for it.
+        compose.waitUntil(10_000) {
+            ApplicationProvider.getApplicationContext<Context>()
+                .sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+            compose.waitForIdle()
+            paused == "a"
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertExists()
+    }
+
+    /** The headphones came out under a sheet or the pad: its closing does not play the clip on. */
+    @Test
+    fun aClipStaysStoppedWhenTheHeadphonesCameOutUnderASheet() {
+        val audio = shadowOf(
+            ApplicationProvider.getApplicationContext<Context>().getSystemService(AudioManager::class.java),
+        )
+        audio.setOutputDevices(
+            listOf(AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_WIRED_HEADPHONES).build()),
+        )
+        render(start = "a")
+        compose.runOnIdle { VideoSound.toggle() }
+        compose.waitForIdle()
+
+        covered = true
+        compose.waitForIdle()
+        audio.setOutputDevices(emptyList())
+        covered = false
+        compose.waitForIdle()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+        assertThat(paused).isEqualTo("a")
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertExists()
     }
 
     /** Reel.md:169 — a clip the reader paused stays paused when a sheet over it closes. */

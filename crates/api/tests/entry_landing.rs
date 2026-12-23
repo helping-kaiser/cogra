@@ -156,6 +156,7 @@ impl Rig {
                 email: format!("{handle}@example.com"),
                 password: "a strong password".into(),
                 device_label: None,
+                date_of_birth: Some(rig::ADULT_BIRTH.to_string().into()),
             },
         )
         .await

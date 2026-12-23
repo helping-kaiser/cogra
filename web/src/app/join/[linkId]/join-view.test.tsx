@@ -5,10 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gql } from "@apollo/client";
 
 import type { RegisterMutationVariables } from "@/__generated__/graphql";
+import { INSTALLED_APP_QUERY } from "@/lib/session/installed-app";
 import { createTokenStore } from "@/lib/session/token-store";
+import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { historyHolds, historyUnknown } from "@/test/history-beneath";
+import { stubMatchMedia } from "@/test/match-media";
 import { followed } from "@/test/mock-link";
 import { renderWithProviders } from "@/test/providers";
 import { forgetTyped, JoinView } from "./join-view";
@@ -48,19 +51,29 @@ const checkWith = (inviter: unknown) =>
 
 const usableCheck = checkWith(GRACE);
 
+type DatePart = "birthDate.day" | "birthDate.month" | "birthDate.year";
+const DATE_PARTS = ["birthDate.day", "birthDate.month", "birthDate.year"] as const;
+
+const typeDate = (day: string, month: string, year: string) =>
+  [day, month, year].forEach((value, at) => typeIn(DATE_PARTS[at]!, value));
+
 function fillForm({
   handle = "ada",
   email = "ada@example.org",
   password = "correct horse battery",
   repeat = password,
-}: { handle?: string; email?: string; password?: string; repeat?: string } = {}) {
+  day = "7",
+  month = "11",
+  year = "1996",
+}: Partial<Record<"handle" | "email" | "password" | "repeat" | "day" | "month" | "year", string>> = {}) {
   fireEvent.change(screen.getByTestId("join.handle.input"), { target: { value: handle } });
   fireEvent.change(screen.getByTestId("join.email.input"), { target: { value: email } });
   fireEvent.change(screen.getByTestId("join.password.input"), { target: { value: password } });
   fireEvent.change(screen.getByTestId("join.confirm.input"), { target: { value: repeat } });
+  typeDate(day, month, year);
 }
 
-const typeIn = (field: "handle" | "email" | "password" | "confirm", value: string) =>
+const typeIn = (field: "handle" | "email" | "password" | "confirm" | DatePart, value: string) =>
   fireEvent.change(screen.getByTestId(`join.${field}.input`), { target: { value } });
 const createAccount = () => fireEvent.click(screen.getByTestId("join.commit.action"));
 const MISMATCH = "The two passwords don't match.";
@@ -129,39 +142,18 @@ describe("JoinView", () => {
     expect(screen.getByTestId("join.handle.input")).toBeInTheDocument();
   });
 
-  it("refuses an unknown invite before the form", async () => {
-    server.use(
-      gqlLink.query("InviteLinkCheck", () => HttpResponse.json({ data: { inviteLinkCheck: null } })),
-    );
-    renderWithProviders(<JoinView linkId={ID} />);
+  // JoinInvalid.md:3 (the door has checked it; this is the link dying between).
+  it.each([
+    ["unknown", null],
+    ["unusable", { __typename: "InviteLinkCheck", usable: false, inviterHandle: "grace", inviter: null, expiresAt: "2026-08-08T00:00:00Z" }],
+  ])("reads JoinInvalid for an %s invite pasted at the door", async (_what, inviteLinkCheck) => {
+    server.use(gqlLink.query("InviteLinkCheck", () => HttpResponse.json({ data: { inviteLinkCheck } })));
+    renderWithProviders(<JoinView linkId={ID} origin="door" />);
     expect(await screen.findByRole("heading", { name: "This invite can't be used anymore" })).toBeInTheDocument();
     expect(screen.queryByTestId("join.handle.input")).not.toBeInTheDocument();
-  });
-
-  it("refuses an unusable invite before the form", async () => {
-    server.use(
-      gqlLink.query("InviteLinkCheck", () =>
-        HttpResponse.json({
-          data: {
-            inviteLinkCheck: {
-              __typename: "InviteLinkCheck",
-              usable: false,
-              inviterHandle: "grace",
-              expiresAt: "2026-08-08T00:00:00Z",
-            },
-          },
-        }),
-      ),
-    );
-    renderWithProviders(<JoinView linkId={ID} />);
-    expect(await screen.findByRole("heading", { name: "This invite can't be used anymore" })).toBeInTheDocument();
-    // JoinInvalid.md: the field and its ways out stand as the door's.
-    expect(screen.getByTestId("invite_input")).toBeInTheDocument();
-  });
-
-  it("flags a path segment with no invite in it without a network call", () => {
-    renderWithProviders(<JoinView linkId="not-an-invite" />);
-    expect(screen.getByRole("heading", { name: "This invite can't be used anymore" })).toBeInTheDocument();
+    // The field and its ways out stand as the door's.
+    expect(screen.getByTestId("inviteEntry.link.input")).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("surfaces a transport fault on the check", async () => {
@@ -372,14 +364,25 @@ describe("JoinView", () => {
       renderWithProviders(<JoinView linkId={ID} />);
       expect(await screen.findByTestId("join.title")).toHaveTextContent("Grace Hopper invited you");
       expect(screen.getByRole("link", { name: "Back" })).toBeInTheDocument();
-      expect(
-        screen.getByText("CoGra is invite-only — a member vouches for you, and @grace's approval brings you in."),
-      ).toBeInTheDocument();
+      expect(screen.getByTestId("join.body").textContent).toBe(
+        "CoGra is invite-only — a member vouches for you, and @grace's approval brings you in.",
+      );
       fireEvent.click(screen.getByRole("button", { name: "About CoGra" }));
       expect(push).toHaveBeenCalledWith(`/about?from=join&invite=${ID}`);
     });
 
     // Join.md:9 — the face and the name over the form are the inviter's.
+    // Join.md:131.
+    it("wears the quiet head behind the inviter, hidden from assistive technology", async () => {
+      server.use(usableCheck);
+      renderWithProviders(<JoinView linkId={ID} />);
+      const avatar = await screen.findByTestId("join.avatar");
+      const head = avatar.previousElementSibling!;
+      expect(head).toHaveAttribute("aria-hidden", "true");
+      expect(head.querySelector(".cg-walk svg")).not.toBeNull();
+      expect(screen.queryByRole("img", { name: "cogra" })).not.toBeInTheDocument();
+    });
+
     it("the_face_and_the_name_over_the_form_are_the_links_inviters", async () => {
       server.use(usableCheck);
       renderWithProviders(<JoinView linkId={ID} />);
@@ -391,6 +394,15 @@ describe("JoinView", () => {
       );
     });
 
+    // Join.md: "the inviter's name in it is one unit that never stands on two lines".
+    it("the_inviters_name_is_one_unit_in_the_heading_and_the_line_under_it", async () => {
+      server.use(usableCheck);
+      renderWithProviders(<JoinView linkId={ID} />);
+      const title = await screen.findByTestId("join.title");
+      expect(title.querySelector("[data-name-unit]")?.textContent).toBe("Grace Hopper");
+      expect(screen.getByTestId("join.body").querySelector("[data-name-unit]")?.textContent).toBe("@grace's");
+    });
+
     it("an_inviter_with_no_written_name_or_picture_reads_by_handle_under_the_monogram", async () => {
       server.use(
         checkWith({
@@ -400,8 +412,10 @@ describe("JoinView", () => {
         }),
       );
       renderWithProviders(<JoinView linkId={ID} />);
-      expect(await screen.findByTestId("join.title")).toHaveTextContent("grace invited you");
+      // Join.md: "else by the handle with its @"; the monogram keeps its letter.
+      expect((await screen.findByTestId("join.title")).textContent).toBe("@grace invited you");
       expect(screen.getByTestId("join.avatar").querySelector("img")).toBeNull();
+      expect(screen.getByTestId("join.avatar")).toHaveTextContent("G");
     });
 
     it("a_redacted_picture_never_shows_and_the_monogram_stands_in", async () => {
@@ -414,6 +428,25 @@ describe("JoinView", () => {
       renderWithProviders(<JoinView linkId={ID} />);
       await screen.findByTestId("join.title");
       expect(screen.getByTestId("join.avatar").querySelector("img")).toBeNull();
+    });
+
+    // Join.md: "the line Everything you put on CoGra is public, to everyone.
+    // stands directly above the Terms line, with or without a failure line
+    // above it".
+    it("the_public_line_stands_directly_above_the_terms_line_with_or_without_a_failure_line", async () => {
+      server.use(
+        usableCheck,
+        gqlLink.mutation("Register", () => HttpResponse.error()),
+      );
+      renderWithProviders(<JoinView linkId={ID} />);
+      const line = await screen.findByTestId("join.public");
+      expect(line.textContent).toBe("Everything you put on CoGra is public, to everyone.");
+      expect(line.nextElementSibling).toBe(screen.getByTestId("join.terms"));
+      fillForm();
+      createAccount();
+      const failure = await screen.findByTestId("apply_error");
+      expect(failure.nextElementSibling).toBe(screen.getByTestId("join.public"));
+      expect(screen.getByTestId("join.public").nextElementSibling).toBe(screen.getByTestId("join.terms"));
     });
 
     // Join.md:13 — pasted at the invite door, Back returns to it.
@@ -445,13 +478,13 @@ describe("JoinView", () => {
     });
 
     // Join.md: the commit stands disabled with no line above it and its
-    // spoken description reads Waiting for a handle, your email and a
-    // password until all four fields hold a character (design 80fd29912).
-    it("create_account_stands_disabled_with_its_spoken_wait_until_all_four_fields_hold_a_character", async () => {
+    // spoken description reads Waiting for a handle, your email, a password
+    // and your date of birth until all seven fields hold a character.
+    it("create_account_stands_disabled_with_its_spoken_wait_until_all_seven_fields_hold_a_character", async () => {
       server.use(usableCheck);
       renderWithProviders(<JoinView linkId={ID} />);
       await screen.findByTestId("join.handle.input");
-      const reason = "Waiting for a handle, your email and a password";
+      const reason = "Waiting for a handle, your email, a password and your date of birth";
       expect(screen.getByTestId("join.commit.action")).toHaveAccessibleDescription(reason);
       expect(screen.getByText(reason)).toHaveClass("sr-only");
       expect(screen.getByTestId("join.commit.action")).toBeDisabled();
@@ -461,6 +494,11 @@ describe("JoinView", () => {
       expect(screen.getByTestId("join.commit.action")).toBeDisabled();
       expect(screen.getByTestId("join.commit.action")).toHaveAccessibleDescription(reason);
       typeIn("confirm", "y");
+      typeIn("birthDate.day", "1");
+      typeIn("birthDate.month", "1");
+      expect(screen.getByTestId("join.commit.action")).toBeDisabled();
+      expect(screen.getByTestId("join.commit.action")).toHaveAccessibleDescription(reason);
+      typeIn("birthDate.year", "1");
       expect(screen.queryByText(reason)).not.toBeInTheDocument();
       expect(screen.getByTestId("join.commit.action")).toBeEnabled();
     });
@@ -477,7 +515,7 @@ describe("JoinView", () => {
       const confirm = screen.getByTestId("join.confirm.input");
       expect(confirm).toHaveAttribute("type", "password");
       expect(confirm).toHaveAttribute("autocomplete", "new-password");
-      expect(confirm).toHaveAttribute("enterkeyhint", "go");
+      expect(confirm).toHaveAttribute("enterkeyhint", "next");
       expect(screen.getByTestId("join.password.input")).toHaveAttribute("enterkeyhint", "next");
       expect(screen.queryByTestId("join.confirm.support")).not.toBeInTheDocument();
       expect(confirm).not.toHaveAttribute("aria-describedby");
@@ -611,6 +649,12 @@ describe("JoinView", () => {
         "join.email.label",
         "join.password.reveal",
         "join.confirm",
+        "join.birthDate",
+        "join.birthDate.label",
+        "join.birthDate.day.label",
+        "join.birthDate.month.input",
+        "join.birthDate.year.input",
+        "join.public",
         "join.terms",
         "join.terms.open",
         "join.commit",
@@ -706,7 +750,7 @@ describe("JoinView", () => {
       expect(await screen.findByRole("heading", { name: "This invite can't be used anymore" })).toBeInTheDocument();
     });
 
-    it("the_handle_and_email_outlive_a_way_out_and_both_passwords_do_not", async () => {
+    it("the_handle_and_email_outlive_a_way_out_and_the_passwords_and_date_of_birth_do_not", async () => {
       server.use(usableCheck);
       const first = renderWithProviders(<JoinView linkId={ID} />);
       await screen.findByTestId("join.handle.input");
@@ -718,7 +762,107 @@ describe("JoinView", () => {
       expect(screen.getByTestId("join.email.input")).toHaveValue("kept@example.org");
       expect(screen.getByTestId("join.password.input")).toHaveValue("");
       expect(screen.getByTestId("join.confirm.input")).toHaveValue("");
+      for (const part of DATE_PARTS) expect(screen.getByTestId(`join.${part}.input`)).toHaveValue("");
     });
+  });
+});
+
+// JoinInvalid.md:11, :13; FeedBare.md:21; Main.md:19-23.
+describe("a dead invite link opened from outside", () => {
+  const LINE = "This invite link has expired.";
+  const usedUp = { __typename: "InviteLinkCheck", usable: false, inviterHandle: "grace", inviter: null, expiresAt: "2026-08-08T00:00:00Z" };
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    replace.mockClear();
+    resetCarriedSnackbarForTests();
+  });
+  afterEach(() => {
+    historyUnknown();
+    vi.unstubAllGlobals();
+  });
+
+  function open({
+    signedIn,
+    linkId = ID,
+    check = usedUp,
+    hydrate,
+  }: {
+    signedIn: boolean;
+    linkId?: string;
+    check?: object | null;
+    hydrate?: boolean;
+  }) {
+    server.use(gqlLink.query("InviteLinkCheck", () => HttpResponse.json({ data: { inviteLinkCheck: check } })));
+    return renderWithProviders(
+      <>
+        <JoinView linkId={linkId} />
+        <CarriedSnackbar />
+      </>,
+      { hydrate, ...(signedIn && { store: signedInStore() }) },
+    );
+  }
+
+  it.each<[string, { linkId?: string; check?: object | null }]>([
+    ["no longer usable", {}],
+    ["resolving to nothing", { check: null }],
+    ["carrying no invite at all", { linkId: "not-an-invite" }],
+  ])("%s lands a guest in a browser on the landing under one snackbar, never JoinInvalid", async (_what, link) => {
+    const traversed = historyHolds("/posts/p1", `/join/${ID}`);
+    open({ signedIn: false, ...link });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("carried-snackbar")).toHaveTextContent(LINE);
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(traversed).toEqual([]);
+  });
+
+  // FeedBare.md:21: the app's root is not the landing.
+  it("lands a guest of the installed web app on the bare view under one snackbar", async () => {
+    stubMatchMedia(INSTALLED_APP_QUERY);
+    open({ signedIn: false });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/feed"));
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("carried-snackbar")).toHaveTextContent(LINE);
+  });
+
+  // A link carrying no invite is dead from the first paint, before the browser has said.
+  it("lands a guest nowhere until the browser has said whether it is the installed app", async () => {
+    stubMatchMedia(INSTALLED_APP_QUERY);
+    open({ signedIn: false, linkId: "not-an-invite", hydrate: true });
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(replace.mock.calls).toEqual([["/feed"]]);
+  });
+
+  it("returns a signed-in reader to where they were, the words waiting for that document", async () => {
+    const traversed = historyHolds("/posts/p1", `/join/${ID}`);
+    const { unmount } = open({ signedIn: true });
+    await waitFor(() => expect(traversed).toEqual(["/posts/p1"]));
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("carried-snackbar")).not.toBeInTheDocument();
+    unmount();
+    const there = renderWithProviders(<CarriedSnackbar />);
+    expect(await screen.findByTestId("carried-snackbar")).toHaveTextContent(LINE);
+    there.unmount();
+    // Once: the document after that one says nothing.
+    resetCarriedSnackbarForTests();
+    renderWithProviders(<CarriedSnackbar />);
+    expect(screen.queryByTestId("carried-snackbar")).not.toBeInTheDocument();
+  });
+
+  it("says it at once where the place beneath is this same document", async () => {
+    const traversed = historyHolds("/posts/p1", `/join/${ID}`);
+    Object.assign(window.navigation.entries()[0]!, { sameDocument: true });
+    open({ signedIn: true });
+    await waitFor(() => expect(traversed).toEqual(["/posts/p1"]));
+    expect(screen.getByTestId("carried-snackbar")).toHaveTextContent(LINE);
+    expect(window.sessionStorage).toHaveLength(0);
+  });
+
+  it("opened cold lands a signed-in reader on their own feed", async () => {
+    open({ signedIn: true });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/feed"));
+    expect(screen.getByTestId("carried-snackbar")).toHaveTextContent(LINE);
   });
 });
 

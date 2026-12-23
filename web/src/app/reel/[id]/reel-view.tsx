@@ -901,14 +901,16 @@ function Clip({
       }
     >
       {/* THE CLIP ON THE BLACK, by the stream's one fit (`streamFit`;
-          Reel.md:29-41; jakob 2026-12-22): its own shape, centred, a clip of
-          9:16 or taller as tall as the stage and every other whole. The shape
-          is the post's, or the player's where the post states none (:37).
+          Reel.md:29-45; jakob 2026-12-22): its own shape, centred, a clip of
+          9:16 or taller filling an upright stage and standing whole on one at
+          least as wide as tall, every other whole. The stage is the size query
+          container that decides it (`FULL_HEIGHT`). The shape is the post's,
+          or the player's where the post states none (:37).
           The veiled clip follows the same fit (ReelSensitive.md:13): it
           stays mounted and blurred in place, so the unveil moves nothing and
           is an eligibility change on the same element (ReelSensitive.jsx
           :24-28; `body-veil.tsx`). */}
-      <div {...testAttributes(STAGE, undefined)} className="absolute inset-0 overflow-hidden">
+      <div {...testAttributes(STAGE, undefined)} className="absolute inset-0 overflow-hidden [container-type:size]">
         <div
           aria-hidden={veiled ? "true" : undefined}
           className="absolute inset-0"

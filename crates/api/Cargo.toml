@@ -30,6 +30,10 @@ path = "src/bin/l1-dev.rs"
 name = "release"
 path = "src/bin/release.rs"
 
+[[bin]]
+name = "account"
+path = "src/bin/account.rs"
+
 [dependencies]
 common           = { path = "../common" }
 l1-standin       = { path = "../l1-standin" }
