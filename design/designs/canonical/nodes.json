@@ -4553,7 +4553,8 @@
         ],
         "deleteAccount.export": [
           "code",
-          "cancelled"
+          "cancelled",
+          "fault"
         ],
         "deleteAccount.export.current": [
           "code"
@@ -4564,13 +4565,17 @@
         "deleteAccount.export.current.label": [
           "code"
         ],
+        "deleteAccount.export.fault": [
+          "fault"
+        ],
         "deleteAccount.export.hex": [],
         "deleteAccount.export.hex.copy": [],
         "deleteAccount.export.hex.label": [],
         "deleteAccount.export.hex.value": [],
         "deleteAccount.export.lead": [
           "code",
-          "cancelled"
+          "cancelled",
+          "fault"
         ],
         "deleteAccount.export.pem": [],
         "deleteAccount.export.pem.copy": [],
@@ -4589,7 +4594,8 @@
         ],
         "deleteAccount.export.unkept": [
           "code",
-          "cancelled"
+          "cancelled",
+          "fault"
         ],
         "deleteAccount.goes": [],
         "deleteAccount.goes.label": [],
@@ -4775,7 +4781,8 @@
         "deleteAccount.cancel": [],
         "deleteAccount.export": [
           "code",
-          "cancelled"
+          "cancelled",
+          "fault"
         ],
         "deleteAccount.export.current": [
           "code"
@@ -4786,13 +4793,17 @@
         "deleteAccount.export.current.label": [
           "code"
         ],
+        "deleteAccount.export.fault": [
+          "fault"
+        ],
         "deleteAccount.export.hex": [],
         "deleteAccount.export.hex.copy": [],
         "deleteAccount.export.hex.label": [],
         "deleteAccount.export.hex.value": [],
         "deleteAccount.export.lead": [
           "code",
-          "cancelled"
+          "cancelled",
+          "fault"
         ],
         "deleteAccount.export.pem": [],
         "deleteAccount.export.pem.copy": [],
@@ -5739,6 +5750,10 @@
         "explore.filterSheet.title": [],
         "explore.filterTrigger": [],
         "explore.help": [],
+        "explore.legal": [],
+        "explore.legal.imprint": [],
+        "explore.legal.privacy": [],
+        "explore.legal.terms": [],
         "explore.result": [
           "1",
           "2"
@@ -5899,6 +5914,10 @@
         ],
         "explore.filterTrigger": [],
         "explore.help": [],
+        "explore.legal": [],
+        "explore.legal.imprint": [],
+        "explore.legal.privacy": [],
+        "explore.legal.terms": [],
         "explore.result": [
           "1",
           "2",
@@ -5971,6 +5990,10 @@
           "comments",
           "mixed"
         ],
+        "explore.legal": [],
+        "explore.legal.imprint": [],
+        "explore.legal.privacy": [],
+        "explore.legal.terms": [],
         "explore.searchField": [],
         "explore.searchField.clear": [],
         "explore.searchField.glyph": [],
@@ -15934,6 +15957,10 @@
         "profile.identity.removalMark.when": [
           "cogra"
         ],
+        "profile.legal": [],
+        "profile.legal.imprint": [],
+        "profile.legal.privacy": [],
+        "profile.legal.terms": [],
         "profile.posts": [],
         "profile.posts.card": [
           "d71c3a8e-5b29-4f60-9a14-2e8b7c05d913"
@@ -18166,6 +18193,10 @@
         "profileStances.header": [],
         "profileStances.header.back": [],
         "profileStances.header.title": [],
+        "profileStances.legal": [],
+        "profileStances.legal.imprint": [],
+        "profileStances.legal.privacy": [],
+        "profileStances.legal.terms": [],
         "profileStances.list": [],
         "profileStances.list.redactedRow": [
           "9d3f6a1b-4c2e-4b8a-a7d5-2e6f1c0b3a98"
@@ -24415,6 +24446,7 @@
       "prefix": "settings",
       "keys": {
         "settings.dialog": "the answer chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "settings.dialog.export": "the gate chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "settings.sessions.session": "the session's position in the list, this device first, counted from 1 (Settings' sessions)"
       },
       "nodes": {
@@ -24494,10 +24526,22 @@
           "limited"
         ],
         "settings.dialog.export": [
+          "fault",
           "signing",
+          "signing/fault",
           "failed",
+          "failed/fault",
           "refused",
-          "limited"
+          "refused/fault",
+          "limited",
+          "limited/fault"
+        ],
+        "settings.dialog.export.fault": [
+          "fault",
+          "signing/fault",
+          "failed/fault",
+          "refused/fault",
+          "limited/fault"
         ],
         "settings.dialog.export.hex": [
           "signing",
@@ -24524,10 +24568,15 @@
           "limited"
         ],
         "settings.dialog.export.lead": [
+          "fault",
           "signing",
+          "signing/fault",
           "failed",
+          "failed/fault",
           "refused",
-          "limited"
+          "refused/fault",
+          "limited",
+          "limited/fault"
         ],
         "settings.dialog.export.pem": [
           "signing",
@@ -26133,6 +26182,7 @@
         "yourKey.exportCard.pem.label": [],
         "yourKey.exportCard.pem.value": [],
         "yourKey.exportCard.title": [],
+        "yourKey.fault": [],
         "yourKey.header": [],
         "yourKey.header.back": [],
         "yourKey.header.title": [],
@@ -26155,14 +26205,31 @@
     },
     "YourKeyGate": {
       "prefix": "yourKey",
-      "keys": {},
+      "keys": {
+        "yourKey.commit": "the fault chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "yourKey.current": "the fault chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "yourKey.fault": "the fault chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+      },
       "nodes": {
         "yourKey.body": [],
-        "yourKey.commit": [],
-        "yourKey.commit.action": [],
-        "yourKey.current": [],
-        "yourKey.current.input": [],
-        "yourKey.current.label": [],
+        "yourKey.commit": [
+          "no-backup"
+        ],
+        "yourKey.commit.action": [
+          "no-backup"
+        ],
+        "yourKey.current": [
+          "no-backup"
+        ],
+        "yourKey.current.input": [
+          "no-backup"
+        ],
+        "yourKey.current.label": [
+          "no-backup"
+        ],
+        "yourKey.fault": [
+          "no-backup"
+        ],
         "yourKey.header": [],
         "yourKey.header.back": [],
         "yourKey.header.title": []
