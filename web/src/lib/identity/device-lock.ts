@@ -12,7 +12,8 @@
 // What the engine does, by protocol (sign-out-custody §3.4-§3.6):
 // - HOLD: a forget-on account holds a lock (id + non-extractable key) while
 //   signed in, because neither a session ended elsewhere nor an offline
-//   sign-out can fetch one at the moment it is needed.
+//   sign-out can fetch one at the moment it is needed. A slot the server
+//   keeps shut carries its lock id and no held key.
 // - LOCK: mark the slot pending, clear the tokens (so no tab writes custody
 //   for the account again), read and encrypt the custody set, commit it in
 //   ONE transaction that also removes the plaintext and the held key, then
@@ -30,9 +31,10 @@
 // THE TWO RULED BRANCHES (seam 179 item 3):
 // - PR-61 (SC-G1): a forget-on sign-in refuses to complete until the lock is
 //   held (`ensureHeld` answers `failed`, the form keeps the session and says
-//   it didn't send). A session ended elsewhere on a slot that still holds no
-//   lock KEEPS its material — refused by the app (no custody read resolves to
-//   a signed-out account), NEVER destroyed.
+//   it didn't send); over a lock the server keeps shut it completes with none
+//   held. A session ended elsewhere on a slot that still holds no lock KEEPS
+//   its material — refused by the app (no custody read resolves to a
+//   signed-out account), NEVER destroyed.
 // - PR-62 (SC-G2): a lock the server can no longer open completes the
 //   sign-in, deletes the dead ciphertext, and posts a one-time notice.
 //
@@ -150,10 +152,10 @@ export type DeviceLockEngine = {
    * The whole sign-in leg, run with the fresh session in hand and BEFORE its
    * tokens are committed: unlock, then the opt-in's lock — re-held or
    * obtained when `forget` is ticked (PR-61: the sign-in is `ready` only once
-   * one is held), discarded when it is not. A `ready: false` keeps the
-   * session for a retry without a second login; `lockLost` reports PR-62's
-   * dead lock when it leaves no key here, which happens once and must be
-   * said once.
+   * one is held, or over a lock the server keeps shut), discarded when it is
+   * not. A `ready: false` keeps the session for a retry without a second
+   * login; `lockLost` reports PR-62's dead lock when it leaves no key here,
+   * which happens once and must be said once.
    */
   signIn(
     account: string,

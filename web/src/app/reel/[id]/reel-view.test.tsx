@@ -293,9 +293,9 @@ describe("the stream's chrome (Reel.md:5-21)", () => {
   // THE FIT (behavior/Reel.md, design round 89 reel fill; jakob 2026-12-22),
   // each test bound to its sentence by the sentence's first words. The stages:
   // a tall phone's, a phone browser's under its bars, a phone on its side, a
-  // desktop window, and a square one for the boundary. A clip wider than tall
-  // never enters the stream (`isStreamClip`), so none stands here: 16:9 is held
-  // in numbers by `stream-clip.test.ts`.
+  // desktop window, and a square one for the boundary. A clip stated as wider
+  // than tall never enters the stream (`isStreamClip`), so none stands here:
+  // 16:9 is held in numbers by `stream-clip.test.ts`.
   const TALL = { width: 390, height: 844 };
   const UNDER_BARS = { width: 390, height: 664 };
   const ON_ITS_SIDE = { width: 844, height: 390 };
