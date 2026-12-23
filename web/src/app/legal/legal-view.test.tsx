@@ -147,11 +147,11 @@ describe.each([
 
   // Terms.md, Privacy.md (M7): the server answered, so nothing says it could not be reached.
   it.each([
-    ["an error in the answer", () => HttpResponse.json({ data: null, errors: [{ message: "no", extensions: { code: "INTERNAL" } }] })],
-    ["the rate limit", () => HttpResponse.json({ data: null, errors: [{ message: "no", extensions: { code: "RATE_LIMITED" } }] })],
-    ["a server error without GraphQL", () => new HttpResponse("down", { status: 502 })],
+    ["an error in the answer", gqlLink.query("LegalDocument", () => HttpResponse.json({ data: null, errors: [{ message: "no", extensions: { code: "INTERNAL" } }] }))],
+    ["the rate limit", gqlLink.query("LegalDocument", () => HttpResponse.json({ data: null, errors: [{ message: "no", extensions: { code: "RATE_LIMITED" } }] }))],
+    ["a server error without GraphQL", gqlLink.query("LegalDocument", () => new HttpResponse<null>(null, { status: 502 }))],
   ])("%s reads That didn't go through over Retry, at the opening and at a press of it", async (_, answer) => {
-    server.use(gqlLink.query("LegalDocument", answer));
+    server.use(answer);
     renderWithProviders(<Page />);
     expect(await screen.findByRole("alert")).toHaveTextContent(NOT_THROUGH);
     expect(within(screen.getByTestId(`${page}.fault`)).getByTestId(`${page}.fault.retry`)).toHaveTextContent("Retry");
@@ -160,7 +160,7 @@ describe.each([
     server.use(gqlLink.query("LegalDocument", () => HttpResponse.error()));
     fireEvent.click(screen.getByTestId(`${page}.fault.retry`));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(`Can't reach the server — ${noun}`));
-    server.use(gqlLink.query("LegalDocument", answer));
+    server.use(answer);
     fireEvent.click(screen.getByTestId(`${page}.fault.retry`));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(NOT_THROUGH));
   });
