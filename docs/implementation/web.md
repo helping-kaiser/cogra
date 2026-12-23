@@ -637,6 +637,15 @@ rather than the largest.
   opinion pad's covering layer (`useCoversSurface`), held until
   `navigator.share` settles, the only word a page gets on that sheet.
   Where the link is copied instead, nothing pauses.
+- **A sensitive veil never unveils at one press.** Every veil hands its
+  tap to one gate in the app shell (`VeilGate`): a signed-in reader is
+  asked `Show sensitive content?` (`Show` unveils the post for the
+  session, `Always show` also turns the account's switch on), a guest is
+  asked to join and never unveils. `Always show` unveils at once and
+  turns the switch on in the tab only when the write has gone through; a
+  write that fails says so on an error snackbar with `Retry`, inside the
+  sheet where the veil stands in one. Settings' switch asks before it
+  turns on, saves optimistically, and turns off at one tap.
 
 ## Installing to the home screen
 

@@ -828,21 +828,67 @@ describe("sensitive content (B5)", () => {
     expect(screen.queryByTestId("settings.sensitive.unveil.status")).toBeNull();
   });
 
-  it("unveil_switch_flips_without_a_dialog_and_saves_to_the_account", async () => {
+  /** The switch's two taps while off: the row, then the window's `Turn on`. */
+  function turnUnveilOn() {
+    fireEvent.click(screen.getByTestId("settings.sensitive.unveil"));
+    fireEvent.click(screen.getByTestId("settings.dialog.unveil"));
+  }
+
+  it("turning_the_switch_on_asks_first_and_changes_nothing_before_an_answer", async () => {
     const sent: unknown[] = [];
     server.use(recordingSave(sent));
     renderSettings();
     await screen.findByTestId("settings.credentials.password.status");
     const row = screen.getByTestId("settings.sensitive.unveil");
     fireEvent.click(row);
-    // Optimistic: on at once, no dialog.
+    expect(screen.getByTestId("settings.dialog.title")).toHaveTextContent("Always show sensitive content?");
+    expect(screen.getByTestId("settings.dialog.title")).toHaveFocus();
+    expect(row).toHaveAttribute("aria-checked", "false");
+    const buttons = within(screen.getByTestId("settings.dialog")).getAllByRole("button");
+    expect(buttons.map((button) => button.textContent)).toEqual(["Cancel", "Turn on"]);
+    expect(screen.getByTestId("settings.dialog.unveil").className).toMatch(/\bbg-primary\b/);
+    expect(screen.getByTestId("settings.dialog.cancel").className).not.toMatch(/\bbg-primary\b/);
+    expect(sent).toEqual([]);
+  });
+
+  it.each([
+    ["Cancel", () => fireEvent.click(screen.getByTestId("settings.dialog.cancel"))],
+    ["a tap on the scrim", () => fireEvent.click(screen.getByTestId("settings.dialog"))],
+    [
+      "Escape",
+      () => void fireEvent(screen.getByTestId("settings.dialog"), new Event("cancel", { cancelable: true })),
+    ],
+  ])("%s closes the window with the switch off and focus back on it", async (_, close) => {
+    const sent: unknown[] = [];
+    server.use(recordingSave(sent));
+    renderSettings();
+    await screen.findByTestId("settings.credentials.password.status");
+    const row = screen.getByTestId("settings.sensitive.unveil");
+    fireEvent.click(row);
+    close();
+    expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+    expect(row).toHaveAttribute("aria-checked", "false");
+    expect(row).toHaveFocus();
+    expect(sent).toEqual([]);
+  });
+
+  it("turn_on_saves_to_the_account_and_turning_off_asks_nothing", async () => {
+    const sent: unknown[] = [];
+    server.use(recordingSave(sent));
+    renderSettings();
+    await screen.findByTestId("settings.credentials.password.status");
+    const row = screen.getByTestId("settings.sensitive.unveil");
+    turnUnveilOn();
+    // Optimistic: on at once, the window closed, focus back on the switch.
     expect(row).toHaveAttribute("aria-checked", "true");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(row).toHaveFocus();
     await waitFor(() => expect(sent).toEqual([{ contentFilteringSeverityLevel: 0 }]));
     await waitFor(() => expect(accountFilterLevel()).toBe(0));
     expect(screen.queryByTestId("settings.sensitive.unveil.status")).toBeNull();
 
     fireEvent.click(row);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(row).toHaveAttribute("aria-checked", "false");
     // Off writes the explicit null that restores the default veil.
     await waitFor(() =>
@@ -894,7 +940,7 @@ describe("sensitive content (B5)", () => {
     renderSettings();
     await screen.findByTestId("settings.credentials.password.status");
     const row = screen.getByTestId("settings.sensitive.unveil");
-    fireEvent.click(row);
+    turnUnveilOn();
     expect(row).toHaveAttribute("aria-checked", "true");
     const line = await within(screen.getByTestId("settings.sensitive")).findByRole("alert");
     expect(line).toHaveTextContent(/^That didn't go through\.$/);
@@ -924,8 +970,10 @@ describe("sensitive content (B5)", () => {
     );
     renderSettings();
     await screen.findByTestId("settings.credentials.password.status");
-    fireEvent.click(screen.getByTestId("settings.sensitive.unveil"));
+    turnUnveilOn();
+    // Retry asks the write again, with no second window.
     fireEvent.click(await screen.findByTestId("settings-unveil-retry"));
+    expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
     await waitFor(() => expect(accountFilterLevel()).toBe(0));
     // The same write, asked again.
     expect(sent).toEqual([{ contentFilteringSeverityLevel: 0 }, { contentFilteringSeverityLevel: 0 }]);
