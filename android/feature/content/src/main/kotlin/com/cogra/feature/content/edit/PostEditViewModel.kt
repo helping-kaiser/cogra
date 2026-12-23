@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.BackingValue
 import com.cogra.core.designsystem.attachmentLanding
 import com.cogra.core.designsystem.hundredth
+import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
 import com.cogra.core.designsystem.v2.media.cappedToTallestTile
 import com.cogra.core.designsystem.walkBackPick
 import com.cogra.domain.LicenseChoice
@@ -962,8 +963,5 @@ class PostEditViewModel @Inject constructor(
     companion object {
         /** A tag withdrawal is a Tag act at (0,0): both parameters at this value (hashtag.md §4). */
         const val WITHDRAWN = 0.0
-
-        /** How long a signing may go unanswered before the foot says the network is slow. */
-        const val SLOW_SIGNING_MS = 5_000L
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
 import com.cogra.domain.AccountState
 import com.cogra.domain.UserProfile
 import com.cogra.domain.signing.RegistrationProgress
@@ -89,7 +90,7 @@ class ApplicantCheckingTest {
     @Test
     fun nothingStandsUnder200msThenLoading() {
         render()
-        drawnAt(CHECKING_AFTER_MS - 1)
+        drawnAt(PARTICIPLE_DELAY_MS - 1)
         loading.assertCountEquals(0)
         noSpinner()
         theWaitEnds()
@@ -100,9 +101,9 @@ class ApplicantCheckingTest {
     @Test
     fun anAnswerInsideTheWaitNeverShowsLoading() {
         render()
-        drawnAt(CHECKING_AFTER_MS / 2)
+        drawnAt(PARTICIPLE_DELAY_MS / 2)
         hand(checking(RegistrationProgress.AwaitingLanding))
-        drawnAt(CHECKING_AFTER_MS)
+        drawnAt(PARTICIPLE_DELAY_MS)
         loading.assertCountEquals(0)
         noSpinner()
         compose.onAllNodesWithTag("feed.application").assertCountEquals(1)
@@ -111,16 +112,16 @@ class ApplicantCheckingTest {
     @Test
     fun aReadThatStartsAgainTimesItsOwnWait() {
         render()
-        drawnAt(CHECKING_AFTER_MS / 2)
+        drawnAt(PARTICIPLE_DELAY_MS / 2)
         hand(checking(RegistrationProgress.AwaitingLanding))
         // The progress is asked again: its own 200ms from this frame, never
         // the first read's clock, which ran out 100ms ago.
-        upTo(CHECKING_AFTER_MS - 50)
+        upTo(PARTICIPLE_DELAY_MS - 50)
         hand(checking(null))
-        drawnAt(CHECKING_AFTER_MS / 2)
+        drawnAt(PARTICIPLE_DELAY_MS / 2)
         loading.assertCountEquals(0)
         compose.onAllNodesWithTag("feed.application").assertCountEquals(0)
-        drawnAt(CHECKING_AFTER_MS / 2 + FRAME_MS)
+        drawnAt(PARTICIPLE_DELAY_MS / 2 + FRAME_MS)
         compose.onNodeWithTag("home_status_loading").assertTextEquals("Loading…")
         noSpinner()
     }

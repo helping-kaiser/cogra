@@ -80,6 +80,8 @@ import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.ExplainableNumber
 import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.InlineSize
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
+import com.cogra.core.designsystem.v2.atom.rememberWaitedPast
 import com.cogra.core.designsystem.v2.media.CoveringLayers
 import com.cogra.core.designsystem.v2.media.LocalAutoplaySuppression
 import com.cogra.core.designsystem.v2.media.LocalCoveringLayers
@@ -125,7 +127,6 @@ import com.cogra.feature.saved.rememberHiddenSet
 import com.cogra.feature.saved.rememberSavedHost
 import com.cogra.feature.saved.rememberSavedWrites
 import com.cogra.feature.saved.viewState
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
 import com.cogra.core.designsystem.R as DesignR
@@ -992,21 +993,14 @@ private enum class StreamLine {
  * G5 — THE ONE FUNCTION FOR A CLIP WAITING FOR ITS PICTURE (jakob, seam 513
  * item 29.2: "before the first picture and during a stall"): before the first
  * frame the stage is black, in a stall the frozen frame stands, and once
- * [LOADING_AFTER_MS] of either wait pass `Loading…` stands on the stream's
+ * [PARTICIPLE_DELAY_MS] of either wait pass `Loading…` stands on the stream's
  * plate, centred on the stage — never in the caption's place, so the last
  * clip's line (`Reel.md:127`) stands beside it (seam 525). The seek line stays
  * in a stall.
  */
 @Composable
 private fun BoxScope.StageLoading(waiting: Boolean) {
-    var overdue by remember(waiting) { mutableStateOf(false) }
-    LaunchedEffect(waiting) {
-        if (waiting) {
-            delay(LOADING_AFTER_MS)
-            overdue = true
-        }
-    }
-    if (waiting && overdue) {
+    if (rememberWaitedPast(waiting, PARTICIPLE_DELAY_MS)) {
         // Its own line beside any the caption's head carries: a plate line
         // stands until the clip leaves (`Reel.md:217`).
         ReelPlate(
@@ -1299,9 +1293,6 @@ private val RAIL_END = 4.dp
  */
 private val WASH_TOP = 140.dp
 private val WASH_BOTTOM = 195.dp
-
-/** G5's wait before `Loading…` (seam 513 item 29). */
-private const val LOADING_AFTER_MS = 200L
 
 /** The paused clip once [postId] is played: no pause left on it. */
 internal fun pausedAfterPlay(paused: String?, postId: String): String? = paused.takeUnless { it == postId }

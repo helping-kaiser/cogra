@@ -81,9 +81,11 @@ import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.FilterTrigger
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.MoreFault
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
 import com.cogra.core.designsystem.v2.atom.RefreshFault
 import com.cogra.core.designsystem.v2.atom.Seam
 import com.cogra.core.designsystem.v2.atom.filterTriggerName
+import com.cogra.core.designsystem.v2.atom.rememberWaitedPast
 import com.cogra.core.designsystem.v2.atom.taskRing
 import com.cogra.core.designsystem.v2.atom.taskRingColors
 import com.cogra.core.designsystem.v2.media.CoveringLayers
@@ -111,7 +113,6 @@ import com.cogra.feature.content.didntsign.DidntSignCard
 import com.cogra.feature.content.didntsign.DidntSignDoorViewModel
 import com.cogra.feature.content.didntsign.FEED_DIDNT_LAND
 import com.cogra.feature.content.didntsign.ProfileChangeDidntLandCard
-import com.cogra.feature.content.edit.rememberSlowAnswer
 import com.cogra.feature.content.reply.ReplyTarget
 import com.cogra.feature.feedfilter.FeedFilterSheet
 import com.cogra.feature.saved.LocalSavedHost
@@ -120,7 +121,6 @@ import com.cogra.feature.saved.rememberSavedHost
 import com.cogra.feature.saved.rememberSavedWrites
 import com.cogra.feature.saved.viewState
 import com.cogra.feature.stance.StanceControlRoute
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -1278,15 +1278,9 @@ private fun WatchFeedTail(
 @Composable
 private fun FeedTailSlot(state: FeedUiState, onLoadMore: () -> Unit) {
     val failed = state.transportFault == TransportFault.APPEND
-    var late by remember(state.loadingMore) { mutableStateOf(false) }
-    LaunchedEffect(state.loadingMore) {
-        if (state.loadingMore) {
-            delay(MORE_LOADING_AFTER_MS)
-            late = true
-        }
-    }
+    val late = rememberWaitedPast(state.loadingMore, PARTICIPLE_DELAY_MS)
     when {
-        failed && !(state.loadingMore && late) -> MoreFault(
+        failed && !late -> MoreFault(
             onRetry = onLoadMore,
             node = FEED / "moreFault",
             // The board's `0 12px` around the row and its own `8px 4px 16px`.
@@ -1308,9 +1302,6 @@ private fun FeedTailSlot(state: FeedUiState, onLoadMore: () -> Unit) {
 
 /** The tail slot's list key. */
 private const val FEED_TAIL = "feed_tail"
-
-/** A retried next page says `Loading…` only once it is this late (Feed.md:27). */
-internal const val MORE_LOADING_AFTER_MS = 200L
 
 /** The list's slot for the first page while it is not yet in. */
 private const val FEED_FIRST_PAGE = "feed_first_page"
@@ -1368,7 +1359,7 @@ private fun LazyListScope.firstPageWait(drawn: FeedUiState, loading: Boolean) {
  */
 @Composable
 private fun FeedFirstPageWait(waiting: Boolean) {
-    if (rememberSlowAnswer(waiting)) {
+    if (rememberWaitedPast(waiting, PARTICIPLE_DELAY_MS)) {
         Gutter { LoadingState(testTag = LOADING.tag) }
     }
 }

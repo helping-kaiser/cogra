@@ -47,6 +47,7 @@ import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.SEAL_SLOW_LINE
 import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.WizardHeader
+import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.compose.ActsFooter
 import com.cogra.core.designsystem.v2.compose.DescribeSheet
 import com.cogra.core.designsystem.v2.compose.HelpTopic
@@ -376,7 +377,7 @@ private fun PostEditStage(
     // The 200ms label swap counts from the press, held at the upload gate or
     // not; while it stands the back arrow and the X refuse a press and never
     // dim (EditCompose.md).
-    val slowAnswer = rememberSlowAnswer(state.pressed)
+    val slowAnswer = rememberParticiple(state.pressed)
     var help by remember { mutableStateOf<HelpTopic?>(null) }
     val leave = { if (!slowAnswer) actions.onLeave() }
     BackHandler(onBack = leave)

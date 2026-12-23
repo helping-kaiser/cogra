@@ -24,11 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -48,26 +43,6 @@ import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.feature.content.R
-import kotlinx.coroutines.delay
-
-/** How long a signing may go unanswered before Sign the edit reads `Signing the edit…`. */
-const val SLOW_ANSWER_MS = 200L
-
-/**
- * True once [busy] has held for [SLOW_ANSWER_MS] — the moment the commit's
- * label swaps to `Signing the edit…` in its own place, with no spinner.
- * Resets the instant the answer lands.
- */
-@Composable
-fun rememberSlowAnswer(busy: Boolean): Boolean {
-    var slow by remember { mutableStateOf(false) }
-    LaunchedEffect(busy) {
-        slow = false
-        delay(if (busy) SLOW_ANSWER_MS else 0L)
-        slow = busy
-    }
-    return busy && slow
-}
 
 /** The commit's label: `Sign the edit`, or `Signing the edit…` once the answer is slow. */
 fun signLabel(slow: Boolean): String = if (slow) "Signing the edit…" else "Sign the edit"

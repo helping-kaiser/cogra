@@ -44,6 +44,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
 import com.cogra.core.designsystem.v2.atom.SEAL_SLOW_LINE
 import com.cogra.core.designsystem.v2.atom.SheetCeilingSliver
 import com.cogra.core.designsystem.v2.media.DETAIL_CLIP_TAG
@@ -521,10 +522,10 @@ class ContentScreensTest {
                 transportFault = TransportFault.APPEND,
             ),
         )
-        compose.mainClock.advanceTimeBy(MORE_LOADING_AFTER_MS / 2)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS / 2)
         compose.onAllNodesWithTag("feed.moreFault").assertCountEquals(1)
         compose.onAllNodesWithTag("feed_loading_more").assertCountEquals(0)
-        compose.mainClock.advanceTimeBy(MORE_LOADING_AFTER_MS)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS)
         compose.onAllNodesWithTag("feed.moreFault").assertCountEquals(0)
         compose.onNodeWithTag("feed_loading_more", useUnmergedTree = true).assertTextEquals("Loading…")
     }

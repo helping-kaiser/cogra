@@ -17,12 +17,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
 import com.cogra.domain.Outcome
 import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.testing.testContentTarget
 import com.cogra.domain.testing.testReferenceClaim
 import com.cogra.domain.testing.testTopicClaim
-import com.cogra.feature.content.edit.SLOW_ANSWER_MS
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Rule
@@ -81,7 +81,7 @@ class RefsSheetFinalHeightTest {
     fun theWaitReadsLoadingInsideThePlace() {
         reads.gate = CompletableDeferred()
         sheet(count = 2)
-        compose.mainClock.advanceTimeBy(SLOW_ANSWER_MS * 2)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS * 2)
         compose.onNodeWithTag("p_refs_loading", useUnmergedTree = true).assertTextEquals("Loading…")
         compose.onNodeWithTag("p_refs_rows_place").assertHeightIsEqualTo(48.dp * 2)
     }
@@ -91,7 +91,7 @@ class RefsSheetFinalHeightTest {
     fun theRegisteredSheetsWaitWearsItsRegisteredPath() {
         reads.gate = CompletableDeferred()
         sheet(count = 2, registered = DataNode("postDetail.refsSheet"))
-        compose.mainClock.advanceTimeBy(SLOW_ANSWER_MS * 2)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS * 2)
         compose.onNodeWithTag("postDetail.refsSheet.loading", useUnmergedTree = true).assertTextEquals("Loading…")
         compose.onNodeWithTag("p_refs_loading", useUnmergedTree = true).assertDoesNotExist()
     }
@@ -102,7 +102,7 @@ class RefsSheetFinalHeightTest {
         reads.gate = gate
         reads.answer = Outcome.Success(claims(3))
         sheet(count = 3)
-        compose.mainClock.advanceTimeBy(SLOW_ANSWER_MS * 2)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS * 2)
         compose.onNodeWithTag("p_refs_loading", useUnmergedTree = true).assertExists()
         val waiting = compose.onNodeWithTag("p_refs_sheet").getUnclippedBoundsInRoot().height
 

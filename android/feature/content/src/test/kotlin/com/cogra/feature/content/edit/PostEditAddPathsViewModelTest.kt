@@ -5,6 +5,7 @@
 
 package com.cogra.feature.content.edit
 
+import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.AttachmentClaim
 import com.cogra.domain.MediaAssetView
@@ -344,7 +345,7 @@ class PostEditAddPathsViewModelTest {
         vm.added("a.jpg")
 
         vm.onSign()
-        dispatcher.scheduler.advanceTimeBy(PostEditViewModel.SLOW_SIGNING_MS + 1)
+        dispatcher.scheduler.advanceTimeBy(SLOW_SIGNING_MS + 1)
         dispatcher.scheduler.runCurrent()
         assertThat(vm.state.value.slow).isTrue()
 

@@ -44,6 +44,7 @@ import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.SEAL_SLOW_LINE
 import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.WizardHeader
+import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.compose.ActsFooter
 import com.cogra.core.designsystem.v2.compose.DescribeCounter
 import com.cogra.core.designsystem.v2.compose.DescribeSheet
@@ -87,7 +88,6 @@ import com.cogra.feature.content.edit.WithdrawnLine
 import com.cogra.feature.content.edit.describeItem
 import com.cogra.feature.content.edit.isClip
 import com.cogra.feature.content.edit.label
-import com.cogra.feature.content.edit.rememberSlowAnswer
 import com.cogra.feature.content.edit.signLabel
 import com.cogra.feature.content.edit.withdrawn
 import com.cogra.feature.content.wizard.SealBugNotice
@@ -341,7 +341,7 @@ internal fun CommentEditScreen(
 ) {
     // The 200ms label swap counts from the press, held at the upload gate or
     // not; while it stands the ways out refuse a press (CommentEdit.md).
-    val slowAnswer = rememberSlowAnswer(state.pressed)
+    val slowAnswer = rememberParticiple(state.pressed)
     val leave = { if (!slowAnswer) actions.onLeave() }
     BackHandler(onBack = leave)
     // Over the cover's crop, Back is the crop's own back arrow.
