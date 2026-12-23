@@ -630,13 +630,17 @@ values as bind parameters, and bind values stay out of the log
 
 The proxy writes no access log: no site in
 [`deploy/proxy/Caddyfile`](../../deploy/proxy/Caddyfile) has a `log`
-directive. The one line it writes about a request is the error line for
-an answer it gives itself with a server error, the `502` while an
-upstream is down, as in every deploy's window. The proxy's log setting
-drops the request from that line, so it names the unreachable upstream,
-the status and an error id, and carries no client address, path, query
-or header; the mailed links keep their token in the query, an invite its
-secret in the path.
+directive. It writes about a request on its own in two cases: the error
+line for an answer it gives itself with a server error (the `502` while
+an upstream is down, as in every deploy's window, or when a client's
+upload breaks off), and a warning when a response it was passing on is
+cut. The proxy's log setting drops the request from every line, so none
+carries a path, query or header; the mailed links keep their token in
+the query, an invite its secret in the path. It also takes the far end's
+address out of a line's `error` field, which is where the warning names
+the client. One place still holds a client's address and port: the
+message of the `502` line for an upload that an HTTP/1.1 client resets,
+which the log setting cannot reach.
 
 ---
 
