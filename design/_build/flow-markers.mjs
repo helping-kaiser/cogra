@@ -3486,7 +3486,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
     { n: 2, find: ' Opinions received"', tag: "button" },
     { n: 12, find: ' Opinions given"', tag: "button" },
-    { n: 3, find: 'aria-label="Give your opinion on this account"', tag: "button" },
+    // The `reader` chip: each anchor's spoken name is a hole, as `ProfileOther`'s.
+    { n: 3, find: 'aria-label="{{readerPersonName}}"', tag: "button" },
     { n: 3, find: ">Choose your opinion on this account</button>", tag: "button" },
     { n: 4, find: 'aria-label="Posts"', tag: "button", all: true },
     { n: 4, find: 'aria-label="Comments"', tag: "button", all: true },
@@ -3502,7 +3503,7 @@ Object.assign(FLOW_MARKERS, {
     // The Posts landing's card, kept or removed (round 49, jakob 2026-11-17).
     { n: 13, find: '<a href="/u/marlow"', tag: "a", all: true },
     { n: 14, find: 'aria-label="More on this post"', tag: "button", all: true },
-    { n: 15, find: 'aria-label="Give your opinion on this post"', tag: "button", all: true },
+    { n: 15, find: 'aria-label="{{readerPostName}}"', tag: "button", all: true },
     { n: 15, find: ">Choose your opinion on this post</button>", tag: "button", all: true },
     { n: 16, find: ">Feed score</span>", tag: "button", all: true },
     { n: 17, find: 'aria-label="2 comments"', tag: "button", all: true },

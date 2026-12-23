@@ -1946,7 +1946,9 @@ const DELETED_POST_MENU = [...DELETED_POST.menuItems.filter((row) => row !== REP
 /* `contents` fixes the `contents` chip's state for a board drawing one state
    alone (`ProfileDeletedPostMenu`, `ProfileDeletedRemovedMenu`); left as
    `chip`, both copies stand behind the chip. */
-function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByChip = false } = {}) {
+/* `vantageHoles` is `ProfileOtherBody's`: the `reader` chip's guest names the
+   borrowed view on the wide anchor and in each face's spoken name. */
+function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByChip = false, vantageHoles } = {}) {
   /* The chronicle follows the `contents` chip too (round 58): swept, each
      post's and comment's act reads the mark's line where its words were, the
      opinion's act as it stands. */
@@ -1958,10 +1960,10 @@ function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByCh
   ) : (
     <>
       <div style={{ display: "{{contentsKept}}" }} data-node-chip="contents" data-node-key="kept">
-        <PostCard {...DELETED_POST} node="card" />
+        <PostCard {...DELETED_POST} stanceVantageHoles={vantageHoles && { label: "{{readerPostName}}" }} node="card" />
       </div>
       <div style={{ display: "{{contentsRemoved}}" }} data-node-chip="contents" data-node-key="removed">
-        <PostCard id={DELETED_POST.id} author={DELETED_POST.author} timestamp="9d" redacted={{ reason: "author", when: "3d" }} score="3.20" comments={2} menuItems={DELETED_POST.menuItems} node="card" />
+        <PostCard id={DELETED_POST.id} author={DELETED_POST.author} timestamp="9d" redacted={{ reason: "author", when: "3d" }} score="3.20" comments={2} menuItems={DELETED_POST.menuItems} stanceVantageHoles={vantageHoles && { label: "{{readerPostName}}" }} node="card" />
       </div>
     </>
   );
