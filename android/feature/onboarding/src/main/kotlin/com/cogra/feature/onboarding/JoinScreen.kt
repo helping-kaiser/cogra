@@ -246,7 +246,8 @@ private fun PublicLine() {
 /**
  * The face and the name over the form are the link's inviter's (Join.md:9):
  * their picture, or the monogram where there is none, and the heading naming
- * them by their written name, else their handle. The line under it keeps the
+ * them by their written name, else their handle with its @ (the monogram keeps
+ * the bare letter). The line under it keeps the
  * handle — `@mira's approval brings you in`, as the board writes it.
  */
 @Composable
@@ -257,7 +258,7 @@ private fun Inviter(inviter: InviterView) {
     ) {
         CograAvatar(name = inviter.name, size = 64.dp, url = inviter.avatarUrl, testTag = (JOIN / "avatar").tag)
         Text(
-            text = stringResource(R.string.join_heading, inviter.name),
+            text = stringResource(R.string.join_heading, inviter.displayName ?: "@${inviter.handle}"),
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
             modifier = Modifier

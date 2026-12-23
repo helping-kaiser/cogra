@@ -335,7 +335,7 @@ private fun ShellScope.InviteEntryDestination(entry: NavBackStackEntry) {
     InviteEntryRoute(
         arrivalInviteId = route.inviteId,
         openedInvalid = route.invalid,
-        onJoin = { id, inviter -> openForm(entry, arrival, Join(id, inviter.handle, inviter.name, inviter.avatarUrl)) },
+        onJoin = { id, inviter -> openForm(entry, arrival, Join(id, inviter.handle, inviter.displayName, inviter.avatarUrl)) },
         onDeadArrival = {
             leaveLanding(entry)
             announce(expired)

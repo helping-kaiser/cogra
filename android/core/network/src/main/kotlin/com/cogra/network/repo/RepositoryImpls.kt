@@ -149,9 +149,7 @@ class OnboardingRepositoryImpl @Inject constructor(private val client: ApolloCli
                     usable = check.usable,
                     inviterHandle = check.inviterHandle,
                     expiresAt = check.expiresAt,
-                    inviterName = inviter?.displayName?.value?.trim()?.takeIf { it.isNotEmpty() }
-                        ?: inviter?.handle
-                        ?: check.inviterHandle,
+                    inviterName = inviter?.displayName?.value?.trim()?.takeIf { it.isNotEmpty() },
                     inviterAvatarUrl = avatar?.url,
                 )
             }

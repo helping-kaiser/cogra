@@ -49,7 +49,7 @@ class JoinLegalDoorsTest {
     private fun show() = compose.setContent {
         JoinRoute(
             inviteId = "0d9e4a71-2f4b-4a1e-9c53-8d54f0a3b2c1",
-            inviter = InviterView(handle = "mira", name = "Mira Voss"),
+            inviter = InviterView(handle = "mira", displayName = "Mira Voss"),
             onBack = {},
             onAbout = {},
             onTerms = { opened += "terms" },

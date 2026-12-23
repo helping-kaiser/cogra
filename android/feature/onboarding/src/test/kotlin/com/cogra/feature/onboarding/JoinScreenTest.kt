@@ -65,7 +65,7 @@ class JoinScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val mira = InviterView(handle = "mira", name = "Mira Voss")
+    private val mira = InviterView(handle = "mira", displayName = "Mira Voss")
 
     private val filled = JoinUiState(
         handle = "noor",
@@ -129,10 +129,22 @@ class JoinScreenTest {
         assertThat(top("join.title")).isLessThan(top("join.handle"))
     }
 
-    // Join.md:9 — an inviter with no written name is named by their handle.
+    // Join.md — ALWAYS the heading names the inviter by the whole display name,
+    // else by the handle with its @; the monogram keeps the bare first letter.
     @Test
-    fun anInviterWithNoWrittenNameIsNamedByTheirHandle() {
+    fun anInviterWithNoWrittenNameIsNamedByTheirHandleWithItsAt() {
         compose.setContent { JoinScreen(JoinUiState(), InviterView(handle = "mira"), {}, {}, {}, {}) }
+        tag("join.title").assertTextEquals("@mira invited you")
+        compose.onNode(hasText("M") and hasAnyAncestor(hasTestTag("join.avatar")), useUnmergedTree = true)
+            .assertExists()
+    }
+
+    // Join.md — a written name is said whole, even where it reads as the handle does.
+    @Test
+    fun aWrittenNameEqualToTheHandleStandsWithoutTheAt() {
+        compose.setContent {
+            JoinScreen(JoinUiState(), InviterView(handle = "mira", displayName = "mira"), {}, {}, {}, {})
+        }
         tag("join.title").assertTextEquals("mira invited you")
     }
 

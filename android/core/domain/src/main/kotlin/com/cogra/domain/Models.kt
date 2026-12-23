@@ -126,11 +126,8 @@ data class InviteCheck(
     val usable: Boolean,
     val inviterHandle: String,
     val expiresAt: Instant,
-    /**
-     * The inviter's written name, else their handle — the name Join's heading
-     * says (Join.md:9: the face and the name are the inviter's).
-     */
-    val inviterName: String = inviterHandle,
+    /** The inviter's written name; null where they have none. */
+    val inviterName: String? = null,
     /** The inviter's picture; null is the monogram (redacted or never set). */
     val inviterAvatarUrl: String? = null,
 ) {
@@ -139,7 +136,10 @@ data class InviteCheck(
 }
 
 /** The link's inviter, as Join draws them: the face, the name, the handle. */
-data class InviterView(val handle: String, val name: String = handle, val avatarUrl: String? = null)
+data class InviterView(val handle: String, val displayName: String? = null, val avatarUrl: String? = null) {
+    /** The written name, else the bare handle: what the monogram reads. */
+    val name: String get() = displayName ?: handle
+}
 
 /** The viewer's own application row (`User.application`). */
 data class ApplicationView(
