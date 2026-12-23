@@ -2316,8 +2316,8 @@ it("says the account can't sign anymore at Sign the edit, with Not now alone", a
     draw({ keyOnDevice: false });
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
-    const notice = await screen.findByTestId("post-edit-key-absent");
-    expect(notice.textContent).toBe(KEY_GONE_LAW);
+    await waitFor(() => expect(screen.getByTestId("post-edit-key-absent").textContent).toBe(KEY_GONE_LAW));
+    const notice = screen.getByTestId("post-edit-key-absent");
     expect(notice.querySelectorAll("a, button")).toHaveLength(0);
     expect(screen.queryByTestId("post-edit-restore")).not.toBeInTheDocument();
     expect(screen.queryByText("Delete account")).not.toBeInTheDocument();
