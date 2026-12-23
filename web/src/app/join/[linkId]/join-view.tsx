@@ -25,10 +25,11 @@
 // taken handle or email, a breached password, no answer) stands until the
 // next press.
 //
-// THE EXITS HOLD WHILE THE ACCOUNT IS MADE (Join.md): the back arrow, the "?"
-// and Sign in refuse a press, never dimmed, until the registration answers —
-// a guest who left would have nowhere the answer could reach them (the entry
-// forms' named exception, design backlog 191).
+// THE EXITS HOLD WHILE THE ACCOUNT IS MADE (Join.md:51): the back arrow, the
+// "?", Sign in and the legal doors refuse a press, never dimmed, from 200ms
+// after the press until the registration answers (the entry forms' named
+// exception, design backlog 191). A press before that leaves, and the account
+// is made all the same (Join.md:57).
 //
 // WHAT WAS TYPED OUTLIVES A WAY OUT (Join.md): leaving by Sign in or the back
 // arrow and coming back in the same session finds the handle and the email as
@@ -72,7 +73,7 @@ import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { useReturnBeneath } from "@/lib/ui/link-return";
 import { NameInText } from "@/lib/ui/names";
 import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
-import { WaitingCommit } from "@/lib/ui2/waiting-commit";
+import { useSlowAnswer, WaitingCommit } from "@/lib/ui2/waiting-commit";
 import { buttonClassName } from "@/lib/ui/button";
 import { TransportError } from "@/lib/ui/transport-error";
 
@@ -180,8 +181,9 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
   }
   // Here and not in the form: an invite whose check fails never draws one.
   useEffect(endTrip, [inviteId]);
-  // The registration out: the page's exits hold until it answers.
   const [registering, setRegistering] = useState(false);
+  // Join.md:51: the ways out refuse a press from 200ms after the press until the answer.
+  const exitsHeld = useSlowAnswer(registering);
 
   useEffect(() => {
     if (inviteId === null) return;
@@ -246,7 +248,7 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
       inviteId={inviteId}
       inviter={inviterOf(check)}
       origin={origin}
-      held={registering}
+      held={exitsHeld}
       returnBeneath={() => {
         endTrip();
         return returnBeneath?.() ?? false;
@@ -268,11 +270,12 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
           onSpent={() => setSpent(true)}
           busy={registering}
           onBusy={setRegistering}
+          held={exitsHeld}
         />
       )}
       <LegalDoors
         node={part(JOIN, "legal")}
-        held={registering}
+        held={exitsHeld}
         hrefOf={legalHrefFrom(inviteId, origin)}
         onLeave={() => leaveForPage(inviteId, origin, unkept)}
       />
@@ -315,7 +318,7 @@ function JoinPage({
   inviteId: string;
   inviter: Inviter;
   origin: JoinOrigin;
-  /** The registration is out: the arrow and the "?" refuse a press. */
+  /** The arrow and the "?" refuse a press. */
   held: boolean;
   /** Hears the arrow's press, and takes it when the link opened over a place in the app. */
   returnBeneath: () => boolean;
@@ -418,6 +421,7 @@ function ApplyForm({
   onSpent,
   busy,
   onBusy: setBusy,
+  held,
 }: {
   inviteId: string;
   origin: JoinOrigin;
@@ -426,9 +430,11 @@ function ApplyForm({
   unkept: Unkept;
   onUnkept: (next: Unkept) => void;
   onSpent: () => void;
-  /** The registration is out — held by the page, whose exits hold with it. */
+  /** The registration is out — kept by the page, whose ways out hold on it. */
   busy: boolean;
   onBusy: (busy: boolean) => void;
+  /** The form's own ways out refuse a press. */
+  held: boolean;
 }) {
   const client = useApolloClient();
   const store = useTokenStore();
@@ -526,7 +532,7 @@ function ApplyForm({
   const legalDoor = {
     inviteId,
     origin,
-    held: busy,
+    held,
     onLeave: () => leaveForPage(inviteId, origin, unkept),
   };
 
@@ -607,8 +613,8 @@ function ApplyForm({
         />
         <Link
           href={overSignedIn ? signInOverJoinHref(inviteId, origin) : "/login"}
-          aria-disabled={busy || undefined}
-          onClick={busy ? (event) => event.preventDefault() : undefined}
+          aria-disabled={held || undefined}
+          onClick={held ? (event) => event.preventDefault() : undefined}
           onNavigate={endTrip}
           className={`${buttonClassName({ variant: "text" })} w-full`}
           {...testAttributes(part(JOIN, "signInDoor"))}
@@ -629,7 +635,7 @@ function ApplyForm({
 
 /**
  * A legal page's door in the form's running text. It holds with the page's other
- * ways out while the registration is out.
+ * ways out.
  */
 function LegalDoor({
   page,

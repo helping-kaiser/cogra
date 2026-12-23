@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -93,6 +93,20 @@ describe("Imprint", () => {
     expect(keysOf("imprint.text.paragraph")).toEqual(["1", "2", "3"]);
     const ids = screen.getAllByTestId("imprint.text.heading").map((heading) => heading.id);
     expect(new Set(ids).size).toBe(2);
+  });
+
+  it(":43 a bare mail address opens the reader's mail, in either language", async () => {
+    answers([
+      { language: "de", body: "## Kontakt\n\nE-Mail: post@example.org" },
+      { language: "en", body: "## Contact\n\nE-mail: post@example.org" },
+    ]);
+    renderWithProviders(<ImprintPage />);
+    const text = await screen.findByTestId("imprint.text");
+    for (const half of text.children) {
+      const link = within(half as HTMLElement).getByRole("link", { name: "post@example.org" });
+      expect(link).toHaveAttribute("href", "mailto:post@example.org");
+      expect(link).not.toHaveAttribute("target");
+    }
   });
 
   it(":11 carries no language line, no Contents and no Accept", async () => {

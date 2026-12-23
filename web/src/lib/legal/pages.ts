@@ -14,6 +14,11 @@ const PAGES: readonly LegalPage[] = ["terms", "privacy", "imprint"];
 
 const pageNamed = (name: string | null): LegalPage | null => PAGES.find((page) => page === name) ?? null;
 
+const pageAt = (pathname: string) => pageNamed(pathname.replace(/^\//, "").replace(/\/$/, ""));
+
+/** Whether a full address of this app is a legal page's. */
+export const isLegalAddress = (address: string): boolean => pageAt(new URL(address).pathname) !== null;
+
 /** The address people reach CoGra at, which a text may name in full whatever host serves the page. */
 const PUBLIC_ORIGIN = "https://cogra.me";
 
@@ -27,7 +32,7 @@ export function legalTargetOf(href: string): { readonly page: LegalPage; readonl
     return null;
   }
   if (url.origin !== here && url.origin !== PUBLIC_ORIGIN) return null;
-  const page = pageNamed(url.pathname.replace(/^\//, "").replace(/\/$/, ""));
+  const page = pageAt(url.pathname);
   return page === null ? null : { page, section: url.hash === "" ? null : url.hash.slice(1) };
 }
 
