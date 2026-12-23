@@ -15102,6 +15102,18 @@ fault sentence.
   `fault` and `fault.retry`; `deleteAccount.proof`; and
   `settings.about.imprint` with its `label` and `chevron`.
 
+**The key step's two other forms on the deletion pages (drawing only).**
+`DeleteAccount` and `DeleteAccountPending` gain `AccountFrozen`'s `gate`
+chip: `code` draws a browser whose seed is sealed behind its backup,
+`cancelled` Android after the phone's own unlock was cancelled. The rules
+stood already (`DeleteAccount.md:57` and `:65`, `DeleteAccountPending.md:25`
+and `:31`); no rule and no word is new.
+
+- **Registry:** nothing lost; 274 boards, 11170 board-paths, 2753
+  distinct paths, 706 rule entries. Added under
+  `deleteAccount.export`: `sealed`, `current` with `input` and `label`,
+  `show` with `action`.
+
 ## 14. The canvases
 
 The canonical tree draws one app and is graded as one thing. The editor
