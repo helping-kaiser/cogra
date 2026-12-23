@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { DeviceLockEngine } from "@/lib/identity/device-lock";
 import type { RestoreResult } from "@/lib/identity/restorer";
 import { createTokenStore } from "@/lib/session/token-store";
 import { keepPick, listKeptPicks } from "@/lib/stance/kept-picks";
@@ -30,6 +31,24 @@ function signedInStore() {
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
   return store;
+}
+
+/**
+ * A device lock that holds at once, so the ticked restore asks no server. The
+ * engine itself is covered by `device-lock.test.ts`.
+ */
+function fakeLock(): DeviceLockEngine {
+  const unused = () => Promise.reject(new Error("not part of the restore"));
+  return {
+    signIn: unused,
+    ensureHeld: vi.fn(async () => "held" as const),
+    hold: unused,
+    discard: unused,
+    lock: unused,
+    endLocalSession: unused,
+    unlock: unused,
+    recover: unused,
+  };
 }
 
 function submit(code = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE") {
@@ -111,7 +130,10 @@ describe("RestoreForm", () => {
   it("flags the account ephemeral when don't-remember is checked", async () => {
     const identity = fakeIdentityStore();
     const setEphemeral = vi.spyOn(identity, "setEphemeral");
-    renderWithProviders(<RestoreForm store={identity} />, { store: signedInStore(), flow: fakeFlow().flow });
+    renderWithProviders(<RestoreForm store={identity} deviceLock={fakeLock()} />, {
+      store: signedInStore(),
+      flow: fakeFlow().flow,
+    });
     // The checkbox is reachable by its label (web.md § Accessibility).
     fireEvent.click(screen.getByLabelText(/don't remember this account/i));
     submit();
