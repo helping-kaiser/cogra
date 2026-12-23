@@ -153,7 +153,7 @@ class TermsAcceptViewModelTest {
         val page = LegalViewModel(documents, acceptance, unreadable)
         page.open(LegalDocumentKind.TERMS, "en")
         advanceUntilIdle()
-        assertThat(page.state.value).isEqualTo(LegalUiState.Failed(ReadFault.NO_SERVER))
+        assertThat(page.state.value).isEqualTo(LegalUiState.Failed(ReadFault.NOT_THROUGH))
         assertThat(documents.reads).isEmpty()
     }
 
