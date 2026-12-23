@@ -766,6 +766,7 @@ private fun SessionRow(
             )
         },
         kind = SettingsRowKind.Inert,
+        cut = true,
         // While the line stands its Retry is the row's one act (`Settings.jsx`
         // `session` `failed`), so Revoke gives way.
         trailing = if (session.isCurrent || failed) {

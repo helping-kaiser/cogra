@@ -300,6 +300,13 @@ touch-target sizes — alongside its UI tests. A drag gesture
 always has a non-drag equivalent: the crop step's framing is
 completable with discrete nudge and zoom controls.
 
+Long text a person typed never covers another element
+([design/readme.md §13](../../design/readme.md#13-decided-in-design-sessions)). A handle or a tag
+in wrapping text is one unit (`NameInText`), a one-line place cuts
+the name and keeps the words around it (`NameInLine`), and either way
+the node speaks the text whole. Selectable text of this kind stands in
+`SelectableNames`, so a copy reads as it was written.
+
 ## Screens
 
 The destination map — type-safe destinations, one NavHost inside

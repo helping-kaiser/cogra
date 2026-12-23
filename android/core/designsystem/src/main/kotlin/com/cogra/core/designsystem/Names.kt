@@ -251,7 +251,9 @@ fun NameInLine(
  * The node speaks [text] as written: its `Text` semantics is the original
  * string, so `hasText` matches it whole or by substring, and nothing that
  * reads the node ever sees a joiner or a cut. It offers no text-layout action,
- * because the drawn string's offsets are not the spoken string's.
+ * because the drawn string's offsets are not the spoken string's; a caller that
+ * clamps it by [maxLines] hears the drawn layout through [onTextLayout]. Selectable
+ * text stands in [SelectableNames], which keeps the joiners out of a copy.
  */
 @Composable
 fun NameInText(
@@ -260,10 +262,21 @@ fun NameInText(
     style: TextStyle = LocalTextStyle.current,
     color: Color = Color.Unspecified,
     names: List<String> = emptyList(),
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
     val units = remember(text, names) { nameUnits(text, names) }
     if (units.isEmpty()) {
-        Text(text, modifier, color = color, style = style)
+        Text(
+            text,
+            modifier,
+            color = color,
+            style = style,
+            maxLines = maxLines,
+            overflow = overflow,
+            onTextLayout = onTextLayout,
+        )
         return
     }
     val measurer = rememberTextMeasurer()
@@ -283,6 +296,13 @@ fun NameInText(
                 measurer.measure(piece, style, softWrap = false, maxLines = 1).size.width
             }
         }
-        Text(shown, color = color, style = style)
+        Text(
+            shown,
+            color = color,
+            style = style,
+            maxLines = maxLines,
+            overflow = overflow,
+            onTextLayout = onTextLayout,
+        )
     }
 }

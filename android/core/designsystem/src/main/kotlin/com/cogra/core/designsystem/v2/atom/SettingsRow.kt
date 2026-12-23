@@ -183,6 +183,8 @@ data class SettingsRowFailure(
  * `chevron`, `switch` and `choice` (`Settings`' registration, nodes.json).
  * [stateDescription] lets a caller announce a transient state (a pending
  * save) without changing the drawn words.
+ * [cut] keeps the label on one line, cut at its end with "…": a session's device
+ * label, which a person or a phone maker wrote.
  */
 @Composable
 fun SettingsRow(
@@ -196,6 +198,7 @@ fun SettingsRow(
     node: DataNode? = null,
     /** Drawn only in the words column a row without a [value] has; no failing row carries a value. */
     failure: SettingsRowFailure? = null,
+    cut: Boolean = false,
 ) {
     Row(
         modifier = modifier
@@ -215,7 +218,7 @@ fun SettingsRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(StatusGap),
             ) {
-                RowLabel(label, kind, node)
+                RowLabel(label, kind, node, cut = cut)
                 RowStatus(status, node)
                 if (failure != null) RowFailure(failure)
             }
@@ -230,7 +233,13 @@ fun SettingsRow(
 private val StatusGap = 2.dp
 
 @Composable
-private fun RowLabel(label: String, kind: SettingsRowKind, node: DataNode?, modifier: Modifier = Modifier) {
+private fun RowLabel(
+    label: String,
+    kind: SettingsRowKind,
+    node: DataNode?,
+    modifier: Modifier = Modifier,
+    cut: Boolean = false,
+) {
     Text(
         text = label,
         style = MaterialTheme.typography.labelLarge,
@@ -239,6 +248,8 @@ private fun RowLabel(label: String, kind: SettingsRowKind, node: DataNode?, modi
         } else {
             MaterialTheme.colorScheme.onSurface
         },
+        maxLines = if (cut) 1 else Int.MAX_VALUE,
+        overflow = if (cut) TextOverflow.Ellipsis else TextOverflow.Clip,
         modifier = modifier.dataNode(node?.div("label")),
     )
 }

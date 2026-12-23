@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
@@ -44,6 +45,8 @@ fun SettingRow(
     testTag: String? = null,
     /** The row's data-node on a registered screen: its `label`, `value` and `action` wear its parts. */
     node: DataNode? = null,
+    /** The value is one line, cut at its end with "…" (`FactRow`'s `cut`). */
+    cut: Boolean = false,
 ) {
     SettingRow(
         label = label,
@@ -58,6 +61,8 @@ fun SettingRow(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = if (cut) 1 else Int.MAX_VALUE,
+            overflow = if (cut) TextOverflow.Ellipsis else TextOverflow.Clip,
             modifier = partTag(node, testTag, "value"),
         )
     }
