@@ -2,6 +2,7 @@ package com.cogra.feature.content.wizard
 
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.UserError
+import com.cogra.domain.stance.isWriteRule
 import com.cogra.feature.content.ReferenceRow
 import com.cogra.feature.content.referenceFieldIndex
 
@@ -39,7 +40,7 @@ sealed interface SealFault {
 
 /** Reads a refusal the way the seal draws it (see [SealFault]). */
 fun sealFaultOf(errors: List<UserError>, references: List<ReferenceRow>): SealFault {
-    if (errors.any { it.code == ErrorCode.WRITE_RULE_FAILED }) return SealFault.WriteRule
+    if (isWriteRule(errors)) return SealFault.WriteRule
     for (error in errors) {
         val index = referenceFieldIndex(error.field) ?: continue
         val onTarget = error.field?.size == REFERENCE_TARGET_PATH && error.field?.last() == "target"

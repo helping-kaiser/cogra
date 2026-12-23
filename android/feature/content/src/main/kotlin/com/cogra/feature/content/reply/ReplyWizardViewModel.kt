@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.domain.AttachmentClaim
-import com.cogra.domain.ErrorCode
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedContentView
@@ -943,7 +942,7 @@ class ReplyWizardViewModel @Inject constructor(
         // target landed — the bug's notice, never the server's words
         // (ReplySeal.md:25, SealFaultBug.md:13).
         val bug = unplaced.size == errors.size &&
-            errors.none { it.code == ErrorCode.WRITE_RULE_FAILED } &&
+            !isWriteRule(errors) &&
             !refusesTheWholeAct(errors)
         st.copy(
             submitting = false,
