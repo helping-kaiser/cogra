@@ -12,12 +12,15 @@
 // The browser says when the window moves and what lies beneath
 // (https://developer.mozilla.org/en-US/docs/Web/API/Navigation/currententrychange_event).
 // One without the Navigation API tells only a step through its history
-// (`popstate`) and the address it came to. There a legal page counts as on the
-// trip, since the return is promised and nothing shows that it is off it.
+// (`popstate`); there the root layout tells a move by a link (`onClientMove`),
+// and the address it came to is all there is to judge. A legal page counts as on
+// the trip there, since the return is promised and nothing shows that it is off
+// it.
 
 import { isLegalAddress, openerOf } from "@/lib/legal/pages";
 import { extractInviteId } from "@/lib/onboarding/invite-input";
 import { joinHref, joinLayerOf, joinOriginOf } from "@/lib/onboarding/join-origin";
+import { onClientMove } from "@/lib/ui/client-moves";
 
 /** Whether an address is the form at `form` (`joinHref`), or a page whose arrow leads there. */
 function leadsTo(form: string, { origin, pathname, href, searchParams }: URL): boolean {
@@ -57,6 +60,7 @@ export function watchTrip(form: string, end: () => void): () => void {
   const stop = () => {
     navigation?.removeEventListener("currententrychange", moved);
     window.removeEventListener("popstate", moved);
+    stopHearingLinks?.();
   };
   function moved() {
     if (onTrip(form)) return;
@@ -65,5 +69,6 @@ export function watchTrip(form: string, end: () => void): () => void {
   }
   navigation?.addEventListener("currententrychange", moved);
   window.addEventListener("popstate", moved);
+  const stopHearingLinks = navigation === undefined ? onClientMove(moved) : undefined;
   return stop;
 }
