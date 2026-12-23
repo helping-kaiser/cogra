@@ -380,8 +380,8 @@ class OnboardingViewModelsTest {
     }
 
     @Test
-    fun aTakenHandleAShortPasswordAndAMismatchStandTogetherAndTheEmailNeverChanges() = runTest(dispatcher) {
-        // JoinErrors.md:3,5 — the board's three errors at once, each field checked on its own.
+    fun aLocalRefusalNeverStandsWithATakenHandleAndTheEmailNeverChanges() = runTest(dispatcher) {
+        // JoinErrors.md:5, 9, 11 — the press clears the server's line and stops at the local refusals.
         refuse(ErrorCode.HANDLE_TAKEN, "handle")
         val vm = joinViewModel()
         vm.fill(handle = "noor")
@@ -392,12 +392,67 @@ class OnboardingViewModelsTest {
         vm.onSubmit(link)
         dispatcher.scheduler.advanceUntilIdle()
         val state = vm.state.value
-        assertThat(state.handleLine).isEqualTo(JoinLine.HANDLE_TAKEN)
+        assertThat(state.handleLine).isNull()
         assertThat(state.passwordLine).isEqualTo(JoinLine.PASSWORD_SHORT)
         assertThat(state.confirmLine).isEqualTo(JoinLine.PASSWORDS_DIFFER)
         assertThat(state.emailLine).isNull()
         assertThat(state.email).isEqualTo("joiner@example.com")
         assertThat(onboarding.registrations).isEqualTo(1)
+
+        // Put right, the next press asks the server again, and its answer stands alone.
+        vm.onPasswordChange("a strong password")
+        vm.onConfirmChange("a strong password")
+        vm.onSubmit(link)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.handleLine).isEqualTo(JoinLine.HANDLE_TAKEN)
+        assertThat(vm.state.value.passwordLine).isNull()
+        assertThat(vm.state.value.confirmLine).isNull()
+        assertThat(onboarding.registrations).isEqualTo(2)
+    }
+
+    @Test
+    fun aPressWithTheRefusedHandleOrEmailUnchangedAsksTheServerAgain() = runTest(dispatcher) {
+        // JoinErrors.md:7, 11 — the line goes on the press, and what stands is the new answer.
+        val cases = listOf(ErrorCode.HANDLE_TAKEN to "handle", ErrorCode.EMAIL_IN_USE to "email")
+        for ((code, field) in cases) {
+            val before = onboarding.registrations
+            refuse(code, field)
+            val vm = joinViewModel()
+            vm.fill()
+            vm.onSubmit(link)
+            dispatcher.scheduler.advanceUntilIdle()
+            assertThat(listOfNotNull(vm.state.value.handleLine, vm.state.value.emailLine)).hasSize(1)
+
+            onboarding.registerOutcome = Outcome.Success(AuthTokens("access", "refresh", "u1"))
+            vm.onSubmit(link)
+            assertThat(vm.state.value.handleLine).isNull()
+            assertThat(vm.state.value.emailLine).isNull()
+            dispatcher.scheduler.advanceUntilIdle()
+            assertThat(vm.state.value.created).isTrue()
+            assertThat(onboarding.registrations).isEqualTo(before + 2)
+        }
+    }
+
+    @Test
+    fun aSecondRefusalOfAnotherFieldNeverBringsTheFirstBack() = runTest(dispatcher) {
+        // JoinErrors.md:11 — only the new press's answers stand.
+        refuse(ErrorCode.HANDLE_TAKEN, "handle")
+        val vm = joinViewModel()
+        vm.fill(handle = "noor")
+        vm.onSubmit(link)
+        dispatcher.scheduler.advanceUntilIdle()
+        refuse(ErrorCode.EMAIL_IN_USE, "email")
+        vm.onHandleChange("noor2")
+        vm.onSubmit(link)
+        dispatcher.scheduler.advanceUntilIdle()
+        // Back to the refused handle, with an email that no longer reads as one.
+        vm.onHandleChange("noor")
+        vm.onEmailChange("joiner@")
+        vm.onSubmit(link)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.handleLine).isNull()
+        assertThat(vm.state.value.emailLine).isEqualTo(JoinLine.EMAIL_SHAPE)
+        assertThat(onboarding.registrations).isEqualTo(2)
     }
 
     @Test
