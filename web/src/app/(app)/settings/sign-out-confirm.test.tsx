@@ -183,6 +183,24 @@ describe("the sign-out dialog's key step", () => {
     pressEach(answers);
   });
 
+  // SignOutConfirm.md:67, YourKeyGate.md:45
+  it("says above Show my key that the gate has no backup to open, and holds no answer", async () => {
+    const answers = renderWithKey({
+      sealed: true,
+      backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as const)) }),
+    });
+    fireEvent.change(await screen.findByTestId("settings.dialog.export.current.input"), { target: { value: TEST_CODE } });
+    fireEvent.click(screen.getByTestId("settings.dialog.export.show.action"));
+    const line = await screen.findByTestId("settings.dialog.export.fault");
+    expect(line).toHaveTextContent(/^There's no backup on the server to open\.$/);
+    expect(line.previousElementSibling).toBe(screen.getByTestId("settings.dialog.export.current"));
+    expect(line.nextElementSibling).toBe(screen.getByTestId("settings.dialog.export.show"));
+    expect(screen.getAllByRole("alert")).toEqual([line]);
+    expect(keyInDocument()).toBe(false);
+    expect(screen.getByTestId("settings.dialog")).toContainElement(line);
+    pressEach(answers);
+  });
+
   // nodes.json `SignOutConfirm`: the step's paths with the key shown and with
   // the kept key's read failed. The board draws no sealed state.
   it("wears every path the board registers for the step", async () => {
