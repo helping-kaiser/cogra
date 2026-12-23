@@ -34,11 +34,13 @@
    `DeleteAccountPending.md:25`), `cancelled`, Android after the phone's own
    unlock was cancelled (the lead over an outlined `Show my key`; `:31`),
    both as `AccountFrozen` draws them, and `fault`, a kept key that could not
-   be read (`YourKey`'s line under the lead; `:39`). `Cancel` under the step
-   waits on none of them. */
+   be read (`YourKey`'s line under the lead; `:39`). `no-backup` is `code`
+   after the press found no backup on the server: the code kept,
+   `YourKeyGate`'s line between the field and `Show my key` (`:39`). `Cancel`
+   under the step waits on none of them. */
 export const NODE = "deleteAccount";
-export const PROPS = { gate: { editor: "enum", options: ["open", "code", "cancelled", "fault"], default: "open" } };
-export const VALS = `openShown: this.props.gate === "open" ? "block" : "none", codeShown: this.props.gate === "code" ? "block" : "none", cancelledShown: this.props.gate === "cancelled" ? "block" : "none", faultShown: this.props.gate === "fault" ? "block" : "none"`;
+export const PROPS = { gate: { editor: "enum", options: ["open", "code", "no-backup", "cancelled", "fault"], default: "open" } };
+export const VALS = `openShown: this.props.gate === "open" ? "block" : "none", codeShown: this.props.gate === "code" ? "block" : "none", noBackupShown: this.props.gate === "no-backup" ? "block" : "none", cancelledShown: this.props.gate === "cancelled" ? "block" : "none", faultShown: this.props.gate === "fault" ? "block" : "none"`;
 export function Screen() {
   return (
     <>
@@ -75,6 +77,9 @@ export function Screen() {
         </div>
         <div style={{ marginTop: 24, display: "{{codeShown}}" }} data-node-chip="gate" data-node-key="code">
           <KeyStep gate="code" id="pending-gate" />
+        </div>
+        <div style={{ marginTop: 24, display: "{{noBackupShown}}" }} data-node-chip="gate" data-node-key="no-backup">
+          <KeyStep gate="no-backup" id="pending-no-backup" />
         </div>
         <div style={{ marginTop: 24, display: "{{cancelledShown}}" }} data-node-chip="gate" data-node-key="cancelled">
           <KeyStep gate="cancelled" id="pending-cancelled" />

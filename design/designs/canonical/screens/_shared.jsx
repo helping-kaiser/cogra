@@ -1946,7 +1946,9 @@ const DELETED_POST_MENU = [...DELETED_POST.menuItems.filter((row) => row !== REP
 /* `contents` fixes the `contents` chip's state for a board drawing one state
    alone (`ProfileDeletedPostMenu`, `ProfileDeletedRemovedMenu`); left as
    `chip`, both copies stand behind the chip. */
-function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByChip = false } = {}) {
+/* `vantageHoles` is `ProfileOtherBody's`: the `reader` chip's guest names the
+   borrowed view on the wide anchor and in each face's spoken name. */
+function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByChip = false, vantageHoles } = {}) {
   /* The chronicle follows the `contents` chip too (round 58): swept, each
      post's and comment's act reads the mark's line where its words were, the
      opinion's act as it stands. */
@@ -1958,10 +1960,10 @@ function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByCh
   ) : (
     <>
       <div style={{ display: "{{contentsKept}}" }} data-node-chip="contents" data-node-key="kept">
-        <PostCard {...DELETED_POST} node="card" />
+        <PostCard {...DELETED_POST} stanceVantageHoles={vantageHoles && { label: "{{readerPostName}}" }} node="card" />
       </div>
       <div style={{ display: "{{contentsRemoved}}" }} data-node-chip="contents" data-node-key="removed">
-        <PostCard id={DELETED_POST.id} author={DELETED_POST.author} timestamp="9d" redacted={{ reason: "author", when: "3d" }} score="3.20" comments={2} menuItems={DELETED_POST.menuItems} node="card" />
+        <PostCard id={DELETED_POST.id} author={DELETED_POST.author} timestamp="9d" redacted={{ reason: "author", when: "3d" }} score="3.20" comments={2} menuItems={DELETED_POST.menuItems} stanceVantageHoles={vantageHoles && { label: "{{readerPostName}}" }} node="card" />
       </div>
     </>
   );
@@ -1994,6 +1996,8 @@ function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByCh
             onCounts={() => {}}
             onCommit={() => {}}
             menu={deletedProfileMenu()}
+            vantage={vantageHoles ? GUEST_VANTAGE : undefined}
+            vantageHoles={vantageHoles && { ...vantageHoles, label: "{{readerPersonName}}" }}
             showHandle={false}
           />
         </div>
@@ -5329,7 +5333,10 @@ const DELETION_BAND_HOLES = { fault: "{{bandFaultShown}}", cancel: "{{bandCancel
    unlock first (a system prompt, not drawn). `code` draws a browser whose
    seed is sealed behind its backup: `YourKeyGate`'s sentence, field and
    `Show my key` in the step's place, the key shown once the code opens the
-   backup. `cancelled` draws Android after the phone's own unlock was
+   backup. `no-backup` is that form after `Show my key` found no backup on
+   the server: the field keeps what was typed and `YourKeyGate`'s line stands
+   between it and `Show my key` (jakob 2026-12-23, answers 137, 2).
+   `cancelled` draws Android after the phone's own unlock was
    cancelled: the lead and `Show my key`, which asks for the unlock again
    (jakob 2026-12-21, K6), outlined, so the filled action under the step
    stays the one filled button (jakob 2026-12-21, G3). `fault` draws a kept
@@ -5345,7 +5352,8 @@ const DELETION_BAND_HOLES = { fault: "{{bandFaultShown}}", cancel: "{{bandCancel
    REGISTERED under the host's prefix as `node` (seam 002): `lead`, `unkept`,
    the two blocks `pem` and `hex` with their `label`, `copy` and `value`; for
    the gate `sealed`, the field `current` and the commit `show`; for the
-   failed read its line, `fault`. */
+   failed read and for the missing backup the line, `fault`, the two never
+   standing together. */
 const KEY_STEP_PEM = "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIHq2ZP9c1sVe0mQ4bT8xLp3RkA6yNfW5jChD7uXsG2vB\n-----END PRIVATE KEY-----";
 const KEY_STEP_HEX = "7ab664ff5cd6c55ed264386d3f312e9dd1900eb235f5b98c2843eee5ec1b6bc1";
 const KEY_STEP_TEXT = (role) => ({
@@ -5409,13 +5417,18 @@ function KeyStep({ gate = "open", id = "key-step", node = "export", unkept }) {
       )}
       {gate === "cancelled" ? (
         <WaitingCommit id={`${id}-show`} label="Show my key" waiting={false} variant="outline" node="show" />
-      ) : gate === "code" ? (
+      ) : gate === "code" || gate === "no-backup" ? (
         <>
           <p style={{ margin: 0, ...KEY_STEP_TEXT("body-medium"), color: "var(--text-secondary)" }} data-node="sealed">
             On this browser your key is sealed inside its backup.
           </p>
-          <TextField id={`${id}-code`} label="Current recovery code" mono enterKeyHint="go" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX" value="" node="current" />
-          <WaitingCommit id={`${id}-show`} label="Show my key" reason="Waiting for your recovery code" node="show" />
+          <TextField id={`${id}-code`} label="Current recovery code" mono enterKeyHint="go" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX" value={gate === "no-backup" ? "7Q3ZD-XK9P2-M4TVE-0RH8N-1WYB6G" : ""} node="current" />
+          {gate === "no-backup" && (
+            <div data-node="fault">
+              <TransportError message="There's no backup on the server to open." />
+            </div>
+          )}
+          <WaitingCommit id={`${id}-show`} label="Show my key" reason="Waiting for your recovery code" waiting={gate !== "no-backup"} node="show" />
         </>
       ) : gate === "fault" ? (
         <div data-node="fault">
@@ -5938,8 +5951,10 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
    whose line answers something typed; `error` is the field's M3 error line;
    `lockRefused` a device lock the server would not issue (round 82, jakob
    2026-12-03, question 38): the box ticked, the limit line above
-   the commit in `SignInLimited`'s voice. */
-function RestoreBody({ value = "", error, lockRefused = false }) {
+   the commit in `SignInLimited`'s voice. `fault` is any other line in that
+   place, the box as the reader left it (jakob 2026-12-23, answers 137, 5 and 6). */
+function RestoreBody({ value = "", error, lockRefused = false, fault }) {
+  const line = lockRefused ? "Limit reached for now. Try again in a little while." : fault;
   return (
     <>
       <PageHeader backHref="#" backLabel="Back" />
@@ -5963,9 +5978,9 @@ function RestoreBody({ value = "", error, lockRefused = false }) {
           <Checkbox label="Don't remember this account on this device" checked={lockRefused} />
         </div>
 
-        {lockRefused && (
+        {line && (
           <p role="alert" style={{ margin: "16px 0 0", fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)", color: "var(--error)" }}>
-            Limit reached for now. Try again in a little while.
+            {line}
           </p>
         )}
 

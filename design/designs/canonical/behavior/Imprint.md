@@ -49,3 +49,7 @@ ALWAYS the back arrow reads a plain Back GIVEN Imprint was opened from another l
 WHEN the server answers the text's read with an error, at the page's opening or at a press of imprint.fault.retry -> imprint.fault reads That didn't go through. Try again. in the failure voice, over an outlined imprint.fault.retry AND the header and its back arrow stand (jakob 2026-12-23, M7)
 
 WHEN press the header back arrow, a plain Back, GIVEN Imprint was opened by its address with nothing behind it -> the app's root opens, the landing signed out and the feed signed in (jakob 2026-12-23, M9)
+
+WHEN press imprint.legal.terms GIVEN Imprint was reached from the join form by way of another legal page -> Terms opens on the version in force AND NEVER Accept stands on it (jakob 2026-12-23, answers 137, 11)
+
+WHEN press imprint.fault.retry -> imprint.fault stands until the read is 200ms late AND imprint.loading, reading Loading…, then stands in its place until the answer AND NEVER a spinner appears (jakob 2026-12-23, answers 137, 8)

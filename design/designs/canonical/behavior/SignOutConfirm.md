@@ -64,4 +64,6 @@ ALWAYS the fact that this device's key is backed up is sealed with the key after
 
 WHEN the dialog opens GIVEN a browser whose storage cannot be read -> settings.dialog.export draws nothing AND NEVER one of the three answers waits on it (jakob 2026-12-23, M12)
 
-WHEN reading a key this device keeps fails GIVEN settings.dialog.export stands -> under settings.dialog.export.lead stands the line YourKey or YourKeyGate reads for that failure AND NEVER one of the three answers waits on it (jakob 2026-12-23, M12)
+WHEN reading a key this device keeps fails GIVEN settings.dialog.export stands -> under settings.dialog.export.lead stands the line YourKey reads for that failure AND NEVER one of the three answers waits on it (jakob 2026-12-23, M12)
+
+ALWAYS the dialog's body stands without its first sentence, This browser holds the only copy of your key. on the web and This app holds the only copy of your key. on android, the rest of it as it reads, GIVEN settings.dialog.export.fault stands (jakob 2026-12-23, answers 137, 1)

@@ -1022,9 +1022,11 @@ Added by the post detail's and the profile's tables, each blessed (jakob 2026-10
 
 - `Back to Saved` · `Back to History` · `Back to Notifications` — the
   three named surfaces, by their titles.
-- `Back to the stream` — from the reel (its score's trace, an author
-  chip, a tag or a reference from its tags-and-references sheet), the
-  stream's own common noun.
+- `Back to the stream` — from the reel: every page opened from the
+  stream itself or from a references or cited-by sheet raised over it
+  (its score's trace, an author chip, a tag, a reference, a citing
+  post), the stream's own common noun. A page reached from inside the
+  comments raised over it reads `Back to the comments`.
 - `Back to the opinions` — from a profile's opinions list
   (`@ada · Opinions`), the list named by what it holds.
 - `Share this post` — the share control everywhere it appears. The
@@ -3012,9 +3014,21 @@ recovery code is 26 characters.` (jakob 2026-10-05). Either copy on `YourKey` an
 longer holds your key.` where this browser holds no seed, and `There's no
 backup on the server to open.` where the account has no backup there
 (*blessed (jakob 2026-12-23, M14)*). The key step on the deletion pages and
-the sign-out dialog reads the same line for the same failure, under its
-lead, and draws nothing where the browser's storage cannot be read (jakob
-2026-12-23, M12).
+the sign-out dialog, and on the frozen screen, reads the first line for a
+key that cannot be read, under its lead, and draws nothing where the
+browser's storage cannot be read (jakob 2026-12-23, M12; answers 137, 3).
+The second stands inside the step between the field and `Show my key`, the
+field keeping what was typed (jakob 2026-12-23, answers 137, 2).
+
+**Restore's lines above `Restore the key`** (`Restore`): `There's no
+backup on the server to open.` where the account has no backup there, and
+`Too many tries. Wait a little, then try again.` past the restore's rate
+limit, with no `Retry`, the field keeping what was typed (**drawn** on
+`Restore`'s `fault`). With `Don't remember this account on this device`
+ticked the device lock is asked for first, and every answer that is not a
+held lock, no answer among them, reads `Limit reached for now. Try again in
+a little while.`; a fault of the device's own storage reads `That didn't go
+through. Try again.` (jakob 2026-12-23, answers 137, 5 to 7).
 
 **Signing out without a backup** (`SignOutConfirm`, the don't-remember
 switch on and no recovery code): `Sign out without a backup?` / `This
@@ -3033,7 +3047,9 @@ reads `This app holds the only copy of your key. Signing out leaves
 your key, your draft and any opinions you kept pending here, locked
 until you sign in again. Erase them instead, and no one —
 including CoGra — can bring them back.` (*blessed (jakob
-2026-10-07; the custody clause jakob 2026-10-09)*). Between the body and
+2026-10-07; the custody clause jakob 2026-10-09)*). Where the key step
+reads its failed read's line, the body drops its first sentence, the only
+copy's (jakob 2026-12-23, answers 137, 1). Between the body and
 the answers stands the key step, the key itself shown before it can be
 locked or erased (jakob 2026-12-07, point 3; jakob 2026-12-21, point 18):
 `Your key is yours to keep. Copy it before you go.` over the key in
@@ -3061,7 +3077,9 @@ another device (which never erases a key, jakob 2026-12-03), can no
 longer open: its release answers that it is gone, the device holds the
 set but no lock id, or the released secret does not open it (auth.md,
 Device lock). The sign-in completes and the account is told once, in the
-security notice's vehicle, `Got it` its one control. With no recovery
+security notice's vehicle, `Got it` its one control. Where the account can
+never sign again, the device keeps that one fact after `Got it`, and its
+Your key page says so from then on (jakob 2026-12-23, answers 137, 4). With no recovery
 code: `Your key is gone for good` / `This browser held the only copy of
 your key, and it has no recovery code. Its lock can't be opened anymore.
 Your key, your draft and any opinions you kept pending here are gone — no

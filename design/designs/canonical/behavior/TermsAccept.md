@@ -49,3 +49,5 @@ WHEN Terms is opened from the join form GIVEN another account, one the announced
 WHEN press terms.text.contents.list.jump -> terms.text.contents.list stays open AND the system's Back leaves the page as terms.header.back does AND NEVER it undoes the jump (jakob 2026-12-23, M5)
 
 WHEN the page reads the newer text in the older one's place -> the keyboard focus goes to terms.header.title AND a screen reader hears the title (jakob 2026-12-23, M18)
+
+WHEN Terms is reached from the join form by way of Privacy or Imprint GIVEN another account, one the announced version waits for, is signed in behind the form -> terms.text reads the version in force AND NEVER terms.text.consent stands (jakob 2026-12-23, answers 137, 11)
