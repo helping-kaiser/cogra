@@ -18,6 +18,7 @@ import { postBackingHandler } from "@/test/backing";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere, meHandler } from "@/test/invites";
+import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { echoedMedia } from "@/test/media-echo";
 import { renderWithProviders } from "@/test/providers";
@@ -2303,4 +2304,27 @@ describe("PostEditRoute — the edit holds while the last change settles (EditCo
     await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
   });
+});
+
+// EditCompose.md:193, given an account that can never sign again; :135 names
+// `Not now` the seal's way out, back to the edit.
+it("says the account can't sign anymore at Sign the edit, with Not now alone", async () => {
+  serve(editablePost());
+  server.use(backupAnswers("none"));
+  loseTheLock("acct-1");
+  try {
+    draw({ keyOnDevice: false });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    const notice = await screen.findByTestId("post-edit-key-absent");
+    expect(notice.textContent).toBe(KEY_GONE_LAW);
+    expect(notice.querySelectorAll("a, button")).toHaveLength(0);
+    expect(screen.queryByTestId("home_restore")).not.toBeInTheDocument();
+    expect(screen.queryByText("Delete account")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("post-edit-not-now"));
+    expect(screen.getByTestId("postEdit.body.words.input")).toHaveValue("x");
+    expect(sign()).toBeInTheDocument();
+  } finally {
+    forgetTheLostLock("acct-1");
+  }
 });

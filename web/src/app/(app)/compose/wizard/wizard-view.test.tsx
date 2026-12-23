@@ -21,6 +21,7 @@ import { echoedMedia } from "@/test/media-echo";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { fakeWriteSigner } from "@/test/registration";
 import { settleFetches } from "@/test/fetch";
+import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { DEFAULT_P_DIRECTED, emptyWizard, type WizardState } from "@/lib/compose/wizard";
@@ -761,6 +762,26 @@ describe("the compose wizard", () => {
     expect(await screen.findByTestId("wizard-key-absent")).toBeInTheDocument();
     expect(screen.queryByTestId("wizard-sign")).not.toBeInTheDocument();
     expect(screen.getByTestId("wizard-keep-draft")).toBeInTheDocument();
+  });
+
+  // ComposeKeyAbsent.md:23, :25: nothing waits for a key that never comes; the
+  // header is the way out.
+  it("says the account can't sign anymore at the seal, with no restore and no kept draft", async () => {
+    server.use(backupAnswers("none"));
+    loseTheLock("acct-1");
+    try {
+      render(fakeDrafts(), false);
+      fireEvent.click(await screen.findByTestId("wizard-to-words"));
+      fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "words" } });
+      fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+      fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+      await waitFor(() => expect(screen.getByTestId("wizard-key-absent").textContent).toBe(KEY_GONE_LAW));
+      for (const id of ["wizard-restore-key", "wizard-keep-draft", "wizard-key-help", "wizard-sign"]) {
+        expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+      }
+    } finally {
+      forgetTheLostLock("acct-1");
+    }
   });
 
   // Restore.md:39, ComposeKeyAbsent.md:17 (jakob 2026-12-16, point 20): a
