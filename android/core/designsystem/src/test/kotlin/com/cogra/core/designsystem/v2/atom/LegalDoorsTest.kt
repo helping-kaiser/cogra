@@ -123,7 +123,8 @@ class LegalDoorsTest {
     @Test
     fun theFootEndsALongPageAndScrollsWithIt() {
         show { Page(2000.dp) }
-        assertThat(bounds("content").height).isWithin(1f).of(with(compose.density) { 2000.dp.toPx() })
+        val content = compose.onNodeWithTag("content").fetchSemanticsNode().size.height
+        assertThat(content.toFloat()).isWithin(1f).of(with(compose.density) { 2000.dp.toPx() })
         compose.onNodeWithTag("signIn.legal.terms").performScrollTo().assertIsDisplayed()
         assertThat(bounds(node.tag).bottom).isWithin(1f).of(screenBottom())
     }

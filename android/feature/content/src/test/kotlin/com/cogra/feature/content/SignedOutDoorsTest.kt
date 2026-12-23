@@ -20,6 +20,7 @@ import androidx.compose.ui.test.swipeUp
 import com.cogra.core.designsystem.v2.atom.LegalDoorPage
 import com.cogra.core.designsystem.v2.atom.LegalDoorsHost
 import com.cogra.core.designsystem.v2.atom.LocalLegalDoors
+import com.cogra.domain.score.TraceOrigin
 import com.cogra.domain.score.TraceThingKind
 import com.cogra.domain.testing.TraceCast
 import com.cogra.domain.testing.testPost
