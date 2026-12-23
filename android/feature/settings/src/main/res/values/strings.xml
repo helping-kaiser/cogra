@@ -24,7 +24,6 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_auto">Auto</string>
-    <string name="settings_theme_footnote">Auto follows your device\'s own setting, and the choice stays on this device.</string>
 
     <string name="settings_stance">Giving an opinion</string>
     <string name="settings_stance_pad">The pad</string>
