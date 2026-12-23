@@ -51,7 +51,6 @@ import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.rememberCollapsingTop
 import com.cogra.core.designsystem.v2.atom.EmptyState
-import com.cogra.core.designsystem.v2.atom.LegalDoorsTop
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.StanceRow
@@ -107,24 +106,20 @@ fun ProfileStancesScreen(
     Scaffold(
         modifier = Modifier.dataNodeSurface(),
         topBar = {
-            Column {
-                // THE TAB ROW STANDS DIRECTLY UNDER THE BAR, and both collapse with
-                // the page and return on the way up (ProfileStances.md:59).
-                CollapsingTopBand(top) {
-                    Column {
-                        PageHeader(
-                            title = state.profile?.let { title(state) },
-                            onBack = onBack,
-                            backContentDescription = stringResource(
-                                if (state.own) R.string.stances_back_own else R.string.stances_back_other,
-                            ),
-                            node = PROFILE_STANCES / "header",
-                        )
-                        DirectionTabs(state, onDirection)
-                    }
+            // THE TAB ROW STANDS DIRECTLY UNDER THE BAR, and both collapse with
+            // the page and return on the way up (ProfileStances.md:59).
+            CollapsingTopBand(top) {
+                Column {
+                    PageHeader(
+                        title = state.profile?.let { title(state) },
+                        onBack = onBack,
+                        backContentDescription = stringResource(
+                            if (state.own) R.string.stances_back_own else R.string.stances_back_other,
+                        ),
+                        node = PROFILE_STANCES / "header",
+                    )
+                    DirectionTabs(state, onDirection)
                 }
-                // A guest's doors are the last of that top (ProfileStances.md:61).
-                LegalDoorsTop(top, PROFILE_STANCES / "legal")
             }
         },
     ) { padding ->

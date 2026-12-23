@@ -4,7 +4,6 @@
 
 package com.cogra.feature.explore
 
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -15,8 +14,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import com.cogra.core.designsystem.v2.atom.LegalDoorsHost
-import com.cogra.core.designsystem.v2.atom.LocalLegalDoors
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.search.SearchFilter
 import com.cogra.domain.search.SearchHit
@@ -62,15 +59,13 @@ class ExploreBoardsTest {
     private fun everyPathStands(board: String, vararg states: ExploreUiState, afterwards: () -> Unit = {}) {
         var state by mutableStateOf(states.first())
         compose.setContent {
-            CompositionLocalProvider(LocalLegalDoors provides LegalDoorsHost(state.guest) {}) {
-                key(state) {
-                    ExploreScreen(
-                        state = state,
-                        doors = ExploreDoors({}, { _, _ -> }, {}, {}, {}),
-                        actions = ExploreActions(),
-                        now = now,
-                    )
-                }
+            key(state) {
+                ExploreScreen(
+                    state = state,
+                    doors = ExploreDoors({}, { _, _ -> }, {}, {}, {}),
+                    actions = ExploreActions(),
+                    now = now,
+                )
             }
         }
         val worn = states.flatMap {

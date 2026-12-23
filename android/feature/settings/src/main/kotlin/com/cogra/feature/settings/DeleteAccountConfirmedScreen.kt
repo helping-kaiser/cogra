@@ -45,8 +45,6 @@ import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
-import com.cogra.core.designsystem.v2.atom.LegalDoorsAlone
-import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
@@ -250,7 +248,7 @@ fun DeleteAccountConfirmedScreen(
     onBackToSettings: () -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    if (state.landing == ConfirmedLanding.Loading) return LegalDoorsAlone(DeleteAccountPage / "legal")
+    if (state.landing == ConfirmedLanding.Loading) return
     if (state.landing == ConfirmedLanding.Dead) {
         DeadLinkLanding(signedIn = signedIn, onBackToSettings = onBackToSettings, onSignIn = onSignIn)
         return
@@ -297,7 +295,6 @@ fun DeleteAccountConfirmedScreen(
                     .fillMaxWidth()
                     .dataNode(page / "onward"),
             )
-            LegalDoorsFoot(page / "legal")
         }
     }
 }
@@ -338,7 +335,6 @@ private fun DeadLinkLanding(signedIn: Boolean, onBackToSettings: () -> Unit, onS
                 .fillMaxWidth()
                 .dataNode(page / "onward"),
         )
-        LegalDoorsFoot(page / "legal")
     }
 }
 

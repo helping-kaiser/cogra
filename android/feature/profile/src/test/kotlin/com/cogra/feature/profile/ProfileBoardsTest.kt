@@ -17,8 +17,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.cogra.core.designsystem.LocalShowExactValues
 import com.cogra.core.designsystem.dataNode
-import com.cogra.core.designsystem.v2.atom.LegalDoorsHost
-import com.cogra.core.designsystem.v2.atom.LocalLegalDoors
 import com.cogra.crypto.Family
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
@@ -59,10 +57,9 @@ class ProfileBoardsTest {
         vararg stands: @Composable () -> Unit,
     ) {
         compose.setContent {
-            CompositionLocalProvider(
-                LocalLegalDoors provides LegalDoorsHost(signedOut = true) {},
-                LocalShowExactValues provides true,
-            ) { key(stand) { stands[stand]() } }
+            CompositionLocalProvider(LocalShowExactValues provides true) {
+                key(stand) { stands[stand]() }
+            }
         }
         val worn = stands.indices.flatMap {
             stand = it

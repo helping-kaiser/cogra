@@ -154,12 +154,7 @@ private fun NavController.openLegalPage(kind: LegalDocumentKind, door: LegalDoor
  */
 internal fun NavController.openFromLegalDoors(page: LegalDoorPage) {
     val from = currentBackStackEntry?.takeIf { it.lifecycle.currentState == Lifecycle.State.RESUMED } ?: return
-    val door = when {
-        // The Terms of the join form are the version in force, whoever is signed in (Join.md:139).
-        from.destination.hasRoute<Join>() -> LegalDoor.JOIN
-        from.destination.isLegalPage() -> LegalDoor.LEGAL_PAGE
-        else -> LegalDoor.FOOT_LINE
-    }
+    val door = if (from.destination.isLegalPage()) LegalDoor.LEGAL_PAGE else LegalDoor.FOOT_LINE
     val kind = when (page) {
         LegalDoorPage.IMPRINT -> LegalDocumentKind.IMPRINT
         LegalDoorPage.PRIVACY -> LegalDocumentKind.PRIVACY_POLICY

@@ -31,10 +31,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.withResumed
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.dataNode
@@ -43,7 +41,6 @@ import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograPasswordField
-import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
@@ -223,10 +220,8 @@ fun ResetNewRoute(
 ) {
     LaunchedEffect(token) { viewModel.start(token) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    // An answer that lands while a legal page stands over this one waits for the reader's return.
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(state.done, lifecycle) { if (state.done) lifecycle.withResumed { onSignIn() } }
-    LaunchedEffect(state.expired, lifecycle) { if (state.expired) lifecycle.withResumed { onExpired() } }
+    LaunchedEffect(state.done) { if (state.done) onSignIn() }
+    LaunchedEffect(state.expired) { if (state.expired) onExpired() }
     BackHandler(onBack = onLeave)
     if (!state.checked || state.expired) {
         ResetLinkCheckScreen(
@@ -247,8 +242,7 @@ fun ResetNewRoute(
 /**
  * What stands before the form (ResetNew.md:5-15): nothing for the check's
  * first 200ms, then `Loading…` at the column's head; a check that did not
- * answer with the link reads its [fault] over an outlined `Retry`. The legal
- * doors end the page in every one of them (:75).
+ * answer with the link reads its [fault] over an outlined `Retry`.
  */
 @Composable
 private fun ResetLinkCheckScreen(fault: ResetLinkFault?, waiting: Boolean, onRetry: () -> Unit) {
@@ -266,7 +260,6 @@ private fun ResetLinkCheckScreen(fault: ResetLinkFault?, waiting: Boolean, onRet
             } else if (late) {
                 LoadingState(testTag = (RESET / "loading").tag)
             }
-            LegalDoorsFoot(RESET / "legal", everyReader = true)
         }
     }
 }
@@ -297,7 +290,7 @@ fun ResetNewScreen(
     onConfirmChange: (String) -> Unit,
     onSubmit: () -> Unit,
 ) {
-    // ResetNew.md:77: every way out refuses a press, undimmed, from 200ms after
+    // ResetNew.md:71: every way out refuses a press, undimmed, from 200ms after
     // the press of Set the new password until its answer.
     val held = rememberParticiple(state.inFlight)
     BackHandler(enabled = held) {}
@@ -347,7 +340,6 @@ fun ResetNewScreen(
                 text = stringResource(R.string.reset_new_note),
                 modifier = Modifier.dataNode(RESET / "note"),
             )
-            LegalDoorsFoot(RESET / "legal", everyReader = true, held = held)
         }
     }
 }
