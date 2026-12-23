@@ -46,6 +46,7 @@ import { SEVERED_LABEL } from "@/lib/ui/stance-readout";
 import type { ReferenceClaimNode } from "@/lib/references/claims";
 import { targetView, untypedTargetView } from "@/lib/references/normalize";
 import type { ReferenceTargetView } from "@/lib/references/draft";
+import { doorWithOrigin } from "@/lib/references/row-door";
 import { personHref, tagPageHref } from "@/lib/ui/back-origin";
 import { Button } from "@/lib/ui/button";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
@@ -308,9 +309,7 @@ export function RefsSheet({
           const href =
             view.kind === "User" && view.href !== null && view.handle !== undefined
               ? personHref(view.handle, from)
-              : view.href !== null && citedPostFrom !== null
-                ? `${view.href}?from=${encodeURIComponent(citedPostFrom)}`
-                : view.href;
+              : doorWithOrigin(view.href, citedPostFrom);
           return (
             <ReferenceRow
               key={claim.targetId}

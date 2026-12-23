@@ -20,6 +20,7 @@ import { REMOVED_BY_AUTHOR } from "@/lib/saved/row-content";
 import { REMOVED_UNDER_RULES } from "@/lib/stance/kept-preview";
 
 import type { ReferenceTargetView } from "./draft";
+import { commentDoor, postDoor } from "./row-door";
 
 /** D7: the creation-batch cap, mirrored client-side (server is authoritative). */
 export const REFERENCE_BATCH_CAP = 10;
@@ -84,31 +85,11 @@ export type ReferenceTargetNode = {
     readonly mimeType?: string;
     readonly coverMedia?: { readonly url: string } | null;
   }[];
-  /** `Comment` — where it hangs, walked up to find the post it reads on. */
-  readonly target?: CommentTargetNode;
+  /** `Comment` — the post its thread hangs under, at any depth of reply. */
+  readonly post?: { readonly id: string } | null;
   /** `Post`, `Comment` — the payload removal, where the citation's own read selects it. */
   readonly removal?: { readonly by: string } | null;
 };
-
-type CommentTargetNode =
-  | { readonly __typename: string; readonly id?: string; readonly target?: CommentTargetNode }
-  | null
-  | undefined;
-
-/**
- * The post a comment reads on. Comment permalinks are a parked item, so
- * a referenced comment opens the post carrying it; a nested reply walks
- * up until it finds one. Null when the selection did not reach a post,
- * which renders as a plain non-navigating chip.
- */
-function carryingPost(target: CommentTargetNode): string | null {
-  let node = target ?? null;
-  while (node !== null && node !== undefined) {
-    if (node.__typename === "Post" && node.id !== undefined) return node.id;
-    node = node.target ?? null;
-  }
-  return null;
-}
 
 /** An author's handle as a label prefix — "@ada: " — when one is known. */
 function attribution(handle: string | null | undefined): string {
@@ -172,20 +153,18 @@ export function targetView(
       return {
         kind: "Post",
         label: `${attribution(node.author?.handle)}${text}`,
-        href: node.id === undefined ? null : `/posts/${node.id}`,
+        href: postDoor(node.id),
         ...pickerFields(node, text),
         ...(node.attachments === undefined ? {} : { cover: coverOf(node) }),
       };
     }
-    case "Comment": {
-      const post = carryingPost(node.target);
+    case "Comment":
       return {
         kind: "Comment",
         label: `${attribution(node.author?.handle)}${snippet(node.content?.value)}`,
-        href: post === null ? null : `/posts/${post}`,
+        href: commentDoor(node.id, node.post),
         ...pickerFields(node, snippet(node.content?.value)),
       };
-    }
   }
   return untypedTargetView(targetId);
 }

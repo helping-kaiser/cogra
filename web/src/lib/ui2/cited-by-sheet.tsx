@@ -32,6 +32,7 @@
 // display only; only viewer-rooted forward paths shape a rank.
 
 import type { CitingArtifactView, CitingTarget } from "@/lib/api/references-api";
+import { commentDoor, doorWithOrigin, postDoor } from "@/lib/references/row-door";
 import { postTitle } from "@/lib/saved/row-content";
 import { postPreview, removalMark } from "@/lib/stance/kept-preview";
 import { instance, part, type DataNode } from "@/lib/ui/data-node";
@@ -76,22 +77,17 @@ function citingView(target: CitingTarget | null): {
       kind: "post",
       name: removed ?? postTitle(target),
       src: removed === null ? postPreview(target).src : null,
-      href: `/posts/${target.id}`,
+      href: postDoor(target.id),
       redacted: removed !== null,
     };
   }
   if (target?.__typename === "Comment") {
-    // A citing comment opens the thread it answers, per the screen graph — a
-    // comment has no surface of its own. One hop is what the document asks
-    // for; a reply nested deeper keeps its row without a destination rather
-    // than paying for a walk up the chain.
-    const root = target.target?.__typename === "Post" ? target.target.id : null;
     const removed = removalMark(target.removal);
     return {
       kind: "comment",
       name: removed ?? target.content.value ?? "",
       src: null,
-      href: root === null ? null : `/posts/${root}`,
+      href: commentDoor(target.id, target.post),
       redacted: removed !== null,
     };
   }
@@ -154,7 +150,7 @@ export function CitedBySheet({
             name={view.name}
             src={view.src}
             redacted={view.redacted}
-            href={view.href !== null && from !== null ? `${view.href}?from=${encodeURIComponent(from)}` : view.href}
+            href={doorWithOrigin(view.href, from)}
             // The sheet is the door, not the destination: dropped as a row is
             // followed, so Back lands where the reader opened it from.
             onOpen={onClose}
