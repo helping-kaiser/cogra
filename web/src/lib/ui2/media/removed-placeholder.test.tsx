@@ -29,12 +29,12 @@ describe("RemovedPlaceholder", () => {
     expect(screen.getByText("A passed proposal removed it. The decision is public.")).toBeInTheDocument();
   });
 
-  // LadderStates.md:33-37: the platform's first line. No proposal passed, so
-  // never that sentence; CoGra's own second line waits for the owner's words.
-  it("says CoGra's own removal in the platform's first line alone, dated", () => {
+  // LadderStates.md:33, :35, :37 (jakob 2026-12-23, record 140):
+  // one second line whatever the cause, and never the passed proposal's.
+  it("says CoGra's own removal under the platform's rules, by CoGra, dated", () => {
     render(<RemovedPlaceholder reason="cogra" when="2h" node={{ path: "postDetail.card.removalMark" }} />);
-    expect(screen.getByTestId("postDetail.card.removalMark").textContent).toBe("Removed under the platform's rules2h");
-    expect(screen.queryByTestId("postDetail.card.removalMark.detail")).toBeNull();
+    expect(screen.getByTestId("postDetail.card.removalMark").textContent).toBe("Removed under the platform's rulesCoGra removed it.2h");
+    expect(screen.getByTestId("postDetail.card.removalMark.detail")).toHaveTextContent(/^CoGra removed it\.$/);
   });
 
   it("never lets the two wordings read alike", () => {

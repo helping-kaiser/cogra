@@ -24,8 +24,8 @@ describe("the node's mark", () => {
     expect(removalReason(marked("MODERATION"))).toBe("platform");
   });
 
-  // LadderStates.md:37 — swept with an account CoGra ended: the platform's
-  // line, told apart from a proposal's, whose second line would be false.
+  // LadderStates.md:33, :35, :37 (jakob 2026-12-23, record 140):
+  // told apart from a proposal's, whose second line would be false.
   it("reads CoGra's own removal as neither the author's nor a proposal's", () => {
     expect(removalReason(marked("PLATFORM"))).toBe("cogra");
   });
