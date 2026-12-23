@@ -4542,7 +4542,8 @@
     "DeleteAccount": {
       "prefix": "deleteAccount",
       "keys": {
-        "deleteAccount.commit": "the reader chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+        "deleteAccount.commit": "the reader chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "deleteAccount.export": "the gate chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "deleteAccount.body": [],
@@ -4550,17 +4551,46 @@
           "member",
           "applicant"
         ],
-        "deleteAccount.export": [],
+        "deleteAccount.export": [
+          "code",
+          "cancelled"
+        ],
+        "deleteAccount.export.current": [
+          "code"
+        ],
+        "deleteAccount.export.current.input": [
+          "code"
+        ],
+        "deleteAccount.export.current.label": [
+          "code"
+        ],
         "deleteAccount.export.hex": [],
         "deleteAccount.export.hex.copy": [],
         "deleteAccount.export.hex.label": [],
         "deleteAccount.export.hex.value": [],
-        "deleteAccount.export.lead": [],
+        "deleteAccount.export.lead": [
+          "code",
+          "cancelled"
+        ],
         "deleteAccount.export.pem": [],
         "deleteAccount.export.pem.copy": [],
         "deleteAccount.export.pem.label": [],
         "deleteAccount.export.pem.value": [],
-        "deleteAccount.export.unkept": [],
+        "deleteAccount.export.sealed": [
+          "code"
+        ],
+        "deleteAccount.export.show": [
+          "code",
+          "cancelled"
+        ],
+        "deleteAccount.export.show.action": [
+          "code",
+          "cancelled"
+        ],
+        "deleteAccount.export.unkept": [
+          "code",
+          "cancelled"
+        ],
         "deleteAccount.goes": [],
         "deleteAccount.goes.label": [],
         "deleteAccount.header": [],
@@ -4737,20 +4767,48 @@
     },
     "DeleteAccountPending": {
       "prefix": "deleteAccount",
-      "keys": {},
+      "keys": {
+        "deleteAccount.export": "the gate chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+      },
       "nodes": {
         "deleteAccount.body": [],
         "deleteAccount.cancel": [],
-        "deleteAccount.export": [],
+        "deleteAccount.export": [
+          "code",
+          "cancelled"
+        ],
+        "deleteAccount.export.current": [
+          "code"
+        ],
+        "deleteAccount.export.current.input": [
+          "code"
+        ],
+        "deleteAccount.export.current.label": [
+          "code"
+        ],
         "deleteAccount.export.hex": [],
         "deleteAccount.export.hex.copy": [],
         "deleteAccount.export.hex.label": [],
         "deleteAccount.export.hex.value": [],
-        "deleteAccount.export.lead": [],
+        "deleteAccount.export.lead": [
+          "code",
+          "cancelled"
+        ],
         "deleteAccount.export.pem": [],
         "deleteAccount.export.pem.copy": [],
         "deleteAccount.export.pem.label": [],
         "deleteAccount.export.pem.value": [],
+        "deleteAccount.export.sealed": [
+          "code"
+        ],
+        "deleteAccount.export.show": [
+          "code",
+          "cancelled"
+        ],
+        "deleteAccount.export.show.action": [
+          "code",
+          "cancelled"
+        ],
         "deleteAccount.header": [],
         "deleteAccount.header.back": [],
         "deleteAccount.title": []
