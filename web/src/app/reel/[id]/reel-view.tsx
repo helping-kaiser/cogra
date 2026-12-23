@@ -905,7 +905,7 @@ function Clip({
           Reel.md:29-45; jakob 2026-12-22): its own shape, centred, a clip of
           9:16 or taller filling an upright stage and standing whole on one at
           least as wide as tall, every other whole. The stage is the size query
-          container that decides it (`FULL_HEIGHT`). The shape is the post's,
+          container that decides it (`STAGE_FIT`). The shape is the post's,
           or the player's where the post states none (:37).
           The veiled clip follows the same fit (ReelSensitive.md:13): it
           stays mounted and blurred in place, so the unveil moves nothing and

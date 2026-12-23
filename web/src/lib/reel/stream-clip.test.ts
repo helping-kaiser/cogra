@@ -64,14 +64,14 @@ describe("the stream's fit", () => {
   const W = 9 / 16;
 
   it("fills with a clip of 9:16 or taller, and stands every wider one whole", () => {
-    expect(streamFit(W)).toBe("height");
-    expect(streamFit(9 / 21)).toBe("height");
+    expect(streamFit(W)).toBe("stage");
+    expect(streamFit(9 / 21)).toBe("stage");
     for (const wider of [2 / 3, 3 / 4, 4 / 5, 1, 16 / 9]) expect(streamFit(wider)).toBe("contain");
   });
 
   it("counts a shape within one percent of 9:16 as 9:16", () => {
-    expect(streamFit(1080 / 1918)).toBe("height");
-    expect(streamFit(W * 1.0099)).toBe("height");
+    expect(streamFit(1080 / 1918)).toBe("stage");
+    expect(streamFit(W * 1.0099)).toBe("stage");
     expect(streamFit(W * 1.0101)).toBe("contain");
     // 1.05 % wider than 9:16.
     expect(streamFit(1080 / 1900)).toBe("contain");
@@ -84,14 +84,14 @@ describe("the stream's fit", () => {
 
 /**
  * THE LAW IN NUMBERS. `drawn` is what the CSS each fit wears computes to, on a
- * stage 100 wide: `height` is `FULL_HEIGHT` (`aspect.ts`), the box the stage,
+ * stage 100 wide: `stage` is `STAGE_FIT` (`aspect.ts`), the box the stage,
  * its picture covering it where the stage is taller than wide and contained in
  * it elsewhere; `contain` is CSS Images 3's contain. jsdom lays nothing out, so
  * this holds the arithmetic, and the component's test holds the classes.
  */
 function drawn(clip: number, stageHeight: number) {
   const stage = { width: 100, height: stageHeight };
-  const covers = streamFit(clip) === "height" && stage.height > stage.width;
+  const covers = streamFit(clip) === "stage" && stage.height > stage.width;
   const height = (covers ? Math.max : Math.min)(stage.width / clip, stage.height);
   const width = height * clip;
   const seen = { width: Math.min(width, stage.width), height: Math.min(height, stage.height) };
