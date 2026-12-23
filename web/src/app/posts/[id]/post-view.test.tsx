@@ -2914,7 +2914,8 @@ describe("PostView", () => {
     expect(screen.queryByTestId("post-topic-rust-remove")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId(byNode("postDetail.header.menu")));
     fireEvent.click(screen.getByTestId("postDetail.menuSheet.edit"));
-    expect(routerPush).toHaveBeenCalledWith("/compose?post=p1");
+    // The edit began on this page, and is left toward it (EditCompose.md:179).
+    expect(routerPush).toHaveBeenCalledWith("/compose?post=p1&from=post%3Ap1");
   });
 
   // SENSITIVE STAYS IN EDIT (jakob 2026-09-14): marking a published post is
@@ -2931,7 +2932,7 @@ describe("PostView", () => {
     });
     fireEvent.click(await screen.findByTestId(byNode("postDetail.header.menu")));
     fireEvent.click(screen.getByTestId("postDetail.menuSheet.markSensitive"));
-    expect(routerPush).toHaveBeenCalledWith("/compose?post=p1");
+    expect(routerPush).toHaveBeenCalledWith("/compose?post=p1&from=post%3Ap1");
   });
 
   it("shows read-only chips on the viewer's own COMMENT too", async () => {
