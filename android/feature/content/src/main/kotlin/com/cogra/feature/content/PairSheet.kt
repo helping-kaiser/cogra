@@ -71,6 +71,7 @@ import com.cogra.core.designsystem.PairRanges
 import com.cogra.core.designsystem.PairSliders
 import com.cogra.core.designsystem.StancePoint
 import com.cogra.core.designsystem.TagPoint
+import com.cogra.core.designsystem.UNREACHABLE_EMOJI
 import com.cogra.core.designsystem.bundleReadout
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.hundredth
@@ -78,6 +79,7 @@ import com.cogra.core.designsystem.pair
 import com.cogra.core.designsystem.tagReadout
 import com.cogra.core.designsystem.twoPlaces
 import com.cogra.core.designsystem.twoPlacesUnsigned
+import com.cogra.core.designsystem.unreachableHeadLabel
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
@@ -271,14 +273,10 @@ private fun AddedPickBody(
 ) {
     var exact by rememberSaveable(standing.targetId) { mutableStateOf(false) }
     val landing = standing.landingOf(StancePair(pick.directed, pick.interest))
+    val current = pairReading(CURRENT_LABEL, PairPoint(standing.relevance, standing.support))
     Column(verticalArrangement = Arrangement.spacedBy(Space.x2)) {
-        StandingReadout(
-            label = CURRENT_LABEL,
-            pair = PairPoint(standing.relevance, standing.support),
-            testTag = "${prefix}_current",
-            live = false,
-        )
-        StandingReadout(PICK_LABEL, pick, "${prefix}_readout", big = true)
+        StandingReadout(current, "${prefix}_current", live = false)
+        StandingReadout(pairReading(PICK_LABEL, pick), "${prefix}_readout", big = true)
     }
     if (exact) {
         ExactPick(pick, onPick, prefix)
@@ -293,11 +291,7 @@ private fun AddedPickBody(
             testTag = "${prefix}_field",
         )
     }
-    StandingReadout(
-        label = RESULTING_LABEL,
-        pair = PairPoint(landing.pDirected, landing.pInterest),
-        testTag = "${prefix}_landing",
-    )
+    StandingReadout(landingReading(landing), "${prefix}_landing")
 }
 
 /**
@@ -379,23 +373,56 @@ private fun TypedAxis(question: String, value: Double, testTag: String, onChange
 /** A typed field's text. Root locale: it goes back through [toDoubleOrNull], which reads no decimal comma. */
 private fun typedText(value: Double): String = String.format(Locale.ROOT, "%.2f", value)
 
+/** One of the edit's readouts: a label over a face and its numbers, or the words that stand where no pair does. */
+private class StandingReading(
+    val spoken: String,
+    val label: String? = null,
+    val face: String? = null,
+    val pair: String? = null,
+    val words: String? = null,
+)
+
+/** A pair as the edit's sheet reads it, under the bundle's own name for it. */
+@Composable
+private fun pairReading(label: String, pair: PairPoint): StandingReading {
+    val reading = citationReading(label, pair)
+    return StandingReading(reading.spoken, label, reading.face, reading.pair)
+}
+
 /**
- * One of the edit's three readouts, formatted alike and ranged left as the
- * stance pad's are (`StanceReadout.jsx`): the quantity's name over the face,
- * and the numbers in geek mode. The pick's reads one rung larger.
+ * What the pick comes to, in the master's order (`StanceReadout.jsx`,
+ * `landingParts`): nothing left, then one number at zero, then the pair.
+ */
+@Composable
+private fun landingReading(landing: StancePair): StandingReading {
+    val directedZero = landing.pDirected == 0.0
+    val interestZero = landing.pInterest == 0.0
+    if (directedZero && interestZero) {
+        val words = stringResource(DesignR.string.stance_severance_reached)
+        return StandingReading(spoken = words, words = words)
+    }
+    if (directedZero || interestZero) {
+        val head = stringResource(unreachableHeadLabel(StancePoint(landing.pDirected, landing.pInterest)))
+        val tail = stringResource(DesignR.string.stance_unreachable_tail)
+        val words = stringResource(DesignR.string.stance_unreachable_line, head, tail)
+        return StandingReading("$RESULTING_LABEL: $words", RESULTING_LABEL, UNREACHABLE_EMOJI, words = words)
+    }
+    return pairReading(RESULTING_LABEL, PairPoint(landing.pDirected, landing.pInterest))
+}
+
+/**
+ * A readout as the stance pad draws its three (`StanceReadout.jsx`), ranged
+ * left: the quantity's name over the face, and the numbers in geek mode. The
+ * pick's reads one rung larger.
  */
 @Composable
 private fun StandingReadout(
-    label: String,
-    pair: PairPoint,
+    reading: StandingReading,
     testTag: String,
     big: Boolean = false,
     /** Said again as the pick moves; what stands never moves. */
     live: Boolean = true,
 ) {
-    val reading = citationReading(label, pair)
-    val type = MaterialTheme.typography
-    val colors = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -405,30 +432,46 @@ private fun StandingReadout(
             }
             .testTag(testTag),
     ) {
-        Text(
-            text = label,
-            style = type.labelSmall,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.clearAndSetSemantics { },
-        )
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.x2)) {
+        reading.label?.let {
             Text(
-                text = reading.face,
-                style = (if (big) type.titleLarge else type.titleMedium).copy(lineHeight = TypeTokens.FaceLineHeight),
+                text = it,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.clearAndSetSemantics { },
             )
-            if (LocalShowExactValues.current) {
+        }
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.x2)) {
+            reading.face?.let { ReadoutFace(it, big) }
+            reading.pair?.takeIf { LocalShowExactValues.current }?.let { pair ->
                 Text(
-                    text = reading.pair,
-                    style = type.bodySmall,
-                    color = if (big) colors.onSurface else colors.onSurfaceVariant,
+                    text = pair,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.run { if (big) onSurface else onSurfaceVariant },
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.clearAndSetSemantics { this.testTag = "${testTag}_pair" },
                 )
             }
+            reading.words?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clearAndSetSemantics { },
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun ReadoutFace(face: String, big: Boolean) {
+    val style = MaterialTheme.typography.run { if (big) titleLarge else titleMedium }
+    Text(
+        text = face,
+        style = style.copy(lineHeight = TypeTokens.FaceLineHeight),
+        modifier = Modifier.clearAndSetSemantics { },
+    )
 }
 
 /**

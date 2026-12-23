@@ -425,6 +425,20 @@ class EditPairSheetTest {
         assertThat(references.adds.single().toClaim()).isEqualTo(ReferenceClaim("p2", 0.5, 0.0))
     }
 
+    /** The master's words where the pick leaves no pair to read: 0.10 - 0.10 = 0 on one number, then on both. */
+    @Test
+    fun aPickThatLandsOnZeroSaysSoInTheMastersWords() {
+        standingCitation()
+        postEdit()
+        openTheExactRoute()
+        slide("post_edit_reference_pair_exact_interest", -0.1f)
+        node("post_edit_reference_pair_landing").assertContentDescriptionEquals(
+            "Resulting: For it, no interest either way — this won't shape anyone's feed.",
+        )
+        slide("post_edit_reference_pair_exact_directed", -0.1f)
+        node("post_edit_reference_pair_landing").assertContentDescriptionEquals("This takes you back to zero.")
+    }
+
     /** RefPairEdit.md:3 on every opening, an edit that already holds a pick included. */
     @Test
     fun aSecondOpeningStartsAtTheOriginOverWhatStillStands() {
