@@ -2387,12 +2387,10 @@ CREATE TABLE legal_versions (
     CHECK (applies_from >= announced_at)
 );
 
--- A version's text, one row per language (a BCP 47 tag). The Imprint's
--- is one row tagged `mul`, multiple languages: the German text first and
--- the English after it, in the one text. body is Markdown, its
--- sections from the second heading level down; the page supplies the
--- document's title. The text of a version in use never changes: a
--- change is a new version.
+-- A version's text, one row per language (a BCP 47 tag). body is
+-- Markdown, its sections from the second heading level down; the page
+-- supplies the document's title. The text of a version in use never
+-- changes: a change is a new version.
 CREATE TABLE legal_texts (
     document TEXT    NOT NULL,
     version  INTEGER NOT NULL,
@@ -2405,9 +2403,9 @@ CREATE TABLE legal_texts (
 
 Migrations seed version 1 of each document, in force at once, with
 placeholder text that says it is one: the Terms and the Privacy Policy
-in English, the Imprint in German and English. A later migration puts
-the final text in its place before release — the one change a version's
-text ever takes.
+in English, the Imprint in German and in English, one row each. A later
+migration puts the final text in its place before release — the one
+change a version's text ever takes.
 
 ---
 
