@@ -30,12 +30,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.DataNode
-import com.cogra.core.designsystem.R as DesignR
 import com.cogra.core.designsystem.RecoveryCodeKeyboardOptions
 import com.cogra.core.designsystem.v2.atom.CograTextField
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.domain.identity.RestoreResult
+import com.cogra.core.designsystem.R as DesignR
 
 @Composable
 fun RestoreRoute(
