@@ -6,6 +6,9 @@
 // session's (`EXPLICIT_BEARER_HEADER`): the sign-in's leg runs before its
 // fresh pair is stored. A call without one rides the stored session through
 // the guard, refreshed and replayed like any other.
+//
+// A lock a legal hold keeps shut is refused in the errors array; the release and
+// the discard answer it as a refusal, which the sign-in reads apart from a fault.
 
 package com.cogra.network.repo
 
@@ -17,6 +20,7 @@ import com.cogra.domain.repo.DeviceLockRepository
 import com.cogra.domain.repo.IssuedLock
 import com.cogra.network.auth.AuthGuard
 import com.cogra.network.auth.EXPLICIT_BEARER_HEADER
+import com.cogra.network.frozenAsRefusal
 import com.cogra.network.graphql.DiscardDeviceLockMutation
 import com.cogra.network.graphql.IssueDeviceLockMutation
 import com.cogra.network.graphql.ReleaseDeviceLockMutation
@@ -58,13 +62,13 @@ class DeviceLockRepositoryImpl @Inject constructor(
             client.mutation(ReleaseDeviceLockMutation(ReleaseDeviceLockInput(lock, password))).bearer(accessToken)
                 .payloadOutcome({ it.releaseDeviceLock.userErrors.map { e -> e.userErrorFields } }) {
                     secretOf(it.releaseDeviceLock.secret)
-                }
+                }.frozenAsRefusal()
         }
 
     override suspend fun discard(lock: String, accessToken: String?): Outcome<Unit> = guarded(accessToken) {
         client.mutation(DiscardDeviceLockMutation(DiscardDeviceLockInput(lock))).bearer(accessToken)
             .payloadOutcome({ it.discardDeviceLock.userErrors.map { e -> e.userErrorFields } }) {
                 it.discardDeviceLock.ok?.takeIf { ok -> ok }?.let { Unit }
-            }
+            }.frozenAsRefusal()
     }
 }

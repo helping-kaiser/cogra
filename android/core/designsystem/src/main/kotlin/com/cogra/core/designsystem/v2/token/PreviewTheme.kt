@@ -5,7 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import com.cogra.core.designsystem.LocalErrorOnSnackbar
 
 /**
  * A theme for `@Preview` and for this module's own Robolectric tests — **not**
@@ -37,10 +39,14 @@ fun Cogra2PreviewTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) PreviewDarkColors else PreviewLightColors,
-        content = content,
-    )
+    // `inverseError` is the other theme's own `error` (`ColorSchemeTest`).
+    val inverseError = (if (darkTheme) PreviewLightColors else PreviewDarkColors).error
+    CompositionLocalProvider(LocalErrorOnSnackbar provides inverseError) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) PreviewDarkColors else PreviewLightColors,
+            content = content,
+        )
+    }
 }
 
 internal val PreviewLightColors = lightColorScheme(

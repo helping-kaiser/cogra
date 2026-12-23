@@ -1166,7 +1166,7 @@ describe("ProfileScreen", () => {
     renderWithProviders(<ProfileScreen handle={null} />, { store: signedInStore() });
     expect(await screen.findByTestId(byNode("profile.identity.actionRow.edit"))).toHaveAttribute("href", "/profile/edit");
     expect(screen.getByTestId(byNode("profile.band.gear"))).toHaveAttribute("href", "/settings");
-    expect(screen.getByTestId(byNode("profile.identity.actionRow.invites"))).toHaveAttribute("href", "/invites");
+    expect(screen.getByTestId(byNode("profile.identity.actionRow.invites"))).toHaveAttribute("href", "/invites?from=profile");
     // Profile.md:25 — the own profile lands on Posts.
     expect(await screen.findByTestId(byNode("profile.posts.empty.title"))).toBeInTheDocument();
     // The root wears the band (`ProfileBand`): gear, then chats, then the bell.
@@ -1619,7 +1619,7 @@ describe("ProfileScreen", () => {
     await waitFor(() => expect(readerState().accountState).toBe("MEMBER"));
     // The locked button gives way to the link (re-read: the element changes).
     await waitFor(() =>
-      expect(screen.getByTestId(byNode("profile.identity.actionRow.invites"))).toHaveAttribute("href", "/invites"),
+      expect(screen.getByTestId(byNode("profile.identity.actionRow.invites"))).toHaveAttribute("href", "/invites?from=profile"),
     );
   });
 

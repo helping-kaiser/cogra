@@ -89,6 +89,8 @@ fun WaitingCommit(
     fault: String? = null,
     faultTestTag: String? = null,
     node: DataNode? = null,
+    /** The commit's emphasis: outlined where another control on the surface is the filled one. */
+    kind: ButtonKind = ButtonKind.Filled,
 ) {
     val participle = rememberParticiple(inFlight)
     Column(
@@ -131,6 +133,7 @@ fun WaitingCommit(
             CograButton(
                 text = if (participle) inFlightLabel else label,
                 onClick = { if (!inFlight) onCommit() },
+                kind = kind,
                 enabled = !waiting,
                 modifier = Modifier
                     .fillMaxWidth()
