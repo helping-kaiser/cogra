@@ -1,5 +1,5 @@
 // THE TERMS AS THE ACCOUNT THEY WAIT FOR MEETS THEM (TermsAccept.md; the board
-// screens/TermsAccept.jsx, states rest, failed, refused, limited).
+// screens/TermsAccept.jsx, states rest, accepting, failed, refused, limited).
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTokenStore } from "@/lib/session/token-store";
 import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
+import { historyHolds, historyUnknown } from "@/test/history-beneath";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import PrivacyPage from "../privacy/page";
@@ -122,6 +123,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  historyUnknown();
 });
 
 describe("who meets Accept", () => {
@@ -140,11 +142,24 @@ describe("who meets Accept", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 
-  it.each(["", "from=settings", `from=join&invite=${INVITE}`])("from whichever door opened the page (%s)", async (query) => {
+  it.each(["", "from=settings", "from=privacy"])("from whichever door but the join form's opened the page (%s)", async (query) => {
     waits(version(2, NEW));
     openTerms({ query });
     await text();
     expect(accept()).toBeInTheDocument();
+  });
+
+  // jakob 2026-12-23, M1: the form accepts the version in force, so that is what its door shows.
+  it("nobody from the join form, where another account is signed in behind it: the version in force", async () => {
+    server.use(
+      gqlLink.query("LegalDocument", () => HttpResponse.json({ data: { legalDocument: document(version(1, OLD)) } })),
+    );
+    const reads = waits(version(2, NEW));
+    openTerms({ query: `from=join&invite=${INVITE}&door=1` });
+    expect(await text()).toHaveTextContent(OLD);
+    expect(screen.queryByTestId("terms.text.consent")).toBeNull();
+    expect(reads.count).toBe(0);
+    expect(screen.getByTestId("terms.header.back")).toHaveAttribute("href", `/join/${INVITE}?from=door`);
   });
 
   it("nobody once the version is accepted: the text in force, as before", async () => {
@@ -181,32 +196,49 @@ describe("who meets Accept", () => {
   it("a read that did not answer is a failed read over Retry, never the text without its question", async () => {
     server.use(gqlLink.query("TermsForAccount", () => HttpResponse.error()));
     openTerms();
-    expect(await screen.findByTestId("legal-error")).toBeInTheDocument();
+    expect(await screen.findByTestId("terms.fault")).toBeInTheDocument();
+    expect(screen.queryByTestId("terms.text.consent")).toBeNull();
     waits(version(2, NEW));
-    fireEvent.click(screen.getByTestId("legal-retry"));
+    fireEvent.click(screen.getByTestId("terms.fault.retry"));
     expect(await text()).toHaveTextContent(NEW);
     expect(accept()).toBeInTheDocument();
   });
 
   it("wears the board's registered nodes, the fault's among them", async () => {
-    waits(version(2, NEW));
+    const names = new Set<string>();
+    const look = () =>
+      window.document
+        .querySelectorAll('[data-testid^="terms."]')
+        .forEach((element) => names.add(element.getAttribute("data-testid")!));
+    server.use(
+      gqlLink.query("TermsForAccount", async () => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        return HttpResponse.error();
+      }),
+    );
     answersAccept(refusal("INTERNAL"));
     openTerms();
-    await text();
+    await screen.findByTestId("terms.loading");
+    look();
+    await screen.findByTestId("terms.fault");
+    look();
+    waits(version(2, "Version.\n\n> Box.\n\n## 1. One\n\nText.\n\n### A\n\n- item"));
+    fireEvent.click(screen.getByTestId("terms.fault.retry"));
+    fireEvent.click(await screen.findByTestId("terms.text.contents.row"));
     fireEvent.click(accept());
     await screen.findByTestId("terms.text.fault");
+    look();
     const registry = JSON.parse(
       readFileSync(join(process.cwd(), "..", "design/designs/canonical/nodes.json"), "utf8"),
     ) as { screens: Record<string, { nodes: Record<string, unknown> }> };
-    const worn = [...window.document.querySelectorAll('[data-testid^="terms."]')].map((e) => e.getAttribute("data-testid"));
-    expect(worn.sort()).toEqual(Object.keys(registry.screens.TermsAccept!.nodes).sort());
+    expect([...names].sort()).toEqual(Object.keys(registry.screens.TermsAccept!.nodes).sort());
   });
 });
 
 describe("a press of Accept", () => {
   it.each([
     { door: "settings", query: "from=settings", back: "/settings" },
-    { door: "the join form", query: `from=join&invite=${INVITE}&door=1`, back: `/join/${INVITE}?from=door` },
+    { door: "the other legal page", query: "from=privacy&opener=from%3Dsettings", back: "/privacy?from=settings" },
     { door: "its address alone", query: "", back: "/" },
   ])("accepts the version shown and returns to $door, the snackbar saying so", async ({ query, back }) => {
     waits(version(2, NEW));
@@ -220,6 +252,31 @@ describe("a press of Accept", () => {
     // The same place the back arrow names.
     expect(screen.getByTestId("terms.header.back")).toHaveAttribute("href", back);
     expect(snackbar()).toHaveTextContent("Terms accepted.");
+  });
+
+  it("goes back to the other legal page where that is the page beneath", async () => {
+    const wentBack = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    historyHolds("/settings", "/privacy?from=settings", "/terms?from=privacy");
+    waits(version(2, NEW));
+    answersAccept(accepted);
+    openTerms({ query: "from=privacy" });
+    await text();
+    fireEvent.click(accept());
+    await waitFor(() => expect(wentBack).toHaveBeenCalledTimes(1));
+    expect(replace).not.toHaveBeenCalled();
+    expect(snackbar()).toHaveTextContent("Terms accepted.");
+    wentBack.mockRestore();
+  });
+
+  it("accepts the same version from the German text", async () => {
+    waits(version(2, NEW));
+    const named = answersAccept(accepted);
+    openTerms();
+    fireEvent.click(await screen.findByTestId("terms.text.language"));
+    expect(await text()).toHaveTextContent("Deutscher Text.");
+    fireEvent.click(accept());
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/settings"));
+    expect(named).toEqual([2]);
   });
 
   it("sends once however often it is pressed", async () => {
@@ -410,7 +467,7 @@ describe("where the page stands after another read (jakob 2026-12-22)", () => {
 
   const settled = () => waitFor(() => expect(accept()).not.toHaveAttribute("aria-busy"));
 
-  it("goes to the top once when a newer version takes the older one's place, focus left alone", async () => {
+  it("goes to the top once when a newer version takes the older one's place, the title taking the focus", async () => {
     waits(version(2, NEW));
     answersAccept(newerAnnounced);
     const moved = openScrolled();
@@ -423,7 +480,8 @@ describe("where the page stands after another read (jakob 2026-12-22)", () => {
     await settled();
     expect(moved.mock.calls).toEqual([[0]]);
     expect(windowScroll).not.toHaveBeenCalled();
-    expect(accept()).toHaveFocus();
+    // jakob 2026-12-23, M18: a screen reader hears the title of what it now reads.
+    expect(screen.getByTestId("terms.header.title")).toHaveFocus();
   });
 
   it("keeps its place when the same version is read again", async () => {
