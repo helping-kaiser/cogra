@@ -26,7 +26,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fetchBorrowedView } from "@/lib/api/auth-api";
 import { success, type Outcome } from "@/lib/api/outcome";
 import { fetchFeedTrace, fetchTraceNodes } from "@/lib/api/trace-api";
-import { useLeftScreen } from "@/lib/legal/left-screen";
+import { useHoldBeneathAsk, useLeftScreen } from "@/lib/legal/left-screen";
 import { DASH, flagFigure } from "@/lib/score/figure";
 import { adoptTrace, heldViewer } from "@/lib/score/standing";
 import { useScoreReader } from "@/lib/score/use-standing";
@@ -180,6 +180,7 @@ export function TraceView({ address, level }: { address: TraceAddress; level: Tr
     address.settling || (read.kind !== "idle" && read.kind !== "loading"),
   );
   const [unfolded, setUnfolded] = useState(returned?.unfolded ?? false);
+  useHoldBeneathAsk(() => leave({ unfolded }));
   const [now] = useState(() => Date.now());
 
   const run = useCallback(() => {

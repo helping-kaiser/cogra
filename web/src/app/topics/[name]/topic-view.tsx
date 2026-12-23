@@ -42,6 +42,7 @@ import type { Removal } from "@/lib/api/removal-api";
 import { readCommittedFeedFilter } from "@/lib/feed/committed-filter";
 import { admitsRemoved } from "@/lib/feed/feed-predicates";
 import { readReaderDefault } from "@/lib/feed/reader-default";
+import { useHoldBeneathAsk } from "@/lib/legal/left-screen";
 import { streamHref } from "@/lib/reel/stream-origin";
 import { openStream } from "@/lib/reel/stream-session";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
@@ -225,6 +226,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   const holdPlace = () => {
     if (hashtag !== null) origin.hold(hashtag);
   };
+  useHoldBeneathAsk(holdPlace);
   // THE TOPIC PAGE COLLAPSES (design/readme.md §4, "Browse collapses, task
   // pins": the topic page is in the Collapses column, and on web the
   // collapsing surfaces adopt `CollapsingTop`). FLUSH: what stands under the

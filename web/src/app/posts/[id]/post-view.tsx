@@ -25,7 +25,7 @@ import type { ReferenceClaimNode } from "@/lib/references/claims";
 import { fetchHeldOpinions, type HeldOpinionView } from "@/lib/api/opinions-api";
 import { fetchCitingArtifacts, type CitingArtifactView } from "@/lib/api/references-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
-import { useLeftScreen } from "@/lib/legal/left-screen";
+import { sheetBeneathAsk, useHoldBeneathAsk, useLeftScreen } from "@/lib/legal/left-screen";
 import { Button } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
@@ -50,7 +50,7 @@ import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
 import { OverflowTrigger } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
-import { recallThread, spendThread } from "@/app/comments/thread-memory";
+import { recallThread, spendThread, type ThreadBeneathAsk } from "@/app/comments/thread-memory";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
 import { onAccountChange } from "@/lib/session/account-change";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
@@ -147,6 +147,7 @@ export function PostView({
   const [loading, setLoading] = useState(post === null);
   // Back from a legal page stands the reader where they were (PostDetail.md:79).
   const { leave } = useLeftScreen<null>("post", !loading);
+  useHoldBeneathAsk(() => leave(null));
   // The read in flight while the post is already on screen — distinct
   // from `loading`, which gates the nothing-loaded page. A pull-to-
   // refresh must not fall back to that blank page over content the
@@ -168,7 +169,14 @@ export function PostView({
   // BACK THROUGH ONE OF THE THREAD'S DOORS (`thread-memory.ts`): the thread
   // the reader left rises at once, as they left it — no landing, no read.
   const viewerId = useActiveAccountId();
-  const [resumed] = useState(() => recallThread({ reader: viewerId, postId, landOn, from }));
+  // So does the way back of the guest's ask raised over it (GuestGate.md:35).
+  const [beneathAsk] = useState(() => {
+    const sheet = sheetBeneathAsk<ThreadBeneathAsk>();
+    return sheet?.post.id === postId ? sheet : null;
+  });
+  const [resumed] = useState(
+    () => beneathAsk?.thread ?? recallThread({ reader: viewerId, postId, landOn, from }),
+  );
   // Spent by the thread this page raises; a post handed on to the stream
   // leaves it for the stream's own thread to rise as it was left (Reel.md).
   const handsOn = post !== null && isStreamClip(post);
@@ -183,7 +191,7 @@ export function PostView({
   // up with the reply's wizard over it, whatever page the thread was raised
   // over (Restore.md:39, ReplySealKeyAbsent.md:7; jakob 2026-12-16).
   const [commentsOpen, setCommentsOpen] = useState(
-    resumed !== null || hasHeldReply(viewerId, postId) || resumeEdit !== null,
+    resumed !== null || beneathAsk !== null || hasHeldReply(viewerId, postId) || resumeEdit !== null,
   );
   useEffect(() => {
     if (landTo === null) return;

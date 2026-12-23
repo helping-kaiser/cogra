@@ -28,7 +28,9 @@ import {
 } from "@/lib/score/trace-fixtures";
 import type { TraceAnswer, TracePerson, TraceThingKind } from "@/lib/score/trace-model";
 import { beginTrace, forgetTrace, type TraceAddress, type TraceLevel } from "@/lib/score/trace-session";
+import { tripByTheAsk } from "@/test/ask-trip";
 import { byNode } from "@/test/data-node";
+import { historyUnknown } from "@/test/history-beneath";
 import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
@@ -278,6 +280,17 @@ describe("FeedEntry.md — level one", () => {
     expect(screen.queryByTestId(byNode("feedEntry.morePaths"))).not.toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
     expect(asked.traces).toHaveLength(1);
+  });
+
+  // GuestGate.md:35, :11.
+  it("the_way_back_of_the_ask_finds_the_weakest_paths_still_unfolded", async () => {
+    const { asked, view } = render(ownAnswer());
+    fireEvent.click(await screen.findByTestId(byNode("feedEntry.morePaths")));
+    tripByTheAsk("/trace/p1", view.unmount);
+    renderWithProviders(<TraceView address={FEED_ADDRESS} level={{ kind: "entry" }} />, { store: asReader(SOL.id) });
+    expect(paths()).toHaveLength(6);
+    expect(asked.traces).toHaveLength(1);
+    historyUnknown();
   });
 
   it("the_trace_draws_no_chart_bar_meter_percentage_or_trend", async () => {

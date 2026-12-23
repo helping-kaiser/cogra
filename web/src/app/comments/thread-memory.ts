@@ -22,7 +22,7 @@
 // thread's own landing (`CommentsSheet`'s `landOn`), which is the cold
 // fallback the back rule gives.
 
-import type { CommentView, ReplyView } from "@/lib/api/content-api";
+import type { CommentView, PostView, ReplyView } from "@/lib/api/content-api";
 import type { ScrollPlace } from "@/lib/ui/scroll-pin";
 
 /** One comment's reply branch as the reader unfolded it. */
@@ -69,6 +69,13 @@ export type HeldThread = {
   /** The reader's place in the sheet's body (`scroll-pin.ts`). */
   readonly place: ScrollPlace;
 };
+
+/**
+ * The sheet as it stood beneath the guest's ask, for the ask's way back
+ * (`left-screen.ts`): the post whose thread was raised, and the thread, or null
+ * where its first page had not come.
+ */
+export type ThreadBeneathAsk = { readonly post: PostView; readonly thread: HeldThread | null };
 
 let held: HeldThread | null = null;
 

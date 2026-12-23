@@ -64,6 +64,7 @@ import {
 } from "@/lib/ui/row-line";
 import { useCommentCount, useHiddenSet } from "@/lib/hidden/provider";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { sheetBeneathAsk } from "@/lib/legal/left-screen";
 import { useSeenOnOpen } from "@/lib/history/seen-tracker";
 import {
   emptied,
@@ -122,7 +123,7 @@ import { useVeilGate } from "@/lib/ui2/media/veil-gate";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { VideoPlayer } from "@/lib/ui2/media/video-player";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
-import { recallThread, spendThread } from "@/app/comments/thread-memory";
+import { recallThread, spendThread, type ThreadBeneathAsk } from "@/app/comments/thread-memory";
 import { fetchHeldOpinions } from "@/lib/api/opinions-api";
 import { fetchCitingArtifacts } from "@/lib/api/references-api";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
@@ -455,16 +456,21 @@ function Stream({ session, store }: { session: StreamSession; store: IdentitySto
   // BACK THROUGH ONE OF THE THREAD'S OWN DOORS, the thread over the stream
   // stands as it was left: its offset, every branch the reader expanded
   // (Reel.md, as ReplyEntry.md:43 has it over the post; `thread-memory.ts`).
+  // So does the way back of the guest's ask raised over it (GuestGate.md:35).
+  const [beneathAsk] = useState(() => {
+    const sheet = sheetBeneathAsk<ThreadBeneathAsk>();
+    return sheet?.post.id === clip?.id ? sheet : null;
+  });
   const [resumedThread] = useState(() =>
     opening?.comment == null || clip === undefined
-      ? null
+      ? (beneathAsk?.thread ?? null)
       : recallThread({ reader, postId: clip.id, landOn: opening.comment, from: opening.from }),
   );
   useEffect(() => {
     if (resumedThread !== null) spendThread(resumedThread);
   }, [resumedThread]);
   const [commentsOpen, setCommentsOpen] = useState(
-    () => opening?.comment != null || (clip !== undefined && hasHeldReply(reader, clip.id)),
+    () => opening?.comment != null || beneathAsk !== null || (clip !== undefined && hasHeldReply(reader, clip.id)),
   );
   const [menuOpen, setMenuOpen] = useState(false);
   // The post's tags-and-references sheet over the stream (Reel.md:87).

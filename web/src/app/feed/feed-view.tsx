@@ -47,6 +47,7 @@ import { seenRecord } from "@/lib/history/seen-record";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
+import { sheetBeneathAsk } from "@/lib/legal/left-screen";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useRegistrationProgress } from "@/lib/signing/provider";
@@ -92,6 +93,7 @@ import type { PostMenuRow } from "@/lib/ui2/post-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
+import type { ThreadBeneathAsk } from "@/app/comments/thread-memory";
 import { feedOrigin } from "@/lib/reel/origins";
 import { openStream } from "@/lib/reel/stream-session";
 import { streamHref } from "@/lib/reel/stream-origin";
@@ -613,8 +615,12 @@ export function FeedView({
   // the sheet is still on screen through its own exit animation, and a sheet
   // whose post vanished mid-exit would blank out. It is also what lets a
   // second raise of the same thread keep what the reader had already unfolded.
-  const [commentsPost, setCommentsPost] = useState<PostView | null>(null);
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  //
+  // The way back of the guest's ask raised over the sheet brings the sheet too
+  // (GuestGate.md:35).
+  const [beneathAsk] = useState(() => sheetBeneathAsk<ThreadBeneathAsk>());
+  const [commentsPost, setCommentsPost] = useState<PostView | null>(beneathAsk?.post ?? null);
+  const [commentsOpen, setCommentsOpen] = useState(beneathAsk !== null);
   // What the raised thread last said its length was, and which post's it is:
   // one sheet answers whichever count was tapped, so the number it reports
   // belongs to that card alone and not to whatever card is drawn next.
@@ -1353,6 +1359,7 @@ export function FeedView({
           onCount={(total) => setLiveComments({ id: commentsPost.id, total })}
           // Its doors come back to the post, opened from the feed.
           from={FROM}
+          resume={beneathAsk?.thread ?? null}
         />
       )}
     </main>

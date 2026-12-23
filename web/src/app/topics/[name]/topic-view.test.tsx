@@ -13,10 +13,12 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { streamRoot } from "@/app/reel/[id]/reel-view";
 import { borrowedViewHandler } from "@/test/borrowed-view";
+import { tripByTheAsk } from "@/test/ask-trip";
 import { byNode } from "@/test/data-node";
 import { fakeClampLayout } from "@/test/fake-clamp-layout";
 import { fakeLineLayout } from "@/test/fake-line-layout";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
+import { historyUnknown } from "@/test/history-beneath";
 import { intersectEach, whenObserved } from "@/test/media-env";
 import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -1172,6 +1174,43 @@ describe("TopicView — a clip's tap opens the stream (TagPage.md:73-75)", () =>
     await waitFor(() => expect(reads).toEqual(["rust", "rust"]));
     expect(scroller.scrollTop).toBe(0);
     scroller.remove();
+  });
+
+  // GuestGate.md:35, :11.
+  it("the_way_back_of_the_ask_lands_on_the_tag_page_as_it_stood", async () => {
+    const { forgetAllOrigins } = await import("@/lib/reel/origin-memory");
+    forgetAllOrigins();
+    serveMixed();
+    let reads = 0;
+    server.use(
+      gqlLink.query("HashtagDetail", () => {
+        reads += 1;
+        return undefined;
+      }),
+    );
+    const scroller = document.createElement("div");
+    document.body.append(scroller);
+    const mount = () =>
+      renderWithProviders(
+        <ScrollHostProvider value={{ current: scroller }}>
+          <TopicView name="rust" from="search" />
+        </ScrollHostProvider>,
+        { writeSigner: fakeWriteSigner() },
+      );
+    const first = mount();
+    await screen.findByTestId(byNode("tagPage.card", "p4"));
+    scroller.scrollTop = 640;
+    fireEvent.scroll(scroller);
+    await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))));
+    tripByTheAsk("/topics/rust?from=search", first.unmount);
+    scroller.scrollTop = 0;
+    mount();
+    expect(postCards()).toEqual(["p1", "p2", "p3", "p4"]);
+    expect(scroller.scrollTop).toBe(640);
+    await act(async () => {});
+    expect(reads).toBe(1);
+    scroller.remove();
+    historyUnknown();
   });
 
   it("a_return_to_the_same_tag_from_another_origin_reads_it_afresh", async () => {

@@ -85,8 +85,9 @@ import { BottomSheet } from "@/lib/ui2/bottom-sheet";
 import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
 import { RefsSheet } from "@/lib/ui2/refs-sheet";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
+import { useSheetBeneathAsk } from "@/lib/legal/left-screen";
 import { commentsOrigin, parseCommentsOrigin } from "@/lib/ui/back-origin";
-import { holdThread, NO_DOOR, type HeldThread, type ThreadDoor } from "./thread-memory";
+import { holdThread, NO_DOOR, type HeldThread, type ThreadBeneathAsk, type ThreadDoor } from "./thread-memory";
 import { appendPage, placeReached, placeRow, readThrough, weave, type RowPage, type ThreadOrder } from "./thread-rows";
 import { useBorrowedFace } from "./borrowed-face";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
@@ -899,17 +900,12 @@ export function CommentsSheet({
     holdForDoor(link.getAttribute("href") ?? "");
   };
 
-  /** Hold the thread for a door whose route carries this thread's comments origin. */
-  const holdForDoor = (href: string) => {
-    const query = href.indexOf("?");
-    if (query < 0) return;
-    const origin = parseCommentsOrigin(new URLSearchParams(href.slice(query + 1)).get("from"));
-    if (origin === null || origin.postId !== post.id) return;
+  const threadAsLeft = (anchor: string): HeldThread => {
     measurePlace();
-    holdThread({
+    return {
       reader: viewerId,
       postId: post.id,
-      anchor: origin.commentId,
+      anchor,
       via: from,
       overDetail,
       comments,
@@ -919,8 +915,22 @@ export function CommentsSheet({
       door,
       readUnder,
       place: place.current,
-    });
+    };
   };
+
+  /** Hold the thread for a door whose route carries this thread's comments origin. */
+  const holdForDoor = (href: string) => {
+    const query = href.indexOf("?");
+    if (query < 0) return;
+    const origin = parseCommentsOrigin(new URLSearchParams(href.slice(query + 1)).get("from"));
+    if (origin === null || origin.postId !== post.id) return;
+    holdThread(threadAsLeft(origin.commentId));
+  };
+
+  // The guest's ask over the thread comes back over the thread (GuestGate.md:35).
+  useSheetBeneathAsk((): ThreadBeneathAsk | null =>
+    open ? { post, thread: loading || transportFault !== null ? null : threadAsLeft("") } : null,
+  );
 
   /**
    * A ⋮ ROW THAT LEAVES THE THREAD (Cite in a new post). The menu's rows are

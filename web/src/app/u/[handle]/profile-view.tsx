@@ -33,6 +33,7 @@ import { appendDeduped } from "@/lib/api/pagination";
 import { useSeenOnOpen } from "@/lib/history/seen-tracker";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
+import { useHoldBeneathAsk } from "@/lib/legal/left-screen";
 import { RestoreCard } from "@/app/applicant-status";
 import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import type { PostView } from "@/lib/api/content-api";
@@ -602,6 +603,11 @@ export function ProfileScreen({
       if (leftForGood.current) forgetProfileView(memoryReader, handle);
     };
   }, [memoryReader, handle]);
+  // A door of the guest's ask comes back here, also from the ask the bottom bar
+  // raised, outside the page's own tree (GuestGate.md:35).
+  useHoldBeneathAsk(() => {
+    leftForGood.current = false;
+  });
 
   // A PORTRAIT CLIP'S TAP OPENS THE STREAM OVER THE POSTS VIEW (Reel.md:3,
   // ProfilePosts.md:45-47), in its order, and past the page on screen through

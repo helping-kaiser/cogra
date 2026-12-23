@@ -38,7 +38,7 @@ import {
   opinionsOrigin,
   type OpinionDirection,
 } from "@/lib/profile/opinions-route";
-import { useLeftScreen } from "@/lib/legal/left-screen";
+import { useHoldBeneathAsk, useLeftScreen } from "@/lib/legal/left-screen";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useAuthPhase } from "@/lib/session/provider";
 import { Button } from "@/lib/ui/button";
@@ -128,6 +128,7 @@ export function OpinionsScreen({
   const [listed, setListed] = useState<Rows | null>(returned?.listed ?? null);
   const [loading, setLoading] = useState(returned?.listed == null);
   const [failed, setFailed] = useState(false);
+  useHoldBeneathAsk(() => leave({ profile, own, direction, listed }));
 
   // Which read is the live one: a tab switched mid-read must not have the
   // previous tab's rows land on it.
