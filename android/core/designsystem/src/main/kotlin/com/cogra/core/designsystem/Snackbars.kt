@@ -110,13 +110,18 @@ data class NodeSnackbarVisuals(
     /**
      * THE ERROR FORM (Snackbar.jsx, `tone="error"`): the `error` glyph before
      * the words in the inverse ground's own error colour. With an action it has
-     * no timer and stays until it is answered or swiped away.
+     * no timer and stays until it is answered or swiped away; alone it leaves
+     * after Material's long duration, the 10000ms the master keeps.
      */
     val error: Boolean = false,
 ) : SnackbarVisuals {
     override val withDismissAction: Boolean get() = false
     override val duration: SnackbarDuration
-        get() = if (error && actionLabel != null) SnackbarDuration.Indefinite else SnackbarDuration.Short
+        get() = when {
+            !error -> SnackbarDuration.Short
+            actionLabel != null -> SnackbarDuration.Indefinite
+            else -> SnackbarDuration.Long
+        }
 }
 
 /**
