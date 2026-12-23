@@ -450,6 +450,7 @@ export function CommentFeedCard({
       comment: whole,
       parentId: target.__typename === "Comment" ? target.id : null,
       postId: editThread,
+      threadFrom: from,
       targetLabel: head?.kind === "post" ? head.title : (head?.label ?? "this post"),
       onLeave: () => {},
       onSigned: () =>
@@ -635,6 +636,7 @@ export function CommentFeedCard({
                 open
                 onClose={() => setCitedBy(null)}
                 artifacts={citedBy.artifacts}
+                from={from}
                 testId={`${testId}-cited-by-sheet`}
               />
             )}
@@ -745,6 +747,7 @@ export function CommentFeedCard({
             failed={cited.failed}
             onRetry={cited.retry}
             from={from}
+            citedPostFrom={from}
             here={tagHere}
             testId={`${testId}-refs-sheet`}
           />

@@ -34,6 +34,7 @@ import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { byNode } from "@/test/data-node";
 import { settleFetches } from "@/test/fetch";
 import { hiddenHandlers, hiddenLog, hiddenPage } from "@/test/hidden";
+import { citingRecord, citingRecords } from "@/test/inbound";
 import { intersect } from "@/test/media-env";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
@@ -1272,6 +1273,18 @@ describe("History — the post menu (HistoryPostMenu.md, round 36 + 41)", () => 
       "history.menuSheet.opinions",
       "history.menuSheet.license",
     ]);
+  });
+
+  // PostDetail.md:75: a post opened through a card's Cited by names History.
+  it("postdetail_md_75_a_post_opened_through_cited_by_names_history", async () => {
+    server.use(citingRecords([citingRecord("bob", { kind: "post", id: "p9", title: "A reply post" }, 0.5, 0.5)]));
+    serveHistory(() => page([POST]));
+    render();
+    await screen.findByTestId("history-list");
+    fireEvent.click(screen.getByTestId(byNode("history.card.menu", "p1")));
+    fireEvent.click(screen.getByTestId("history.menuSheet.citedBy"));
+    const row = await screen.findByTestId(byNode("postDetail.citedBySheet.citation", "1"));
+    expect(row.closest("a") ?? row).toHaveAttribute("href", "/posts/p9?from=history");
   });
 
   // Reel.md:23, :263; EditCompose.md:133 (seam 694 point 4): an edit begun

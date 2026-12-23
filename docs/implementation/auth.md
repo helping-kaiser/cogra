@@ -1358,14 +1358,16 @@ blob's posture.
   and key, each framed by its big-endian 64-bit length — so a
   record opens only in its own account's slot, as itself. Golden
   vectors sit beside the blob's in `client-crypto-vectors.json`.
-- **A ticked sign-in completes only with a lock held.** A sign-in
-  with "don't remember" ticked obtains its lock before it commits
-  the session; one whose lock gets no answer stays on the sign-in
-  form with the no-answer line, the session held for the retry. A
-  slot that still holds no lock when its session is ended
-  elsewhere — the switch flipped offline, an issue that never
-  landed — keeps its material, refused by the app until the
-  account signs in there again, and never destroyed.
+- **A ticked sign-in or restore completes only with a lock held.**
+  A sign-in with "don't remember" ticked obtains its lock before it
+  commits the session; one whose lock gets no answer stays on the
+  sign-in form with the no-answer line, the session held for the
+  retry. A ticked restore obtains its lock before it opens the
+  backup; without one it restores nothing and stays on its form
+  with the refused lock's line. A slot that still holds no lock when
+  its session is ended elsewhere — the switch flipped offline, an
+  issue that never landed — keeps its material, refused by the app
+  until the account signs in there again, and never destroyed.
 - **A lock kept shut by a legal hold completes the sign-in too.**
   The release answers `ACCOUNT_FROZEN`, and the device leaves the
   slot exactly as it stands: the ciphertext and its lock id stay, and

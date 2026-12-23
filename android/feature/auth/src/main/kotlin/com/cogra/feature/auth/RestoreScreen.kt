@@ -35,6 +35,7 @@ import com.cogra.core.designsystem.v2.atom.CograTextField
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.domain.identity.RestoreResult
+import com.cogra.core.designsystem.R as DesignR
 
 @Composable
 fun RestoreRoute(
@@ -126,13 +127,13 @@ private fun CodeField(state: RestoreUiState, onCodeChange: (String) -> Unit, onS
     )
 }
 
-/** The commit, its own lines above it, itself the retry (Restore.md:33-35). */
+/** The commit, its own lines above it, itself the retry (Restore.md:33-37). */
 @Composable
 private fun RestoreCommit(state: RestoreUiState, onSubmit: () -> Unit) {
     val line = when (val result = state.result) {
         RestoreResult.NoBackup -> R.string.restore_no_backup
         is RestoreResult.Failed -> result.line()
-        else -> null
+        else -> state.lockFault?.line()
     }
     WaitingCommit(
         label = stringResource(R.string.restore_submit),
@@ -147,6 +148,13 @@ private fun RestoreCommit(state: RestoreUiState, onSubmit: () -> Unit) {
         faultTestTag = "restore_fault",
         node = DataNode("restore_submit"),
     )
+}
+
+private fun RestoreLockFault.line(): Int = when (this) {
+    // Restore.md:37, for a lock that gives no answer too (jakob 2026-12-23).
+    RestoreLockFault.NOT_HELD -> DesignR.string.limit_reached_for_now
+    // Restore.md:35.
+    RestoreLockFault.DEVICE -> R.string.restore_not_through
 }
 
 /**

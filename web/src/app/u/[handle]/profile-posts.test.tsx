@@ -770,7 +770,7 @@ describe("ProfileDeleted, the registry", () => {
     Reflect.deleteProperty(navigator, "share");
   });
 
-  it("wears every path but the mark's moment, which no read serves", async () => {
+  it("wears every path, the mark's line and moment as the read serves them", async () => {
     const gone = { __typename: "ModeratedText", value: null, status: "REDACTED" };
     const entry = (id: string, family: string, over: Record<string, unknown>) => ({
       __typename: "Record",
@@ -801,7 +801,18 @@ describe("ProfileDeleted, the registry", () => {
       meAs("u1", "pixel"),
       gqlLink.query("UserProfile", () =>
         HttpResponse.json({
-          data: { user: { ...person("u-ada", "marlow"), displayName: gone, bio: moderated(null) } },
+          data: {
+            user: {
+              ...person("u-ada", "marlow"),
+              displayName: gone,
+              bio: moderated(null),
+              removal: {
+                __typename: "AccountRemoval",
+                at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+                by: "HOLDER",
+              },
+            },
+          },
         }),
       ),
       gqlLink.query("ProfileFigures", () =>
@@ -863,7 +874,7 @@ describe("ProfileDeleted, the registry", () => {
       view.unmount();
       forgetAllProfileViews();
     }
-    expect(missingFrom("ProfileDeleted", "profile", worn)).toEqual(["profile.identity.removalMark.when"]);
+    expect(missingFrom("ProfileDeleted", "profile", worn)).toEqual([]);
   });
 });
 

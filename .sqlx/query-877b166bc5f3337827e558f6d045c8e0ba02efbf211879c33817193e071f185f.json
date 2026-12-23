@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE post_attachments a\n                 SET alt_text = NULL\n                 FROM post_versions v\n                 WHERE v.version_id = a.post_version_id\n                   AND v.post_id = $1\n                   AND v.redaction_reason IS NOT NULL\n                   AND a.alt_text IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "877b166bc5f3337827e558f6d045c8e0ba02efbf211879c33817193e071f185f"
+}

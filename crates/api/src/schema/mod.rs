@@ -193,6 +193,7 @@ pub fn build_with(ctx: ApiContext, budgets: QueryBudgets) -> ApiSchema {
         .data(loaders.payload_states)
         .data(loaders.post_removals)
         .data(loaders.comment_removals)
+        .data(loaders.account_removals)
         .data(loaders.severing_records)
         .data(loaders.record_acts)
         .data(loaders.epoch_instants)

@@ -636,9 +636,7 @@ describe("ProfileScreen", () => {
     expect(name).toHaveTextContent("Deleted account");
     expect(name.className).toContain("text-on-surface-variant");
     expect(screen.queryByTestId(byNode("profile.header.title"))).not.toBeInTheDocument();
-    expect(screen.getByTestId(byNode("profile.identity.removalMark.line"))).toHaveTextContent(
-      "Deleted by the person whose account it was",
-    );
+    expect(screen.getByTestId(byNode("profile.identity.removalMark"))).toBeInTheDocument();
     expect(screen.queryByTestId(byNode("profile.identity.actionRow.message"))).not.toBeInTheDocument();
     expect(
       await screen.findByTestId(byNode("profile.identity.actionRow.stance.anchor")),
@@ -649,6 +647,66 @@ describe("ProfileScreen", () => {
     await openEverything();
     expect(await screen.findByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
     expect(screen.getByRole("main")).not.toHaveTextContent("@marlow");
+  });
+
+  // ProfileDeleted.md — the mark says who deleted the account and when, once
+  // the API's own record has it; until then, and for an agent this build has
+  // no words for, its body stands alone (jakob 2026-12-23, record 139, 3).
+  describe("a deleted account's mark", () => {
+    const DETAIL = "Their name and profile are gone. What they signed stays on the graph and still credits them.";
+    const HOLDER_LINE = "Deleted by the person whose account it was";
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000 - 60_000).toISOString();
+
+    async function markOf(removal: { at: string; by: string } | null) {
+      server.use(
+        gqlLink.query("UserProfile", () =>
+          HttpResponse.json({
+            data: {
+              user: {
+                ...profile("u2", "marlow", null),
+                displayName: { __typename: "ModeratedText", value: null, status: "REDACTED" },
+                websiteUrl: moderated(null),
+                removal: removal === null ? null : { __typename: "AccountRemoval", ...removal },
+              },
+            },
+          }),
+        ),
+        recordsHandler([]),
+      );
+      renderWithProviders(<ProfileScreen handle="marlow" />);
+      const mark = await screen.findByTestId(byNode("profile.identity.removalMark"));
+      return {
+        mark,
+        line: screen.queryByTestId(byNode("profile.identity.removalMark.line")),
+        when: screen.queryByTestId(byNode("profile.identity.removalMark.when")),
+      };
+    }
+
+    it("deleted by its person, it says so with the moment", async () => {
+      const { mark, line, when } = await markOf({ at: daysAgo(3), by: "HOLDER" });
+      expect(line).toHaveTextContent(HOLDER_LINE);
+      expect(when).toHaveTextContent(/^3d$/);
+      expect(mark).toHaveTextContent(DETAIL);
+    });
+
+    it("past thirty days the moment reads as the date", async () => {
+      const { when } = await markOf({ at: "2026-01-15T12:00:00Z", by: "HOLDER" });
+      expect(when).toHaveTextContent(/^15\.01\.2026$/);
+    });
+
+    it("before a record says who, the second sentence stands alone", async () => {
+      const { mark, line, when } = await markOf(null);
+      expect(line).toBeNull();
+      expect(when).toBeNull();
+      expect(mark.textContent).toBe(DETAIL);
+    });
+
+    it("by an agent this build does not know, the second sentence stands alone", async () => {
+      const { mark, line, when } = await markOf({ at: daysAgo(3), by: "PLATFORM" });
+      expect(line).toBeNull();
+      expect(when).toBeNull();
+      expect(mark.textContent).toBe(DETAIL);
+    });
   });
 
   it("makes the stance the header's primary action on another actor", async () => {

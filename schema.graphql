@@ -94,6 +94,26 @@ enum AccountFreeze {
 }
 
 """
+An account's deletion, read off the account itself — `User.removal`,
+the counterpart of a post's or a comment's `Removal`. The account still
+resolves, and wears this mark where its bio stood.
+"""
+type AccountRemoval {
+	"""
+	When the account was deleted — the deletion's own instant.
+	"""
+	at: DateTime!
+	by: AccountRemovalAgent!
+}
+
+"""
+Who deleted an account. HOLDER: the person whose account it was.
+"""
+enum AccountRemovalAgent {
+	HOLDER
+}
+
+"""
 A user account's service state (auth.md "Account states"): it gates
 acting through CoGra, never reading, and is distinct from the
 mutual-pair membership of invitations.md §2. GUEST is reserved — no
@@ -5234,7 +5254,8 @@ type User implements Node & Actor {
 	The current profile version's authoring instant — the update's
 	pre-commitment signature, pending or landed alike, so the date
 	never jumps when the update lands; equals `createdAt` for an actor
-	whose profile has never changed.
+	whose profile has never changed. The account's deletion is no
+	update and never moves it.
 	"""
 	updatedAt: DateTime!
 	"""
@@ -5306,6 +5327,14 @@ type User implements Node & Actor {
 	when never set.
 	"""
 	bio: ModeratedText!
+	"""
+	The account's deletion, if it was deleted — the visible mark it
+	leaves (never erase silently), which stands in the bio's place.
+	Readable by everyone. Null while the account stands, a deletion's
+	grace period included, and on a deleted account whose record does
+	not say who deleted it.
+	"""
+	removal: AccountRemoval
 	"""
 	The profile picture — the profile's one image (the newest profile
 	version); null for an account that has never set one, which is the

@@ -266,6 +266,26 @@ describe("the hold's reading of a lock not held", () => {
     expect(await w.engine.ensureHeld(A)).toBe("failed");
   });
 
+  // SignIn.md:73: the sign-in's answer carries why its lock is not held.
+  it.each(answers)("a ticked sign-in is not ready and says why: %s", async (_name, answer, fault) => {
+    w.active.account = null;
+    w.server.state.issueAnswer = answer;
+    expect(await signInAgain(w, A, true)).toEqual({ ready: false, lockLost: false, fault });
+    expect(await w.identity.heldLock(A)).toBeNull();
+  });
+
+  it("a released lock whose slot another tab locked again is a refusal", async () => {
+    await signedInForget(w);
+    const lock = (await w.identity.heldLock(A))!;
+    await w.engine.lock(A, clearTokens(w));
+    // The set stands locked by the time the released lock is held again.
+    vi.spyOn(w.engine, "unlock").mockResolvedValueOnce({ kind: "unlocked", lock });
+    const issued = w.server.calls.issue;
+    expect(await signInAgain(w, A, true)).toEqual({ ready: false, lockLost: false, fault: "refused" });
+    expect(w.server.calls.issue).toBe(issued);
+    expect(await w.identity.lockedSet(A)).not.toBeNull();
+  });
+
   it("a held lock reads held with no issue call", async () => {
     expect(await w.engine.hold(A)).toEqual({ kind: "held" });
     expect(w.server.calls.issue).toBe(1);
@@ -748,7 +768,12 @@ describe("UNLOCK (§3.5)", () => {
     await signedInForget(w);
     await w.engine.lock(A, clearTokens(w));
     w.server.state.online = false;
-    expect(await w.engine.signIn(A, PASSWORD, `token-${A}`, true)).toEqual({ ready: false, lockLost: false });
+    // The release, not the hold: no lock was asked for, so no fault of one.
+    expect(await w.engine.signIn(A, PASSWORD, `token-${A}`, true)).toEqual({
+      ready: false,
+      lockLost: false,
+      fault: null,
+    });
     expect(await w.identity.lockedSet(A)).not.toBeNull();
     w.server.state.online = true;
     expect((await w.engine.signIn(A, PASSWORD, `token-${A}`, true)).ready).toBe(true);
@@ -782,11 +807,15 @@ describe("UNLOCK (§3.5)", () => {
   it("a_forget_on_sign_in_is_not_ready_until_a_lock_is_held", async () => {
     // PR-61: the issue gets no answer, so the sign-in does not complete.
     w.active.account = null;
-    w.server.state.online = false;
+    w.server.state.issueAnswer = () => failed(new TypeError("Failed to fetch"));
     w.server.passwords.set(A, PASSWORD);
-    expect(await w.engine.signIn(A, PASSWORD, `token-${A}`, true)).toEqual({ ready: false, lockLost: false });
+    expect(await w.engine.signIn(A, PASSWORD, `token-${A}`, true)).toEqual({
+      ready: false,
+      lockLost: false,
+      fault: "noAnswer",
+    });
     expect(await w.identity.heldLock(A)).toBeNull();
-    w.server.state.online = true;
+    w.server.state.issueAnswer = null;
     expect((await w.engine.signIn(A, PASSWORD, `token-${A}`, true)).ready).toBe(true);
     expect(await w.identity.heldLock(A)).not.toBeNull();
   });
@@ -902,7 +931,7 @@ describe("a lock a legal hold keeps shut", () => {
 
   it("a wrong password under the hold answers as before, and keeps everything", async () => {
     const { slot } = await lockedUnderHold();
-    expect(await signInAgain(w, A, false, "wrong")).toEqual({ ready: false, lockLost: false });
+    expect(await signInAgain(w, A, false, "wrong")).toEqual({ ready: false, lockLost: false, fault: null });
     expect(await slotOf(w, A)).toEqual(slot);
   });
 

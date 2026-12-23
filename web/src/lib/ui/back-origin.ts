@@ -116,6 +116,12 @@ export function tagPageHref(name: string, from: string | null = null): string {
   return from === null || from === "" ? path : `${path}?from=${encodeURIComponent(from)}`;
 }
 
+/** A post's own page, opened with `from` so its own arrow names where it came from. */
+export function postPageHref(postId: string, from: string | null = null): string {
+  const path = `/posts/${encodeURIComponent(postId)}`;
+  return from === null || from === "" ? path : `${path}?from=${encodeURIComponent(from)}`;
+}
+
 /** Someone's profile, opened with `from`. */
 export function personHref(handle: string, from: string | null = null): string {
   const path = `/u/${encodeURIComponent(handle)}`;
@@ -144,11 +150,28 @@ export function parsePostOrigin(from: string | null | undefined): { postId: stri
  * raises (ProfileOther.md:113, "Back to the comments from the comments
  * sheet"): `comments:<post id>:<comment id>`, then `:<via>`, the origin the
  * thread's host was opened with. The comment is the one whose door was
- * followed, so a way back with nothing held still lands on it.
+ * followed, so a way back with nothing held still lands on it. The post's own
+ * id in its place names the thread itself, no comment of it: a reply to the
+ * post, left for the restore.
  */
 export function commentsOrigin(postId: string, commentId: string, via: string | null = null): string {
   const head = `comments:${postId}:${commentId}`;
   return via === null || via === "" ? head : `${head}:${via}`;
+}
+
+/**
+ * The origin a page opened out of the thread of `postId` carries where that
+ * page is the same post's own — a removed comment's edit closing onto it, a
+ * reply back from the restore — so its way back raises the thread the reader
+ * left: over the stream it stood on, and over the post's own page where it
+ * stood on that page or on a list (the web's own way for a list). `from` is the
+ * origin the thread's host carries. A page opened that way already leads
+ * back to this thread, through the stream holding its one clip too: what is
+ * opened out of it carries that same origin, never the thread twice.
+ */
+export function threadReturnOrigin(from: string | null, postId: string, commentId: string): string | null {
+  const host = streamClipOf(from) === postId ? streamViaOf(from) : from;
+  return parseCommentsOrigin(host)?.postId === postId ? host : commentsOrigin(postId, commentId, from);
 }
 
 /** The thread a `from` names, with the origin its host was opened with; null where it names none. */

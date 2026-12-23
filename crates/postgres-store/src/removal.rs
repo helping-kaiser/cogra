@@ -3,17 +3,19 @@
 //! The display half of per-content removal (erasure.md §1; data-model.md
 //! "Display-content versioning"): the tombstones a removed post or
 //! comment leaves on its version rows, and the mark a reader reads off
-//! them.
+//! them. A deleted account's mark is read here too, off the tombstone its
+//! deletion wrote ([`account_removals`]).
 //!
 //! A removal tombstones in two motions, both inside the transaction that
 //! reduces the act they belong to:
 //!
 //! - **Every version row of a removed act is blanked in place** — its
-//!   words, its title and description and its sensitive mark go, and its
-//!   `redaction_reason` says why. The row itself stays: it keeps its
-//!   place in the node's order, its landing coordinates and, for an edit
-//!   still in flight, its pending mark, so the record landing over it
-//!   later finds it and stamps its order onto a row that shows nothing.
+//!   words, its title and description, the description of each of its
+//!   pictures and its sensitive mark go, and its `redaction_reason` says
+//!   why. The row itself stays: it keeps its place in the node's order,
+//!   its landing coordinates and, for an edit still in flight, its
+//!   pending mark, so the record landing over it later finds it and
+//!   stamps its order onto a row that shows nothing.
 //! - **The head act also appends one tombstone row**, whose `created_at`
 //!   is the removal's own instant — the mark's moment, which no blanked
 //!   row can carry, since each keeps the instant it was authored at. It
@@ -22,9 +24,10 @@
 //!   gets; over a pending head it sorts below the pending row, which is
 //!   blanked and still the current version until its record lands.
 //!
-//! Nothing is deleted. The junction rows of a blanked version stay, the
-//! asset rows stay, and an asset leaves the live store only once
-//! `media_live_placed` sees no unredacted placement left.
+//! Nothing is deleted. The junction rows of a blanked version stay,
+//! emptied of their descriptions, the asset rows stay, and an asset
+//! leaves the live store only once `media_live_placed` sees no unredacted
+//! placement left.
 //!
 //! The post and comment halves are written twice for the reason
 //! `content`'s are: sqlx's macros take a string literal and nothing that
@@ -46,6 +49,11 @@ pub const AUTHOR_REMOVAL: &str = "user-content-removal";
 
 /// The reason of a removal the author's account deletion swept in.
 pub const ACCOUNT_REMOVAL: &str = "user-account-deletion";
+
+/// The reasons that say an account was deleted, as against one display
+/// value of its profile being removed: a tombstone carrying any other
+/// reason is not the account's removal mark ([`account_removals`]).
+const ACCOUNT_DELETION_REASONS: [&str; 1] = [ACCOUNT_REMOVAL];
 
 /// The version rows one act owns: found by the landing coordinates of its
 /// record once it landed, or by the authoring instant its rows carry
@@ -286,11 +294,52 @@ pub async fn tombstone_act(
         .await?
         .rows_affected(),
     };
+    clear_descriptions(conn, node).await?;
     let appended = !head.redacted && act.owns(head);
     if appended {
         append_tombstone(conn, node, head, reason).await?;
     }
     Ok(Tombstoned { blanked, appended })
+}
+
+/// Empties the picture descriptions on the node's tombstoned versions:
+/// they are the author's own text, held on the placement rather than on
+/// the version row. The placements stay.
+///
+/// Keyed on the tombstone rather than on the act, so it holds for every
+/// removed version of the node whichever call blanked it.
+async fn clear_descriptions(conn: &mut PgConnection, node: ContentNode) -> Result<(), sqlx::Error> {
+    match node {
+        ContentNode::Post(id) => {
+            sqlx::query!(
+                "UPDATE post_attachments a
+                 SET alt_text = NULL
+                 FROM post_versions v
+                 WHERE v.version_id = a.post_version_id
+                   AND v.post_id = $1
+                   AND v.redaction_reason IS NOT NULL
+                   AND a.alt_text IS NOT NULL",
+                id,
+            )
+            .execute(conn)
+            .await?;
+        }
+        ContentNode::Comment(id) => {
+            sqlx::query!(
+                "UPDATE comment_attachments a
+                 SET alt_text = NULL
+                 FROM comment_versions v
+                 WHERE v.version_id = a.comment_version_id
+                   AND v.comment_id = $1
+                   AND v.redaction_reason IS NOT NULL
+                   AND a.alt_text IS NOT NULL",
+                id,
+            )
+            .execute(conn)
+            .await?;
+        }
+    }
+    Ok(())
 }
 
 fn coordinates(order: Option<LandingOrder>) -> (Option<i64>, Option<i64>) {
@@ -432,6 +481,67 @@ pub async fn comment_removals(
         .map(|r| {
             (
                 r.comment_id,
+                Removal {
+                    reason: r.reason,
+                    at: r.at,
+                    updated_at: r.updated_at,
+                },
+            )
+        })
+        .collect())
+}
+
+/// The removal marks of the given accounts, keyed by actor id: who deleted
+/// the account, as the reason its profile tombstone carries, and when. An
+/// account that stands is absent, and so is one whose tombstone is missing
+/// or names no account deletion: nothing is guessed.
+///
+/// The tombstone is the newest row carrying the deletion's reason and an
+/// instant at or after the execution's claim. No other row can be it: a
+/// blanked row carries the same reason but keeps the instant it was
+/// authored at. It need not be the current version: the blanked row of an
+/// update in flight at the claim sorts above it until its record lands.
+///
+/// The redacted handle is the execution's completion mark
+/// (`deletion::close` writes it in the tombstone's own transaction), so an
+/// account whose execution is still running is absent too.
+pub async fn account_removals(
+    pool: &PgPool,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, Removal>, sqlx::Error> {
+    let reasons = ACCOUNT_DELETION_REASONS.map(str::to_string);
+    let rows = sqlx::query!(
+        r#"SELECT t.actor_id AS "actor_id!", t.redaction_reason AS "reason!",
+                  t.created_at AS "at!",
+                  (SELECT created_at FROM actor_profile_versions
+                   WHERE actor_id = t.actor_id AND version_id <> t.version_id
+                   ORDER BY pending DESC,
+                            landed_epoch DESC NULLS LAST,
+                            position DESC NULLS LAST,
+                            created_at DESC, version_id DESC
+                   LIMIT 1) AS updated_at
+           FROM (SELECT DISTINCT ON (v.actor_id) v.actor_id, v.version_id,
+                        v.created_at, v.redaction_reason
+                 FROM actor_profile_versions v
+                 JOIN actors a ON a.id = v.actor_id
+                 JOIN auth_account_deletions d ON d.user_id = v.actor_id
+                 WHERE v.actor_id = ANY($1)
+                   AND a.handle = 'redacted-user-' || a.id::text
+                   AND d.executed_at IS NOT NULL
+                   AND v.created_at >= d.executed_at
+                   AND NOT v.pending
+                   AND v.redaction_reason = ANY($2)
+                 ORDER BY v.actor_id, v.created_at DESC, v.version_id DESC) t"#,
+        ids,
+        &reasons[..],
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            (
+                r.actor_id,
                 Removal {
                     reason: r.reason,
                     at: r.at,
