@@ -1994,6 +1994,8 @@ function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByCh
             onCounts={() => {}}
             onCommit={() => {}}
             menu={deletedProfileMenu()}
+            vantage={vantageHoles ? GUEST_VANTAGE : undefined}
+            vantageHoles={vantageHoles && { ...vantageHoles, label: "{{readerPersonName}}" }}
             showHandle={false}
           />
         </div>
@@ -5947,8 +5949,10 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
    whose line answers something typed; `error` is the field's M3 error line;
    `lockRefused` a device lock the server would not issue (round 82, jakob
    2026-12-03, question 38): the box ticked, the limit line above
-   the commit in `SignInLimited`'s voice. */
-function RestoreBody({ value = "", error, lockRefused = false }) {
+   the commit in `SignInLimited`'s voice. `fault` is any other line in that
+   place, the box as the reader left it (jakob 2026-12-23, answers 137, 5 and 6). */
+function RestoreBody({ value = "", error, lockRefused = false, fault }) {
+  const line = lockRefused ? "Limit reached for now. Try again in a little while." : fault;
   return (
     <>
       <PageHeader backHref="#" backLabel="Back" />
@@ -5972,9 +5976,9 @@ function RestoreBody({ value = "", error, lockRefused = false }) {
           <Checkbox label="Don't remember this account on this device" checked={lockRefused} />
         </div>
 
-        {lockRefused && (
+        {line && (
           <p role="alert" style={{ margin: "16px 0 0", fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)", color: "var(--error)" }}>
-            Limit reached for now. Try again in a little while.
+            {line}
           </p>
         )}
 
