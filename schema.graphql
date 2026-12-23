@@ -5254,7 +5254,8 @@ type User implements Node & Actor {
 	The current profile version's authoring instant — the update's
 	pre-commitment signature, pending or landed alike, so the date
 	never jumps when the update lands; equals `createdAt` for an actor
-	whose profile has never changed.
+	whose profile has never changed. The account's deletion is no
+	update and never moves it.
 	"""
 	updatedAt: DateTime!
 	"""

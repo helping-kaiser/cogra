@@ -1539,12 +1539,18 @@ impl User {
     /// The current profile version's authoring instant — the update's
     /// pre-commitment signature, pending or landed alike, so the date
     /// never jumps when the update lands; equals `createdAt` for an actor
-    /// whose profile has never changed.
+    /// whose profile has never changed. The account's deletion is no
+    /// update and never moves it.
     async fn updated_at(&self, ctx: &Context<'_>) -> async_graphql::Result<DateTime<Utc>> {
-        Ok(match self.profile(ctx).await? {
-            Some(p) => p.created_at.max(self.identity.created_at),
-            None => self.identity.created_at,
-        })
+        let Some(profile) = self.profile(ctx).await? else {
+            return Ok(self.identity.created_at);
+        };
+        let removal = self.account_removal(ctx).await?;
+        Ok(updated_at(
+            self.identity.created_at,
+            profile.created_at,
+            removal.as_ref(),
+        ))
     }
 
     /// Where this actor's Profile stands relative to L1 finality. A
