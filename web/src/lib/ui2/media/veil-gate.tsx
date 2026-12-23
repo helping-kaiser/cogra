@@ -13,7 +13,7 @@
 
 import { useApolloClient } from "@apollo/client/react";
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { setAlwaysUnveil } from "@/lib/api/settings-api";
@@ -116,12 +116,19 @@ export function VeilGate({ children }: { children: ReactNode }) {
 
   // A snackbar outside an open modal sheet is inert and hidden beneath it, so
   // the failure of a veil in a sheet is said inside that sheet, and moves to
-  // the page if the sheet is closed.
+  // the page once the sheet is closed. A LAYOUT effect: it listens within the
+  // commit that draws the line, so no close can fall between the two, which a
+  // passive effect, run in a later task, allows. A sheet closed while the write
+  // was on its way has had its event already, so its state is read as well.
   const sheet = failure?.sheet ?? null;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (sheet === null) return;
     const leave = () => setFailure((now) => (now === null ? null : { ...now, sheet: null }));
     sheet.addEventListener("close", leave);
+    // The dialog is the outside system this effect reads; before paint, so the
+    // line is never drawn in the closed sheet.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!sheet.open) leave();
     return () => sheet.removeEventListener("close", leave);
   }, [sheet]);
 
