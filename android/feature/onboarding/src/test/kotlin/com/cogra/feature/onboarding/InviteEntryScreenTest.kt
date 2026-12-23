@@ -128,6 +128,19 @@ class InviteEntryScreenTest {
         assertThat(presses).isEqualTo(1)
     }
 
+    // InviteEntry.md:23, JoinInvalid.md:31 — INTERNAL: the field keeps the
+    // paste, the line stands above Continue, and Continue is the retry.
+    @Test
+    fun anInternalAnswerSaysItDidntGoThroughAboveContinue() {
+        var presses = 0
+        show(InviteEntryUiState(input = link, notThrough = true), onContinue = { presses++ })
+        tag("inviteEntry.fault").assertTextEquals("That didn't go through. Try again.")
+        tag("inviteEntry.link.input").assertTextEquals(link)
+        assertThat(top("inviteEntry.fault")).isLessThan(top("inviteEntry.commit.action"))
+        press("inviteEntry.commit.action")
+        assertThat(presses).isEqualTo(1)
+    }
+
     // JoinInvalid.md:33, 35 — the ways out open SignIn and the bare feed.
     @Test
     fun theWaysOutOpenSignInAndTheFeed() {

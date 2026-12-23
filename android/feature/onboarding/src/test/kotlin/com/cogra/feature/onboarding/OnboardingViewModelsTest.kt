@@ -186,6 +186,7 @@ class OnboardingViewModelsTest {
             vm.onInputChange(link)
             vm.onContinue()
             dispatcher.scheduler.advanceUntilIdle()
+            assertThat(vm.state.value.notThrough).isTrue()
             assertThat(vm.state.value.invalid).isFalse()
             assertThat(vm.state.value.input).isEqualTo(link)
         }
