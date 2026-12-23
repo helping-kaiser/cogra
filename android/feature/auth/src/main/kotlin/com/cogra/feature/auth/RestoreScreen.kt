@@ -35,7 +35,6 @@ import com.cogra.core.designsystem.RecoveryCodeKeyboardOptions
 import com.cogra.core.designsystem.v2.atom.CograTextField
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
-import com.cogra.domain.identity.HoldAnswer
 import com.cogra.domain.identity.RestoreResult
 
 @Composable
@@ -151,14 +150,11 @@ private fun RestoreCommit(state: RestoreUiState, onSubmit: () -> Unit) {
     )
 }
 
-/** Why no device lock is held, on the lines the page already has. */
-private fun HoldAnswer.Reason.line(): Int = when (this) {
-    // Restore.md:37.
-    HoldAnswer.Reason.LIMITED -> DesignR.string.limit_reached_for_now
+private fun RestoreLockFault.line(): Int = when (this) {
+    // Restore.md:37, for a lock that gives no answer too (jakob 2026-12-23).
+    RestoreLockFault.NOT_HELD -> DesignR.string.limit_reached_for_now
     // Restore.md:35.
-    HoldAnswer.Reason.REFUSED -> R.string.restore_not_through
-    // Restore.md:33's words. No rule words a lock without an answer: with the owner (design seam 831).
-    HoldAnswer.Reason.NO_ANSWER -> R.string.restore_no_answer
+    RestoreLockFault.DEVICE -> R.string.restore_not_through
 }
 
 /**

@@ -131,20 +131,20 @@ class RestoreLockTest {
     }
 
     @Test
-    fun anyOtherRefusalStopsTheRestoreAsNotThrough() {
+    fun anyOtherRefusalStopsTheRestoreWithTheLimitLine() {
         locks.issueRefusal = ErrorCode.INTERNAL
         val vm = show(viewModel())
         press()
-        assertLine("That didn't go through. Try again.")
+        assertLine("Limit reached for now. Try again in a little while.")
         assertNothingRestored(vm)
     }
 
     @Test
-    fun aLockWithNoAnswerStopsTheRestoreAsNotSent() {
+    fun aLockWithNoAnswerStopsTheRestoreWithTheLimitLine() {
         locks.online = false
         val vm = show(viewModel())
         press()
-        assertLine("That didn't send. Try again.")
+        assertLine("Limit reached for now. Try again in a little while.")
         assertNothingRestored(vm)
     }
 

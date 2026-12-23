@@ -17,14 +17,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Why a ticked restore did not start. */
+enum class RestoreLockFault {
+    /** The lock answered anything but held, or did not answer (Restore.md:37). */
+    NOT_HELD,
+
+    /** This device's own: its store did not take the lock, or the account is not signed in (Restore.md:35). */
+    DEVICE,
+}
+
 data class RestoreUiState(
     val code: String = "",
     /** The "don't remember me" opt-in (auth.md "Sign-out"); default off. */
     val forgetOnSignOut: Boolean = false,
     val inProgress: Boolean = false,
     val result: RestoreResult? = null,
-    /** Why a ticked restore did not start: no device lock is held (Restore.md:37). */
-    val lockFault: HoldAnswer.Reason? = null,
+    val lockFault: RestoreLockFault? = null,
 ) {
     val restored: Boolean get() = result == RestoreResult.Restored
 
@@ -89,18 +97,17 @@ class RestoreViewModel @Inject constructor(
      * restore that then fails: it seals nothing by itself, the next press uses
      * it, and an account flagged at its sign-in still needs it.
      */
-    private suspend fun lockFault(): HoldAnswer.Reason? {
-        val account = tokens.current()?.accountId ?: return HoldAnswer.Reason.REFUSED
+    private suspend fun lockFault(): RestoreLockFault? {
+        val account = tokens.current()?.accountId ?: return RestoreLockFault.DEVICE
         val answer = try {
             deviceLock.hold(account)
         } catch (_: IOException) {
-            // The store did not take the lock: none is held.
-            return HoldAnswer.Reason.REFUSED
+            return RestoreLockFault.DEVICE
         }
         return when (answer) {
             // The lock is this account's; another one signed in meanwhile holds none.
-            HoldAnswer.Held -> HoldAnswer.Reason.REFUSED.takeIf { tokens.current()?.accountId != account }
-            is HoldAnswer.NotHeld -> answer.reason
+            HoldAnswer.Held -> RestoreLockFault.DEVICE.takeIf { tokens.current()?.accountId != account }
+            is HoldAnswer.NotHeld -> RestoreLockFault.NOT_HELD
         }
     }
 }
