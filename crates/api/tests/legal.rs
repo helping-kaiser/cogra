@@ -132,6 +132,7 @@ async fn applicant(rig: &WireRig, handle: &str) -> (Uuid, String) {
                 "handle": handle,
                 "email": format!("{handle}@example.com"),
                 "password": MEMBER_PASSWORD,
+                "dateOfBirth": rig::ADULT_BIRTH,
             }}),
         )
         .await;

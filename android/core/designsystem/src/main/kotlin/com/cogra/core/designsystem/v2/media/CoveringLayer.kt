@@ -43,9 +43,10 @@ enum class SurfaceCover { Suspended, Paused }
  * raised outside it: [beneath] is the registry the page stands in
  * ([rememberCoveringLayers]).
  *
- * Scoped by [CoveringLayersHost], never global: a sheet raised over the feed
- * announces into nothing, because the feed's own stage already takes its
- * suspension as a parameter ([ScrollStageHost]).
+ * Scoped by the page, never global. A scrolling surface's stage reads the pad
+ * here itself ([ScrollStage]), and is told of a sheet by its screen, as the
+ * parameter [ScrollStageHost] takes: a sheet's own stage stands in the page's
+ * registry too, and must not be suspended by the sheet it stands in.
  */
 @Stable
 class CoveringLayers(private val beneath: CoveringLayers? = null) {

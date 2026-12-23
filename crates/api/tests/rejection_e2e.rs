@@ -82,6 +82,7 @@ fn register_vars(link: &str, handle: &str) -> Value {
         "handle": handle,
         "email": format!("{handle}@example.com"),
         "password": "an applicant password",
+        "dateOfBirth": rig::ADULT_BIRTH,
     }})
 }
 
@@ -617,6 +618,7 @@ async fn a_rejected_verified_applicant_registering_again_is_email_in_use(pool: P
                 "handle": "joiner_again",
                 "email": "joiner@example.com",
                 "password": "an applicant password",
+                "dateOfBirth": rig::ADULT_BIRTH,
             }}),
         )
         .await;

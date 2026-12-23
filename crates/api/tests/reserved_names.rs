@@ -70,6 +70,7 @@ async fn register(rig: &WireRig, link: &str, handle: &str, email: &str) -> Value
             "handle": handle,
             "email": email,
             "password": "an applicant's password",
+            "dateOfBirth": rig::ADULT_BIRTH,
         }}),
     )
     .await

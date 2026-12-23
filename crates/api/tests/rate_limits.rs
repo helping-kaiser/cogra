@@ -375,6 +375,7 @@ fn register_vars(link: Uuid, n: u32) -> Value {
         "handle": format!("applicant_{n}"),
         "email": format!("applicant{n}@example.com"),
         "password": "a strong password",
+        "dateOfBirth": rig::ADULT_BIRTH,
     }})
 }
 
