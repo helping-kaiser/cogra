@@ -19,7 +19,9 @@
 #      instance's own address: health, then release posture.
 #
 # Migrations are forward-only: rolling back across one is a restore of the
-# pre-deploy pair (--restore), never a down-migration. The release-registry
+# pre-deploy pair (--restore), never a down-migration. restore.sh then
+# makes the stop of step 2 itself, once the pair's database has loaded
+# beside the live one. The release-registry
 # row is published by hand after this, once the new web build serves
 # (deployment.md "Release publish").
 set -euo pipefail
@@ -53,7 +55,10 @@ for c in "${components[@]}"; do
 done
 
 backup=yes
-if [ "$rollback" = no ] && ! backup_configured; then
+if [ "$rollback" = yes ]; then
+  # A rollback takes no pair: it returns to one.
+  backup=no
+elif ! backup_configured; then
   if [ "$no_backup" = yes ]; then
     backup=no
     log "WARNING: NO BACKUP TARGET IS CONFIGURED for $COGRA_INSTANCE ($COGRA_ETC/backup.env, secret $P-restic-password)."
@@ -123,7 +128,8 @@ fi
 # From the stop on (armed before it, so a stop that fails part way is
 # covered) a failure leaves the instance stopped. Before the switch of
 # tags nothing has changed, so the instance starts again on what it ran;
-# after a restore it stays stopped on the restored data; after the switch,
+# a restore that fails names itself what it left; after one that succeeded
+# the instance stays stopped on the restored data; after the switch,
 # the way back is a rollback, printed in full.
 switched=no
 restored=no
@@ -132,7 +138,7 @@ on_exit() {
   local rc=$?
   [ "$rc" -eq 0 ] && return
   if [ -n "$restore_snapshot" ] && [ "$restored" = no ] && [ "$switched" = no ]; then
-    log "the restore of $restore_snapshot failed; $COGRA_INSTANCE stays stopped, its data possibly half restored: run the same command again"
+    log "the restore of $restore_snapshot failed and nothing was switched to $hash; restore.sh says above what it left and what to do"
   elif [ "$restored" = yes ] && [ "$switched" = no ]; then
     log "the data is restored from $restore_snapshot, but the switch to $hash did not happen; $COGRA_INSTANCE stays stopped: finish with $COGRA_LIB/deploy.sh --rollback-to $hash (without --restore)"
   elif [ "$switched" = no ]; then
@@ -150,10 +156,12 @@ on_exit() {
   fi
 }
 trap on_exit EXIT
-timed "stop" systemctl stop "$(unit web)" "$(unit ranker)" "$(unit api)"
+if [ -z "$restore_snapshot" ]; then
+  timed "stop" systemctl stop "$(unit web)" "$(unit ranker)" "$(unit api)"
+fi
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
-if [ "$rollback" = no ] && [ "$backup" = yes ]; then
+if [ "$backup" = yes ]; then
   snapshot=$(timed "pre-deploy backup pair" "$COGRA_LIB/backup.sh" --tag pre-deploy) \
     || die "the pre-deploy backup pair failed: no restore point, so no switch"
   [ -n "$snapshot" ] || die "the pre-deploy backup pair named no snapshot: no restore point, so no switch"

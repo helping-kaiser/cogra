@@ -848,7 +848,31 @@ the migrator checksums each one and refuses an edited file.
 
 `restore.sh production <snapshot> --overwrite-production` is the same
 restore alone, for a disaster: it replaces the instance's database
-and buckets and leaves its API, web and ranker stopped.
+and buckets and leaves its API, web and ranker stopped. Both run in
+this order:
+
+1. check the room: the restore drill's figure
+   ([Restore drill](#restore-drill)), whose last 1 GiB is
+   `COGRA_RESTORE_MARGIN`, in bytes;
+2. load the dump into a side database, `<database>_restore_new`,
+   while the instance serves on; a dump that does not load, or holds
+   no applied migration, ends the restore here;
+3. stop web, ranker and API;
+4. end whatever is still connected to the live database, naming it in
+   the log, and exchange the two databases by renaming both in one
+   transaction;
+5. drop the replaced database, `<database>_restore_old`: no copy of it
+   is kept;
+6. mirror the snapshot's buckets into the stores.
+
+A failure before step 4's transaction commits leaves the live
+database and media as they were; the last lines say how far the
+restore came and whether the units are stopped. A restore cut off at
+any point is repeated with the same command, which removes the two
+named databases first; the lock refuses it while the cut-off run's
+last statement still runs in the container. What the instance writes
+during the load is lost: to stop it earlier, stop its web, ranker and
+API by hand first.
 
 ## Release publish
 
@@ -955,7 +979,7 @@ host's figures replace the others as each step first runs there.
 | `deploy.sh`, pre-deploy pair included | 29 s | 45 s; grows with media |
 | Backup pair | 4–5 s; 5 s with 20 MB | grows with media; re-measured at B-15 |
 | Restore drill | 17–20 s; 26–35 s with a 163 MB snapshot (one 150 MB object) in the VM | grows with media; re-measured at B-16 |
-| Production restore | 8–11 s | grows with media |
+| Production restore | 10–18 s, 29 s on a busy machine; the units stopped for 4–20 s of it | grows with rows and media |
 | Reboot to every unit of both instances active | 63 s from the kernel's start | 2 min |
 
 ---
