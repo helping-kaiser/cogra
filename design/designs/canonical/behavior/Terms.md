@@ -22,7 +22,7 @@ WHEN the text has not answered 200ms after the page opens -> terms.loading reads
 
 WHEN the text's read reaches no server -> terms.fault reads Can't reach the server — the Terms can't load right now. in the failure voice, over an outlined terms.fault.retry AND the header and its back arrow stand (jakob 2026-12-22)
 
-WHEN press terms.fault.retry GIVEN the read now reaches the server -> terms.text stands in the fault's place
+WHEN press terms.fault.retry GIVEN the read now brings the text -> terms.text stands in the fault's place
 
 WHEN press terms.fault.retry GIVEN the read still reaches no server -> terms.fault stays in place
 
@@ -36,7 +36,7 @@ ALWAYS a block quote of the text is terms.text.quote, a block set apart by a qui
 
 ALWAYS the summary is the first terms.text.quote, under the version line (jakob 2026-12-22)
 
-ALWAYS terms.text.contents is one row reading Contents under the summary, folded when the page opens (jakob 2026-12-22)
+ALWAYS terms.text.contents is one row reading Contents, and Inhalt on the German text, under the summary, folded when the page opens (jakob 2026-12-22; 2026-12-23, M4)
 
 ALWAYS terms.text.contents stands in the place of the text's own list of contents, which is not drawn a second time
 
@@ -71,3 +71,11 @@ WHEN press terms.legal.imprint or terms.legal.privacy -> the page it names opens
 WHEN press terms.legal.terms -> the page returns to its top AND NEVER a second copy of it opens
 
 ALWAYS terms.text is the version in force, with no Accept at its end, GIVEN Terms was opened from the join form, also where another account is signed in behind the form (jakob 2026-12-23, M1)
+
+WHEN press terms.text.contents.list.jump -> terms.text.contents.list stays open AND the system's Back leaves the page as the header back arrow does AND NEVER it undoes the jump (jakob 2026-12-23, M5)
+
+ALWAYS the back arrow reads a plain Back GIVEN Terms was opened from another legal page, Privacy or Imprint (jakob 2026-12-23, M6)
+
+WHEN the server answers the text's read with an error, at the page's opening or at a press of terms.fault.retry -> terms.fault reads That didn't go through. Try again. in the failure voice, over an outlined terms.fault.retry AND the header and its back arrow stand (jakob 2026-12-23, M7)
+
+WHEN press the header back arrow, a plain Back, GIVEN Terms was opened by its address with nothing behind it -> the app's root opens, the landing signed out and the feed signed in (jakob 2026-12-23, M9)

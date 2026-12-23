@@ -45,3 +45,7 @@ ALWAYS terms.text.consent is absent GIVEN the text has not come or its read fail
 WHEN press terms.text.consent GIVEN the German text stands -> the same version is accepted as from the English one
 
 WHEN Terms is opened from the join form GIVEN another account, one the announced version waits for, is signed in behind the form -> terms.text reads the version in force AND NEVER terms.text.consent stands (jakob 2026-12-23, M1)
+
+WHEN press terms.text.contents.list.jump -> terms.text.contents.list stays open AND the system's Back leaves the page as terms.header.back does AND NEVER it undoes the jump (jakob 2026-12-23, M5)
+
+WHEN the page reads the newer text in the older one's place -> the keyboard focus goes to terms.header.title AND a screen reader hears the title (jakob 2026-12-23, M18)

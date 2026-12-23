@@ -20,7 +20,7 @@ WHEN the text has not answered 200ms after the page opens -> privacy.loading rea
 
 WHEN the text's read reaches no server -> privacy.fault reads Can't reach the server — the Privacy Policy can't load right now. in the failure voice, over an outlined privacy.fault.retry AND the header and its back arrow stand (jakob 2026-12-22)
 
-WHEN press privacy.fault.retry GIVEN the read now reaches the server -> privacy.text stands in the fault's place
+WHEN press privacy.fault.retry GIVEN the read now brings the text -> privacy.text stands in the fault's place
 
 WHEN press privacy.fault.retry GIVEN the read still reaches no server -> privacy.fault stays in place
 
@@ -36,7 +36,7 @@ ALWAYS the summary is the first privacy.text.quote, under the version line (jako
 
 ALWAYS the notice of the right to object is a privacy.text.quote like the summary, in its own section (jakob 2026-12-22)
 
-ALWAYS privacy.text.contents is one row reading Contents under the summary, folded when the page opens (jakob 2026-12-22)
+ALWAYS privacy.text.contents is one row reading Contents, and Inhalt on the German text, under the summary, folded when the page opens (jakob 2026-12-22; 2026-12-23, M4)
 
 ALWAYS privacy.text.contents stands in the place of the text's own list of contents, which is not drawn a second time
 
@@ -73,3 +73,11 @@ WHEN press the header back arrow GIVEN Privacy was opened from the foot line of 
 WHEN press privacy.legal.imprint or privacy.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns Privacy where the reader left it
 
 WHEN press privacy.legal.privacy -> the page returns to its top AND NEVER a second copy of it opens
+
+WHEN press privacy.text.contents.list.jump -> privacy.text.contents.list stays open AND the system's Back leaves the page as the header back arrow does AND NEVER it undoes the jump (jakob 2026-12-23, M5)
+
+ALWAYS the back arrow reads a plain Back GIVEN Privacy was opened from another legal page, Terms or Imprint (jakob 2026-12-23, M6)
+
+WHEN the server answers the text's read with an error, at the page's opening or at a press of privacy.fault.retry -> privacy.fault reads That didn't go through. Try again. in the failure voice, over an outlined privacy.fault.retry AND the header and its back arrow stand (jakob 2026-12-23, M7)
+
+WHEN press the header back arrow, a plain Back, GIVEN Privacy was opened by its address with nothing behind it -> the app's root opens, the landing signed out and the feed signed in (jakob 2026-12-23, M9)

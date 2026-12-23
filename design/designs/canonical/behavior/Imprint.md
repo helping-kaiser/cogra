@@ -34,7 +34,7 @@ WHEN the text has not answered 200ms after the page opens -> imprint.loading rea
 
 WHEN the text's read reaches no server -> imprint.fault reads Can't reach the server — the Imprint can't load right now. in the failure voice, over an outlined imprint.fault.retry AND the header and its back arrow stand
 
-WHEN press imprint.fault.retry GIVEN the read now reaches the server -> imprint.text stands in the fault's place
+WHEN press imprint.fault.retry GIVEN the read now brings the text -> imprint.text stands in the fault's place
 
 WHEN press imprint.fault.retry GIVEN the read still reaches no server -> imprint.fault stays in place
 
@@ -43,3 +43,9 @@ WHEN press a link in the text to an outside page -> that page opens outside the 
 WHEN press a mail address in the text -> the reader's own mail opens, addressed to it
 
 ALWAYS a long heading or address wraps inside the text's column, breaking a word only where it is longer than the line
+
+ALWAYS the back arrow reads a plain Back GIVEN Imprint was opened from another legal page, Terms or Privacy (jakob 2026-12-23, M6)
+
+WHEN the server answers the text's read with an error, at the page's opening or at a press of imprint.fault.retry -> imprint.fault reads That didn't go through. Try again. in the failure voice, over an outlined imprint.fault.retry AND the header and its back arrow stand (jakob 2026-12-23, M7)
+
+WHEN press the header back arrow, a plain Back, GIVEN Imprint was opened by its address with nothing behind it -> the app's root opens, the landing signed out and the feed signed in (jakob 2026-12-23, M9)
