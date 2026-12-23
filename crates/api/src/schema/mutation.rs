@@ -409,18 +409,15 @@ fn decode_b64(field: &'static str, value: &str) -> Result<Vec<u8>, UserError> {
 /// A refused stance gesture as its payload. Both stance mutations map
 /// every refusal the same way, so the mapping lives once.
 fn stance_refusal(operation: &'static str, e: StanceError) -> PreparePayload {
-    PreparePayload {
-        writes: None,
-        user_errors: vec![match e {
-            StanceError::BadInput { field, message } => {
-                UserError::at(ErrorCode::BadInput, message, vec![field.to_string()])
-            }
-            StanceError::Prepare(e) => {
-                UserError::from_onboarding(operation, &OnboardingError::from(e), "")
-            }
-            e => internal(operation, e),
-        }],
-    }
+    PreparePayload::refused(vec![match e {
+        StanceError::BadInput { field, message } => {
+            UserError::at(ErrorCode::BadInput, message, vec![field.to_string()])
+        }
+        StanceError::Prepare(e) => {
+            UserError::from_onboarding(operation, &OnboardingError::from(e), "")
+        }
+        e => internal(operation, e),
+    }])
 }
 
 /// A refused citation gesture as its payload. Both citation mutations map
@@ -430,16 +427,13 @@ fn stance_refusal(operation: &'static str, e: StanceError) -> PreparePayload {
 /// offender — `target`, `artifact`, `relevance`, `support` — so it is
 /// forwarded rather than flattened onto a single field.
 fn reference_refusal(operation: &'static str, e: ReferencesError) -> PreparePayload {
-    PreparePayload {
-        writes: None,
-        user_errors: vec![match e {
-            ReferencesError::BadInput(e) => UserError::at(ErrorCode::BadInput, e.message, e.path),
-            ReferencesError::Prepare(e) => {
-                UserError::from_onboarding(operation, &OnboardingError::from(e), "")
-            }
-            e => internal(operation, e),
-        }],
-    }
+    PreparePayload::refused(vec![match e {
+        ReferencesError::BadInput(e) => UserError::at(ErrorCode::BadInput, e.message, e.path),
+        ReferencesError::Prepare(e) => {
+            UserError::from_onboarding(operation, &OnboardingError::from(e), "")
+        }
+        e => internal(operation, e),
+    }])
 }
 
 /// The per-entry refusal of a relayed write, at `[list, index]` — the
@@ -641,6 +635,41 @@ struct RejectLinkApplicationsPayload {
 struct PreparePayload {
     writes: Option<Vec<PreparedWrite>>,
     user_errors: Vec<UserError>,
+}
+
+impl PreparePayload {
+    fn ok(prepared: impl IntoIterator<Item = crate::prepare::Prepared>) -> Self {
+        Self {
+            writes: Some(
+                prepared
+                    .into_iter()
+                    .map(PreparedWrite::from_prepared)
+                    .collect(),
+            ),
+            user_errors: vec![],
+        }
+    }
+
+    /// An applicant's act, carried with their application: nothing for the
+    /// device to sign now.
+    fn carried(prepared: impl IntoIterator<Item = crate::prepare::Prepared>) -> Self {
+        Self {
+            writes: Some(
+                prepared
+                    .into_iter()
+                    .map(PreparedWrite::carried_write)
+                    .collect(),
+            ),
+            user_errors: vec![],
+        }
+    }
+
+    fn refused(errors: Vec<UserError>) -> Self {
+        Self {
+            writes: None,
+            user_errors: errors,
+        }
+    }
 }
 
 /// License qualifiers, mandatory at authoring time and immutable
@@ -2070,10 +2099,7 @@ impl Mutation {
         let cfg = ctx.data::<OnboardingConfig>()?;
         let limits = ctx.data::<RateLimitConfig>()?;
         if let Some(refusal) = past_the_longest_batch(input.approvals.len(), limits, "approvals") {
-            return Ok(PreparePayload {
-                writes: None,
-                user_errors: vec![refusal],
-            });
+            return Ok(PreparePayload::refused(vec![refusal]));
         }
         let approvals: Vec<onboarding::Approval> = input
             .approvals
@@ -2094,18 +2120,9 @@ impl Mutation {
         )
         .await
         {
-            Ok(prepared) => Ok(PreparePayload {
-                writes: Some(
-                    prepared
-                        .into_iter()
-                        .map(PreparedWrite::from_prepared)
-                        .collect(),
-                ),
-                user_errors: vec![],
-            }),
-            Err(errors) => Ok(PreparePayload {
-                writes: None,
-                user_errors: errors
+            Ok(prepared) => Ok(PreparePayload::ok(prepared)),
+            Err(errors) => Ok(PreparePayload::refused(
+                errors
                     .into_iter()
                     .map(|(i, e)| {
                         let mut err = UserError::from_onboarding("approveApplicants", &e, "");
@@ -2118,7 +2135,7 @@ impl Mutation {
                         err
                     })
                     .collect(),
-            }),
+            )),
         }
     }
 
@@ -3741,10 +3758,10 @@ impl Mutation {
                 let lock = match onboarding::open_carry(pool, v.user_id, family).await {
                     Ok(lock) => lock,
                     Err(e) => {
-                        return Ok(PreparePayload {
-                            writes: None,
-                            user_errors: vec![carry_refusal("prepareStance", e)?],
-                        });
+                        return Ok(PreparePayload::refused(vec![carry_refusal(
+                            "prepareStance",
+                            e,
+                        )?]));
                     }
                 };
                 let prepared = match stance::prepare_stance(
@@ -3762,15 +3779,12 @@ impl Mutation {
                     Err(e) => return Ok(stance_refusal("prepareStance", e)),
                 };
                 if let Err(e) = onboarding::close_carry(lock, &[prepared.id]).await {
-                    return Ok(PreparePayload {
-                        writes: None,
-                        user_errors: vec![carry_refusal("prepareStance", e)?],
-                    });
+                    return Ok(PreparePayload::refused(vec![carry_refusal(
+                        "prepareStance",
+                        e,
+                    )?]));
                 }
-                return Ok(PreparePayload {
-                    writes: Some(vec![PreparedWrite::carried_write(prepared)]),
-                    user_errors: vec![],
-                });
+                return Ok(PreparePayload::carried([prepared]));
             }
         };
         match stance::prepare_stance(
@@ -3784,10 +3798,7 @@ impl Mutation {
         )
         .await
         {
-            Ok(prepared) => Ok(PreparePayload {
-                writes: Some(vec![PreparedWrite::from_prepared(prepared)]),
-                user_errors: vec![],
-            }),
+            Ok(prepared) => Ok(PreparePayload::ok([prepared])),
             Err(e) => Ok(stance_refusal("prepareStance", e)),
         }
     }
@@ -3815,15 +3826,7 @@ impl Mutation {
             Err(e) => return Ok(stance_refusal("prepareSeverance", e)),
         };
         match stance::prepare_severance(pool, boundary, staging, v.user_id, &target).await {
-            Ok(prepared) => Ok(PreparePayload {
-                writes: Some(
-                    prepared
-                        .into_iter()
-                        .map(PreparedWrite::from_prepared)
-                        .collect(),
-                ),
-                user_errors: vec![],
-            }),
+            Ok(prepared) => Ok(PreparePayload::ok(prepared)),
             Err(e) => Ok(stance_refusal("prepareSeverance", e)),
         }
     }
@@ -4199,26 +4202,22 @@ impl Mutation {
         )
         .await
         {
-            Ok(prepared) => Ok(PreparePayload {
-                writes: Some(vec![PreparedWrite::from_prepared(prepared)]),
-                user_errors: vec![],
-            }),
-            Err(crate::topics::TopicsError::BadInput(e)) => Ok(PreparePayload {
-                writes: None,
-                user_errors: vec![UserError::at(ErrorCode::BadInput, e.message, e.path)],
-            }),
-            Err(crate::topics::TopicsError::Prepare(e)) => Ok(PreparePayload {
-                writes: None,
-                user_errors: vec![UserError::from_onboarding(
+            Ok(prepared) => Ok(PreparePayload::ok([prepared])),
+            Err(crate::topics::TopicsError::BadInput(e)) => {
+                Ok(PreparePayload::refused(vec![UserError::at(
+                    ErrorCode::BadInput,
+                    e.message,
+                    e.path,
+                )]))
+            }
+            Err(crate::topics::TopicsError::Prepare(e)) => {
+                Ok(PreparePayload::refused(vec![UserError::from_onboarding(
                     "prepareTag",
                     &OnboardingError::from(e),
                     "",
-                )],
-            }),
-            Err(e) => Ok(PreparePayload {
-                writes: None,
-                user_errors: vec![internal("prepareTag", e)],
-            }),
+                )]))
+            }
+            Err(e) => Ok(PreparePayload::refused(vec![internal("prepareTag", e)])),
         }
     }
 
@@ -4246,10 +4245,7 @@ impl Mutation {
         )
         .await
         {
-            Ok(prepared) => Ok(PreparePayload {
-                writes: Some(vec![PreparedWrite::from_prepared(prepared)]),
-                user_errors: vec![],
-            }),
+            Ok(prepared) => Ok(PreparePayload::ok([prepared])),
             Err(e) => Ok(reference_refusal("prepareReference", e)),
         }
     }
@@ -4280,15 +4276,7 @@ impl Mutation {
         )
         .await
         {
-            Ok(prepared) => Ok(PreparePayload {
-                writes: Some(
-                    prepared
-                        .into_iter()
-                        .map(PreparedWrite::from_prepared)
-                        .collect(),
-                ),
-                user_errors: vec![],
-            }),
+            Ok(prepared) => Ok(PreparePayload::ok(prepared)),
             Err(e) => Ok(reference_refusal("prepareReferenceWithdrawal", e)),
         }
     }
@@ -4342,42 +4330,37 @@ impl Mutation {
         match crate::profile::prepare_profile_update(pool, boundary, staging, v.user_id, draft)
             .await
         {
-            Ok(prepared) => Ok(PreparePayload {
-                writes: Some(vec![PreparedWrite::from_prepared(prepared)]),
-                user_errors: vec![],
-            }),
-            Err(ProfileError::BadInput { field, message }) => Ok(PreparePayload {
-                writes: None,
-                user_errors: vec![UserError::at(
+            Ok(prepared) => Ok(PreparePayload::ok([prepared])),
+            Err(ProfileError::BadInput { field, message }) => {
+                Ok(PreparePayload::refused(vec![UserError::at(
                     ErrorCode::BadInput,
                     message,
                     vec![field.to_string()],
-                )],
-            }),
-            Err(e @ ProfileError::DisplayNameReserved) => Ok(PreparePayload {
-                writes: None,
-                user_errors: vec![UserError::at(
+                )]))
+            }
+            Err(e @ ProfileError::DisplayNameReserved) => {
+                Ok(PreparePayload::refused(vec![UserError::at(
                     ErrorCode::DisplayNameReserved,
                     e.to_string(),
                     vec!["displayName".to_string()],
-                )],
-            }),
-            Err(ProfileError::Media(e)) => Ok(PreparePayload {
-                writes: None,
-                user_errors: vec![UserError::at(ErrorCode::BadInput, e.message, e.path)],
-            }),
-            Err(ProfileError::Prepare(e)) => Ok(PreparePayload {
-                writes: None,
-                user_errors: vec![UserError::from_onboarding(
+                )]))
+            }
+            Err(ProfileError::Media(e)) => Ok(PreparePayload::refused(vec![UserError::at(
+                ErrorCode::BadInput,
+                e.message,
+                e.path,
+            )])),
+            Err(ProfileError::Prepare(e)) => {
+                Ok(PreparePayload::refused(vec![UserError::from_onboarding(
                     "prepareProfileUpdate",
                     &OnboardingError::from(e),
                     "",
-                )],
-            }),
-            Err(e) => Ok(PreparePayload {
-                writes: None,
-                user_errors: vec![internal("prepareProfileUpdate", e)],
-            }),
+                )]))
+            }
+            Err(e) => Ok(PreparePayload::refused(vec![internal(
+                "prepareProfileUpdate",
+                e,
+            )])),
         }
     }
 
