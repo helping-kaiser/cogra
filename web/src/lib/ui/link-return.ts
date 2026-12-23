@@ -15,8 +15,14 @@
 import { extractInviteId } from "@/lib/onboarding/invite-input";
 import { useAuthPhase, type AuthPhase } from "@/lib/session/provider";
 
-/** The screen a link opened, by the id its link carries, or the invite door, which carries none. */
-export type LinkLanding = { readonly kind: "invite" | "ask"; readonly id: string } | { readonly kind: "door" };
+/**
+ * The screen a link opened, by the id its link carries, or the invite door or
+ * sign-in, which carry none. Sign-in never returns to the place: it only asks
+ * whether there is one (`app/login/system-back.ts`).
+ */
+export type LinkLanding =
+  | { readonly kind: "invite" | "ask"; readonly id: string }
+  | { readonly kind: "door" | "signIn" };
 
 /**
  * Whether an entry is the landing's own and not the place it opened over: the
@@ -30,6 +36,8 @@ function ownedBy(landing: LinkLanding, url: URL): boolean {
   if (landing.kind === "door") {
     return url.pathname === "/join" || url.pathname.startsWith("/join/") || url.searchParams.get("from") === "join";
   }
+  // The reset page's arrow leads back to sign-in.
+  if (landing.kind === "signIn") return url.pathname === "/login" || url.pathname === "/reset";
   if (landing.kind === "ask") return url.pathname.toLowerCase() === `/vouch/${landing.id}`.toLowerCase();
   const named = url.pathname.startsWith("/join/")
     ? url.pathname
