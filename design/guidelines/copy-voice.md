@@ -2572,9 +2572,9 @@ to Home Screen. Turn on Open as Web App, then tap Add.` and `Close`
 Clearing data (I2); the paragraph's three steps blessed (jakob
 2026-12-21, N1 and N8; one paragraph, L14).*)
 
-**Sessions** keeps `Revoke` and `Sign out everywhere else`, and says the
-delay before it happens rather than only after:
-`A device you sign out can stay signed in for up to 15 minutes.` The
+**Sessions** keeps `Revoke` and `Sign out everywhere else` and carries no
+footnote: a signed-out device is refused at its next request (jakob
+2026-12-22). The
 current session's status is the platform noun — `This browser` on web,
 `This phone` in the app — replacing Android's shipped *(this device)*.
 `Revoke` answers `Signed out of Pixel 8.`, naming the session's device,
