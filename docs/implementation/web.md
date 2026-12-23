@@ -547,8 +547,9 @@ A jump moves the page and never the address, so Back leaves the page.
 Anything else keeps its words and loses its look, so no word of a legal
 text goes missing in silence: raw HTML and footnote marks stand as the
 characters typed, a picture as its description, a link to a section the text
-does not have as its words. A mail address is a link only where the Markdown
-makes it one (`<privacy@cogra.me>`).
+does not have as its words. A mail address opens the reader's mail, marked as a
+link (`<privacy@cogra.me>`) or written bare, except in a code span; a bare web
+address stays words.
 
 The back arrow follows the door (`?from=`): `Back to settings`, a plain
 `Back` to the join form or another legal page. A page whose address names no
