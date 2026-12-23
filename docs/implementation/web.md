@@ -175,9 +175,9 @@ behind: in the sign-out dialog that asks about an unbacked key, on
 `/settings/delete/pending` above `Cancel`, and on the frozen screen
 above `Sign out`. One component draws all
 of it (`lib/ui2/key-step.tsx`), with the custody gate above. It
-holds the key in its own memory, tells its host nothing, and drops
-it with the surface or on an account change; no answer beside it
-waits on a copy.
+holds the key in its own memory, tells its host no more than that
+its fault stands, and drops the key with the surface or on an
+account change; no answer beside it waits on a copy.
 
 ## Session tokens in the browser
 

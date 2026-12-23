@@ -24,7 +24,17 @@ import { carriedExpectationStore } from "@/lib/signing/carried";
 import { keepPick, listKeptPicks } from "@/lib/stance/kept-picks";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
-import { fakeReveals, keyInDocument, TEST_CODE, TEST_HEX, TEST_PEM, TEST_SEED } from "@/test/key-reveal";
+import {
+  fakeReveals,
+  keyInDocument,
+  registeredStepPaths,
+  TEST_CODE,
+  TEST_HEX,
+  TEST_PEM,
+  TEST_SEED,
+  unreadableStorage,
+  wornStepPaths,
+} from "@/test/key-reveal";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 
@@ -172,8 +182,8 @@ describe("the ordinary frozen screen", () => {
     expect(leave()).toBeEnabled();
   });
 
-  // AccountFrozen.md:21. nodes.json `AccountFrozen` registers no `frozen.export.fault`.
-  it("a gate with no backup to open says so in the commit's block, under no unregistered path", async () => {
+  // AccountFrozen.md:47
+  it("a gate with no backup to open says so above Show my key, the field keeping what was typed", async () => {
     renderApp({
       freeze: "ORDINARY",
       store: fakeIdentityStore({ keyOnDevice: true, seed: null }),
@@ -181,9 +191,13 @@ describe("the ordinary frozen screen", () => {
     });
     fireEvent.change(await screen.findByTestId("frozen.export.current.input"), { target: { value: TEST_CODE } });
     fireEvent.click(screen.getByTestId("frozen.export.show.action"));
-    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(/^There's no backup on the server to open\.$/);
-    expect(screen.queryByTestId("frozen.export.fault")).not.toBeInTheDocument();
+    const said = await screen.findByTestId("frozen.export.fault");
+    expect(said).toHaveTextContent(/^There's no backup on the server to open\.$/);
+    expect(said.previousElementSibling).toBe(screen.getByTestId("frozen.export.current"));
+    expect(said.nextElementSibling).toBe(screen.getByTestId("frozen.export.show"));
+    expect(screen.getByTestId("frozen.export.current.input")).toHaveValue(TEST_CODE);
     expect(leave()).toBeEnabled();
+    expect(leave()).not.toHaveAttribute("aria-disabled");
   });
 
   it("draws no key step where this browser holds no key", async () => {
@@ -194,9 +208,32 @@ describe("the ordinary frozen screen", () => {
     expect(leave()).toBeInTheDocument();
   });
 
-  // The failed read's line is ruled for the deletion pages and the sign-out
-  // dialog (jakob 2026-12-23, M12); AccountFrozen.md says none.
-  it("draws no key step where reading the kept key fails", async () => {
+  // AccountFrozen.md:45
+  it("draws no key step where the browser's storage cannot be read, and never holds Sign out back", async () => {
+    renderApp({ freeze: "ORDINARY", store: unreadableStorage() });
+    await line();
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 30))));
+    expect(screen.queryByTestId("frozen.export")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(leave()).toBeEnabled();
+  });
+
+  // nodes.json `AccountFrozen`
+  it("wears no step path the board does not register", async () => {
+    renderApp({
+      freeze: "ORDINARY",
+      store: fakeIdentityStore({ keyOnDevice: true, seed: null }),
+      backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as const)) }),
+    });
+    fireEvent.change(await screen.findByTestId("frozen.export.current.input"), { target: { value: TEST_CODE } });
+    fireEvent.click(screen.getByTestId("frozen.export.show.action"));
+    await screen.findByTestId("frozen.export.fault");
+    const registered = registeredStepPaths("AccountFrozen", "frozen.export");
+    expect(wornStepPaths("frozen.export").filter((path) => !registered.includes(path))).toEqual([]);
+  });
+
+  // AccountFrozen.md:47
+  it("says under the lead that a kept key could not be read, and never holds Sign out back", async () => {
     renderApp({
       freeze: "ORDINARY",
       store: fakeIdentityStore({ keyOnDevice: true, seed: TEST_SEED }),
@@ -204,11 +241,12 @@ describe("the ordinary frozen screen", () => {
         revealRetained: vi.fn(() => Promise.resolve({ kind: "failed", cause: new Error("read") } as const)),
       }),
     });
-    await line();
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 30))));
-    expect(screen.queryByTestId("frozen.export")).not.toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    const said = await screen.findByTestId("frozen.export.fault");
+    expect(said).toHaveTextContent(/^That didn't send\. Try again\.$/);
+    expect(said.previousElementSibling).toBe(screen.getByTestId("frozen.export.lead"));
+    expect(keyInDocument()).toBe(false);
     expect(leave()).toBeEnabled();
+    expect(leave()).not.toHaveAttribute("aria-disabled");
   });
 });
 

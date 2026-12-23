@@ -16,10 +16,11 @@
 // component or the account it belongs to. It is handed to no host, written
 // nowhere and logged nowhere; the one way out is the reader's own copy.
 //
-// THE STEP HOLDS NOTHING BACK. It tells its host nothing, so no answer and no
-// commitment beside it can come to wait on it.
+// THE STEP HOLDS NOTHING BACK. It tells its host one thing at most, that its
+// fault stands (`onFault`), for the words around it (SignOutConfirm.md:69);
+// no answer and no commitment beside it waits on it.
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import { RecoveryCode as RecoveryCodeCodec } from "@/lib/crypto/key-backup";
@@ -288,10 +289,13 @@ function SecretBlock({
   );
 }
 
+/** The gate's refusal goes with the code it answered. */
+const gateFaultStands = (gate: KeyGateState) => gate.fault !== null && gate.code !== "";
+
 /**
  * The gate's field and its `Show my key` (YourKeyGate.md); the sentence above
  * them is the caller's to place. `fault` is the registered node of the gate's
- * own refusal, a line between the two; without one it stands in the commit's.
+ * own refusal, a line between the two.
  */
 export function KeyGate({
   gate,
@@ -305,7 +309,7 @@ export function KeyGate({
   node: DataNode;
   /** The press's registered node: `commit` on `Your key`, `show` in the step. */
   commit: DataNode;
-  fault?: DataNode;
+  fault: DataNode;
 }) {
   return (
     <form onSubmit={gate.onSubmit} className={className} noValidate>
@@ -321,7 +325,7 @@ export function KeyGate({
         node={part(node, "current")}
       />
       {/* A commit that waits for the code wears no line above it. */}
-      {fault !== undefined && gate.fault !== null && gate.code !== "" && (
+      {gateFaultStands(gate) && (
         <p role="alert" {...testAttributes(fault)} className="m-0 text-body-medium text-error">
           {gate.fault}
         </p>
@@ -332,7 +336,7 @@ export function KeyGate({
         reason="Waiting for your recovery code"
         waiting={gate.code === ""}
         busy={gate.busy}
-        fault={fault === undefined ? gate.fault : null}
+        fault={null}
         node={commit}
       />
     </form>
@@ -346,11 +350,8 @@ type KeyStepProps = {
   className?: string;
   /** This device drops its copy with the act: the second line under the lead (DeleteAccount.md:63). */
   unkept?: boolean;
-  /**
-   * The frozen board registers no `fault` (AccountFrozen.md, nodes.json): a
-   * failed read then draws nothing, and the gate's refusal stands in its commit's.
-   */
-  quietReadFault?: boolean;
+  /** Hears whether the step's `fault` stands; never anything of the key. */
+  onFault?: (standing: boolean) => void;
   /** Test injection. */
   store?: IdentityStore;
   backup?: BackupManager;
@@ -360,9 +361,10 @@ type KeyStepProps = {
  * The key step: the lead over the key, or over the gate where the seed is
  * sealed. Where reading the kept key fails, the line `Your key` reads for that
  * failure stands under the lead (DeleteAccount.md:75, DeleteAccountPending.md:39,
- * SignOutConfirm.md:67); the gate's own refusal wears the same node. It draws
- * nothing on a browser that holds no key or whose storage cannot be read
- * (DeleteAccount.md:73, DeleteAccountPending.md:37, SignOutConfirm.md:65), and
+ * SignOutConfirm.md:67, AccountFrozen.md:47); the gate's own refusal wears the
+ * same node. It draws nothing on a browser that holds no key or whose storage
+ * cannot be read (DeleteAccount.md:73, DeleteAccountPending.md:37,
+ * SignOutConfirm.md:65, AccountFrozen.md:45), and
  * nothing until there is something under the lead.
  */
 export function KeyStep(props: KeyStepProps) {
@@ -378,7 +380,7 @@ function AccountKeyStep({
   node,
   className = "",
   unkept = false,
-  quietReadFault = false,
+  onFault,
   store = identityStore,
   backup,
 }: KeyStepProps) {
@@ -386,9 +388,14 @@ function AccountKeyStep({
   // Both lines wear the step's one `fault` node and never stand together:
   // `useKeyReveal` holds a single fault. The last line alone places the gate's
   // refusal; `{ lead: readFault ?? gate.fault, gate: null }` stands it under the lead.
-  const lines = quietReadFault
-    ? { lead: null, gate: gate.fault }
-    : { lead: readFault, gate: gate.fault };
+  const lines = { lead: readFault, gate: gate.fault };
+  const faultStands = lines.lead !== null || (secrets === null && custody === "sealed" && gateFaultStands(gate));
+  // Before the paint, so the host's words never stand beside a line they contradict.
+  useLayoutEffect(() => {
+    if (!faultStands) return;
+    onFault?.(true);
+    return () => onFault?.(false);
+  }, [faultStands, onFault]);
   const { copy, answer } = useKeyCopy("key-step-snackbar");
   if (secrets === null && custody !== "sealed" && lines.lead === null) return null;
   return (
@@ -418,7 +425,7 @@ function AccountKeyStep({
               className="flex flex-col gap-3"
               node={node}
               commit={part(node, "show")}
-              fault={quietReadFault ? undefined : part(node, "fault")}
+              fault={part(node, "fault")}
             />
           </>
         )}
