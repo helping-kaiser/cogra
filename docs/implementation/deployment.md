@@ -860,15 +860,16 @@ sudo podman exec -i cogra-prod-api release publish --component web --version <v>
   --notes-file /dev/stdin < notes.txt
 ```
 
-## Account freezes
+## Account freezes and deletion
 
-An account's freeze is the image's `account` binary
+The operator's acts on an account are the image's `account` binary
 ([development.md](development.md#the-account-cli)), run in the
 instance's API container, whose environment names the database:
 
 ```bash
 sudo podman exec cogra-prod-api account show <handle|id>
 sudo podman exec cogra-prod-api account freeze <handle|id>
+sudo podman exec -i cogra-prod-api account delete <handle|id> --cause <rules|legal>
 ```
 
 ## Postgres upgrades
