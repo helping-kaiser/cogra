@@ -233,14 +233,14 @@ class KeyStepHostsTest {
     }
 
     /** DeleteAccount.md:65, :67. */
-
+    @Test
     fun theMembersRequestStandsLockedAfterACancelledUnlock() {
         request(DeleteAccountUiState(case = DeleteAccountCase.MEMBER))
         standsLocked("deleteAccount.commit:member")
     }
 
     /** DeleteAccount.md:63, :65: the unkept line holds its place over the locked key. */
-
+    @Test
     fun theApplicantsRequestStandsLockedUnderItsUnkeptLine() {
         request(DeleteAccountUiState(case = DeleteAccountCase.APPLICANT, forgets = true))
         gate.answer(KeyGateResult.Denied)
@@ -250,7 +250,7 @@ class KeyStepHostsTest {
     }
 
     /** DeleteAccountPending.md:31, :33. */
-
+    @Test
     fun theGracePageStandsLockedAfterACancelledUnlock() {
         grace()
         standsLocked("deleteAccount.cancel")
@@ -272,7 +272,7 @@ class KeyStepHostsTest {
     }
 
     /** SignOutConfirm.md:65. */
-
+    @Test
     fun theSignOutDrawsNoStepWhereTheStoreCannotBeRead() {
         unreadable()
         signOut()
@@ -285,7 +285,7 @@ class KeyStepHostsTest {
     }
 
     /** DeleteAccount.md:73. */
-
+    @Test
     fun theRequestDrawsNoStepWhereTheStoreCannotBeRead() {
         unreadable()
         request(DeleteAccountUiState(case = DeleteAccountCase.MEMBER))
@@ -293,7 +293,7 @@ class KeyStepHostsTest {
     }
 
     /** DeleteAccountPending.md:37. */
-
+    @Test
     fun theGracePageDrawsNoStepWhereTheStoreCannotBeRead() {
         unreadable()
         grace()
@@ -316,7 +316,7 @@ class KeyStepHostsTest {
     }
 
     /** SignOutConfirm.md:67. */
-
+    @Test
     fun theSignOutSaysYourKeysLineWhereTheKeptKeyIsNotGiven() {
         signOut()
         saysTheKeyIsNotGiven(
@@ -328,21 +328,21 @@ class KeyStepHostsTest {
     }
 
     /** DeleteAccount.md:75. */
-
+    @Test
     fun theRequestSaysYourKeysLineWhereTheKeptKeyIsNotGiven() {
         request(DeleteAccountUiState(case = DeleteAccountCase.MEMBER))
         saysTheKeyIsNotGiven("deleteAccount.export", "deleteAccount.commit:member")
     }
 
     /** DeleteAccountPending.md:39. */
-
+    @Test
     fun theGracePageSaysYourKeysLineWhereTheKeptKeyIsNotGiven() {
         grace()
         saysTheKeyIsNotGiven("deleteAccount.export", "deleteAccount.cancel")
     }
 
     /** A read that breaks says nothing of the key being gone, for it may be here: `Show my key` stays the retry. */
-
+    @Test
     fun aBrokenReadNeverSaysTheKeyIsGone() {
         signOut()
         compose.waitForIdle()
