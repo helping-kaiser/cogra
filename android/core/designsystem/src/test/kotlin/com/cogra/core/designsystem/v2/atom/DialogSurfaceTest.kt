@@ -193,6 +193,56 @@ class DialogSurfaceTest {
         assertThat(kept).isEqualTo(1)
     }
 
+    /** `stacked`: one answer per row, end-aligned, 8 apart, in their order, even where two would share a line. */
+    @Test
+    fun stackedAnswersStandOnePerRowAtTheEnd() {
+        compose.setContent {
+            Cogra2PreviewTheme {
+                DialogSurface(
+                    title = "Three answers?",
+                    paragraphs = emptyList(),
+                    onScrimPress = {},
+                    node = DataNode("d"),
+                    stacked = true,
+                    actions = {
+                        CograButton("A", {}, kind = ButtonKind.Text, testTag = "a")
+                        CograButton("B", {}, testTag = "b")
+                        CograButton("C", {}, kind = ButtonKind.Text, testTag = "c")
+                    },
+                )
+            }
+        }
+        val answers = listOf("a", "b", "c").map(::bounds)
+        with(compose.density) {
+            answers.zipWithNext { over, under ->
+                assertThat((under.top - over.bottom).toDp().value).isWithin(0.5f).of(8f)
+            }
+            answers.forEach { answer ->
+                assertThat((bounds("d").right - answer.right).toDp().value).isWithin(0.5f).of(24f)
+            }
+        }
+    }
+
+    /** `body` absent (ShowSensitiveConfirm.jsx): no empty body, the answers 24 under the title. */
+    @Test
+    fun aDialogWithoutABodyStandsItsAnswersUnderTheTitle() {
+        compose.setContent {
+            Cogra2PreviewTheme {
+                DialogSurface(
+                    title = "Title alone?",
+                    paragraphs = emptyList(),
+                    onScrimPress = {},
+                    node = DataNode("d"),
+                    actions = { CograButton("Keep it", {}, testTag = "keep") },
+                )
+            }
+        }
+        compose.onNodeWithTag("d.body", useUnmergedTree = true).assertDoesNotExist()
+        with(compose.density) {
+            assertThat((bounds("keep").top - bounds("d.title").bottom).toDp().value).isWithin(0.5f).of(24f)
+        }
+    }
+
     @Test
     fun aRegisteredDialogWearsItsNodeAndItsParts() {
         show(DataNode("postDetail.dialog"))
