@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.NameInText
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
@@ -257,20 +258,19 @@ private fun Inviter(inviter: InviterView) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         CograAvatar(name = inviter.name, size = 64.dp, url = inviter.avatarUrl, testTag = (JOIN / "avatar").tag)
-        Text(
+        NameInText(
             text = stringResource(R.string.join_heading, inviter.displayName ?: "@${inviter.handle}"),
-            style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.headlineSmall.copy(textAlign = TextAlign.Center),
+            names = listOfNotNull(inviter.displayName),
             modifier = Modifier
                 .padding(top = 16.dp)
                 .semantics { heading() }
                 .dataNode(JOIN / "title"),
         )
-        Text(
+        NameInText(
             text = stringResource(R.string.join_lead, inviter.handle),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(textAlign = TextAlign.Center),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
             modifier = Modifier
                 .padding(top = 8.dp)
                 .dataNode(JOIN / "body"),
