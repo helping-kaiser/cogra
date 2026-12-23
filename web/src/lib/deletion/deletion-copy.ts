@@ -27,9 +27,9 @@ export function settingsRowStatus(deletion: AccountDeletion, now?: number): stri
   return `Deletion in ${forwardLadder(deletion.scheduledFor, now)}`;
 }
 
-/** DeleteAccountPending's paragraph (`DeleteAccountPending.jsx:51-52`). */
+/** DeleteAccountPending's paragraph, its two sentences (DeleteAccountPending.md:35). */
 export function pendingBody(deletion: AccountDeletion, now?: number): string {
-  return `Your account is deleted in ${forwardLadder(deletion.scheduledFor, now)}, on ${dateline(deletion.scheduledFor)}. Until then nothing has changed, and canceling keeps everything as it is.`;
+  return `Your account is deleted in ${forwardLadder(deletion.scheduledFor, now)}, on ${dateline(deletion.scheduledFor)}. Until then nothing changes, and you can cancel from any device.`;
 }
 
 /** DeleteAccountConfirmed's paragraph (`DeleteAccountConfirmed.jsx:60`). */

@@ -5,10 +5,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
+import type { IdentityStore } from "@/lib/identity/store";
 import { createTokenStore } from "@/lib/session/token-store";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
-import { fakeReveals, keyInDocument, setClipboard, TEST_CODE, TEST_HEX, TEST_PEM, TEST_SEED } from "@/test/key-reveal";
+import {
+  fakeReveals,
+  keyInDocument,
+  registeredStepPaths,
+  setClipboard,
+  TEST_CODE,
+  TEST_HEX,
+  TEST_PEM,
+  TEST_SEED,
+  unreadableStorage,
+  wornStepPaths,
+} from "@/test/key-reveal";
 import { deviceThings, plantDeviceThings } from "@/test/device-things";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
@@ -69,12 +81,13 @@ function renderScreen({
   keyOnDevice = false,
   ephemeral = false,
   backup = fakeReveals(),
-}: Custody & { backup?: ReturnType<typeof fakeReveals> } = {}) {
+  identity = fakeIdentityStore({ keyOnDevice, seed, ephemeral }),
+}: Custody & { backup?: ReturnType<typeof fakeReveals>; identity?: IdentityStore } = {}) {
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
   return renderWithProviders(
     <AccountDeletionProvider>
-      <DeleteAccountView store={fakeIdentityStore({ keyOnDevice, seed, ephemeral })} backup={backup} />
+      <DeleteAccountView store={identity} backup={backup} />
     </AccountDeletionProvider>,
     { store },
   );
@@ -174,6 +187,49 @@ describe("DeleteAccount, the key step", () => {
     fireEvent.click(screen.getByTestId("deleteAccount.export.show.action"));
     expect(await screen.findByTestId("deleteAccount.export.hex.value")).toHaveTextContent(TEST_HEX);
     expect(push).not.toHaveBeenCalled();
+  });
+
+  // nodes.json `DeleteAccount`: the step's paths in its two web states, the key
+  // shown and the seed sealed, are the registered ones and no others.
+  it("wears every path the board registers for the step", async () => {
+    server.use(standing("IMMEDIATE"));
+    const shown = renderScreen({ keyOnDevice: true, seed: TEST_SEED, ephemeral: true });
+    await screen.findByTestId("deleteAccount.export.pem.value");
+    await screen.findByTestId("deleteAccount.export.unkept");
+    const worn = wornStepPaths("deleteAccount.export");
+    shown.unmount();
+    renderScreen({ keyOnDevice: true, ephemeral: true });
+    await screen.findByTestId("deleteAccount.export.sealed");
+    worn.push(...wornStepPaths("deleteAccount.export"));
+    expect([...new Set(worn)].sort()).toEqual(registeredStepPaths("DeleteAccount", "deleteAccount.export"));
+  });
+
+  // DeleteAccount.md:73
+  it.each(PATHS)("%s: a browser whose storage cannot be read draws no step and never waits", async (path, reader) => {
+    server.use(standing(path));
+    renderScreen({ identity: unreadableStorage() });
+    const commit = await screen.findByTestId(byNode("deleteAccount.commit", reader));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.queryByTestId("deleteAccount.export")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(commit).toBeEnabled();
+  });
+
+  // DeleteAccount.md:75
+  it.each(PATHS)("%s: a kept key that cannot be read says so under the lead and never waits", async (path, reader) => {
+    server.use(standing(path), requestAnswers(), applicantDeletes());
+    const { store } = renderScreen({
+      keyOnDevice: true,
+      seed: TEST_SEED,
+      backup: fakeReveals({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as const)) }),
+    });
+    const line = await screen.findByTestId("key-step-fault");
+    expect(line).toHaveTextContent(/^This browser no longer holds your key\.$/);
+    expect(line.previousElementSibling).toBe(screen.getByTestId("deleteAccount.export.lead"));
+    expect(keyInDocument()).toBe(false);
+    fireEvent.click(screen.getByTestId(byNode("deleteAccount.commit", reader)));
+    if (path === "BY_LINK") await waitFor(() => expect(push).toHaveBeenCalledWith(mailRoute(false)));
+    else await waitFor(() => expect(store.hasSession()).toBe(false));
   });
 
   // DeleteAccount.md:61
