@@ -315,7 +315,8 @@ private fun KeptPickRow(row: KeptRow, onRemove: () -> Unit, node: DataNode, remo
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
-                maxLines = 1,
+                // The mark wraps and the row grows, never cut (KeptPicksReview.md:17).
+                maxLines = if (removedName != null) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().dataNode(node / "name"),
             )
@@ -497,7 +498,8 @@ private fun KeptRow.actRow(): ActsCardRow {
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
-                maxLines = 1,
+                // The mark wraps here too (KeptPicksSeal.md:17).
+                maxLines = if (removed != null) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis,
             )
             SealPair(point, if (topic) StanceAxes.Affinity else StanceAxes.Opinion)

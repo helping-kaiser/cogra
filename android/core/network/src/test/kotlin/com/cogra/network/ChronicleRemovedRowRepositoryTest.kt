@@ -158,6 +158,14 @@ class ChronicleRemovedRowRepositoryTest {
         assertThat(row.snippet).isEqualTo(REMOVED_BY_THE_PLATFORM)
     }
 
+    /** Profile.md:45: a post that went with an account CoGra deleted reads the same line. */
+    @Test
+    fun cograsRemovalReadsThePlatformsMark() = runTest {
+        val row = rows(record("r1", "TAG", "ORDINARY", target = post("p1", "PLATFORM"))).single()
+
+        assertThat(row.snippet).isEqualTo(REMOVED_BY_THE_PLATFORM)
+    }
+
     // A row whose own thing stands reads its words as it always did — even
     // when the OTHER leg is removed.
     @Test

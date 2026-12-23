@@ -22,6 +22,12 @@ class RemovalMarkTest {
         assertThat(removalMark(RemovalAgent.MODERATION)).isEqualTo("Removed under the platform's rules")
     }
 
+    /** Notifications.md:21, CitedBy.md:17, KeptPicksReview.md:17, Profile.md:45. */
+    @Test
+    fun cograsRemovalReadsThePlatformsLine() {
+        assertThat(removalMark(RemovalAgent.PLATFORM)).isEqualTo("Removed under the platform's rules")
+    }
+
     @Test
     fun anAgentThisBuildCannotNameIsNeverReadAsAVerdict() {
         assertThat(removalMark(RemovalAgent.UNKNOWN)).isEqualTo("Removed by its author")

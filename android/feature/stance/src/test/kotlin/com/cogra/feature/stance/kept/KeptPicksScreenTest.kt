@@ -8,6 +8,7 @@ package com.cogra.feature.stance.kept
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
 import com.cogra.domain.stance.KeptFamily
 import com.cogra.domain.stance.KeptPick
 import com.cogra.domain.stance.KeptPreview
@@ -151,6 +153,25 @@ class KeptPicksScreenTest {
         compose.onNodeWithTag("keptPicksSeal.acts.note").assertDoesNotExist()
         compose.onNodeWithTag("keptPicksSeal.foot.sign").assertTextEquals(KEPT_SIGN)
         compose.onNodeWithTag("keptPicksSeal.foot.back").assertTextEquals(KEPT_BACK)
+    }
+
+    /** KeptPicksReview.md:17, KeptPicksSeal.md:17: the platform's mark wraps and the row grows, never cut. */
+    @Test
+    fun review17_seal17_thePlatformsMarkIsNeverCut() {
+        val mark = "Removed under the platform's rules"
+        val gone = row("post-3", KeptPreview(StanceKind.POST, "A post", removed = mark), StancePair(0.2, 0.2))
+        val state = mutableStateOf(review.copy(rows = listOf(gone)))
+        compose.setContent { KeptPicksScreen(state.value, KeptPicksActions()) }
+        assertThat(maxLinesOf(mark)).isEqualTo(Int.MAX_VALUE)
+        state.value = seal.copy(rows = listOf(gone))
+        assertThat(maxLinesOf(mark)).isEqualTo(Int.MAX_VALUE)
+    }
+
+    private fun maxLinesOf(text: String): Int {
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        return layouts.single().layoutInput.maxLines
     }
 
     @Test

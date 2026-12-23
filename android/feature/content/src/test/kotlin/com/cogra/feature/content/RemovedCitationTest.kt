@@ -4,12 +4,15 @@
 
 package com.cogra.feature.content
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.ReferenceTargetView
 import com.cogra.domain.RemovalAgent
@@ -69,6 +72,40 @@ class RemovedCitationTest {
         compose.onNodeWithText("platform's rules", substring = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("Remove this citation: Post, Removed by its author").assertExists()
         assertThat(moderated.label()).isEqualTo("Post, Removed by its author")
+    }
+
+    /** EditCompose.md:57, CommentEdit.md:71: a target that went with an account CoGra deleted. */
+    @Test
+    fun theStagedRowReadsThePlatformsLineForATargetCograRemoved() {
+        val cogras = row.copy(target = removedTarget().copy(removedBy = RemovalAgent.PLATFORM))
+        compose.setContent { StagedReferenceRow(row = cogras, onEdit = {}, onRemove = {}, testTag = "edit_ref") }
+
+        val spoken = "Post, Removed under the platform's rules"
+        compose.onNodeWithText("Removed under the platform's rules").assertExists()
+        compose.onNodeWithText("by its author", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("$spoken — set how it relates").assertExists()
+        compose.onNodeWithContentDescription("Remove this citation: $spoken").assertExists()
+        assertThat(cogras.label()).isEqualTo(spoken)
+    }
+
+    /** EditCompose.md:57: the mark wraps and the row grows, never cut; a standing name keeps its one line. */
+    @Test
+    fun theStagedRowNeverCutsTheMark() {
+        val target = mutableStateOf(removedTarget().copy(removedBy = RemovalAgent.PLATFORM))
+        compose.setContent {
+            StagedReferenceRow(row = row.copy(target = target.value), onEdit = {}, onRemove = {}, testTag = "edit_ref")
+        }
+
+        assertThat(maxLinesOf("Removed under the platform's rules")).isEqualTo(Int.MAX_VALUE)
+        target.value = removedTarget().copy(removed = false, title = "Salt maps")
+        assertThat(maxLinesOf("Salt maps — @ada")).isEqualTo(1)
+    }
+
+    private fun maxLinesOf(text: String): Int {
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        return layouts.single().layoutInput.maxLines
     }
 
     @Test

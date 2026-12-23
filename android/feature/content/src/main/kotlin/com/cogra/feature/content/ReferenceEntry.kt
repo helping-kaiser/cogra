@@ -41,8 +41,10 @@ import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.InlineSize
 import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.ReferenceTargetView
+import com.cogra.domain.RemovalAgent
 import com.cogra.domain.references.MAX_REFERENCES
 import com.cogra.domain.saved.REMOVED_BY_AUTHOR
+import com.cogra.domain.saved.REMOVED_BY_THE_PLATFORM
 import com.cogra.feature.content.R
 
 /**
@@ -310,7 +312,7 @@ internal fun referenceLabel(target: ReferenceTargetView?): String = when (target
         stringResource(R.string.reference_chip_mention, target.handle)
     // A removed target: the mark stands where the name stood (RefsSheet.md:11).
     is ReferenceTargetView.Content -> if (target.removed) {
-        REMOVED_BY_AUTHOR
+        target.removedLine()
     } else {
         target.title?.takeIf { it.isNotBlank() }
             ?: target.snippet?.takeIf { it.isNotBlank() }
@@ -320,6 +322,10 @@ internal fun referenceLabel(target: ReferenceTargetView?): String = when (target
     // instance can type its far end.
     null -> stringResource(R.string.reference_chip_unresolved)
 }
+
+/** A removed target's mark: the platform's where CoGra removed it, else the author's (EditCompose.md:55-57). */
+private fun ReferenceTargetView.Content.removedLine(): String =
+    if (removedBy == RemovalAgent.PLATFORM) REMOVED_BY_THE_PLATFORM else REMOVED_BY_AUTHOR
 
 /**
  * What a removed target's controls and its pair's sheet call it: its kind and
@@ -333,7 +339,7 @@ internal fun removedCitationName(target: ReferenceTargetView?): String? {
         ReferenceContentKind.POST -> "Post"
         ReferenceContentKind.COMMENT -> "Comment"
     }
-    return "$kind, $REMOVED_BY_AUTHOR"
+    return "$kind, ${target.removedLine()}"
 }
 
 /** The author beside a quoted artifact; a mention is already its own name. */

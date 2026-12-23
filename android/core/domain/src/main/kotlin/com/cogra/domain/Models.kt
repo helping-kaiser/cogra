@@ -242,8 +242,9 @@ const val DEFAULT_STANCE = 0.1
 /**
  * Who removed a node's payload (api-spec.md `RemovalAgent`). AUTHOR is the
  * author's own `removeContent`, ACCOUNT the content sweep their account
- * deletion chose, MODERATION a passed verdict. AUTHOR and ACCOUNT read the
- * same words — the data keeps them distinct, the reader does not.
+ * deletion chose, PLATFORM the sweep of an account CoGra deleted, MODERATION a
+ * passed verdict. AUTHOR and ACCOUNT read the same words — the data keeps them
+ * distinct, the reader does not.
  *
  * UNKNOWN is the forward-compatible fallback: an agent this build cannot
  * name is never read as a verdict.
@@ -251,6 +252,7 @@ const val DEFAULT_STANCE = 0.1
 enum class RemovalAgent {
     AUTHOR,
     ACCOUNT,
+    PLATFORM,
     MODERATION,
     UNKNOWN,
 }
@@ -268,13 +270,14 @@ data class Removal(
 
 /**
  * Who deleted an account (api-spec.md `AccountRemovalAgent`). HOLDER is the
- * person whose account it was.
+ * person whose account it was, PLATFORM is CoGra.
  *
  * UNKNOWN is the forward-compatible fallback: an agent this build cannot
  * name is never read as the person's own choice.
  */
 enum class AccountRemovalAgent {
     HOLDER,
+    PLATFORM,
     UNKNOWN,
 }
 
@@ -773,18 +776,17 @@ sealed interface ReferenceTargetView {
          */
         val coverUrl: String? = null,
         /**
-         * The post or comment was removed — by its author, or with its
-         * account's content sweep, which read alike. Its [title] and
-         * [snippet] are gone with it: the citation still stands, and every
-         * surface draws `Removed by its author` where the name stood
+         * The post or comment was removed. Its [title] and [snippet] are gone
+         * with it: the citation still stands, and every surface draws the
+         * removal's line where the name stood
          * (RefsSheet.md:11, EditCompose.md:55, RefPairEdit.md:17-21).
          */
         val removed: Boolean = false,
         /**
-         * Who removed it, where [removed]: the reference row reads a passed
-         * proposal's removal in the platform's line by it (seam 546); the
-         * staged and picked rows keep `Removed by its author` for every
-         * agent until jakob answers (design backlog 352).
+         * Who removed it, where [removed]: CoGra's removal reads the platform's
+         * line on every surface, a passed proposal's on the reference row
+         * (seam 546); the staged and picked rows keep `Removed by its author`
+         * for a passed proposal's.
          */
         val removedBy: RemovalAgent? = null,
     ) : ReferenceTargetView

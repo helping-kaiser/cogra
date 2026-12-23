@@ -157,7 +157,8 @@ private fun StagedNameOverKind(name: String, kind: String?, quiet: Boolean, node
                 if (quiet) it.copy(fontWeight = FontWeight.Normal) else it
             },
             color = quietIf(quiet),
-            maxLines = 1,
+            // The mark wraps and the row grows, never cut (EditCompose.md:57).
+            maxLines = if (quiet) Int.MAX_VALUE else 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.dataNode(node?.div("name")),
         )

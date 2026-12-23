@@ -103,15 +103,19 @@ internal fun ProfileHeader(
         Identity(profile, showHandle, node, figures?.let { profileFigures(it) }.orEmpty(), onFigures)
         if (profile.deleted) {
             // THE MARK STANDS IN THE BIO'S PLACE — a space kept, not lost
-            // (ProfileDeleted.md:19): the person's line and the deletion's own moment,
-            // in the one age ladder, only where the server says the person did it.
+            // (ProfileDeleted.md:19, :93): the person's line or CoGra's, and the deletion's own
+            // moment in the one age ladder, only where the server says who did it.
             // Until it says who, and for an agent this build cannot name, the body
             // stands alone (jakob 2026-12-23, record 139): the redacted name by
             // itself names nobody.
-            val own = profile.removal?.takeIf { it.by == AccountRemovalAgent.HOLDER }
+            val named = profile.removal?.takeIf { it.by != AccountRemovalAgent.UNKNOWN }
             RemovedPlaceholder(
-                reason = if (own != null) RemovalReason.Account else RemovalReason.AccountUnnamed,
-                timestamp = own?.let { ageLadder(it.at, now) },
+                reason = when (named?.by) {
+                    AccountRemovalAgent.HOLDER -> RemovalReason.Account
+                    AccountRemovalAgent.PLATFORM -> RemovalReason.AccountByCogra
+                    else -> RemovalReason.AccountUnnamed
+                },
+                timestamp = named?.let { ageLadder(it.at, now) },
                 node = node / "removalMark",
             )
         } else {
