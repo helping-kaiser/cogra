@@ -201,6 +201,48 @@ describe("the sign-out dialog's key step", () => {
     pressEach(answers);
   });
 
+  const REST =
+    "Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.";
+  const WHOLE = `This browser holds the only copy of your key. ${REST}`;
+  const body = () => screen.getByTestId("settings.dialog.body").textContent;
+
+  // SignOutConfirm.md:69
+  it("claims no copy while the kept key's failed read stands", async () => {
+    renderWithKey({
+      backup: fakeReveals({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as const)) }),
+    });
+    await screen.findByTestId("settings.dialog.export.fault");
+    expect(body()).toBe(REST);
+  });
+
+  // SignOutConfirm.md:69: the gate's refusal wears the same path, and goes with the code it answered.
+  it("claims no copy while the gate's refusal stands, and does again once it is gone", async () => {
+    renderWithKey({
+      sealed: true,
+      backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as const)) }),
+    });
+    const code = await screen.findByTestId("settings.dialog.export.current.input");
+    expect(body()).toBe(WHOLE);
+    fireEvent.change(code, { target: { value: TEST_CODE } });
+    fireEvent.click(screen.getByTestId("settings.dialog.export.show.action"));
+    await screen.findByTestId("settings.dialog.export.fault");
+    expect(body()).toBe(REST);
+    fireEvent.change(code, { target: { value: "" } });
+    expect(screen.queryByTestId("settings.dialog.export.fault")).not.toBeInTheDocument();
+    expect(body()).toBe(WHOLE);
+  });
+
+  // SignOutConfirm.md:65, :69: no fault stands there, so the body reads whole.
+  it("reads its whole body over a shown key and over storage that cannot be read", async () => {
+    const shown = renderWithKey();
+    await screen.findByTestId("settings.dialog.export.hex.value");
+    expect(body()).toBe(WHOLE);
+    shown.unmount();
+    renderWithKey({ identity: unreadableStorage() });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(body()).toBe(WHOLE);
+  });
+
   // nodes.json `SignOutConfirm`: the step's paths with the key shown and with
   // the kept key's read failed. The board draws no sealed state.
   it("wears every path the board registers for the step", async () => {

@@ -6,17 +6,24 @@
 
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTokenStore } from "@/lib/session/token-store";
 import { accountFilterLevel, setAccountFilterLevel } from "@/lib/settings/sensitive-content";
+import { CommentFeedCard, type CommentFeedView } from "@/lib/ui/comment-feed-card";
 import { BodyRegion, VeilPart, sensitiveSignature } from "@/lib/ui/post-media";
 import { byNode } from "@/test/data-node";
 import { gqlLink, startMswServer } from "@/test/msw";
+import { profileComment } from "@/test/profile-comment";
 import { renderWithProviders } from "@/test/providers";
 
 import { forgetReveals } from "./reveal";
 import { VeilGate } from "./veil-gate";
+
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
 
 const server = startMswServer();
 
@@ -76,6 +83,43 @@ function write(sent: unknown[], answers: readonly ("ok" | "noAnswer" | "refused"
     });
   });
 }
+
+// ShowSensitiveConfirm.md:35
+describe("a comment unveiled", () => {
+  const SENSITIVE = { attachmentsStatus: "SENSITIVE", sensitiveSelfMark: true };
+  const card = (id: string, testId: string) => (
+    <CommentFeedCard
+      comment={profileComment(id, SENSITIVE) as unknown as CommentFeedView}
+      shape="thread"
+      from="feed"
+      testId={testId}
+      onNotify={() => {}}
+      onLinkCopied={() => {}}
+    />
+  );
+
+  it.each(["show", "always"] as const)("by %s stays so for the session, on every screen, and no other with it", async (how) => {
+    // The switch's write fails, so `always` leaves the setting off and only the comment itself unveiled.
+    server.use(write([], ["refused"]));
+    const store = signedIn();
+    const first = renderWithProviders(
+      <VeilGate>
+        {card("c1", "one")}
+        {card("c2", "two")}
+      </VeilGate>,
+      { store },
+    );
+    fireEvent.click(await screen.findByTestId("one-veil-reveal"));
+    fireEvent.click(answer(how));
+    expect(screen.queryByTestId("one-veil")).toBeNull();
+    expect(screen.getByTestId("two-veil")).toBeInTheDocument();
+    first.unmount();
+
+    renderWithProviders(<VeilGate>{card("c1", "elsewhere")}</VeilGate>, { store });
+    expect(screen.getByText("Words of c1")).toBeInTheDocument();
+    expect(screen.queryByTestId("elsewhere-veil")).toBeNull();
+  });
+});
 
 describe("a member's tap on a veil", () => {
   it("opens the window and unveils nothing before an answer", () => {

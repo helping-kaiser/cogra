@@ -73,7 +73,7 @@ export function ResetForm() {
  * (`:7`). A check that does not answer with the link — no answer, an answered
  * fault, the rate limit's refusal (`:9-13`) — stands as the link chip's fault in
  * the form's place, NEVER the form, and its Retry checks the same link again
- * (`:15`).
+ * (`:15`), the fault standing until that check is as late (`:73`).
  */
 type LinkAnswer = { live: false } | { live: true; email: string | null };
 
@@ -81,7 +81,8 @@ function ResetCheck({ token, onAnswer }: { token: string; onAnswer: (answer: Lin
   const client = useApolloClient();
   const [attempt, setAttempt] = useState(0);
   const [fault, setFault] = useState<LinkFault | null>(null);
-  const loading = useSlowAnswer(fault === null);
+  const [retrying, setRetrying] = useState(false);
+  const loading = useSlowAnswer(fault === null || retrying);
   // The answer lands through the newest callback, while the read runs once per
   // link and attempt (React docs, "Removing Effect Dependencies": an event read
   // from a ref).
@@ -95,20 +96,23 @@ function ResetCheck({ token, onAnswer }: { token: string; onAnswer: (answer: Lin
       if (cancelled) return;
       // ResetNew.md:11 — a read's two answers, none and a fault, read alike;
       // an answered refusal that is not the rate limit's is no link either.
-      if (outcome.kind !== "success") setFault(linkFaultOf(outcome));
-      else answer.current(outcome.value === null ? { live: false } : { live: true, email: outcome.value });
+      if (outcome.kind !== "success") {
+        setFault(linkFaultOf(outcome));
+        setRetrying(false);
+      } else answer.current(outcome.value === null ? { live: false } : { live: true, email: outcome.value });
     });
     return () => {
       cancelled = true;
     };
   }, [client, token, attempt]);
   const retry = () => {
-    setFault(null);
+    if (retrying) return;
+    setRetrying(true);
     setAttempt((n) => n + 1);
   };
   return (
     <TaskPage>
-      {fault !== null ? (
+      {fault !== null && !loading ? (
         <LinkCheckFault node={RESET} answer={fault} onRetry={retry} />
       ) : (
         loading && (

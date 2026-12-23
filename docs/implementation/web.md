@@ -175,9 +175,9 @@ behind: in the sign-out dialog that asks about an unbacked key, on
 `/settings/delete/pending` above `Cancel`, and on the frozen screen
 above `Sign out`. One component draws all
 of it (`lib/ui2/key-step.tsx`), with the custody gate above. It
-holds the key in its own memory, tells its host nothing, and drops
-it with the surface or on an account change; no answer beside it
-waits on a copy.
+holds the key in its own memory, tells its host no more than that
+its fault stands, and drops the key with the surface or on an
+account change; no answer beside it waits on a copy.
 
 ## Session tokens in the browser
 
@@ -505,7 +505,9 @@ one is published (`src/lib/legal/language.ts`). The Imprint, titled
 `Impressum`, shows both at once, the German text first, with no such line and
 no Contents row. A read the server answered with an error says
 `That didn't go through. Try again.`; only a read with no answer says that the
-server cannot be reached.
+server cannot be reached. A press of `Retry` leaves the line standing for
+200 ms, then `Loading…` takes its place until the answer, as on the reset
+link's check and on a post, a profile or a tag page that could not be read.
 
 **A Terms version that waits for the account** (`User.termsToAccept`,
 [auth.md "Accepting the Terms"](auth.md#accepting-the-terms)) stands in its
@@ -513,8 +515,10 @@ place for that account, from whichever door but the join form's, with
 `Accept` at the text's end
 ([TermsAccept.md](../../design/designs/canonical/behavior/TermsAccept.md)).
 The text and the waiting version come from one read, `TermsForAccount`; a
-signed-out reader's page never asks, nor does the page the join form opens:
-the form accepts the version in force. `acceptTerms` names the version whose
+signed-out reader's page never asks, nor does the page the join form opens,
+directly or by way of the Privacy Policy or the Imprint: the form accepts the
+version in force, and each legal page's address hands on the form its trip
+began at. `acceptTerms` names the version whose
 text is shown, and the page then returns to where its back arrow leads,
 under `Terms accepted.` on the shell's snackbar. A failed press reads its
 line by cause above `Accept`. A `BAD_INPUT`, a newer version announced

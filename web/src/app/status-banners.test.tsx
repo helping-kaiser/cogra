@@ -55,6 +55,8 @@ describe("StatusBanners", () => {
     fireEvent.click(screen.getByTestId("feed.lockLostNotice.dismiss"));
     expect(screen.queryByTestId("feed.lockLostNotice")).not.toBeInTheDocument();
     expect(notices.lockLost()).toBe(false);
+    // FeedLockLost.md:41: Your key goes on saying it.
+    expect(notices.keyGone()).toBe(true);
   });
 
   // FeedLockLost.md (`code` = `none`, `wording` = `browser`; point 5): the

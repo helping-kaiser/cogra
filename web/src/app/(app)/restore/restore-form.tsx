@@ -38,7 +38,8 @@ import { NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { RESTORE_HOME, restoreOrigin } from "@/lib/ui/restore-origin";
 import { Checkbox } from "@/lib/ui2/checkbox";
 import { FormTextField } from "@/lib/ui2/form-fields";
-import { NOT_A_RETRY_LIMIT_LINE, TaskPage } from "@/lib/ui2/task-page";
+import { NO_BACKUP_TO_OPEN } from "@/lib/ui2/key-step";
+import { NOT_A_RETRY_LIMIT_LINE, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
 import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 
 /** The field's own line, or null when the result is not about the code. */
@@ -60,11 +61,11 @@ function faultLineOf(result: RestoreResult | null): string | null {
     // answered one (NetworkError.md:7).
     case "failed":
       return answerLost(result) ? NO_ANSWER_LINE : NOT_THROUGH_LINE;
-    // No rule words these two on this screen.
+    // Restore.md:59, :61.
     case "noBackup":
-      return "This account has no key backup to restore from.";
+      return NO_BACKUP_TO_OPEN;
     case "rateLimited":
-      return "Too many attempts — wait a moment and try again.";
+      return RATE_LIMITED_LINE;
     default:
       return null;
   }

@@ -42,7 +42,8 @@ export function ImprintBody({
   const scroller = useScrollHost();
   const [read, setRead] = useState<Read>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const slow = useSlowAnswer(read.status === "loading");
+  // A press of Retry leaves the fault standing until its read is late too.
+  const slow = useSlowAnswer(read.status === "loading" || (read.status === "failed" && read.retrying));
 
   useEffect(() => {
     let live = true;
@@ -79,6 +80,7 @@ export function ImprintBody({
 
   if (read.status === "loading") return slow && <LegalLoading node={node} />;
   if (read.status === "failed") {
+    if (read.retrying && slow) return <LegalLoading node={node} />;
     return (
       <LegalFault
         line={read.line}

@@ -74,6 +74,7 @@ import { StageHost } from "@/lib/ui2/media/stage-host";
 import { menuSheetNodes } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { QuietNote } from "@/lib/ui2/quiet-note";
+import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 /** The page's registered prefix (nodes.json `TagPage`, round 60). */
 const NODE = "tagPage";
@@ -124,6 +125,9 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   const [hashtag, setHashtag] = useState<TagRead | null>(returned);
   const [helpOpen, setHelpOpen] = useState(false);
   const [loading, setLoading] = useState(returned === null);
+  // The unreachable page's own Retry: its fault stands until the read is late.
+  const [retrying, setRetrying] = useState(false);
+  const retryLate = useSlowAnswer(retrying);
   const [notFound, setNotFound] = useState(false);
   // THE PAGE'S ONE SNACKBAR (`tagPage.snackbar`, TagPageHidden): a card's
   // copied link and every aftermath of a card's menu — a hide's Undo, a save.
@@ -140,6 +144,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
     void fetchHashtagDetail(client, name).then((outcome) => {
       if (cancelled) return;
       setLoading(false);
+      setRetrying(false);
       if (outcome.kind !== "success") {
         // hashtag stays null; the transport-fault branch below reads
         // exactly that, distinguished from notFound by the flag.
@@ -247,7 +252,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   );
   const asked = `#${name}`;
 
-  if (loading) {
+  if (loading || retryLate) {
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
         {header(asked, false)}
@@ -271,7 +276,8 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
 
   if (hashtag === null) {
     // THE FIRST READ GOT NO ANSWER (TagPage.md:67): the house line's noun
-    // form in the page's place, over an outlined Retry leading the column.
+    // form in the page's place, over an outlined Retry leading the column. A
+    // press leaves it standing until the read is 200ms late (TagPage.md:121).
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
         {header(asked, false)}
@@ -282,7 +288,8 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
             variant="outline"
             size="sm"
             onClick={() => {
-              setLoading(true);
+              if (retrying) return;
+              setRetrying(true);
               refresh();
             }}
           >

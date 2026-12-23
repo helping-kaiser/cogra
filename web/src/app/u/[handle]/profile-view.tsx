@@ -244,6 +244,10 @@ export function ProfileScreen({
   // comment card's Reply all read it, never a verdict of this page's own.
   const applicant = useReaderIsApplicant();
   const [loading, setLoading] = useState(returned === null);
+  // The unreachable page's own Retry: its fault stands until the read is
+  // 200ms late (ProfileUnreachable.md:19).
+  const [retrying, setRetrying] = useState(false);
+  const retryLate = useSlowAnswer(retrying);
   const [notFound, setNotFound] = useState(false);
   const [transportFailed, setTransportFailed] = useState(false);
   // EVERY PROFILE LANDS ON POSTS, from any door (ProfilePosts.md:7,
@@ -378,6 +382,7 @@ export function ProfileScreen({
           : await fetchProfileByHandle(client, handle);
       if (cancelled) return;
       setLoading(false);
+      setRetrying(false);
       if (outcome.kind === "success") {
         const loaded = outcome.value;
         if (loaded === null) {
@@ -710,7 +715,7 @@ export function ProfileScreen({
 
   // THE TWO PAGES THAT HOLD NO PROFILE keep the asked handle in the bar
   // (ProfileNotFound.md:5, ProfileUnreachable.md:5).
-  const unreachable = transportFailed && profile === null && !loading && !notFound;
+  const unreachable = transportFailed && profile === null && !loading && !retryLate && !notFound;
   const unanswered = notFound || unreachable;
   const titleHandle = profile !== null ? (deleted ? null : profile.handle) : unanswered ? handle : null;
 
@@ -780,7 +785,7 @@ export function ProfileScreen({
           <StatusBanners surface="profile" />
         </div>
       )}
-      {loading && (
+      {(loading || retryLate) && (
         <p role="status" aria-live="polite" data-testid="profile-loading" className="px-4 py-2">
           Loading…
         </p>
@@ -799,7 +804,8 @@ export function ProfileScreen({
             size="sm"
             selfStart
             onClick={() => {
-              setLoading(true);
+              if (retrying) return;
+              setRetrying(true);
               refresh("land");
             }}
           >
