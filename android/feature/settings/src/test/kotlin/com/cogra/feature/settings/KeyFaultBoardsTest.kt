@@ -156,7 +156,7 @@ class KeyFaultBoardsTest {
     @Test
     fun theSignOutWithoutABackup() = everyPathStands(
         "SignOutConfirm",
-        PAGES_HELP_NOT_BUILT,
+        emptySet(),
         signOut(shown),
         signOut(notGiven, LockFault.NO_ANSWER),
     )
@@ -169,8 +169,5 @@ class KeyFaultBoardsTest {
             "deleteAccount.export.current.label",
             "deleteAccount.export.sealed",
         )
-
-        /** The Settings page beneath the dialog draws neither "?" of Settings.md:25. */
-        val PAGES_HELP_NOT_BUILT = setOf("settings.reading.help", "settings.stance.help")
     }
 }
