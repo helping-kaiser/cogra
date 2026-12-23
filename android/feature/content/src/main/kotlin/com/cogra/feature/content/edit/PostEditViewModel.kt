@@ -176,9 +176,6 @@ data class PostEditUiState(
     /** Whether the body is media: the gallery holds anything. */
     val mediaBody: Boolean get() = !gallery.isEmpty
 
-    /** Whether the body is one clip — `EditComposeVideo`'s anatomy. */
-    val clipBody: Boolean get() = gallery.clip != null
-
     /** The batch, every kind a row counted in the records it signs (`EditActs`). */
     val actRows: List<EditActRow>
         get() = editActRows(

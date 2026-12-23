@@ -102,16 +102,6 @@ val ZERO_BUNDLE_READOUT = StanceAnchor(
 const val UNREACHABLE_EMOJI = "🤔"
 
 /**
- * Whether this pair is exactly `(0, 0)`. Severance produces exact zero by
- * construction — it stages the counter-records that cancel the bundle —
- * and so does an empty sign, so exact equality is the test, not a
- * tolerance. Which of the two a `(0, 0)` is, the pair cannot say: the
- * bundle's `severed` does.
- */
-val StancePoint.isZeroBundle: Boolean
-    get() = directed == 0.0 && interest == 0.0
-
-/**
  * A PICK OF NOTHING SAYS NOTHING (`EMPTY_PICK_LABEL`): a pick at exactly
  * `(0, 0)` adds nothing to what stands, and a standing there that was never
  * walked back — an empty sign joined it (jakob 2026-10-21) — is spoken this

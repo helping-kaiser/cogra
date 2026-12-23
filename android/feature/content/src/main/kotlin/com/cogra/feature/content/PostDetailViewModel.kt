@@ -19,13 +19,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/**
- * Which of the detail view's three authoring surfaces a tag gesture
- * belongs to (F9, F10). One set of callbacks serves all three — the
- * sections differ only in which submit they ride.
- */
-enum class TagTarget { COMMENT, REPLY, EDIT }
-
 data class PostDetailUiState(
     /**
      * There is nothing to show yet. Distinct from [refreshing]: a post

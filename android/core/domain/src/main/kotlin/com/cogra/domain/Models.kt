@@ -962,13 +962,6 @@ data class LicenseChoice(
          * carries no downstream obligation whatever. CoGra's default.
          */
         val PublicDomain = LicenseChoice(0.0, 0.0)
-
-        /**
-         * The degrees CoGra publishes a reading for. The composer
-         * offers these and nothing between them — a degree with no
-         * published reading is a term no reader could check.
-         */
-        val TIERS = listOf(0.0, 0.5, 1.0)
     }
 }
 
