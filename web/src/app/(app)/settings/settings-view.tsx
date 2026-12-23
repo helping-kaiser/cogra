@@ -917,11 +917,7 @@ export function SettingsView({
           />
         </SettingsGroup>
 
-        <SettingsGroup
-          label="Sessions"
-          footnote="A device you sign out can stay signed in for up to 15 minutes."
-          node={node("sessions")}
-        >
+        <SettingsGroup label="Sessions" node={node("sessions")}>
           {sessions.map((session, index) => (
             <SessionRow
               key={session.id}
