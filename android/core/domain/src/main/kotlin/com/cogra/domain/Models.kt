@@ -267,6 +267,27 @@ data class Removal(
 )
 
 /**
+ * Who deleted an account (api-spec.md `AccountRemovalAgent`). HOLDER is the
+ * person whose account it was.
+ *
+ * UNKNOWN is the forward-compatible fallback: an agent this build cannot
+ * name is never read as the person's own choice.
+ */
+enum class AccountRemovalAgent {
+    HOLDER,
+    UNKNOWN,
+}
+
+/**
+ * An account's deletion, read off the account itself (`User.removal`), the
+ * counterpart of a node's [Removal]. [at] is the deletion's own moment.
+ */
+data class AccountRemoval(
+    val at: Instant,
+    val by: AccountRemovalAgent,
+)
+
+/**
  * A whole node's moderation state, as against [FieldStatus]'s per-field
  * one. It is what tells a passed proposal's removal from an author's
  * own, which the docs require to stay distinguishable — collapsing them
@@ -980,6 +1001,12 @@ data class ProfileView(
     val updatedAt: Instant = Instant.EPOCH,
     /** When the reader saved this person; null when not kept — the profile menu's first row. */
     val viewerBookmarkedAt: Instant? = null,
+    /**
+     * The account's deletion, read on the profile page alone. Null while the
+     * account stands, and on a [deleted] one while its deletion still runs or
+     * where the record does not say who deleted it.
+     */
+    val removal: AccountRemoval? = null,
 ) {
     /**
      * A deleted account: the wire serves null values and the REDACTED mark
