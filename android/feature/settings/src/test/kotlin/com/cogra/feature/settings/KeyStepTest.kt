@@ -183,14 +183,15 @@ class KeyStepTest {
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun aHandCopyOfTheKeyIsFlaggedSensitiveToo() {
-        shown(KeyStepDevice())
+        val device = KeyStepDevice()
+        shown(device)
 
         node("export.hex.value").performTouchInput { longClick() }
         compose.waitForIdle()
         node("export.hex.value").performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.C) } }
         compose.waitForIdle()
 
-        assertThat(clipboard.writes).isEqualTo(1)
+        assertThat(copied().isNotEmpty() && copied() in secret(device).hex).isTrue()
         assertThat(flagged()).isTrue()
     }
 
