@@ -4,7 +4,7 @@ WHEN tap the Delete account row GIVEN the account's confirmed deletion is in its
 
 ALWAYS the days left round to the nearest whole day while 24 hours or more remain, then the page counts the hours left, rounded up
 
-ALWAYS the grace page says nothing has changed until the deadline and canceling keeps everything as it is
+ALWAYS the grace page says nothing changes until the deadline and the deletion can be canceled from any device (jakob 2026-12-23, M11)
 
 ALWAYS the deletion band does not stand on the grace page
 
@@ -32,7 +32,7 @@ WHEN the phone's own unlock is cancelled GIVEN the grace page is open -> deleteA
 
 WHEN press Show my key GIVEN the phone's own unlock was cancelled -> the phone's own unlock is asked again AND deleteAccount.export shows the key once it passes (jakob 2026-12-21, K6)
 
-ALWAYS deleteAccount.body is one paragraph of two sentences, reading Your account is deleted in 6 days, on 08.10.2026. Until then nothing changes, and you can cancel from any device. over the sample's deadline (jakob 2026-12-23, M11)
+ALWAYS deleteAccount.body is one paragraph of two sentences, reading Your account is deleted in 6 days, on 08.10.2026. Until then nothing changes, and you can cancel from any device., the days and the date being the sample's (jakob 2026-12-23, M11)
 
 WHEN the grace page opens GIVEN a browser whose storage cannot be read -> deleteAccount.export draws nothing AND NEVER Cancel waits on it (jakob 2026-12-23, M12)
 
