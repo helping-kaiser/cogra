@@ -6328,8 +6328,9 @@ describe("a post opened through this post's own sheets names this post", () => {
   });
 });
 
-// ReplySealKeyAbsent.md:7, ProfileUnreachable.md:13: the page a restored key returns a
-// reply to leads back to the thread, up as it was left.
+// ReplySealKeyAbsent.md:7: the page a restored key returns a reply to. Its way
+// back raises the thread as it was left, over the post's own page. That a thread
+// raised over a list comes back there and not over the list is the web's own way.
 describe("the restore begun at a reply's seal leads back to the thread", () => {
   afterEach(() => forgetHeldReply());
   const asPost = { id: "p1", kind: "post" as const, label: "The title", authorHandle: "alice", authorName: "Alice", avatarUrl: null, snippet: "" };
@@ -6408,8 +6409,7 @@ describe("the restore begun at a reply's seal leads back to the thread", () => {
 
 // CommentEdit.md:171, PostDetail.md:75: a comment removed under its edit, the
 // thread raised over a list: the post's page opens, and its way back raises the
-// thread the reader left, as they left it ("in the state they left it",
-// ProfileUnreachable.md:13).
+// thread the reader left, over that page: the web's own way for a list.
 it("a comment edit closed by a removal opens the post's page, whose way back raises the thread as it was left", async () => {
   onTestFinished(() => window.history.replaceState(null, "", "/"));
   window.history.replaceState(null, "", "/saved");

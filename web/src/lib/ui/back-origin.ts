@@ -163,7 +163,8 @@ export function commentsOrigin(postId: string, commentId: string, via: string | 
  * The origin a page opened out of the thread of `postId` carries where that
  * page is the same post's own — a removed comment's edit closing onto it, a
  * reply back from the restore — so its way back raises the thread the reader
- * left ("in the state they left it", ProfileUnreachable.md:13). `from` is the
+ * left: over the stream it stood on, and over the post's own page where it
+ * stood on that page or on a list (the web's own way for a list). `from` is the
  * origin the thread's host carries. A page opened that way already leads
  * back to this thread, through the stream holding its one clip too: what is
  * opened out of it carries that same origin, never the thread twice.

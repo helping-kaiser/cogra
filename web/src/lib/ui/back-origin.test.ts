@@ -142,8 +142,7 @@ describe("backFor", () => {
     expect(postPageHref("p1", tagOrigin("coast", "search"))).toBe("/posts/p1?from=tag%3Acoast%2Fsearch");
   });
 
-  // ProfileUnreachable.md:13 ("in the state they left it"): the post's own page,
-  // opened out of its thread, leads back to that thread.
+  // The post's own page, opened out of its thread, leads back to that thread.
   it("leads the post's own page back to the thread it was opened from", () => {
     expect(threadReturnOrigin("saved", "p1", "c1")).toBe("comments:p1:c1:saved");
     expect(threadReturnOrigin(null, "p1", "c1")).toBe("comments:p1:c1");

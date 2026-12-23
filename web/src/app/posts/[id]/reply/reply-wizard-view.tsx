@@ -125,7 +125,7 @@ export function ReplyWizard({
   postId?: string | null;
   /**
    * Asked as the restore is pressed: the origin that page names on its back
-   * arrow, the thread the reader leaves held for it (ProfileUnreachable.md:13).
+   * arrow, the thread the reader leaves held for it.
    */
   restoreFrom?: () => string | null;
   /** The thread, unchanged — the arrow off the first stage and the X both. */
