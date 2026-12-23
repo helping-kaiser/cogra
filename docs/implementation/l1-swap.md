@@ -437,9 +437,10 @@ write GC keeps custody of a sealed, approved write's pair, because
 the host can still order it later
 ([data-model.md "Staged writes"](data-model.md#staged-writes);
 [Q67](../open-questions.md#q67--how-long-the-gc-keeps-the-row-of-an-act-that-may-still-be-ordered)).
-Removal is a request in the author's authenticated session or an
-engine's decision (account deletion, moderation), carried out as a
-reduction of CoGra's carriage, with an archive unit and a visible mark
+Removal is a request in the author's authenticated session, an
+engine's decision (account deletion, moderation) or an operator's
+command, carried out as a reduction of CoGra's carriage, with an
+archive unit and a visible mark
 ([data-model.md "Redacting an act"](data-model.md#redacting-an-act)).
 `payload_state` moves toward `reduced` only — CoGra's own carrier
 rule.

@@ -1292,9 +1292,10 @@ authored emptiness, unavailable, unknown)
 
 CoGra's clients speak a transcript with the standard's structure and
 CoGra's own tags and encoding, with no extension slot in the body.
-Removal is a request in the author's authenticated session, or an
-engine's decision, carried out on CoGra's carriage. CoGra renders by
-payload state, not by a forget request: a reduced head stays the
+Removal is a request in the author's authenticated session, an
+engine's decision or an operator's command, carried out on CoGra's
+carriage. CoGra renders by payload state, not by a forget request:
+a reduced head stays the
 head and renders absent, and a full-empty payload renders as
 deliberately empty
 ([erasure.md §1](instances/erasure.md#1-per-content-removal),
