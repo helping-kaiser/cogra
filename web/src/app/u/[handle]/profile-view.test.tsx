@@ -19,6 +19,7 @@ import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { PULL_THRESHOLD } from "@/lib/ui/pull-to-refresh";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
+import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
@@ -588,6 +589,36 @@ describe("ProfileScreen", () => {
     await waitFor(() => expect(anchor).toHaveTextContent("@genesismod's opinion"));
     fireEvent.click(anchor);
     expect(await screen.findByTestId("join-prompt")).toBeInTheDocument();
+  });
+
+  // ProfileOther.md:147-151.
+  it("profileother_md_147_the_legal_doors_are_the_last_line_of_a_guests_collapsing_top", async () => {
+    server.use(
+      gqlLink.query("UserProfile", () => HttpResponse.json({ data: { user: profile("u2", "ada") } })),
+      recordsHandler([]),
+    );
+    const guest = renderWithProviders(<ProfileScreen handle="ada" />);
+    await screen.findByTestId(byNode("profile.identity.actionRow.message"));
+    expect(screen.getByTestId("collapsing-top").lastElementChild).toBe(theLegalDoors("profile.legal")[0]!.parentElement);
+    guest.unmount();
+    server.use(meHandler());
+    const store = createTokenStore();
+    store.save({ accessToken: "a", refreshToken: "r", accountId: "u1" });
+    renderWithProviders(<ProfileScreen handle="ada" />, { store });
+    await screen.findByTestId(byNode("profile.identity.actionRow.message"));
+    expectNoLegalDoors();
+  });
+
+  // ProfileNotFound.md:3-9, :21; ProfileUnreachable.md:3-5, :19.
+  it.each([
+    ["not found", () => HttpResponse.json({ data: { user: null } }), "profile-not-found", "This profile doesn't exist."],
+    ["unreachable", () => HttpResponse.error(), "profile-transport-error", "Can't reach the server — this profile can't load right now."],
+  ])("a profile %s keeps the asked handle, says its line and ends a guest's page with the doors", async (_, answer, shown, line) => {
+    server.use(gqlLink.query("UserProfile", answer));
+    renderWithProviders(<ProfileScreen handle="ada" />);
+    expect(await screen.findByTestId(shown)).toHaveTextContent(line);
+    expect(screen.getByTestId(byNode("profile.header.title"))).toHaveTextContent("@ada");
+    expect(screen.getByTestId("collapsing-top")).not.toContainElement(theLegalDoors(null)[0]!);
   });
 
   it("asks a guest to join on Message", async () => {

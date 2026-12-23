@@ -20,6 +20,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { toBase64 } from "@/lib/crypto/bytes";
 import { FAKE_SLOT_PUBLIC_KEY, fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere, meHandler as sharedMeHandler } from "@/test/invites";
+import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { stanceHandlers } from "@/test/stance";
@@ -663,6 +664,24 @@ describe("FeedView", () => {
     renderWithProviders(<FeedView />);
     fireEvent.click(await screen.findByTestId(byNode("feed.card.actionRow.stance.anchor", "p1")));
     expect(await screen.findByTestId("join-prompt")).toBeInTheDocument();
+  });
+
+  // FeedBare.md:45, Main.md:73, GuestGate.md:33: the last line of the
+  // collapsing top, over no signed-in reader's list.
+  it("ends a guest's collapsing top with the three legal doors, and no member's", async () => {
+    server.use(...rankedFeed([]));
+    const guest = renderWithProviders(<FeedView />);
+    await screen.findByTestId("feed.legal");
+    const line = theLegalDoors("feed.legal")[0]!.parentElement!;
+    const top = screen.getByTestId("collapsing-top");
+    expect(top).toContainElement(line);
+    const links = [...top.querySelectorAll("a, button")];
+    expect(links.at(-1)).toBe(line.lastElementChild);
+    guest.unmount();
+    server.use(meHandler(), borrowedViewHandler(null));
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await screen.findByTestId(byNode("feed.band.chats"));
+    expectNoLegalDoors();
   });
 
   // The chats affordance (jakob 2026-09-01). A signed-out tap opens the

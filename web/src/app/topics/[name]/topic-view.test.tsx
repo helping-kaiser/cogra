@@ -18,6 +18,7 @@ import { fakeClampLayout } from "@/test/fake-clamp-layout";
 import { fakeLineLayout } from "@/test/fake-line-layout";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
 import { intersectEach, whenObserved } from "@/test/media-env";
+import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { answersComment, answersPost, taggedCommentWire } from "@/test/profile-comment";
 import { renderWithProviders } from "@/test/providers";
@@ -584,6 +585,46 @@ describe("TopicView", () => {
     await screen.findByTestId("topic-transport-error");
     expect(screen.getByTestId("topic-back")).toHaveAttribute("aria-label", "Back to Explore");
     expect(screen.queryByTestId("tagPage.header")).toBeNull();
+  });
+});
+
+// TagPage.md:121-127, TagPageEmpty.md:15-19.
+describe("TopicView — the three legal doors", () => {
+  const collapsing = () => screen.getByTestId("collapsing-top");
+  const guest = () => renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
+
+  it("are the last line of a guest's collapsing top", async () => {
+    serve("rust", [row(postNode("p1", "About Rust"), 0.55, 1)]);
+    guest();
+    await screen.findByTestId("tagPage.header");
+    const line = theLegalDoors("tagPage.legal")[0]!.parentElement!;
+    expect(collapsing().lastElementChild).toBe(line);
+  });
+
+  it("end a guest's empty page instead", async () => {
+    serve("rust", []);
+    guest();
+    const empty = await screen.findByTestId("tagPage.empty");
+    const line = theLegalDoors("tagPage.legal")[0]!.parentElement!;
+    expect(collapsing()).not.toContainElement(line);
+    expect(empty.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it.each([
+    ["the read that failed", () => server.use(gqlLink.query("HashtagDetail", () => HttpResponse.error())), "topic-transport-error"],
+    ["the tag that doesn't exist", () => server.use(gqlLink.query("HashtagDetail", () => HttpResponse.json({ data: { hashtag: null } }))), "topic-not-found"],
+  ])("end %s for a guest, unnamed", async (_, arrange, shown) => {
+    arrange();
+    guest();
+    await screen.findByTestId(shown);
+    expect(collapsing()).not.toContainElement(theLegalDoors(null)[0]!);
+  });
+
+  it("never stand for a signed-in reader", async () => {
+    serve("rust", []);
+    renderWithProviders(<TopicView name="rust" />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await screen.findByTestId("tagPage.empty");
+    expectNoLegalDoors();
   });
 });
 
@@ -1524,6 +1565,13 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
 
   it("every_path_the_registry_gives_TagPage_stands_on_the_page", async () => {
     const live = await census(liveRows());
+    // The `reader` chip's `guest`: the line of doors, which no member has.
+    expect(live.has("tagPage.legal")).toBe(false);
+    serve("rust", liveRows());
+    const guestPage = renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId("tagPage.header");
+    const guest = rendered();
+    guestPage.unmount();
     const media = await census(mediaRows());
     // The filter's default (Removed off) leaves the removed rows out: the line.
     const leftOut = await census([...liveRows(), ...removedRows()]);
@@ -1542,7 +1590,7 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
     expect(longName.has("tagPage.name")).toBe(true);
     const missing = registered("TagPage").filter(
       (path) =>
-        !live.has(path) && !leftOut.has(path) && !allRemoved.has(path) && !media.has(path) && !removed.has(path) && !platform.has(path) && !longName.has(path),
+        !live.has(path) && !guest.has(path) && !leftOut.has(path) && !allRemoved.has(path) && !media.has(path) && !removed.has(path) && !platform.has(path) && !longName.has(path),
     );
     expect(missing).toEqual([]);
   });

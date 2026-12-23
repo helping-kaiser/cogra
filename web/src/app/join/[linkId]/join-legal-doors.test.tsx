@@ -83,7 +83,7 @@ const LEGAL = [
 describe.each(LEGAL)("the $name door", ({ door, name, path }) => {
   it("is a link to its page that names this form and the way it was reached", async () => {
     const leave = await openForm();
-    expect(screen.getByRole("link", { name })).toBe(screen.getByTestId(door));
+    expect(screen.getByTestId(door)).toHaveAccessibleName(name);
     expect(screen.getByTestId(door)).toHaveAttribute("href", `${path}?from=join&invite=${ID}`);
     leave();
     await openForm(ID, "door");
@@ -91,7 +91,14 @@ describe.each(LEGAL)("the $name door", ({ door, name, path }) => {
   });
 });
 
-describe.each([...LEGAL, { door: "join.header.help", name: "About CoGra", path: "/about" }])("the trip to $name", ({ door }) => {
+// The line of three doors at the page's end takes the same trip (Join.md:135).
+const FOOT = [
+  { door: "join.legal.imprint", name: "Imprint", path: "/imprint" },
+  { door: "join.legal.privacy", name: "Privacy Policy", path: "/privacy" },
+  { door: "join.legal.terms", name: "Terms", path: "/terms" },
+];
+
+describe.each([...LEGAL, ...FOOT, { door: "join.header.help", name: "About CoGra", path: "/about" }])("the trip to $name", ({ door }) => {
   it.each([
     { state: "filled", typed: FILLED },
     { state: "half-filled", typed: ["ada", "", "correct ho", "", "12", "", ""] },
