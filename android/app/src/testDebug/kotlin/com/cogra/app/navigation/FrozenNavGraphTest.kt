@@ -183,7 +183,7 @@ class FrozenNavGraphTest {
         waitForTag("key_gate_continue")
         compose.onNodeWithTag("key_gate_continue").performClick()
         compose.waitUntil(timeoutMillis = 30_000) { count("frozen.export") == 0 }
-        assertThat(count("key_step_no_key")).isEqualTo(0)
+        assertThat(count("frozen.export.fault")).isEqualTo(0)
         assertThat(count("frozen.leave")).isEqualTo(1)
     }
 
