@@ -115,11 +115,8 @@ class TopicViewModel @Inject constructor(
                 true
             }
         }
-        is Outcome.Refused -> {
-            _state.update { it.copy(loading = false, notFound = true) }
-            false
-        }
-        is Outcome.Failed -> {
+        // A refusal is no answer about the tag, so never the answer no.
+        is Outcome.Refused, is Outcome.Failed -> {
             val firstRead = _state.value.hashtag == null
             _state.update { it.copy(loading = false, transportFailed = firstRead) }
             !firstRead

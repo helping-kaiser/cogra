@@ -50,7 +50,7 @@ class PasswordResetViewModelTest {
 
     @Test
     fun theStatusLineStandsOnlyAfterAPressWasAnswered() = runTest(dispatcher) {
-        // Reset.md:11, :31 — never at rest; the answer is the same either way.
+        // Reset.md:11, :29 — never at rest; the answer is the same either way.
         val vm = viewModel()
         assertThat(vm.state.value.requested).isFalse()
         vm.onEmailChange(" user@example.com ")
@@ -63,7 +63,7 @@ class PasswordResetViewModelTest {
 
     @Test
     fun anEmptyEmailWaitsAndTheFirstCharacterWakesTheCommit() = runTest(dispatcher) {
-        // Reset.md:35-37.
+        // Reset.md:33-35.
         val vm = viewModel()
         assertThat(vm.state.value.waiting).isTrue()
         vm.onRequest()
@@ -75,7 +75,7 @@ class PasswordResetViewModelTest {
 
     @Test
     fun theCommitRefusesASecondPressUntilTheRequestAnswers() = runTest(dispatcher) {
-        // Reset.md:5.
+        // Reset.md:7.
         account.gate = CompletableDeferred()
         val vm = viewModel()
         vm.onEmailChange("user@example.com")

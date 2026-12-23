@@ -200,7 +200,8 @@ fun ChangeHandleScreen(
         Spacer(Modifier.height(24.dp))
         WaitingCommit(
             label = stringResource(R.string.change_handle_commit),
-            reason = stringResource(R.string.change_handle_reason),
+            reason = null,
+            spokenReason = stringResource(R.string.change_handle_reason),
             waiting = state.waiting,
             onCommit = onCommit,
             node = Page / "commit",

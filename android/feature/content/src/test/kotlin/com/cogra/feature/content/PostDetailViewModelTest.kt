@@ -441,6 +441,36 @@ class PostDetailViewModelTest {
         assertThat(vm.state.value.post).isNotNull()
     }
 
+    // A read the server refuses is no answer about the post, as on the web
+    // (`post-view.tsx`): the unreachable page over Retry, never the answer no.
+    @Test
+    fun aRefusedFirstReadIsUnreachableNeverNotFound() = runTest(dispatcher) {
+        listOf(ErrorCode.RATE_LIMITED, ErrorCode.UNAUTHENTICATED).forEach { code ->
+            content.detail = Outcome.Refused(listOf(UserError(code, "no")))
+            val vm = viewModel()
+            vm.start("post-1")
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(vm.state.value.unreachable).isTrue()
+            assertThat(vm.state.value.notFound).isFalse()
+        }
+    }
+
+    // The same branch over a post on screen: a failed refresh, the post staying.
+    @Test
+    fun aRefusedRefreshKeepsThePost() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.start("post-1")
+        dispatcher.scheduler.advanceUntilIdle()
+        content.detail = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "no")))
+        vm.refresh()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.post).isNotNull()
+        assertThat(vm.state.value.notFound).isFalse()
+        assertThat(vm.state.value.transportFault).isEqualTo(TransportFault.REFRESH)
+    }
+
     @Test
     fun theDetailAsksForPendingEntriesByDefault() = runTest(dispatcher) {
         val vm = viewModel()

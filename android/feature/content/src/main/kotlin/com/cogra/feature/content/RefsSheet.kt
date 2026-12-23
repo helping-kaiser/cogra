@@ -340,7 +340,7 @@ private fun LazyListScope.citationRows(
                 .testTag("${testTagPrefix}_refs_rows_place"),
         ) {
             when {
-                cited.failed -> RowsFault(cited.retry, testTagPrefix)
+                cited.failed -> RowsFault(cited.retry, testTagPrefix, registered?.div("fault"))
                 late -> LoadingState(
                     testTag = "${testTagPrefix}_refs_loading",
                     modifier = Modifier.padding(horizontal = Space.x6, vertical = Space.x3),
@@ -359,20 +359,29 @@ private fun ReferencesCaption(testTagPrefix: String) {
     )
 }
 
-/** The rows' read got no answer: the house transport line over `Retry`, in the rows' place. */
+/**
+ * The rows' read got no answer: the line naming the references over `Retry`,
+ * at the top of the rows' place (RefsSheet.md:41, CommentRefsSheet.md:21).
+ * `RefsSheetRows` pads it 12 above and nothing below, and the pill stands its
+ * drawn box, so the fault asks no more height than it is drawn with.
+ */
 @Composable
-private fun RowsFault(onRetry: () -> Unit, testTagPrefix: String) {
+private fun RowsFault(onRetry: () -> Unit, testTagPrefix: String, node: DataNode?) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.x6, vertical = Space.x3),
-        verticalArrangement = Arrangement.spacedBy(Space.x2),
+        modifier = Modifier
+            .fillMaxWidth()
+            .dataNode(node)
+            .padding(start = Space.x6, top = Space.x3, end = Space.x6),
+        verticalArrangement = Arrangement.spacedBy(Space.x3),
     ) {
-        ErrorLine(R.string.content_error_transport, "${testTagPrefix}_refs_error")
+        ErrorLine(R.string.content_refs_fault, "${testTagPrefix}_refs_error")
         CograButton(
             text = stringResource(R.string.content_retry),
             onClick = onRetry,
             kind = ButtonKind.Outlined,
             size = ButtonSize.Compact,
-            testTag = "${testTagPrefix}_refs_retry",
+            testTag = node?.div("retry")?.tag ?: "${testTagPrefix}_refs_retry",
+            drawnBox = true,
         )
     }
 }
