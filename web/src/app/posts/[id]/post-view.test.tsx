@@ -4604,7 +4604,15 @@ describe("PostView — references", () => {
         ["that was playing resumes", false],
       ])("back from a page opened over the post, a clip %s", async (_, paused) => {
         server.use(...withBody({ content: null, attachments: [clip("m1")] }));
-        let show: (page: "post" | "profile") => void = () => {};
+        function Routes() {
+          const [away, setAway] = useState(false);
+          return (
+            <>
+              <button data-testid="navigate" onClick={() => setAway(!away)} />
+              {away ? <p>A profile.</p> : <PostView postId="p1" />}
+            </>
+          );
+        }| "profile") => void = () => {};
         function Routes() {
           const [page, setPage] = useState<"post" | "profile">("post");
           show = setPage;
@@ -4619,9 +4627,9 @@ describe("PostView — references", () => {
         expect((await media()).paused).toBe(false);
         if (paused) fireEvent.click(screen.getByTestId("post-detail-clip-media-transport-play"));
 
-        act(() => show("profile"));
+        fireEvent.click(screen.getByTestId("navigate"));
         expect(screen.queryByTestId("post-detail-clip-media")).toBeNull();
-        act(() => show("post"));
+        fireEvent.click(screen.getByTestId("navigate"));
         expect((await media()).paused).toBe(paused);
       });
 
