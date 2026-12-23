@@ -77,19 +77,18 @@ export const ACCOUNT_REMOVAL_DETAIL =
 export type AccountRemoval = { readonly at: string; readonly by: string };
 
 /**
- * What the mark says of who and when (ProfileDeleted.md:19). HOLDER is the
+ * What the mark says of who and when (ProfileDeleted.md). HOLDER is the
  * person whose account it was, with the deletion's own moment in the one age
- * ladder. Any other agent is one this build has no words for: neither a line
- * nor a moment, so it never reads as the person's own act. With no record (a
- * deletion still running, or one that does not say who) the line stands
- * undated.
+ * ladder. Everything else says neither, so the body stands alone and never
+ * reads as the person's own act: no record yet (a deletion still running, or
+ * one that does not say who; jakob 2026-12-23, record 139, 3), and an agent
+ * this build has no words for.
  */
 export function accountMark(
   removal: AccountRemoval | null | undefined,
   now: number = Date.now(),
 ): { readonly line: string | null; readonly when: string | null } {
-  if (removal === null || removal === undefined) return { line: ACCOUNT_REMOVAL_LINE, when: null };
-  if (removal.by !== "HOLDER") return { line: null, when: null };
+  if (removal?.by !== "HOLDER") return { line: null, when: null };
   return { line: ACCOUNT_REMOVAL_LINE, when: ladderAge(removal.at, now) || null };
 }
 
