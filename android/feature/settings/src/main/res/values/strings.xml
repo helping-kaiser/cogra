@@ -374,4 +374,7 @@
     <string name="whats_new_door_description">See version %1$s on GitHub</string>
     <string name="whats_new_footnote">Newest first.</string>
     <string name="whats_new_transport">Can\'t reach the server. Check your connection and try again.</string>
+
+    <!-- The Imprint's row in the About group (Settings.md:239). -->
+    <string name="settings_about_imprint">Imprint</string>
 </resources>

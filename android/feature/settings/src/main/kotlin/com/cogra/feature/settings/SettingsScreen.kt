@@ -94,6 +94,7 @@ data class SettingsDoors(
     val onContact: () -> Unit = {},
     val onOpenPrivacy: () -> Unit = {},
     val onOpenTerms: () -> Unit = {},
+    val onOpenImprint: () -> Unit = {},
     /** The Delete account row's two doors: the request screen, or the grace page. */
     val onOpenDeletion: (DeletionDoor) -> Unit = {},
     /** The kept picks' review, reopened from the Key backup group (Settings.md:83). */
@@ -956,6 +957,7 @@ private fun AboutGroup(versionName: String, doors: SettingsDoors) {
             ),
             row(R.string.settings_about_privacy, "privacy", onClick = doors.onOpenPrivacy),
             row(R.string.settings_about_terms, "terms", onClick = doors.onOpenTerms),
+            row(R.string.settings_about_imprint, "imprint", onClick = doors.onOpenImprint),
         ),
     )
 }
