@@ -334,7 +334,7 @@ class StoresEndWithSessionTest {
         val KEPT_AT: Instant = Instant.parse("2026-10-13T12:00:00Z")
         const val UNSAVE = "Unsave"
         const val SIGNED_OUT = "login_browse"
-        const val SIGN_IN = "login_header"
+        const val SIGN_IN = "signIn.header"
         const val CLIP_MENU = "reel.rail.menu"
         const val SCORE = "feed.card.actionRow.score"
         const val PATH = "feedEntry.path:1"
