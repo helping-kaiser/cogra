@@ -5,6 +5,12 @@
 /tmp_research_files/
 /tmp_dev/
 
+# Release signing: the key and its passwords belong outside the checkout; a
+# copy placed inside by mistake is never committed
+keystore.properties
+*.jks
+*.keystore
+
 # Claude Code local permission settings — per-machine, never committed
 .claude/settings.local.json
 .claude/launch.json

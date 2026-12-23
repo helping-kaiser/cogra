@@ -474,6 +474,32 @@ unit-tests in isolation:
 - `feature:*` — one module per surface (`feature:auth`,
   `feature:content`, …): Compose screens plus their ViewModels.
 
+## The release build
+
+`release` is signed when the Gradle property `cogra.keystoreProperties`
+gives the path of a properties file with `storeFile` (an absolute path),
+`storePassword`, `keyAlias` and `keyPassword`
+([Sign your app](https://developer.android.com/studio/publish/app-signing#secure-shared-keystore)).
+Without the property it is unsigned; with a file that is missing or
+incomplete the build stops. The properties file and the keystore stay
+outside the checkout. From `android/`:
+
+```bash
+./gradlew --no-configuration-cache :app:assembleRelease \
+    -Pcogra.keystoreProperties=<path of the properties file> \
+    -Pcogra.graphqlUrl=<origin>/graphql -Pcogra.webOrigin=<origin> \
+    -Pcogra.versionCode=<number> -Pcogra.versionName=<name>
+```
+
+The flag keeps the passwords out of Gradle's
+[configuration cache](https://docs.gradle.org/current/userguide/configuration_cache_requirements.html).
+The property goes on this command alone, never in a properties file
+Gradle reads by itself: `signingReport` prints the key's alias and
+fingerprints wherever it is set. The version defaults to the one in
+`app/build.gradle.kts`. The signed file is
+`app/build/outputs/apk/release/app-release.apk`; an unsigned one is
+named `app-release-unsigned.apk`.
+
 ## Tests
 
 Tests ship with development, per the shared rule:
