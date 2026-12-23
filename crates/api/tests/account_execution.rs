@@ -1948,3 +1948,24 @@ async fn an_unrecorded_deletion_is_never_guessed(pool: PgPool) {
     assert_eq!(read["removal"], Value::Null, "{read}");
     assert_eq!(read["displayName"]["status"], "REDACTED", "{read}");
 }
+
+/// A deletion is no edit: `updatedAt` keeps the last profile update's
+/// instant, and never reads as the deletion's.
+///
+/// An account's deletion never moves its updatedAt.
+/// ´claim:deletion:updated-at-never-moves´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_deletion_never_moves_an_accounts_updated_at(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = executed_member(&rig, "sol", false).await;
+    let before = read_account(&rig, sol.id).await;
+    assert_ne!(
+        before["updatedAt"], before["createdAt"],
+        "the profile update moved it"
+    );
+
+    tick(&rig).await;
+    let after = read_account(&rig, sol.id).await;
+    assert_eq!(after["displayName"]["status"], "REDACTED", "{after}");
+    assert_eq!(after["updatedAt"], before["updatedAt"]);
+}

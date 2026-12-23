@@ -100,6 +100,7 @@ label.
 | `test:integration:a-deleted-user-reads-as-its-husk-through-node`                                               | a_deleted_user_reads_as_its_husk_through_node                                               |
 | `test:integration:a-deletion-in-its-grace-leaves-the-applicant-approvable`                                     | a_deletion_in_its_grace_leaves_the_applicant_approvable                                     |
 | `test:integration:a-deletion-link-confirms-nothing-while-frozen`                                               | a_deletion_link_confirms_nothing_while_frozen                                               |
+| `test:integration:a-deletion-never-moves-an-accounts-updated-at`                                               | a_deletion_never_moves_an_accounts_updated_at                                               |
 | `test:integration:a-deletion-verb-rechecks-the-path-under-the-account-lock`                                    | a_deletion_verb_rechecks_the_path_under_the_account_lock                                    |
 | `test:integration:a-device-resend-racing-the-servers-settles-the-write-once`                                   | a_device_resend_racing_the_servers_settles_the_write_once                                   |
 | `test:integration:a-differing-resubmission-is-refused-not-answered`                                            | a_differing_resubmission_is_refused_not_answered                                            |
