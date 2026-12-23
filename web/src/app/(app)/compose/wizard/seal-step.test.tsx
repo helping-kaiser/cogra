@@ -545,6 +545,16 @@ describe("SealStep", () => {
     expect(onSheet).toHaveBeenCalledWith("tags");
   });
 
+  // TagPadCompose.md:7 and :9, from the seal's tags sheet as from the stage.
+  it("opens a tag's pair at the raised class, with no Un-tag", () => {
+    renderStep({ tags: [tag("fieldnotes"), tag("coastroad"), tag("saltmaps")] }, "tags");
+    fireEvent.click(screen.getByTestId("wizard-tags-sheet-tag-1-select"));
+    const pair = screen.getByTestId("wizard-tags-sheet-pair");
+    expect(pair).toHaveAttribute("aria-label", "#coastroad");
+    expect(pair.style.maxHeight).toMatch(/^min\(88dvh,/);
+    expect(screen.queryByTestId("wizard-tags-sheet-pair-untag")).not.toBeInTheDocument();
+  });
+
   it("reads two tags back as chips, no door", () => {
     renderStep({ tags: [tag("fieldnotes"), tag("coastroad")] });
     expect(screen.queryByRole("button", { name: /Manage the/ })).toBeNull();

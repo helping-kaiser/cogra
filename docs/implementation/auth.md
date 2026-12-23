@@ -1282,9 +1282,8 @@ device lock with it. A flagged account's copy of the key, backed or
 not, its draft, kept picks, `Didn't sign` rows and did-not-land
 cards are removed from that device, found by the deleted account's id
 and never in another account's slot; a remembered account's all stay.
-The web does this (`lib/deletion/device-removal.ts`); the phone app
-does not yet, and leaves a flagged account's things as a session
-ended elsewhere does.
+The web does this in `lib/deletion/device-removal.ts`, the phone app
+in `DeleteApplicantAccount`.
 
 ### Multi-account device custody
 

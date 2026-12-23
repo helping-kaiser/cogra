@@ -419,6 +419,7 @@ export function PostEditView({
           onChange={onTags}
           fieldErrors={tagErrors}
           testIdPrefix="post-edit"
+          edit="post"
           onOpenPicker={onOpenTagPicker}
           node={part(NODE, "tags")}
           after={withdrawnTagList.map((tag) => (
@@ -438,6 +439,7 @@ export function PostEditView({
           fieldErrors={referenceErrors}
           cap={null}
           testIdPrefix="post-edit"
+          edit="post"
           pairs="sheet"
           onOpenPicker={onOpenReferencePicker}
           node={part(NODE, "references")}

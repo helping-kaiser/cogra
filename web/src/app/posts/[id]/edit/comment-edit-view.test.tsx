@@ -261,6 +261,29 @@ describe("CommentEdit", () => {
       expect(props.onActs).not.toHaveBeenCalled();
     });
 
+    // TagPad.md:19 and RefPairEdit.md:7: the noun is the opener's.
+    it("names the comment over the foot of a tag's and a citation's pair sheet", () => {
+      draw({ tags: [newTagDraft("coastroad")], references: [CITED] });
+      fireEvent.click(screen.getByTestId("comment-edit-tag-0-select"));
+      expect(screen.getByTestId("comment-edit-tag-pair-note").textContent).toBe(
+        "Signed with the comment, as its own action.",
+      );
+      fireEvent.click(screen.getByTestId("comment-edit-reference-0-select"));
+      expect(screen.getByTestId("comment-edit-reference-pair-note").textContent).toBe(
+        "Signed with the comment, as its own action.",
+      );
+    });
+
+    it("TagPad.md:31 Un-tag hands the edit its tags without that one", () => {
+      const coastroad = newTagDraft("coastroad");
+      const saltmaps = newTagDraft("saltmaps");
+      const props = draw({ loadedTags: [coastroad, saltmaps], tags: [coastroad, saltmaps] });
+      fireEvent.click(screen.getByTestId("comment-edit-tag-0-select"));
+      fireEvent.click(screen.getByTestId("comment-edit-tag-pair-untag"));
+      expect(props.onTags).toHaveBeenCalledTimes(1);
+      expect(props.onTags).toHaveBeenCalledWith([saltmaps]);
+    });
+
     it("reads a withdrawn tag back under its block, with Undo", () => {
       const coastroad = newTagDraft("coastroad");
       const props = draw({ loadedTags: [coastroad], tags: [] });
