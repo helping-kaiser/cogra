@@ -250,7 +250,7 @@ function Readout({
         {face !== undefined && (
           <span
             data-testid={`${partsId}-face`}
-            className={`flex-none ${big ? "text-title-large" : "text-title-medium"} [line-height:1.2]`}
+            className={`flex-none ${big ? "text-title-large" : "text-title-medium"}`}
           >
             {face}
           </span>
