@@ -390,7 +390,9 @@ for the mail only when the link opened the app. A link that opens the app
 has the owning tab's root beneath it, and a session never finds sign-in
 there; signed out, an invite's form stands over `Login`. The
 App Links filter claims `http` beside `https`, and a link of the claimed
-host is moved onto the web origin before any pattern reads it.
+host is moved onto the web origin before any pattern reads it. A comments
+sheet left open beneath keeps the comment it stood at: its list state is held
+outside the drawn sheet and saved with the back-stack entry (`CommentsSheetRoute`).
 
 **The app stands upright; the fullscreen viewer alone turns.** The one
 activity is `portrait` in the manifest, and `MediaViewer` lifts that with
