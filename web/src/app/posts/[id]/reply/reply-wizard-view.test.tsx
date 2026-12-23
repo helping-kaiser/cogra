@@ -14,6 +14,7 @@ import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { fakeWriteSigner } from "@/test/registration";
+import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { byNode } from "@/test/data-node";
@@ -1006,6 +1007,23 @@ describe("the reply wizard", () => {
       expect(screen.queryByTestId("reply-sign")).not.toBeInTheDocument();
       fireEvent.click(screen.getByTestId("reply-restore-key"));
       expect(push).toHaveBeenCalledWith("/restore");
+    });
+
+    // ReplySealKeyAbsent.md:15; `Discard the reply` stays its way out (:3).
+    it("says the account can't sign anymore, Discard the reply under it", async () => {
+      server.use(backupAnswers("none"));
+      loseTheLock("acct-1");
+      try {
+        draw({ keyed: false });
+        await toSeal();
+        await waitFor(() => expect(screen.getByTestId("reply-key-absent").textContent).toBe(KEY_GONE_LAW));
+        for (const id of ["reply-restore-key", "reply-key-help", "reply-sign"]) {
+          expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+        }
+        expect(screen.getByTestId("reply-discard")).toBeInTheDocument();
+      } finally {
+        forgetTheLostLock("acct-1");
+      }
     });
 
     // Restore.md:39, ReplySealKeyAbsent.md:7 (jakob 2026-12-16, a reply's

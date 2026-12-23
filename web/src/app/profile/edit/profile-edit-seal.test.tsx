@@ -2,6 +2,10 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { outcomeOf, useProfileChange, type ProfileChangeOutcome } from "@/lib/profile/profile-change";
+import { createTokenStore } from "@/lib/session/token-store";
+import { createStubStanceData } from "@/lib/stance/stub-stance-data";
+import { forgetTheLostLock, KEY_GONE_LAW, loseTheLock } from "@/test/key-gone";
+import { renderWithProviders } from "@/test/providers";
 import {
   BUG_FACT,
   BUG_TITLE,
@@ -282,4 +286,36 @@ it("reads an EMAIL_NOT_VERIFIED signing as Verify your email first, with Retry a
   expect(screen.getByTestId("profile-edit-seal-retry")).toHaveTextContent("Retry");
   expect(screen.queryByTestId("profile-edit-seal-sign")).not.toBeInTheDocument();
   expect(screen.getByTestId("profile-edit-seal-back")).toHaveTextContent("Back");
+});
+
+// ProfileEditSeal.md:95, AvatarSeal.md:85 (one seal, two readings), given an
+// account that can never sign again; `Not now` stays (:67).
+it("says the account can't sign anymore at the change's seal, with Not now alone", async () => {
+  const store = createTokenStore();
+  store.save({ accessToken: "a", refreshToken: "r", accountId: "u1" });
+  loseTheLock("u1");
+  try {
+    renderWithProviders(
+      <ProfileEditSeal
+        avatar={<span />}
+        change="A new bio"
+        hasKey={async () => false}
+        sign={vi.fn()}
+        onTaken={vi.fn()}
+        onBack={vi.fn()}
+        onLeave={vi.fn()}
+        onClosed={vi.fn()}
+      />,
+      { store, stanceData: createStubStanceData({ keyAbsent: true, noBackup: true }) },
+    );
+    await press();
+    expect(screen.getByTestId("profile-edit-seal-key-absent").textContent).toBe(KEY_GONE_LAW);
+    expect(screen.queryByTestId("profile-edit-seal-restore")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("profile-edit-seal-key-help")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("profile-edit-seal-not-now"));
+    expect(sign()).toBeInTheDocument();
+  } finally {
+    store.clear();
+    forgetTheLostLock("u1");
+  }
 });

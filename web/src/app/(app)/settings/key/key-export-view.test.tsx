@@ -85,11 +85,11 @@ function keepTheLostLock(notices: SecurityNotices) {
 }
 
 function expectTheOrdinaryNotice() {
-  const notice = screen.getByTestId("key_export_no_actor");
+  const notice = screen.getByTestId("yourKey.notice");
   expect(notice).toHaveTextContent("Your key isn't on this browser");
   expect(notice).not.toHaveTextContent("can't sign anymore");
   expect(notice).not.toHaveTextContent("only key is gone");
-  expect(screen.getByTestId("key_export_restore")).toBeInTheDocument();
+  expect(screen.getByTestId("yourKey.notice.restore")).toBeInTheDocument();
 }
 
 describe("KeyExportView", () => {
@@ -141,10 +141,10 @@ describe("KeyExportView", () => {
 
   it("a browser without the key offers restore instead", async () => {
     renderExport();
-    expect(await screen.findByTestId("key_export_no_actor")).toBeInTheDocument();
-    expect(screen.getByTestId("key_export_restore")).toHaveAttribute("href", "/restore?from=%2Fsettings%2Fkey");
+    expect(await screen.findByTestId("yourKey.notice")).toBeInTheDocument();
+    expect(screen.getByTestId("yourKey.notice.restore")).toHaveAttribute("href", "/restore?from=%2Fsettings%2Fkey");
     expect(screen.queryByTestId("yourKey.commit.action")).toBeNull();
-    expect(screen.getByTestId("key_export_no_actor")).toHaveTextContent("There is no key on this browser to show.");
+    expect(screen.getByTestId("yourKey.notice")).toHaveTextContent("There is no key on this browser to show.");
   });
 
   it("the entered code does not linger after the reveal", async () => {
@@ -255,7 +255,7 @@ describe("KeyExportView", () => {
       const line = await screen.findByTestId("yourKey.fault");
       expect(line).toHaveTextContent(/^This browser no longer holds your key\.$/);
       expect(line).toHaveAttribute("role", "alert");
-      if (leaving === "none") expect(await screen.findByTestId("key_export_no_actor")).toBeInTheDocument();
+      if (leaving === "none") expect(await screen.findByTestId("yourKey.notice")).toBeInTheDocument();
       if (leaving === "sealed") expect(await screen.findByTestId("yourKey.current.input")).toBeInTheDocument();
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(screen.getByTestId("yourKey.fault")).toBeInTheDocument();
@@ -356,10 +356,31 @@ describe("KeyExportView", () => {
     expect([...new Set(wornStepPaths("yourKey"))].sort()).toEqual(registeredStepPaths("YourKeyGate", "yourKey"));
   });
 
+  // nodes.json `YourKeyAbsent`: each path stands on the page, and no other does.
+  // The notice of an account that can never sign again keeps the panel and its
+  // title, without the help and the restore (YourKeyAbsent.md:29).
+  it("wears every path the absent board registers", async () => {
+    const registered = registeredStepPaths("YourKeyAbsent", "yourKey");
+    server.use(settingsAccount(() => HttpResponse.json(accountWithBackup("2026-08-12T10:00:00Z"))));
+    const { unmount } = renderExport();
+    await screen.findByTestId("yourKey.notice");
+    expect(wornStepPaths("yourKey").sort()).toEqual(registered);
+    unmount();
+
+    server.use(settingsAccount(() => HttpResponse.json(accountWithBackup(null))));
+    const { notices } = renderExport();
+    await screen.findByTestId("yourKey.notice");
+    keepTheLostLock(notices);
+    await waitFor(() => expect(screen.getByTestId("yourKey.notice")).toHaveTextContent("can't sign anymore"));
+    expect(wornStepPaths("yourKey").sort()).toEqual(
+      registered.filter((path) => path !== "yourKey.notice.help" && path !== "yourKey.notice.restore"),
+    );
+  });
+
   // YourKeyAbsent.jsx / .md
   it("with no key here the notice leads, no key card is drawn, and the paragraph names the device", async () => {
     renderExport();
-    await screen.findByTestId("key_export_no_actor");
+    await screen.findByTestId("yourKey.notice");
     expect(screen.getByRole("button", { name: "Your key" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Your actor key" })).not.toBeInTheDocument();
     expect(
@@ -373,16 +394,16 @@ describe("KeyExportView", () => {
   it("says the account can't sign anymore once a dead lock took its only key, with no help and no restore", async () => {
     server.use(settingsAccount(() => HttpResponse.json(accountWithBackup(null))));
     const { notices } = renderExport();
-    const notice = await screen.findByTestId("key_export_no_actor");
+    const notice = await screen.findByTestId("yourKey.notice");
     await waitFor(() => expect(notice).toHaveTextContent("This account has no backup"));
     expect(notice).toHaveTextContent("Your key isn't on this browser");
     keepTheLostLock(notices);
-    const said = screen.getByTestId("key_export_no_actor");
+    const said = screen.getByTestId("yourKey.notice");
     expect(said.textContent).toBe(
       "This account can't sign anymoreIts only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.",
     );
     expect(said.querySelectorAll("a, button")).toHaveLength(0);
-    expect(screen.queryByTestId("key_export_restore")).toBeNull();
+    expect(screen.queryByTestId("yourKey.notice.restore")).toBeNull();
     // YourKeyAbsent.md: the paragraph stands on every absent key.
     expect(screen.getByTestId("yourKey.body")).toHaveTextContent(/^This key signs everything you publish/);
   });
@@ -399,13 +420,13 @@ describe("KeyExportView", () => {
       }),
     );
     const { notices } = renderExport();
-    await screen.findByTestId("key_export_no_actor");
+    await screen.findByTestId("yourKey.notice");
     keepTheLostLock(notices);
     expectTheOrdinaryNotice();
 
     answer();
     await waitFor(() =>
-      expect(screen.getByTestId("key_export_no_actor")).toHaveTextContent("This account can't sign anymore"),
+      expect(screen.getByTestId("yourKey.notice")).toHaveTextContent("This account can't sign anymore"),
     );
   });
 
@@ -418,7 +439,7 @@ describe("KeyExportView", () => {
       }),
     );
     const { notices } = renderExport();
-    await screen.findByTestId("key_export_no_actor");
+    await screen.findByTestId("yourKey.notice");
     keepTheLostLock(notices);
     await waitFor(() => expect(asked).toBeGreaterThan(0));
     await act(() => settleFetches());
@@ -434,7 +455,7 @@ describe("KeyExportView", () => {
       }),
     );
     const { notices } = renderExport();
-    await screen.findByTestId("key_export_no_actor");
+    await screen.findByTestId("yourKey.notice");
     keepTheLostLock(notices);
     await waitFor(() => expect(answered).toBe(true));
     await act(() => settleFetches());
@@ -445,6 +466,6 @@ describe("KeyExportView", () => {
     const { notices } = renderExport({ keyOnDevice: true, seed: new Uint8Array(32) });
     act(() => notices.postLockLost("acct-1"));
     expect(await screen.findByTestId("yourKey.exportCard.hex.value")).toBeInTheDocument();
-    expect(screen.queryByTestId("key_export_no_actor")).toBeNull();
+    expect(screen.queryByTestId("yourKey.notice")).toBeNull();
   });
 });
