@@ -341,7 +341,7 @@ export function PostView({
   // The edit's value is dropped from the address at once, so a Back to this
   // entry, or a reload, is a meeting like any other. WHERE THE EDIT BEGAN
   // stays (`from`): the back arrow names it, Back to History or Back to Saved
-  // among them, and an edit begun from this page's own menu carries the
+  // among them, and an edit begun from this page's own menu lands with the
   // page's own origin, so the page comes back with its own label
   // (PostDetail.md:75, PostDetailVideo.md:67; jakob 2026-12-17).
   useEffect(() => {
@@ -678,8 +678,9 @@ export function PostView({
       {/* THE POST'S MENU AND WHAT ITS ROWS RAISE, over this page
           (ReaderPostMenu, ReportConfirm), the removed post's among them. */}
       <PostMenuHost
-        // An edit begun here lands on this page with its own way back.
-        editFrom={from}
+        // An edit begun here is left toward this page, opened as it was, and
+        // lands on it with its own way back (`post-edit-route.tsx`).
+        editFrom={postOrigin(postId, from)}
         post={post}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}

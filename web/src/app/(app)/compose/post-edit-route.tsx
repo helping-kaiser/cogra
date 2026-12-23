@@ -23,7 +23,7 @@
 // where the batch holds an act (ComposeCrop.md, CoverCrop.md).
 
 import { streamClipOf, streamHref } from "@/lib/reel/stream-origin";
-import { postPageHref } from "@/lib/ui/back-origin";
+import { backFor, parsePostOrigin, postPageHref } from "@/lib/ui/back-origin";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
@@ -178,6 +178,10 @@ export function PostEditRoute({
   /** Test injection: how often a held edit asks whether the last change landed. */
   settlingPollMs?: number;
 }) {
+  // Begun on the post's own page, the page opens again with its own origin,
+  // never naming itself (PostDetail.md:75).
+  const onPage = parsePostOrigin(from);
+  const pageFrom = onPage?.postId === postId ? onPage.via : from;
   const client = useApolloClient();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
@@ -325,7 +329,11 @@ export function PostEditRoute({
   // the commit reads its resting label, the ways out answer, nothing signs.
   if (held && failedUploads > 0) setHeld(false);
 
-  const back = () => router.push(`/posts/${postId}`);
+  // THE EDIT IS LEFT TOWARD WHERE IT BEGAN (EditCompose.md:179, :183), and its
+  // arrow names where it goes (design/readme.md, the header's arrow): the list,
+  // the stream as it was left, or the post's own page.
+  const began = backFor(from);
+  const back = () => router.push(began.href);
   // THE EDIT KEEPS NO DRAFT, so the way out reads the acts batch — the same
   // count the sign guard reads, never a byte comparison: an empty batch leaves
   // at once, and a batch holding an act is asked before anything is discarded
@@ -473,7 +481,7 @@ export function PostEditRoute({
           // whose cached post the read has just marked removed. It names where
           // the edit began, as a taken edit's landing does (PostDetail.md:75).
           end();
-          router.push(postPageHref(postId, from));
+          router.push(postPageHref(postId, pageFrom));
           return;
         }
         if (reading === "unread") {
@@ -604,7 +612,7 @@ export function PostEditRoute({
       router.push(streamHref(postId));
       return;
     }
-    router.push(`/posts/${postId}?edited=1${from === null || from === "" ? "" : `&from=${encodeURIComponent(from)}`}`);
+    router.push(`/posts/${postId}?edited=1${pageFrom === null || pageFrom === "" ? "" : `&from=${encodeURIComponent(pageFrom)}`}`);
   };
 
   /** What one signing of the batch answered, read onto the edit. */
@@ -878,6 +886,7 @@ export function PostEditRoute({
           onWriteRuleHelp={() => setHelp(HELP_TOPICS.whySigningWaitsAtEdit)}
           onWriteRuleNotNow={() => setWriteRuleRefused(false)}
           onSign={() => void press()}
+          backLabel={began.label}
           onLeave={leave}
           keyCard={
             <RestoreCard
