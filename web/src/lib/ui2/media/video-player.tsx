@@ -941,8 +941,8 @@ function Player({
           The SOUND disc "GIVEN the device allows autoplay or its clip is
           playing" (FeedCover.md:17); the PLAY disc in its place "GIVEN the
           device suppresses autoplay and its clip is not playing"
-          (FeedCover.md:21), or the device itself stopped it (:23). Never both, and on every unveiled frame — not
-          only the stage holder's. Veiled, neither is drawn: a control for a
+          (FeedCover.md:21), or the device itself stopped it (:23). Never both,
+          and on every unveiled frame — not only the stage holder's. Veiled, neither is drawn: a control for a
           clip that cannot take the stage would offer a decision that does
           nothing (Feed.md:43–45, backlog item 103). Both are the master's
           `MediaDisc`, which keeps the tap to itself: a disc inside a card's

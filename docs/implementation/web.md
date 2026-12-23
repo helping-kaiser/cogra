@@ -601,9 +601,9 @@ rather than the largest.
   wraps them in a `StageHost`: a clip outside one hears no layer.
 - **A clip the browser paused by itself stays stopped until it is
   pressed** (`device-stops.ts`), as after another app took the sound.
-  A `pause` counts as the browser's when the
-  app's last word on the element was play, so every pause of the app's
-  own goes through `pauseByApp`.
+  A `pause` counts as the browser's when the app's last word on the
+  element was play, so every pause of the app's own goes through
+  `pauseByApp`.
 - **A device-local preview is a plain `<img>`.** The crop step's
   source is an object URL the optimizer cannot fetch, so it is
   not asked to; `next/image` is for what the server serves.
