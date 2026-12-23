@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { UserProfileDocument } from "@/__generated__/graphql";
 import { query } from "@/lib/apollo-client";
-import { ProfileScreen } from "./profile-view";
+import { ProfileRoute } from "./profile-route";
 
 // A profile URL is a shareable surface, so its unfurl metadata renders
 // on the server (web.md "Links unfurl"). The page body stays a client
@@ -40,7 +40,17 @@ export default async function ProfilePage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { handle } = await params;
-  const { from } = await searchParams;
-  // A Saved row's person reads `Back to Saved` (the origin-naming table).
-  return <ProfileScreen handle={handle} from={typeof from === "string" ? from : null} />;
+  const { from, thread, comment } = await searchParams;
+  return (
+    <ProfileRoute
+      // A person's page opened out of the thread over their own posts, and the
+      // way back to it, are arrivals of their own: Next keeps a page's state
+      // when only its search params change, so what the address says is its key
+      // (React, "Resetting state with a key").
+      key={[from, thread, comment].join(" ")}
+      handle={handle}
+      // A Saved row's person reads `Back to Saved` (the origin-naming table).
+      from={typeof from === "string" ? from : null}
+    />
+  );
 }

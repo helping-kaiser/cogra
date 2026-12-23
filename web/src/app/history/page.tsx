@@ -8,6 +8,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 import { useAuthPhase } from "@/lib/session/provider";
+import { useNamedThread } from "@/app/comments/thread-over-list";
 import { HistoryScreen } from "./history-view";
 
 export default function HistoryPage() {
@@ -17,5 +18,10 @@ export default function HistoryPage() {
     if (phase === "signedOut") router.replace("/login");
   }, [phase, router]);
   if (phase !== "signedIn") return null;
-  return <HistoryScreen />;
+  return <NamedThreadHistory />;
+}
+
+/** Mounted only once signed in, so the static page never waits on its address. */
+function NamedThreadHistory() {
+  return <HistoryScreen thread={useNamedThread()} />;
 }

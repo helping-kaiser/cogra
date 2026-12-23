@@ -581,6 +581,18 @@ The join form's date of birth is three typed fields, sent as one
 year included, and a date more than 120 years back does not; the age check is
 the server's ([auth.md "The age check"](auth.md#the-age-check)).
 
+### The way back to a thread over a list
+
+A door followed in the comments sheet over the feed, Saved, History or a
+profile's posts comes back to that list with the sheet over it, both where the
+reader left them (`src/app/comments/thread-over-list.ts`). The arrow's address
+names the post and the comment, and is the list's own again once the sheet
+stands. Where the list no longer holds the post (a reload, a shared link, its
+pages let go), the same address opens the post's page with its thread up. The
+browser's own Back finds the sheet by its history entry; a browser without the
+Navigation API finds the list without it. A thread over a tag's page comes back
+over the post's page.
+
 ### Hidden people in an open thread
 
 The API leaves the reader's hidden people out of a thread's pages and
