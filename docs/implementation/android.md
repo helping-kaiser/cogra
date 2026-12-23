@@ -386,7 +386,10 @@ exists anywhere: an anonymous read simply carries no
 token. The reset mail's `/reset?token=` link lands on `ResetNew`
 as an App Link, which reads the link first
 (`passwordResetLinkCheck`) and opens `ResetExpired` in its place for a
-link already used or past its time; the verification mail's `/verify?token=` link
+link already used or past its time. A check with no answer, an answered
+fault or the rate limit's refusal stands in the form's place over `Retry`,
+which checks the same link again: the form stands only on a live link. The
+verification mail's `/verify?token=` link
 lands on `VerifyEmail`, which sends the token at once and pokes an
 applicant's poll/sign loop into an immediate pass, so the verified state
 shows without a refresh.
