@@ -8,8 +8,13 @@
 // is on this browser now.` The surface that acted is gone by the time the
 // confirmation shows, so it hands the words to the shell, which outlives the
 // route change, and the shell's one carried snackbar says them once.
+//
+// ACROSS A PAGE LOAD nothing in memory survives, so words for a place in another
+// document of this tab (`carrySnackbarAcrossLoads`) wait in its `sessionStorage`,
+// and the next document to stand takes them: one freshly loaded, or one the
+// browser kept and shows again (MDN, `pageshow`, "persisted").
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 import { Snackbar } from "./snackbar";
 
@@ -28,6 +33,28 @@ export function carrySnackbar(message: string): void {
   publish({ message, token: tokens });
 }
 
+const ACROSS_LOADS = "cogra.carriedSnackbar";
+
+/** Says `message` where the reader lands in another document of this tab. */
+export function carrySnackbarAcrossLoads(message: string): void {
+  try {
+    window.sessionStorage.setItem(ACROSS_LOADS, message);
+  } catch {
+    // Storage that throws holds nothing; the landing is what matters.
+  }
+}
+
+/** Takes the words another document left, dropped as they are read. */
+function takeAcrossLoads(): void {
+  try {
+    const message = window.sessionStorage.getItem(ACROSS_LOADS);
+    window.sessionStorage.removeItem(ACROSS_LOADS);
+    if (message !== null) carrySnackbar(message);
+  } catch {
+    // nothing was left
+  }
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -40,6 +67,14 @@ export function CarriedSnackbar() {
     () => carried,
     () => null,
   );
+  useEffect(() => {
+    takeAcrossLoads();
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) takeAcrossLoads();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
   const dismiss = useCallback(() => publish(null), []);
   return (
     <Snackbar

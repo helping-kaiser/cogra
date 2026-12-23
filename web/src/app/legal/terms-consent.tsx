@@ -11,7 +11,8 @@
 // page stood open, so the newer text takes the older one's place and `Accept`
 // is for that one.
 //
-// No board draws the wait after the press, so the word stays as it is.
+// While the answer is out the button is inert, never dimmed, and past 200ms its
+// word says what is happening (copy-voice *In-flight labels*).
 
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
@@ -26,6 +27,7 @@ import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { answeredFaultLine, NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { TransportError } from "@/lib/ui/transport-error";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
+import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 function faultOf(outcome: Outcome<unknown>): string {
   if (outcome.kind === "failed") return answeredFaultLine(outcome.cause) ?? NO_ANSWER_LINE;
@@ -52,6 +54,7 @@ export function TermsConsent({
   const guard = useAuthGuard();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const slow = useSlowAnswer(busy);
   const [fault, setFault] = useState<string | null>(null);
   const mounted = useRef(true);
   useEffect(() => {
@@ -92,7 +95,7 @@ export function TermsConsent({
         className={`${buttonClassName({})} w-full`}
         {...testAttributes(part(node, "consent"))}
       >
-        Accept
+        {slow ? "Accepting…" : "Accept"}
       </button>
     </div>
   );

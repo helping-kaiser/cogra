@@ -117,6 +117,7 @@ import { ReelCaption } from "@/lib/ui2/media/reel-caption";
 import { ReelPlate } from "@/lib/ui2/media/reel-plate";
 import { ReelRail } from "@/lib/ui2/media/reel-rail";
 import { rememberReveal, sensitiveSignature, useRevealed } from "@/lib/ui2/media/reveal";
+import { useVeilGate } from "@/lib/ui2/media/veil-gate";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { VideoPlayer } from "@/lib/ui2/media/video-player";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
@@ -776,7 +777,8 @@ function Stream({ session, store }: { session: StreamSession; store: IdentitySto
 }
 
 /** The veil's predicate (settings packet B5): sensitive, and the account does not always unveil. */
-function useStreamVeil(post: PostView): { veiled: boolean; reveal: () => void } {
+function useStreamVeil(post: PostView): { veiled: boolean; reveal: (veil: HTMLElement) => void } {
+  const ask = useVeilGate();
   const alwaysUnveil = useAlwaysUnveil();
   const signature = sensitiveSignature(post);
   const revealed = useRevealed(post.id, signature);
@@ -784,8 +786,9 @@ function useStreamVeil(post: PostView): { veiled: boolean; reveal: () => void } 
   return {
     veiled: sensitive && !revealed,
     // ONE REVEAL FOR THE POST, AND IT LASTS THE SESSION (ReelSensitive.md:29):
-    // the shared reveal store every surface showing the post reads.
-    reveal: () => rememberReveal(post.id, signature),
+    // the shared reveal store every surface showing the post reads. The tap
+    // asks first (`veil-gate.tsx`), on this face and on the caption's Show.
+    reveal: (veil) => ask(() => rememberReveal(post.id, signature), veil),
   };
 }
 
@@ -967,7 +970,7 @@ function Clip({
             type="button"
             onClick={(event) => {
               event.stopPropagation();
-              reveal();
+              reveal(event.currentTarget);
             }}
             aria-label={`${VEIL_LABEL}. ${source}`}
             {...testAttributes(part(STAGE, "veil"))}

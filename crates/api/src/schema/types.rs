@@ -19,6 +19,7 @@ use common::l1::census::Family;
 use common::l1::identifier::NodeId;
 use common::l1::wire;
 use postgres_store::content::ThreadOrder;
+use postgres_store::freeze::FreezeKind;
 use postgres_store::references::{ReferenceCountKey, ReferenceView};
 use postgres_store::topics::{TagChannel, TopicView};
 use postgres_store::{
@@ -447,6 +448,10 @@ pub enum ErrorCode {
     /// The viewer's email is not yet verified; acting is gated until it
     /// is.
     EmailNotVerified,
+    /// CoGra froze the viewer's account, which refuses every write; the
+    /// session lives on. The error's `accountFreeze` extension names the
+    /// kind as `User.accountFreeze` does.
+    AccountFrozen,
     /// The referenced object does not exist.
     NotFound,
     /// Malformed input; `field` names the offender.
@@ -476,6 +481,8 @@ pub enum ErrorCode {
     WeakPassword,
     /// The email already belongs to an account.
     EmailInUse,
+    /// No account can be created with this date of birth.
+    Underage,
     /// The actor key is already bound to a different account.
     ActorKeyInUse,
     /// The email-verification token is invalid or expired.
@@ -616,6 +623,11 @@ impl UserError {
                 message: e.to_string(),
                 code: ErrorCode::EmailInUse,
                 field: path("email"),
+            },
+            OnboardingError::Underage => UserError {
+                message: e.to_string(),
+                code: ErrorCode::Underage,
+                field: path("dateOfBirth"),
             },
             OnboardingError::ActorKeyInUse => UserError {
                 message: e.to_string(),
@@ -1289,6 +1301,28 @@ impl AccountState {
             store::AccountState::Guest => Self::Guest,
             store::AccountState::Applicant => Self::Applicant,
             store::AccountState::Member => Self::Member,
+        }
+    }
+}
+
+/// The freeze CoGra put on an account (auth.md "A frozen account"). Both
+/// kinds refuse every write and leave the session, the sign-in and the
+/// reads as they are.
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum AccountFreeze {
+    /// The holder can still reach their key.
+    Ordinary,
+    /// The account is kept as it is: nothing of it is deleted, and a device
+    /// lock made before the hold stays shut until the hold ends.
+    Hold,
+}
+
+impl AccountFreeze {
+    pub fn from_store(kind: FreezeKind) -> Self {
+        match kind {
+            FreezeKind::Ordinary => Self::Ordinary,
+            FreezeKind::Hold => Self::Hold,
         }
     }
 }
@@ -2400,6 +2434,22 @@ impl User {
         Ok(store::credentials_by_actor(pool, self.identity.id)
             .await?
             .map(|c| AccountState::from_store(c.account_state)))
+    }
+
+    /// The freeze standing on the account; null while it is not frozen.
+    /// The sign-in's own answer carries it too, under `auth.user`.
+    /// Field-level: viewer-only.
+    async fn account_freeze(
+        &self,
+        ctx: &Context<'_>,
+    ) -> async_graphql::Result<Option<AccountFreeze>> {
+        if !self.is_viewer(ctx) {
+            return Ok(None);
+        }
+        let pool = ctx.data::<PgPool>()?;
+        Ok(postgres_store::freeze::standing(pool, self.identity.id)
+            .await?
+            .map(|f| AccountFreeze::from_store(f.kind)))
     }
 
     /// Whether the account's email is verified — one of the two

@@ -355,6 +355,14 @@ data class ChangeEmailLinked(val token: String)
 @Serializable
 data class About(val plainBack: Boolean = false)
 
+/** The Terms; [plainBack] when the join form's door opened them (Terms.md). */
+@Serializable
+data class Terms(val plainBack: Boolean = false)
+
+/** The Privacy Policy; [plainBack] as the Terms carry it (Privacy.md). */
+@Serializable
+data class PrivacyPolicy(val plainBack: Boolean = false)
+
 /** The deletion's request screen (`DeleteAccount`), opened from the Settings row. */
 @Serializable
 data object DeleteAccount

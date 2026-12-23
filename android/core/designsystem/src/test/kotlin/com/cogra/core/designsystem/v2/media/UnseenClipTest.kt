@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -18,6 +19,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ApplicationProvider
+import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -111,6 +113,86 @@ class UnseenClipTest {
         assertThat(plays()).isTrue()
     }
 
+    /** PostDetailVideo.md:47, :55 (design round 89 clip return, e976035f5). */
+    @Test
+    fun theDetailsClipTheReaderPausedStaysPausedOnTheReturn() = pausedStaysPaused { DetailClip(item = item()) }
+
+    /** ViewerVideo.md:35 — under the transport the viewer wears, too. */
+    @Test
+    fun aPausedClipUnderTheTransportStaysPausedOnTheReturn() = pausedStaysPaused { Player(VideoControls.Full) }
+
+    /** ViewerVideo.md:33 — and what was playing there plays on. */
+    @Test
+    fun aPlayingClipUnderTheTransportPlaysOnAfterTheBackground() {
+        show { Player(VideoControls.Full) }
+        compose.runOnIdle { VideoStage.holding?.player?.seekTo(AT) }
+
+        leave()
+        compose.runOnIdle { VideoStageLifecycle.onStop(screen) }
+        comeBack()
+
+        assertThat(plays()).isTrue()
+        assertThat(VideoStage.holding?.player?.currentPosition).isEqualTo(AT)
+    }
+
+    /** PostDetailVideo.md:49, :57 — suppressed at the return, a playing clip starts nothing. */
+    @Test
+    fun suppressionArrivingWhileAwayStartsNothingOnTheReturn() {
+        var suppressed = false
+        show {
+            CompositionLocalProvider(LocalAutoplaySuppression provides AutoplaySuppression { suppressed }) {
+                DetailClip(item = item())
+            }
+        }
+        assertThat(plays()).isTrue()
+
+        leave()
+        suppressed = true
+        comeBack()
+
+        assertThat(plays()).isFalse()
+    }
+
+    /** Feed.md:87 — suppressed at the return, the feed's clip stands frozen where it was, its play disc on. */
+    @Test
+    fun suppressedACardsClipStandsFrozenOnTheReturn() {
+        var suppressed = false
+        val device = AutoplaySuppression { suppressed }
+        show {
+            CompositionLocalProvider(LocalAutoplaySuppression provides device) {
+                MediaGallery(items = listOf(item()), modifier = Modifier.width(FRAME), node = DataNode("card.media"))
+            }
+        }
+        assertThat(plays()).isTrue()
+        compose.runOnIdle { VideoStage.holding?.player?.seekTo(AT) }
+
+        leave()
+        suppressed = true
+        comeBack()
+
+        assertThat(plays()).isFalse()
+        assertThat(VideoStage.holding?.player?.currentPosition).isEqualTo(AT)
+        compose.onNodeWithTag("card.media.frame.playDisc", useUnmergedTree = true).assertExists()
+    }
+
+    /** PostDetailVideo.md:45, :47 — another page.s clip took the player: it still stands where it stood. */
+    @Test
+    fun aClipAnotherPagesClipPutOutReturnsWhereItStood() {
+        show { DetailClip(item = item()) }
+        compose.runOnIdle {
+            VideoStage.holding?.player?.seekTo(AT)
+            VideoStage.holding?.player?.pause()
+        }
+        leave()
+        compose.runOnIdle { VideoStage.claim(context, OTHER, this) }
+
+        comeBack()
+
+        assertThat(VideoStage.holding?.url).isEqualTo(CLIP)
+        assertThat(VideoStage.holding?.player?.currentPosition).isEqualTo(AT)
+        assertThat(plays()).isFalse()
+    }
+
     /**
      * Feed.md:81, :85 — a backgrounded app gives its decoder back, and the clip
      * resumes from the frame it reached, not from its start.
@@ -167,6 +249,28 @@ class UnseenClipTest {
 
         assertThat(plays()).isFalse()
         assertThat(VideoStage.holding?.owner).isNull()
+    }
+
+    /** Left and come back to twice: still composed, then from the background with the decoder given back. */
+    private fun pausedStaysPaused(clip: @Composable () -> Unit) {
+        show(clip)
+        assertThat(plays()).isTrue()
+        compose.runOnIdle {
+            VideoStage.holding?.player?.seekTo(AT)
+            VideoStage.holding?.player?.pause()
+        }
+
+        leave()
+        comeBack()
+        assertThat(VideoStage.holding?.owner).isNotNull()
+        assertThat(plays()).isFalse()
+
+        leave()
+        compose.runOnIdle { VideoStageLifecycle.onStop(screen) }
+        comeBack()
+        assertThat(VideoStage.holding?.owner).isNotNull()
+        assertThat(plays()).isFalse()
+        assertThat(VideoStage.holding?.player?.currentPosition).isEqualTo(AT)
     }
 
     private fun showDetailUnderASheet() {

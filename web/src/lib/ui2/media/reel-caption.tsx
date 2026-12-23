@@ -52,7 +52,7 @@ export function ReelCaption({
   /** The description stands under the text veil (ReelSensitive.md:11). */
   veiled?: boolean;
   /** `Show` on the text veil — the post's one reveal. */
-  onReveal?: () => void;
+  onReveal?: (veil: HTMLElement) => void;
   /**
    * A KEPT PICK'S LINE, directly above the title (Reel.md:73-79; jakob
    * 2026-12-16, point 5g): `Waiting for your key` or `Waiting for your review`,
@@ -166,7 +166,7 @@ export function ReelCaption({
             </span>
             <button
               type="button"
-              onClick={onReveal}
+              onClick={(event) => onReveal?.(event.currentTarget)}
               {...testAttributes(part(node, "show"), `${testId}-show`)}
               // The text veil's `Show` (`SensitiveVeil kind="text"`): label-small
               // whole, underlined (round 28).
