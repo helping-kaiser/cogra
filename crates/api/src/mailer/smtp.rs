@@ -99,7 +99,10 @@ impl SmtpMailer<SmtpTransport> {
         match tokio::time::timeout(timeout, self.inner.transport.test_connection()).await {
             Ok(Ok(true)) => tracing::info!("SMTP server reachable and accepting"),
             Ok(Ok(false)) => tracing::error!("SMTP server answered the check negatively"),
-            Ok(Err(e)) => tracing::error!(error = %e, "SMTP server check failed"),
+            Ok(Err(e)) => {
+                let (kind, status) = smtp_failure(&e);
+                tracing::error!(kind, status, "SMTP server check failed");
+            }
             Err(_) => tracing::error!(
                 timeout_secs = timeout.as_secs(),
                 "SMTP server check timed out"

@@ -22,6 +22,9 @@ enum Behaviour {
     /// As `Accept`, but answers every recipient with a permanent 550 that
     /// quotes the address, as real servers commonly do.
     RefuseRecipient,
+    /// Turns the client away with a permanent 554 that quotes an address,
+    /// and hangs up.
+    RefuseGreeting,
     /// As `Accept`, but greets only after the delay.
     SlowGreeting(Duration),
     /// Accepts the connection and never says a word.
@@ -61,6 +64,12 @@ async fn converse(
         Behaviour::Silent => {
             let mut sink = String::new();
             while lines.read_line(&mut sink).await.is_ok_and(|n| n > 0) {}
+            return;
+        }
+        Behaviour::RefuseGreeting => {
+            let refusal = b"554 5.7.1 <someone@example.com> may not send here\r\n";
+            // A client already gone has nothing left to be told.
+            let _ = write.write_all(refusal).await;
             return;
         }
         Behaviour::SlowGreeting(delay) => tokio::time::sleep(delay).await,
@@ -328,6 +337,27 @@ async fn a_refused_send_logs_no_address_from_the_server_reply() {
     assert!(log.contains("status=550"), "{log}");
     assert!(!log.contains("someone@"), "{log}");
     assert!(!log.contains("no such user"), "{log}");
+}
+
+/// A server that turns the boot check away logs that the refusal is permanent
+/// and its status code, and none of the server's words.
+///
+/// A failed boot check logs the kind of failure and the status code, never the server's reply text.
+/// ´claim:mail:a-failed-check-logs-no-reply-text´
+#[tokio::test]
+async fn a_failed_check_logs_no_reply_text() {
+    let (port, _queue) = sink(Behaviour::RefuseGreeting).await;
+    let mailer = SmtpMailer::from_config(&config(port, 5)).expect("mailer");
+
+    let (buffer, _guard) = capture();
+    mailer.check_connection().await;
+
+    let log = logged(&buffer);
+    assert!(log.contains("SMTP server check failed"), "{log}");
+    assert!(log.contains(r#"kind="permanent""#), "{log}");
+    assert!(log.contains("status=554"), "{log}");
+    assert!(!log.contains("someone@"), "{log}");
+    assert!(!log.contains("may not send here"), "{log}");
 }
 
 /// A server that accepts the connection and never answers is given up on
