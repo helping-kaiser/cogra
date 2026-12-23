@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 use async_graphql::connection::{
     Connection, ConnectionNameType, DisableNodesField, Edge, EdgeNameType, EmptyFields,
 };
-use async_graphql::{Context, Enum, ErrorExtensions, InputObject, Object, SimpleObject, Union};
+use async_graphql::{Context, Enum, InputObject, Object, SimpleObject, Union};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
 use common::hashtag_uuid;
@@ -31,18 +31,12 @@ use crate::ranker_pod::{
     RankerClient, SettlingCandidate,
 };
 
-use super::query::bad_input;
+use super::refusal::{bad_input, internal};
 use super::types::{
     CommentType, DEFAULT_PAGE_SIZE, HashtagType, MAX_PAGE_SIZE, NodeKind, PostType,
     RecordConnection, User, connection_cost, keyset_page, slice_record_connection,
     validate_page_args,
 };
-
-/// The transport-tier fault for a server-side failure the caller cannot
-/// correct (api-spec.md "Errors are tiered"): `INTERNAL`.
-fn internal(message: impl Into<String>) -> async_graphql::Error {
-    async_graphql::Error::new(message).extend_with(|_, e| e.set("code", "INTERNAL"))
-}
 
 fn storage(e: impl std::fmt::Display) -> async_graphql::Error {
     tracing::error!(error = %e, "ranked-feed read failed");

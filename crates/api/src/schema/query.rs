@@ -18,6 +18,7 @@ use uuid::Uuid;
 
 use super::legal::{LegalDocument, LegalDocumentKind};
 use super::ranked_search::{self, ReadOrder};
+use super::refusal::bad_input;
 use super::types::{
     Actor, AskLinkCheck, CommentType, DEFAULT_PAGE_SIZE, EmailChangeLinkCheck,
     EmailChangeLinkState, HashtagType, InviteLinkCheck, MediaAttachmentType, Node, NodeKind,
@@ -977,14 +978,6 @@ async fn lookup_actor(
         },
         _ => Err(bad_input("provide exactly one of id or handle")),
     }
-}
-
-/// The transport-tier refusal for a malformed read argument
-/// (api-spec.md "Errors are tiered"): `BAD_INPUT` in
-/// `errors[].extensions.code`.
-pub(super) fn bad_input(message: impl Into<String>) -> async_graphql::Error {
-    use async_graphql::ErrorExtensions;
-    async_graphql::Error::new(message).extend_with(|_, e| e.set("code", "BAD_INPUT"))
 }
 
 /// The match request a parsed query makes over `kinds` — the one path

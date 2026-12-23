@@ -29,6 +29,7 @@ use rand::RngCore;
 use rand::rngs::OsRng;
 use uuid::Uuid;
 
+use super::refusal::{self, email_not_verified, not_found, rate_limited, unauthenticated};
 use super::types::{
     AccountDeletion, Application, AuthSession, Dimension, ErrorCode, InviteLink,
     MediaAttachmentType, PendingEmailChange, PreparedWrite, Record, RecordId, Session,
@@ -68,44 +69,11 @@ const MAX_KEY_BACKUP_BYTES: usize = 4096;
 /// An upload challenge stays live this long (auth.md "Key recovery") —
 /// one signing round trip on the device, not a window worth parking in.
 const KEY_BACKUP_CHALLENGE_TTL_MINUTES: i64 = 5;
-/// The transport-tier refusal for a request that needed a session.
-fn unauthenticated() -> async_graphql::Error {
-    use async_graphql::ErrorExtensions;
-    async_graphql::Error::new("authentication required").extend_with(
-        |_, e: &mut async_graphql::ErrorExtensionValues| {
-            e.set("code", "UNAUTHENTICATED");
-        },
-    )
-}
-
 fn viewer(ctx: &Context<'_>) -> async_graphql::Result<Viewer> {
     ctx.data::<Option<Viewer>>()?
         .as_ref()
         .copied()
         .ok_or_else(unauthenticated)
-}
-
-/// The transport-tier refusal for an id that names nothing the viewer
-/// holds — unknown and foreign alike.
-fn not_found(message: &str) -> async_graphql::Error {
-    use async_graphql::ErrorExtensions;
-    async_graphql::Error::new(message).extend_with(
-        |_, e: &mut async_graphql::ErrorExtensionValues| {
-            e.set("code", "NOT_FOUND");
-        },
-    )
-}
-
-/// The transport-tier refusal for a throttled auth attempt (auth.md
-/// "Rate limiting"). RATE_LIMITED rides the `errors` array, never the
-/// payload — which also keeps the silent verbs' payloads shapeless.
-fn rate_limited() -> async_graphql::Error {
-    use async_graphql::ErrorExtensions;
-    async_graphql::Error::new("rate limited; retry later").extend_with(
-        |_, e: &mut async_graphql::ErrorExtensionValues| {
-            e.set("code", "RATE_LIMITED");
-        },
-    )
 }
 
 /// The current-address half of an email change. The code ends the body
@@ -185,12 +153,7 @@ pub(crate) fn recovery_code_replaced_mail(to: String) -> Mail {
 /// not take — a client bug, the client already choosing the verb by the
 /// state (api-spec "Authentication").
 fn wrong_deletion_path(message: &'static str) -> async_graphql::Error {
-    use async_graphql::ErrorExtensions;
-    async_graphql::Error::new(message).extend_with(
-        |_, e: &mut async_graphql::ErrorExtensionValues| {
-            e.set("code", "FORBIDDEN");
-        },
-    )
+    refusal::forbidden(message)
 }
 
 /// The refusal of a deletion verb the account's [`store::DeletionPath`]
@@ -306,12 +269,7 @@ fn staging(ctx: &Context<'_>) -> async_graphql::Result<Staging> {
 /// account — a client bug, never a state to render (api-spec
 /// "Authentication").
 fn forbidden() -> async_graphql::Error {
-    use async_graphql::ErrorExtensions;
-    async_graphql::Error::new("member account required").extend_with(
-        |_, e: &mut async_graphql::ErrorExtensionValues| {
-            e.set("code", "FORBIDDEN");
-        },
-    )
+    refusal::forbidden("member account required")
 }
 
 /// The refusal for dismissing the vouch-back prompt from an account with
@@ -326,26 +284,7 @@ fn forbidden() -> async_graphql::Error {
 /// is for. Never `EMAIL_NOT_VERIFIED`: proving the address would not make
 /// the call valid.
 fn no_vouch_back_prompt() -> async_graphql::Error {
-    use async_graphql::ErrorExtensions;
-    async_graphql::Error::new("no landed application: no vouch-back prompt to dismiss").extend_with(
-        |_, e: &mut async_graphql::ErrorExtensionValues| {
-            e.set("code", "FORBIDDEN");
-        },
-    )
-}
-
-/// The transport-tier refusal for an acting request whose account has
-/// not proven its email yet — the one non-member reason a client can
-/// render, because the account is a person waiting on a link rather than
-/// a build asking for something it knows it may not have (api-spec
-/// "Authentication").
-fn email_not_verified() -> async_graphql::Error {
-    use async_graphql::ErrorExtensions;
-    async_graphql::Error::new("email verification required before acting").extend_with(
-        |_, e: &mut async_graphql::ErrorExtensionValues| {
-            e.set("code", "EMAIL_NOT_VERIFIED");
-        },
-    )
+    refusal::forbidden("no landed application: no vouch-back prompt to dismiss")
 }
 
 /// The member gate on acting mutations: the account state is read live
@@ -3083,12 +3022,12 @@ impl Mutation {
         let v = viewer(ctx)?;
         let pool = ctx.data::<PgPool>()?;
         if input.actor == v.user_id {
-            return Err(super::query::bad_input("an account cannot hide itself"));
+            return Err(refusal::bad_input("an account cannot hide itself"));
         }
         if let Some(at) = input.hidden_at
             && !crate::bookmarks::restore_time_ok(at, Utc::now())
         {
-            return Err(super::query::bad_input(
+            return Err(refusal::bad_input(
                 "a hiding moment may not be later than now",
             ));
         }
@@ -3187,9 +3126,9 @@ impl Mutation {
                     user_errors: vec![],
                 })
             }
-            postgres_store::notifications::SeenOutcome::InTheFuture => Err(
-                super::query::bad_input("through lies after every row the list could hold"),
-            ),
+            postgres_store::notifications::SeenOutcome::InTheFuture => Err(refusal::bad_input(
+                "through lies after every row the list could hold",
+            )),
         }
     }
 

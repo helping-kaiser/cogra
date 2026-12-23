@@ -978,7 +978,6 @@ impl Record {
     /// display; the key of record (`landingEpoch`, `position`) carries the
     /// order.
     async fn landed_at(&self, ctx: &Context<'_>) -> async_graphql::Result<DateTime<Utc>> {
-        use async_graphql::ErrorExtensions;
         ctx.data::<DataLoader<crate::loaders::EpochInstantLoader>>()?
             .load_one(self.0.epoch)
             .await?
@@ -988,8 +987,7 @@ impl Record {
                     record = %self.0.record_id,
                     "a mirrored record's epoch has no asserted instant"
                 );
-                async_graphql::Error::new("the record's landing instant is missing")
-                    .extend_with(|_, e| e.set("code", "INTERNAL"))
+                super::refusal::internal("the record's landing instant is missing")
             })
     }
 
@@ -1886,7 +1884,7 @@ impl User {
         validate_page_args(first, last, after.as_deref(), before.as_deref())?;
         let kinds = saved_kinds(kinds.as_deref())?;
         let parsed = crate::search::parse(query.as_deref().unwrap_or("")).map_err(|_| {
-            super::query::bad_input(format!(
+            super::refusal::bad_input(format!(
                 "query may be at most {} characters",
                 crate::search::MAX_QUERY_CHARS
             ))
@@ -1902,7 +1900,7 @@ impl User {
         let cursor = match if backward { &before } else { &after } {
             Some(raw) => Some(
                 crate::bookmarks::decode_cursor(raw)
-                    .ok_or_else(|| super::query::bad_input("invalid cursor"))?,
+                    .ok_or_else(|| super::refusal::bad_input("invalid cursor"))?,
             ),
             None => None,
         };
@@ -1968,7 +1966,7 @@ impl User {
         let cursor = match if backward { &before } else { &after } {
             Some(raw) => Some(
                 crate::hidden::decode_cursor(raw)
-                    .ok_or_else(|| super::query::bad_input("invalid cursor"))?,
+                    .ok_or_else(|| super::refusal::bad_input("invalid cursor"))?,
             ),
             None => None,
         };
@@ -2028,7 +2026,7 @@ impl User {
         }
         let pool = ctx.data::<PgPool>()?;
         let page = keyset_page(first, after, last, before)
-            .map_err(|e| super::query::bad_input(e.message))?;
+            .map_err(|e| super::refusal::bad_input(e.message))?;
         let rows = store::vouched_in_by(
             pool,
             self.identity.id,
@@ -2068,7 +2066,7 @@ impl User {
         let cursor = match if backward { &before } else { &after } {
             Some(raw) => Some(
                 crate::stance::decode_held_cursor(raw)
-                    .ok_or_else(|| super::query::bad_input("invalid cursor"))?,
+                    .ok_or_else(|| super::refusal::bad_input("invalid cursor"))?,
             ),
             None => None,
         };
@@ -2178,7 +2176,7 @@ impl User {
         validate_page_args(first, last, after.as_deref(), before.as_deref())?;
         let served = history_kinds(kinds.as_deref())?;
         let parsed = crate::search::parse(query.as_deref().unwrap_or("")).map_err(|_| {
-            super::query::bad_input(format!(
+            super::refusal::bad_input(format!(
                 "query may be at most {} characters",
                 crate::search::MAX_QUERY_CHARS
             ))
@@ -2194,7 +2192,7 @@ impl User {
         let cursor = match if backward { &before } else { &after } {
             Some(raw) => Some(
                 crate::history::decode_cursor(raw)
-                    .ok_or_else(|| super::query::bad_input("invalid cursor"))?,
+                    .ok_or_else(|| super::refusal::bad_input("invalid cursor"))?,
             ),
             None => None,
         };
@@ -4505,7 +4503,7 @@ pub struct ReferenceCandidate {
 pub(super) fn list_limit(limit: Option<i32>) -> async_graphql::Result<u32> {
     let limit = limit.unwrap_or(DEFAULT_PAGE_SIZE);
     if !(0..=MAX_PAGE_SIZE).contains(&limit) {
-        return Err(super::query::bad_input(format!(
+        return Err(super::refusal::bad_input(format!(
             "limit must lie in 0..={MAX_PAGE_SIZE}"
         )));
     }
@@ -5214,7 +5212,7 @@ fn history_kinds(
             .iter()
             .map(|kind| {
                 served(*kind).ok_or_else(|| {
-                    super::query::bad_input("History serves POST, COMMENT, USER and HASHTAG only")
+                    super::refusal::bad_input("History serves POST, COMMENT, USER and HASHTAG only")
                 })
             })
             .collect(),
@@ -5268,7 +5266,7 @@ impl User {
         let cursor = match if backward { &before } else { &after } {
             Some(raw) => Some(
                 crate::history::decode_match_cursor(raw)
-                    .ok_or_else(|| super::query::bad_input("invalid cursor"))?,
+                    .ok_or_else(|| super::refusal::bad_input("invalid cursor"))?,
             ),
             None => None,
         };
@@ -5531,7 +5529,7 @@ fn saved_kinds(kinds: Option<&[NodeKind]>) -> async_graphql::Result<Vec<NodeKind
         None | Some([]) => Ok(HELD.to_vec()),
         Some(kinds) => {
             if kinds.iter().any(|kind| !HELD.contains(kind)) {
-                return Err(super::query::bad_input(
+                return Err(super::refusal::bad_input(
                     "Saved holds USER, POST and COMMENT only",
                 ));
             }
@@ -5584,7 +5582,7 @@ impl User {
         let cursor = match if backward { &before } else { &after } {
             Some(raw) => Some(
                 crate::bookmarks::decode_match_cursor(raw)
-                    .ok_or_else(|| super::query::bad_input("invalid cursor"))?,
+                    .ok_or_else(|| super::refusal::bad_input("invalid cursor"))?,
             ),
             None => None,
         };
@@ -5948,7 +5946,6 @@ async fn hydrate_vouched_in(
     mut rows: Vec<store::VouchedIn>,
     page: &KeysetPage,
 ) -> async_graphql::Result<VouchedInConnection> {
-    use async_graphql::ErrorExtensions;
     let has_more = rows.len() as i64 > page.limit;
     if has_more {
         if page.backward {
@@ -5980,8 +5977,7 @@ async fn hydrate_vouched_in(
                 account = %row.account_id,
                 "a vouch record's epoch has no asserted instant"
             );
-            async_graphql::Error::new("the vouch's landing instant is missing")
-                .extend_with(|_, e| e.set("code", "INTERNAL"))
+            super::refusal::internal("the vouch's landing instant is missing")
         })?;
         connection.edges.push(Edge::with_additional_fields(
             encode_landing_cursor(CursorKey {
@@ -6566,15 +6562,15 @@ pub fn validate_page_args(
     before: Option<&str>,
 ) -> async_graphql::Result<()> {
     if first.is_some_and(|n| n > MAX_PAGE_SIZE) || last.is_some_and(|n| n > MAX_PAGE_SIZE) {
-        return Err(super::query::bad_input(format!(
+        return Err(super::refusal::bad_input(format!(
             "first/last may be at most {MAX_PAGE_SIZE}"
         )));
     }
     if first.is_some_and(|n| n < 0) || last.is_some_and(|n| n < 0) {
-        return Err(super::query::bad_input("first/last must be non-negative"));
+        return Err(super::refusal::bad_input("first/last must be non-negative"));
     }
     if (first.is_some() || after.is_some()) && (last.is_some() || before.is_some()) {
-        return Err(super::query::bad_input(
+        return Err(super::refusal::bad_input(
             "paginate forward (first/after) or backward (last/before), not both",
         ));
     }
@@ -6634,7 +6630,7 @@ const HORIZON_NO_ID: &str = "-";
 /// refused as an invalid cursor — a cursor is opaque, so a client holding
 /// one the server no longer reads restarts the walk.
 fn decode_landing_cursor(cursor: &str) -> async_graphql::Result<CursorKey> {
-    let invalid = || super::query::bad_input("invalid cursor");
+    let invalid = || super::refusal::bad_input("invalid cursor");
     let raw = B64.decode(cursor).map_err(|_| invalid())?;
     let text = String::from_utf8(raw).map_err(|_| invalid())?;
     let parts: Vec<&str> = text.split(':').collect();

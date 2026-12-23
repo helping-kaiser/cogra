@@ -16,6 +16,7 @@ mod mutation;
 pub mod notifications;
 mod query;
 pub mod ranked_search;
+mod refusal;
 pub mod trace;
 pub mod types;
 
