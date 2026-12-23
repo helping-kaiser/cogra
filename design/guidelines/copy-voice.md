@@ -3468,11 +3468,12 @@ the round was ruled under and never reaches the screen.
 behind the faces.` Pairs, because that is the whole of what the setting
 governs — a score and a rank keep their digits either way.
 
-**The Reading group's footnote carries both rows' facts.** `Every feed
-starts from what it shows, and a change made inside a feed lasts until
-you change it back. Both choices stay on this device.` *Stays on this
-device* is the theme group's own spelling for a client-local choice,
-said once under the group rather than inside either row.
+**The Reading group's help carries both rows' facts**, behind the "?"
+beside the section's heading: `Every feed starts from what it shows, and
+a change made inside a feed lasts until you change it back. Both choices
+stay on this device.` *Stay on this device* is the theme group's own
+spelling for a client-local choice, said once for the group rather than
+inside either row.
 
 ## The opinion pad and its surroundings
 
@@ -4107,13 +4108,14 @@ text's words are the documents'; these are the app's:
   by its address with nothing behind it, where it leads to the app's root
   (jakob 2026-12-23, M6, M9).
 
-**The doors to the legal pages, and the Imprint** (jakob 2026-12-22):
+**The doors to the legal pages, and the Imprint** (jakob 2026-12-22;
+2026-12-23):
 
-- `Imprint` · `Privacy Policy` · `Terms`: one quiet line of three links on
-  every signed-out screen, in this order, save the stream of reels and the
-  crash screen; on a page whose list never ends, the last line of the
-  collapsing top (jakob 2026-12-23, D). **Drawn** on the signed-out boards'
-  `legal`.
+- `Imprint` · `Privacy Policy` · `Terms`: one quiet line of three links, in
+  this order, in key places only: the landing, sign in in all its states,
+  About CoGra read signed out, the three legal pages read signed out, and
+  the last line of the ask `Join the conversation` (jakob 2026-12-23).
+  **Drawn** on those boards' `legal`.
 - `Imprint`: the row in Settings' About group, after `Terms`, and every other
   door to the page. **Drawn** on `Settings`.
 - `Impressum`: the page's title, whichever door opened it. The text stands in
