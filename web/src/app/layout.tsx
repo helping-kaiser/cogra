@@ -21,6 +21,7 @@ import { StanceDataProvider } from "@/lib/stance/provider";
 import { KeptBatchRowSync } from "@/lib/stance/kept-batch-row";
 import { KeyboardInsetSync } from "@/lib/ui2/keyboard-inset-sync";
 
+import { AccountFrozenGate } from "./account-frozen-gate";
 import { AppShell } from "./shell";
 
 // One variable family for everything (design.md §3). latin-ext is not
@@ -90,7 +91,10 @@ export default function RootLayout({
                       <HiddenProvider>
                         {/* An author's removal outlives its dialog (FeedRemoveConfirm.md:23). */}
                         <RemovalProvider>
-                          <AppShell>{children}</AppShell>
+                          {/* A frozen account's screen stands in the shell's place. */}
+                          <AccountFrozenGate>
+                            <AppShell>{children}</AppShell>
+                          </AccountFrozenGate>
                         </RemovalProvider>
                       </HiddenProvider>
                     </SavedProvider>
