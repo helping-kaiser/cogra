@@ -201,7 +201,7 @@ function defaultUploader(guard: AuthGuard): PartUploader {
       const watch = watchFreeze();
       const account = tokenStore.activeAccountId();
       return (kind) => {
-        if (account !== null) watch.refused(account, kind);
+        if (account !== null && account === tokenStore.activeAccountId()) watch.refused(account, kind);
       };
     },
   });

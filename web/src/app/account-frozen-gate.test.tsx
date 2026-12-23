@@ -110,6 +110,9 @@ function renderApp({ freeze = null as Freeze | null, ...stores }: AccountFrozenS
 
 const line = () => screen.findByTestId("frozen.line");
 const leave = () => screen.getByTestId("frozen.leave");
+/** Every snackbar's region stands mounted and silent. */
+const saysNothing = () =>
+  expect(screen.queryAllByRole("status").map((region) => region.textContent).join("")).toBe("");
 const comesBack = () => act(async () => void window.dispatchEvent(new Event("focus")));
 
 describe("the ordinary frozen screen", () => {
@@ -227,7 +230,7 @@ describe("live, both ways", () => {
     expect(await line()).toBeInTheDocument();
     expect(screen.queryByText("the page")).not.toBeInTheDocument();
     expect(tokenStore.hasSession()).toBe(true);
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    saysNothing();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -257,7 +260,7 @@ describe("live, both ways", () => {
     standing = "HOLD";
     const blob = new Blob([new Uint8Array(8) as BlobPart]);
     const outcome = await act(() =>
-      uploadVideo(client, guardOf(client), { blob, scale: "FULL" as never }, { thresholdBytes: 1 }),
+      uploadVideo(client, guardOf(client), { blob, scale: "POST" }, { thresholdBytes: 1 }),
     );
     expect(outcome.kind).toBe("failed");
     expect(await line()).toBeInTheDocument();
@@ -287,7 +290,7 @@ describe("live, both ways", () => {
     expect(screen.queryByTestId("frozen.line")).not.toBeInTheDocument();
     // Never a dialog or a snackbar, and never the session's end.
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    saysNothing();
     expect(tokenStore.hasSession()).toBe(true);
     expect(router.replace).not.toHaveBeenCalled();
   });
@@ -321,7 +324,8 @@ async function keepEverything() {
     carried: vi.spyOn(carriedExpectationStore, "forget").mockResolvedValue(),
     seenRecord: vi.spyOn(seenRecord, "forget").mockResolvedValue(),
   };
-  await keepPick(ACCOUNT, { kind: "post", id: "post-1" }, { pD: 0.5, pI: 0.5 } as never);
+  await keepPick(ACCOUNT, { kind: "post", id: "post-1" }, { pDirected: 0.1, pInterest: 0.1 });
+  expect(await listKeptPicks(ACCOUNT)).toHaveLength(1);
   await addDidntSignRow(ACCOUNT, {
     kind: "profileChange",
     name: "sol",
@@ -477,10 +481,11 @@ describe("Sign out on the ordinary frozen screen", () => {
 });
 
 describe("the freeze this device was told", () => {
-  it("goes with the session it was told to", async () => {
+  it("goes with the session it was told to, and no late answer brings it back", async () => {
     renderApp({ freeze: "HOLD" });
     await line();
     await act(async () => tokenStore.clear());
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 30))));
     expect(readAccountFreeze(ACCOUNT)).toBeNull();
   });
 });

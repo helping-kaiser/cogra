@@ -25,7 +25,7 @@ const server = startMswServer();
 
 function standing(deletionPath: string, accountDeletion: unknown = null) {
   return gqlLink.query("AccountDeletion", () =>
-    HttpResponse.json({ data: { me: { __typename: "User", id: "u1", deletionPath, accountDeletion } } }),
+    HttpResponse.json({ data: { me: { __typename: "User", id: "u1", accountFreeze: null, deletionPath, accountDeletion } } }),
   );
 }
 

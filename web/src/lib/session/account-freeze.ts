@@ -91,11 +91,16 @@ export function watchFreeze(): FreezeWatch {
 }
 
 function subscribe(listener: () => void): () => void {
+  const onStorage = (event: StorageEvent) => {
+    // Another tab's news is as new as anything sent from here so far.
+    if (event.key?.startsWith(PREFIX)) heardAt.set(event.key.slice(PREFIX.length), ++sent);
+    listener();
+  };
   listeners.add(listener);
-  window.addEventListener("storage", listener);
+  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", listener);
+    window.removeEventListener("storage", onStorage);
   };
 }
 

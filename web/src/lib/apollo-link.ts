@@ -101,8 +101,8 @@ export function authorizedLink(
   });
   return ApolloLink.from([
     authLink,
-    answeredAsSender(store),
     freezeWitness(store),
+    answeredAsSender(store),
     new UploadHttpLink({ uri, fetch: boundedFetch() }),
   ]);
 }
@@ -122,6 +122,10 @@ type FreezeCarrier = { id?: string; accountFreeze?: unknown } | null | undefined
  * what stands, and an ACCOUNT_FROZEN refuses the account the request went out
  * as. The answer itself goes on untouched — the write that met the refusal
  * fails as it would have, keeping what it keeps.
+ *
+ * What lands after the account's session ended here says nothing either: a
+ * late read is refused below (`answeredAsSender`), a late write is asked. Only
+ * the sign-in speaks of an account that is not the active one yet.
  */
 function freezeWitness(store: TokenStore): ApolloLink {
   return new ApolloLink((operation, forward) => {
@@ -141,11 +145,14 @@ function freezeWitness(store: TokenStore): ApolloLink {
             }
           | null
           | undefined;
-        for (const user of [data?.me, data?.logIn?.auth?.user, data?.refreshSession?.auth?.user]) {
-          if (typeof user?.id === "string") watch.told(user.id, user.accountFreeze);
+        const active = store.activeAccountId();
+        const signedIn = data?.logIn?.auth?.user;
+        if (typeof signedIn?.id === "string") watch.told(signedIn.id, signedIn.accountFreeze);
+        for (const user of [data?.me, data?.refreshSession?.auth?.user]) {
+          if (user?.id !== undefined && user.id === active) watch.told(active, user.accountFreeze);
         }
         const refusal = result.errors?.find((error) => error.extensions?.code === ACCOUNT_FROZEN);
-        if (refusal !== undefined && sentAs !== null) {
+        if (refusal !== undefined && sentAs !== null && sentAs === active) {
           watch.refused(sentAs, refusal.extensions?.accountFreeze);
         }
       }),
