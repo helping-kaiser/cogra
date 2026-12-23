@@ -2,10 +2,14 @@
 // line in the surface's `line` slot and the answer's word (NetworkError.md:67,
 // :69; copy-voice *Faults by code*, `RATE_LIMITED`: "The submit stays").
 
-import { screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
+import { createTokenStore } from "@/lib/session/token-store";
+import { buttonClassName } from "@/lib/ui/button";
+import { fakeIdentityStore } from "@/test/identity";
+import { fakeReveals, keyInDocument, setClipboard, TEST_CODE, TEST_HEX, TEST_PEM, TEST_SEED } from "@/test/key-reveal";
 import { renderWithProviders } from "@/test/providers";
 import { SignOutConfirm } from "./sign-out-confirm";
 import type { LockFault } from "./sign-out-locked";
@@ -15,6 +19,125 @@ function renderDialog(fault: LockFault | null) {
     <SignOutConfirm onMakeCode={vi.fn()} onLock={vi.fn()} onErase={vi.fn()} onDismiss={vi.fn()} fault={fault} />,
   );
 }
+
+/** The dialog over an account whose key this browser holds: retained by default, sealed with `sealed`. */
+function renderWithKey({ sealed = false, backup = fakeReveals(), ...props }: { sealed?: boolean; backup?: ReturnType<typeof fakeReveals>; pressed?: "lock"; slow?: boolean; fault?: LockFault } = {}) {
+  const store = createTokenStore();
+  store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
+  const answers = { onMakeCode: vi.fn(), onLock: vi.fn(), onErase: vi.fn(), onDismiss: vi.fn() };
+  renderWithProviders(
+    <SignOutConfirm
+      {...answers}
+      {...props}
+      store={fakeIdentityStore({ keyOnDevice: true, seed: sealed ? null : TEST_SEED })}
+      backup={backup}
+    />,
+    { store },
+  );
+  return { ...answers, backup };
+}
+
+const follows = (first: Element, second: Element) =>
+  Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+describe("the sign-out dialog's key step", () => {
+  afterEach(() => setClipboard(undefined));
+
+  // SignOutConfirm.md:47
+  it("stands between the body and the three answers, the key in both encodings under its lead", async () => {
+    renderWithKey({ fault: "noAnswer" });
+    const step = await screen.findByTestId("settings.dialog.export");
+    expect(screen.getByTestId("settings.dialog.export.lead")).toHaveTextContent(
+      /^Your key is yours to keep\. Copy it before you go\.$/,
+    );
+    expect(screen.getByTestId("settings.dialog.export.pem.value").textContent).toBe(TEST_PEM);
+    expect(screen.getByTestId("settings.dialog.export.hex.value").textContent).toBe(TEST_HEX);
+    expect(follows(screen.getByTestId("settings.dialog.body"), step)).toBe(true);
+    expect(follows(step, screen.getByTestId("settings.dialog.line"))).toBe(true);
+    expect(follows(step, screen.getByTestId("settings.dialog.recovery"))).toBe(true);
+    // The step wears its dialog's state, as every part of it does (nodes.json).
+    expect(step).toHaveAttribute("data-testid-key", "failed");
+    expect(screen.queryByTestId("settings.dialog.export.unkept")).not.toBeInTheDocument();
+  });
+
+  // SignOutConfirm.md:13
+  it("leaves the focus on the title when the key arrives", async () => {
+    renderWithKey();
+    await screen.findByTestId("settings.dialog.export.pem.value");
+    expect(screen.getByTestId("settings.dialog.title")).toHaveFocus();
+  });
+
+  // SignOutConfirm.md:49: every answer acts as it reads, whether or not the key was copied.
+  it.each([
+    ["retained, never copied", false],
+    ["sealed, never shown", true],
+  ])("holds no answer: %s", async (_case, sealed) => {
+    setClipboard(vi.fn(() => Promise.resolve()));
+    const { onMakeCode, onLock, onErase } = renderWithKey({ sealed });
+    await screen.findByTestId("settings.dialog.export");
+    for (const [answer, act] of [
+      ["recovery", onMakeCode],
+      ["lock", onLock],
+      ["erase", onErase],
+    ] as const) {
+      const button = screen.getByTestId(`settings.dialog.${answer}`);
+      expect(button).toBeEnabled();
+      expect(button).not.toHaveAttribute("aria-disabled");
+      fireEvent.click(button);
+      expect(act).toHaveBeenCalledTimes(1);
+    }
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
+    // Make a recovery code still leads, the filled answer.
+    expect(screen.getByTestId("settings.dialog.recovery").className).toBe(buttonClassName({ variant: "primary" }));
+  });
+
+  // SignOutConfirm.md:55
+  it("a copy lands and answers inside the dialog, which stays up", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    setClipboard(writeText);
+    const answers = renderWithKey();
+    fireEvent.click(await screen.findByRole("button", { name: "Copy the PEM block" }));
+    expect(writeText).toHaveBeenLastCalledWith(TEST_PEM);
+    fireEvent.click(screen.getByRole("button", { name: "Copy the raw hex" }));
+    expect(writeText).toHaveBeenLastCalledWith(TEST_HEX);
+    // Outside the open modal the answer would be inert and hidden beneath it.
+    expect(screen.getByTestId("settings.dialog")).toContainElement(await screen.findByText("Copied"));
+    for (const answer of [answers.onMakeCode, answers.onLock, answers.onErase, answers.onDismiss]) {
+      expect(answer).not.toHaveBeenCalled();
+    }
+  });
+
+  it("asks for the recovery code where the seed is sealed, a wrong one showing nothing", async () => {
+    const revealFromBackup = vi
+      .fn<ReturnType<typeof fakeReveals>["revealFromBackup"]>()
+      .mockResolvedValueOnce({ kind: "wrongCode" })
+      .mockImplementation(() => fakeReveals().revealRetained());
+    renderWithKey({ sealed: true, backup: fakeReveals({ revealFromBackup }) });
+    expect(await screen.findByTestId("settings.dialog.export.sealed")).toHaveTextContent(
+      /^On this browser your key is sealed inside its backup\.$/,
+    );
+    expect(keyInDocument()).toBe(false);
+    fireEvent.change(screen.getByTestId("settings.dialog.export.current.input"), { target: { value: TEST_CODE } });
+    fireEvent.click(screen.getByTestId("settings.dialog.export.show.action"));
+    expect(await screen.findByText("That code doesn't check out.")).toBeInTheDocument();
+    expect(keyInDocument()).toBe(false);
+    fireEvent.click(screen.getByTestId("settings.dialog.export.show.action"));
+    expect(await screen.findByTestId("settings.dialog.export.hex.value")).toHaveTextContent(TEST_HEX);
+  });
+
+  // JoinPrompt.jsx `DialogSurface`: a dialog with a step scrolls inside its
+  // inset, and three answers stand one per row.
+  it("scrolls inside the inset and stands its answers one per row", async () => {
+    renderWithKey();
+    await screen.findByTestId("settings.dialog.export");
+    const dialog = screen.getByTestId("settings.dialog");
+    expect(dialog.className).toContain("overflow-y-auto");
+    expect(dialog.className).toContain("max-h-[calc(100dvh_-_4rem)]");
+    // Held by its fill, the entrance would become the snackbar's containing block.
+    expect(dialog.style.animationFillMode).toBe("backwards");
+    expect(screen.getByTestId("settings.dialog.recovery").parentElement?.className).toContain("flex-col");
+  });
+});
 
 describe("the sign-out dialog's lock fault", () => {
   it.each([

@@ -62,7 +62,7 @@ internal const val PAGE_STANCES_CHUNK = 100
  * nothing is asked, so no face of the first account is ever answered with
  * the second's standing (auth.md "Multi-account device custody").
  */
-internal class AccountChangedException : IllegalStateException("the account changed before the read left")
+internal class AccountChangedException : IllegalStateException("the account changed before the call left")
 
 /**
  * What one root said about a target.
