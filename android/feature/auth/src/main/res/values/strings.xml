@@ -14,14 +14,22 @@
     <string name="login_invalid_credentials">That email and password don\'t match.</string>
     <string name="auth_dont_remember">Don\'t remember this account on this device</string>
 
-    <string name="restore_title">Restore your actor</string>
-    <string name="restore_explainer">Enter your recovery code to bring your actor key onto this device. Your posts and relationships all flow from it.</string>
+    <!-- Restore (Restore.jsx, RestoreError.jsx, RestoreLength.jsx, Restore.md). -->
+    <string name="restore_title">Restore your key</string>
     <string name="restore_code">Recovery code</string>
-    <string name="restore_submit">Restore</string>
+    <string name="restore_code_shape">XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX</string>
+    <string name="restore_submit">Restore the key</string>
+    <string name="restore_in_flight">Restoring the key…</string>
+    <!-- Restore.md:55: spoken, never drawn. -->
     <string name="restore_waiting">Waiting for your recovery code</string>
-    <string name="restore_malformed">A recovery code is 26 letters and digits — check for missing ones.</string>
-    <string name="restore_wrong_code">The code doesn\'t open your backup. Check it character by character.</string>
+    <string name="restore_note">This is the only way to restore your key. If the code is gone too, the key can\'t be brought back — your sign-in still works.</string>
+    <string name="restore_malformed">A recovery code is 26 characters.</string>
+    <string name="restore_wrong_code">That code doesn\'t check out.</string>
     <string name="restore_no_backup">This account has no key backup. Without one, the actor can\'t be restored.</string>
+    <!-- Restore.md:33: no answer reached the device; Restore the key is the retry. -->
+    <string name="restore_no_answer">That didn\'t send. Try again.</string>
+    <!-- Restore.md:35. -->
+    <string name="restore_not_through">That didn\'t go through. Try again.</string>
 
     <!-- Reset (Reset.dc.html, Reset.md). copy-voice: "The reset", RATE_LIMITED. -->
     <string name="reset_title">Reset your password</string>
@@ -63,7 +71,6 @@
     <string name="reset_new_unchecked">Can\'t reach the server — this link can\'t be checked right now.</string>
     <string name="reset_new_retry">Retry</string>
 
-    <string name="error_transport">Can\'t reach the server. Check your connection and try again.</string>
     <!-- SignIn.md:75: no answer reached the device; Sign in is the retry. -->
     <string name="login_no_answer">That didn\'t send. Try again.</string>
     <!-- SignIn.md:77: INTERNAL, or a BAD_INPUT naming no field. -->

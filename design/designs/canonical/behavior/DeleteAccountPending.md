@@ -36,4 +36,4 @@ ALWAYS deleteAccount.body is one paragraph of two sentences, reading Your accoun
 
 WHEN the grace page opens GIVEN a browser whose storage cannot be read -> deleteAccount.export draws nothing AND NEVER Cancel waits on it (jakob 2026-12-23, M12)
 
-WHEN reading a key this device keeps fails GIVEN deleteAccount.export stands -> under deleteAccount.export.lead stands the line YourKey or YourKeyGate reads for that failure AND NEVER Cancel waits on it (jakob 2026-12-23, M12)
+WHEN deleteAccount.export cannot show the key GIVEN it stands -> a failed read of a key this device keeps puts the line YourKey reads for that failure under deleteAccount.export.lead AND Show my key finding no backup on the server puts There's no backup on the server to open. between deleteAccount.export.current and deleteAccount.export.show, the field keeping what was typed, AND NEVER Cancel waits on either (jakob 2026-12-23, M12; answers 137, 2)

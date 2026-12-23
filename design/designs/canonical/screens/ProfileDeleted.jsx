@@ -75,6 +75,13 @@
    line by the cause it was ended for (point 37); the chip draws the
    profile's line only, and the `contents` chip stays the person's own sweep.
 
+   A GUEST IS SHOWN WHAT ANOTHER'S PROFILE SHOWS A GUEST (jakob 2026-12-23,
+   answers 137, 9: being deleted changes nothing about the opinions on the
+   account). The `reader` chip's `guest`: the wide anchor reads
+   `@genesis_mod's opinion` beside the hollow face, and each anchor is spoken
+   as the borrowed view's opinion (`READER_CHIP`). The view holds no opinion
+   on the account or its post, as the member's fixture holds none.
+
    REGISTERED under the `profile` prefix (design ⇄ impl seam 059/061), named as
    `ProfileOther` is: the shells keep their paths, and the mark is
    `removalMark`. */
@@ -82,8 +89,11 @@ export const NODE = "profile";
 /* It lands on Posts, as every profile does (jakob 2026-11-17): the `tab` chip
    draws the landing and the chronicle, the `contents` chip both tabs with the
    contents kept or removed (`ProfileDeletedBody`). */
-export const PROPS = { ...TAB_CHIP, ...CONTENTS_CHIP, ...DELETED_BY_CHIP };
-export const VALS = `${TAB_VALS}, ${CONTENTS_VALS}, ${DELETED_BY_VALS}`;
+export const PROPS = { ...TAB_CHIP, ...CONTENTS_CHIP, ...DELETED_BY_CHIP, ...READER_CHIP };
+export const VALS = `${TAB_VALS}, ${CONTENTS_VALS}, ${DELETED_BY_VALS}, ${READER_VALS}, ${readerNames([
+  ["readerPersonName", "this account", undefined, undefined],
+  ["readerPostName", "this post", undefined, undefined],
+])}`;
 export function Screen() {
-  return <ProfileDeletedBody tab="chip" deletedByChip />;
+  return <ProfileDeletedBody tab="chip" deletedByChip vantageHoles={READER_HOLES} />;
 }

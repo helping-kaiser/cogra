@@ -8520,25 +8520,27 @@ The legal pages' tables are stacked at every width (jakob 2026-12-23, M3, "fine 
 keeps the app behind the landing at phone width. If a wide layout is ever drawn, a real table, its columns
 side by side, can come back with it. Waits for: a wide layout.
 
-### 432 · The frozen screen's key step with nothing to show · *design* · **filed 2026-12-23**
+### 432 · The frozen screen's key step with nothing to show · *design* · **filed 2026-12-23** · **closed 2026-12-23**
 
 On the deletion's request, its grace page and the sign-out dialog the key step draws nothing where the
 browser's storage cannot be read, and reads the Your key page's line where reading a kept key fails (jakob
 2026-12-23, M12). `AccountFrozen` carries the same step (`frozen.export`) and no line says either for it;
-his answer covered the other three. Recommended: the same two lines. Waits for: jakob's word.
+his answer covered the other three. Recommended: the same two lines.
+Closed (jakob 2026-12-23, answers 137, 3): the frozen screen's step takes the same two rules, its failed
+read drawn as `AccountFrozen`'s `gate` = `fault`.
 
 ### 433 · A guest's view of the pages that have none · *design* · **filed 2026-12-23**
 
 Three boards a signed-out reader can reach draw only the member's view, so a guest's page is undrawn there:
 `ExplorePerson` (its rows carry ranks and its sections seams, which a guest's
 results never do, `ExploreSearch.md:93`), and `ProfilePosts` and `ProfileComments`, the tabs' own boards.
-`ProfileDeleted` draws the member's wide anchor, `Your opinion`, alone, where `ProfileOther` names the
-borrowed view to a guest. Waits for: a drawing lane; the anchor's words on a deleted account's
-page for a guest are jakob's.
+`ProfileDeleted` draws a guest's anchor as `ProfileOther` does, by its `reader` chip (jakob 2026-12-23,
+answers 137, 9). Waits for: a drawing lane.
 
-### 434 · The sign-out dialog's body when the key cannot be read · *design* · **filed 2026-12-23**
+### 434 · The sign-out dialog's body when the key cannot be read · *design* · **filed 2026-12-23** · **closed 2026-12-23**
 
 With the key step's failure line drawn (`SignOutConfirm`, `gate` = `fault`), the dialog reads
 `This browser holds the only copy of your key.` in its body and `This browser no longer holds your key.`
 under the step. The two rules are `SignOutConfirm.md:67` (jakob 2026-12-23, M12) and the body's own; no line
-says what the body reads in that state. Waits for: jakob's word.
+says what the body reads in that state.
+Closed (jakob 2026-12-23, answers 137, 1): the body drops its first sentence in that state.

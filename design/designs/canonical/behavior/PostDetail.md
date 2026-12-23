@@ -73,3 +73,7 @@ ALWAYS postDetail.card.actionRow.stance.pending reads Waiting for your key in th
 ALWAYS postDetail.card.actionRow.stance.pending reads Waiting for your review in the card's row-line slot under postDetail.card.actionRow GIVEN the key is on this device and the kept picks' review was left unsigned
 
 ALWAYS the back arrow names the screen the post was opened from by the post detail's origin table, Back to the profile GIVEN it was opened from a card on another's profile, Back to your profile from a card on the reader's own, and Back to the comments from postDetail.refsSheet or postDetail.citedBySheet raised over a comment in the thread, a comment card on a list taking its list's own label (jakob 2026-12-15), and Back to the stream from postDetail.refsSheet raised over the stream (jakob 2026-12-16, point 5c), and where the edit began, Back to History or Back to Saved among them, on the page that opens as the landing after an edit begun elsewhere than postDetail.menuSheet, as reel.backDisc names it on the stream holding one clip (jakob 2026-12-17)
+
+ALWAYS a way back to a screen the reader left with a sheet up finds that sheet up again, the state they left it in, and its arrow reads Back to the comments where that sheet is postDetail.threadSheet, also where the thread stood over the stream, GIVEN the page was reached from inside the sheet, an edit or a reply begun in the thread among them
+
+ALWAYS the back arrow takes its list's own label GIVEN the page was reached from postDetail.refsSheet or postDetail.citedBySheet raised from a card on a list

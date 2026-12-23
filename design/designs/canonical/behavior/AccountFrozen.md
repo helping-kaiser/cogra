@@ -41,3 +41,7 @@ ALWAYS the page scrolls when its content outgrows the screen at any width or tex
 WHEN the phone's own unlock is cancelled GIVEN the frozen screen is open -> frozen.export stands with frozen.export.lead over frozen.export.show reading Show my key in the key's place, outlined, so frozen.leave stays the one filled button (jakob 2026-12-21, K6, G3)
 
 WHEN press frozen.export.show GIVEN the phone's own unlock was cancelled -> the phone's own unlock is asked again AND frozen.export shows the key once it passes (jakob 2026-12-21, K6)
+
+WHEN the frozen screen opens GIVEN a browser whose storage cannot be read -> frozen.export draws nothing AND NEVER Sign out waits on it (jakob 2026-12-23, answers 137, 3)
+
+WHEN frozen.export cannot show the key GIVEN it stands -> a failed read of a key this device keeps puts the line YourKey reads for that failure under frozen.export.lead AND Show my key finding no backup on the server puts There's no backup on the server to open. between frozen.export.current and frozen.export.show, the field keeping what was typed, AND NEVER Sign out waits on either (jakob 2026-12-23, answers 137, 2 and 3)

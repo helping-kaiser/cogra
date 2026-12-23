@@ -30,7 +30,11 @@
    phone's own unlock was cancelled: the lead over `Show my key`, which asks
    for the unlock again (jakob 2026-12-21, K6), outlined, so `Sign out` stays
    the one filled button (jakob 2026-12-21, G3); the step stands so in all
-   four of its places, drawn here once.
+   four of its places, drawn here once. `no-backup` is `code` after the press
+   found no backup on the server: the code kept, `YourKeyGate`'s line between
+   the field and `Show my key`. `fault` is a kept key that could not be read:
+   `YourKey`'s line under the lead (jakob 2026-12-23, answers 137, 2 and 3).
+   `Sign out` waits on neither.
 
    `SIGN OUT` is the screen's one commitment, filled, and it signs out as
    Settings' row does: the dialog for a key without a backup with its key
@@ -43,11 +47,11 @@
 
    REGISTERED under the `frozen` prefix, a name of the product's word; the
    implementation loop has no schema name for the freeze's kind yet (seam
-   612, 614): `line`, the step `export` (its `gate` = `code` and
-   `cancelled` copies keyed by those values), the commitment `leave`. */
+   612, 614): `line`, the step `export` (its `gate` = `code`,
+   `no-backup`, `cancelled` and `fault` copies keyed by those values), the commitment `leave`. */
 export const NODE = "frozen";
-export const PROPS = { gate: { editor: "enum", options: ["open", "code", "cancelled"], default: "open" } };
-export const VALS = `openShown: this.props.gate === "open" ? "block" : "none", codeShown: this.props.gate === "code" ? "block" : "none", cancelledShown: this.props.gate === "cancelled" ? "block" : "none"`;
+export const PROPS = { gate: { editor: "enum", options: ["open", "code", "no-backup", "cancelled", "fault"], default: "open" } };
+export const VALS = `openShown: this.props.gate === "open" ? "block" : "none", codeShown: this.props.gate === "code" ? "block" : "none", noBackupShown: this.props.gate === "no-backup" ? "block" : "none", cancelledShown: this.props.gate === "cancelled" ? "block" : "none", faultShown: this.props.gate === "fault" ? "block" : "none"`;
 export function Screen() {
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "32px 24px", overflow: "hidden" }}>
@@ -58,8 +62,14 @@ export function Screen() {
       <div style={{ marginTop: 32, display: "{{codeShown}}" }} data-node-chip="gate" data-node-key="code">
         <KeyStep gate="code" id="frozen-gate" />
       </div>
+      <div style={{ marginTop: 32, display: "{{noBackupShown}}" }} data-node-chip="gate" data-node-key="no-backup">
+        <KeyStep gate="no-backup" id="frozen-no-backup" />
+      </div>
       <div style={{ marginTop: 32, display: "{{cancelledShown}}" }} data-node-chip="gate" data-node-key="cancelled">
         <KeyStep gate="cancelled" id="frozen-cancelled" />
+      </div>
+      <div style={{ marginTop: 32, display: "{{faultShown}}" }} data-node-chip="gate" data-node-key="fault">
+        <KeyStep gate="fault" id="frozen-fault" />
       </div>
       <div style={{ marginTop: 32 }}>
         <Button style={{ width: "100%" }} node="leave">Sign out</Button>

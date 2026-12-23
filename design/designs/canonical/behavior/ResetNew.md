@@ -69,3 +69,5 @@ ALWAYS Set the new password stands disabled with no line above it and its spoken
 WHEN both password fields hold a character -> Set the new password wakes AND its spoken description Waiting for a new password goes
 
 ALWAYS the screen's ways out refuse a press, undimmed and unchanged in face, from 200ms after the press of Set the new password until its answer comes — an entry form keeps its exits held while it submits, the named exception to Close (jakob 2026-11-11)
+
+WHEN tap reset.fault.retry -> reset.fault stands until the check is 200ms late AND reset.loading, reading Loading…, then stands in its place until the answer AND NEVER a spinner appears (jakob 2026-12-23, answers 137, 8)
