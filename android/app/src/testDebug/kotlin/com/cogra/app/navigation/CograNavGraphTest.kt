@@ -1596,7 +1596,7 @@ class CograNavGraphTest {
         compose.runOnUiThread { navController.navigate(InviteEntry()) }
         waitForTag("inviteEntry.link.input")
         compose.onNodeWithTag("inviteEntry.link.input").performTextInput(inviteId)
-        compose.onNodeWithTag("inviteEntry.commit.action").performClick()
+        compose.onNodeWithTag("inviteEntry.commit.action").performScrollTo().performClick()
         compose.waitUntil(timeoutMillis = 30_000) { currentJoin() != null }
         waitForTag("join.handle.input")
         compose.onNodeWithTag("join.handle.input").performTextInput("noor")
