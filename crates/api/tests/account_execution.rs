@@ -1937,11 +1937,13 @@ async fn an_unrecorded_deletion_is_never_guessed(pool: PgPool) {
     assert_eq!(read["removal"], Value::Null, "{read}");
     assert_eq!(read["displayName"]["status"], "REDACTED", "{read}");
 
-    sqlx::query(&format!("DELETE FROM actor_profile_versions WHERE {newest}"))
-        .bind(sol.id)
-        .execute(&rig.pool)
-        .await
-        .expect("no tombstone");
+    sqlx::query(&format!(
+        "DELETE FROM actor_profile_versions WHERE {newest}"
+    ))
+    .bind(sol.id)
+    .execute(&rig.pool)
+    .await
+    .expect("no tombstone");
     let read = read_account(&rig, sol.id).await;
     assert_eq!(read["removal"], Value::Null, "{read}");
     assert_eq!(read["displayName"]["status"], "REDACTED", "{read}");

@@ -70,6 +70,7 @@ label.
 | `test:integration:a-write-whose-approval-was-never-sent-is-deleted-at-the-reap`       | a_write_whose_approval_was_never_sent_is_deleted_at_the_reap       |
 | `test:integration:a-write-whose-dependency-died-unsent-expires-with-it`               | a_write_whose_dependency_died_unsent_expires_with_it               |
 | `test:integration:an-accepted-approval-commits-with-its-relaying-state`               | an_accepted_approval_commits_with_its_relaying_state               |
+| `test:integration:an-account-removal-is-read-off-the-tombstone-alone`                 | an_account_removal_is_read_off_the_tombstone_alone                 |
 | `test:integration:an-approval-sent-with-no-answer-keeps-custody`                      | an_approval_sent_with_no_answer_keeps_custody                      |
 | `test:integration:an-approval-that-left-is-never-expired`                             | an_approval_that_left_is_never_expired                             |
 | `test:integration:an-approved-write-a-redaction-reaped-keeps-its-row-at-the-reap`     | an_approved_write_a_redaction_reaped_keeps_its_row_at_the_reap     |
