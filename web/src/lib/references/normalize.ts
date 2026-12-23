@@ -178,13 +178,13 @@ export function targetView(
  * the name stood: the label carries the mark and never the removed name
  * (RefPairEdit.md:21). The row stays a door (RefsSheet.md:11): the removed
  * post's page and the removed comment's place in its thread show the mark
- * themselves (RefsSheet.md:31, :33). `removedBy` keeps the agent: the
- * reference row reads a moderation verdict's own line by it (seam 546).
- * What CoGra removed never reads as its author's act (EditCompose.md:57,
- * CommentEdit.md:71).
+ * themselves (RefsSheet.md:31, :33). What a passed proposal or CoGra removed
+ * never reads as its author's act (RefsSheet.md:13, EditCompose.md:57,
+ * CommentEdit.md:71). `removedBy` keeps the agent, which the pair's sheet
+ * titles itself by (`citationName`).
  */
 function removedTargetView(kind: "Post" | "Comment", by: string, href: string | null): ReferenceTargetView {
-  const label = by === "PLATFORM" ? REMOVED_UNDER_RULES : REMOVED_BY_AUTHOR;
+  const label = by === "PLATFORM" || by === "MODERATION" ? REMOVED_UNDER_RULES : REMOVED_BY_AUTHOR;
   return { kind, label, href, removed: true, removedBy: by };
 }
 

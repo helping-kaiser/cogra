@@ -41,7 +41,6 @@ import type { ReactNode } from "react";
 
 import { bundleReadout } from "@/lib/stance/anchors";
 import { tagReadout } from "@/lib/topics/anchors";
-import { REMOVED_UNDER_RULES } from "@/lib/stance/kept-preview";
 import { SEVERED_LABEL } from "@/lib/ui/stance-readout";
 import type { ReferenceClaimNode } from "@/lib/references/claims";
 import { targetView, untypedTargetView } from "@/lib/references/normalize";
@@ -314,11 +313,10 @@ export function RefsSheet({
             <ReferenceRow
               key={claim.targetId}
               kind="post"
-              name={view.removed && view.removedBy === "MODERATION" ? REMOVED_UNDER_RULES : view.label}
+              name={view.label}
               // A removed target's mark stands in the name's place in the
               // system's voice, and the row stays a door (RefsSheet.md:11, :31,
-              // :33). A passed proposal's removal reads the platform's line
-              // (RefsSheet.md:13).
+              // :33). Whose mark it is, the label carries (RefsSheet.md:13).
               quiet={view.removed === true}
               spokenKind={referenceKind(view)}
               mark={referenceMark(view, row)}
