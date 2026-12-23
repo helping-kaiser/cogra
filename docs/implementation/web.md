@@ -632,7 +632,9 @@ read roles, never colours.
 wears `WRITTEN` (`src/lib/ui/written.ts`), which breaks an unbroken word
 anywhere, and hands its words to `nameInText` (`src/lib/ui/names.tsx`),
 which keeps a handle or a tag one unit; a one-line place wears
-`truncate` and keeps the whole value as its text.
+`truncate` and keeps the whole value as its text. A comment's words go
+through `mentionsInText` instead, the same units with each handle in
+`primary`.
 
 **Transport faults never blank loaded content** (the shared rule —
 [android.md "Degrade, never crash"](android.md#degrade-never-crash)):
