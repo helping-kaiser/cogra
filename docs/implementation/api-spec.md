@@ -680,6 +680,7 @@ enum ErrorCode {
   DISPLAY_NAME_RESERVED        # the display name is one CoGra reserves (auth.md "Reserved names")
   WEAK_PASSWORD                # under the length floor or in the breach corpus
   EMAIL_IN_USE                 # the email already belongs to an account
+  UNDERAGE                     # no account can be created with this date of birth (auth.md "The age check")
   ACTOR_KEY_IN_USE             # the actor key is bound to a different account
   VERIFICATION_TOKEN_INVALID   # email verification token invalid or expired
   EMAIL_CHANGE_EXPIRED         # the email change ran out before both sides landed
@@ -5732,9 +5733,10 @@ never sees what the secret protects.
 ```graphql
 "Register through an invite link. Creates the account — the
  actor row (no key yet) and its credentials, in the applicant
- state — records the application against the link and the
- account's acceptance of the Terms version in force, sends the
- verification email, and returns an ordinary session. Pure L2:
+ state — records the application against the link, the account's
+ acceptance of the Terms version in force and that the age check
+ passed, sends the verification email, and returns an ordinary
+ session. Pure L2:
  nothing touches L1 (auth.md §Application)."
 input RegisterInput {
   inviteLink: UUID!
@@ -5742,10 +5744,16 @@ input RegisterInput {
   email: String!
   password: String!
   deviceLabel: String
+  "The applicant's date of birth, `YYYY-MM-DD`. Every registration must
+   carry it: without it, or with a date that does not exist, the answer
+   is BAD_INPUT at `dateOfBirth`. It is checked and forgotten, never
+   stored (auth.md \"The age check\")."
+  dateOfBirth: String
 }
 "On refusal, userErrors carries one of INVITE_UNUSABLE,
- HANDLE_TAKEN, EMAIL_IN_USE, or WEAK_PASSWORD — all surfaced at
- the form, before any later step."
+ HANDLE_TAKEN, EMAIL_IN_USE, WEAK_PASSWORD, UNDERAGE, or BAD_INPUT
+ at the field it names — all surfaced at the form, before any later
+ step."
 type RegisterPayload {
   auth: AuthSession
   "When the account expires unless its email is verified (7 days,

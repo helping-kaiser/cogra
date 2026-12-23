@@ -15025,6 +15025,22 @@ say: a clip that was playing plays on where the device allows autoplay, and a
 clip the reader paused never starts by itself. Backlog 418 to 420 file three
 undrawn cases the implementation session met.
 
+**Links over a running app, a stopped clip, the shorter stage (law only;
+jakob 2026-12-22).** Six mailed landings (`Verified`, `VerifiedApp`,
+`VerifyExpired`, `ResetExpired`, `ResetNew`, `DeleteLinkExpired`) split
+their system Back: opened cold it still leaves to the mail, opened over the
+app as it was running it closes onto the app as it stood. The invite door
+closes onto the signed-in state the same way, and Invites' arrow reads a
+plain Back when a link opened it. A clip the device itself stopped and left
+stopped wears its play disc, on a card, a comment's card and in the thread,
+also where autoplay is allowed. In the stream an upright clip fills an
+upright stage that is less tall than the clip, cut evenly above and below,
+as in a phone browser under its bars. Derived, with no ruling of their own:
+the opinion pad over the comments sheet pauses a comment's clip and resumes
+that same clip, and play reaches assistive technology as a custom action on
+a card's frame that wears its play disc. Backlog 421 to 423 file what stays
+open.
+
 ## 14. The canvases
 
 The canonical tree draws one app and is graded as one thing. The editor
