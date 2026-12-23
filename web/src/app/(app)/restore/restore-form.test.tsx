@@ -214,6 +214,8 @@ describe("RestoreForm", () => {
   // every answer that holds none reads the refused lock's line.
   describe("a ticked restore's device lock", () => {
     const LIMIT = "Limit reached for now. Try again in a little while.";
+    // Restore.md:35: the device's own fault while taking the lock, not the lock's answer.
+    const OWN = "That didn't go through. Try again.";
 
     function renderTicked(lock: ReturnType<typeof fakeLock>, store = signedInStore()) {
       const identity = fakeIdentityStore();
@@ -243,16 +245,16 @@ describe("RestoreForm", () => {
 
     const notHeld = (fault: HoldFault) => async (): Promise<HoldAnswer> => ({ kind: "notHeld", fault });
     it.each([
-      ["is limited", notHeld("limited")],
-      ["is refused", notHeld("refused")],
-      ["gets no answer", notHeld("noAnswer")],
-      ["throws", () => Promise.reject(new Error("storage blocked"))],
-    ] as const)("restores nothing when it %s, and says the limit line above the button", async (_what, hold) => {
+      ["is limited", LIMIT, notHeld("limited")],
+      ["is refused", LIMIT, notHeld("refused")],
+      ["gets no answer", LIMIT, notHeld("noAnswer")],
+      ["throws", OWN, () => Promise.reject(new TypeError("storage blocked"))],
+    ] as const)("restores nothing when it %s, and says above the button: %s", async (_what, line, hold) => {
       const lock = fakeLock(hold);
       const { setEphemeral } = renderTicked(lock);
       submit();
       await screen.findByRole("alert");
-      expectLineAboveTheButton(LIMIT);
+      expectLineAboveTheButton(line);
       expect(restoreActor).not.toHaveBeenCalled();
       expect(setEphemeral).not.toHaveBeenCalled();
       expect(replace).not.toHaveBeenCalled();
@@ -260,7 +262,7 @@ describe("RestoreForm", () => {
       expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
       // It stands until the next press (:45), which asks again.
       typeCode("FFFFF-BBBBB-CCCCC-DDDDD-EEEEEE");
-      expectLineAboveTheButton(LIMIT);
+      expectLineAboveTheButton(line);
       lock.hold.mockResolvedValueOnce({ kind: "held" });
       fireEvent.click(screen.getByTestId("restore_submit"));
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -273,7 +275,8 @@ describe("RestoreForm", () => {
       renderTicked(lock, createTokenStore());
       submit();
       await screen.findByRole("alert");
-      expectLineAboveTheButton(LIMIT);
+      expectLineAboveTheButton(OWN);
+      expect(field().value === CODE).toBe(true);
       expect(lock.hold).not.toHaveBeenCalled();
       expect(restoreActor).not.toHaveBeenCalled();
     });
@@ -286,8 +289,10 @@ describe("RestoreForm", () => {
       });
       renderTicked(lock, store);
       submit();
-      await waitFor(() => expect(lock.hold).toHaveBeenCalled());
-      expect(await screen.findByRole("alert")).toHaveTextContent(LIMIT);
+      await screen.findByRole("alert");
+      expectLineAboveTheButton(OWN);
+      expect(field().value === CODE).toBe(true);
+      expect(lock.hold).toHaveBeenCalledWith("acct-1");
       expect(restoreActor).not.toHaveBeenCalled();
     });
 

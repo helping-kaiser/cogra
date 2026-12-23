@@ -24,7 +24,7 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { answerLost } from "@/lib/api/outcome";
 import { RecoveryCode } from "@/lib/crypto/key-backup";
-import type { DeviceLockEngine } from "@/lib/identity/device-lock";
+import type { DeviceLockEngine, HoldAnswer } from "@/lib/identity/device-lock";
 import { RESTORE_BACK_HREF, RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { restoreActor, type RestoreResult } from "@/lib/identity/restorer";
@@ -109,16 +109,18 @@ export function RestoreForm({
   };
 
   /**
-   * Whether the signed-in account holds its device lock now. One left by an
-   * earlier press answers at once, so a failed restore gives none back.
+   * Takes the signed-in account's device lock. One left by an earlier press
+   * answers at once, so a failed restore gives none back. `broken` is this
+   * device's own fault, not the lock's answer: its storage threw, or no
+   * account, or by now another one, is signed in to hold it for.
    */
-  const lockHeld = async (): Promise<boolean> => {
-    if (account === null) return false;
+  const takeLock = async (): Promise<HoldAnswer["kind"] | "broken"> => {
+    if (account === null) return "broken";
     try {
-      const answer = await lock.hold(account);
-      return answer.kind === "held" && tokens.activeAccountId() === account;
+      const { kind } = await lock.hold(account);
+      return kind === "held" && tokens.activeAccountId() !== account ? "broken" : kind;
     } catch {
-      return false;
+      return "broken";
     }
   };
 
@@ -154,9 +156,12 @@ export function RestoreForm({
       return;
     }
     setInProgress(true);
-    if (dontRemember && !(await lockHeld())) {
+    const taken = dontRemember ? await takeLock() : "held";
+    if (taken !== "held") {
       setInProgress(false);
-      setLockRefused(true);
+      if (taken === "notHeld") setLockRefused(true);
+      // Restore.md:35, a refusal this device makes itself (NetworkError.md:7).
+      else setResult({ kind: "failed", cause: new Error("the device lock could not be taken here") });
       return;
     }
     const outcome = await restore();
