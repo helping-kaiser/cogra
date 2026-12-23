@@ -18,10 +18,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -30,6 +33,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.TaskPage
@@ -40,6 +44,8 @@ import com.cogra.domain.Outcome
 import com.cogra.domain.deletion.AccountDeletionRepository
 import com.cogra.domain.deletion.AccountDeletionState
 import com.cogra.domain.identity.EndLocalSession
+import com.cogra.domain.settings.SettingsRepository
+import com.cogra.domain.store.IdentityStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,7 +75,15 @@ data class DeleteAccountUiState(
     val inFlight: Boolean = false,
     /** The line above the commitment; the commitment stays as the retry. */
     @StringRes val fault: Int? = null,
-)
+    /** The don't-remember switch is on for this account; false until read. */
+    val forgets: Boolean = false,
+    /** The account is known to have a recovery code; an unread or failed read claims none. */
+    val hasRecoveryCode: Boolean = false,
+) {
+    /** An immediate deletion on a don't-remember device: `This device won't keep it.` (DeleteAccount.md). */
+    val keyUnkept: Boolean
+        get() = case == DeleteAccountCase.APPLICANT && forgets
+}
 
 sealed interface DeleteAccountEvent {
     /** The link went out: the mail screen opens, carrying the recorded choice for its Resend. */
@@ -92,6 +106,8 @@ class DeleteAccountViewModel @Inject constructor(
     private val deletions: AccountDeletionRepository,
     private val standing: AccountDeletionState,
     private val endLocalSession: EndLocalSession,
+    private val identity: IdentityStore,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -104,11 +120,26 @@ class DeleteAccountViewModel @Inject constructor(
 
     init {
         readPath()
+        viewModelScope.launch {
+            // A store that cannot answer costs the line, never the page.
+            val forgets = runCatching { identity.forgetOnSignOut() }.getOrDefault(false)
+            _state.update { it.copy(forgets = forgets) }
+        }
+        readRecoveryCode()
     }
 
     fun onRetryRead() {
         _state.update { it.copy(unreachable = false) }
         readPath()
+        readRecoveryCode()
+    }
+
+    /** What the note's last sentence keys on; nothing on the page waits for it. */
+    private fun readRecoveryCode() {
+        viewModelScope.launch {
+            val account = (settings.settingsAccount() as? Outcome.Success)?.value ?: return@launch
+            _state.update { it.copy(hasRecoveryCode = account.keyBackupCreatedAt != null) }
+        }
     }
 
     private fun readPath() {
@@ -198,6 +229,7 @@ fun DeleteAccountRoute(
     /** Back to settings, with the locked row's own line (Settings.md :40). */
     onLocked: (notice: String) -> Unit,
     viewModel: DeleteAccountViewModel = hiltViewModel(),
+    keyHolder: KeyExportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val locked = stringResource(R.string.settings_ending_locked)
@@ -216,6 +248,9 @@ fun DeleteAccountRoute(
         onSend = viewModel::onSend,
         onDeleteNow = viewModel::onDeleteNow,
         onRetryRead = viewModel::onRetryRead,
+        keyStep = { unkept ->
+            KeyStepRoute(DeleteAccountPage / "export", keyHolder, Modifier.padding(top = 24.dp), unkept)
+        },
     )
 }
 
@@ -223,7 +258,10 @@ fun DeleteAccountRoute(
  * The task-flow column (`Restore`'s and the credential screens'): heading,
  * the consequence, the one choice, one commitment, the thing to know last.
  * Back goes to settings and sends nothing (`DeleteAccount.md:25`). No typed
- * confirmation, no password, no are-you-sure (`:13`).
+ * confirmation, no password, no are-you-sure (`:13`). The key step stands
+ * above the commitment on both paths, at one place in the composition, and
+ * gives nothing back: the commitment acts whether or not the key was unlocked
+ * or copied.
  */
 @Composable
 fun DeleteAccountScreen(
@@ -233,8 +271,10 @@ fun DeleteAccountScreen(
     onSend: () -> Unit,
     onDeleteNow: () -> Unit,
     onRetryRead: () -> Unit = {},
+    keyStep: @Composable (unkept: Boolean) -> Unit = {},
 ) {
     val page = DeleteAccountPage
+    val snackbar = remember { SnackbarHostState() }
     TaskPage(
         node = page,
         backLabel = stringResource(R.string.back_to_settings),
@@ -246,9 +286,14 @@ fun DeleteAccountScreen(
             state.unreachable -> stringResource(R.string.error_transport)
             else -> ""
         },
+        snackbar = snackbar,
     ) {
+        if (state.case == DeleteAccountCase.MEMBER) MemberChoices(state, onToggleSweep)
+        if (state.case != null) {
+            CompositionLocalProvider(LocalSnackbarHostState provides snackbar) { keyStep(state.keyUnkept) }
+        }
         when (state.case) {
-            DeleteAccountCase.MEMBER -> MemberRequest(state, onToggleSweep, onSend)
+            DeleteAccountCase.MEMBER -> MemberCommit(state, onSend)
             DeleteAccountCase.APPLICANT -> {
                 Spacer(Modifier.height(24.dp))
                 DeletionCommit(
@@ -273,7 +318,7 @@ fun DeleteAccountScreen(
 }
 
 @Composable
-private fun MemberRequest(state: DeleteAccountUiState, onToggleSweep: () -> Unit, onSend: () -> Unit) {
+private fun MemberChoices(state: DeleteAccountUiState, onToggleSweep: () -> Unit) {
     val page = DeleteAccountPage
     Spacer(Modifier.height(24.dp))
     Inset(
@@ -293,6 +338,12 @@ private fun MemberRequest(state: DeleteAccountUiState, onToggleSweep: () -> Unit
     )
     Spacer(Modifier.height(24.dp))
     SweepChoice(checked = state.includeContent, onToggle = onToggleSweep)
+}
+
+/** The one commitment, then the thing to know last; the recovery code named only where one exists. */
+@Composable
+private fun MemberCommit(state: DeleteAccountUiState, onSend: () -> Unit) {
+    val page = DeleteAccountPage
     Spacer(Modifier.height(24.dp))
     DeletionCommit(
         label = stringResource(R.string.delete_account_send),
@@ -304,7 +355,9 @@ private fun MemberRequest(state: DeleteAccountUiState, onToggleSweep: () -> Unit
     )
     Spacer(Modifier.height(24.dp))
     QuietNote(
-        text = stringResource(R.string.delete_account_note),
+        text = stringResource(
+            if (state.hasRecoveryCode) R.string.delete_account_note_recovery else R.string.delete_account_note,
+        ),
         modifier = Modifier.dataNode(page / "note"),
     )
 }
