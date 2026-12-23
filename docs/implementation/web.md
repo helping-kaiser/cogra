@@ -569,7 +569,8 @@ top on one that does not (the feed, a profile, a tag's page). A door's address
 names nothing about the screen, which may hold a mail link's secret. A screen
 that keeps no state of its own across a visit leaves it with
 `src/lib/legal/left-screen.ts` for the one trip, in memory and by its history
-entry, so Back finds the fields, the link's answer and the place.
+entry, so Back finds the fields, the link's answer and the place. The trip
+leads through legal pages alone: a move to any other page drops what was held.
 
 The join form's date of birth is three typed fields, sent as one
 `YYYY-MM-DD`. The client decides only whether the date exists, a four-digit
