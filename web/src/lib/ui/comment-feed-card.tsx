@@ -635,6 +635,7 @@ export function CommentFeedCard({
                 open
                 onClose={() => setCitedBy(null)}
                 artifacts={citedBy.artifacts}
+                from={from}
                 testId={`${testId}-cited-by-sheet`}
               />
             )}
@@ -745,6 +746,7 @@ export function CommentFeedCard({
             failed={cited.failed}
             onRetry={cited.retry}
             from={from}
+            citedPostFrom={from}
             here={tagHere}
             testId={`${testId}-refs-sheet`}
           />

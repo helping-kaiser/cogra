@@ -93,7 +93,10 @@ export function PostMenuHost({
   counts,
   editFrom = null,
 }: {
-  /** The host's origin token, which its Edit row carries (`postMenuItems` `editFrom`). */
+  /**
+   * The host's origin token, which its Edit row carries (`postMenuItems`
+   * `editFrom`) and its Cited by sheet's rows with it (PostDetail.md:75).
+   */
   editFrom?: string | null;
   /** The readings' counts the host holds, which its two rows then read (`postMenuItems`). */
   counts?: { readonly opinions: number | null; readonly citedBy: number | null };
@@ -293,6 +296,7 @@ export function PostMenuHost({
           onClose={() => setCitedBy(null)}
           artifacts={citedBy.artifacts}
           node={CITED_BY_SHEET}
+          from={editFrom}
           testId={`${testId}-cited-by-sheet`}
         />
       )}

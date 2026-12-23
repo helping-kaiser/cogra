@@ -725,6 +725,8 @@ export function PostView({
         onClose={() => setCitedByOpen(false)}
         artifacts={citing}
         node={{ path: "postDetail.citedBySheet" }}
+        // A citing post reads `Back to the post` (PostDetail.md:75).
+        from={postOrigin(postId, from)}
         testId="cited-by-sheet"
       />
       {/* Where the browser has no platform share sheet the control copies the
