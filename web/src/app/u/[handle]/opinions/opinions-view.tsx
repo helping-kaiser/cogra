@@ -38,6 +38,7 @@ import {
   opinionsOrigin,
   type OpinionDirection,
 } from "@/lib/profile/opinions-route";
+import { useLeftScreen } from "@/lib/legal/left-screen";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useAuthPhase } from "@/lib/session/provider";
 import { Button } from "@/lib/ui/button";
@@ -48,6 +49,7 @@ import { PageHeader } from "@/lib/ui/page-header";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
 import { useScrollHost } from "@/lib/ui/scroll-host";
 import { TransportError } from "@/lib/ui/transport-error";
+import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { StanceRow } from "@/lib/ui2/stance-row";
 import { TabBar, type Tab } from "@/lib/ui2/tab-bar";
 
@@ -93,6 +95,14 @@ export function emptyLine(direction: OpinionDirection, whose: "own" | "other" | 
 
 type Rows = { readonly direction: OpinionDirection; readonly rows: readonly HeldOpinionView[] };
 
+/** What the page shows while its reader is on a legal page its doors opened (ProfileStances.md:63). */
+type LeftOpinions = {
+  readonly profile: Profile | null;
+  readonly own: boolean;
+  readonly direction: OpinionDirection;
+  readonly listed: Rows | null;
+};
+
 export function OpinionsScreen({
   handle,
   from = null,
@@ -110,12 +120,13 @@ export function OpinionsScreen({
   const phase = useAuthPhase();
   const host = useScrollHost();
 
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [own, setOwn] = useState(handle === null);
+  const { returned, leave } = useLeftScreen<LeftOpinions>(`opinions:${handle ?? ""}`);
+  const [profile, setProfile] = useState<Profile | null>(returned?.profile ?? null);
+  const [own, setOwn] = useState(returned?.own ?? handle === null);
   const [notFound, setNotFound] = useState(false);
-  const [direction, setDirection] = useState<OpinionDirection>(tab);
-  const [listed, setListed] = useState<Rows | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [direction, setDirection] = useState<OpinionDirection>(returned?.direction ?? tab);
+  const [listed, setListed] = useState<Rows | null>(returned?.listed ?? null);
+  const [loading, setLoading] = useState(returned?.listed == null);
   const [failed, setFailed] = useState(false);
 
   // Which read is the live one: a tab switched mid-read must not have the
@@ -139,7 +150,7 @@ export function OpinionsScreen({
   // The direction rides in a ref too, written where it changes (the tab tap),
   // so a refresh reads the tab standing now without re-running the profile
   // read on every switch.
-  const directionNow = useRef<OpinionDirection>(tab);
+  const directionNow = useRef<OpinionDirection>(direction);
 
   const refresh = useCallback(() => {
     let cancelled = false;
@@ -173,8 +184,14 @@ export function OpinionsScreen({
     };
   }, [client, guard, handle, phase, readRows]);
 
+  // Back from a legal page the rows stand as they were left, and nothing is asked.
+  const restored = useRef(returned?.listed != null);
   useEffect(() => {
     if (phase === "resolving") return;
+    if (restored.current) {
+      restored.current = false;
+      return;
+    }
     return refresh();
   }, [refresh, phase]);
 
@@ -247,6 +264,12 @@ export function OpinionsScreen({
             testId="opinions-tabs"
           />
         </div>
+        {/* The last line of the collapsing top, for a guest (ProfileStances.md:61). */}
+        <GuestLegalDoors
+          node={part(PAGE, "legal")}
+          place="top"
+          onLeave={() => leave({ profile, own, direction, listed })}
+        />
       </CollapsingTop>
       {notFound && (
         <p data-testid="opinions-not-found" className="px-4 py-2">
