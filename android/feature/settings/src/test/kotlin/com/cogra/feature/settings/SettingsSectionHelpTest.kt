@@ -68,8 +68,9 @@ class SettingsSectionHelpTest {
     /** The mark ends its heading's line, on the card's own right edge, and is named by the dialog it opens. */
     private fun markTrails(group: String, row: String, heading: String) {
         open()
-        val mark = node("$group.help").performScrollTo()
-        mark.assertHasClickAction()
+        // The row under the heading: what is off screen has no bounds.
+        node(row).performScrollTo()
+        node("$group.help").assertHasClickAction()
             .assertContentDescriptionEquals(heading)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
         node("$group.label").assertTextEquals(heading).assert(isHeading())
