@@ -48,6 +48,7 @@ import com.cogra.domain.testing.testComment
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.runBlocking
@@ -165,6 +166,10 @@ class MailLinkBackTest {
         answersFor(landing)
         render(launch = link(landing.path, Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         waitForLanding(landing)
+        // Once only: a second one beneath would be what Back finds.
+        val screens = navController.currentBackStack.value.map { it.destination }
+        assertWithMessage("the stack: ${screens.map { it.route }}")
+            .that(screens.count { it.hasRoute(landing.route) }).isEqualTo(1)
     }
 
     /** The mail's link reaches the running app, as the platform hands it to a `singleTask` activity. */
