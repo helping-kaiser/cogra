@@ -14,6 +14,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.cogra.feature.content.POST_FROM_COMMENTS
 import com.cogra.feature.content.POST_FROM_OWN_PROFILE
 import com.cogra.feature.content.POST_FROM_SEARCH
 import com.cogra.feature.content.POST_FROM_STREAM
@@ -157,10 +158,10 @@ internal fun NavController.openPostAfterOwnEdit(postId: String) {
  * THE ORIGIN A POST OPENED OVER THIS SCREEN NAMES, by the post detail's origin
  * table (design/readme.md, "The post detail's way back names its origin";
  * PostDetail.md:75, PostDetailVideo.md:85, Reel.md:287; jakob 2026-12-17): the
- * landing after an edit, the page a removed post's or comment's edit closes
- * onto, and the page a restored reply stands over. The feed names none and
- * reads `Back to feed`, as a link does. Another post's page raises neither an
- * edit nor a thread of this post, so it has no origin here.
+ * landing after a post's edit and the page a removed post's edit closes onto.
+ * The feed names none and reads `Back to feed`, as a link does. Another post's
+ * page raises neither an edit nor a thread of this post, so it has no origin
+ * here.
  */
 private fun NavBackStackEntry.postOrigin(): String? = when {
     destination.hasRoute<History>() -> HISTORY_ORIGIN
@@ -174,15 +175,25 @@ private fun NavBackStackEntry.postOrigin(): String? = when {
 }
 
 /**
+ * AN ARROW NAMES WHERE BACK LANDS (seam 834). A door out of the comments sheet
+ * hands the reader's place up to the screen beneath ([ThreadReturn]), and the
+ * sheet rises there again and spends it; so where a place waits, Back lands on
+ * the comments and the page reads `Back to the comments`. With none, a list's
+ * comment card opened the edit and Back lands on the bare screen ([postOrigin]).
+ */
+private fun NavBackStackEntry.threadOrigin(): String? =
+    if (savedStateHandle.get<IntArray>(commentsPlaceKey.name) != null) POST_FROM_COMMENTS else postOrigin()
+
+/**
  * The comment's twin: from its post's page the thread returns as it was left,
  * the comment wearing its mark in place; elsewhere the post's page opens on
- * the comment, naming where the edit began. A thread post the read could not
- * name leaves the edit back onto the thread it was opened from, the mark
- * standing there too.
+ * the comment, naming where Back lands ([threadOrigin]). A thread post the
+ * read could not name leaves the edit back onto the thread it was opened from,
+ * the mark standing there too.
  */
 internal fun NavController.closeCommentOntoPostPage(commentId: String, postId: String?) {
     val reopen = postId != null && !openedFromPostPage(postId)
-    val began = previousBackStackEntry?.postOrigin()
+    val began = previousBackStackEntry?.threadOrigin()
     popBackStack()
     if (reopen) navigate(PostDetail(checkNotNull(postId), from = began, commentId = commentId))
 }
@@ -373,7 +384,7 @@ private const val REPLY_RESTORED_HERE = "reply_restored_here"
  * Restore.md:39; jakob 2026-12-16, point 30): its ways out land on the post's
  * own page with the thread up — on the answered comment for a reply to one —
  * which hands a clip at least as tall as it is wide on to the stream holding
- * it, its way back naming the page the thread was raised over ([postOrigin]).
+ * it, its way back naming the comments, which rise again there ([threadOrigin]).
  * A thread already raised over that post's page or its one clip stays.
  */
 internal fun NavController.leaveReply(route: ReplyWizard, overPost: Boolean) {
@@ -383,7 +394,7 @@ internal fun NavController.leaveReply(route: ReplyWizard, overPost: Boolean) {
     navigate(
         PostDetail(
             postId,
-            from = currentBackStackEntry?.postOrigin(),
+            from = currentBackStackEntry?.threadOrigin(),
             commentId = route.targetId.takeIf { route.isComment },
             threadUp = !route.isComment,
         ),
