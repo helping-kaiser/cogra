@@ -671,6 +671,65 @@ describe("ProfileScreen", () => {
     expect(screen.getByRole("main")).not.toHaveTextContent("@marlow");
   });
 
+  // ProfileDeleted.md:19 — the mark says who deleted the account and when, as
+  // the API's own record has it.
+  describe("a deleted account's mark", () => {
+    const DETAIL = "Their name and profile are gone. What they signed stays on the graph and still credits them.";
+    const HOLDER_LINE = "Deleted by the person whose account it was";
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000 - 60_000).toISOString();
+
+    async function markOf(removal: { at: string; by: string } | null) {
+      server.use(
+        gqlLink.query("UserProfile", () =>
+          HttpResponse.json({
+            data: {
+              user: {
+                ...profile("u2", "marlow", null),
+                displayName: { __typename: "ModeratedText", value: null, status: "REDACTED" },
+                websiteUrl: moderated(null),
+                removal: removal === null ? null : { __typename: "AccountRemoval", ...removal },
+              },
+            },
+          }),
+        ),
+        recordsHandler([]),
+      );
+      renderWithProviders(<ProfileScreen handle="marlow" />);
+      const mark = await screen.findByTestId(byNode("profile.identity.removalMark"));
+      return {
+        mark,
+        line: screen.queryByTestId(byNode("profile.identity.removalMark.line")),
+        when: screen.queryByTestId(byNode("profile.identity.removalMark.when")),
+      };
+    }
+
+    it("deleted by its person, it says so with the moment", async () => {
+      const { mark, line, when } = await markOf({ at: daysAgo(3), by: "HOLDER" });
+      expect(line).toHaveTextContent(HOLDER_LINE);
+      expect(when).toHaveTextContent(/^3d$/);
+      expect(mark).toHaveTextContent(DETAIL);
+    });
+
+    it("past thirty days the moment reads as the date", async () => {
+      const { when } = await markOf({ at: "2026-01-15T12:00:00Z", by: "HOLDER" });
+      expect(when).toHaveTextContent(/^15\.01\.2026$/);
+    });
+
+    it("with no record of who, it reads as it did, no moment", async () => {
+      const { mark, line, when } = await markOf(null);
+      expect(line).toHaveTextContent(HOLDER_LINE);
+      expect(when).toBeNull();
+      expect(mark).toHaveTextContent(DETAIL);
+    });
+
+    it("by an agent this build does not know, the second sentence stands alone", async () => {
+      const { mark, line, when } = await markOf({ at: daysAgo(3), by: "PLATFORM" });
+      expect(line).toBeNull();
+      expect(when).toBeNull();
+      expect(mark.textContent).toBe(DETAIL);
+    });
+  });
+
   it("makes the stance the header's primary action on another actor", async () => {
     server.use(
       gqlLink.query("UserProfile", () =>
