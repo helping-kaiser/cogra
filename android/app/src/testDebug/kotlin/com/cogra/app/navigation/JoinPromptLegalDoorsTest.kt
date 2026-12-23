@@ -34,6 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import javax.inject.Inject
@@ -119,7 +120,9 @@ class JoinPromptLegalDoorsTest {
         assertThat(navController.currentBackStackEntry?.id).isEqualTo(beneath)
     }
 
+    // The board's own width: a narrower screen wraps the two answers.
     @Test
+    @Config(qualifiers = "w390dp-h844dp")
     fun theAskCarriesTheLineAsItsLastCentredUnderItsAnswers() {
         guestOn(Feed)
         raiseTheAsk()
