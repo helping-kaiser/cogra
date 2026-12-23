@@ -12,6 +12,7 @@ import {
   ConfirmEmailChangeDocument,
   DefaultLicenseDocument,
   EmailChangeLinkCheckDocument,
+  KeyBackupStateDocument,
   RequestEmailChangeDocument,
   ResendEmailChangeDocument,
   RevokeOtherSessionsDocument,
@@ -41,6 +42,15 @@ export function fetchSettingsAccount(client: ApolloClient): Promise<Outcome<Sett
     () => client.query({ query: SettingsAccountDocument, fetchPolicy: "network-only" }),
     (data) => data.me,
   );
+}
+
+/** Whether the account has a recovery backup, by its own read. */
+export async function fetchKeyBackedUp(client: ApolloClient): Promise<Outcome<boolean>> {
+  const me = await viewerField(
+    () => client.query({ query: KeyBackupStateDocument, fetchPolicy: "network-only" }),
+    (data) => data.me,
+  );
+  return me.kind === "success" ? success(me.value.keyBackupCreatedAt != null) : me;
 }
 
 /** Revokes one session — the current one when `session` is null. */

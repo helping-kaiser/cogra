@@ -65,7 +65,7 @@ private const val DIALOG_SCRIM_ALPHA = 0.5f
  *   paragraphs in `body-medium` on `onSurfaceVariant`, 16 apart and 16 under
  *   the title; then [extra] — a fault line stands there, above the pair
  *   (SeveranceConfirm's placement); the actions end-aligned, 8 apart, 24 under
- *   the body, wrapping where they must.
+ *   the body, wrapping where they must, or one per row ([stacked]).
  *
  * THE SCRIM AND BACK TAKE THE SAFE ANSWER: [onScrimPress] is that answer —
  * cancel, keep, close — never the act. A caller whose act is in flight ignores
@@ -83,7 +83,7 @@ fun DialogSurface(
     onScrimPress: () -> Unit,
     actions: @Composable FlowRowScope.() -> Unit,
     modifier: Modifier = Modifier,
-    extra: @Composable ColumnScope.() -> Unit = {},
+    extra: (@Composable ColumnScope.() -> Unit)? = null,
     testTag: String? = null,
     /** The dialog's registered node, where its board registers one; it names its parts `title` and `body`. */
     node: DataNode? = null,
@@ -114,6 +114,12 @@ fun DialogSurface(
      * (`SecureFlagPolicy`) and does not rest on its host's flag.
      */
     secure: Boolean = false,
+    /**
+     * THREE ANSWERS STAND ONE PER ROW, end-aligned, in their order (JoinPrompt.jsx's
+     * `stacked`; ShowSensitiveConfirm.md: "as every dialog with three answers
+     * stands them"). Two keep the row and its wrap.
+     */
+    stacked: Boolean = false,
 ) {
     BasicAlertDialog(
         onDismissRequest = onScrimPress,
@@ -139,7 +145,7 @@ fun DialogSurface(
             Column(modifier = wholeScroll(step != null).padding(Space.x6)) {
                 DialogTitle(title, titleFocus, node)
                 DialogParts(paragraphs, paragraph, node?.div("body"), bodyScroll(scrollBody), step, extra)
-                DialogActions(actions)
+                DialogActions(stacked, actions)
             }
         }
     }
@@ -180,8 +186,10 @@ private fun DialogParts(
     body: DataNode?,
     scroll: Modifier,
     step: (@Composable () -> Unit)?,
-    extra: @Composable ColumnScope.() -> Unit,
+    extra: (@Composable ColumnScope.() -> Unit)?,
 ) {
+    // A window that is its title and its answers alone (ShowSensitiveConfirm.jsx) has no body.
+    if (paragraphs.isEmpty() && step == null && extra == null) return
     Column(
         modifier = Modifier
             .padding(top = Space.x4)
@@ -197,14 +205,17 @@ private fun DialogParts(
             }
             step()
         }
-        extra()
+        extra?.invoke(this)
     }
 }
 
-/** The actions, end-aligned and 8 apart, 24 under what stands over them, wrapping where they must. */
+/**
+ * The actions, end-aligned and 8 apart, 24 under what stands over them,
+ * wrapping where they must, or one per row where [stacked].
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DialogActions(actions: @Composable FlowRowScope.() -> Unit) {
+private fun DialogActions(stacked: Boolean, actions: @Composable FlowRowScope.() -> Unit) {
     // THE DRAWN BOX IS THE LAYOUT'S (`cg-hit`, design/readme.md §10): the
     // pills stand `space-6` under the body and the padding under them, as
     // the master draws; Material's switch for its 48 reservation, the 48
@@ -217,6 +228,7 @@ private fun DialogActions(actions: @Composable FlowRowScope.() -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(Space.x2, Alignment.End),
             verticalArrangement = Arrangement.spacedBy(Space.x2),
             itemVerticalAlignment = Alignment.CenterVertically,
+            maxItemsInEachRow = if (stacked) 1 else Int.MAX_VALUE,
             content = actions,
         )
     }

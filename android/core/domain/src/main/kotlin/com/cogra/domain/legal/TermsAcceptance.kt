@@ -40,6 +40,19 @@ class TermsAcceptance @Inject constructor(
     /** A version was accepted after its page was left, and nothing has said so yet. */
     val unsaid: StateFlow<Boolean> = _unsaid.asStateFlow()
 
+    init {
+        // Checked when it is set ([leave]) and dropped when its account goes, so
+        // a word nothing could say in time is never said to the next reader.
+        scope.launch {
+            var current: String? = null
+            tokens.tokens.collect { pair ->
+                val previous = current
+                current = pair?.accountId
+                if (previous != null && current != previous) said()
+            }
+        }
+    }
+
     /** Sends the acceptance of [version]. */
     fun press(version: Int): Press = Press(
         scope.async { tokens.current()?.accountId to documents.acceptTerms(version) },

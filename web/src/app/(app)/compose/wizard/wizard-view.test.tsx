@@ -12,6 +12,7 @@ import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { expiredCardsOf } from "@/lib/didnt-sign/expired-cards";
+import { watchFreeze } from "@/lib/session/account-freeze";
 import { createTokenStore } from "@/lib/session/token-store";
 import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
@@ -1075,6 +1076,20 @@ describe("the compose wizard", () => {
     window.dispatchEvent(new Event("pagehide"));
 
     await waitFor(() => expect(drafts.held()?.words).toBe("unsaved yet"));
+  });
+
+  // AccountFrozen.md: "the app falls straight to the frozen screen" — the shell
+  // goes with the composer in it, and the draft stays on this device.
+  it("hands the draft to disk when a freeze takes the composer away", async () => {
+    const drafts = fakeDrafts();
+    const { unmount } = render(drafts);
+
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "cut off mid" } });
+    watchFreeze().told("acct-1", "HOLD");
+    unmount();
+
+    await waitFor(() => expect(drafts.held()?.words).toBe("cut off mid"));
   });
 
   it("keeps the draft when the reader simply leaves", async () => {

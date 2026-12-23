@@ -16,13 +16,23 @@
 // opening again), never shown. The pointer only moves forward on the server,
 // so the latest `through` alone is kept; reads are a set, each sent until it
 // lands.
+//
+// THE DOT AND THE MARKS ARE THE ACCOUNT'S. What one account has not sent is
+// dropped when it signs out, when its session ends elsewhere or when another
+// account takes its place, never sent under another session. A token refresh
+// keeps the account and with it all of it.
 
 package com.cogra.domain.notifications
 
 import com.cogra.domain.Outcome
+import com.cogra.domain.di.ApplicationScope
+import com.cogra.domain.store.TokenStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
@@ -30,15 +40,33 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class NotificationBell @Inject constructor(private val repository: NotificationsRepository) {
+class NotificationBell(private val repository: NotificationsRepository) {
+
+    @Inject constructor(
+        repository: NotificationsRepository,
+        tokens: TokenStore,
+        @ApplicationScope scope: CoroutineScope,
+    ) : this(repository) {
+        // Signing IN clears nothing, as in `RegistrationFlow`.
+        scope.launch {
+            var current: String? = null
+            tokens.tokens.collect { pair ->
+                val previous = current
+                current = pair?.accountId
+                if (previous != null && current != previous) reset()
+            }
+        }
+    }
+
     private val litState = MutableStateFlow(false)
 
     /** Whether the bell's dot is lit. */
     val lit: StateFlow<Boolean> = litState.asStateFlow()
 
     private val sending = Mutex()
-    private var owedThrough: Instant? = null
-    private val owedReads = linkedSetOf<String>()
+
+    /** Held in one piece, so [reset] can drop it while a send is on its way. */
+    private val owing = MutableStateFlow(Owed())
 
     /** A root loaded fresh: the server's answer is the dot. A failed ask changes nothing. */
     suspend fun freshRootLoad() {
@@ -53,37 +81,40 @@ class NotificationBell @Inject constructor(private val repository: Notifications
 
     /** Everything at or before [through] — the newest row the opened list holds — is seen. */
     suspend fun markSeen(through: Instant) {
-        sending.withLock {
-            val owed = owedThrough
-            owedThrough = if (owed == null || through.isAfter(owed)) through else owed
-        }
+        owing.update { if (it.through == null || through.isAfter(it.through)) it.copy(through = through) else it }
         flush()
     }
 
     /** A row was opened. */
     suspend fun markRead(id: String) {
-        sending.withLock { owedReads.add(id) }
+        owing.update { it.copy(reads = it.reads + id) }
         flush()
     }
 
     /** What the queue still owes, for tests. */
-    fun owed(): Pair<Instant?, List<String>> = owedThrough to owedReads.toList()
+    fun owed(): Pair<Instant?, List<String>> = owing.value.let { it.through to it.reads.toList() }
 
     /** A checkpoint: send whatever is still owed. */
     suspend fun flush() {
         sending.withLock {
-            owedThrough?.let { through ->
-                val seen = repository.markSeen(through) is Outcome.Success
-                owedThrough = owedThrough.takeUnless { seen && it == through }
+            owing.value.through?.let { through ->
+                if (repository.markSeen(through) is Outcome.Success) {
+                    owing.update { if (it.through == through) it.copy(through = null) else it }
+                }
             }
-            for (id in owedReads.toList()) {
-                if (repository.markRead(id) is Outcome.Success) owedReads.remove(id)
+            for (id in owing.value.reads) {
+                // Asked again before each send: the account may have gone during the last one.
+                if (id !in owing.value.reads) continue
+                if (repository.markRead(id) is Outcome.Success) owing.update { it.copy(reads = it.reads - id) }
             }
         }
     }
 
-    /** Forget the dot — a sign-out or an account switch. */
-    fun reset() {
+    /** Forget the dot and what is owed — a sign-out or an account switch. */
+    private fun reset() {
         litState.value = false
+        owing.value = Owed()
     }
+
+    private data class Owed(val through: Instant? = null, val reads: Set<String> = emptySet())
 }

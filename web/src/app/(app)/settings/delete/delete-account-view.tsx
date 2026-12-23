@@ -119,6 +119,7 @@ export function DeleteAccountView({
   const guard = useAuthGuard();
   const router = useRouter();
   const status = useAccountDeletion();
+  const account = useActiveAccountId();
   const refresh = status.refresh;
   const facts = useAccountFacts(store);
 
@@ -170,7 +171,8 @@ export function DeleteAccountView({
     const outcome = await guard.run(() => deleteApplicantAccount(client));
     setBusy(false);
     if (outcome.kind === "success") {
-      status.leaveDeleted();
+      // The account this press was drawn under, not the one signed in by now.
+      status.leaveDeleted(account);
       return;
     }
     setFault(faultOf(outcome));

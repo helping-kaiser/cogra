@@ -291,9 +291,14 @@ query EmailChangeLinkCheck($token: String!) {
 # transport-tier RATE_LIMITED. `deletionPath` is the server's read of which
 # deletion verb answers (IMMEDIATE, BY_LINK or LOCKED); clients never
 # re-derive it from `application.*`.
+#
+# `accountFreeze` rides it because this is the account's own read that goes
+# out again whenever the page comes back on screen: a freeze put on or ended
+# meanwhile is heard here (`apollo-link.ts`).
 query AccountDeletion {
   me {
     id
+    accountFreeze
     accountDeletion {
       ...AccountDeletionFields
     }
