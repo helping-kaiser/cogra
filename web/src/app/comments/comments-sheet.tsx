@@ -86,8 +86,7 @@ import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
 import { RefsSheet } from "@/lib/ui2/refs-sheet";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
 import { commentsOrigin, parseCommentsOrigin, postPageHref, threadReturnOrigin } from "@/lib/ui/back-origin";
-import { threadHostOrigin } from "@/lib/reel/stream-origin";
-import { holdThread, NO_DOOR, type HeldThread, type ThreadDoor } from "./thread-memory";
+import { holdThread, NO_DOOR, releaseThread, type HeldThread, type ThreadDoor } from "./thread-memory";
 import { appendPage, placeReached, placeRow, readThrough, weave, type RowPage, type ThreadOrder } from "./thread-rows";
 import { useBorrowedFace } from "./borrowed-face";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
@@ -905,7 +904,9 @@ export function CommentsSheet({
     const query = href.indexOf("?");
     if (query < 0) return;
     const origin = parseCommentsOrigin(new URLSearchParams(href.slice(query + 1)).get("from"));
-    if (origin === null || origin.postId !== post.id) return;
+    if (origin === null || origin.postId !== post.id || origin.via !== from) return;
+    // A thread not read yet is nothing to hold: the way back reads it.
+    if (comments.length === 0 && (loading || transportFault !== null)) return;
     // Down, the sheet keeps the place taken as it went (`depart`).
     if (open) measurePlace();
     holdThread({
@@ -1034,6 +1035,8 @@ export function CommentsSheet({
   const landed = (unfolding: string | null) => {
     backToThread({ place: place.current, unfolding });
     setCommentSigned(true);
+    // A thread held for a way back does not hold what was just written.
+    releaseThread(post.id);
     read(unfolding);
   };
 
@@ -1770,7 +1773,15 @@ export function CommentsSheet({
         <ReplyWizard
           target={replying}
           postId={post.id}
-          threadFrom={threadHostOrigin(from, post.id)}
+          // The page a restored key returns to (ReplySealKeyAbsent.md:7) leads
+          // back to this thread as it stands now; where the thread stands on
+          // that very page, it is that page again.
+          restoreFrom={() => {
+            if (window.location.pathname === `/posts/${post.id}`) return from;
+            const origin = threadReturnOrigin(from, post.id, replying.kind === "comment" ? replying.id : post.id);
+            holdForDoor(postPageHref(post.id, origin));
+            return origin;
+          }}
           store={store}
           onLeave={() => backToThread({ place: place.current, unfolding: null })}
           onSigned={() => {

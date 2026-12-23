@@ -175,7 +175,9 @@ export function PostView({
   useEffect(() => {
     if (resumed !== null && !handsOn) spendThread(resumed);
   }, [resumed, handsOn]);
-  const landTo = resumed === null ? landOn : null;
+  // The post's own id is the thread itself, no comment to land on
+  // (`commentsOrigin`): it rises at its top.
+  const landTo = resumed === null && landOn !== postId ? landOn : null;
   const [landing, setLanding] = useState<"none" | "asking" | "resolves" | "missing" | "unread">(
     landTo === null ? "none" : "asking",
   );
@@ -183,7 +185,7 @@ export function PostView({
   // up with the reply's wizard over it, whatever page the thread was raised
   // over (Restore.md:39, ReplySealKeyAbsent.md:7; jakob 2026-12-16).
   const [commentsOpen, setCommentsOpen] = useState(
-    resumed !== null || hasHeldReply(viewerId, postId) || resumeEdit !== null,
+    resumed !== null || landOn === postId || hasHeldReply(viewerId, postId) || resumeEdit !== null,
   );
   useEffect(() => {
     if (landTo === null) return;

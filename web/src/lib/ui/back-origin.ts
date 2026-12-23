@@ -150,7 +150,9 @@ export function parsePostOrigin(from: string | null | undefined): { postId: stri
  * raises (ProfileOther.md:113, "Back to the comments from the comments
  * sheet"): `comments:<post id>:<comment id>`, then `:<via>`, the origin the
  * thread's host was opened with. The comment is the one whose door was
- * followed, so a way back with nothing held still lands on it.
+ * followed, so a way back with nothing held still lands on it. The post's own
+ * id in its place names the thread itself, no comment of it: a reply to the
+ * post, left for the restore.
  */
 export function commentsOrigin(postId: string, commentId: string, via: string | null = null): string {
   const head = `comments:${postId}:${commentId}`;
@@ -159,9 +161,9 @@ export function commentsOrigin(postId: string, commentId: string, via: string | 
 
 /**
  * The origin a page opened out of the thread of `postId` carries where that
- * page is the same post's own — a removed comment's edit closing onto it — so
- * its way back raises the thread the reader left ("in the state they left it",
- * ProfileUnreachable.md:13). `from` is the origin the thread's host carries.
+ * page is the same post's own — a removed comment's edit closing onto it, a
+ * reply back from the restore — so its way back raises the thread the reader
+ * left ("in the state they left it", ProfileUnreachable.md:13). `from` is the origin the thread's host carries.
  * Over that clip's own stream it names the list the stream narrowed.
  */
 export function threadReturnOrigin(from: string | null, postId: string, commentId: string): string | null {
