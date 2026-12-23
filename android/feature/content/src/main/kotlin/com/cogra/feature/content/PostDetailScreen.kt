@@ -263,6 +263,9 @@ const val POST_FROM_COMMENTS = "comments"
 /** The `from` a search result opens a post with (`Back to the search`). */
 const val POST_FROM_SEARCH = "search"
 
+/** The `from` the composer's already-published marker opens a post with (`Back to your draft`, PostDetail.md:81). */
+const val POST_FROM_DRAFT = "draft"
+
 /** The `from` the reader's own profile opens a post with (`Back to your profile`, ProfilePosts.md:49). */
 const val POST_FROM_OWN_PROFILE = "profile"
 
@@ -294,6 +297,7 @@ internal fun postOriginBack(from: String?): String? = when {
     from == "notifications" -> stringResource(R.string.content_back_notifications)
     // A result opened from a standing search (PostDetail's origin nouns; Explore.md:19).
     from == POST_FROM_SEARCH -> stringResource(R.string.content_back_search)
+    from == POST_FROM_DRAFT -> stringResource(R.string.content_back_draft)
     from == POST_FROM_OWN_PROFILE -> stringResource(R.string.content_back_own_profile)
     from == POST_FROM_STREAM -> stringResource(R.string.content_back_stream)
     from == POST_FROM_COMMENTS -> stringResource(R.string.content_back_comments)
