@@ -27,9 +27,6 @@
         <error line="1002" column="5" source="standard:class-signature" />
         <error line="1002" column="24" source="standard:class-signature" />
     </file>
-    <file name="src/main/kotlin/com/cogra/core/designsystem/TagParameterSliders.kt">
-        <error line="46" column="1" source="standard:no-consecutive-blank-lines" />
-    </file>
     <file name="src/main/kotlin/com/cogra/core/designsystem/v2/atom/Fields.kt">
         <error line="3" column="1" source="standard:import-ordering" />
     </file>
@@ -93,9 +90,6 @@
     </file>
     <file name="src/main/kotlin/com/cogra/core/designsystem/v2/token/Previews.kt">
         <error line="1" column="1" source="standard:filename" />
-    </file>
-    <file name="src/test/kotlin/com/cogra/core/designsystem/TagParameterSlidersTest.kt">
-        <error line="3" column="1" source="standard:import-ordering" />
     </file>
     <file name="src/test/kotlin/com/cogra/core/designsystem/v2/atom/AtomsTest.kt">
         <error line="3" column="1" source="standard:import-ordering" />
