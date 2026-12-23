@@ -1,7 +1,7 @@
 "use client";
 
-// THE WAY BACK TO A THREAD RAISED OVER A LIST: the feed, Saved, History and a
-// profile's posts.
+// THE WAY BACK TO A THREAD RAISED OVER A LIST: the feed, Saved, History, a
+// profile's posts and a tag's page.
 //
 // "ALWAYS a way back to a screen the reader left with a sheet up finds that
 // sheet up again, the state they left it in" (PostDetail.md:77). The list keeps
