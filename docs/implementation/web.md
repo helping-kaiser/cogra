@@ -644,6 +644,10 @@ rather than the largest.
   A `pause` counts as the browser's when the app's last word on the
   element was play, so every pause of the app's own goes through
   `pauseByApp`.
+- **Coming back to a post is not opening it** (`stage.ts`). The page is
+  built anew either way, so the detail remembers how its clip stood as
+  the page went, under the post's address with its `from`: a clip that
+  stood still stands, one that was playing resumes.
 - **A device-local preview is a plain `<img>`.** The crop step's
   source is an object URL the optimizer cannot fetch, so it is
   not asked to; `next/image` is for what the server serves.
