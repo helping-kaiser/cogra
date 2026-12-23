@@ -87,6 +87,7 @@ import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.feed.FeedOrder
 import com.cogra.domain.feed.PeopleScope
 import com.cogra.domain.feed.PeopleSign
+import com.cogra.domain.feed.chipValue
 import com.cogra.domain.feed.label
 
 /** The sheet's tallest share of the screen (FeedSheet.md:3: "never taller than 88% of the screen's height"). */
@@ -111,14 +112,6 @@ private val SIGN_INDENT = DOT + DOT_GAP
 
 /** A sign word's drawn line (body-medium's 20): its target grows to 48 around it (ruling 92). */
 private val SIGN_LINE = 20.dp
-
-/** The chip's registered value (`FEED_KINDS`: `posts`, `comments`, `profiles`, `tags`). */
-fun FeedKind.chipValue(): String = when (this) {
-    FeedKind.POST -> "posts"
-    FeedKind.COMMENT -> "comments"
-    FeedKind.PROFILE -> "profiles"
-    FeedKind.TAG -> "tags"
-}
 
 private fun FeedForm.chipValue(): String = name.lowercase()
 

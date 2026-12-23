@@ -110,6 +110,7 @@ import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.PostView
 import com.cogra.domain.content.isRevealed
 import com.cogra.domain.feed.FeedKind
+import com.cogra.domain.feed.chipValue
 import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.history.HISTORY_KINDS
 import com.cogra.domain.history.HistoryCard
@@ -566,14 +567,6 @@ private fun kindLabel(kind: FeedKind): String = stringResource(
         FeedKind.TAG -> R.string.content_history_kind_tags
     },
 )
-
-/** The chip's registered value (`FeedFilter.jsx` `FEED_KINDS`: `posts`, `comments`, `profiles`, `tags`). */
-private fun FeedKind.chipValue(): String = when (this) {
-    FeedKind.POST -> "posts"
-    FeedKind.COMMENT -> "comments"
-    FeedKind.PROFILE -> "profiles"
-    FeedKind.TAG -> "tags"
-}
 
 /**
  * THE HISTORY'S FILTER SHEET (HistoryFilter.md): kinds and only kinds, no
