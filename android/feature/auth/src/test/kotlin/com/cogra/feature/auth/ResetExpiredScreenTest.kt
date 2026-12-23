@@ -43,10 +43,7 @@ class ResetExpiredScreenTest {
         compose.setContent { ResetExpiredScreen(onReset = {}, onSignIn = {}) }
         tag("reset.title").assertTextEquals("This link doesn't work anymore")
         tag("reset.title").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        tag("reset.body").assertTextEquals(
-            "It may have expired or already been used. A reset link works once and expires after 15 minutes — " +
-                "ask for a fresh one.",
-        )
+        tag("reset.body").assertTextEquals("A reset link works once and expires after 15 minutes.")
     }
 
     @Test
@@ -85,7 +82,7 @@ class ResetExpiredScreenTest {
 
     @Test
     fun resetNewStandsBareWhileItsLinkIsCheckedAndOpensNoFormOnASpentOne() {
-        // ResetNew.md:43 — the form never stands for a spent link.
+        // ResetNew.md:59 — the form never stands for a spent link.
         val answer = CompletableDeferred<Outcome<Boolean>>()
         val account = object : ThrowingAccountRepository() {
             override suspend fun passwordResetLinkCheck(token: String): Outcome<Boolean> = answer.await()
