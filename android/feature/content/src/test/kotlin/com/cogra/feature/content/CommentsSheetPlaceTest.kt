@@ -61,9 +61,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w411dp-h891dp")
+@Config(sdk = [36], qualifiers = "w411dp-h891dp")
 class CommentsSheetPlaceTest {
 
     @get:Rule
@@ -104,10 +105,21 @@ class CommentsSheetPlaceTest {
     private val surface = Surface()
     private var inFront by mutableStateOf(true)
     private var raised by mutableStateOf(true)
+    private val windowRoot = Class.forName("android.view.ViewRootImpl")
+    private var olderFocusRule = false
 
-    /** A finger's reader: outside touch mode the sheet's window focuses its first control and scrolls to it. */
+    /**
+     * A finger's reader on the platform the app targets. From Android 9 a window gives no first focus in
+     * touch mode, for an app targeting 28 or later
+     * (developer.android.com/about/versions/pie/android-9.0-changes-28); a library module's tests run as
+     * targeting `minSdk`, which would keep the older rule and scroll the list to the control it focuses.
+     */
     @Before
-    fun touch() = InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+    fun touch() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        olderFocusRule = ReflectionHelpers.getStaticField(windowRoot, FIRST_FOCUS)
+        ReflectionHelpers.setStaticField(windowRoot, FIRST_FOCUS, false)
+    }
 
     @Before
     fun hold() {
@@ -122,7 +134,10 @@ class CommentsSheetPlaceTest {
     }
 
     @After
-    fun release() = stores.cancel()
+    fun release() {
+        ReflectionHelpers.setStaticField(windowRoot, FIRST_FOCUS, olderFocusRule)
+        stores.cancel()
+    }
 
     private fun aThreadStands() {
         val thread = CommentsViewModel(content, SensitiveReveals(), ReaderStanding(), ThrowingAccountRepository())
@@ -244,6 +259,7 @@ class CommentsSheetPlaceTest {
     }
 
     private companion object {
+        const val FIRST_FOCUS = "sAlwaysAssignFocus"
         const val COMMENTS = 20
         const val SCROLLED_TO = 10
         const val BRANCHED = "c10"
