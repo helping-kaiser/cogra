@@ -768,6 +768,12 @@ async fn the_operator_command_moves_the_states(pool: PgPool) {
         ("hold", &id, true, "was: ordinary freeze"),
         ("freeze", "mia", false, "`release-hold`"),
         ("release-hold", "mia", true, "now: ordinary freeze since "),
+        (
+            "release-hold",
+            "mia",
+            true,
+            "unchanged: ordinary freeze since ",
+        ),
         ("unfreeze", "mia", true, "now: not frozen"),
         ("show", &id, true, "    legal hold: "),
         ("show", "nobody", false, "no such account"),

@@ -2547,9 +2547,12 @@ async fn operate(pool: &PgPool, args: &[&str], typed: &str) -> (bool, String) {
 
 /// The deletion as the operator runs it. Before it asks, it says what will
 /// happen, that it cannot be undone, and that the address is lost with it.
-/// Only the account's own handle, typed in full, goes on: nothing typed,
-/// a part of it or another's leaves every row as it was. Asked again it
-/// changes nothing, and `show` tells the cause and the moment.
+/// The question names the account. Only the account's own handle, typed in
+/// full, goes on: an empty line, a part of it or another's leaves every row
+/// as it was, and so does an input that ends before any answer, which is
+/// not called a wrong handle. Asked again it changes nothing, and `show`
+/// tells the cause and the moment; once it is finished only the id still
+/// finds the account.
 ///
 /// The deletion command deletes only once the full handle is typed, repeats harmlessly, and prints no address.
 /// ´claim:deletion:the-command-asks-for-the-full-handle´
@@ -2563,8 +2566,20 @@ async fn the_deletion_command_asks_for_the_full_handle(pool: PgPool) {
     let id = sol.id.to_string();
     let delete = ["delete", "sol_brine", "--cause", "legal"];
     let before = standing_state(&rig, sol.id).await;
+    let question =
+        format!("Type the account's full handle to delete sol_brine ({id}), within 5 minutes:\n");
+    let wrong = "nothing changed: that is not the account's handle";
+    let unread = "nothing changed: no answer could be read. The command's input may not be attached";
 
-    for typed in ["", "\n", "sol\n", "yes\n", "sol_brin\n", "kel\n", &id] {
+    for (typed, answer, other) in [
+        ("", unread, wrong),
+        ("\n", wrong, unread),
+        ("sol\n", wrong, unread),
+        ("yes\n", wrong, unread),
+        ("sol_brin\n", wrong, unread),
+        ("kel\n", wrong, unread),
+        (id.as_str(), wrong, unread),
+    ] {
         let (succeeded, said) = operate(&rig.pool, &delete, typed).await;
         assert!(!succeeded, "{typed:?}: {said}");
         for says in [
@@ -2573,10 +2588,12 @@ async fn the_deletion_command_asks_for_the_full_handle(pool: PgPool) {
             "cause: legal",
             "cannot be undone",
             "loses the holder's mail address",
-            "nothing changed: that is not the account's handle",
+            &question,
+            answer,
         ] {
             assert!(said.contains(says), "{typed:?}: {says:?} in {said}");
         }
+        assert!(!said.contains(other), "{typed:?}: {said}");
         assert!(!said.contains("example.com"), "{said}");
         assert_eq!(standing_state(&rig, sol.id).await, before, "{typed:?}");
     }
@@ -2604,6 +2621,9 @@ async fn the_deletion_command_asks_for_the_full_handle(pool: PgPool) {
             "{args:?}: {said}"
         );
     }
+    let (succeeded, said) = operate(&rig.pool, &delete, "sol_brine\n").await;
+    assert!(!succeeded, "{said}");
+    assert!(said.contains("no such account"), "{said}");
     assert_eq!(reasons_of(&rig, sol.id).await, ["platform-legal"]);
 }
 
