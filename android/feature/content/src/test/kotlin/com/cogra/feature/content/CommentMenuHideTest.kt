@@ -237,7 +237,8 @@ class CommentMenuHideTest {
     @Test
     fun aBranchOfHiddenRepliesOnlyOffersNone() {
         val asked = testComment("asked", author = ActorRef("bo-id", "bo")).copy(replyCount = 1)
-        renderThread(comments = listOf(asked), adaHidden = true, branches = mapOf("asked" to ReplyThread(listOf(byAda))))
+        val branch = ReplyThread(items = listOf(byAda))
+        renderThread(comments = listOf(asked), adaHidden = true, branches = mapOf("asked" to branch))
         compose.onNodeWithTag("postDetail.threadSheet.commentCard:asked").assertExists()
         compose.onNodeWithTag("replies_more_asked", useUnmergedTree = true).assertDoesNotExist()
     }

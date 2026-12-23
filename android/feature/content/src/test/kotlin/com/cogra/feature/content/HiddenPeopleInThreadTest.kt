@@ -142,7 +142,7 @@ class HiddenPeopleInThreadTest(private val leavesOut: Boolean) {
         assertOnce()
     }
 
-    /** CommentMenu.md:11 — at the tap, each with every reply under it, the reader's own among them (ReplyEntry.md:65). */
+    /** CommentMenu.md:11, ReplyEntry.md:65: at the tap, each with every reply under it, the reader's own too. */
     @Test
     fun aHideTakesTheirCommentsOutAtTheTap() = runTest(dispatcher) {
         server.add("c1", bo).add("c2", ada).add("mine", me, under = "c2").add("c3", bo)
