@@ -2987,7 +2987,7 @@ describe("the standing card of an account that can never sign again", () => {
     expect(screen.queryByText("Your key isn't on this browser")).not.toBeInTheDocument();
     expect(screen.queryByTestId("feed.keyCard.restore")).not.toBeInTheDocument();
     // FeedLockLost.md:9: the notice first; the post after both.
-    const notice = screen.getByTestId("feed.lockLostNotice");
+    const notice = await screen.findByTestId("feed.lockLostNotice");
     expect(notice.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const first = screen.getByTestId(byNode("feed.card", "p1"));
     expect(card.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -2997,13 +2997,13 @@ describe("the standing card of an account that can never sign again", () => {
     await keylessFeed("none");
     const card = await screen.findByTestId(byNode("feed.keyCard", "none"));
     expect(card.getAttribute("style")).not.toContain("tertiary-container");
-    expect(screen.getByTestId("feed.lockLostNotice").getAttribute("style")).toContain("tertiary-container");
+    expect((await screen.findByTestId("feed.lockLostNotice")).getAttribute("style")).toContain("tertiary-container");
   });
 
   it("stands after Got it", async () => {
     await keylessFeed("none");
     await screen.findByTestId(byNode("feed.keyCard", "none"));
-    fireEvent.click(screen.getByTestId("feed.lockLostNotice.dismiss"));
+    fireEvent.click(await screen.findByTestId("feed.lockLostNotice.dismiss"));
     expect(screen.queryByTestId("feed.lockLostNotice")).not.toBeInTheDocument();
     expect(screen.getByTestId(byNode("feed.keyCard", "none"))).toHaveTextContent(KEY_GONE_LAW);
   });

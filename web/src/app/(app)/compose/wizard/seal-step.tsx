@@ -52,6 +52,7 @@ import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { AttachmentPad } from "@/lib/ui2/compose/attachment-pad";
 import { UnreachableConfirm } from "@/lib/ui2/compose/unreachable-confirm";
 import { AttachmentReadout, AttachmentStanding } from "@/lib/ui/attachment-readout";
+import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { LicenseRows } from "@/lib/ui/license-rows";
 import { TransportError } from "@/lib/ui/transport-error";
@@ -342,18 +343,26 @@ export function SealStep({
         // An account that can never sign again keeps no draft for later: the
         // header is its way out (ComposeKeyAbsent.md:23, :25).
         <KeyGoneOr gone={<KeyGonePanel testId="wizard-key-absent" />}>
-          <NoticePanel
-            title="Your key isn't on this browser"
-            help={{ label: "Your key", onOpen: onKeyHelp, testId: "wizard-key-help" }}
-            testId="wizard-key-absent"
-          >
-            <PillButton testId="wizard-restore-key" variant="inverse" full onClick={onRestoreKey}>
-              Restore the key
-            </PillButton>
-          </NoticePanel>
-          <PillButton testId="wizard-keep-draft" variant="text" full onClick={onKeepDraft}>
-            Keep the draft, restore later
-          </PillButton>
+          {(noBackup) => (
+            <>
+              <NoticePanel
+                title="Your key isn't on this browser"
+                help={{ label: "Your key", onOpen: onKeyHelp, testId: "wizard-key-help" }}
+                testId="wizard-key-absent"
+              >
+                {noBackup ? (
+                  <NoticeLine>{NO_BACKUP_LINE}</NoticeLine>
+                ) : (
+                  <PillButton testId="wizard-restore-key" variant="inverse" full onClick={onRestoreKey}>
+                    Restore the key
+                  </PillButton>
+                )}
+              </NoticePanel>
+              <PillButton testId="wizard-keep-draft" variant="text" full onClick={onKeepDraft}>
+                Keep the draft, restore later
+              </PillButton>
+            </>
+          )}
         </KeyGoneOr>
       ) : fault?.kind === "offline" || fault?.kind === "notThrough" ? (
         // No answer, or an answered fault of the whole act: the same foot, its own

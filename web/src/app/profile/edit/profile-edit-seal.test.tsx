@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { outcomeOf, useProfileChange, type ProfileChangeOutcome } from "@/lib/profile/profile-change";
 import { createTokenStore } from "@/lib/session/token-store";
 import { createStubStanceData } from "@/lib/stance/stub-stance-data";
-import { forgetTheLostLock, KEY_GONE_LAW, loseTheLock } from "@/test/key-gone";
+import { forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { renderWithProviders } from "@/test/providers";
 import {
   BUG_FACT,
@@ -317,5 +317,33 @@ it("says the account can't sign anymore at the change's seal, with Not now alone
   } finally {
     store.clear();
     forgetTheLostLock("u1");
+  }
+});
+
+// KeyElsewhereNoBackup.md:17
+it("says at the change's seal that there is no backup, with no restore", async () => {
+  const store = createTokenStore();
+  store.save({ accessToken: "a", refreshToken: "r", accountId: "u1" });
+  try {
+    renderWithProviders(
+      <ProfileEditSeal
+        avatar={<span />}
+        change="A new bio"
+        hasKey={async () => false}
+        sign={vi.fn()}
+        onTaken={vi.fn()}
+        onBack={vi.fn()}
+        onLeave={vi.fn()}
+        onClosed={vi.fn()}
+      />,
+      { store, stanceData: createStubStanceData({ keyAbsent: true, noBackup: true }) },
+    );
+    await press();
+    expect(screen.getByTestId("profile-edit-seal-key-absent")).toHaveTextContent(NO_BACKUP_LAW);
+    expect(screen.queryByTestId("profile-edit-seal-restore")).not.toBeInTheDocument();
+    expect(screen.getByTestId("profile-edit-seal-key-help")).toBeInTheDocument();
+    expect(screen.getByTestId("profile-edit-seal-not-now")).toBeInTheDocument();
+  } finally {
+    store.clear();
   }
 });

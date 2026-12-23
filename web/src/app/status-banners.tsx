@@ -18,6 +18,7 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { securityNotices, type SecurityNotices } from "@/lib/session/security-notices";
 import { useRegistrationFlow, useRegistrationProgress } from "@/lib/signing/provider";
 import { part, testAttributes } from "@/lib/ui/data-node";
+import { useBackedUp } from "@/lib/ui/key-gone";
 import { TransportError } from "@/lib/ui/transport-error";
 import { pillClassName } from "@/lib/ui2/pill-button";
 import { TaskCard } from "@/lib/ui2/task-card";
@@ -26,15 +27,19 @@ import { ApplicantStatus } from "./applicant-status";
 import { MemberStatus } from "./member-status";
 
 /**
- * THE DEAD LOCK'S NOTICE (FeedLockLost.md; `FeedLockLost`, `code` = `none`,
- * `wording` = `browser`): the sign-in found this account's set locked on this
- * browser, the lock could no longer open it, and what it held was deleted.
- * The sign-in posts it only when no key is left here, which on a browser is
- * the account with no recovery code: a browser never locks a backed key.
+ * THE DEAD LOCK'S NOTICE (FeedLockLost.md; `FeedLockLost`, `wording` =
+ * `browser`): the sign-in found this account's set locked on this browser, the
+ * lock could no longer open it, and what it held was deleted. The sign-in posts
+ * it when no key is left here, for an account with a recovery code too, so its
+ * words go by the server's word on the backup (the board's `code`).
  */
-export const LOCK_LOST_TITLE = "Your key is gone for good";
-export const LOCK_LOST_NOTICE =
+const LOCK_LOST_TITLE = "Your key is gone for good";
+const LOCK_LOST_NOTICE =
   "This browser held the only copy of your key, and it has no recovery code. Its lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back.";
+/** With a recovery code made, only what was kept here is gone (FeedLockLost.md:15, :17). */
+const LOCK_LOST_BACKED_TITLE = "What you kept here is gone";
+const LOCK_LOST_BACKED_NOTICE =
+  "Your draft and any opinions you kept pending here were locked, and that lock can't be opened anymore, so they're gone.";
 
 const LOCK_LOST_NODE = { path: "feed.lockLostNotice" } as const;
 
@@ -89,11 +94,22 @@ function SecurityNotice({ onDismiss }: { onDismiss: () => void }) {
 /**
  * The security notice's vehicle (FeedLockLost.md): the olive task card, the
  * brand ring and the mark, `Got it` alone, outlined, and no other control.
+ *
+ * IT WAITS FOR THE SERVER'S ANSWER: until the backup is read, and where that
+ * read failed, neither body is known to be true, so none is said and the notice
+ * stays kept, as the app keeps it, for the next time the feed opens.
  */
 function LockLostNotice({ onDismiss }: { onDismiss: () => void }) {
+  const backedUp = useBackedUp(true);
+  if (backedUp === null) return null;
   return (
     <div role="alert" className="flex flex-col">
-      <TaskCard tone="notice" title={LOCK_LOST_TITLE} body={LOCK_LOST_NOTICE} node={LOCK_LOST_NODE}>
+      <TaskCard
+        tone="notice"
+        title={backedUp ? LOCK_LOST_BACKED_TITLE : LOCK_LOST_TITLE}
+        body={backedUp ? LOCK_LOST_BACKED_NOTICE : LOCK_LOST_NOTICE}
+        node={LOCK_LOST_NODE}
+      >
         <div className="flex flex-wrap gap-2">
           <button
             type="button"

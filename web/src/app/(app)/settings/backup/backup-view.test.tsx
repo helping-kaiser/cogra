@@ -6,7 +6,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import type { StanceData } from "@/lib/stance/stance-data";
 import { fakeIdentityStore } from "@/test/identity";
-import { forgetTheLostLock, KEY_GONE_LAW, loseTheLock } from "@/test/key-gone";
+import { forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { renderWithProviders } from "@/test/providers";
 import { BackupView } from "./backup-view";
 
@@ -267,6 +267,15 @@ describe("the recovery-code screens", () => {
     expect(screen.getByRole("heading", { level: 1, name: "A new recovery code" })).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByText("Create a new recovery code")).not.toBeInTheDocument();
+  });
+
+  // KeyElsewhereNoBackup.md:17: no code keeps working where none was made.
+  it("says there is no backup, with no restore and no word of a current code", async () => {
+    renderBackup({ stanceData: createStubStanceData({ keyAbsent: true, noBackup: true }) });
+    await waitFor(() => expect(screen.getByTestId("settings_backup_no_actor")).toHaveTextContent(NO_BACKUP_LAW));
+    expect(screen.queryByText(/keeps working/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("settings_backup_restore")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Your key" })).toBeInTheDocument();
   });
 
   // SettingsBackupKeyAbsent.md:25

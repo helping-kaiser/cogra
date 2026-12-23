@@ -21,7 +21,7 @@ import { echoedMedia } from "@/test/media-echo";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { fakeWriteSigner } from "@/test/registration";
 import { settleFetches } from "@/test/fetch";
-import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock } from "@/test/key-gone";
+import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { DEFAULT_P_DIRECTED, emptyWizard, type WizardState } from "@/lib/compose/wizard";
@@ -761,6 +761,21 @@ describe("the compose wizard", () => {
 
     expect(await screen.findByTestId("wizard-key-absent")).toBeInTheDocument();
     expect(screen.queryByTestId("wizard-sign")).not.toBeInTheDocument();
+    expect(screen.getByTestId("wizard-keep-draft")).toBeInTheDocument();
+  });
+
+  // KeyElsewhereNoBackup.md:17: the key is on another device, so the draft can
+  // still wait for it.
+  it("says at the seal that there is no backup, with no restore and the draft kept on offer", async () => {
+    server.use(backupAnswers("none"));
+    render(fakeDrafts(), false);
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "words" } });
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    await waitFor(() => expect(screen.getByTestId("wizard-key-absent")).toHaveTextContent(NO_BACKUP_LAW));
+    expect(screen.queryByTestId("wizard-restore-key")).not.toBeInTheDocument();
+    expect(screen.getByTestId("wizard-key-help")).toBeInTheDocument();
     expect(screen.getByTestId("wizard-keep-draft")).toBeInTheDocument();
   });
 

@@ -87,14 +87,15 @@ export function KeyAbsentNotice({
 }
 
 /**
- * THE KEY-ABSENT SEAL AT AN EDIT (CommentEdit.md:147, CommentEditVideo.md:93;
+ * THE KEY-ABSENT SEAL AT AN EDIT (EditCompose.md:135, CommentEdit.md:147, CommentEditVideo.md:93;
  * round 87, jakob 2026-12-11): pressing `Sign the edit` with the key not on
  * this browser stages and signs nothing; the key's notice stands in the
  * commit's place, `Restore the key` inside it, and `Not now` its way out back
  * to the edit with the changes as they were. An edit keeps no draft, so never
  * `Keep the draft, restore later`. The profile seal's own notice
  * (`change-seal.tsx`), at edit scale. An account that can never sign again
- * reads its own words over the same `Not now` (CommentEdit.md:195).
+ * reads its own words over the same `Not now` (CommentEdit.md:195), and one with
+ * no backup the no-backup sentence and no restore (KeyElsewhereNoBackup.md:17).
  */
 export function EditKeyAbsentNotice({
   onHelp,
@@ -119,23 +120,31 @@ export function EditKeyAbsentNotice({
 }) {
   return (
     <KeyGoneOr gone={<SealKeyGoneNotice testIdPrefix={testIdPrefix} onNotNow={onNotNow} />}>
-      <NoticePanel
-        title={KEY_ABSENT_TITLE}
-        help={{ label: "Your key", onOpen: onHelp, testId: `${testIdPrefix}-key-help` }}
-        testId={`${testIdPrefix}-key-absent`}
-      >
-        <Link
-          href={restoreFrom === null ? RESTORE_ROUTE : `${RESTORE_ROUTE}${restoreQuery(restoreFrom)}`}
-          onClick={onRestore}
-          data-testid={`${testIdPrefix}-restore`}
-          className={pillClassName({ variant: "inverse", full: true })}
-        >
-          Restore the key
-        </Link>
-      </NoticePanel>
-      <PillButton testId={`${testIdPrefix}-not-now`} variant="text" full onClick={onNotNow}>
-        Not now
-      </PillButton>
+      {(noBackup) => (
+        <>
+          <NoticePanel
+            title={KEY_ABSENT_TITLE}
+            help={{ label: "Your key", onOpen: onHelp, testId: `${testIdPrefix}-key-help` }}
+            testId={`${testIdPrefix}-key-absent`}
+          >
+            {noBackup ? (
+              <NoticeLine>{NO_BACKUP_LINE}</NoticeLine>
+            ) : (
+              <Link
+                href={restoreFrom === null ? RESTORE_ROUTE : `${RESTORE_ROUTE}${restoreQuery(restoreFrom)}`}
+                onClick={onRestore}
+                data-testid={`${testIdPrefix}-restore`}
+                className={pillClassName({ variant: "inverse", full: true })}
+              >
+                Restore the key
+              </Link>
+            )}
+          </NoticePanel>
+          <PillButton testId={`${testIdPrefix}-not-now`} variant="text" full onClick={onNotNow}>
+            Not now
+          </PillButton>
+        </>
+      )}
     </KeyGoneOr>
   );
 }

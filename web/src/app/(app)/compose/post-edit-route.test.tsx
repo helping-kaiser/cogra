@@ -18,7 +18,7 @@ import { postBackingHandler } from "@/test/backing";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere, meHandler } from "@/test/invites";
-import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock } from "@/test/key-gone";
+import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { echoedMedia } from "@/test/media-echo";
 import { renderWithProviders } from "@/test/providers";
@@ -1157,7 +1157,7 @@ describe("PostEditRoute — signing", () => {
     draw({ keyOnDevice: false });
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
-    expect(await screen.findByTestId("home_restore")).toBeInTheDocument();
+    expect(await screen.findByTestId("post-edit-restore")).toBeInTheDocument();
     expect(prepared).toBe(false);
   });
 
@@ -1172,7 +1172,7 @@ describe("PostEditRoute — signing", () => {
     draw({ keyOnDevice: false });
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "Kept across the restore." } });
     fireEvent.click(sign());
-    const door = await screen.findByTestId("home_restore");
+    const door = await screen.findByTestId("post-edit-restore");
     expect(door).toHaveAttribute("href", `/restore?from=${encodeURIComponent("/compose?post=p1&resume=1")}`);
     const stored = window.localStorage.length;
     fireEvent.click(door);
@@ -1184,7 +1184,7 @@ describe("PostEditRoute — signing", () => {
       { store: signedInStore(), writeSigner: fakeWriteSigner() },
     );
     expect(await screen.findByTestId("postEdit.body.words.input")).toHaveValue("Kept across the restore.");
-    expect(screen.queryByTestId("home_restore")).toBeNull();
+    expect(screen.queryByTestId("post-edit-restore")).toBeNull();
     expect(sign()).toBeEnabled();
   });
 
@@ -1194,7 +1194,7 @@ describe("PostEditRoute — signing", () => {
     draw({ keyOnDevice: false });
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "Abandoned." } });
     fireEvent.click(sign());
-    fireEvent.click(await screen.findByTestId("home_restore"));
+    fireEvent.click(await screen.findByTestId("post-edit-restore"));
     cleanup();
     draw();
     expect(await screen.findByTestId("postEdit.body.words.input")).not.toHaveValue("Abandoned.");
@@ -1221,7 +1221,7 @@ describe("PostEditRoute — signing", () => {
     draw({ keyOnDevice: true });
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
-    expect(await screen.findByTestId("home_restore")).toBeInTheDocument();
+    expect(await screen.findByTestId("post-edit-restore")).toBeInTheDocument();
     expect(prepared).toBe(false);
   });
 
@@ -2316,10 +2316,10 @@ it("says the account can't sign anymore at Sign the edit, with Not now alone", a
     draw({ keyOnDevice: false });
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
-    const notice = await screen.findByTestId("post-edit-key-absent");
-    expect(notice.textContent).toBe(KEY_GONE_LAW);
+    await waitFor(() => expect(screen.getByTestId("post-edit-key-absent").textContent).toBe(KEY_GONE_LAW));
+    const notice = screen.getByTestId("post-edit-key-absent");
     expect(notice.querySelectorAll("a, button")).toHaveLength(0);
-    expect(screen.queryByTestId("home_restore")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("post-edit-restore")).not.toBeInTheDocument();
     expect(screen.queryByText("Delete account")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("post-edit-not-now"));
     expect(screen.getByTestId("postEdit.body.words.input")).toHaveValue("x");
@@ -2327,4 +2327,35 @@ it("says the account can't sign anymore at Sign the edit, with Not now alone", a
   } finally {
     forgetTheLostLock("acct-1");
   }
+});
+
+// EditCompose.md:135: the seal's way out reads `Not now`, back to the edit
+// with the batch as it was, and no draft is offered.
+it("gives the key-absent seal its Not now, back to the edit as it was", async () => {
+  serve(editablePost());
+  draw({ keyOnDevice: false });
+  fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+  fireEvent.click(sign());
+  const notice = await screen.findByTestId("post-edit-key-absent");
+  expect(notice).toHaveTextContent("Your key isn't on this browser");
+  expect(screen.getByTestId("post-edit-restore")).toBeInTheDocument();
+  expect(screen.queryByText(/Keep the draft/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByTestId("post-edit-key-help"));
+  expect(screen.getByTestId("post-edit-help")).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId("post-edit-not-now"));
+  expect(screen.queryByTestId("post-edit-key-absent")).not.toBeInTheDocument();
+  expect(screen.getByTestId("postEdit.body.words.input")).toHaveValue("x");
+  expect(sign()).toBeInTheDocument();
+});
+
+// KeyElsewhereNoBackup.md:17
+it("says at the key-absent seal that there is no backup, with no restore", async () => {
+  serve(editablePost());
+  server.use(backupAnswers("none"));
+  draw({ keyOnDevice: false });
+  fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+  fireEvent.click(sign());
+  await waitFor(() => expect(screen.getByTestId("post-edit-key-absent")).toHaveTextContent(NO_BACKUP_LAW));
+  expect(screen.queryByTestId("post-edit-restore")).not.toBeInTheDocument();
+  expect(screen.getByTestId("post-edit-not-now")).toBeInTheDocument();
 });
