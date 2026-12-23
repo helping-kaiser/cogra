@@ -1843,7 +1843,8 @@ pub enum ThreadOrder {
 pub struct Thread {
     /// The post or comment whose direct children are read.
     pub target: Uuid,
-    /// The requesting viewer; None for a guest.
+    /// The requesting viewer, whose hides leave rows out; None for a guest,
+    /// who has none.
     pub reader: Option<Uuid>,
     pub include_pending: bool,
 }
@@ -1855,6 +1856,10 @@ pub struct Thread {
 /// "Pagination"); oldest-first is that sequence reversed. `backward`
 /// serves `last`/`before` in the requested order; results always come
 /// back in it.
+///
+/// A person the reader hides has no entry here (api-spec.md "Private viewer
+/// state"). Nothing filters the branch under one: it hangs from an entry
+/// that is not served, and stays readable from that entry itself.
 ///
 /// An oldest-first walk is the newest-first walk run the other way and
 /// read back reversed: the `limit` entries after a cursor in one order are
@@ -1924,6 +1929,9 @@ async fn comments_landed(
                        LIMIT 1
                    ) v ON TRUE
                    WHERE c.target_id = $4
+                     AND NOT EXISTS (SELECT 1 FROM user_hidden_actors h
+                                     WHERE h.viewer_id = $6
+                                       AND h.hidden_id = c.author_id)
                      AND c.landed_epoch IS NOT NULL
                      AND ($1::bigint IS NULL
                           OR (c.landed_epoch, c.position) > ($1, $2))
@@ -1936,6 +1944,7 @@ async fn comments_landed(
             limit,
             thread.target,
             thread.include_pending,
+            thread.reader,
         )
         .fetch_all(pool)
         .await?
@@ -1963,6 +1972,9 @@ async fn comments_landed(
                    LIMIT 1
                ) v ON TRUE
                WHERE c.target_id = $4
+                 AND NOT EXISTS (SELECT 1 FROM user_hidden_actors h
+                                 WHERE h.viewer_id = $6
+                                   AND h.hidden_id = c.author_id)
                  AND c.landed_epoch IS NOT NULL
                  AND ($1::bigint IS NULL
                       OR (c.landed_epoch, c.position) < ($1, $2))
@@ -1973,6 +1985,7 @@ async fn comments_landed(
             limit,
             thread.target,
             thread.include_pending,
+            thread.reader,
         )
         .fetch_all(pool)
         .await?
@@ -1981,7 +1994,8 @@ async fn comments_landed(
 }
 
 /// The pending branch of the thread read; same `(instant, id)` keyset as
-/// [`list_posts_pending`], and for the same reason.
+/// [`list_posts_pending`], and for the same reason. The reader's hides are
+/// read inside the two bounded selects, so a page is filled past them.
 async fn comments_pending(
     pool: &PgPool,
     thread: Thread,
@@ -2019,6 +2033,9 @@ async fn comments_pending(
                    WHERE c.id IN (
                        (SELECT q.id FROM comments q
                         WHERE q.target_id = $4
+                          AND NOT EXISTS (SELECT 1 FROM user_hidden_actors h
+                                          WHERE h.viewer_id = $7
+                                            AND h.hidden_id = q.author_id)
                           AND q.landed_epoch IS NULL
                           AND ($1::timestamptz IS NULL
                                OR ($2::uuid IS NULL AND q.created_at > $1)
@@ -2028,6 +2045,9 @@ async fn comments_pending(
                        UNION ALL
                        (SELECT q.id FROM comments q
                         WHERE q.target_id = $4
+                          AND NOT EXISTS (SELECT 1 FROM user_hidden_actors h
+                                          WHERE h.viewer_id = $7
+                                            AND h.hidden_id = q.author_id)
                           AND $5::bigint IS NOT NULL
                           AND (q.landed_epoch, q.position) > ($5, $6::bigint)
                           AND ($1::timestamptz IS NULL
@@ -2045,6 +2065,7 @@ async fn comments_pending(
             thread.target,
             he,
             hp,
+            thread.reader,
         )
         .fetch_all(pool)
         .await?
@@ -2073,6 +2094,9 @@ async fn comments_pending(
                WHERE c.id IN (
                    (SELECT q.id FROM comments q
                     WHERE q.target_id = $4
+                      AND NOT EXISTS (SELECT 1 FROM user_hidden_actors h
+                                      WHERE h.viewer_id = $7
+                                        AND h.hidden_id = q.author_id)
                       AND q.landed_epoch IS NULL
                       AND ($1::timestamptz IS NULL
                            OR ($2::uuid IS NULL AND q.created_at < $1)
@@ -2082,6 +2106,9 @@ async fn comments_pending(
                    UNION ALL
                    (SELECT q.id FROM comments q
                     WHERE q.target_id = $4
+                      AND NOT EXISTS (SELECT 1 FROM user_hidden_actors h
+                                      WHERE h.viewer_id = $7
+                                        AND h.hidden_id = q.author_id)
                       AND $5::bigint IS NOT NULL
                       AND (q.landed_epoch, q.position) > ($5, $6::bigint)
                       AND ($1::timestamptz IS NULL
@@ -2097,6 +2124,7 @@ async fn comments_pending(
             thread.target,
             he,
             hp,
+            thread.reader,
         )
         .fetch_all(pool)
         .await?
@@ -2113,7 +2141,8 @@ async fn comments_pending(
 /// admits the unlanded entities exactly as `merge_walk` does, and the
 /// `EXISTS` restates the version lateral's row-elimination — that lateral
 /// is an inner join, so an entry with no version passing the gate is
-/// absent from the page and must be absent from the count.
+/// absent from the page and must be absent from the count. The reader's
+/// hides are restated the same way.
 pub async fn count_comments_for_target(
     pool: &PgPool,
     thread: Thread,
@@ -2122,6 +2151,9 @@ pub async fn count_comments_for_target(
         r#"SELECT COUNT(*)::bigint AS "total!"
            FROM comments c
            WHERE c.target_id = $1
+             AND NOT EXISTS (SELECT 1 FROM user_hidden_actors h
+                             WHERE h.viewer_id = $3
+                               AND h.hidden_id = c.author_id)
              AND ($2 OR c.landed_epoch IS NOT NULL)
              AND EXISTS (
                  SELECT 1 FROM comment_versions v
@@ -2129,6 +2161,7 @@ pub async fn count_comments_for_target(
              )"#,
         thread.target,
         thread.include_pending,
+        thread.reader,
     )
     .fetch_one(pool)
     .await?)
