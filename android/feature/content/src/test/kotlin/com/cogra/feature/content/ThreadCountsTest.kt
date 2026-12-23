@@ -150,7 +150,10 @@ class ThreadCountsTest {
         render { if (cards > 0) Count("p1", served = 3) }
         hide()
         assertThat(server.asked).isEmpty()
-        settle { cards = 1 }
+        cards = 1
+        // The card stands first; its read waits for the cards to settle.
+        compose.waitForIdle()
+        settle {}
         compose.onNodeWithTag("count_p1").assertTextEquals("1")
     }
 
