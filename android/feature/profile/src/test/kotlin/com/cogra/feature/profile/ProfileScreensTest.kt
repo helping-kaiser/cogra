@@ -426,8 +426,7 @@ class ProfileScreensTest {
         compose.onNodeWithTag((id / "name").tag).assertTextEquals("Deleted account")
         compose.onNodeWithTag((id / "handle").tag).assertDoesNotExist()
         compose.onNodeWithTag("profile.header.title").assertDoesNotExist()
-        compose.onNodeWithTag((id / "removalMark" / "line").tag)
-            .assertTextEquals("Deleted by the person whose account it was")
+        compose.onNodeWithTag((id / "removalMark" / "detail").tag).assertTextEquals(ACCOUNT_GONE)
         compose.onNodeWithTag((row / "message").tag).assertDoesNotExist()
         assertThat(slots.distinct().map { it.label }).containsExactly("this account")
     }
@@ -442,20 +441,19 @@ class ProfileScreensTest {
         compose.onNodeWithTag((id / "removalMark" / "when").tag).assertTextEquals("3d")
     }
 
-    // The deletion still running: no record of it yet, so no moment.
+    // ProfileDeleted.md; jakob 2026-12-23, record 139, point 3 — until the server says
+    // who deleted the account, the mark is its body alone: no line, no moment. The
+    // redacted name by itself names nobody.
     @Test
-    fun aDeletionStillRunningReadsTheLineWithNoMoment() {
-        render(deleted(removal = null), onBack = {})
-        compose.onNodeWithTag((id / "removalMark" / "line").tag)
-            .assertTextEquals("Deleted by the person whose account it was")
-        compose.onNodeWithTag((id / "removalMark" / "detail").tag).assertTextEquals(ACCOUNT_GONE)
-        compose.onNodeWithTag((id / "removalMark" / "when").tag).assertDoesNotExist()
-    }
+    fun aMarkWithNoRemovalServedReadsItsBodyAlone() = assertBodyAlone(deleted(removal = null))
 
-    // An agent this build cannot name: neither who nor when is said, the second sentence alone.
+    // The same for an agent this build cannot name.
     @Test
-    fun anUnknownAgentsMarkReadsItsSecondSentenceAlone() {
-        render(deleted(AccountRemoval(now.minus(Duration.ofDays(3)), AccountRemovalAgent.UNKNOWN)), onBack = {})
+    fun anUnknownAgentsMarkReadsItsBodyAlone() =
+        assertBodyAlone(deleted(AccountRemoval(now.minus(Duration.ofDays(3)), AccountRemovalAgent.UNKNOWN)))
+
+    private fun assertBodyAlone(state: ProfileUiState) {
+        render(state, onBack = {})
         compose.onNodeWithTag((id / "removalMark" / "line").tag).assertDoesNotExist()
         compose.onNodeWithTag((id / "removalMark" / "detail").tag).assertTextEquals(ACCOUNT_GONE)
         compose.onNodeWithTag((id / "removalMark" / "when").tag).assertDoesNotExist()
