@@ -807,6 +807,11 @@ works, so a new sign-in is not stuck. Once the hold ends, or becomes an
 ordinary freeze, the earlier locks open again. An ordinary freeze
 touches no lock.
 
+The Android app takes that `ACCOUNT_FROZEN` as "not now": it keeps the
+locked key and its lock id as they are, asks for no new lock, and finishes
+the sign-in with the key still locked. The first sign-in after the hold
+opens it. A sign-out before that ends the session and leaves the locked key.
+
 **What is not deleted.** While a legal hold stands, a deletion confirmed
 before it is not carried out, however long its deadline has passed; it
 is due again once the hold ends. An ordinary freeze does not stop a

@@ -25,6 +25,12 @@
 //   sign-in, deletes the dead ciphertext, and reports it once. Dead needs
 //   proof; a store that cannot read its own set is none: the set is kept and
 //   the sign-in waits for the retry, as for a release with no answer.
+//
+// UNDER A LEGAL HOLD (auth.md "A frozen account"): the server keeps a lock made
+// before the hold shut and refuses its release with `ACCOUNT_FROZEN`. That is no
+// dead lock: the set and its lock id stay as they are, no new lock is asked for,
+// and the sign-in completes with the set still sealed. The first sign-in after
+// the hold releases the same lock.
 
 package com.cogra.domain.identity
 
@@ -151,6 +157,8 @@ class DeviceLock @Inject constructor(
      */
     suspend fun signIn(account: String, password: String, accessToken: String, forget: Boolean): SignInLeg {
         val unlocked = unlock(account, password, accessToken) ?: return SignInLeg(ready = false, lockLost = false)
+        // Kept shut by a legal hold: nothing of the slot is touched, its lock neither re-held nor discarded.
+        if (unlocked == Unlocked.SHUT) return SignInLeg(ready = true, lockLost = false)
         val lockLost = unlocked == Unlocked.DEAD
         val ready = when {
             // The released lock stays this slot's lock: held again, never re-minted.
@@ -164,7 +172,7 @@ class DeviceLock @Inject constructor(
         return SignInLeg(ready, lockLost)
     }
 
-    private enum class Unlocked { NONE, OPENED, DEAD }
+    private enum class Unlocked { NONE, OPENED, DEAD, SHUT }
 
     /** UNLOCK (§3.5); null when no answer settled anything — keep the session and retry. */
     private suspend fun unlock(account: String, password: String, accessToken: String): Unlocked? {
@@ -177,7 +185,11 @@ class DeviceLock @Inject constructor(
         }
         return when (val released = locks.release(id, password, accessToken)) {
             is Outcome.Success -> opened(account, id, released.value, accessToken)
-            is Outcome.Refused -> if (released.has(ErrorCode.NOT_FOUND)) dead(account) else null
+            is Outcome.Refused -> when {
+                released.has(ErrorCode.ACCOUNT_FROZEN) -> Unlocked.SHUT
+                released.has(ErrorCode.NOT_FOUND) -> dead(account)
+                else -> null
+            }
             is Outcome.Failed -> null
         }
     }
