@@ -11,7 +11,7 @@ const DAY_OR_MONTH = /^\d{1,2}$/;
 const YEAR = /^\d{4}$/;
 
 /** The date in the contract's zero-padded form, or null where the three name no date that exists. */
-export function birthDateWire(typed: BirthDate): string | null {
+export function birthDateWire(typed: BirthDate, _today: Date = new Date()): string | null {
   const day = typed.day.trim();
   const month = typed.month.trim();
   const year = typed.year.trim();

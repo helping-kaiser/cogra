@@ -40,3 +40,33 @@ describe("birthDateWire", () => {
     expect(wire(day, month, year)).toBeNull();
   });
 });
+
+describe("birthDateWire, a date more than 120 years back", () => {
+  const today = new Date("2026-12-23T23:30:00Z");
+  const back = (day: string, month: string, year: string, at: Date = today) =>
+    birthDateWire({ day, month, year }, at);
+
+  it("passes a normal date", () => {
+    expect(back("7", "3", "1996")).toBe("1996-03-07");
+  });
+
+  it("passes the date exactly 120 years back", () => {
+    expect(back("23", "12", "1906")).toBe("1906-12-23");
+    expect(back("1", "1", "1907")).toBe("1907-01-01");
+  });
+
+  it.each([
+    ["22", "12", "1906"],
+    ["30", "11", "1906"],
+    ["31", "12", "1905"],
+    ["1", "1", "0096"],
+  ])("names no date for %j %j %j", (day, month, year) => {
+    expect(back(day, month, year)).toBeNull();
+  });
+
+  it("compares year, month and day as numbers on 29 February", () => {
+    const leapDay = new Date("2020-02-29T12:00:00Z");
+    expect(back("1", "3", "1900", leapDay)).toBe("1900-03-01");
+    expect(back("28", "2", "1900", leapDay)).toBeNull();
+  });
+});

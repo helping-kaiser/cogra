@@ -192,6 +192,16 @@ describe("Join's date of birth", () => {
     expect(screen.queryByTestId("join.birthDate.support")).not.toBeInTheDocument();
   });
 
+  it("reads a date more than 120 years back as one that does not exist", async () => {
+    const sent = answering(registered);
+    await openFilled();
+    typeDate("7", "3", "1800");
+    createAccount();
+    expectErrorState(NO_SUCH_DATE);
+    expect(dateValues()).toEqual(["7", "3", "1800"]);
+    expect(sent).toEqual([]);
+  });
+
   it("stands beside the other fields' own lines, each checked on its own", async () => {
     await openFilled();
     fireEvent.change(screen.getByTestId("join.handle.input"), { target: { value: "a!" } });
