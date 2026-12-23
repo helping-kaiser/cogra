@@ -1,5 +1,5 @@
-//! The Terms and the Privacy Policy over the wire (api-spec.md "Legal
-//! texts"; auth.md "Accepting the Terms"): the anonymous read of a
+//! The Terms, the Privacy Policy and the Imprint over the wire (api-spec.md
+//! "Legal texts"; auth.md "Accepting the Terms"): the anonymous read of a
 //! document's versions and text, the acceptance a registration records,
 //! and the accept step for a version announced later. Versions are
 //! announced here by writing their rows, as the migration seeds the
@@ -173,6 +173,52 @@ async fn both_documents_read_without_a_session(pool: PgPool) {
     }
 }
 
+/// A reader with no account reads the Imprint: its first version, in force
+/// and latest alike, with one text that holds the German and then the
+/// English, tagged as several languages. Both halves say they are a
+/// placeholder.
+///
+/// The Imprint reads without a session, as one text with the German before the English.
+/// ´claim:legal:the-imprint-reads-as-one-text-german-first´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_imprint_reads_as_one_text_german_first(pool: PgPool) {
+    let rig = rig(pool);
+    let read = document(&rig, "IMPRINT").await;
+    assert_eq!(read["kind"], "IMPRINT");
+    assert_eq!(read["inForce"]["version"], 1, "{read}");
+    assert_eq!(read["latest"], read["inForce"]);
+    let texts = read["inForce"]["texts"].as_array().expect("texts");
+    assert_eq!(texts.len(), 1, "{read}");
+    assert_eq!(texts[0]["language"], "mul");
+    let body = texts[0]["body"].as_str().expect("body");
+    assert!(body.starts_with("## Platzhalter\n"), "{body}");
+    let german = body.find("Platzhaltertext.").expect("the German text");
+    let english = body.find("Placeholder text.").expect("the English text");
+    assert!(german < english, "{body}");
+}
+
+/// The Imprint is accepted by nobody: a new account's acceptances and what
+/// waits for it are the Terms' alone, and a newer Imprint changes neither.
+///
+/// An Imprint version waits for no account.
+/// ´claim:legal:an-imprint-version-waits-for-nobody´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_imprint_version_waits_for_nobody(pool: PgPool) {
+    let rig = rig(pool);
+    let (id, token) = applicant(&rig, "reader").await;
+    let before = accepted(&rig, id).await;
+    announce(&rig, "imprint", 2, 0, 0).await;
+
+    assert_eq!(document(&rig, "IMPRINT").await["inForce"]["version"], 2);
+    assert_eq!(document(&rig, "TERMS").await["latest"]["version"], 1);
+    assert!(owed(&rig, &token).await.is_null());
+    assert_eq!(
+        accept(&rig, &token, 2).await["userErrors"],
+        json!([{ "code": "BAD_INPUT", "field": ["version"] }])
+    );
+    assert_eq!(accepted(&rig, id).await, before);
+}
+
 /// Between its announcement and its day a version is the latest and not
 /// yet in force; from its day on it is both. A version whose announcement
 /// lies ahead is served as neither, and one document's versions never
@@ -250,9 +296,11 @@ async fn no_announced_version_leaves_nothing_waiting(pool: PgPool) {
             .expect("empties");
     }
 
-    let read = document(&rig, "TERMS").await;
-    assert!(read["inForce"].is_null(), "{read}");
-    assert!(read["latest"].is_null(), "{read}");
+    for kind in ["TERMS", "PRIVACY_POLICY", "IMPRINT"] {
+        let read = document(&rig, kind).await;
+        assert!(read["inForce"].is_null(), "{read}");
+        assert!(read["latest"].is_null(), "{read}");
+    }
     let (id, token) = applicant(&rig, "early").await;
     assert!(accepted(&rig, id).await.is_empty());
     assert!(owed(&rig, &token).await.is_null());
