@@ -57,7 +57,7 @@ data class ChangePasswordUiState(
     val inFlight: Boolean = false,
     val done: Boolean = false,
 ) {
-    /** ChangePassword.md:45 — disabled while any of the three password fields is empty. */
+    /** ChangePassword.md:55 — disabled while any of the three password fields is empty. */
     val waiting: Boolean get() = current.isEmpty() || newPassword.isEmpty() || confirm.isEmpty()
 }
 
@@ -232,8 +232,9 @@ fun ChangePasswordScreen(
         Spacer(Modifier.height(24.dp))
         WaitingCommit(
             label = stringResource(R.string.change_password_commit),
-            // ChangePassword.md:45 — disabled with no line above it.
+            // ChangePassword.md:55 — disabled with no line above it, the reason spoken.
             reason = null,
+            spokenReason = stringResource(R.string.change_password_waiting),
             waiting = state.waiting,
             onCommit = onCommit,
             inFlight = state.inFlight,
