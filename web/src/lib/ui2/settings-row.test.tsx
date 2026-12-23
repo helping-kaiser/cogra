@@ -8,7 +8,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { SettingsRow } from "./settings-row";
+import { SettingsGroup, SettingsRow } from "./settings-row";
 
 const EMAIL = "a.very.long.address.for.the.settings.row@example.com";
 const classes = (id: string) => screen.getByTestId(id).className.split(/\s+/);
@@ -47,5 +47,32 @@ describe("SettingsRow's value", () => {
     expect(screen.getByTestId("settings.row.label").parentElement?.className.split(/\s+/)).toEqual(
       expect.arrayContaining(["flex-1", "min-w-0"]),
     );
+  });
+});
+
+// SettingsRow.jsx `help` (jakob 2026-11-12): the heading and its "?" share a row.
+describe("SettingsGroup's help", () => {
+  it("trails the heading in its own row, the heading taking the room before it", () => {
+    render(
+      <SettingsGroup label="Reading" help={<button type="button">?</button>} node={{ path: "settings.group" }}>
+        <SettingsRow label="A row" />
+      </SettingsGroup>,
+    );
+    const heading = screen.getByRole("heading", { level: 2, name: "Reading" });
+    expect(heading.nextElementSibling).toBe(screen.getByRole("button", { name: "?" }));
+    expect(heading.parentElement).toHaveClass("mb-2", "flex", "items-center", "gap-2");
+    expect(heading).toHaveClass("flex-1", "px-4");
+    expect(heading).not.toHaveClass("mb-2");
+  });
+
+  it("leaves a heading without one alone above its card", () => {
+    render(
+      <SettingsGroup label="Reading" node={{ path: "settings.group" }}>
+        <SettingsRow label="A row" />
+      </SettingsGroup>,
+    );
+    const heading = screen.getByTestId("settings.group.label");
+    expect(heading.parentElement).toBe(screen.getByTestId("settings.group"));
+    expect(heading).toHaveClass("mb-2", "px-4");
   });
 });
