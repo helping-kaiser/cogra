@@ -2351,7 +2351,8 @@ async fn approved_applicant(rig: &WireRig, inviter: &Member, handle: &str, sent:
 async fn a_platform_deletion_refuses_and_writes_nothing(pool: PgPool) {
     use store::PlatformRefusal as Refusal;
     let rig = rig(pool);
-    let mut cases: Vec<(&str, Uuid, fn(&Refusal) -> bool)> = Vec::new();
+    type Expected = fn(&Refusal) -> bool;
+    let mut cases: Vec<(&str, Uuid, Expected)> = Vec::new();
 
     cases.push(("unknown", Uuid::new_v4(), |r| *r == Refusal::NoAccount));
 
@@ -2515,7 +2516,8 @@ async fn a_platform_deletion_ends_an_unconfirmed_request(pool: PgPool) {
 }
 
 /// Runs the operator's command on the pool's database with `typed` on its
-/// standard input: whether it succeeded, and everything it printed.
+/// standard input: whether it succeeded, and everything it printed. A
+/// command that refuses exits without reading, so a failed write is none.
 async fn operate(pool: &PgPool, args: &[&str], typed: &str) -> (bool, String) {
     use sqlx::ConnectOptions;
     use std::process::Stdio;
@@ -2532,7 +2534,6 @@ async fn operate(pool: &PgPool, args: &[&str], typed: &str) -> (bool, String) {
         .spawn()
         .expect("runs");
     let mut stdin = child.stdin.take().expect("stdin");
-    // A command that refuses exits without reading, and the pipe is gone.
     let _ = stdin.write_all(typed.as_bytes()).await;
     drop(stdin);
     let ran = child.wait_with_output().await.expect("ends");
