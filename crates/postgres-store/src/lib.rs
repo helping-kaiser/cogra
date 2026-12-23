@@ -161,7 +161,9 @@ pub async fn ping(pool: &PgPool) -> Result<(), sqlx::Error> {
 mod tests {
     use super::*;
 
-    fn compared(applied: &[(i64, &[u8])], carried: &[(i64, &[u8])]) -> SchemaMatch {
+    type Entry = (i64, &'static [u8]);
+
+    fn compared(applied: &[Entry], carried: &[Entry]) -> SchemaMatch {
         compare(
             &applied.iter().copied().collect(),
             &carried.iter().copied().collect(),
@@ -174,8 +176,7 @@ mod tests {
     /// ´claim:migrations:a-database-is-behind-only-when-migrating-helps´
     #[test]
     fn a_database_is_behind_only_when_migrating_helps() {
-        let (one, two, three): ((i64, &[u8]), (i64, &[u8]), (i64, &[u8])) =
-            ((1, b"a"), (2, b"b"), (3, b"c"));
+        let (one, two, three): (Entry, Entry, Entry) = ((1, b"a"), (2, b"b"), (3, b"c"));
         let set = |count, newest| MigrationSet { count, newest };
 
         assert_eq!(compared(&[], &[]), SchemaMatch::Matching);
