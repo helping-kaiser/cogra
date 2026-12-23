@@ -1836,6 +1836,18 @@ pub enum ThreadOrder {
     OldestFirst,
 }
 
+/// What a thread read is over: whose direct children, for whom, and
+/// whether the unlanded ones are served. The page and its count take the
+/// same value, so they cannot be asked two different questions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Thread {
+    /// The post or comment whose direct children are read.
+    pub target: Uuid,
+    /// The requesting viewer; None for a guest.
+    pub reader: Option<Uuid>,
+    pub include_pending: bool,
+}
+
 /// A target's comments — the thread read (comment.md §2): direct
 /// children only, in `order` — newest-first is pending entries, then
 /// landed entries in landing order (a comment's landing position is its
@@ -1851,11 +1863,10 @@ pub enum ThreadOrder {
 /// `merge_walk`), behind both orders.
 pub async fn comments_for_target(
     pool: &PgPool,
-    target_id: Uuid,
+    thread: Thread,
     cursor: Option<ContentCursor>,
     backward: bool,
     limit: i64,
-    include_pending: bool,
     order: ThreadOrder,
 ) -> Result<Listing<Comment>, ContentError> {
     let cursor = resolve_comment_cursor(pool, cursor).await?;
@@ -1864,9 +1875,9 @@ pub async fn comments_for_target(
         cursor,
         backward != oldest_first,
         limit,
-        include_pending,
-        |c, back, n| comments_landed(pool, target_id, c, back, n, include_pending),
-        |c, back, n| comments_pending(pool, target_id, c, back, n),
+        thread.include_pending,
+        |c, back, n| comments_landed(pool, thread, c, back, n),
+        |c, back, n| comments_pending(pool, thread, c, back, n),
     )
     .await?;
     if oldest_first {
@@ -1879,11 +1890,10 @@ pub async fn comments_for_target(
 /// version lateral for the same reason it does in [`list_posts_landed`].
 async fn comments_landed(
     pool: &PgPool,
-    target_id: Uuid,
+    thread: Thread,
     cursor: Option<LandingOrder>,
     backward: bool,
     limit: i64,
-    include_pending: bool,
 ) -> Result<Vec<Comment>, ContentError> {
     let (ce, cp) = match cursor {
         Some(c) => (Some(c.landed_epoch), Some(c.position)),
@@ -1924,8 +1934,8 @@ async fn comments_landed(
             ce,
             cp,
             limit,
-            target_id,
-            include_pending,
+            thread.target,
+            thread.include_pending,
         )
         .fetch_all(pool)
         .await?
@@ -1961,8 +1971,8 @@ async fn comments_landed(
             ce,
             cp,
             limit,
-            target_id,
-            include_pending,
+            thread.target,
+            thread.include_pending,
         )
         .fetch_all(pool)
         .await?
@@ -1974,7 +1984,7 @@ async fn comments_landed(
 /// [`list_posts_pending`], and for the same reason.
 async fn comments_pending(
     pool: &PgPool,
-    target_id: Uuid,
+    thread: Thread,
     cursor: PendingFrom,
     backward: bool,
     limit: i64,
@@ -2032,7 +2042,7 @@ async fn comments_pending(
             at,
             after_id,
             limit,
-            target_id,
+            thread.target,
             he,
             hp,
         )
@@ -2084,7 +2094,7 @@ async fn comments_pending(
             at,
             after_id,
             limit,
-            target_id,
+            thread.target,
             he,
             hp,
         )
@@ -2106,8 +2116,7 @@ async fn comments_pending(
 /// absent from the page and must be absent from the count.
 pub async fn count_comments_for_target(
     pool: &PgPool,
-    target_id: Uuid,
-    include_pending: bool,
+    thread: Thread,
 ) -> Result<i64, ContentError> {
     Ok(sqlx::query_scalar!(
         r#"SELECT COUNT(*)::bigint AS "total!"
@@ -2118,8 +2127,8 @@ pub async fn count_comments_for_target(
                  SELECT 1 FROM comment_versions v
                  WHERE v.comment_id = c.id AND ($2 OR NOT v.pending)
              )"#,
-        target_id,
-        include_pending,
+        thread.target,
+        thread.include_pending,
     )
     .fetch_one(pool)
     .await?)

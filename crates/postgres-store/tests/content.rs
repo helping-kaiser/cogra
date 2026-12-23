@@ -6,7 +6,7 @@
 //! store's contract has to hold on its own.
 
 use postgres_store::content::{
-    self, Comment, ContentCursor, LandingOrder, Listed, Listing, Post, ThreadOrder,
+    self, Comment, ContentCursor, LandingOrder, Listed, Listing, Post, Thread, ThreadOrder,
 };
 use postgres_store::genesis;
 use sqlx::PgPool;
@@ -113,6 +113,15 @@ async fn comment(
     .expect("comment");
     tx.commit().await.expect("commit");
     id
+}
+
+/// The thread under `target` as a reader without a session asks for it.
+fn guest(target: Uuid, include_pending: bool) -> Thread {
+    Thread {
+        target,
+        reader: None,
+        include_pending,
+    }
 }
 
 /// Every version row of a post, oldest first, with its pending mark.
@@ -491,11 +500,10 @@ async fn the_comment_edit_whose_record_landed_last_renders_the_comment(pool: PgP
 
     let thread = content::comments_for_target(
         &pool,
-        host,
+        guest(host, true),
         None,
         false,
         10,
-        true,
         content::ThreadOrder::NewestFirst,
     )
     .await
@@ -637,16 +645,15 @@ async fn the_thread_count_admits_what_the_thread_read_serves(pool: PgPool) {
 
     let served = content::comments_for_target(
         &pool,
-        host,
+        guest(host, true),
         None,
         false,
         50,
-        true,
         content::ThreadOrder::NewestFirst,
     )
     .await
     .expect("thread");
-    let total = content::count_comments_for_target(&pool, host, true)
+    let total = content::count_comments_for_target(&pool, guest(host, true))
         .await
         .expect("count");
     assert_eq!(total, 3);
@@ -658,16 +665,15 @@ async fn the_thread_count_admits_what_the_thread_read_serves(pool: PgPool) {
 
     let landed = content::comments_for_target(
         &pool,
-        host,
+        guest(host, false),
         None,
         false,
         50,
-        false,
         content::ThreadOrder::NewestFirst,
     )
     .await
     .expect("landed thread");
-    let landed_total = content::count_comments_for_target(&pool, host, false)
+    let landed_total = content::count_comments_for_target(&pool, guest(host, false))
         .await
         .expect("landed count");
     assert_eq!(
@@ -687,13 +693,13 @@ async fn an_unanswered_target_counts_zero(pool: PgPool) {
     let host = post(&pool, author, Some(order(1, 1)), at(0), "nobody replied").await;
 
     assert_eq!(
-        content::count_comments_for_target(&pool, host, true)
+        content::count_comments_for_target(&pool, guest(host, true))
             .await
             .expect("count"),
         0
     );
     assert_eq!(
-        content::count_comments_for_target(&pool, host, false)
+        content::count_comments_for_target(&pool, guest(host, false))
             .await
             .expect("landed count"),
         0
@@ -744,7 +750,7 @@ async fn thread(
     limit: i64,
     order: ThreadOrder,
 ) -> Listing<Comment> {
-    content::comments_for_target(pool, host, cursor, backward, limit, true, order)
+    content::comments_for_target(pool, guest(host, true), cursor, backward, limit, order)
         .await
         .expect("thread")
 }
