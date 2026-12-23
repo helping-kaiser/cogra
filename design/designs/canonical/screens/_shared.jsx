@@ -4707,10 +4707,9 @@ function FoldRow({ title, open = false, expanded = open ? "true" : "false", turn
      bold title. The summary at the top is one, and so is the Privacy Policy's
      notice of the right to object: one block style;
    - a list, bulleted or numbered, TWO LEVELS (jakob 2026-12-22);
-   - a table, STACKED on a phone (jakob 2026-12-22): each row a block closed by
-     a hairline, its first cell a bold line, every other cell under its
-     column's name. A real table belongs to a wide screen, which no board
-     draws: readme §2 keeps the app behind the landing at phone width.
+   - a table, STACKED at every width (jakob 2026-12-22; 2026-12-23, M3): each
+     row a block closed by a hairline, its first cell a bold line, every other
+     cell under its column's name.
    The version line is the text's own first paragraph: nothing is drawn for it.
 
    THE LANGUAGE LINE heads the text (jakob 2026-12-22): one quiet underlined
@@ -4912,7 +4911,7 @@ function LegalList({ block, level = 1, ...named }) {
   );
 }
 
-/* The table on a phone: a row's first cell leads it, its other cells each
+/* The table, stacked: a row's first cell leads it, its other cells each
    under their column's name. */
 function LegalTable({ table, ...named }) {
   return (

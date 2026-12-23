@@ -60,7 +60,7 @@ ALWAYS a long heading, cell or address wraps inside the text's column, breaking 
 
 ALWAYS privacy.text.table is stacked GIVEN the page stands on a phone, each row a block, its first cell a bold line and every other cell under its column's name (jakob 2026-12-22)
 
-ALWAYS privacy.text.table is a real table, its columns side by side, GIVEN the page stands on a wide screen (jakob 2026-12-22)
+ALWAYS privacy.text.table is stacked at every width, on a wide screen as on a phone, and its columns never stand side by side (jakob 2026-12-23, M3)
 
 ALWAYS privacy.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, under privacy.text, privacy.loading or privacy.fault, whichever stands, GIVEN the reader is signed out, whichever door opened the page (jakob 2026-12-22)
 

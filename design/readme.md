@@ -15058,9 +15058,8 @@ still placeholder. The summary, and the Privacy Policy's notice of the right
 to object, stand as one style of set-apart block on the filled card's ground.
 `Contents` is one folded row under the summary, `About`'s row shared as
 `FoldRow`, and its entries jump to their sections, as a link inside the text
-to the same page does. Lists have two levels. A table is stacked on a phone;
-a wide screen gets a real one, in law only, since the landing is the one
-surface drawn wide (§2). One quiet line, `Deutsch` or `English`, swaps the
+to the same page does. Lists have two levels. A table is stacked at every
+width (jakob 2026-12-23). One quiet line, `Deutsch` or `English`, swaps the
 text in place at the same version. The read's wait and fault are drawn, and
 `Accept` waits as `Accepting…`. After the silent re-read of a newer Terms text
 the page stands at that text's top. Derived, with no ruling of their own:
