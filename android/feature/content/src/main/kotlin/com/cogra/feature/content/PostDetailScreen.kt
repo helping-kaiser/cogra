@@ -309,8 +309,8 @@ internal fun postOriginBack(from: String?): String? = when {
 
 /**
  * The back arrow's spoken name: the origin's when one is named. With none, a
- * page with no post to read names the feed (PostUnreachable.md:17); any other
- * keeps the plain `Back`.
+ * page with no post to read names the feed (PostUnreachable.md:17,
+ * PostNotFound.md:15, CommentNotFound.md:15); any other keeps the plain `Back`.
  */
 @Composable
 private fun backLabel(named: String?, nothingToRead: Boolean): String =
@@ -538,7 +538,7 @@ fun PostDetailScreen(
                     // post's title is the card's heading, above its media.
                     PageHeader(
                         onBack = onBack,
-                        backContentDescription = backLabel(backDescription, nothingToRead = state.unreachable),
+                        backContentDescription = backLabel(backDescription, nothingToRead = state.nothingToRead),
                         node = header,
                         action = {
                             DetailMenu(
