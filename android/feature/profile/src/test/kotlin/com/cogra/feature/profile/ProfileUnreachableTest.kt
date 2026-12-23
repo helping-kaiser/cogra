@@ -106,6 +106,7 @@ class ProfileUnreachableTest {
     fun theFaultStandsUntilTheRetryIsLateThenLoading() {
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("profile_retry").performClick()
+        advance(FRAMES)
         advance(100)
         assertThat(page.shown("profile_transport_error")).isTrue()
         assertThat(page.shown("profile_loading")).isFalse()
@@ -123,12 +124,17 @@ class ProfileUnreachableTest {
         assertThat(page.shown("profile_loading")).isFalse()
     }
 
+    /** What was written before the time passes is on its way to the screen when it starts. */
     private fun advance(millis: Long) {
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(millis)
         compose.waitForIdle()
     }
 
     private companion object {
         const val HALF_DP = 0.5f
+
+        /** A few frames: enough for a press to reach the screen, well inside 200ms. */
+        const val FRAMES = 48L
     }
 }

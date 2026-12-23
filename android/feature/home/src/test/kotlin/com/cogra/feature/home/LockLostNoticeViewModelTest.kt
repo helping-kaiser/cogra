@@ -96,6 +96,8 @@ class LockLostNoticeViewModelTest {
     fun gotItPutsTheNoticeAwayForGood() = runTest {
         val (vm, notices) = viewModel(Settings(backup = null))
         vm.code.launchIn(backgroundScope)
+        // The button stands once the words are known.
+        vm.code.first { it != null }
         vm.onGotIt()
         assertThat(notices.lockLost.first()).isFalse()
         assertThat(vm.code.value).isNull()
@@ -108,6 +110,8 @@ class LockLostNoticeViewModelTest {
     fun gotItUnderARecoveryCodeKeepsNoLostKey() = runTest {
         val (vm, notices) = viewModel(Settings(backup = Instant.parse("2026-11-01T10:00:00Z")))
         vm.code.launchIn(backgroundScope)
+        // The button stands once the words are known.
+        vm.code.first { it != null }
         vm.onGotIt()
         assertThat(notices.lockLost.first()).isFalse()
         assertThat(notices.keyGone.first()).isFalse()

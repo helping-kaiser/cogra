@@ -31,7 +31,9 @@ class LegalRetryTest {
     private val fault = LegalUiState.Failed(ReadFault.NO_SERVER)
     private var state by mutableStateOf<LegalUiState>(fault)
 
+    /** What was written before the time passes is on its way to the screen when it starts. */
     private fun advance(millis: Long) {
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(millis)
         compose.waitForIdle()
     }
@@ -47,6 +49,7 @@ class LegalRetryTest {
         }
         advance(FRAMES)
         compose.onNodeWithTag("$page.fault.retry").performClick()
+        advance(FRAMES)
         advance(100)
         stands("$page.fault", there = true)
         stands("$page.loading", there = false)
@@ -62,6 +65,7 @@ class LegalRetryTest {
         stands("$page.fault", there = true)
         stands("$page.loading", there = false)
         compose.onNodeWithTag("$page.fault.retry").performClick()
+        advance(FRAMES)
         advance(100)
         stands("$page.fault", there = true)
 
