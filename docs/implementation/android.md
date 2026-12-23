@@ -367,9 +367,10 @@ participation, never viewing
 affordances swapped for join entries — the bar rides those read
 surfaces for anonymous viewers too, its account-needing slots
 (compose, profile) asking in place via the join prompt; the
-login screen carries the invite and browse entries, and the
-join entries on the read surfaces push it, so back returns to
-the reading context. No guest session
+login screen carries the invite and browse entries. Signed out, its
+arrow and system Back open the bare feed, wherever it was opened
+from; over the join form on a session they bring the form back, and a
+sign-in taken there opens the app afresh on the feed. No guest session
 exists anywhere: an anonymous read simply carries no
 token. The reset mail's `/reset?token=` link lands on `ResetNew`
 as an App Link, which reads the link first
