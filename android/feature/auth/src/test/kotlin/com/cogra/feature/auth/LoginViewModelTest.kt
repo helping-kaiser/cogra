@@ -206,6 +206,7 @@ class LoginViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(tokens.current()).isEqualTo(AuthTokens("a", "r", "u1"))
         assertThat(vm.state.value.inProgress).isFalse()
+        assertThat(vm.state.value.signedIn).isTrue()
         assertThat(vm.state.value.error).isNull()
         // A clean grant posts no security notice.
         assertThat(notices.reuseDetectedAt.first()).isNull()
@@ -230,7 +231,7 @@ class LoginViewModelTest {
     }
 
     @Test
-    fun aRefusalSurfacesAndTypingClearsIt() = runTest(dispatcher) {
+    fun aRefusalStandsUntilTheNextPress() = runTest(dispatcher) {
         sessions.logInOutcome =
             Outcome.Refused(listOf(UserError(ErrorCode.INVALID_CREDENTIALS, "no match")))
         val vm = viewModel()
@@ -240,7 +241,11 @@ class LoginViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.error).isEqualTo(ErrorCode.INVALID_CREDENTIALS)
         assertThat(tokens.current()).isNull()
+        assertThat(vm.state.value.signedIn).isFalse()
         vm.onPasswordChange("wrong2")
+        // SignIn.md:79 — a line the server answered stands until the next press.
+        assertThat(vm.state.value.error).isEqualTo(ErrorCode.INVALID_CREDENTIALS)
+        vm.onSubmit()
         assertThat(vm.state.value.error).isNull()
     }
 
@@ -254,6 +259,7 @@ class LoginViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.transportFailed).isTrue()
         assertThat(vm.state.value.error).isNull()
+        assertThat(vm.state.value.signedIn).isFalse()
     }
 
     @Test

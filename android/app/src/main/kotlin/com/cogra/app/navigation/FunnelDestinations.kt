@@ -8,8 +8,11 @@ package com.cogra.app.navigation
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavBackStackEntry
@@ -27,6 +30,7 @@ import com.cogra.feature.auth.ResetExpiredRoute
 import com.cogra.feature.auth.ResetNewRoute
 import com.cogra.feature.auth.RestoreRoute
 import com.cogra.feature.invites.VouchAskRoute
+import com.cogra.feature.legal.LegalDoor
 import com.cogra.feature.onboarding.InviteEntryRoute
 import com.cogra.feature.onboarding.JoinRoute
 import com.cogra.feature.onboarding.KeyCeremonyRoute
@@ -61,26 +65,61 @@ internal fun NavGraphBuilder.funnel(shell: ShellScope) = with(shell) {
             onBack = { navController.popBackStack() },
         )
     }
-    composable<Login> {
-        LoginRoute(
-            onForgotPassword = { navController.navigate(PasswordReset) },
-            onJoin = { navController.navigate(InviteEntry()) },
-            onBrowse = { navController.navigate(Feed) },
-            // The signed-out root has nothing behind it; a visitor
-            // who arrived from a read surface does.
-            onBack = if (navController.previousBackStackEntry == null) {
-                null
-            } else {
-                { navController.popBackStack() }
-            },
-        )
-    }
+    composable<Login> { entry -> LoginDestination(entry) }
     composable<PasswordReset> {
         // The header's back arrow opens SignIn (Reset.md:3), also when the
         // request was reached from a dead link with nothing beneath it.
         PasswordResetRoute(onBack = { backToSignIn() })
     }
     composable<Restore> { RestoreDestination() }
+}
+
+/**
+ * SIGN IN (SignIn.md). Signed out, its arrow is a link to the bare view, never
+ * history, and system Back opens the same (:91, :95); as the signed-out first
+ * screen it has no arrow, and Back is the platform's (:97). Over a signed-in
+ * state both bring back what it opened over, the join layer (:9, :93).
+ *
+ * A taken sign-in flips the token store. Signed out, the phase holder then
+ * lands the reader. Over a session, where the phase does not change, the
+ * screen lands it itself, as [JoinDestination] lands a made account (:13).
+ */
+@Composable
+private fun ShellScope.LoginDestination(entry: NavBackStackEntry) {
+    val first = standsFirst(entry)
+    // Saved: a restored process composes this screen before the session is read again.
+    val overSession = rememberSaveable { signedIn == true }
+    // Above the route, whose own handler holds Back while a sign-in waits.
+    BackHandler(enabled = !first && signedIn == false) { navController.startOnFeedRoot() }
+    LoginRoute(
+        onForgotPassword = { navController.navigate(PasswordReset) },
+        onJoin = { navController.navigate(InviteEntry()) },
+        onBrowse = { navController.navigate(Feed) },
+        // An account CoGra froze has landed on its own screen by now, and keeps it.
+        onSignedIn = {
+            if (overSession && navController.currentBackStackEntry?.id == entry.id) navController.startOnFeedRoot()
+        },
+        onBack = if (first) {
+            null
+        } else {
+            { if (signedIn == false) navController.startOnFeedRoot() else navController.popBackStack() }
+        },
+    )
+}
+
+/**
+ * Whether nothing stands beneath sign-in. Asked only while [entry] is the
+ * screen in front: a predictive Back draws it under the screen still leaving,
+ * and its own way out draws it over a stack it is no longer on.
+ */
+@Composable
+private fun ShellScope.standsFirst(entry: NavBackStackEntry): Boolean {
+    fun inFront() = navController.currentBackStackEntry?.id == entry.id
+    fun nothingBeneath() = navController.previousBackStackEntry == null
+    val first by produceState(initialValue = !inFront() || nothingBeneath(), entry) {
+        navController.currentBackStackEntryFlow.collect { if (inFront()) value = nothingBeneath() }
+    }
+    return first
 }
 
 /**
@@ -165,9 +204,8 @@ internal fun NavGraphBuilder.linkLandings(shell: ShellScope) {
  * verifies whoever is signed in here, or nobody (:17): the way on is the
  * same for every session — where app-open lands for it, the applicant's feed
  * with the cards still owed or a member's feed (:9, :11, :19) — and reads
- * Sign in without one (:13, :15). System Back leaves to wherever the mail
- * link was opened from, never to a CoGra screen in its place (:23), as the
- * reset link's landing leaves.
+ * Sign in without one (:13, :15). System Back closes onto the running app, or
+ * leaves to the mail that opened it (:25, :27; [leaveToTheMail]).
  */
 @Composable
 private fun ShellScope.VerifyEmailDestination(entry: NavBackStackEntry) {
@@ -206,6 +244,7 @@ private fun ShellScope.VouchAskDestination(entry: NavBackStackEntry) {
             announce(line)
         },
         // Invites joins the Profile tab, its home (`ProfileHeader`'s Invites).
+        // A link opened it, so it names no origin (Invites.md:153).
         onInvites = { notice ->
             navController.popBackStack()
             if (navController.currentBackStackEntry?.destination.tab() == null) navController.startOnFeedRoot()
@@ -227,9 +266,8 @@ private fun ShellScope.VouchAskDestination(entry: NavBackStackEntry) {
  * SignIn in the landing's place, as the deletion's link does (:23). A
  * spent link — on its check before the form stands (:43), or on a press
  * while the form stood open (:41) — opens ResetExpired in the landing's
- * place. System Back leaves the app to wherever the mail link was opened
- * from, never to a CoGra screen in its place (:47): the landing goes, and
- * the task moves back.
+ * place. System Back closes onto the running app, or leaves to the mail that
+ * opened it (:63, :65; [leaveToTheMail]).
  */
 @Composable
 private fun ShellScope.ResetNewDestination(entry: NavBackStackEntry) {
@@ -247,8 +285,7 @@ private fun ShellScope.ResetNewDestination(entry: NavBackStackEntry) {
  * A SPENT RESET LINK (ResetExpired.md). `Reset your password` opens the
  * request in this screen's place with its field empty (:15) — a fresh
  * destination, so a fresh view model; `Sign in` opens SignIn (:17). System
- * Back leaves to wherever the mail link was opened from, as ResetNew's does
- * (:21).
+ * Back answers as ResetNew's does (:21, :23).
  */
 @Composable
 private fun ShellScope.ResetExpiredDestination(entry: NavBackStackEntry) {
@@ -334,7 +371,9 @@ private fun ShellScope.InviteEntryDestination(entry: NavBackStackEntry) {
     InviteEntryRoute(
         arrivalInviteId = route.inviteId,
         openedInvalid = route.invalid,
-        onJoin = { id, inviter -> openForm(entry, arrival, Join(id, inviter.handle, inviter.name, inviter.avatarUrl)) },
+        onJoin = { id, inviter ->
+            openForm(entry, arrival, Join(id, inviter.handle, inviter.displayName, inviter.avatarUrl))
+        },
         onDeadArrival = {
             leaveLanding(entry)
             announce(expired)
@@ -389,8 +428,8 @@ private fun ShellScope.JoinDestination(entry: NavBackStackEntry) {
             }
         },
         onAbout = { navController.navigate(About(plainBack = true)) },
-        onTerms = { navController.navigate(Terms(plainBack = true)) },
-        onPrivacy = { navController.navigate(PrivacyPolicy(plainBack = true)) },
+        onTerms = { navController.navigate(Terms(LegalDoor.JOIN)) },
+        onPrivacy = { navController.navigate(PrivacyPolicy(LegalDoor.JOIN)) },
         onSignIn = { navController.navigate(Login) },
         onSpent = { replaceLanding(entry, InviteEntry(invalid = true)) },
         onCreated = { if (overSignedIn) navController.startOnFeedRoot() },

@@ -35,6 +35,7 @@ import { forgetThread } from "@/app/comments/thread-memory";
 import { bookmarkHandlers, bookmarkLog } from "@/test/saved";
 import { citingRecord, citingRecords } from "@/test/inbound";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
+import { expectColoursOnlyMentions, expectKeepsNameUnits, LONG_HANDLE } from "@/test/names";
 import { expectWrapsLongWords } from "@/test/written";
 
 // The menu rows that go somewhere navigate rather than link, because a sheet
@@ -436,6 +437,26 @@ describe("PostView", () => {
     renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
     await openComments();
     expectWrapsLongWords(await within(await screen.findByTestId("post-comment-c1")).findByText(long));
+  });
+
+  // CommentCard.jsx `withMentions` (jakob 2026-12-21, long-text audit, Q1).
+  it("keeps a mention and a tag in a thread comment one unit each", async () => {
+    server.use(...thread("u1", [{ id: "c1", body: `Ask @${LONG_HANDLE}, it is under #saltmaps too` }]));
+    renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+    await openComments();
+    expectKeepsNameUnits(await within(await screen.findByTestId("post-comment-c1")).findByText(/^Ask/), [
+      `@${LONG_HANDLE}`,
+      "#saltmaps",
+    ]);
+  });
+
+  // design/readme.md §13: "Mentions render in `primary`".
+  it("draws a mention in a thread comment in primary, and a tag as plain words", async () => {
+    server.use(...thread("u1", [{ id: "c1", body: "Ask @ada, it is under #saltmaps too" }]));
+    renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+    await openComments();
+    const words = await within(await screen.findByTestId("post-comment-c1")).findByText(/^Ask/);
+    expectColoursOnlyMentions(words, ["@ada"]);
   });
 
   // ROUND 27 REGISTERS `stance.pending` on the detail and the thread: a pick
@@ -964,10 +985,10 @@ describe("PostView", () => {
     );
   });
 
-  // CommentMenu.md:11 — Hide from the thread: the menu closes, the thread
-  // stands as it was with the hidden person's comments where they stood, and
-  // the snackbar reads `@bob is hidden.` with Undo; no confirm.
-  it("hide_from_the_thread_keeps_the_persons_comments_and_snackbars_with_undo_and_no_confirm", async () => {
+  // CommentMenu.md:11, :51 — Hide from the thread: the menu closes, the
+  // person's comments leave at once, and the snackbar reads
+  // `@bob is hidden.` with Undo, which brings them back; no confirm.
+  it("hide_from_the_thread_takes_the_persons_comments_out_and_undo_brings_them_back", async () => {
     const log = hiddenLog();
     server.use(
       ...thread("u1", [
@@ -987,10 +1008,12 @@ describe("PostView", () => {
     expect(await screen.findByTestId("postDetail.snackbar")).toHaveTextContent("@bob is hidden.");
     expect(screen.getByTestId("postDetail.snackbar.action")).toHaveTextContent("Undo");
     await waitFor(() => expect(log.hides).toEqual([{ actor: "u2", at: null }]));
-    expect(screen.getByTestId("post-comment-c1")).toHaveTextContent("Theirs");
-    expect(screen.getByTestId("post-comment-c2")).toHaveTextContent("Theirs too");
+    expect(screen.queryByTestId("post-comment-c1")).toBeNull();
+    expect(screen.queryByTestId("post-comment-c2")).toBeNull();
     // Undo takes the hide back.
     fireEvent.click(screen.getByTestId("postDetail.snackbar.action"));
+    expect(screen.getByTestId("post-comment-c1")).toHaveTextContent("Theirs");
+    expect(screen.getByTestId("post-comment-c2")).toHaveTextContent("Theirs too");
     await waitFor(() => expect(log.unhides).toEqual(["u2"]));
   });
 
@@ -1015,19 +1038,24 @@ describe("PostView", () => {
   });
 
   // CommentMenu.md:17, :19 — while the author is hidden the row reads Unhide
-  // with their handle; the tap unhides, the thread stands, Undo offered.
+  // with their handle; the tap unhides, the thread stands, Undo offered. The
+  // comment stands because the thread was opened at it (ReplyEntry.md:67).
   it("a_hidden_authors_comment_reads_unhide_and_the_tap_unhides_with_undo", async () => {
     const log = hiddenLog();
     server.use(
       ...thread("u1", [{ id: "c1", body: "Theirs" }]),
       ...hiddenHandlers(log, { entries: [{ id: "u2", handle: "bob", displayName: "Bob", hiddenAt: "2026-10-01T00:00:00Z" }] }),
+      gqlLink.query("CommentParent", ({ variables }) =>
+        HttpResponse.json({
+          data: { comment: { __typename: "Comment", id: variables.id, target: { __typename: "Post", id: "p1" } } },
+        }),
+      ),
     );
-    renderWithProviders(<PostView postId="p1" />, {
+    renderWithProviders(<PostView postId="p1" landOn="c1" />, {
       store: storeFor("acct-1"),
       writeSigner: fakeWriteSigner(),
     });
     await waitFor(() => expect(log.reads).toBeGreaterThan(0));
-    await openComments();
     fireEvent.click(await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.menu", "c1")));
     const hide = () => within(screen.getByTestId("comment-menu-c1-sheet-body")).getByTestId("postDetail.menuSheet.hide");
     await waitFor(() => expect(hide()).toHaveTextContent("Unhide @bob"));
@@ -2123,9 +2151,9 @@ describe("PostView", () => {
       // raises the reader's comment menu whole, stacked over the thread: Save,
       // Cite in a new post, Hide @bob, Cited by, Opinions on this, License
       // terms, Report at the tail.
-      // CommentRemovedOtherMenu.md:7 — Hide on another's removed comment: the
-      // thread stands, the mark in its place, and the snackbar names the author.
-      it("hide_on_anothers_removed_comment_keeps_its_mark_and_snackbars_with_undo", async () => {
+      // CommentRemovedOtherMenu.md:7 — Hide on another's removed comment: it
+      // leaves the thread at once and the snackbar names the author.
+      it("hide_on_anothers_removed_comment_takes_it_out_and_snackbars_with_undo", async () => {
         const log = hiddenLog();
         server.use(
           ...thread("u1", [{ id: "c1", body: "Theirs", authorId: "u2", removal: gone() }]),
@@ -2141,7 +2169,7 @@ describe("PostView", () => {
         expect(screen.queryByRole("alertdialog")).toBeNull();
         expect(await screen.findByTestId("postDetail.snackbar")).toHaveTextContent("@bob is hidden.");
         await waitFor(() => expect(log.hides).toEqual([{ actor: "u2", at: null }]));
-        expect(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.removalMark", "c1"))).toBeInTheDocument();
+        expect(screen.queryByTestId(byNode("postDetail.threadSheet.commentCard.removalMark", "c1"))).toBeNull();
       });
 
       it("anothers_removed_comment_menu_reads_the_readers_comment_menu", async () => {
@@ -2772,7 +2800,7 @@ describe("PostView", () => {
                 __typename: "AuthSession",
                 accessToken: "access-2",
                 refreshToken: "refresh-2",
-                user: { __typename: "User", id: "u2" },
+                user: { __typename: "User", id: "u2", accountFreeze: null },
               },
               userErrors: [],
             },
@@ -4595,6 +4623,37 @@ describe("PostView — references", () => {
         expect(screen.queryByTestId("post-media-viewer")).toBeNull();
         expect(element.currentTime).toBe(15);
         expect(element.paused).toBe(false);
+      });
+
+      // The App Router unmounts the page another one is opened over, and mounts
+      // it anew on the way back (PostDetailVideo.md:45, :47).
+      it.each([
+        ["the reader had paused stands paused", true],
+        ["that was playing resumes", false],
+      ])("back from a page opened over the post, a clip %s", async (_, paused) => {
+        server.use(...withBody({ content: null, attachments: [clip("m1")] }));
+        function Routes() {
+          const [away, setAway] = useState(false);
+          return (
+            <>
+              <button data-testid="navigate" onClick={() => setAway(!away)} />
+              {away ? <p>A profile.</p> : <PostView postId="p1" />}
+            </>
+          );
+        }
+        renderWithProviders(<Routes />, { writeSigner: fakeWriteSigner() });
+        const media = async () => {
+          const element = (await screen.findByTestId("post-detail-clip-media")) as HTMLVideoElement;
+          await whenObserved(element);
+          return element;
+        };
+        expect((await media()).paused).toBe(false);
+        if (paused) fireEvent.click(screen.getByTestId("post-detail-clip-media-transport-play"));
+
+        fireEvent.click(screen.getByTestId("navigate"));
+        expect(screen.queryByTestId("post-detail-clip-media")).toBeNull();
+        fireEvent.click(screen.getByTestId("navigate"));
+        expect((await media()).paused).toBe(paused);
       });
 
       // THE DETAIL CLIP'S VEIL FACE (jakob 2026-09-24): a sensitive video

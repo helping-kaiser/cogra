@@ -22,9 +22,11 @@
 // does not send it away, its arrow brings the form back, and a sign-in taken
 // here switches this device to that account exactly as Create account does.
 //
-// THE INSTALLED WEB APP HAS NOTHING BEHIND ITS SIGN-IN (SignIn.md:3, :101): its
-// root is this screen, never the landing, so the header stands with no arrow.
-// Until the browser has said which it is, no arrow stands either.
+// THE INSTALLED WEB APP OPENS ON ITS SIGN-IN (SignIn.md:3, :101): its root is
+// this screen, never the landing, so with no place beneath the header stands
+// with no arrow and Back is the platform's. Opened from inside, the arrow and
+// system Back both open the bare feed (`system-back.ts`). Until the browser has
+// said which it is, no arrow stands.
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -49,6 +51,7 @@ import { FormPasswordField, FormTextField } from "@/lib/ui2/form-fields";
 import { LinkRow, LinkStack } from "@/lib/ui2/link-stack";
 import { TaskPage } from "@/lib/ui2/task-page";
 import { useSlowAnswer, WaitingCommit } from "@/lib/ui2/waiting-commit";
+import { SystemBack, useOpenedOverPlace } from "./system-back";
 
 /** The sign-in family's registered prefix — SignIn, SignInError, SignInExpired, SignInLimited (nodes.json `signIn`, round 28). */
 const SIGN_IN: DataNode = { path: "signIn" };
@@ -88,7 +91,8 @@ export function LoginForm({
   const store = useTokenStore();
   const phase = useAuthPhase();
   const router = useRouter();
-  const inBrowser = useInstalledApp() === false;
+  const installed = useInstalledApp();
+  const overPlace = useOpenedOverPlace();
   const clientLock = useDeviceLock();
   const lock = deviceLock ?? clientLock;
 
@@ -126,6 +130,18 @@ export function LoginForm({
   const fault = error !== null ? loginMessage(error) : failedLine;
   // SignIn.md: the ways out refuse a press from 200ms after the press until the answer.
   const exitsHeld = useSlowAnswer(inProgress);
+
+  const backHref = joinLayer ?? (installed === true ? "/feed" : "/");
+  const arrowStands = joinLayer !== null || installed === false || (installed === true && overPlace === true);
+  // Over the join layer the step beneath is the form itself, so Back is taken
+  // only where the form's address was opened cold. A reader signed in when the
+  // screen opens is on the way out of it, and Back is not taken for them.
+  const takesBack =
+    installed === true && (joinLayer === null ? phase === "signedOut" && overPlace === true : overPlace === false);
+  // Kept once taken: a session beginning here is leaving by its own navigation,
+  // and giving the entry back then would be a traversal that cancels it.
+  const [backTaken, setBackTaken] = useState(false);
+  if (takesBack && !backTaken) setBackTaken(true);
 
   /** Credentials changed: a session held for the old ones is not this sign-in's. */
   const dropHeld = () => {
@@ -194,13 +210,14 @@ export function LoginForm({
     <TaskPage
       node={SIGN_IN}
       entrance
-      backHref={joinLayer ?? "/"}
-      bandOnly={joinLayer === null && !inBrowser}
+      backHref={backHref}
+      bandOnly={!arrowStands}
       backLabel="Back"
       backHeld={exitsHeld}
       title="Sign in to CoGra"
       lead={signedOut ? "You've been signed out." : undefined}
     >
+      {backTaken && installed === true && <SystemBack href={backHref} held={exitsHeld} />}
       <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4" noValidate>
         <FormTextField
           label="Email"

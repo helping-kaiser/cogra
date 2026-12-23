@@ -35,7 +35,7 @@
 // composer's preview) is handed none and draws no slot.
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { isPending, type PostView } from "@/lib/api/content-api";
 import { postCover } from "@/lib/score/cover";
@@ -46,6 +46,7 @@ import { RemovedPlaceholder } from "@/lib/ui2/media/removed-placeholder";
 import { OverflowTrigger } from "@/lib/ui2/overflow-menu";
 import { RefsSheet } from "@/lib/ui2/refs-sheet";
 import type { ReferenceClaimNode } from "@/lib/references/claims";
+import { useCommentCount } from "@/lib/hidden/provider";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
 import { ActorChip } from "./actor-chip";
 import { Card } from "./card";
@@ -73,6 +74,7 @@ import { ShareButton } from "./share-button";
 import { StanceControl } from "./stance-control";
 import { shortTimestamp } from "./timestamp";
 import { TopicsLine } from "./topics-line";
+import { nameInText } from "./names";
 import { WRITTEN } from "./written";
 
 /** The tags-and-references sheet as the detail registers it (nodes.json, RefsSheet). */
@@ -305,6 +307,8 @@ export function PostCard({
     count: referenceCount,
     held: post.references,
   });
+  const actionRow = useRef<HTMLDivElement | null>(null);
+  const commentCount = useCommentCount(post, comments, actionRow);
   // THE NARROW-SHARE FOLD (design/readme.md, jakob 2026-09-17, sharpened
   // 2026-09-22 — PR #794): strictly below 360px the row sheds Share and the
   // host's menu leads with it instead (`PostMenuHost`); at 360 the wide
@@ -339,14 +343,14 @@ export function PostCard({
   const heading =
     title === null ? null : detail ? (
       <h1 className={`cg-selectable text-headline-small ${WRITTEN}`} {...testAttributes(part(node, "title"), `${testId}-title`)}>
-        {title}
+        {nameInText(title)}
       </h1>
     ) : (
       <h2
         className={`line-clamp-1 text-title-medium ${WRITTEN}`}
         {...testAttributes(part(node, "title"), `${testId}-title`)}
       >
-        {title}
+        {nameInText(title)}
       </h2>
     );
 
@@ -389,7 +393,7 @@ export function PostCard({
                 : `text-body-medium ${WRITTEN} ${open ? "" : "line-clamp-[18]"}`
             }
           >
-            {words}
+            {nameInText(words)}
           </p>,
           "text",
           !media,
@@ -406,7 +410,7 @@ export function PostCard({
               detail || open ? "" : "line-clamp-2"
             }`}
           >
-            {description}
+            {nameInText(description)}
           </p>,
           "text",
           !media && !hasWords,
@@ -680,6 +684,7 @@ export function PostCard({
           every reader has, and the last affordance reachable without crossing
           the first. Spreading is a distribution, not a re-ranking. */}
       <div
+        ref={actionRow}
         {...testAttributes(part(node, "actionRow"), `${testId}-affordances`)}
         className="flex w-full min-w-0 flex-nowrap items-center justify-between gap-2"
       >
@@ -703,7 +708,7 @@ export function PostCard({
           />
         )}
         <CommentCount
-          count={comments}
+          count={commentCount}
           // THE SHEET WINS WHEREVER IT IS OFFERED. A card handed a door to the
           // thread opens the thread; the route is the fallback for a card
           // mounted where no sheet is (a link is still better than a control

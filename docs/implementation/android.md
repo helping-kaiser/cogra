@@ -79,17 +79,34 @@ steps of every write — the proposal pre-commitment, then the
 approval witness over the act the host sealed — its body and both
 commitments, not the seal
 ([substrate.md §6](../primitive/substrate.md#6-authoring-path-and-admission)).
-The key leaves the device only when its holder asks it to — the
-`KeyExport` screen, gated on `BiometricPrompt` with the device
-credential, over a `FLAG_SECURE` window
-([auth.md "Key export"](auth.md#key-export)) — and never over the
-wire. The same gate stands in front of replacing the recovery
-code, so no single tap destroys a backup. A displayed code is
-dismissed only by being typed or pasted back, and the copy button
-beside it flags its clip sensitive
+The key leaves the device only when its holder asks it to — on the
+`KeyExport` screen, or in the key step (`KeyStep`) of the surfaces
+that can leave the key behind: signing out without a backup, the
+deletion request and its grace page. Both are gated on
+`BiometricPrompt` with the device credential, over a `FLAG_SECURE`
+window ([auth.md "Key export"](auth.md#key-export)), and never send
+it over the wire. One holder, `KeyExportViewModel`, keeps a shown key
+in memory only, until its surface closes or the active account changes.
+The step reports nothing to the surface it stands on, so none of that
+surface's acts can wait on the unlock or on a copy. The same gate
+stands in front of replacing the recovery code, so no single tap
+destroys a backup. A displayed code is dismissed only by being typed
+or pasted back, and the copy button beside it flags its clip sensitive
 ([auth.md "Key recovery"](auth.md#key-recovery)); both live in
 `core:designsystem`, since the ceremony and settings show the
 same code the same way.
+
+An applicant's immediate account deletion (`DeleteApplicantAccount`)
+follows the "don't remember me" opt-in of the account that pressed it
+([auth.md "Sign-out"](auth.md#sign-out)). Once the server has answered
+that the account is gone, the session ends, and a flagged account's
+things then leave the phone in one edit, locked or in the clear: its
+copy of the key, backed or not, the draft, kept picks, `Didn't sign`
+rows, did-not-land cards and the rest of its slot. A remembered
+account keeps them all. The removal names the account, so no other
+slot is touched, and it does not run when another account is signed in
+by then. A session that ends any other way never removes them.
+
 The app pre-signs each act under two nonces drawn independently —
 a content nonce and a dependency nonce — and keeps both on the
 device until approval; the sealed act the host returns carries
@@ -133,6 +150,11 @@ loop is also session-bound: it watches the token store, and the
 end of the session — sign-out, the reuse-detected token clear, an
 account switch — cancels it and resets the flow's state, so a
 signed-out device never polls and a new session starts clean.
+The bell's dot and its unsent marks, the picks just signed and an
+acceptance not yet said go the same way (`NotificationBell`,
+`StanceSignals`, `TermsAcceptance`). The deletion standing
+(`AccountDeletionState`) goes when another account takes the place; at a
+plain session end the shell reads its deadline first, then forgets it.
 
 ## Degrade, never crash
 
@@ -166,6 +188,9 @@ Three failure classes the app absorbs instead of dying:
   read fault. The fault reflects the last *completed* fetch — it
   clears on success, never eagerly at fetch start, so a failed
   retry never flashes the error surface.
+  The copy of a post a surface opens on (`SeenPosts`) goes when the account's
+  session on the device ends or another account takes its place.
+  The score traces the deeper levels read (`TraceSession`) go with it.
 
 ## Media
 
@@ -234,11 +259,14 @@ up is an AGP and Kotlin migration, not a dependency bump.
   ([Manage audio focus](https://developer.android.com/media/optimize/audio-focus)),
   switched on with the sound (`takesPartInAudio`), so a muted feed never
   stops the reader's music. A clip the system stopped for good counts as
-  paused, on its screen and after leaving it; a passing interruption is
-  waited out. The system reports the headphones only while something
-  plays, so each surface compares the connected outputs at its leaving
-  and at the return (`Headphones`), and a clip whose headphones came out
-  meanwhile stands paused.
+  paused (`DeviceStops`, kept by the clip until it plays again): on a card
+  and on a comment it stands still with its play disc, where autoplay is
+  allowed too, and it keeps the stage while it qualifies. A passing
+  interruption is waited out and shows nothing. The system reports the
+  headphones only while something plays, so each surface compares the
+  connected outputs when it is left or covered by a sheet or the pad, and
+  at the return (`Headphones`); a clip whose headphones came out meanwhile
+  is one the system stopped.
 - **The stream fits a clip by its own shape.** `streamScale` decides it,
   for the stream alone: a clip of 9:16 or taller, or within one percent
   of 9:16, stands as tall as the stage, its sides cut evenly and nothing
@@ -251,6 +279,20 @@ up is an AGP and Kotlin migration, not a dependency bump.
   the opinion pad does (`CoversSurface`). The sheet is another
   [activity](https://developer.android.com/guide/components/activities/activity-lifecycle)
   over the app's, so the screen's next `ON_RESUME` says it is down.
+- **A sensitive veil never unveils at one press.** Every veil hands its
+  tap to one gate in the shell (`LocalVeilGate`, `VeilWindow.kt`): a
+  signed-in reader is asked `Show sensitive content?` (`Show` unveils the
+  post until the account's session on the device ends or another account
+  takes its place, `SensitiveReveals`; `Always show` also turns the
+  account's switch on),
+  a guest is asked to join and never unveils, and nothing answers while
+  the session resolves. `Always show` unveils at once and records the
+  switch only when the write has gone through; a write that fails says so
+  on the error snackbar with `Retry`, on the topmost surface's own host
+  (`VeilFaultsSpeakOn`). The window goes with its screen and its account.
+  Settings' switch asks before it turns on, saves optimistically, and
+  turns off at one tap.
+  A composition without the shell has no gate, and its veils lift at a tap.
 
 ## Accessibility
 
@@ -259,6 +301,15 @@ lands with its Compose semantics — content descriptions, roles,
 touch-target sizes — alongside its UI tests. A drag gesture
 always has a non-drag equivalent: the crop step's framing is
 completable with discrete nudge and zoom controls.
+
+Long text a person typed never covers another element
+([design/readme.md §13](../../design/readme.md#13-decided-in-design-sessions)). A handle or a tag
+in wrapping text is one unit (`NameInText`), a one-line place cuts
+the name and keeps the words around it (`NameInLine`), and either way
+the node speaks the text whole. Selectable text of this kind stands in
+`SelectableNames`, so a copy reads as it was written. A mention in a
+comment's words is the same unit in `primary` at the label-large weight
+(`NameInText`'s `mention`); it is coloured text and opens nothing.
 
 ## Screens
 
@@ -270,13 +321,16 @@ opened from, the bar lights that tab, and a tab switch saves the
 tab left and restores the one arrived at — design/readme.md "The
 bottom bar's re-tap ladder" holds the rules. Auth drives navigation:
 a phase flip lands on the new phase's root — `Login` signed
-out, the `Feed` tab signed in — with a cleared stack, so which
-stack reaches a destination is its access gate. The shell frames
+out, the `Feed` tab signed in, `Frozen` for a frozen account — with a
+cleared stack, so which stack reaches a destination is its access gate. The shell frames
 every read surface with the bottom bar
 ([design/readme.md §7](../../design/readme.md#7-components)) — the tabs plus the read
 drill-ins `PostDetail` and `Profile(handle)`; the task flows drop
 it. Tabs carry no back
-arrow, every inner screen carries one over `navigateUp()`. The
+arrow, every inner screen carries one over `navigateUp()`.
+`Invites(from)` carries the door's name for that arrow's words
+(`profile`, `notifications`, `kept-picks`); a link passes none and the
+arrow reads a plain `Back`. The
 account-status banners (the application cards, husk/restore, the
 reciprocation prompt — `feature:home`) ride above whichever tab
 is active until resolved.
@@ -302,10 +356,11 @@ is active until resolved.
 | `ComposePost(postId?)` (the bar's center action) | signed in | `/compose` (+`?post=<id>`) |
 | `Invites` (entry on the own profile) | signed in | `/invites` |
 | `Settings` (gear on the own profile) | signed in | `/settings` |
-| `Terms(plainBack)`, `PrivacyPolicy(plainBack)` | both (public read) | `/terms`, `/privacy` |
+| `Terms(door)`, `PrivacyPolicy(door)` | both (public read) | `/terms`, `/privacy` |
 | `KeyExport` | signed in | `/settings/key` |
 | `KeyCeremony` | signed in | `/key` |
 | `Restore` | signed in | `/restore` |
+| `Frozen` (a frozen account's one screen; no door and no link opens it) | frozen | the frozen account's screen |
 
 The read surfaces are public on every client — accounts gate
 participation, never viewing
@@ -314,9 +369,10 @@ participation, never viewing
 affordances swapped for join entries — the bar rides those read
 surfaces for anonymous viewers too, its account-needing slots
 (compose, profile) asking in place via the join prompt; the
-login screen carries the invite and browse entries, and the
-join entries on the read surfaces push it, so back returns to
-the reading context. No guest session
+login screen carries the invite and browse entries. Signed out, its
+arrow and system Back open the bare feed, wherever it was opened
+from; over the join form on a session they bring the form back, and a
+sign-in taken there opens the app afresh on the feed. No guest session
 exists anywhere: an anonymous read simply carries no
 token. The reset mail's `/reset?token=` link lands on `ResetNew`
 as an App Link, which reads the link first
@@ -332,12 +388,14 @@ stands**, signed in or out, and leaving its screen finds the app as it was
 a running app therefore do not ride Navigation's deep-link handling, which
 rebuilds the task's back stack for a link that arrives with
 `FLAG_ACTIVITY_NEW_TASK`: `ReadLink.kt` opens them with an ordinary
-`navigate`. System Back on the verification, reset and dead-deletion
-landings also moves the task back to the mail. A link that opens the app
+`navigate`. System Back on a mailed link's landing leaves the app
+for the mail only when the link opened the app. A link that opens the app
 has the owning tab's root beneath it, and a session never finds sign-in
 there; signed out, an invite's form stands over `Login`. The
 App Links filter claims `http` beside `https`, and a link of the claimed
-host is moved onto the web origin before any pattern reads it.
+host is moved onto the web origin before any pattern reads it. A comments
+sheet left open beneath keeps the comment it stood at: its list state is held
+outside the drawn sheet and saved with the back-stack entry (`CommentsSheetRoute`).
 
 **The app stands upright; the fullscreen viewer alone turns.** The one
 activity is `portrait` in the manifest, and `MediaViewer` lifts that with
@@ -353,6 +411,53 @@ orientation sensor (`PhoneTurn.kt`), under the reader's auto-rotate
 setting. On displays of 600dp and more
 [Android 16 ignores the lock](https://developer.android.com/develop/ui/compose/layouts/adaptive/app-orientation-aspect-ratio-resizability),
 and the app leaves that to the platform.
+
+### A frozen account
+
+While CoGra has an account frozen
+([auth.md "A frozen account"](auth.md#a-frozen-account)) `Frozen` stands
+in place of the whole shell: no bar, no tab, nothing beneath it, and a link
+that arrives opens nothing. `FrozenRoute` (`feature:settings`) draws the
+ordinary freeze's screen or the legal hold's, by the kind.
+
+**One place learns it.** `AccountFreezeInterceptor` (`core:network`) reads
+`accountFreeze` from the answers of the sign-in, the refresh and `me`, and
+`ACCOUNT_FROZEN` from every write the session sends; the part route's
+refusal records it too. A mailed link's refusal is left out: it is about the
+link's account. All go through `FreezeHearing`, which drops an answer whose
+request left before that of the newest one heard, into `AccountFreezeStore`,
+bound to the account id. The auth phase follows that store, so no screen
+handles a freeze itself and a cold start stands right before the first
+answer. The app reads `me` on every return to the foreground, which is also
+how it learns that a freeze has ended.
+
+**Nothing on the device is cleared by a freeze.** Drafts, kept picks and
+signing material stay. The ordinary screen signs out as Settings' row does.
+The legal hold's sign-out ends the session and clears nothing, whatever the
+don't-remember choice says (`SignOutKeepingEverything`).
+
+### Hidden people in an open thread
+
+The law is `ReplyEntry` and `CommentMenu` in
+`design/designs/canonical/behavior/`. The thread's holder
+(`CommentsViewModel`) keeps every comment it was served and who the
+reader hides; what is drawn is cut from the two
+(`ThreadRows.kt`, `shown()`), so a hide empties its rows at the tap and
+an `Undo` fills them again without a read.
+
+- **After the server takes a hide or an unhide**
+  (`HiddenSet.changes`) the open thread is read again as deep as it was
+  held, with every open branch, and replaced at once or not at all
+  (`ThreadReread`). Reads of one thread take turns, each taking its
+  cursor when its turn comes, so a page never lands on a list it does
+  not continue.
+- **A door at one comment** (`CommentLanding`) pages to it, or to the
+  place the thread's order gives it; a comment no page serves is read by
+  id and stood there. What the door reached stands whoever wrote it,
+  until its author is hidden anew.
+- **Comment counts on cards** are read again on their own
+  (`ThreadCounts.kt`), in one request for the cards on screen; the lists
+  keep every card they had.
 
 ### The legal pages
 
@@ -374,9 +479,40 @@ of them (raw HTML, a picture's description, a long table cell), so
 through Compose's `LinkAnnotation.Url`; a target inside the page is plain
 words.
 
-The back arrow is a plain `Back` over the join form and `Back to settings`
-over Settings (`plainBack`). The join form's fields, passwords included,
+The route names the door the page was opened from (`LegalDoor`), and the door
+names the back arrow: a plain `Back` over the join form, `Back to settings`
+over Settings. The join form's fields, passwords and date of birth included,
 stay in its own ViewModel under the page: in memory, never saved.
+
+**A Terms version that waits for the account** (`User.termsToAccept`) is the
+text the Terms page shows, with `Accept` at its end
+(`design/designs/canonical/behavior/TermsAccept.md`). One query brings the
+text and what waits, so the text never stands without its question; signed
+out, and on the Privacy Policy, no account is asked for. The press names the
+version shown, and an accepted one returns the reader to the page's door,
+whose snackbar reads `Terms accepted.`: Settings takes it as a navigation
+result, the join form has it on the shell's. A press that fails keeps the text
+and says why above `Accept`; one refused because CoGra announced a newer
+version reads that text in place, from its top, and says nothing.
+
+The press belongs to the app, not to the page (`TermsAcceptance`,
+`core:domain`): going back never calls it off. An acceptance that lands after
+the page was left is said on the shell's snackbar wherever the reader is, to
+the account that pressed and to no other, and moves nobody.
+
+### A citation's pair
+
+A citation nobody has signed yet carries its own pair: the composers, and an
+edit that adds one, open `RefPair` at that pair and stage it whole. A citation
+the edited post or comment already carries opens `RefPairEdit`
+(`StandingCitationSheet`), because a citation's records net
+([api-spec.md](api-spec.md)): the pick starts at the origin, `Done` stages it
+as one record added to what stands, and a pick left at the origin stages
+nothing. `ReferenceRow.landingOf` works out `Resulting` as the server folds
+it: the claim's raw sums plus the pick as exact decimals, then the clip to
+[−1, +1]. A row in the edit reads that result, while
+`ReferenceSectionState.adds` hands the batch, and the check against what
+comes back to be signed, the pick alone.
 
 ## Module layout
 
@@ -395,6 +531,32 @@ unit-tests in isolation:
   device rollout stage).
 - `feature:*` — one module per surface (`feature:auth`,
   `feature:content`, …): Compose screens plus their ViewModels.
+
+## The release build
+
+`release` is signed when the Gradle property `cogra.keystoreProperties`
+gives the path of a properties file with `storeFile` (an absolute path),
+`storePassword`, `keyAlias` and `keyPassword`
+([Sign your app](https://developer.android.com/studio/publish/app-signing#secure-shared-keystore)).
+Without the property it is unsigned; with a file that is missing or
+incomplete the build stops. The properties file and the keystore stay
+outside the checkout. From `android/`:
+
+```bash
+./gradlew --no-configuration-cache :app:assembleRelease \
+    -Pcogra.keystoreProperties=<path of the properties file> \
+    -Pcogra.graphqlUrl=<origin>/graphql -Pcogra.webOrigin=<origin> \
+    -Pcogra.versionCode=<number> -Pcogra.versionName=<name>
+```
+
+The flag keeps the passwords out of Gradle's
+[configuration cache](https://docs.gradle.org/current/userguide/configuration_cache_requirements.html).
+The property goes on this command alone, never in a properties file
+Gradle reads by itself: `signingReport` prints the key's alias and
+fingerprints wherever it is set. The version defaults to the one in
+`app/build.gradle.kts`. The signed file is
+`app/build/outputs/apk/release/app-release.apk`; an unsigned one is
+named `app-release-unsigned.apk`.
 
 ## Tests
 

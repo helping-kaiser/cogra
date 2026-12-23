@@ -278,14 +278,15 @@ export function expiryKey(choice: ExpiryChoice): string {
   return choice.label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 }
 
-// ── Where Invites was opened from (Invites.md:95-97) ───────────────────────
+// ── Where Invites was opened from ───────────────────────
 
 export type InvitesOrigin = { readonly href: string; readonly label: string };
 
 /**
  * The back arrow names its door: the reader's own profile, Notifications, or
  * the kept picks' review (or its seal). `from` is the query value the door
- * sent (`/invites?from=notifications`, the bell's own convention).
+ * sent (`/invites?from=notifications`, the bell's own convention). Where no
+ * door sent one, a link opened the page and the arrow reads a plain `Back`.
  */
 export function invitesOrigin(from: string | null): InvitesOrigin {
   switch (from) {
@@ -293,8 +294,10 @@ export function invitesOrigin(from: string | null): InvitesOrigin {
       return { href: "/notifications", label: "Back to Notifications" };
     case "kept-picks":
       return { href: "/kept-picks", label: "Back to Kept picks" };
-    default:
+    case "profile":
       return { href: "/profile", label: "Back to your profile" };
+    default:
+      return { href: "/profile", label: "Back" };
   }
 }
 

@@ -45,8 +45,10 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import java.text.BreakIterator
@@ -164,28 +166,53 @@ fun cutName(name: String, tail: String, lineWidth: Int, widthOf: (String) -> Int
 /**
  * [text] as [NameInText] lays it out: each unit joined with its punctuation
  * into one unbreakable run, and a unit wider than [lineWidth] (when bounded)
- * end-cut with "…" first.
+ * end-cut with "…" first. A handle wears [mention] where one is given, its
+ * punctuation never.
  */
-fun shapeNamesInText(text: String, units: List<NameUnit>, lineWidth: Int?, widthOf: (String) -> Int): String =
-    buildString {
-        var last = 0
-        units.forEach { unit ->
-            append(text, last, unit.start)
-            val name = text.substring(unit.start, unit.nameEnd)
-            val tail = text.substring(unit.nameEnd, unit.end)
-            // Measured as drawn, joiners included: each is its own grapheme
-            // and takes the style's letter spacing, so a long unit measured
-            // bare is drawn wider than its line and breaks inside itself.
-            val drawnWidth: (String) -> Int = { widthOf(joined(it)) }
-            val shown = lineWidth
-                ?.takeIf { drawnWidth(name + tail) > it }
-                ?.let { cutName(name, tail, it, drawnWidth) }
-                ?: name
-            append(joined(shown + tail))
-            last = unit.end
-        }
-        append(text, last, text.length)
+fun shapeNamesInText(
+    text: String,
+    units: List<NameUnit>,
+    lineWidth: Int?,
+    mention: SpanStyle? = null,
+    widthOf: (AnnotatedString) -> Int,
+): AnnotatedString = buildAnnotatedString {
+    var last = 0
+    units.forEach { unit ->
+        append(text, last, unit.start)
+        val name = text.substring(unit.start, unit.nameEnd)
+        val tail = text.substring(unit.nameEnd, unit.end)
+        val look = mention.takeIf { unit.isHandle(text) }
+        // Measured as drawn, joiners and weight included: each joiner is its
+        // own grapheme and takes the style's letter spacing, so a long unit
+        // measured bare is drawn wider than its line and breaks inside itself.
+        val drawnWidth: (String) -> Int = { widthOf(drawnUnit(it.removeSuffix(tail), tail, look)) }
+        val shown = lineWidth
+            ?.takeIf { drawnWidth(name + tail) > it }
+            ?.let { cutName(name, tail, it, drawnWidth) }
+            ?: name
+        append(drawnUnit(shown, tail, look))
+        last = unit.end
     }
+    append(text, last, text.length)
+}
+
+/** One unit as drawn: [name] and its [tail] joined into one run, the name in its [look]. */
+private fun drawnUnit(name: String, tail: String, look: SpanStyle?): AnnotatedString = buildAnnotatedString {
+    append(joined(name + tail))
+    look?.let { addStyle(it, 0, joined(name).length) }
+}
+
+/** [text] as written, each handle among its [units] in its [mention] look: what the node speaks. */
+private fun spokenNames(text: String, units: List<NameUnit>, mention: SpanStyle?): AnnotatedString =
+    buildAnnotatedString {
+        append(text)
+        mention?.let { look ->
+            units.filter { it.isHandle(text) }.forEach { addStyle(look, it.start, it.nameEnd) }
+        }
+    }
+
+/** Whether this unit of [text] is a handle, not a tag. */
+private fun NameUnit.isHandle(text: String): Boolean = text[start] == '@'
 
 /**
  * A one-line place's text (`nameInLine`): never wraps, clips at its end, and
@@ -251,7 +278,12 @@ fun NameInLine(
  * The node speaks [text] as written: its `Text` semantics is the original
  * string, so `hasText` matches it whole or by substring, and nothing that
  * reads the node ever sees a joiner or a cut. It offers no text-layout action,
- * because the drawn string's offsets are not the spoken string's.
+ * because the drawn string's offsets are not the spoken string's; a caller that
+ * clamps it by [maxLines] hears the drawn layout through [onTextLayout]. Selectable
+ * text stands in [SelectableNames], which keeps the joiners out of a copy.
+ * [mention] is the look of each handle where the text colours them (a comment's
+ * words, `CommentCard.jsx` `withMentions`): a look alone, never a door, and
+ * never a tag's or the punctuation's.
  */
 @Composable
 fun NameInText(
@@ -260,29 +292,49 @@ fun NameInText(
     style: TextStyle = LocalTextStyle.current,
     color: Color = Color.Unspecified,
     names: List<String> = emptyList(),
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+    mention: SpanStyle? = null,
 ) {
     val units = remember(text, names) { nameUnits(text, names) }
     if (units.isEmpty()) {
-        Text(text, modifier, color = color, style = style)
+        Text(
+            text,
+            modifier,
+            color = color,
+            style = style,
+            maxLines = maxLines,
+            overflow = overflow,
+            onTextLayout = onTextLayout,
+        )
         return
     }
     val measurer = rememberTextMeasurer()
+    val spoken = remember(text, units, mention) { spokenNames(text, units, mention) }
     val written = units.map { text.substring(it.start, it.end) }
     // The caller's node speaks the text as written — never the joiners or a
     // cut — and its own semantics (a tag, a heading, a description) ride
     // ahead of the clearing, so they stay.
     BoxWithConstraints(
         modifier.clearAndSetSemantics {
-            this.text = AnnotatedString(text)
+            this.text = spoken
             this[NameUnits] = written
         },
     ) {
         val lineWidth = constraints.maxWidth.takeIf { constraints.hasBoundedWidth }
-        val shown = remember(text, units, lineWidth, style, measurer) {
-            shapeNamesInText(text, units, lineWidth) { piece ->
+        val shown = remember(text, units, lineWidth, style, mention, measurer) {
+            shapeNamesInText(text, units, lineWidth, mention) { piece ->
                 measurer.measure(piece, style, softWrap = false, maxLines = 1).size.width
             }
         }
-        Text(shown, color = color, style = style)
+        Text(
+            shown,
+            color = color,
+            style = style,
+            maxLines = maxLines,
+            overflow = overflow,
+            onTextLayout = { onTextLayout?.invoke(it) },
+        )
     }
 }

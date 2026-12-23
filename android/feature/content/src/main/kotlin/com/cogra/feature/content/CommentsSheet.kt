@@ -79,6 +79,7 @@ import com.cogra.core.designsystem.v2.media.LocalVideoSurfaceType
 import com.cogra.core.designsystem.v2.media.ScrollStageHost
 import com.cogra.core.designsystem.v2.media.ScrollStageRow
 import com.cogra.core.designsystem.v2.media.SensitiveSource
+import com.cogra.core.designsystem.v2.media.VeilFaultsSpeakOn
 import com.cogra.core.designsystem.v2.media.VideoSurfaceType
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.core.designsystem.v2.token.StateTokens
@@ -171,7 +172,9 @@ fun CommentsSheetRoute(
     aimReply: Boolean = false,
     viewModel: CommentsViewModel = hiltViewModel(),
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val held by viewModel.state.collectAsStateWithLifecycle()
+    // THE THREAD AS THE READER SEES IT, the hidden people's comments out of it.
+    val state = remember(held) { held.shown() }
     LaunchedEffect(postId) { viewModel.start(postId) }
     LaunchedEffect(signedIn) { viewModel.onSession(signedIn) }
     LaunchedEffect(postId, landOn) { landOn?.let(viewModel.landing::landOn) }
@@ -197,6 +200,11 @@ fun CommentsSheetRoute(
     // post's own are raised by the surface below — so it is always the
     // stacked case (`CommentLicense.jsx`, design/readme.md:2364).
     var licenseShown by remember { mutableStateOf<LicenseChoice?>(null) }
+    // THE PLACE IS HELD ABOVE THE GATE BELOW: the gate takes the drawn sheet away
+    // whenever something comes over the surface, and a list state held inside it
+    // went with it. Out here it is saved with the surface's back-stack entry, so a
+    // link opened over the thread returns to the comment being read (design/readme.md §4).
+    val listState = rememberLazyListState()
     // THE SHEET STANDS ONLY OVER A SURFACE THE READER IS ON. The open state is
     // saved with the surface, and a predictive back gesture from a page above
     // it composes that surface for the preview — Navigation Compose holds an
@@ -234,6 +242,7 @@ fun CommentsSheetRoute(
         hidden = rememberHiddenSet(),
         onRequireAccount = onRequireAccount,
         onLanded = viewModel.landing::done,
+        listState = listState,
     )
     licenseShown?.let { license ->
         // `CommentLicense` registers under `postDetail`, over the thread.
@@ -279,12 +288,6 @@ internal fun AimedReply(
         onReply(ReplyTargetRequest(postId, landedState.standing(at)))
     }
 }
-
-/** [id]'s comment where the thread holds it — a top-level comment or an unfolded reply. */
-internal fun CommentsUiState.standing(id: String): CommentView? =
-    comments.firstOrNull { it.id == id } ?: replyThreads.values.firstNotNullOfOrNull { thread ->
-        thread.items.firstOrNull { it.id == id }
-    }
 
 /**
  * THE THREAD IS A SHEET OVER WHAT RAISED IT (`_shared.jsx:1247-1257`): the
@@ -338,8 +341,8 @@ fun CommentsSheet(
     saved: SavedWrites? = null,
     /**
      * The reader's one hidden set, which the comments' Hide rows hide through;
-     * null stands them inert. Nothing in the thread reads it: the hidden
-     * person's comments stand where they stood (CommentMenu.md:11).
+     * null stands them inert. The hidden people's comments are out of [state]
+     * already ([shown], CommentMenu.md:11).
      */
     hidden: HiddenSet? = null,
     /** The guest gate a signed-out reader's Save opens; null when signed in. */
@@ -348,11 +351,14 @@ fun CommentsSheet(
     reportSheet: ReportSheetSlot = reportDoor(onRequireAccount, THREAD_REPORT_SHEET, POST_DETAIL / "reportSheet"),
     /** The list scrolled to a landing ([CommentsUiState.landingAt]). */
     onLanded: () -> Unit = {},
+    /** Where the thread stands; a caller that stops drawing the sheet holds it, or the place goes with the sheet. */
+    listState: LazyListState = rememberLazyListState(),
 ) {
     // The sheet's own host. A ModalBottomSheet is its own window, so a
     // host on the surface behind would render the confirmation for a
     // comment that landed in THIS thread behind the thread it landed in.
     val snackbar = remember { SnackbarHostState() }
+    VeilFaultsSpeakOn(snackbar)
     val savedHost = rememberSavedHost(saved, snackbar, THREAD_SNACKBAR, onRequireAccount, hidden)
     AnnounceCommentSigned(state.commentSigned, snackbar, onCommentSignedShown)
     // AN APPLICANT'S TWO DOORS INTO THE COMPOSER ANSWER IN PLACE ([rememberCommentGuard]).
@@ -361,7 +367,6 @@ fun CommentsSheet(
     // sheet and never the composer (ReplyEntry.md:23): the app's guest gate,
     // else the surface's own join entry.
     val join = onRequireAccount ?: onSignInOrJoin
-    val listState = rememberLazyListState()
     ThreadPlacement(state, listState, restoreTo, onRestored, onLanded)
     // WHICH CONFIRM OR READING STANDS OVER THE THREAD ([ThreadConfirm]): the menu
     // closes and it comes up over the thread, which stays where the reader opened
@@ -711,7 +716,7 @@ private fun CommentsList(
             contentPadding = PaddingValues(horizontal = Space.x4, vertical = Space.x2),
             verticalArrangement = Arrangement.spacedBy(Space.x3),
         ) {
-            if (state.comments.isEmpty()) {
+            if (state.comments.isEmpty() && !state.hasMore) {
                 item {
                     when {
                         state.loading -> LoadingState(testTag = "comments_loading")
@@ -1375,7 +1380,9 @@ private fun CommentBranch(
         }
         // The collapsed branch, as `CommentCard` draws it: the count
         // stands in for the replies until a reader asks for them.
-        replies.isEmpty() && comment.replyCount > 0 -> TextButton(
+        // A branch read to its end with nothing in it the reader can see
+        // offers nothing (ReplyEntry.md:63).
+        replies.isEmpty() && comment.replyCount > 0 && (thread == null || hasMore) -> TextButton(
             onClick = { onLoadMoreReplies(comment) },
             modifier = Modifier.testTag("replies_more_${comment.id}"),
         ) {

@@ -1836,6 +1836,19 @@ pub enum ThreadOrder {
     OldestFirst,
 }
 
+/// What a thread read is over: whose direct children, for whom, and
+/// whether the unlanded ones are served. The page and its count take the
+/// same value, so they cannot be asked two different questions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Thread {
+    /// The post or comment whose direct children are read.
+    pub target: Uuid,
+    /// The requesting viewer, whose hides leave rows out; None for a guest,
+    /// who has none.
+    pub reader: Option<Uuid>,
+    pub include_pending: bool,
+}
+
 /// A target's comments — the thread read (comment.md §2): direct
 /// children only, in `order` — newest-first is pending entries, then
 /// landed entries in landing order (a comment's landing position is its
@@ -1844,6 +1857,10 @@ pub enum ThreadOrder {
 /// serves `last`/`before` in the requested order; results always come
 /// back in it.
 ///
+/// A person the reader hides has no entry here (api-spec.md "Private viewer
+/// state"). Nothing filters the branch under one: it hangs from an entry
+/// that is not served, and stays readable from that entry itself.
+///
 /// An oldest-first walk is the newest-first walk run the other way and
 /// read back reversed: the `limit` entries after a cursor in one order are
 /// the `limit` entries before it in the other. Reusing the two-branch walk
@@ -1851,11 +1868,10 @@ pub enum ThreadOrder {
 /// `merge_walk`), behind both orders.
 pub async fn comments_for_target(
     pool: &PgPool,
-    target_id: Uuid,
+    thread: Thread,
     cursor: Option<ContentCursor>,
     backward: bool,
     limit: i64,
-    include_pending: bool,
     order: ThreadOrder,
 ) -> Result<Listing<Comment>, ContentError> {
     let cursor = resolve_comment_cursor(pool, cursor).await?;
@@ -1864,9 +1880,9 @@ pub async fn comments_for_target(
         cursor,
         backward != oldest_first,
         limit,
-        include_pending,
-        |c, back, n| comments_landed(pool, target_id, c, back, n, include_pending),
-        |c, back, n| comments_pending(pool, target_id, c, back, n),
+        thread.include_pending,
+        |c, back, n| comments_landed(pool, thread, c, back, n),
+        |c, back, n| comments_pending(pool, thread, c, back, n),
     )
     .await?;
     if oldest_first {
@@ -1879,11 +1895,10 @@ pub async fn comments_for_target(
 /// version lateral for the same reason it does in [`list_posts_landed`].
 async fn comments_landed(
     pool: &PgPool,
-    target_id: Uuid,
+    thread: Thread,
     cursor: Option<LandingOrder>,
     backward: bool,
     limit: i64,
-    include_pending: bool,
 ) -> Result<Vec<Comment>, ContentError> {
     let (ce, cp) = match cursor {
         Some(c) => (Some(c.landed_epoch), Some(c.position)),
@@ -1914,6 +1929,9 @@ async fn comments_landed(
                        LIMIT 1
                    ) v ON TRUE
                    WHERE c.target_id = $4
+                     AND NOT EXISTS (SELECT 1 FROM user_hidden_actors h
+                                     WHERE h.viewer_id = $6
+                                       AND h.hidden_id = c.author_id)
                      AND c.landed_epoch IS NOT NULL
                      AND ($1::bigint IS NULL
                           OR (c.landed_epoch, c.position) > ($1, $2))
@@ -1924,8 +1942,9 @@ async fn comments_landed(
             ce,
             cp,
             limit,
-            target_id,
-            include_pending,
+            thread.target,
+            thread.include_pending,
+            thread.reader,
         )
         .fetch_all(pool)
         .await?
@@ -1953,6 +1972,9 @@ async fn comments_landed(
                    LIMIT 1
                ) v ON TRUE
                WHERE c.target_id = $4
+                 AND NOT EXISTS (SELECT 1 FROM user_hidden_actors h
+                                 WHERE h.viewer_id = $6
+                                   AND h.hidden_id = c.author_id)
                  AND c.landed_epoch IS NOT NULL
                  AND ($1::bigint IS NULL
                       OR (c.landed_epoch, c.position) < ($1, $2))
@@ -1961,8 +1983,9 @@ async fn comments_landed(
             ce,
             cp,
             limit,
-            target_id,
-            include_pending,
+            thread.target,
+            thread.include_pending,
+            thread.reader,
         )
         .fetch_all(pool)
         .await?
@@ -1971,10 +1994,11 @@ async fn comments_landed(
 }
 
 /// The pending branch of the thread read; same `(instant, id)` keyset as
-/// [`list_posts_pending`], and for the same reason.
+/// [`list_posts_pending`], and for the same reason. The reader's hides are
+/// read inside the two bounded selects, so a page is filled past them.
 async fn comments_pending(
     pool: &PgPool,
-    target_id: Uuid,
+    thread: Thread,
     cursor: PendingFrom,
     backward: bool,
     limit: i64,
@@ -2009,6 +2033,9 @@ async fn comments_pending(
                    WHERE c.id IN (
                        (SELECT q.id FROM comments q
                         WHERE q.target_id = $4
+                          AND NOT EXISTS (SELECT 1 FROM user_hidden_actors h
+                                          WHERE h.viewer_id = $7
+                                            AND h.hidden_id = q.author_id)
                           AND q.landed_epoch IS NULL
                           AND ($1::timestamptz IS NULL
                                OR ($2::uuid IS NULL AND q.created_at > $1)
@@ -2018,6 +2045,9 @@ async fn comments_pending(
                        UNION ALL
                        (SELECT q.id FROM comments q
                         WHERE q.target_id = $4
+                          AND NOT EXISTS (SELECT 1 FROM user_hidden_actors h
+                                          WHERE h.viewer_id = $7
+                                            AND h.hidden_id = q.author_id)
                           AND $5::bigint IS NOT NULL
                           AND (q.landed_epoch, q.position) > ($5, $6::bigint)
                           AND ($1::timestamptz IS NULL
@@ -2032,9 +2062,10 @@ async fn comments_pending(
             at,
             after_id,
             limit,
-            target_id,
+            thread.target,
             he,
             hp,
+            thread.reader,
         )
         .fetch_all(pool)
         .await?
@@ -2063,6 +2094,9 @@ async fn comments_pending(
                WHERE c.id IN (
                    (SELECT q.id FROM comments q
                     WHERE q.target_id = $4
+                      AND NOT EXISTS (SELECT 1 FROM user_hidden_actors h
+                                      WHERE h.viewer_id = $7
+                                        AND h.hidden_id = q.author_id)
                       AND q.landed_epoch IS NULL
                       AND ($1::timestamptz IS NULL
                            OR ($2::uuid IS NULL AND q.created_at < $1)
@@ -2072,6 +2106,9 @@ async fn comments_pending(
                    UNION ALL
                    (SELECT q.id FROM comments q
                     WHERE q.target_id = $4
+                      AND NOT EXISTS (SELECT 1 FROM user_hidden_actors h
+                                      WHERE h.viewer_id = $7
+                                        AND h.hidden_id = q.author_id)
                       AND $5::bigint IS NOT NULL
                       AND (q.landed_epoch, q.position) > ($5, $6::bigint)
                       AND ($1::timestamptz IS NULL
@@ -2084,9 +2121,10 @@ async fn comments_pending(
             at,
             after_id,
             limit,
-            target_id,
+            thread.target,
             he,
             hp,
+            thread.reader,
         )
         .fetch_all(pool)
         .await?
@@ -2103,23 +2141,24 @@ async fn comments_pending(
 /// admits the unlanded entities exactly as `merge_walk` does, and the
 /// `EXISTS` restates the version lateral's row-elimination — that lateral
 /// is an inner join, so an entry with no version passing the gate is
-/// absent from the page and must be absent from the count.
-pub async fn count_comments_for_target(
-    pool: &PgPool,
-    target_id: Uuid,
-    include_pending: bool,
-) -> Result<i64, ContentError> {
+/// absent from the page and must be absent from the count. The reader's
+/// hides are restated the same way.
+pub async fn count_comments_for_target(pool: &PgPool, thread: Thread) -> Result<i64, ContentError> {
     Ok(sqlx::query_scalar!(
         r#"SELECT COUNT(*)::bigint AS "total!"
            FROM comments c
            WHERE c.target_id = $1
+             AND NOT EXISTS (SELECT 1 FROM user_hidden_actors h
+                             WHERE h.viewer_id = $3
+                               AND h.hidden_id = c.author_id)
              AND ($2 OR c.landed_epoch IS NOT NULL)
              AND EXISTS (
                  SELECT 1 FROM comment_versions v
                  WHERE v.comment_id = c.id AND ($2 OR NOT v.pending)
              )"#,
-        target_id,
-        include_pending,
+        thread.target,
+        thread.include_pending,
+        thread.reader,
     )
     .fetch_one(pool)
     .await?)

@@ -726,6 +726,7 @@ private fun TagsAndReferences(state: PostEditUiState, actions: PostEditActions) 
             onTagConfidenceChange = actions.onTagConfidenceChange,
             showHeading = false,
             onOpenPicker = actions.tagPicker::onOpenTagPicker,
+            pairSheetNode = POST_EDIT / "pairSheet",
         )
         state.tagSection.withdrawn().forEach { name ->
             WithdrawnLine(

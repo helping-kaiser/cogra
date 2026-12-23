@@ -6,6 +6,7 @@ import { heldEmailChangeLink } from "@/lib/session/held-link";
 import { createTokenStore } from "@/lib/session/token-store";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
+import { expectWrapsLongWords } from "@/test/written";
 import { EmailChangeView } from "./email-change-view";
 
 const push = vi.fn();
@@ -91,6 +92,8 @@ describe("the link opened signed in", () => {
     );
     expect(screen.getByTestId("changeEmail.onward")).toHaveTextContent("Enter the code");
     expect(screen.getByTestId("changeEmail.onward")).toHaveAttribute("href", "/settings/email/confirm");
+    // ChangeEmailLinked.jsx `overflowWrap: anywhere`: the address breaks inside.
+    expectWrapsLongWords(screen.getByTestId("changeEmail.body"));
     expect(screen.getByTestId("changeEmail.mark")).toBeInTheDocument();
   });
 

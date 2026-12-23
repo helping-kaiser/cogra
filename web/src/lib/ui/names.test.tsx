@@ -6,7 +6,9 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { nameInLine, nameInText, NameInText } from "./names";
+import { expectColoursOnlyMentions } from "@/test/names";
+
+import { mentionsInText, nameInLine, nameInText, NameInText } from "./names";
 
 /** The board's longest legal handle (NamesLong.jsx: `@` and 30 characters). */
 const H = "@maximiliana_featherstone_haugh";
@@ -154,5 +156,33 @@ describe("nameInText — text that wraps", () => {
     it.each([["C# and F#"], ["&#38; is an entity"], ["## heading"]])("does not take %j for a tag", (text) => {
       expect(nameInText(text)).toBe(text);
     });
+  });
+});
+
+// CommentCard.jsx `withMentions`; design/readme.md §13, "Mentions render in
+// `primary`".
+describe("mentionsInText — a comment's words", () => {
+  it("draws every handle in primary at label-large's weight, and nothing else", () => {
+    const host = mount(mentionsInText(`${H}, see #saltmaps. Thanks @ada!`));
+    expectColoursOnlyMentions(host, [H, "@ada"]);
+    expect(host).toHaveTextContent(`${H}, see #saltmaps. Thanks @ada!`);
+  });
+
+  it("keeps the unit nameInText makes, its punctuation in the words' own ink", () => {
+    const [unit, tag] = units(mount(mentionsInText(`${H}, see #saltmaps.`)));
+    expect(unit).toHaveClass("inline-flex", "max-w-full", "whitespace-nowrap", "align-top");
+    const [name, tail] = [...unit.children] as HTMLElement[];
+    expect(name).toHaveClass("min-w-0", "overflow-hidden", "text-ellipsis");
+    expect(tail.textContent).toBe(",");
+    expect(tail).toHaveClass("flex-none", { exact: true });
+    expect(tag.textContent).toBe("#saltmaps.");
+  });
+
+  it("returns words naming nobody untouched", () => {
+    expect(mentionsInText("Write to ada@example.com")).toBe("Write to ada@example.com");
+  });
+
+  it("leaves nameInText's handles plain", () => {
+    expectColoursOnlyMentions(mount(nameInText(`Thanks ${H}`)), []);
   });
 });

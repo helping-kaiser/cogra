@@ -45,7 +45,7 @@ const loginSuccessWithNotice = (
             __typename: "AuthSession",
             accessToken: "access-1",
             refreshToken: "refresh-1",
-            user: { __typename: "User", id: "acct-1" },
+            user: { __typename: "User", id: "acct-1", accountFreeze: null },
           },
           reuseDetectedAt,
           userErrors: [],
@@ -405,7 +405,7 @@ describe("LoginForm", () => {
                 __typename: "AuthSession",
                 accessToken: `access-${logins}`,
                 refreshToken: `refresh-${logins}`,
-                user: { __typename: "User", id: `acct-${logins}` },
+                user: { __typename: "User", id: `acct-${logins}`, accountFreeze: null },
               },
               reuseDetectedAt: null,
               userErrors: [],
@@ -589,6 +589,8 @@ describe("the sign-in screen (SignIn)", () => {
     fillAndSubmit();
     for (const exit of exits) expect(exit).not.toHaveAttribute("aria-disabled");
     expect(await screen.findByText("Signing in…")).toBeInTheDocument();
+    // The label and the exits each count their own 200ms, the label first.
+    await waitFor(() => expect(exits[0]).toHaveAttribute("aria-disabled", "true"));
     for (const exit of exits) {
       expect(exit).toHaveAttribute("aria-disabled", "true");
       expect(fireEvent.click(exit)).toBe(false);

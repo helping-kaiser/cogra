@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeClampLayout } from "@/test/fake-clamp-layout";
-import { expectLineYieldsHandle, LONG_HANDLE } from "@/test/names";
+import { expectColoursOnlyMentions, expectKeepsNameUnits, expectLineYieldsHandle, LONG_HANDLE } from "@/test/names";
 import { answersComment, answersPost, profileComment } from "@/test/profile-comment";
 import { renderWithProviders } from "@/test/providers";
 import { expectWrapsLongWords } from "@/test/written";
@@ -325,5 +325,22 @@ describe("CommentFeedCard's body door", () => {
     const section = card("line", { content: moderated("A plain answer") });
     expect(section).toHaveClass("cg-door-card");
     expect(screen.getByTestId("card-link")).toHaveClass("cg-door");
+  });
+});
+
+// design/readme.md §13, *Long text a person typed never covers another
+// element* (jakob 2026-12-21, Q1; CommentCard.jsx `withMentions`).
+describe("CommentFeedCard's names in typed text", () => {
+  it.each(["thread", "line"] as const)("keeps a mention and a tag one unit each (%s)", (shape) => {
+    mount(`Ask @${LONG_HANDLE}, it is under #saltmaps too`, shape);
+    const words = screen.getByText(/^Ask/);
+    expectKeepsNameUnits(words, [`@${LONG_HANDLE}`, "#saltmaps"]);
+    expect(words).toHaveTextContent(`Ask @${LONG_HANDLE}, it is under #saltmaps too`);
+  });
+
+  // design/readme.md §13: "Mentions render in `primary`".
+  it.each(["thread", "line"] as const)("draws every mention in primary, and a tag as plain words (%s)", (shape) => {
+    mount("@ada, ask @tobias. It is under #saltmaps too", shape);
+    expectColoursOnlyMentions(screen.getByText(/It is under/), ["@ada", "@tobias"]);
   });
 });

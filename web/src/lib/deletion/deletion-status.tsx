@@ -51,6 +51,7 @@ import { DeletionBand } from "@/lib/ui/deletion-band";
 import { Snackbar } from "@/lib/ui/snackbar";
 
 import { bandLine, CANCELED, DELETED } from "./deletion-copy";
+import { removalFor } from "./device-removal";
 
 /** How often the count re-reads the clock. */
 const TICK_MS = 60_000;
@@ -74,8 +75,12 @@ export type AccountDeletionStatus = {
   cancel(): Promise<Outcome<true>>;
   /** Says one line in the shell's snackbar, over whatever surface stands. */
   announce(message: string): void;
-  /** The applicant's account is gone: end the session and land on the bare view. */
-  leaveDeleted(): void;
+  /**
+   * The applicant's account is gone: end the session, land on the bare view,
+   * and leave this browser as the don't-remember switch says. `pressedBy` is
+   * the account the deletion was pressed under.
+   */
+  leaveDeleted(pressedBy: string | null): void;
   /** True from `leaveDeleted` until the bare view is reached. */
   readonly leaving: boolean;
 };
@@ -190,20 +195,32 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   const announce = useCallback((line: string) => setMessage(line), []);
   const dismiss = useCallback(() => setMessage(null), []);
 
-  const leaveDeleted = useCallback(() => {
+  const leaveDeleted = useCallback((pressedBy: string | null) => {
     setLeaving(true);
     setMessage(DELETED);
-    // THE DEVICE IS LEFT AS A SESSION ENDED ELSEWHERE LEAVES IT (DeleteAccount.md:33,
-    // :37; the phone app's `endLocalSession.end()`): the server ended every session
-    // with the account, so this browser ends its own the same way — a flagged
-    // account's custody sealed under its held lock (the did-not-land cards with the
-    // rows), a remembered one's kept, nothing ever erased. The tokens go inside it.
+    // THE SESSION ENDS AS ONE ENDED ELSEWHERE ENDS (the phone app's
+    // `endLocalSession.end()`): the server ended every session with the account,
+    // so this browser ends its own the same way, the tokens going inside it.
+    // Then a "don't remember" account's things go from this browser, and a
+    // remembered one's stay (DeleteAccount.md:33, :37; `device-removal.ts`).
     const account = tokens.activeAccountId();
     if (account === null) {
       tokens.clear();
       return;
     }
-    void deviceLock.endLocalSession(account, () => tokens.clear()).catch(() => tokens.clear());
+    const end = () => deviceLock.endLocalSession(account, () => tokens.clear()).catch(() => tokens.clear());
+    // Another tab changed the account while the answer was out: which one the
+    // server deleted is no longer certain here, so nothing is removed.
+    if (pressedBy !== account) {
+      void end();
+      return;
+    }
+    void (async () => {
+      // A switch that cannot be read removes nothing.
+      const remove = await removalFor(account).catch(() => null);
+      await end();
+      await remove?.();
+    })().catch(() => undefined);
   }, [tokens, deviceLock]);
 
   // Signed out by the deletion, the reader goes to the bare view; once there,
@@ -269,14 +286,37 @@ function useBandDeletion(): AccountDeletion | null {
 export function DeletionBandSlot({ node, bleed = false }: { node?: DataNode; bleed?: boolean }) {
   const status = useContext(StatusContext);
   const deletion = useBandDeletion();
+  if (status === null || deletion === null) return null;
+  return <StandingBand status={status} deletion={deletion} node={node} bleed={bleed} />;
+}
+
+/**
+ * The band while it stands. Its Cancel's own state goes with it: an account's
+ * standing is null for any other until that one's is read, so the next
+ * account's band never opens on this one's failed Cancel.
+ */
+function StandingBand({
+  status,
+  deletion,
+  node,
+  bleed,
+}: {
+  status: AccountDeletionStatus;
+  deletion: AccountDeletion;
+  node?: DataNode;
+  bleed: boolean;
+}) {
+  const tokens = useTokenStore();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  if (status === null || deletion === null) return null;
 
   const onCancel = async () => {
     if (busy) return;
     setBusy(true);
+    const pressedBy = tokens.activeAccountId();
     const outcome = await status.cancel();
+    // The answer is the account's that pressed; whoever is here now hears nothing of it.
+    if (tokens.activeAccountId() !== pressedBy) return;
     setBusy(false);
     if (outcome.kind === "success") {
       setFailed(false);

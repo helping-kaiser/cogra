@@ -19,11 +19,13 @@
 //   most ten pictures, or one video" (MediaAttachment.prompt.md:13);
 // - nothing of it is removed: a redacted payload draws its mark, never a
 //   clip to stream;
-// - its probed shape is AT LEAST AS TALL AS WIDE: `MediaOptions.aspectRatio`,
-//   which the server derives from the bytes, parses to w:h with h >= w — a
-//   square is a stream clip as a portrait one is (Reel.md:3; squares since
-//   jakob's 2026-11-11 ruling). An UNPROBED shape is the post's: admitting a
-//   shape nobody measured would put the stream's narrowing on a guess.
+// - its shape is AT LEAST AS TALL AS WIDE, or the post states none:
+//   `MediaOptions.aspectRatio`, which the server derives from the bytes, parses
+//   to w:h with h >= w — a square is a stream clip as a portrait one is
+//   (Reel.md:3; squares since jakob's 2026-11-11 ruling). A clip whose shape
+//   the post does not state streams like any other and is fitted at the shape
+//   the player reports (Reel.md:37); a value `parseAspectRatio` cannot read
+//   states no shape.
 //
 // THE ROUTER AND THE NARROWING CALL THIS SAME FUNCTION, so a clip whose tap
 // opens the stream is always one the stream carries, and the reverse.
@@ -50,7 +52,7 @@ export function isStreamClip(row: StreamCandidate | null | undefined): boolean {
   const [clip] = attachments;
   if (!clip.mimeType.startsWith("video/") || clip.status === "REDACTED") return false;
   const ratio = parseAspectRatio(clip.options.aspectRatio);
-  return ratio !== null && ratio <= 1;
+  return ratio === null || ratio <= 1;
 }
 
 /** An upright phone clip's shape, width over height. */
@@ -69,18 +71,20 @@ const NEAR_NINE_SIXTEEN = 0.01;
 /**
  * How a clip meets the stream's stage, by its own shape (width over height):
  *
- * - 9:16 or taller: AS TALL AS THE STAGE (`height`). On a stage taller for its
- *   width than the clip the sides are cut evenly, however much that takes, and
- *   nothing above or below (Reel.md:31, :35; jakob 2026-12-22); on a wider one
- *   the black stands beside it (:41).
+ * - 9:16 or taller (`stage`): on a stage taller than it is wide the clip
+ *   FILLS it — where the stage is the taller shape, as tall as the stage and
+ *   the sides cut evenly, however much that takes (Reel.md:31, :35); where the
+ *   clip is, as wide as the stage and cut evenly above and below (:41). On a
+ *   stage at least as wide as tall it is as tall as the stage, the black beside
+ *   it (:45). The stage's shape is CSS's to read (`STAGE_FIT`).
  * - wider than that: WHOLE (`contain`), the black above and below on a stage
- *   taller for its width (:39), beside it on a wider one (:41).
+ *   taller for its width (:39), beside it on a wider one (:43).
  *
  * `null` is a shape nobody knows yet: the post states none and the player has
  * not reported one (:37), so there is no picture on the stage to fit.
  */
 export function streamFit(ratio: number | null): ClipFit {
-  return ratio !== null && ratio <= NINE_SIXTEEN * (1 + NEAR_NINE_SIXTEEN) ? "height" : "contain";
+  return ratio !== null && ratio <= NINE_SIXTEEN * (1 + NEAR_NINE_SIXTEEN) ? "stage" : "contain";
 }
 
 /** A list narrowed to its stream clips, in the list's own order — never re-ordered. */

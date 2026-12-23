@@ -33,6 +33,14 @@ describe("SettingsRow's value", () => {
     expect(classes("settings.row.chevron")).toContain("flex-none");
   });
 
+  // SettingsRow.jsx `cut` (jakob 2026-12-21, long-text audit, Q2).
+  it("cuts the label too where it is asked to, and nowhere else", () => {
+    const { rerender } = render(<SettingsRow cut label={"W".repeat(100)} inert node={{ path: "settings.row" }} />);
+    expect(classes("settings.row.label")).toContain("truncate");
+    rerender(<SettingsRow label="Sign out" action node={{ path: "settings.row" }} />);
+    expect(classes("settings.row.label")).not.toContain("truncate");
+  });
+
   it("lets a row without a value shrink its words as before", () => {
     render(<SettingsRow label="Sign out" action node={{ path: "settings.row" }} />);
     expect(classes("settings.row.label")).not.toContain("min-w-max");

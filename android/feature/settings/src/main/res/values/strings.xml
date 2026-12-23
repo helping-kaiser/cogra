@@ -64,6 +64,10 @@
 
     <string name="settings_sensitive">Sensitive content</string>
     <string name="settings_sensitive_unveil">Always unveil sensitive content</string>
+    <!-- AlwaysShowConfirm (AlwaysShowConfirm.md:3, :5). -->
+    <string name="always_show_confirm_title">Always show sensitive content?</string>
+    <string name="always_show_confirm_cancel">Cancel</string>
+    <string name="always_show_confirm_turn_on">Turn on</string>
 
     <string name="settings_backup">Key backup</string>
     <string name="settings_backup_recovery">Recovery code</string>
@@ -122,6 +126,8 @@
     <string name="settings_leaving_forget_status">Your key, your draft, any kept picks and what you\'ve seen are cleared from this app when you sign out.</string>
     <string name="settings_leaving_leave">Sign out</string>
     <string name="settings_leaving_signing_out">Signing out…</string>
+    <!-- A frozen account's screen; %1$s is the contact address. -->
+    <string name="frozen_line">This account is frozen. Write to %1$s.</string>
 
     <!-- The ending group: Settings.md :139-143, SettingsBody's `ending`. -->
     <string name="settings_ending">Delete account</string>
@@ -142,14 +148,15 @@
     <string name="delete_account_goes">What goes</string>
     <string name="delete_account_goes_profile">Your profile — display name, bio and picture.</string>
     <string name="delete_account_goes_link">The link between you and this account. Nothing left here points back to you.</string>
-    <string name="delete_account_goes_sessions">Your sessions, and what this account kept for you alone: saved items, hidden accounts, what you have read.</string>
+    <string name="delete_account_goes_sessions">Your sessions, and what this account kept for you alone: saved items, hidden accounts, what you have read, your notifications.</string>
     <string name="delete_account_stays">What stays</string>
     <string name="delete_account_stays_signed">Everything you signed, and everything others signed about you. Your posts still route and still credit their author; what is removed leaves a mark saying so.</string>
     <string name="delete_account_sweep">Also remove what I posted</string>
-    <string name="delete_account_sweep_hint">The words and pictures go out of your posts and comments, each leaving its mark. Leave this off and they stay as you wrote them.</string>
+    <string name="delete_account_sweep_hint">The words and pictures go out of your posts and comments, each leaving its mark.</string>
     <string name="delete_account_send">Send the confirmation link</string>
     <string name="delete_account_sending">Sending the confirmation link…</string>
     <string name="delete_account_note">Nothing is deleted until you open that link. After that it runs in seven days, and you can cancel from any device until it does.</string>
+    <string name="delete_account_note_recovery">Nothing is deleted until you open that link. After that it runs in seven days, and you can cancel from any device until it does. Your recovery code stops working once the account is gone.</string>
     <string name="delete_account_delete">Delete my account</string>
     <!-- DeleteAccount.md :37 (ER-G12). -->
     <string name="delete_account_deleting">Deleting my account…</string>
@@ -347,6 +354,14 @@
     <string name="key_export_actor_key">Your actor key</string>
     <string name="key_export_pem">PEM (PKCS#8)</string>
     <string name="key_export_hex">Raw hex — Ed25519 private key</string>
+    <string name="key_export_copy">Copy</string>
+    <string name="key_export_copy_pem">Copy the PEM block</string>
+    <string name="key_export_copy_hex">Copy the raw hex</string>
+    <string name="key_export_copied">Copied</string>
+
+    <!-- The key step (KeyStep, _shared.jsx): the sign-out dialog, the deletion request, the grace page. -->
+    <string name="key_step_lead">Your key is yours to keep. Copy it before you go.</string>
+    <string name="key_step_unkept">This device won\'t keep it.</string>
 
     <!-- What's new (WhatsNew.md, WhatsNewBehind.md; copy-voice, the settings page, About). -->
     <string name="whats_new_title">What\'s new</string>

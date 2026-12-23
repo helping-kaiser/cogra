@@ -31,15 +31,18 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import { useApolloClient } from "@apollo/client/react";
 
 import {
+  CONTENT_PAGE_SIZE,
   fetchCommentChain,
   fetchCommentReplies,
   fetchPostComments,
+  fetchThreadComment,
   isPending,
   type CommentView,
   type PostView,
   type ReplyView,
 } from "@/lib/api/content-api";
 import { appendDeduped } from "@/lib/api/pagination";
+import type { Outcome } from "@/lib/api/outcome";
 import { fetchHeldOpinions, type HeldOpinionView } from "@/lib/api/opinions-api";
 import { fetchCitingArtifacts, type CitingArtifactView } from "@/lib/api/references-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
@@ -83,7 +86,8 @@ import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
 import { RefsSheet } from "@/lib/ui2/refs-sheet";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
 import { commentsOrigin, parseCommentsOrigin } from "@/lib/ui/back-origin";
-import { holdThread, type HeldThread } from "./thread-memory";
+import { holdThread, NO_DOOR, type HeldThread, type ThreadDoor } from "./thread-memory";
+import { appendPage, placeReached, placeRow, readThrough, weave, type RowPage, type ThreadOrder } from "./thread-rows";
 import { useBorrowedFace } from "./borrowed-face";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
 import { LicenseSheet } from "@/lib/ui2/license-sheet";
@@ -103,12 +107,13 @@ import { RowLine } from "@/lib/ui/row-line";
 import { RowLineSlot, SettlingSlot, WithRowLineSlot } from "@/lib/ui/row-line-slot";
 import { RemovalLine } from "@/lib/removal/removal-line";
 import { hideRow, hiddenPersonOf } from "@/lib/hidden/hide-row";
-import { useHiddenSet } from "@/lib/hidden/provider";
+import { useCommentCounts, useHiddenSet } from "@/lib/hidden/provider";
 import { useSavedWrites } from "@/lib/saved/provider";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { REPORT_COMMENT_TITLE, commentMenuItems } from "@/lib/ui2/comment-menu";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TransportError, type TransportFault } from "@/lib/ui/transport-error";
+import { mentionsInText } from "@/lib/ui/names";
 import { WRITTEN } from "@/lib/ui/written";
 
 /** Any node of the thread tree — a comment or a nested reply. */
@@ -191,6 +196,46 @@ function replyCount(comment: ThreadComment): number {
  * that looks unchanged. Null is content at the top level, already in view.
  */
 type Return = { place: ScrollPlace; unfolding: string | null };
+
+/** One level of a landing: the rows read, and whether the comment it is after stands among them. */
+type Level<R> = { rows: RowPage<R>; stands: boolean; byHand: boolean };
+
+/**
+ * STANDS ONE COMMENT IN ITS LIST (ReplyEntry.md:67, :69). The list is read page
+ * by page until the comment is in it. Where the first page does not hold it,
+ * the comment is read by its id: a hidden person's is in no page at all, so
+ * the walk ends at the place it belongs, and it is set there. A comment that
+ * does not answer `parent` is no row of this list (a link can name anything).
+ */
+async function standIn<R extends ThreadComment>(
+  id: string,
+  parent: string,
+  order: ThreadOrder,
+  page: (after: string | null) => Promise<Outcome<RowPage<R> | null>>,
+  byId: (id: string) => ReturnType<typeof fetchThreadComment>,
+): Promise<Level<R | CommentView>> {
+  let items: readonly (R | CommentView)[] = [];
+  let endCursor: string | null = null;
+  let hasNextPage = true;
+  let row: CommentView | null = null;
+  for (let read = 0; read < LANDING_PAGES && hasNextPage; read += 1) {
+    const next = await page(endCursor);
+    if (next.kind !== "success" || next.value === null) break;
+    items = appendDeduped(items, next.value.items);
+    ({ endCursor, hasNextPage } = next.value);
+    if (items.some((other) => other.id === id)) {
+      return { rows: { items, endCursor, hasNextPage }, stands: true, byHand: false };
+    }
+    if (read === 0) {
+      const found = await byId(id);
+      if (found.kind === "success" && found.value?.target === parent) row = found.value.comment;
+    }
+    if (row !== null && placeReached(items, row, order)) break;
+  }
+  return row === null
+    ? { rows: { items, endCursor, hasNextPage }, stands: false, byHand: false }
+    : { rows: { items: placeRow(items, row, order), endCursor, hasNextPage }, stands: true, byHand: true };
+}
 
 export function CommentsSheet({
   open,
@@ -306,6 +351,7 @@ export function CommentsSheet({
   const { snack: menuSnack, notify, dismiss: dismissMenuSnack } = useHostSnack();
   const writes = useSavedWrites();
   const hidden = useHiddenSet();
+  const counts = useCommentCounts();
   // A guest's Save is asked to join first (GuestGate.md:5).
   const [joinOpen, setJoinOpen] = useState(false);
   // THE LICENSE IS NEVER A STATE OF THE CARD (`ReaderPostMenu.jsx:27-29`): one
@@ -388,6 +434,43 @@ export function CommentsSheet({
     held === null ? null : { place: held.place, unfolding: null },
   );
 
+  // ---- hidden people --------------------------------------------------------
+
+  // A HIDDEN PERSON'S COMMENT STANDS OUT OF THE THREAD WITH EVERY REPLY UNDER
+  // IT, nothing marking where it stood (ReplyEntry.md:61), and it leaves at the
+  // tap (CommentMenu.md:11) — so it is a matter of drawing: its row stays in
+  // the state, in its place, which is how `Undo` brings it back at the tap
+  // too (:51). The API leaves hidden people out of the pages for its part;
+  // `weave` keeps the rows a fresh read no longer brings.
+  //
+  // THE DOOR IS THE ONE EXCEPTION (ReplyEntry.md:67-71): the comment the thread
+  // was opened at and those it hangs under stand whoever wrote them, by id, so
+  // the same person's other comments stay out.
+  const [door, setDoor] = useState<ThreadDoor>(held?.door ?? NO_DOOR);
+  // The same door for the reads in flight, which outlive the render they left.
+  const doorNow = useRef(door);
+  const setTheDoor = useCallback((next: ThreadDoor) => {
+    doorNow.current = next;
+    setDoor(next);
+  }, []);
+  // A tap sets the door by its state alone (`hideFromThread`).
+  useMeasureEffect(() => {
+    doorNow.current = door;
+  }, [door]);
+  const isHidden = useCallback(
+    (comment: ThreadComment) => comment.author != null && hidden.has(comment.author.id),
+    [hidden],
+  );
+  /** Whether a held row outlives a read that did not bring it. */
+  const keeps = useCallback(
+    (comment: ThreadComment) => isHidden(comment) || doorNow.current.reached.has(comment.id),
+    [isHidden],
+  );
+  // An `Undo` that did not go through brings back the comment the hide was made
+  // from, carrying its line, as the feed does (FeedHidden.md:13).
+  const stands = (comment: ThreadComment) =>
+    !isHidden(comment) || door.reached.has(comment.id) || hidden.failure(comment.id) !== null;
+
   /** Read the reader's place off the body, as it stands right now. */
   const measurePlace = useCallback(() => {
     const scroller = bodyRef.current;
@@ -427,16 +510,16 @@ export function CommentsSheet({
   /**
    * A branch, unfolded from nothing.
    *
-   * Only ever called straight after a read, which clears every expansion — so
-   * the branch starts empty and this needs none of the paging state the
-   * reader-driven expand below reads.
+   * Only ever called straight after a read, which clears every expansion but
+   * the door's — so the branch starts empty, or on the door's rows, and this
+   * needs none of the paging state the reader-driven expand below reads.
    */
   const unfoldFresh = useCallback(
     (commentId: string) => {
       setReplyThreads((current) => ({
         ...current,
         [commentId]: {
-          items: [],
+          items: current[commentId]?.items ?? [],
           endCursor: null,
           hasMore: false,
           loading: true,
@@ -449,14 +532,14 @@ export function CommentsSheet({
           [commentId]:
             outcome.kind === "success"
               ? {
-                  items: outcome.value.items,
+                  items: weave<ThreadComment>(current[commentId]?.items ?? [], outcome.value.items, keeps),
                   endCursor: outcome.value.endCursor,
                   hasMore: outcome.value.hasNextPage,
                   loading: false,
                   failed: false,
                 }
               : {
-                  items: [],
+                  items: current[commentId]?.items ?? [],
                   endCursor: null,
                   hasMore: false,
                   loading: false,
@@ -465,7 +548,7 @@ export function CommentsSheet({
         }));
       });
     },
-    [client],
+    [client, keeps],
   );
 
   // The latest reporter, held rather than closed over: `read` is what the
@@ -476,10 +559,32 @@ export function CommentsSheet({
     reportCount.current = onCount;
   }, [onCount]);
 
+  /** The thread's own total, up to whatever surface is showing it. */
+  const report = useCallback(
+    (total: number) => {
+      reportCount.current?.(total);
+      counts.report(post.id, post.comments.totalCount, total);
+    },
+    [counts, post],
+  );
+  const reportNow = useRef(report);
+  useEffect(() => {
+    reportNow.current = report;
+  }, [report]);
+
+  // Which hidden set the rows on screen were read under. The API serves a
+  // thread and its counts per reader, so rows read under another set are read
+  // again (`the thread, read again`, below).
+  const [readUnder, setReadUnder] = useState(held?.readUnder ?? hidden.membership);
+
   const read = useCallback(
     (unfold: string | null = null) => {
       setLoading(true);
-      void fetchPostComments(client, post.id).then((outcome) => {
+      const under = hidden.membership;
+      // The hidden set's own first read, where it is still out: the thread
+      // waits for it rather than showing a hidden person and taking them away.
+      const known = hidden.status === "reading" ? hidden.ensure() : Promise.resolve(true);
+      void Promise.all([fetchPostComments(client, post.id), known]).then(([outcome]) => {
         setLoading(false);
         if (outcome.kind !== "success") {
           // The thread is what failed, so the fault reads where the thread is
@@ -489,19 +594,25 @@ export function CommentsSheet({
         }
         setTransportFault(null);
         const thread = outcome.value;
-        setComments(thread?.items ?? []);
+        setReadUnder(under);
+        setComments((current) => weave<CommentView>(current, thread?.items ?? [], keeps));
         setEndCursor(thread?.endCursor ?? null);
         setHasMore(thread?.hasNextPage ?? false);
-        // The thread's own total, up to whatever surface is showing it.
-        if (thread) reportCount.current?.(thread.total);
+        if (thread) reportNow.current(thread.total);
         // A page is a snapshot, not a live view (api-spec.md): the refetched
         // thread is a new set of nodes, so unfolded branches start over rather
-        // than hanging off ids this page may not carry.
-        setReplyThreads({});
-        if (unfold !== null) unfoldFresh(unfold);
+        // than hanging off ids this page may not carry. THE DOOR'S STAY: what
+        // it opened may be in no page a reader could unfold again.
+        const { reached } = doorNow.current;
+        setReplyThreads((current) =>
+          Object.fromEntries(Object.entries(current).filter(([parent]) => reached.has(parent))),
+        );
+        const again = new Set([...reached].slice(0, -1));
+        if (unfold !== null) again.add(unfold);
+        for (const parent of again) unfoldFresh(parent);
       });
     },
-    [client, post.id, unfoldFresh],
+    [client, post.id, unfoldFresh, hidden, keeps],
   );
 
   // WHICH THREAD THIS IS. One sheet answers whichever count was tapped, so it
@@ -510,9 +621,19 @@ export function CommentsSheet({
   // different one starts over. The read waits for the raise, because a thread
   // nobody asked for is a page nobody reads.
   const bound = useRef<string | null>(held?.postId ?? null);
+  // The reader closed the sheet: raised again, it is the thread as its count
+  // opens it, and no door's (ReplyEntry.md:61). A composer's return is the
+  // same opening still.
+  const dismissed = useRef(false);
+  useEffect(() => {
+    if (!open || !dismissed.current) return;
+    dismissed.current = false;
+    setTheDoor({ ...doorNow.current, reached: new Set() });
+  }, [open, setTheDoor]);
   useEffect(() => {
     if (!open || bound.current === post.id) return;
     bound.current = post.id;
+    setTheDoor(NO_DOOR);
     setComments([]);
     setEndCursor(null);
     setHasMore(false);
@@ -520,7 +641,7 @@ export function CommentsSheet({
     setTransportFault(null);
     place.current = TOP;
     read();
-  }, [open, post.id, read]);
+  }, [open, post.id, read, setTheDoor]);
 
   // THE SURFACE'S PULL REACHES THE THREAD. Zero is the token nobody pulled
   // with, so a first composition does not read on top of the bind above.
@@ -557,7 +678,12 @@ export function CommentsSheet({
   // pages the thread until the top of it arrives, unfolds each branch on the
   // way down, and only then scrolls. Each step is bounded: a chain it cannot
   // finish lands on the deepest comment it could open.
+  //
+  // A HIDDEN PERSON'S COMMENT LANDS TOO (ReplyEntry.md:67, :69): each comment of
+  // the chain stands whoever wrote it, set in its place where no page brings
+  // it (`standIn`).
   const landedOn = useRef<string | null>(null);
+  const [landing, setLanding] = useState(false);
   const [landingAt, setLandingAt] = useState<string | null>(null);
   // Where the landing came to rest — what an aimed reply opens on.
   const landedAt = useRef<string | null>(null);
@@ -565,56 +691,48 @@ export function CommentsSheet({
     if (!open || landOn === null || landedOn.current === landOn || loading) return;
     landedOn.current = landOn;
     void (async () => {
+      setLanding(true);
       const chain = await fetchCommentChain(client, landOn);
-      if (chain.kind !== "success") return;
-      const ids = chain.value;
-      const top = ids[0]!;
-      let items: readonly CommentView[] = [];
-      let cursor: string | null = null;
-      let more = true;
-      for (let page = 0; page < LANDING_PAGES && more && !items.some((c) => c.id === top); page += 1) {
-        const next = await fetchPostComments(client, post.id, cursor);
-        if (next.kind !== "success" || next.value === null) break;
-        items = appendDeduped(items, next.value.items);
-        cursor = next.value.endCursor;
-        more = next.value.hasNextPage;
-      }
-      if (items.length > 0) {
-        setComments(items);
-        setEndCursor(cursor);
-        setHasMore(more);
-      }
-      let deepest = items.some((c) => c.id === top) ? top : null;
-      for (let at = 0; deepest !== null && at < ids.length - 1; at += 1) {
-        const parent = ids[at]!;
-        const child = ids[at + 1]!;
-        let replies: readonly ThreadComment[] = [];
-        let replyCursor: string | null = null;
-        let replyMore = true;
-        for (let page = 0; page < LANDING_PAGES && replyMore && !replies.some((r) => r.id === child); page += 1) {
-          const next = await fetchCommentReplies(client, parent, replyCursor);
-          if (next.kind !== "success") {
-            replyMore = false;
-            break;
+      const ids = chain.kind === "success" ? chain.value : [];
+      const byId = (id: string) => fetchThreadComment(client, id);
+      const placedByHand = (id: string) =>
+        setTheDoor({ ...doorNow.current, placed: new Set([...doorNow.current.placed, id]) });
+      // Named before their rows arrive, so none is drawn without its door.
+      if (ids.length > 0) setTheDoor({ reached: new Set(ids), placed: new Set() });
+      let deepest: string | null = null;
+      for (const [at, id] of ids.entries()) {
+        const parent = ids[at - 1];
+        if (parent === undefined) {
+          const level = await standIn(id, post.id, "newestFirst", (after) => fetchPostComments(client, post.id, after), byId);
+          const { items, endCursor: cursor, hasNextPage } = level.rows;
+          if (level.byHand) placedByHand(id);
+          if (items.length > 0) {
+            setComments((current) => weave<CommentView>(current, items, keeps));
+            setEndCursor(cursor);
+            setHasMore(hasNextPage);
           }
-          replies = appendDeduped(replies, next.value.items);
-          replyCursor = next.value.endCursor;
-          replyMore = next.value.hasNextPage;
+          if (!level.stands) break;
+        } else {
+          const level = await standIn(id, parent, "oldestFirst", (after) => fetchCommentReplies(client, parent, after), byId);
+          if (level.byHand) placedByHand(id);
+          setReplyThreads((current) => ({
+            ...current,
+            [parent]: {
+              items: weave<ThreadComment>(current[parent]?.items ?? [], level.rows.items, keeps),
+              endCursor: level.rows.endCursor,
+              hasMore: level.rows.hasNextPage,
+              loading: false,
+              failed: false,
+            },
+          }));
+          if (!level.stands) break;
         }
-        const thread: ReplyThread = {
-          items: replies,
-          endCursor: replyCursor,
-          hasMore: replyMore,
-          loading: false,
-          failed: false,
-        };
-        setReplyThreads((current) => ({ ...current, [parent]: thread }));
-        deepest = replies.some((r) => r.id === child) ? child : null;
-        if (deepest === null) setLandingAt(parent);
+        deepest = id;
       }
+      setLanding(false);
       if (deepest !== null) setLandingAt(deepest);
     })();
-  }, [open, landOn, loading, client, post.id]);
+  }, [open, landOn, loading, client, post.id, keeps, setTheDoor]);
 
   // The comment stands once its branch has rendered: scroll it into the
   // sheet's view and hand it focus, so the reader lands where they asked to.
@@ -623,12 +741,83 @@ export function CommentsSheet({
     const scroller = bodyRef.current;
     const target = scroller?.querySelector<HTMLElement>(`[${ANCHOR_ATTRIBUTE}="${landingAt}"]`);
     if (!target) return;
-    target.scrollIntoView?.({ block: "center" });
+    target.scrollIntoView?.({ block: "start" });
     target.setAttribute("tabindex", "-1");
     target.focus({ preventScroll: true });
     landedAt.current = landingAt;
     setLandingAt(null);
   }, [landingAt, comments, replyThreads]);
+
+  // ---- the thread, read again ----------------------------------------------
+
+  // A HIDE OR AN UNHIDE THE SERVER HAS TAKEN PUTS WHAT IT SERVED OUT OF DATE:
+  // the rows, each `View N replies` and the thread's own count (ReplyEntry.md:63).
+  // The screen has already answered at the tap; this brings the numbers and
+  // the rows the server now serves under it, wherever the hide was made.
+  //
+  // THE THREAD STAYS AS IT STANDS: every list is read as far as it was loaded
+  // and swapped whole, its branches unfolded (ReplyEntry.md:19), the reader's
+  // place held.
+  //
+  // OLD ROWS AND NEW PAGES NEVER MIX. It starts only while nothing else is out,
+  // hides included, and whatever changes a row meanwhile — a page, a branch, a
+  // removal, another hide — ends this effect's run, whose answer is then
+  // dropped, and starts it over what stands now. A read that fails leaves the
+  // thread as it was, its hidden people out all the same.
+  const { membership, settled } = hidden;
+  const resting =
+    settled &&
+    !loading &&
+    !loadingMore &&
+    !landing &&
+    transportFault !== "refresh" &&
+    !Object.values(replyThreads).some((branch) => branch.loading);
+  useEffect(() => {
+    if (!open || !resting || readUnder === membership || bound.current !== post.id) return;
+    let ended = false;
+    /** The held list's last row the server serves this reader, and how many pages it may lie down. */
+    const extent = (rows: readonly ThreadComment[]) =>
+      [rows.findLast((row) => !keeps(row))?.id ?? null, Math.ceil(rows.length / CONTENT_PAGE_SIZE) + LANDING_PAGES] as const;
+    void (async () => {
+      const [thread, ...branches] = await Promise.all([
+        readThrough(async (after) => {
+          const outcome = await fetchPostComments(client, post.id, after);
+          return outcome.kind === "success" ? outcome.value : null;
+        }, ...extent(comments)),
+        ...Object.entries(replyThreads).map(async ([parent, branch]) => {
+          const again = await readThrough(async (after) => {
+            const outcome = await fetchCommentReplies(client, parent, after);
+            return outcome.kind === "success" ? outcome.value : null;
+          }, ...extent(branch.items));
+          return [
+            parent,
+            again === null
+              ? branch
+              : {
+                  items: weave<ThreadComment>(branch.items, again.rows.items, keeps),
+                  endCursor: again.rows.endCursor,
+                  hasMore: again.rows.hasNextPage,
+                  loading: false,
+                  failed: false,
+                },
+          ] as const;
+        }),
+      ]);
+      if (ended || thread === null) return;
+      const rows = weave<CommentView>(comments, thread.rows.items, keeps);
+      measurePlace();
+      setReadUnder(membership);
+      setComments(rows);
+      setEndCursor(thread.rows.endCursor);
+      setHasMore(thread.rows.hasNextPage);
+      setReplyThreads(Object.fromEntries(branches));
+      if (rows.length > 0) setRestoring({ place: place.current, unfolding: null });
+      reportNow.current(thread.last.total);
+    })();
+    return () => {
+      ended = true;
+    };
+  }, [open, resting, readUnder, membership, comments, replyThreads, client, post.id, keeps, measurePlace]);
 
   const onLoadMore = async () => {
     if (loadingMore || !hasMore) return;
@@ -642,7 +831,9 @@ export function CommentsSheet({
     if (outcome.value === null) return;
     setTransportFault(null);
     const next = outcome.value;
-    setComments((current) => appendDeduped(current, next.items));
+    setComments((current) =>
+      appendPage<CommentView>(current, next.items, doorNow.current.placed, "newestFirst"),
+    );
     setEndCursor(next.endCursor);
     setHasMore(next.hasNextPage);
   };
@@ -668,7 +859,12 @@ export function CommentsSheet({
       [comment.id]:
         outcome.kind === "success"
           ? {
-              items: appendDeduped(seeded.items, outcome.value.items),
+              items: appendPage<ThreadComment>(
+                seeded.items,
+                outcome.value.items,
+                doorNow.current.placed,
+                "oldestFirst",
+              ),
               endCursor: outcome.value.endCursor,
               hasMore: outcome.value.hasNextPage,
               loading: false,
@@ -707,19 +903,21 @@ export function CommentsSheet({
   const holdForDoor = (href: string) => {
     const query = href.indexOf("?");
     if (query < 0) return;
-    const door = parseCommentsOrigin(new URLSearchParams(href.slice(query + 1)).get("from"));
-    if (door === null || door.postId !== post.id) return;
+    const origin = parseCommentsOrigin(new URLSearchParams(href.slice(query + 1)).get("from"));
+    if (origin === null || origin.postId !== post.id) return;
     measurePlace();
     holdThread({
       reader: viewerId,
       postId: post.id,
-      anchor: door.commentId,
+      anchor: origin.commentId,
       via: from,
       overDetail,
       comments,
       endCursor,
       hasMore,
       branches: replyThreads,
+      door,
+      readUnder,
       place: place.current,
     });
   };
@@ -837,6 +1035,36 @@ export function CommentsSheet({
   };
 
   /**
+   * The menu's hide row. A hide made here takes EVERY comment of the person out
+   * (CommentMenu.md:11), the one a door opened the thread at included, so the
+   * door lets go of theirs first; an unhide leaves the door as it is, and its
+   * Undo puts back what stood.
+   */
+  const hideFromThread = (comment: ThreadComment, author: NonNullable<ThreadComment["author"]>) => {
+    const row = hideRow({
+      set: hidden,
+      person: hiddenPersonOf(author),
+      origin: comment.id,
+      notify,
+      onGuest: phase === "signedOut" ? () => setJoinOpen(true) : null,
+    });
+    return {
+      ...row,
+      onSelect: () => {
+        if (!hidden.has(author.id) && door.reached.size > 0) {
+          const theirs = new Set(
+            [...comments, ...Object.values(replyThreads).flatMap((branch) => branch.items)]
+              .filter((other) => other.author?.id === author.id)
+              .map((other) => other.id),
+          );
+          setDoor({ ...door, reached: new Set([...door.reached].filter((id) => !theirs.has(id))) });
+        }
+        row.onSelect();
+      },
+    };
+  };
+
+  /**
    * THE COMMENT'S ROWS — the one builder every comment's ⋮ shares
    * (`comment-menu.ts`), its aftermath on this thread's own snackbar. The
    * license terms rise from inside the thread, a sheet over a sheet
@@ -875,20 +1103,10 @@ export function CommentsSheet({
         setReportAsked(true);
         setReporting(comment);
       },
-      // HIDE FROM THE THREAD (CommentMenu.md:11): the thread stands as it was,
-      // the hidden person's comments where they stood — nothing here reads the
-      // hidden set — and this snackbar, with Undo, is the only answer. A
-      // failure stands on the comment's own row line, keyed by the comment.
-      hide:
-        own || comment.author == null
-          ? undefined
-          : hideRow({
-              set: hidden,
-              person: hiddenPersonOf(comment.author),
-              origin: comment.id,
-              notify,
-              onGuest: phase === "signedOut" ? () => setJoinOpen(true) : null,
-            }),
+      // HIDE FROM THE THREAD (CommentMenu.md:11): the person's comments leave at
+      // the tap (`stands`), and the snackbar answers with Undo. A failure
+      // stands on the comment's own row line, keyed by the comment.
+      hide: own || comment.author == null ? undefined : hideFromThread(comment, comment.author),
       testIdPrefix: "comment-menu",
       rowNode,
     });
@@ -958,7 +1176,7 @@ export function CommentsSheet({
     parentId: string | null,
   ): React.ReactNode => {
     const thread = replyThreads[comment.id];
-    const replies = thread?.items ?? [];
+    const replies = (thread?.items ?? []).filter(stands);
     const repliesHaveMore = thread?.hasMore ?? false;
     // Collapsed until a reader asks: the branch is a count on the wire, and
     // the count is all the line needs to promise.
@@ -1016,10 +1234,7 @@ export function CommentsSheet({
               )}
               {/* A COMMENT WEARS THE SAME OVERFLOW A POST DOES (`CommentMenu.jsx`),
                   pointed at the comment — beside the age, where the master draws
-                  it. NO HIDE ROW, and the absence is ruled (jakob 2026-09-12):
-                  hiding is an act on an ACTOR, and the route to it is the
-                  commenter's own profile, one tap away through their chip.
-                  IT IS DRAWN STACKED ON PURPOSE (`CommentMenu.jsx:18-23`): the
+                  it. IT IS DRAWN STACKED ON PURPOSE (`CommentMenu.jsx:18-23`): the
                   thread already lives in a sheet, so this menu is a sheet on a
                   sheet (design/readme.md:2364). A REMOVED COMMENT KEEPS IT
                   (CommentRemoved.md:9, CommentRemovedOther.md:7). */}
@@ -1061,7 +1276,7 @@ export function CommentsSheet({
             nodeId={comment.id}
             signature={sensitiveSignature(comment)}
           >
-            <p className={`cg-selectable text-body-medium ${WRITTEN}`}>{comment.content.value}</p>
+            <p className={`cg-selectable text-body-medium ${WRITTEN}`}>{mentionsInText(comment.content.value)}</p>
             {/* A COMMENT IS WORDS FIRST and its pictures join them: below the
                 words, INSET at the card's medium rung rather than full-bleed
                 (they are an attachment, not the body), and capped at comment
@@ -1258,6 +1473,8 @@ export function CommentsSheet({
     );
   };
 
+  const shown = comments.filter(stands);
+
   return (
     // Every door out of the thread and its stacked sheets is pressed inside
     // this, which is how the thread is held on the way out (`holdOnDoor`).
@@ -1268,7 +1485,10 @@ export function CommentsSheet({
           the page, so nothing there scrolls when it opens or drops. */}
       <BottomSheet
         open={open}
-        onClose={() => onOpenChange(false)}
+        onClose={() => {
+          dismissed.current = true;
+          onOpenChange(false);
+        }}
         title="Comments"
         tallest
         bodyRef={bodyRef}
@@ -1389,11 +1609,11 @@ export function CommentsSheet({
                 </Button>
               </div>
             )}
-            {!loading && transportFault !== "refresh" && comments.length === 0 && (
+            {!loading && transportFault !== "refresh" && shown.length === 0 && !hasMore && (
               <p data-testid="post-no-comments">No comments yet.</p>
             )}
             <ul className="flex flex-col gap-3">
-              {comments.map((comment) => renderComment(comment, 0, null))}
+              {shown.map((comment) => renderComment(comment, 0, null))}
             </ul>
             {hasMore &&
               (transportFault === "append" ? (

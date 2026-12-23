@@ -11,6 +11,7 @@ import { AccountPreferencesSync } from "@/lib/settings/account-preferences-sync"
 import { GeekModeSync } from "@/lib/settings/geek-mode-sync";
 import { StatusBarSync } from "@/lib/settings/status-bar-sync";
 import { THEME_BOOT_SCRIPT } from "@/lib/settings/theme-boot";
+import { InstallOfferKeeper } from "@/lib/session/install-app";
 import { SessionProvider } from "@/lib/session/provider";
 import { AuthRuntimeProvider } from "@/lib/session/runtime";
 import { RegistrationProvider } from "@/lib/signing/provider";
@@ -21,6 +22,7 @@ import { StanceDataProvider } from "@/lib/stance/provider";
 import { KeptBatchRowSync } from "@/lib/stance/kept-batch-row";
 import { KeyboardInsetSync } from "@/lib/ui2/keyboard-inset-sync";
 
+import { AccountFrozenGate } from "./account-frozen-gate";
 import { AppShell } from "./shell";
 
 // One variable family for everything (design.md §3). latin-ext is not
@@ -77,6 +79,7 @@ export default function RootLayout({
               <GeekModeSync />
               <StatusBarSync />
               <KeyboardInsetSync />
+              <InstallOfferKeeper />
               <SeenRecordSync />
               <DeviceLockKeeper />
               <AccountDeletionProvider>
@@ -90,7 +93,10 @@ export default function RootLayout({
                       <HiddenProvider>
                         {/* An author's removal outlives its dialog (FeedRemoveConfirm.md:23). */}
                         <RemovalProvider>
-                          <AppShell>{children}</AppShell>
+                          {/* A frozen account's screen stands in the shell's place. */}
+                          <AccountFrozenGate>
+                            <AppShell>{children}</AppShell>
+                          </AccountFrozenGate>
                         </RemovalProvider>
                       </HiddenProvider>
                     </SavedProvider>

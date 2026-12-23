@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import com.cogra.core.designsystem.DataNode
@@ -74,6 +75,10 @@ fun rememberWaitedPast(active: Boolean, millis: Long): Boolean {
  * slot: `bodyMedium` in the failure voice, announced), the fields keeping
  * what was typed and the commit being the retry.
  *
+ * Where the board keeps the page free of that line, [spokenReason] says it to a
+ * screen reader alone, as the waiting button's state (`SignIn.md`,
+ * `InviteEntry.md`: "no line above it and its spoken description reads…").
+ *
  * While [inFlight] the commit refuses a second press and never dims; past
  * [PARTICIPLE_DELAY_MS] its label reads [inFlightLabel].
  */
@@ -89,6 +94,10 @@ fun WaitingCommit(
     fault: String? = null,
     faultTestTag: String? = null,
     node: DataNode? = null,
+    /** The commit's emphasis: outlined where another control on the surface is the filled one. */
+    kind: ButtonKind = ButtonKind.Filled,
+    /** What the commit waits for, spoken and never drawn; the caller passes a null [reason] with it. */
+    spokenReason: String? = null,
 ) {
     val participle = rememberParticiple(inFlight)
     Column(
@@ -131,10 +140,18 @@ fun WaitingCommit(
             CograButton(
                 text = if (participle) inFlightLabel else label,
                 onClick = { if (!inFlight) onCommit() },
+                kind = kind,
                 enabled = !waiting,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .dataNode(node?.div("action")),
+                    .dataNode(node?.div("action"))
+                    .then(
+                        if (waiting && spokenReason != null) {
+                            Modifier.semantics { stateDescription = spokenReason }
+                        } else {
+                            Modifier
+                        },
+                    ),
             )
         }
     }

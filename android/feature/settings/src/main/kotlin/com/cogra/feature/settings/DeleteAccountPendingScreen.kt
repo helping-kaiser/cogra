@@ -9,9 +9,13 @@ package com.cogra.feature.settings
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -19,6 +23,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.v2.atom.TaskPage
 import com.cogra.domain.Outcome
 import com.cogra.domain.dateLine
@@ -101,6 +106,7 @@ fun DeleteAccountPendingRoute(
     onBack: () -> Unit,
     onCanceled: (notice: String) -> Unit,
     viewModel: DeleteAccountPendingViewModel = hiltViewModel(),
+    keyHolder: KeyExportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val notice = stringResource(R.string.deletion_canceled)
@@ -113,21 +119,30 @@ fun DeleteAccountPendingRoute(
             }
         }
     }
-    DeleteAccountPendingScreen(state = state, onBack = onBack, onCancel = viewModel::onCancel)
+    DeleteAccountPendingScreen(
+        state = state,
+        onBack = onBack,
+        onCancel = viewModel::onCancel,
+        keyStep = { KeyStepRoute(DeleteAccountPage / "export", keyHolder, Modifier.padding(top = 24.dp)) },
+    )
 }
 
 /**
  * `DeleteAccount`'s column with its request spent: the row's heading, the
- * deadline and what holds until it, and `Cancel` as the one commitment.
+ * deadline and what holds until it, and `Cancel` as the one commitment. The
+ * key step stands between them and gives nothing back, so `Cancel` and the
+ * back arrow act whether or not the key was unlocked or copied.
  */
 @Composable
 fun DeleteAccountPendingScreen(
     state: DeleteAccountPendingUiState,
     onBack: () -> Unit,
     onCancel: () -> Unit,
+    keyStep: @Composable () -> Unit = {},
 ) {
     val page = DeleteAccountPage
     val deletion = state.deletion
+    val snackbar = remember { SnackbarHostState() }
     TaskPage(
         node = page,
         backLabel = stringResource(R.string.back_to_settings),
@@ -140,8 +155,10 @@ fun DeleteAccountPendingScreen(
                 dateLine(it.scheduledFor),
             )
         }.orEmpty(),
+        snackbar = snackbar,
     ) {
         if (deletion != null) {
+            CompositionLocalProvider(LocalSnackbarHostState provides snackbar, content = keyStep)
             Spacer(Modifier.height(24.dp))
             DeletionCommit(
                 label = stringResource(R.string.delete_pending_cancel),

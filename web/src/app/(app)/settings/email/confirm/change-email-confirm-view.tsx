@@ -246,7 +246,7 @@ export function ChangeEmailConfirmView() {
                   <span className="text-on-surface-variant" {...testAttributes(node("pair.codeLabel"))}>
                     Code
                   </span>
-                  <span {...testAttributes(node("pair.codeSide"))}>
+                  <span className="[overflow-wrap:anywhere]" {...testAttributes(node("pair.codeSide"))}>
                     {`${email} — ${side(pending.codeConfirmed)}`}
                   </span>
                 </>
@@ -254,7 +254,7 @@ export function ChangeEmailConfirmView() {
               <span className="text-on-surface-variant" {...testAttributes(node("pair.linkLabel"))}>
                 Link
               </span>
-              <span {...testAttributes(node("pair.linkSide"))}>
+              <span className="[overflow-wrap:anywhere]" {...testAttributes(node("pair.linkSide"))}>
                 {`${pending.newEmail} — ${side(pending.linkConfirmed)}`}
               </span>
             </div>

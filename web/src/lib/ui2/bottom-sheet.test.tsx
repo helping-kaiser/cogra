@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SHEET_OUT_MS } from "@/lib/ui/motion";
 import { PULL_THRESHOLD } from "@/lib/ui/pull-to-refresh";
+import { expectWrapsLongWords } from "@/test/written";
 import {
   BottomSheet,
   SHEET_CEILING,
@@ -817,5 +818,72 @@ describe("BottomSheet's title with a long handle", () => {
     const unit = heading.querySelector("[data-name-unit]") as HTMLElement;
     expect(unit.className.split(" ")).toEqual(expect.arrayContaining(["inline-flex", "max-w-full", "whitespace-nowrap"]));
     expect(unit.lastElementChild?.textContent).toBe("?");
+  });
+
+  // BottomSheet.jsx `SheetTitle` (jakob 2026-12-21, long-text audit, Q1): an
+  // uncut title breaks an unbroken word anywhere, alone or beside a control.
+  it.each([undefined, <button key="t" type="button">Help</button>])("breaks an unbroken word in the title (%#)", (trailing) => {
+    const title = "W".repeat(80);
+    render(
+      <BottomSheet open onClose={() => {}} title={title} titleTrailing={trailing}>
+        <p>Terms</p>
+      </BottomSheet>,
+    );
+    expectWrapsLongWords(screen.getByRole("heading", { name: title }));
+  });
+});
+
+// The layer laid out at y=200..500, x=40..360: the scrim is everything outside it.
+const PAD_POINT = { clientX: 200, clientY: 204 };
+const SCRIM_POINT = { clientX: 200, clientY: 100 };
+
+function layOut() {
+  const onDrop = vi.fn();
+  render(
+    <BottomSheet open onClose={onDrop} title="Comments">
+      <p data-testid="words">Words</p>
+    </BottomSheet>,
+  );
+  const dialog = screen.getByTestId("bottom-sheet");
+  dialog.getBoundingClientRect = () => new DOMRect(40, 200, 320, 300);
+  return { dialog, onDrop };
+}
+
+describe("BottomSheet's scrim press", () => {
+  it("drops on a press that starts and ends on the scrim", () => {
+    const { dialog, onDrop } = layOut();
+    fireEvent.pointerDown(dialog, SCRIM_POINT);
+    fireEvent.click(dialog, SCRIM_POINT);
+    expect(onDrop).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays up on a press on its own padding", () => {
+    const { dialog, onDrop } = layOut();
+    fireEvent.pointerDown(dialog, PAD_POINT);
+    fireEvent.click(dialog, PAD_POINT);
+    expect(onDrop).not.toHaveBeenCalled();
+  });
+
+  // A press and release on two elements click their common ancestor, so a
+  // selection dragged out of the layer arrives as a click on the dialog.
+  it("stays up when a press begun inside is released on the scrim", () => {
+    const { dialog, onDrop } = layOut();
+    fireEvent.pointerDown(screen.getByTestId("words"), PAD_POINT);
+    fireEvent.click(dialog, SCRIM_POINT);
+    fireEvent.pointerDown(dialog, PAD_POINT);
+    fireEvent.click(dialog, SCRIM_POINT);
+    expect(onDrop).not.toHaveBeenCalled();
+
+    // The next press is read on its own.
+    fireEvent.pointerDown(dialog, SCRIM_POINT);
+    fireEvent.click(dialog, SCRIM_POINT);
+    expect(onDrop).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays up when a press begun on the scrim is released inside", () => {
+    const { dialog, onDrop } = layOut();
+    fireEvent.pointerDown(dialog, SCRIM_POINT);
+    fireEvent.click(dialog, PAD_POINT);
+    expect(onDrop).not.toHaveBeenCalled();
   });
 });

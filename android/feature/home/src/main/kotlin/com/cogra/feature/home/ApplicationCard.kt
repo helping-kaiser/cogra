@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.NameInText
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.AddressCard
 import com.cogra.core.designsystem.v2.atom.ButtonKind
@@ -132,7 +132,8 @@ fun ApplicationCard(
             .padding(Space.x4 + 2.dp),
     ) {
         CardTitle(words.title, ink, mark = if (card.closed) ink else colors.primary, node = base / "title")
-        Text(
+        // A handle in the title or the body is one unit (`TaskCard`).
+        NameInText(
             text = words.body,
             style = MaterialTheme.typography.bodyMedium,
             color = if (card.closed) ink else colors.onSurfaceVariant,
@@ -164,7 +165,7 @@ fun ApplicationCard(
 @Composable
 private fun CardTitle(title: String, ink: Color, mark: Color, node: DataNode) {
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Space.x3)) {
-        Text(
+        NameInText(
             text = title,
             style = MaterialTheme.typography.titleMedium,
             color = ink,

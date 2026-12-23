@@ -23,11 +23,19 @@ data class LoginUiState(
     /** The refusal to render; null when none. */
     val error: ErrorCode? = null,
     val transportFailed: Boolean = false,
+    /** The sign-in is taken and its session stored. */
+    val signedIn: Boolean = false,
 ) {
-    val canSubmit: Boolean get() = email.isNotBlank() && password.isNotEmpty() && !inProgress
+    /** Sign in waits while either field is empty (SignIn.md:87). */
+    val waiting: Boolean get() = email.isBlank() || password.isEmpty()
+
+    val canSubmit: Boolean get() = !waiting && !inProgress
 }
 
-/** Success flips the token store; the app's auth-state holder navigates. */
+/**
+ * Success flips the token store. Signed out, the app's auth-state holder then
+ * navigates; over a session the screen's own door does, on [LoginUiState.signedIn].
+ */
 @HiltViewModel
 class LoginViewModel @Inject constructor(private val logIn: LogIn) : ViewModel() {
 
@@ -36,14 +44,15 @@ class LoginViewModel @Inject constructor(private val logIn: LogIn) : ViewModel()
 
     // A changed credential drops a session held for the old one: the retry
     // press reuses a held session only for the sign-in it was made for.
+    // A line the server answered stands until that press (SignIn.md:79).
     fun onEmailChange(value: String) {
         if (value != _state.value.email) logIn.forgetHeldSession()
-        _state.update { it.copy(email = value, error = null, transportFailed = false) }
+        _state.update { it.copy(email = value, transportFailed = false) }
     }
 
     fun onPasswordChange(value: String) {
         if (value != _state.value.password) logIn.forgetHeldSession()
-        _state.update { it.copy(password = value, error = null, transportFailed = false) }
+        _state.update { it.copy(password = value, transportFailed = false) }
     }
 
     fun onForgetOnSignOutChange(value: Boolean) = _state.update { it.copy(forgetOnSignOut = value) }
@@ -60,7 +69,7 @@ class LoginViewModel @Inject constructor(private val logIn: LogIn) : ViewModel()
                 forgetOnSignOut = current.forgetOnSignOut,
             )
             when (outcome) {
-                is Outcome.Success -> _state.update { it.copy(inProgress = false) }
+                is Outcome.Success -> _state.update { it.copy(inProgress = false, signedIn = true) }
                 is Outcome.Refused -> _state.update {
                     it.copy(inProgress = false, error = outcome.errors.first().code)
                 }

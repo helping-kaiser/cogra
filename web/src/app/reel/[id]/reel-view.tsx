@@ -4,9 +4,10 @@
 // behavior/Reel.md, behavior/ReelSensitive.md; roadmap.md:596-609). The clip's
 // fit, the last-clip notice and the share's pause cite Reel.md of design round 89 reel fill, d0a3c5c6c.
 //
-// A portrait or square clip's tap opens it: the list the clip was tapped in,
-// narrowed to clips at least as tall as wide, in that list's order (Reel.md:3) — held by
-// `stream-session.ts`. This file is the SCREEN over that state:
+// A portrait or square clip's tap opens it, and so does a clip whose shape is
+// not stated: the list the clip was tapped in, narrowed to those clips, in
+// that list's order (Reel.md:3) — held by `stream-session.ts`. This file is
+// the SCREEN over that state:
 //
 // - THE GROUND is the stream's own black in the dark theme (`data-theme`),
 //   standing below the system status bar and drawing nothing outside its own
@@ -61,7 +62,7 @@ import {
   WRITE_RULE_ROW,
   type RowLineState,
 } from "@/lib/ui/row-line";
-import { useHiddenSet } from "@/lib/hidden/provider";
+import { useCommentCount, useHiddenSet } from "@/lib/hidden/provider";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useSeenOnOpen } from "@/lib/history/seen-tracker";
 import {
@@ -840,6 +841,7 @@ function Clip({
   // went, so the clip, the sound disc and the seek line go with it, and the
   // title and the words with the caption — the rail and the handle stay.
   const removed = payloadIsRedacted(post);
+  const commentCount = useCommentCount(post, comments, null);
   const [media] = removed ? [] : galleryItems(post);
   const { veiled, reveal } = useStreamVeil(post);
   const standing = useStanding(post.id, isPending(post));
@@ -901,14 +903,16 @@ function Clip({
       }
     >
       {/* THE CLIP ON THE BLACK, by the stream's one fit (`streamFit`;
-          Reel.md:29-41; jakob 2026-12-22): its own shape, centred, a clip of
-          9:16 or taller as tall as the stage and every other whole. The shape
-          is the post's, or the player's where the post states none (:37).
+          Reel.md:29-45; jakob 2026-12-22): its own shape, centred, a clip of
+          9:16 or taller filling an upright stage and standing whole on one at
+          least as wide as tall, every other whole. The stage is the size query
+          container that decides it (`STAGE_FIT`). The shape is the post's,
+          or the player's where the post states none (:37).
           The veiled clip follows the same fit (ReelSensitive.md:13): it
           stays mounted and blurred in place, so the unveil moves nothing and
           is an eligibility change on the same element (ReelSensitive.jsx
           :24-28; `body-veil.tsx`). */}
-      <div {...testAttributes(STAGE, undefined)} className="absolute inset-0 overflow-hidden">
+      <div {...testAttributes(STAGE, undefined)} className="absolute inset-0 overflow-hidden [container-type:size]">
         <div
           aria-hidden={veiled ? "true" : undefined}
           className="absolute inset-0"
@@ -1035,7 +1039,7 @@ function Clip({
             onLocked={onLocked}
           />
         }
-        comments={comments}
+        comments={commentCount}
         onOpenComments={onOpenComments}
         share={
           shareCapable

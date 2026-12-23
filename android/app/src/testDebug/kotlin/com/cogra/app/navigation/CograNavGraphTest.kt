@@ -1401,7 +1401,7 @@ class CograNavGraphTest {
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<KeyExport>()).isTrue()
         // Arriving reveals nothing: the screen's own gate stands first.
         compose.onNodeWithTag("key_export_reveal").assertExists()
-        compose.onNodeWithTag("key_export_pem").assertDoesNotExist()
+        compose.onNodeWithTag("yourKey.exportCard.pem").assertDoesNotExist()
 
         compose.onNodeWithTag("key_export_back").performClick()
         compose.waitForIdle()
@@ -1534,7 +1534,9 @@ class CograNavGraphTest {
             compose.onAllNodes(hasText("This invite link has expired.")).fetchSemanticsNodes().isNotEmpty()
         }
         assertThat(currentInviteEntry()).isNull()
-        assertThat(compose.onAllNodesWithTag("joinInvalid.header").fetchSemanticsNodes()).isEmpty()
+        // The door wears one set of names in both readings: its title tells the unusable one.
+        val unusable = compose.activity.getString(com.cogra.feature.onboarding.R.string.invite_invalid_title)
+        assertThat(compose.onAllNodes(hasText(unusable)).fetchSemanticsNodes()).isEmpty()
         assertThat(compose.onAllNodes(hasText("This invite link has expired.")).fetchSemanticsNodes()).hasSize(1)
     }
 
@@ -1596,7 +1598,7 @@ class CograNavGraphTest {
         compose.runOnUiThread { navController.navigate(InviteEntry()) }
         waitForTag("inviteEntry.link.input")
         compose.onNodeWithTag("inviteEntry.link.input").performTextInput(inviteId)
-        compose.onNodeWithTag("inviteEntry.commit.action").performClick()
+        compose.onNodeWithTag("inviteEntry.commit.action").performScrollTo().performClick()
         compose.waitUntil(timeoutMillis = 30_000) { currentJoin() != null }
         waitForTag("join.handle.input")
         compose.onNodeWithTag("join.handle.input").performTextInput("noor")
@@ -2013,6 +2015,8 @@ class CograNavGraphTest {
         }
         waitForText("@noor is already waiting in your invites.")
         waitForTag("invites.application:application-noor")
+        // A link opened the page, so the arrow names no origin (Invites.md:153).
+        compose.onNodeWithContentDescription("Back").assertExists()
     }
 
     /** VouchAsk.md:13 — an applicant lands where app-open lands for them, with their line. */
@@ -2083,7 +2087,25 @@ class CograNavGraphTest {
         waitForTag("vouchAsk.ask.title")
     }
 
-    /** Invites.md:97 — the back arrow names the door Invites came through. */
+    /** Invites.md:151 — the own profile's door names the profile, and the arrow returns there. */
+    @Test
+    fun `invites_opened_from_the_own_profile_names_it`() {
+        signIn()
+        identity.seed = ActorKey.generate().seed()
+        account.profile = member()
+        render()
+        waitFor(barSlot("profile"))
+        compose.onNode(barSlot("profile")).performClick()
+        waitForTag("profile.identity.actionRow.invites")
+        compose.onNodeWithTag("profile.identity.actionRow.invites").performScrollTo().performClick()
+        waitForTag("invites.header")
+        compose.onNodeWithContentDescription("Back to your profile").performClick()
+        compose.waitUntil(timeoutMillis = 30_000) {
+            navController.currentBackStackEntry?.destination?.hasRoute<Profile>() == true
+        }
+    }
+
+    /** Invites.md:151 — the back arrow names the door Invites came through. */
     @Test
     fun `invites_opened_from_notifications_names_its_door`() {
         signIn()

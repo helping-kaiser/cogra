@@ -108,6 +108,7 @@ fun SettingsRoute(
     clearingInView: Boolean = false,
     onClearingShown: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
+    keyHolder: KeyExportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Every arrival re-reads, so a subpage's change reads on return.
@@ -122,6 +123,7 @@ fun SettingsRoute(
         onNoticeShown = onNoticeShown,
         clearingInView = clearingInView,
         onClearingShown = onClearingShown,
+        keyStep = { KeyStepRoute(SignOutDialogExport, keyHolder) },
         actions = settingsActions(viewModel, doors),
         doors = doors.copy(
             onContact = {
@@ -135,7 +137,7 @@ fun SettingsRoute(
 }
 
 /** The page's answers, each wired to its ViewModel act (the two recovery-code answers open Backup too). */
-private fun settingsActions(viewModel: SettingsViewModel, doors: SettingsDoors) = SettingsActions(
+internal fun settingsActions(viewModel: SettingsViewModel, doors: SettingsDoors) = SettingsActions(
     onTheme = viewModel::onTheme,
     onStanceInputMode = viewModel::onStanceInputMode,
     onOpenLicense = viewModel::onOpenLicense,
@@ -150,6 +152,8 @@ private fun settingsActions(viewModel: SettingsViewModel, doors: SettingsDoors) 
     onDismissReading = viewModel::onDismissReading,
     onShowExactValues = viewModel::onShowExactValues,
     onAlwaysUnveil = viewModel::onAlwaysUnveil,
+    onTurnOnUnveil = viewModel::onTurnOnUnveil,
+    onDismissUnveilConfirm = viewModel::onDismissUnveilConfirm,
     onRetryUnveil = viewModel::onRetryUnveil,
     onRevokeSession = viewModel::onRevokeSession,
     onRevokeOthers = viewModel::onRevokeOthers,
@@ -191,7 +195,12 @@ data class SettingsActions(
     val onReadingDone: () -> Unit = {},
     val onDismissReading: () -> Unit = {},
     val onShowExactValues: () -> Unit = {},
+    /** The switch's tap: on, it turns off; off, it raises `AlwaysShowConfirm` and saves nothing. */
     val onAlwaysUnveil: () -> Unit = {},
+    /** AlwaysShowConfirm's `Turn on` (AlwaysShowConfirm.md:11). */
+    val onTurnOnUnveil: () -> Unit = {},
+    /** AlwaysShowConfirm's Cancel, scrim or Back (AlwaysShowConfirm.md:15, :17). */
+    val onDismissUnveilConfirm: () -> Unit = {},
     /** The failed unveil row's Retry: the same write asked again. */
     val onRetryUnveil: () -> Unit = {},
     val onRevokeSession: (String) -> Unit = {},
@@ -230,21 +239,18 @@ fun SettingsScreen(
     onClearingShown: () -> Unit = {},
     /** The reader's hidden set: the People row's count and the Hidden accounts sheet. */
     hidden: HiddenSet? = null,
+    /** The key step in `Sign out without a backup?`; it answers nothing back. */
+    keyStep: @Composable () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     val hiddenAccounts = rememberHiddenAccounts(hidden, snackbar)
-    // Plain, not snapshot state: the requesters are handles, never read to draw.
-    val sessionFocus = remember { HashMap<String, FocusRequester>() }
-    val signOutFocus = remember { FocusRequester() }
-    val eraseFocus = remember { FocusRequester() }
+    val focus = remember { ReturnFocus() }
     // The rows a sheet returns focus to: the default license, What your feed shows.
     val (licenseFocus, readingFocus) = remember { FocusRequester() to FocusRequester() }
     SettingsEffects(
         events,
         snackbar,
-        sessionFocus,
-        signOutFocus,
-        eraseFocus,
+        focus,
         notice,
         onNoticeShown,
         doors.onOpenDeletion,
@@ -269,18 +275,18 @@ fun SettingsScreen(
             WritingGroup(state, actions, licenseFocus)
             ReadingGroup(state, actions, readingFocus)
             PeopleGroup(hiddenAccounts)
-            SensitiveGroup(state, actions)
+            SensitiveGroup(state, actions, focus.unveil)
             BackupGroup(state, doors)
-            ClearingGroup(state, actions, eraseFocus, ClearingInView(clearingInView, scroll, onClearingShown))
-            SessionsGroup(state, actions, sessionFocus)
+            ClearingGroup(state, actions, focus.erase, ClearingInView(clearingInView, scroll, onClearingShown))
+            SessionsGroup(state, actions, focus.sessions)
             CredentialsGroup(state, doors)
             AboutGroup(versionName, doors)
-            LeavingGroup(state, actions, signOutFocus)
+            LeavingGroup(state, actions, focus.signOut)
             EndingGroup(state, actions)
         }
     }
 
-    SettingsDialogs(state, actions, readingFocus)
+    SettingsDialogs(state, actions, readingFocus, keyStep)
     HiddenAccountsSheet(hiddenAccounts)
     state.licenseSheet?.let { staged ->
         SettingsLicenseSheet(
@@ -296,30 +302,30 @@ fun SettingsScreen(
 }
 
 /**
+ * The rows focus returns to once their dialog closes or their session goes.
+ * Plain, not snapshot state: the requesters are handles, never read to draw.
+ */
+private class ReturnFocus {
+    val sessions = HashMap<String, FocusRequester>()
+    val signOut = FocusRequester()
+    val erase = FocusRequester()
+    val unveil = FocusRequester()
+}
+
+/**
  * The overlays over the page: What your feed shows, then the think-twice
- * dialogs — the two sign-out asks and the erase (`SettingsOverlays.kt`).
+ * dialogs — the two sign-out asks, the erase and the ask before sensitive
+ * content always shows (`SettingsOverlays.kt`).
  */
 @Composable
-private fun SettingsDialogs(state: SettingsUiState, actions: SettingsActions, readingFocus: FocusRequester) {
+private fun SettingsDialogs(
+    state: SettingsUiState,
+    actions: SettingsActions,
+    readingFocus: FocusRequester,
+    keyStep: @Composable () -> Unit,
+) {
     SettingsReadingSheet(state, actions, readingFocus)
-    if (state.signOutConfirmOpen) {
-        SignOutConfirm(
-            onMakeRecoveryCode = actions.onMakeRecoveryCode,
-            onLock = actions.onSignOutKeepLocked,
-            onErase = actions.onEraseAndSignOut,
-            onDismiss = actions.onDismissSignOutConfirm,
-            signingOut = state.signingOut,
-            pressed = state.signOutPressed,
-            fault = state.lockFault,
-        )
-    }
-    if (state.signOutClearOpen) {
-        SignOutClear(
-            onLeave = actions.onSignOutClear,
-            onDismiss = actions.onDismissSignOutClear,
-            signingOut = state.signingOut,
-        )
-    }
+    SignOutDialogs(state, actions, keyStep)
     if (state.eraseConfirmOpen) {
         EraseConfirm(
             backupMade = state.backupMade,
@@ -327,6 +333,9 @@ private fun SettingsDialogs(state: SettingsUiState, actions: SettingsActions, re
             onErase = actions.onEraseEverything,
             onDismiss = actions.onDismissEraseConfirm,
         )
+    }
+    if (state.unveilConfirmOpen) {
+        AlwaysShowConfirm(onTurnOn = actions.onTurnOnUnveil, onDismiss = actions.onDismissUnveilConfirm)
     }
 }
 
@@ -361,9 +370,7 @@ private fun SettingsTop(state: SettingsUiState, actions: SettingsActions, doors:
 private fun SettingsEffects(
     events: kotlinx.coroutines.flow.Flow<SettingsEvent>,
     snackbar: SnackbarHostState,
-    sessionFocus: Map<String, FocusRequester>,
-    signOutFocus: FocusRequester,
-    eraseFocus: FocusRequester,
+    focus: ReturnFocus,
     notice: String?,
     onNoticeShown: () -> Unit,
     onOpenDeletion: (DeletionDoor) -> Unit,
@@ -381,9 +388,10 @@ private fun SettingsEffects(
                     // revoke never waits for the snackbar to go.
                     launch { snackbar.showSnackbar(text) }
                 }
-                is SettingsEvent.FocusSession -> runCatching { sessionFocus[event.id]?.requestFocus() }
-                SettingsEvent.FocusSignOut -> runCatching { signOutFocus.requestFocus() }
-                SettingsEvent.FocusErase -> runCatching { eraseFocus.requestFocus() }
+                is SettingsEvent.FocusSession -> runCatching { focus.sessions[event.id]?.requestFocus() }
+                SettingsEvent.FocusSignOut -> runCatching { focus.signOut.requestFocus() }
+                SettingsEvent.FocusErase -> runCatching { focus.erase.requestFocus() }
+                SettingsEvent.FocusUnveil -> runCatching { focus.unveil.requestFocus() }
             }
         }
     }
@@ -588,10 +596,11 @@ private fun PeopleGroup(hidden: HiddenAccounts) {
  * own, because Reading's footnote promises "this device" and this does not.
  * One switch, off by default, never a sheet — live in the app, since Play
  * has no web-only rule. No second line on or off and no footnote: a setting
- * that follows the account never says so (Settings.md:59-61).
+ * that follows the account never says so (Settings.md:55, :57). Turned on, it
+ * asks first (`AlwaysShowConfirm`); turned off, it asks nothing.
  */
 @Composable
-private fun SensitiveGroup(state: SettingsUiState, actions: SettingsActions) {
+private fun SensitiveGroup(state: SettingsUiState, actions: SettingsActions, unveilFocus: FocusRequester) {
     val group = Page / "sensitive"
     val node = group / "unveil"
     val failed = state.unveilFailed != null
@@ -623,6 +632,7 @@ private fun SensitiveGroup(state: SettingsUiState, actions: SettingsActions) {
                         null
                     },
                     node = node,
+                    modifier = Modifier.focusRequester(unveilFocus),
                 )
             },
         ),
@@ -774,6 +784,7 @@ private fun SessionRow(
             )
         },
         kind = SettingsRowKind.Inert,
+        cut = true,
         // While the line stands its Retry is the row's one act (`Settings.jsx`
         // `session` `failed`), so Revoke gives way.
         trailing = if (session.isCurrent || failed) {

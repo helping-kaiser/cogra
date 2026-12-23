@@ -22,8 +22,7 @@
 // `Settings` registration), sessions keyed by position, this device first.
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { flushSync } from "react-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import {
@@ -35,34 +34,24 @@ import {
   type SessionView,
   type SettingsAccount,
 } from "@/lib/api/settings-api";
-import { composeDraftStore, type ComposeDraftStore } from "@/lib/compose/draft-store";
 import { LOCKED_ROW, settingsRowStatus } from "@/lib/deletion/deletion-copy";
 import { useAccountDeletion } from "@/lib/deletion/deletion-status";
-import { sealedDraftStore, type SealedDraftStore } from "@/lib/compose/sealed-draft";
-import type { DeviceLockEngine } from "@/lib/identity/device-lock";
 import { KEY_CEREMONY_FROM_SETTINGS, keyMade, YOUR_KEY_ROUTE } from "@/lib/identity/key-custody-routes";
-import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { identityStore } from "@/lib/identity/store";
 import { ReplayIntro } from "@/lib/intro/intro-gate";
 import { useHiddenSet } from "@/lib/hidden/provider";
-import { seenRecord } from "@/lib/history/seen-record";
-import { forgetSeen } from "@/lib/history/seen-sync";
-import { forgetRecents } from "@/lib/search/recents";
 import { FEED_FILTER_DEFAULT, feedFilterSummary } from "@/lib/feed/feed-filter";
 import { useReaderDefault, writeReaderDefault } from "@/lib/feed/reader-default";
-import { type KeyOnDevice, useKeyOnDeviceState } from "@/lib/identity/use-key-on-device";
 import { useKeptBatch } from "@/lib/stance/kept-batch";
-import { forgetKeptPicks, keptOpinions, useKeptPicks } from "@/lib/stance/kept-picks";
-import { forgetDidntSignRows, useDidntSignRows } from "@/lib/didnt-sign/rows";
-import { forgetExpiredCards } from "@/lib/didnt-sign/expired-cards";
+import { keptOpinions, useKeptPicks } from "@/lib/stance/kept-picks";
+import { useDidntSignRows } from "@/lib/didnt-sign/rows";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
 import { licenseName, PUBLIC_DOMAIN, type License } from "@/lib/license";
-import { CONTACT_ADDRESS, forgetKeptWords } from "@/lib/report/report-problem";
+import { CONTACT_ADDRESS } from "@/lib/report/report-problem";
 import { useHostSnack } from "@/lib/saved/save-row";
+import { askToInstall, useInstallWay } from "@/lib/session/install-app";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
-import { securityNotices } from "@/lib/session/security-notices";
-import { forgetProfileChangePresses } from "@/lib/profile/profile-change";
-import { profileChangeFates } from "@/lib/profile/profile-change-fate";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
 import { eraseEverything } from "@/lib/settings/erase-everything";
 import {
@@ -78,12 +67,6 @@ import {
   useAlwaysUnveil,
 } from "@/lib/settings/sensitive-content";
 import {
-  carriedExpectationStore,
-  type CarriedExpectationStore,
-} from "@/lib/signing/carried";
-import { forgetConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
-import {
-  forgetStanceInputMode,
   useStanceInputMode,
   type StanceInputMode,
 } from "@/lib/stance/input-mode";
@@ -100,6 +83,7 @@ import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 import { AlwaysShowConfirm } from "./always-show-confirm";
 import { EraseConfirm } from "./erase-confirm";
+import { INSTALL_TITLE, InstallHelp } from "./install-help";
 import { SettingsHiddenSheet } from "./settings-hidden-sheet";
 import { SettingsLicenseSheet } from "./settings-license-sheet";
 import { SettingsReadingSheet } from "./settings-reading-sheet";
@@ -111,11 +95,9 @@ import {
   sessionLabel,
   sessionStatus,
   settingsNoticeOf,
-  signOutPath,
 } from "./settings-logic";
-import { SignOutConfirm, type SignOutPress } from "./sign-out-confirm";
-import { SignOutClear } from "./sign-out-clear";
-import { type LockFault, signOutKeepingLocked } from "./sign-out-locked";
+import { SIGNING_OUT } from "./sign-out-confirm";
+import { closeThenFocus, type SignOutStores, useSignOut } from "./use-sign-out";
 
 const NODE: DataNode = { path: "settings" };
 const node = (tail: string): DataNode => part(NODE, tail);
@@ -164,74 +146,24 @@ function hardNavigate(url: string) {
   window.location.replace(url);
 }
 
-/**
- * Close a dialog, THEN hand focus back to the row that raised it. Under an open
- * modal `<dialog>` the page is inert (HTML Standard, `showModal()`: everything
- * outside the blocking modal dialog is inert), so `focus()` on the row while the
- * dialog still stands does nothing; and React removes the dialog rather than
- * calling `close()`, so the platform's own focus restore never runs. `flushSync`
- * commits the close first (react.dev, `flushSync`; "Manipulating the DOM with
- * Refs"), and the row is focusable again by the next line.
- */
-function closeThenFocus(close: () => void, row: RefObject<HTMLElement | null>) {
-  flushSync(close);
-  row.current?.focus();
-}
-
 export function SettingsView({
   store = identityStore,
-  drafts = composeDraftStore,
-  seals = sealedDraftStore,
-  carried = carriedExpectationStore,
-  forgetKept = forgetKeptPicks,
-  forgetDidntSign = forgetDidntSignRows,
-  forgetSeenRecord = (account: string) => forgetSeen(seenRecord, account),
   erase = eraseEverything,
   leave = hardNavigate,
   deviceLock,
-}: {
+  ...stores
+}: SignOutStores & {
   /** Test injection. */
-  store?: IdentityStore;
-  drafts?: Pick<ComposeDraftStore, "clear">;
-  seals?: Pick<SealedDraftStore, "forget">;
-  carried?: Pick<CarriedExpectationStore, "forget">;
-  /** Drops one account's kept picks from this browser (`stance/kept-picks.ts`). */
-  forgetKept?: (account: string) => Promise<void>;
-  /**
-   * Drops one account's `Didn't sign` rows (`didnt-sign/rows.ts`): the
-   * don't-remember purge only. `Sign out, keep them locked` never touches
-   * them; the lock seals them with the draft (SignOutConfirm.md:19).
-   */
-  forgetDidntSign?: (account: string) => Promise<void>;
-  /** Drops one account's seen record and watermark from this browser. */
-  forgetSeenRecord?: (account: string) => Promise<void>;
   erase?: () => Promise<void>;
   leave?: (url: string) => void;
-  deviceLock?: Pick<DeviceLockEngine, "ensureHeld" | "hold" | "discard" | "lock">;
 } = {}) {
   const client = useApolloClient();
   const guard = useAuthGuard();
   const tokens = useTokenStore();
   const clientLock = useDeviceLock();
   const lock = deviceLock ?? clientLock;
-
-  /**
-   * The opt-in's lock ends with it (sign-out-custody §3.3: discarded when
-   * the switch turns off, the slot is erased, or purged). Best effort, and
-   * never in the way of what the reader asked for.
-   */
-  const discardLock = async () => {
-    const account = tokens.activeAccountId();
-    if (account === null) return;
-    try {
-      await lock.discard(account);
-    } catch {
-      // an orphaned server half opens nothing, and dies with the account
-    }
-  };
   const router = useRouter();
   const notice = settingsNoticeOf(useSearchParams().get("done"));
-  const keyOnDevice = useKeyOnDeviceState(store);
   const keptPicks = useKeptPicks(useActiveAccountId());
   // SETTINGS' KEPT-PICKS ROW IS GONE while a closed seal's batch still signs,
   // or stands as its row on `Didn't sign` (Settings.md:217).
@@ -271,15 +203,12 @@ export function SettingsView({
   // Offline, `That didn't go through.` stands last on the row with Retry
   // (Settings.md:113, round 87 lane G), never the snackbar.
   const [elsewhereFailed, setElsewhereFailed] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  /** Sign out and clear this browser? (SignOutClear.md): up while a backed key's sign-out asks. */
-  const [clearOpen, setClearOpen] = useState(false);
-  /** Why the dialog's last `Sign out, keep them locked` left the reader here. */
-  const [lockFault, setLockFault] = useState<LockFault | null>(null);
-  /** The dialog's answer in flight, whose word turns to `Signing out…` past 200ms. */
-  const [signOutPressed, setSignOutPressed] = useState<SignOutPress | null>(null);
   const [eraseOpen, setEraseOpen] = useState(false);
+  // ADD COGRA TO YOUR HOME SCREEN (Settings.md:167-175): how this browser
+  // installs the app, and the steps where it installs by hand.
+  const installWay = useInstallWay();
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
+  const installRow = useRef<HTMLButtonElement | null>(null);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
   /** A default-license save that did not go through, kept for its Retry. */
@@ -295,6 +224,15 @@ export function SettingsView({
   const eraseRow = useRef<HTMLButtonElement | null>(null);
   const licenseRow = useRef<HTMLButtonElement | null>(null);
   const unveilRow = useRef<HTMLElement | null>(null);
+  const signOut = useSignOut({
+    forget,
+    backedUp: account === null ? null : account.keyBackupCreatedAt != null,
+    opener: signOutRow,
+    store,
+    deviceLock: lock,
+    ...stores,
+  });
+  const { keyOnDevice } = signOut;
   // WHAT YOUR FEED SHOWS (SettingsReading.md): the reader's default on this
   // device, the row reading it back in the filter pill's words — against
   // CoGra's own default, so CoGra's reads `Posts`.
@@ -448,185 +386,6 @@ export function SettingsView({
 
   // ---------------------------------------------------------------- sign out
 
-  /**
-   * The whole custody set of this account on this browser: the key and its
-   * material (one IndexedDB transaction, `purgeIfEphemeral`), then the draft.
-   * Both run while the account is still active, and neither ever blocks the
-   * exit. The kept picks go with the draft (Settings.md:159).
-   */
-  const purgeCustody = async () => {
-    // Named before the key goes: the record to drop is this account's, read
-    // while it is still the active one.
-    const accountId = tokens.activeAccountId();
-    try {
-      await store.purgeIfEphemeral();
-    } catch {
-      // sign-out proceeds regardless
-    }
-    try {
-      await drafts.clear();
-    } catch {
-      // sign-out proceeds regardless
-    }
-    // A post's sealed copy is the draft it was written from, held until the
-    // write lands or expires — so it goes with the draft (Settings.md:145).
-    try {
-      await seals.forget();
-    } catch {
-      // sign-out proceeds regardless
-    }
-    // A carried write's prepare-time expectation is the draft's tier, and goes
-    // with it (signing/carried.ts).
-    try {
-      await carried.forget();
-    } catch {
-      // sign-out proceeds regardless
-    }
-    // The picks kept pending are the draft's tier too (`stance/kept-picks.ts`).
-    if (accountId !== null) {
-      try {
-        await forgetKept(accountId);
-      } catch {
-        // sign-out proceeds regardless
-      }
-    }
-    // The `Didn't sign` rows are the draft's tier too, and go with the key
-    // (DidntSign.md:67; `didnt-sign/rows.ts`).
-    if (accountId !== null) {
-      try {
-        await forgetDidntSign(accountId);
-      } catch {
-        // sign-out proceeds regardless
-      }
-    }
-    // What this account has seen on this browser — the ids and the sync
-    // watermark — is dropped with it and no other account's; the server's
-    // view log survives and a later sign-in re-seeds from it.
-    if (accountId !== null) {
-      try {
-        await forgetSeenRecord(accountId);
-      } catch {
-        // sign-out proceeds regardless
-      }
-    }
-    // A pending security notice is a device-local flag, purged with the rest
-    // (auth.md "Sign-out"); a remembered account's sign-out keeps it.
-    if (accountId !== null) securityNotices.forget(accountId);
-    // The profile change's watch is the same device-local tier
-    // (`profile/profile-change-fate.ts`).
-    if (accountId !== null) profileChangeFates.forget(accountId);
-    // So do the did-not-land cards, every family's (`didnt-sign/expired-cards.ts`).
-    if (accountId !== null) {
-      try {
-        await forgetExpiredCards(accountId);
-      } catch {
-        // sign-out proceeds regardless
-      }
-    }
-    // So does its newest profile change press (`profile/profile-change.ts`).
-    if (accountId !== null) forgetProfileChangePresses(accountId);
-    // The report's kept words are this account's, as its draft is, and go
-    // with it (`report/report-problem.ts`; seam 504 D2).
-    if (accountId !== null) forgetKeptWords(accountId);
-    // The stance input is this account's choice kept on this device, and goes
-    // with its other device material (`settings/account-preference.ts`;
-    // design/backlog.md item 20.10); so does an old value of the retired
-    // setting (`signing/confirm-multi-action.ts`).
-    if (accountId !== null) {
-      forgetStanceInputMode(accountId);
-      forgetConfirmMultiAction(accountId);
-    }
-  };
-
-  const endSession = async (purge: boolean) => {
-    setSigningOut(true);
-    // Best-effort self-revocation: an unreachable server never blocks signing
-    // out (auth.md "Sign-out").
-    if (purge) await discardLock();
-    await guard.run(() => revokeSession(client, null));
-    if (purge) await purgeCustody();
-    // THE RECENT SEARCHES GO WITH EVERY SIGN-OUT (Explore.md:31): a shared
-    // browser never shows the next reader what this one looked for.
-    forgetRecents(tokens.activeAccountId());
-    // Clearing the tokens flips the phase; the (app) gate replaces the
-    // location with sign-in.
-    tokens.clear();
-  };
-
-  const onSignOut = async () => {
-    if (signingOut) return;
-    // A tap before the key check answered waits for the answer, the row busy
-    // as any slow sign-out (Settings.md:187): "not known yet" must never read
-    // as "no key here", or an unbacked key goes without the dialog.
-    let key = keyOnDevice;
-    if (forget && key === "resolving") {
-      setSigningOut(true);
-      key = await store.actorKey().then(
-        (found): KeyOnDevice => (found === null ? "absent" : "present"),
-        (): KeyOnDevice => "unavailable",
-      );
-    }
-    const keyHere = key === "present";
-    // A backup is positively known from the account's own read; without the
-    // read, an absent retained seed still proves the upload happened
-    // (`store.ts`), and anything else is unknown — which asks.
-    let backed = account !== null ? account.keyBackupCreatedAt != null : false;
-    if (account === null && keyHere) {
-      backed = await store.actorSeed().then((seed) => seed === null, () => false);
-    }
-    const path = signOutPath({ forget, key, backed });
-    if (path === "ask") {
-      setSigningOut(false);
-      setLockFault(null);
-      setConfirmOpen(true);
-      return;
-    }
-    // A BACKED KEY ASKS FIRST, every time (SignOutClear.md:3, :5): nothing ends
-    // and nothing is cleared before an answer.
-    if (path === "clear") {
-      setSigningOut(false);
-      setClearOpen(true);
-      return;
-    }
-    await endSession(path === "purge");
-  };
-
-  /**
-   * The dialog's `Sign out, keep them locked` (SignOutConfirm.md:19): the
-   * session ends, and the key, the draft and any kept picks stay here sealed
-   * until this account signs in here again — `sign-out-locked.ts`. The seen
-   * record is never part of a lock and goes, as on the remote path (PR-69).
-   * With no lock to seal under, nothing is touched and the reader stays, the
-   * dialog up with the fault's line in it (NetworkError.md:67-69) — never
-   * on the snackbar.
-   */
-  const onKeepLocked = async () => {
-    if (signingOut) return;
-    const accountId = tokens.activeAccountId();
-    if (accountId === null) return;
-    setSigningOut(true);
-    setSignOutPressed("lock");
-    const outcome = await signOutKeepingLocked({
-      account: accountId,
-      lock,
-      revoke: () => guard.run(() => revokeSession(client, null)),
-      clearTokens: () => tokens.clear(),
-    });
-    if (outcome.kind === "stayed") {
-      setSigningOut(false);
-      setSignOutPressed(null);
-      setLockFault(outcome.fault);
-      return;
-    }
-    setConfirmOpen(false);
-    forgetRecents(accountId);
-    try {
-      await forgetSeenRecord(accountId);
-    } catch {
-      // a cache of the server's view log; the sealing is what must not fail
-    }
-  };
-
   const onForget = async () => {
     const next = !forget;
     setForget(next);
@@ -659,10 +418,10 @@ export function SettingsView({
    */
   const onEraseEverything = async () => {
     setEraseOpen(false);
-    setSigningOut(true);
+    signOut.begin();
     // The erase gains one step (sign-out-custody §3.5 ERASE): the lock's
     // server half is discarded while a session still exists to name it.
-    await discardLock();
+    await signOut.discardLock();
     await guard.run(() => revokeSession(client, null));
     try {
       await erase();
@@ -672,8 +431,6 @@ export function SettingsView({
     tokens.clear();
     leave("/login");
   };
-
-  const signOutSlow = useSlowAnswer(signingOut);
 
   // ---------------------------------------------------------------- the page
 
@@ -914,6 +671,16 @@ export function SettingsView({
           footnote={backupMade ? CLEARING_FOOTNOTE_MADE : CLEARING_FOOTNOTE_NONE}
           node={node("clearing")}
         >
+          {/* It leads the group, the wipe staying last, and stands only where
+              the browser can install the app and does not run it installed. */}
+          {installWay !== null && (
+            <SettingsRow
+              label={INSTALL_TITLE}
+              onOpen={() => (installWay === "ask" ? void askToInstall() : setInstallHelpOpen(true))}
+              rowRef={installRow}
+              node={node("clearing.install")}
+            />
+          )}
           <SettingsRow
             action
             label="Erase everything from this browser"
@@ -1040,9 +807,9 @@ export function SettingsView({
           />
           <SettingsRow
             action
-            label={signOutSlow ? "Signing out…" : "Sign out"}
-            busy={signingOut}
-            onOpen={() => void onSignOut()}
+            label={signOut.slow ? SIGNING_OUT : "Sign out"}
+            busy={signOut.busy}
+            onOpen={() => void signOut.signOut()}
             rowRef={signOutRow}
             node={node("leaving.leave")}
           />
@@ -1110,49 +877,7 @@ export function SettingsView({
         />
       )}
 
-      {clearOpen && (
-        <SignOutClear
-          pressed={signingOut}
-          slow={signOutSlow}
-          // SignOutClear.md:15: the session ends and the key, the draft, any
-          // kept picks, the DidntSign rows, the did-not-land cards and the seen
-          // list's copy are cleared, whatever the server answers — the purge
-          // path (`purgeCustody`, `forgetExpiredCards` among it); no line, no
-          // Retry, no snackbar. The session's end takes the page away.
-          onLeave={() => {
-            if (signingOut) return;
-            void endSession(true).then(() => setClearOpen(false));
-          }}
-          // :19-:23: still signed in, nothing cleared, focus back on Sign out.
-          onDismiss={() => closeThenFocus(() => setClearOpen(false), signOutRow)}
-        />
-      )}
-
-      {confirmOpen && (
-        <SignOutConfirm
-          onMakeCode={() => {
-            setConfirmOpen(false);
-            router.push("/settings/backup");
-          }}
-          onLock={() => void onKeepLocked()}
-          pressed={signOutPressed}
-          slow={signOutSlow}
-          fault={lockFault}
-          onErase={() => {
-            // The dialog holds while the erase signs out, its pressed answer
-            // reading `Signing out…` past 200ms (SignOutConfirm.md); the
-            // session's end takes the page away.
-            if (signingOut) return;
-            setSignOutPressed("erase");
-            void endSession(true).then(() => {
-              setConfirmOpen(false);
-              setSignOutPressed(null);
-            });
-          }}
-          // :33: closes onto settings, focus back on the Sign out row.
-          onDismiss={() => closeThenFocus(() => setConfirmOpen(false), signOutRow)}
-        />
-      )}
+      {signOut.dialogs}
 
       {unveilAsking && (
         <AlwaysShowConfirm
@@ -1162,6 +887,10 @@ export function SettingsView({
           }}
           onDismiss={() => closeThenFocus(() => setUnveilAsking(false), unveilRow)}
         />
+      )}
+
+      {installHelpOpen && (
+        <InstallHelp onClose={() => closeThenFocus(() => setInstallHelpOpen(false), installRow)} />
       )}
 
       {eraseOpen && (
@@ -1212,6 +941,7 @@ function SessionRow({
   return (
     <SettingsRow
       label={sessionLabel(session)}
+      cut
       status={
         failed ? (
           <>

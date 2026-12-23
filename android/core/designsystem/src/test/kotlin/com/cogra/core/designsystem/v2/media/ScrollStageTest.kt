@@ -79,6 +79,9 @@ class ScrollStageTest {
 
     private var sheet by mutableStateOf(false)
 
+    /** The surface is a sheet's own, on a page that announces the sheet. */
+    private var thread by mutableStateOf(false)
+
     private var suppressed = false
 
     private var opened = 0
@@ -472,6 +475,63 @@ class ScrollStageTest {
         assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
     }
 
+    /** FeedCover.md:23 — it keeps the stage, so no other clip starts in its place. */
+    @Test
+    fun aClipTheDeviceStoppedKeepsTheStageStill() {
+        show(A, B, height = 400.dp)
+
+        deviceStops(A)
+
+        assertFrozen(A)
+        disc(A).assertExists()
+        disc(B).assertDoesNotExist()
+        assertThat(playingFrames()).isEmpty()
+    }
+
+    /** "the clip has not played since": neither a scroll away and back nor the hard top starts it. */
+    @Test
+    fun aClipTheDeviceStoppedStaysStoppedWhenItIsScrolledBack() {
+        show(A, B, C, D, hardTopReelects = true)
+        deviceStops(A)
+        scrollTo(200f)
+        assertOnStage(B)
+
+        settleAt(0f)
+
+        disc(A).assertExists()
+        assertThat(VideoStage.holding?.player?.playWhenReady ?: false).isFalse()
+        disc(A).performClick()
+        compose.waitForIdle()
+        assertOnStage(A)
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    /** ReplyMedia.md:19, :21 — the pad over the thread, on a page that counts as covered by the thread's sheet. */
+    @Test
+    fun thePadPausesASheetsOwnClipWhereThePageCountsTheSheet() {
+        thread = true
+        show(A, B, C)
+        assertOnStage(A)
+
+        padOpen(true)
+        assertThat(VideoStage.holding?.url).isEqualTo(url(A))
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+        padOpen(false)
+
+        assertOnStage(A)
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    /** What the player's report of the device's stop leaves behind ([DeviceStops]; `AudioFocusTest` has the report). */
+    private fun deviceStops(name: String) {
+        compose.runOnIdle {
+            VideoStage.holding?.player?.seekTo(REACHED_MS)
+            VideoStage.holding?.player?.pause()
+            DeviceStops.stopped(url(name))
+        }
+        compose.waitForIdle()
+    }
+
     private fun disc(name: String) = compose.onNodeWithTag("stage.$name.media.frame.playDisc", useUnmergedTree = true)
 
     private fun assertFrozen(name: String) {
@@ -522,6 +582,7 @@ class ScrollStageTest {
             Cogra2PreviewTheme {
                 CoveringLayersHost {
                     CoversSurface(open = pad, kind = CoverKind.Pause)
+                    CoversSurface(open = thread, kind = CoverKind.Suspend)
                     ScrollStageHost(list, suspended = sheet, hardTopReelects = hardTopReelects) {
                         Column(Modifier.size(WIDTH, height)) { content() }
                     }

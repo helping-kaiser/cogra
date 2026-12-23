@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
 import javax.inject.Inject
@@ -78,6 +79,17 @@ class HiddenSet @Inject constructor(
     /** The origin of a comfort that reverted — the host clears the snackbar that announced it. */
     val reverts: SharedFlow<String> = _reverts.asSharedFlow()
 
+    private val _changes = MutableStateFlow(0)
+
+    /**
+     * How often what the SERVER leaves out for this reader has changed since the
+     * set was made: a hide or an unhide it took, or a fresh read that found
+     * another set (another device's act). A read made before a change is stale
+     * after it. The tap itself does not count, for the server does not know it
+     * yet; nor does the set's first read, which every earlier read already followed.
+     */
+    val changes: StateFlow<Int> = _changes.asStateFlow()
+
     init {
         scope.launch {
             tokens.tokens
@@ -112,13 +124,16 @@ class HiddenSet @Inject constructor(
         if (!mine) return pending.await()
         publish()
         val read = repository.hiddenActors()
+        var moved = false
         val ok = synchronized(lock) {
             reading = null
             when {
                 // An account change meanwhile: the answer was the last reader's.
                 asked != generation -> false
                 read is Outcome.Success -> {
-                    server = read.value.associateBy { it.person.id }
+                    val fresh = read.value.associateBy { it.person.id }
+                    moved = status == HiddenStatus.READ && fresh.keys != confirmed()
+                    server = fresh
                     status = HiddenStatus.READ
                     failed.clear()
                     acts.entries.removeAll { (_, act) -> !act.inFlight && act.queued == null }
@@ -131,6 +146,7 @@ class HiddenSet @Inject constructor(
             }
         }
         publish()
+        if (moved) _changes.update { it + 1 }
         pending.complete(ok)
         return ok
     }
@@ -232,9 +248,15 @@ class HiddenSet @Inject constructor(
             }
         }
         publish()
+        if (answer != null) _changes.update { it + 1 }
         if (reverted) _reverts.tryEmit(ask.origin)
         if (next != null) dispatch(actor, state, next)
     }
+
+    /** Who the server holds hidden, as far as this device knows: the last read and the acts it took since. */
+    private fun confirmed(): Set<String> = server.keys
+        .filterTo(HashSet()) { acts[it]?.let { act -> act.confirmed != null } ?: true }
+        .apply { acts.forEach { (actor, act) -> if (act.confirmed != null) add(actor) } }
 
     private fun publish() {
         _view.value = synchronized(lock) {

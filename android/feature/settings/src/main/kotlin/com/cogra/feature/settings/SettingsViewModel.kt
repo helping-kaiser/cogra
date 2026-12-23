@@ -13,6 +13,7 @@ import com.cogra.domain.deletion.AccountDeletionState
 import com.cogra.domain.deletion.DeletionStanding
 import com.cogra.domain.feed.FeedFilter
 import com.cogra.domain.feed.ReaderDefaults
+import com.cogra.domain.freeze.SignOutOverSealedSet
 import com.cogra.domain.identity.DeviceLock
 import com.cogra.domain.identity.LockFault
 import com.cogra.domain.identity.LockedSignOut
@@ -96,6 +97,8 @@ data class SettingsUiState(
     val licenseFailed: LicenseChoice? = null,
     /** The account's `Always unveil sensitive content` — the account's, never this phone's. */
     val alwaysUnveil: Boolean = false,
+    /** `AlwaysShowConfirm` stands over the page; the switch stays off before an answer. */
+    val unveilConfirmOpen: Boolean = false,
     /** The value whose write did not go through, kept for its Retry; null while no failure stands. */
     val unveilFailed: Boolean? = null,
     /**
@@ -161,6 +164,9 @@ sealed interface SettingsEvent {
     /** The erase dialog closed with nothing erased: focus returns to its row (EraseConfirm.md:23). */
     data object FocusErase : SettingsEvent
 
+    /** The always-show dialog closed: focus returns to the switch (AlwaysShowConfirm.md:11, :15, :17). */
+    data object FocusUnveil : SettingsEvent
+
     /** The Delete account row opens [door]. */
     data class OpenDeletion(val door: DeletionDoor) : SettingsEvent
 }
@@ -190,6 +196,7 @@ class SettingsViewModel @Inject constructor(
     private val readerDefaults: ReaderDefaults,
     /** The picks kept while the key was elsewhere: the Key backup group's last row (Settings.md:75). */
     private val keptPicks: KeptPickStore,
+    private val sealedSet: SignOutOverSealedSet,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsUiState())
@@ -348,20 +355,38 @@ class SettingsViewModel @Inject constructor(
     private var unveilSave = 0
 
     /**
-     * Flips with no dialog and saves to the account, optimistically (R8;
-     * seam 044 K4.1): every veil answers at once.
+     * The switch's tap. Off, it asks first and nothing turns on before an
+     * answer (AlwaysShowConfirm.md:3); on, it turns off at once (`:7`).
      */
-    fun onAlwaysUnveil() = saveUnveil(!_state.value.alwaysUnveil)
+    fun onAlwaysUnveil() {
+        if (_state.value.alwaysUnveil) saveUnveil(false) else _state.update { it.copy(unveilConfirmOpen = true) }
+    }
 
-    /** The failed row's Retry: the same write asked again (Settings.md:57). */
+    /** The dialog's `Turn on` (`:11`): it closes and the one write goes; a second press is no second write. */
+    fun onTurnOnUnveil() {
+        if (!_state.value.unveilConfirmOpen) return
+        closeUnveilConfirm()
+        saveUnveil(true)
+    }
+
+    /** Cancel, the scrim or Back (`:15`, `:17`): the switch stays off and nothing is saved. */
+    fun onDismissUnveilConfirm() = closeUnveilConfirm()
+
+    private fun closeUnveilConfirm() {
+        _state.update { it.copy(unveilConfirmOpen = false) }
+        viewModelScope.launch { _events.send(SettingsEvent.FocusUnveil) }
+    }
+
+    /** The failed row's Retry: the same write asked again, with no dialog (Settings.md:53). */
     fun onRetryUnveil() {
         saveUnveil(_state.value.unveilFailed ?: return)
     }
 
     /**
-     * A write that does not go through, no answer or an answered refusal
+     * Saves to the account, optimistically: every veil answers at once. A
+     * write that does not go through, no answer or an answered refusal
      * alike, puts the switch back and leaves its row the failure line with
-     * Retry — never the snackbar (Settings.md:57).
+     * Retry — never the snackbar (Settings.md:53).
      */
     private fun saveUnveil(on: Boolean) {
         val before = sensitive.level.value
@@ -496,6 +521,10 @@ class SettingsViewModel @Inject constructor(
      * a backup?`. An unknown backup state (the read did not answer) takes the
      * last: a needless dialog costs a tap, a wrong erase costs the only key
      * (custody packet §8, "unknown → ask").
+     *
+     * No key on this phone may also mean one still SEALED here, left so by a
+     * sign-in under a legal hold: that set is the only copy and is never
+     * cleared, so the session alone ends ([SignOutOverSealedSet]).
      */
     fun onSignOut() {
         if (_state.value.signingOut) return
@@ -507,7 +536,7 @@ class SettingsViewModel @Inject constructor(
             val keyHere = identity.actorSeed() != null
             val backedUp = _state.value.account?.keyBackupCreatedAt != null
             when {
-                !keyHere -> endSession()
+                !keyHere -> if (sealedSet.applies()) endSessionOverSealedSet() else endSession()
                 backedUp -> _state.update { it.copy(signOutClearOpen = true) }
                 else -> _state.update { it.copy(signOutConfirmOpen = true, lockFault = null) }
             }
@@ -571,6 +600,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { _events.send(SettingsEvent.FocusSignOut) }
     }
 
+    /** Neither sign-out ask stands any more, and none was answered: the surface that raised it gave way. */
+    fun closeSignOutAsks() = _state.update {
+        it.copy(signOutConfirmOpen = false, signOutClearOpen = false, lockFault = null)
+    }
+
     /** Make a recovery code: the dialog closes; the caller opens the backup, still signed in. */
     fun onMakeRecoveryCode() = _state.update { it.copy(signOutConfirmOpen = false) }
 
@@ -597,6 +631,11 @@ class SettingsViewModel @Inject constructor(
 
     /** Make a recovery code: the dialog closes; the caller opens the backup, still signed in (`:19`). */
     fun onMakeRecoveryCodeFromErase() = _state.update { it.copy(eraseConfirmOpen = false) }
+
+    private suspend fun endSessionOverSealedSet() {
+        _state.update { it.copy(signingOut = true) }
+        sealedSet()
+    }
 
     private suspend fun endSession() {
         _state.update { it.copy(signingOut = true) }

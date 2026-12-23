@@ -1712,11 +1712,14 @@ async fn comments_thread_and_edit_on_posts_and_comments(pool: PgPool) {
 
     let on_post = content_store::comments_for_target(
         &rig.pool,
-        post_id,
+        content_store::Thread {
+            target: post_id,
+            reader: None,
+            include_pending: true,
+        },
         None,
         false,
         10,
-        true,
         content_store::ThreadOrder::NewestFirst,
     )
     .await
@@ -1725,11 +1728,14 @@ async fn comments_thread_and_edit_on_posts_and_comments(pool: PgPool) {
     assert_eq!(on_post.items[0].id, comment.node);
     let on_comment = content_store::comments_for_target(
         &rig.pool,
-        comment.node,
+        content_store::Thread {
+            target: comment.node,
+            reader: None,
+            include_pending: true,
+        },
         None,
         false,
         10,
-        true,
         content_store::ThreadOrder::NewestFirst,
     )
     .await

@@ -47,3 +47,36 @@ export function expectLineYieldsHandle(box: HTMLElement, handle: string, after: 
   expect(words.textContent).toBe(after);
   expect(classes(words)).toContain("flex-none");
 }
+
+/**
+ * Text a person typed (design/readme.md §13, *Long text a person typed never
+ * covers another element*; jakob 2026-12-21, Q1): other tokens break anywhere,
+ * and each handle or tag in it is one unit, clamped or whole alike.
+ */
+export function expectKeepsNameUnits(box: HTMLElement, names: readonly string[]) {
+  expect(classes(box)).toContain("[overflow-wrap:anywhere]");
+  const units = [...box.querySelectorAll("[data-name-unit]")];
+  expect(units.map((unit) => unit.firstElementChild?.textContent)).toEqual(names);
+  for (const unit of units) {
+    expect(classes(unit)).toEqual(expect.arrayContaining(["inline-flex", "max-w-full", "whitespace-nowrap"]));
+  }
+}
+
+// Joined below: `whole-roles.test.ts` reads this file too, and takes a written-out
+// weight utility for a screen that sets one.
+const LABEL_WEIGHT = "font-weight:var(--text-label-large--font-weight)";
+const MENTION = ["text-primary", `[${LABEL_WEIGHT}]`];
+
+/**
+ * A comment's words (design/readme.md §13, "Mentions render in `primary`";
+ * CommentCard.jsx `withMentions`): each `@handle` wears the primary role at
+ * label-large's weight, and nothing else in the box does — no tag, no
+ * punctuation. An empty list pins text that is not a comment.
+ */
+export function expectColoursOnlyMentions(box: HTMLElement, handles: readonly string[]) {
+  const worn = [box, ...box.querySelectorAll("*")].filter((element) =>
+    MENTION.some((name) => classes(element).includes(name)),
+  );
+  expect(worn.map((element) => element.textContent)).toEqual(handles);
+  for (const element of worn) expect(classes(element)).toEqual(expect.arrayContaining(MENTION));
+}

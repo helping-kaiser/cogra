@@ -1,6 +1,7 @@
 // What opens over the settings page: the two sign-out asks (`SignOutConfirm`,
-// `SignOutClear`) and the default license sheet (`SettingsLicense`). All
-// register under the page's own `settings` prefix.
+// `SignOutClear`), the erase (`EraseConfirm`), the ask before sensitive content
+// always shows (`AlwaysShowConfirm`) and the default license sheet
+// (`SettingsLicense`). All register under the page's own `settings` prefix.
 
 package com.cogra.feature.settings
 
@@ -14,6 +15,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.ErrorLine
+import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
@@ -54,6 +57,36 @@ import com.cogra.domain.identity.LockFault
 private val Dialog = DataNode("settings") / "dialog"
 private val LicenseSheet = DataNode("settings") / "licenseSheet"
 
+/** Where the key step stands in `Sign out without a backup?`, on every surface that raises it. */
+internal val SignOutDialogExport = Dialog / "export"
+
+/**
+ * The two sign-out asks over whichever surface signs out: Settings' row and the
+ * frozen screen, which runs its sign-out as the row does (AccountFrozen.md).
+ */
+@Composable
+internal fun SignOutDialogs(state: SettingsUiState, actions: SettingsActions, keyStep: @Composable () -> Unit) {
+    if (state.signOutConfirmOpen) {
+        SignOutConfirm(
+            onMakeRecoveryCode = actions.onMakeRecoveryCode,
+            onLock = actions.onSignOutKeepLocked,
+            onErase = actions.onEraseAndSignOut,
+            onDismiss = actions.onDismissSignOutConfirm,
+            signingOut = state.signingOut,
+            pressed = state.signOutPressed,
+            fault = state.lockFault,
+            keyStep = keyStep,
+        )
+    }
+    if (state.signOutClearOpen) {
+        SignOutClear(
+            onLeave = actions.onSignOutClear,
+            onDismiss = actions.onDismissSignOutClear,
+            signingOut = state.signingOut,
+        )
+    }
+}
+
 /**
  * `SignOutConfirm` — asked only when the don't-remember switch is on and
  * this phone holds the only copy of an unbacked key. Focus lands on the
@@ -74,6 +107,10 @@ private val LicenseSheet = DataNode("settings") / "licenseSheet"
  * in the master's `line` slot between the body and the answers, the dialog
  * keyed `failed`, `refused` or `limited`; on no answer or a refusal the
  * lock answer reads `Retry`, on the limit it keeps its word.
+ *
+ * THE KEY STANDS ABOVE THE ANSWERS: [keyStep] is a place between the body and
+ * the answers and gives nothing back, so each answer acts as it reads whether
+ * or not the key was unlocked or copied. The window is secure for the key.
  */
 @Composable
 internal fun SignOutConfirm(
@@ -84,6 +121,7 @@ internal fun SignOutConfirm(
     signingOut: Boolean = false,
     pressed: SignOutAnswer? = null,
     fault: LockFault? = null,
+    keyStep: @Composable () -> Unit = {},
 ) {
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
@@ -108,6 +146,9 @@ internal fun SignOutConfirm(
         onScrimPress = held(onDismiss),
         node = if (key != null) Dialog.keyed(key) else Dialog,
         titleFocus = titleFocus,
+        // The page's snackbar stands under the scrim: the step answers its own copies.
+        step = { CompositionLocalProvider(LocalSnackbarHostState provides null, content = keyStep) },
+        secure = true,
         extra = {
             // No line while the pressed answer waits (the `signing` chip draws none).
             if (fault != null && !late) ErrorLine(fault.line, (Dialog / "line").tag)
@@ -261,6 +302,39 @@ private fun EraseAnswer(chip: String, onErase: () -> Unit) {
         onClick = onErase,
         kind = ButtonKind.Text,
         modifier = Modifier.dataNode((Dialog / "erase").keyed(chip)),
+    )
+}
+
+/**
+ * `AlwaysShowConfirm` — `Always show sensitive content?`, raised when the
+ * switch is off and tapped; nothing turns on before an answer
+ * (AlwaysShowConfirm.md:3). The title and two answers, no body: `Cancel`
+ * quiet on the left, `Turn on` filled on the right (`:5`). Focus lands on the
+ * title and stays inside (`:9`); the scrim and Back answer Cancel (`:17`).
+ */
+@Composable
+internal fun AlwaysShowConfirm(onTurnOn: () -> Unit, onDismiss: () -> Unit) {
+    val titleFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
+    DialogSurface(
+        title = stringResource(R.string.always_show_confirm_title),
+        paragraphs = emptyList(),
+        onScrimPress = onDismiss,
+        node = Dialog,
+        titleFocus = titleFocus,
+        actions = {
+            CograButton(
+                text = stringResource(R.string.always_show_confirm_cancel),
+                onClick = onDismiss,
+                kind = ButtonKind.Text,
+                modifier = Modifier.dataNode(Dialog / "cancel"),
+            )
+            CograButton(
+                text = stringResource(R.string.always_show_confirm_turn_on),
+                onClick = onTurnOn,
+                modifier = Modifier.dataNode(Dialog / "unveil"),
+            )
+        },
     )
 }
 

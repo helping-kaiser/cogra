@@ -62,7 +62,7 @@ export const LOCKED_ROW = "You can delete your account once your registration la
 /** The sweep, offered at the request and again at the landing (`DeleteAccount.jsx:133-136`). */
 export const SWEEP_LABEL = "Also remove what I posted";
 export const SWEEP_HINT =
-  "The words and pictures go out of your posts and comments, each leaving its mark. Leave this off and they stay as you wrote them.";
+  "The words and pictures go out of your posts and comments, each leaving its mark.";
 
 /** The landing's add, answered (DeleteAccountConfirmed.md:27). */
 export const SWEEP_ADDED = "Added — what you posted goes too.";

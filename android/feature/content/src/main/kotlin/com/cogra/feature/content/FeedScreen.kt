@@ -64,6 +64,7 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.EdgeSighting
 import com.cogra.core.designsystem.LocalCardSettling
 import com.cogra.core.designsystem.LocalSnackbarHostState
+import com.cogra.core.designsystem.NameInText
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
 import com.cogra.core.designsystem.ProvideRowLineSlot
@@ -1489,7 +1490,7 @@ private fun ExpiredCard(
             )
             CograMark(size = 20.dp)
         }
-        Text(
+        NameInText(
             text = stringResource(R.string.content_expired_body, label),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1751,7 +1752,7 @@ private fun CardRow(
     Column {
         ProvideRowLineSlot(slot) {
             PostAffordanceRow(
-                commentCount = post.commentCount,
+                commentCount = rememberThreadCount(post.id, post.commentCount),
                 onOpenComments = onOpenComments,
                 onShare = { onShare(post.id) },
                 testTagPrefix = tag,

@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,12 +53,14 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.EdgeSighting
 import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.LocalCardSettling
+import com.cogra.core.designsystem.NameInText
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
 import com.cogra.core.designsystem.ProvideRowLineSlot
 import com.cogra.core.designsystem.RowLine
 import com.cogra.core.designsystem.RowLineSlotLines
 import com.cogra.core.designsystem.SeenCardsEffect
+import com.cogra.core.designsystem.SelectableNames
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.rememberRowLineSlot
@@ -940,7 +941,7 @@ private fun PostDetailBody(
                 DetailCard(
                     post = post,
                     removed = removed,
-                    commentCount = (state.newer ?: post).commentCount,
+                    commentCount = rememberThreadCount(post.id, (state.newer ?: post).commentCount),
                     mediaAbove = clip != null,
                     // THE POST'S TAP OPENS THE FRAME (graph.json, `PostDetail`
                     // via 4), on the page the reader was looking at.
@@ -1021,8 +1022,8 @@ private fun VeiledDetailClip(
 @Composable
 private fun DetailTitle(title: String?, card: DataNode) {
     title?.takeIf { it.isNotEmpty() }?.let {
-        SelectionContainer {
-            Text(
+        SelectableNames(listOf(it)) {
+            NameInText(
                 text = it,
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.dataNode(card / "title"),

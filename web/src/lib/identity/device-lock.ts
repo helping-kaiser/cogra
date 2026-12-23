@@ -12,7 +12,8 @@
 // What the engine does, by protocol (sign-out-custody §3.4-§3.6):
 // - HOLD: a forget-on account holds a lock (id + non-extractable key) while
 //   signed in, because neither a session ended elsewhere nor an offline
-//   sign-out can fetch one at the moment it is needed.
+//   sign-out can fetch one at the moment it is needed. A slot the server
+//   keeps shut carries its lock id and no held key.
 // - LOCK: mark the slot pending, clear the tokens (so no tab writes custody
 //   for the account again), read and encrypt the custody set, commit it in
 //   ONE transaction that also removes the plaintext and the held key, then
@@ -22,29 +23,34 @@
 //   refused. Never asks, never purges.
 // - UNLOCK (the sign-in's leg): release the secret with the fresh session's
 //   token and the password still in hand, decrypt, put everything back — all
-//   before the tokens are committed, so no signed-in render reads a locked
-//   slot.
+//   before the tokens are committed. While the account is frozen the server
+//   keeps the lock shut: the sign-in completes over a slot still locked.
 // - RECOVER (every start): finish a lock a crash interrupted; delete a
 //   plaintext draft a locked slot left behind.
 //
 // THE TWO RULED BRANCHES (seam 179 item 3):
 // - PR-61 (SC-G1): a forget-on sign-in refuses to complete until the lock is
 //   held (`ensureHeld` answers `failed`, the form keeps the session and says
-//   it didn't send). A session ended elsewhere on a slot that still holds no
-//   lock KEEPS its material — refused by the app (no custody read resolves to
-//   a signed-out account), NEVER destroyed.
+//   it didn't send); over a lock the server keeps shut it completes with none
+//   held. A session ended elsewhere on a slot that still holds no lock KEEPS
+//   its material — refused by the app (no custody read resolves to a
+//   signed-out account), NEVER destroyed.
 // - PR-62 (SC-G2): a lock the server can no longer open completes the
 //   sign-in, deletes the dead ciphertext, and posts a one-time notice.
 //
 // WHAT THIS ENGINE NEVER DESTROYS: an unbacked key, and any key on a session
-// ended elsewhere. The one deletion of locked material is PR-62's, behind a
-// server answer that the lock is gone; the one purge of key material is a
-// backed key's at the person's own `Sign out, keep them locked` (the lock's
-// commit with `purgeUnsealedKey`), and the lock's commit removes the
-// plaintext only in the same transaction that writes its ciphertext.
+// ended elsewhere. The engine's one deletion of locked material is PR-62's, of
+// a set nothing can open; its one purge of key material is a backed key's at
+// the person's own `Sign out, keep them locked` (the lock's commit with
+// `purgeUnsealedKey`), and the lock's commit removes the plaintext only in the
+// same transaction that writes its ciphertext. Outside the engine, a "don't
+// remember" account's key material is also removed at its own sign-out
+// (`use-sign-out.tsx`, never while its slot is locked) and at its deletion
+// (`device-removal.ts`, a locked set included), and every account's by
+// `Erase everything` (`erase-everything.ts`).
 
 import type { Outcome } from "@/lib/api/outcome";
-import { answerLost, hasCode } from "@/lib/api/outcome";
+import { answerLost, hasCode, refusedAsFrozen } from "@/lib/api/outcome";
 import type { IssuedLock } from "@/lib/api/device-lock-api";
 import { importLockSecret, openLockRecord, sealLockRecord } from "@/lib/crypto/device-lock";
 import {
@@ -115,6 +121,12 @@ export type UnlockOutcome =
   | { readonly kind: "unlocked"; readonly lock: HeldLock }
   /** PR-62: the server could no longer open the lock; its ciphertext is deleted. */
   | { readonly kind: "dead" }
+  /**
+   * The server keeps the lock shut while the account is frozen (auth.md "A
+   * frozen account"). The locked set and its lock id stay as they are, for the
+   * first sign-in after the freeze.
+   */
+  | { readonly kind: "shut" }
   /** No answer, or one that settles nothing: keep the session in hand and retry. */
   | { readonly kind: "failed" };
 
@@ -140,10 +152,10 @@ export type DeviceLockEngine = {
    * The whole sign-in leg, run with the fresh session in hand and BEFORE its
    * tokens are committed: unlock, then the opt-in's lock — re-held or
    * obtained when `forget` is ticked (PR-61: the sign-in is `ready` only once
-   * one is held), discarded when it is not. A `ready: false` keeps the
-   * session for a retry without a second login; `lockLost` reports PR-62's
-   * dead lock when it leaves no key here, which happens once and must be
-   * said once.
+   * one is held, or over a lock the server keeps shut), discarded when it is
+   * not. A `ready: false` keeps the session for a retry without a second
+   * login; `lockLost` reports PR-62's dead lock when it leaves no key here,
+   * which happens once and must be said once.
    */
   signIn(
     account: string,
@@ -278,6 +290,10 @@ export function createDeviceLockEngine(deps: DeviceLockDeps): DeviceLockEngine {
     async signIn(account, password, accessToken, forget) {
       const unlocked = await engine.unlock(account, password, accessToken);
       if (unlocked.kind === "failed") return { ready: false, lockLost: false };
+      // THE SIGN-IN COMPLETES WITH THE SET STILL LOCKED, ticked or not: the
+      // slot keeps the one lock that opens it, so it is neither re-keyed nor
+      // discarded here (the invariant at `holdInSection`).
+      if (unlocked.kind === "shut") return { ready: true, lockLost: false };
       // The notice says the locked KEY is gone (`LOCK_LOST_NOTICE`), so it is
       // posted only when no key is left here: a backed key a session ended
       // elsewhere kept in place outlives its dead set, and claiming its loss
@@ -382,7 +398,8 @@ export function createDeviceLockEngine(deps: DeviceLockDeps): DeviceLockEngine {
         const released =
           lockId === null ? null : await api.release(lockId, password, accessToken);
         if (released !== null && released.kind !== "success") {
-          return hasCode(released, "NOT_FOUND") ? dead(account) : { kind: "failed" };
+          if (hasCode(released, "NOT_FOUND")) return dead(account);
+          return { kind: refusedAsFrozen(released) ? "shut" : "failed" };
         }
         if (released === null || lockId === null) return dead(account);
         const key = await importLockSecret(released.value);

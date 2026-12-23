@@ -33,6 +33,7 @@ import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.SelfMarkView
 import com.cogra.domain.StagedWriteView
 import com.cogra.domain.TaggedContentView
+import com.cogra.domain.ThreadComment
 import com.cogra.domain.UserProfile
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.references.ReferenceClaim
@@ -56,12 +57,16 @@ interface OnboardingRepository {
     /** Null when the id references no link. */
     suspend fun checkInviteLink(id: String): Outcome<InviteCheck?>
 
-    /** Creates the account in the applicant state; the first session. */
+    /**
+     * Creates the account in the applicant state; the first session.
+     * [dateOfBirth] is `YYYY-MM-DD`, checked by the server and stored nowhere.
+     */
     suspend fun register(
         inviteLink: String,
         handle: String,
         email: String,
         password: String,
+        dateOfBirth: String,
         deviceLabel: String?,
     ): Outcome<AuthTokens>
 
@@ -398,6 +403,21 @@ interface ContentRepository {
      */
     suspend fun commentAnswers(commentId: String): Outcome<String?>
 
+    /**
+     * One comment by id, as a page of its thread would carry it. What a landing
+     * stands in the thread when no page serves the comment: a hidden person's is
+     * out of every page and still opens by id (ReplyEntry.md:67, :69). Null for
+     * an unknown comment.
+     */
+    suspend fun threadComment(commentId: String, includePending: Boolean = true): Outcome<ThreadComment?> =
+        Outcome.Success(null)
+
+    /**
+     * How many comments stand under each of [ids], posts and comments alike, by
+     * id: at most [MAX_THREAD_COUNTS]. An id that resolves to nothing is left out.
+     */
+    suspend fun threadCounts(ids: List<String>): Outcome<Map<String, Int>> = Outcome.Success(emptyMap())
+
     companion object {
         /**
          * api-spec.md `PrepareCommentInput`: at most four per comment
@@ -405,6 +425,9 @@ interface ContentRepository {
          * — which is why it is four where a post's is ten.
          */
         const val MAX_COMMENT_ATTACHMENTS = 4
+
+        /** The most ids one [threadCounts] read carries (its literal `first: 20`). */
+        const val MAX_THREAD_COUNTS = 20
     }
 }
 

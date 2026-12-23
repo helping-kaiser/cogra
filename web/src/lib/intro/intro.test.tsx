@@ -1,6 +1,9 @@
 // The intro's cards, their sidecar lines compiled one to one
 // (design/designs/canonical/behavior/Onboarding*.md).
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -52,6 +55,14 @@ describe("Intro", () => {
     expect(screen.getByTestId("onboarding.title")).toHaveTextContent("Your feed follows your own steps");
     expect(screen.getByTestId("onboarding.body")).toHaveTextContent(
       "Nothing is picked for you. What reaches you comes along the connections you made, one step at a time.",
+    );
+  });
+
+  it("the third card says who can read what, its words the board's own (OnboardingPublic.jsx)", () => {
+    renderAt(3);
+    expect(screen.getByTestId("onboarding.title")).toHaveTextContent("Everything here is public");
+    expect(screen.getByTestId("onboarding.body").textContent).toBe(
+      "Your profile, posts, comments, opinions — and chats. Anything on CoGra can be read, and cited, by anyone, with or without an account.",
     );
   });
 
@@ -150,6 +161,34 @@ describe("Intro", () => {
     renderAt(2);
     const pad = screen.getByTestId("intro-pad");
     expect(pad.closest("[inert]")).not.toBeNull();
+  });
+
+  // The people, words and pictures each board draws (Onboarding*.jsx; the intro
+  // block's note in `_shared.jsx`).
+  it.each([
+    {
+      step: 1,
+      words: ["@cogra_dev", "@tobias", "Up at the lake on Sunday, anyone coming?"],
+      pictures: ["intro-flower", "intro-lake"],
+    },
+    { step: 2, words: ["@cogra_dev", "@tobias", "#coastroad"], pictures: ["intro-flower", "intro-lake"] },
+    { step: 3, words: ["@cogra_dev and @tobias", "@sol"], pictures: ["intro-flower"] },
+    {
+      step: 4,
+      words: ["@cogra_dev", "From the workbench"],
+      pictures: ["intro-earrings", "intro-cup", "intro-flower", "intro-workbench", "intro-earrings", "intro-cup"],
+    },
+  ])("card $step draws its board's people, words and pictures", ({ step, words, pictures }) => {
+    renderAt(step);
+    const stage = screen.getByTestId("onboarding.stage");
+    for (const word of words) expect(stage).toHaveTextContent(word);
+    const drawn = [...stage.querySelectorAll("img")].map((image) => {
+      const src = decodeURIComponent(image.getAttribute("src") ?? "");
+      return /\/intro\/[\w-]+\.jpg/.exec(src)?.[0] ?? src;
+    });
+    expect(drawn).toEqual(pictures.map((name) => `/intro/${name}.jpg`));
+    // Each picture drawn is one the app serves.
+    for (const path of drawn) expect(existsSync(join(process.cwd(), "public", path))).toBe(true);
   });
 
   it("each face on an edge is spoken by its anchor's own words (OnboardingShape.md:9)", () => {

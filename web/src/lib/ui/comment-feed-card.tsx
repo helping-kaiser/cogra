@@ -88,7 +88,7 @@ import { useClampFold } from "./clamp-fold";
 import { part, testAttributes, type DataNode } from "./data-node";
 import { Icon } from "./icons";
 import { JoinPrompt } from "./join-prompt";
-import { nameInLine } from "./names";
+import { mentionsInText, nameInLine } from "./names";
 import { NodeMark } from "./node-mark";
 import { PendingMarker } from "./pending-marker";
 import {
@@ -542,12 +542,12 @@ export function CommentFeedCard({
       {words !== "" &&
         (wordsDoor === null ? (
           <p ref={holdWords} className={wordsClass}>
-            {words}
+            {mentionsInText(words)}
           </p>
         ) : (
           <Link href={wordsDoor} data-testid={`${testId}-link`} className="cg-focus cg-door block">
             <p ref={holdWords} className={wordsClass}>
-              {words}
+              {mentionsInText(words)}
             </p>
           </Link>
         ))}
