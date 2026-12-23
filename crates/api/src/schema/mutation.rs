@@ -1,9 +1,7 @@
 //! ´mod:module:mutation´
 //!
-//! The slice-1 mutation surface (api-spec.md "Auth and accounts", "The
-//! write flow"): registration and the session-authorized admission
-//! steps, sessions and credentials, invite links, and the generic
-//! write-path relay legs. Conventions: one `input` argument, a dedicated
+//! The mutation surface (api-spec.md): every write a client can ask
+//! for, one resolver each. Conventions: one `input` argument, a dedicated
 //! payload, `userErrors` empty exactly on success — except the two
 //! deliberately-silent verbs, which carry no `userErrors` at all.
 //! Acting mutations require the MEMBER account state — a transport

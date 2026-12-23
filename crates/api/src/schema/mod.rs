@@ -4,9 +4,8 @@
 //! here and is the frontend contract (checked in, CI-diffed; Apollo
 //! Kotlin and GraphQL Code Generator both generate from it).
 //!
-//! Slice 1's surface: onboarding and the applicant flow, sessions and
-//! credentials, invite links, and the client-signed write path's relay
-//! legs (api-spec.md).
+//! The whole surface is specified in api-spec.md; a module here holds
+//! one part of it.
 
 pub mod app_versions;
 pub mod faults;

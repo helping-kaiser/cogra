@@ -1,8 +1,9 @@
 //! ´mod:module:types´
 //!
-//! The slice-1 GraphQL vocabulary (api-spec.md): scalars, enums, the
-//! tiered error model, the write-flow objects, and the auth/account
-//! types. Every payload's named result field is nullable — null exactly
+//! The GraphQL vocabulary the surface shares (api-spec.md): scalars,
+//! enums, the tiered error model, the write-flow objects, and the types
+//! of accounts, nodes, records and lists.
+//! Every payload's named result field is nullable — null exactly
 //! when `userErrors` is non-empty (the conventions section).
 
 use async_graphql::connection::{Connection, Edge};
