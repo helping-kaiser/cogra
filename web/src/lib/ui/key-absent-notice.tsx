@@ -87,7 +87,7 @@ export function KeyAbsentNotice({
 }
 
 /**
- * THE KEY-ABSENT SEAL AT AN EDIT (CommentEdit.md:147, CommentEditVideo.md:93;
+ * THE KEY-ABSENT SEAL AT AN EDIT (EditCompose.md:135, CommentEdit.md:147, CommentEditVideo.md:93;
  * round 87, jakob 2026-12-11): pressing `Sign the edit` with the key not on
  * this browser stages and signs nothing; the key's notice stands in the
  * commit's place, `Restore the key` inside it, and `Not now` its way out back

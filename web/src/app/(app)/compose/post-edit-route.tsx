@@ -47,14 +47,13 @@ import { editExpectation } from "@/lib/compose/intent";
 import { contentExpectation } from "@/lib/compose/payload-expectation";
 import { postEdit, type ExpectedWrite } from "@/lib/signing/intent";
 import { firstRefusalMessage, NO_ANSWER_LINE, outcomeFaultLine, wholeActLine } from "@/lib/ui/error-messages";
-import { KeyGoneOr, SealKeyGoneNotice } from "@/lib/ui/key-gone";
+import { EditKeyAbsentNotice } from "@/lib/ui/key-absent-notice";
 import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import type { Outcome } from "@/lib/api/outcome";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
-import { RestoreCard } from "@/app/applicant-status";
 import { editHoldKey, holdEditForRestore, RESUME_EDIT, takeHeldEdit } from "@/lib/compose/edit-restore-hold";
 import { TransportError } from "@/lib/ui/transport-error";
 import { HeaderBar } from "@/lib/ui2/header-bar";
@@ -890,12 +889,13 @@ export function PostEditRoute({
           backLabel={began.label}
           onLeave={leave}
           keyCard={
-            <KeyGoneOr gone={<SealKeyGoneNotice testIdPrefix="post-edit" onNotNow={() => setKeyAbsent(false)} />}>
-              <RestoreCard
-                from={`/compose?post=${encodeURIComponent(postId)}${from === null ? "" : `&from=${encodeURIComponent(from)}`}&${RESUME_EDIT}=1`}
-                onRestore={() => holdEditForRestore(editHoldKey(postId), state)}
-              />
-            </KeyGoneOr>
+            <EditKeyAbsentNotice
+              onHelp={() => setHelp(HELP_TOPICS.yourKey)}
+              onNotNow={() => setKeyAbsent(false)}
+              restoreFrom={`/compose?post=${encodeURIComponent(postId)}${from === null ? "" : `&from=${encodeURIComponent(from)}`}&${RESUME_EDIT}=1`}
+              onRestore={() => holdEditForRestore(editHoldKey(postId), state)}
+              testIdPrefix="post-edit"
+            />
           }
         />
       )}
