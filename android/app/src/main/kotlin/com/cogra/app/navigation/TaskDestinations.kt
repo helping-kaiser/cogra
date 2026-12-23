@@ -70,7 +70,7 @@ internal fun NavGraphBuilder.taskFlows(shell: ShellScope) {
     composable<Invites> { entry -> shell.InvitesDestination(entry) }
     with(shell) {
         // Every way out returns where the review was opened from, saying its
-        // line there once (KeptPicksReview.md:23, KeptPicksSeal.md:27).
+        // line there once (KeptPicksReview.md:31, :41, KeptPicksSeal.md:33).
         composable<KeptPicks> {
             KeptPicksRoute(
                 onExit = { line ->
@@ -81,8 +81,8 @@ internal fun NavGraphBuilder.taskFlows(shell: ShellScope) {
                 onReportProblem = { navController.navigate(ReportProblem) },
             )
         }
-        // The refused picture's row opens Edit profile (DidntSign.md:53); a taken
-        // row's landing words ride the shell's snackbar (:29).
+        // The refused picture's row opens Edit profile (DidntSign.md:55); a taken
+        // row's landing words ride the shell's snackbar (:37).
         composable<DidntSign> {
             DidntSignRoute(
                 onBack = { navController.navigateUp() },
@@ -139,7 +139,7 @@ internal fun NavController.closeOntoPostPage(postId: String) {
  */
 internal fun NavController.openPostAfterOwnEdit(postId: String) {
     // AN EDIT BEGUN FROM THE STREAM'S MENU RETURNS TO THAT STREAM (ReelMenu.md:41;
-    // Reel.md:23): as it was left, on that clip, its score settling — never a
+    // Reel.md:25): as it was left, on that clip, its score settling — never a
     // second stream over it, never the post's page, and no seeing.
     if (previousBackStackEntry?.destination?.hasRoute<Reel>() == true) {
         report(streamEditedKey, postId)
@@ -217,7 +217,7 @@ internal fun NavController.openReplyWizard(target: ReplyTarget) {
 @Composable
 private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
     val editing = entry.toRoute<ComposePost>().postId != null
-    // THE WIZARD NEVER OPENS FOR AN APPLICANT (ApplicantFeed.md:49): every
+    // THE WIZARD NEVER OPENS FOR AN APPLICANT (ApplicantFeed.md:77): every
     // door answers in place ([ShellScope.openComposer]), and an entry that
     // reached the stack another way — a restored stack — leaves it, saying
     // the line once, as Invites sends a non-member back (ProfileApplicant.md:18).
@@ -290,12 +290,12 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
         onSaved = { navController.openPostAfterOwnEdit(postId) },
         onBack = { navController.navigateUp() },
         // The post was removed while the edit stood open: the edit closes
-        // onto the post's page, its mark standing (EditCompose.md:161).
+        // onto the post's page, its mark standing (EditCompose.md:165).
         onRemoved = { navController.closeOntoPostPage(postId) },
         keyCard = keyBanner(node = null),
         deletionBand = deletionBand(node = null),
         // The bug notice opens the report over the edit; back returns to the
-        // edit with its changes as they were (ReportProblem.md:31).
+        // edit with its changes as they were (ReportProblem.md:39).
         onReportProblem = { navController.navigate(ReportProblem) },
         // A restore begun at the edit's key-absent seal returns to it, the
         // edit intact (Restore.md:39, point e).
@@ -351,7 +351,7 @@ private fun ShellScope.ReplyDestination(entry: NavBackStackEntry) {
         onRestoreKey = { navController.navigate(Restore) },
         keyBanner = keyBanner(node = null),
         // The bug notice opens the report over the seal; back returns to the
-        // seal with the reply as it was (ReportProblem.md:31).
+        // seal with the reply as it was (ReportProblem.md:39).
         onReportProblem = { navController.navigate(ReportProblem) },
         restored = restored,
         keyOnDevice = keyHere::keyOnDevice,

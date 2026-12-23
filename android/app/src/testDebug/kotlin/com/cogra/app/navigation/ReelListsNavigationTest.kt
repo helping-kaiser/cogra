@@ -3,7 +3,7 @@
 // profile's Everything tab open THEIR stream on a tall or square clip, back
 // naming the list; a card that opens a comment opens the tab's stream with the
 // thread up on it; an edit begun on History's own-post menu lands on the one
-// clip named back to History (Reel.md:263; seam 694 point 4).
+// clip named back to History (Reel.md:287; seam 694 point 4).
 
 package com.cogra.app.navigation
 
@@ -168,7 +168,7 @@ class ReelListsNavigationTest {
         waitForTag("postDetail.threadSheet.commentCard:c1")
     }
 
-    /** Reel.md:23, :263; seam 694 point 4 — an edit begun on History lands on the one clip named back to History. */
+    /** Reel.md:23, :287; seam 694 point 4 — an edit begun on History lands on the one clip named back to History. */
     @Test
     fun anEditBegunOnHistoryLandsOnTheOneClipNamedBackToHistory() {
         member()
@@ -269,7 +269,7 @@ class ReelListsNavigationTest {
         waitForTag("postDetail.threadSheet")
     }
 
-    /** Reel.md:271, :171, :173 — reopened on a clip whose read fails, the stream stands on it with Retry. */
+    /** Reel.md:295, :183, :185 — reopened on a clip whose read fails, the stream stands on it with Retry. */
     @Test
     fun aOneClipStreamWhoseReadFailsStandsWithRetry() {
         member()
