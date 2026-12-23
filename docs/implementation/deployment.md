@@ -883,6 +883,10 @@ The command and the API are one image. `delete` waits until both
 clients are of a release that knows the removal agent
 ([development.md](development.md#the-account-cli)).
 
+The handle or id and the cause are on the command line, which stays in
+the operator's shell history, sudo's journal entry and sudo's audit
+record. The handle typed as the answer is in none of them.
+
 ## Postgres upgrades
 
 The pin is `postgres:19-alpine`. A major upgrade is a dump and
