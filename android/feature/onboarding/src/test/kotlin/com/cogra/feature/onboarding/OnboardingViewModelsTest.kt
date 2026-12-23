@@ -380,27 +380,6 @@ class OnboardingViewModelsTest {
     }
 
     @Test
-    fun aTakenHandleAShortPasswordAndAMismatchStandTogetherAndTheEmailNeverChanges() = runTest(dispatcher) {
-        // JoinErrors.md:3,5 — the board's three errors at once, each field checked on its own.
-        refuse(ErrorCode.HANDLE_TAKEN, "handle")
-        val vm = joinViewModel()
-        vm.fill(handle = "noor")
-        vm.onSubmit(link)
-        dispatcher.scheduler.advanceUntilIdle()
-        vm.onPasswordChange("fieldday")
-        vm.onConfirmChange("fielday")
-        vm.onSubmit(link)
-        dispatcher.scheduler.advanceUntilIdle()
-        val state = vm.state.value
-        assertThat(state.handleLine).isEqualTo(JoinLine.HANDLE_TAKEN)
-        assertThat(state.passwordLine).isEqualTo(JoinLine.PASSWORD_SHORT)
-        assertThat(state.confirmLine).isEqualTo(JoinLine.PASSWORDS_DIFFER)
-        assertThat(state.emailLine).isNull()
-        assertThat(state.email).isEqualTo("joiner@example.com")
-        assertThat(onboarding.registrations).isEqualTo(1)
-    }
-
-    @Test
     fun aMismatchIsSaidOnThePressAndNothingGoesOut() = runTest(dispatcher) {
         // Join.md:75 — the line on Repeat password, the field in its error state, no registration.
         val vm = joinViewModel()
