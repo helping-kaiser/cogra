@@ -78,7 +78,7 @@ import com.cogra.network.repo.toTarget
 import java.util.Base64
 
 /** The GraphQL errors array — transport tier, never a business outcome. */
-class GraphQlFaultException(messages: List<String>) :
+class GraphQlFaultException(messages: List<String>, val codes: List<String> = emptyList()) :
     Exception("GraphQL fault: ${messages.joinToString("; ")}")
 
 /**
@@ -89,6 +89,20 @@ class GraphQlFaultException(messages: List<String>) :
 internal fun unauthenticatedRefusal(): Outcome.Refused = Outcome.Refused(
     listOf(UserError(ErrorCode.UNAUTHENTICATED, "no viewer for this request")),
 )
+
+/** The code every write of a frozen account is refused with (auth.md "A frozen account"). */
+internal const val ACCOUNT_FROZEN = "ACCOUNT_FROZEN"
+
+/**
+ * An errors-array ACCOUNT_FROZEN as a refusal, for a caller that acts on it.
+ * [fetch] leaves it a fault on purpose: a refusal lets a writer drop what it
+ * keeps for a retry, and a frozen account's kept things stay.
+ */
+internal fun <T> Outcome<T>.frozenAsRefusal(): Outcome<T> {
+    val fault = (this as? Outcome.Failed)?.cause as? GraphQlFaultException ?: return this
+    if (ACCOUNT_FROZEN !in fault.codes) return this
+    return Outcome.Refused(listOf(UserError(ErrorCode.ACCOUNT_FROZEN, "the account is frozen")))
+}
 
 /** The refusal an errors-array RATE_LIMITED maps to. */
 internal fun rateLimitedRefusal(): Outcome.Refused = Outcome.Refused(
@@ -116,7 +130,10 @@ internal suspend fun <D : Operation.Data> ApolloCall<D>.fetch(): Outcome<D> {
     if (!errors.isNullOrEmpty()) {
         if (errors.any { it.extensions?.get("code") == "UNAUTHENTICATED" }) return unauthenticatedRefusal()
         if (errors.any { it.extensions?.get("code") == "RATE_LIMITED" }) return rateLimitedRefusal()
-        val fault = GraphQlFaultException(errors.map { it.message })
+        val fault = GraphQlFaultException(
+            messages = errors.map { it.message },
+            codes = errors.mapNotNull { it.extensions?.get("code") as? String },
+        )
         CograLog.w(TAG, fault) { "$name answered with a GraphQL errors array" }
         return Outcome.Failed(fault)
     }

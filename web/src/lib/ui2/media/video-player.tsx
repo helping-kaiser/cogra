@@ -37,6 +37,12 @@
 // (FeedCover.md:27). Read live through `autoplay-suppression.ts`: a reader
 // changing either preference while the page is up changes the disc.
 //
+// SO DOES A CLIP THE DEVICE ITSELF STOPPED, autoplay allowed or not
+// (FeedCover.md:23, FeedCommentShapes.md:11, ReplyMedia.md:13; jakob
+// 2026-12-22): a `pause` the app did not cause (`device-stops.ts`). The disc
+// stands until the clip plays again, which only a press brings about. Under the
+// transport its Play glyph says it already, and no disc is drawn.
+//
 // ONE CLIP, MANY PRESENTATIONS (the stage-law packet §3.2 rules 5 and 13). A
 // clip that has played never wears its stored still again within the reading
 // session, its remounts included (FeedCover.md:7/9), and it carries the frame
@@ -86,6 +92,16 @@ import { FULL_HEIGHT, type ClipFit } from "./aspect";
 import { useAutoplaySuppressed } from "./autoplay-suppression";
 import { useVeiled } from "./body-veil";
 import * as clipMemory from "./clip-memory";
+import {
+  hearsForeignPause,
+  hearsPlay,
+  isStoppedByDevice,
+  pauseByApp,
+  playsAgain,
+  stopsByDevice,
+  takesPlace,
+  useStoppedByDevice,
+} from "./device-stops";
 import { HandoverStill, pictureOf } from "./handover-still";
 import { setMuted, useMuted } from "./mute";
 import { startPlayback } from "./playback";
@@ -333,6 +349,11 @@ function Player({
   // `useRef({}).current`, it never reads a ref during render, which React's
   // own lint rule (react-hooks/refs) forbids.
   const [stageToken] = useState(() => ({}));
+  // THE DEVICE'S STOPS ARE THE CLIP'S, whichever frame shows it.
+  const clip = mediaId ?? stageToken;
+  const stopped = useStoppedByDevice(clip);
+  // The surfaces a clip is opened on, against the lists that play it in passing.
+  const opened = transport || stream;
   // What the session remembered of this clip when the player first rendered,
   // and the memory's era then — read once, through lazy initializers, so the
   // render that draws the frame already knows whether its still may return.
@@ -483,6 +504,13 @@ function Player({
         case "play":
           playedHere.current = true;
           setStilled(false);
+          hearsPlay(video);
+          // Every start of the app's ends the stop before it plays, so one still
+          // standing here is the browser resuming the clip by itself.
+          if (isStoppedByDevice(clip) && !video.paused) {
+            playsAgain(clip);
+            stage?.resumedByBrowser(stageToken);
+          }
           // Having played, said at once: a presentation of this clip that
           // renders before this one's goodbye already knows its still is gone
           // (FeedCover.md:7).
@@ -498,6 +526,9 @@ function Player({
           return;
         case "pause":
           setPlaying(false);
+          if (hearsForeignPause(video) && stage?.pausedByBrowser(stageToken)) {
+            stopsByDevice(clip, opened);
+          }
           return;
         // A clip that runs out is a clip at rest, and the transport has to say
         // so. The HTML spec fires `pause` before `ended` for a non-looping
@@ -645,6 +676,7 @@ function Player({
     if (!video || !mediaId) return;
     return () => {
       if (!holds(stageToken, video)) return;
+      stage?.leaves(stageToken);
       const played = playedHere.current || remembered?.everPlayed === true;
       // A clip that never moved has nothing to say: its still is still right.
       if (!played && video.currentTime === 0) return;
@@ -653,6 +685,11 @@ function Player({
       remember(video, mediaId, played, bornIn, stage?.inView(stageToken) === true);
     };
   }, [mediaId, remembered, bornIn, stage, stageToken]);
+
+  // Before the stage is joined, so an open is known for one there.
+  useEffect(() => {
+    takesPlace(clip, opened);
+  }, [clip, opened]);
 
   // ON THE STAGE for as long as the player is mounted — and not handed over.
   // It joins wearing the veil it stands under (`veiledNow`, written by the
@@ -679,7 +716,7 @@ function Player({
     }
     const video = ref.current;
     if (!video) return;
-    stage.register(stageToken, video, veiledNow.current);
+    stage.register(stageToken, video, veiledNow.current, clip);
     // A clip the reader had stopped by a tap opens standing still on the
     // frame it reached (Reel.md:173), its own start the only one that plays it.
     if (stillAtOpen.current && !veiledNow.current) {
@@ -709,7 +746,7 @@ function Player({
     return () => stage.unregister(stageToken);
     // `src` too: a new source is a new element in the slot (`slot`), and the
     // stage has to watch the one that is there.
-  }, [autoplay, stage, stageToken, handedOver, carry, mediaId, src]);
+  }, [autoplay, stage, stageToken, handedOver, carry, mediaId, clip, src]);
 
   useEffect(() => {
     if (autoplay) stage?.setVeiled(stageToken, veiled);
@@ -813,6 +850,8 @@ function Player({
     if (video) seekTo(video.currentTime + seconds);
   };
 
+  const playDisc = (suppressed || stilled || stopped) && !playing;
+
   return (
     <span className="relative block size-full">
       {/* THE CLIP'S ELEMENT STANDS HERE, put in by hand (`slot`): React
@@ -859,7 +898,7 @@ function Player({
               // clip plays at a time however it was started.
               startByHand();
             } else {
-              video.pause();
+              pauseByApp(video);
             }
             // The press is also touching the chrome, so it stays up: a control
             // that vanishes the moment it is used is one the reader has to
@@ -903,13 +942,13 @@ function Player({
           The SOUND disc "GIVEN the device allows autoplay or its clip is
           playing" (FeedCover.md:17); the PLAY disc in its place "GIVEN the
           device suppresses autoplay and its clip is not playing"
-          (FeedCover.md:21). Never both, and on every unveiled frame — not
-          only the stage holder's. Veiled, neither is drawn: a control for a
+          (FeedCover.md:21), or the device itself stopped it (:23). Never both,
+          and on every unveiled frame — not only the stage holder's. Veiled, neither is drawn: a control for a
           clip that cannot take the stage would offer a decision that does
           nothing (Feed.md:43–45, backlog item 103). Both are the master's
           `MediaDisc`, which keeps the tap to itself: a disc inside a card's
           open-the-post link must never open the post (FeedCover.md:27). */}
-      {!transport && !veiled && (suppressed || stilled) && !playing && (
+      {!transport && !veiled && playDisc && (
         <button
           type="button"
           {...testAttributes(playNode, `${testId}-play`)}
@@ -931,7 +970,7 @@ function Player({
       {/* The sound disc carries the sticky decision every video shares, so
           pressing it here changes the sound for the whole session — which
           is why it reads the shared store rather than the element. */}
-      {!transport && !veiled && !((suppressed || stilled) && !playing) && (
+      {!transport && !veiled && !playDisc && (
         <button
           type="button"
           {...testAttributes(soundNode, `${testId}-sound`)}

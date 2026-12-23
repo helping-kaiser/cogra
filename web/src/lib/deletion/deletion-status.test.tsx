@@ -31,7 +31,7 @@ const DAY = 86_400_000;
 
 function standing(accountDeletion: unknown, deletionPath = "BY_LINK") {
   return gqlLink.query("AccountDeletion", () =>
-    HttpResponse.json({ data: { me: { __typename: "User", id: "u1", deletionPath, accountDeletion } } }),
+    HttpResponse.json({ data: { me: { __typename: "User", id: "u1", accountFreeze: null, deletionPath, accountDeletion } } }),
   );
 }
 
@@ -81,7 +81,7 @@ describe("the deletion band", () => {
     server.use(
       gqlLink.query("AccountDeletion", () => {
         asked = true;
-        return HttpResponse.json({ data: { me: { __typename: "User", id: "u1", deletionPath: "BY_LINK", accountDeletion: null } } });
+        return HttpResponse.json({ data: { me: { __typename: "User", id: "u1", accountFreeze: null, deletionPath: "BY_LINK", accountDeletion: null } } });
       }),
     );
     renderUnder(<PageHeader title="Settings" />);
@@ -218,7 +218,7 @@ describe("the band arbitration (ER-G4)", () => {
     server.use(
       gqlLink.query("AccountDeletion", () => {
         asked = true;
-        return HttpResponse.json({ data: { me: { __typename: "User", id: "u1", deletionPath: "BY_LINK", accountDeletion: null } } });
+        return HttpResponse.json({ data: { me: { __typename: "User", id: "u1", accountFreeze: null, deletionPath: "BY_LINK", accountDeletion: null } } });
       }),
     );
     renderUnder(

@@ -26,7 +26,7 @@ const DEADLINE = new Date(Date.now() + 6 * 86_400_000).toISOString();
 
 function standing(accountDeletion: unknown) {
   return gqlLink.query("AccountDeletion", () =>
-    HttpResponse.json({ data: { me: { __typename: "User", id: "u1", deletionPath: "BY_LINK", accountDeletion } } }),
+    HttpResponse.json({ data: { me: { __typename: "User", id: "u1", accountFreeze: null, deletionPath: "BY_LINK", accountDeletion } } }),
   );
 }
 

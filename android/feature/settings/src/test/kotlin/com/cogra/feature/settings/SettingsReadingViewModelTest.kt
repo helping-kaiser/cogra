@@ -76,6 +76,7 @@ class SettingsReadingViewModelTest {
         deviceLock,
         ReaderDefaults(readerDefaults, tokens),
         InMemoryKeptPickStore(),
+        sealedSetOver(custody, tokens, sessions),
     ).also {
         it.clock = { NOW }
         it.refresh()
