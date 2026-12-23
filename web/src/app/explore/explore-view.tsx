@@ -567,6 +567,12 @@ export function ExploreView({
   /** Opening a result writes the query into the recents (Explore.md:23). */
   const onOpen = useCallback(() => remember(asked), [remember, asked]);
 
+  // WHERE A GUEST'S DOORS STAND. Explore at rest and a search no row answers
+  // end, and end with them (Explore.md:57, ExploreNone.md:9,
+  // ExploreUnscoped.md:15); results never end, so over them, and until a first
+  // answer comes, they are the last line of the collapsing top
+  // (ExploreSearch.md:107). The last answer decides, so a keystroke moves nothing.
+  const doorsEndThePage = !searching || (results !== null && rowCount === 0);
   const answered = results !== null && results.query === asked;
   const shownRows = results !== null && !(slow && pending);
   const unscopedLine = results !== null && unscopedComments(results.query, results.filter.kinds);
@@ -631,6 +637,7 @@ export function ExploreView({
             </div>
           )}
         </div>
+        {!doorsEndThePage && <GuestLegalDoors node={node("legal")} place="top" />}
       </CollapsingTop>
 
       {!searching && (
@@ -710,10 +717,7 @@ export function ExploreView({
         </section>
       )}
 
-      {/* A guest's page that ends, at rest and with nothing found, ends with the
-          doors to the legal pages (Explore.md:57, ExploreNone.md:9). No board
-          draws them over results. */}
-      {(!searching || (shownRows && nothing)) && <GuestLegalDoors node={node("legal")} />}
+      {doorsEndThePage && <GuestLegalDoors node={node("legal")} />}
 
       {/* THE APPLY IS SAID ONCE (FeedFilter.jsx; WCAG 4.1.3): Done leaves the
           trigger's new name in a polite region mounted from the start. */}
