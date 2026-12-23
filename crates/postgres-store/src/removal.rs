@@ -51,7 +51,11 @@ pub const ACCOUNT_REMOVAL: &str = "user-account-deletion";
 /// The reasons that say an account was deleted, as against one display
 /// value of its profile being removed: a tombstone carrying any other
 /// reason is not the account's removal mark ([`account_removals`]).
-const ACCOUNT_DELETION_REASONS: [&str; 1] = [ACCOUNT_REMOVAL];
+const ACCOUNT_DELETION_REASONS: [&str; 3] = [
+    ACCOUNT_REMOVAL,
+    PlatformCause::Rules.removal_reason(),
+    PlatformCause::Legal.removal_reason(),
+];
 
 /// The version rows one act owns: found by the landing coordinates of its
 /// record once it landed, or by the authoring instant its rows carry

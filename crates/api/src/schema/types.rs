@@ -3270,10 +3270,12 @@ pub struct Removal {
 }
 
 /// Who deleted an account. HOLDER: the person whose account it was.
+/// PLATFORM: CoGra.
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum AccountRemovalAgent {
     Holder,
+    Platform,
 }
 
 impl AccountRemovalAgent {
@@ -3282,6 +3284,7 @@ impl AccountRemovalAgent {
     fn of(reason: &str) -> Option<Self> {
         match reason {
             postgres_store::removal::ACCOUNT_REMOVAL => Some(Self::Holder),
+            _ if platform_deletion(reason) => Some(Self::Platform),
             _ => None,
         }
     }

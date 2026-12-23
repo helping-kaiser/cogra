@@ -6,7 +6,7 @@
 use chrono::{DateTime, Utc};
 use postgres_store::deletion::redacted_handle;
 use postgres_store::genesis;
-use postgres_store::removal::{ACCOUNT_REMOVAL, Removal, account_removals};
+use postgres_store::removal::{ACCOUNT_REMOVAL, PlatformCause, Removal, account_removals};
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -124,4 +124,26 @@ async fn an_account_removal_is_read_off_the_tombstone_alone(pool: PgPool) {
             updated_at: Some(at(AUTHORED)),
         })
     );
+}
+
+/// A deletion CoGra carried out is an account's removal like the person's
+/// own, and the store keeps its cause: each reason comes back as it was
+/// written, and names its own cause.
+///
+/// An account CoGra deleted is marked with the reason that names its cause.
+/// ´claim:deletion:a-platform-deletion-keeps-its-cause´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_account_removal_keeps_the_platforms_cause(pool: PgPool) {
+    for cause in [PlatformCause::Rules, PlatformCause::Legal] {
+        let deleted = account(&pool, cause.as_str()).await;
+        claimed(&pool, deleted).await;
+        version(&pool, deleted, Some(cause.removal_reason()), CLOSED).await;
+        redact_handle(&pool, deleted).await;
+
+        let removals = account_removals(&pool, &[deleted]).await.expect("reads");
+        let reason = removals.get(&deleted).map(|r| r.reason.as_str());
+        assert_eq!(reason, Some(cause.removal_reason()));
+        assert_eq!(reason.and_then(PlatformCause::of_removal_reason), Some(cause));
+    }
+    assert_eq!(PlatformCause::of_removal_reason(ACCOUNT_REMOVAL), None);
 }
