@@ -852,7 +852,7 @@ describe("PostEditRoute — one batch (EditCompose, EditActs)", () => {
 
     fireEvent.click(sign());
     await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
-    expect(inputs).toEqual([{ artifact: "p1", target: "u-juno", pDirected: 0.2, pInterest: 0 }]);
+    expect(inputs).toEqual([{ artifact: "p1", target: "u-juno", relevance: 0.2, support: 0 }]);
     const expected = vi.mocked(signer.sign).mock.calls[0]![1] as unknown as {
       writes: { family: string; pDirected: number; pInterest: number }[];
     };

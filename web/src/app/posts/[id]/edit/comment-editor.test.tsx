@@ -800,7 +800,7 @@ describe("CommentEditor — a standing citation's pair (RefPairEdit)", () => {
     expect(line()).toHaveTextContent("You're signing 1 thing");
     fireEvent.click(save());
     await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
-    expect(inputs).toEqual([{ artifact: "c1", target: "ada", pDirected: pick, pInterest: 0 }]);
+    expect(inputs).toEqual([{ artifact: "c1", target: "ada", relevance: pick, support: 0 }]);
     const expected = vi.mocked(signer.sign).mock.calls[0]![1] as unknown as {
       writes: { family: string; pDirected: number; pInterest: number }[];
     };
