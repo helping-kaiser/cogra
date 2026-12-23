@@ -140,7 +140,13 @@ class CommentsSheetPlaceTest {
     }
 
     private fun aThreadStands() {
-        val thread = CommentsViewModel(content, SensitiveReveals(), ReaderStanding(), ThrowingAccountRepository())
+        val thread = CommentsViewModel(
+            content,
+            SensitiveReveals(),
+            ReaderStanding(),
+            ThrowingAccountRepository(),
+            HiddenSet(RecordingHiddenRepository(), FakeTokenStore(), stores),
+        )
         compose.setContent {
             val screens = rememberSaveableStateHolder()
             if (inFront) {
