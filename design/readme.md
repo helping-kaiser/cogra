@@ -15111,6 +15111,27 @@ and `:31`); no rule and no word is new.
   `deleteAccount.export`: `sealed`, `current` with `input` and `label`,
   `show` with `action`.
 
+**The answers on the legal pages, the key step, Join and About (jakob
+2026-12-23, D and M1 to M18).** On every signed-out page whose list never
+ends the legal doors are the last line of the collapsing top; the stream of
+reels and the crash screen carry none. The Terms opened from the join form
+show the version in force and never `Accept`. `Contents` reads `Inhalt` on
+the German text and stays open after a jump, a table is stacked at every
+width, an answered fault reads the house line, and a legal page opened from
+another or by its address carries a plain `Back`, the second to the app's
+root; the Imprint's fault sentence is blessed. After a newer Terms text the
+focus goes to the title. A comment's veil takes the post veil's window and
+the guest's ask. The grace page says that nothing changes until the deadline;
+the key step draws nothing where storage cannot be read and reads the Your
+key page's line where a kept key cannot, two of those sentences blessed.
+Join's refused date is kept nowhere by CoGra, and `That date doesn't exist.`
+covers a year not of four digits, a part that is no digit and a date more
+than 120 years back. About's `Everything here is public` opens with the intro
+card's words. Backlog 425 to 428 are closed, 430 to 432 filed.
+
+- **Registry:** unchanged, nothing lost; 274 boards, 11170 board-paths,
+  2753 distinct paths, 706 rule entries.
+
 ## 14. The canvases
 
 The canonical tree draws one app and is graded as one thing. The editor
