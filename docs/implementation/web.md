@@ -311,7 +311,7 @@ The route map (Android parity per surface):
 | Route | Access | Surface (Android counterpart) |
 |---|---|---|
 | `/` | public | Landing for a signed-out browser (web only); signed in: redirect `/feed`; the installed app signed out: redirect `/login` |
-| `/login` | public; signed-in → redirect `/` | Login — sign in, plus the invite (`/join`) and feed-browse entries; the installed app's first screen signed out, with no back arrow |
+| `/login` | public; signed-in → redirect `/` | Login — sign in, plus the invite (`/join`) and feed-browse entries; the installed app's first screen signed out, there with no back arrow |
 | `/reset` (+`?token=` pre-fills the confirm form) | public | PasswordReset |
 | `/join` | public | InviteEntry — paste an invite to start an application; the link is checked here, and `JoinInvalid` stands in place for one that cannot be used |
 | `/join/<link-id>` | public, SSR for unfurl | Join — the application form (the same form signed in, auth.md §Application); a dead link opened from outside lands on the feed or where the app stood |
@@ -466,11 +466,20 @@ Where their arrow leads:
 | Screen | Back |
 |---|---|
 | Sign-in in a browser | the landing, `/` |
-| Sign-in in the installed app | no arrow: this screen is its root |
+| Sign-in in the installed app, opened from inside | the bare feed, `/feed` |
+| Sign-in as the installed app's first screen | no arrow: this screen is its root |
 | Sign-in opened from the join form over a signed-in account | that form |
 | The invite door | the landing; over a signed-in account, where the app stood |
 | `JoinInvalid` | the landing |
 | The join form | the door for a link pasted there; otherwise where the app stood, or the feed |
+
+In the installed app system Back on sign-in opens what the arrow links to
+(`src/app/login/system-back.ts`, on the wizards' stage history); on the first
+screen it stays the platform's, and a browser tab keeps its own Back
+everywhere. The first screen is the one with no place of the app beneath it in
+this window (`src/lib/ui/link-return.ts`); a browser without the Navigation API
+cannot say, and there the installed app's sign-in keeps no arrow and its own
+Back.
 
 A dead invite link opened from outside never shows `JoinInvalid`. A guest
 lands on the landing, `/`, or in the installed app, whose root it is not, on
