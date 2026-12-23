@@ -9,6 +9,7 @@ pub mod auth;
 pub mod bookmarks;
 pub mod content;
 pub mod deletion;
+pub mod freeze;
 pub mod genesis;
 pub mod hashtag;
 pub mod hidden;

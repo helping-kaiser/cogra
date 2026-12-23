@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS(\n               SELECT 1 FROM auth_device_locks l\n               JOIN auth_account_freezes f ON f.user_id = l.user_id\n               WHERE l.id = $2 AND l.user_id = $1\n                 AND f.kind = 'hold' AND f.ended_at IS NULL\n                 AND l.created_at < f.began_at\n           ) AS \"shut!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "shut!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1c9c3b977b64df6f4c1826b91dcf2ea140de9611b78b8705fa93e16fadd2b5ef"
+}
