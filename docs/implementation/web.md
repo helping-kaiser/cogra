@@ -505,7 +505,9 @@ one is published (`src/lib/legal/language.ts`). The Imprint, titled
 `Impressum`, shows both at once, the German text first, with no such line and
 no Contents row. A read the server answered with an error says
 `That didn't go through. Try again.`; only a read with no answer says that the
-server cannot be reached.
+server cannot be reached. A press of `Retry` leaves the line standing for
+200 ms, then `Loading…` takes its place until the answer, as on the reset
+link's check and on a post, a profile or a tag page that could not be read.
 
 **A Terms version that waits for the account** (`User.termsToAccept`,
 [auth.md "Accepting the Terms"](auth.md#accepting-the-terms)) stands in its

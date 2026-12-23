@@ -48,6 +48,7 @@ import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
 import { OverflowTrigger } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
+import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
 import { recallThread, spendThread, type ThreadBeneathAsk } from "@/app/comments/thread-memory";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
@@ -144,6 +145,9 @@ export function PostView({
     (apollo): Freeze<Post> => ({ post: readCachedPost(apollo, postId), newer: null }),
   );
   const [loading, setLoading] = useState(post === null);
+  // The nothing-loaded page's own Retry: its fault stands until the read is late.
+  const [retrying, setRetrying] = useState(false);
+  const retryLate = useSlowAnswer(retrying);
   // Back from a legal page the guest's ask opened stands the reader where they were
   // (GuestGate.md:35).
   const { leave } = useLeftScreen<null>("post", !loading);
@@ -249,6 +253,7 @@ export function PostView({
     void fetchPostDetail(client, postId).then((outcome) => {
       if (cancelled) return;
       setLoading(false);
+      setRetrying(false);
       setRefreshing(false);
       // Over a cached paint a failed read is a failed refresh — the card stays
       // and the banner says so (HT-10's shared rule); with nothing painted it
@@ -453,7 +458,7 @@ export function PostView({
   }
   // While the comment's answer is out, a post answered no waits with it: the
   // link named a comment, and its answer is the one the screen gives.
-  if (loading || (notFound && landing === "asking")) {
+  if (loading || retryLate || (notFound && landing === "asking")) {
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-6">
         {header(false)}
@@ -468,7 +473,8 @@ export function PostView({
   }
   // THE POST'S FIRST READ REACHED NO SERVER (PostUnreachable.md:3,
   // PostUnreachable.jsx): the house line's noun form in the failure voice, an
-  // outlined Retry under it, in the page's 16px 24px column.
+  // outlined Retry under it, in the page's 16px 24px column. A press leaves
+  // it standing until the read is 200ms late (PostUnreachable.md:31).
   if (post === null) {
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
@@ -481,7 +487,8 @@ export function PostView({
             size="sm"
             selfStart
             onClick={() => {
-              setLoading(true);
+              if (retrying) return;
+              setRetrying(true);
               refresh();
             }}
           >

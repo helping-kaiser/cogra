@@ -190,7 +190,8 @@ function LegalBody({
   const [attempt, setAttempt] = useState(0);
   const [language, setLanguage] = useState<LegalLanguage>(CLIENT_LANGUAGE);
   const [contentsOpen, setContentsOpen] = useState(false);
-  const slow = useSlowAnswer(read.status === "loading");
+  // A press of Retry leaves the fault standing until its read is late too.
+  const slow = useSlowAnswer(read.status === "loading" || (read.status === "failed" && read.retrying));
 
   // Before the paint, so the newer text is never seen at the older one's offset.
   // An effect of this body and not of the press: the answer to a press can
@@ -251,6 +252,7 @@ function LegalBody({
     return slow && <LegalLoading node={node} />;
   }
   if (read.status === "failed") {
+    if (read.retrying && slow) return <LegalLoading node={node} />;
     return (
       <LegalFault
         line={read.line}
