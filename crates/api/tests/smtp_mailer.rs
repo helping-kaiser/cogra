@@ -68,7 +68,6 @@ async fn converse(
         }
         Behaviour::RefuseGreeting => {
             let refusal = b"554 5.7.1 <someone@example.com> may not send here\r\n";
-            // A client already gone has nothing left to be told.
             let _ = write.write_all(refusal).await;
             return;
         }

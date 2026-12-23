@@ -210,13 +210,13 @@ where
 
 /// What the log may say of a failed delivery: its kind, and the status code
 /// if the server gave one. The error itself is never logged, because its
-/// causes can carry the full address.
+/// causes can carry the full address. The transport is generic, so its error
+/// is boxed, and only lettre's SMTP error says more than that the transport
+/// failed.
 fn delivery_failure(error: &DeliveryError) -> (&'static str, Option<u16>) {
     match error {
         DeliveryError::Recipient(_) => ("recipient", None),
         DeliveryError::Build(_) => ("build", None),
-        // The transport is generic, so its error is boxed; only lettre's
-        // SMTP error says more than that the transport failed.
         DeliveryError::Transport(cause) => cause
             .downcast_ref::<lettre::transport::smtp::Error>()
             .map_or(("transport", None), smtp_failure),
@@ -226,6 +226,7 @@ fn delivery_failure(error: &DeliveryError) -> (&'static str, Option<u16>) {
 
 /// The same for lettre's SMTP error, whose `Display` appends the server's
 /// reply text — and a refusal commonly quotes the address it refuses.
+/// What matches no named kind is lettre's connection or network kind.
 fn smtp_failure(error: &lettre::transport::smtp::Error) -> (&'static str, Option<u16>) {
     let kind = if error.is_permanent() {
         "permanent"
@@ -242,7 +243,6 @@ fn smtp_failure(error: &lettre::transport::smtp::Error) -> (&'static str, Option
     } else if error.is_transport_shutdown() {
         "transport shutdown"
     } else {
-        // What is left are lettre's connection and network kinds.
         "connection"
     };
     (kind, error.status().map(u16::from))
