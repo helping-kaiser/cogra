@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTokenStore } from "@/lib/session/token-store";
 import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
@@ -118,6 +118,10 @@ beforeEach(() => {
   resetCarriedSnackbarForTests();
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("who meets Accept", () => {
   it("the account the announced version waits for, at the end of that version's text", async () => {
     waits(version(2, NEW));
@@ -216,7 +220,7 @@ describe("a press of Accept", () => {
     expect(snackbar()).toHaveTextContent("Terms accepted.");
   });
 
-  it("sends once however often it is pressed, the word as it stands", async () => {
+  it("sends once however often it is pressed", async () => {
     waits(version(2, NEW));
     const wait = held();
     const named = answersAccept(async () => {
@@ -235,6 +239,34 @@ describe("a press of Accept", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
     // Accepted: nothing is left to press while the page leaves.
     fireEvent.click(accept());
+    expect(named).toEqual([2]);
+  });
+
+  // copy-voice "In-flight labels": the participle once the answer is 200ms late,
+  // the control inert and never dimmed.
+  it("reads Accepting… once its answer is 200ms late, and Accept again where it stays", async () => {
+    waits(version(2, NEW));
+    const wait = held();
+    const named = answersAccept(async () => {
+      await wait.gate;
+      return HttpResponse.error();
+    });
+    openTerms();
+    await text();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.click(accept());
+    act(() => vi.advanceTimersByTime(199));
+    expect(accept()).toHaveTextContent(/^Accept$/);
+    act(() => vi.advanceTimersByTime(1));
+    expect(accept()).toHaveTextContent(/^Accepting…$/);
+    expect(accept()).toHaveAttribute("aria-disabled", "true");
+    expect(accept()).toBeEnabled();
+    fireEvent.click(accept());
+    vi.useRealTimers();
+    wait.release();
+    await screen.findByTestId("terms.text.fault");
+    expect(accept()).toHaveTextContent(/^Accept$/);
+    expect(accept()).not.toHaveAttribute("aria-disabled");
     expect(named).toEqual([2]);
   });
 
