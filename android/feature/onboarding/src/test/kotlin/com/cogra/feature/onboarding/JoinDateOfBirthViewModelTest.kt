@@ -115,6 +115,16 @@ class JoinDateOfBirthViewModelTest {
     }
 
     @Test
+    fun aDateMoreThanAHundredAndTwentyYearsBackStopsThePressLikeNoDate() = runTest(dispatcher) {
+        // Join.md:143.
+        val vm = joinViewModel().apply { fill(born = BirthDate("7", "11", "1800")) }
+        vm.onSubmit(link)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.dateLine).isEqualTo(JoinLine.DATE_NONEXISTENT)
+        assertThat(onboarding.registrations).isEqualTo(0)
+    }
+
+    @Test
     fun aBadInputOnTheDateIsSaidOnTheDate() = runTest(dispatcher) {
         refuse(ErrorCode.BAD_INPUT, "dateOfBirth")
         val vm = joinViewModel().apply { fill() }
