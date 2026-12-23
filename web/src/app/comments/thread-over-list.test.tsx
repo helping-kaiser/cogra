@@ -59,7 +59,7 @@ const ADA = {
 let listReads = 0;
 let threadReads = 0;
 
-const server = startMswServer(
+startMswServer(
   ...stanceHandlers(),
   gqlLink.query("BorrowedView", () => HttpResponse.json({ data: { borrowedView: null } })),
   gqlLink.query("ProfileFigures", () => HttpResponse.json({ data: { user: null } })),
