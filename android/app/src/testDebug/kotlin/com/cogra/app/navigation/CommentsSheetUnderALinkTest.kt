@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
+import androidx.test.platform.app.InstrumentationRegistry
 import com.cogra.app.BuildConfig
 import com.cogra.app.HiltTestActivity
 import com.cogra.app.di.ScriptedAccountRepository
@@ -100,6 +101,10 @@ class CommentsSheetUnderALinkTest {
     @Inject lateinit var invites: ScriptedInvitesRepository
 
     private lateinit var navController: TestNavHostController
+
+    /** A finger's reader: outside touch mode the sheet's window focuses its first control and scrolls to it. */
+    @Before
+    fun touch() = InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
 
     @Before
     fun inject() {

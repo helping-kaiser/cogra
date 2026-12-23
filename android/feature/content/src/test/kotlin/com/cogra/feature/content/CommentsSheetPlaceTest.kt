@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.test.platform.app.InstrumentationRegistry
 import com.cogra.domain.CommentPage
 import com.cogra.domain.CommentView
 import com.cogra.domain.Outcome
@@ -103,6 +104,10 @@ class CommentsSheetPlaceTest {
     private val surface = Surface()
     private var inFront by mutableStateOf(true)
     private var raised by mutableStateOf(true)
+
+    /** A finger's reader: outside touch mode the sheet's window focuses its first control and scrolls to it. */
+    @Before
+    fun touch() = InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
 
     @Before
     fun hold() {
