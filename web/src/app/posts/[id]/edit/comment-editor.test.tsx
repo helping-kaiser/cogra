@@ -725,6 +725,107 @@ describe("CommentEditor — the citations it reads as it opens", () => {
   });
 });
 
+// RefPairEdit.md, over a comment: a citation's records net, so an edit signs
+// the record its author picked and never the pair the citation comes to.
+describe("CommentEditor — a standing citation's pair (RefPairEdit)", () => {
+  const cited = (raw: number, shown = raw) => ({
+    __typename: "ReferenceClaim",
+    targetId: "l1-ada",
+    relevance: shown,
+    support: 0.1,
+    withdrawalCost: 1,
+    rawRelevance: raw,
+    rawSupport: 0.1,
+    pending: false,
+    target: {
+      __typename: "User",
+      id: "ada",
+      handle: "ada",
+      displayName: { __typename: "ModeratedText", value: "ada" },
+    },
+  });
+  const counted = () => ({ ...comment(), referenceCount: 1 }) as unknown as CommentView;
+  const line = () => screen.getByTestId("commentEdit.acts.line");
+
+  function referencePrepared() {
+    const inputs: unknown[] = [];
+    server.use(
+      gqlLink.mutation("PrepareReference", ({ variables }) => {
+        inputs.push(variables.input);
+        return HttpResponse.json({
+          data: {
+            prepareReference: {
+              __typename: "PreparePayload",
+              writes: [
+                {
+                  __typename: "PreparedWrite",
+                  id: "w-cite",
+                  family: "REFERENCE",
+                  canonicalProposal: "cHJvcG9zYWw=",
+                  gcAfterEpochs: 8,
+                },
+              ],
+              userErrors: [],
+            },
+          },
+        });
+      }),
+    );
+    return inputs;
+  }
+
+  async function pickOnCitation(directed: number) {
+    fireEvent.click(await screen.findByTestId("comment-edit-reference-0-select"));
+    fireEvent.click(screen.getByTestId("comment-edit-reference-pair-exact-route"));
+    fireEvent.change(screen.getByTestId("comment-edit-reference-pair-tracks-directed"), {
+      target: { value: String(directed) },
+    });
+  }
+
+  it.each([
+    // 0.10 + 0.20 = 0.30.
+    [0.1, 0.2, "+0.30 / +0.10"],
+    // 0.90 + 0.50 = 1.40, read as +1.00.
+    [0.9, 0.5, "+1.00 / +0.10"],
+  ])("signs the pick over a citation standing at %s, never what it comes to", async (raw, pick, reads) => {
+    servedCitations([cited(raw)]);
+    const inputs = referencePrepared();
+    const { signer, onSigned } = draw(counted());
+    await pickOnCitation(pick);
+    expect(screen.getByTestId("comment-edit-reference-pair-landing-exact")).toHaveTextContent(reads);
+    expect(screen.getByTestId("comment-edit-reference-pair-note")).toHaveTextContent(
+      "Signed with the comment, as its own action. Removing it signs 1 thing.",
+    );
+    fireEvent.click(screen.getByTestId("comment-edit-reference-pair-done"));
+    expect(line()).toHaveTextContent("You're signing 1 thing");
+    fireEvent.click(save());
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+    expect(inputs).toEqual([{ artifact: "c1", target: "ada", pDirected: pick, pInterest: 0 }]);
+    const expected = vi.mocked(signer.sign).mock.calls[0]![1] as unknown as {
+      writes: { family: string; pDirected: number; pInterest: number }[];
+    };
+    expect(expected.writes).toHaveLength(1);
+    expect(expected.writes[0]).toMatchObject({ family: "reference", pDirected: pick, pInterest: 0 });
+  });
+
+  it("RefPairEdit.md:27 leaves the batch empty on Done over an unmoved pick", async () => {
+    servedCitations([cited(0.1)]);
+    draw(counted());
+    fireEvent.click(await screen.findByTestId("comment-edit-reference-0-select"));
+    fireEvent.click(screen.getByTestId("comment-edit-reference-pair-done"));
+    expect(line()).toHaveTextContent("Nothing to sign yet");
+  });
+
+  it("Remove citation withdraws the citation as its × does", async () => {
+    servedCitations([cited(1.4, 1)].map((row) => ({ ...row, withdrawalCost: 2 })));
+    draw(counted());
+    fireEvent.click(await screen.findByTestId("comment-edit-reference-0-select"));
+    fireEvent.click(screen.getByTestId("comment-edit-reference-pair-remove"));
+    expect(screen.getByText(/Withdrawn:/)).toBeInTheDocument();
+    expect(line()).toHaveTextContent("You're signing 2 things");
+  });
+});
+
 // RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27, CommentEdit.md:133):
 // the batch this edit prepared, never a second prepare beside it.
 describe("CommentEditor — Retry after a signing that did not answer", () => {

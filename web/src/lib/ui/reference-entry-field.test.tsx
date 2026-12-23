@@ -7,7 +7,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { referenceDrafts } from "@/lib/references/claims";
-import { newReferenceDraft, type ReferenceDraft } from "@/lib/references/draft";
+import { newReferenceDraft, referenceChanges, type ReferenceDraft } from "@/lib/references/draft";
 import { ReferenceEntryField } from "./reference-entry-field";
 
 function mention(id: string, handle: string): ReferenceDraft {
@@ -266,5 +266,276 @@ describe("ReferenceEntryField", () => {
     fireEvent.click(screen.getByTestId("compose-reference-0-select"));
     expect(screen.getByTestId("compose-reference-pair-note").textContent).toBe(line);
     expect(screen.getByTestId("compose-reference-pair").style.maxHeight).toMatch(height);
+  });
+});
+
+// A CITATION THE POST OR COMMENT ALREADY CARRIES (RefPairEdit.md): its records
+// net, so the sheet's pick is one record added to what stands.
+describe("ReferenceEntryField on an edit, over a standing citation", () => {
+  const PAIR = "post-edit-reference-pair";
+  type Standing = { raw?: readonly [number, number]; cost?: number };
+
+  /** A citation as the edit's read serves it: the pair is the raw sum, clipped. */
+  function standing(id: string, handle: string, { raw = [0.1, 0.1], cost = 1 }: Standing = {}): ReferenceDraft {
+    const clip = (value: number) => Math.min(1, Math.max(-1, value));
+    return {
+      ...mention(id, handle),
+      relevance: clip(raw[0]),
+      support: clip(raw[1]),
+      rawRelevance: raw[0],
+      rawSupport: raw[1],
+      withdrawalCost: cost,
+    };
+  }
+
+  function EditHost({
+    loaded,
+    initial = loaded,
+    edit = "post",
+  }: {
+    loaded: readonly ReferenceDraft[];
+    initial?: readonly ReferenceDraft[];
+    edit?: "post" | "comment";
+  }) {
+    const [references, setReferences] = useState(initial);
+    return (
+      <>
+        <ReferenceEntryField
+          references={references}
+          loaded={loaded}
+          onChange={setReferences}
+          cap={null}
+          testIdPrefix="post-edit"
+          onOpenPicker={vi.fn()}
+          pairs="sheet"
+          edit={edit}
+        />
+        <output data-testid="changes">
+          {JSON.stringify(
+            referenceChanges(loaded, references).map(({ kind, reference }) => [
+              kind,
+              reference.targetId,
+              reference.relevance,
+              reference.support,
+            ]),
+          )}
+        </output>
+      </>
+    );
+  }
+
+  const changes = () => JSON.parse(screen.getByTestId("changes").textContent ?? "[]") as unknown[];
+  const sheet = () => screen.getByTestId(PAIR) as HTMLDialogElement;
+  const open = (index = 0) => fireEvent.click(screen.getByTestId(`post-edit-reference-${index}-select`));
+  const text = (part: string) => screen.getByTestId(`${PAIR}-${part}`).textContent;
+  const done = () => fireEvent.click(screen.getByTestId(`${PAIR}-done`));
+  /** Moves the pick by the sheet's own non-drag route. */
+  function pick(directed: number, interest: number) {
+    if (screen.queryByTestId(`${PAIR}-tracks`) === null) {
+      fireEvent.click(screen.getByTestId(`${PAIR}-exact-route`));
+    }
+    fireEvent.change(screen.getByTestId(`${PAIR}-tracks-directed`), { target: { value: String(directed) } });
+    fireEvent.change(screen.getByTestId(`${PAIR}-tracks-interest`), { target: { value: String(interest) } });
+  }
+
+  it("RefPairEdit.md:3 opens the pick at the origin, under what stands and over what it comes to", () => {
+    render(<EditHost loaded={[standing("u-ada", "ada", { raw: [0.4, -0.2] })]} />);
+    open();
+    expect(sheet().open).toBe(true);
+    expect(sheet()).toHaveAttribute("aria-label", "@ada");
+    expect(text("current-label")).toBe("Current");
+    expect(text("current-exact")).toBe("+0.40 / −0.20");
+    expect(text("pick-label")).toBe("Your pick");
+    expect(text("exact")).toBe("+0.00 / +0.00");
+    expect(text("landing-label")).toBe("Resulting");
+    expect(text("landing-exact")).toBe("+0.40 / −0.20");
+  });
+
+  it("speaks each readout by its two questions, never by an opinion's word", () => {
+    render(<EditHost loaded={[standing("u-ada", "ada", { raw: [0.4, -0.2] })]} />);
+    open();
+    expect(text("current-spoken")).toBe("Current: How much it leans on this +0.40, For or against −0.20");
+    expect(text("spoken")).toBe("Your pick: How much it leans on this +0.00, For or against +0.00");
+    expect(text("landing-spoken")).toBe("Resulting: How much it leans on this +0.40, For or against −0.20");
+  });
+
+  it("RefPairEdit.md:25 stages the pick as one record added, and the row reads what it comes to", () => {
+    render(<EditHost loaded={[standing("u-ada", "ada")]} />);
+    open();
+    pick(0.2, 0);
+    // 0.10 + 0.20 = 0.30; 0.10 + 0 = 0.10.
+    expect(text("current-exact")).toBe("+0.10 / +0.10");
+    expect(text("landing-exact")).toBe("+0.30 / +0.10");
+    expect(changes()).toEqual([]);
+    done();
+    expect(sheet().open).toBe(false);
+    expect(changes()).toEqual([["reference", "u-ada", 0.2, 0]]);
+    expect(screen.getByTestId("post-edit-reference-0")).toHaveTextContent("+0.30 / +0.10");
+  });
+
+  it("reads a result past the range clipped, and still stages the pick", () => {
+    render(<EditHost loaded={[standing("u-ada", "ada", { raw: [0.9, 0.1] })]} />);
+    open();
+    pick(0.5, 0);
+    // 0.90 + 0.50 = 1.40, read as +1.00.
+    expect(text("landing-exact")).toBe("+1.00 / +0.10");
+    done();
+    expect(changes()).toEqual([["reference", "u-ada", 0.5, 0]]);
+  });
+
+  it("adds to the raw sum of a citation that already reads the whole range", () => {
+    render(<EditHost loaded={[standing("u-ada", "ada", { raw: [1.4, 0.1], cost: 2 })]} />);
+    open();
+    expect(text("current-exact")).toBe("+1.00 / +0.10");
+    pick(-0.5, 0);
+    // 1.40 - 0.50 = 0.90, not 1.00 - 0.50.
+    expect(text("landing-exact")).toBe("+0.90 / +0.10");
+  });
+
+  it("RefPairEdit.md:27 stages nothing on Done over a pick at the origin", () => {
+    render(<EditHost loaded={[standing("u-ada", "ada")]} />);
+    open();
+    done();
+    expect(sheet().open).toBe(false);
+    expect(changes()).toEqual([]);
+    open();
+    pick(0.2, 0.2);
+    pick(0, 0);
+    done();
+    expect(changes()).toEqual([]);
+    expect(screen.getByTestId("post-edit-reference-0")).toHaveTextContent("+0.10 / +0.10");
+  });
+
+  it("RefPairEdit.md:29-31 stages nothing on the scrim or a close request", () => {
+    render(<EditHost loaded={[standing("u-ada", "ada")]} />);
+    open();
+    pick(0.2, 0.2);
+    fireEvent.click(sheet());
+    expect(sheet().open).toBe(false);
+    open();
+    expect(text("exact")).toBe("+0.00 / +0.00");
+    pick(0.2, 0.2);
+    act(() => sheet().close());
+    expect(changes()).toEqual([]);
+  });
+
+  it("opens again at the origin over what stands, and a second pick takes the first one's place", () => {
+    render(<EditHost loaded={[standing("u-ada", "ada")]} />);
+    open();
+    pick(0.2, 0);
+    done();
+    open();
+    expect(text("current-exact")).toBe("+0.10 / +0.10");
+    expect(text("exact")).toBe("+0.00 / +0.00");
+    pick(0.4, 0.1);
+    expect(text("landing-exact")).toBe("+0.50 / +0.20");
+    done();
+    expect(changes()).toEqual([["reference", "u-ada", 0.4, 0.1]]);
+  });
+
+  it("RefPairEdit.md:13-15 swaps the field for two tracks from the origin, the readouts and Done staying", () => {
+    render(<EditHost loaded={[standing("u-ada", "ada")]} />);
+    open();
+    const route = screen.getByTestId(`${PAIR}-exact-route`);
+    expect(route).toHaveTextContent("Set exact values for @ada");
+    expect(screen.getByTestId(`${PAIR}-field`)).toBeInTheDocument();
+    fireEvent.click(route);
+    expect(screen.queryByTestId(`${PAIR}-field`)).not.toBeInTheDocument();
+    expect(screen.getByTestId(`${PAIR}-tracks-directed`)).toHaveValue("0");
+    expect(screen.getByTestId(`${PAIR}-tracks-swap`)).toHaveTextContent("Type exact values");
+    for (const part of ["current", "pick", "landing", "done"]) {
+      expect(screen.getByTestId(`${PAIR}-${part}`)).toBeInTheDocument();
+    }
+  });
+
+  it.each([
+    ["post", 1, "Signed with the post, as its own action. Removing it signs 1 thing."],
+    ["comment", 3, "Signed with the comment, as its own action. Removing it signs 3 things."],
+  ] as const)("RefPairEdit.md:5-7 names the %s and what removing signs over the foot", (edit, cost, line) => {
+    render(<EditHost loaded={[standing("u-ada", "ada", { cost })]} edit={edit} />);
+    open();
+    expect(text("note")).toBe(line);
+    const remove = screen.getByRole("button", { name: "Remove citation" });
+    expect(remove).toHaveAccessibleDescription(line.slice(line.indexOf("Removing")));
+    expect(sheet().style.maxHeight).toMatch(/^min\(88dvh,/);
+  });
+
+  it("Remove citation stages exactly what the row's × stages, and closes the sheet", () => {
+    const loaded = [standing("u-ada", "ada", { raw: [1.4, 0.1], cost: 2 }), standing("u-bob", "bob")];
+    const { unmount } = render(<EditHost loaded={loaded} />);
+    fireEvent.click(screen.getByTestId("post-edit-reference-0-remove"));
+    const byCross = changes();
+    unmount();
+
+    render(<EditHost loaded={loaded} />);
+    open();
+    pick(0.2, 0.2);
+    fireEvent.click(screen.getByTestId(`${PAIR}-remove`));
+    expect(sheet().open).toBe(false);
+    // The title holds through the sheet's exit: never the next row's name.
+    expect(sheet()).toHaveAttribute("aria-label", "@ada");
+    expect(changes()).toEqual(byCross);
+    expect(byCross).toEqual([["withdraw", "u-ada", 1, 0.1]]);
+  });
+
+  it("reads a pick that takes the citation to nothing, or to one zero, in words", () => {
+    render(<EditHost loaded={[standing("u-ada", "ada")]} />);
+    open();
+    pick(-0.1, -0.1);
+    expect(screen.getByTestId(`${PAIR}-landing`)).toHaveTextContent("This takes you back to zero.");
+    pick(-0.1, 0);
+    expect(screen.getByTestId(`${PAIR}-landing`)).toHaveTextContent("this won't shape anyone's feed.");
+  });
+
+  it("RefPairEdit.md:17-23 calls a removed target by its mark, everything else standing", () => {
+    const [removed] = referenceDrafts([
+      {
+        targetId: "l1-tide",
+        relevance: 0.4,
+        support: 0.2,
+        withdrawalCost: 1,
+        rawRelevance: 0.4,
+        rawSupport: 0.2,
+        pending: false,
+        target: {
+          __typename: "Post",
+          id: "p-tide",
+          title: { value: "Sunday at the tide market" },
+          author: { handle: "mira" },
+          removal: { by: "AUTHOR" },
+        },
+      },
+    ]);
+    render(<EditHost loaded={[removed!]} />);
+    open();
+    expect(sheet()).toHaveAttribute("aria-label", "Post, Removed by its author");
+    expect(text("exact-route")).toBe("Set exact values for Post, Removed by its author");
+    expect(sheet()).not.toHaveTextContent("Sunday at the tide market");
+    expect(text("current-exact")).toBe("+0.40 / +0.20");
+    pick(0.1, 0);
+    expect(screen.getByTestId(`${PAIR}-remove`)).toBeInTheDocument();
+    done();
+    expect(changes()).toEqual([["reference", "p-tide", 0.1, 0]]);
+  });
+
+  // A citation added in this same edit stands nowhere yet: its pair is the
+  // whole of its one record (RefPair.md:11), so its sheet stays the composer's.
+  it("keeps the composer's sheet for a citation added in this edit", () => {
+    render(<EditHost loaded={[]} initial={[mention("u-ada", "ada")]} />);
+    open();
+    expect(text("exact")).toBe("+0.10 / +0.10");
+    expect(screen.queryByTestId(`${PAIR}-landing`)).not.toBeInTheDocument();
+    expect(screen.queryByTestId(`${PAIR}-remove`)).not.toBeInTheDocument();
+    pick(0.3, 0.1);
+    done();
+    expect(changes()).toEqual([["reference", "u-ada", 0.3, 0.1]]);
+  });
+
+  it("ReferencePicker.md:21 draws a withdrawn citation picked again as it stands", () => {
+    render(
+      <EditHost loaded={[standing("u-ada", "ada", { raw: [0.4, 0.3] })]} initial={[mention("u-ada", "ada")]} />,
+    );
+    expect(screen.getByTestId("post-edit-reference-0")).toHaveTextContent("+0.40 / +0.30");
+    expect(changes()).toEqual([]);
   });
 });
