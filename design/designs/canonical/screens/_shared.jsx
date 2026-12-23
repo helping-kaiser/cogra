@@ -5336,7 +5336,10 @@ const DELETION_BAND_HOLES = { fault: "{{bandFaultShown}}", cancel: "{{bandCancel
    backup. `cancelled` draws Android after the phone's own unlock was
    cancelled: the lead and `Show my key`, which asks for the unlock again
    (jakob 2026-12-21, K6), outlined, so the filled action under the step
-   stays the one filled button (jakob 2026-12-21, G3).
+   stays the one filled button (jakob 2026-12-21, G3). `fault` draws a kept
+   key that could not be read: the lead, and under it the line `YourKey` reads
+   for that failure, `This browser no longer holds your key.`, in the failure
+   voice, with no key, no field and no button (jakob 2026-12-23, M12 and M14).
 
    `unkept` draws the second line under the lead, `This device won't keep
    it.`, for an applicant deleting at once on a device whose don't-remember
@@ -5345,7 +5348,8 @@ const DELETION_BAND_HOLES = { fault: "{{bandFaultShown}}", cancel: "{{bandCancel
 
    REGISTERED under the host's prefix as `node` (seam 002): `lead`, `unkept`,
    the two blocks `pem` and `hex` with their `label`, `copy` and `value`; for
-   the gate `sealed`, the field `current` and the commit `show`. */
+   the gate `sealed`, the field `current` and the commit `show`; for the
+   failed read its line, `fault`. */
 const KEY_STEP_PEM = "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIHq2ZP9c1sVe0mQ4bT8xLp3RkA6yNfW5jChD7uXsG2vB\n-----END PRIVATE KEY-----";
 const KEY_STEP_HEX = "7ab664ff5cd6c55ed264386d3f312e9dd1900eb235f5b98c2843eee5ec1b6bc1";
 const KEY_STEP_TEXT = (role) => ({
@@ -5417,6 +5421,10 @@ function KeyStep({ gate = "open", id = "key-step", node = "export", unkept }) {
           <TextField id={`${id}-code`} label="Current recovery code" mono enterKeyHint="go" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX" value="" node="current" />
           <WaitingCommit id={`${id}-show`} label="Show my key" reason="Waiting for your recovery code" node="show" />
         </>
+      ) : gate === "fault" ? (
+        <div data-node="fault">
+          <TransportError message="This browser no longer holds your key." />
+        </div>
       ) : (
         <>
           <KeyStepBlock label="PEM (PKCS#8)" copyLabel="Copy the PEM block" value={KEY_STEP_PEM} node="pem" />

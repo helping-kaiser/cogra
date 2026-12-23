@@ -4063,9 +4063,10 @@ Object.assign(FLOW_MARKERS, {
     { n: 6, find: ">Open Invites</button>", tag: "button" },
   ],
   YourKeyGate: [
+    // The field and Show my key stand once per `fault` value: one number each.
     { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
-    { n: 2, find: 'data-field="Current recovery code"', tag: "div" },
-    { n: 3, find: ">Show my key</button>", tag: "button" },
+    { n: 2, find: 'data-field="Current recovery code"', tag: "div", all: true },
+    { n: 3, find: ">Show my key</button>", tag: "button", all: true },
   ],
   SettingsBackupNone: [
     { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
