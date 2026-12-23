@@ -314,15 +314,22 @@ internal fun ListedCommentCard(
     onOpenReplies: () -> Unit,
     card: @Composable () -> Unit,
 ) {
+    val replies = rememberThreadCount(comment.id, comment.replyCount)
     Column(verticalArrangement = Arrangement.spacedBy(Space.x3)) {
         card()
-        if (comment.replyCount > 0) ViewRepliesLine(comment, repliesNode, testTagPrefix, onOpenReplies)
+        if (replies > 0) ViewRepliesLine(comment, replies, repliesNode, testTagPrefix, onOpenReplies)
     }
 }
 
 /** The collapsed branch: a short rule and the count, indented under the card (`CommentCard.jsx` 437-468). */
 @Composable
-private fun ViewRepliesLine(comment: CommentView, node: DataNode, testTagPrefix: String, onOpen: () -> Unit) {
+private fun ViewRepliesLine(
+    comment: CommentView,
+    replies: Int,
+    node: DataNode,
+    testTagPrefix: String,
+    onOpen: () -> Unit,
+) {
     val rule = MaterialTheme.colorScheme.outlineVariant
     Row(
         modifier = Modifier
@@ -340,7 +347,7 @@ private fun ViewRepliesLine(comment: CommentView, node: DataNode, testTagPrefix:
                 .drawBehind { drawRect(rule) },
         )
         Text(
-            text = pluralStringResource(R.plurals.content_comment_view_replies, comment.replyCount, comment.replyCount),
+            text = pluralStringResource(R.plurals.content_comment_view_replies, replies, replies),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("${testTagPrefix}_replies"),

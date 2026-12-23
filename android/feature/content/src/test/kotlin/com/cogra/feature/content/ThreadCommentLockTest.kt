@@ -17,10 +17,15 @@ import com.cogra.domain.Outcome
 import com.cogra.domain.Page
 import com.cogra.domain.ReaderStanding
 import com.cogra.domain.content.SensitiveReveals
+import com.cogra.domain.hidden.HiddenSet
+import com.cogra.domain.testing.FakeTokenStore
+import com.cogra.domain.testing.RecordingHiddenRepository
 import com.cogra.domain.testing.ThrowingAccountRepository
 import com.cogra.domain.testing.ThrowingContentRepository
 import com.cogra.domain.testing.testComment
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -162,6 +167,7 @@ class ThreadCommentLockTest {
             reveals = SensitiveReveals(),
             standing = standing,
             account = ThrowingAccountRepository(),
+            hidden = HiddenSet(RecordingHiddenRepository(), FakeTokenStore(), CoroutineScope(Dispatchers.Unconfined)),
         )
     }
 

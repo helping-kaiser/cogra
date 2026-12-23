@@ -148,4 +148,44 @@ class HiddenSetTest {
         assertThat(hidden.view.value.count).isEqualTo(0)
         assertThat(hidden.view.value.status).isEqualTo(HiddenStatus.UNREAD)
     }
+
+    /** A read made before the server took a hide or an unhide is stale after it, and only then. */
+    @Test
+    fun aChangeCountsOnceTheServerHasTakenIt() = runTest {
+        val repository = RecordingHiddenRepository()
+        val hidden = store(repository)
+        hidden.ensure()
+        assertThat(hidden.changes.value).isEqualTo(0)
+
+        hidden.hide(ada, origin = "post-1")
+        assertThat(hidden.changes.value).isEqualTo(0)
+        runCurrent()
+        assertThat(hidden.changes.value).isEqualTo(1)
+
+        hidden.unhide(entry(ada, "2026-10-13T12:00:00Z"), origin = "post-1")
+        runCurrent()
+        assertThat(hidden.changes.value).isEqualTo(2)
+
+        repository.hideAnswers.addLast(Outcome.Failed(IOException("down")))
+        hidden.hide(ada, origin = "post-1")
+        runCurrent()
+        assertThat(hidden.changes.value).isEqualTo(2)
+    }
+
+    /** A fresh read that finds another set is a change made elsewhere; one that finds the same is none. */
+    @Test
+    fun aFreshReadCountsOnlyWhenTheSetIsAnother() = runTest {
+        val repository = RecordingHiddenRepository()
+        val hidden = store(repository)
+        hidden.ensure()
+        hidden.hide(ada, origin = "post-1")
+        runCurrent()
+        repository.served = Outcome.Success(listOf(entry(ada, "2026-10-13T12:00:00Z")))
+        hidden.refetch()
+        assertThat(hidden.changes.value).isEqualTo(1)
+
+        repository.served = Outcome.Success(listOf(entry(juno, "2026-10-14T12:00:00Z")))
+        hidden.refetch()
+        assertThat(hidden.changes.value).isEqualTo(2)
+    }
 }

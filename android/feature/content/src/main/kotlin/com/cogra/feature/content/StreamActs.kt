@@ -213,7 +213,7 @@ internal fun RailStance(post: PostView, node: DataNode, onFault: (StanceFault) -
 /** `reel.rail.comments` (Reel.md:229): the glyph with its count, raising the thread over the clip. */
 @Composable
 internal fun RailComments(post: PostView, node: DataNode, onOpen: () -> Unit) {
-    val count = post.commentCount
+    val count = rememberThreadCount(post.id, post.commentCount)
     ReelRailItem(
         label = pluralStringResource(R.plurals.content_comment_count, count, count),
         glyph = Icons.Filled.ChatBubble,

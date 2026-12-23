@@ -97,6 +97,8 @@ data class SettingsUiState(
     val licenseFailed: LicenseChoice? = null,
     /** The account's `Always unveil sensitive content` — the account's, never this phone's. */
     val alwaysUnveil: Boolean = false,
+    /** `AlwaysShowConfirm` stands over the page; the switch stays off before an answer. */
+    val unveilConfirmOpen: Boolean = false,
     /** The value whose write did not go through, kept for its Retry; null while no failure stands. */
     val unveilFailed: Boolean? = null,
     /**
@@ -161,6 +163,9 @@ sealed interface SettingsEvent {
 
     /** The erase dialog closed with nothing erased: focus returns to its row (EraseConfirm.md:23). */
     data object FocusErase : SettingsEvent
+
+    /** The always-show dialog closed: focus returns to the switch (AlwaysShowConfirm.md:11, :15, :17). */
+    data object FocusUnveil : SettingsEvent
 
     /** The Delete account row opens [door]. */
     data class OpenDeletion(val door: DeletionDoor) : SettingsEvent
@@ -350,20 +355,38 @@ class SettingsViewModel @Inject constructor(
     private var unveilSave = 0
 
     /**
-     * Flips with no dialog and saves to the account, optimistically (R8;
-     * seam 044 K4.1): every veil answers at once.
+     * The switch's tap. Off, it asks first and nothing turns on before an
+     * answer (AlwaysShowConfirm.md:3); on, it turns off at once (`:7`).
      */
-    fun onAlwaysUnveil() = saveUnveil(!_state.value.alwaysUnveil)
+    fun onAlwaysUnveil() {
+        if (_state.value.alwaysUnveil) saveUnveil(false) else _state.update { it.copy(unveilConfirmOpen = true) }
+    }
 
-    /** The failed row's Retry: the same write asked again (Settings.md:57). */
+    /** The dialog's `Turn on` (`:11`): it closes and the one write goes; a second press is no second write. */
+    fun onTurnOnUnveil() {
+        if (!_state.value.unveilConfirmOpen) return
+        closeUnveilConfirm()
+        saveUnveil(true)
+    }
+
+    /** Cancel, the scrim or Back (`:15`, `:17`): the switch stays off and nothing is saved. */
+    fun onDismissUnveilConfirm() = closeUnveilConfirm()
+
+    private fun closeUnveilConfirm() {
+        _state.update { it.copy(unveilConfirmOpen = false) }
+        viewModelScope.launch { _events.send(SettingsEvent.FocusUnveil) }
+    }
+
+    /** The failed row's Retry: the same write asked again, with no dialog (Settings.md:53). */
     fun onRetryUnveil() {
         saveUnveil(_state.value.unveilFailed ?: return)
     }
 
     /**
-     * A write that does not go through, no answer or an answered refusal
+     * Saves to the account, optimistically: every veil answers at once. A
+     * write that does not go through, no answer or an answered refusal
      * alike, puts the switch back and leaves its row the failure line with
-     * Retry — never the snackbar (Settings.md:57).
+     * Retry — never the snackbar (Settings.md:53).
      */
     private fun saveUnveil(on: Boolean) {
         val before = sensitive.level.value

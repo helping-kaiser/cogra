@@ -6688,6 +6688,17 @@ private operational state carries no append-only history and no
 public visibility, so a remove is a genuine delete of a row, not a
 redaction.
 
+**A hidden person's comments leave the viewer's threads.**
+`Post.comments` and `Comment.replies` serve no entry by a person the
+viewer hides, and each connection's `totalCount` counts exactly the
+rows it serves. The branch under such a comment leaves with it, the
+viewer's own replies there included. Only the viewer who hid reads
+this: every other viewer's thread is unchanged, and a guest has no
+hides. A direct read still answers — `node(id:)` serves a hidden
+person's comment, its `replies` serve the branch under it by the same
+rule, and a profile's `posts` and `comments` list in full. An open
+thread is read again after `hideActor` or `unhideActor`.
+
 The seen-list has no remove verb — no clear and no per-item
 removal, by decision (2026-10-05). It is append-only with no
 compaction ([feed-ranking.md §9.4](../primitive/feed-ranking.md#94-the-already-seen-filter)),

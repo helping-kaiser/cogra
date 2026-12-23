@@ -33,6 +33,7 @@ import com.cogra.domain.ProfileView
 import com.cogra.domain.RecordRow
 import com.cogra.domain.SelfMarkView
 import com.cogra.domain.StagedWriteView
+import com.cogra.domain.ThreadComment
 import com.cogra.domain.UserProfile
 import com.cogra.domain.WriteState
 import com.cogra.domain.flatMap
@@ -89,6 +90,8 @@ import com.cogra.network.graphql.RevokeOtherSessionsMutation
 import com.cogra.network.graphql.RevokeSessionMutation
 import com.cogra.network.graphql.StagedWriteQuery
 import com.cogra.network.graphql.SubmitProposalsMutation
+import com.cogra.network.graphql.ThreadCommentQuery
+import com.cogra.network.graphql.ThreadCountsQuery
 import com.cogra.network.graphql.UploadKeyBackupMutation
 import com.cogra.network.graphql.UserByHandleQuery
 import com.cogra.network.graphql.UserGraphIdQuery
@@ -552,6 +555,36 @@ class ContentRepositoryImpl @Inject constructor(private val client: ApolloClient
     override suspend fun commentAnswers(commentId: String): Outcome<String?> = guard.run {
         client.query(CommentParentQuery(id = commentId)).fetch().map { data ->
             data.comment?.target?.let { it.onComment?.id ?: it.onPost?.id }
+        }
+    }
+
+    override suspend fun threadComment(commentId: String, includePending: Boolean): Outcome<ThreadComment?> =
+        guard.run {
+            client.query(
+                ThreadCommentQuery(id = commentId, includePending = Optional.present(includePending)),
+            ).fetch().map { data ->
+                data.comment?.let { read ->
+                    ThreadComment(
+                        comment = read.commentFields.toDomain().copy(replyCount = read.replies.totalCount),
+                        parentId = read.target?.onComment?.id,
+                        postId = read.post?.id,
+                    )
+                }
+            }
+        }
+
+    override suspend fun threadCounts(ids: List<String>): Outcome<Map<String, Int>> {
+        require(ids.size <= ContentRepository.MAX_THREAD_COUNTS) {
+            "a counts read carries at most ${ContentRepository.MAX_THREAD_COUNTS} ids"
+        }
+        if (ids.isEmpty()) return Outcome.Success(emptyMap())
+        return guard.run {
+            client.query(ThreadCountsQuery(ids = ids)).fetch().map { data ->
+                data.feed.edges.mapNotNull { edge ->
+                    edge.node.onPost?.let { it.id to it.comments.totalCount }
+                        ?: edge.node.onComment?.let { it.id to it.replies.totalCount }
+                }.toMap()
+            }
         }
     }
 

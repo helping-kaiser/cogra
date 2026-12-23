@@ -4623,6 +4623,8 @@ describe("the stance control over media (the stream's rail)", () => {
     expect(face.querySelector("svg")).toHaveAttribute("width", "28");
     expect(face).not.toHaveTextContent("🫥");
     expect(control()).toHaveStyle({ width: "56px", height: "44px", color: "#fff" });
+    // Reel.md:297: the 48 target is the unseen overlay, never the drawn box.
+    expect(control()).toHaveClass("cg-hit");
   });
 
   it("an_unsigned_hold_hands_that_didnt_sign_and_its_retry_to_the_host_and_draws_no_line", async () => {

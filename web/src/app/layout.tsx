@@ -11,6 +11,7 @@ import { AccountPreferencesSync } from "@/lib/settings/account-preferences-sync"
 import { GeekModeSync } from "@/lib/settings/geek-mode-sync";
 import { StatusBarSync } from "@/lib/settings/status-bar-sync";
 import { THEME_BOOT_SCRIPT } from "@/lib/settings/theme-boot";
+import { InstallOfferKeeper } from "@/lib/session/install-app";
 import { SessionProvider } from "@/lib/session/provider";
 import { AuthRuntimeProvider } from "@/lib/session/runtime";
 import { RegistrationProvider } from "@/lib/signing/provider";
@@ -78,6 +79,7 @@ export default function RootLayout({
               <GeekModeSync />
               <StatusBarSync />
               <KeyboardInsetSync />
+              <InstallOfferKeeper />
               <SeenRecordSync />
               <DeviceLockKeeper />
               <AccountDeletionProvider>

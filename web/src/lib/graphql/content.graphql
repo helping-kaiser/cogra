@@ -301,3 +301,37 @@ query CommentParent($id: UUID!) {
     }
   }
 }
+
+# ONE COMMENT AS ITS THREAD DRAWS IT, by its id: what a door lands on when no
+# page holds it (ReplyEntry.md:67, :69 — a hidden person's comment is left out
+# of the pages and still answers by id). The thread's own node, its branch as
+# a count, and what it answers, so it only ever stands under that.
+query ThreadComment($id: UUID!, $includePending: Boolean! = true) {
+  comment(id: $id) {
+    ...CommentFields
+    replies(first: 0, includePending: $includePending) {
+      totalCount
+    }
+    target {
+      __typename
+      ... on Comment {
+        id
+      }
+      ... on Post {
+        id
+      }
+    }
+  }
+}
+
+# A CARD'S COMMENT COUNT ALONE, read again once the reader hides or unhides
+# someone (ReplyEntry.md:63): the server counts per reader. The same field and
+# arguments `FeedPost` asks, so the answer lands where the card's read did.
+query PostCommentCount($id: UUID!, $includePending: Boolean! = true) {
+  post(id: $id) {
+    id
+    comments(first: 0, includePending: $includePending) {
+      totalCount
+    }
+  }
+}

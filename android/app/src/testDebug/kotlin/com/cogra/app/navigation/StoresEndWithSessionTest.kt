@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.media3.common.util.UnstableApi
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
 import com.cogra.app.HiltTestActivity
@@ -95,6 +96,8 @@ class StoresEndWithSessionTest {
     @Inject lateinit var seen: SeenPosts
 
     @Inject lateinit var held: TraceSession
+
+    @Inject internal lateinit var signInParts: SignInParts
 
     private lateinit var navController: TestNavHostController
 
@@ -206,21 +209,28 @@ class StoresEndWithSessionTest {
 
     /**
      * `Sign in` over the join layer over the signed-in state (SignIn.md:7, :13):
-     * the account changes with the last one's trace still standing beneath.
+     * the account changes with no sign-out, and the app opens afresh. The last
+     * account's trace stands nowhere, and its answer is not what the next one meets.
      */
     @Test
-    fun aTraceLeftStandingIsNotReadFromTheLastAccountsAnswer() {
+    fun theAccountSignedInOverTheJoinLayerIsNotShownTheLastOnesTrace() {
         theFirstAccountWalkedATrace()
-        compose.runOnIdle { navController.popBackStack() }
-        compose.runOnIdle { navController.navigate(Login) }
+        compose.runOnIdle { navController.navigate(Join("invite", "mira")) }
+        tap("join.signInDoor")
         waitFor(SIGN_IN)
-        runBlocking { tokens.save(AuthTokens("access", "refresh", "u2")) }
+        account.profile = member("u2")
+        compose.pressSignIn()
+        waitFor(SCORE)
         follow { held.heldFor("p1") == null }
-        compose.runOnIdle { navController.popBackStack() }
+        assertThat(navController.currentBackStack.value.any { it.destination.hasRoute<ScoreTrace>() }).isFalse()
+        assertThat(held.heldFor("p1")).isNull()
 
-        tap(PATH)
-
-        compose.waitUntil("the level asks afresh", WAIT) { traces.traced.size == 2 }
+        // No answer reaches the second account: it asked, and meets the fault, no path of anyone's.
+        traces.answers += TraceFetch.Offline
+        tap(SCORE)
+        waitFor("feedEntry_retry")
+        assertThat(traces.traced).hasSize(2)
+        assertThat(shows(PATH)).isFalse()
     }
 
     /** The first account opens a post it kept; the post is edited after it left. */
@@ -258,6 +268,7 @@ class StoresEndWithSessionTest {
         compose.setContent {
             navController = TestNavHostController(LocalContext.current).apply {
                 navigatorProvider.addNavigator(ComposeNavigator())
+                scriptSignIn(signInParts, "u2")
             }
             CograNavGraph(navController = navController)
         }

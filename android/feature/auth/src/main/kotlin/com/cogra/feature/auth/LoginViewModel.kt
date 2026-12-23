@@ -23,6 +23,8 @@ data class LoginUiState(
     /** The refusal to render; null when none. */
     val error: ErrorCode? = null,
     val transportFailed: Boolean = false,
+    /** The sign-in is taken and its session stored. */
+    val signedIn: Boolean = false,
 ) {
     /** Sign in waits while either field is empty (SignIn.md:87). */
     val waiting: Boolean get() = email.isBlank() || password.isEmpty()
@@ -30,7 +32,10 @@ data class LoginUiState(
     val canSubmit: Boolean get() = !waiting && !inProgress
 }
 
-/** Success flips the token store; the app's auth-state holder navigates. */
+/**
+ * Success flips the token store. Signed out, the app's auth-state holder then
+ * navigates; over a session the screen's own door does, on [LoginUiState.signedIn].
+ */
 @HiltViewModel
 class LoginViewModel @Inject constructor(private val logIn: LogIn) : ViewModel() {
 
@@ -64,7 +69,7 @@ class LoginViewModel @Inject constructor(private val logIn: LogIn) : ViewModel()
                 forgetOnSignOut = current.forgetOnSignOut,
             )
             when (outcome) {
-                is Outcome.Success -> _state.update { it.copy(inProgress = false) }
+                is Outcome.Success -> _state.update { it.copy(inProgress = false, signedIn = true) }
                 is Outcome.Refused -> _state.update {
                     it.copy(inProgress = false, error = outcome.errors.first().code)
                 }
