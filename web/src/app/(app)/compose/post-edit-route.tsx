@@ -23,6 +23,7 @@
 // where the batch holds an act (ComposeCrop.md, CoverCrop.md).
 
 import { streamClipOf, streamHref } from "@/lib/reel/stream-origin";
+import { postPageHref } from "@/lib/ui/back-origin";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
@@ -469,9 +470,10 @@ export function PostEditRoute({
         if (reading === "removed") {
           // REMOVED WHILE THE EDIT STOOD OPEN (EditCompose.md:161): nothing of
           // the edit can be tried again, so it closes onto the post's page,
-          // whose cached post the read has just marked removed.
+          // whose cached post the read has just marked removed. It names where
+          // the edit began, as a taken edit's landing does (PostDetail.md:75).
           end();
-          router.push(`/posts/${postId}`);
+          router.push(postPageHref(postId, from));
           return;
         }
         if (reading === "unread") {

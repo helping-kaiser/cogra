@@ -10,6 +10,7 @@ import {
   parseInvitesOrigin,
   personOrigin,
   postOrigin,
+  postPageHref,
   tagOrigin,
 } from "./back-origin";
 
@@ -131,6 +132,13 @@ describe("backFor", () => {
       label: "Back to the post",
     });
     expect(carriedOrigin(personOrigin("ada", postOrigin("p1", "saved")))).toBe("post:p1:saved");
+  });
+
+  it("opens a post's page with the origin given, plain without one", () => {
+    expect(postPageHref("p1")).toBe("/posts/p1");
+    expect(postPageHref("p1", "")).toBe("/posts/p1");
+    expect(postPageHref("p1", "saved")).toBe("/posts/p1?from=saved");
+    expect(postPageHref("p1", tagOrigin("coast", "search"))).toBe("/posts/p1?from=tag%3Acoast%2Fsearch");
   });
 
   // TagPage.md:91 (`Back to the comments` from a comment in the thread, by its

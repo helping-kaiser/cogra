@@ -116,6 +116,12 @@ export function tagPageHref(name: string, from: string | null = null): string {
   return from === null || from === "" ? path : `${path}?from=${encodeURIComponent(from)}`;
 }
 
+/** A post's own page, opened with `from` so its own arrow names where it came from. */
+export function postPageHref(postId: string, from: string | null = null): string {
+  const path = `/posts/${encodeURIComponent(postId)}`;
+  return from === null || from === "" ? path : `${path}?from=${encodeURIComponent(from)}`;
+}
+
 /** Someone's profile, opened with `from`. */
 export function personHref(handle: string, from: string | null = null): string {
   const path = `/u/${encodeURIComponent(handle)}`;

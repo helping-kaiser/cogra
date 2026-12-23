@@ -85,7 +85,8 @@ import { BottomSheet } from "@/lib/ui2/bottom-sheet";
 import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
 import { RefsSheet } from "@/lib/ui2/refs-sheet";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
-import { commentsOrigin, parseCommentsOrigin } from "@/lib/ui/back-origin";
+import { commentsOrigin, parseCommentsOrigin, postPageHref } from "@/lib/ui/back-origin";
+import { threadHostOrigin } from "@/lib/reel/stream-origin";
 import { holdThread, NO_DOOR, type HeldThread, type ThreadDoor } from "./thread-memory";
 import { appendPage, placeReached, placeRow, readThrough, weave, type RowPage, type ThreadOrder } from "./thread-rows";
 import { useBorrowedFace } from "./borrowed-face";
@@ -1792,13 +1793,14 @@ export function CommentsSheet({
           onLeave={() => backToThread({ place: place.current, unfolding: null })}
           // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:171): the edit
           // closes onto the post's page, the comment wearing its mark — here,
-          // when the thread stands on that page; otherwise the page opens.
+          // when the thread stands on that page; otherwise the page opens,
+          // naming where the thread stood (PostDetail.md:75).
           onRemoved={(removal) => {
             markRemoved(editing.comment.id, removal);
             if (window.location.pathname === `/posts/${post.id}`) backToThread({ place: place.current, unfolding: null });
             else {
               setEditing(null);
-              router.push(`/posts/${post.id}`);
+              router.push(postPageHref(post.id, threadHostOrigin(from, post.id)));
             }
           }}
           // The edit settles IN THE THREAD (`CommentEdit` → the thread), so the

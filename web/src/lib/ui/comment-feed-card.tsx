@@ -450,6 +450,7 @@ export function CommentFeedCard({
       comment: whole,
       parentId: target.__typename === "Comment" ? target.id : null,
       postId: editThread,
+      threadFrom: from,
       targetLabel: head?.kind === "post" ? head.title : (head?.label ?? "this post"),
       onLeave: () => {},
       onSigned: () =>
