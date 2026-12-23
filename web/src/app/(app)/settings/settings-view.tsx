@@ -920,6 +920,7 @@ function SessionRow({
   return (
     <SettingsRow
       label={sessionLabel(session)}
+      cut
       status={
         failed ? (
           <>
