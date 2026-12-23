@@ -198,6 +198,11 @@ fun CommentsSheetRoute(
     // post's own are raised by the surface below — so it is always the
     // stacked case (`CommentLicense.jsx`, design/readme.md:2364).
     var licenseShown by remember { mutableStateOf<LicenseChoice?>(null) }
+    // THE PLACE IS HELD ABOVE THE GATE BELOW: the gate takes the drawn sheet away
+    // whenever something comes over the surface, and a list state held inside it
+    // went with it. Out here it is saved with the surface's back-stack entry, so a
+    // link opened over the thread returns to the comment being read (design/readme.md §4).
+    val listState = rememberLazyListState()
     // THE SHEET STANDS ONLY OVER A SURFACE THE READER IS ON. The open state is
     // saved with the surface, and a predictive back gesture from a page above
     // it composes that surface for the preview — Navigation Compose holds an
@@ -235,6 +240,7 @@ fun CommentsSheetRoute(
         hidden = rememberHiddenSet(),
         onRequireAccount = onRequireAccount,
         onLanded = viewModel.landing::done,
+        listState = listState,
     )
     licenseShown?.let { license ->
         // `CommentLicense` registers under `postDetail`, over the thread.
@@ -349,6 +355,8 @@ fun CommentsSheet(
     reportSheet: ReportSheetSlot = reportDoor(onRequireAccount, THREAD_REPORT_SHEET, POST_DETAIL / "reportSheet"),
     /** The list scrolled to a landing ([CommentsUiState.landingAt]). */
     onLanded: () -> Unit = {},
+    /** Where the thread stands; a caller that stops drawing the sheet holds it, or the place goes with the sheet. */
+    listState: LazyListState = rememberLazyListState(),
 ) {
     // The sheet's own host. A ModalBottomSheet is its own window, so a
     // host on the surface behind would render the confirmation for a
@@ -363,7 +371,6 @@ fun CommentsSheet(
     // sheet and never the composer (ReplyEntry.md:23): the app's guest gate,
     // else the surface's own join entry.
     val join = onRequireAccount ?: onSignInOrJoin
-    val listState = rememberLazyListState()
     ThreadPlacement(state, listState, restoreTo, onRestored, onLanded)
     // WHICH CONFIRM OR READING STANDS OVER THE THREAD ([ThreadConfirm]): the menu
     // closes and it comes up over the thread, which stays where the reader opened
