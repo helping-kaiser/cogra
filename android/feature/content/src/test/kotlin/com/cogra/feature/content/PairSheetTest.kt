@@ -67,6 +67,18 @@ class PairSheetTest {
         assertThat(foot.top.value - body.bottom.value).isWithin(0.5f).of(16f)
     }
 
+    // TagPadCompose.jsx (`padding: "0 24px"`; jakob 2026-12-21, point m): the
+    // surface's 24 alone under the foot, as on every sheet.
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun theTagSheetKeeps24UnderItsFoot() {
+        tagSheet()
+        val sheet = compose.onNodeWithTag("wizard_tag_pair_sheet", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val doneButton = compose.onNodeWithTag("wizard_tag_pair_done", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertThat((sheet.bottom - doneButton.bottom).value).isWithin(0.5f).of(24f)
+    }
+
     @Test
     fun theTagSheetIsTitledByItsTagAndStartsAtTheContractsDefault() {
         tagSheet()
@@ -189,7 +201,7 @@ class PairSheetTest {
     // RefPair.jsx:97-135 under BottomSheet.jsx:179 and SheetTitle's `0 24 8`
     // (BottomSheet.jsx:289): the readout 8 under the title, the pad 16 under
     // the readout and 16 over the foot's hairline (`gap: 16`), and the
-    // column's 4 plus the surface's 24 under the foot.
+    // surface's 24 alone under the foot (jakob 2026-12-21, point m).
     @Test
     @Config(qualifiers = "w411dp-h891dp")
     fun theCitationSheetStandsItsPartsAsRefPairDrawsThem() {
@@ -210,7 +222,7 @@ class PairSheetTest {
         // The hairline's 1 and the foot's 10 over the row the note shares with Done.
         assertThat((minOf(note.top, doneButton.top) - pad.bottom).value)
             .isWithin(0.5f).of(16f + DRAWN_CONTROLS_UNDER_HAIRLINE)
-        assertThat((sheet.bottom - doneButton.bottom).value).isWithin(0.5f).of(28f)
+        assertThat((sheet.bottom - doneButton.bottom).value).isWithin(0.5f).of(24f)
     }
 }
 

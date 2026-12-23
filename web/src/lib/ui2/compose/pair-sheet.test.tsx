@@ -528,4 +528,19 @@ describe("the pair sheet's foot", () => {
     expect(foot.className).not.toMatch(/\bm[ty]-/);
     expect(foot.parentElement!.className).toMatch(/\bgap-4\b/);
   });
+
+  // The surface's 24 alone stands under the foot (jakob 2026-12-21, point m;
+  // RefPair.jsx, TagPadCompose.jsx, TagPad.jsx: `padding: "0 24px"`), so the
+  // column and the foot bring no space of their own.
+  it.each([
+    ["RefPair", CITATION_FAMILY],
+    ["TagPadCompose", TAG_FAMILY],
+  ])("keeps the surface's 24 alone under the foot on %s", (_board, family) => {
+    render(<Host family={family} initial={{ pDirected: 0.1, pInterest: 0.1 }} title="t" />);
+    expect(sheet().style.paddingBottom).toBe("calc(1.5rem + env(safe-area-inset-bottom, 0px))");
+    const foot = screen.getByTestId("sheet-done").parentElement!;
+    for (const part of [foot, foot.parentElement!]) {
+      expect(part.className).not.toMatch(/(^|\s)(p|py|pb|m|my|mb)-/);
+    }
+  });
 });
