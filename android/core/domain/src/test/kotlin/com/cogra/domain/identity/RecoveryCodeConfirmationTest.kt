@@ -36,6 +36,15 @@ class RecoveryCodeConfirmationTest {
     }
 
     @Test
+    fun theLengthIsReadWithoutSeparators() {
+        assertThat(hasRecoveryCodeLength(shown)).isTrue()
+        assertThat(hasRecoveryCodeLength(" abcde fghjk mnpqr stvwx yz0123 ")).isTrue()
+        assertThat(hasRecoveryCodeLength(shown.dropLast(1))).isFalse()
+        assertThat(hasRecoveryCodeLength(shown + "4")).isFalse()
+        assertThat(hasRecoveryCodeLength("  ")).isFalse()
+    }
+
+    @Test
     fun anEmptyAnswerNeverMatches() {
         assertThat(recoveryCodeTypedBack(shown, "")).isFalse()
         assertThat(recoveryCodeTypedBack(shown, "  --  ")).isFalse()
