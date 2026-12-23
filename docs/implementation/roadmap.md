@@ -180,8 +180,9 @@ re-tap ladders and platform back as ruled.
 
 **Slice 9's engineering half is on main:** the SMTP mailer and the
 `deploy/` tree — images, Quadlet units, Caddy, backup, restore and
-deploy scripts, and `deployment.md`. The server, the domain, and the
-mail vendor are not stood up. **Slice 10:** the release build signs
+deploy scripts, and `deployment.md`. The server, the domain and the
+mail vendor are stood up, and a staging instance runs on them;
+production is not installed. **Slice 10:** the release build signs
 from a keystore outside the checkout; it is unshrunk.
 
 **Queued.** Both clients: the invite-link vantage, the settings,
