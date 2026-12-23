@@ -7,6 +7,7 @@ package com.cogra.domain
 
 import java.time.DateTimeException
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 /** What the Day, Month and Year fields hold, as typed. */
 data class BirthDate(val day: String = "", val month: String = "", val year: String = "") {
@@ -19,7 +20,7 @@ data class BirthDate(val day: String = "", val month: String = "", val year: Str
      * no date. The year is all four digits: a shorter one would be padded
      * into a year long past and pass as an age nobody typed.
      */
-    fun iso(): String? {
+    fun iso(today: LocalDate = LocalDate.now(ZoneOffset.UTC)): String? {
         val d = number(day, DAY_OR_MONTH)
         val m = number(month, DAY_OR_MONTH)
         val y = number(year, YEAR)
