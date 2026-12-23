@@ -35,7 +35,7 @@ import { forgetThread } from "@/app/comments/thread-memory";
 import { bookmarkHandlers, bookmarkLog } from "@/test/saved";
 import { citingRecord, citingRecords } from "@/test/inbound";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
-import { expectKeepsNameUnits, LONG_HANDLE } from "@/test/names";
+import { expectColoursOnlyMentions, expectKeepsNameUnits, LONG_HANDLE } from "@/test/names";
 import { expectWrapsLongWords } from "@/test/written";
 
 // The menu rows that go somewhere navigate rather than link, because a sheet
@@ -448,6 +448,15 @@ describe("PostView", () => {
       `@${LONG_HANDLE}`,
       "#saltmaps",
     ]);
+  });
+
+  // design/readme.md §13: "Mentions render in `primary`".
+  it("draws a mention in a thread comment in primary, and a tag as plain words", async () => {
+    server.use(...thread("u1", [{ id: "c1", body: "Ask @ada, it is under #saltmaps too" }]));
+    renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+    await openComments();
+    const words = await within(await screen.findByTestId("post-comment-c1")).findByText(/^Ask/);
+    expectColoursOnlyMentions(words, ["@ada"]);
   });
 
   // ROUND 27 REGISTERS `stance.pending` on the detail and the thread: a pick
