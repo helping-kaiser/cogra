@@ -46,6 +46,7 @@ import com.cogra.domain.testing.TraceCast
 import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
+import com.cogra.feature.content.StreamOrigin
 import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -143,17 +144,34 @@ class StoresEndWithSessionTest {
         opensThePostAsItsFirstReader()
     }
 
-    /** The one-clip stream draws the copy the device holds and reads nothing afresh (Reel.md:5). */
+    /** A reader's first opening is told of no version "since you opened it" (PostDetail.md:5). */
+    @Test
+    fun theNextAccountIsOfferedNoNewerVersionOfWhatItNeverOpened() {
+        theFirstAccountReadThePostItKept()
+        theDeviceSwitches()
+        go(PostPage(POST))
+        waitFor("detail_body")
+        compose.waitForIdle()
+        assertThat(shows("postDetail.newerVersion")).isFalse()
+    }
+
+    /**
+     * The one-clip stream draws the copy the device holds and reads nothing
+     * afresh. The stream is opened itself, not through the post's page: the
+     * page hands on before a network answers its read, and the scripted read
+     * answers at once.
+     */
     @Test
     fun theNextAccountsStreamIsNotTheLastOnesCopy() {
+        val stream = Reel(CLIP, from = StreamOrigin.Door("notifications").token)
         serve(clip().copy(viewerBookmarkedAt = KEPT_AT))
         startAs("u1")
-        go(PostPage(CLIP, from = "notifications"))
+        compose.runOnIdle { navController.navigate(stream) }
         waitFor(CLIP_MENU)
         serve(clip())
         theDeviceSwitches()
 
-        go(PostPage(CLIP, from = "notifications"))
+        compose.runOnIdle { navController.navigate(stream) }
         tap(CLIP_MENU)
 
         waitFor("reel.menuSheet.save")
@@ -214,22 +232,13 @@ class StoresEndWithSessionTest {
         serve(testPost(POST).copy(updatedAt = Instant.EPOCH.plusSeconds(1)))
     }
 
-    /**
-     * The next reader's opening is its first (PostDetail.md:5: "since you
-     * opened it" is about this reader), and the menu's row is not the last
-     * account's `Unsave` (ReaderPostMenu.md:7).
-     */
+    /** The menu's row is not the last account's `Unsave` (ReaderPostMenu.md:7). */
     private fun opensThePostAsItsFirstReader() {
         follow { seen.lastSeen(POST) == null }
         go(PostPage(POST))
-        waitFor("detail_body")
-        compose.waitForIdle()
-        val offersANewerVersion = shows("postDetail.newerVersion")
         tap("postDetail.header.menu")
         waitFor("postDetail.menuSheet.save")
-        val saysUnsave = says("postDetail.menuSheet.save", UNSAVE)
-        assertThat(mapOf("newer version" to offersANewerVersion, "Unsave" to saysUnsave))
-            .isEqualTo(mapOf("newer version" to false, "Unsave" to false))
+        assertThat(says("postDetail.menuSheet.save", UNSAVE)).isFalse()
     }
 
     /** The first account opens p1's trace and its strongest path; what that path's row reads. */
