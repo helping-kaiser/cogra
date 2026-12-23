@@ -58,9 +58,7 @@ class ResetNewScreenTest {
     fun theScreenReadsAsDrawn() {
         show()
         tag("reset.title").assertTextEquals("Set a new password")
-        tag("reset.body").assertTextEquals(
-            "Setting a new password signs out every device. You sign in again with the new one.",
-        )
+        tag("reset.body").assertTextEquals("Setting a new password signs out every device.")
         // ResetNew.md:13 — the quiet note, in Reset's own words.
         tag("reset.note").assertTextEquals(
             "This restores your sign-in only. Your key stays wherever it is — restoring the key is its own step, " +

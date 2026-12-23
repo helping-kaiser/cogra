@@ -54,10 +54,7 @@ class PasswordResetScreenTest {
     fun theScreenReadsAsDrawn() {
         show()
         tag("reset.title").assertTextEquals("Reset your password")
-        tag("reset.body").assertTextEquals(
-            "Enter the email you signed up with and we send a reset link. " +
-                "Resetting the password signs out every device.",
-        )
+        tag("reset.body").assertTextEquals("Resetting the password signs out every device.")
         tag("reset.email.label").assertTextEquals("Email")
         compose.onNodeWithTag("reset.commit.action").assertTextEquals("Send reset link")
         // Reset.md:15 — the reset restores the sign-in only, never the key.
