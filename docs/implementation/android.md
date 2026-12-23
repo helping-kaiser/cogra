@@ -307,7 +307,9 @@ Long text a person typed never covers another element
 in wrapping text is one unit (`NameInText`), a one-line place cuts
 the name and keeps the words around it (`NameInLine`), and either way
 the node speaks the text whole. Selectable text of this kind stands in
-`SelectableNames`, so a copy reads as it was written.
+`SelectableNames`, so a copy reads as it was written. A mention in a
+comment's words is the same unit in `primary` at the label-large weight
+(`NameInText`'s `mention`); it is coloured text and opens nothing.
 
 ## Screens
 
