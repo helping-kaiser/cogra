@@ -15,6 +15,10 @@
 // LOCKED has no request screen (the row says why), and a deletion already in
 // its grace has its own page, so either one leaves for where it belongs.
 //
+// THE KEY STEP STANDS ABOVE THE COMMITMENT on both paths (DeleteAccount.md:51,
+// :53): the shared step shows the key this browser holds, and the commitment
+// acts as it reads whether or not the key was copied.
+//
 // NO TYPED CONFIRMATION, NO PASSWORD, NO ARE-YOU-SURE (DeleteAccount.md:13):
 // the friction is the mailed link.
 
@@ -24,13 +28,18 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { deleteApplicantAccount, requestAccountDeletion } from "@/lib/api/deletion-api";
 import { hasCode, type Outcome } from "@/lib/api/outcome";
+import { fetchSettingsAccount } from "@/lib/api/settings-api";
 import { DeletionCommit as Commit } from "@/lib/deletion/deletion-commit";
 import { NO_ANSWER, SWEEP_HINT, SWEEP_LABEL } from "@/lib/deletion/deletion-copy";
 import { useAccountDeletion } from "@/lib/deletion/deletion-status";
+import type { BackupManager } from "@/lib/identity/backup";
+import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { Checkbox } from "@/lib/ui2/checkbox";
+import { KeyStep } from "@/lib/ui2/key-step";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
@@ -42,6 +51,11 @@ const node = (tail: string) => part(NODE, tail);
 const MEMBER_BODY =
   "This takes your name off CoGra. What you signed stays on the graph, because it is other people's record as much as yours — what goes is everything that says it was you.";
 const APPLICANT_BODY = "Nothing has landed yet — deleting removes your application and your account right away.";
+
+const LINK_NOTE =
+  "Nothing is deleted until you open that link. After that it runs in seven days, and you can cancel from any device until it does.";
+/** Only where the account has a recovery code (DeleteAccount.md:69, :71). */
+const CODE_NOTE = "Your recovery code stops working once the account is gone.";
 
 /** Where the mail screen lands, carrying the request's sweep choice for its Resend. */
 export function mailRoute(includeContent: boolean): string {
@@ -59,12 +73,54 @@ function faultOf(outcome: Outcome<unknown>): string {
   return hasCode(outcome, "RATE_LIMITED") ? NOT_A_RETRY_LIMIT_LINE : NOT_THROUGH;
 }
 
-export function DeleteAccountView() {
+/**
+ * What the page says of the account beyond its path: whether this device drops
+ * the account's things with it (the don't-remember switch), and whether a
+ * recovery code exists. Each reads false until its answer is in, so neither
+ * line is claimed before it is known, and an answer for one account is never
+ * read under another.
+ */
+function useAccountFacts(store: IdentityStore): { forget: boolean; recoveryCode: boolean } {
+  const client = useApolloClient();
+  const guard = useAuthGuard();
+  const account = useActiveAccountId();
+  const [forgetOf, setForgetOf] = useState<string | null>(null);
+  const [codeOf, setCodeOf] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void store.isEphemeral().then(
+      (on) => {
+        if (live) setForgetOf(on ? account : null);
+      },
+      () => {},
+    );
+    void guard.run(() => fetchSettingsAccount(client)).then((outcome) => {
+      if (live && outcome.kind === "success") setCodeOf(outcome.value.keyBackupCreatedAt != null ? account : null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [store, client, guard, account]);
+  return {
+    forget: account !== null && forgetOf === account,
+    recoveryCode: account !== null && codeOf === account,
+  };
+}
+
+export function DeleteAccountView({
+  store = identityStore,
+  backup,
+}: {
+  /** Test injection, for the key step and the don't-remember switch. */
+  store?: IdentityStore;
+  backup?: BackupManager;
+} = {}) {
   const client = useApolloClient();
   const guard = useAuthGuard();
   const router = useRouter();
   const status = useAccountDeletion();
   const refresh = status.refresh;
+  const facts = useAccountFacts(store);
 
   const [sweep, setSweep] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -136,7 +192,7 @@ export function DeleteAccountView() {
             <Line>The link between you and this account. Nothing left here points back to you.</Line>
             <Line>
               Your sessions, and what this account kept for you alone: saved items, hidden accounts, what you have
-              read.
+              read, your notifications.
             </Line>
           </Inset>
           <Inset label="What stays" node={node("stays")}>
@@ -155,7 +211,21 @@ export function DeleteAccountView() {
               {SWEEP_HINT}
             </p>
           </div>
+        </>
+      )}
 
+      {(path === "BY_LINK" || path === "IMMEDIATE") && (
+        <KeyStep
+          node={node("export")}
+          className="mt-6"
+          unkept={path === "IMMEDIATE" && facts.forget}
+          store={store}
+          backup={backup}
+        />
+      )}
+
+      {path === "BY_LINK" && (
+        <>
           <Commit
             label="Send the confirmation link"
             busyLabel={slow ? "Sending the confirmation link…" : undefined}
@@ -167,8 +237,7 @@ export function DeleteAccountView() {
 
           <div className="mt-6">
             <QuietNote node={node("note")}>
-              Nothing is deleted until you open that link. After that it runs in seven days, and you can cancel from
-              any device until it does.
+              {facts.recoveryCode ? `${LINK_NOTE} ${CODE_NOTE}` : LINK_NOTE}
             </QuietNote>
           </div>
         </>

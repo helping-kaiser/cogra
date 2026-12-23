@@ -79,14 +79,19 @@ steps of every write — the proposal pre-commitment, then the
 approval witness over the act the host sealed — its body and both
 commitments, not the seal
 ([substrate.md §6](../primitive/substrate.md#6-authoring-path-and-admission)).
-The key leaves the device only when its holder asks it to — the
-`KeyExport` screen, gated on `BiometricPrompt` with the device
-credential, over a `FLAG_SECURE` window
-([auth.md "Key export"](auth.md#key-export)) — and never over the
-wire. The same gate stands in front of replacing the recovery
-code, so no single tap destroys a backup. A displayed code is
-dismissed only by being typed or pasted back, and the copy button
-beside it flags its clip sensitive
+The key leaves the device only when its holder asks it to — on the
+`KeyExport` screen, or in the key step (`KeyStep`) of the surfaces
+that can leave the key behind: signing out without a backup, the
+deletion request and its grace page. Both are gated on
+`BiometricPrompt` with the device credential, over a `FLAG_SECURE`
+window ([auth.md "Key export"](auth.md#key-export)), and never send
+it over the wire. One holder, `KeyExportViewModel`, keeps a shown key
+in memory only, until its surface closes or the active account changes.
+The step reports nothing to the surface it stands on, so none of that
+surface's acts can wait on the unlock or on a copy. The same gate
+stands in front of replacing the recovery code, so no single tap
+destroys a backup. A displayed code is dismissed only by being typed
+or pasted back, and the copy button beside it flags its clip sensitive
 ([auth.md "Key recovery"](auth.md#key-recovery)); both live in
 `core:designsystem`, since the ceremony and settings show the
 same code the same way.
@@ -234,11 +239,14 @@ up is an AGP and Kotlin migration, not a dependency bump.
   ([Manage audio focus](https://developer.android.com/media/optimize/audio-focus)),
   switched on with the sound (`takesPartInAudio`), so a muted feed never
   stops the reader's music. A clip the system stopped for good counts as
-  paused, on its screen and after leaving it; a passing interruption is
-  waited out. The system reports the headphones only while something
-  plays, so each surface compares the connected outputs at its leaving
-  and at the return (`Headphones`), and a clip whose headphones came out
-  meanwhile stands paused.
+  paused (`DeviceStops`, kept by the clip until it plays again): on a card
+  and on a comment it stands still with its play disc, where autoplay is
+  allowed too, and it keeps the stage while it qualifies. A passing
+  interruption is waited out and shows nothing. The system reports the
+  headphones only while something plays, so each surface compares the
+  connected outputs when it is left or covered by a sheet or the pad, and
+  at the return (`Headphones`); a clip whose headphones came out meanwhile
+  is one the system stopped.
 - **The stream fits a clip by its own shape.** `streamScale` decides it,
   for the stream alone: a clip of 9:16 or taller, or within one percent
   of 9:16, stands as tall as the stage, its sides cut evenly and nothing
@@ -305,7 +313,7 @@ is active until resolved.
 | `ComposePost(postId?)` (the bar's center action) | signed in | `/compose` (+`?post=<id>`) |
 | `Invites` (entry on the own profile) | signed in | `/invites` |
 | `Settings` (gear on the own profile) | signed in | `/settings` |
-| `Terms(plainBack)`, `PrivacyPolicy(plainBack)` | both (public read) | `/terms`, `/privacy` |
+| `Terms(door)`, `PrivacyPolicy(door)` | both (public read) | `/terms`, `/privacy` |
 | `KeyExport` | signed in | `/settings/key` |
 | `KeyCeremony` | signed in | `/key` |
 | `Restore` | signed in | `/restore` |
@@ -377,9 +385,26 @@ of them (raw HTML, a picture's description, a long table cell), so
 through Compose's `LinkAnnotation.Url`; a target inside the page is plain
 words.
 
-The back arrow is a plain `Back` over the join form and `Back to settings`
-over Settings (`plainBack`). The join form's fields, passwords included,
+The route names the door the page was opened from (`LegalDoor`), and the door
+names the back arrow: a plain `Back` over the join form, `Back to settings`
+over Settings. The join form's fields, passwords included,
 stay in its own ViewModel under the page: in memory, never saved.
+
+**A Terms version that waits for the account** (`User.termsToAccept`) is the
+text the Terms page shows, with `Accept` at its end
+(`design/designs/canonical/behavior/TermsAccept.md`). One query brings the
+text and what waits, so the text never stands without its question; signed
+out, and on the Privacy Policy, no account is asked for. The press names the
+version shown, and an accepted one returns the reader to the page's door,
+whose snackbar reads `Terms accepted.`: Settings takes it as a navigation
+result, the join form has it on the shell's. A press that fails keeps the text
+and says why above `Accept`; one refused because CoGra announced a newer
+version reads that text in place, from its top, and says nothing.
+
+The press belongs to the app, not to the page (`TermsAcceptance`,
+`core:domain`): going back never calls it off. An acceptance that lands after
+the page was left is said on the shell's snackbar wherever the reader is, to
+the account that pressed and to no other, and moves nobody.
 
 ## Module layout
 

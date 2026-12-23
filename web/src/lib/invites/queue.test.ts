@@ -114,11 +114,14 @@ describe("the batch dialog's words (RejectAllConfirm.md:3-9)", () => {
   });
 });
 
-describe("the back arrow names its door (Invites.md:97)", () => {
+describe("the back arrow names its door, and a plain Back where a link opened Invites", () => {
   it.each([
-    [null, "/profile", "Back to your profile"],
+    ["profile", "/profile", "Back to your profile"],
     ["notifications", "/notifications", "Back to Notifications"],
     ["kept-picks", "/kept-picks", "Back to Kept picks"],
+    [null, "/profile", "Back"],
+    ["", "/profile", "Back"],
+    ["mail", "/profile", "Back"],
   ])("from %s", (from, href, label) => {
     expect(invitesOrigin(from)).toEqual({ href, label });
   });

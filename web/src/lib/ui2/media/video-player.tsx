@@ -252,8 +252,8 @@ function Player({
    * FULLSCREEN VIEWER AND THE STREAM ARE THE EXCEPTIONS, and they are the
    * rule's other half — "the frame is never cut here… this is the surface the
    * feed card's 4:5 clamp exists against" (`MediaViewer.jsx:15-17`); the
-   * stream stands an upright clip as tall as its stage (`height`) and every
-   * other whole (`streamFit`). `ViewerLandscape.jsx:5-9` states the contrast outright: a
+   * stream fits an upright clip by its stage's shape (`height`, `FULL_HEIGHT`)
+   * and every other whole (`streamFit`). `ViewerLandscape.jsx:5-9` states the contrast outright: a
    * 16:9 clip fills the height and leaves ground at the sides, because "a
    * card is a layout, and this is the frame itself".
    *

@@ -446,11 +446,17 @@ describe("Invites (behavior/Invites.md)", () => {
     }
   });
 
+  // "Back to your profile from the reader's own profile, Back to Notifications
+  // from Notifications, and Back to Kept picks from the kept picks' review or
+  // their seal", and "a plain Back, with no origin noun, GIVEN a link opened
+  // Invites": a `from` no door writes is a link's.
   it.each([
-    [null, "/profile", "Back to your profile"],
+    ["profile", "/profile", "Back to your profile"],
     ["notifications", "/notifications", "Back to Notifications"],
     ["kept-picks", "/kept-picks", "Back to Kept picks"],
-  ])(":95-:97 the back arrow names its door (from %s)", async (from, href, label) => {
+    [null, "/profile", "Back"],
+    ["mail", "/profile", "Back"],
+  ])("the back arrow names its door, and a link reads Back (from %s)", async (from, href, label) => {
     show({ from });
     const back = await screen.findByTestId("invites.header.back");
     expect(back).toHaveAttribute("href", href);
@@ -601,6 +607,7 @@ describe("People you let in (behavior/Invites.md)", () => {
   // arrow reads Back to Invites (ProfileOther.md:73).
   it.each([
     [null, "/invites"],
+    ["profile", "/invites?from=profile"],
     ["notifications", "/invites?from=notifications"],
   ])(":23 a row opens the person's profile, whose arrow reads Back to Invites (Invites opened from %s)", async (from, back) => {
     show({ people: boardPeople(1), from });
@@ -673,7 +680,7 @@ describe("People you let in (behavior/Invites.md)", () => {
 
 describe("the empty Invites (behavior/InvitesEmpty.md)", () => {
   it(":3-:13 the line, Create invite under it at full width, no error colour; Create opens the sheet", async () => {
-    show({ queue: [], links: [] });
+    show({ queue: [], links: [], from: "profile" });
     const empty = await screen.findByTestId("invites.empty");
     expect(empty).toHaveTextContent(
       "No invites out yet. A link lets someone make an account. Your vouch — the opinion you sign when you approve them — is what brings them in.",

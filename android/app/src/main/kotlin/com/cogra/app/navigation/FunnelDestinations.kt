@@ -27,6 +27,7 @@ import com.cogra.feature.auth.ResetExpiredRoute
 import com.cogra.feature.auth.ResetNewRoute
 import com.cogra.feature.auth.RestoreRoute
 import com.cogra.feature.invites.VouchAskRoute
+import com.cogra.feature.legal.LegalDoor
 import com.cogra.feature.onboarding.InviteEntryRoute
 import com.cogra.feature.onboarding.JoinRoute
 import com.cogra.feature.onboarding.KeyCeremonyRoute
@@ -390,8 +391,8 @@ private fun ShellScope.JoinDestination(entry: NavBackStackEntry) {
             }
         },
         onAbout = { navController.navigate(About(plainBack = true)) },
-        onTerms = { navController.navigate(Terms(plainBack = true)) },
-        onPrivacy = { navController.navigate(PrivacyPolicy(plainBack = true)) },
+        onTerms = { navController.navigate(Terms(LegalDoor.JOIN)) },
+        onPrivacy = { navController.navigate(PrivacyPolicy(LegalDoor.JOIN)) },
         onSignIn = { navController.navigate(Login) },
         onSpent = { replaceLanding(entry, InviteEntry(invalid = true)) },
         onCreated = { if (overSignedIn) navController.startOnFeedRoot() },

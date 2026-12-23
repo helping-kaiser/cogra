@@ -11,6 +11,12 @@ enum class LegalDocumentKind { TERMS, PRIVACY_POLICY }
 /** A document's text in one language: a BCP 47 tag, and the text as Markdown. */
 data class LegalText(val language: String, val body: String)
 
+/**
+ * The Terms as one account meets them: the version waiting for its acceptance,
+ * named by [toAccept], or the version in force with nothing to accept.
+ */
+data class AccountTerms(val texts: List<LegalText>, val toAccept: Int?)
+
 interface LegalDocumentRepository {
     /**
      * The version in force, in every language it is published in; empty while
@@ -18,6 +24,18 @@ interface LegalDocumentRepository {
      * documents before an account exists.
      */
     suspend fun inForce(kind: LegalDocumentKind): Outcome<List<LegalText>>
+
+    /**
+     * The Terms as the signed-in account meets them. One read, so the text and
+     * the question of accepting it always agree.
+     */
+    suspend fun termsForAccount(): Outcome<AccountTerms>
+
+    /**
+     * The signed-in account accepts the Terms version [version], the one whose
+     * text it was shown. `BAD_INPUT`: CoGra announced a newer one meanwhile.
+     */
+    suspend fun acceptTerms(version: Int): Outcome<Unit>
 }
 
 private const val FALLBACK_LANGUAGE = "en"
