@@ -524,10 +524,10 @@ fn relay_error(e: RelayError, list: &str, index: usize) -> UserError {
 }
 
 /// Register through an invite link (auth.md §Application step 2): the
-/// invite capability plus the login triple. Creates a real account in
-/// the applicant state and returns an ordinary session — there is no
-/// applicant token, no parallel auth surface. Pure L2: nothing touches
-/// L1.
+/// invite capability, the login triple and the date of birth. Creates a
+/// real account in the applicant state and returns an ordinary session —
+/// there is no applicant token, no parallel auth surface. Pure L2: nothing
+/// touches L1.
 #[derive(InputObject)]
 struct RegisterInput {
     invite_link: Uuid,
@@ -535,11 +535,16 @@ struct RegisterInput {
     email: String,
     password: String,
     device_label: Option<String>,
+    /// The applicant's date of birth, `YYYY-MM-DD`. Every registration must
+    /// carry it: without it, or with a date that does not exist, the answer
+    /// is BAD_INPUT at `dateOfBirth`. It is checked and forgotten, never
+    /// stored (auth.md "The age check").
+    date_of_birth: Option<String>,
 }
 
 /// On refusal, `userErrors` carries one of INVITE_UNUSABLE,
-/// HANDLE_TAKEN, EMAIL_IN_USE, or WEAK_PASSWORD — all surfaced at the
-/// form, before any later step.
+/// HANDLE_TAKEN, EMAIL_IN_USE, WEAK_PASSWORD, UNDERAGE, or BAD_INPUT at
+/// the field it names — all surfaced at the form, before any later step.
 #[derive(SimpleObject)]
 struct RegisterPayload {
     auth: Option<AuthSession>,
@@ -1862,10 +1867,10 @@ pub struct Mutation;
 impl Mutation {
     /// Register through an invite link: creates the account — the actor
     /// row (no key yet) and its credentials, in the applicant state —
-    /// records the application against the link, records the account's
-    /// acceptance of the Terms version in force, sends the verification
-    /// email, and returns an ordinary session. Rate-limited per IP and per
-    /// invite link (auth.md "Rate limiting").
+    /// records the application against the link, the account's acceptance
+    /// of the Terms version in force and that the age check passed, sends
+    /// the verification email, and returns an ordinary session.
+    /// Rate-limited per IP and per invite link (auth.md "Rate limiting").
     async fn register(
         &self,
         ctx: &Context<'_>,
@@ -1903,6 +1908,7 @@ impl Mutation {
                 email: input.email,
                 password: input.password,
                 device_label: input.device_label,
+                date_of_birth: input.date_of_birth.map(Into::into),
             },
         )
         .await

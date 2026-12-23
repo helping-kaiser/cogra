@@ -22,6 +22,7 @@ use common::l1::identifier::NodeId;
 use postgres_store::{PgPool, auth as store, staged};
 use uuid::Uuid;
 
+use crate::age::{AgeRefusal, DateOfBirth};
 use crate::auth::{self, AuthConfig, IssuedSession};
 use crate::l1::L1Boundary;
 use crate::mailer::{Mail, Mailer};
@@ -77,6 +78,10 @@ pub enum OnboardingError {
     HandleTaken,
     #[error("the email already belongs to an account")]
     EmailInUse,
+    /// The date of birth is under the minimum age. The message names
+    /// neither an age nor a date (auth.md "The age check").
+    #[error("the account can't be created")]
+    Underage,
     #[error("{0}")]
     WeakPassword(String),
     /// A `BAD_INPUT` refusal pinned to a field path.
@@ -167,8 +172,8 @@ impl From<RelayError> for OnboardingError {
     }
 }
 
-/// The registration form (api-spec `register`): the invite capability
-/// plus the login triple.
+/// The registration form (api-spec `register`): the invite capability,
+/// the login triple and the date of birth.
 #[derive(Debug, Clone)]
 pub struct RegistrationInput {
     pub invite_link: Uuid,
@@ -176,6 +181,8 @@ pub struct RegistrationInput {
     pub email: String,
     pub password: String,
     pub device_label: Option<String>,
+    /// `YYYY-MM-DD`; a form without one is refused.
+    pub date_of_birth: Option<DateOfBirth>,
 }
 
 /// A registered account: an ordinary session, plus when the account
@@ -199,6 +206,10 @@ pub struct RegisteredAccount {
 /// bounds registration through it, the account dies unverified on its own
 /// clock, and the application row carries none. The verification mail
 /// carries the link URL (auth.md "Link URLs").
+///
+/// The age check answers first, before the password is looked up or any
+/// store is read, and the date of birth goes no further than it: from here
+/// on only the fact that the check passed is left.
 pub async fn register(
     pool: &PgPool,
     auth_cfg: &AuthConfig,
@@ -207,6 +218,7 @@ pub async fn register(
     web_origin: &str,
     input: RegistrationInput,
 ) -> Result<RegisteredAccount, OnboardingError> {
+    check_age(input.date_of_birth.as_ref())?;
     let handle = auth::normalize_handle(&input.handle).map_err(|m| OnboardingError::BadInput {
         field: "handle",
         message: m.to_string(),
@@ -268,6 +280,24 @@ pub async fn register(
         session,
         expires_at: Utc::now() + Duration::days(UNVERIFIED_TTL_DAYS),
     })
+}
+
+/// The age check of a registration, on the server's UTC date (auth.md "The
+/// age check").
+fn check_age(date_of_birth: Option<&DateOfBirth>) -> Result<(), OnboardingError> {
+    let refused = |message: String| OnboardingError::BadInput {
+        field: "dateOfBirth",
+        message,
+    };
+    let Some(date_of_birth) = date_of_birth else {
+        return Err(refused("a date of birth is required".into()));
+    };
+    date_of_birth
+        .check(Utc::now().date_naive())
+        .map_err(|refusal| match refusal {
+            AgeRefusal::NotADate => refused(refusal.to_string()),
+            AgeRefusal::Underage => OnboardingError::Underage,
+        })
 }
 
 /// Proves the account's address. On the unverified carve-out the token

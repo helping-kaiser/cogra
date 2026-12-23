@@ -148,6 +148,7 @@ async fn register(rig: &WireRig, link: Uuid, handle: &str) -> Value {
         json!({ "input": {
             "inviteLink": link, "handle": handle,
             "email": format!("{handle}@example.com"), "password": MEMBER_PASSWORD,
+            "dateOfBirth": rig::ADULT_BIRTH,
         }}),
     )
     .await
@@ -1115,6 +1116,16 @@ async fn an_applicant_deletes_at_once_and_every_session_dies(pool: PgPool) {
         1,
         "registration recorded the acceptance"
     );
+    assert_eq!(
+        count(
+            &rig,
+            "SELECT COUNT(*) FROM auth_age_checks WHERE user_id = $1",
+            noa.id
+        )
+        .await,
+        1,
+        "registration recorded the passed age check"
+    );
     let mails_before = rig.mailer.count();
 
     let deleted = rig.gql(Some(&noa.token), DELETE_APPLICANT, json!({})).await;
@@ -1134,6 +1145,7 @@ async fn an_applicant_deletes_at_once_and_every_session_dies(pool: PgPool) {
         ("auth_device_locks", "user_id"),
         ("user_preferences", "user_id"),
         ("auth_terms_acceptances", "user_id"),
+        ("auth_age_checks", "user_id"),
         ("media_attachments", "author_id"),
         ("media_upload_sessions", "author_id"),
     ] {

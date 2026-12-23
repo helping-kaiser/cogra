@@ -493,6 +493,12 @@ describe("the settings page", () => {
     expect(third).toHaveTextContent(/Last used \d\d\.\d\d\.\d{4}/);
   });
 
+  it("the_sessions_group_carries_no_footnote", async () => {
+    renderSettings();
+    expect(await screen.findAllByTestId("settings.sessions.session.status")).toHaveLength(3);
+    expect(screen.queryByTestId("settings.sessions.footnote")).not.toBeInTheDocument();
+  });
+
   it("revoke_removes_the_row_and_names_the_device", async () => {
     server.use(okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s2" } }));
     renderSettings();
