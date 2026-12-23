@@ -412,6 +412,29 @@ signing material stay. The ordinary screen signs out as Settings' row does.
 The legal hold's sign-out ends the session and clears nothing, whatever the
 don't-remember choice says (`SignOutKeepingEverything`).
 
+### Hidden people in an open thread
+
+The law is `ReplyEntry` and `CommentMenu` in
+`design/designs/canonical/behavior/`. The thread's holder
+(`CommentsViewModel`) keeps every comment it was served and who the
+reader hides; what is drawn is cut from the two
+(`ThreadRows.kt`, `shown()`), so a hide empties its rows at the tap and
+an `Undo` fills them again without a read.
+
+- **After the server takes a hide or an unhide**
+  (`HiddenSet.changes`) the open thread is read again as deep as it was
+  held, with every open branch, and replaced at once or not at all
+  (`ThreadReread`). Reads of one thread take turns, each taking its
+  cursor when its turn comes, so a page never lands on a list it does
+  not continue.
+- **A door at one comment** (`CommentLanding`) pages to it, or to the
+  place the thread's order gives it; a comment no page serves is read by
+  id and stood there. What the door reached stands whoever wrote it,
+  until its author is hidden anew.
+- **Comment counts on cards** are read again on their own
+  (`ThreadCounts.kt`), in one request for the cards on screen; the lists
+  keep every card they had.
+
 ### The legal pages
 
 The Terms and the Privacy Policy are one reading page (`feature:legal`),
