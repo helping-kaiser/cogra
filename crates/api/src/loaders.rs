@@ -272,6 +272,22 @@ impl Loader<Uuid> for CommentRemovalLoader {
     }
 }
 
+/// A deleted account's mark, keyed on the actor id: `User.removal` and a
+/// deleted account's `updatedAt` ask once per deleted account on a page.
+/// An account that stands, or whose deletion nothing records, is absent.
+pub struct AccountRemovalLoader(PgPool);
+
+impl Loader<Uuid> for AccountRemovalLoader {
+    type Value = Removal;
+    type Error = LoadError;
+
+    async fn load(&self, keys: &[Uuid]) -> Result<HashMap<Uuid, Removal>, LoadError> {
+        removal_store::account_removals(&self.0, keys)
+            .await
+            .map_err(LoadError::from_display)
+    }
+}
+
 /// Whether a stance record left its bundle walked back, keyed on the
 /// record identifier: `Record.severed` on every record of a page asks
 /// once. A record that folds into no stance bundle is absent, which the
@@ -546,6 +562,7 @@ pub struct NodeLoaders {
     pub payload_states: DataLoader<PayloadStateLoader>,
     pub post_removals: DataLoader<PostRemovalLoader>,
     pub comment_removals: DataLoader<CommentRemovalLoader>,
+    pub account_removals: DataLoader<AccountRemovalLoader>,
     pub severing_records: DataLoader<SeveringRecordLoader>,
     pub record_acts: DataLoader<RecordActLoader>,
     pub epoch_instants: DataLoader<EpochInstantLoader>,
@@ -569,6 +586,7 @@ impl NodeLoaders {
             payload_states: DataLoader::new(PayloadStateLoader(pool.clone()), tokio::spawn),
             post_removals: DataLoader::new(PostRemovalLoader(pool.clone()), tokio::spawn),
             comment_removals: DataLoader::new(CommentRemovalLoader(pool.clone()), tokio::spawn),
+            account_removals: DataLoader::new(AccountRemovalLoader(pool.clone()), tokio::spawn),
             severing_records: DataLoader::new(SeveringRecordLoader(pool.clone()), tokio::spawn),
             record_acts: DataLoader::new(RecordActLoader(pool.clone()), tokio::spawn),
             epoch_instants: DataLoader::new(EpochInstantLoader(pool.clone()), tokio::spawn),
