@@ -10,6 +10,7 @@ import com.cogra.core.designsystem.KeyGate
 import com.cogra.core.designsystem.KeyGateResult
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.identity.ExportActorKey
+import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeTokenStore
 import kotlinx.coroutines.channels.Channel
@@ -18,7 +19,13 @@ import kotlinx.coroutines.channels.Channel
 internal class KeyStepDevice(holdsKey: Boolean = true) {
     val identity = FakeIdentityStore().apply { if (holdsKey) seed = ByteArray(SEED_BYTES) }
     val tokens = FakeTokenStore().apply { tokens.value = session("u1") }
-    val holder = KeyExportViewModel(ExportActorKey(identity), identity, tokens)
+
+    /** How the store answers a read of the key, by what it holds; throws where it cannot be read. */
+    var reading: (ByteArray?) -> ByteArray? = { it }
+    private val store = object : IdentityStore by identity {
+        override suspend fun actorSeed(): ByteArray? = reading(identity.seed)
+    }
+    val holder = KeyExportViewModel(ExportActorKey(store), store, tokens)
 
     companion object {
         private const val SEED_BYTES = 32

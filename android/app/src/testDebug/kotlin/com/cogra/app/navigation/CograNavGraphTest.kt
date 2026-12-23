@@ -5,6 +5,7 @@
 package com.cogra.app.navigation
 
 import android.content.Intent
+import android.hardware.biometrics.BiometricManager
 import android.net.Uri
 import androidx.activity.BackEventCompat
 import androidx.compose.ui.platform.LocalContext
@@ -75,6 +76,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowBiometricManager
 
 @OptIn(ExperimentalTestApi::class)
 @HiltAndroidTest
@@ -1381,10 +1384,16 @@ class CograNavGraphTest {
         assertThat(settings.confirmedTokens).isEmpty()
     }
 
-    @Test
-    fun settingsReachesTheKeyExportScreen() {
+    /** A phone with no lock: the one unlock a test can answer without the system's own prompt. */
+    private fun withoutAScreenLock() =
+        Shadow.extract<ShadowBiometricManager>(compose.activity.getSystemService(BiometricManager::class.java))
+            .setCanAuthenticate(false)
+
+    /** Settings from the profile's gear, this phone holding a key or not. */
+    private fun openSettings(holdsKey: Boolean) {
+        withoutAScreenLock()
         signIn()
-        identity.seed = ActorKey.generate().seed()
+        if (holdsKey) identity.seed = ActorKey.generate().seed()
         account.profile = member()
         render()
 
@@ -1394,18 +1403,68 @@ class CograNavGraphTest {
         compose.onNodeWithTag("profile.band.gear").performClick()
         compose.waitForIdle()
         assertThat(compose.onAllNodes(isBottomBar()).fetchSemanticsNodes()).isEmpty()
+        waitForTag("settings.backup.key")
+    }
 
-        // The Your key row opens the key's page directly.
+    private inline fun <reified T : Any> standsAt() =
+        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<T>()).isTrue()
+
+    /** YourKey.md:3, :33 and Settings.md:79: the phone asks over Settings, and the page opens with the key shown. */
+    @Test
+    fun theYourKeyRowAsksFirstAndOpensTheKeyOnceItPasses() {
+        openSettings(holdsKey = true)
         compose.onNodeWithTag("settings.backup.key").performScrollTo().performClick()
-        compose.waitForIdle()
-        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<KeyExport>()).isTrue()
-        // Arriving reveals nothing: the screen's own gate stands first.
-        compose.onNodeWithTag("key_export_reveal").assertExists()
-        compose.onNodeWithTag("yourKey.exportCard.pem").assertDoesNotExist()
+        waitForTag("key_gate_continue")
+        standsAt<Settings>()
 
-        compose.onNodeWithTag("key_export_back").performClick()
+        compose.onNodeWithTag("key_gate_continue").performClick()
+        waitForTag("yourKey.exportCard.pem.value")
+        standsAt<KeyExport>()
+        compose.onNodeWithTag("key_export_reveal").assertDoesNotExist()
+
+        compose.onNodeWithTag("yourKey.header.back").performClick()
         compose.waitForIdle()
-        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<Settings>()).isTrue()
+        standsAt<Settings>()
+    }
+
+    /** Settings.md:85: with the key elsewhere the page opens and NEVER an unlock is asked for. */
+    @Test
+    fun theYourKeyRowAsksNothingWhereThisPhoneHoldsNoKey() {
+        openSettings(holdsKey = false)
+        compose.onNodeWithTag("settings.backup.key").performScrollTo().performClick()
+        waitForTag("key_export_no_actor")
+        standsAt<KeyExport>()
+        compose.onNodeWithTag("key_gate_no_lock").assertDoesNotExist()
+        compose.onNodeWithTag("key_export_reveal").assertDoesNotExist()
+    }
+
+    /** The backup page's way to the key asks as the row does, and the arrow says and does "Back to settings". */
+    @Test
+    fun theBackupPagesWayToTheKeyAsksFirstAndLeadsBackToSettings() {
+        openSettings(holdsKey = true)
+        compose.onNodeWithTag("settings.backup.recovery").performScrollTo().performClick()
+        waitForTag("settings_export_key")
+        compose.onNodeWithTag("settings_export_key").performScrollTo().performClick()
+        waitForTag("key_gate_continue")
+        standsAt<SettingsBackup>()
+
+        compose.onNodeWithTag("key_gate_continue").performClick()
+        waitForTag("yourKey.exportCard.pem.value")
+        compose.onNodeWithTag("yourKey.header.back").performClick()
+        compose.waitForIdle()
+        standsAt<Settings>()
+    }
+
+    /** A page that opens with no unlock passed before it (the system brought it back) shows nothing by itself. */
+    @Test
+    fun yourKeyOpenedWithoutAnUnlockShowsNoKey() {
+        openSettings(holdsKey = true)
+        compose.runOnUiThread { navController.navigate(KeyExport) }
+        waitForTag("key_export_reveal")
+        compose.onNodeWithTag("yourKey.exportCard.pem").assertDoesNotExist()
+        compose.onNodeWithTag("key_export_reveal").performClick()
+        waitForTag("key_gate_continue")
+        compose.onNodeWithTag("yourKey.exportCard.pem").assertDoesNotExist()
     }
 
     @Test

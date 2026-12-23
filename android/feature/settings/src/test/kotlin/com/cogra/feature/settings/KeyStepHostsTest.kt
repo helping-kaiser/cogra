@@ -24,6 +24,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.shadows.ShadowDialog
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 class KeyStepHostsTest {
@@ -137,6 +138,18 @@ class KeyStepHostsTest {
 
     // ------------------------------------------------------- the deletion
 
+    private fun grace() = compose.setContent {
+        DeleteAccountPendingScreen(
+            DeleteAccountPendingUiState(
+                deletion = AccountDeletion(NOW.plusSeconds(6 * 86_400), includesContent = false),
+                now = NOW,
+            ),
+            onBack = { acts += "back" },
+            onCancel = { acts += "cancel" },
+            keyStep = { Step(DataNode("deleteAccount.export")) },
+        )
+    }
+
     private fun request(state: DeleteAccountUiState) = compose.setContent {
         DeleteAccountScreen(
             state = state,
@@ -187,24 +200,167 @@ class KeyStepHostsTest {
 
     @Test
     fun theGracePagesCancelActsWhateverTheStepDoes() {
-        compose.setContent {
-            DeleteAccountPendingScreen(
-                DeleteAccountPendingUiState(
-                    deletion = AccountDeletion(NOW.plusSeconds(6 * 86_400), includesContent = false),
-                    now = NOW,
-                ),
-                onBack = { acts += "back" },
-                onCancel = { acts += "cancel" },
-                keyStep = { Step(DataNode("deleteAccount.export")) },
-            )
-        }
+        grace()
         actsWhateverTheStepDoes("deleteAccount.export", "deleteAccount.cancel")
         node("deleteAccount.header.back").performClick()
         assertThat(acts.toSet()).containsExactly("cancel", "back")
         assertThat(top("deleteAccount.cancel")).isGreaterThan(top("deleteAccount.export"))
     }
 
+    // ------------------------------------- the locked key, by its drawn parts
+
+    /** `gate` = `cancelled` (`DeleteAccount.jsx`, `DeleteAccountPending.jsx`), and none of the browser's `code`. */
+    private fun standsLocked(commit: String) {
+        gate.answer(KeyGateResult.Denied)
+        compose.waitForIdle()
+        node("deleteAccount.export.lead").assertTextEquals("Your key is yours to keep. Copy it before you go.")
+        node("deleteAccount.export.show").assertExists()
+        compose.onNodeWithTag("deleteAccount.export.show.action").assertTextEquals("Show my key")
+        listOf("pem", "hex", "sealed", "current").forEach { node("deleteAccount.export.$it").assertDoesNotExist() }
+        assertThat(top("deleteAccount.export.show")).isGreaterThan(top("deleteAccount.export.lead"))
+        assertThat(top(commit)).isGreaterThan(top("deleteAccount.export.show"))
+
+        press("deleteAccount.export.show.action")
+        compose.waitForIdle()
+        assertThat(gate.asked).isEqualTo(2)
+        node("deleteAccount.export.pem").assertDoesNotExist()
+        gate.answer(KeyGateResult.Granted)
+        compose.waitForIdle()
+        node("deleteAccount.export.pem.value").assertExists()
+        node("deleteAccount.export.hex.value").assertExists()
+        node("deleteAccount.export.show").assertDoesNotExist()
+        assertThat(acts).isEmpty()
+    }
+
+    /** DeleteAccount.md:65, :67. */
+    
+    fun theMembersRequestStandsLockedAfterACancelledUnlock() {
+        request(DeleteAccountUiState(case = DeleteAccountCase.MEMBER))
+        standsLocked("deleteAccount.commit:member")
+    }
+
+    /** DeleteAccount.md:63, :65: the unkept line holds its place over the locked key. */
+    
+    fun theApplicantsRequestStandsLockedUnderItsUnkeptLine() {
+        request(DeleteAccountUiState(case = DeleteAccountCase.APPLICANT, forgets = true))
+        gate.answer(KeyGateResult.Denied)
+        compose.waitForIdle()
+        assertThat(top("deleteAccount.export.unkept")).isGreaterThan(top("deleteAccount.export.lead"))
+        assertThat(top("deleteAccount.export.show")).isGreaterThan(top("deleteAccount.export.unkept"))
+    }
+
+    /** DeleteAccountPending.md:31, :33. */
+    
+    fun theGracePageStandsLockedAfterACancelledUnlock() {
+        grace()
+        standsLocked("deleteAccount.cancel")
+    }
+
+    // ------------------------------------------ a key that cannot be read
+
+    /** M12: "draws nothing AND NEVER ... waits on it", and no unlock is asked for nothing. */
+    private fun drawsNothingUnread(step: String, vararg tags: String) {
+        compose.waitForIdle()
+        node(step).assertDoesNotExist()
+        assertThat(gate.asked).isEqualTo(0)
+        tags.forEach(::press)
+        assertThat(acts).hasSize(tags.size)
+    }
+
+    private fun unreadable() {
+        device.reading = { throw IOException("disk") }
+    }
+
+    /** SignOutConfirm.md:65. */
+    
+    fun theSignOutDrawsNoStepWhereTheStoreCannotBeRead() {
+        unreadable()
+        signOut()
+        drawsNothingUnread(
+            "settings.dialog.export",
+            "settings.dialog.recovery",
+            "settings.dialog.lock",
+            "settings.dialog.erase",
+        )
+    }
+
+    /** DeleteAccount.md:73. */
+    
+    fun theRequestDrawsNoStepWhereTheStoreCannotBeRead() {
+        unreadable()
+        request(DeleteAccountUiState(case = DeleteAccountCase.MEMBER))
+        drawsNothingUnread("deleteAccount.export", "deleteAccount.commit:member")
+    }
+
+    /** DeleteAccountPending.md:37. */
+    
+    fun theGracePageDrawsNoStepWhereTheStoreCannotBeRead() {
+        unreadable()
+        grace()
+        drawsNothingUnread("deleteAccount.export", "deleteAccount.cancel")
+    }
+
+    /** M12: the key was here when the step opened and is not given after the unlock: Your key's own line. */
+    private fun saysTheKeyIsNotGiven(step: String, vararg tags: String) {
+        compose.waitForIdle()
+        device.reading = { null }
+        gate.answer(KeyGateResult.Granted)
+        compose.waitForIdle()
+
+        node("$step.lead").assertExists()
+        node("key_step_no_key").assertTextEquals(NO_KEY)
+        assertThat(top("key_step_no_key")).isGreaterThan(top("$step.lead"))
+        listOf("pem", "hex", "show").forEach { node("$step.$it").assertDoesNotExist() }
+        tags.forEach(::press)
+        assertThat(acts).hasSize(tags.size)
+    }
+
+    /** SignOutConfirm.md:67. */
+    
+    fun theSignOutSaysYourKeysLineWhereTheKeptKeyIsNotGiven() {
+        signOut()
+        saysTheKeyIsNotGiven(
+            "settings.dialog.export",
+            "settings.dialog.recovery",
+            "settings.dialog.lock",
+            "settings.dialog.erase",
+        )
+    }
+
+    /** DeleteAccount.md:75. */
+    
+    fun theRequestSaysYourKeysLineWhereTheKeptKeyIsNotGiven() {
+        request(DeleteAccountUiState(case = DeleteAccountCase.MEMBER))
+        saysTheKeyIsNotGiven("deleteAccount.export", "deleteAccount.commit:member")
+    }
+
+    /** DeleteAccountPending.md:39. */
+    
+    fun theGracePageSaysYourKeysLineWhereTheKeptKeyIsNotGiven() {
+        grace()
+        saysTheKeyIsNotGiven("deleteAccount.export", "deleteAccount.cancel")
+    }
+
+    /** A read that breaks says nothing of the key being gone, for it may be here: `Show my key` stays the retry. */
+    
+    fun aBrokenReadNeverSaysTheKeyIsGone() {
+        signOut()
+        compose.waitForIdle()
+        unreadable()
+        gate.answer(KeyGateResult.Granted)
+        compose.waitForIdle()
+
+        node("key_step_no_key").assertDoesNotExist()
+        device.reading = { it }
+        press("settings.dialog.export.show.action")
+        gate.answer(KeyGateResult.Granted)
+        compose.waitForIdle()
+        node("settings.dialog.export.pem.value").assertExists()
+    }
+
     private companion object {
+        const val NO_KEY = "This phone doesn't hold your key. Restore it first from the home screen."
+
         /** Asked, cancelled, shown. */
         const val ROUNDS = 3
         const val ANSWERS = 3

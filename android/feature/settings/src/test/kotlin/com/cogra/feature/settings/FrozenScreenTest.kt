@@ -150,6 +150,20 @@ class FrozenScreenTest {
         assertThat(left).isEqualTo(1)
     }
 
+    /** M12 names three hosts and not this one (design backlog 432): a key not given draws no step here. */
+    @Test
+    fun `a kept key that is not given draws no step`() {
+        ordinary()
+        compose.waitForIdle()
+        device.reading = { null }
+        gate.answer(KeyGateResult.Granted)
+        compose.waitForIdle()
+        none("frozen.export")
+        none("key_step_no_key")
+        compose.onNodeWithTag("frozen.leave").performClick()
+        assertThat(left).isEqualTo(1)
+    }
+
     @Test
     fun `the sign-out reads Signing out in its place after 200ms`() {
         compose.mainClock.autoAdvance = false

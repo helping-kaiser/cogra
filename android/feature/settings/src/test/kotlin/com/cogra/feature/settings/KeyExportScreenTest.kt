@@ -1,6 +1,8 @@
 package com.cogra.feature.settings
 
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -31,7 +33,7 @@ class KeyExportScreenTest {
     )
 
     private fun render(
-        state: KeyExportUiState = KeyExportUiState(),
+        state: KeyExportUiState = KeyExportUiState(refused = true),
         onReveal: () -> Unit = {},
         onBack: () -> Unit = {},
         keyGate: KeyGate = FakeKeyGate(KeyGateResult.Granted),
@@ -95,6 +97,26 @@ class KeyExportScreenTest {
         compose.onNodeWithTag("yourKey.exportCard.pem.value").assertDoesNotExist()
     }
 
+    /** YourKey.md:29, :35, :37 (`YourKey.jsx`, `wording` = `app`): the board's two paragraphs, letter for letter. */
+    @Test
+    fun thePageSpeaksOfThisAppInTheBoardsWords() {
+        render(KeyExportUiState(secrets = listOf(actorKey), revealed = true))
+        compose.onNodeWithTag("yourKey.header.title", useUnmergedTree = true).assertTextEquals("Your key")
+        compose.onNodeWithTag("yourKey.body").assertTextEquals(
+            "This key signs everything you publish, and it lives only in this app. Store a copy somewhere safe " +
+                "and you keep it whatever happens to CoGra. Anyone who has a copy can act as you.",
+        )
+        compose.onNodeWithTag("yourKey.note")
+            .assertTextEquals("Nothing here is sent anywhere — the key is read from this app and shown.")
+    }
+
+    /** The note says the key is shown, so it stands with the key alone. */
+    @Test
+    fun noNoteStandsWhereNoKeyIsShown() {
+        render()
+        compose.onNodeWithTag("yourKey.note").assertDoesNotExist()
+    }
+
     // design/readme.md "Browse collapses, task pins" (backlog item 98): a
     // ceremony pins its top, so the way back never leaves mid-task.
     @Test
@@ -103,14 +125,16 @@ class KeyExportScreenTest {
         render(KeyExportUiState(secrets = List(3) { actorKey }, revealed = true))
         repeat(3) { compose.onRoot().performTouchInput { swipeUp() } }
         compose.waitForIdle()
-        compose.onNodeWithTag("key_export_back").assertIsDisplayed()
+        compose.onNodeWithTag("yourKey.header.back").assertIsDisplayed()
     }
 
     @Test
     fun theTopBarBackArrowReportsUp() {
         var back = false
         render(onBack = { back = true })
-        compose.onNodeWithTag("key_export_back").performClick()
+        compose.onNodeWithTag("yourKey.header.back")
+            .assertContentDescriptionEquals("Back to settings")
+            .performClick()
         assertThat(back).isTrue()
     }
 }
