@@ -2441,21 +2441,24 @@ impl Mutation {
                 )],
             });
         }
-        let Some(user_id) =
-            store::consume_password_reset(pool, &auth::hash_of(&input.reset_token)).await?
-        else {
-            return Ok(ConfirmPasswordResetPayload {
+        let dead_link = || {
+            Ok(ConfirmPasswordResetPayload {
                 ok: None,
                 user_errors: vec![UserError::at(
                     ErrorCode::ResetTokenInvalid,
                     "reset token invalid, expired, or used",
                     vec!["resetToken".to_string()],
                 )],
-            });
+            })
         };
+        let token_hash = auth::hash_of(&input.reset_token);
+        if !store::password_reset_live(pool, &token_hash).await? {
+            return dead_link();
+        }
         let hash = auth::hash_password(&input.new_password)?;
-        store::update_password_hash(pool, user_id, &hash).await?;
-        store::revoke_sessions(pool, user_id, None, RevokedReason::Security).await?;
+        if !store::reset_password(pool, &token_hash, &hash).await? {
+            return dead_link();
+        }
         Ok(ConfirmPasswordResetPayload {
             ok: Some(true),
             user_errors: vec![],
@@ -2508,9 +2511,7 @@ impl Mutation {
             });
         }
         let hash = auth::hash_password(&input.new_password)?;
-        store::update_password_hash(pool, v.user_id, &hash).await?;
-        store::revoke_sessions(pool, v.user_id, Some(v.session_id), RevokedReason::Security)
-            .await?;
+        store::change_password(pool, v.user_id, v.session_id, &hash).await?;
         Ok(ChangePasswordPayload {
             ok: Some(true),
             user_errors: vec![],

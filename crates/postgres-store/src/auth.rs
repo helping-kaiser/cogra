@@ -2134,8 +2134,11 @@ pub async fn credentials_by_actor(
 
 /// Rotates the password hash and stamps when it was set, in one
 /// statement — the age Settings reads can never disagree with the hash.
+///
+/// One step of [`reset_password`] and [`change_password`], which end the
+/// sessions with it; a flow calls those.
 pub async fn update_password_hash(
-    pool: &PgPool,
+    executor: impl PgExecutor<'_>,
     actor_id: Uuid,
     password_hash: &str,
 ) -> Result<(), sqlx::Error> {
@@ -2145,7 +2148,7 @@ pub async fn update_password_hash(
         actor_id,
         password_hash,
     )
-    .execute(pool)
+    .execute(executor)
     .await?;
     Ok(())
 }
@@ -2413,7 +2416,20 @@ pub async fn revoke_sessions(
     reason: RevokedReason,
 ) -> Result<u64, sqlx::Error> {
     let mut tx = pool.begin().await?;
-    lock_session_chains(&mut tx, user_id).await?;
+    let revoked = revoke_sessions_on(&mut tx, user_id, keep, reason).await?;
+    tx.commit().await?;
+    Ok(revoked)
+}
+
+/// [`revoke_sessions`] on the caller's transaction, which holds the
+/// session-chain lock from here to its end.
+async fn revoke_sessions_on(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    keep: Option<Uuid>,
+    reason: RevokedReason,
+) -> Result<u64, sqlx::Error> {
+    lock_session_chains(&mut *conn, user_id).await?;
     let revoked = sqlx::query!(
         r#"WITH RECURSIVE kept AS (
                SELECT id, successor_id, revoked_reason
@@ -2431,10 +2447,9 @@ pub async fn revoke_sessions(
         keep,
         reason.as_str(),
     )
-    .execute(&mut *tx)
+    .execute(conn)
     .await?
     .rows_affected();
-    tx.commit().await?;
     Ok(revoked)
 }
 
@@ -2580,8 +2595,11 @@ pub async fn password_reset_live_email(
 
 /// Consumes a live reset token, returning its account. None when the
 /// token is unknown, expired, or already used.
+///
+/// One step of [`reset_password`]; a flow calls that, so no link is spent
+/// without the password it was spent for.
 pub async fn consume_password_reset(
-    pool: &PgPool,
+    executor: impl PgExecutor<'_>,
     token_hash: &[u8],
 ) -> Result<Option<Uuid>, sqlx::Error> {
     sqlx::query_scalar!(
@@ -2590,8 +2608,67 @@ pub async fn consume_password_reset(
          RETURNING user_id",
         token_hash,
     )
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await
+}
+
+/// Resets the password through a live link: spends the link, rotates the
+/// hash and ends every session, in one transaction (architecture.md
+/// "Atomicity"). A fault at any step leaves the link live, the old hash
+/// and every session standing. False when the link is unknown, expired or
+/// already used; nothing is written then.
+///
+/// The account is read off the link and locked ([`lock_account`]) before
+/// the link itself: an executing deletion holds the credentials row when
+/// it deletes the account's links, so the other order would be a lock
+/// cycle. The consumption then decides, under the lock, whether the link
+/// still stands.
+///
+/// The hash arrives computed, so no lock waits on the hashing; the caller
+/// asks [`password_reset_live`] before it pays for one.
+pub async fn reset_password(
+    pool: &PgPool,
+    token_hash: &[u8],
+    password_hash: &str,
+) -> Result<bool, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    let Some(user_id) = sqlx::query_scalar!(
+        "SELECT user_id FROM auth_password_resets
+         WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()",
+        token_hash,
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    else {
+        return Ok(false);
+    };
+    if !lock_account(&mut tx, user_id).await?
+        || consume_password_reset(&mut *tx, token_hash)
+            .await?
+            .is_none()
+    {
+        return Ok(false);
+    }
+    update_password_hash(&mut *tx, user_id, password_hash).await?;
+    revoke_sessions_on(&mut tx, user_id, None, RevokedReason::Security).await?;
+    tx.commit().await?;
+    Ok(true)
+}
+
+/// Changes the password from a live session: rotates the hash and ends
+/// every session but the one `keep` belongs to, in one transaction
+/// (architecture.md "Atomicity"). A fault at either step leaves the old
+/// hash and every session standing.
+pub async fn change_password(
+    pool: &PgPool,
+    user_id: Uuid,
+    keep: Uuid,
+    password_hash: &str,
+) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    update_password_hash(&mut *tx, user_id, password_hash).await?;
+    revoke_sessions_on(&mut tx, user_id, Some(keep), RevokedReason::Security).await?;
+    tx.commit().await
 }
 
 /// One email change (data-model.md `auth_email_changes`) — the two-sided
