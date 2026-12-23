@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,6 +14,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,9 +69,13 @@ import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.rememberRowLineSlot
 import com.cogra.core.designsystem.v2.atom.CograOverflowMenu
 import com.cogra.core.designsystem.v2.atom.EmptyState
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.RefreshFault
+import com.cogra.core.designsystem.v2.atom.legalDoorsArrangement
+import com.cogra.core.designsystem.v2.atom.legalDoorsFoot
+import com.cogra.core.designsystem.v2.atom.legalDoorsStand
 import com.cogra.core.designsystem.v2.media.CoverKind
 import com.cogra.core.designsystem.v2.media.CoveringLayersHost
 import com.cogra.core.designsystem.v2.media.CoversSurface
@@ -586,7 +593,7 @@ fun PostDetailScreen(
                         // arrived (HT-10).
                         isRefreshing = state.refreshing,
                         state = refreshState,
-                        enabled = pullArmed && !unresolved,
+                        enabled = pullArmed && post != null && !unresolved,
                         onRefresh = onRefresh,
                     ),
             ) {
@@ -596,10 +603,11 @@ fun PostDetailScreen(
                         state.transportFault != null && state.post == null -> Column(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
                                 .padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
                         ) {
+                            Spacer(Modifier.weight(1f))
                             ErrorLine(R.string.content_error_transport, "detail_transport_error")
                             TextButton(
                                 onClick = onRefresh,
@@ -607,6 +615,7 @@ fun PostDetailScreen(
                             ) {
                                 Text(stringResource(R.string.content_retry))
                             }
+                            LegalDoorsFoot(node = null)
                         }
                         // Nothing held and nothing arrived: the reader opened
                         // a post this device has never read. The surface says
@@ -727,14 +736,16 @@ private fun NotFoundPage(comment: Boolean) {
     } else {
         R.string.content_post_not_found to "detail_not_found"
     }
-    EmptyState(
-        testTag = testTag,
-        title = stringResource(title),
-        // The screen's column stretches the state across its gutters.
-        modifier = Modifier
-            .fillMaxWidth()
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = Space.x6, vertical = Space.x2),
-    )
+    ) {
+        // The screen's column stretches the state across its gutters.
+        EmptyState(testTag = testTag, title = stringResource(title), modifier = Modifier.fillMaxWidth())
+        LegalDoorsFoot(node = null)
+    }
 }
 
 /**
@@ -902,6 +913,7 @@ private fun PostDetailBody(
 
     PostBlockSeen(listState, post.id, seen, viewerUp = viewerAt != null)
 
+    val doorsStand = legalDoorsStand()
     // The post is a card here too, edge to edge — on the boards the post
     // wears the card and the thread stands in its own sheet over it, not as
     // a second half of this page.
@@ -914,7 +926,7 @@ private fun PostDetailBody(
         // padding `0 0 8px 0`): the clip, the newer-version line or the card
         // heads the column with no seam above it.
         contentPadding = PaddingValues(bottom = Space.x4),
-        verticalArrangement = Arrangement.spacedBy(Space.x2),
+        verticalArrangement = legalDoorsArrangement(doorsStand, Space.x2),
     ) {
         item(key = DETAIL_BLOCK_KEY) {
             // THE CLIP HEADS THE COLUMN, FLUSH ON THE CARD (ruling 100,
@@ -958,6 +970,7 @@ private fun PostDetailBody(
                 )
             }
         }
+        legalDoorsFoot(POST_DETAIL / "legal", doorsStand)
     }
 
     // Over everything, answering to nothing behind it.

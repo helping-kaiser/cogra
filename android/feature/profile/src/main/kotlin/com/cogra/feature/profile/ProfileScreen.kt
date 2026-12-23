@@ -31,6 +31,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
@@ -78,6 +80,8 @@ import com.cogra.core.designsystem.v2.atom.CograBandIcon
 import com.cogra.core.designsystem.v2.atom.CograBandIdentity
 import com.cogra.core.designsystem.v2.atom.CograRowButton
 import com.cogra.core.designsystem.v2.atom.EmptyState
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
+import com.cogra.core.designsystem.v2.atom.LegalDoorsTop
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.RefreshFault
 import com.cogra.core.designsystem.v2.atom.TabBar
@@ -436,9 +440,18 @@ fun ProfileScreen(
                 // Directly under the header, collapsing with it (FeedDeleting.md:5).
                 CollapsingTopBand(collapsingTop) { deletionBand() }
                 CollapsingTopBanner(collapsingTop) { keyBanner() }
+                // A page with nothing to read ends, and carries the doors at its foot; a
+                // deleted account's page is drawn with none.
+                if (!state.unread && state.profile?.deleted != true) {
+                    LegalDoorsTop(collapsingTop, PROFILE / "legal")
+                }
             }
         },
     ) { padding ->
+        if (state.unread) {
+            ProfileUnread(state.notFound, onRetry, Modifier.padding(padding))
+            return@Scaffold
+        }
         // The pull-to-refresh box wires up inside the Scaffold's content
         // slot (design/readme.md, "The pull-down lives on every full-screen
         // scrolling root"), and the collapsing top's gate inside IT: the
@@ -554,6 +567,35 @@ private fun ProfileBand(
     )
 }
 
+/** Nobody by this name, or no answer: nothing to read, and nothing a pull refreshes. */
+@Composable
+private fun ProfileUnread(notFound: Boolean, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+    ) {
+        if (notFound) {
+            Text(
+                text = stringResource(R.string.profile_not_found),
+                modifier = Modifier.testTag("profile_not_found"),
+            )
+        } else {
+            Text(
+                text = stringResource(R.string.error_transport),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("profile_transport_error"),
+            )
+            TextButton(onClick = onRetry, modifier = Modifier.testTag("profile_retry")) {
+                Text(stringResource(R.string.profile_retry))
+            }
+        }
+        LegalDoorsFoot(node = null)
+    }
+}
+
 @Composable
 private fun ProfileBody(
     state: ProfileUiState,
@@ -573,24 +615,6 @@ private fun ProfileBody(
                 modifier = Modifier.padding(24.dp).testTag("profile_loading"),
             )
         }
-        state.notFound -> Column(Modifier.fillMaxSize().padding(24.dp)) {
-            Text(
-                text = stringResource(R.string.profile_not_found),
-                modifier = Modifier.testTag("profile_not_found"),
-            )
-        }
-        state.transportFailed && state.profile == null ->
-            Column(Modifier.fillMaxSize().padding(24.dp)) {
-                Text(
-                    text = stringResource(R.string.error_transport),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.testTag("profile_transport_error"),
-                )
-                TextButton(onClick = actions.onRetry, modifier = Modifier.testTag("profile_retry")) {
-                    Text(stringResource(R.string.profile_retry))
-                }
-            }
         else -> state.profile?.let { profile ->
             // THE CARDS' AFTERMATH READS ON THE PAGE'S OWN SNACKBAR, and their
             // menus save and hide through the page's one overlay — as the

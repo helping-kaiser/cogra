@@ -89,6 +89,7 @@ import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograMark
 import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.FilterTrigger
+import com.cogra.core.designsystem.v2.atom.LegalDoorsTop
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.MoreFault
 import com.cogra.core.designsystem.v2.atom.RefreshFault
@@ -733,6 +734,7 @@ fun FeedScreen(
                             keyBanner()
                         }
                     }
+                    LegalDoorsTop(collapsingTop, FEED / "legal")
                 }
             },
         ) { padding ->

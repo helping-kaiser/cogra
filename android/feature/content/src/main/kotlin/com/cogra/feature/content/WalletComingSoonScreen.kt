@@ -30,6 +30,9 @@ import com.cogra.core.designsystem.v2.atom.CograBandBell
 import com.cogra.core.designsystem.v2.atom.CograBandChats
 import com.cogra.core.designsystem.v2.atom.CograBandIdentity
 import com.cogra.core.designsystem.v2.atom.ComingSoonCard
+import com.cogra.core.designsystem.v2.atom.legalDoorsArrangement
+import com.cogra.core.designsystem.v2.atom.legalDoorsFoot
+import com.cogra.core.designsystem.v2.atom.legalDoorsStand
 import com.cogra.core.designsystem.v2.token.Layout
 import com.cogra.core.designsystem.v2.token.Space
 
@@ -66,7 +69,12 @@ fun WalletComingSoonScreen(
                 bell?.let { CograBandBell(it, node = band) }
             }
         }
-        LazyColumn(state = list, modifier = Modifier.fillMaxSize().padding(top = Space.x2)) {
+        val doorsStand = legalDoorsStand()
+        LazyColumn(
+            state = list,
+            modifier = Modifier.fillMaxSize().padding(top = Space.x2),
+            verticalArrangement = legalDoorsArrangement(doorsStand),
+        ) {
             item(key = "door") {
                 ComingSoonCard(
                     headline = stringResource(R.string.content_wallet_coming_soon),
@@ -74,6 +82,7 @@ fun WalletComingSoonScreen(
                     node = WALLET / "comingSoonCard",
                 )
             }
+            legalDoorsFoot(WALLET / "legal", doorsStand)
         }
     }
 }
