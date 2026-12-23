@@ -107,7 +107,7 @@ export function playsAgain(clip: ClipKey): void {
  * list is the reader's own start of it ("the open is the deliberate act",
  * design/readme.md §13), so the stop ends. Coming back to the surface it was
  * stopped ON is no open: the clip was not playing when the reader left, so it
- * stands (PostDetailVideo.md:45, Reel.md:193).
+ * stands (PostDetailVideo.md:45).
  */
 export function takesPlace(clip: ClipKey, opened: boolean): void {
   if (!stopped.has(clip)) return;
