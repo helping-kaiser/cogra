@@ -374,8 +374,9 @@ ordinary freeze's screen or the legal hold's, by the kind.
 **One place learns it.** `AccountFreezeInterceptor` (`core:network`) reads
 `accountFreeze` from the answers of the sign-in, the refresh and `me`, and
 `ACCOUNT_FROZEN` from any other request; the part route's refusal records it
-too. All of them write `AccountFreezeStore`, bound to the account id, and
-the auth phase follows that store, so no screen handles a freeze itself and
+too. All of them write `AccountFreezeStore`, bound to the account id, through
+`FreezeHearing`, which drops an answer whose request left before that of the
+newest one heard. The auth phase follows that store, so no screen handles a freeze itself and
 a cold start stands right before the first answer. The app reads `me` on
 every return to the foreground, which is also how it learns that a freeze
 has ended.

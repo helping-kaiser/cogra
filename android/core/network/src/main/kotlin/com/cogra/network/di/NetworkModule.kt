@@ -66,6 +66,7 @@ import com.cogra.network.auth.AccountFreezeInterceptor
 import com.cogra.network.auth.BearerInterceptor
 import com.cogra.network.requestBound
 import com.cogra.network.auth.ElapsedClock
+import com.cogra.network.auth.FreezeHearing
 import com.cogra.network.auth.SessionGate
 import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.AccountDeletionRepositoryImpl
@@ -160,13 +161,13 @@ internal object NetworkProvidesModule {
         gate: SessionGate,
         bound: RequestBound,
         tokens: TokenStore,
-        freezes: AccountFreezeStore,
+        hearing: FreezeHearing,
     ): ApolloClient =
         ApolloClient.Builder()
             .serverUrl(endpoint)
             .requestBound(bound)
             .addHttpInterceptor(BearerInterceptor(gate))
-            .addInterceptor(AccountFreezeInterceptor(tokens, freezes))
+            .addInterceptor(AccountFreezeInterceptor(tokens, hearing))
             .build()
 
     /**
@@ -183,8 +184,8 @@ internal object NetworkProvidesModule {
         refresher: Provider<SessionRefresher>,
         @GraphqlEndpoint endpoint: String,
         bound: RequestBound,
-        freezes: AccountFreezeStore,
-    ): PartUploader = PartUploader(tokens, refresher, endpoint, bound, freezes = freezes)
+        hearing: FreezeHearing,
+    ): PartUploader = PartUploader(tokens, refresher, endpoint, bound, hearing = hearing)
 
     @Provides
     @Singleton

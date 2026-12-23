@@ -10,7 +10,8 @@
 //   sign-in leg carries a token of its own, and a mailed link belongs to the
 //   account it was mailed to, which need not be the one signed in.
 //
-// The upload's part route is no GraphQL and records its own (ChunkedUpload.kt).
+// The upload's part route is no GraphQL and records its own (ChunkedUpload.kt). Both
+// go through FreezeHearing, which keeps answers in the order their requests left.
 
 package com.cogra.network.auth
 
@@ -20,9 +21,7 @@ import com.apollographql.apollo.api.Mutation
 import com.apollographql.apollo.api.Operation
 import com.apollographql.apollo.interceptor.ApolloInterceptor
 import com.apollographql.apollo.interceptor.ApolloInterceptorChain
-import com.cogra.domain.CograLog
 import com.cogra.domain.freeze.AccountFreeze
-import com.cogra.domain.freeze.AccountFreezeStore
 import com.cogra.domain.store.TokenStore
 import com.cogra.network.ACCOUNT_FROZEN
 import com.cogra.network.graphql.ConfirmAccountDeletionMutation
@@ -41,31 +40,32 @@ import com.cogra.network.graphql.type.AccountFreeze as WireFreeze
 
 class AccountFreezeInterceptor(
     private val tokens: TokenStore,
-    private val freezes: AccountFreezeStore,
+    private val hearing: FreezeHearing,
 ) : ApolloInterceptor {
 
     override fun <D : Operation.Data> intercept(
         request: ApolloRequest<D>,
         chain: ApolloInterceptorChain,
     ): Flow<ApolloResponse<D>> = flow {
+        val departure = hearing.leaving()
         // Read before the send: a refusal belongs to the session that asked.
         val asking = if (request.speaksForTheSession()) sessionAccount() else null
-        emitAll(chain.proceed(request).onEach { learn(it, asking) })
+        emitAll(chain.proceed(request).onEach { learn(it, departure, asking) })
     }
 
-    private suspend fun learn(response: ApolloResponse<*>, asking: String?) {
+    private suspend fun learn(response: ApolloResponse<*>, departure: Long, asking: String?) {
         when (val data = response.data) {
-            is LogInMutation.Data -> data.logIn.auth?.authSessionFields?.let { learn(it) }
-            is RefreshSessionMutation.Data -> data.refreshSession.auth?.authSessionFields?.let { learn(it) }
-            is MeQuery.Data -> data.me?.let { freezes.learned(it.id, it.accountFreeze?.toDomain()) }
+            is LogInMutation.Data -> data.logIn.auth?.authSessionFields?.let { learn(it, departure) }
+            is RefreshSessionMutation.Data -> data.refreshSession.auth?.authSessionFields?.let { learn(it, departure) }
+            is MeQuery.Data -> data.me?.let { hearing.heard(departure, it.id, it.accountFreeze?.toDomain()) }
         }
         val refusal = response.errors?.firstOrNull { it.extensions?.get("code") == ACCOUNT_FROZEN } ?: return
         val kind = AccountFreeze.ofWire(refusal.extensions?.get("accountFreeze") as? String)
-        asking?.let { freezes.learned(it, kind) }
+        asking?.let { hearing.heard(departure, it, kind) }
     }
 
-    private suspend fun learn(session: AuthSessionFields) {
-        session.user?.let { freezes.learned(it.id, it.accountFreeze?.toDomain()) }
+    private suspend fun learn(session: AuthSessionFields, departure: Long) {
+        session.user?.let { hearing.heard(departure, it.id, it.accountFreeze?.toDomain()) }
     }
 
     private suspend fun sessionAccount(): String? = try {
@@ -83,12 +83,3 @@ private fun ApolloRequest<*>.speaksForTheSession(): Boolean =
         operation !is ConfirmEmailChangeMutation &&
         operation !is ConfirmAccountDeletionMutation &&
         httpHeaders.orEmpty().none { it.name == EXPLICIT_BEARER_HEADER || it.name == ANONYMOUS_HEADER }
-
-/** Records what the server said; a disk that does not take it never costs the caller its answer. */
-internal suspend fun AccountFreezeStore.learned(account: String, freeze: AccountFreeze?) {
-    try {
-        record(account, freeze)
-    } catch (e: IOException) {
-        CograLog.w("AccountFreeze", e) { "could not keep the account's freeze" }
-    }
-}

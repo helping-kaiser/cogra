@@ -6,15 +6,14 @@ package com.cogra.network.repo
 
 import com.cogra.domain.CograLog
 import com.cogra.domain.freeze.AccountFreeze
-import com.cogra.domain.freeze.AccountFreezeStore
 import com.cogra.domain.media.PartFailure
 import com.cogra.domain.media.UploadProgress
 import com.cogra.domain.media.UploadRetry
 import com.cogra.domain.store.TokenStore
 import com.cogra.network.ACCOUNT_FROZEN
 import com.cogra.network.RequestBound
+import com.cogra.network.auth.FreezeHearing
 import com.cogra.network.auth.SessionRefresher
-import com.cogra.network.auth.learned
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -67,7 +66,7 @@ class PartUploader(
     // instead of waiting out the real one.
     private val io: CoroutineDispatcher = Dispatchers.IO,
     /** Learns a freeze from a part refused for one; the GraphQL answers record their own. */
-    private val freezes: AccountFreezeStore? = null,
+    private val hearing: FreezeHearing? = null,
 ) {
 
     /**
@@ -225,6 +224,7 @@ class PartUploader(
                 return PartResult.NoToken
             }
         val access = session.accessToken
+        val departure = hearing?.leaving() ?: 0L
         val connection = runCatching {
             URI(partUrl(uploadId, partNumber)).toURL().openConnection() as HttpURLConnection
         }.getOrElse { return PartResult.Transient }
@@ -248,7 +248,7 @@ class PartUploader(
                     PartResult.Limited(retryAfterMs(connection.getHeaderField(RETRY_AFTER), System.currentTimeMillis()))
                 // Anything else below 500 is an answer about the
                 // request, and repeating it changes nothing.
-                in 400..499 -> refused(connection, code, session.accountId)
+                in 400..499 -> refused(connection, code, session.accountId, departure)
                 else -> if (code >= SERVER_ERROR) PartResult.Transient else PartResult.Refused
             }
         } catch (_: IOException) {
@@ -260,10 +260,15 @@ class PartUploader(
     }
 
     /** The route's refusal; one for a frozen account names the freeze in its body (api-spec.md). */
-    private suspend fun refused(connection: HttpURLConnection, code: Int, account: String): PartResult {
-        if (code == HttpURLConnection.HTTP_FORBIDDEN && freezes != null) {
+    private suspend fun refused(
+        connection: HttpURLConnection,
+        code: Int,
+        account: String,
+        departure: Long,
+    ): PartResult {
+        if (code == HttpURLConnection.HTTP_FORBIDDEN && hearing != null) {
             val body = runCatching { connection.errorStream?.use { it.readBytes().decodeToString() } }.getOrNull()
-            freezeOf(body)?.let { freezes.learned(account, it) }
+            freezeOf(body)?.let { hearing.heard(departure, account, it) }
         }
         return PartResult.Refused
     }
