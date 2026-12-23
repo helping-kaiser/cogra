@@ -51,8 +51,8 @@ class SignOutKeepingTest {
         "the key" to "acct:$A:actor_seed",
         "the don't-remember choice" to "acct:$A:forget_on_sign_out",
         "the device lock" to "acct:$A:device_lock_id",
-        "the draft" to "compose_draft:$A",
-        "the did-not-land card" to "compose_sealed:$A:node-1",
+        "the draft" to composeDraftKey(A),
+        "the did-not-land card" to composeSealedPrefix(A) + "write-1",
         "the picks kept pending" to keptPicksKey(A),
         "the rows on DidntSign" to didntSignKey(A),
         "the seen record" to seenRecordKey(A),
@@ -100,6 +100,9 @@ class SignOutKeepingTest {
     @Test
     fun `the ordinary don't-remember sign-out clears every one of them`() = runTest {
         val w = full()
+        for ((what, name) in kept) {
+            assertWithMessage("%s is there to begin with", what).that(w.encrypted.get(name)).isNotNull()
+        }
         SignOut(
             RevokingSessions(),
             w.identity,
