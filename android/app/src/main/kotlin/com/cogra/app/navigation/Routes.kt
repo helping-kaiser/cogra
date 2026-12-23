@@ -5,6 +5,7 @@ package com.cogra.app.navigation
 
 import com.cogra.feature.content.CHATS_FROM_FEED
 import com.cogra.feature.content.StreamOrigin
+import com.cogra.feature.legal.LegalDoor
 import kotlinx.serialization.Serializable
 
 /**
@@ -39,16 +40,23 @@ data class InviteEntry(val inviteId: String? = null, val invalid: Boolean = fals
 
 /**
  * The application form, holding a checked link and its inviter (`Join`):
- * the handle, the name the heading says and the picture, as the check served
+ * the handle, the written name where there is one and the picture, as the check served
  * them (Join.md:9).
  */
 @Serializable
 data class Join(
     val inviteId: String,
     val inviterHandle: String,
-    val inviterName: String = inviterHandle,
+    val inviterName: String? = null,
     val inviterAvatarUrl: String? = null,
 )
+
+/**
+ * The frozen account's screen, alone in place of the whole shell (AccountFrozen.md,
+ * AccountFrozenHold.md). The root of [AuthPhase.FROZEN], never navigated to by a door.
+ */
+@Serializable
+data object Frozen
 
 @Serializable
 data object Login
@@ -268,13 +276,17 @@ data class AvatarFlow(val uri: String, val fromEdit: Boolean)
 
 /**
  * Invites (Invites.md). [from] names the door it was opened from, which the
- * back arrow reads (`notifications`, `kept-picks`; the reader's own profile
- * otherwise — Invites.md:97).
+ * back arrow reads (`profile`, `notifications`, `kept-picks` — Invites.md:151).
+ * A link names none, and the arrow reads a plain `Back` (Invites.md:153), so
+ * every other in-app door passes its own.
  */
 @Serializable
 data class Invites(val from: String? = null)
 
-/** Invites opened from the kept picks' review or seal: its back reads `Back to Kept picks` (Invites.md:111). */
+/** Invites opened from the reader's own profile: its back reads `Back to your profile` (Invites.md:151). */
+internal const val INVITES_FROM_PROFILE = "profile"
+
+/** Invites opened from the kept picks' review or seal: its back reads `Back to Kept picks` (Invites.md:151). */
 internal const val INVITES_FROM_KEPT_PICKS = "kept-picks"
 
 /**
@@ -355,13 +367,13 @@ data class ChangeEmailLinked(val token: String)
 @Serializable
 data class About(val plainBack: Boolean = false)
 
-/** The Terms; [plainBack] when the join form's door opened them (Terms.md). */
+/** The Terms, opened from [door]: its arrow's words, and where an acceptance returns (TermsAccept.md). */
 @Serializable
-data class Terms(val plainBack: Boolean = false)
+data class Terms(val door: LegalDoor)
 
-/** The Privacy Policy; [plainBack] as the Terms carry it (Privacy.md). */
+/** The Privacy Policy, opened from [door] (Privacy.md). */
 @Serializable
-data class PrivacyPolicy(val plainBack: Boolean = false)
+data class PrivacyPolicy(val door: LegalDoor)
 
 /** The deletion's request screen (`DeleteAccount`), opened from the Settings row. */
 @Serializable

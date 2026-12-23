@@ -46,6 +46,7 @@ import com.cogra.domain.feed.FeedRepository
 import com.cogra.domain.feed.RankedEntry
 import com.cogra.domain.feed.ReaderDefaultStore
 import com.cogra.domain.feed.SettlingRow
+import com.cogra.domain.freeze.AccountFreezeStore
 import com.cogra.domain.hidden.HiddenRepository
 import com.cogra.domain.history.HistoryRepository
 import com.cogra.domain.history.SeenHistorySource
@@ -119,6 +120,7 @@ import com.cogra.domain.testing.FakeSeenRecordStore
 import com.cogra.domain.testing.FakeStorageHealth
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.FakeTraceRepository
+import com.cogra.domain.testing.InMemoryAccountFreezeStore
 import com.cogra.domain.testing.InMemoryAnnouncedReleaseStore
 import com.cogra.domain.testing.InMemoryCommittedFilterStore
 import com.cogra.domain.testing.InMemoryKeptPickStore
@@ -394,6 +396,15 @@ class ScriptedSettingsRepository(private val accounts: ScriptedAccountRepository
     override suspend fun setDefaultLicense(license: LicenseChoice?): Outcome<LicenseChoice?> {
         defaultLicense = license
         return Outcome.Success(license)
+    }
+
+    /** What each save of `Always unveil` answers; a test may hold it open. */
+    var unveilSave: suspend (Boolean) -> Outcome<Int?> = { on -> Outcome.Success(if (on) 0 else null) }
+    val unveilSaves = mutableListOf<Boolean>()
+
+    override suspend fun setAlwaysUnveil(on: Boolean): Outcome<Int?> {
+        unveilSaves += on
+        return unveilSave(on)
     }
 
     override suspend fun confirmEmailChange(code: String): Outcome<AccountEmail> {
@@ -937,6 +948,13 @@ object FakeBindingsModule {
 
     @Provides
     fun readerDefaultStore(fake: InMemoryReaderDefaultStore): ReaderDefaultStore = fake
+
+    @Provides
+    @Singleton
+    fun inMemoryAccountFreezeStore(): InMemoryAccountFreezeStore = InMemoryAccountFreezeStore()
+
+    @Provides
+    fun accountFreezeStore(fake: InMemoryAccountFreezeStore): AccountFreezeStore = fake
 
     @Provides
     @Singleton

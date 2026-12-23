@@ -82,11 +82,17 @@ describe("a media tap's route", () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
+  // Reel.md:37: a clip whose shape the post does not state streams like any
+  // other.
+  it("an_unprobed_clip_tap_opens_the_stream_on_that_clip", () => {
+    card(null);
+    expect(screen.getByTestId("card-stream-link")).toHaveAttribute("href", "/reel/p1");
+  });
+
   it.each([
     ["a_wide_clip_tap_opens_the_post", "16:9"],
     ["a_barely_wide_clip_tap_opens_the_post", "101:100"],
     ["a_picture_tap_opens_the_post", "photo"],
-    ["an_unprobed_clip_tap_opens_the_post", null],
   ] as const)("%s", (_name, ratio) => {
     card(ratio);
     expect(screen.queryByTestId("card-stream-link")).toBeNull();

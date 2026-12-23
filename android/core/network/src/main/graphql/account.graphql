@@ -10,6 +10,9 @@ query Me {
       value
     }
     accountState
+    # The freeze the account is under, null while none stands: the shell turns
+    # to the frozen screen on it, and back when it is gone.
+    accountFreeze
     hasReciprocated
     vouchBackDismissed
     # The attached key the device's slot is checked against: a slot key

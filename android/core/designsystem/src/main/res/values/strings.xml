@@ -454,6 +454,13 @@
          one thing, and the whole block is the reveal. -->
     <string name="sensitive_veil_description">%1$s. %2$s</string>
 
+    <!-- The question before a veil lifts, and its three answers
+         (ShowSensitiveConfirm.md). -->
+    <string name="show_sensitive_title">Show sensitive content?</string>
+    <string name="show_sensitive_cancel">Cancel</string>
+    <string name="show_sensitive_show">Show</string>
+    <string name="show_sensitive_always">Always show</string>
+
     <!-- A surface that has nothing to show yet
          (design/components/states/EmptyState.jsx). A line of text, never
          a spinner: motion clarifies where something came from and never

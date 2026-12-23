@@ -6,6 +6,7 @@
 package com.cogra.app.navigation
 
 import android.content.Intent
+import android.hardware.biometrics.BiometricManager
 import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -45,6 +46,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowBiometricManager
 import java.time.Instant
 import javax.inject.Inject
 
@@ -133,6 +136,62 @@ class DeletionNavGraphTest {
         waitForRoute<Settings>()
     }
 
+    /** A device with nothing to unlock: the one unlock a test can answer without the system's own prompt. */
+    private fun withoutAScreenLock() =
+        Shadow.extract<ShadowBiometricManager>(compose.activity.getSystemService(BiometricManager::class.java))
+            .setCanAuthenticate(false)
+
+    /** The key step on a host, over the real holder: nothing is shown until the reader presses past the warning. */
+    private fun showTheKeyOn(step: String) {
+        waitForTag("$step.show.action")
+        compose.onNodeWithTag("$step.pem.value", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("$step.show.action", useUnmergedTree = true).performScrollTo().performClick()
+        waitForTag("key_gate_continue")
+        compose.onNodeWithTag("key_gate_continue").performClick()
+        waitForTag("$step.pem.value")
+        compose.onNodeWithTag("$step.hex.value", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `the_request_shows_the_key_above_its_commitment`() {
+        withoutAScreenLock()
+        signInAs(AccountState.MEMBER)
+        deletions.standing = Outcome.Success(DeletionStanding(AccountDeletionPath.BY_LINK, null))
+        render()
+        waitForRoute<Feed>()
+        open(DeleteAccount)
+        showTheKeyOn("deleteAccount.export")
+        assertThat(deletions.requests).isEmpty()
+    }
+
+    @Test
+    fun `the_grace_page_shows_the_key_above_cancel`() {
+        withoutAScreenLock()
+        signInAs(AccountState.MEMBER)
+        deletions.standing = Outcome.Success(DeletionStanding(AccountDeletionPath.BY_LINK, grace))
+        render()
+        waitForRoute<Feed>()
+        open(DeleteAccountPending)
+        showTheKeyOn("deleteAccount.export")
+        assertThat(deletions.cancels).isEqualTo(0)
+    }
+
+    @Test
+    fun `signing_out_without_a_backup_shows_the_key_and_stays_signed_in`() {
+        withoutAScreenLock()
+        signInAs(AccountState.MEMBER)
+        identity.forgetOnSignOut = true
+        render()
+        waitForRoute<Feed>()
+        open(Settings)
+        waitForTag("settings.leaving.leave")
+        compose.onNodeWithTag("settings.leaving.leave", useUnmergedTree = true).performScrollTo().performClick()
+        waitForTag("settings.dialog.recovery")
+        showTheKeyOn("settings.dialog.export")
+        compose.onNodeWithTag("settings.dialog", useUnmergedTree = true).assertExists()
+        assertThat(runBlocking { tokens.current() }).isNotNull()
+    }
+
     @Test
     fun `a_locked_row_answers_on_settings_and_opens_nothing`() {
         signInAs(AccountState.APPLICANT)
@@ -157,7 +216,7 @@ class DeletionNavGraphTest {
         waitForRoute<Feed>()
         open(DeleteAccount)
         waitForTag("deleteAccount.commit:applicant")
-        compose.onNodeWithTag("deleteAccount.commit:applicant", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("deleteAccount.commit:applicant", useUnmergedTree = true).performScrollTo().performClick()
 
         compose.waitUntilAtLeastOneExists(hasText("Your account is deleted."), timeoutMillis = 30_000)
         assertThat(deletions.applicantDeletes).isEqualTo(1)
@@ -275,7 +334,7 @@ class DeletionNavGraphTest {
         waitForTag("deleteAccount.cancel")
 
         deletions.standing = Outcome.Success(DeletionStanding(AccountDeletionPath.BY_LINK, null))
-        compose.onNodeWithTag("deleteAccount.cancel", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("deleteAccount.cancel", useUnmergedTree = true).performScrollTo().performClick()
         waitForRoute<Settings>()
         compose.waitUntilAtLeastOneExists(
             hasText("Canceled — your account stays."),

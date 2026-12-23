@@ -127,13 +127,26 @@ describe("past the clips loaded (Reel.md:47-49; the fill rule)", () => {
   it("a_window_with_no_stream_clip_loads_the_next", async () => {
     const origin = pages([
       { rows: [post("w1", "16:9"), post("p1", "photo")], hasMore: true },
-      { rows: [post("un", null)], hasMore: true },
+      { rows: [post("w2", "16:9")], hasMore: true },
       { rows: [post("d")], hasMore: true },
     ]);
     const stream = openStream({ origin: { kind: "feed" }, rows: [post("a")], startId: "a", more: origin.load, hasMore: true });
     await flush();
     expect(origin.asked()).toBe(3);
     expect(ids(stream.snapshot.clips)).toEqual(["a", "d"]);
+    expect(stream.snapshot.hasMore).toBe(true);
+  });
+
+  // Reel.md:37: a clip whose shape the post does not state is a stream clip.
+  it("a_window_whose_only_clip_states_no_shape_stops_the_fill", async () => {
+    const origin = pages([
+      { rows: [post("un", null)], hasMore: true },
+      { rows: [post("d")], hasMore: true },
+    ]);
+    const stream = openStream({ origin: { kind: "feed" }, rows: [post("a")], startId: "a", more: origin.load, hasMore: true });
+    await flush();
+    expect(origin.asked()).toBe(1);
+    expect(ids(stream.snapshot.clips)).toEqual(["a", "un"]);
     expect(stream.snapshot.hasMore).toBe(true);
   });
 

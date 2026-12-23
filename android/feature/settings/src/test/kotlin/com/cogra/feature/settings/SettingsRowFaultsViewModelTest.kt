@@ -74,6 +74,7 @@ class SettingsRowFaultsViewModelTest {
         deviceLock,
         ReaderDefaults(InMemoryReaderDefaultStore(), tokens),
         InMemoryKeptPickStore(),
+        sealedSetOver(custody, tokens, sessions),
     ).also {
         it.clock = { NOW }
         it.refresh()
