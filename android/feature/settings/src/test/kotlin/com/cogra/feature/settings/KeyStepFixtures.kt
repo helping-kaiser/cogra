@@ -10,6 +10,7 @@ import com.cogra.core.designsystem.KeyGate
 import com.cogra.core.designsystem.KeyGateResult
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.identity.ExportActorKey
+import com.cogra.domain.store.ActorSeedState
 import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeTokenStore
@@ -24,6 +25,12 @@ internal class KeyStepDevice(holdsKey: Boolean = true) {
     var reading: (ByteArray?) -> ByteArray? = { it }
     private val store = object : IdentityStore by identity {
         override suspend fun actorSeed(): ByteArray? = reading(identity.seed)
+
+        override suspend fun actorSeedState(): ActorSeedState = when {
+            reading(identity.seed) != null -> ActorSeedState.PRESENT
+            identity.seed != null -> ActorSeedState.UNREADABLE
+            else -> ActorSeedState.ABSENT
+        }
     }
     val holder = KeyExportViewModel(ExportActorKey(store), store, tokens)
 

@@ -1435,7 +1435,7 @@ class CograNavGraphTest {
     fun theYourKeyRowAsksNothingWhereThisPhoneHoldsNoKey() {
         openSettings(holdsKey = false)
         compose.onNodeWithTag("settings.backup.key").performScrollTo().performClick()
-        waitForTag("key_export_no_actor")
+        waitForTag("yourKey.notice")
         standsAt<KeyExport>()
         compose.onNodeWithTag("key_gate_no_lock").assertDoesNotExist()
         compose.onNodeWithTag("key_export_reveal").assertDoesNotExist()

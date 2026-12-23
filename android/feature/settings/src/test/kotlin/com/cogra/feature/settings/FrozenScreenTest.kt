@@ -165,6 +165,16 @@ class FrozenScreenTest {
     }
 
     @Test
+    fun `a kept key that will not open draws no step and asks no unlock`() {
+        device.reading = { null }
+        ordinary()
+        compose.waitForIdle()
+        none("frozen.export")
+        none("key_step_no_key")
+        assertThat(gate.asked).isEqualTo(0)
+    }
+
+    @Test
     fun `the sign-out reads Signing out in its place after 200ms`() {
         compose.mainClock.autoAdvance = false
         held(signingOut = true)

@@ -65,6 +65,7 @@ private fun NavGraphBuilder.settingsPages(shell: ShellScope) = with(shell) {
             // "Back to settings", from the backup page as well (YourKey.md:31-33).
             onBack = { if (!navController.popBackStack<Settings>(inclusive = false)) navController.navigateUp() },
             takeUnlock = { entry.takeResult(keyUnlockedKey) == thisProcess },
+            onRestoreKey = { navController.navigate(Restore) },
             deletionBand = deletionBand(node = null),
         )
     }

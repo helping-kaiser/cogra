@@ -2,13 +2,16 @@ package com.cogra.feature.settings
 
 import com.cogra.domain.identity.ExportActorKey
 import com.cogra.domain.identity.SecretKind
+import com.cogra.domain.store.ActorSeedState
 import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.testing.FakeIdentityStore
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -212,7 +215,57 @@ class KeyExportViewModelTest {
         assertThat(device.holder.state.value.secrets.isEmpty()).isTrue()
     }
 
+    /** M12: the key is stored and will not open, so there is nothing to ask the unlock for. */
+    @Test
+    fun aStoredKeyThatWillNotOpenIsNotGivenFromTheFirst() = runTest(dispatcher) {
+        val device = KeyStepDevice()
+        device.reading = { null }
+        val stands = mutableListOf<KeyStepStand>()
+        // Unconfined, so no state in between is missed: ASKING would raise the unlock.
+        val watch = launch(UnconfinedTestDispatcher(testScheduler)) {
+            device.holder.state.collect { stands += it.stand }
+        }
+
+        device.holder.onStepOpened()
+        idle()
+        watch.cancel()
+
+        assertThat(stands).containsExactly(KeyStepStand.NONE, KeyStepStand.NOT_GIVEN).inOrder()
+        assertThat(device.holder.state.value.secrets.isEmpty()).isTrue()
+    }
+
     // -------------------------------------------------------- Your key's page
+
+    /** The page tells the two apart as the step does: the line for one, the notice for the other. */
+    @Test
+    fun aPageWhoseKeyWillNotOpenSaysTheStepsLine() = runTest(dispatcher) {
+        listOf(true, false).forEach { unlocked ->
+            val device = KeyStepDevice()
+            device.reading = { null }
+            device.holder.onPageOpened(unlocked)
+            idle()
+            assertThat(device.holder.state.value.stand).isEqualTo(KeyStepStand.NOT_GIVEN)
+        }
+    }
+
+    /** YourKeyAbsent.md: "the key is restored from here", and it is shown behind an unlock alone. */
+    @Test
+    fun aPageOpenedAgainAfterARestoreAsksForTheUnlock() = runTest(dispatcher) {
+        val device = KeyStepDevice(holdsKey = false)
+        device.holder.onPageOpened(unlocked = false)
+        idle()
+
+        device.holder.onPageOpened(unlocked = false)
+        assertThat(device.holder.state.value.revealed).isTrue()
+        idle()
+        assertThat(device.holder.state.value.revealed).isTrue()
+
+        device.identity.seed = ByteArray(32)
+        device.holder.onPageOpened(unlocked = false)
+        idle()
+        assertThat(device.holder.state.value.stand).isEqualTo(KeyStepStand.REFUSED)
+        assertThat(device.holder.state.value.secrets.isEmpty()).isTrue()
+    }
 
     @Test
     fun aPageOpenedBehindAnUnlockShowsTheKey() = runTest(dispatcher) {
@@ -279,5 +332,8 @@ class KeyExportViewModelTest {
     private fun slowStore(seed: suspend () -> ByteArray?): IdentityStore =
         object : IdentityStore by FakeIdentityStore() {
             override suspend fun actorSeed(): ByteArray? = seed()
+
+            override suspend fun actorSeedState(): ActorSeedState =
+                if (seed() != null) ActorSeedState.PRESENT else ActorSeedState.ABSENT
         }
 }

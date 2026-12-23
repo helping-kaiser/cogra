@@ -6,9 +6,6 @@
 
 package com.cogra.feature.settings
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -16,13 +13,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.cogra.core.designsystem.KeyGate
 import com.cogra.core.designsystem.KeyGateResult
-import com.cogra.core.designsystem.openScreenLockSettings
+import com.cogra.core.designsystem.v2.atom.ButtonKind
+import com.cogra.core.designsystem.v2.atom.CograButton
+import com.cogra.core.designsystem.v2.atom.DialogSurface
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -65,34 +61,31 @@ internal fun rememberKeyGateRunner(gate: KeyGate): KeyGateRunner {
     return remember(scope, gate, title) { KeyGateRunner(scope, gate, title) }
 }
 
-/** The no-lock warning. Setting a lock is the emphasized answer. */
+/**
+ * `This phone has no screen lock` (NoScreenLock.jsx, NoScreenLock.md), the one
+ * dialog of every act the gate guards. `Cancel` is the filled answer in the
+ * right-hand slot, and the scrim and system Back take it too.
+ */
 @Composable
 internal fun KeyGateWarning(runner: KeyGateRunner) {
     if (runner.pending == null) return
-    val context = LocalContext.current
-    AlertDialog(
-        onDismissRequest = runner::dismiss,
-        title = { Text(stringResource(R.string.key_gate_no_lock_title)) },
-        text = { Text(stringResource(R.string.key_gate_no_lock_body)) },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    runner.dismiss()
-                    openScreenLockSettings(context)
-                },
-                modifier = Modifier.testTag("key_gate_set_lock"),
-            ) {
-                Text(stringResource(R.string.key_gate_no_lock_set))
-            }
-        },
-        dismissButton = {
-            TextButton(
+    DialogSurface(
+        title = stringResource(R.string.key_gate_no_lock_title),
+        paragraphs = listOf(stringResource(R.string.key_gate_no_lock_body)),
+        onScrimPress = runner::dismiss,
+        testTag = "key_gate_no_lock",
+        actions = {
+            CograButton(
+                text = stringResource(R.string.key_gate_no_lock_continue),
                 onClick = runner::continueAnyway,
-                modifier = Modifier.testTag("key_gate_continue"),
-            ) {
-                Text(stringResource(R.string.key_gate_no_lock_continue))
-            }
+                kind = ButtonKind.Text,
+                testTag = "key_gate_continue",
+            )
+            CograButton(
+                text = stringResource(R.string.key_gate_no_lock_cancel),
+                onClick = runner::dismiss,
+                testTag = "key_gate_cancel",
+            )
         },
-        modifier = Modifier.testTag("key_gate_no_lock"),
     )
 }

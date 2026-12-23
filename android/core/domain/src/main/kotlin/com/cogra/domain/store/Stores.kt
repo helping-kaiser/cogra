@@ -61,6 +61,18 @@ interface TokenStore {
     suspend fun clear()
 }
 
+/** What the active account's key slot holds, and nothing of the key itself. */
+enum class ActorSeedState {
+    /** A key is stored and opens. */
+    PRESENT,
+
+    /** The slot is empty, or no account is active. */
+    ABSENT,
+
+    /** A key is stored and will not open. */
+    UNREADABLE,
+}
+
 /**
  * The device-held actor identity and the onboarding state that must
  * survive process death: the actor seed (exportable — it goes into the
@@ -81,6 +93,13 @@ interface TokenStore {
  */
 interface IdentityStore {
     suspend fun actorSeed(): ByteArray?
+
+    /**
+     * Whether [actorSeed] has a key to give, telling a stored key that will
+     * not open from none stored, which its null cannot. Reads only: no record
+     * is stored, moved or removed. A store that cannot be read at all throws.
+     */
+    suspend fun actorSeedState(): ActorSeedState
 
     suspend fun saveActorSeed(seed: ByteArray)
 

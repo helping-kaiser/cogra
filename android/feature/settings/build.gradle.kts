@@ -24,14 +24,18 @@ android {
     }
 }
 
-// AboutBoardTest reads the About topics from `About.jsx` at test time, so
-// the board is declared as an input (Gradle user manual, "Incremental
-// build") — undeclared, a board edit would reuse a stale pass. The relative
-// path rests on `workingDir`.
+// AboutBoardTest reads the About topics from `About.jsx` at test time, and
+// KeyAbsentNoticeTest the registered paths from `nodes.json`, so each file
+// is declared as an input (Gradle user manual, "Incremental build") —
+// undeclared, an edit there would reuse a stale pass. The relative paths rest
+// on `workingDir`.
 tasks.withType<Test>().configureEach {
     workingDir = projectDir
     inputs.file(file("../../../design/designs/canonical/screens/About.jsx"))
         .withPropertyName("aboutBoard")
+        .withPathSensitivity(PathSensitivity.NONE)
+    inputs.file(file("../../../design/designs/canonical/nodes.json"))
+        .withPropertyName("nodeRegistry")
         .withPathSensitivity(PathSensitivity.NONE)
 }
 
