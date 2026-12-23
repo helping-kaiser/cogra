@@ -61,7 +61,7 @@
       "x": 0,
       "y": 1060,
       "w": 390,
-      "h": 1088,
+      "h": 1016,
       "page": "entry"
     },
     {
@@ -86,7 +86,7 @@
       "file": "KeyCeremony.dc.html",
       "title": "Your key",
       "x": 0,
-      "y": 2240,
+      "y": 2168,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -304,7 +304,7 @@
       "x": 0,
       "y": 5304,
       "w": 390,
-      "h": 1100,
+      "h": 1028,
       "page": "entry"
     },
     {
@@ -356,7 +356,7 @@
       "file": "ResetNew.dc.html",
       "title": "Set a new password",
       "x": 0,
-      "y": 6496,
+      "y": 6424,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -410,7 +410,7 @@
       "file": "OnboardingSteps.dc.html",
       "title": "Intro · your own steps",
       "x": 0,
-      "y": 7432,
+      "y": 7360,
       "w": 390,
       "h": 844,
       "page": "entry"

@@ -15129,14 +15129,14 @@ Backlog 425 to 428 are closed, 430 to 432 filed.
   2753 distinct paths, 706 rule entries.
 
 **The key step's failure line, and the held ways out (jakob 2026-12-23, M12
-and M14).** The key step gains a fourth
-form, `fault`: the lead and under it `This browser no longer holds your key.`
-in the failure voice, with no key, field or button. `DeleteAccount`,
-`DeleteAccountPending` and `SignOutConfirm` draw it by their `gate` chip,
-`YourKey` reads the same line by its `read` chip's `failed`, and `YourKeyGate`
-reads `There's no backup on the server to open.` above `Show my key` by its
-`fault` chip's `no-backup`, the field keeping what was typed. The ways out of Join and of the new password form are held
-from 200ms after the press until its answer comes (`Join.md:55`,
+and M14).** The key step gains a fourth form, `fault`: the lead and under it
+`This browser no longer holds your key.` in the failure voice, with no key,
+field or button. `DeleteAccount`, `DeleteAccountPending` and `SignOutConfirm`
+draw it by their `gate` chip, `YourKey` reads the same line by its `read`
+chip's `failed`, and `YourKeyGate` reads `There's no backup on the server to
+open.` above `Show my key` by its `fault` chip's `no-backup`, the field
+keeping what was typed. The ways out of Join and of the new password form are
+held from 200ms after the press until its answer comes (`Join.md:55`,
 `ResetNew.md:71`; jakob 2026-11-11).
 
 - **Registry:** nothing lost; 274 boards, 11195 board-paths, 2760 distinct
