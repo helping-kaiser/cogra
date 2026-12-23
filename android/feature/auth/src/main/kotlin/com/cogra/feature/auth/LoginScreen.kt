@@ -31,6 +31,7 @@ import com.cogra.core.designsystem.v2.atom.CograPasswordField
 import com.cogra.core.designsystem.v2.atom.CograTextField
 import com.cogra.core.designsystem.v2.atom.EntrancePage
 import com.cogra.core.designsystem.v2.atom.EntranceWayOut
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.token.Space
@@ -125,6 +126,7 @@ fun LoginScreen(
             EntranceWayOut(stringResource(R.string.login_join), unlessHeld(onJoin), (SIGN_IN / "invite").tag)
             EntranceWayOut(stringResource(R.string.login_browse), unlessHeld(onBrowse), "login_browse")
         }
+        LegalDoorsFoot(SIGN_IN / "legal", everyReader = true, held = held)
     }
 }
 

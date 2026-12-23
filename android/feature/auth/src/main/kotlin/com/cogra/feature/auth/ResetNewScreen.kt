@@ -30,12 +30,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.withResumed
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.CograPasswordField
+import com.cogra.core.designsystem.v2.atom.LegalDoorsAlone
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.domain.ErrorCode
@@ -186,13 +190,17 @@ fun ResetNewRoute(
 ) {
     LaunchedEffect(token) { viewModel.start(token) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(state.done) { if (state.done) onSignIn() }
-    LaunchedEffect(state.expired) { if (state.expired) onExpired() }
+    // An answer that lands while a legal page stands over this one waits for the reader's return.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(state.done, lifecycle) { if (state.done) lifecycle.withResumed { onSignIn() } }
+    LaunchedEffect(state.expired, lifecycle) { if (state.expired) lifecycle.withResumed { onExpired() } }
     BackHandler(onBack = onLeave)
-    // While the check is out the page stands bare, as every reset screen
-    // carries no header: nothing is drawn that the answer could take back.
+    // While the check is out the page holds the legal doors alone (ResetNew.md:75),
+    // as every reset screen carries no header: nothing the answer could take back.
     if (!state.checked || state.expired) {
-        Scaffold(modifier = Modifier.dataNodeSurface().testTag(RESET_CHECKING_TAG)) {}
+        Scaffold(modifier = Modifier.dataNodeSurface().testTag(RESET_CHECKING_TAG)) { padding ->
+            LegalDoorsAlone(RESET / "legal", Modifier.padding(padding), everyReader = true)
+        }
         return
     }
     ResetNewScreen(
@@ -256,6 +264,7 @@ fun ResetNewScreen(
                 text = stringResource(R.string.reset_new_note),
                 modifier = Modifier.dataNode(RESET / "note"),
             )
+            LegalDoorsFoot(RESET / "legal", everyReader = true)
         }
     }
 }
