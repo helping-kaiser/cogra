@@ -7,6 +7,7 @@ package com.cogra.feature.legal
 
 import androidx.annotation.Keep
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -142,6 +143,7 @@ fun LegalScreen(
     // (jakob 2026-12-22); the same text keeps its place, in either language.
     val swaps = ready?.swaps ?: 0
     val scroll = key(swaps) { rememberScrollState() }
+    val open by rememberUpdatedState(onOpenDocument)
     Scaffold(
         modifier = Modifier.dataNodeSurface(),
         topBar = {
@@ -163,36 +165,58 @@ fun LegalScreen(
         when (state) {
             LegalUiState.Loading -> LegalWait(page.node, body)
             is LegalUiState.Failed -> LegalFault(page, state.fault, onRetry, body)
-            is LegalUiState.Ready -> {
-                val places = remember { LegalPlaces() }
-                var contentsOpen by key(swaps) { rememberSaveable { mutableStateOf(false) } }
-                val text = page.node / "text"
-                Column(
-                    modifier = body
-                        .verticalScroll(scroll)
-                        .then(places.text())
-                        .dataNode(text)
-                        .padding(start = Space.x6, end = Space.x6, top = Space.x2, bottom = Space.x8),
-                    verticalArrangement = Arrangement.spacedBy(Space.x6),
-                ) {
-                    val open by rememberUpdatedState(onOpenDocument)
-                    SelectionContainer {
-                        LegalMarkdown(
-                            text = state.text,
-                            node = text,
-                            links = remember(kind, webOrigin) { LegalLinks(kind, webOrigin) { open(it) } },
-                            places = places,
-                            contentsOpen = contentsOpen,
-                            onContents = { contentsOpen = !contentsOpen },
-                            language = state.other?.let { { LegalLanguageLine(it, onLanguage, text / "language") } },
-                        )
-                    }
-                    if (state.toAccept != null) TermsConsent(consent, onAccept, node = text)
-                }
-                places.Jumps(scroll)
-            }
+            is LegalUiState.Ready -> LegalPageText(
+                kind = kind,
+                state = state,
+                links = remember(kind, webOrigin) { LegalLinks(kind, webOrigin) { open(it) } },
+                scroll = scroll,
+                consent = consent,
+                onAccept = onAccept,
+                onLanguage = onLanguage,
+                modifier = body,
+            )
         }
     }
+}
+
+/** The scrolled text, with `Accept` at its end while its version waits for the reader. */
+@Composable
+private fun LegalPageText(
+    kind: LegalDocumentKind,
+    state: LegalUiState.Ready,
+    links: LegalLinks,
+    scroll: ScrollState,
+    consent: ConsentUiState,
+    onAccept: () -> Unit,
+    onLanguage: () -> Unit,
+    modifier: Modifier,
+) {
+    val node = kind.page().node / "text"
+    val places = remember { LegalPlaces() }
+    // Folded when a text opens, and for a newer one again; the other language keeps it as it is.
+    var contentsOpen by key(state.swaps) { rememberSaveable { mutableStateOf(false) } }
+    Column(
+        modifier = modifier
+            .verticalScroll(scroll)
+            .then(places.text())
+            .dataNode(node)
+            .padding(start = Space.x6, end = Space.x6, top = Space.x2, bottom = Space.x8),
+        verticalArrangement = Arrangement.spacedBy(Space.x6),
+    ) {
+        SelectionContainer {
+            LegalMarkdown(
+                text = state.text,
+                node = node,
+                links = links,
+                places = places,
+                contentsOpen = contentsOpen,
+                onContents = { contentsOpen = !contentsOpen },
+                language = state.other?.let { { LegalLanguageLine(it, onLanguage, node / "language") } },
+            )
+        }
+        if (state.toAccept != null) TermsConsent(consent, onAccept, node)
+    }
+    places.Jumps(scroll)
 }
 
 /**

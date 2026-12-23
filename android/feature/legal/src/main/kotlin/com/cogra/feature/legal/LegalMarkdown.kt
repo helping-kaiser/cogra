@@ -47,6 +47,7 @@ import com.mikepenz.markdown.compose.elements.listDepth
 import com.mikepenz.markdown.model.BulletHandler
 import com.mikepenz.markdown.model.DefaultMarkdownColors
 import com.mikepenz.markdown.model.DefaultMarkdownTypography
+import com.mikepenz.markdown.model.MarkdownColors
 import com.mikepenz.markdown.model.MarkdownTypography
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.markdownAnimations
@@ -131,13 +132,7 @@ internal fun LegalMarkdown(
     val components = remember(inline) { legalComponents(inline) }
     Markdown(
         state = State.Success(node = tree, content = text.body, linksLookedUp = false),
-        colors = DefaultMarkdownColors(
-            text = MaterialTheme.colorScheme.onSurfaceVariant,
-            codeBackground = Color.Transparent,
-            inlineCodeBackground = Color.Transparent,
-            dividerColor = MaterialTheme.colorScheme.outlineVariant,
-            tableBackground = Color.Transparent,
-        ),
+        colors = legalColors(),
         typography = typography,
         modifier = modifier.fillMaxWidth(),
         // A nested list is indented by the item it stands in.
@@ -152,36 +147,46 @@ internal fun LegalMarkdown(
         animations = markdownAnimations(animateTextSize = { this }),
         success = { _, _, column ->
             CompositionLocalProvider(LocalBulletListHandler provides LegalBullets) {
-                Column(column, verticalArrangement = Arrangement.spacedBy(Space.x6)) {
-                    val block: @Composable (LegalBlock) -> Unit = {
-                        LegalBlockView(it, text.body, inline, components, node, places)
-                    }
-                    if (language != null || outline.head.isNotEmpty() || outline.sections.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(Space.x4)) {
-                            language?.invoke()
-                            outline.head.forEach { block(it) }
-                            if (outline.sections.isNotEmpty()) {
-                                LegalContents(
-                                    sections = outline.sections.map { inline.words(text.body, it.heading.node).text },
-                                    language = text.language,
-                                    open = contentsOpen,
-                                    onToggle = onContents,
-                                    onJump = { places.goTo(checkNotNull(outline.sections[it].heading.anchor)) },
-                                    node = node / "contents",
-                                )
-                            }
-                        }
-                    }
-                    outline.sections.forEach { section ->
-                        Column(verticalArrangement = Arrangement.spacedBy(Space.x3)) {
-                            block(section.heading)
-                            section.blocks.forEach { block(it) }
-                        }
+                LegalSections(
+                    outline = outline,
+                    block = { LegalBlockView(it, text.body, inline, components, node, places) },
+                    modifier = column,
+                ) {
+                    language?.invoke()
+                    outline.head.forEach { LegalBlockView(it, text.body, inline, components, node, places) }
+                    if (outline.sections.isNotEmpty()) {
+                        LegalContents(
+                            sections = outline.sections.map { inline.words(text.body, it.heading.node).text },
+                            language = text.language,
+                            open = contentsOpen,
+                            onToggle = onContents,
+                            onJump = { places.goTo(checkNotNull(outline.sections[it].heading.anchor)) },
+                            node = node / "contents",
+                        )
                     }
                 }
             }
         },
     )
+}
+
+/** The [head] over the sections. No text at all has neither. */
+@Composable
+private fun LegalSections(
+    outline: LegalOutline,
+    block: @Composable (LegalBlock) -> Unit,
+    modifier: Modifier,
+    head: @Composable () -> Unit,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.x6)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.x4)) { head() }
+        outline.sections.forEach { section ->
+            Column(verticalArrangement = Arrangement.spacedBy(Space.x3)) {
+                block(section.heading)
+                section.blocks.forEach { block(it) }
+            }
+        }
+    }
 }
 
 /** One top-level block under its registered name; a lower heading stands 8 further from what is over it. */
@@ -221,6 +226,15 @@ private fun LegalHeading(node: ASTNode, content: String, inline: LegalInline, mo
         style = if (node.type in SECTIONS) typography.h2 else typography.h3,
     )
 }
+
+@Composable
+private fun legalColors(): MarkdownColors = DefaultMarkdownColors(
+    text = MaterialTheme.colorScheme.onSurfaceVariant,
+    codeBackground = Color.Transparent,
+    inlineCodeBackground = Color.Transparent,
+    dividerColor = MaterialTheme.colorScheme.outlineVariant,
+    tableBackground = Color.Transparent,
+)
 
 /** The text's three voices: a section's heading, a lower heading, and the words under them. */
 @Composable
