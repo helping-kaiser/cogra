@@ -6,7 +6,7 @@ WHEN a deleted account's profile opens, from any door -> it lands with profile.t
 
 ALWAYS each post under profile.posts stands as its post card under profile.posts.card.authorChip reading Deleted account, the reserved disc, GIVEN the deletion took the identity alone
 
-ALWAYS each post under profile.posts stands as profile.posts.card.removalMark, Removed by its author with its date, GIVEN the deletion took the content too
+ALWAYS each post under profile.posts stands as profile.posts.card.removalMark, Removed by its author with its date, GIVEN the person deleted the account and the deletion took the content too
 
 WHEN tap profile.tabRow.everythingTab -> the chronicle stands below profile.tabRow AND the header above stays as it was
 
@@ -22,7 +22,7 @@ ALWAYS the mark never reads like a dead link, nor like a moderation verdict wher
 
 ALWAYS the chronicle carries the account's acts with their own words GIVEN the deletion took the identity alone
 
-ALWAYS each act of a post or a comment still stands in the chronicle, its disc, its verb and its age kept, profile.chronicle.act.second reading Removed by its author where its words were, and the opinion's act as it stands, GIVEN the deletion took the content too
+ALWAYS each act of a post or a comment still stands in the chronicle, its disc, its verb and its age kept, profile.chronicle.act.second reading Removed by its author where its words were, and the opinion's act as it stands, GIVEN the person deleted the account and the deletion took the content too
 
 ALWAYS the actions row reads the opinion on the account, worn wide, then the ⋮, and carries no Message
 
@@ -30,7 +30,7 @@ ALWAYS the two opinion figures are two doors and the Posts figure is no door, ea
 
 ALWAYS profile.identity.figures.posts counts every post the account published, a removed one and a still-settling one included, and never an edit, so the figure and profile.posts agree, its contents kept or removed
 
-ALWAYS the wide anchor's accessible name says this account and never a handle
+ALWAYS the wide anchor's accessible name says this account and never the deleted account's handle
 
 ALWAYS profile.bottomBar keeps lit the slot of the root the profile was opened from, profile.bottomBar.feedSlot from the feed
 
@@ -99,3 +99,5 @@ ALWAYS every stance anchor on the page is spoken as the borrowed view's opinion,
 ALWAYS the wide anchor's accessible name keeps the borrowed view's full handle, never ellipsized GIVEN the reader is a guest (jakob 2026-12-23, answers 137, 9)
 
 ALWAYS profile.identity.removalMark stands in the bio's place with its two body sentences alone, Their name and profile are gone. What they signed stays on the graph and still credits them., no first line and no moment, GIVEN the server has not yet said who deleted the account (jakob 2026-12-23, answers 139, 3)
+
+ALWAYS each post under profile.posts stands as profile.posts.card.removalMark reading Removed under the platform's rules over CoGra removed it. with its date, and profile.chronicle.act.second reads Removed under the platform's rules where its words were, GIVEN CoGra deleted the account under the platform's rules and the deletion took the content too (LadderStates.md; jakob 2026-12-04, Z3; 2026-12-23, answers 139 and 140)
