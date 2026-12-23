@@ -80,16 +80,26 @@
 // exactly as a clip that loses the stage does. Whatever stands over the
 // surface when it arrives freezes it at once.
 //
+// A CLIP THE DEVICE STOPPED STANDS UNTIL IT IS PRESSED (`device-stops.ts`;
+// Feed.md:73, jakob 2026-12-22). It keeps its place in the election: holding
+// the stage it stands still on it, so no neighbour starts in its place while it
+// qualifies, and `start` refuses it whoever asks: a scroll back, a layer
+// lifting, the page showing again. Only the reader's own start ends it, or the
+// browser resuming the clip itself (`resumedByBrowser`).
+//
 // Framework-free on purpose: the React side (`stage-host.tsx`) only feeds it
 // what the platform says and hands it the players' elements.
 
+import { isPageVisible } from "@/lib/ui/page-visibility";
+
 import { GATE, documentOrder, elect, type StagePlace } from "./stage-election";
+import { isStoppedByDevice, pauseByApp, playsAgain, type ClipKey } from "./device-stops";
 import { startPlayback } from "./playback";
 import { claim, holds, surrender } from "./video-stage";
 import type { SurfaceCover } from "../covering-layer";
 
 /** A clip on the surface: its element, and where it stood at the last batch. */
-type Place = StagePlace & { readonly video: HTMLVideoElement };
+type Place = StagePlace & { readonly video: HTMLVideoElement; readonly clip: ClipKey };
 
 /** What the observer is asked to report: leaving the screen, and the gate. */
 const THRESHOLDS = [0, GATE];
@@ -154,10 +164,14 @@ export class Stage {
 
   // ---- the clips ---------------------------------------------------------
 
-  /** A clip joins the surface. It stands nowhere until the observer says. */
-  register(key: object, video: HTMLVideoElement, veiled: boolean): void {
+  /**
+   * A clip joins the surface. It stands nowhere until the observer says.
+   * `clip` is its identity across surfaces, for the device's stops.
+   */
+  register(key: object, video: HTMLVideoElement, veiled: boolean, clip: ClipKey = key): void {
     this.places.set(key, {
       video,
+      clip,
       ratio: 0,
       veiled,
       handStarted: false,
@@ -231,6 +245,8 @@ export class Stage {
       return;
     }
     if (this.holder !== null || !this.allowed) return;
+    const place = this.places.get(key);
+    if (place !== undefined) playsAgain(place.clip);
     this.seatOpened(key, false);
   }
 
@@ -326,6 +342,11 @@ export class Stage {
       this.freeze(key);
       return;
     }
+    // Back on the detail the device stopped it on: not an open (`takesPlace`).
+    if (isStoppedByDevice(place.clip)) {
+      this.seat(key);
+      return;
+    }
     const playing = !place.video.paused && holds(key, place.video);
     if (!this.allowed && !playing) return;
     this.seatOpened(key, playing);
@@ -342,7 +363,7 @@ export class Stage {
     if (place === undefined) return;
     this.holder = key;
     if (this.cover !== null || !this.visible) {
-      if (playing) place.video.pause();
+      if (playing) pauseByApp(place.video);
       if (this.cover !== null) this.coverStopped = key;
       else this.hiddenPlaying = key;
       return;
@@ -367,6 +388,7 @@ export class Stage {
     place.handStarted = true;
     place.qualifiedSinceTap = place.ratio >= GATE;
     this.stilled.delete(key);
+    playsAgain(place.clip);
     this.padPaused = null;
     this.hiddenPlaying = null;
     this.coverStopped = null;
@@ -408,7 +430,48 @@ export class Stage {
     // owes it no resume (PostDetailVideo.md:61 over :43).
     this.coverStopped = null;
     this.arrived.delete(key);
-    if (!place.video.paused && holds(key, place.video)) place.video.pause();
+    if (holds(key, place.video)) pauseByApp(place.video);
+  }
+
+  // ---- what the browser does by itself ----------------------------------
+
+  /**
+   * The browser paused the clip, and the app did not ask it to. Whether that is
+   * the device stopping it: on a hidden page it is the hide's own pause, which a
+   * browser may carry out before this stage hears of the hiding, and the clip
+   * then resumes as any clip that was playing when the page hid (Feed.md:87).
+   */
+  pausedByBrowser(key: object): boolean {
+    if (!this.places.has(key)) return false;
+    if (isPageVisible()) {
+      this.arrived.delete(key);
+      return true;
+    }
+    if (this.holder === key && this.cover === null) this.hiddenPlaying = key;
+    return false;
+  }
+
+  /**
+   * The browser resumed a clip it had stopped: a passing interruption is over.
+   * The clip plays on where it holds the stage. Under a layer or on a hidden
+   * page it waits for that to lift, as a clip playing when it came would, and
+   * off the stage it freezes.
+   */
+  resumedByBrowser(key: object): void {
+    const video = this.heldElement(key);
+    if (video === undefined || video.paused) return;
+    if (this.holder !== key) {
+      this.freeze(key);
+      return;
+    }
+    if (this.cover === null && this.visible) {
+      claim(key, video);
+      return;
+    }
+    pauseByApp(video);
+    if (this.cover === null) this.hiddenPlaying = key;
+    else if (this.detail) this.coverStopped = key;
+    else this.padPaused = key;
   }
 
   /**
@@ -455,7 +518,7 @@ export class Stage {
       if (prev === null && this.holder !== null) {
         const video = this.heldElement(this.holder);
         if (video !== undefined && !video.paused) {
-          video.pause();
+          pauseByApp(video);
           this.padPaused = this.holder;
         }
       }
@@ -504,7 +567,7 @@ export class Stage {
       if (prev !== null || this.holder === null) return;
       const video = this.heldElement(this.holder);
       if (video !== undefined && !video.paused) {
-        video.pause();
+        pauseByApp(video);
         this.coverStopped = this.holder;
       }
       return;
@@ -531,7 +594,7 @@ export class Stage {
       if (this.holder === null) return;
       const video = this.heldElement(this.holder);
       if (video !== undefined && !video.paused) {
-        video.pause();
+        pauseByApp(video);
         this.hiddenPlaying = this.holder;
       }
       return;
@@ -640,6 +703,9 @@ export class Stage {
     if (this.stilled.has(key)) return;
     const video = this.heldElement(key);
     if (video === undefined) return;
+    // So is a clip the device stopped (Feed.md:73).
+    const clip = this.places.get(key)?.clip;
+    if (clip !== undefined && isStoppedByDevice(clip)) return;
     claim(key, video);
     startPlayback(
       video,
@@ -658,6 +724,6 @@ export class Stage {
     if (place === undefined) return;
     place.handStarted = false;
     place.qualifiedSinceTap = false;
-    if (!place.video.paused && holds(key, place.video)) place.video.pause();
+    if (holds(key, place.video)) pauseByApp(place.video);
   }
 }

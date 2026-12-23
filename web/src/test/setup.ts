@@ -19,6 +19,7 @@ import { resetAnnouncerForTests } from "@/lib/release/newer-version-announcer";
 import { forgetAllOrigins } from "@/lib/reel/origin-memory";
 import { resetReaderStateForTests } from "@/lib/session/reader-state";
 import { resetClipMemoryForTests } from "@/lib/ui2/media/clip-memory";
+import { resetDeviceStopsForTests } from "@/lib/ui2/media/device-stops";
 import { resetElementPoolForTests } from "@/lib/ui2/media/video-stage";
 
 import { setDefaultXhrForTests } from "@/lib/api/bounded-fetch";
@@ -43,6 +44,8 @@ beforeEach(resetClipMemoryForTests);
 // The same for the clips' parked elements (`video-stage.ts`): the players the
 // unmounting `cleanup` takes down park theirs on the way out.
 beforeEach(resetElementPoolForTests);
+// And the clips the device stopped (`device-stops.ts`).
+beforeEach(resetDeviceStopsForTests);
 // The device's seen record is module state over its own IndexedDB store: a
 // card one test saw would otherwise be cut from the next test's ranked feed.
 // Each test gets a fresh record over a fresh store, and a page load that has
