@@ -9,7 +9,7 @@ fragment LegalVersionFields on LegalVersion {
   }
 }
 
-# The Terms or the Privacy Policy (api-spec.md "Legal texts"), read signed in
+# The Terms, the Privacy Policy or the Imprint (api-spec.md "Legal texts"), read signed in
 # or signed out. Only the version in force: the one a reader is held to today,
 # and the one a registration accepts.
 query LegalDocument($kind: LegalDocumentKind!) {

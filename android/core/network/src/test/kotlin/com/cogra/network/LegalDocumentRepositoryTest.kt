@@ -89,12 +89,16 @@ class LegalDocumentRepositoryTest {
     fun theReadNamesItsDocumentAndNeverAsksForAnAnnouncedVersion() = runTest {
         enqueue(document("null"))
         enqueue(document("null"))
+        enqueue(document("null"))
         read(LegalDocumentKind.TERMS)
         read(LegalDocumentKind.PRIVACY_POLICY)
+        read(LegalDocumentKind.IMPRINT)
         val terms = server.takeRequest().body.readUtf8()
         val privacy = server.takeRequest().body.readUtf8()
+        val imprint = server.takeRequest().body.readUtf8()
         assertThat(terms).contains("\"kind\":\"TERMS\"")
         assertThat(privacy).contains("\"kind\":\"PRIVACY_POLICY\"")
+        assertThat(imprint).contains("\"kind\":\"IMPRINT\"")
         assertThat(terms).doesNotContain("latest")
     }
 
@@ -102,6 +106,13 @@ class LegalDocumentRepositoryTest {
     fun noAnswerIsAFailedRead() = runTest {
         server.enqueue(MockResponse().setResponseCode(503))
         assertThat(read()).isInstanceOf(Outcome.Failed::class.java)
+    }
+
+    // Terms.md:79: the page says it did not go through, never that no server was reached.
+    @Test
+    fun aServerFaultOnTheReadIsAnAnswer() = runTest {
+        enqueue("""{"data":null,"errors":[{"message":"no","extensions":{"code":"INTERNAL"}}]}""")
+        assertThat(codes(read())).containsExactly(ErrorCode.INTERNAL)
     }
 
     private fun version(number: Int, body: String) =

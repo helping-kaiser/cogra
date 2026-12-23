@@ -1,6 +1,7 @@
-//! The migration that brings legal versions to a world with accounts in
-//! it (data-model.md "Legal texts"): who counts as having accepted the
-//! first Terms version. Requires Postgres (`make up`).
+//! The legal tables (data-model.md "Legal texts"): who counts as having
+//! accepted the first Terms version when versions reach a world with
+//! accounts in it, and what the store refuses to hold. Requires Postgres
+//! (`make up`).
 
 use chrono::{DateTime, Utc};
 use postgres_store::genesis;
@@ -128,4 +129,37 @@ async fn no_version_applies_before_its_announcement(pool: PgPool) {
         constraint.as_deref(),
         Some("legal_versions_announced_before_applying")
     );
+}
+
+/// The documents are the Terms, the Privacy Policy and the Imprint, each
+/// seeded with a version in force; no other name is held.
+///
+/// The store holds versions of the three legal documents and refuses any other.
+/// ´claim:legal:only-the-three-documents-have-versions´
+#[sqlx::test(migrations = "../../migrations")]
+async fn only_the_three_documents_have_versions(pool: PgPool) {
+    let seeded: Vec<(String, i32)> = sqlx::query_as(
+        "SELECT document, version FROM legal_versions
+         WHERE applies_from <= NOW() ORDER BY document",
+    )
+    .fetch_all(&pool)
+    .await
+    .expect("rows");
+    assert_eq!(
+        seeded,
+        ["imprint", "privacy_policy", "terms"].map(|name| (name.to_string(), 1))
+    );
+
+    let refused = sqlx::query(
+        "INSERT INTO legal_versions (document, version, announced_at, applies_from)
+         VALUES ('cookies', 1, NOW(), NOW())",
+    )
+    .execute(&pool)
+    .await
+    .expect_err("refuses");
+    let constraint = refused
+        .as_database_error()
+        .and_then(|e| e.constraint())
+        .map(str::to_string);
+    assert_eq!(constraint.as_deref(), Some("legal_versions_document_check"));
 }

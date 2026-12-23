@@ -3,33 +3,28 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { CLIENT_LANGUAGE, textForReader } from "./language";
+import { CLIENT_LANGUAGE, legalTexts } from "./language";
 
-const text = (language: string) => ({ language, body: language });
+const text = (language: string) => ({ language, body: `body-${language}` });
 
-describe("the language of a legal text", () => {
-  it("is the client's when the version is published in it", () => {
-    expect(textForReader([text("en"), text("de")], "de")).toEqual(text("de"));
+describe("the languages of a legal text", () => {
+  it("are the English and the German one, whatever else is published", () => {
+    expect(legalTexts([text("de"), text("tr"), text("en")])).toEqual({ en: text("en"), de: text("de") });
   });
 
-  it("is English when the client's is not published, wherever English stands in the list", () => {
-    expect(textForReader([text("de"), text("en")], "tr")).toEqual(text("en"));
+  it("take the exact tag before another of its language", () => {
+    expect(legalTexts([text("en-GB"), text("en"), text("de-AT")])).toEqual({ en: text("en"), de: text("de-AT") });
+    expect(legalTexts([text("EN-gb")])).toEqual({ en: text("EN-gb"), de: null });
   });
 
-  it("meets a regional tag by its language, the exact tag first", () => {
-    expect(textForReader([text("en"), text("de")], "de-AT")).toEqual(text("de"));
-    expect(textForReader([text("de"), text("de-AT")], "de-at")).toEqual(text("de-AT"));
-    expect(textForReader([text("de"), text("en-GB")], "tr")).toEqual(text("en-GB"));
+  it("are none without the language the pages open in", () => {
+    expect(legalTexts([text("de")])).toBeNull();
+    expect(legalTexts([])).toBeNull();
   });
 
-  it("is none when neither is published", () => {
-    expect(textForReader([text("de")], "tr")).toBeNull();
-    expect(textForReader([])).toBeNull();
-  });
-
-  it("reads English on this client, the language its pages declare", () => {
+  // One constant, two places: a client that learns a language moves both.
+  it("open in the language the page itself declares", () => {
     const layout = readFileSync(join(process.cwd(), "src/app/layout.tsx"), "utf8");
     expect(layout).toContain(`lang="${CLIENT_LANGUAGE}"`);
-    expect(textForReader([text("de"), text("en")])).toEqual(text("en"));
   });
 });

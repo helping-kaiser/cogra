@@ -8,11 +8,13 @@
    commit is `WaitingCommit` with nothing to wait for, so it keeps `SignIn`'s
    `commit.action` (`ChangeEmail`'s and `SettingsBackupError`'s live commit). */
 /* THE PARENT'S LOOK (jakob 2026-12-21, L6): `SignIn`'s full entry head, as there. */
+/* THE LEGAL DOORS (jakob 2026-12-22): `LegalDoors` ends the page, at the
+   screen's bottom. */
 export const NODE = "signIn";
 /* THE WHOLE PAGE IS DRAWN (round 89): the entry head (jakob 2026-12-21, N6)
    lowers the form, so the board is drawn tall enough to show the scroll whole
    down to its last row, `Join`'s way. */
-export const FRAME = { width: 390, height: 900 };
+export const FRAME = { width: 390, height: 972 };
 export function Screen() {
   return (
     <>
@@ -57,6 +59,7 @@ export function Screen() {
             On Android? Download the app (APK)
           </Button>
         </div>
+        <LegalDoors />
       </div>
     </>
   );

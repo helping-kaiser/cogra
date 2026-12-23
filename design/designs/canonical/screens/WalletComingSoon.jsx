@@ -46,14 +46,24 @@
    not `comingSoon`: a node by that name would forbid its own blessed words,
    `Wallet — coming soon`, in the sidecar (check-behavior reads a compound
    name's plain words as the node). */
+/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
+   with `LegalDoors`, above the bottom bar, under the bare
+   band a guest reads. */
 export const NODE = "wallet";
+export const PROPS = READER_CHIP;
+export const VALS = READER_DOORS_VALS;
 export function Screen() {
   return (
     <>
-      <CograBand node="band" />
+      <div style={{ display: "{{memberDrawn}}" }}>
+        <CograBand node="band" />
+      </div>
+      <div style={{ display: "{{guestDrawn}}" }}>
+        <CograBand bell={false} />
+      </div>
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", padding: "8px 0 0" }}>
         <ComingSoonCard thing="Wallet" node="comingSoonCard" />
-        <div style={{ flex: 1 }} />
+        <LegalDoors shown="{{doorsShown}}" />
       </div>
       <BottomNav active="wallet" slots={ALL_SLOTS} inline node="bottomBar" />
     </>

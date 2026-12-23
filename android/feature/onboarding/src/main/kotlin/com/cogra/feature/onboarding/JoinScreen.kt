@@ -65,6 +65,7 @@ import com.cogra.core.designsystem.v2.atom.DatePart
 import com.cogra.core.designsystem.v2.atom.EntryHeadQuiet
 import com.cogra.core.designsystem.v2.atom.EntryQuietPick
 import com.cogra.core.designsystem.v2.atom.HelpDot
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.core.designsystem.v2.media.CograAvatar
@@ -94,7 +95,7 @@ fun JoinRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.spent) { if (state.spent) onSpent() }
     LaunchedEffect(state.created) { if (state.created) onCreated() }
-    // Join.md:53 — the arrow, the "?", Sign in and the two legal doors
+    // Join.md:53 — the arrow, the "?", Sign in and every legal door
     // refuse a press while Create account waits on its answer, and none of them dims.
     val unlessWaiting: (() -> Unit) -> () -> Unit = { action -> { if (!state.inFlight) action() } }
     JoinScreen(
@@ -164,6 +165,7 @@ fun JoinScreen(
             Fields(state, edits, onSubmit)
             Spacer(Modifier.height(24.dp))
             Actions(state, onSubmit, onSignIn, onTerms, onPrivacy)
+            LegalDoorsFoot(JOIN / "legal", everyReader = true, held = state.inFlight)
         }
     }
 }

@@ -31,6 +31,7 @@ import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.token.Space
 
 /** ResetExpired's registered prefix (`nodes.json` `ResetExpired` → `reset`). */
@@ -109,6 +110,7 @@ fun ResetExpiredScreen(onReset: () -> Unit, onSignIn: () -> Unit) {
                     )
                 }
             }
+            LegalDoorsFoot(RESET / "legal", everyReader = true)
         }
     }
 }

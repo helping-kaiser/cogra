@@ -2,10 +2,16 @@
 // a scripted backup. The seed is the all-zero one the identity suites use,
 // never a real key.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { vi } from "vitest";
 
 import type { BackupManager, RevealResult } from "@/lib/identity/backup";
 import { secretsFromSeed } from "@/lib/identity/key-export";
+import type { IdentityStore } from "@/lib/identity/store";
+
+import { fakeIdentityStore } from "./identity";
 
 export const TEST_SEED = new Uint8Array(32);
 export const TEST_SECRETS = secretsFromSeed(TEST_SEED);
@@ -44,4 +50,40 @@ export function setClipboard(writeText: ((value: string) => Promise<void>) | und
     value: writeText === undefined ? undefined : { writeText },
     configurable: true,
   });
+}
+
+/** A browser that blocks its storage: neither the key nor the seed can be read. */
+export function unreadableStorage(): IdentityStore {
+  const blocked = () => Promise.reject(new Error("storage blocked"));
+  return { ...fakeIdentityStore(), actorKey: blocked, actorSeed: blocked };
+}
+
+/** A browser whose seed goes between the page finding it and reading it, leaving what is told. */
+export function seedGoneAtTheRead(leaving: "sealed" | "none" | "unreadable"): IdentityStore {
+  const before = fakeIdentityStore({ keyOnDevice: true, seed: TEST_SEED });
+  const after = leaving === "unreadable" ? unreadableStorage() : fakeIdentityStore({ keyOnDevice: leaving === "sealed" });
+  let seeds = 0;
+  let keys = 0;
+  return {
+    ...before,
+    actorSeed: () => (seeds++ === 0 ? before : after).actorSeed(),
+    actorKey: () => (keys++ === 0 ? before : after).actorKey(),
+  };
+}
+
+/** Every path a board registers for its key step (design/designs/canonical/nodes.json). */
+export function registeredStepPaths(board: string, step: string): string[] {
+  const registry = JSON.parse(
+    readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+  ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+  return Object.keys(registry.screens[board]!.nodes)
+    .filter((path) => path === step || path.startsWith(`${step}.`))
+    .sort();
+}
+
+/** The step's paths standing in the document now. */
+export function wornStepPaths(step: string): string[] {
+  return [...document.querySelectorAll("[data-testid]")]
+    .map((element) => element.getAttribute("data-testid")!)
+    .filter((path) => path === step || path.startsWith(`${step}.`));
 }

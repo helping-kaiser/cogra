@@ -155,7 +155,7 @@
    dialog titled by its heading (`SettingsInstallHelp`'s `HelpDialog` shape,
    on this page); the `help` chip draws them open, `opinion` and `reading`.
 
-   THE FRAME FITS EVERY SETTING (backlog 175): 3103px, the page whole with the
+   THE FRAME FITS EVERY SETTING (backlog 175): 3160px, the page whole with the
    install row shown; the default draws 57px more surface under its last line.
    A second line costs a row nothing — a two-line row is 54px inside its 56px
    minimum — so the handle failure moves nothing.
@@ -177,7 +177,7 @@
    board and into `nodes.json`. */
 
 export const NODE = "settings";
-export const FRAME = { width: 390, height: 3103 };
+export const FRAME = { width: 390, height: 3160 };
 export const PROPS = {
   handle: { editor: "enum", options: ["rest", "changing", "failed", "taken"], default: "rest" },
   install: { editor: "enum", options: ["absent", "shown"], default: "absent" },

@@ -101,7 +101,7 @@ describe("the landing's words", () => {
   it.each(DEVICES)("draws every registered path once on %s", (device) => {
     render(<Landing device={device} />);
     const paths = [...new Set([...NODES.matchAll(/"(landing\.[A-Za-z.]+)"/g)].map((found) => found[1]!))];
-    expect(paths).toHaveLength(22);
+    expect(paths).toHaveLength(26);
     for (const path of paths) expect(screen.getAllByTestId(path), path).toHaveLength(1);
   });
 });
@@ -132,7 +132,10 @@ describe("the landing's doors", () => {
     const { container } = render(<Landing device="any" />);
     const stops = [...container.querySelectorAll("a, button, input, select, textarea, [tabindex]")];
     expect(stops).toEqual(
-      ["signInDoor", "invite", "browse", "install.android.apk", "foot.about"].map((path) => node(path)),
+      [
+        ...["signInDoor", "invite", "browse", "install.android.apk", "foot.about"],
+        ...["foot.legal.imprint", "foot.legal.privacy", "foot.legal.terms"],
+      ].map((path) => node(path)),
     );
   });
 

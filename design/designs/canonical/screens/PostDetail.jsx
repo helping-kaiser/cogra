@@ -65,9 +65,14 @@
    stand under the header, above the clip (question 7; the law's, not drawn
    on `PostDetailVideo`). */
 const PICK_SCROLL = 160;
+const GUEST_SCROLL = 208;
+/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
+   with `LegalDoors`, under the post, above the bottom bar: the
+   comments stand in a sheet, so this page ends. `guest` draws the page
+   scrolled to that end. */
 export const NODE = "postDetail";
-export const PROPS = { read: { editor: "enum", options: ["as-opened", "changed", "refresh-failed", "changed-refresh-failed"], default: "as-opened" }, ...PICK_CHIP };
-export const VALS = `newerVersion: this.props.read === "changed" || this.props.read === "changed-refresh-failed" ? "block" : "none", refreshFailedShown: this.props.read === "refresh-failed" ? "block" : "none", bothShown: this.props.read === "changed-refresh-failed" ? "block" : "none", pickScrolled: this.props.pick === "none" ? "none" : "block", ${PICK_VALS}`;
+export const PROPS = { read: { editor: "enum", options: ["as-opened", "changed", "refresh-failed", "changed-refresh-failed"], default: "as-opened" }, ...PICK_CHIP, ...READER_CHIP };
+export const VALS = `newerVersion: this.props.read === "changed" || this.props.read === "changed-refresh-failed" ? "block" : "none", refreshFailedShown: this.props.read === "refresh-failed" ? "block" : "none", bothShown: this.props.read === "changed-refresh-failed" ? "block" : "none", pickScrolled: this.props.pick === "none" ? "none" : "block", guestScrolled: this.props.reader === "guest" && this.props.pick === "none" ? "block" : "none", ${PICK_VALS}, ${READER_VALS}, ${READER_DOORS_VALS}, ${readerNames([["readerPostName", "this post", undefined, undefined]])}`;
 export function Screen() {
   return (
     <>
@@ -75,6 +80,7 @@ export function Screen() {
       <DetailColumn>
         {/* The column's gap rides under the spacer, so it is pulled back too. */}
         <div aria-hidden="true" style={{ display: "{{pickScrolled}}", flex: "none", height: 0, marginTop: -(PICK_SCROLL + 12) }} />
+        <div aria-hidden="true" style={{ display: "{{guestScrolled}}", flex: "none", height: 0, marginTop: -(GUEST_SCROLL + 12) }} />
         <EditedSinceLine node="newerVersion" display="{{newerVersion}}" />
         <div style={{ display: "{{refreshFailedShown}}", padding: "8px 16px 0" }} data-node-chip="read" data-node-key="refresh-failed">
           <div style={{ display: "flex", alignItems: "center", gap: 12 }} data-node="refreshFault">
@@ -103,10 +109,12 @@ export function Screen() {
               citedBy={CITING_ARTIFACTS.length}
               onOpenCitedBy={() => {}}
               {...pick}
+              stanceVantageHoles={pick.stancePendingPick ? undefined : { label: "{{readerPostName}}" }}
               node="card"
             />
           )}
         />
+        <LegalDoors shown="{{doorsShown}}" />
       </DetailColumn>
       <BottomNav active="feed" slots={ALL_SLOTS} inline node="bottomBar" />
     </>

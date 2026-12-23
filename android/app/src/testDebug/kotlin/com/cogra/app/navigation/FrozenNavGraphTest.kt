@@ -171,6 +171,22 @@ class FrozenNavGraphTest {
         waitForTag("frozen.export.show.action")
     }
 
+    /** No rule gives this screen a line for a kept key that is not given: the step goes, Sign out stands. */
+    @Test
+    fun `a kept key that is not given leaves no step on the frozen screen`() {
+        signIn()
+        freeze(AccountFreeze.ORDINARY)
+        render()
+        waitForTag("frozen.export.show.action")
+        identity.seed = null
+        compose.onNodeWithTag("frozen.export.show.action").performScrollTo().performClick()
+        waitForTag("key_gate_continue")
+        compose.onNodeWithTag("key_gate_continue").performClick()
+        compose.waitUntil(timeoutMillis = 30_000) { count("frozen.export") == 0 }
+        assertThat(count("key_step_no_key")).isEqualTo(0)
+        assertThat(count("frozen.leave")).isEqualTo(1)
+    }
+
     @Test
     fun `a freeze takes the feed's place and its end opens the app again`() {
         signIn()

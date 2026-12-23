@@ -28,7 +28,11 @@
 /* REGISTERED under the `vouchAsk` prefix (design ⇄ impl seam 078), named as
    `VouchAskInvalid` names the landing; the way on is `profileDoor`. Nothing
    here is keyed. */
+/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
+   with `LegalDoors`, at the screen's bottom. */
 export const NODE = "vouchAsk";
+export const PROPS = READER_CHIP;
+export const VALS = READER_DOORS_VALS;
 export function Screen() {
   return (
     <>
@@ -51,6 +55,7 @@ export function Screen() {
             <NameInLine text="See @noor's profile" />
           </Button>
         </div>
+        <LegalDoors shown="{{doorsShown}}" />
       </div>
     </>
   );

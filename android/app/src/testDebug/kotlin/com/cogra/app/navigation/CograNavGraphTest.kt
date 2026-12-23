@@ -5,9 +5,11 @@
 package com.cogra.app.navigation
 
 import android.content.Intent
+import android.hardware.biometrics.BiometricManager
 import android.net.Uri
 import androidx.activity.BackEventCompat
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -28,6 +30,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
@@ -55,12 +58,14 @@ import com.cogra.domain.Outcome
 import com.cogra.domain.UserProfile
 import com.cogra.domain.identity.SecurityNotices
 import com.cogra.domain.legal.LegalDocumentKind
+import com.cogra.domain.legal.LegalText
 import com.cogra.domain.stance.StancePair
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeStorageHealth
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.ScriptedInvitesRepository
 import com.cogra.domain.testing.ScriptedLegalDocumentRepository
+import com.cogra.feature.legal.LegalDoor
 import com.cogra.feature.profile.COMMENTS_ORIGIN
 import com.cogra.feature.profile.FEED_ORIGIN
 import java.time.Instant
@@ -75,6 +80,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowBiometricManager
 
 @OptIn(ExperimentalTestApi::class)
 @HiltAndroidTest
@@ -1381,10 +1388,16 @@ class CograNavGraphTest {
         assertThat(settings.confirmedTokens).isEmpty()
     }
 
-    @Test
-    fun settingsReachesTheKeyExportScreen() {
+    /** A phone with no lock: the one unlock a test can answer without the system's own prompt. */
+    private fun withoutAScreenLock() =
+        Shadow.extract<ShadowBiometricManager>(compose.activity.getSystemService(BiometricManager::class.java))
+            .setCanAuthenticate(false)
+
+    /** Settings from the profile's gear, this phone holding a key or not. */
+    private fun openSettings(holdsKey: Boolean) {
+        withoutAScreenLock()
         signIn()
-        identity.seed = ActorKey.generate().seed()
+        if (holdsKey) identity.seed = ActorKey.generate().seed()
         account.profile = member()
         render()
 
@@ -1394,18 +1407,68 @@ class CograNavGraphTest {
         compose.onNodeWithTag("profile.band.gear").performClick()
         compose.waitForIdle()
         assertThat(compose.onAllNodes(isBottomBar()).fetchSemanticsNodes()).isEmpty()
+        waitForTag("settings.backup.key")
+    }
 
-        // The Your key row opens the key's page directly.
+    private inline fun <reified T : Any> standsAt() =
+        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<T>()).isTrue()
+
+    /** YourKey.md:3, :33 and Settings.md:79: the phone asks over Settings, and the page opens with the key shown. */
+    @Test
+    fun theYourKeyRowAsksFirstAndOpensTheKeyOnceItPasses() {
+        openSettings(holdsKey = true)
         compose.onNodeWithTag("settings.backup.key").performScrollTo().performClick()
-        compose.waitForIdle()
-        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<KeyExport>()).isTrue()
-        // Arriving reveals nothing: the screen's own gate stands first.
-        compose.onNodeWithTag("key_export_reveal").assertExists()
-        compose.onNodeWithTag("yourKey.exportCard.pem").assertDoesNotExist()
+        waitForTag("key_gate_continue")
+        standsAt<Settings>()
 
-        compose.onNodeWithTag("key_export_back").performClick()
+        compose.onNodeWithTag("key_gate_continue").performClick()
+        waitForTag("yourKey.exportCard.pem.value")
+        standsAt<KeyExport>()
+        compose.onNodeWithTag("key_export_reveal").assertDoesNotExist()
+
+        compose.onNodeWithTag("yourKey.header.back").performClick()
         compose.waitForIdle()
-        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<Settings>()).isTrue()
+        standsAt<Settings>()
+    }
+
+    /** Settings.md:85: with the key elsewhere the page opens and NEVER an unlock is asked for. */
+    @Test
+    fun theYourKeyRowAsksNothingWhereThisPhoneHoldsNoKey() {
+        openSettings(holdsKey = false)
+        compose.onNodeWithTag("settings.backup.key").performScrollTo().performClick()
+        waitForTag("yourKey.notice")
+        standsAt<KeyExport>()
+        compose.onNodeWithTag("key_gate_no_lock").assertDoesNotExist()
+        compose.onNodeWithTag("key_export_reveal").assertDoesNotExist()
+    }
+
+    /** The backup page's way to the key asks as the row does, and the arrow says and does "Back to settings". */
+    @Test
+    fun theBackupPagesWayToTheKeyAsksFirstAndLeadsBackToSettings() {
+        openSettings(holdsKey = true)
+        compose.onNodeWithTag("settings.backup.recovery").performScrollTo().performClick()
+        waitForTag("settings_export_key")
+        compose.onNodeWithTag("settings_export_key").performScrollTo().performClick()
+        waitForTag("key_gate_continue")
+        standsAt<SettingsBackup>()
+
+        compose.onNodeWithTag("key_gate_continue").performClick()
+        waitForTag("yourKey.exportCard.pem.value")
+        compose.onNodeWithTag("yourKey.header.back").performClick()
+        compose.waitForIdle()
+        standsAt<Settings>()
+    }
+
+    /** A page that opens with no unlock passed before it (the system brought it back) shows nothing by itself. */
+    @Test
+    fun yourKeyOpenedWithoutAnUnlockShowsNoKey() {
+        openSettings(holdsKey = true)
+        compose.runOnUiThread { navController.navigate(KeyExport) }
+        waitForTag("key_export_reveal")
+        compose.onNodeWithTag("yourKey.exportCard.pem").assertDoesNotExist()
+        compose.onNodeWithTag("key_export_reveal").performClick()
+        waitForTag("key_gate_continue")
+        compose.onNodeWithTag("yourKey.exportCard.pem").assertDoesNotExist()
     }
 
     @Test
@@ -1664,7 +1727,12 @@ class CograNavGraphTest {
         compose.runOnUiThread { navController.navigate(Settings) }
         waitForTag("settings.header")
 
-        for ((row, page) in listOf("settings.about.privacy" to "privacy", "settings.about.terms" to "terms")) {
+        val rows = listOf(
+            "settings.about.privacy" to "privacy",
+            "settings.about.terms" to "terms",
+            "settings.about.imprint" to "imprint",
+        )
+        for ((row, page) in rows) {
             compose.onNodeWithTag(row).performScrollTo().performClick()
             waitForTag("$page.text")
             compose.onNodeWithTag("$page.header.back")
@@ -1674,6 +1742,116 @@ class CograNavGraphTest {
                 navController.currentBackStackEntry?.destination?.hasRoute<Settings>() == true
             }
             waitForTag("settings.header")
+        }
+    }
+
+    // Imprint.md:21, :23; Join.md:135; SignIn.md:103.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun theFootLinesDoorsOpenOverAFormAndLeaveItAsTyped() {
+        render()
+        waitForTag("login_email")
+        val typed = mapOf("login_email" to "noor@fieldmail.org", "signIn.password.input" to "fielddayfield")
+        typed.forEach { (field, words) -> compose.onNodeWithTag(field).performScrollTo().performTextInput(words) }
+        compose.onNodeWithTag("signIn.password.reveal").performScrollTo().performClick()
+        for (page in listOf("imprint", "privacy", "terms")) {
+            compose.onNodeWithTag("signIn.legal.$page").performScrollTo().performClick()
+            waitForTag("$page.text")
+            compose.onNodeWithTag("$page.header.back").assertContentDescriptionEquals("Back").performClick()
+            compose.waitUntil(timeoutMillis = 30_000) {
+                navController.currentBackStackEntry?.destination?.hasRoute<Login>() == true
+            }
+            waitForTag("login_email")
+            typed.forEach { (field, words) -> compose.onNodeWithTag(field).assertTextEquals(words) }
+        }
+        assertThat(navController.previousBackStackEntry).isNull()
+    }
+
+    // Terms.md:61: the pages open over one another, and each Back returns the one before.
+    @Test
+    fun aLegalPagesOwnDoorsOpenTheOthersOverIt() {
+        render()
+        waitForTag("signIn.legal")
+        compose.onNodeWithTag("signIn.legal.terms").performScrollTo().performClick()
+        waitForTag("terms.legal.imprint")
+        compose.onNodeWithTag("terms.legal.imprint").performScrollTo().performClick()
+        waitForTag("imprint.text")
+        compose.onNodeWithTag("imprint.header.back").assertContentDescriptionEquals("Back").performClick()
+        waitForTag("terms.text")
+        compose.onNodeWithTag("terms.header.back").performClick()
+        waitForTag("signIn.legal")
+    }
+
+    // Two presses in one go open one page.
+    @Test
+    fun aSecondPressWhileAPageOpensOpensNothingMore() {
+        render()
+        waitForTag("signIn.legal")
+        val imprint = compose.onNodeWithTag("signIn.legal.imprint").performScrollTo()
+        val press = checkNotNull(imprint.fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+        compose.runOnUiThread {
+            press()
+            press()
+        }
+        waitForTag("imprint.text")
+        compose.onNodeWithTag("imprint.header.back").performClick()
+        compose.waitUntil(timeoutMillis = 30_000) {
+            navController.currentBackStackEntry?.destination?.hasRoute<Login>() == true
+        }
+    }
+
+    // Terms.md:55, :77; Privacy.md:55, :79 (jakob 2026-12-23, M6).
+    @Test
+    fun oneLegalPageOpensOverTheOtherWithAPlainBackToIt() {
+        legal.answer = { kind ->
+            val other = if (kind == LegalDocumentKind.TERMS) "/privacy" else "/terms"
+            Outcome.Success(listOf(LegalText("en", "[Read on]($other) there.")))
+        }
+        render()
+        compose.runOnUiThread { navController.navigate(Terms(LegalDoor.JOIN)) }
+        waitForTag("terms.text")
+        compose.onNode(hasText("Read on there."), useUnmergedTree = true).performFirstLinkClick()
+        waitForTag("privacy.text")
+        compose.onNodeWithTag("privacy.header.back").assertContentDescriptionEquals("Back").performClick()
+        compose.waitUntil(timeoutMillis = 30_000) {
+            navController.currentBackStackEntry?.destination?.hasRoute<Terms>() == true
+        }
+        // The page as it was left: read once.
+        waitForTag("terms.text")
+        assertThat(legal.reads).containsExactly(LegalDocumentKind.TERMS, LegalDocumentKind.PRIVACY_POLICY).inOrder()
+    }
+
+    /** A legal page with nothing beneath it, as an address opens one. */
+    private fun openLegalPageAlone() {
+        compose.runOnUiThread {
+            navController.navigate(PrivacyPolicy(LegalDoor.LEGAL_PAGE)) { popUpTo(0) { inclusive = true } }
+        }
+        waitForTag("privacy.text")
+        assertThat(navController.previousBackStackEntry).isNull()
+        compose.onNodeWithTag("privacy.header.back").performClick()
+    }
+
+    // Terms.md:81, Privacy.md:83 (jakob 2026-12-23, M9).
+    @Test
+    fun aLegalPageAloneGoesBackToTheLandingSignedOut() {
+        render()
+        openLegalPageAlone()
+        compose.waitUntil(timeoutMillis = 30_000) {
+            navController.currentBackStackEntry?.destination?.hasRoute<Login>() == true
+        }
+        assertThat(navController.previousBackStackEntry).isNull()
+    }
+
+    @Test
+    fun aLegalPageAloneGoesBackToTheFeedSignedIn() {
+        signIn()
+        identity.seed = ActorKey.generate().seed()
+        account.profile = member()
+        render()
+        waitFor(isBottomBar())
+        openLegalPageAlone()
+        compose.waitUntil(timeoutMillis = 30_000) {
+            navController.currentBackStackEntry?.destination?.hasRoute<Feed>() == true
         }
     }
 

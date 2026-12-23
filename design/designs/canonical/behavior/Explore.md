@@ -53,3 +53,9 @@ WHEN pull down GIVEN Explore stands at rest -> NEVER Explore refreshes AND NEVER
 ALWAYS explore.searchField.input fills its row, whatever the query's length, and a board's width for it is its sample text's
 
 ALWAYS the recent searches stay on the device at a sign-out from the legal-hold screen, the one sign-out that clears nothing (jakob 2026-12-08, Zk9)
+
+ALWAYS explore.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it GIVEN the reader is a guest (jakob 2026-12-22)
+
+WHEN press explore.legal.imprint, explore.legal.privacy or explore.legal.terms GIVEN the reader is a guest -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen as the reader left it (jakob 2026-12-22)
+
+ALWAYS no explore.legal stands GIVEN the reader is signed in

@@ -188,6 +188,9 @@
 const LONG_NAME ="salt_maps_of_the_coast_road_and_the_third_headland_light_and_the_third_headland_light_and_the_third_headland_light_and_the_third";
 const MIDDLE_NAME = LONG_NAME.slice(0, 85);
 
+/* THE LEGAL DOORS (jakob 2026-12-23, D): on a page whose list never ends,
+   the line stands last in the collapsing top. The read that failed and
+   the tag that doesn't exist end, so the line is their foot. */
 export const NODE = "tagPage";
 export const FRAME = { width: 390, height: 1344 };
 export const PROPS = {
@@ -198,7 +201,7 @@ export const PROPS = {
   leftOut: { editor: "enum", options: ["none", "line", "help", "all"], default: "none" },
   ...READER_CHIP,
 };
-export const VALS = `leftOutShown: this.props.leftOut === "none" || this.props.leftOut === "all" ? "none" : "flex", tagRowsShown: this.props.leftOut === "all" ? "none" : "contents", tagOnlyRemovedShown: this.props.leftOut === "all" ? "flex" : "none", leftOutHelpShown: this.props.leftOut === "help" ? "block" : "none", loadedShown: this.props.load === "loaded" ? "contents" : "none", failedShown: this.props.load === "failed" ? "contents" : "none", notFoundShown: this.props.load === "notFound" ? "contents" : "none", postLive: this.props.post === "live" ? "contents" : "none", postRemoved: this.props.post === "removed" ? "contents" : "none", postModerated: this.props.post === "moderated" ? "contents" : "none", commentLive: this.props.comment === "live" ? "contents" : "none", commentRemoved: this.props.comment === "removed" ? "contents" : "none", commentModerated: this.props.comment === "moderated" ? "contents" : "none", commentPictures: this.props.comment === "pictures" ? "contents" : "none", commentClip: this.props.comment === "clip" ? "contents" : "none", tagName: this.props.name === "middle" ? ${JSON.stringify(MIDDLE_NAME)} : this.props.name === "long" ? ${JSON.stringify(LONG_NAME)} : this.props.name === "long-hyphens" ? ${JSON.stringify(LONG_NAME.replaceAll("_", "-"))} : "saltmaps", tagHeading: this.props.name === "short" ? "none" : "block", tagHeadingSize: this.props.name === "middle" ? "17px" : this.props.name === "short" ? "var(--text-title-large)" : "12px", tagHeadingLineHeight: this.props.name === "middle" ? "22px" : this.props.name === "short" ? "var(--text-title-large--line-height)" : "15px",${READER_VALS}, ${readerNames([
+export const VALS = `leftOutShown: this.props.leftOut === "none" || this.props.leftOut === "all" ? "none" : "flex", tagRowsShown: this.props.leftOut === "all" ? "none" : "contents", tagOnlyRemovedShown: this.props.leftOut === "all" ? "flex" : "none", leftOutHelpShown: this.props.leftOut === "help" ? "block" : "none", loadedShown: this.props.load === "loaded" ? "contents" : "none", failedShown: this.props.load === "failed" ? "contents" : "none", notFoundShown: this.props.load === "notFound" ? "contents" : "none", postLive: this.props.post === "live" ? "contents" : "none", postRemoved: this.props.post === "removed" ? "contents" : "none", postModerated: this.props.post === "moderated" ? "contents" : "none", commentLive: this.props.comment === "live" ? "contents" : "none", commentRemoved: this.props.comment === "removed" ? "contents" : "none", commentModerated: this.props.comment === "moderated" ? "contents" : "none", commentPictures: this.props.comment === "pictures" ? "contents" : "none", commentClip: this.props.comment === "clip" ? "contents" : "none", tagName: this.props.name === "middle" ? ${JSON.stringify(MIDDLE_NAME)} : this.props.name === "long" ? ${JSON.stringify(LONG_NAME)} : this.props.name === "long-hyphens" ? ${JSON.stringify(LONG_NAME.replaceAll("_", "-"))} : "saltmaps", tagHeading: this.props.name === "short" ? "none" : "block", tagHeadingSize: this.props.name === "middle" ? "17px" : this.props.name === "short" ? "var(--text-title-large)" : "12px", tagHeadingLineHeight: this.props.name === "middle" ? "22px" : this.props.name === "short" ? "var(--text-title-large--line-height)" : "15px",${READER_VALS}, ${READER_DOORS_VALS}, ${readerNames([
   ["readerTopicName", "#saltmaps", undefined, undefined],
   ["readerTobiasName", "this post", mkBundle(0.1, 0.1), mkBundle(0.1, 0.1)],
   ["readerSolName", "this post", mkBundle(0.1, 0.1), undefined],
@@ -209,7 +212,7 @@ export function Screen() {
   return (
     <>
       <div style={{ display: "{{loadedShown}}" }}>
-        <TagPageBody removed="hole" commentRemoved="hole" named leftOut vantageHoles={READER_HOLES} title="#{{tagName}}" heading="{{tagHeading}}" headingSize="{{tagHeadingSize}}" headingLineHeight="{{tagHeadingLineHeight}}" />
+        <TagPageBody removed="hole" commentRemoved="hole" named leftOut vantageHoles={READER_HOLES} title="#{{tagName}}" heading="{{tagHeading}}" headingSize="{{tagHeadingSize}}" headingLineHeight="{{tagHeadingLineHeight}}" doorsShown="{{doorsShown}}" />
       </div>
       <div style={{ display: "{{failedShown}}" }}>
         <PageHeader title="#{{tagName}}" backHref="#" backLabel="Back to Explore" />
@@ -218,12 +221,14 @@ export function Screen() {
           <Button variant="outline" size="sm" selfStart>
             Retry
           </Button>
+          <LegalDoors named={false} shown="{{doorsShown}}" style={{ alignSelf: "center" }} />
         </div>
       </div>
       <div style={{ display: "{{notFoundShown}}" }}>
         <PageHeader title="#salt maps" backHref="#" backLabel="Back to Explore" />
         <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", padding: "8px 24px" }}>
           <EmptyState title="This tag doesn't exist." />
+          <LegalDoors named={false} shown="{{doorsShown}}" />
         </div>
       </div>
     </>

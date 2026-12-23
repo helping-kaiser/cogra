@@ -17,3 +17,7 @@ WHEN tap Sign in GIVEN the link no longer works or is not one the app knows -> t
 WHEN sign-in succeeds GIVEN the sign-in began from this landing and the link's change still waits on its sides -> the link's side applies AND the change's signed-in landing follows, first side or last
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
+
+ALWAYS changeEmail.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it (jakob 2026-12-22)
+
+WHEN press changeEmail.legal.imprint, changeEmail.legal.privacy or changeEmail.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen (jakob 2026-12-22)

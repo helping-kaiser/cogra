@@ -22,7 +22,7 @@ describe("the deletion's words", () => {
 
   it("pending_and_confirmed_spell_the_deadline_date", () => {
     expect(pendingBody(deletion(false), Date.parse("2026-10-02T00:00:00"))).toBe(
-      "Your account is deleted in 6 days, on 08.10.2026. Until then nothing has changed, and canceling keeps everything as it is.",
+      "Your account is deleted in 6 days, on 08.10.2026. Until then nothing changes, and you can cancel from any device.",
     );
     expect(confirmedBody(deletion(false))).toBe(
       "That's 08.10.2026. Until then nothing changes, and you can cancel from any device.",

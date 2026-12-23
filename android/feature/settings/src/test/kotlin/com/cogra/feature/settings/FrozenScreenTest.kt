@@ -55,7 +55,7 @@ class FrozenScreenTest {
 
     @Composable
     private fun Step(holder: KeyExportViewModel = device.holder) =
-        KeyStepRoute(DataNode("frozen.export"), holder, keyGate = gate)
+        KeyStepRoute(DataNode("frozen.export"), holder, saysNotGiven = false, keyGate = gate)
 
     private fun ordinary() = compose.setContent {
         FrozenScreen(signingOut = false, onLeave = { left++ }, keyStep = { Step() })
@@ -148,6 +148,30 @@ class FrozenScreenTest {
         assertThat(gate.asked).isEqualTo(0)
         compose.onNodeWithTag("frozen.leave").performClick()
         assertThat(left).isEqualTo(1)
+    }
+
+    /** M12 names three hosts and not this one (design backlog 432): a key not given draws no step here. */
+    @Test
+    fun `a kept key that is not given draws no step`() {
+        ordinary()
+        compose.waitForIdle()
+        device.reading = { null }
+        gate.answer(KeyGateResult.Granted)
+        compose.waitForIdle()
+        none("frozen.export")
+        none("key_step_no_key")
+        compose.onNodeWithTag("frozen.leave").performClick()
+        assertThat(left).isEqualTo(1)
+    }
+
+    @Test
+    fun `a kept key that will not open draws no step and asks no unlock`() {
+        device.reading = { null }
+        ordinary()
+        compose.waitForIdle()
+        none("frozen.export")
+        none("key_step_no_key")
+        assertThat(gate.asked).isEqualTo(0)
     }
 
     @Test

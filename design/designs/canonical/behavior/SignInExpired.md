@@ -65,3 +65,7 @@ ALWAYS Sign in stands disabled with no line above it and its spoken description 
 WHEN both fields hold a character -> Sign in wakes AND its spoken description Waiting for your email and password goes
 
 WHEN press the header's back arrow GIVEN the sign-in stands in the app -> FeedBare opens
+
+ALWAYS signIn.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it (jakob 2026-12-22)
+
+WHEN press signIn.legal.imprint, signIn.legal.privacy or signIn.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen with every field as the reader left it (jakob 2026-12-22)

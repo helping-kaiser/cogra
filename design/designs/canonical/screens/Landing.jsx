@@ -21,7 +21,7 @@
    line), the intro cards' trail (`intro`) and the foot (`inviteOnly`,
    `about`). */
 export const NODE = "landing";
-export const FRAME = { width: 390, height: 1854 };
+export const FRAME = { width: 390, height: 1910 };
 export const PROPS = { device: { editor: "enum", options: ["any", "iphone", "android"], default: "any" } };
 export const VALS = `iosOrder: this.props.device === "iphone" ? "1" : "2", androidOrder: this.props.device === "iphone" ? "2" : "1", iosShown: this.props.device === "android" ? "none" : "flex", labelShown: this.props.device === "any" ? "block" : "none", chromeShown: this.props.device === "iphone" ? "none" : "block", apkGround: this.props.device === "iphone" ? "transparent" : "var(--surface)", apkPadding: this.props.device === "iphone" ? "9px 0" : "10px 16px", apkHeight: this.props.device === "iphone" ? "40px" : "48px"`;
 

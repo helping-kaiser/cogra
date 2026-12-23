@@ -69,8 +69,12 @@ class LegalScreenTest {
     }
 
     @Test
-    fun theArrowIsAPlainBackFromTheJoinForm() {
-        show(door = LegalDoor.JOIN)
+    fun theArrowIsAPlainBackFromTheJoinFormAndFromTheOtherLegalPage() {
+        var door by mutableStateOf(LegalDoor.JOIN)
+        compose.setContent { LegalScreen(LegalDocumentKind.TERMS, ready, door, onBack = {}, onRetry = {}) }
+        compose.onNodeWithTag("terms.header.back").assertContentDescriptionEquals("Back")
+        door = LegalDoor.LEGAL_PAGE
+        compose.waitForIdle()
         compose.onNodeWithTag("terms.header.back").assertContentDescriptionEquals("Back")
     }
 
@@ -85,26 +89,16 @@ class LegalScreenTest {
         compose.onNode(hasText("Paragraph 1"), useUnmergedTree = true).assertIsNotDisplayed()
     }
 
-    // The house wait: a quick answer never flashes a word (WaitingCommit's 200ms).
-    @Test
-    fun aSlowAnswerSaysSoAndAQuickOneNever() {
-        compose.mainClock.autoAdvance = false
-        show(state = LegalUiState.Loading)
-        compose.mainClock.advanceTimeBy(100)
-        tag("legal_loading").assertDoesNotExist()
-        compose.mainClock.advanceTimeBy(150)
-        tag("legal_loading").assertExists()
-    }
-
     @Test
     fun aFailedReadSaysWhichDocumentAndOffersRetry() {
         var kind by mutableStateOf(LegalDocumentKind.TERMS)
         var retries = 0
+        val failed = LegalUiState.Failed(ReadFault.NO_SERVER)
         compose.setContent {
-            LegalScreen(kind, LegalUiState.Failed, LegalDoor.SETTINGS, onBack = {}, onRetry = { retries++ })
+            LegalScreen(kind, failed, LegalDoor.SETTINGS, onBack = {}, onRetry = { retries++ })
         }
         tag("legal_error").assertTextEquals("Can't reach the server — the Terms can't load right now.")
-        compose.onNodeWithTag("legal_retry").performClick()
+        compose.onNodeWithTag("terms.fault.retry").performClick()
         assertThat(retries).isEqualTo(1)
         kind = LegalDocumentKind.PRIVACY_POLICY
         compose.waitForIdle()

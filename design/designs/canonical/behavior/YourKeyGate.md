@@ -41,3 +41,5 @@ ALWAYS the page scrolls when its content outgrows the screen at any width or tex
 ALWAYS Show my key stands disabled with no line above it and its spoken description reads Waiting for your recovery code GIVEN Current recovery code is empty
 
 WHEN the first character is typed in Current recovery code -> Show my key wakes AND its spoken description Waiting for your recovery code goes
+
+WHEN press Show my key GIVEN the account has no backup on the server -> the field keeps what was typed AND the line There's no backup on the server to open. stands above Show my key AND NEVER the key is shown (jakob 2026-12-23, M14)

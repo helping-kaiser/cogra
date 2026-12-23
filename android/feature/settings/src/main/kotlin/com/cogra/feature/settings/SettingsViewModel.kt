@@ -27,6 +27,7 @@ import com.cogra.domain.settings.UNVEIL_LEVEL
 import com.cogra.domain.stance.KeptPickStore
 import com.cogra.domain.stance.StanceInputMode
 import com.cogra.domain.stance.opinions
+import com.cogra.domain.store.ActorSeedState
 import com.cogra.domain.store.DevicePreferences
 import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.store.ThemeChoice
@@ -520,7 +521,8 @@ class SettingsViewModel @Inject constructor(
      * :5); forgotten with the key here and no KNOWN backup → `Sign out without
      * a backup?`. An unknown backup state (the read did not answer) takes the
      * last: a needless dialog costs a tap, a wrong erase costs the only key
-     * (custody packet §8, "unknown → ask").
+     * (custody packet §8, "unknown → ask"). A stored key that will not open
+     * is a key here, for the same reason.
      *
      * No key on this phone may also mean one still SEALED here, left so by a
      * sign-in under a legal hold: that set is the only copy and is never
@@ -533,7 +535,7 @@ class SettingsViewModel @Inject constructor(
                 endSession()
                 return@launch
             }
-            val keyHere = identity.actorSeed() != null
+            val keyHere = identity.actorSeedState() != ActorSeedState.ABSENT
             val backedUp = _state.value.account?.keyBackupCreatedAt != null
             when {
                 !keyHere -> if (sealedSet.applies()) endSessionOverSealedSet() else endSession()

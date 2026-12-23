@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cogra.domain.identity.ExportActorKey
 import com.cogra.domain.identity.ExportedSecret
+import com.cogra.domain.store.ActorSeedState
 import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.store.TokenStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -20,7 +21,7 @@ import javax.inject.Inject
 
 /** What stands in the key step (`KeyStep`, `_shared.jsx`). */
 enum class KeyStepStand {
-    /** No step: this device holds no key, or the read has not answered. */
+    /** No step: this device holds no key, its store cannot be read, or the read has not answered. */
     NONE,
 
     /** The phone's own unlock is asked: the lead alone, the key not shown. */
@@ -31,25 +32,32 @@ enum class KeyStepStand {
 
     /** The key in its two encodings. */
     SHOWN,
+
+    /** A key is kept here and its read fails, on opening or behind the unlock: Your key's own line. */
+    NOT_GIVEN,
 }
 
 data class KeyExportUiState(
     /** Empty until the gate is passed — a secret is never held early. */
     val secrets: List<ExportedSecret> = emptyList(),
-    /** Whether the reveal ran, which is what tells empty from not-yet. */
+    /** Whether the key's read has its answer, which is what tells empty from not-yet. */
     val revealed: Boolean = false,
-    /** Whether this device holds the key; read for the key step alone, false until it answers. */
+    /** Whether this device keeps the key, one that will not open included; false until a read says so. */
     val held: Boolean = false,
-    /** The unlock the key step asked on opening was not passed. */
+    /** The key is here and no unlock has passed for it, or the read behind one broke: `Show my key` asks again. */
     val refused: Boolean = false,
 ) {
     val stand: KeyStepStand
         get() = when {
             secrets.isNotEmpty() -> KeyStepStand.SHOWN
-            !held || revealed -> KeyStepStand.NONE
+            !held -> KeyStepStand.NONE
+            revealed -> KeyStepStand.NOT_GIVEN
             refused -> KeyStepStand.REFUSED
             else -> KeyStepStand.ASKING
         }
+
+    /** This device keeps no key, and a read said so. */
+    val absent: Boolean get() = revealed && !held && secrets.isEmpty()
 
     /** Names what stands, never the key: a printed state must not carry it. */
     override fun toString(): String = "KeyExportUiState(stand=$stand, revealed=$revealed)"
@@ -95,6 +103,29 @@ class KeyExportViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Your key opens. [unlocked] is the phone's own unlock, passed on the
+     * surface that led here; without it nothing is read but whether there is
+     * a key to ask for. A page that already has its answer keeps it, but for
+     * one without the key: a restore may have brought it back since.
+     */
+    fun onPageOpened(unlocked: Boolean) {
+        val shown = _state.value
+        if (reading?.isActive == true || (shown != KeyExportUiState() && !shown.absent)) return
+        if (unlocked) {
+            _state.value = KeyExportUiState(held = true)
+            onReveal()
+            return
+        }
+        read {
+            _state.value = when (readOrNull { identity.actorSeedState() }) {
+                ActorSeedState.ABSENT -> KeyExportUiState(revealed = true)
+                ActorSeedState.UNREADABLE -> NotGiven
+                ActorSeedState.PRESENT, null -> KeyExportUiState(held = true, refused = true)
+            }
+        }
+    }
+
     /** The key step stands: whether there is a key to ask the unlock for. */
     fun onStepOpened() {
         stepOpen = true
@@ -111,8 +142,11 @@ class KeyExportViewModel @Inject constructor(
     }
 
     private fun readHeld() = read {
-        val held = readOrNull { identity.actorSeed() != null } ?: false
-        _state.update { it.copy(held = held) }
+        _state.value = when (readOrNull { identity.actorSeedState() }) {
+            ActorSeedState.PRESENT -> KeyExportUiState(held = true)
+            ActorSeedState.UNREADABLE -> NotGiven
+            ActorSeedState.ABSENT, null -> KeyExportUiState()
+        }
     }
 
     private fun forgetKey() {
@@ -131,4 +165,9 @@ class KeyExportViewModel @Inject constructor(
      */
     private suspend fun <T> readOrNull(read: suspend () -> T): T? =
         runCatching { read() }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+
+    private companion object {
+        /** A kept key that will not open: there is nothing to ask the unlock for. */
+        val NotGiven = KeyExportUiState(held = true, revealed = true)
+    }
 }

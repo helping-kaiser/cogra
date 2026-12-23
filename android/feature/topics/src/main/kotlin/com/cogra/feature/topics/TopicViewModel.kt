@@ -44,6 +44,12 @@ data class TopicUiState(
 ) {
     /** Nothing stands because the filter left every tagged thing out, not because nothing carries the tag (:63). */
     val onlyRemoved: Boolean get() = content.isEmpty() && leftOut > 0
+
+    /** The tag could not be read, or there is no such tag. */
+    val unread: Boolean get() = !loading && (notFound || transportFailed)
+
+    /** Nothing carries the tag at all: `TagPageEmpty`, a page that ends. */
+    val emptied: Boolean get() = !loading && !unread && !contentLoading && content.isEmpty() && leftOut == 0
 }
 
 @HiltViewModel

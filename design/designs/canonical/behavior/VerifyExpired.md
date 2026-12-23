@@ -55,3 +55,9 @@ WHEN press system Back GIVEN the mail link opened the app and no CoGra screen st
 WHEN press Resend the link GIVEN the server answers RATE_LIMITED, the caller's own attempt limit spent -> the screen stays AND the line Limit reached for now. Try again in a little while. stands above Resend the link AND Resend the link stays AND NEVER the screen says whether that address has an account, the limit being the caller's own and never one tied to the address typed (round 88, seam 702)
 
 WHEN press system Back GIVEN the mail link opened this screen over the app as it was running -> the screen closes onto the app as it stood, untouched AND NEVER the platform leaves the app (jakob 2026-12-22)
+
+ALWAYS verify.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it GIVEN no session is on this device (jakob 2026-12-22)
+
+WHEN press verify.legal.imprint, verify.legal.privacy or verify.legal.terms GIVEN no session is on this device -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen (jakob 2026-12-22)
+
+ALWAYS no verify.legal stands GIVEN a session is on this device

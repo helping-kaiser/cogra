@@ -84,7 +84,9 @@ private fun OrdinaryFrozenRoute(
         signingOut = state.signingOut,
         onLeave = settings::onSignOut,
         leaveFocus = leaveFocus,
-        keyStep = { KeyStepRoute(FrozenPage / "export", keyHolder, Modifier.padding(top = 32.dp)) },
+        keyStep = {
+            KeyStepRoute(FrozenPage / "export", keyHolder, Modifier.padding(top = 32.dp), saysNotGiven = false)
+        },
     )
     // No other screen may stand here, so the recovery answer opens none.
     SignOutDialogs(state, settingsActions(settings, SettingsDoors())) {

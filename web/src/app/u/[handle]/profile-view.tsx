@@ -76,6 +76,7 @@ import { Button, buttonClassName } from "@/lib/ui/button";
 import { CograBand } from "@/lib/ui/cogra-band";
 import { instance, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { InlineAction } from "@/lib/ui2/inline-action";
+import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { Icon } from "@/lib/ui/icons";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
@@ -154,6 +155,8 @@ export function pullFaultStands(shown: number): boolean {
 }
 /** How long a page may take before `Loading…` stands for it (Profile.md:47, ProfilePosts.md:23). */
 export const LOADING_AFTER_MS = 200;
+
+const PROFILE_UNREACHABLE = "Can't reach the server — this profile can't load right now.";
 
 const CHRONICLE: DataNode = { path: "profile.chronicle" };
 /** The bar's back arrow (`PageHeader`'s `back` part under `profile.header`). */
@@ -677,8 +680,14 @@ export function ProfileScreen({
   }, [handsToOwnRoot, router]);
   if (handsToOwnRoot) return null;
 
+  // THE TWO PAGES THAT HOLD NO PROFILE keep the asked handle in the bar
+  // (ProfileNotFound.md:5, ProfileUnreachable.md:5).
+  const unreachable = transportFailed && profile === null && !loading && !notFound;
+  const unanswered = notFound || unreachable;
+  const titleHandle = profile !== null ? (deleted ? null : profile.handle) : unanswered ? handle : null;
+
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col pb-2" onClickCapture={onPageClick}>
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-2" onClickCapture={onPageClick}>
       <CollapsingTop
         flush
         // A return lands scrolled where it was left: the header is collapsed
@@ -721,7 +730,7 @@ export function ProfileScreen({
           <>
             <PageHeader
               node={{ path: "profile.header" }}
-              title={profile === null ? undefined : deleted ? undefined : `@${profile.handle}`}
+              title={titleHandle === null ? undefined : `@${titleHandle}`}
               titleSelectable
               backHref={back.href}
               backScroll={false}
@@ -733,6 +742,10 @@ export function ProfileScreen({
                 <RestoreCard />
               </div>
             )}
+            {/* The rows never end, so a guest's doors to the legal pages are the
+                last line of the collapsing top (ProfileOther.md:147; jakob
+                2026-12-23, D). No board draws them on a deleted account. */}
+            {!unanswered && !deleted && <GuestLegalDoors node={{ path: "profile.legal" }} place="top" />}
           </>
         )}
       </CollapsingTop>
@@ -749,17 +762,18 @@ export function ProfileScreen({
         </p>
       )}
       {notFound && (
-        <p data-testid="profile-not-found" className="px-4 py-2">
-          This profile doesn&apos;t exist.
-        </p>
+        <div className="px-6 py-2">
+          <EmptyState title="This profile doesn't exist." testId="profile-not-found" />
+        </div>
       )}
-      {transportFailed && profile === null && !loading && !notFound && (
-        <div className="flex items-center gap-3 px-4 py-2">
-          <TransportError testId="profile-transport-error" />
+      {unreachable && (
+        <div className="flex flex-col items-start gap-3 px-6 py-4">
+          <TransportError testId="profile-transport-error" message={PROFILE_UNREACHABLE} />
           <Button
             testId="profile-retry"
             variant="outline"
             size="sm"
+            selfStart
             onClick={() => {
               setLoading(true);
               refresh("land");
@@ -769,6 +783,8 @@ export function ProfileScreen({
           </Button>
         </div>
       )}
+      {/* ProfileNotFound.md:21, ProfileUnreachable.md:19. */}
+      {unanswered && handle !== null && <GuestLegalDoors />}
       {profile && head && (
         <>
           <div className="px-4">

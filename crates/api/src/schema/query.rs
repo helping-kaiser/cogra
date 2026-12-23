@@ -922,9 +922,9 @@ impl Query {
         .await
     }
 
-    /// The Terms or the Privacy Policy as CoGra publishes them: the
-    /// version in force and the one announced last. Readable anonymously —
-    /// the Join form opens both before an account exists.
+    /// The Terms, the Privacy Policy or the Imprint as CoGra publishes
+    /// them: the version in force and the one announced last. Readable
+    /// anonymously — the signed-out screens open all three.
     async fn legal_document(&self, kind: LegalDocumentKind) -> LegalDocument {
         LegalDocument::new(kind)
     }

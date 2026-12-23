@@ -143,3 +143,9 @@ WHEN the chronicle's first page does not arrive -> profile.chronicle.moreFault s
 WHEN tap profile.chronicle.moreFault.retry -> the first page is read again AND Loading… stands in the row's place once the read is 200ms late
 
 ALWAYS profile.tabRow.everythingTab reads Everything, whatever its first page shows
+
+ALWAYS profile.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and is the last line of the collapsing top, leaving and returning with it GIVEN the reader is a guest (jakob 2026-12-23, D)
+
+WHEN press profile.legal.imprint, profile.legal.privacy or profile.legal.terms GIVEN the reader is a guest -> the page it names opens, its back arrow a plain Back AND that arrow returns this page where the reader left it (jakob 2026-12-23, D)
+
+ALWAYS no profile.legal stands GIVEN the reader is signed in

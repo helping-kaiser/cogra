@@ -65,6 +65,8 @@
    REGISTERED under the `profile` prefix (design ⇄ impl seam 059/061): another
    person's page is the same surface as your own, named by the same body
    names. */
+/* THE LEGAL DOORS (jakob 2026-12-23, D): on a page whose list never ends,
+   the line stands last in the collapsing top. */
 export const NODE = "profile";
 export const PROPS = {
   from: { editor: "enum", options: ["feed", "profile", "stream"], default: "feed" },
@@ -75,10 +77,10 @@ export const PROPS = {
   ...READER_CHIP,
   ...CHRONICLE_LOAD_CHIP,
 };
-export const VALS = `backLabel: this.props.from === "profile" ? "Back to the profile" : this.props.from === "stream" ? "Back to the stream" : "Back to feed", displayName: this.props.name === "two-lines" ? "Maximiliana Wilhelmina Featherstonehaugh" : this.props.name === "fifty" ? "Maximiliana Wilhelmina Featherstonehaugh Okonkwoli" : this.props.name === "one-word" ? "MaximilianaWilhelminaFeatherstonehaughOkonkwoLiang" : this.props.name === "widest" ? "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW" : "Ada Okonkwo", nameSize: this.props.name === "fifty" ? "19px" : this.props.name === "one-word" ? "20px" : this.props.name === "widest" ? "10px" : "var(--text-title-large)", nameLineHeight: this.props.name === "fifty" ? "24px" : this.props.name === "one-word" ? "25px" : this.props.name === "widest" ? "13px" : "var(--text-title-large--line-height)", ${TAB_LOAD_VALS}, ${CHRONICLE_VALS}, ${CHRONICLE_LOAD_VALS}, asideHandle: this.props.aside === "handle" ? "contents" : "none", asideDeleted: this.props.aside === "deleted" ? "contents" : "none", asideMentioned: this.props.aside === "mentioned-deleted" ? "contents" : "none", asideVouched: this.props.aside === "vouched-deleted" ? "contents" : "none", ${READER_VALS}, ${readerNames([
+export const VALS = `backLabel: this.props.from === "profile" ? "Back to the profile" : this.props.from === "stream" ? "Back to the stream" : "Back to feed", displayName: this.props.name === "two-lines" ? "Maximiliana Wilhelmina Featherstonehaugh" : this.props.name === "fifty" ? "Maximiliana Wilhelmina Featherstonehaugh Okonkwoli" : this.props.name === "one-word" ? "MaximilianaWilhelminaFeatherstonehaughOkonkwoLiang" : this.props.name === "widest" ? "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW" : "Ada Okonkwo", nameSize: this.props.name === "fifty" ? "19px" : this.props.name === "one-word" ? "20px" : this.props.name === "widest" ? "10px" : "var(--text-title-large)", nameLineHeight: this.props.name === "fifty" ? "24px" : this.props.name === "one-word" ? "25px" : this.props.name === "widest" ? "13px" : "var(--text-title-large--line-height)", ${TAB_LOAD_VALS}, ${CHRONICLE_VALS}, ${CHRONICLE_LOAD_VALS}, asideHandle: this.props.aside === "handle" ? "contents" : "none", asideDeleted: this.props.aside === "deleted" ? "contents" : "none", asideMentioned: this.props.aside === "mentioned-deleted" ? "contents" : "none", asideVouched: this.props.aside === "vouched-deleted" ? "contents" : "none", ${READER_VALS}, ${READER_DOORS_VALS}, ${readerNames([
   ["readerPersonName", "@ada", undefined, undefined],
   ["readerPostName", "this post", mkBundle(0.55, 0.2), mkBundle(0.55, 0.2)],
 ])}`;
 export function Screen() {
-  return <ProfileOtherBody backLabel="{{backLabel}}" displayName="{{displayName}}" nameSize="{{nameSize}}" nameLineHeight="{{nameLineHeight}}" tab="chip" chronicle={CHRONICLE_REMOVED} aside vantageHoles={READER_HOLES} load />;
+  return <ProfileOtherBody backLabel="{{backLabel}}" displayName="{{displayName}}" nameSize="{{nameSize}}" nameLineHeight="{{nameLineHeight}}" tab="chip" chronicle={CHRONICLE_REMOVED} aside vantageHoles={READER_HOLES} load doorsShown="{{doorsShown}}" />;
 }

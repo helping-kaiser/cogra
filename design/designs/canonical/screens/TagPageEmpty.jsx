@@ -49,14 +49,19 @@
    names: the `header`, the topic's row `actionRow` with its `stance` and
    `share`, and the line `empty` in the rows' place, the house's name for an
    empty list. */
+/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
+   with `LegalDoors`, at the screen's bottom. */
 export const NODE = "tagPage";
+export const PROPS = READER_CHIP;
+export const VALS = `${READER_DOORS_VALS}, ${READER_VALS}, ${readerNames([["readerTopicName", "#slipwaylight", undefined, undefined]])}`;
 export function Screen() {
   return (
     <>
       <PageHeader title="#slipwaylight" backHref="#" backLabel="Back to Explore" node="header" />
-      <TopicStanceRow name="#slipwaylight" node="actionRow" />
+      <TopicStanceRow name="#slipwaylight" vantageHoles={{ ...READER_HOLES, label: "{{readerTopicName}}" }} node="actionRow" />
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", padding: "4px 24px 0" }}>
         <EmptyState title="Nothing carries this tag right now." node="empty" />
+        <LegalDoors shown="{{doorsShown}}" style={{ paddingBottom: "32px" }} />
       </div>
     </>
   );

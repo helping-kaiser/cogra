@@ -1278,6 +1278,8 @@ a quick answer never flashes a word.
   round 51 act 2). **Drawn** on `PadFailed`'s `closed`. The kept picks'
   batch after its seal's `Close` waits the same way on each target (jakob
   2026-11-30, 22.2: one vehicle).
+- `Accepting…`: the Terms page's `Accept`, by this construction.
+  **Drawn** on `TermsAccept`'s `answer` = `accepting`.
 - `Close` — the way out of a signing surface once its commit is
   pressed (jakob 2026-11-11): the pad, the alternates, the walk-back,
   the empty sign, the handle change, every seal and edit, and the
@@ -1448,9 +1450,11 @@ doesn't know which field is wrong.
   `JoinErrors`' `date` chip at `refused`. (*jakob 2026-12-04, B2;
   2026-12-08, B4; its place 2026-12-21, O-B2.*)
 - `That date doesn't exist.` — Join's date of birth, a local failure on
-  the press for a date that is no date (31 February), the same one line
-  under the three fields. **Drawn** on `JoinErrors`' `date` chip at
-  `nonexistent`. (*jakob 2026-12-21, O-B3.*)
+  the press for a date that is no date (31 February, a year that is not
+  four digits, a part that is not digits) or lies more than 120 years back,
+  the same one line under the three fields, gone as the date is corrected.
+  **Drawn** on `JoinErrors`' `date` chip at `nonexistent`. (*jakob
+  2026-12-21, O-B3; 2026-12-23, M17.*)
 
 The date's labels: `Date of birth` over the three typed fields `Day` ·
 `Month` · `Year`, empty, with no preset and no hint (*jakob 2026-12-04,
@@ -1721,6 +1725,11 @@ that was no, and no answer at all:
   profiles (jakob 2026-12-04, question 10; Posts and Comments, 2026-12-07,
   point 9 (a)). **Drawn** on `Profile`'s and `ProfileOther`'s, and the
   four tab boards', `load` = `refresh-failed`.
+- `Can't reach the server — the Terms can't load right now.` and `Can't
+  reach the server — the Privacy Policy can't load right now.`: the same
+  fault on the legal pages, each over an outlined `Retry`, the header
+  standing (*blessed (jakob 2026-12-22)*). **Drawn** on `Terms`',
+  `TermsAccept`'s and `Privacy`'s `load` = `failed`.
 - `Couldn't load more` · `Retry` — the chronicle page that didn't
   arrive, on `ProfileMoreFailed`: the fact at body-medium
   `text-secondary` (rows are already on screen, so the missing page
@@ -2999,7 +3008,13 @@ sealed): `On this browser your key is sealed inside its backup.` — the field `
 recovery code`, the commitment `Show my key`, a refused code in
 Restore's line and a code of the wrong length in `RestoreLength`'s, `A
 recovery code is 26 characters.` (jakob 2026-10-05). Either copy on `YourKey` answers with the snackbar
-`Copied`.
+`Copied`. A reveal that finds nothing to show says why: `This browser no
+longer holds your key.` where this browser holds no seed, and `There's no
+backup on the server to open.` where the account has no backup there
+(*blessed (jakob 2026-12-23, M14)*). The key step on the deletion pages and
+the sign-out dialog reads the same line for the same failure, under its
+lead, and draws nothing where the browser's storage cannot be read (jakob
+2026-12-23, M12).
 
 **Signing out without a backup** (`SignOutConfirm`, the don't-remember
 switch on and no recovery code): `Sign out without a backup?` / `This
@@ -4045,7 +4060,9 @@ stuff after all"). The doors that lead there keep their words: `Terms` and
 never pinned; the reader goes back to where the page was opened from,
 where the snackbar says `Terms accepted.` `Accept` stands from every door
 while the version waits, the Terms row in settings included, and is gone
-once the version is accepted (jakob 2026-12-21, T2). A changed Privacy
+once the version is accepted (jakob 2026-12-21, T2); the join form's door
+alone opens the version in force and never `Accept`, also when another
+account is signed in behind the form (jakob 2026-12-23, M1). A changed Privacy
 Policy asks nothing: its row opens the page.
 
 **A door that signs, locked, says what unlocks it** (jakob 2026-12-04,
@@ -4068,7 +4085,43 @@ the applicant's lines carry stay as they read. The walk-back reads `walk it back
 T1), the deletion's three lines by cause: no answer, `That didn't send.
 Try again.`; the server's error, `That didn't go through. Try again.`; the
 limit, `Limit reached for now. Try again in a little while.` The page
-stays as it was, and `Accept` stays, the retry.
+stays as it was, and `Accept` stays, the retry. While the press is on
+its way `Accept` reads `Accepting…` (*In-flight labels*).
+
+**What stands on a legal page beside its text** (jakob 2026-12-22). The
+text's words are the documents'; these are the app's:
+
+- `Contents`, and `Inhalt` on the German text (jakob 2026-12-23, M4): the one
+  folded row under the summary, which opens the list of the text's own section
+  headings. **Drawn** on `Terms`', `TermsAccept`'s and `Privacy`'s `contents`
+  and `language`.
+- `Deutsch` and `English`: the quiet line at the top of the text, naming the
+  language a press brings, in that language: `Deutsch` on the English text,
+  `English` on the German one. **Drawn** on the three boards' `language`.
+- `Loading…`: the text on its way, the tree's one waiting word (readme §4,
+  *Loading*). **Drawn** on the three boards' `load` = `loading`.
+- `That didn't go through. Try again.`: the server answered the text's read
+  with an error, over the same outlined `Retry` as the read that reaches no
+  server, on the Imprint too (jakob 2026-12-23, M7).
+- `Back`: the arrow on a legal page opened from another one, and on one opened
+  by its address with nothing behind it, where it leads to the app's root
+  (jakob 2026-12-23, M6, M9).
+
+**The doors to the legal pages, and the Imprint** (jakob 2026-12-22):
+
+- `Imprint` · `Privacy Policy` · `Terms`: one quiet line of three links on
+  every signed-out screen, in this order, save the stream of reels and the
+  crash screen; on a page whose list never ends, the last line of the
+  collapsing top (jakob 2026-12-23, D). **Drawn** on the signed-out boards'
+  `legal`.
+- `Imprint`: the row in Settings' About group, after `Terms`, and every other
+  door to the page. **Drawn** on `Settings`.
+- `Impressum`: the page's title, whichever door opened it. The text stands in
+  German first and in English after it. **Drawn** on `Imprint`.
+- `Can't reach the server — the Imprint can't load right now.`: the page's
+  failed read, over an outlined `Retry`, in the house line the other two legal
+  pages use (*blessed (jakob 2026-12-23, M8)*). **Drawn** on `Imprint`'s
+  `load` = `failed`.
 
 ## Deleting the account
 
@@ -4193,7 +4246,9 @@ in` instead of `Go to the feed`.
 **During the grace the settings row reads the deadline** —
 `Deletion in 6 days`, the forward ladder — and the group's footnote
 goes, since it describes a request not yet made (`SettingsDeleting`).
-The row opens `DeleteAccountPending`: `Delete account` · `Your account is deleted in 6 days, on 08.10.2026.` · `Cancel`, the band's word, which
+The row opens `DeleteAccountPending`: `Delete account` · `Your account is deleted in 6 days, on 08.10.2026. Until then nothing
+changes, and you can cancel from any device.` (one paragraph, the second
+sentence jakob 2026-12-23, M11) · `Cancel`, the band's word, which
 ends in the canceled snackbar below.
 
 **The cancel says what happened, and offers no way back.** `Canceled — your account stays.` Every other snackbar in the
@@ -4632,8 +4687,9 @@ every card and detail already draws:
   `Turn on`, and turning it off asks nothing (V4). The two verbs stay,
   each in its place: `Always unveil sensitive content` on the switch,
   `Always show` in the window. A guest's tap meets the join ask,
-  `Posting and profiles need an account.`, unchanged (V3; O-V2 (a)).
-  **Drawn** on `ShowSensitiveConfirm` (its `answer` chip's `failed` the
+  `Posting and profiles need an account.`, unchanged (V3; O-V2 (a)). A
+  comment's veil takes the same window and the same ask, `Show` unveiling
+  that comment only (jakob 2026-12-23, M2). **Drawn** on `ShowSensitiveConfirm` (its `answer` chip's `failed` the
   snackbar) and `AlwaysShowConfirm`.
 - **A folded body** opens with `More` (`Feed` and every card whose body
   is clamped).
@@ -4734,10 +4790,10 @@ lines*), recorded so the registry is whole:
   performs well, and there is no feed you did not shape.` / `You can
   change what a feed shows whenever you like, and you can open any post's
   score to see exactly which steps carried it to you.`
-- `Everything here is public` — `Posts, comments, opinions, tags,
-  citations — and chats, once they arrive. Anything written on CoGra can
-  be read, quoted and cited by anyone.` / `There is no private side to
-  this. If something is not meant to be read by strangers, it is not
+- `Everything here is public` — `Your profile, posts, comments, opinions
+  — and chats. Anything on CoGra can be read, and cited, by anyone, with or
+  without an account.` (the intro card's words; jakob 2026-12-23, M15) /
+  `There is no private side to this. If something is not meant to be read by strangers, it is not
   meant for here.`
 - `An opinion says two things` — `Every opinion you give carries two: how
   far you are for or against the thing, and how much of it you want

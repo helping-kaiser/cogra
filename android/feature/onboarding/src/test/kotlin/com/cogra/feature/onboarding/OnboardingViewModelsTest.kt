@@ -223,6 +223,20 @@ class OnboardingViewModelsTest {
         assertThat(vm.state.value.exit).isEqualTo(InviteEntryExit.Join(link, InviterView("inviter")))
     }
 
+    // Imprint.md:23, InviteEntry.md:49: the door the reader left for a legal page is as they left it.
+    @Test
+    fun theSameLinkArrivingAgainKeepsWhatTheReaderTyped() = runTest(dispatcher) {
+        onboarding.check = Outcome.Failed(IOException("offline"))
+        val vm = InviteEntryViewModel(onboarding)
+        vm.onArrival(link)
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onInputChange("another")
+        vm.onArrival(link)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.input).isEqualTo("another")
+        assertThat(onboarding.checks).isEqualTo(1)
+    }
+
     @Test
     fun aDeadArrivalNeverShowsTheUnusableReading() = runTest(dispatcher) {
         onboarding.check = Outcome.Success(InviteCheck(false, "inviter", Instant.MAX))

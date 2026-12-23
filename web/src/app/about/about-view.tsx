@@ -9,16 +9,19 @@
 // The back arrow follows the door: `Back to settings` from Settings, a plain
 // `Back` from the join form's "?" and from the landing (`?from=settings` and
 // `?from=join` name the first two; with no origin the arrow leads to the
-// root, which is the landing for a signed-out reader).
+// root, which is the landing for a signed-out reader). A signed-out reader's
+// page ends with the three legal doors (About.md:31).
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+import { useLeftScreen } from "@/lib/legal/left-screen";
 import { extractInviteId } from "@/lib/onboarding/invite-input";
 import { joinHref } from "@/lib/onboarding/join-origin";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
 import { PageHeader } from "@/lib/ui/page-header";
+import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 
 const NODE: DataNode = { path: "about" };
 
@@ -40,7 +43,7 @@ export const TOPICS: readonly { title: string; answer: readonly string[] }[] = [
   {
     title: "Everything here is public",
     answer: [
-      "Posts, comments, opinions, tags, citations — and chats, once they arrive. Anything written on CoGra can be read, quoted and cited by anyone.",
+      "Your profile, posts, comments, opinions — and chats. Anything on CoGra can be read, and cited, by anyone, with or without an account.",
       "There is no private side to this. If something is not meant to be read by strangers, it is not meant for here.",
     ],
   },
@@ -107,7 +110,9 @@ export function AboutView() {
     : joinLink !== null
       ? joinHref(joinLink, params.get("door") === "1" ? "door" : "arrival")
       : "/";
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  // Back from a legal page finds the topics as they were (About.md:33).
+  const { returned, leave } = useLeftScreen<ReadonlySet<string>>("about");
+  const [open, setOpen] = useState<ReadonlySet<string>>(returned ?? new Set());
 
   const toggle = (key: string) =>
     setOpen((current) => {
@@ -118,7 +123,7 @@ export function AboutView() {
     });
 
   return (
-    <main className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
       <div className="sticky top-0 z-10 bg-surface">
         <PageHeader
           title="About CoGra"
@@ -127,7 +132,7 @@ export function AboutView() {
           node={part(NODE, "header")}
         />
       </div>
-      <div className="flex flex-col px-6 pb-8 pt-2">
+      <div className="flex flex-1 flex-col px-6 pb-8 pt-2">
         {TOPICS.map((topic) => {
           const key = topicKey(topic.title);
           const node = instance(NODE, "topic", key);
@@ -167,6 +172,7 @@ export function AboutView() {
             </section>
           );
         })}
+        <GuestLegalDoors node={part(NODE, "legal")} onLeave={() => leave(open)} />
       </div>
     </main>
   );

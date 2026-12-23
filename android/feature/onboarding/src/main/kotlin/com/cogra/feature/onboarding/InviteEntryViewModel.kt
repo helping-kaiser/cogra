@@ -64,8 +64,13 @@ class InviteEntryViewModel @Inject constructor(
         it.copy(input = value, notALink = it.notALink && extractInviteId(value) == null)
     }
 
+    /** The link that arrived: the reader's return from another page is not a second arrival. */
+    private var arrived: String? = null
+
     /** A link opened from outside the app: checked at once, its id already extracted. */
     fun onArrival(id: String) {
+        if (id == arrived) return
+        arrived = id
         _state.update { InviteEntryUiState(input = id, inFlight = true) }
         check(id, arrival = true)
     }

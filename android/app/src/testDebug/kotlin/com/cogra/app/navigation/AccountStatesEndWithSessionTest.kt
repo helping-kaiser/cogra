@@ -348,7 +348,7 @@ class AccountStatesEndWithSessionTest {
         legal.waits(2, "The announced text")
         legal.acceptance = { held.await() }
         startAs("u1")
-        go(Terms(LegalDoor.JOIN))
+        go(Terms(LegalDoor.SETTINGS))
         tap("terms.text.consent")
         tap("terms.header.back")
         compose.waitUntil("the page is left", WAIT) { !shows("terms.text.consent") }

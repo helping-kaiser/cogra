@@ -15,12 +15,17 @@
    state, the arrow names that state by the post detail's origin-noun table
    (jakob 2026-10-05). No title and no menu: a
    dead id names nothing, and there is nothing to act on. */
+/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
+   with `LegalDoors`, above the bottom bar. */
+export const PROPS = READER_CHIP;
+export const VALS = READER_DOORS_VALS;
 export function Screen() {
   return (
     <>
       <PageHeader backHref="#" backLabel="Back to feed" />
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", padding: "8px 24px" }}>
         <EmptyState title="This comment doesn't exist." />
+        <LegalDoors shown="{{doorsShown}}" />
       </div>
       <BottomNav active="feed" slots={ALL_SLOTS} inline />
     </>

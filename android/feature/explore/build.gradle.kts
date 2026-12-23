@@ -27,6 +27,16 @@ android {
     }
 }
 
+// SignedOutDoorsTest reads the boards' registered names from the repo root at
+// test time (Gradle user manual, "Incremental build"): undeclared, a registry
+// edit would reuse a stale pass. The relative path rests on `workingDir`.
+tasks.withType<Test>().configureEach {
+    workingDir = projectDir
+    inputs.file(file("../../../design/designs/canonical/nodes.json"))
+        .withPropertyName("designNodes")
+        .withPathSensitivity(PathSensitivity.NONE)
+}
+
 dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:domain"))
