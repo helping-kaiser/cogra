@@ -17,6 +17,7 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.KeyGateResult
 import com.cogra.domain.deletion.AccountDeletion
 import com.cogra.domain.identity.ExportedSecret
+import com.cogra.domain.identity.LockFault
 import com.cogra.domain.identity.SecretKind
 import com.google.common.truth.Truth.assertThat
 import org.json.JSONObject
