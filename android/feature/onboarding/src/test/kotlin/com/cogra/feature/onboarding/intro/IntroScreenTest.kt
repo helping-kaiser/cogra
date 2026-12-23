@@ -116,6 +116,16 @@ class IntroScreenTest {
         compose.onNodeWithTag("onboarding.next").assertTextEquals(words.getString(R.string.intro_next))
     }
 
+    // OnboardingPublic.jsx — intro card 3's words, as the board writes them.
+    @Test
+    fun theThirdCardSaysWhatIsPublicInTheBoardsWords() {
+        show(IntroCard.Public)
+        compose.onNodeWithTag("onboarding.body").assertTextEquals(
+            "Your profile, posts, comments, opinions — and chats. Anything on CoGra can be read, " +
+                "and cited, by anyone, with or without an account.",
+        )
+    }
+
     @Test
     fun theFifthCardNamesTheReadersOwnInviter() {
         show(IntroCard.Vouch)

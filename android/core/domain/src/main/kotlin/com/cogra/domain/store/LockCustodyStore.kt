@@ -47,7 +47,8 @@ sealed interface StoredLockId {
  * slot with the key, its draft and the draft's sealed copies — is LOCKED,
  * encrypted under a secret the server holds and releases only behind the
  * account's current password (seam 035 conditions 1-3). Erasing is the
- * person's own sign-out, which is not a lock ([IdentityStore.purgeCustodySet]).
+ * person's own act, never a lock: the sign-out ([IdentityStore.purgeCustodySet])
+ * and the applicant's immediate deletion ([purgeIfForgets]).
  *
  * EVERY CALL NAMES ITS ACCOUNT. A lock runs while the session is ending,
  * after the tokens were cleared, and an unlock runs before the fresh session
@@ -116,13 +117,24 @@ interface LockCustodyStore {
 
     /**
      * DELETES A LOCKED SET THE SERVER CAN NO LONGER OPEN — the one deletion of
-     * locked material there is (PR-62: complete the sign-in, delete the dead
-     * ciphertext, say so once). The lock's id and pending mark go with it.
+     * locked material a sign-in makes (PR-62: complete the sign-in, delete the
+     * dead ciphertext, say so once). The lock's id and pending mark go with it.
      * Called only on proof: the server no longer knows the lock, the slot
      * names no lock, or [unlock] answered [LockOpening.WILL_NOT_OPEN] —
      * never because the store could not be read.
      */
     suspend fun deleteDeadLockedSet(account: String)
+
+    /**
+     * THE IMMEDIATE DELETION'S REMOVAL (DeleteAccount.md:37): everything of a
+     * "don't remember" [account] goes, in one edit — the set the explicit
+     * sign-out purges ([IdentityStore.purgeCustodySet]) and the same set
+     * locked, with the lock's id and secret, so nothing can seal a copy after
+     * it. An account the device remembers keeps everything: the switch is
+     * read inside the edit. Called only once the server has answered that the
+     * account is deleted, which is what makes its locked set dead.
+     */
+    suspend fun purgeIfForgets(account: String)
 
     /**
      * Removes a plaintext draft (and sealed copies) that a LOCKED slot left

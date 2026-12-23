@@ -9,6 +9,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
 import { fakeReveals, keyInDocument, setClipboard, TEST_CODE, TEST_HEX, TEST_PEM, TEST_SEED } from "@/test/key-reveal";
+import { deviceThings, plantDeviceThings } from "@/test/device-things";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 
@@ -386,6 +387,35 @@ describe("DeleteAccount, the applicant's case (IMMEDIATE)", () => {
     expect(screen.queryByText("Send the confirmation link")).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByTestId("deleteAccount.goes")).not.toBeInTheDocument();
+  });
+
+  // DeleteAccount.md:33, :37 — the press hands over the account it was drawn under.
+  it.each([
+    ["leave_this_browser_with_the_switch_on", true],
+    ["stay_in_this_browser_with_the_switch_off", false],
+  ])("the_accounts_things_%s", async (_name, forget) => {
+    server.use(applicantDeletes());
+    await plantDeviceThings("acct-1", { forget });
+    const before = await deviceThings("acct-1");
+    const { store } = renderScreen();
+    fireEvent.click(await screen.findByTestId(byNode("deleteAccount.commit", "applicant")));
+    await waitFor(() => expect(store.hasSession()).toBe(false));
+    if (forget) await waitFor(async () => expect(await deviceThings("acct-1")).toEqual([]));
+    else {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(await deviceThings("acct-1")).toEqual(before);
+    }
+  });
+
+  it("a_deletion_that_did_not_go_through_removes_nothing", async () => {
+    server.use(gqlLink.mutation("DeleteApplicantAccount", () => HttpResponse.error()));
+    await plantDeviceThings("acct-1", { forget: true });
+    const before = await deviceThings("acct-1");
+    renderScreen();
+    fireEvent.click(await screen.findByTestId(byNode("deleteAccount.commit", "applicant")));
+    await screen.findByTestId("commit-fault");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await deviceThings("acct-1")).toEqual(before);
   });
 
   it("delete_my_account_signs_out_onto_the_bare_view_with_its_snackbar", async () => {

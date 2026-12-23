@@ -95,6 +95,18 @@ or pasted back, and the copy button beside it flags its clip sensitive
 ([auth.md "Key recovery"](auth.md#key-recovery)); both live in
 `core:designsystem`, since the ceremony and settings show the
 same code the same way.
+
+An applicant's immediate account deletion (`DeleteApplicantAccount`)
+follows the "don't remember me" opt-in of the account that pressed it
+([auth.md "Sign-out"](auth.md#sign-out)). Once the server has answered
+that the account is gone, the session ends, and a flagged account's
+things then leave the phone in one edit, locked or in the clear: its
+copy of the key, backed or not, the draft, kept picks, `Didn't sign`
+rows, did-not-land cards and the rest of its slot. A remembered
+account keeps them all. The removal names the account, so no other
+slot is touched, and it does not run when another account is signed in
+by then. A session that ends any other way never removes them.
+
 The app pre-signs each act under two nonces drawn independently —
 a content nonce and a dependency nonce — and keeps both on the
 device until approval; the sealed act the host returns carries
@@ -259,6 +271,16 @@ up is an AGP and Kotlin migration, not a dependency bump.
   the opinion pad does (`CoversSurface`). The sheet is another
   [activity](https://developer.android.com/guide/components/activities/activity-lifecycle)
   over the app's, so the screen's next `ON_RESUME` says it is down.
+- **A sensitive veil never unveils at one press.** Every veil hands its
+  tap to one gate in the shell (`LocalVeilGate`, `VeilWindow.kt`): a
+  signed-in reader is asked `Show sensitive content?` (`Show` unveils the
+  post for the session, `Always show` also turns the account's switch on),
+  a guest is asked to join and never unveils, and nothing answers while
+  the session resolves. `Always show` unveils at once and records the
+  switch only when the write has gone through; a write that fails says so
+  on the error snackbar with `Retry`, on the topmost surface's own host
+  (`VeilFaultsSpeakOn`). The window goes with its screen and its account.
+  A composition without the shell has no gate, and its veils lift at a tap.
 
 ## Accessibility
 
@@ -284,7 +306,10 @@ every read surface with the bottom bar
 ([design/readme.md §7](../../design/readme.md#7-components)) — the tabs plus the read
 drill-ins `PostDetail` and `Profile(handle)`; the task flows drop
 it. Tabs carry no back
-arrow, every inner screen carries one over `navigateUp()`. The
+arrow, every inner screen carries one over `navigateUp()`.
+`Invites(from)` carries the door's name for that arrow's words
+(`profile`, `notifications`, `kept-picks`); a link passes none and the
+arrow reads a plain `Back`. The
 account-status banners (the application cards, husk/restore, the
 reciprocation prompt — `feature:home`) ride above whichever tab
 is active until resolved.
@@ -409,7 +434,7 @@ words.
 
 The route names the door the page was opened from (`LegalDoor`), and the door
 names the back arrow: a plain `Back` over the join form, `Back to settings`
-over Settings. The join form's fields, passwords included,
+over Settings. The join form's fields, passwords and date of birth included,
 stay in its own ViewModel under the page: in memory, never saved.
 
 **A Terms version that waits for the account** (`User.termsToAccept`) is the

@@ -207,6 +207,7 @@ private fun ShellScope.VouchAskDestination(entry: NavBackStackEntry) {
             announce(line)
         },
         // Invites joins the Profile tab, its home (`ProfileHeader`'s Invites).
+        // A link opened it, so it names no origin (Invites.md:153).
         onInvites = { notice ->
             navController.popBackStack()
             if (navController.currentBackStackEntry?.destination.tab() == null) navController.startOnFeedRoot()
@@ -335,7 +336,9 @@ private fun ShellScope.InviteEntryDestination(entry: NavBackStackEntry) {
     InviteEntryRoute(
         arrivalInviteId = route.inviteId,
         openedInvalid = route.invalid,
-        onJoin = { id, inviter -> openForm(entry, arrival, Join(id, inviter.handle, inviter.name, inviter.avatarUrl)) },
+        onJoin = { id, inviter ->
+            openForm(entry, arrival, Join(id, inviter.handle, inviter.displayName, inviter.avatarUrl))
+        },
         onDeadArrival = {
             leaveLanding(entry)
             announce(expired)

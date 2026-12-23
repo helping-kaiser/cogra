@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.BirthDate
 import com.cogra.domain.InviterView
 import com.cogra.domain.Outcome
 import com.cogra.domain.identity.Register
@@ -38,6 +39,7 @@ class JoinLegalDoorsTest {
             handle: String,
             email: String,
             password: String,
+            dateOfBirth: String,
             deviceLabel: String?,
         ): Outcome<AuthTokens> = answer.await()
     }
@@ -47,7 +49,7 @@ class JoinLegalDoorsTest {
     private fun show() = compose.setContent {
         JoinRoute(
             inviteId = "0d9e4a71-2f4b-4a1e-9c53-8d54f0a3b2c1",
-            inviter = InviterView(handle = "mira", name = "Mira Voss"),
+            inviter = InviterView(handle = "mira", displayName = "Mira Voss"),
             onBack = {},
             onAbout = {},
             onTerms = { opened += "terms" },
@@ -78,6 +80,7 @@ class JoinLegalDoorsTest {
         vm.onEmailChange("noor@fieldmail.org")
         vm.onPasswordChange("fielddayfield")
         vm.onConfirmChange("fielddayfield")
+        vm.onBirthDateChange(BirthDate("07", "11", "1996"))
         press("join.commit.action")
         compose.waitForIdle()
         assertThat(vm.state.value.inFlight).isTrue()
