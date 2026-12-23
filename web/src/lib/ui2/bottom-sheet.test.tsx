@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SHEET_OUT_MS } from "@/lib/ui/motion";
 import { PULL_THRESHOLD } from "@/lib/ui/pull-to-refresh";
+import { expectWrapsLongWords } from "@/test/written";
 import {
   BottomSheet,
   SHEET_CEILING,
@@ -817,6 +818,18 @@ describe("BottomSheet's title with a long handle", () => {
     const unit = heading.querySelector("[data-name-unit]") as HTMLElement;
     expect(unit.className.split(" ")).toEqual(expect.arrayContaining(["inline-flex", "max-w-full", "whitespace-nowrap"]));
     expect(unit.lastElementChild?.textContent).toBe("?");
+  });
+
+  // BottomSheet.jsx `SheetTitle` (jakob 2026-12-21, long-text audit, Q1): an
+  // uncut title breaks an unbroken word anywhere, alone or beside a control.
+  it.each([undefined, <button key="t" type="button">Help</button>])("breaks an unbroken word in the title (%#)", (trailing) => {
+    const title = "W".repeat(80);
+    render(
+      <BottomSheet open onClose={() => {}} title={title} titleTrailing={trailing}>
+        <p>Terms</p>
+      </BottomSheet>,
+    );
+    expectWrapsLongWords(screen.getByRole("heading", { name: title }));
   });
 });
 

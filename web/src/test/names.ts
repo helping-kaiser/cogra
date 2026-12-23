@@ -47,3 +47,17 @@ export function expectLineYieldsHandle(box: HTMLElement, handle: string, after: 
   expect(words.textContent).toBe(after);
   expect(classes(words)).toContain("flex-none");
 }
+
+/**
+ * Text a person typed (design/readme.md §13, *Long text a person typed never
+ * covers another element*; jakob 2026-12-21, Q1): other tokens break anywhere,
+ * and each handle or tag in it is one unit, clamped or whole alike.
+ */
+export function expectKeepsNameUnits(box: HTMLElement, names: readonly string[]) {
+  expect(classes(box)).toContain("[overflow-wrap:anywhere]");
+  const units = [...box.querySelectorAll("[data-name-unit]")];
+  expect(units.map((unit) => unit.firstElementChild?.textContent)).toEqual(names);
+  for (const unit of units) {
+    expect(classes(unit)).toEqual(expect.arrayContaining(["inline-flex", "max-w-full", "whitespace-nowrap"]));
+  }
+}
