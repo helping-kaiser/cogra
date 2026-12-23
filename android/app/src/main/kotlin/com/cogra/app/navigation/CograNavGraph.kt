@@ -64,6 +64,8 @@ import com.cogra.core.designsystem.LocalOnOpenKeptPicks
 import com.cogra.core.designsystem.LocalOnRestoreKey
 import com.cogra.core.designsystem.LocalPadBottomInset
 import com.cogra.core.designsystem.LocalSnackbarHostState
+import com.cogra.core.designsystem.v2.atom.LegalDoorsHost
+import com.cogra.core.designsystem.v2.atom.LocalLegalDoors
 import com.cogra.core.designsystem.v2.media.CoverKind
 import com.cogra.core.designsystem.v2.media.CoversSurface
 import com.cogra.core.designsystem.v2.media.LocalAlwaysUnveil
@@ -442,8 +444,12 @@ private fun CograNavGraphContent(
     val guestGate: (() -> Unit)? = remember(signedIn) {
         if (signedIn == false) ({ shellState.joinPrompt = true }) else null
     }
+    val legalDoors = remember(signedIn, navController) {
+        LegalDoorsHost(signedOut = signedIn == false, onOpen = navController::openFromLegalDoors)
+    }
     CompositionLocalProvider(
         LocalGuestGate provides guestGate,
+        LocalLegalDoors provides legalDoors,
         LocalCoveringLayers provides shellLayers,
         LocalVeilGate provides veilWindow,
         LocalVeilFaultVoices provides veilVoices,
