@@ -49,13 +49,13 @@ class DeleteApplicantAccountCustodyTest {
 
     /** Runs while the request is out: after the server acted, before the answer is read. */
     private var meanwhile: suspend () -> Unit = {}
-    private val server = object : AccountDeletionRepository by scripted {
+    private val deletions = object : AccountDeletionRepository by scripted {
         override suspend fun deleteApplicantAccount(): Outcome<Unit> {
             meanwhile()
             return scripted.deleteApplicantAccount()
         }
     }
-    private val standing = AccountDeletionState(server)
+    private val standing = AccountDeletionState(deletions)
 
     @After
     fun tearDown() {
@@ -65,7 +65,7 @@ class DeleteApplicantAccountCustodyTest {
     private fun world() = LockCustodyWorld(scope, tmp.newFolder())
 
     private suspend fun LockCustodyWorld.delete() =
-        DeleteApplicantAccount(server, standing, custody, tokens, endLocal, scope).delete()
+        DeleteApplicantAccount(deletions, standing, custody, tokens, endLocal, scope).delete()
 
     private fun LockCustodyWorld.rows() = DidntSignStoreImpl(encrypted, tokens)
 
