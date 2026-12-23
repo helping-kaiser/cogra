@@ -53,14 +53,22 @@ class TermsAcceptance @Inject constructor(
             tokens.tokens.collect { pair ->
                 val previous = current
                 current = pair?.accountId
-                if (previous != null && current != previous) said()
+                if (previous != null && current != previous) {
+                    said()
+                    _accepted.value = null
+                }
             }
         }
     }
 
     /** Sends the acceptance of [version]. */
     fun press(version: Int): Press = Press(
-        scope.async { tokens.current()?.accountId to documents.acceptTerms(version) },
+        scope.async {
+            val account = tokens.current()?.accountId
+            val answer = documents.acceptTerms(version)
+            if (answer is Outcome.Success && tokens.current()?.accountId == account) _accepted.value = version
+            account to answer
+        },
     )
 
     /**

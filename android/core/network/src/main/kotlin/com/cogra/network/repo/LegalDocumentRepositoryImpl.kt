@@ -40,7 +40,7 @@ class LegalDocumentRepositoryImpl @Inject constructor(
     override suspend fun inForce(kind: LegalDocumentKind): Outcome<List<LegalText>> =
         client.query(LegalDocumentQuery(kind.wire())).fetch().map { data ->
             data.legalDocument.inForce?.legalVersionFields.texts()
-        }
+        }.faultAsAnswer()
 
     // An account the server did not resolve is a refusal, never a reader who
     // owes nothing.
