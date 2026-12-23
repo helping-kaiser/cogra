@@ -40,6 +40,11 @@ class TermsAcceptance @Inject constructor(
     /** A version was accepted after its page was left, and nothing has said so yet. */
     val unsaid: StateFlow<Boolean> = _unsaid.asStateFlow()
 
+    private val _accepted = MutableStateFlow<Int?>(null)
+
+    /** The last version accepted on this device for the account in session: no page still open asks for it. */
+    val accepted: StateFlow<Int?> = _accepted.asStateFlow()
+
     init {
         // Checked when it is set ([leave]) and dropped when its account goes, so
         // a word nothing could say in time is never said to the next reader.

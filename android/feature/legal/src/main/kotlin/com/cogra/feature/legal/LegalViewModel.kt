@@ -32,12 +32,23 @@ import javax.inject.Inject
 sealed interface LegalUiState {
     data object Loading : LegalUiState
 
-    /** No answer, or an answer with no text this reader can be shown. */
-    data object Failed : LegalUiState
+    data class Failed(val fault: ReadFault) : LegalUiState
 
-    /** [toAccept]: the Terms version [text] is, while the reader still has to accept it. */
-    data class Ready(val text: LegalText, val toAccept: Int? = null) : LegalUiState
+    /**
+     * [toAccept]: the Terms version [text] is, while the reader still has to accept it.
+     * [other]: the same version in the language the page can swap to.
+     * [swaps]: how often a newer version took the place of the one that stood.
+     */
+    data class Ready(
+        val text: LegalText,
+        val toAccept: Int? = null,
+        val other: LegalText? = null,
+        val swaps: Int = 0,
+    ) : LegalUiState
 }
+
+/** Why the text did not come (Terms.md:23, :79). */
+enum class ReadFault { NO_SERVER, NOT_THROUGH }
 
 /** Why a press of `Accept` did not go through (TermsAccept.md:25-29). */
 enum class ConsentFault { NO_ANSWER, NOT_THROUGH, RATE_LIMITED }
@@ -72,12 +83,15 @@ class LegalViewModel @Inject constructor(
     private var press: TermsAcceptance.Press? = null
 
     /** The page opened on [kind] for a reader of [languageTag]; the same page drawn again reads nothing anew. */
-    fun open(kind: LegalDocumentKind, languageTag: String) {
+    fun open(kind: LegalDocumentKind, languageTag: String, versionInForce: Boolean = false) {
         val request = Request(kind, languageTag)
         if (request == asked) return
         asked = request
         load(request)
     }
+
+    /** The language line: the text that stands gives way to the same version in the other language. */
+    fun onLanguage() = Unit
 
     fun onRetry() {
         asked?.let(::load)
@@ -120,7 +134,7 @@ class LegalViewModel @Inject constructor(
         _consent.update { it.copy(fault = null) }
         _state.value = LegalUiState.Loading
         read = viewModelScope.launch {
-            _state.value = reading(request).valueOrNull() ?: LegalUiState.Failed
+            _state.value = reading(request).valueOrNull() ?: LegalUiState.Failed(ReadFault.NO_SERVER)
         }
     }
 

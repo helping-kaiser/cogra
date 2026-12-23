@@ -66,6 +66,7 @@ private fun LegalDocumentKind.page(): LegalPage = when (this) {
 enum class LegalDoor(@param:StringRes internal val back: Int) {
     SETTINGS(R.string.legal_back_to_settings),
     JOIN(DesignR.string.page_header_back),
+    LEGAL_PAGE(DesignR.string.page_header_back),
 }
 
 /** [onAccepted] returns the reader to the [door] and says `Terms accepted.` there. */
@@ -73,7 +74,9 @@ enum class LegalDoor(@param:StringRes internal val back: Int) {
 fun LegalRoute(
     kind: LegalDocumentKind,
     door: LegalDoor,
+    webOrigin: String,
     onBack: () -> Unit,
+    onOpenDocument: (LegalDocumentKind) -> Unit,
     onAccepted: () -> Unit = {},
     deletionBand: @Composable () -> Unit = {},
     viewModel: LegalViewModel = hiltViewModel(),
@@ -102,6 +105,9 @@ fun LegalRoute(
         onRetry = viewModel::onRetry,
         consent = consent,
         onAccept = viewModel::onAccept,
+        webOrigin = webOrigin,
+        onLanguage = viewModel::onLanguage,
+        onOpenDocument = onOpenDocument,
         deletionBand = deletionBand,
     )
 }
@@ -115,6 +121,10 @@ fun LegalScreen(
     onRetry: () -> Unit,
     consent: ConsentUiState = ConsentUiState(),
     onAccept: () -> Unit = {},
+    /** The web app's own origin, by which a link in the text to one of these pages is known. */
+    webOrigin: String = "",
+    onLanguage: () -> Unit = {},
+    onOpenDocument: (LegalDocumentKind) -> Unit = {},
     /** The deletion band under the header, while a confirmed deletion runs its grace. */
     deletionBand: @Composable () -> Unit = {},
 ) {
@@ -158,7 +168,7 @@ private fun LegalBody(page: LegalPage, state: LegalUiState, onRetry: () -> Unit)
     val late = rememberParticiple(state == LegalUiState.Loading)
     when (state) {
         LegalUiState.Loading -> if (late) LoadingState(testTag = "legal_loading")
-        LegalUiState.Failed -> {
+        is LegalUiState.Failed -> {
             ErrorLine(page.fault, "legal_error")
             CograButton(
                 text = stringResource(R.string.legal_retry),

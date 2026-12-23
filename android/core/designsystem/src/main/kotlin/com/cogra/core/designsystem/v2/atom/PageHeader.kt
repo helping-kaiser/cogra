@@ -1,5 +1,6 @@
 package com.cogra.core.designsystem.v2.atom
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,8 +15,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.NameInLine
 import com.cogra.core.designsystem.R
@@ -67,6 +72,12 @@ fun PageHeader(
     node: DataNode? = null,
     /** Hears, on every layout, whether the one-line title cut its text. */
     onTitleCut: ((Boolean) -> Unit)? = null,
+    /**
+     * Given where a page moves the reader to its title (`TermsAccept.md`: a newer
+     * text took the older one's place): the title then takes focus and reads as
+     * the heading it is, as `WizardHeader`'s does.
+     */
+    titleFocus: FocusRequester? = null,
 ) {
     val backTag = node?.div("back")?.tag ?: testTag?.let { "${it}_back" } ?: "page_header_back"
     val titleTag = node?.div("title")?.tag ?: testTag?.let { "${it}_title" } ?: "page_header_title"
@@ -116,6 +127,16 @@ fun PageHeader(
                 // arrow and the title share one `gap: 8` group).
                 modifier = Modifier
                     .weight(1f)
+                    .then(
+                        if (titleFocus != null) {
+                            Modifier
+                                .semantics { heading() }
+                                .focusRequester(titleFocus)
+                                .focusable()
+                        } else {
+                            Modifier
+                        },
+                    )
                     .testTag(titleTag),
                 onCut = onTitleCut,
             )

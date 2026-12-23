@@ -104,12 +104,14 @@ private fun ShellScope.LegalDestination(kind: LegalDocumentKind, door: LegalDoor
     LegalRoute(
         kind = kind,
         door = door,
+        webOrigin = BuildConfig.WEB_ORIGIN,
         onBack = { navController.navigateUp() },
+        onOpenDocument = { },
         onAccepted = {
             when (door) {
                 LegalDoor.SETTINGS -> navController.report(settingsNoticeKey, accepted)
-                // The form reads no result: the shell's snackbar stands over it.
-                LegalDoor.JOIN -> announce(accepted)
+                // Neither reads a result: the shell's snackbar stands over them.
+                LegalDoor.JOIN, LegalDoor.LEGAL_PAGE -> announce(accepted)
             }
             navController.popBackStack()
         },
