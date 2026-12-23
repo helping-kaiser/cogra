@@ -119,9 +119,8 @@ class AccountFreezeInterceptorTest {
     @Test
     fun `the refresh says how the account stands and keeps the session`() = runTest {
         signedIn()
-        enqueue(
-            """{"data":{"refreshSession":{"__typename":"RefreshPayload",${session("\"ORDINARY\"")},"userErrors":[]}}}""",
-        )
+        val answer = session("\"ORDINARY\"")
+        enqueue("""{"data":{"refreshSession":{"__typename":"RefreshPayload",$answer,"userErrors":[]}}}""")
         assertThat(refresher().refresh("a")).isTrue()
         assertThat(freezes.known.value).containsExactly("u1", AccountFreeze.ORDINARY)
         assertThat(tokens.current()?.refreshToken).isEqualTo("r2")
