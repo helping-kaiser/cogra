@@ -3,9 +3,13 @@ package com.cogra.feature.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cogra.domain.identity.ActorRestorer
+import com.cogra.domain.identity.DeviceLock
+import com.cogra.domain.identity.HoldAnswer
 import com.cogra.domain.identity.RestoreResult
 import com.cogra.domain.identity.hasRecoveryCodeLength
+import com.cogra.domain.store.TokenStore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +23,8 @@ data class RestoreUiState(
     val forgetOnSignOut: Boolean = false,
     val inProgress: Boolean = false,
     val result: RestoreResult? = null,
+    /** Why a ticked restore did not start: no device lock is held (Restore.md:37). */
+    val lockFault: HoldAnswer.Reason? = null,
 ) {
     val restored: Boolean get() = result == RestoreResult.Restored
 
@@ -31,10 +37,16 @@ data class RestoreUiState(
 
 /**
  * Key recovery on this device: the account's blob opened with the
- * user's recovery code (auth.md "Key recovery").
+ * user's recovery code (auth.md "Key recovery"). With "don't remember" ticked
+ * the device lock is held first, and without it the restore never starts
+ * (Restore.md:37).
  */
 @HiltViewModel
-class RestoreViewModel @Inject constructor(private val restorer: ActorRestorer) : ViewModel() {
+class RestoreViewModel @Inject constructor(
+    private val restorer: ActorRestorer,
+    private val deviceLock: DeviceLock,
+    private val tokens: TokenStore,
+) : ViewModel() {
 
     private val _state = MutableStateFlow(RestoreUiState())
     val state: StateFlow<RestoreUiState> = _state.asStateFlow()
@@ -54,10 +66,41 @@ class RestoreViewModel @Inject constructor(private val restorer: ActorRestorer) 
     fun onSubmit() {
         val current = _state.value
         if (!current.canSubmit) return
-        _state.update { it.copy(inProgress = true, result = null) }
+        if (current.forgetOnSignOut && !hasRecoveryCodeLength(current.code)) {
+            // Answered before a lock is asked for: a mistyped length spends none of the hour's issues.
+            val length = RestoreResult.MalformedCode("not a recovery code's length")
+            _state.update { it.copy(result = length, lockFault = null) }
+            return
+        }
+        _state.update { it.copy(inProgress = true, result = null, lockFault = null) }
         viewModelScope.launch {
+            val fault = if (current.forgetOnSignOut) lockFault() else null
+            if (fault != null) {
+                _state.update { it.copy(inProgress = false, lockFault = fault) }
+                return@launch
+            }
             val result = restorer.restore(current.code, forgetOnSignOut = current.forgetOnSignOut)
             _state.update { it.copy(inProgress = false, result = result) }
+        }
+    }
+
+    /**
+     * Null once the signed-in account holds its device lock. A lock outlives a
+     * restore that then fails: it seals nothing by itself, the next press uses
+     * it, and an account flagged at its sign-in still needs it.
+     */
+    private suspend fun lockFault(): HoldAnswer.Reason? {
+        val account = tokens.current()?.accountId ?: return HoldAnswer.Reason.REFUSED
+        val answer = try {
+            deviceLock.hold(account)
+        } catch (_: IOException) {
+            // The store did not take the lock: none is held.
+            return HoldAnswer.Reason.REFUSED
+        }
+        return when (answer) {
+            // The lock is this account's; another one signed in meanwhile holds none.
+            HoldAnswer.Held -> HoldAnswer.Reason.REFUSED.takeIf { tokens.current()?.accountId != account }
+            is HoldAnswer.NotHeld -> answer.reason
         }
     }
 }

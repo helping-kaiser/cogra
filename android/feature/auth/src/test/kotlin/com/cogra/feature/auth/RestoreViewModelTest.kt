@@ -56,7 +56,7 @@ class RestoreViewModelTest {
 
     private val deviceLock = DeviceLock(FakeLockCustodyStore(), tokens, locks)
 
-    private fun viewModel() = RestoreViewModel(ActorRestorer(identity, account, tokens, deviceLock))
+    private fun viewModel() = RestoreViewModel(ActorRestorer(identity, account, tokens, deviceLock), deviceLock, tokens)
 
     @Test
     fun aRestoredCodeLandsTheSeedWithoutAnOptIn() = runTest(dispatcher) {

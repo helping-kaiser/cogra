@@ -71,7 +71,7 @@ class RestoreLockTest {
         backup: AccountRepository = account,
     ): RestoreViewModel {
         val deviceLock = DeviceLock(store, tokens, repository)
-        return RestoreViewModel(ActorRestorer(identity, backup, tokens, deviceLock))
+        return RestoreViewModel(ActorRestorer(identity, backup, tokens, deviceLock), deviceLock, tokens)
     }
 
     private fun show(vm: RestoreViewModel, typed: String = code.display(), ticked: Boolean = true): RestoreViewModel {

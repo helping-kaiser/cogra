@@ -30,10 +30,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.R as DesignR
 import com.cogra.core.designsystem.RecoveryCodeKeyboardOptions
 import com.cogra.core.designsystem.v2.atom.CograTextField
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
+import com.cogra.domain.identity.HoldAnswer
 import com.cogra.domain.identity.RestoreResult
 
 @Composable
@@ -126,13 +128,13 @@ private fun CodeField(state: RestoreUiState, onCodeChange: (String) -> Unit, onS
     )
 }
 
-/** The commit, its own lines above it, itself the retry (Restore.md:33-35). */
+/** The commit, its own lines above it, itself the retry (Restore.md:33-37). */
 @Composable
 private fun RestoreCommit(state: RestoreUiState, onSubmit: () -> Unit) {
     val line = when (val result = state.result) {
         RestoreResult.NoBackup -> R.string.restore_no_backup
         is RestoreResult.Failed -> result.line()
-        else -> null
+        else -> state.lockFault?.line()
     }
     WaitingCommit(
         label = stringResource(R.string.restore_submit),
@@ -147,6 +149,16 @@ private fun RestoreCommit(state: RestoreUiState, onSubmit: () -> Unit) {
         faultTestTag = "restore_fault",
         node = DataNode("restore_submit"),
     )
+}
+
+/** Why no device lock is held, on the lines the page already has. */
+private fun HoldAnswer.Reason.line(): Int = when (this) {
+    // Restore.md:37.
+    HoldAnswer.Reason.LIMITED -> DesignR.string.limit_reached_for_now
+    // Restore.md:35.
+    HoldAnswer.Reason.REFUSED -> R.string.restore_not_through
+    // Restore.md:33's words. No rule words a lock without an answer: with the owner (design seam 831).
+    HoldAnswer.Reason.NO_ANSWER -> R.string.restore_no_answer
 }
 
 /**
