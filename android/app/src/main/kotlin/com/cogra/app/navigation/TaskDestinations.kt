@@ -15,6 +15,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.cogra.feature.content.POST_FROM_COMMENTS
+import com.cogra.feature.content.POST_FROM_DRAFT
 import com.cogra.feature.content.POST_FROM_OWN_PROFILE
 import com.cogra.feature.content.POST_FROM_SEARCH
 import com.cogra.feature.content.POST_FROM_STREAM
@@ -204,6 +205,15 @@ private fun NavController.openedFromPostPage(postId: String): Boolean {
 }
 
 /**
+ * The already-published marker opens the post it names over the composer, its
+ * way back named for the draft (ComposeDetailsReused.md:11, :19; PostDetail.md:81);
+ * back returns to the details stage with the draft as it was.
+ */
+internal fun NavController.openPublishedPost(postId: String) {
+    navigate(PostDetail(postId, from = POST_FROM_DRAFT))
+}
+
+/**
  * `ReplyEntry` 5 and 7 — the composer, pinned to whatever the thread
  * said it answers.
  *
@@ -275,10 +285,7 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
             },
             onLeave = { navController.navigateUp() },
             onRestoreKey = { navController.navigate(Restore) },
-            // The already-published marker opens the post it names over the
-            // composer (ComposeDetailsReused.md); back returns to the details
-            // stage with the draft as it was.
-            onOpenPost = { postId -> navController.navigate(PostDetail(postId)) },
+            onOpenPost = navController::openPublishedPost,
             keyBanner = keyBanner(node = null),
             deletionBand = deletionBand(node = null),
             // The seal's bug notice opens the report over the wizard; back

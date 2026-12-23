@@ -94,8 +94,11 @@ data class ProfileUiState(
      */
     val changeLine: ProfileChangeLine? = null,
 ) {
-    /** Nobody by this name, or no answer with nothing held: there is no profile to read. */
-    val unread: Boolean get() = !loading && (notFound || (transportFailed && profile == null))
+    /**
+     * Nobody by this name, or no answer with nothing held: there is no profile
+     * to read. No answer stays the last one while Retry reads (ProfileUnreachable.md:19).
+     */
+    val unread: Boolean get() = (notFound && !loading) || (transportFailed && profile == null)
 
     /**
      * The handle the header is titled with: the person's (ProfileOther.md:3), none on

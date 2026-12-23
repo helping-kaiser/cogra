@@ -251,6 +251,15 @@ class FakeIdentityStore : IdentityStore {
         lockLostKept.value = false
     }
 
+    /** The kept mark that the only key is gone; one slot, as the notices. */
+    val keyGoneKept = MutableStateFlow(false)
+
+    override val keyGone: Flow<Boolean> = keyGoneKept
+
+    override suspend fun keepKeyGone() {
+        keyGoneKept.value = true
+    }
+
     private val inputMode = MutableStateFlow(StanceInputMode.Default)
 
     override val stanceInputMode: Flow<StanceInputMode> = inputMode

@@ -40,7 +40,13 @@ class KeyExportScreenTest {
         keyGate: KeyGate = FakeKeyGate(KeyGateResult.Granted),
     ) {
         compose.setContent {
-            KeyExportScreen(state = state, onReveal = onReveal, onBack = onBack, keyGate = keyGate)
+            KeyExportScreen(
+                state = state,
+                onReveal = onReveal,
+                onBack = onBack,
+                keyGate = keyGate,
+                absence = KeyAbsence.RESTORABLE,
+            )
         }
     }
 

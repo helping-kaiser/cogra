@@ -20,7 +20,7 @@ class DetailBackLabelTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun arrowReads(label: String, backDescription: String? = null) {
+    private fun arrowReads(label: String, from: String? = null) {
         compose.setContent {
             PostDetailScreen(
                 state = PostDetailUiState(loading = false, post = testPost("p1")),
@@ -35,7 +35,7 @@ class DetailBackLabelTest {
                 onShare = {},
                 onBack = {},
                 commentsSheet = {},
-                backDescription = backDescription,
+                backDescription = postOriginBack(from),
             )
         }
         compose.onNodeWithTag("postDetail.header.back").assertContentDescriptionEquals(label)
@@ -45,6 +45,10 @@ class DetailBackLabelTest {
     @Test
     fun aPostWithNoOriginNamedReadsBackToFeed() = arrowReads("Back to feed")
 
+    // PostDetail.md:81, ComposeDetailsReused.md:19.
     @Test
-    fun aNamedOriginWins() = arrowReads("Back to Saved", backDescription = "Back to Saved")
+    fun aPostOpenedFromTheComposersMarkerReadsBackToYourDraft() = arrowReads("Back to your draft", POST_FROM_DRAFT)
+
+    @Test
+    fun aNamedOriginWins() = arrowReads("Back to Saved", from = "saved")
 }

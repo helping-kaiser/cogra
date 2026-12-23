@@ -18,6 +18,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import com.cogra.core.designsystem.LocalShowExactValues
 import com.cogra.core.designsystem.dataNode
 import com.cogra.crypto.Family
+import com.cogra.domain.AccountRemoval
+import com.cogra.domain.AccountRemovalAgent
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.ProfileFigures
@@ -124,8 +126,10 @@ class ProfileBoardsTest {
             state = ProfileUiState(
                 loading = false,
                 tab = tab,
-                profile = testProfile(id = "u9", handle = "x7q")
-                    .copy(displayName = ModeratedField(null, FieldStatus.REDACTED)),
+                profile = testProfile(id = "u9", handle = "x7q").copy(
+                    displayName = ModeratedField(null, FieldStatus.REDACTED),
+                    removal = AccountRemoval(now.minus(Duration.ofDays(3)), AccountRemovalAgent.HOLDER),
+                ),
                 figures = ProfileFigures(posts = 7, opinionsOn = 6, opinionsBy = 6),
                 posts = listOf(testPost("p1")),
                 rows = acts,
@@ -168,8 +172,6 @@ class ProfileBoardsTest {
             // The feed's own card and the opinion control, each drawn by its own module.
             "profile.posts.card.",
             "profile.identity.actionRow.stance.",
-            // The moment an account went is on no read.
-            "profile.identity.removalMark.when",
         )
     }
 }

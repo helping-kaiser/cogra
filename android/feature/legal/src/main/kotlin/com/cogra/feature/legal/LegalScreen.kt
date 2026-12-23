@@ -84,9 +84,19 @@ private fun LegalDocumentKind.page(): LegalPage = when (this) {
 @Keep
 enum class LegalDoor(@param:StringRes internal val back: Int) {
     SETTINGS(R.string.legal_back_to_settings),
+
+    /** The join form, and every legal page further on of the trip that began there ([onward]). */
     JOIN(DesignR.string.page_header_back),
     LEGAL_PAGE(DesignR.string.page_header_back),
     FOOT_LINE(DesignR.string.page_header_back),
+    ;
+
+    /**
+     * The door a legal page opened through this one opens the next through: the
+     * join form's trip stays the form's, so its Terms never ask for `Accept`,
+     * whoever is signed in behind it (Terms.md:83, Privacy.md:85, Imprint.md:53).
+     */
+    val onward: LegalDoor get() = if (this == JOIN) JOIN else LEGAL_PAGE
 }
 
 /** [onAccepted] returns the reader to the [door] and says `Terms accepted.` there. */
@@ -184,7 +194,7 @@ fun LegalScreen(
                 scroll = scroll,
                 modifier = body,
             )
-            is LegalUiState.Failed -> LegalFault(page, state.fault, onRetry, body)
+            is LegalUiState.Failed -> LegalFault(page, state, onRetry, body)
             is LegalUiState.Ready -> LegalPageText(
                 kind = kind,
                 state = state,
@@ -308,19 +318,26 @@ private fun NewerTextFocus(swaps: Int, title: FocusRequester) {
 
 /** One word where the text will stand, and none for an answer that is quick (Terms.md:21). */
 @Composable
-private fun LegalWait(page: LegalPage, modifier: Modifier) {
-    val late = rememberParticiple(true)
+private fun LegalWait(page: LegalPage, modifier: Modifier, late: Boolean = rememberParticiple(true)) {
     LegalColumn(page, rememberScrollState(), modifier, Modifier) {
         if (late) LoadingState(testTag = (page.node / "loading").tag)
     }
 }
 
-/** Why the text is not here, over the way to ask again. It scrolls, for the largest type. */
+/**
+ * Why the text is not here, over the way to ask again. It scrolls, for the
+ * largest type. A press of `Retry` leaves it standing until the read is late,
+ * and the one word then stands in its place (Terms.md:85, Privacy.md:87, Imprint.md:55).
+ */
 @Composable
-private fun LegalFault(page: LegalPage, fault: ReadFault, onRetry: () -> Unit, modifier: Modifier) {
+private fun LegalFault(page: LegalPage, state: LegalUiState.Failed, onRetry: () -> Unit, modifier: Modifier) {
+    if (rememberParticiple(state.reading)) {
+        LegalWait(page, modifier, late = true)
+        return
+    }
     LegalColumn(page, rememberScrollState(), modifier, Modifier.dataNode(page.node / "fault")) {
         Column(Modifier.padding(top = Space.x2), verticalArrangement = Arrangement.spacedBy(Space.x3)) {
-            val line = when (fault) {
+            val line = when (state.fault) {
                 ReadFault.NO_SERVER -> page.fault
                 ReadFault.NOT_THROUGH -> R.string.legal_not_through
             }

@@ -32,6 +32,8 @@ data class TopicUiState(
     /** Null only for a name the substrate cannot carry (D3's ASCII charset). */
     val notFound: Boolean = false,
     val transportFailed: Boolean = false,
+    /** The fault's `Retry` is reading: it stands until the page's whole read answers (TagPage.md:121). */
+    val retrying: Boolean = false,
     val hashtag: HashtagView? = null,
     val content: List<TaggedContentView> = emptyList(),
     val contentLoading: Boolean = false,
@@ -46,7 +48,7 @@ data class TopicUiState(
     val onlyRemoved: Boolean get() = content.isEmpty() && leftOut > 0
 
     /** The tag could not be read, or there is no such tag. */
-    val unread: Boolean get() = !loading && (notFound || transportFailed)
+    val unread: Boolean get() = !loading && (notFound || transportFailed || retrying)
 }
 
 @HiltViewModel
@@ -93,8 +95,11 @@ class TopicViewModel @Inject constructor(
      */
     fun refresh() {
         val n = name ?: return
+        if (_state.value.retrying) return
+        _state.update { it.copy(retrying = it.unread) }
         viewModelScope.launch {
             if (readHashtag(n)) readContent(n)
+            _state.update { it.copy(retrying = false) }
         }
     }
 

@@ -1,6 +1,6 @@
 // Every path the registry names for the boards that draw the key and the line
-// where it is not given: YourKey, DeleteAccount, DeleteAccountPending and
-// SignOutConfirm, each drawn in its own states.
+// where it is not given: YourKey, DeleteAccount, DeleteAccountPending,
+// AccountFrozen and SignOutConfirm, each drawn in its own states.
 
 package com.cogra.feature.settings
 
@@ -124,6 +124,24 @@ class KeyFaultBoardsTest {
         grace(notGiven),
     )
 
+    private fun frozen(key: KeyExportUiState): @Composable () -> Unit = {
+        FrozenScreen(signingOut = false, onLeave = {}, keyStep = { Step(key, DataNode("frozen.export")) })
+    }
+
+    @Test
+    fun theFrozenScreen() = everyPathStands(
+        "AccountFrozen",
+        setOf(
+            "frozen.export.current",
+            "frozen.export.current.input",
+            "frozen.export.current.label",
+            "frozen.export.sealed",
+        ),
+        frozen(shown),
+        frozen(refused),
+        frozen(notGiven),
+    )
+
     /** One person hidden, so the row that opens their list has its chevron. */
     private val hidden = HiddenSet(
         RecordingHiddenRepository().apply {
@@ -162,7 +180,7 @@ class KeyFaultBoardsTest {
     )
 
     private companion object {
-        /** The password a browser asks before it shows the key; a phone asks its own unlock (YourKeyGate.md). */
+        /** The recovery code a browser asks before it shows the key; a phone asks its own unlock (YourKeyGate.md). */
         val BROWSERS_OWN_GATE = setOf(
             "deleteAccount.export.current",
             "deleteAccount.export.current.input",

@@ -17,11 +17,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.cogra.core.designsystem.KeyGateResult
+import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
+import com.cogra.domain.identity.SecurityNotices
 import com.cogra.domain.settings.SettingsAccount
 import com.cogra.domain.settings.SettingsRepository
+import com.cogra.domain.testing.FakeIdentityStore
+import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.ThrowingSettingsRepository
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Rule
 import org.junit.Test
@@ -42,13 +47,13 @@ class KeyAbsentNoticeTest {
     private var restores = 0
     private var state by mutableStateOf(KeyExportUiState(revealed = true))
 
-    private fun render(noBackup: Boolean = false) = compose.setContent {
+    private fun render(absence: KeyAbsence? = KeyAbsence.RESTORABLE) = compose.setContent {
         KeyExportScreen(
             state = state,
             onReveal = {},
             onBack = {},
             keyGate = gate,
-            noBackup = noBackup,
+            absence = absence,
             onRestoreKey = { restores++ },
         )
     }
@@ -90,13 +95,35 @@ class KeyAbsentNoticeTest {
     /** "the no-backup sentence in place of its line and no Restore the key". */
     @Test
     fun withoutABackupTheNoticeSaysSoAndOffersNoRestore() {
-        render(noBackup = true)
+        render(KeyAbsence.NO_BACKUP)
         node("key_absent_no_backup").assertTextEquals(
             "This account has no backup, so the key can't be brought here yet. Make a recovery code on the device " +
                 "that holds it, then restore it here. Until then, anything you sign waits as pending.",
         )
         node("yourKey.notice.restore").assertDoesNotExist()
         node("yourKey.notice.title").assertTextEquals("Your key isn't in this app")
+    }
+
+    // YourKeyAbsent.md:29 (:31 by the words): no "?", no `Restore the key`, nothing else on the notice to press.
+    @Test
+    fun anAccountThatCanNeverSignAgainReadsTheStandingCardsWords() {
+        render(KeyAbsence.GONE)
+        node("yourKey.notice.title").assertTextEquals("This account can't sign anymore")
+        node("key_gone_body").assertTextEquals(
+            "Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your " +
+                "password and remove what you posted — or delete the account.",
+        )
+        listOf("yourKey.notice.restore", "yourKey.notice.help", "key_absent_no_backup")
+            .forEach { node(it).assertDoesNotExist() }
+        assertThat(top("yourKey.body")).isGreaterThan(top("yourKey.notice"))
+    }
+
+    /** Until this device's store has answered no notice stands, so `Restore the key` never comes and goes. */
+    @Test
+    fun noNoticeStandsBeforeTheDeviceHasAnswered() {
+        render(absence = null)
+        node("yourKey.notice").assertDoesNotExist()
+        node("yourKey.body").assertExists()
     }
 
     @Test
@@ -129,24 +156,52 @@ class KeyAbsentNoticeTest {
         assertThat(worn).containsAtLeastElementsIn(registered)
     }
 
-    // ------------------------------------------------- whether a backup exists
+    // ------------------------------------------------- what the page may say
 
-    private fun noBackupAfter(answer: Outcome<SettingsAccount?>): Boolean {
+    private val identity = FakeIdentityStore()
+    private val tokens = FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", "u1") }
+    private val notices = SecurityNotices(identity, tokens)
+
+    private fun absenceAfter(answer: Outcome<SettingsAccount?>): KeyAbsence? {
         val settings: SettingsRepository = object : ThrowingSettingsRepository() {
             override suspend fun settingsAccount(): Outcome<SettingsAccount?> = answer
         }
-        val vm = KeyAbsentViewModel(settings)
+        val vm = KeyAbsentViewModel(settings, notices)
         vm.onAbsent()
         compose.waitForIdle()
-        return vm.noBackup.value
+        return vm.absence.value
     }
+
+    private val noBackup = Outcome.Success(account(keyBackupCreatedAt = null))
+    private val backedUp = Outcome.Success(account(keyBackupCreatedAt = Instant.EPOCH))
+    private val offline = Outcome.Failed(IOException("offline"))
 
     /** Only the account's own answer takes `Restore the key` away; a failed read leaves the way there. */
     @Test
     fun onlyAnAccountReadWithoutABackupSaysThereIsNone() {
-        assertThat(noBackupAfter(Outcome.Success(account(keyBackupCreatedAt = null)))).isTrue()
-        assertThat(noBackupAfter(Outcome.Success(account(keyBackupCreatedAt = Instant.EPOCH)))).isFalse()
-        assertThat(noBackupAfter(Outcome.Success(null))).isFalse()
-        assertThat(noBackupAfter(Outcome.Failed(IOException("offline")))).isFalse()
+        assertThat(absenceAfter(noBackup)).isEqualTo(KeyAbsence.NO_BACKUP)
+        assertThat(absenceAfter(backedUp)).isEqualTo(KeyAbsence.RESTORABLE)
+        assertThat(absenceAfter(Outcome.Success(null))).isEqualTo(KeyAbsence.RESTORABLE)
+        assertThat(absenceAfter(offline)).isEqualTo(KeyAbsence.RESTORABLE)
+    }
+
+    // YourKeyAbsent.md:31: what `Got it` left here needs no server to be said.
+    @Test
+    fun oncePutAwayTheNoticeLeavesTheAccountKnownToSignNoMore() = runBlocking {
+        notices.postLockLost("u1")
+        notices.dismissLockLost(onlyKeyGone = true)
+        assertThat(absenceAfter(offline)).isEqualTo(KeyAbsence.GONE)
+        assertThat(absenceAfter(noBackup)).isEqualTo(KeyAbsence.GONE)
+        // The account can sign again where a backup is there after all.
+        assertThat(absenceAfter(backedUp)).isEqualTo(KeyAbsence.RESTORABLE)
+    }
+
+    // :29: the notice still waiting for `Got it` tells the same fact, once the account says it has no backup.
+    @Test
+    fun aWaitingNoticeSaysTheSameWithoutABackupAlone() = runBlocking {
+        notices.postLockLost("u1")
+        assertThat(absenceAfter(noBackup)).isEqualTo(KeyAbsence.GONE)
+        assertThat(absenceAfter(offline)).isEqualTo(KeyAbsence.RESTORABLE)
+        assertThat(absenceAfter(backedUp)).isEqualTo(KeyAbsence.RESTORABLE)
     }
 }

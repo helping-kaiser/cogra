@@ -3,10 +3,12 @@
 // deletion request and on the grace page, and its two encodings are Your
 // key's own blocks.
 //
-// IT TELLS ITS HOST NOTHING: a host hands over a place and gets no answer
+// IT ANSWERS ITS HOST NOTHING: a host hands over a place and gets no answer
 // back, so none of its acts can come to wait on the unlock or on a copy
 // (SignOutConfirm.md, DeleteAccount.md, DeleteAccountPending.md: "the key
-// step never holds ...").
+// step never holds ..."). The sign-out dialog alone reads one thing beside
+// it, that the kept key is not given, and only for its own words
+// (SignOutConfirm.md:69).
 
 package com.cogra.feature.settings
 
@@ -60,8 +62,6 @@ import kotlinx.coroutines.launch
 /**
  * The step on a host's surface, opened with it and closed with it. [node] is
  * the host's registered `export`; [unkept] draws `This device won't keep it.`
- * [saysNotGiven] is off on the frozen screen alone: no rule gives it a line
- * for a kept key that is not given, so it draws no step there.
  */
 @Composable
 internal fun KeyStepRoute(
@@ -69,7 +69,6 @@ internal fun KeyStepRoute(
     viewModel: KeyExportViewModel,
     modifier: Modifier = Modifier,
     unkept: Boolean = false,
-    saysNotGiven: Boolean = true,
     keyGate: KeyGate = rememberKeyGate(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -77,7 +76,6 @@ internal fun KeyStepRoute(
         viewModel.onStepOpened()
         onDispose { viewModel.onStepClosed() }
     }
-    if (state.stand == KeyStepStand.NOT_GIVEN && !saysNotGiven) return
     KeyStep(
         state = state,
         onReveal = viewModel::onReveal,
@@ -136,7 +134,7 @@ internal fun KeyStep(
  * A key this device keeps and whose read fails, as the step opens or behind
  * the unlock: one line in the failure voice, the same on Your key and in the
  * step (DeleteAccount.md:75, DeleteAccountPending.md:39,
- * SignOutConfirm.md:67), worn as [node], the `fault` of whichever draws it.
+ * AccountFrozen.md:47, SignOutConfirm.md:67), worn as [node], the `fault` of whichever draws it.
  */
 @Composable
 internal fun KeyNotGiven(node: DataNode) = ErrorLine(R.string.key_export_no_actor, node.tag)

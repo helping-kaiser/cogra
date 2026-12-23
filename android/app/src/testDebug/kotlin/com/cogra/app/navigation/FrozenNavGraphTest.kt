@@ -171,9 +171,9 @@ class FrozenNavGraphTest {
         waitForTag("frozen.export.show.action")
     }
 
-    /** No rule gives this screen a line for a kept key that is not given: the step goes, Sign out stands. */
+    // AccountFrozen.md:47: the failed read has its line under the lead, and Sign out stands.
     @Test
-    fun `a kept key that is not given leaves no step on the frozen screen`() {
+    fun `a kept key that is not given has its line on the frozen screen`() {
         signIn()
         freeze(AccountFreeze.ORDINARY)
         render()
@@ -182,8 +182,9 @@ class FrozenNavGraphTest {
         compose.onNodeWithTag("frozen.export.show.action").performScrollTo().performClick()
         waitForTag("key_gate_continue")
         compose.onNodeWithTag("key_gate_continue").performClick()
-        compose.waitUntil(timeoutMillis = 30_000) { count("frozen.export") == 0 }
-        assertThat(count("frozen.export.fault")).isEqualTo(0)
+        waitForTag("frozen.export.fault")
+        assertThat(count("frozen.export.lead")).isEqualTo(1)
+        assertThat(count("frozen.export.show.action")).isEqualTo(0)
         assertThat(count("frozen.leave")).isEqualTo(1)
     }
 

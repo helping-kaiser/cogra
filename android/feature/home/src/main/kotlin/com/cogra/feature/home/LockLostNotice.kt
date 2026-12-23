@@ -77,9 +77,10 @@ class LockLostNoticeViewModel @Inject constructor(
         is Outcome.Refused, is Outcome.Failed -> null
     }
 
-    /** `Got it`: the notice goes for good (FeedLockLost.md:19). */
+    /** `Got it`: the notice goes for good, and that the only key is gone stays known here (FeedLockLost.md:21, :41). */
     fun onGotIt() {
-        viewModelScope.launch { notices.dismissLockLost() }
+        val onlyKeyGone = code.value == LockLostCode.NONE
+        viewModelScope.launch { notices.dismissLockLost(onlyKeyGone) }
     }
 
     private companion object {

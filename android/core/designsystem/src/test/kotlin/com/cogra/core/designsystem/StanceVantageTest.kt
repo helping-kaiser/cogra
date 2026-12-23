@@ -101,6 +101,22 @@ class StanceVantageTest {
         anchor().assertContentDescriptionEquals("@genesis_mod's opinion on #saltmaps")
     }
 
+    // ProfileDeleted.md:95, :97, :99 — the same anchor on a deleted account, which has no handle to name.
+    @Test
+    fun aDeletedAccountsAnchorIsTheBorrowedViewsOpinionOnThisAccount() {
+        show(StanceControlState(standing = null, vantage = LENDER), label = "this account", wide = true)
+        compose.onNodeWithText("@genesis_mod", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("'s opinion", useUnmergedTree = true).assertExists()
+        anchor().assertContentDescriptionEquals("@genesis_mod's opinion on this account")
+    }
+
+    @Test
+    fun anOpinionTheViewHoldsOnADeletedAccountIsSpokenWithItsReading() {
+        val state = StanceControlState(standing = StancePoint(0.55, 0.20), vantage = LENDER)
+        show(state, label = "this account", wide = true)
+        anchor().assertContentDescriptionEquals("@genesis_mod's opinion on this account: Like this, +0.55 / +0.20.")
+    }
+
     // The wide words stand only where there is no pair to show — a held view shows its face.
     @Test
     fun aHeldWideAnchorDrawsNoWords() {

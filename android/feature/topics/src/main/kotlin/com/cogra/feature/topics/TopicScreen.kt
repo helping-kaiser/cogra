@@ -108,6 +108,7 @@ import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.QuietNote
+import com.cogra.core.designsystem.v2.atom.RetriedFault
 import com.cogra.core.designsystem.v2.atom.hitTarget
 import com.cogra.core.designsystem.v2.media.ScrollStageHost
 import com.cogra.core.designsystem.v2.media.ScrollStageRow
@@ -340,7 +341,7 @@ fun TopicScreen(
                         .align(Alignment.Center)
                         .testTag("topic_loading"),
                 )
-                state.unread -> UnreadPage(state.notFound, onRefresh)
+                state.unread -> UnreadPage(state.notFound, state.retrying, onRefresh)
                 else -> Column(modifier = Modifier.fillMaxSize()) {
                     // Under the title, above anything belonging to a
                     // post — outside the list, so it does not scroll
@@ -420,10 +421,11 @@ private const val TAG_NAME_FLOOR = 12
  * the answer no for a name that cannot be a tag (TagPage.md:69-71) — the
  * not-found family's `EmptyState`, never the failure voice or its colour, and
  * nothing on it retries — or no answer at all (:65), the house line over an
- * outlined Retry leading the column, `ProfileUnreachable`'s shape.
+ * outlined Retry leading the column, `ProfileUnreachable`'s shape, standing
+ * until the read of a [retrying] press is late (:121).
  */
 @Composable
-private fun UnreadPage(notFound: Boolean, onRetry: () -> Unit) {
+private fun UnreadPage(notFound: Boolean, retrying: Boolean, onRetry: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -433,16 +435,18 @@ private fun UnreadPage(notFound: Boolean, onRetry: () -> Unit) {
         if (notFound) {
             EmptyState(testTag = "topic_not_found", title = stringResource(R.string.topics_not_found))
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.x3)) {
-                ErrorLine(R.string.topics_error_transport, "topic_transport_error")
-                CograButton(
-                    text = stringResource(R.string.topics_retry),
-                    onClick = onRetry,
-                    kind = ButtonKind.Outlined,
-                    size = ButtonSize.Compact,
-                    testTag = "topic_retry",
-                    drawnBox = true,
-                )
+            RetriedFault(retrying, loadingTag = "topic_retry_loading") {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.x3)) {
+                    ErrorLine(R.string.topics_error_transport, "topic_transport_error")
+                    CograButton(
+                        text = stringResource(R.string.topics_retry),
+                        onClick = onRetry,
+                        kind = ButtonKind.Outlined,
+                        size = ButtonSize.Compact,
+                        testTag = "topic_retry",
+                        drawnBox = true,
+                    )
+                }
             }
         }
     }

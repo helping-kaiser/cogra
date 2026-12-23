@@ -10,7 +10,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
-import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -125,7 +124,7 @@ private fun ShellScope.LegalDestination(kind: LegalDocumentKind, door: LegalDoor
         webOrigin = BuildConfig.WEB_ORIGIN,
         onBack = { leaveLegalPage() },
         // Over the page that named it, which stands as the reader left it (Terms.md:55).
-        onOpenDocument = { other -> navController.openLegalPage(other, LegalDoor.LEGAL_PAGE) },
+        onOpenDocument = { other -> navController.openLegalPage(other, door.onward) },
         onAccepted = {
             when (door) {
                 LegalDoor.SETTINGS -> navController.report(settingsNoticeKey, accepted)
@@ -154,7 +153,7 @@ private fun NavController.openLegalPage(kind: LegalDocumentKind, door: LegalDoor
  */
 internal fun NavController.openFromLegalDoors(page: LegalDoorPage) {
     val from = currentBackStackEntry?.takeIf { it.lifecycle.currentState == Lifecycle.State.RESUMED } ?: return
-    val door = if (from.destination.isLegalPage()) LegalDoor.LEGAL_PAGE else LegalDoor.FOOT_LINE
+    val door = from.legalDoor()?.onward ?: LegalDoor.FOOT_LINE
     val kind = when (page) {
         LegalDoorPage.IMPRINT -> LegalDocumentKind.IMPRINT
         LegalDoorPage.PRIVACY -> LegalDocumentKind.PRIVACY_POLICY
@@ -163,8 +162,13 @@ internal fun NavController.openFromLegalDoors(page: LegalDoorPage) {
     openLegalPage(kind, door)
 }
 
-private fun NavDestination.isLegalPage(): Boolean =
-    hasRoute<Terms>() || hasRoute<PrivacyPolicy>() || hasRoute<Imprint>()
+/** The door this legal page was opened through; null on any other screen. */
+private fun NavBackStackEntry.legalDoor(): LegalDoor? = when {
+    destination.hasRoute<Terms>() -> toRoute<Terms>().door
+    destination.hasRoute<PrivacyPolicy>() -> toRoute<PrivacyPolicy>().door
+    destination.hasRoute<Imprint>() -> toRoute<Imprint>().door
+    else -> null
+}
 
 /**
  * Back to the surface the page was opened from; with nothing beneath it, to the
