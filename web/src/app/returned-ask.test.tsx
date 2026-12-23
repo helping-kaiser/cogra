@@ -107,7 +107,7 @@ describe("the ask's line of three doors", () => {
     open("/explore", "/posts/p1");
     reach();
     press(page);
-    expect(new URL(followed[0]!).pathname).toBe(`/${page}`);
+    expect(followed).toEqual([`/${page}`]);
     expect(asksUp()).toBe(0);
     standAt("/explore", "/posts/p1", `/${page}`);
     expect(asksUp()).toBe(0);
