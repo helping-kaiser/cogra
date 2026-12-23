@@ -77,6 +77,23 @@ type AccountDeletionPayload {
 }
 
 """
+The freeze CoGra put on an account (auth.md "A frozen account"). Both
+kinds refuse every write and leave the session, the sign-in and the
+reads as they are.
+"""
+enum AccountFreeze {
+	"""
+	The holder can still reach their key.
+	"""
+	ORDINARY
+	"""
+	The account is kept as it is: nothing of it is deleted, and a device
+	lock made before the hold stays shut until the hold ends.
+	"""
+	HOLD
+}
+
+"""
 A user account's service state (auth.md "Account states"): it gates
 acting through CoGra, never reading, and is distinct from the
 mutual-pair membership of invitations.md §2. GUEST is reserved — no
@@ -957,6 +974,12 @@ enum ErrorCode {
 	is.
 	"""
 	EMAIL_NOT_VERIFIED
+	"""
+	CoGra froze the viewer's account, which refuses every write; the
+	session lives on. The error's `accountFreeze` extension names the
+	kind as `User.accountFreeze` does.
+	"""
+	ACCOUNT_FROZEN
 	"""
 	The referenced object does not exist.
 	"""
@@ -1967,7 +1990,8 @@ type Mutation {
 	pending change's link: it moves the address and verifies in one
 	step, or answers EMAIL_IN_USE when the address was taken meanwhile
 	— pinned to no field, since the address came from the pending
-	change, not this input.
+	change, not this input. The link of a frozen account is a
+	transport-tier ACCOUNT_FROZEN and proves nothing.
 	"""
 	verifyEmail(input: VerifyEmailInput!): VerifyEmailPayload!
 	"""
@@ -1982,7 +2006,8 @@ type Mutation {
 	Always succeeds, to avoid revealing whether an application
 	exists. The resend rate limit, per submitted address (auth.md "Rate
 	limiting"), trips silently for the same reason: a visible refusal
-	would leak exactly what the verb is built to hide.
+	would leak exactly what the verb is built to hide. A frozen
+	account is sent nothing, as silently.
 	"""
 	resendVerificationEmail(input: ResendVerificationEmailInput!): ResendVerificationEmailPayload!
 	"""
@@ -2303,12 +2328,17 @@ type Mutation {
 	INVALID_CREDENTIALS and spends the rate limit changePassword shares;
 	another account's or an unknown lock is NOT_FOUND. Idempotent: a
 	release never spends the lock, so a lost response costs nothing.
+	While a legal hold stands, a lock made before it stays shut: behind
+	the right password it answers ACCOUNT_FROZEN, and opens again once
+	the hold ended.
 	"""
 	releaseDeviceLock(input: ReleaseDeviceLockInput!): ReleaseDeviceLockPayload!
 	"""
 	Deletes one of the viewer's locks (auth.md "Device lock").
 	Idempotent and silent: an unknown id, or another account's, answers
-	exactly like a deleted one and touches nothing.
+	exactly like a deleted one and touches nothing. A lock made before
+	a legal hold is kept while the hold stands and answers
+	ACCOUNT_FROZEN: deleting it would destroy what it locks.
 	"""
 	discardDeviceLock(input: DiscardDeviceLockInput!): DiscardDeviceLockPayload!
 	"""
@@ -2348,7 +2378,9 @@ type Mutation {
 	is the capability. A re-call with the same token inside the grace
 	never moves the deadline, and can add the content sweep. Every dead
 	link — unknown, superseded, cancelled, executed, or unopened past
-	its lifetime — is one DELETION_TOKEN_INVALID at deletionToken.
+	its lifetime — is one DELETION_TOKEN_INVALID at deletionToken. A
+	live link of a frozen account confirms and changes nothing: it
+	answers ACCOUNT_FROZEN.
 	Spends the per-IP confirmation rate limit every token verb shares.
 	"""
 	confirmAccountDeletion(input: ConfirmAccountDeletionInput!): AccountDeletionPayload!
@@ -5475,6 +5507,12 @@ type User implements Node & Actor {
 	"Account states"). Field-level: viewer-only.
 	"""
 	accountState: AccountState
+	"""
+	The freeze standing on the account; null while it is not frozen.
+	The sign-in's own answer carries it too, under `auth.user`.
+	Field-level: viewer-only.
+	"""
+	accountFreeze: AccountFreeze
 	"""
 	Whether the account's email is verified — one of the two
 	approvability proofs while an application is pending. Field-level:

@@ -69,12 +69,14 @@ const NEAR_NINE_SIXTEEN = 0.01;
 /**
  * How a clip meets the stream's stage, by its own shape (width over height):
  *
- * - 9:16 or taller: AS TALL AS THE STAGE (`height`). On a stage taller for its
- *   width than the clip the sides are cut evenly, however much that takes, and
- *   nothing above or below (Reel.md:31, :35; jakob 2026-12-22); on a wider one
- *   the black stands beside it (:41).
+ * - 9:16 or taller (`height`): on a stage taller than it is wide the clip
+ *   FILLS it — where the stage is the taller shape, as tall as the stage and
+ *   the sides cut evenly, however much that takes (Reel.md:31, :35); where the
+ *   clip is, as wide as the stage and cut evenly above and below (:41). On a
+ *   stage at least as wide as tall it is as tall as the stage, the black beside
+ *   it (:45). The stage's shape is CSS's to read (`FULL_HEIGHT`).
  * - wider than that: WHOLE (`contain`), the black above and below on a stage
- *   taller for its width (:39), beside it on a wider one (:41).
+ *   taller for its width (:39), beside it on a wider one (:43).
  *
  * `null` is a shape nobody knows yet: the post states none and the player has
  * not reported one (:37), so there is no picture on the stage to fit.
