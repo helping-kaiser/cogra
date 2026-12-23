@@ -19,6 +19,9 @@ data class BirthDate(val day: String = "", val month: String = "", val year: Str
      * The date as the contract's `YYYY-MM-DD`, or null where the three name
      * no date. The year is all four digits: a shorter one would be padded
      * into a year long past and pass as an age nobody typed.
+     *
+     * A date more than 120 years before [today] does not exist either
+     * (Join.md:143); who is old enough stays the server's answer alone.
      */
     fun iso(today: LocalDate = LocalDate.now(ZoneOffset.UTC)): String? {
         val d = number(day, DAY_OR_MONTH)
@@ -26,7 +29,7 @@ data class BirthDate(val day: String = "", val month: String = "", val year: Str
         val y = number(year, YEAR)
         if (d == null || m == null || y == null) return null
         return try {
-            LocalDate.of(y, m, d).toString()
+            LocalDate.of(y, m, d).takeUnless { it.isBefore(today.minusYears(OLDEST_YEARS)) }?.toString()
         } catch (_: DateTimeException) {
             null
         }
@@ -40,3 +43,4 @@ data class BirthDate(val day: String = "", val month: String = "", val year: Str
 
 private val DAY_OR_MONTH = Regex("[0-9]{1,2}")
 private val YEAR = Regex("[0-9]{4}")
+private const val OLDEST_YEARS = 120L
