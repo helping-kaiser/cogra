@@ -341,6 +341,51 @@ class KeyStepHostsTest {
         saysTheKeyIsNotGiven("deleteAccount.export", "deleteAccount.cancel")
     }
 
+    /** M12, stored and already unreadable: the same line as the step opens, and no unlock asked for it. */
+    private fun saysItFromTheFirst(step: String, vararg tags: String) {
+        compose.waitForIdle()
+        assertThat(gate.asked).isEqualTo(0)
+        node("$step.lead").assertTextEquals("Your key is yours to keep. Copy it before you go.")
+        node("key_step_no_key").assertTextEquals(NO_KEY)
+        assertThat(top("key_step_no_key")).isGreaterThan(top("$step.lead"))
+        listOf("pem", "hex", "show").forEach { node("$step.$it").assertDoesNotExist() }
+        tags.forEach(::press)
+        assertThat(acts).hasSize(tags.size)
+    }
+
+    private fun willNotOpen() {
+        device.reading = { null }
+    }
+
+    /** SignOutConfirm.md:67. */
+    @Test
+    fun theSignOutSaysYourKeysLineWhereTheKeptKeyWillNotOpen() {
+        willNotOpen()
+        signOut()
+        saysItFromTheFirst(
+            "settings.dialog.export",
+            "settings.dialog.recovery",
+            "settings.dialog.lock",
+            "settings.dialog.erase",
+        )
+    }
+
+    /** DeleteAccount.md:75. */
+    @Test
+    fun theRequestSaysYourKeysLineWhereTheKeptKeyWillNotOpen() {
+        willNotOpen()
+        request(DeleteAccountUiState(case = DeleteAccountCase.MEMBER))
+        saysItFromTheFirst("deleteAccount.export", "deleteAccount.commit:member")
+    }
+
+    /** DeleteAccountPending.md:39. */
+    @Test
+    fun theGracePageSaysYourKeysLineWhereTheKeptKeyWillNotOpen() {
+        willNotOpen()
+        grace()
+        saysItFromTheFirst("deleteAccount.export", "deleteAccount.cancel")
+    }
+
     /** A read that breaks says nothing of the key being gone, for it may be here: `Show my key` stays the retry. */
     @Test
     fun aBrokenReadNeverSaysTheKeyIsGone() {

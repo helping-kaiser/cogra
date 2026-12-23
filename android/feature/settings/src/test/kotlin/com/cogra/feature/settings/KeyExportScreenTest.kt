@@ -93,7 +93,8 @@ class KeyExportScreenTest {
     @Test
     fun aPhoneWithoutTheKeySaysSo() {
         render(KeyExportUiState(secrets = emptyList(), revealed = true))
-        compose.onNodeWithTag("key_export_no_actor").assertExists()
+        compose.onNodeWithTag("yourKey.notice").assertExists()
+        compose.onNodeWithTag("key_export_no_actor").assertDoesNotExist()
         compose.onNodeWithTag("yourKey.exportCard.pem.value").assertDoesNotExist()
     }
 
