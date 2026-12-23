@@ -42,8 +42,9 @@
 // every field as it was left, so the passwords and the date of birth make that
 // one trip too, in this module's memory alone and never in the URL or the
 // browser's storage. The next invite to open here takes them or drops them, and
-// any other end of the trip drops them too: a way out of the form, or an account
-// that begins, ends or changes in this browser.
+// any other end of the trip drops them too: a way out of the form, a move to a
+// place the trip does not lead back from (`trip.ts`), or an account that begins,
+// ends or changes in this browser.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -55,7 +56,7 @@ import { checkInviteLink, register, type InviteCheck } from "@/lib/api/onboardin
 import { returnsTo } from "@/lib/legal/left-screen";
 import type { LegalPage } from "@/lib/legal/pages";
 import { extractInviteId } from "@/lib/onboarding/invite-input";
-import { joinBackHref, signInOverJoinHref, type JoinOrigin } from "@/lib/onboarding/join-origin";
+import { joinBackHref, joinHref, signInOverJoinHref, type JoinOrigin } from "@/lib/onboarding/join-origin";
 import { emailValid, handleValid, passwordLength } from "@/lib/onboarding/registration-rules";
 import { mismatchAfterEdit, mismatchOnPress } from "@/lib/onboarding/repeat-password";
 import { onAccountChange } from "@/lib/session/account-change";
@@ -80,6 +81,7 @@ import { TransportError } from "@/lib/ui/transport-error";
 import { INVITE_DOOR, InviteEntry } from "../invite-entry";
 import { birthDateWire, NO_BIRTH_DATE, type BirthDate } from "./birth-date";
 import { BirthDateFields } from "./birth-date-fields";
+import { watchTrip } from "./trip";
 
 // The board's registered nodes (nodes.json `join`, round 28, with Repeat
 // password's `confirm` from round 38): the header and its "?", the inviter's
@@ -115,6 +117,7 @@ type Unkept = { readonly password: string; readonly repeat: string; readonly bir
 
 /** The passwords and date of birth of a form whose reader is on a page it opened, and whose form it is. */
 let onTrip: (Unkept & { readonly inviteId: string; readonly origin: JoinOrigin }) | null = null;
+let stopWatching = () => {};
 
 /**
  * What the form `inviteId` left behind for the page it opened, or empty fields.
@@ -127,11 +130,14 @@ function leftBehind(inviteId: string | null, origin: JoinOrigin): Unkept {
 }
 
 function leaveForPage(inviteId: string, origin: JoinOrigin, { password, repeat, birth }: Unkept) {
+  endTrip();
   onTrip = { inviteId, origin, password, repeat, birth };
+  stopWatching = watchTrip(joinHref(inviteId, origin), endTrip);
 }
 
 function endTrip() {
   onTrip = null;
+  stopWatching();
 }
 
 onAccountChange(endTrip);
