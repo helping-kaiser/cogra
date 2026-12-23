@@ -334,7 +334,7 @@ fun NameInText(
             style = style,
             maxLines = maxLines,
             overflow = overflow,
-            onTextLayout = onTextLayout,
+            onTextLayout = { onTextLayout?.invoke(it) },
         )
     }
 }
