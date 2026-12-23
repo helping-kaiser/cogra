@@ -5,7 +5,7 @@
 //! lettre's pooled tokio transport, the seam's send. Nothing leaves the
 //! machine.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use api::mailer::smtp::DeliveryError;
@@ -19,7 +19,8 @@ use tokio::sync::mpsc;
 enum Behaviour {
     /// Greets, accepts every command and queues every message.
     Accept,
-    /// As `Accept`, but answers every recipient with a permanent 550.
+    /// As `Accept`, but answers every recipient with a permanent 550 that
+    /// quotes the address, as real servers commonly do.
     RefuseRecipient,
     /// As `Accept`, but greets only after the delay.
     SlowGreeting(Duration),
@@ -92,7 +93,8 @@ async fn converse(
             "250 OK".to_string()
         } else if upper.starts_with("RCPT TO:") {
             if matches!(behaviour, Behaviour::RefuseRecipient) {
-                "550 5.1.1 no such user here".to_string()
+                let refused = command["RCPT TO:".len()..].trim();
+                format!("550 5.1.1 {refused}: no such user here")
             } else {
                 rcpt_to.push(command["RCPT TO:".len()..].trim().to_string());
                 "250 OK".to_string()
@@ -242,7 +244,7 @@ async fn send_returns_before_the_server_answers() {
 }
 
 /// A server that refuses the recipient fails the delivery with its own
-/// answer, which is what the error line carries.
+/// answer, which the caller gets and the log does not.
 ///
 /// A recipient the server refuses fails the delivery with the server's answer.
 /// ´claim:mail:a-refused-recipient-fails-the-delivery´
@@ -257,6 +259,75 @@ async fn a_refused_recipient_fails_the_delivery() {
     };
     assert!(cause.to_string().contains("550"), "{cause}");
     assert!(queue.try_recv().is_err(), "nothing was queued");
+}
+
+/// The log lines of this test's thread. The guard keeps the subscriber the
+/// thread's default; a current-thread runtime runs the spawned delivery there.
+fn capture() -> (Arc<Mutex<Vec<u8>>>, tracing::subscriber::DefaultGuard) {
+    let buffer = Arc::new(Mutex::new(Vec::new()));
+    let writer = Arc::clone(&buffer);
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::TRACE)
+        .with_ansi(false)
+        .with_writer(move || CaptureWriter(Arc::clone(&writer)))
+        .finish();
+    (buffer, tracing::subscriber::set_default(subscriber))
+}
+
+struct CaptureWriter(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for CaptureWriter {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().expect("log buffer").extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+fn logged(buffer: &Mutex<Vec<u8>>) -> String {
+    String::from_utf8(buffer.lock().expect("log buffer").clone()).expect("utf-8 log")
+}
+
+/// A send the server refuses logs the recipient's domain, that the refusal is
+/// permanent and its status code, and neither the address nor the server's
+/// words, though the delivery's own error carries both.
+///
+/// A refused send logs the kind of failure and the status code, never the server's reply text.
+/// ´claim:mail:a-refused-send-logs-no-reply-text´
+#[tokio::test]
+async fn a_refused_send_logs_no_address_from_the_server_reply() {
+    let (port, _queue) = sink(Behaviour::RefuseRecipient).await;
+    let mailer = SmtpMailer::from_config(&config(port, 5)).expect("mailer");
+    let refused = Mail {
+        to: "someone@example.com".into(),
+        ..mail()
+    };
+
+    let outcome = mailer.deliver(refused.clone()).await;
+    let Err(DeliveryError::Transport(cause)) = outcome else {
+        panic!("a refused recipient is a transport failure: {outcome:?}");
+    };
+    assert!(cause.to_string().contains("someone@example.com"), "{cause}");
+
+    let (buffer, _guard) = capture();
+    mailer.send(refused).await;
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !logged(&buffer).contains("mail delivery failed") {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the failure is logged within 10 s");
+
+    let log = logged(&buffer);
+    assert!(log.contains("example.com"), "{log}");
+    assert!(log.contains(r#"kind="permanent""#), "{log}");
+    assert!(log.contains("status=550"), "{log}");
+    assert!(!log.contains("someone@"), "{log}");
+    assert!(!log.contains("no such user"), "{log}");
 }
 
 /// A server that accepts the connection and never answers is given up on
