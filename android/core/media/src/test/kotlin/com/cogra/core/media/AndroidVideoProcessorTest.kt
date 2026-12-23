@@ -77,7 +77,7 @@ class AndroidVideoProcessorTest {
     }
 
     @Test
-    fun aClipThatCannotBeReadIsWrittenDownByItsClassAndNeverItsAddress() = runBlocking {
+    fun aClipThatCannotBeReadIsWrittenDownByItsClassAndNeverItsAddress() = runBlocking<Unit> {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val uri = Uri.parse("file:///topsecret.mp4")
         ShadowMediaMetadataRetriever.addException(

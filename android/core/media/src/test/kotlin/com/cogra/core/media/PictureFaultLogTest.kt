@@ -41,13 +41,13 @@ class PictureFaultLogTest {
     fun tearDown() = CograLog.uninstall()
 
     @Test
-    fun aPictureThatCannotBeReadIsWrittenDownByItsClassAlone() = runBlocking {
+    fun aPictureThatCannotBeReadIsWrittenDownByItsClassAlone() = runBlocking<Unit> {
         assertThat(processor.aspectRatio(PICKED)).isNull()
         assertThat(lines).containsExactly("a picked picture could not be read: IOException")
     }
 
     @Test
-    fun aPictureThatCannotBeLookedAtForFramesIsWrittenDownAlike() = runBlocking {
+    fun aPictureThatCannotBeLookedAtForFramesIsWrittenDownAlike() = runBlocking<Unit> {
         assertThat(processor.isAnimatedGif(PICKED)).isFalse()
         assertThat(lines).containsExactly("a picked picture could not be looked at for a GIF's frames: IOException")
     }
