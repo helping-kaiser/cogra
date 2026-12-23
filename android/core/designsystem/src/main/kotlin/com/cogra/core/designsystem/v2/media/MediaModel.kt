@@ -51,8 +51,8 @@ data class MediaItem(
  * them lets a verdict hide behind an author's decision — so the reason is a
  * type rather than a boolean, and each arm carries its own wording.
  *
- * [Cogra] is the platform's mark on what went with an account CoGra deleted: its
- * first line alone, no proposal having passed.
+ * [Cogra] is the platform's mark on what CoGra removed, no proposal having
+ * passed: its second line says who and never why.
  *
  * [Account] is the third mark (`SensitiveVeil.jsx` `REASONS.account`): a whole
  * account deleted by the person who had it, standing in a profile's bio place.

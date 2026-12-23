@@ -63,10 +63,12 @@ fun RemovedPlaceholder(
     // still credits them. THE AUTHOR'S MARK CARRIES NO DETAIL — the line and
     // the removal's date alone, a post's and a comment's alike
     // (LadderStates.md:21, Removed.md:7, FeedRemoved.md:7, CommentRemoved.md:5).
-    // NOR DOES COGRA'S: no proposal passed, and its own second line is not worded yet.
+    // COGRA'S SAYS WHO AND NEVER WHY, one line for every cause (LadderStates.md:33,
+    // :35, :37; jakob 2026-12-23, record 140).
     val detail = when (reason) {
-        RemovalReason.Author, RemovalReason.Cogra -> null
+        RemovalReason.Author -> null
         RemovalReason.Platform -> "A passed proposal removed it. The decision is public."
+        RemovalReason.Cogra -> "CoGra removed it."
         RemovalReason.Account, RemovalReason.AccountByCogra, RemovalReason.AccountUnnamed ->
             "Their name and profile are gone. What they signed stays on the graph and still credits them."
     }
