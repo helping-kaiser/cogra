@@ -309,10 +309,12 @@ class ReelListsNavigationTest {
 
     /** ReplySealKeyAbsent.md:7, Reel.md:287 — a tall clip's page hands on to its stream, the origin with it. */
     @Test
-    fun aReplyRestoredOverSavedLeavesOverAStreamReadingBackToSaved() {
+    fun aReplyRestoredOverSavedsThreadLeavesOverAStreamReadingBackToTheComments() {
         member()
         compose.runOnIdle { navController.navigate(Saved) }
         waitUntil { onTop<Saved>() }
+        // The thread hands its place up as a reply leaves it.
+        compose.runOnIdle { navController.reportToCurrent(commentsPlaceKey, intArrayOf(0, 0)) }
         val route = ReplyWizard("q1", isComment = false, "Title q1", "", "jakob", postId = "q1")
         openReply(route)
 
@@ -320,7 +322,7 @@ class ReelListsNavigationTest {
 
         waitUntil { onTop<Reel>() }
         waitForTag("reel.backDisc")
-        backDisc().assertContentDescriptionEquals("Back to Saved")
+        backDisc().assertContentDescriptionEquals("Back to the comments")
     }
 
     /** As built â no restore, the reply leaves to the page the thread was raised over. */

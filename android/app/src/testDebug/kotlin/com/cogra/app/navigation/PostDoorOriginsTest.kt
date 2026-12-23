@@ -3,6 +3,9 @@
 // back names its origin"): an edit whose post or comment was removed while it
 // stood open (EditCompose.md:165, CommentEdit.md:175) and a reply that stands
 // over its post once a key was restored at its seal (ReplySealKeyAbsent.md:7).
+// AN ARROW NAMES WHERE BACK LANDS (seam 834): begun inside the comments sheet,
+// Back finds that sheet risen again and the arrow reads `Back to the comments`;
+// begun on the screen itself, it reads the screen's own label.
 // The taken edit's own landing is OwnEditLandingTest's.
 //
 // HiltTestActivity rather than createComposeRule()'s bare ComponentActivity:
@@ -21,6 +24,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.testing.TestNavHostController
 import androidx.navigation.toRoute
 import com.cogra.app.HiltTestActivity
+import com.cogra.feature.content.POST_FROM_COMMENTS
 import com.cogra.feature.content.POST_FROM_OWN_PROFILE
 import com.cogra.feature.content.POST_FROM_STREAM
 import com.cogra.feature.content.StreamOrigin
@@ -91,17 +95,26 @@ class PostDoorOriginsTest {
 
     /**
      * [task] opened over each opener and left by [leave]: the post's page takes
-     * the task's place directly over that opener, its `from` the opener's.
+     * the task's place directly over that opener, its `from` the opener's. With
+     * [fromTheThread] the task leaves from the comments sheet raised there, which
+     * hands its place up as it goes, and the page names the comments.
      */
-    private fun eachOpenerIsNamed(task: Any, leave: NavController.() -> Unit, opened: (String?) -> PostDetail) {
+    private fun eachOpenerIsNamed(
+        task: Any,
+        leave: NavController.() -> Unit,
+        opened: (String?) -> PostDetail,
+        fromTheThread: Boolean = false,
+    ) {
         host()
         openers.forEach { (opener, from) ->
             go { navigate(opener) }
             val under = current().id
+            if (fromTheThread) go { reportToCurrent(commentsPlaceKey, intArrayOf(3, 40)) }
             go { navigate(task) }
             go(leave)
 
-            assertWithMessage("over $opener").that(current().toRoute<PostDetail>()).isEqualTo(opened(from))
+            val named = if (fromTheThread) POST_FROM_COMMENTS else from
+            assertWithMessage("over $opener").that(current().toRoute<PostDetail>()).isEqualTo(opened(named))
             assertWithMessage("beneath, over $opener").that(navController.previousBackStackEntry?.id).isEqualTo(under)
             go { backTo(under) }
         }
@@ -119,23 +132,35 @@ class PostDoorOriginsTest {
         opened = { from -> PostDetail("p1", from = from) },
     )
 
-    // CommentEdit.md:175 — the comment's twin, landed on the comment.
+    // CommentEdit.md:175 — the comment's twin, landed on the comment. Begun on a
+    // list's comment card, no sheet was up: Back lands on the list itself.
     @Test
-    fun aRemovedCommentsEditClosesOntoAPageNamingWhereTheEditBegan() = eachOpenerIsNamed(
+    fun aRemovedCommentsEditBegunOnACardNamesTheScreen() = eachOpenerIsNamed(
         task = EditComment(commentId = "c1", parentTitle = "Salt maps"),
         leave = { closeCommentOntoPostPage("c1", "p1") },
         opened = { from -> PostDetail("p1", from = from, commentId = "c1") },
     )
 
-    // ReplySealKeyAbsent.md:7 — the reply stands over its post, whatever page
-    // the thread was raised over.
+    // Begun inside the comments sheet: Back finds the sheet risen again.
     @Test
-    fun aRestoredReplysPageNamesThePageTheThreadWasRaisedOver() {
+    fun aRemovedCommentsEditBegunInTheThreadNamesTheComments() = eachOpenerIsNamed(
+        task = EditComment(commentId = "c1", parentTitle = "Salt maps"),
+        leave = { closeCommentOntoPostPage("c1", "p1") },
+        opened = { from -> PostDetail("p1", from = from, commentId = "c1") },
+        fromTheThread = true,
+    )
+
+    // ReplySealKeyAbsent.md:7 — the reply stands over its post, whatever page
+    // the thread was raised over; a reply is written from the thread, so Back
+    // finds that thread risen again.
+    @Test
+    fun aRestoredReplysPageNamesTheComments() {
         val reply = ReplyWizard("c1", isComment = true, "Hi", "Hi", "mira", postId = "p1")
         eachOpenerIsNamed(
             task = reply,
             leave = { leaveReply(reply, overPost = true) },
             opened = { from -> PostDetail("p1", from = from, commentId = "c1") },
+            fromTheThread = true,
         )
     }
 
