@@ -42,6 +42,8 @@ export type Versioned = {
   readonly topics: readonly { readonly hashtag: { readonly id: string } }[];
   readonly referenceCount: number;
   readonly references?: readonly { readonly targetId: string }[];
+  /** The reader's own mark on the post: when they saved it. */
+  readonly viewerBookmarkedAt?: unknown;
 };
 
 /** What the page holds: the post on screen, and a newer one the line offers. */
@@ -54,7 +56,9 @@ export type FreezeAction<P> =
   /** A read answered with the post. `asked`: the reader's own pull. */
   | { readonly kind: "read"; readonly fresh: P; readonly asked: boolean }
   /** The reader tapped the line. */
-  | { readonly kind: "swap" };
+  | { readonly kind: "swap" }
+  /** The tab's active account ended or changed: another reader stands before the page. */
+  | { readonly kind: "reader" };
 
 /** How one answer lands — the case names the tests pin. */
 export type Landing = "paint" | "asked" | "redaction" | "hold" | "same";
@@ -73,6 +77,11 @@ export function freezeReducer<P extends Versioned>(
 ): Freeze<P> {
   if (action.kind === "swap") {
     return state.newer === null ? state : { post: state.newer, newer: null };
+  }
+  if (action.kind === "reader") {
+    // The post is public and stays; the last reader's save and the version
+    // waiting for their tap go.
+    return { post: state.post === null ? null : { ...state.post, viewerBookmarkedAt: null }, newer: null };
   }
   const landing = landingOf(state.post, action.fresh, action.asked);
   // Only another version waits; every other landing IS the newest, so nothing
