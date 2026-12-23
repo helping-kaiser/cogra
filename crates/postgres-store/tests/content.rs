@@ -1125,3 +1125,166 @@ async fn an_oldest_first_branch_serves_a_reply_landing_past_its_boundary(pool: P
         "the reply that landed past the boundary must not be dropped"
     );
 }
+
+/// A thread where a hidden person's comments stand among the reader's
+/// other rows in both namespaces — landed `a h b h`, then settling
+/// `c h d` in the order they were written.
+struct Mixed {
+    host: Uuid,
+    reader: Uuid,
+    hidden: Uuid,
+    others: [Uuid; 4],
+    every: [Uuid; 7],
+}
+
+async fn mixed(pool: &PgPool) -> Mixed {
+    let author = actor(pool, "author").await;
+    let reader = actor(pool, "reader").await;
+    let hidden = actor(pool, "hidden").await;
+    let host = post(pool, author, Some(order(1, 1)), at(0), "host").await;
+    let mut every = [Uuid::nil(); 7];
+    for (i, slot) in every.iter_mut().enumerate() {
+        let by = if matches!(i, 1 | 3 | 5) {
+            hidden
+        } else {
+            author
+        };
+        let i = i as i64;
+        let landing = (i < 4).then(|| order(2 + i, 1));
+        *slot = comment(pool, by, host, landing, at(10 + i), "said").await;
+    }
+    let [a, _, b, _, c, _, d] = every;
+    Mixed {
+        host,
+        reader,
+        hidden,
+        others: [a, b, c, d],
+        every,
+    }
+}
+
+async fn hide(pool: &PgPool, reader: Uuid, actor: Uuid) {
+    postgres_store::hidden::hide(pool, reader, actor, None)
+        .await
+        .expect("hides")
+        .expect("the actor exists");
+}
+
+/// The thread as `reader` reads it, oldest first, after checking that the
+/// count beside it answers for exactly those rows.
+async fn counted(pool: &PgPool, thread: Thread) -> Vec<Uuid> {
+    let page = content::comments_for_target(
+        pool,
+        thread,
+        None,
+        false,
+        50,
+        ThreadOrder::OldestFirst,
+    )
+    .await
+    .expect("thread");
+    let total = content::count_comments_for_target(pool, thread)
+        .await
+        .expect("count");
+    assert_eq!(
+        total,
+        page.items.len() as i64,
+        "the count answers for the page"
+    );
+    ids(&page)
+}
+
+/// The rows and the count are asserted against each other and against the
+/// rows that must stand, under either pending filter: a filter on one of
+/// the two alone would pass neither.
+///
+/// The comments of a person the reader hides leave the thread and its count together, and an unhide returns them to their places.
+/// ´claim:content:a-hidden-persons-comments-leave-the-thread-and-its-count´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_hidden_persons_comments_leave_the_thread_and_its_count(pool: PgPool) {
+    let m = mixed(&pool).await;
+    let [a, b, c, d] = m.others;
+    let all = Thread {
+        target: m.host,
+        reader: Some(m.reader),
+        include_pending: true,
+    };
+    let settled = Thread {
+        include_pending: false,
+        ..all
+    };
+    assert_eq!(counted(&pool, all).await, m.every);
+
+    hide(&pool, m.reader, m.hidden).await;
+    assert_eq!(counted(&pool, all).await, vec![a, b, c, d]);
+    assert_eq!(counted(&pool, settled).await, vec![a, b]);
+
+    postgres_store::hidden::unhide(&pool, m.reader, m.hidden)
+        .await
+        .expect("unhides");
+    assert_eq!(counted(&pool, all).await, m.every);
+    assert_eq!(counted(&pool, settled).await, m.every[..4]);
+}
+
+/// A page is filled past the rows left out, never served short: a page
+/// shorter than its limit reads as the thread's end. One entry at a time,
+/// so every hidden row stands on a page boundary, in both orders and both
+/// directions — each of the walk's four statements in turn.
+///
+/// A walk over a thread with hidden rows in it fills every page past them, in either order and direction.
+/// ´claim:content:a-thread-walk-fills-its-pages-past-hidden-rows´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_thread_walk_fills_its_pages_past_hidden_rows(pool: PgPool) {
+    let m = mixed(&pool).await;
+    hide(&pool, m.reader, m.hidden).await;
+    let thread = Thread {
+        target: m.host,
+        reader: Some(m.reader),
+        include_pending: true,
+    };
+    let oldest = m.others.to_vec();
+    let newest: Vec<Uuid> = m.others.iter().rev().copied().collect();
+    for (order, backward, expected) in [
+        (ThreadOrder::OldestFirst, false, &oldest),
+        (ThreadOrder::OldestFirst, true, &newest),
+        (ThreadOrder::NewestFirst, false, &newest),
+        (ThreadOrder::NewestFirst, true, &oldest),
+    ] {
+        let mut seen = Vec::new();
+        let mut cursor = None;
+        while seen.len() <= expected.len() {
+            let page =
+                content::comments_for_target(&pool, thread, cursor, backward, 1, order)
+                    .await
+                    .expect("thread");
+            if page.items.is_empty() {
+                break;
+            }
+            cursor = Some(cursor_at(&page, 0));
+            seen.extend(ids(&page));
+        }
+        assert_eq!(&seen, expected, "{order:?}, backward {backward}");
+    }
+}
+
+/// A hide is one reader's choice. The person hidden, another reader and a
+/// guest are asked for beside the reader who hid, so a filter keyed on
+/// anything but the reader's own list fails here.
+///
+/// A hide changes the thread and the count of the reader who made it, and of nobody else.
+/// ´claim:content:a-hide-changes-only-its-readers-thread´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_hide_changes_only_its_readers_thread(pool: PgPool) {
+    let m = mixed(&pool).await;
+    let other = actor(&pool, "other").await;
+    hide(&pool, m.reader, m.hidden).await;
+    let as_reader = |reader| Thread {
+        target: m.host,
+        reader,
+        include_pending: true,
+    };
+    assert_eq!(counted(&pool, as_reader(Some(m.reader))).await, m.others);
+    for reader in [None, Some(other), Some(m.hidden)] {
+        assert_eq!(counted(&pool, as_reader(reader)).await, m.every);
+    }
+}

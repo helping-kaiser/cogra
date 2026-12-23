@@ -11,6 +11,9 @@
 //! FORBIDDEN and EMAIL_NOT_VERIFIED are never emitted (no acting gate),
 //! pinned by the applicant tests; no limiter guards these verbs.
 //!
+//! What a hide does to a comment thread is read here too: its rows and its
+//! `totalCount` together, for the reader who hid and for everyone else.
+//!
 //! A deleted member's account is the husk the real deletion executor
 //! leaves (`WireRig::execute_deletion`).
 
@@ -18,6 +21,7 @@ mod rig;
 
 use api::ratelimit::RateLimitConfig;
 use chrono::{Duration, Utc};
+use postgres_store::content::{self, LandingOrder};
 use postgres_store::genesis;
 use rig::WireRig;
 use serde_json::{Value, json};
@@ -42,6 +46,31 @@ const HIDDEN: &str = r#"query($first: Int, $after: String, $last: Int, $before: 
       pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
       totalCount
     }
+  }
+}"#;
+
+const THREAD: &str = r#"query($post: UUID!) {
+  node(id: $post) {
+    ... on Post {
+      comments(first: 20) {
+        totalCount
+        edges { node { id replies(first: 20) { totalCount edges { node { id } } } } }
+      }
+    }
+  }
+}"#;
+
+const COMMENT: &str = r#"query($comment: UUID!) {
+  node(id: $comment) {
+    ... on Comment { id content { value } replies(first: 20) { totalCount edges { node { id } } } }
+  }
+}"#;
+
+const AUTHORED: &str = r#"query($user: UUID!) {
+  user(id: $user) {
+    id
+    comments(first: 20) { totalCount edges { node { id } } }
+    posts(first: 20) { totalCount edges { node { id } } }
   }
 }"#;
 
@@ -488,4 +517,177 @@ async fn the_reaper_reaps_an_account_someone_has_hidden(pool: PgPool) {
     .expect("reaps");
     assert!(swept >= 1);
     assert_eq!(count(&rig.pool, "user_hidden_actors").await, 0);
+}
+
+fn landed(position: i64) -> LandingOrder {
+    LandingOrder {
+        landed_epoch: 1,
+        position,
+    }
+}
+
+async fn post(pool: &PgPool, author: Uuid, position: i64) -> Uuid {
+    let id = Uuid::new_v4();
+    let mut tx = pool.begin().await.expect("tx");
+    content::insert_post(
+        &mut tx,
+        id,
+        author,
+        &format!("mint:act:{id}:0:publish"),
+        "a=0;o=0",
+        Some(landed(position)),
+        Utc::now(),
+        Some("a post"),
+        None,
+        "x",
+        None,
+    )
+    .await
+    .expect("post");
+    tx.commit().await.expect("commit");
+    id
+}
+
+async fn comment(pool: &PgPool, author: Uuid, under: (Uuid, &str), position: i64) -> Uuid {
+    let id = Uuid::new_v4();
+    let mut tx = pool.begin().await.expect("tx");
+    content::insert_comment(
+        &mut tx,
+        id,
+        under.0,
+        under.1,
+        author,
+        &format!("mint:act:{id}:0:review"),
+        "a=0;o=0",
+        Some(landed(position)),
+        Utc::now(),
+        "a comment",
+        None,
+    )
+    .await
+    .expect("comment");
+    tx.commit().await.expect("commit");
+    id
+}
+
+/// One post by `sol` and four comments under it, `tobias` the person a
+/// reader hides: his own top-level comment with the reader's reply under
+/// it, and `sol`'s with a reply of his and one of `sol`'s.
+struct Threads {
+    tobias: Uuid,
+    post: Uuid,
+    his: Uuid,
+    my_reply: Uuid,
+    sols: Uuid,
+    his_reply: Uuid,
+    sols_reply: Uuid,
+}
+
+async fn threads(pool: &PgPool, me: Uuid) -> Threads {
+    let sol = person(pool, "sol").await;
+    let tobias = person(pool, "tobias").await;
+    let post = post(pool, sol, 1).await;
+    let his = comment(pool, tobias, (post, "post"), 2).await;
+    let my_reply = comment(pool, me, (his, "comment"), 3).await;
+    let sols = comment(pool, sol, (post, "post"), 4).await;
+    let his_reply = comment(pool, tobias, (sols, "comment"), 5).await;
+    let sols_reply = comment(pool, sol, (sols, "comment"), 6).await;
+    Threads {
+        tobias,
+        post,
+        his,
+        my_reply,
+        sols,
+        his_reply,
+        sols_reply,
+    }
+}
+
+/// A connection's ids, once its `totalCount` has answered for them.
+fn counted(connection: &Value) -> Vec<Uuid> {
+    let ids = ids(connection);
+    assert_eq!(connection["totalCount"], ids.len(), "{connection}");
+    ids
+}
+
+/// The post's thread as `token` reads it: each top-level comment with the
+/// replies under it, every count checked against its rows.
+async fn thread(rig: &WireRig, token: Option<&str>, post: Uuid) -> Vec<(Uuid, Vec<Uuid>)> {
+    let data = rig.gql(token, THREAD, json!({ "post": post })).await;
+    let comments = &data["node"]["comments"];
+    counted(comments)
+        .into_iter()
+        .zip(comments["edges"].as_array().expect("edges"))
+        .map(|(id, edge)| (id, counted(&edge["node"]["replies"])))
+        .collect()
+}
+
+/// The thread law of ReplyEntry.md: the hidden person's comment leaves
+/// with the branch under it, the reader's own reply included, and the
+/// replies count of another's comment follows too. The Undo is the unhide.
+///
+/// A hide takes the hidden person's comments, and the branches under them, out of the reader's thread and its counts, and an unhide brings them back.
+/// ´claim:hidden:a-hide-takes-the-person-out-of-the-threads´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_hide_takes_the_person_out_of_the_threads(pool: PgPool) {
+    let rig = rig(pool);
+    let (me, token) = reader(&rig, "reader").await;
+    let (_, other) = reader(&rig, "other").await;
+    let t = threads(&rig.pool, me).await;
+    let whole = vec![
+        (t.sols, vec![t.his_reply, t.sols_reply]),
+        (t.his, vec![t.my_reply]),
+    ];
+    assert_eq!(thread(&rig, Some(&token), t.post).await, whole);
+
+    hide(&rig, &token, t.tobias).await;
+    assert_eq!(
+        thread(&rig, Some(&token), t.post).await,
+        vec![(t.sols, vec![t.sols_reply])]
+    );
+    assert_eq!(thread(&rig, Some(&other), t.post).await, whole);
+    assert_eq!(thread(&rig, None, t.post).await, whole, "a guest");
+
+    unhide(&rig, &token, t.tobias).await;
+    assert_eq!(thread(&rig, Some(&token), t.post).await, whole);
+}
+
+/// Hiding keeps a person from being met in passing, not from being looked
+/// up: the reads a direct link leads to answer as before. The branch under
+/// the comment is served from the comment itself, so a door into it needs
+/// no thread that holds it.
+///
+/// A hidden person's comment, the branch under it and their profile's lists still open directly.
+/// ´claim:hidden:direct-doors-stay-open´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_hidden_persons_things_still_open_directly(pool: PgPool) {
+    let rig = rig(pool);
+    let (me, token) = reader(&rig, "reader").await;
+    let t = threads(&rig.pool, me).await;
+    let his_post = post(&rig.pool, t.tobias, 7).await;
+    hide(&rig, &token, t.tobias).await;
+
+    let opened = rig
+        .gql(Some(&token), COMMENT, json!({ "comment": t.his }))
+        .await["node"]
+        .clone();
+    assert_eq!(opened["content"]["value"], "a comment");
+    assert_eq!(counted(&opened["replies"]), vec![t.my_reply]);
+
+    let his = rig
+        .gql(Some(&token), AUTHORED, json!({ "user": t.tobias }))
+        .await["user"]
+        .clone();
+    assert_eq!(counted(&his["comments"]), vec![t.his_reply, t.his]);
+    assert_eq!(counted(&his["posts"]), vec![his_post]);
+
+    let mine = rig
+        .gql(Some(&token), AUTHORED, json!({ "user": me }))
+        .await["user"]
+        .clone();
+    assert_eq!(
+        counted(&mine["comments"]),
+        vec![t.my_reply],
+        "the reader's own reply stays on their profile"
+    );
 }
