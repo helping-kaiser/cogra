@@ -9,6 +9,11 @@
 // locked` and `Erase them and sign out` are the quiet ones (SignOutConfirm.md:11),
 // in the board's order.
 //
+// THE KEY STANDS ABOVE THE ANSWERS (SignOutConfirm.md:47, :49): the shared key
+// step between the body and the answers, so the key is in view before any of
+// them is pressed. It never holds the sign-out: the dialog knows nothing of
+// whether it was copied.
+//
 // THE LOCK'S FAULT STANDS IN THE DIALOG (NetworkError.md:67-69, :77 — a
 // failure never rides the snackbar): a `Sign out, keep them locked` that
 // could not get its lock keeps the dialog up with its pair, the line in the
@@ -21,10 +26,13 @@
 // The scrim and system Back close it, still signed in, with focus back on
 // the Sign out row (the caller's).
 
+import type { BackupManager } from "@/lib/identity/backup";
+import type { IdentityStore } from "@/lib/identity/store";
 import { buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { DialogSurface } from "@/lib/ui2/dialog-surface";
+import { KeyStep } from "@/lib/ui2/key-step";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import type { LockFault } from "./sign-out-locked";
@@ -66,6 +74,8 @@ export function SignOutConfirm({
   pressed = null,
   slow = false,
   fault = null,
+  store,
+  backup,
 }: {
   onMakeCode: () => void;
   onLock: () => void;
@@ -77,6 +87,9 @@ export function SignOutConfirm({
   slow?: boolean;
   /** Why the last `Sign out, keep them locked` left the reader here. */
   fault?: LockFault | null;
+  /** Test injection, for the key step. */
+  store?: IdentityStore;
+  backup?: BackupManager;
 }) {
   const busy = pressed !== null;
   const press = (answer: () => void) => () => {
@@ -93,10 +106,12 @@ export function SignOutConfirm({
       body={[
         "This browser holds the only copy of your key. Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.",
       ]}
+      step={<KeyStep node={part(node, "export")} className="mt-4" store={store} backup={backup} />}
       line={fault === null || (busy && slow) ? undefined : FAULT_LINE[fault]}
       locked={busy}
       onDismiss={onDismiss}
       node={node}
+      stacked
       actions={
         <>
           <button

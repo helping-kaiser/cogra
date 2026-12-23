@@ -3,11 +3,14 @@ package com.cogra.feature.legal
 import com.cogra.domain.Outcome
 import com.cogra.domain.legal.LegalDocumentKind
 import com.cogra.domain.legal.LegalText
+import com.cogra.domain.legal.TermsAcceptance
+import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.ScriptedLegalDocumentRepository
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -24,7 +27,12 @@ class LegalViewModelTest {
     private val english = LegalText("en", "The text")
     private val german = LegalText("de", "Der Text")
     private val documents = ScriptedLegalDocumentRepository { Outcome.Success(listOf(english, german)) }
-    private val vm = LegalViewModel(documents)
+    private val vm = viewModel()
+
+    /** Signed out: the acceptance and the account's own read are TermsAcceptViewModelTest's. */
+    private fun viewModel() = FakeTokenStore().let { tokens ->
+        LegalViewModel(documents, TermsAcceptance(documents, tokens, TestScope(dispatcher)), tokens)
+    }
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -79,7 +87,7 @@ class LegalViewModelTest {
     fun noVersionInForceAndNoLanguageToFallBackOnAreFailedReads() = runTest(dispatcher) {
         for (texts in listOf(emptyList(), listOf(german))) {
             documents.answer = { Outcome.Success(texts) }
-            val page = LegalViewModel(documents)
+            val page = viewModel()
             page.open(LegalDocumentKind.TERMS, "fr")
             advanceUntilIdle()
             assertThat(page.state.value).isEqualTo(LegalUiState.Failed)

@@ -16,10 +16,7 @@
 
 package com.cogra.core.designsystem
 
-import android.content.ClipData
-import android.content.ClipDescription
 import android.os.Build
-import android.os.PersistableBundle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,7 +38,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -215,21 +211,6 @@ private fun ConfirmField(
             .fillMaxWidth()
             .testTag("recovery_code_typed_back"),
     )
-}
-
-/**
- * The clip carrying a recovery code. `EXTRA_IS_SENSITIVE` is what makes
- * Android 13+ mask the content in its paste preview instead of
- * rendering the secret in a floating bubble; the platform asks every
- * app to set it regardless of the API level it targets. The label stays
- * empty — it is the one part of a clip the preview still shows.
- */
-private fun sensitiveClip(code: String): ClipEntry {
-    val clip = ClipData.newPlainText("", code)
-    clip.description.extras = PersistableBundle().apply {
-        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
-    }
-    return ClipEntry(clip)
 }
 
 /** The line above `I've written it down` for how its press ended (RecoveryCode.md:39, :41, :67). */

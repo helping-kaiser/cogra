@@ -108,6 +108,7 @@ fun SettingsRoute(
     clearingInView: Boolean = false,
     onClearingShown: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
+    keyHolder: KeyExportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Every arrival re-reads, so a subpage's change reads on return.
@@ -122,6 +123,7 @@ fun SettingsRoute(
         onNoticeShown = onNoticeShown,
         clearingInView = clearingInView,
         onClearingShown = onClearingShown,
+        keyStep = { KeyStepRoute(Page / "dialog" / "export", keyHolder) },
         actions = settingsActions(viewModel, doors),
         doors = doors.copy(
             onContact = {
@@ -230,6 +232,8 @@ fun SettingsScreen(
     onClearingShown: () -> Unit = {},
     /** The reader's hidden set: the People row's count and the Hidden accounts sheet. */
     hidden: HiddenSet? = null,
+    /** The key step in `Sign out without a backup?`; it answers nothing back. */
+    keyStep: @Composable () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     val hiddenAccounts = rememberHiddenAccounts(hidden, snackbar)
@@ -280,7 +284,7 @@ fun SettingsScreen(
         }
     }
 
-    SettingsDialogs(state, actions, readingFocus)
+    SettingsDialogs(state, actions, readingFocus, keyStep)
     HiddenAccountsSheet(hiddenAccounts)
     state.licenseSheet?.let { staged ->
         SettingsLicenseSheet(
@@ -300,7 +304,12 @@ fun SettingsScreen(
  * dialogs — the two sign-out asks and the erase (`SettingsOverlays.kt`).
  */
 @Composable
-private fun SettingsDialogs(state: SettingsUiState, actions: SettingsActions, readingFocus: FocusRequester) {
+private fun SettingsDialogs(
+    state: SettingsUiState,
+    actions: SettingsActions,
+    readingFocus: FocusRequester,
+    keyStep: @Composable () -> Unit,
+) {
     SettingsReadingSheet(state, actions, readingFocus)
     if (state.signOutConfirmOpen) {
         SignOutConfirm(
@@ -311,6 +320,7 @@ private fun SettingsDialogs(state: SettingsUiState, actions: SettingsActions, re
             signingOut = state.signingOut,
             pressed = state.signOutPressed,
             fault = state.lockFault,
+            keyStep = keyStep,
         )
     }
     if (state.signOutClearOpen) {

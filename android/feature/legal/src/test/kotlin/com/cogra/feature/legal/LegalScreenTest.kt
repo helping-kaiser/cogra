@@ -36,11 +36,11 @@ class LegalScreenTest {
     private fun show(
         kind: LegalDocumentKind = LegalDocumentKind.TERMS,
         state: LegalUiState = ready,
-        plainBack: Boolean = false,
+        door: LegalDoor = LegalDoor.SETTINGS,
         onBack: () -> Unit = {},
         onRetry: () -> Unit = {},
     ) = compose.setContent {
-        LegalScreen(kind = kind, state = state, onBack = onBack, onRetry = onRetry, plainBack = plainBack)
+        LegalScreen(kind = kind, state = state, door = door, onBack = onBack, onRetry = onRetry)
     }
 
     private fun tag(path: String) = compose.onNodeWithTag(path, useUnmergedTree = true)
@@ -70,7 +70,7 @@ class LegalScreenTest {
 
     @Test
     fun theArrowIsAPlainBackFromTheJoinForm() {
-        show(plainBack = true)
+        show(door = LegalDoor.JOIN)
         compose.onNodeWithTag("terms.header.back").assertContentDescriptionEquals("Back")
     }
 
@@ -101,7 +101,7 @@ class LegalScreenTest {
         var kind by mutableStateOf(LegalDocumentKind.TERMS)
         var retries = 0
         compose.setContent {
-            LegalScreen(kind = kind, state = LegalUiState.Failed, onBack = {}, onRetry = { retries++ })
+            LegalScreen(kind, LegalUiState.Failed, LegalDoor.SETTINGS, onBack = {}, onRetry = { retries++ })
         }
         tag("legal_error").assertTextEquals("Can't reach the server — the Terms can't load right now.")
         compose.onNodeWithTag("legal_retry").performClick()
