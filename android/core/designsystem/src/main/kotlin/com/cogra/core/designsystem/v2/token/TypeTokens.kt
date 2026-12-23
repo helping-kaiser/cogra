@@ -28,6 +28,12 @@ object TypeTokens {
     val FailedMarkWeight = FontWeight.Bold
 
     /**
+     * A label inside running text: the text's own size at 600 (`_shared.jsx`
+     * `LANDING_KEY`, `LegalWords`).
+     */
+    val LabelInTextWeight = FontWeight.SemiBold
+
+    /**
      * A readout's face line: its role's size at line-height 1.2, not the
      * role's own leading (`StanceReadout.jsx` `ReadoutBlock` and the landing's
      * face: `lineHeight: 1.2`).

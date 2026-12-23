@@ -20,8 +20,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -84,7 +90,9 @@ fun LegalRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val consent by viewModel.consent.collectAsStateWithLifecycle()
     val language = LocalConfiguration.current.locales[0].toLanguageTag()
-    LaunchedEffect(kind, language) { viewModel.open(kind, language) }
+    LaunchedEffect(kind, language, door) {
+        viewModel.open(kind, language, versionInForce = door == LegalDoor.JOIN)
+    }
     // A page on its way out is never resumed again, so an answer that lands
     // while Back plays out navigates nowhere: the reader has already returned.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -129,56 +137,109 @@ fun LegalScreen(
     deletionBand: @Composable () -> Unit = {},
 ) {
     val page = kind.page()
+    val ready = state as? LegalUiState.Ready
     // A newer version that took this one's place is read from its top
-    // (jakob 2026-12-22); the same text keeps its place.
-    val scroll = key((state as? LegalUiState.Ready)?.toAccept) { rememberScrollState() }
+    // (jakob 2026-12-22); the same text keeps its place, in either language.
+    val swaps = ready?.swaps ?: 0
+    val scroll = key(swaps) { rememberScrollState() }
     Scaffold(
         modifier = Modifier.dataNodeSurface(),
         topBar = {
             Column {
+                val title = remember { FocusRequester() }
                 PageHeader(
                     title = stringResource(page.title),
                     onBack = onBack,
                     backContentDescription = stringResource(door.back),
                     node = page.node / "header",
+                    titleFocus = title,
                 )
                 deletionBand()
+                NewerTextFocus(swaps, title)
             }
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(scroll)
-                .dataNode(page.node / "text")
-                .padding(start = Space.x6, end = Space.x6, top = Space.x2, bottom = Space.x8),
-            verticalArrangement = Arrangement.spacedBy(Space.x3),
-        ) {
-            LegalBody(page, state, onRetry)
-            if (state is LegalUiState.Ready && state.toAccept != null) {
-                TermsConsent(consent, onAccept, node = page.node / "text")
+        val body = Modifier.fillMaxSize().padding(padding)
+        when (state) {
+            LegalUiState.Loading -> LegalWait(page.node, body)
+            is LegalUiState.Failed -> LegalFault(page, state.fault, onRetry, body)
+            is LegalUiState.Ready -> {
+                val places = remember { LegalPlaces() }
+                var contentsOpen by key(swaps) { rememberSaveable { mutableStateOf(false) } }
+                val text = page.node / "text"
+                Column(
+                    modifier = body
+                        .verticalScroll(scroll)
+                        .then(places.text())
+                        .dataNode(text)
+                        .padding(start = Space.x6, end = Space.x6, top = Space.x2, bottom = Space.x8),
+                    verticalArrangement = Arrangement.spacedBy(Space.x6),
+                ) {
+                    val open by rememberUpdatedState(onOpenDocument)
+                    SelectionContainer {
+                        LegalMarkdown(
+                            text = state.text,
+                            node = text,
+                            links = remember(kind, webOrigin) { LegalLinks(kind, webOrigin) { open(it) } },
+                            places = places,
+                            contentsOpen = contentsOpen,
+                            onContents = { contentsOpen = !contentsOpen },
+                            language = state.other?.let { { LegalLanguageLine(it, onLanguage, text / "language") } },
+                        )
+                    }
+                    if (state.toAccept != null) TermsConsent(consent, onAccept, node = text)
+                }
+                places.Jumps(scroll)
             }
         }
     }
 }
 
+/**
+ * The focus goes to the title once a newer text took the older one's place, so
+ * a screen reader says where the reader now is (TermsAccept.md:51). [swaps] is
+ * remembered with the page: coming back to it moves no focus.
+ */
 @Composable
-private fun LegalBody(page: LegalPage, state: LegalUiState, onRetry: () -> Unit) {
-    val late = rememberParticiple(state == LegalUiState.Loading)
-    when (state) {
-        LegalUiState.Loading -> if (late) LoadingState(testTag = "legal_loading")
-        is LegalUiState.Failed -> {
-            ErrorLine(page.fault, "legal_error")
-            CograButton(
-                text = stringResource(R.string.legal_retry),
-                onClick = onRetry,
-                kind = ButtonKind.Outlined,
-                size = ButtonSize.Compact,
-                testTag = "legal_retry",
-            )
+private fun NewerTextFocus(swaps: Int, title: FocusRequester) {
+    var seen by rememberSaveable { mutableIntStateOf(swaps) }
+    LaunchedEffect(swaps) {
+        if (swaps > seen) title.requestFocus()
+        seen = swaps
+    }
+}
+
+/** One word where the text will stand, and none for an answer that is quick (Terms.md:21). */
+@Composable
+private fun LegalWait(node: DataNode, modifier: Modifier) {
+    val late = rememberParticiple(true)
+    Column(modifier.padding(start = Space.x6, end = Space.x6, top = Space.x2, bottom = Space.x8)) {
+        if (late) LoadingState(testTag = (node / "loading").tag)
+    }
+}
+
+/** Why the text is not here, over the way to ask again. It scrolls, for the largest type. */
+@Composable
+private fun LegalFault(page: LegalPage, fault: ReadFault, onRetry: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .dataNode(page.node / "fault")
+            .padding(horizontal = Space.x6, vertical = Space.x4),
+        verticalArrangement = Arrangement.spacedBy(Space.x3),
+    ) {
+        val line = when (fault) {
+            ReadFault.NO_SERVER -> page.fault
+            ReadFault.NOT_THROUGH -> R.string.legal_not_through
         }
-        is LegalUiState.Ready -> SelectionContainer { LegalMarkdown(state.text) }
+        ErrorLine(line, "legal_error")
+        CograButton(
+            text = stringResource(R.string.legal_retry),
+            onClick = onRetry,
+            kind = ButtonKind.Outlined,
+            size = ButtonSize.Compact,
+            testTag = (page.node / "fault" / "retry").tag,
+        )
     }
 }
 
@@ -193,7 +254,7 @@ private fun TermsConsent(consent: ConsentUiState, onAccept: () -> Unit, node: Da
     val late = rememberParticiple(consent.sending)
     Column(
         // 32 under the text, as drawn: the page's own gap and this.
-        modifier = Modifier.padding(top = Space.x5),
+        modifier = Modifier.padding(top = Space.x2),
         verticalArrangement = Arrangement.spacedBy(Space.x2),
     ) {
         consent.fault?.let { ErrorLine(it.line(), (node / "fault").tag) }
@@ -210,6 +271,6 @@ private fun TermsConsent(consent: ConsentUiState, onAccept: () -> Unit, node: Da
 @StringRes
 private fun ConsentFault.line(): Int = when (this) {
     ConsentFault.NO_ANSWER -> R.string.legal_accept_not_sent
-    ConsentFault.NOT_THROUGH -> R.string.legal_accept_not_through
+    ConsentFault.NOT_THROUGH -> R.string.legal_not_through
     ConsentFault.RATE_LIMITED -> DesignR.string.limit_reached_for_now
 }

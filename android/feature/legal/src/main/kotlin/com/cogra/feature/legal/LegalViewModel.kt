@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
+import com.cogra.domain.UserError
 import com.cogra.domain.flatMap
 import com.cogra.domain.has
 import com.cogra.domain.legal.AccountTerms
@@ -16,15 +17,16 @@ import com.cogra.domain.legal.LegalDocumentRepository
 import com.cogra.domain.legal.LegalText
 import com.cogra.domain.legal.TermsAcceptance
 import com.cogra.domain.legal.forReader
+import com.cogra.domain.legal.inTheOtherLanguage
 import com.cogra.domain.map
 import com.cogra.domain.store.SessionRead
 import com.cogra.domain.store.TokenStore
-import com.cogra.domain.valueOrNull
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -79,22 +81,47 @@ class LegalViewModel @Inject constructor(
     private var asked: Request? = null
     private var read: Job? = null
 
+    /** The language the reader swapped to: a newer text comes in it too. */
+    private var chosen: String? = null
+
     /** The press whose acceptance this page has not said yet. */
     private var press: TermsAcceptance.Press? = null
 
-    /** The page opened on [kind] for a reader of [languageTag]; the same page drawn again reads nothing anew. */
+    init {
+        // A version accepted on another page leaves this one nothing to ask
+        // (TermsAccept.md:21). This page's own press returns the reader instead.
+        viewModelScope.launch {
+            acceptance.accepted.filterNotNull().collect { version ->
+                val shown = _state.value as? LegalUiState.Ready ?: return@collect
+                if (shown.toAccept == version && !_consent.value.sending) _state.value = shown.copy(toAccept = null)
+            }
+        }
+    }
+
+    /**
+     * The page opened on [kind] for a reader of [languageTag]; the same page drawn
+     * again reads nothing anew. [versionInForce]: from the join form the Terms are
+     * the version that applies, whoever is signed in behind it (Terms.md:73).
+     */
     fun open(kind: LegalDocumentKind, languageTag: String, versionInForce: Boolean = false) {
-        val request = Request(kind, languageTag)
+        val request = Request(kind, languageTag, versionInForce)
         if (request == asked) return
         asked = request
         load(request)
     }
 
     /** The language line: the text that stands gives way to the same version in the other language. */
-    fun onLanguage() = Unit
+    fun onLanguage() {
+        val shown = _state.value as? LegalUiState.Ready ?: return
+        val other = shown.other ?: return
+        chosen = other.language
+        _state.value = shown.copy(text = other, other = shown.text)
+    }
 
+    /** The fault stands until the answer does (Terms.md:27); a press while one is on its way asks nothing more. */
     fun onRetry() {
-        asked?.let(::load)
+        val request = asked ?: return
+        if (read?.isActive != true) read(request)
     }
 
     /**
@@ -130,11 +157,20 @@ class LegalViewModel @Inject constructor(
     }
 
     private fun load(request: Request) {
-        read?.cancel()
+        chosen = null
         _consent.update { it.copy(fault = null) }
         _state.value = LegalUiState.Loading
+        read(request)
+    }
+
+    private fun read(request: Request) {
+        read?.cancel()
         read = viewModelScope.launch {
-            _state.value = reading(request).valueOrNull() ?: LegalUiState.Failed(ReadFault.NO_SERVER)
+            _state.value = when (val answer = reading(request)) {
+                is Outcome.Success -> answer.value
+                is Outcome.Refused -> LegalUiState.Failed(ReadFault.NOT_THROUGH)
+                is Outcome.Failed -> LegalUiState.Failed(ReadFault.NO_SERVER)
+            }
         }
     }
 
@@ -143,31 +179,43 @@ class LegalViewModel @Inject constructor(
         val request = checkNotNull(asked)
         val again = reading(request)
         // Another language asked for meanwhile has its own read on the way.
-        if (again is Outcome.Success && asked == request) _state.value = again.value
+        if (again is Outcome.Success && asked == request) {
+            val stood = _state.value as? LegalUiState.Ready
+            val newer = stood != null && again.value.toAccept.let { it != null && it != stood.toAccept }
+            _state.value = again.value.copy(swaps = (stood?.swaps ?: 0) + if (newer) 1 else 0)
+        }
         return again
     }
 
     private suspend fun reading(request: Request): Outcome<LegalUiState.Ready> =
-        textsOf(request.kind).flatMap { (texts, toAccept) ->
-            val text = texts.forReader(request.languageTag)
+        textsOf(request).flatMap { (texts, toAccept) ->
+            val text = texts.forReader(chosen ?: request.languageTag)
             if (text == null) {
-                Outcome.Failed(IllegalStateException("no legal text for this reader"))
+                noAnswerToShow("no legal text for this reader")
             } else {
-                Outcome.Success(LegalUiState.Ready(text, toAccept))
+                Outcome.Success(LegalUiState.Ready(text, toAccept, texts.inTheOtherLanguage(text)))
             }
         }
 
-    /** What waits is an account's alone: signed out, and for the Privacy Policy, no account's state is asked for. */
-    private suspend fun textsOf(kind: LegalDocumentKind): Outcome<AccountTerms> {
-        val session = if (kind == LegalDocumentKind.TERMS) tokens.read() else SessionRead.None
+    /**
+     * What waits is an account's alone: signed out, for the Privacy Policy, and
+     * from the join form, no account's state is asked for.
+     */
+    private suspend fun textsOf(request: Request): Outcome<AccountTerms> {
+        val asksTheAccount = request.kind == LegalDocumentKind.TERMS && !request.versionInForce
+        val session = if (asksTheAccount) tokens.read() else SessionRead.None
         return when (session) {
             is SessionRead.Present -> documents.termsForAccount()
-            SessionRead.None -> documents.inForce(kind).map { AccountTerms(it, toAccept = null) }
-            SessionRead.Unreadable -> Outcome.Failed(IllegalStateException("the session could not be read"))
+            SessionRead.None -> documents.inForce(request.kind).map { AccountTerms(it, toAccept = null) }
+            SessionRead.Unreadable -> noAnswerToShow("the session could not be read")
         }
     }
 
-    private data class Request(val kind: LegalDocumentKind, val languageTag: String)
+    /** Not a server out of reach, so the page does not say it is one. */
+    private fun noAnswerToShow(why: String): Outcome<Nothing> =
+        Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, why)))
+
+    private data class Request(val kind: LegalDocumentKind, val languageTag: String, val versionInForce: Boolean)
 }
 
 private fun Outcome<*>.fault(): ConsentFault? = when (this) {
