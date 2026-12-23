@@ -2036,8 +2036,6 @@ describe("the already-published marker", () => {
 
   // ComposeDetailsReused.md:11: Back is the browser's own too.
   it("comes back to the draft on its stage by the browser's own Back, and only there", async () => {
-    // The last test's own entries are gone before this one's begin.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     searchParams = new URLSearchParams("from=saved");
     window.history.pushState(null, "", "/compose?from=saved");
     placement({ id: "p-old", createdAt: "2026-09-12T10:00:00Z" });
@@ -2048,6 +2046,9 @@ describe("the already-published marker", () => {
     // The router's own push, which a test's router leaves out.
     window.history.pushState(null, "", String(push.mock.lastCall?.[0]));
     left.unmount();
+    // The composer looks for entries of its own to take along once it has left, a
+    // task later: the reader stands on the post before they press Back.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
     act(() => window.history.back());
     await waitFor(() => expect(here()).toBe("/compose?from=saved"));
