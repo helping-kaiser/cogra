@@ -887,6 +887,10 @@ The handle or id and the cause are on the command line, which stays in
 the operator's shell history, sudo's journal entry and sudo's audit
 record. The handle typed as the answer is in none of them.
 
+A restore from a snapshot older than a deletion brings the account
+back, content and login included, in the freeze the snapshot holds. It
+has to be deleted again.
+
 ## Postgres upgrades
 
 The pin is `postgres:19-alpine`. A major upgrade is a dump and
