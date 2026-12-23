@@ -46,6 +46,7 @@ import { restoreQuery } from "@/lib/ui/restore-origin";
 const PAGE: DataNode = { path: "yourKey" };
 const FAULT = part(PAGE, "fault");
 const CARD = part(PAGE, "exportCard");
+const NOTICE = part(PAGE, "notice");
 
 const SECRET_NAMES: Record<ExportedSecret["kind"], string> = {
   actorKey: "Your actor key",
@@ -95,22 +96,20 @@ function AccountKeyExport({ store = identityStore, backup, notices = securityNot
         <PageHeader title="Your key" backHref="/settings" backLabel="Back to settings" node={part(PAGE, "header")} />
       </div>
       <div className="flex flex-col gap-4 px-6 pb-8 pt-2">
-        {absent && gone && (
-          <KeyGonePanel corner="large" testId="key_export_no_actor" />
-        )}
+        {absent && gone && <KeyGonePanel corner="large" node={NOTICE} />}
         {absent && !gone && (
           <NoticePanel
             title="Your key isn't on this browser"
-            help={{ label: "Your key", onOpen: () => setHelpOpen(true) }}
+            help={{ label: "Your key", onOpen: () => setHelpOpen(true), testId: part(NOTICE, "help").path }}
             corner="large"
-            testId="key_export_no_actor"
+            node={NOTICE}
           >
             <NoticeLine>{noBackup ? NO_BACKUP_LINE : "There is no key on this browser to show."}</NoticeLine>
             {!noBackup && (
               <Link
                 href={`${RESTORE_ROUTE}${restoreQuery("/settings/key")}`}
-                data-testid="key_export_restore"
                 className={pillClassName({ variant: "inverse", full: true })}
+                {...testAttributes(part(NOTICE, "restore"))}
               >
                 Restore the key
               </Link>
