@@ -5,12 +5,16 @@
 package com.cogra.network.repo
 
 import com.cogra.domain.CograLog
+import com.cogra.domain.freeze.AccountFreeze
+import com.cogra.domain.freeze.AccountFreezeStore
 import com.cogra.domain.media.PartFailure
 import com.cogra.domain.media.UploadProgress
 import com.cogra.domain.media.UploadRetry
 import com.cogra.domain.store.TokenStore
+import com.cogra.network.ACCOUNT_FROZEN
 import com.cogra.network.RequestBound
 import com.cogra.network.auth.SessionRefresher
+import com.cogra.network.auth.learned
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -25,6 +29,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import okio.AsyncTimeout
 
 /**
@@ -59,6 +66,8 @@ class PartUploader(
     // Injected so the suites drive the backoff on a virtual clock
     // instead of waiting out the real one.
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Learns a freeze from a part refused for one; the GraphQL answers record their own. */
+    private val freezes: AccountFreezeStore? = null,
 ) {
 
     /**
@@ -203,7 +212,7 @@ class PartUploader(
         // loop reads that as transient, and six attempts later the
         // author is told the network is at fault when the fault was
         // reading our own token store.
-        val access = runCatching { tokens.current()?.accessToken }
+        val session = runCatching { tokens.current() }
             // The read suspends, so the caller leaving cancels it: that is
             // the upload stopping, not a store that cannot be read.
             .onFailure { if (it is CancellationException) throw it }
@@ -215,6 +224,7 @@ class PartUploader(
                 CograLog.w(TAG) { "no access token held for part $partNumber" }
                 return PartResult.NoToken
             }
+        val access = session.accessToken
         val connection = runCatching {
             URI(partUrl(uploadId, partNumber)).toURL().openConnection() as HttpURLConnection
         }.getOrElse { return PartResult.Transient }
@@ -238,7 +248,7 @@ class PartUploader(
                     PartResult.Limited(retryAfterMs(connection.getHeaderField(RETRY_AFTER), System.currentTimeMillis()))
                 // Anything else below 500 is an answer about the
                 // request, and repeating it changes nothing.
-                in 400..499 -> PartResult.Refused
+                in 400..499 -> refused(connection, code, session.accountId)
                 else -> if (code >= SERVER_ERROR) PartResult.Transient else PartResult.Refused
             }
         } catch (_: IOException) {
@@ -247,6 +257,15 @@ class PartUploader(
         } finally {
             connection.disconnect()
         }
+    }
+
+    /** The route's refusal; one for a frozen account names the freeze in its body (api-spec.md). */
+    private suspend fun refused(connection: HttpURLConnection, code: Int, account: String): PartResult {
+        if (code == HttpURLConnection.HTTP_FORBIDDEN && freezes != null) {
+            val body = runCatching { connection.errorStream?.use { it.readBytes().decodeToString() } }.getOrNull()
+            freezeOf(body)?.let { freezes.learned(account, it) }
+        }
+        return PartResult.Refused
     }
 
     /**
@@ -308,6 +327,23 @@ class PartUploader(
 
         const val TAG = "PartUploader"
     }
+}
+
+@Serializable
+private data class PartRefusal(val code: String? = null, val accountFreeze: String? = null)
+
+private val refusalJson = Json { ignoreUnknownKeys = true }
+
+/** The freeze a part's 403 body names; null for any other refusal and a body that will not parse. */
+internal fun freezeOf(body: String?): AccountFreeze? {
+    val refusal = body?.let {
+        try {
+            refusalJson.decodeFromString<PartRefusal>(it)
+        } catch (_: SerializationException) {
+            null
+        }
+    }
+    return if (refusal?.code == ACCOUNT_FROZEN) AccountFreeze.ofWire(refusal.accountFreeze) else null
 }
 
 /**
