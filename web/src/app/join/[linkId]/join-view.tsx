@@ -62,6 +62,7 @@ import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { ENTRY_QUIET, EntryHeadQuiet } from "@/lib/ui/entry-head";
 import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { useReturnBeneath } from "@/lib/ui/link-return";
+import { NameInText } from "@/lib/ui/names";
 import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
 import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 import { buttonClassName } from "@/lib/ui/button";
@@ -300,11 +301,13 @@ function JoinPage({
       <div className="relative isolate flex flex-col items-center text-center" style={{ paddingTop: ENTRY_QUIET.pick }}>
         <EntryHeadQuiet />
         <MonogramAvatar name={inviter.name} src={inviter.avatarUrl} size={64} node={JOIN_AVATAR} />
-        <h1 {...testAttributes(JOIN_TITLE)} className="m-0 mt-4 text-headline-small">
-          {inviter.name} invited you
+        <h1 {...testAttributes(JOIN_TITLE)} className="m-0 mt-4 max-w-full text-headline-small">
+          <NameInText text={`${inviter.name} invited you`} names={[inviter.name]} />
         </h1>
-        <p {...testAttributes(JOIN_BODY)} className="m-0 mt-2 text-body-medium text-on-surface-variant">
-          CoGra is invite-only — a member vouches for you, and @{inviter.handle}&apos;s approval brings you in.
+        <p {...testAttributes(JOIN_BODY)} className="m-0 mt-2 max-w-full text-body-medium text-on-surface-variant">
+          <NameInText
+            text={`CoGra is invite-only — a member vouches for you, and @${inviter.handle}'s approval brings you in.`}
+          />
         </p>
       </div>
       {children}

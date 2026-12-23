@@ -384,6 +384,15 @@ describe("JoinView", () => {
       );
     });
 
+    // Join.md: "the inviter's name in it is one unit that never stands on two lines".
+    it("the_inviters_name_is_one_unit_in_the_heading_and_the_line_under_it", async () => {
+      server.use(usableCheck);
+      renderWithProviders(<JoinView linkId={ID} />);
+      const title = await screen.findByTestId("join.title");
+      expect(title.querySelector("[data-name-unit]")?.textContent).toBe("Grace Hopper");
+      expect(screen.getByTestId("join.body").querySelector("[data-name-unit]")?.textContent).toBe("@grace's");
+    });
+
     it("an_inviter_with_no_written_name_or_picture_reads_by_handle_under_the_monogram", async () => {
       server.use(
         checkWith({
