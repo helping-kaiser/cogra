@@ -33,6 +33,9 @@ tasks.withType<Test>().configureEach {
     inputs.file(file("../../../design/designs/canonical/screens/About.jsx"))
         .withPropertyName("aboutBoard")
         .withPathSensitivity(PathSensitivity.NONE)
+    inputs.file(file("../../../design/designs/canonical/nodes.json"))
+        .withPropertyName("designNodes")
+        .withPathSensitivity(PathSensitivity.NONE)
 }
 
 dependencies {

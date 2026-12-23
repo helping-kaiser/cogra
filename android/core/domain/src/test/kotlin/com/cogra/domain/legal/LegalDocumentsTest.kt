@@ -44,6 +44,15 @@ class LegalDocumentsTest {
     }
 
     @Test
+    fun theTwoTogetherAreTheGermanThenTheEnglish() {
+        fun together(vararg texts: String) = published(*texts).germanThenEnglish().map { it.language }
+        assertThat(together("en", "fr", "de")).containsExactly("de", "en").inOrder()
+        assertThat(together("en-GB", "de-AT")).containsExactly("de-AT", "en-GB").inOrder()
+        assertThat(together("en")).containsExactly("en")
+        assertThat(together()).isEmpty()
+    }
+
+    @Test
     fun germanAndEnglishAreEachOthersOtherLanguage() {
         fun other(texts: List<LegalText>, shown: String) = texts.inTheOtherLanguage(LegalText(shown, "shown"))?.language
         assertThat(other(published("en", "de"), "en")).isEqualTo("de")

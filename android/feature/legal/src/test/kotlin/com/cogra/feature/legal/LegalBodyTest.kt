@@ -29,6 +29,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import com.cogra.core.designsystem.v2.atom.LegalDoorsHost
+import com.cogra.core.designsystem.v2.atom.LocalLegalDoors
 import com.cogra.domain.legal.LegalDocumentKind
 import com.cogra.domain.legal.LegalText
 import com.google.common.truth.Truth.assertThat
@@ -235,7 +237,7 @@ class LegalBodyTest {
 
     // Terms.md:51-55.
     @Test
-    fun linksLeadOutsideToTheMailAndToTheOtherLegalPage() {
+    fun linksLeadOutsideToTheMailAndToTheOtherLegalPages() {
         val targets = listOf(
             "[a](https://example.org/x)",
             "[b](mailto:legal@cogra.me)",
@@ -256,9 +258,12 @@ class LegalBodyTest {
             "https://example.org/x",
             "mailto:legal@cogra.me",
             "mailto:reports@cogra.me",
-            "https://cogra.test/imprint",
         ).inOrder()
-        assertThat(documents).containsExactly(LegalDocumentKind.PRIVACY_POLICY, LegalDocumentKind.PRIVACY_POLICY)
+        assertThat(documents).containsExactly(
+            LegalDocumentKind.IMPRINT,
+            LegalDocumentKind.PRIVACY_POLICY,
+            LegalDocumentKind.PRIVACY_POLICY,
+        ).inOrder()
     }
 
     // TermsAccept.md:39, :51 (jakob 2026-12-22; 2026-12-23, M18).
@@ -302,27 +307,30 @@ class LegalBodyTest {
     }
 
     /**
-     * Every path the registry gives the three boards stands on the built page,
-     * but for the line of doors under a signed-out reader's text.
+     * Every path the registry gives the four boards stands on the built page,
+     * the line of doors for a reader who is signed out.
      */
     @Test
     fun everyRegisteredPathStandsOnThePage() {
         val boards = mapOf(
             "Terms" to LegalDocumentKind.TERMS,
             "Privacy" to LegalDocumentKind.PRIVACY_POLICY,
+            "Imprint" to LegalDocumentKind.IMPRINT,
             "TermsAccept" to LegalDocumentKind.TERMS,
         )
         val registry = JSONObject(File("../../../design/designs/canonical/nodes.json").readText())
             .getJSONObject("screens")
         val ready = LegalUiState.Ready(LegalText("en", SPECIMEN), toAccept = 2, other = LegalText("de", "Worte."))
+        val imprint = LegalUiState.Together(listOf(LegalText("de", "## Eins\n\nWorte.")))
         var board by mutableStateOf("Terms")
         var consent by mutableStateOf(ConsentUiState())
         compose.setContent {
-            LegalScreen(boards.getValue(board), state, LegalDoor.SETTINGS, {}, {}, consent)
+            CompositionLocalProvider(LocalLegalDoors provides LegalDoorsHost(signedOut = true, onOpen = {})) {
+                LegalScreen(boards.getValue(board), state, LegalDoor.SETTINGS, {}, {}, consent)
+            }
         }
         for (name in boards.keys) {
-            val missing = registry.getJSONObject(name).getJSONObject("nodes").keys().asSequence()
-                .filterNot { ".legal" in it }.toMutableSet()
+            val missing = registry.getJSONObject(name).getJSONObject("nodes").keys().asSequence().toMutableSet()
             assertWithMessage(name).that(missing).isNotEmpty()
             fun cross() {
                 compose.waitForIdle()
@@ -339,11 +347,13 @@ class LegalBodyTest {
             cross()
             state = LegalUiState.Failed(ReadFault.NO_SERVER)
             cross()
-            state = ready
+            state = if (name == "Imprint") imprint else ready
             consent = ConsentUiState(fault = ConsentFault.NO_ANSWER)
             compose.waitForIdle()
-            compose.onNode(hasTestTag("${registry.getJSONObject(name).getString("prefix")}.text.contents.row"))
-                .performScrollTo().performClick()
+            if (name != "Imprint") {
+                compose.onNode(hasTestTag("${registry.getJSONObject(name).getString("prefix")}.text.contents.row"))
+                    .performScrollTo().performClick()
+            }
             cross()
             assertWithMessage(name).that(missing).isEmpty()
         }

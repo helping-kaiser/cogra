@@ -89,12 +89,16 @@ class LegalDocumentRepositoryTest {
     fun theReadNamesItsDocumentAndNeverAsksForAnAnnouncedVersion() = runTest {
         enqueue(document("null"))
         enqueue(document("null"))
+        enqueue(document("null"))
         read(LegalDocumentKind.TERMS)
         read(LegalDocumentKind.PRIVACY_POLICY)
+        read(LegalDocumentKind.IMPRINT)
         val terms = server.takeRequest().body.readUtf8()
         val privacy = server.takeRequest().body.readUtf8()
+        val imprint = server.takeRequest().body.readUtf8()
         assertThat(terms).contains("\"kind\":\"TERMS\"")
         assertThat(privacy).contains("\"kind\":\"PRIVACY_POLICY\"")
+        assertThat(imprint).contains("\"kind\":\"IMPRINT\"")
         assertThat(terms).doesNotContain("latest")
     }
 

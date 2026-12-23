@@ -119,6 +119,28 @@ class LegalViewModelTest {
         assertThat(documents.reads).hasSize(1)
     }
 
+    // Imprint.md:7: both texts for every reader, the German first whatever the server's order.
+    @Test
+    fun theImprintIsBothTextsGermanFirstInEveryLanguage() = runTest(dispatcher) {
+        for (language in listOf("de-AT", "en", "fr")) {
+            val page = viewModel()
+            page.open(LegalDocumentKind.IMPRINT, language)
+            advanceUntilIdle()
+            assertThat(page.state.value).isEqualTo(LegalUiState.Together(listOf(german, english)))
+        }
+        assertThat(documents.reads.toSet()).containsExactly(LegalDocumentKind.IMPRINT)
+        assertThat(documents.accountReads).isEqualTo(0)
+    }
+
+    // No Imprint in force is an ordinary answer of the server's.
+    @Test
+    fun noImprintInForceIsAnAnswerWithoutAText() = runTest(dispatcher) {
+        documents.answer = { Outcome.Success(emptyList()) }
+        vm.open(LegalDocumentKind.IMPRINT, "de")
+        advanceUntilIdle()
+        assertThat(vm.state.value).isEqualTo(LegalUiState.Failed(ReadFault.NOT_THROUGH))
+    }
+
     @Test
     fun noVersionInForceAndNoLanguageToFallBackOnAreAnswersWithoutAText() = runTest(dispatcher) {
         for (texts in listOf(emptyList(), listOf(german))) {

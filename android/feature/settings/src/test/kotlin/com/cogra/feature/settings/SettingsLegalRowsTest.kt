@@ -12,7 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Settings.md:145,147: the About group's two legal rows, each a door to its own page. */
+/** Settings.md:145,147,239: the About group's three legal rows, each a door to its own page. */
 @RunWith(RobolectricTestRunner::class)
 class SettingsLegalRowsTest {
 
@@ -32,14 +32,18 @@ class SettingsLegalRowsTest {
                 doors = SettingsDoors(
                     onOpenPrivacy = { opened += "privacy" },
                     onOpenTerms = { opened += "terms" },
+                    onOpenImprint = { opened += "imprint" },
                 ),
                 events = MutableSharedFlow(),
             )
         }
         node("settings.about.privacy.label").assertTextEquals("Privacy Policy")
         node("settings.about.terms.label").assertTextEquals("Terms")
+        node("settings.about.imprint.label").assertTextEquals("Imprint")
+        node("settings.about.imprint.chevron").assertExists()
         node("settings.about.privacy").performScrollTo().performClick()
         node("settings.about.terms").performScrollTo().performClick()
-        assertThat(opened).containsExactly("privacy", "terms").inOrder()
+        node("settings.about.imprint").performScrollTo().performClick()
+        assertThat(opened).containsExactly("privacy", "terms", "imprint").inOrder()
     }
 }
