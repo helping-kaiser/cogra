@@ -116,6 +116,7 @@ label.
 | `test:integration:newest-wins-within-a-bundle`                                        | newest_wins_within_a_bundle                                        |
 | `test:integration:no-display-table-carries-the-act-time`                              | no_display_table_carries_the_act_time                              |
 | `test:integration:no-version-applies-before-its-announcement`                         | no_version_applies_before_its_announcement                         |
+| `test:integration:only-the-three-documents-have-versions`                             | only_the_three_documents_have_versions                             |
 | `test:integration:out-of-order-transitions-are-refused-with-the-actual-state`         | out_of_order_transitions_are_refused_with_the_actual_state         |
 | `test:integration:parameter-carrier-versions-append`                                  | parameter_carrier_versions_append                                  |
 | `test:integration:pending-claims-are-counted-only-in-the-l2-view`                     | pending_claims_are_counted_only_in_the_l2_view                     |

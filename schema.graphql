@@ -1544,15 +1544,16 @@ enum LandingState {
 }
 
 """
-The Terms or the Privacy Policy, as the versions that matter now. The
-two differ only between a version's announcement and the day it
-applies.
+The Terms, the Privacy Policy or the Imprint, as the versions that
+matter now. The two versions differ only between a version's
+announcement and the day it applies.
 """
 type LegalDocument {
 	kind: LegalDocumentKind!
 	"""
-	The version that applies today — the one a registration accepts,
-	so the one a signed-out reader is shown. Null while none applies.
+	The version that applies today — of the Terms, the one a
+	registration accepts, so the one a signed-out reader is shown.
+	Null while none applies.
 	"""
 	inForce: LegalVersion
 	"""
@@ -1575,6 +1576,11 @@ enum LegalDocumentKind {
 	The Privacy Policy: a notice, never accepted.
 	"""
 	PRIVACY_POLICY
+	"""
+	The Imprint, who runs CoGra: never accepted. Its text is published
+	in German and in English, and the page shows both, the German first.
+	"""
+	IMPRINT
 }
 
 """
@@ -3816,9 +3822,9 @@ type Query {
 	"""
 	appVersions(component: AppComponent, first: Int, after: String, last: Int, before: String): AppVersionConnection!
 	"""
-	The Terms or the Privacy Policy as CoGra publishes them: the
-	version in force and the one announced last. Readable anonymously —
-	the Join form opens both before an account exists.
+	The Terms, the Privacy Policy or the Imprint as CoGra publishes
+	them: the version in force and the one announced last. Readable
+	anonymously — the signed-out screens open all three.
 	"""
 	legalDocument(kind: LegalDocumentKind!): LegalDocument!
 }
