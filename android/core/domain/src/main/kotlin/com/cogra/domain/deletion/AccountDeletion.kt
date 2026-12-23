@@ -6,9 +6,13 @@ package com.cogra.domain.deletion
 
 import com.cogra.domain.AccountDeletionPath
 import com.cogra.domain.Outcome
+import com.cogra.domain.di.ApplicationScope
+import com.cogra.domain.store.TokenStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -86,9 +90,26 @@ interface AccountDeletionRepository {
  * than on sign-in (`DeleteAccount.md:29`).
  */
 @Singleton
-class AccountDeletionState @Inject constructor(
-    private val repository: AccountDeletionRepository,
-) {
+class AccountDeletionState(private val repository: AccountDeletionRepository) {
+
+    @Inject constructor(
+        repository: AccountDeletionRepository,
+        tokens: TokenStore,
+        @ApplicationScope scope: CoroutineScope,
+    ) : this(repository) {
+        // ANOTHER ACCOUNT IN ITS PLACE takes the standing away here. A session
+        // that only ended does not: the shell reads the standing deadline first
+        // ([onSessionEnded]), and forgets it there.
+        scope.launch {
+            var last: String? = null
+            tokens.tokens.collect { pair ->
+                val current = pair?.accountId ?: return@collect
+                if (last != null && current != last) clear()
+                last = current
+            }
+        }
+    }
+
     private val _standing = MutableStateFlow<DeletionStanding?>(null)
     private val _accountDeleted = MutableStateFlow(false)
 

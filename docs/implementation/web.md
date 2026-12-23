@@ -221,7 +221,10 @@ tab's sign-out or switch, a sign-in or join over a session — the
 cache is reset, and a query answered after the account it was
 sent as has ended is refused before the cache sees it. A read
 parked on the session gate through a refused refresh is sent and
-answered as the guest the tab then is.
+answered as the guest the tab then is. A post page left standing at
+that moment drops the last reader's save mark and reads the post
+again, and a save still waiting behind one in flight is dropped,
+never sent as the next account's.
 
 **Nothing leaves a tab before its session has settled.** The
 access token is per-tab memory, minted by a refresh, so a freshly
@@ -523,7 +526,8 @@ The back arrow follows the door (`?from=`): `Back to settings`, a plain
 `Back` to the join form that opened the page, else to the root. The join
 form comes back with every field as it was left, from About as from a legal
 page; its passwords and date of birth make that one trip in memory, never in
-an address or in storage.
+an address or in storage, and are dropped when the trip ends any other way
+the app can tell: a way out of the form, another invite, an account change.
 
 The join form's date of birth is three typed fields, sent as one
 `YYYY-MM-DD`. The client decides only whether the date exists, a four-digit
@@ -650,6 +654,10 @@ rather than the largest.
   A `pause` counts as the browser's when the app's last word on the
   element was play, so every pause of the app's own goes through
   `pauseByApp`.
+- **Coming back to a post is not opening it** (`stage.ts`). The page is
+  built anew either way, so the detail remembers how its clip stood as
+  the page went, under the post's address with its `from`: a clip that
+  stood still stands, one that was playing resumes.
 - **A device-local preview is a plain `<img>`.** The crop step's
   source is an object URL the optimizer cannot fetch, so it is
   not asked to; `next/image` is for what the server serves.

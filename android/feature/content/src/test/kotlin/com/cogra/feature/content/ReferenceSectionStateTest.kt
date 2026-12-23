@@ -6,6 +6,7 @@ import com.cogra.domain.ReferenceTargetView
 import com.cogra.domain.references.MAX_REFERENCES
 import com.cogra.domain.references.REFERENCE_DEFAULT_RELEVANCE
 import com.cogra.domain.references.REFERENCE_DEFAULT_SUPPORT
+import com.cogra.domain.references.ReferenceClaim
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -126,6 +127,94 @@ class ReferenceSectionStateTest {
         val state = sectionWith(ReferenceRow("p1", post("p1", "One"))).withRelevance("p1", 0.9)
         assertThat(state.adds.map { it.targetId }).containsExactly("p1")
         assertThat(state.removes).isEmpty()
+    }
+
+    // -- A standing citation's pick (RefPairEdit.md): its records net, so the edit adds one --
+
+    private fun standing(relevance: Double, support: Double, rawRelevance: Double = relevance) =
+        sectionWith(ReferenceRow("p1", post("p1", "One"), relevance, support, rawRelevance = rawRelevance))
+
+    private fun ReferenceSectionState.picking(relevance: Double, support: Double) =
+        withRelevance("p1", relevance).withSupport("p1", support)
+
+    /** 0.10 + 0.20 = 0.30: the record carries the 0.20, the row reads the 0.30. */
+    @Test
+    fun aStandingCitationStagesThePickAndReadsWhatItComesTo() {
+        val state = standing(0.1, 0.1).picking(0.2, 0.0)
+        val add = state.adds.single()
+        assertThat(add.toClaim()).isEqualTo(ReferenceClaim("p1", 0.2, 0.0))
+        assertThat(state.changeCount).isEqualTo(1)
+        val row = state.references.single()
+        assertThat(row.relevance).isEqualTo(0.3)
+        assertThat(row.support).isEqualTo(0.1)
+    }
+
+    /** 0.90 + 0.50 = 1.40, read as +1.00; -0.80 - 0.40 = -1.20, read as -1.00. The picks are signed whole. */
+    @Test
+    fun aResultPastTheRangeReadsClippedAndTheRecordKeepsThePick() {
+        val state = standing(0.9, -0.8).picking(0.5, -0.4)
+        assertThat(state.adds.single().toClaim()).isEqualTo(ReferenceClaim("p1", 0.5, -0.4))
+        assertThat(state.references.single().relevance).isEqualTo(1.0)
+        assertThat(state.references.single().support).isEqualTo(-1.0)
+    }
+
+    /** 1.40 - 0.50 = 0.90: off the raw sum, never the +1.00 it reads as (which would say +0.50). */
+    @Test
+    fun theResultIsCountedFromTheRawSum() {
+        val state = standing(1.0, 0.1, rawRelevance = 1.4).picking(-0.5, 0.0)
+        assertThat(state.references.single().relevance).isEqualTo(0.9)
+        assertThat(state.adds.single().relevance).isEqualTo(-0.5)
+    }
+
+    /** RefPairEdit.md:27: a pick at the origin is no act, whatever the citation stands at. */
+    @Test
+    fun aPickAtTheOriginStagesNothing() {
+        val state = standing(0.4, -0.2).picking(0.0, 0.0)
+        assertThat(state.adds).isEmpty()
+        assertThat(state.changeCount).isEqualTo(0)
+        assertThat(state.references.single().relevance).isEqualTo(0.4)
+    }
+
+    /** A pick that happens to equal the standing pair is still one more record: 0.10 + 0.10 = 0.20. */
+    @Test
+    fun aPickEqualToTheStandingPairIsStillAnAct() {
+        val state = standing(0.1, 0.1).picking(0.1, 0.1)
+        assertThat(state.adds.single().toClaim()).isEqualTo(ReferenceClaim("p1", 0.1, 0.1))
+        assertThat(state.references.single().relevance).isEqualTo(0.2)
+    }
+
+    /** One record per citation: a later pick takes an earlier one's place, over the same standing pair. */
+    @Test
+    fun aSecondPickReplacesTheFirst() {
+        val state = standing(0.1, 0.1).picking(0.2, 0.0).picking(0.5, 0.3)
+        assertThat(state.adds.single().toClaim()).isEqualTo(ReferenceClaim("p1", 0.5, 0.3))
+        assertThat(state.references.single().relevance).isEqualTo(0.6)
+        assertThat(state.references.single().support).isEqualTo(0.4)
+    }
+
+    /** The walk-back nets what stands, never what the edit had picked. */
+    @Test
+    fun aWithdrawalAfterAPickIsTheStandingCitations() {
+        val state = standing(1.0, 0.1, rawRelevance = 1.4).picking(0.2, 0.0).removed("p1")
+        assertThat(state.adds).isEmpty()
+        assertThat(state.removes.single().toWithdrawn())
+            .isEqualTo(ReferenceRow("p1", null, 1.0, 0.1, rawRelevance = 1.4).toWithdrawn())
+    }
+
+    /** ReferencePicker.md: a withdrawn target picked again is the withdrawal unstaged, never a second record. */
+    @Test
+    fun aWithdrawnCitationPickedAgainReturnsAsItStood() {
+        val state = standing(0.4, -0.2).removed("p1").added("p1", post("p1", "One"))
+        assertThat(state.changeCount).isEqualTo(0)
+        assertThat(state.references).isEqualTo(state.loaded)
+    }
+
+    /** RefPair.md: a citation nothing has signed yet carries its own pair, default included. */
+    @Test
+    fun aCitationAddedInThisEditStagesItsOwnPair() {
+        val state = standing(0.4, -0.2).added("p2", post("p2", "Two"))
+        assertThat(state.adds.single().toClaim()).isEqualTo(ReferenceClaim("p2", 0.1, 0.1))
+        assertThat(state.withRelevance("p2", 0.7).adds.single().toClaim()).isEqualTo(ReferenceClaim("p2", 0.7, 0.1))
     }
 
     @Test

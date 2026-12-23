@@ -676,6 +676,7 @@ function Player({
     if (!video || !mediaId) return;
     return () => {
       if (!holds(stageToken, video)) return;
+      stage?.leaves(stageToken);
       const played = playedHere.current || remembered?.everPlayed === true;
       // A clip that never moved has nothing to say: its still is still right.
       if (!played && video.currentTime === 0) return;

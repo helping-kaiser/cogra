@@ -458,8 +458,6 @@ internal fun ComposeWizardScreen(
                                     onDoneTuningTag = onDoneTuningTag,
                                     onTagRelevanceChange = onTagRelevanceChange,
                                     onTagConfidenceChange = onTagConfidenceChange,
-                                    // A chip opens `TagPadCompose`'s sheet (ComposeDetails.md).
-                                    pairSheet = true,
                                     staged = true,
                                     node = COMPOSE_DETAILS / "tags",
                                     onOpenPicker = tagPicker::onOpenTagPicker,
@@ -474,8 +472,6 @@ internal fun ComposeWizardScreen(
                                     onDoneTuningReference = onDoneTuningReference,
                                     onReferenceRelevanceChange = onReferenceRelevanceChange,
                                     onReferenceSupportChange = onReferenceSupportChange,
-                                    // A staged citation opens `RefPair`'s sheet.
-                                    pairSheet = true,
                                     staged = true,
                                     node = COMPOSE_DETAILS / "references",
                                     pairSheetNode = COMPOSE_DETAILS / "pairSheet",

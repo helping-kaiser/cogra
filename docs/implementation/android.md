@@ -150,6 +150,11 @@ loop is also session-bound: it watches the token store, and the
 end of the session — sign-out, the reuse-detected token clear, an
 account switch — cancels it and resets the flow's state, so a
 signed-out device never polls and a new session starts clean.
+The bell's dot and its unsent marks, the picks just signed and an
+acceptance not yet said go the same way (`NotificationBell`,
+`StanceSignals`, `TermsAcceptance`). The deletion standing
+(`AccountDeletionState`) goes when another account takes the place; at a
+plain session end the shell reads its deadline first, then forgets it.
 
 ## Degrade, never crash
 
@@ -277,7 +282,9 @@ up is an AGP and Kotlin migration, not a dependency bump.
 - **A sensitive veil never unveils at one press.** Every veil hands its
   tap to one gate in the shell (`LocalVeilGate`, `VeilWindow.kt`): a
   signed-in reader is asked `Show sensitive content?` (`Show` unveils the
-  post for the session, `Always show` also turns the account's switch on),
+  post until the account's session on the device ends or another account
+  takes its place, `SensitiveReveals`; `Always show` also turns the
+  account's switch on),
   a guest is asked to join and never unveils, and nothing answers while
   the session resolves. `Always show` unveils at once and records the
   switch only when the write has gone through; a write that fails says so
@@ -456,6 +463,20 @@ The press belongs to the app, not to the page (`TermsAcceptance`,
 the page was left is said on the shell's snackbar wherever the reader is, to
 the account that pressed and to no other, and moves nobody.
 
+### A citation's pair
+
+A citation nobody has signed yet carries its own pair: the composers, and an
+edit that adds one, open `RefPair` at that pair and stage it whole. A citation
+the edited post or comment already carries opens `RefPairEdit`
+(`StandingCitationSheet`), because a citation's records net
+([api-spec.md](api-spec.md)): the pick starts at the origin, `Done` stages it
+as one record added to what stands, and a pick left at the origin stages
+nothing. `ReferenceRow.landingOf` works out `Resulting` as the server folds
+it: the claim's raw sums plus the pick as exact decimals, then the clip to
+[−1, +1]. A row in the edit reads that result, while
+`ReferenceSectionState.adds` hands the batch, and the check against what
+comes back to be signed, the pick alone.
+
 ## Module layout
 
 Gradle modules mirror the backend's crate discipline — every module
@@ -473,6 +494,32 @@ unit-tests in isolation:
   device rollout stage).
 - `feature:*` — one module per surface (`feature:auth`,
   `feature:content`, …): Compose screens plus their ViewModels.
+
+## The release build
+
+`release` is signed when the Gradle property `cogra.keystoreProperties`
+gives the path of a properties file with `storeFile` (an absolute path),
+`storePassword`, `keyAlias` and `keyPassword`
+([Sign your app](https://developer.android.com/studio/publish/app-signing#secure-shared-keystore)).
+Without the property it is unsigned; with a file that is missing or
+incomplete the build stops. The properties file and the keystore stay
+outside the checkout. From `android/`:
+
+```bash
+./gradlew --no-configuration-cache :app:assembleRelease \
+    -Pcogra.keystoreProperties=<path of the properties file> \
+    -Pcogra.graphqlUrl=<origin>/graphql -Pcogra.webOrigin=<origin> \
+    -Pcogra.versionCode=<number> -Pcogra.versionName=<name>
+```
+
+The flag keeps the passwords out of Gradle's
+[configuration cache](https://docs.gradle.org/current/userguide/configuration_cache_requirements.html).
+The property goes on this command alone, never in a properties file
+Gradle reads by itself: `signingReport` prints the key's alias and
+fingerprints wherever it is set. The version defaults to the one in
+`app/build.gradle.kts`. The signed file is
+`app/build/outputs/apk/release/app-release.apk`; an unsigned one is
+named `app-release-unsigned.apk`.
 
 ## Tests
 

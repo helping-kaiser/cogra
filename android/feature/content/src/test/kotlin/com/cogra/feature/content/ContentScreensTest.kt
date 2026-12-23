@@ -3253,13 +3253,12 @@ class ContentScreensTest {
     }
 
     @Test
-    fun theTunedChipShowsBothSliders() {
+    fun theTunedChipShowsItsPairSheet() {
         renderComposer(
             PostEditUiState(tagSection = TagSectionState(tags = tagRows("rust"), tuning = "rust")),
         )
-        compose.onNodeWithTag("post_edit_tag_params").assertExists()
-        compose.onNodeWithTag("post_edit_tag_params_relevance").assertExists()
-        compose.onNodeWithTag("post_edit_tag_params_confidence").assertExists()
+        compose.onNodeWithTag("postEdit.pairSheet").assertExists()
+        compose.onNodeWithTag("postEdit.pairSheet.pad.field.square").assertExists()
     }
 
     // -- The acts foot (ActsFooter; EditComposeUnchanged, EditActs) --
