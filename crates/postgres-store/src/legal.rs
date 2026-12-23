@@ -1,7 +1,7 @@
 //! ´mod:module:legal´
 //!
-//! The Terms and the Privacy Policy as versions (data-model.md "Legal
-//! texts"), and which Terms version each account accepted (auth.md
+//! The Terms, the Privacy Policy and the Imprint as versions (data-model.md
+//! "Legal texts"), and which Terms version each account accepted (auth.md
 //! "Accepting the Terms"). Acceptance is CoGra's own account state,
 //! never a fact of the graph: private to the account, and deleted with
 //! it.
@@ -22,6 +22,7 @@ use uuid::Uuid;
 pub enum Document {
     Terms,
     PrivacyPolicy,
+    Imprint,
 }
 
 impl Document {
@@ -30,6 +31,7 @@ impl Document {
         match self {
             Self::Terms => "terms",
             Self::PrivacyPolicy => "privacy_policy",
+            Self::Imprint => "imprint",
         }
     }
 }
@@ -44,10 +46,10 @@ pub struct Version {
     pub applies_from: DateTime<Utc>,
 }
 
-/// A version's text in one language.
+/// One text of a version, with its language.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Text {
-    /// A BCP 47 tag.
+    /// A BCP 47 tag; `mul` for one text that holds several languages.
     pub language: String,
     /// Markdown.
     pub body: String,

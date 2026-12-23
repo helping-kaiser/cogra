@@ -1,8 +1,8 @@
 //! ´mod:module:legal´
 //!
-//! `legalDocument` (api-spec.md "Legal texts"): the Terms and the Privacy
-//! Policy as CoGra publishes them, anonymous like every read, because the
-//! Join form opens both pages before an account exists. The same version
+//! `legalDocument` (api-spec.md "Legal texts"): the Terms, the Privacy
+//! Policy and the Imprint as CoGra publishes them, anonymous like every
+//! read, because the signed-out screens open all three pages. The same version
 //! type answers `User.termsToAccept`, so the text a reader is shown and
 //! the version they accept come from one object.
 
@@ -18,6 +18,9 @@ pub enum LegalDocumentKind {
     Terms,
     /// The Privacy Policy: a notice, never accepted.
     PrivacyPolicy,
+    /// The Imprint, who runs CoGra: never accepted. Its one text holds the
+    /// German first and the English after it.
+    Imprint,
 }
 
 impl LegalDocumentKind {
@@ -25,6 +28,7 @@ impl LegalDocumentKind {
         match self {
             Self::Terms => store::Document::Terms,
             Self::PrivacyPolicy => store::Document::PrivacyPolicy,
+            Self::Imprint => store::Document::Imprint,
         }
     }
 }
@@ -39,17 +43,18 @@ impl LegalDocument {
     }
 }
 
-/// The Terms or the Privacy Policy, as the versions that matter now. The
-/// two differ only between a version's announcement and the day it
-/// applies.
+/// The Terms, the Privacy Policy or the Imprint, as the versions that
+/// matter now. The two versions differ only between a version's
+/// announcement and the day it applies.
 #[Object]
 impl LegalDocument {
     async fn kind(&self) -> LegalDocumentKind {
         self.kind
     }
 
-    /// The version that applies today — the one a registration accepts,
-    /// so the one a signed-out reader is shown. Null while none applies.
+    /// The version that applies today — of the Terms, the one a
+    /// registration accepts, so the one a signed-out reader is shown.
+    /// Null while none applies.
     async fn in_force(&self, ctx: &Context<'_>) -> async_graphql::Result<Option<LegalVersion>> {
         let document = self.kind.as_store();
         Ok(store::in_force(ctx.data::<PgPool>()?, document)
@@ -118,10 +123,11 @@ impl LegalVersion {
     }
 }
 
-/// A legal version's text in one language.
+/// One text of a legal version, with its language.
 #[derive(SimpleObject, Debug, Clone)]
 pub struct LegalText {
-    /// The text's language, a BCP 47 tag such as `en`.
+    /// The text's language, a BCP 47 tag such as `en`; `mul` for one text
+    /// that holds several languages.
     pub language: String,
     /// The text as Markdown, its sections from the second heading level
     /// down; the page supplies the document's title.
