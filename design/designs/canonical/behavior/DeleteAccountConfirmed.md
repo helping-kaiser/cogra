@@ -49,9 +49,3 @@ ALWAYS one quiet line above the way on reads You're not signed in here, and you 
 WHEN tap Go to the feed -> the feed opens under the deletion band
 
 WHEN tap Sign in GIVEN no session is on this device -> the sign-in screen opens AND the deletion stays confirmed
-
-ALWAYS deleteAccount.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it GIVEN no session is on this device (jakob 2026-12-22)
-
-WHEN press deleteAccount.legal.imprint, deleteAccount.legal.privacy or deleteAccount.legal.terms GIVEN no session is on this device -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen (jakob 2026-12-22)
-
-ALWAYS no deleteAccount.legal stands GIVEN a session is on this device

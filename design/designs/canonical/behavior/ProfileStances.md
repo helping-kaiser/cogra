@@ -57,7 +57,3 @@ WHEN pull down GIVEN the page stands all the way at its top -> the page refreshe
 ALWAYS the Received tab holds no profileStances.list.row for a person the reader has hidden GIVEN the page is the reader's own (jakob 2026-12-04, H6; jakob 2026-12-21, O-H2)
 
 ALWAYS the Given tab keeps its row for a person the reader has hidden, the opinion being the reader's own act, GIVEN the page is the reader's own (jakob 2026-12-21, O-H2)
-
-ALWAYS profileStances.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and is the last line of the collapsing top, leaving and returning with it GIVEN the reader is a guest (jakob 2026-12-22; 2026-12-23, D)
-
-WHEN press profileStances.legal.imprint, profileStances.legal.privacy or profileStances.legal.terms GIVEN the reader is a guest -> the page it names opens, its back arrow a plain Back AND that arrow returns this page where the reader left it (jakob 2026-12-22; 2026-12-23, D)

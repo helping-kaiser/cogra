@@ -103,7 +103,3 @@ ALWAYS explore.seam is absent and no row carries a rank GIVEN the order is Newes
 ALWAYS every result but a tag or a person carries its age on its right edge, in the one ladder of ages GIVEN the order is Newest
 
 ALWAYS a tag or a person result carries nothing on its right edge, never an age, a rank or a use count GIVEN the order is Newest
-
-ALWAYS explore.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and is the last line of the collapsing top, leaving and returning with it GIVEN the reader is a guest (jakob 2026-12-22; 2026-12-23, D)
-
-WHEN press explore.legal.imprint, explore.legal.privacy or explore.legal.terms GIVEN the reader is a guest -> the page it names opens, its back arrow a plain Back AND that arrow returns this page where the reader left it (jakob 2026-12-22; 2026-12-23, D)

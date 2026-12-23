@@ -68,10 +68,4 @@ ALWAYS Set the new password stands disabled with no line above it and its spoken
 
 WHEN both password fields hold a character -> Set the new password wakes AND its spoken description Waiting for a new password goes
 
-ALWAYS reset.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it (jakob 2026-12-22)
-
-WHEN press reset.legal.imprint, reset.legal.privacy or reset.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen with every field as the reader left it (jakob 2026-12-22)
-
-ALWAYS reset.legal stands while the link is checked and beside a check that failed, as beside the form
-
 ALWAYS the screen's ways out refuse a press, undimmed and unchanged in face, from 200ms after the press of Set the new password until its answer comes — an entry form keeps its exits held while it submits, the named exception to Close (jakob 2026-11-11)

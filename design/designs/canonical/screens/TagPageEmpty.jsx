@@ -50,7 +50,7 @@
    `share`, and the line `empty` in the rows' place, the house's name for an
    empty list. */
 /* A GUEST'S PAGE (the `reader` chip): the topic's anchor wears what the
-   view's name, its hollow face the same for both readers. */
+   borrowed view holds, read-only (`READER_HOLES`). */
 export const NODE = "tagPage";
 export const PROPS = READER_CHIP;
 export const VALS = `${READER_VALS}, ${readerNames([["readerTopicName", "#slipwaylight", undefined, undefined]])}`;
