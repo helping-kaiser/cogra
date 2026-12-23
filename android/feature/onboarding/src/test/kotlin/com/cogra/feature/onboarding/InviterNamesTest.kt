@@ -41,7 +41,7 @@ class InviterNamesTest {
     fun theIntrosVouchCardHoldsTheInvitersHandle() {
         val state = IntroUiState(card = IntroCard.Vouch, inviter = ActorRef("u2", HANDLE, NAME))
         compose.setContent { IntroScreen(state = state, onSkip = {}, onNext = {}) }
-        assertThat(units("onboarding.body").single()).startsWith("@$HANDLE")
+        assertThat(units("onboarding.body")).containsExactly("@$HANDLE", "@$HANDLE's").inOrder()
     }
 
     private companion object {

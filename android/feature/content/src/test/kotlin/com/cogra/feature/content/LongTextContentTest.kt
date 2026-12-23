@@ -7,6 +7,7 @@
 
 package com.cogra.feature.content
 
+import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredWidth
@@ -18,7 +19,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.NativeClipboard
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -267,7 +267,7 @@ class LongTextContentTest {
             entry = clipEntry
         }
 
-        override val nativeClipboard: NativeClipboard
+        override val nativeClipboard: ClipboardManager
             get() = error("the fake clipboard fronts no platform manager")
     }
 
