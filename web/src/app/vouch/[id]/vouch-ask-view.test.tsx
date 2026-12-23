@@ -22,6 +22,7 @@ import {
   meHandler,
   userError,
 } from "@/test/invites";
+import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { expectWrapsWithUnits, LONG_HANDLE } from "@/test/names";
 import { historyHolds, historyUnknown } from "@/test/history-beneath";
@@ -310,6 +311,24 @@ describe("the dead ends (behavior/VouchAskInvalid.md, VouchAskUnusable.md)", () 
     expect(door).toHaveTextContent("See @noor's profile");
     fireEvent.click(door);
     expect(push).toHaveBeenCalledWith("/u/noor");
+  });
+});
+
+// VouchAsk.md:53-57, VouchAskInvalid.md:15-19, VouchAskUnusable.md:23-27.
+describe("the three legal doors", () => {
+  it.each([
+    ["the ask", USABLE, "vouchAsk.ask"],
+    ["the invalid link", null, "vouchAsk.title"],
+    ["the landed asker", { usable: false, applicantHandle: "noor", reason: "LANDED" }, "vouchAsk.title"],
+  ] as const)("end %s for a guest, and never for a member", async (_name, answer, shown) => {
+    server.use(check(answer));
+    const guest = renderWithProviders(<VouchAskView id={ASK} />, { store: createTokenStore(), writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(shown);
+    theLegalDoors("vouchAsk.legal");
+    guest.unmount();
+    asMember(answer);
+    await screen.findByTestId(shown);
+    expectNoLegalDoors();
   });
 });
 

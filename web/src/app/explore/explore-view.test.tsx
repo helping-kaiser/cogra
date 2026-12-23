@@ -19,6 +19,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { CLEAR_SEARCH } from "@/lib/ui2/search-bar";
 import { byNode } from "@/test/data-node";
 import { settleFetches } from "@/test/fetch";
+import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import {
@@ -362,6 +363,32 @@ describe("Explore at rest", () => {
     renderExplore({ guest: true });
     expect(screen.queryByTestId(byNode("explore.band.bell"))).toBeNull();
     expect(screen.queryByTestId(byNode("explore.yourTagsDoor"))).toBeNull();
+  });
+
+  it("explore_md_57_61_the_legal_doors_end_a_guests_page_and_no_members", () => {
+    rememberSearch(null, "coast road");
+    const guest = renderExplore({ guest: true });
+    const line = theLegalDoors("explore.legal")[0]!.parentElement!;
+    const recent = screen.getByTestId(byNode("explore.recent", "coast-road"));
+    expect(recent.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    guest.unmount();
+    renderExplore();
+    expectNoLegalDoors();
+  });
+
+  // ExploreNone.md:9; the board of results draws none.
+  it("explore_none_md_9_the_doors_end_a_guests_empty_answer_and_stand_under_no_results", async () => {
+    let hits: Hit[] = [];
+    serveSearch(() => answer(hits));
+    renderExplore({ guest: true });
+    type("slipwaylight");
+    const empty = await screen.findByTestId(byNode("explore.empty"));
+    const line = theLegalDoors("explore.legal")[0]!.parentElement!;
+    expect(empty.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    hits = [{ node: tag("saltmaps") }];
+    type("salt");
+    await waitFor(() => expect(rowNames()).toHaveLength(1));
+    expectNoLegalDoors();
   });
 
   it("explore_md_41_your_topics_second_line_counts_the_topics_held_and_the_door_opens_the_list", async () => {

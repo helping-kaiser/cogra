@@ -1,5 +1,6 @@
 // THE LANGUAGES A LEGAL TEXT IS READ IN: English and German, which the line at
-// the text's top switches between (Terms.md, Privacy.md). The server hands over
+// the text's top switches between (Terms.md, Privacy.md), and which the Imprint
+// shows one under the other (Imprint.md). The server hands over
 // every language and picks none (api-spec.md "Legal texts").
 
 export type LegalLanguage = "en" | "de";
@@ -10,7 +11,7 @@ export const CLIENT_LANGUAGE = "en" satisfies LegalLanguage;
 const primary = (tag: string) => tag.toLowerCase().split("-")[0];
 
 /** The text for a BCP 47 tag: the tag itself, else any text of its language. */
-function inLanguage<T extends { language: string }>(texts: readonly T[], tag: LegalLanguage): T | null {
+export function inLanguage<T extends { language: string }>(texts: readonly T[], tag: LegalLanguage): T | null {
   return (
     texts.find((text) => text.language.toLowerCase() === tag) ??
     texts.find((text) => primary(text.language) === tag) ??

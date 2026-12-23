@@ -243,7 +243,7 @@ describe("a value a person copies by hand", () => {
 
 describe("help texts", () => {
   it("are content on About CoGra's answers; the rows that open them are not", () => {
-    render(<AboutView />);
+    renderWithProviders(<AboutView />);
     const row = screen.getAllByTestId("about.topic.row")[0]!;
     fireEvent.click(row);
     expect(screen.getByTestId("about.topic.answer").className).toContain(SELECTABLE);

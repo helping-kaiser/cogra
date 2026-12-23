@@ -1,5 +1,5 @@
 // THE SHAPE A LEGAL TEXT TAKES (`_shared.jsx` `LegalPageBody`; Terms.md,
-// Privacy.md), as a remark plugin: it works on the parsed Markdown, before any
+// Privacy.md, Imprint.md), as a remark plugin: it works on the parsed Markdown, before any
 // element exists, and writes what each part becomes through `hName` and
 // `hProperties`, the two fields mdast-util-to-hast reads for that.
 //
@@ -14,6 +14,8 @@
 //   other cell under its column's name.
 // - The text's own elements wear their registered names, each keyed by its
 //   place among its own kind; what stands inside another element has none.
+// - The Imprint is one text in two languages: a half for each, its elements
+//   counted through both, and no Contents row.
 
 import GithubSlugger from "github-slugger";
 import { toString } from "mdast-util-to-string";
@@ -150,74 +152,109 @@ function decoded(fragment: string): string {
   }
 }
 
+type Shaping = { readonly page: LegalPage; readonly node: DataNode };
+
 /** The remark plugin for one page's text; `node` is the text's registered node. */
-export function legalShape({ page, node: text }: { page: LegalPage; node: DataNode }) {
+export function legalShape(of: Shaping) {
   return (tree: unknown) => {
     const root = tree as { children: MdNode[] };
-    const slugger = new GithubSlugger();
-    const anchors = new Map<MdNode, string>();
-    for (const child of root.children) {
-      if (child.type === "heading") anchors.set(child, slugger.slug(toString(child)));
-    }
-
-    const first = root.children.findIndex((child) => child.type === "heading");
-    if (first !== -1 && isContentsList(root.children[first + 1])) {
-      const [heading] = root.children.splice(first, 2);
-      anchors.delete(heading!);
-    }
-    const named = new Set(anchors.values());
-
-    /** A link into this text names its anchor, or nothing where there is none. */
-    const insideTarget = (url: string): string => {
-      const target = url.startsWith("#") ? { page, section: url.slice(1) } : legalTargetOf(url);
-      if (target?.page !== page) return url;
-      const anchor = decoded(target.section ?? "");
-      return named.has(anchor) ? `#${anchor}` : "";
-    };
-
-    const counts = new Map<string, number>();
-    const name = (kind: string) => {
-      const place = (counts.get(kind) ?? 0) + 1;
-      counts.set(kind, place);
-      return testAttributes(instance(text, kind, String(place)));
-    };
-
-    const walk = (node: MdNode, listLevel: number) => {
-      if (node.type === "link" || node.type === "definition") node.url = insideTarget(node.url ?? "");
-      dress(node, listLevel);
-      const inner = node.type === "list" ? listLevel + 1 : listLevel;
-      for (const child of node.children ?? []) walk(child, inner);
-    };
-
-    const head: MdNode[] = [];
-    const sections: MdNode[] = [];
-    const jumps: MdNode[] = [];
-    let into = head;
-    for (const child of root.children) {
-      const anchor = anchors.get(child);
-      if (anchor !== undefined) become(child, null, { id: anchor, tabIndex: -1 });
-      const kind = child.type === "heading" ? (isSection(child) ? "heading" : "subheading") : KIND[child.type];
-      if (kind !== undefined) become(child, null, name(kind));
-      if (isSection(child)) {
-        into = [];
-        sections.push(block("section", `mt-6 ${SECTION_GAP}`, into));
-        jumps.push({
-          type: "link",
-          url: `#${anchor}`,
-          children: [{ type: "text", value: toString(child) }],
-          data: {
-            hProperties: {
-              className:
-                "cg-state cg-focus box-border flex min-h-12 items-center py-1 text-body-medium text-on-surface no-underline",
-              ...testAttributes(instance(text, "contents.list.jump", String(jumps.length + 1))),
-            },
-          },
-        });
-      }
-      walk(child, 0);
-      into.push(child);
-    }
-    if (jumps.length > 0) head.push(block("nav", "min-w-0", jumps));
-    root.children = [block("div", "flex flex-col gap-4", head), ...sections];
+    root.children = shaped(root.children, { ...of, contents: true, slugger: new GithubSlugger(), counts: new Map() });
   };
+}
+
+/** One language's part of a text in two. */
+export type Half = { readonly language: string; readonly body: string };
+
+/**
+ * The remark plugin for a text that stands in every language at once: it parses
+ * each half with the page's own parser and stands them one under the other.
+ */
+export function legalHalves(this: { parse(body: string): unknown }, { halves, ...of }: Shaping & { halves: readonly Half[] }) {
+  const parse = (body: string) => (this.parse(body) as { children: MdNode[] }).children;
+  return (tree: unknown) => {
+    const root = tree as { children: MdNode[] };
+    const whole = { ...of, contents: false, slugger: new GithubSlugger(), counts: new Map<string, number>() };
+    root.children = halves.map(({ language, body }) => {
+      const half = block("div", "flex flex-col [&>section:first-child]:mt-0", shaped(parse(body), whole));
+      become(half, null, { lang: language });
+      return half;
+    });
+  };
+}
+
+/** The parts of one text, from its parsed Markdown. */
+function shaped(
+  children: MdNode[],
+  {
+    page,
+    node: text,
+    contents,
+    slugger,
+    counts,
+  }: Shaping & { contents: boolean; slugger: GithubSlugger; counts: Map<string, number> },
+): MdNode[] {
+  const root = { children };
+  const anchors = new Map<MdNode, string>();
+  for (const child of root.children) {
+    if (child.type === "heading") anchors.set(child, slugger.slug(toString(child)));
+  }
+
+  const first = root.children.findIndex((child) => child.type === "heading");
+  if (first !== -1 && isContentsList(root.children[first + 1])) {
+    const [heading] = root.children.splice(first, 2);
+    anchors.delete(heading!);
+  }
+  const named = new Set(anchors.values());
+
+  /** A link into this text names its anchor, or nothing where there is none. */
+  const insideTarget = (url: string): string => {
+    const target = url.startsWith("#") ? { page, section: url.slice(1) } : legalTargetOf(url);
+    if (target?.page !== page) return url;
+    const anchor = decoded(target.section ?? "");
+    return named.has(anchor) ? `#${anchor}` : "";
+  };
+
+  const name = (kind: string) => {
+    const place = (counts.get(kind) ?? 0) + 1;
+    counts.set(kind, place);
+    return testAttributes(instance(text, kind, String(place)));
+  };
+
+  const walk = (node: MdNode, listLevel: number) => {
+    if (node.type === "link" || node.type === "definition") node.url = insideTarget(node.url ?? "");
+    dress(node, listLevel);
+    const inner = node.type === "list" ? listLevel + 1 : listLevel;
+    for (const child of node.children ?? []) walk(child, inner);
+  };
+
+  const head: MdNode[] = [];
+  const sections: MdNode[] = [];
+  const jumps: MdNode[] = [];
+  let into = head;
+  for (const child of root.children) {
+    const anchor = anchors.get(child);
+    if (anchor !== undefined) become(child, null, { id: anchor, tabIndex: -1 });
+    const kind = child.type === "heading" ? (isSection(child) ? "heading" : "subheading") : KIND[child.type];
+    if (kind !== undefined) become(child, null, name(kind));
+    if (isSection(child)) {
+      into = [];
+      sections.push(block("section", `mt-6 ${SECTION_GAP}`, into));
+      jumps.push({
+        type: "link",
+        url: `#${anchor}`,
+        children: [{ type: "text", value: toString(child) }],
+        data: {
+          hProperties: {
+            className:
+              "cg-state cg-focus box-border flex min-h-12 items-center py-1 text-body-medium text-on-surface no-underline",
+            ...testAttributes(instance(text, "contents.list.jump", String(jumps.length + 1))),
+          },
+        },
+      });
+    }
+    walk(child, 0);
+    into.push(child);
+  }
+  if (contents && jumps.length > 0) head.push(block("nav", "min-w-0", jumps));
+  return head.length > 0 ? [block("div", "flex flex-col gap-4", head), ...sections] : sections;
 }

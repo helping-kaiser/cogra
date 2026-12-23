@@ -20,7 +20,7 @@ import { legalHref, legalTargetOf, type LegalPage } from "@/lib/legal/pages";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { FoldRow } from "@/lib/ui2/fold-row";
 
-import { legalShape } from "./legal-shape";
+import { legalHalves, legalShape, type Half } from "./legal-shape";
 
 /** The two lists `remark-parse` reads its grammar extensions from. */
 type Grammar = { micromarkExtensions?: unknown[]; fromMarkdownExtensions?: unknown[] };
@@ -43,7 +43,8 @@ export type ContentsRow = {
 type Reading = {
   readonly page: LegalPage;
   readonly node: DataNode;
-  readonly contents: ContentsRow;
+  /** Null where the text lists no contents. */
+  readonly contents: ContentsRow | null;
   /** The page's own query, which a page opened from the text returns to. */
   readonly search: string;
   /** Moves to the section whose heading has this id. */
@@ -62,6 +63,7 @@ function useReading(): Reading {
 function Contents({ children }: { children?: ReactNode }) {
   const { node, contents } = useReading();
   const row = part(node, "contents");
+  if (contents === null) return null;
   return (
     <FoldRow title={contents.title} open={contents.open} onToggle={contents.onToggle} node={row}>
       <div className="flex flex-col pb-4" {...testAttributes(part(row, "list"))}>
@@ -155,4 +157,26 @@ export function LegalText({
     [body, page, node.path],
   );
   return <ReadingContext value={{ page, node, contents, search, onJump }}>{text}</ReadingContext>;
+}
+
+/** A text that stands in every language at once, one half under the other (Imprint.md). */
+export function LegalHalves({
+  halves,
+  page,
+  node,
+  search,
+  onJump,
+}: { halves: readonly Half[] } & Omit<Reading, "contents">) {
+  const text = useMemo(
+    () => (
+      <Markdown
+        remarkPlugins={[remarkTables, [legalHalves, { page, node: { path: node.path }, halves }]]}
+        allowedElements={ELEMENTS}
+        unwrapDisallowed
+        components={COMPONENTS}
+      />
+    ),
+    [halves, page, node.path],
+  );
+  return <ReadingContext value={{ page, node, contents: null, search, onJump }}>{text}</ReadingContext>;
 }

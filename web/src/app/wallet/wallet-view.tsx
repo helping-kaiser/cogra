@@ -12,19 +12,19 @@
 //
 // ONE FACE FOR EVERY READER STATE (:5) and NO ACTION, NO DATE (:7): the
 // coming-soon card, `Wallet — coming soon`, and nothing under it.
-//
-// The board is not registered in nodes.json, so nothing here wears a design
-// node id yet.
+// A guest's page ends with the three legal doors (:27).
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useLeftScreen } from "@/lib/legal/left-screen";
 import { firstArrival, useBellLit, useFreshRootBell } from "@/lib/notifications/bell";
 import { notificationsHref } from "@/lib/notifications/origin";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { CograBand } from "@/lib/ui/cogra-band";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
 import { ComingSoonCard } from "@/lib/ui2/coming-soon-card";
+import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 
 export function WalletView() {
   const router = useRouter();
@@ -35,6 +35,7 @@ export function WalletView() {
   useFreshRootBell(reader, freshRoot);
   const bellIsLit = useBellLit(reader);
   const [joinPrompt, setJoinPrompt] = useState(false);
+  const { leave } = useLeftScreen<null>("wallet");
 
   return (
     <main className="flex w-full flex-1 flex-col">
@@ -55,6 +56,7 @@ export function WalletView() {
       />
       <div className="flex flex-1 flex-col pt-2">
         <ComingSoonCard thing="Wallet" node={{ path: "wallet.comingSoonCard" }} />
+        <GuestLegalDoors node={{ path: "wallet.legal" }} onLeave={() => leave(null)} />
       </div>
       <JoinPrompt open={joinPrompt} onClose={() => setJoinPrompt(false)} />
     </main>

@@ -22,12 +22,14 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { hasCode } from "@/lib/api/outcome";
 import { checkPasswordResetLink, confirmPasswordReset, requestPasswordReset } from "@/lib/api/auth-api";
+import { useLeftScreen } from "@/lib/legal/left-screen";
 import { passwordLength } from "@/lib/onboarding/registration-rules";
 import { mismatchAfterEdit, mismatchOnPress } from "@/lib/onboarding/repeat-password";
 import { buttonClassName } from "@/lib/ui/button";
 import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { FormPasswordField, FormTextField } from "@/lib/ui2/form-fields";
+import { LegalDoors } from "@/lib/ui2/legal-doors";
 import { LinkCheckFault, linkFaultOf, type LinkFault } from "@/lib/ui2/link-check-fault";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { NO_ANSWER, NOT_THROUGH, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
@@ -44,14 +46,40 @@ const BREACHED = "That password has turned up in a data breach — pick another 
 /** The reset family's registered prefix — Reset, ResetNew, ResetExpired (nodes.json `reset`, round 28). */
 const RESET: DataNode = { path: "reset" };
 
+/** The fields and lines of the request, and of the new password's form, as their reader left them. */
+type RequestFields = { readonly email: string; readonly sent: boolean; readonly fault: string | null };
+type NewFields = {
+  readonly password: string;
+  readonly line: { kind: "length" | "breach"; text: string } | null;
+  readonly repeat: string;
+  readonly repeatLine: string | null;
+  readonly fault: string | null;
+};
+type LiveLink = { token: string; email: string | null };
+
+/** What the page holds while its reader is on a legal page it opened (Reset.md:39, ResetNew.md:73). */
+type LeftReset = {
+  readonly expiredFor: string | null;
+  readonly live: LiveLink | null;
+  readonly request?: RequestFields;
+  readonly fresh?: NewFields;
+};
+
+/** The line of three doors that ends every screen of the family. */
+function Doors({ held, onLeave }: { held?: boolean; onLeave: () => void }) {
+  return <LegalDoors node={part(RESET, "legal")} held={held} onLeave={onLeave} />;
+}
+
 export function ResetForm() {
   const token = useSearchParams().get("token");
+  const { returned, leave } = useLeftScreen<LeftReset>("reset");
   // Keyed by the link it answered, so leaving to /reset finds the request.
-  const [expiredFor, setExpiredFor] = useState<string | null>(null);
+  const [expiredFor, setExpiredFor] = useState<string | null>(returned?.expiredFor ?? null);
   // The live link's account email, kept with the link it answered.
-  const [live, setLive] = useState<{ token: string; email: string | null } | null>(null);
+  const [live, setLive] = useState<LiveLink | null>(returned?.live ?? null);
+  const leaveWith = (fields: Pick<LeftReset, "request" | "fresh"> = {}) => leave({ expiredFor, live, ...fields });
   const held = token !== null && token !== "" ? token : null;
-  if (held !== null && expiredFor === held) return <ResetExpired />;
+  if (held !== null && expiredFor === held) return <ResetExpired onLeave={() => leaveWith()} />;
   if (held !== null && live?.token !== held) {
     return (
       <ResetCheck
@@ -59,11 +87,22 @@ export function ResetForm() {
         onAnswer={(answer) =>
           answer.live ? setLive({ token: held, email: answer.email }) : setExpiredFor(held)
         }
+        onLeave={() => leaveWith()}
       />
     );
   }
-  if (held !== null) return <ResetNew token={held} email={live?.email ?? null} onExpired={() => setExpiredFor(held)} />;
-  return <ResetRequest />;
+  if (held !== null) {
+    return (
+      <ResetNew
+        token={held}
+        email={live?.email ?? null}
+        left={returned?.fresh}
+        onExpired={() => setExpiredFor(held)}
+        onLeave={(fresh) => leaveWith({ fresh })}
+      />
+    );
+  }
+  return <ResetRequest left={returned?.request} onLeave={(request) => leaveWith({ request })} />;
 }
 
 /**
@@ -77,7 +116,15 @@ export function ResetForm() {
  */
 type LinkAnswer = { live: false } | { live: true; email: string | null };
 
-function ResetCheck({ token, onAnswer }: { token: string; onAnswer: (answer: LinkAnswer) => void }) {
+function ResetCheck({
+  token,
+  onAnswer,
+  onLeave,
+}: {
+  token: string;
+  onAnswer: (answer: LinkAnswer) => void;
+  onLeave: () => void;
+}) {
   const client = useApolloClient();
   const [attempt, setAttempt] = useState(0);
   const [fault, setFault] = useState<LinkFault | null>(null);
@@ -122,16 +169,17 @@ function ResetCheck({ token, onAnswer }: { token: string; onAnswer: (answer: Lin
           </p>
         )
       )}
+      <Doors onLeave={onLeave} />
     </TaskPage>
   );
 }
 
-function ResetRequest() {
+function ResetRequest({ left, onLeave }: { left?: RequestFields; onLeave: (fields: RequestFields) => void }) {
   const client = useApolloClient();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(left?.email ?? "");
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [fault, setFault] = useState<string | null>(null);
+  const [sent, setSent] = useState(left?.sent ?? false);
+  const [fault, setFault] = useState<string | null>(left?.fault ?? null);
   // Reset.md: the ways out refuse a press from 200ms after the press until the answer.
   const held = useSlowAnswer(busy);
 
@@ -200,20 +248,41 @@ function ResetRequest() {
           <QuietNote node={part(RESET, "note")}>{SIGN_IN_ONLY}</QuietNote>
         </div>
       </form>
+      <Doors held={held} onLeave={() => onLeave({ email, sent, fault })} />
     </TaskPage>
   );
 }
 
-function ResetNew({ token, email, onExpired }: { token: string; email: string | null; onExpired: () => void }) {
+function ResetNew({
+  token,
+  email,
+  left,
+  onExpired,
+  onLeave,
+}: {
+  token: string;
+  email: string | null;
+  left?: NewFields;
+  onExpired: () => void;
+  onLeave: (fields: NewFields) => void;
+}) {
   const client = useApolloClient();
   const router = useRouter();
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState(left?.password ?? "");
   /** `length` re-checks live; `breach` stands until the next press. */
-  const [line, setLine] = useState<{ kind: "length" | "breach"; text: string } | null>(null);
-  const [repeat, setRepeat] = useState("");
-  const [repeatLine, setRepeatLine] = useState<string | null>(null);
-  const [fault, setFault] = useState<string | null>(null);
+  const [line, setLine] = useState<NewFields["line"]>(left?.line ?? null);
+  const [repeat, setRepeat] = useState(left?.repeat ?? "");
+  const [repeatLine, setRepeatLine] = useState<string | null>(left?.repeatLine ?? null);
+  const [fault, setFault] = useState<string | null>(left?.fault ?? null);
   const [busy, setBusy] = useState(false);
+  // An answer that comes once the reader is on another page moves nobody.
+  const standing = useRef(false);
+  useEffect(() => {
+    standing.current = true;
+    return () => {
+      standing.current = false;
+    };
+  }, []);
 
   const onPassword = (value: string) => {
     setPassword(value);
@@ -239,6 +308,7 @@ function ResetNew({ token, email, onExpired }: { token: string; email: string | 
     if (length !== "ok" || mismatch !== null) return;
     setBusy(true);
     const outcome = await confirmPasswordReset(client, token.trim(), password);
+    if (!standing.current) return;
     setBusy(false);
     if (outcome.kind === "success") {
       router.replace("/login");
@@ -310,11 +380,12 @@ function ResetNew({ token, email, onExpired }: { token: string; email: string | 
           <QuietNote node={part(RESET, "note")}>{SIGN_IN_ONLY}</QuietNote>
         </div>
       </form>
+      <Doors onLeave={() => onLeave({ password, line, repeat, repeatLine, fault })} />
     </TaskPage>
   );
 }
 
-function ResetExpired() {
+function ResetExpired({ onLeave }: { onLeave: () => void }) {
   const router = useRouter();
   return (
     <TaskPage
@@ -340,6 +411,7 @@ function ResetExpired() {
           Sign in
         </button>
       </div>
+      <Doors onLeave={onLeave} />
     </TaskPage>
   );
 }

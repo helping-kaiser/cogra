@@ -28,6 +28,7 @@ import { WalkDrawing } from "@/lib/ui/walk-drawing";
 import { Wordmark } from "@/lib/ui/wordmark";
 
 import type { LandingDevice } from "./device";
+import { LandingDoors } from "./landing-doors";
 
 const NODE: DataNode = { path: "landing" };
 const INSTALL = part(NODE, "install");
@@ -318,6 +319,7 @@ export function Landing({ device }: { device: LandingDevice }) {
         >
           About CoGra
         </Link>
+        <LandingDoors node={part(FOOT, "legal")} />
       </footer>
     </div>
   );

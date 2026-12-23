@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTokenStore } from "@/lib/session/token-store";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { historyHolds, historyUnknown } from "@/test/history-beneath";
+import { addressesOf, expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
 import { followed } from "@/test/mock-link";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
@@ -127,7 +128,7 @@ describe.each([
     expect(screen.queryByRole("status")).toBeNull();
     expect(await screen.findByRole("status")).toHaveTextContent("Loading…");
     expect(screen.getByRole("status")).toBe(screen.getByTestId(`${page}.loading`));
-    expect(document.body.textContent).toBe(`${title}Loading…`);
+    expect(document.body.textContent).toBe(`${title}Loading…ImprintPrivacy PolicyTerms`);
     release();
     await screen.findByRole("alert");
   });
@@ -369,6 +370,104 @@ describe.each([
         wentBack.mockRestore();
       });
     });
+
+    // Terms.md:65, Privacy.md, M9: the foot line of a signed-out screen names
+    // nothing in the address, so the browser says what is beneath.
+    describe("from a page that named nothing", () => {
+      let wentBack: ReturnType<typeof vi.spyOn>;
+      beforeEach(() => {
+        wentBack = vi.spyOn(window.history, "back").mockImplementation(() => {});
+      });
+      afterEach(() => wentBack.mockRestore());
+
+      it("reads a plain Back and goes back to the page beneath", async () => {
+        historyHolds("/feed", "/login", `/${page}`);
+        await open("");
+        expect(back()).toHaveAccessibleName("Back");
+        fireEvent.click(back());
+        expect(wentBack).toHaveBeenCalledTimes(1);
+        expect(followed).toEqual([]);
+      });
+
+      it.each([
+        ["nothing is beneath", [`/${page}`]],
+        ["the browser withholds what is beneath", [null, `/${page}`]],
+        ["the page beneath was opened from this one", [`/privacy?from=${page}`, `/${page}`]],
+      ])("opens the root when %s", async (_, entries) => {
+        historyHolds(...entries);
+        await open("");
+        fireEvent.click(back());
+        expect(wentBack).not.toHaveBeenCalled();
+        expect(followed.map((to) => to.replace(window.location.origin, ""))).toEqual(["/"]);
+      });
+    });
+  });
+
+  // Terms.md:61-:71, Privacy.md:65-:75.
+  describe("the three doors", () => {
+    const open = async (query = "", store = createTokenStore()) => {
+      search = new URLSearchParams(query);
+      answers(inEnglish(CLAUSE));
+      const scroller = document.createElement("div");
+      renderWithProviders(
+        <ScrollHostProvider value={{ current: scroller }}>
+          <Page />
+        </ScrollHostProvider>,
+        { store },
+      );
+      await screen.findByTestId(`${page}.text`);
+      return scroller;
+    };
+
+    it("stand under the text, each other page opened from this one", async () => {
+      await open();
+      const doors = theLegalDoors(`${page}.legal`);
+      const other = page === "terms" ? "privacy" : "terms";
+      const addresses = addressesOf(doors);
+      expect(addresses[0]).toBe(`/imprint?from=${page}`);
+      expect(addresses).toContain(`/${other}?from=${page}`);
+      const line = screen.getByTestId(`${page}.legal`);
+      expect(screen.getByTestId(`${page}.text`).nextElementSibling).toBe(line);
+    });
+
+    it("carry the join form along, whichever page is opened from here", async () => {
+      await open(`from=join&invite=${INVITE}`);
+      expect(addressesOf(theLegalDoors(`${page}.legal`))[0]).toBe(
+        `/imprint?from=${page}&opener=${encodeURIComponent(`from=join&invite=${INVITE}`)}`,
+      );
+    });
+
+    it("the page's own door is marked, takes it to its top and opens nothing", async () => {
+      const scroller = await open();
+      scroller.scrollTop = 500;
+      const own = screen.getByTestId(`${page}.legal.${page}`);
+      expect(own).toHaveAttribute("aria-current", "page");
+      expect(document.querySelectorAll("[aria-current]")).toHaveLength(1);
+      fireEvent.click(own);
+      expect(scroller.scrollTop).toBe(0);
+      expect(followed).toEqual([]);
+    });
+
+    it("none stand for a signed-in reader", async () => {
+      const store = createTokenStore();
+      store.save({ accessToken: "a", refreshToken: "r", accountId: "acct-1" });
+      server.use(
+        gqlLink.query("TermsForAccount", () =>
+          HttpResponse.json({
+            data: {
+              legalDocument: {
+                __typename: "LegalDocument",
+                kind: "TERMS",
+                inForce: { __typename: "LegalVersion", version: 1, texts: [{ __typename: "LegalText", language: "en", body: CLAUSE }] },
+              },
+              me: { __typename: "User", id: "acct-1", termsToAccept: null },
+            },
+          }),
+        ),
+      );
+      await open("", store);
+      expectNoLegalDoors();
+    });
   });
 
   it("titles its tab", () => {
@@ -423,7 +522,7 @@ it("the Privacy Policy reads the same signed in, with nothing to accept", async 
 // jakob 2026-12-22: the text is the API's, never the client's.
 it("no source file of the pages carries a legal text, the seeded placeholder's or the board's", () => {
   const root = join(process.cwd(), "src");
-  const sources = ["app/legal", "app/terms", "app/privacy", "lib/legal"].flatMap((folder) =>
+  const sources = ["app/legal", "app/terms", "app/privacy", "app/imprint", "lib/legal"].flatMap((folder) =>
     readdirSync(join(root, folder))
       .filter((name) => !name.includes(".test."))
       .map((name) => readFileSync(join(root, folder, name), "utf8")),

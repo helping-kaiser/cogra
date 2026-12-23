@@ -739,10 +739,28 @@ describe("the settings page", () => {
     expect(await screen.findByTestId("settings.about.contact.value")).toHaveTextContent(REPORT_ADDRESS);
   });
 
-  // Settings.md: the two legal rows, worded and ordered as the board draws them.
+  // Settings.md, Imprint.md:5: the three legal rows, worded and ordered as the board draws them.
+  it("the_about_group_ends_with_the_three_legal_rows", async () => {
+    renderSettings();
+    const last = await screen.findByTestId("settings.about.imprint");
+    const rows = ["privacy", "terms", "imprint"].map((row) => screen.getByTestId(`settings.about.${row}`));
+    expect(rows[0]!.compareDocumentPosition(rows[1]!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(rows[1]!.compareDocumentPosition(rows[2]!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const names = [...screen.getByTestId("settings.about").querySelectorAll('[data-testid^="settings.about."]')];
+    expect(
+      names.filter(
+        (element) =>
+          !last.contains(element) && element.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_PRECEDING,
+      ),
+    ).toEqual([]);
+    expect(last).toContainElement(screen.getByTestId("settings.about.imprint.label"));
+    expect(last).toContainElement(screen.getByTestId("settings.about.imprint.chevron"));
+  });
+
   it.each([
     { row: "privacy", label: "Privacy Policy", route: "/privacy?from=settings" },
     { row: "terms", label: "Terms", route: "/terms?from=settings" },
+    { row: "imprint", label: "Imprint", route: "/imprint?from=settings" },
   ])("the $row row opens its page, naming settings", async ({ row, label, route }) => {
     renderSettings();
     const door = await screen.findByTestId(`settings.about.${row}`);

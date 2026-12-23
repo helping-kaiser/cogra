@@ -51,6 +51,8 @@ import { useApolloClient } from "@apollo/client/react";
 
 import type { ErrorCode } from "@/__generated__/graphql";
 import { checkInviteLink, register, type InviteCheck } from "@/lib/api/onboarding-api";
+import { returnsTo } from "@/lib/legal/left-screen";
+import type { LegalPage } from "@/lib/legal/pages";
 import { extractInviteId } from "@/lib/onboarding/invite-input";
 import { joinBackHref, signInOverJoinHref, type JoinOrigin } from "@/lib/onboarding/join-origin";
 import { emailValid, handleValid, passwordLength } from "@/lib/onboarding/registration-rules";
@@ -61,6 +63,7 @@ import { useInstalledApp } from "@/lib/session/installed-app";
 import { useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { FormPasswordField, FormTextField } from "@/lib/ui2/form-fields";
 import { HelpDot } from "@/lib/ui2/help-dot";
+import { LegalDoors } from "@/lib/ui2/legal-doors";
 import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { carrySnackbar, carrySnackbarAcrossLoads } from "@/lib/ui/carried-snackbar";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
@@ -73,7 +76,7 @@ import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 import { buttonClassName } from "@/lib/ui/button";
 import { TransportError } from "@/lib/ui/transport-error";
 
-import { InviteEntry } from "../invite-entry";
+import { INVITE_DOOR, InviteEntry } from "../invite-entry";
 import { birthDateWire, NO_BIRTH_DATE, type BirthDate } from "./birth-date";
 import { BirthDateFields } from "./birth-date-fields";
 
@@ -145,6 +148,10 @@ type CheckState =
   | { status: "notFound" }
   | { status: "transportFailed" };
 
+/** A legal page's address from this form: it names the form's link, as the "?" does, so its Back finds the form. */
+const legalHrefFrom = (inviteId: string, origin: JoinOrigin) => (page: LegalPage) =>
+  `/${page}?from=join&invite=${inviteId}${origin === "door" ? "&door=1" : ""}`;
+
 export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origin?: JoinOrigin }) {
   const client = useApolloClient();
   const phase = useAuthPhase();
@@ -157,8 +164,9 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
   const returnBeneath = origin === "arrival" ? toPlaceBeneath : undefined;
 
   const [checkState, setCheckState] = useState<CheckState>({ status: "checking" });
-  // A registration refused as INVITE_UNUSABLE turns the form into the door.
-  const [spent, setSpent] = useState(false);
+  // A registration refused as INVITE_UNUSABLE turns the form into the door,
+  // which a reader back from a legal page finds as it stood.
+  const [spent, setSpent] = useState(() => returnsTo(INVITE_DOOR));
   // Held here, above the form, because the header's "?" takes them along too.
   const [unkept, setUnkept] = useState(() => leftBehind(inviteId, origin));
   // Reset during render when the route param changes — the App Router
@@ -225,6 +233,10 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
             Checking the invite…
           </p>
         )}
+        <LegalDoors
+          node={part(JOIN, "legal")}
+          hrefOf={inviteId === null ? undefined : legalHrefFrom(inviteId, origin)}
+        />
       </TaskPage>
     );
   }
@@ -258,6 +270,12 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
           onBusy={setRegistering}
         />
       )}
+      <LegalDoors
+        node={part(JOIN, "legal")}
+        held={registering}
+        hrefOf={legalHrefFrom(inviteId, origin)}
+        onLeave={() => leaveForPage(inviteId, origin, unkept)}
+      />
     </JoinPage>
   );
 }
@@ -610,9 +628,8 @@ function ApplyForm({
 }
 
 /**
- * A legal page's door in the form's running text. It names the form's link, as
- * the "?" does, so the page's Back finds this form; it holds with the page's
- * other ways out while the registration is out.
+ * A legal page's door in the form's running text. It holds with the page's other
+ * ways out while the registration is out.
  */
 function LegalDoor({
   page,
@@ -634,7 +651,7 @@ function LegalDoor({
 }) {
   return (
     <Link
-      href={`/${page}?from=join&invite=${inviteId}${origin === "door" ? "&door=1" : ""}`}
+      href={legalHrefFrom(inviteId, origin)(page)}
       aria-disabled={held || undefined}
       onClick={held ? (event) => event.preventDefault() : undefined}
       onNavigate={onLeave}
