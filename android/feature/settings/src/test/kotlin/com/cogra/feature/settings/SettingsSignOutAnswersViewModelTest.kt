@@ -38,6 +38,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsSignOutAnswersViewModelTest {
@@ -101,6 +102,80 @@ class SettingsSignOutAnswersViewModelTest {
         assertThat(tokens.current()).isNotNull()
         assertThat(identity.seed).isNotNull()
         assertThat(identity.custodyPurges).isEqualTo(0)
+    }
+
+    // -------------------------------------------- a stored key that will not open
+
+    private suspend fun assertNothingEndedAndNothingCleared() {
+        assertThat(tokens.current()).isNotNull()
+        assertThat(identity.seed != null).isTrue()
+        assertThat(identity.custodyPurges).isEqualTo(0)
+        assertThat(sessions.revoked).isEmpty()
+    }
+
+    /** SignOutConfirm.md:67 has its line for this key in the dialog, so the dialog opens for it. */
+    @Test
+    fun aKeyThatWillNotOpenWithoutABackupAsksFirst() = runTest(dispatcher) {
+        signedIn()
+        identity.seedUnreadable = true
+        settings.read = Outcome.Success(account(keyBackupCreatedAt = null))
+        val vm = viewModel()
+        idle()
+
+        vm.onSignOut()
+        idle()
+
+        assertThat(vm.state.value.signOutConfirmOpen).isTrue()
+        assertThat(vm.state.value.signOutClearOpen).isFalse()
+        assertNothingEndedAndNothingCleared()
+    }
+
+    /** An account read that never answered is no known backup. */
+    @Test
+    fun aKeyThatWillNotOpenWithAnUnknownBackupAsksFirst() = runTest(dispatcher) {
+        signedIn()
+        identity.seedUnreadable = true
+        settings.read = Outcome.Failed(IOException("offline"))
+        val vm = viewModel()
+        idle()
+
+        vm.onSignOut()
+        idle()
+
+        assertThat(vm.state.value.signOutConfirmOpen).isTrue()
+        assertNothingEndedAndNothingCleared()
+    }
+
+    @Test
+    fun aBackedKeyThatWillNotOpenAsksToClearFirst() = runTest(dispatcher) {
+        signedIn()
+        identity.seedUnreadable = true
+        val vm = viewModel()
+        idle()
+
+        vm.onSignOut()
+        idle()
+
+        assertThat(vm.state.value.signOutClearOpen).isTrue()
+        assertThat(vm.state.value.signOutConfirmOpen).isFalse()
+        assertNothingEndedAndNothingCleared()
+    }
+
+    /** SignOutClear.md:7: no key here, no dialog. */
+    @Test
+    fun noKeyHereStillClearsWithoutAsking() = runTest(dispatcher) {
+        signedIn()
+        identity.seed = null
+        val vm = viewModel()
+        idle()
+
+        vm.onSignOut()
+        idle()
+
+        assertThat(vm.state.value.signOutClearOpen).isFalse()
+        assertThat(vm.state.value.signOutConfirmOpen).isFalse()
+        assertThat(identity.custodyPurges).isEqualTo(1)
+        assertThat(tokens.current()).isNull()
     }
 
     /** SignOutClear.md:5 — every such sign-out, never only the first time. */
