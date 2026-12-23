@@ -83,6 +83,7 @@ class SettingsViewModelTest {
         deviceLock,
         ReaderDefaults(InMemoryReaderDefaultStore(), tokens),
         kept,
+        sealedSetOver(custody, tokens, sessions),
     ).also {
         it.clock = { NOW }
         it.refresh()

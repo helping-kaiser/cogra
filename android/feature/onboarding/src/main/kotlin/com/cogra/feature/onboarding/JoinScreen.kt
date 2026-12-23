@@ -56,13 +56,16 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
+import com.cogra.core.designsystem.v2.atom.CograDateFields
 import com.cogra.core.designsystem.v2.atom.CograPasswordField
 import com.cogra.core.designsystem.v2.atom.CograRowButton
 import com.cogra.core.designsystem.v2.atom.CograTextField
+import com.cogra.core.designsystem.v2.atom.DatePart
 import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.core.designsystem.v2.media.CograAvatar
+import com.cogra.domain.BirthDate
 import com.cogra.domain.InviterView
 import kotlin.math.roundToInt
 import com.cogra.core.designsystem.R as DesignR
@@ -98,6 +101,7 @@ fun JoinRoute(
         onEmailChange = viewModel::onEmailChange,
         onPasswordChange = viewModel::onPasswordChange,
         onConfirmChange = viewModel::onConfirmChange,
+        onBirthDateChange = viewModel::onBirthDateChange,
         onSubmit = { viewModel.onSubmit(inviteId) },
         onBack = unlessWaiting(onBack),
         onAbout = unlessWaiting(onAbout),
@@ -119,6 +123,7 @@ fun JoinScreen(
     onPasswordChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onConfirmChange: (String) -> Unit = {},
+    onBirthDateChange: (BirthDate) -> Unit = {},
     onBack: () -> Unit = {},
     onAbout: () -> Unit = {},
     onTerms: () -> Unit = {},
@@ -152,14 +157,15 @@ fun JoinScreen(
         ) {
             Inviter(inviter)
             Spacer(Modifier.height(32.dp))
-            Fields(state, FieldEdits(onHandleChange, onEmailChange, onPasswordChange, onConfirmChange), onSubmit)
+            val edits = FieldEdits(onHandleChange, onEmailChange, onPasswordChange, onConfirmChange, onBirthDateChange)
+            Fields(state, edits, onSubmit)
             Spacer(Modifier.height(24.dp))
             Actions(state, onSubmit, onSignIn, onTerms, onPrivacy)
         }
     }
 }
 
-/** The commit stack: the fault, the accept sentence, Create account, Sign in, the notice. */
+/** The commit stack: the fault, the public line, the accept sentence, Create account, Sign in, the notice. */
 @Composable
 private fun Actions(
     state: JoinUiState,
@@ -183,6 +189,7 @@ private fun Actions(
                     .dataNode(JOIN / "fault"),
             )
         }
+        PublicLine()
         // THE TERMS ARE ACCEPTED BY THE PRESS (Join.md:89-91): the line
         // stands directly above Create account, and no checkbox stands
         // anywhere on the form.
@@ -222,10 +229,25 @@ private fun Actions(
     }
 }
 
+/** `join.public`: always directly above the Terms line, under the failure line when one stands. */
+@Composable
+private fun PublicLine() {
+    Text(
+        text = stringResource(R.string.join_public),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .dataNode(JOIN / "public"),
+    )
+}
+
 /**
  * The face and the name over the form are the link's inviter's (Join.md:9):
  * their picture, or the monogram where there is none, and the heading naming
- * them by their written name, else their handle. The line under it keeps the
+ * them by their written name, else their handle with its @ (the monogram keeps
+ * the bare letter). The line under it keeps the
  * handle — `@mira's approval brings you in`, as the board writes it.
  */
 @Composable
@@ -236,7 +258,7 @@ private fun Inviter(inviter: InviterView) {
     ) {
         CograAvatar(name = inviter.name, size = 64.dp, url = inviter.avatarUrl, testTag = (JOIN / "avatar").tag)
         Text(
-            text = stringResource(R.string.join_heading, inviter.name),
+            text = stringResource(R.string.join_heading, inviter.displayName ?: "@${inviter.handle}"),
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
             modifier = Modifier
@@ -256,12 +278,13 @@ private fun Inviter(inviter: InviterView) {
     }
 }
 
-/** What the form's four fields hand back as they are typed in. */
+/** What the form's fields hand back as they are typed in. */
 private class FieldEdits(
     val handle: (String) -> Unit,
     val email: (String) -> Unit,
     val password: (String) -> Unit,
     val confirm: (String) -> Unit,
+    val birthDate: (BirthDate) -> Unit,
 )
 
 @Composable
@@ -310,18 +333,63 @@ private fun Fields(state: JoinUiState, edits: FieldEdits, onSubmit: () -> Unit) 
             imeAction = ImeAction.Next,
             node = JOIN / "password",
         )
-        // Join.md:39 — masked like Password, its own reveal, no hint; the
-        // form's last field, so its return key submits.
+        // Join.md:39 — masked like Password, its own reveal, no hint.
         CograPasswordField(
             value = state.confirm,
             onValueChange = edits.confirm,
             label = stringResource(R.string.join_confirm),
             newPassword = true,
             error = state.confirmLine?.let { stringResource(it.text()) },
-            onImeAction = { if (!state.waiting) onSubmit() },
+            imeAction = ImeAction.Next,
             node = JOIN / "confirm",
         )
+        DateOfBirth(state, edits.birthDate, onSubmit)
     }
+}
+
+/**
+ * The date of birth, last among the fields (Join.md, B1): three empty typed
+ * fields, no preset and no hint, under one label. Its one line stands under
+ * all three, and the year's return key submits.
+ */
+@Composable
+private fun DateOfBirth(state: JoinUiState, onChange: (BirthDate) -> Unit, onSubmit: () -> Unit) {
+    val born = state.birthDate
+    CograDateFields(
+        label = stringResource(R.string.join_birth_date),
+        parts = listOf(
+            DatePart(
+                name = "day",
+                label = stringResource(R.string.join_birth_day),
+                value = born.day,
+                onValueChange = { onChange(born.copy(day = it)) },
+                contentType = ContentType.BirthDateDay,
+                weight = 1f,
+                imeAction = ImeAction.Next,
+            ),
+            DatePart(
+                name = "month",
+                label = stringResource(R.string.join_birth_month),
+                value = born.month,
+                onValueChange = { onChange(born.copy(month = it)) },
+                contentType = ContentType.BirthDateMonth,
+                weight = 1f,
+                imeAction = ImeAction.Next,
+            ),
+            DatePart(
+                name = "year",
+                label = stringResource(R.string.join_birth_year),
+                value = born.year,
+                onValueChange = { onChange(born.copy(year = it)) },
+                contentType = ContentType.BirthDateYear,
+                weight = 2f,
+                imeAction = ImeAction.Go,
+                onGo = { if (!state.waiting) onSubmit() },
+            ),
+        ),
+        error = state.dateLine?.let { stringResource(it.text()) },
+        node = JOIN / "birthDate",
+    )
 }
 
 /**
@@ -388,6 +456,8 @@ private fun JoinLine.text(): Int = when (this) {
     JoinLine.PASSWORD_LONG -> R.string.join_password_long
     JoinLine.PASSWORD_BREACHED -> R.string.join_password_breached
     JoinLine.PASSWORDS_DIFFER -> R.string.join_passwords_differ
+    JoinLine.DATE_UNDERAGE -> R.string.join_date_underage
+    JoinLine.DATE_NONEXISTENT -> R.string.join_date_nonexistent
 }
 
 private fun JoinFault.text(): Int = when (this) {

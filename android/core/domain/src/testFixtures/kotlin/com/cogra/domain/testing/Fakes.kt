@@ -368,6 +368,16 @@ class FakeLockCustodyStore : LockCustodyStore {
         pending.remove(account)
     }
 
+    override suspend fun purgeIfForgets(account: String) {
+        if (account !in forget) return
+        custody.remove(account)
+        locked.remove(account)
+        held.remove(account)
+        lockIds.remove(account)
+        pending.remove(account)
+        forget.remove(account)
+    }
+
     override suspend fun removeLeftoverDraft(account: String) {
         if (account in locked) custodyOf(account).keys.removeAll { it.startsWith(draftPrefix) }
     }
@@ -399,6 +409,11 @@ class FakeDeviceLockRepository : DeviceLockRepository {
 
     /** When set, the server refuses every issue with this code (`RATE_LIMITED` past its limit or cap). */
     var issueRefusal: ErrorCode? = null
+
+    /** The locks a legal hold keeps shut: made before it, refused with `ACCOUNT_FROZEN` until it ends. */
+    val heldShut = mutableSetOf<String>()
+
+    private val frozen = Outcome.Refused(listOf(UserError(ErrorCode.ACCOUNT_FROZEN, "held", emptyList())))
     private var next = 0
 
     private fun accountOf(token: String?): String? = token?.removePrefix("token-") ?: sessionAccount
@@ -423,6 +438,7 @@ class FakeDeviceLockRepository : DeviceLockRepository {
         if (account == null || passwords[account] != password) {
             return Outcome.Refused(listOf(UserError(ErrorCode.INVALID_CREDENTIALS, "no", listOf("password"))))
         }
+        if (lock in heldShut) return frozen
         val row = rows[lock]?.takeIf { it.first == account }
             ?: return Outcome.Refused(listOf(UserError(ErrorCode.NOT_FOUND, "no lock", listOf("lock"))))
         return Outcome.Success(row.second.copyOf())
@@ -431,6 +447,7 @@ class FakeDeviceLockRepository : DeviceLockRepository {
     override suspend fun discard(lock: String, accessToken: String?): Outcome<Unit> {
         discards++
         if (!online) return offline
+        if (lock in heldShut) return frozen
         if (rows[lock]?.first == accountOf(accessToken)) rows.remove(lock)
         return Outcome.Success(Unit)
     }
@@ -601,6 +618,7 @@ open class ThrowingOnboardingRepository : OnboardingRepository {
         handle: String,
         email: String,
         password: String,
+        dateOfBirth: String,
         deviceLabel: String?,
     ): Outcome<AuthTokens> = throw UnsupportedOperationException()
     override suspend fun verifyEmail(verificationToken: String): Outcome<Unit> = throw UnsupportedOperationException()

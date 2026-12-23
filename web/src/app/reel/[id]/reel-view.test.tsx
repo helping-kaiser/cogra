@@ -1057,6 +1057,77 @@ describe("the tap on the clip (Reel.md:39-51, :173; jakob 2026-12-16, point 5f)"
   });
 });
 
+// THE DEVICE ITSELF STOPS THE STREAM'S CLIP (`device-stops.ts`; Feed.md:73,
+// FeedCover.md:23, jakob 2026-12-22). Reel.md has no sentence of its own for it:
+// the clip wears the stream's own play disc, the look a clip standing paused has
+// there (Reel.md:59, :61).
+describe("a clip the device stopped", () => {
+  const deviceStops = () => act(() => clip().pause());
+  const playDisc = () => screen.queryByTestId(byNode("reel.playDisc"));
+  const soundDisc = () => screen.queryByTestId(byNode("reel.soundDisc"));
+  function expectStopped() {
+    expect(clip().paused).toBe(true);
+    expect(playDisc()).toBeInTheDocument();
+    expect(soundDisc()).toBeNull();
+  }
+
+  it("wears_the_play_disc_in_the_sound_discs_corner_and_its_press_plays_on", async () => {
+    mountStream();
+    await onScreen();
+    clip().currentTime = 4;
+    deviceStops();
+    expectStopped();
+    expect(playDisc()).toHaveStyle({ top: "8px", right: "8px" });
+    fireEvent.click(playDisc()!);
+    expect(clip().paused).toBe(false);
+    expect(clip().currentTime).toBe(4);
+    expect(soundDisc()).toBeInTheDocument();
+    expect(playDisc()).toBeNull();
+  });
+
+  it("stays_stopped_when_the_page_hides_and_shows_and_when_a_sheet_over_it_closes", async () => {
+    mountStream({ signedIn: true });
+    await onScreen();
+    deviceStops();
+    act(() => setsPageVisibility("hidden"));
+    act(() => setsPageVisibility("visible"));
+    expectStopped();
+    fireEvent.click(screen.getByTestId(byNode("reel.rail.menu")));
+    const openSheet = () =>
+      screen.getAllByTestId("reel.menuSheet").find((dialog) => (dialog as HTMLDialogElement).open) as HTMLDialogElement;
+    await waitFor(() => expect(openSheet()).toBeDefined());
+    const sheet = openSheet();
+    fireEvent.click(sheet);
+    await waitFor(() => expect(sheet.open).toBe(false));
+    expectStopped();
+  });
+
+  it("stays_stopped_when_the_stream_comes_back_from_a_page", async () => {
+    const view = mountStream();
+    await onScreen();
+    clip().currentTime = 5;
+    deviceStops();
+    view.unmount();
+    renderWithProviders(<ReelView postId="p1" />);
+    await onScreen();
+    expectStopped();
+    expect(clip().currentTime).toBe(5);
+  });
+
+  it("stays_stopped_when_swiped_away_and_back_the_next_clip_playing_as_any_does", async () => {
+    mountStream();
+    await onScreen();
+    deviceStops();
+    swipe(-200);
+    await onScreen();
+    expect(clip().paused).toBe(false);
+    expect(playDisc()).toBeNull();
+    swipe(200);
+    await onScreen();
+    expectStopped();
+  });
+});
+
 describe("the pad, the sheet and the gates (Reel.md:63-77)", () => {
   beforeEach(() => writeStanceTaught());
 

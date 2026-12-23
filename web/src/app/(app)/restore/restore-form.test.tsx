@@ -116,6 +116,8 @@ describe("RestoreForm", () => {
     fireEvent.click(screen.getByLabelText(/don't remember this account/i));
     submit();
     await waitFor(() => expect(setEphemeral).toHaveBeenCalledWith(true));
+    // The lock and the navigation follow the flag; waited for, as below.
+    await waitFor(() => expect(replace).toHaveBeenCalled());
   });
 
   it("clears any earlier ephemeral flag on a default restore", async () => {

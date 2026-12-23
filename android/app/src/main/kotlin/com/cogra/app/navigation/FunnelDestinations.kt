@@ -166,9 +166,8 @@ internal fun NavGraphBuilder.linkLandings(shell: ShellScope) {
  * verifies whoever is signed in here, or nobody (:17): the way on is the
  * same for every session — where app-open lands for it, the applicant's feed
  * with the cards still owed or a member's feed (:9, :11, :19) — and reads
- * Sign in without one (:13, :15). System Back leaves to wherever the mail
- * link was opened from, never to a CoGra screen in its place (:23), as the
- * reset link's landing leaves.
+ * Sign in without one (:13, :15). System Back closes onto the running app, or
+ * leaves to the mail that opened it (:25, :27; [leaveToTheMail]).
  */
 @Composable
 private fun ShellScope.VerifyEmailDestination(entry: NavBackStackEntry) {
@@ -207,6 +206,7 @@ private fun ShellScope.VouchAskDestination(entry: NavBackStackEntry) {
             announce(line)
         },
         // Invites joins the Profile tab, its home (`ProfileHeader`'s Invites).
+        // A link opened it, so it names no origin (Invites.md:153).
         onInvites = { notice ->
             navController.popBackStack()
             if (navController.currentBackStackEntry?.destination.tab() == null) navController.startOnFeedRoot()
@@ -228,9 +228,8 @@ private fun ShellScope.VouchAskDestination(entry: NavBackStackEntry) {
  * SignIn in the landing's place, as the deletion's link does (:23). A
  * spent link — on its check before the form stands (:43), or on a press
  * while the form stood open (:41) — opens ResetExpired in the landing's
- * place. System Back leaves the app to wherever the mail link was opened
- * from, never to a CoGra screen in its place (:47): the landing goes, and
- * the task moves back.
+ * place. System Back closes onto the running app, or leaves to the mail that
+ * opened it (:63, :65; [leaveToTheMail]).
  */
 @Composable
 private fun ShellScope.ResetNewDestination(entry: NavBackStackEntry) {
@@ -248,8 +247,7 @@ private fun ShellScope.ResetNewDestination(entry: NavBackStackEntry) {
  * A SPENT RESET LINK (ResetExpired.md). `Reset your password` opens the
  * request in this screen's place with its field empty (:15) — a fresh
  * destination, so a fresh view model; `Sign in` opens SignIn (:17). System
- * Back leaves to wherever the mail link was opened from, as ResetNew's does
- * (:21).
+ * Back answers as ResetNew's does (:21, :23).
  */
 @Composable
 private fun ShellScope.ResetExpiredDestination(entry: NavBackStackEntry) {
@@ -335,7 +333,9 @@ private fun ShellScope.InviteEntryDestination(entry: NavBackStackEntry) {
     InviteEntryRoute(
         arrivalInviteId = route.inviteId,
         openedInvalid = route.invalid,
-        onJoin = { id, inviter -> openForm(entry, arrival, Join(id, inviter.handle, inviter.name, inviter.avatarUrl)) },
+        onJoin = { id, inviter ->
+            openForm(entry, arrival, Join(id, inviter.handle, inviter.displayName, inviter.avatarUrl))
+        },
         onDeadArrival = {
             leaveLanding(entry)
             announce(expired)
