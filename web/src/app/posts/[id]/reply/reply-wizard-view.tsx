@@ -32,6 +32,7 @@ import { useApolloClient } from "@apollo/client/react";
 import { prepareComment } from "@/lib/api/content-api";
 import { hasFieldErrors, partitionFieldErrors, pathIndex } from "@/lib/api/field-errors";
 import { refusesTagName, tagNameRefusal } from "@/lib/topics/picker";
+import { postPageHref } from "@/lib/ui/back-origin";
 import { writeRefusalMessage } from "@/lib/ui/error-messages";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { fetchGraphIds, graphIdOf } from "@/lib/api/graph-ids-api";
@@ -111,6 +112,7 @@ type Captured = {
 export function ReplyWizard({
   target,
   postId = null,
+  threadFrom = null,
   onLeave,
   onSigned,
   store = identityStore,
@@ -121,6 +123,8 @@ export function ReplyWizard({
    * seal returns to that post's own page with this reply (`reply-hold.ts`).
    */
   postId?: string | null;
+  /** The origin that page then names on its back arrow: where the thread was raised (PostDetail.md:75). */
+  threadFrom?: string | null;
   /** The thread, unchanged — the arrow off the first stage and the X both. */
   onLeave: () => void;
   /** The thread, with the new comment settling under its pending marker. */
@@ -863,7 +867,7 @@ export function ReplyWizard({
                 // page, where the thread rises with this wizard at its seal.
                 if (reader !== null && postId !== null) holdReplyForRestore(reader, postId, state);
                 router.push(
-                  postId === null ? RESTORE_ROUTE : `${RESTORE_ROUTE}${restoreQuery(`/posts/${encodeURIComponent(postId)}`)}`,
+                  postId === null ? RESTORE_ROUTE : `${RESTORE_ROUTE}${restoreQuery(postPageHref(postId, threadFrom))}`,
                 );
               }}
             />

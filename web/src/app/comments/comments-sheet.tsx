@@ -1768,6 +1768,7 @@ export function CommentsSheet({
         <ReplyWizard
           target={replying}
           postId={post.id}
+          threadFrom={threadHostOrigin(from, post.id)}
           store={store}
           onLeave={() => backToThread({ place: place.current, unfolding: null })}
           onSigned={() => {
