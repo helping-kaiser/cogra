@@ -181,6 +181,7 @@ label.
 | `test:unit:a-backward-walk-from-a-pending-cursor-skips-the-landed-branch`             | a_backward_walk_from_a_pending_cursor_skips_the_landed_branch      |
 | `test:unit:a-backward-walk-returns-newest-first`                                      | a_backward_walk_returns_newest_first                               |
 | `test:unit:a-cursor-under-a-horizon-is-never-re-read`                                 | a_cursor_under_a_horizon_is_never_re_read                          |
+| `test:unit:a-database-is-behind-only-when-migrating-helps`                            | a_database_is_behind_only_when_migrating_helps                     |
 | `test:unit:a-forward-walk-fills-pending-then-landed`                                  | a_forward_walk_fills_pending_then_landed                           |
 | `test:unit:a-horizon-splits-the-two-branches`                                         | a_horizon_splits_the_two_branches                                  |
 | `test:unit:a-partial-position-is-no-position`                                         | a_partial_position_is_no_position                                  |
