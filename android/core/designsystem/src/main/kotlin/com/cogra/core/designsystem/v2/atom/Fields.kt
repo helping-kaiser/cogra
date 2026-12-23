@@ -209,6 +209,12 @@ fun CograTextField(
      * stretches across — [CograPasswordField] passes true.
      */
     supportSpans: Boolean = false,
+    /**
+     * The shape of what the field takes, shown while it is empty
+     * (`TextField.jsx`'s `placeholder`) — never the field's name, which is
+     * [label].
+     */
+    placeholder: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val reading = fieldCountReading(value, cap, used)
@@ -237,6 +243,7 @@ fun CograTextField(
                 boxPadding = boxPadding,
                 focusRequester = focusRequester,
                 modifier = boxModifier,
+                placeholder = placeholder,
             )
         }
         if (trailing == null) {
@@ -284,6 +291,7 @@ internal fun FieldInput(
     boxPadding: PaddingValues?,
     focusRequester: FocusRequester?,
     modifier: Modifier,
+    placeholder: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val baseStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -341,8 +349,22 @@ internal fun FieldInput(
         // the decoration's (the documented way to dress a BasicTextField), so
         // the field's own node spans the whole drawn box.
         decorationBox = { inner ->
-            Box(Modifier.padding(boxPadding ?: if (singleLine) FieldLinePadding else FieldAreaPadding)) { inner() }
+            Box(Modifier.padding(boxPadding ?: if (singleLine) FieldLinePadding else FieldAreaPadding)) {
+                if (value.isEmpty() && placeholder != null) FieldPlaceholder(placeholder, monospace, singleLine)
+                inner()
+            }
         },
+    )
+}
+
+@Composable
+private fun FieldPlaceholder(text: String, monospace: Boolean, singleLine: Boolean) {
+    val style = MaterialTheme.typography.bodyLarge
+    Text(
+        text = text,
+        style = if (monospace) style.copy(fontFamily = FontFamily.Monospace) else style,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
     )
 }
 

@@ -266,6 +266,7 @@ export function SettingsGroup({
   footnote,
   ariaLabel,
   bare = false,
+  help,
   children,
   node,
   footnoteTestId,
@@ -275,25 +276,36 @@ export function SettingsGroup({
   /** An unlabelled group's accessible name. */
   ariaLabel?: string;
   bare?: boolean;
+  /** The heading's "?", trailing it in its own row (`SettingsRow.jsx` `help`). */
+  help?: ReactNode;
   children: ReactNode;
   node?: DataNode;
   footnoteTestId?: string;
 }) {
   const rows = Children.toArray(children).filter(Boolean);
+  const heading = (
+    <h2
+      className={`px-4 text-title-small text-on-surface-variant ${help === undefined ? "mb-2" : "flex-1"}`}
+      {...testAttributes(part(node, "label"))}
+    >
+      {label}
+    </h2>
+  );
   return (
     <section
       aria-label={label === undefined ? ariaLabel : undefined}
       className="flex flex-col"
       {...testAttributes(node)}
     >
-      {label !== undefined && (
-        <h2
-          className="mb-2 px-4 text-title-small text-on-surface-variant"
-          {...testAttributes(part(node, "label"))}
-        >
-          {label}
-        </h2>
-      )}
+      {label !== undefined &&
+        (help === undefined ? (
+          heading
+        ) : (
+          <div className="mb-2 flex items-center gap-2">
+            {heading}
+            {help}
+          </div>
+        ))}
       <div
         className={
           bare

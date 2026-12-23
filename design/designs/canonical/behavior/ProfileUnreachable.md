@@ -15,3 +15,5 @@ WHEN tap the back arrow -> the reader returns to where they came from, in the st
 ALWAYS the back arrow reads Back to feed and leads to the feed GIVEN the page was entered with no history behind it
 
 WHEN tap the Profile slot -> the reader's own profile opens
+
+WHEN tap Retry -> the fault stands until the read is 200ms late AND Loading… then stands in its place until the answer AND NEVER a spinner appears (jakob 2026-12-23, answers 137, 8)
