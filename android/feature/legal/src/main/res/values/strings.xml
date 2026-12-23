@@ -8,4 +8,11 @@
     <string name="legal_terms_error">Can\'t reach the server — the Terms can\'t load right now.</string>
     <string name="legal_privacy_error">Can\'t reach the server — the Privacy Policy can\'t load right now.</string>
     <string name="legal_retry">Retry</string>
+
+    <!-- TermsAccept.md: accepting a changed Terms version, and why a press did not go through. -->
+    <string name="legal_accept">Accept</string>
+    <string name="legal_accepting">Accepting…</string>
+    <string name="legal_accepted">Terms accepted.</string>
+    <string name="legal_accept_not_sent">That didn\'t send. Try again.</string>
+    <string name="legal_accept_not_through">That didn\'t go through. Try again.</string>
 </resources>
