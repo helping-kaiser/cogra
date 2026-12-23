@@ -468,43 +468,62 @@ an `Undo` fills them again without a read.
 ### The legal pages
 
 The Terms and the Privacy Policy are one reading page (`feature:legal`),
-opened from the join form's two legal lines and from the Settings rows.
-**The text is the API's, never the app's**: `Query.legalDocument`
-([api-spec.md "Legal texts"](api-spec.md#legal-texts)) serves it, and a
-read that brings none says so over `Retry`. The reader gets the version in
-force, in the app's language where it is published and in English otherwise
-(`core:domain`, `forReader`).
+opened from the join form's two legal lines, from the Settings rows and from
+each other's text. **The text is the API's, never the app's**:
+`Query.legalDocument` ([api-spec.md "Legal texts"](api-spec.md#legal-texts))
+serves it. A read that brings none says why over `Retry`, a server out of
+reach apart from one that answered with an error. The reader gets the version
+in force, in the app's language where it is published and in English
+otherwise (`core:domain`, `forReader`); one line above the text swaps between
+the German and the English of the same version, with nothing read again.
 
 The body is Markdown, drawn in Compose by
 [multiplatform-markdown-renderer](https://github.com/mikepenz/multiplatform-markdown-renderer)
 over JetBrains' parser. It draws the set the web draws
 ([web.md "The legal pages"](web.md#the-legal-pages)), and what it has no
 drawing for keeps its words the same way. The library's defaults drop some
-of them (raw HTML, a picture's description, a long table cell), so
-`feature:legal` fills its inline and component hooks. Links leave the app
-through Compose's `LinkAnnotation.Url`; a target inside the page is plain
-words.
+of them (raw HTML, a picture's description), so `feature:legal` writes every
+block's words itself (`LegalInline`) and hands them to the library's component
+hooks. A table is stacked at every width, each cell under its column's name.
+
+`LegalOutline` reads the page's plan from the parsed text: what stands before
+the sections, the sections, and each heading's address in GitHub's form
+(`#2-what-you-do`), which is how a text links into itself. The text's own list
+of contents, a heading over nothing but such links, is not drawn: a folded
+`Contents` row stands in its place, one jump for each section. A jump scrolls
+the page and puts the focus on the heading; it is no navigation, so Back
+leaves the page.
+
+A link to `/terms` or `/privacy` opens that page in the app over the one it
+stands on. Any other address, a mail address written bare among them, leaves
+the app through Compose's `LinkAnnotation.Url`. A target the text has no
+section for, and any scheme but `http`, `https` and `mailto`, is plain words.
 
 The route names the door the page was opened from (`LegalDoor`), and the door
-names the back arrow: a plain `Back` over the join form, `Back to settings`
-over Settings. The join form's fields, passwords and date of birth included,
-stay in its own ViewModel under the page: in memory, never saved.
+names the back arrow: a plain `Back` over the join form and over the other
+legal page, `Back to settings` over Settings. With nothing beneath it, the
+arrow opens the app's root, the feed signed in and the landing signed out. The
+join form's fields, passwords and date of birth included, stay in its own
+ViewModel under the page: in memory, never saved.
 
 **A Terms version that waits for the account** (`User.termsToAccept`) is the
 text the Terms page shows, with `Accept` at its end
 (`design/designs/canonical/behavior/TermsAccept.md`). One query brings the
 text and what waits, so the text never stands without its question; signed
-out, and on the Privacy Policy, no account is asked for. The press names the
+out, on the Privacy Policy, and from the join form whoever is signed in behind
+it, no account is asked for. The press names the
 version shown, and an accepted one returns the reader to the page's door,
 whose snackbar reads `Terms accepted.`: Settings takes it as a navigation
-result, the join form has it on the shell's. A press that fails keeps the text
-and says why above `Accept`; one refused because CoGra announced a newer
-version reads that text in place, from its top, and says nothing.
+result, the other doors have it on the shell's. A press that fails keeps the
+text and says why above `Accept`; one refused because CoGra announced a newer
+version reads that text in place, from its top with the focus on the page's
+title, and says nothing.
 
 The press belongs to the app, not to the page (`TermsAcceptance`,
 `core:domain`): going back never calls it off. An acceptance that lands after
 the page was left is said on the shell's snackbar wherever the reader is, to
-the account that pressed and to no other, and moves nobody.
+the account that pressed and to no other, and moves nobody. A Terms page still
+open for the accepted version drops its `Accept`.
 
 ### A citation's pair
 

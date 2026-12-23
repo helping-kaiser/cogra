@@ -1,17 +1,17 @@
 // The words inside one block of a legal text. The library's own inline pass
 // leaves some out (raw HTML, a picture's description, a lone asterisk), and a
 // legal text may lose its look but never a word, so this one stands in its
-// annotator hook and answers for every node.
+// place and answers for every node the parser gives.
 
 package com.cogra.feature.legal
 
 import android.text.Html
+import android.util.Patterns
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import com.mikepenz.markdown.utils.getUnescapedTextInNode
@@ -21,25 +21,65 @@ import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.ast.findChildOfType
 import org.intellij.markdown.ast.getTextInNode
 
-/** The schemes a link leaves the app by: the browser's and the mail app's. */
-private val OUTSIDE = setOf("http", "https", "mailto")
-
 private const val STRONG_MARKS = 2
 
-/** Writes a block's inline nodes; [definitions] are the text's own link definitions, by label. */
+private val MAIL_ADDRESS = Patterns.EMAIL_ADDRESS.toRegex()
+
+/** The source's layout around a block's words is not the text's. */
+private fun AnnotatedString.withoutEdges(): AnnotatedString {
+    val first = text.indexOfFirst { it !in EDGES }
+    return if (first < 0) AnnotatedString("") else subSequence(first, text.indexOfLast { it !in EDGES } + 1)
+}
+
+private val EDGES = charArrayOf(' ', '\n', '\t')
+
+/**
+ * [definitions] are the text's own link definitions, by label; [strong] is how
+ * bold words stand; [link] is what a target becomes, null where it is plain words.
+ */
 internal class LegalInline(
     private val definitions: Map<String, String>,
-    private val linkStyles: TextLinkStyles,
+    private val strong: SpanStyle,
+    private val link: (target: String) -> LinkAnnotation?,
 ) {
+    /** The words of the block [node]: a heading's without its marks, a cell's without its padding. */
+    fun words(content: String, node: ASTNode): AnnotatedString {
+        val inside = node.findChildOfType(MarkdownTokenTypes.ATX_CONTENT)
+            ?: node.findChildOfType(MarkdownTokenTypes.SETEXT_CONTENT)
+            ?: node
+        val nodes = inside.children.ifEmpty { listOf(inside) }
+        return buildAnnotatedString { writeAll(this, content, nodes, inLink = false) }
+            .withoutEdges()
+            .withMailAddresses()
+    }
+
+    /** An address written bare is one to write to all the same (Terms.md:53). */
+    private fun AnnotatedString.withMailAddresses(): AnnotatedString {
+        val bare = MAIL_ADDRESS.findAll(text)
+            .filterNot { hasLinkAnnotations(it.range.first, it.range.last + 1) }
+            .toList()
+        if (bare.isEmpty()) return this
+        return AnnotatedString.Builder(this).apply {
+            bare.forEach { address ->
+                val end = address.range.last + 1
+                when (val annotation = link("mailto:${address.value}")) {
+                    is LinkAnnotation.Url -> addLink(annotation, address.range.first, end)
+                    is LinkAnnotation.Clickable -> addLink(annotation, address.range.first, end)
+                    else -> Unit
+                }
+            }
+        }.toAnnotatedString()
+    }
+
     /** [inLink]: the words already belong to a link, and a link holds no other. */
-    fun write(into: AnnotatedString.Builder, content: String, node: ASTNode, inLink: Boolean = false) {
+    private fun write(into: AnnotatedString.Builder, content: String, node: ASTNode, inLink: Boolean = false) {
         when (node.type) {
             MarkdownElementTypes.EMPH ->
                 into.withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
                     writeAll(into, content, node.children.inside(1), inLink)
                 }
             MarkdownElementTypes.STRONG ->
-                into.withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                into.withStyle(strong) {
                     writeAll(into, content, node.children.inside(STRONG_MARKS), inLink)
                 }
             MarkdownElementTypes.CODE_SPAN ->
@@ -77,17 +117,9 @@ internal class LegalInline(
         writeLinked(into, target.takeUnless { inLink }) { writeAll(into, content, words, inLink = target != null) }
     }
 
-    /**
-     * A target inside the page (`#section`) or of any other scheme is plain
-     * words: the page has no anchors to go to, and only the browser and the
-     * mail app are handed an address.
-     */
     private fun writeLinked(into: AnnotatedString.Builder, target: String?, words: () -> Unit) {
-        if (target != null && target.substringBefore(':', "").lowercase() in OUTSIDE) {
-            into.withLink(LinkAnnotation.Url(target, linkStyles)) { words() }
-        } else {
-            words()
-        }
+        val annotation = target?.let(link)
+        if (annotation != null) into.withLink(annotation) { words() } else words()
     }
 
     private fun target(content: String, node: ASTNode): String? =
@@ -107,7 +139,7 @@ internal fun linkDefinitions(content: String, root: ASTNode): Map<String, String
     }
 }
 
-private fun ASTNode.destination(content: String): String =
+internal fun ASTNode.destination(content: String): String =
     getUnescapedTextInNode(content).removeSurrounding("<", ">")
 
 private fun ASTNode.label(content: String): String =

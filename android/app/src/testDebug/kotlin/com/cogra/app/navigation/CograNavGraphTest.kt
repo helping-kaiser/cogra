@@ -29,6 +29,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
@@ -56,12 +57,14 @@ import com.cogra.domain.Outcome
 import com.cogra.domain.UserProfile
 import com.cogra.domain.identity.SecurityNotices
 import com.cogra.domain.legal.LegalDocumentKind
+import com.cogra.domain.legal.LegalText
 import com.cogra.domain.stance.StancePair
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeStorageHealth
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.ScriptedInvitesRepository
 import com.cogra.domain.testing.ScriptedLegalDocumentRepository
+import com.cogra.feature.legal.LegalDoor
 import com.cogra.feature.profile.COMMENTS_ORIGIN
 import com.cogra.feature.profile.FEED_ORIGIN
 import java.time.Instant
@@ -1733,6 +1736,61 @@ class CograNavGraphTest {
                 navController.currentBackStackEntry?.destination?.hasRoute<Settings>() == true
             }
             waitForTag("settings.header")
+        }
+    }
+
+    // Terms.md:55, :77; Privacy.md:55, :79 (jakob 2026-12-23, M6).
+    @Test
+    fun oneLegalPageOpensOverTheOtherWithAPlainBackToIt() {
+        legal.answer = { kind ->
+            val other = if (kind == LegalDocumentKind.TERMS) "/privacy" else "/terms"
+            Outcome.Success(listOf(LegalText("en", "[Read on]($other) there.")))
+        }
+        render()
+        compose.runOnUiThread { navController.navigate(Terms(LegalDoor.JOIN)) }
+        waitForTag("terms.text")
+        compose.onNode(hasText("Read on there."), useUnmergedTree = true).performFirstLinkClick()
+        waitForTag("privacy.text")
+        compose.onNodeWithTag("privacy.header.back").assertContentDescriptionEquals("Back").performClick()
+        compose.waitUntil(timeoutMillis = 30_000) {
+            navController.currentBackStackEntry?.destination?.hasRoute<Terms>() == true
+        }
+        // The page as it was left: read once.
+        waitForTag("terms.text")
+        assertThat(legal.reads).containsExactly(LegalDocumentKind.TERMS, LegalDocumentKind.PRIVACY_POLICY).inOrder()
+    }
+
+    /** A legal page with nothing beneath it, as an address opens one. */
+    private fun openLegalPageAlone() {
+        compose.runOnUiThread {
+            navController.navigate(PrivacyPolicy(LegalDoor.LEGAL_PAGE)) { popUpTo(0) { inclusive = true } }
+        }
+        waitForTag("privacy.text")
+        assertThat(navController.previousBackStackEntry).isNull()
+        compose.onNodeWithTag("privacy.header.back").performClick()
+    }
+
+    // Terms.md:81, Privacy.md:83 (jakob 2026-12-23, M9).
+    @Test
+    fun aLegalPageAloneGoesBackToTheLandingSignedOut() {
+        render()
+        openLegalPageAlone()
+        compose.waitUntil(timeoutMillis = 30_000) {
+            navController.currentBackStackEntry?.destination?.hasRoute<Login>() == true
+        }
+        assertThat(navController.previousBackStackEntry).isNull()
+    }
+
+    @Test
+    fun aLegalPageAloneGoesBackToTheFeedSignedIn() {
+        signIn()
+        identity.seed = ActorKey.generate().seed()
+        account.profile = member()
+        render()
+        waitFor(isBottomBar())
+        openLegalPageAlone()
+        compose.waitUntil(timeoutMillis = 30_000) {
+            navController.currentBackStackEntry?.destination?.hasRoute<Feed>() == true
         }
     }
 

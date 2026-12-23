@@ -115,17 +115,38 @@ private fun ShellScope.LegalDestination(kind: LegalDocumentKind, door: LegalDoor
     LegalRoute(
         kind = kind,
         door = door,
-        onBack = { navController.navigateUp() },
+        webOrigin = BuildConfig.WEB_ORIGIN,
+        onBack = { leaveLegalPage() },
+        // Over the page that named it, which stands as the reader left it (Terms.md:55).
+        onOpenDocument = { other ->
+            val route = when (other) {
+                LegalDocumentKind.TERMS -> Terms(LegalDoor.LEGAL_PAGE)
+                LegalDocumentKind.PRIVACY_POLICY -> PrivacyPolicy(LegalDoor.LEGAL_PAGE)
+            }
+            navController.navigate(route) { launchSingleTop = true }
+        },
         onAccepted = {
             when (door) {
                 LegalDoor.SETTINGS -> navController.report(settingsNoticeKey, accepted)
-                // The form reads no result: the shell's snackbar stands over it.
-                LegalDoor.JOIN -> announce(accepted)
+                // Neither reads a result: the shell's snackbar stands over them.
+                LegalDoor.JOIN, LegalDoor.LEGAL_PAGE -> announce(accepted)
             }
-            navController.popBackStack()
+            leaveLegalPage()
         },
         deletionBand = deletionBand(node = null),
     )
+}
+
+/**
+ * Back to the surface the page was opened from; with nothing beneath it, to the
+ * app's root: the feed signed in, the landing signed out (Terms.md:81).
+ */
+private fun ShellScope.leaveLegalPage() {
+    when {
+        navController.previousBackStackEntry != null -> navController.popBackStack()
+        signedIn == true -> navController.startOnFeedRoot()
+        else -> navController.startOnSignIn()
+    }
 }
 
 /** The credential changes: password, handle, email. */

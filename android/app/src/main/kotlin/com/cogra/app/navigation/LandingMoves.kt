@@ -7,6 +7,7 @@ import android.app.Activity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 
 /** The current screen goes and SignIn stands in its place — never a second sign-in on top of one. */
@@ -24,8 +25,13 @@ internal fun ShellScope.backToSignIn() {
  */
 internal fun ShellScope.signInAfterReset() {
     if (signedIn != true) return backToSignIn()
-    navController.navigate(Login) { popUpTo(0) { inclusive = true } }
-    navController.forgetLeftStacks()
+    navController.startOnSignIn()
+}
+
+/** Opens the app afresh on the signed-out landing: the whole stack goes, and every tab's left stack with it. */
+internal fun NavController.startOnSignIn() {
+    navigate(Login) { popUpTo(0) { inclusive = true } }
+    forgetLeftStacks()
 }
 
 /**

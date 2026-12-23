@@ -39,6 +39,7 @@ interface LegalDocumentRepository {
 }
 
 private const val FALLBACK_LANGUAGE = "en"
+private const val GERMAN = "de"
 
 /**
  * The text for a reader of [languageTag]: the tag itself, else any text of its
@@ -47,6 +48,13 @@ private const val FALLBACK_LANGUAGE = "en"
  */
 fun List<LegalText>.forReader(languageTag: String): LegalText? =
     inLanguage(languageTag) ?: inLanguage(FALLBACK_LANGUAGE)
+
+/** The text a reader of [text] can swap it for: German for the English one, English for the German one. */
+fun List<LegalText>.inTheOtherLanguage(text: LegalText): LegalText? = when (text.language.primary().lowercase()) {
+    FALLBACK_LANGUAGE -> inLanguage(GERMAN)
+    GERMAN -> inLanguage(FALLBACK_LANGUAGE)
+    else -> null
+}
 
 private fun List<LegalText>.inLanguage(tag: String): LegalText? =
     firstOrNull { it.language.equals(tag, ignoreCase = true) }

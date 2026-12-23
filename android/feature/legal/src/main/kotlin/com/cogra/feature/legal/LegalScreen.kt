@@ -7,6 +7,7 @@ package com.cogra.feature.legal
 
 import androidx.annotation.Keep
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,8 +21,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -66,6 +73,7 @@ private fun LegalDocumentKind.page(): LegalPage = when (this) {
 enum class LegalDoor(@param:StringRes internal val back: Int) {
     SETTINGS(R.string.legal_back_to_settings),
     JOIN(DesignR.string.page_header_back),
+    LEGAL_PAGE(DesignR.string.page_header_back),
 }
 
 /** [onAccepted] returns the reader to the [door] and says `Terms accepted.` there. */
@@ -73,7 +81,9 @@ enum class LegalDoor(@param:StringRes internal val back: Int) {
 fun LegalRoute(
     kind: LegalDocumentKind,
     door: LegalDoor,
+    webOrigin: String,
     onBack: () -> Unit,
+    onOpenDocument: (LegalDocumentKind) -> Unit,
     onAccepted: () -> Unit = {},
     deletionBand: @Composable () -> Unit = {},
     viewModel: LegalViewModel = hiltViewModel(),
@@ -81,7 +91,9 @@ fun LegalRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val consent by viewModel.consent.collectAsStateWithLifecycle()
     val language = LocalConfiguration.current.locales[0].toLanguageTag()
-    LaunchedEffect(kind, language) { viewModel.open(kind, language) }
+    LaunchedEffect(kind, language, door) {
+        viewModel.open(kind, language, versionInForce = door == LegalDoor.JOIN)
+    }
     // A page on its way out is never resumed again, so an answer that lands
     // while Back plays out navigates nowhere: the reader has already returned.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -102,6 +114,9 @@ fun LegalRoute(
         onRetry = viewModel::onRetry,
         consent = consent,
         onAccept = viewModel::onAccept,
+        webOrigin = webOrigin,
+        onLanguage = viewModel::onLanguage,
+        onOpenDocument = onOpenDocument,
         deletionBand = deletionBand,
     )
 }
@@ -115,60 +130,140 @@ fun LegalScreen(
     onRetry: () -> Unit,
     consent: ConsentUiState = ConsentUiState(),
     onAccept: () -> Unit = {},
+    /** The web app's own origin, by which a link in the text to one of these pages is known. */
+    webOrigin: String = "",
+    onLanguage: () -> Unit = {},
+    onOpenDocument: (LegalDocumentKind) -> Unit = {},
     /** The deletion band under the header, while a confirmed deletion runs its grace. */
     deletionBand: @Composable () -> Unit = {},
 ) {
     val page = kind.page()
+    val ready = state as? LegalUiState.Ready
     // A newer version that took this one's place is read from its top
-    // (jakob 2026-12-22); the same text keeps its place.
-    val scroll = key((state as? LegalUiState.Ready)?.toAccept) { rememberScrollState() }
+    // (jakob 2026-12-22); the same text keeps its place, in either language.
+    val swaps = ready?.swaps ?: 0
+    val scroll = key(swaps) { rememberScrollState() }
+    val open by rememberUpdatedState(onOpenDocument)
     Scaffold(
         modifier = Modifier.dataNodeSurface(),
         topBar = {
             Column {
+                val title = remember { FocusRequester() }
                 PageHeader(
                     title = stringResource(page.title),
                     onBack = onBack,
                     backContentDescription = stringResource(door.back),
                     node = page.node / "header",
+                    titleFocus = title,
                 )
                 deletionBand()
+                NewerTextFocus(swaps, title)
             }
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(scroll)
-                .dataNode(page.node / "text")
-                .padding(start = Space.x6, end = Space.x6, top = Space.x2, bottom = Space.x8),
-            verticalArrangement = Arrangement.spacedBy(Space.x3),
-        ) {
-            LegalBody(page, state, onRetry)
-            if (state is LegalUiState.Ready && state.toAccept != null) {
-                TermsConsent(consent, onAccept, node = page.node / "text")
-            }
+        val body = Modifier.fillMaxSize().padding(padding)
+        when (state) {
+            LegalUiState.Loading -> LegalWait(page.node, body)
+            is LegalUiState.Failed -> LegalFault(page, state.fault, onRetry, body)
+            is LegalUiState.Ready -> LegalPageText(
+                kind = kind,
+                state = state,
+                links = remember(kind, webOrigin) { LegalLinks(kind, webOrigin) { open(it) } },
+                scroll = scroll,
+                consent = consent,
+                onAccept = onAccept,
+                onLanguage = onLanguage,
+                modifier = body,
+            )
         }
     }
 }
 
+/** The scrolled text, with `Accept` at its end while its version waits for the reader. */
 @Composable
-private fun LegalBody(page: LegalPage, state: LegalUiState, onRetry: () -> Unit) {
-    val late = rememberParticiple(state == LegalUiState.Loading)
-    when (state) {
-        LegalUiState.Loading -> if (late) LoadingState(testTag = "legal_loading")
-        LegalUiState.Failed -> {
-            ErrorLine(page.fault, "legal_error")
-            CograButton(
-                text = stringResource(R.string.legal_retry),
-                onClick = onRetry,
-                kind = ButtonKind.Outlined,
-                size = ButtonSize.Compact,
-                testTag = "legal_retry",
+private fun LegalPageText(
+    kind: LegalDocumentKind,
+    state: LegalUiState.Ready,
+    links: LegalLinks,
+    scroll: ScrollState,
+    consent: ConsentUiState,
+    onAccept: () -> Unit,
+    onLanguage: () -> Unit,
+    modifier: Modifier,
+) {
+    val node = kind.page().node / "text"
+    val places = remember { LegalPlaces() }
+    // Folded when a text opens, and for a newer one again; the other language keeps it as it is.
+    var contentsOpen by key(state.swaps) { rememberSaveable { mutableStateOf(false) } }
+    Column(
+        modifier = modifier
+            .verticalScroll(scroll)
+            .then(places.text())
+            .dataNode(node)
+            .padding(start = Space.x6, end = Space.x6, top = Space.x2, bottom = Space.x8),
+        verticalArrangement = Arrangement.spacedBy(Space.x6),
+    ) {
+        SelectionContainer {
+            LegalMarkdown(
+                text = state.text,
+                node = node,
+                links = links,
+                places = places,
+                contentsOpen = contentsOpen,
+                onContents = { contentsOpen = !contentsOpen },
+                language = state.other?.let { { LegalLanguageLine(it, onLanguage, node / "language") } },
             )
         }
-        is LegalUiState.Ready -> SelectionContainer { LegalMarkdown(state.text) }
+        if (state.toAccept != null) TermsConsent(consent, onAccept, node)
+    }
+    places.Jumps(scroll)
+}
+
+/**
+ * The focus goes to the title once a newer text took the older one's place, so
+ * a screen reader says where the reader now is (TermsAccept.md:51). [swaps] is
+ * remembered with the page: coming back to it moves no focus.
+ */
+@Composable
+private fun NewerTextFocus(swaps: Int, title: FocusRequester) {
+    var seen by rememberSaveable { mutableIntStateOf(swaps) }
+    LaunchedEffect(swaps) {
+        if (swaps > seen) title.requestFocus()
+        seen = swaps
+    }
+}
+
+/** One word where the text will stand, and none for an answer that is quick (Terms.md:21). */
+@Composable
+private fun LegalWait(node: DataNode, modifier: Modifier) {
+    val late = rememberParticiple(true)
+    Column(modifier.padding(start = Space.x6, end = Space.x6, top = Space.x2, bottom = Space.x8)) {
+        if (late) LoadingState(testTag = (node / "loading").tag)
+    }
+}
+
+/** Why the text is not here, over the way to ask again. It scrolls, for the largest type. */
+@Composable
+private fun LegalFault(page: LegalPage, fault: ReadFault, onRetry: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .dataNode(page.node / "fault")
+            .padding(horizontal = Space.x6, vertical = Space.x4),
+        verticalArrangement = Arrangement.spacedBy(Space.x3),
+    ) {
+        val line = when (fault) {
+            ReadFault.NO_SERVER -> page.fault
+            ReadFault.NOT_THROUGH -> R.string.legal_not_through
+        }
+        ErrorLine(line, "legal_error")
+        CograButton(
+            text = stringResource(R.string.legal_retry),
+            onClick = onRetry,
+            kind = ButtonKind.Outlined,
+            size = ButtonSize.Compact,
+            testTag = (page.node / "fault" / "retry").tag,
+        )
     }
 }
 
@@ -183,7 +278,7 @@ private fun TermsConsent(consent: ConsentUiState, onAccept: () -> Unit, node: Da
     val late = rememberParticiple(consent.sending)
     Column(
         // 32 under the text, as drawn: the page's own gap and this.
-        modifier = Modifier.padding(top = Space.x5),
+        modifier = Modifier.padding(top = Space.x2),
         verticalArrangement = Arrangement.spacedBy(Space.x2),
     ) {
         consent.fault?.let { ErrorLine(it.line(), (node / "fault").tag) }
@@ -200,6 +295,6 @@ private fun TermsConsent(consent: ConsentUiState, onAccept: () -> Unit, node: Da
 @StringRes
 private fun ConsentFault.line(): Int = when (this) {
     ConsentFault.NO_ANSWER -> R.string.legal_accept_not_sent
-    ConsentFault.NOT_THROUGH -> R.string.legal_accept_not_through
+    ConsentFault.NOT_THROUGH -> R.string.legal_not_through
     ConsentFault.RATE_LIMITED -> DesignR.string.limit_reached_for_now
 }

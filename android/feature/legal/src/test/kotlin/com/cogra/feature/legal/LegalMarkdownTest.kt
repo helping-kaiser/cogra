@@ -6,8 +6,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performFirstLinkClick
@@ -17,7 +17,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import com.cogra.domain.legal.LegalText
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -25,6 +24,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** What a legal text's Markdown is drawn as, and that what it is not drawn as keeps its words. */
 @RunWith(RobolectricTestRunner::class)
@@ -63,9 +64,9 @@ class LegalMarkdownTest {
     @Test
     fun headingsAreHeadingsAndParagraphsAreNot() {
         draw("## 1. Who we are\n\nWe run CoGra.\n\n### 1.1 Where\n\nHere.")
-        assertThat(words()).containsExactly("1. Who we are", "We run CoGra.", "1.1 Where", "Here.").inOrder()
+        val text = SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)
         val headings = compose
-            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading), useUnmergedTree = true)
+            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and text, useUnmergedTree = true)
             .fetchSemanticsNodes()
             .map { it.config[SemanticsProperties.Text].single().text.trim() }
         assertThat(headings).containsExactly("1. Who we are", "1.1 Where").inOrder()
@@ -82,7 +83,7 @@ class LegalMarkdownTest {
         draw("You **must** be *at least* ***sixteen***.")
         val text = texts().single()
         assertThat(text.text).isEqualTo("You must be at least sixteen.")
-        assertThat(text.styled { it.fontWeight == FontWeight.Bold }).containsExactly("must", "sixteen")
+        assertThat(text.styled { it.fontWeight == FontWeight.SemiBold }).containsExactly("must", "sixteen")
         assertThat(text.styled { it.fontStyle == FontStyle.Italic }).containsExactly("at least", "sixteen")
     }
 
@@ -90,7 +91,7 @@ class LegalMarkdownTest {
     fun listsKeepTheirNumbersTheirBulletsAndTheirNesting() {
         draw("3. third\n4. fourth\n   - inner\n\n     more of inner\n\n- alone")
         assertThat(words())
-            .containsExactly("3.", "third", "4.", "fourth", "•", "inner", "more of inner", "•", "alone")
+            .containsExactly("3.", "third", "4.", "fourth", "◦", "inner", "more of inner", "•", "alone")
             .inOrder()
         val outer = node("fourth").fetchSemanticsNode().positionInRoot.x
         assertThat(node("inner").fetchSemanticsNode().positionInRoot.x).isGreaterThan(outer)
@@ -121,37 +122,58 @@ class LegalMarkdownTest {
     }
 
     @Test
-    fun aTargetInsideThePageOrOfAnotherKindIsPlainWords() {
-        draw("See [section 4](#section-4), [call](tel:123), [here](/privacy) and [**this**](intent:x).")
+    fun aTargetNoSectionAnswersToOrOfAnotherKindIsPlainWords() {
+        draw("See [section 4](#section-4), [call](tel:123) and [**this**](intent:x).")
         val text = texts().single()
-        assertThat(text.text).isEqualTo("See section 4, call, here and this.")
+        assertThat(text.text).isEqualTo("See section 4, call and this.")
         assertThat(text.getLinkAnnotations(0, text.length)).isEmpty()
     }
 
+    // Privacy.md:61, :63 (jakob 2026-12-23, M3): never columns side by side.
     @Test
-    fun aTableKeepsEveryCellAndItsColumnsAlignment() {
+    fun aTableStandsStackedEachCellUnderItsColumnsName() {
         val long = "a long cell that would never fit on the one line the library gives it"
-        draw("| What | Why | Days |\n|:---|:---:|---:|\n| mail | $long | 30 |\n| name |  | 7 |")
+        draw("| What | Why | **Days** |\n|:---|:---:|---:|\n| mail | $long | 30 |\n| [name](https://cogra.me) |  | 7 |")
         assertThat(words())
-            .containsExactly("What", "Why", "Days", "mail", long, "30", "name", "", "7")
+            .containsExactly("mail", "Why", long, "Days", "30", "name", "Why", "", "Days", "7")
             .inOrder()
-        val aligned = listOf("mail" to TextAlign.Start, long to TextAlign.Center, "30" to TextAlign.End)
-        for ((cell, align) in aligned) {
-            val layout = mutableListOf<TextLayoutResult>()
-            node(cell).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
-            assertWithMessage(cell).that(layout.single().layoutInput.style.textAlign).isEqualTo(align)
-            assertWithMessage(cell).that(layout.single().layoutInput.maxLines).isEqualTo(Int.MAX_VALUE)
-        }
+        val bounds = listOf("mail", long, "30", "name", "7").map { node(it).getUnclippedBoundsInRoot() }
+        assertThat(bounds.map { it.left }.toSet()).hasSize(1)
+        assertThat(bounds.map { it.top }).isInStrictOrder()
+        val sideways = SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)
+        assertThat(compose.onAllNodes(sideways, useUnmergedTree = true).fetchSemanticsNodes()).isEmpty()
     }
 
     @Test
-    fun aWideTableScrollsSidewaysAndANarrowOneDoesNot() {
-        val sideways = SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)
-        draw("| A | B |\n|---|---|\n| 1 | 2 |\n\n| A | B | C | D |\n|---|---|---|---|\n| 1 | 2 | 3 | 4 |")
-        val scrolled = compose.onAllNodes(sideways, useUnmergedTree = true).fetchSemanticsNodes()
-        assertThat(scrolled).hasSize(1)
-        val range = scrolled.single().config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange)
-        assertThat(range?.maxValue?.invoke()).isGreaterThan(0f)
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun aTableIsStackedOnAWideScreenToo() {
+        draw("| A | B | C |\n|---|---|---|\n| 1 | 2 | 3 |")
+        assertThat(listOf("1", "2", "3").map { node(it).getUnclippedBoundsInRoot().top }).isInStrictOrder()
+    }
+
+    // Terms.md:59: the one word longer than the line is broken, and nothing is cut.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun aWordLongerThanTheLineWrapsInsideTheColumn() {
+        val address = "https://example.org/" + "averylongaddress".repeat(12)
+        draw(address)
+        val layout = mutableListOf<TextLayoutResult>()
+        node(address).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+        assertThat(layout.single().lineCount).isGreaterThan(1)
+        assertThat(layout.single().hasVisualOverflow).isFalse()
+    }
+
+    // Terms.md:53. A sentence's own full stop is not the address's.
+    @Test
+    fun aMailAddressIsALinkHoweverItIsWritten() {
+        draw("Write to reports@cogra.me. Or to **legal@cogra.me**, or [us](mailto:a@cogra.me).")
+        assertThat(texts().single().links()).isEqualTo(
+            mapOf(
+                "reports@cogra.me" to "mailto:reports@cogra.me",
+                "legal@cogra.me" to "mailto:legal@cogra.me",
+                "us" to "mailto:a@cogra.me",
+            ),
+        )
     }
 
     // No word of a legal text is dropped because the page has no drawing for it.
@@ -172,7 +194,7 @@ class LegalMarkdownTest {
             "[Company] and [a][b]" to listOf("[Company] and [a][b]"),
             "a note[^1]\n\n[^1]: the note" to listOf("a note[^1]", "[^1]: the note"),
             "one\n\n---\n\ntwo" to listOf("one", "two"),
-            "Title\n=====\n\ntext" to listOf("Title", "text"),
+            "Title\n=====\n\ntext" to listOf("Contents", "Title", "text"),
             "https://example.org stands bare" to listOf("https://example.org stands bare"),
             "\"Quoted\" (and bracketed): done!" to listOf("\"Quoted\" (and bracketed): done!"),
         )
