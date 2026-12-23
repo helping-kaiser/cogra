@@ -747,7 +747,12 @@ describe("the settings page", () => {
     expect(rows[0]!.compareDocumentPosition(rows[1]!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(rows[1]!.compareDocumentPosition(rows[2]!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     const names = [...screen.getByTestId("settings.about").querySelectorAll('[data-testid^="settings.about."]')];
-    expect(names.filter((element) => element.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_PRECEDING)).toEqual([]);
+    expect(
+      names.filter(
+        (element) =>
+          !last.contains(element) && element.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_PRECEDING,
+      ),
+    ).toEqual([]);
     expect(last).toContainElement(screen.getByTestId("settings.about.imprint.label"));
     expect(last).toContainElement(screen.getByTestId("settings.about.imprint.chevron"));
   });

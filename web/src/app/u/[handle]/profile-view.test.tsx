@@ -594,17 +594,17 @@ describe("ProfileScreen", () => {
   // ProfileOther.md:147-151.
   it("profileother_md_147_the_legal_doors_are_the_last_line_of_a_guests_collapsing_top", async () => {
     server.use(
-      gqlLink.query("UserProfile", () => HttpResponse.json({ data: { user: profile("u2", "ada") } })),
+      gqlLink.query("UserProfile", () => HttpResponse.json({ data: { user: profile("u2", "bea") } })),
       recordsHandler([]),
     );
-    const guest = renderWithProviders(<ProfileScreen handle="ada" />);
+    const guest = renderWithProviders(<ProfileScreen handle="bea" />);
     await screen.findByTestId(byNode("profile.identity.actionRow.message"));
     expect(screen.getByTestId("collapsing-top").lastElementChild).toBe(theLegalDoors("profile.legal")[0]!.parentElement);
     guest.unmount();
     server.use(meHandler());
     const store = createTokenStore();
     store.save({ accessToken: "a", refreshToken: "r", accountId: "u1" });
-    renderWithProviders(<ProfileScreen handle="ada" />, { store });
+    renderWithProviders(<ProfileScreen handle="bea" />, { store });
     await screen.findByTestId(byNode("profile.identity.actionRow.message"));
     expectNoLegalDoors();
   });

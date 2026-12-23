@@ -1567,6 +1567,7 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
     const live = await census(liveRows());
     // The `reader` chip's `guest`: the line of doors, which no member has.
     expect(live.has("tagPage.legal")).toBe(false);
+    window.localStorage.clear();
     serve("rust", liveRows());
     const guestPage = renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
     await screen.findByTestId("tagPage.header");
