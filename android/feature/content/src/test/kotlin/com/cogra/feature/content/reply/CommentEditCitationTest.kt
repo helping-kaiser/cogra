@@ -14,8 +14,8 @@ import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.node
 import com.cogra.domain.signing.referenceClaim
 import com.cogra.domain.signing.referenceWithdrawal
-import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FaithfulMediaRepository
+import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.ScriptedSearchRepository
 import com.cogra.domain.testing.SealingWriteRepository
 import com.cogra.domain.testing.TEST_COMMENT_ID
