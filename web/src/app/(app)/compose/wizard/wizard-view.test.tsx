@@ -11,6 +11,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { markedDepth } from "@/lib/compose/stage-history";
 import { expiredCardsOf } from "@/lib/didnt-sign/expired-cards";
 import { watchFreeze } from "@/lib/session/account-freeze";
 import { createTokenStore } from "@/lib/session/token-store";
@@ -35,6 +36,7 @@ import { byAnyTestId, byNode } from "@/test/data-node";
 const push = vi.fn();
 const replace = vi.fn();
 let searchParams = new URLSearchParams();
+const here = () => window.location.pathname + window.location.search;
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace }),
   useSearchParams: () => searchParams,
@@ -832,7 +834,23 @@ describe("the compose wizard", () => {
       expect(await screen.findByTestId("wizard-sign")).toBeInTheDocument();
       expect(screen.queryByTestId("wizard-draft-card")).toBeNull();
       // The return is spent: the address keeps its door, without resume.
-      await waitFor(() => expect(replace).toHaveBeenCalledWith("/compose?from=saved", { scroll: false }));
+      await waitFor(() => expect(here()).toBe("/compose?from=saved"));
+    });
+
+    // The return is spent for every stage: none of the stages' own history
+    // entries keeps it, so the browser's Back and Forward step the stages.
+    it("the_return_leaves_the_browsers_back_and_forward_to_the_stages", async () => {
+      searchParams = new URLSearchParams("from=saved&resume=1");
+      window.history.pushState(null, "", "/compose?from=saved&resume=1");
+      const held: WizardState = { ...emptyWizard(), mode: "words", words: "an unfinished thought", title: "Salt maps", step: "seal" };
+      render(fakeDrafts(held), true);
+      expect(await screen.findByTestId("wizard-sign")).toBeInTheDocument();
+      await waitFor(() => expect(here()).toBe("/compose?from=saved"));
+      act(() => window.history.back());
+      expect(await screen.findByTestId(byNode("composeDetails.title.input"))).toBeInTheDocument();
+      expect(here()).toBe("/compose?from=saved");
+      act(() => window.history.forward());
+      expect(await screen.findByTestId("wizard-sign")).toBeInTheDocument();
     });
 
     it("an_ordinary_opening_still_offers_the_draft", async () => {
@@ -2049,7 +2067,42 @@ describe("the already-published marker", () => {
     render(drafts);
     expect(await screen.findByTestId("composeDetails.published")).toBeInTheDocument();
     expect(screen.queryByTestId("wizard-draft-continue")).toBeNull();
-    expect(replace).toHaveBeenLastCalledWith("/compose?from=saved", { scroll: false });
+    expect(here()).toBe("/compose?from=saved");
+  });
+
+  // ComposeDetailsReused.md:11: Back is the browser's own too.
+  it("comes back to the draft on its stage by the browser's own Back, and only there", async () => {
+    searchParams = new URLSearchParams("from=saved");
+    window.history.pushState(null, "", "/compose?from=saved");
+    placement({ id: "p-old", createdAt: "2026-09-12T10:00:00Z" });
+    const drafts = fakeDrafts(landed());
+    const left = render(drafts);
+    fireEvent.click(await screen.findByTestId("wizard-draft-continue"));
+    fireEvent.click(await screen.findByTestId("composeDetails.published"));
+    // The router's own push, which a test's router leaves out.
+    window.history.pushState(null, "", String(push.mock.lastCall?.[0]));
+    left.unmount();
+    // The composer looks for entries of its own to take along once it has left, a
+    // task later: the reader stands on the post before they press Back.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    act(() => window.history.back());
+    await waitFor(() => expect(here()).toBe("/compose?from=saved"));
+    const back = render(drafts);
+    expect(await screen.findByTestId("composeDetails.published")).toBeInTheDocument();
+    expect(screen.queryByTestId("wizard-draft-card")).toBeNull();
+    // The stages' own entries stand again: Back steps to the crop.
+    await waitFor(() => expect(markedDepth(window.history.state, "compose")).toBe(2));
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.queryByTestId("composeDetails.published")).toBeNull());
+    expect(here()).toBe("/compose?from=saved");
+    window.history.pushState(null, "", "/feed");
+    back.unmount();
+
+    // The composer opened anew offers the draft.
+    window.history.pushState(null, "", "/compose?from=saved");
+    render(drafts);
+    expect(await screen.findByTestId("wizard-draft-card")).toBeInTheDocument();
   });
 
   it("draws nothing when no published post carries it", async () => {

@@ -2382,6 +2382,51 @@ describe("PostView", () => {
     historyUnknown();
   });
 
+  // GuestGate.md:35: the ask comes back over the screen the reader was on, and a
+  // thread they had closed is not on it, though the address still names its comment.
+  it("a_thread_closed_after_its_landing_stays_closed_on_the_way_back_of_a_guests_ask", async () => {
+    onTestFinished(() => {
+      historyUnknown();
+      window.history.replaceState(null, "", "/");
+    });
+    window.history.replaceState(null, "", "/posts/p1?comment=c1");
+    server.use(
+      ...thread("u1", [{ id: "c1", body: "First!" }]),
+      gqlLink.query("CommentParent", () =>
+        HttpResponse.json({
+          data: { comment: { __typename: "Comment", id: "c1", target: { __typename: "Post", id: "p1" } } },
+        }),
+      ),
+    );
+    const isUp = () => screen.queryByTestId("postDetail.threadSheet")?.hasAttribute("open") ?? false;
+    const arrive = async () => {
+      const view = renderWithProviders(<PostView postId="p1" landOn="c1" />);
+      await screen.findByTestId(byNode("postDetail.card"));
+      return view;
+    };
+    const first = await arrive();
+    await waitFor(() => expect(isUp()).toBe(true));
+    // Escape: the platform closes the dialog itself.
+    act(() => screen.getByTestId<HTMLDialogElement>("postDetail.threadSheet").close());
+    await waitFor(() => expect(isUp()).toBe(false));
+    tripByTheAsk("/posts/p1?comment=c1", first.unmount);
+    const back = await arrive();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(isUp()).toBe(false);
+
+    // Raised again by the reader, it is up on the way back.
+    await openComments();
+    tripByTheAsk("/posts/p1?comment=c1", back.unmount);
+    const again = await arrive();
+    expect(isUp()).toBe(true);
+    again.unmount();
+
+    // The same address opened anew lands on the comment.
+    window.history.pushState(null, "", "/posts/p1?comment=c1");
+    await arrive();
+    await waitFor(() => expect(isUp()).toBe(true));
+  });
+
   it("the_way_back_of_a_guests_ask_over_the_post_alone_raises_no_thread_and_keeps_the_place", async () => {
     server.use(...thread("u1", [{ id: "c1", body: "First!" }]));
     const scroller = document.createElement("div");
@@ -6372,7 +6417,7 @@ describe("a post opened through this post's own sheets names this post", () => {
 
 // ReplySealKeyAbsent.md:7: the page a restored key returns a reply to. Its way
 // back raises the thread as it was left, over the post's own page. A thread over a
-// list comes back over it (`thread-over-list.test.tsx`), a tag's page aside.
+// list comes back over it, a tag's page among them (`thread-over-list.test.tsx`).
 describe("the restore begun at a reply's seal leads back to the thread", () => {
   afterEach(() => forgetHeldReply());
   const asPost = { id: "p1", kind: "post" as const, label: "The title", authorHandle: "alice", authorName: "Alice", avatarUrl: null, snippet: "" };

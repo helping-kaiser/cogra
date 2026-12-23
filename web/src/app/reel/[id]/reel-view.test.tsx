@@ -3102,6 +3102,39 @@ describe("the thread over the stream comes back as it was left", () => {
     historyUnknown();
   });
 
+  // GuestGate.md:35: a thread the reader had closed is not on the screen the ask
+  // comes back over, though the address still names its comment.
+  it("a_thread_closed_after_its_landing_stays_closed_on_the_way_back_of_a_guests_ask", async () => {
+    const address = "/reel/p1?comment=c1&from=stream%3Ap1%2Fsaved";
+    onTestFinished(() => {
+      historyUnknown();
+      window.history.replaceState(null, "", "/");
+    });
+    window.history.replaceState(null, "", address);
+    server.use(
+      gqlLink.query("PostComments", () => HttpResponse.json({ data: { post: null } })),
+      gqlLink.query("CommentParent", () => HttpResponse.json({ data: { comment: null } })),
+    );
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p1"), reelPost("p2")], startId: "p1" });
+    const arrive = () =>
+      renderWithProviders(
+        <ReelView postId="p1" door={{ from: "stream:p1/saved", comment: "c1", reply: false, published: false, edited: false }} />,
+        { stanceData: createStubStanceData() },
+      );
+    const sheet = () => screen.getByTestId<HTMLDialogElement>("postDetail.threadSheet");
+    arrive();
+    await waitFor(() => expect(sheet()).toHaveAttribute("open"));
+    act(() => sheet().close());
+    await waitFor(() => expect(sheet()).not.toHaveAttribute("open"));
+    tripByTheAsk(address, cleanup);
+    arrive();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(sheet()).not.toHaveAttribute("open");
+    // The clip plays on under no sheet, and its count still raises the thread.
+    fireEvent.click(screen.getByTestId(byNode("reel.rail.comments")));
+    await waitFor(() => expect(sheet()).toHaveAttribute("open"));
+  });
+
   it("the_ask_over_a_thread_that_was_itself_a_return_brings_that_thread_as_it_stood", async () => {
     let threadReads = 0;
     let resolves = 0;

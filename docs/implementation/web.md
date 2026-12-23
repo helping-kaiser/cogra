@@ -587,15 +587,19 @@ the server's ([auth.md "The age check"](auth.md#the-age-check)).
 
 ### The way back to a thread over a list
 
-A door followed in the comments sheet over the feed, Saved, History or a
-profile's posts comes back to that list with the sheet over it, both where the
-reader left them (`src/app/comments/thread-over-list.ts`). The arrow's address
-names the post and the comment, and is the list's own again once the sheet
-stands. Where the list no longer holds the post (a reload, a shared link, its
-pages let go), the same address opens the post's page with its thread up. The
-browser's own Back finds the sheet by its history entry; a browser without the
-Navigation API finds the list without it. A thread over a tag's page comes back
-over the post's page.
+A door followed in the comments sheet over the feed, Saved, History, a
+profile's posts or a tag's page comes back to that list with the sheet over it,
+both where the reader left them (`src/app/comments/thread-over-list.ts`). The
+arrow's address names the post and the comment, and is the list's own again once
+the sheet stands. Where the list no longer holds the post (a reload, a shared
+link, its pages let go), the same address opens the post's page with its thread
+up. The browser's own Back finds the sheet by its history entry; a browser
+without the Navigation API finds the list without it.
+
+Over the post's own page and the stream, a thread the address landed on and the
+reader then closed stays closed on the way back to that history entry
+(`src/app/comments/thread-closed.ts`). The entry's own state says so, not the
+address, which the router may answer from what it rendered before.
 
 ### Hidden people in an open thread
 
