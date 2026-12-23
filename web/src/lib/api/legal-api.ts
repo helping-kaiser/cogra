@@ -15,21 +15,21 @@ import {
   type LegalDocumentKind,
   type LegalVersionFieldsFragment,
 } from "@/__generated__/graphql";
-import { textForReader } from "@/lib/legal/language";
+import { legalTexts, type LegalTexts } from "@/lib/legal/language";
 import { failed, fetchOutcome, payloadOutcome, success, viewerField, type Outcome } from "./outcome";
 
-/** One document's text as the page shows it, in the language the reader gets. */
+/** One version of a document as the page shows it, in the languages it switches between. */
 export type LegalReading = {
-  readonly language: string;
-  readonly body: string;
+  readonly version: number;
+  readonly texts: LegalTexts<{ readonly language: string; readonly body: string }>;
   /** The Terms version this text is, while the reader still has to accept it; else null. */
   readonly toAccept: number | null;
 };
 
 function readingOf(version: LegalVersionFieldsFragment | null | undefined, toAccept: number | null): Outcome<LegalReading> {
-  const text = textForReader(version?.texts ?? []);
-  if (text === null) return failed(new Error("no legal text for this reader"));
-  return success({ language: text.language, body: text.body, toAccept });
+  const texts = legalTexts(version?.texts ?? []);
+  if (version == null || texts === null) return failed(new Error("no legal text for this reader"));
+  return success({ version: version.version, texts, toAccept });
 }
 
 /** A document's version in force, for a reader with nothing to accept. */

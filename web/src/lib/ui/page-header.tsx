@@ -48,6 +48,7 @@ export function PageHeader({
   inGutter = false,
   titleRef,
   titleSelectable = false,
+  titleFocusable = false,
 }: {
   /** The host pads this header by the 24px screen gutter (`px-6`); the band bleeds through it. */
   inGutter?: boolean;
@@ -101,6 +102,8 @@ export function PageHeader({
    * a handle standing alone in a profile's bar. A page's name is chrome.
    */
   titleSelectable?: boolean;
+  /** The host hands the title the focus (through `titleRef`) when what the page shows is replaced. */
+  titleFocusable?: boolean;
 }) {
   return (
     <div>
@@ -133,7 +136,8 @@ export function PageHeader({
             // (`nameInLine`).
             <h1
               ref={titleRef}
-              className={`min-w-0 truncate whitespace-nowrap text-title-large${titleSelectable ? " cg-selectable" : ""}`}
+              tabIndex={titleFocusable ? -1 : undefined}
+              className={`min-w-0 truncate whitespace-nowrap text-title-large${titleSelectable ? " cg-selectable" : ""}${titleFocusable ? " outline-none" : ""}`}
               {...testAttributes(part(node, "title"))}
             >
               {nameInLine(title)}
