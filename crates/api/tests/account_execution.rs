@@ -1969,3 +1969,58 @@ async fn a_deletion_never_moves_an_accounts_updated_at(pool: PgPool) {
     assert_eq!(after["displayName"]["status"], "REDACTED", "{after}");
     assert_eq!(after["updatedAt"], before["updatedAt"]);
 }
+
+const READ_POST_MARK: &str =
+    "query($id: UUID!) { post(id: $id) { removal { at by cause } } }";
+const READ_COMMENT_MARK: &str =
+    "query($id: UUID!) { comment(id: $id) { removal { at by cause } } }";
+
+/// Every reason a tombstone can carry, and what a reader is told for it:
+/// the person's own acts read as theirs, a deletion CoGra carried out
+/// reads PLATFORM with its cause, and a reason this server does not know
+/// reads MODERATION on content and nothing at all on an account. Only
+/// PLATFORM has a cause, and the account's mark has no place for one.
+///
+/// A removal mark names PLATFORM and its cause for the two platform reasons, and no cause for any other.
+/// ´claim:deletion:a-reason-names-its-agent-and-cause´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_removal_reason_names_its_agent_and_cause(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = member(&rig, "sol").await;
+    let node = post(&rig, &sol, "The tide came in.").await;
+    let own_comment = comment(&rig, &sol, &node, "And went out.").await;
+    confirmed(&rig, &sol.token, &sol.email, true).await;
+    pass_deadline(&rig, sol.id).await;
+    tick(&rig).await;
+
+    for (reason, by, cause, account) in [
+        ("user-account-deletion", "ACCOUNT", Value::Null, json!("HOLDER")),
+        ("platform-rules", "PLATFORM", json!("RULES"), json!("PLATFORM")),
+        ("platform-legal", "PLATFORM", json!("LEGAL"), json!("PLATFORM")),
+        ("user-content-removal", "AUTHOR", Value::Null, Value::Null),
+        ("policy", "MODERATION", Value::Null, Value::Null),
+    ] {
+        for table in ["post_versions", "comment_versions", "actor_profile_versions"] {
+            let relabelled = sqlx::query(&format!(
+                "UPDATE {table} SET redaction_reason = $1 WHERE redaction_reason IS NOT NULL"
+            ))
+            .bind(reason)
+            .execute(&rig.pool)
+            .await
+            .expect("relabels")
+            .rows_affected();
+            assert!(relabelled >= 1, "{table} has a tombstone");
+        }
+        let post = rig.gql(None, READ_POST_MARK, json!({ "id": node })).await["post"].clone();
+        let comment = rig
+            .gql(None, READ_COMMENT_MARK, json!({ "id": own_comment }))
+            .await["comment"]
+            .clone();
+        for read in [&post, &comment] {
+            assert_eq!(read["removal"]["by"], by, "{reason}: {read}");
+            assert_eq!(read["removal"]["cause"], cause, "{reason}: {read}");
+        }
+        let read = read_account(&rig, sol.id).await;
+        assert_eq!(read["removal"]["by"], account, "{reason}: {read}");
+    }
+}
