@@ -8422,3 +8422,24 @@ Waits for: jakob's sentence.
 `ComposePickedErrors` keeps the pick region under any number of refusals, and no board shows a count
 that overflows the screen or says which part scrolls (impl seam 786). As built the list scrolls and
 the region's button stays on screen. Waits for: a drawing.
+
+### 421 · The Terms a member reads after accepting an announced version early · *design* · **filed 2026-12-22**
+
+A member can accept an announced version of the Terms before its effective day. No line says which
+text the Terms page shows that member until the day comes: the version in force or the one accepted
+(impl seam 795). It cannot happen before a second version exists. Recommended: the announced version,
+the one the member accepted. Waits for: jakob's sentence, with the launch documents.
+
+### 422 · An announced Privacy Policy before its effective day · *design* · **filed 2026-12-22**
+
+No line says whether the Privacy Policy page shows an announced version before its effective day or
+only the version in force (impl seam 795). It cannot happen before a second version exists.
+Recommended: decided with the launch documents. Waits for: jakob's sentence.
+
+### 423 · An upright clip on an upright stage far squarer than a phone's · *design* · **filed 2026-12-22**
+
+`Reel.md` fills an upright stage with a clip of 9:16 or taller, cut above and below where the stage is
+the less tall shape (jakob 2026-12-22, asked for a phone browser's stage under its bars). On a stage
+barely taller than wide, as a tablet held upright or a narrow desktop window, the same line cuts a
+quarter of the clip or more, and no line limits it. As ruled it fills. Waits for: jakob's sentence on
+a limit, if he wants one.

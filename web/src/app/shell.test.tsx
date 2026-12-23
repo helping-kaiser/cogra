@@ -1,8 +1,9 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { notificationsHref } from "@/lib/notifications/origin";
 import { createTokenStore } from "@/lib/session/token-store";
+import { carrySnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { useScrollHost } from "@/lib/ui/scroll-host";
 import { usePinnedPlace, type ScrollPlace } from "@/lib/ui/scroll-pin";
 import { byNode } from "@/test/data-node";
@@ -33,6 +34,19 @@ beforeEach(() => {
 });
 
 describe("AppShell", () => {
+  // A dead invite link lands a guest on the landing (Main.md:19).
+  it.each(["/", "/feed"])("says a carried snackbar on %s signed out", (path) => {
+    pathname = path;
+    renderWithProviders(
+      <AppShell>
+        <p>content</p>
+      </AppShell>,
+    );
+    act(() => carrySnackbar("Said here."));
+    expect(screen.getByTestId("carried-snackbar")).toHaveTextContent("Said here.");
+    resetCarriedSnackbarForTests();
+  });
+
   it("frames a signed-in viewer with the bottom bar", async () => {
     renderWithProviders(
       <AppShell>

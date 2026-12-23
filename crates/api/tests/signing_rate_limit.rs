@@ -499,6 +499,7 @@ async fn approvable_application(rig: &WireRig, inviter: &Member, handle: &str) -
                 "handle": handle,
                 "email": email,
                 "password": "an applicant's password",
+                "dateOfBirth": rig::ADULT_BIRTH,
             }}),
         )
         .await;
