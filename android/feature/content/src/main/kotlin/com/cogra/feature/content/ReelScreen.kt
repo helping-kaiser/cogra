@@ -96,6 +96,7 @@ import com.cogra.core.designsystem.v2.media.ReelRailAuthor
 import com.cogra.core.designsystem.v2.media.RemovedPlaceholder
 import com.cogra.core.designsystem.v2.media.SensitiveVeil
 import com.cogra.core.designsystem.v2.media.SoundDisc
+import com.cogra.core.designsystem.v2.media.VeilFaultsSpeakOn
 import com.cogra.core.designsystem.v2.media.VideoControls
 import com.cogra.core.designsystem.v2.media.VideoPlayer
 import com.cogra.core.designsystem.v2.media.VideoSurfaceType
@@ -598,6 +599,7 @@ internal fun ReelScreen(
     // think-twice dialog — each a window of its own — announce themselves here,
     // and the clip stops under any of them ([CoveringLayers]).
     val layers = rememberCoveringLayers()
+    VeilFaultsSpeakOn(snackbar)
     val sheetUp = covered || refsFor != null || layers.cover != null
     val menu = rememberStreamMenuSheets()
     // THE STATUS STRIP SHOWS THE STREAM'S DARK GROUND with light icons while

@@ -106,7 +106,9 @@ class RepositoriesTest {
                "user":{"__typename":"User","id":"u1"}},
                "expiresAt":"2026-08-07T12:00:00+00:00","userErrors":[]}}}""",
         )
-        val tokens = (onboarding.register("l", "h", "e@x.com", "p".repeat(12), "phone") as Outcome.Success).value
+        val outcome = onboarding.register("l", "h", "e@x.com", "p".repeat(12), "1996-11-07", "phone")
+        val tokens = (outcome as Outcome.Success).value
+        assertThat(server.takeRequest().body.readUtf8()).contains("\"dateOfBirth\":\"1996-11-07\"")
         // The pair carries the account it authenticates.
         assertThat(tokens).isEqualTo(AuthTokens("a", "r", "u1"))
     }
@@ -142,11 +144,26 @@ class RepositoriesTest {
                "userErrors":[{"__typename":"UserError","message":"taken",
                "code":"HANDLE_TAKEN","field":["input","handle"]}]}}}""",
         )
-        val refused = onboarding.register("l", "h", "e@x.com", "p".repeat(12), null)
+        val refused = onboarding.register("l", "h", "e@x.com", "p".repeat(12), "1996-11-07", null)
             as Outcome.Refused
         val error = refused.errors.single()
         assertThat(error.code).isEqualTo(ErrorCode.HANDLE_TAKEN)
         assertThat(error.field).containsExactly("input", "handle").inOrder()
+    }
+
+    @Test
+    fun anUnderageRefusalCarriesItsCodeAndTheDatesPath() = runTest {
+        val onboarding = OnboardingRepositoryImpl(client, guard())
+        enqueue(
+            """{"data":{"register":{"__typename":"RegisterPayload",
+               "auth":null,"expiresAt":null,
+               "userErrors":[{"__typename":"UserError","message":"no",
+               "code":"UNDERAGE","field":["dateOfBirth"]}]}}}""",
+        )
+        val refused = onboarding.register("l", "h", "e@x.com", "p".repeat(12), "2015-01-01", null)
+            as Outcome.Refused
+        assertThat(refused.errors.single().code).isEqualTo(ErrorCode.UNDERAGE)
+        assertThat(refused.errors.single().field).containsExactly("dateOfBirth")
     }
 
     @Test
@@ -158,7 +175,7 @@ class RepositoriesTest {
                "userErrors":[{"__typename":"UserError","message":"new refusal",
                "code":"SOME_FUTURE_CODE","field":null}]}}}""",
         )
-        val refused = onboarding.register("l", "h", "e@x.com", "p".repeat(12), null)
+        val refused = onboarding.register("l", "h", "e@x.com", "p".repeat(12), "1996-11-07", null)
             as Outcome.Refused
         assertThat(refused.errors.single().code).isEqualTo(ErrorCode.UNKNOWN)
     }

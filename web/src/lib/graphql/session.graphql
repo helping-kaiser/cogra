@@ -8,6 +8,8 @@ mutation LogIn($input: LogInInput!) {
       refreshToken
       user {
         id
+        # The freeze standing on the account, heard in `apollo-link.ts`.
+        accountFreeze
       }
     }
     reuseDetectedAt
@@ -24,6 +26,8 @@ mutation RefreshSession($input: RefreshSessionInput!) {
       refreshToken
       user {
         id
+        # The freeze standing on the account, heard in `apollo-link.ts`.
+        accountFreeze
       }
     }
     userErrors {
