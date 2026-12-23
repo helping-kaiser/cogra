@@ -37,11 +37,15 @@
 //   sign-in, deletes the dead ciphertext, and posts a one-time notice.
 //
 // WHAT THIS ENGINE NEVER DESTROYS: an unbacked key, and any key on a session
-// ended elsewhere. The one deletion of locked material is PR-62's, behind a
-// server answer that the lock is gone; the one purge of key material is a
-// backed key's at the person's own `Sign out, keep them locked` (the lock's
-// commit with `purgeUnsealedKey`), and the lock's commit removes the
-// plaintext only in the same transaction that writes its ciphertext.
+// ended elsewhere. The engine's one deletion of locked material is PR-62's, of
+// a set nothing can open; its one purge of key material is a backed key's at
+// the person's own `Sign out, keep them locked` (the lock's commit with
+// `purgeUnsealedKey`), and the lock's commit removes the plaintext only in the
+// same transaction that writes its ciphertext. Outside the engine, a "don't
+// remember" account's key material is also removed at its own sign-out
+// (`use-sign-out.tsx`, never while its slot is locked) and at its deletion
+// (`device-removal.ts`, a locked set included), and every account's by
+// `Erase everything` (`erase-everything.ts`).
 
 import type { Outcome } from "@/lib/api/outcome";
 import { answerLost, hasCode, refusedAsFrozen } from "@/lib/api/outcome";

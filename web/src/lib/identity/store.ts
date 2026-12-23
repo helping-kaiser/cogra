@@ -750,11 +750,12 @@ export function createIdentityStore(deps: {
         tx.objectStore(ACTOR).delete(account);
         tx.objectStore(BACKUP).delete(account);
         tx.objectStore(UX).delete(account);
-        // The held lock's local half goes with the slot it guarded; the
-        // caller discards the server half first (sign-out-custody §3.3,
-        // "living until it is discarded"). A locked set is never in this
-        // transaction — a purge runs while signed in, and no signed-in
-        // slot is locked.
+        // The held lock's local half goes with the slot it guarded; its
+        // server half is discarded by the sign-out before this, or went with
+        // a deleted account. A locked set is not in this transaction, yet the
+        // ux record deleted above holds its lock id, and a signed-in slot can
+        // be locked (a freeze keeps the lock shut): the sign-out skips a
+        // locked slot, and account deletion deletes the set too.
         tx.objectStore(LOCK_KEY).delete(account);
         const handshakes = tx.objectStore(HANDSHAKE);
         const keys = handshakes.getAllKeys();
