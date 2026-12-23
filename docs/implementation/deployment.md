@@ -235,7 +235,7 @@ table alone. The rules:
 
 | Image | Built from | Contents |
 |---|---|---|
-| `cogra-api` | [`deploy/Containerfile.api`](../../deploy/Containerfile.api) | `api`, `bootstrap`, `release` on Ubuntu 24.04 with its `ffmpeg` and `ca-certificates`; the migrations directory, read only; user `cogra` (10001) |
+| `cogra-api` | [`deploy/Containerfile.api`](../../deploy/Containerfile.api) | `api`, `bootstrap`, `release`, `account` on Ubuntu 24.04 with its `ffmpeg` and `ca-certificates`; the migrations directory, read only; user `cogra` (10001) |
 | `cogra-web` | [`deploy/Containerfile.web`](../../deploy/Containerfile.web) | the `next build` output and production dependencies on Node 24.18.0 (`web/.nvmrc`); user `node` |
 | `cogra-ranker` | [`crates/ranker-server/Containerfile`](../../crates/ranker-server/Containerfile) | `cogra-ranker` on Debian slim; user `ranker` |
 
@@ -858,6 +858,17 @@ build serves ([development.md](development.md#the-release-cli)):
 ```bash
 sudo podman exec -i cogra-prod-api release publish --component web --version <v> \
   --notes-file /dev/stdin < notes.txt
+```
+
+## Account freezes
+
+An account's freeze is the image's `account` binary
+([development.md](development.md#the-account-cli)), run in the
+instance's API container, whose environment names the database:
+
+```bash
+sudo podman exec cogra-prod-api account show <handle|id>
+sudo podman exec cogra-prod-api account freeze <handle|id>
 ```
 
 ## Postgres upgrades
