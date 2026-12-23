@@ -2,7 +2,8 @@
 
 // THE DIALOG SURFACE (design/components/core/JoinPrompt.jsx `DialogSurface`):
 // a headline-small title, the body in the secondary ink, and the answers on
-// one right-aligned row — over a scrim, the page beneath inert.
+// one right-aligned row, or one per row where there are three — over a scrim,
+// the page beneath inert.
 //
 // Built on the native modal `<dialog>`, as `HelpDialog` and `RemoveConfirm`
 // are: the top layer, the backdrop, modal focus containment and Escape come
@@ -34,10 +35,18 @@ export const DIALOG_SURFACE_BODY = "mt-4 flex flex-col gap-4 text-body-medium te
 /** The answers' row, `space-6` under the body (JoinPrompt.jsx `DialogSurface`). */
 export const DIALOG_SURFACE_ACTIONS = "mt-6 flex flex-wrap items-center justify-end gap-2";
 
+/**
+ * THREE ANSWERS STAND ONE PER ROW, end-aligned, in their order
+ * (ShowSensitiveConfirm.md, "as every dialog with three answers stands them"):
+ * they do not fit one row at the house width.
+ */
+export const DIALOG_SURFACE_STACKED_ACTIONS = "mt-6 flex flex-col items-end gap-2";
+
 export function DialogSurface({
   title,
-  body,
+  body = [],
   actions,
+  stacked = false,
   onDismiss,
   locked = false,
   node,
@@ -50,11 +59,13 @@ export function DialogSurface({
   /**
    * One paragraph per entry, in the secondary ink. A string is wrapped in a
    * paragraph; a node is placed as it is, for a line that carries more than
-   * words (the master's `asParagraphs`).
+   * words (the master's `asParagraphs`). None where the title is the question.
    */
-  body: readonly ReactNode[];
+  body?: readonly ReactNode[];
   /** The answers, right-aligned on one row. */
   actions: ReactNode;
+  /** Three answers stand one per row (`DIALOG_SURFACE_STACKED_ACTIONS`). */
+  stacked?: boolean;
   /** Scrim, Escape or system Back — ignored while `locked`. */
   onDismiss: () => void;
   locked?: boolean;
@@ -113,17 +124,19 @@ export function DialogSurface({
       {/* TEXT THAT WRAPS (JoinPrompt.jsx `DialogSurface`, round 40): the title
           and the body wrap at their spaces; a handle in them is one unit
           (`nameInText`), whole on a line or end-cut past one. */}
-      <div className={DIALOG_SURFACE_BODY} {...testAttributes(part(node, "body"))}>
-        {body.map((paragraph, index) =>
-          typeof paragraph === "string" ? (
-            <p key={paragraph} className="m-0">
-              {nameInText(paragraph)}
-            </p>
-          ) : (
-            <Fragment key={index}>{paragraph}</Fragment>
-          ),
-        )}
-      </div>
+      {body.length > 0 && (
+        <div className={DIALOG_SURFACE_BODY} {...testAttributes(part(node, "body"))}>
+          {body.map((paragraph, index) =>
+            typeof paragraph === "string" ? (
+              <p key={paragraph} className="m-0">
+                {nameInText(paragraph)}
+              </p>
+            ) : (
+              <Fragment key={index}>{paragraph}</Fragment>
+            ),
+          )}
+        </div>
+      )}
       {line !== undefined && (
         <p
           role="alert"
@@ -134,7 +147,7 @@ export function DialogSurface({
         </p>
       )}
       {children}
-      <div className={DIALOG_SURFACE_ACTIONS}>{actions}</div>
+      <div className={stacked ? DIALOG_SURFACE_STACKED_ACTIONS : DIALOG_SURFACE_ACTIONS}>{actions}</div>
     </dialog>
   );
 }

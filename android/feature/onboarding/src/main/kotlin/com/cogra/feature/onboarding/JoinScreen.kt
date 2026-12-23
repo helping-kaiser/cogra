@@ -76,6 +76,8 @@ fun JoinRoute(
     inviter: InviterView,
     onBack: () -> Unit,
     onAbout: () -> Unit,
+    onTerms: () -> Unit,
+    onPrivacy: () -> Unit,
     onSignIn: () -> Unit,
     /** The registration found the link spent: the door's unusable reading takes over. */
     onSpent: () -> Unit,
@@ -86,8 +88,8 @@ fun JoinRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.spent) { if (state.spent) onSpent() }
     LaunchedEffect(state.created) { if (state.created) onCreated() }
-    // Join.md:53 — the arrow, the "?" and Sign in refuse a press while
-    // Create account waits on its answer, and none of them dims.
+    // Join.md:53 — the arrow, the "?", Sign in and the two legal doors
+    // refuse a press while Create account waits on its answer, and none of them dims.
     val unlessWaiting: (() -> Unit) -> () -> Unit = { action -> { if (!state.inFlight) action() } }
     JoinScreen(
         state = state,
@@ -99,6 +101,8 @@ fun JoinRoute(
         onSubmit = { viewModel.onSubmit(inviteId) },
         onBack = unlessWaiting(onBack),
         onAbout = unlessWaiting(onAbout),
+        onTerms = unlessWaiting(onTerms),
+        onPrivacy = unlessWaiting(onPrivacy),
         onSignIn = unlessWaiting {
             viewModel.onLeave()
             onSignIn()
@@ -117,6 +121,8 @@ fun JoinScreen(
     onConfirmChange: (String) -> Unit = {},
     onBack: () -> Unit = {},
     onAbout: () -> Unit = {},
+    onTerms: () -> Unit = {},
+    onPrivacy: () -> Unit = {},
     onSignIn: () -> Unit = {},
 ) {
     Scaffold(
@@ -148,14 +154,20 @@ fun JoinScreen(
             Spacer(Modifier.height(32.dp))
             Fields(state, FieldEdits(onHandleChange, onEmailChange, onPasswordChange, onConfirmChange), onSubmit)
             Spacer(Modifier.height(24.dp))
-            Actions(state, onSubmit, onSignIn)
+            Actions(state, onSubmit, onSignIn, onTerms, onPrivacy)
         }
     }
 }
 
 /** The commit stack: the fault, the accept sentence, Create account, Sign in, the notice. */
 @Composable
-private fun Actions(state: JoinUiState, onSubmit: () -> Unit, onSignIn: () -> Unit) {
+private fun Actions(
+    state: JoinUiState,
+    onSubmit: () -> Unit,
+    onSignIn: () -> Unit,
+    onTerms: () -> Unit,
+    onPrivacy: () -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -177,6 +189,7 @@ private fun Actions(state: JoinUiState, onSubmit: () -> Unit, onSignIn: () -> Un
         LegalLine(
             sentence = stringResource(R.string.join_terms),
             door = stringResource(R.string.join_terms_door),
+            onOpen = onTerms,
             node = JOIN / "terms",
         )
         WaitingCommit(
@@ -203,6 +216,7 @@ private fun Actions(state: JoinUiState, onSubmit: () -> Unit, onSignIn: () -> Un
         LegalLine(
             sentence = stringResource(R.string.join_privacy),
             door = stringResource(R.string.join_privacy_door),
+            onOpen = onPrivacy,
             node = JOIN / "privacy",
         )
     }
@@ -312,13 +326,9 @@ private fun Fields(state: JoinUiState, edits: FieldEdits, onSubmit: () -> Unit) 
 
 /**
  * One of the registration's two legal lines, its [door] a link inside the
- * sentence (the board's `<a>`: `primary`, underlined).
- *
- * THE DOORS OPEN NOTHING YET. The Terms and the Privacy Policy are a launch
- * task — the documents are not written — so the link is drawn and named as
- * the board draws it but answers no tap, as the web's inert doors do.
- * Join.md:95-97 also asks that the form keep every field as it was left on
- * the way back from those pages, which is untestable until the pages exist.
+ * sentence (the board's `<a>`: `primary`, underlined). The page it opens goes
+ * over the form, whose fields stay as typed with the form's own ViewModel, in
+ * memory alone (Join.md:107, 109).
  *
  * THE DOOR IS ITS OWN NODE (`join.terms.open`, `join.privacy.open`): Compose
  * gives a text link no node a tag can reach, so the door's words are marked
@@ -326,7 +336,7 @@ private fun Fields(state: JoinUiState, edits: FieldEdits, onSubmit: () -> Unit) 
  * bounds the link answers on.
  */
 @Composable
-private fun LegalLine(sentence: String, door: String, node: DataNode) {
+private fun LegalLine(sentence: String, door: String, onOpen: () -> Unit, node: DataNode) {
     val doorStyle = TextLinkStyles(
         style = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline),
     )
@@ -336,7 +346,7 @@ private fun LegalLine(sentence: String, door: String, node: DataNode) {
             append(sentence)
         } else {
             append(sentence.substring(0, start))
-            withLink(LinkAnnotation.Clickable(tag = door, styles = doorStyle) {}) { append(door) }
+            withLink(LinkAnnotation.Clickable(tag = door, styles = doorStyle) { onOpen() }) { append(door) }
             append(sentence.substring(start + door.length))
         }
     }

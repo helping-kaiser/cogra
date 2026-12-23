@@ -1,6 +1,6 @@
-// THE FORM'S TWO LEGAL DOORS AND THE WAY BACK (Join.md; Terms.md, Privacy.md):
-// each opens its page naming this form, and the form comes back with every
-// field as the reader left it.
+// THE PAGES THE FORM OPENS AND THE WAY BACK (Join.md; About.md, Terms.md,
+// Privacy.md): each names this form, and the form comes back with every field as
+// the reader left it.
 
 import type { ComponentProps, MouseEvent } from "react";
 
@@ -12,9 +12,9 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { forgetTyped, JoinView } from "./join-view";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
-
 const { navigated } = vi.hoisted(() => ({ navigated: vi.fn() }));
+// The "?" is a button, so its trip is the router's.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: navigated }) }));
 // Next's own link needs its running router: a plain click its `onClick` let
 // through is a client navigation, which is when Next calls `onNavigate`.
 vi.mock("next/link", () => ({
@@ -74,10 +74,12 @@ beforeEach(() => {
   );
 });
 
-describe.each([
+const LEGAL = [
   { door: "join.terms.open", name: "Terms", path: "/terms" },
   { door: "join.privacy.open", name: "Privacy Policy", path: "/privacy" },
-])("the $name door", ({ door, name, path }) => {
+];
+
+describe.each(LEGAL)("the $name door", ({ door, name, path }) => {
   it("is a link to its page that names this form and the way it was reached", async () => {
     const leave = await openForm();
     expect(screen.getByRole("link", { name })).toBe(screen.getByTestId(door));
@@ -86,7 +88,9 @@ describe.each([
     await openForm(ID, "door");
     expect(screen.getByTestId(door)).toHaveAttribute("href", `${path}?from=join&invite=${ID}&door=1`);
   });
+});
 
+describe.each([...LEGAL, { door: "join.header.help", name: "About CoGra", path: "/about" }])("the trip to $name", ({ door }) => {
   it.each([
     { state: "filled", typed: ["ada", "ada@example.org", "correct horse battery", "correct horse battery"] },
     { state: "half-filled", typed: ["ada", "", "correct ho", ""] },

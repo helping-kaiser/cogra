@@ -305,6 +305,7 @@ is active until resolved.
 | `ComposePost(postId?)` (the bar's center action) | signed in | `/compose` (+`?post=<id>`) |
 | `Invites` (entry on the own profile) | signed in | `/invites` |
 | `Settings` (gear on the own profile) | signed in | `/settings` |
+| `Terms(plainBack)`, `PrivacyPolicy(plainBack)` | both (public read) | `/terms`, `/privacy` |
 | `KeyExport` | signed in | `/settings/key` |
 | `KeyCeremony` | signed in | `/key` |
 | `Restore` | signed in | `/restore` |
@@ -355,6 +356,30 @@ orientation sensor (`PhoneTurn.kt`), under the reader's auto-rotate
 setting. On displays of 600dp and more
 [Android 16 ignores the lock](https://developer.android.com/develop/ui/compose/layouts/adaptive/app-orientation-aspect-ratio-resizability),
 and the app leaves that to the platform.
+
+### The legal pages
+
+The Terms and the Privacy Policy are one reading page (`feature:legal`),
+opened from the join form's two legal lines and from the Settings rows.
+**The text is the API's, never the app's**: `Query.legalDocument`
+([api-spec.md "Legal texts"](api-spec.md#legal-texts)) serves it, and a
+read that brings none says so over `Retry`. The reader gets the version in
+force, in the app's language where it is published and in English otherwise
+(`core:domain`, `forReader`).
+
+The body is Markdown, drawn in Compose by
+[multiplatform-markdown-renderer](https://github.com/mikepenz/multiplatform-markdown-renderer)
+over JetBrains' parser. It draws the set the web draws
+([web.md "The legal pages"](web.md#the-legal-pages)), and what it has no
+drawing for keeps its words the same way. The library's defaults drop some
+of them (raw HTML, a picture's description, a long table cell), so
+`feature:legal` fills its inline and component hooks. Links leave the app
+through Compose's `LinkAnnotation.Url`; a target inside the page is plain
+words.
+
+The back arrow is a plain `Back` over the join form and `Back to settings`
+over Settings (`plainBack`). The join form's fields, passwords included,
+stay in its own ViewModel under the page: in memory, never saved.
 
 ## Module layout
 
