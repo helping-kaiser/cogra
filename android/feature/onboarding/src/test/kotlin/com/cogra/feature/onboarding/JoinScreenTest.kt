@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import com.cogra.core.designsystem.NameUnits
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.BirthDate
 import com.cogra.domain.InviterView
@@ -37,6 +38,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.IOException
 
 /** A registration that answers only when the test lets it. */
@@ -146,6 +148,32 @@ class JoinScreenTest {
             JoinScreen(JoinUiState(), InviterView(handle = "mira", displayName = "mira"), {}, {}, {}, {})
         }
         tag("join.title").assertTextEquals("mira invited you")
+    }
+
+    // Join.jsx, JoinErrors.jsx, jakob N7 — the quiet head stands behind the
+    // inviter's picture: 8 under the 48dp header and out to both screen edges,
+    // the picture 56 below its top. Hidden from assistive technology (Join.md:131).
+    @Test
+    @Config(qualifiers = "w390dp-h844dp")
+    fun theQuietHeadStandsBehindTheInvitersPicture() {
+        show()
+        val head = tag("entry_head").fetchSemanticsNode()
+        assertThat(head.positionInRoot.y).isWithin(1f).of(56f)
+        assertThat(head.positionInRoot.x).isEqualTo(0f)
+        assertThat(head.size.width).isEqualTo(390)
+        assertThat(head.size.height).isEqualTo(132)
+        assertThat(top("join.avatar")).isWithin(1f).of(56f + 56f)
+        tag("entry_head").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
+        assertThat(compose.onNodeWithTag("entry_head").fetchSemanticsNode().children).isEmpty()
+    }
+
+    // Join.md:13 — the name is one unit that never stands on two lines, and
+    // so is the handle in the line under it.
+    @Test
+    fun theInvitersNameAndHandleAreUnits() {
+        show()
+        tag("join.title").assert(SemanticsMatcher.expectValue(NameUnits, listOf("Mira Voss")))
+        tag("join.body").assert(SemanticsMatcher.keyIsDefined(NameUnits))
     }
 
     // Join.md:11 — ALWAYS the header's arrow reads a plain Back, with no origin noun.

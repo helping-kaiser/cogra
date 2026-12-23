@@ -4,9 +4,13 @@
     <string name="login_email">Email</string>
     <string name="login_password">Password</string>
     <string name="login_submit">Sign in</string>
+    <!-- SignIn.md:39, copy-voice "Commits that wait". -->
+    <string name="login_in_flight">Signing in…</string>
+    <!-- SignIn.md:87: spoken, never drawn. -->
+    <string name="login_waiting">Waiting for your email and password</string>
     <string name="login_forgot">Forgot password?</string>
     <string name="login_join">New here? Enter your invite</string>
-    <string name="login_browse">Just looking? Browse the feed</string>
+    <string name="login_browse">Just looking? Browse the feed →</string>
     <string name="login_invalid_credentials">That email and password don\'t match.</string>
     <string name="auth_dont_remember">Don\'t remember this account on this device</string>
 
@@ -55,10 +59,11 @@
     <string name="reset_new_rate_limited">Too many tries. Wait a little, then try again.</string>
     <string name="reset_new_not_through">That didn\'t go through. Try again.</string>
 
-    <string name="error_generic">Something went wrong. Try again.</string>
     <string name="error_transport">Can\'t reach the server. Check your connection and try again.</string>
-    <!-- SignIn.md:71: no answer reached the device; Sign in is the retry. -->
+    <!-- SignIn.md:75: no answer reached the device; Sign in is the retry. -->
     <string name="login_no_answer">That didn\'t send. Try again.</string>
+    <!-- SignIn.md:77: INTERNAL, or a BAD_INPUT naming no field. -->
+    <string name="login_not_through">That didn\'t go through. Try again.</string>
     <!-- SignInLimited.md:3, copy-voice "Sign in, too many tries": the login backoff, no figure. -->
     <string name="error_rate_limited">Too many tries in a row. Wait a moment, then try again.</string>
 </resources>

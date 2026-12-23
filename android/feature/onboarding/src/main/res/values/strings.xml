@@ -2,7 +2,7 @@
 <resources>
     <!-- The invite door (InviteEntry; JoinInvalid is its unusable reading). copy-voice: the invite door, JoinInvalid's lines. -->
     <string name="invite_title">Enter your invite</string>
-    <string name="invite_lead">CoGra is invite-only. Paste your invite link to get started.</string>
+    <string name="invite_lead">CoGra is invite-only.</string>
     <string name="invite_invalid_title">This invite can\'t be used anymore</string>
     <string name="invite_invalid_lead">It may have expired or already been used. Ask the person who invited you for a new link.</string>
     <string name="invite_input">Invite link</string>
@@ -86,16 +86,16 @@
     <!-- The illustrations' fixture words (the boards' drawn content, not product copy). -->
     <string name="intro_caption_you">you</string>
     <string name="intro_caption_a_post">a post</string>
-    <string name="intro_steps_post_title">Low tide at six tomorrow — anyone walking the flats?</string>
+    <string name="intro_steps_post_title">Up at the lake on Sunday, anyone coming?</string>
     <string name="intro_steps_post_age">1h</string>
-    <string name="intro_public_pair">\@ada and \@tobias</string>
+    <string name="intro_public_pair">\@cogra_dev and \@tobias</string>
     <string name="intro_public_bubble_1">Feels weird chatting where anyone can read it.</string>
     <string name="intro_public_bubble_2">Nobody here pretends my thumbs have privacy. Meta and TikTok just read quieter.</string>
     <string name="intro_public_bubble_3">At least our eavesdroppers can say hi.</string>
     <string name="intro_public_comment_age">2h</string>
     <string name="intro_public_comment">Hi.</string>
     <string name="intro_layers_post_age">4h</string>
-    <string name="intro_layers_post_title">Sunday at the tide market</string>
+    <string name="intro_layers_post_title">From the workbench</string>
 
     <!-- The verification link's landing in the app (VerifiedApp, VerifyExpired). copy-voice: `Go to the feed`, the dead verify link's heading and paragraph, VerifyExpired's resend lines, the link check's two fault lines. -->
     <string name="verify_title">Email verified</string>

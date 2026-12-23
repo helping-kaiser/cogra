@@ -2,6 +2,7 @@ package com.cogra.feature.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.InviteCheck
 import com.cogra.domain.InviterView
 import com.cogra.domain.Outcome
@@ -32,6 +33,8 @@ data class InviteEntryUiState(
     val notALink: Boolean = false,
     /** No answer reached the device: the line above Continue, Continue the retry. */
     val noAnswer: Boolean = false,
+    /** The server answered INTERNAL, which says nothing of the link: Continue is the retry. */
+    val notThrough: Boolean = false,
     val exit: InviteEntryExit? = null,
 ) {
     /** Continue waits while the field is empty (InviteEntry.md, JoinInvalid.md:41). */
@@ -71,10 +74,10 @@ class InviteEntryViewModel @Inject constructor(
         val current = _state.value
         if (current.inFlight || current.waiting) return
         val id = extractInviteId(current.input) ?: run {
-            _state.update { it.copy(notALink = true, noAnswer = false) }
+            _state.update { it.copy(notALink = true, noAnswer = false, notThrough = false) }
             return
         }
-        _state.update { it.copy(inFlight = true, notALink = false, noAnswer = false) }
+        _state.update { it.copy(inFlight = true, notALink = false, noAnswer = false, notThrough = false) }
         check(id, arrival = false)
     }
 
@@ -97,10 +100,17 @@ class InviteEntryViewModel @Inject constructor(
                     refused(state, arrival)
                 }
             }
-            is Outcome.Refused -> refused(state, arrival)
+            is Outcome.Refused -> if (outcome.errors.any { it.code in SILENT_ON_THE_LINK }) {
+                state.copy(notThrough = true)
+            } else {
+                refused(state, arrival)
+            }
             is Outcome.Failed -> state.copy(noAnswer = true)
         }
 
     private fun refused(state: InviteEntryUiState, arrival: Boolean) =
         if (arrival) state.copy(exit = InviteEntryExit.DeadArrival) else state.copy(invalid = true)
 }
+
+/** The refusals that say nothing of the link itself (InviteEntry.md:23, JoinInvalid.md:31). */
+private val SILENT_ON_THE_LINK = setOf(ErrorCode.INTERNAL, ErrorCode.UNKNOWN)

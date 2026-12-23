@@ -87,12 +87,12 @@ private const val STAGE_WIDTH = 342
 /** The stage's registered name (`_shared.jsx` intro block: `stage`). */
 private val StageNode: DataNode = IntroNode / "stage"
 
-// The canvas's fixture people, as the boards name them (`_shared.jsx` ADA,
-// TOBIAS, SOL, MIRA). They are the drawing's content, never the reader's.
-private const val ADA = "Ada Okonkwo"
+// The canvas's people, as the boards name them (`_shared.jsx` COGRA_DEV, the
+// official account, TOBIAS, SOL). They are the drawing's content, never the reader's.
+private const val COGRA_DEV = "CoGra Dev"
+private const val COGRA_DEV_HANDLE = "cogra_dev"
 private const val TOBIAS = "Tobias Lindqvist"
 private const val SOL = "Sol Ferreira"
-private const val MIRA = "Mira Voss"
 
 /** The drawn stage for [card], at its board's size, scaled to the column. */
 @Suppress("MagicNumber")
@@ -278,10 +278,10 @@ private fun BoxScope.StepsStage() {
         head(ink, 166 to 118, 176 to 118, 171 to 128)
     }
     Face(61, 44, SOL)
-    Face(171, 44, ADA, photo = R.drawable.intro_comment_camera)
+    Face(171, 44, COGRA_DEV, photo = R.drawable.intro_flower)
     Face(281, 44, TOBIAS)
     Caption(stringResource(R.string.intro_caption_you), 61, 72)
-    Caption("@ada", 171, 72)
+    Caption("@$COGRA_DEV_HANDLE", 171, 72)
     Caption("@tobias", 281, 72)
     // The post as a likeness: `PostCard`'s author line, title and picture.
     Column(Modifier.offset(y = 130.dp).width(STAGE_WIDTH.dp).cardLikeness()) {
@@ -294,7 +294,7 @@ private fun BoxScope.StepsStage() {
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
         )
-        FixturePhoto(R.drawable.intro_post_photo, Modifier.fillMaxWidth().height(130.dp))
+        FixturePhoto(R.drawable.intro_lake, Modifier.fillMaxWidth().height(130.dp))
     }
 }
 
@@ -329,9 +329,9 @@ private fun BoxScope.ShapeStage() {
     Face(171, 250, SOL, size = 36)
     Caption(stringResource(R.string.intro_caption_you), 171, 212)
     INTRO_EDGES.forEach { (emoji, x) -> EdgeFace(emoji, x) }
-    Face(40, 352, ADA, size = 30, photo = R.drawable.intro_comment_camera)
+    Face(40, 352, COGRA_DEV, size = 30, photo = R.drawable.intro_flower)
     FixturePhoto(
-        R.drawable.intro_post_photo,
+        R.drawable.intro_lake,
         Modifier.offset(112.dp, 337.dp).size(30.dp).clip(MaterialTheme.shapes.small),
     )
     Box(
@@ -346,7 +346,7 @@ private fun BoxScope.ShapeStage() {
         Text("#", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Face(302, 352, TOBIAS, size = 30)
-    Caption("@ada", 40, 370, width = 80)
+    Caption("@$COGRA_DEV_HANDLE", 40, 370, width = 80)
     Caption(stringResource(R.string.intro_caption_a_post), 127, 370, width = 80)
     Caption("#coastroad", 215, 370, width = 80)
     Caption("@tobias", 302, 370, width = 80)
@@ -390,7 +390,7 @@ private fun BoxScope.PublicStage() {
                 .padding(12.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FixturePhoto(R.drawable.intro_comment_camera, Modifier.size(24.dp).clip(CircleShape))
+                FixturePhoto(R.drawable.intro_flower, Modifier.size(24.dp).clip(CircleShape))
                 MonogramAvatar(name = TOBIAS, size = 24.dp)
                 Text(
                     stringResource(R.string.intro_public_pair),
@@ -489,8 +489,8 @@ private fun Bubble(text: String, maxWidth: Int, theirs: Boolean, fill: Color, in
 @Composable
 private fun BoxScope.LayersStage() {
     val small = MaterialTheme.shapes.small
-    FixturePhoto(R.drawable.intro_gallery_honey, Modifier.offset(44.dp, 0.dp).size(100.dp, 76.dp).clip(small))
-    FixturePhoto(R.drawable.intro_gallery_grapes, Modifier.offset(198.dp, 0.dp).size(100.dp, 76.dp).clip(small))
+    FixturePhoto(R.drawable.intro_earrings, Modifier.offset(44.dp, 0.dp).size(100.dp, 76.dp).clip(small))
+    FixturePhoto(R.drawable.intro_cup, Modifier.offset(198.dp, 0.dp).size(100.dp, 76.dp).clip(small))
     Lines { ink ->
         curve(ink, 94 to 84, 94 to 102, 140 to 96, 140 to 104)
         head(ink, 135 to 104, 145 to 104, 140 to 114)
@@ -502,7 +502,12 @@ private fun BoxScope.LayersStage() {
     Plate(x = 14, y = 130, width = 314, fill = MaterialTheme.colorScheme.surfaceContainerHigh)
     Column(Modifier.offset(y = 140.dp).width(STAGE_WIDTH.dp).cardLikeness()) {
         Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            AuthorLine(MIRA, "mira", stringResource(R.string.intro_layers_post_age), photo = R.drawable.intro_inviter)
+            AuthorLine(
+                COGRA_DEV,
+                COGRA_DEV_HANDLE,
+                stringResource(R.string.intro_layers_post_age),
+                photo = R.drawable.intro_flower,
+            )
         }
         Text(
             text = stringResource(R.string.intro_layers_post_title),
@@ -511,7 +516,7 @@ private fun BoxScope.LayersStage() {
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            listOf(R.drawable.intro_gallery_market, R.drawable.intro_gallery_honey, R.drawable.intro_gallery_grapes)
+            listOf(R.drawable.intro_workbench, R.drawable.intro_earrings, R.drawable.intro_cup)
                 .forEach { FixturePhoto(it, Modifier.weight(1f).height(88.dp)) }
         }
     }
