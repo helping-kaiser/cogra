@@ -56,6 +56,7 @@ import com.cogra.app.ui.CograBottomBar
 import com.cogra.app.ui.DeviceLockKeeper
 import com.cogra.app.ui.DidntSignKeeper
 import com.cogra.app.ui.SecurityNoticeHost
+import com.cogra.app.ui.TermsAcceptedHost
 import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.LocalGuestGate
@@ -413,6 +414,7 @@ private fun CograNavGraphContent(
         scope = shellScope,
         postLockedLine = stringResource(ProfileR.string.profile_mention_locked),
     )
+    TermsAcceptedHost(onSay = shell::announce)
 
     // The shell: one scaffold owning the bottom bar and the shell-level
     // snackbar host (design.md §6) — one frame for every viewer: the bar

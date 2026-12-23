@@ -1130,6 +1130,7 @@ export function SettingsView({
 
       {confirmOpen && (
         <SignOutConfirm
+          store={store}
           onMakeCode={() => {
             setConfirmOpen(false);
             router.push("/settings/backup");
