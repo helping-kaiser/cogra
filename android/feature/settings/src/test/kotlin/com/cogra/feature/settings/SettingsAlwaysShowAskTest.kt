@@ -49,6 +49,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 import java.io.IOException
 
@@ -141,11 +142,12 @@ class SettingsAlwaysShowAskTest {
         compose.waitForIdle()
     }
 
+    /** Above the dialog's window, which wraps its content: the scrim, wherever the window stands. */
     private fun tapTheScrim() {
         compose.runOnIdle {
             val now = SystemClock.uptimeMillis()
             listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach { action ->
-                val event = MotionEvent.obtain(now, now, action, 1f, 1f, 0)
+                val event = MotionEvent.obtain(now, now, action, 1f, OVER_THE_WINDOW, 0)
                 dialog().dispatchTouchEvent(event)
                 event.recycle()
             }
@@ -223,8 +225,9 @@ class SettingsAlwaysShowAskTest {
     @Test
     fun backLeavesItOff() = leavesItOff(::back)
 
-    /** AlwaysShowConfirm.md:17 — Escape. */
+    /** AlwaysShowConfirm.md:17 — Escape, on a platform whose own dialog tracks the key (Android 16's does). */
     @Test
+    @Config(sdk = [36])
     fun escapeLeavesItOff() = leavesItOff(::escape)
 
     /** AlwaysShowConfirm.md:17 — the scrim. */
@@ -286,5 +289,6 @@ class SettingsAlwaysShowAskTest {
         const val SWITCH = "settings.sensitive.unveil"
         const val DIALOG = "settings.dialog"
         const val FAILED = "settings_unveil_failed"
+        const val OVER_THE_WINDOW = -50f
     }
 }
