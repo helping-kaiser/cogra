@@ -300,7 +300,7 @@ The route map (Android parity per surface):
 | `/posts/<id>` | public | PostDetail |
 | `/topics/<name>` | public, SSR for unfurl | Topic |
 | `/trace/<id>` (+`?kind=`, `?from=`, `?settling=`) | public | ScoreTrace — the feed score's trace, four levels on one route |
-| `/reel/<id>` | public | Reel — the stream of portrait and square clips, drawing its own bar |
+| `/reel/<id>` | public | Reel — the stream of portrait and square clips and of clips whose post states no shape, drawing its own bar |
 | `/u/<handle>` | public, SSR for unfurl | Profile(handle) |
 | `/u/<handle>/opinions` (+`?tab=by`) | public | ProfileStances — the opinions page someone's figures row opens |
 | `/profile` | gated | Profile (the viewer's own — the shell's profile tab) |
