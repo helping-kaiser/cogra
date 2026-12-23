@@ -872,6 +872,17 @@ sudo podman exec cogra-prod-api account freeze <handle|id>
 sudo podman exec -i cogra-prod-api account delete <handle|id> --cause <rules|legal>
 ```
 
+`delete` reads the account's full handle from standard input, so the
+container needs its input attached (`-i`). Without it the command
+prints its question, reads nothing and ends with `nothing changed: that
+is not the account's handle`. The line is pasted alone: a line pasted
+with it is read as the answer. `show` with the id that `delete` prints
+says when the server has finished; the handle then finds no account.
+
+The command and the API are one image. `delete` waits until both
+clients are of a release that knows the removal agent
+([development.md](development.md#the-account-cli)).
+
 ## Postgres upgrades
 
 The pin is `postgres:19-alpine`. A major upgrade is a dump and
