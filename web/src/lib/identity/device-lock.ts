@@ -30,8 +30,8 @@
 //
 // THE TWO RULED BRANCHES (seam 179 item 3):
 // - PR-61 (SC-G1): a forget-on sign-in refuses to complete until the lock is
-//   held (`ensureHeld` answers `failed`, the form keeps the session and says
-//   it didn't send); over a lock the server keeps shut it completes with none
+//   held (the leg answers why none is, the form keeps the session and says
+//   so); over a lock the server keeps shut it completes with none
 //   held. A session ended elsewhere on a slot that still holds no lock KEEPS
 //   its material — refused by the app (no custody read resolves to a
 //   signed-out account), NEVER destroyed.
@@ -159,8 +159,8 @@ export type DeviceLockEngine = {
    * obtained when `forget` is ticked (PR-61: the sign-in is `ready` only once
    * one is held, or over a lock the server keeps shut), discarded when it is
    * not. A `ready: false` keeps the session for a retry without a second
-   * login; `lockLost` reports PR-62's dead lock when it leaves no key here,
-   * which happens once and must be said once.
+   * login, its `fault` saying why no lock is held; `lockLost` reports PR-62's
+   * dead lock when it leaves no key here, which happens once and must be said once.
    */
   signIn(
     account: string,
@@ -308,11 +308,11 @@ export function createDeviceLockEngine(deps: DeviceLockDeps): DeviceLockEngine {
         // The released lock stays this slot's lock: it is held again, and no
         // new one is minted (§3.5 UNLOCK step 3).
         const held = await holdInSection(account, unlocked.lock, accessToken);
-        return held ? { ready: true, lockLost } : { ready: false, lockLost, fault: null };
+        return held ? { ready: true, lockLost } : { ready: false, lockLost, fault: "refused" };
       }
       if (forget) {
         const answer = await engine.hold(account, accessToken);
-        return answer.kind === "held" ? { ready: true, lockLost } : { ready: false, lockLost, fault: null };
+        return answer.kind === "held" ? { ready: true, lockLost } : { ready: false, lockLost, fault: answer.fault };
       }
       await engine.discard(account, accessToken);
       return { ready: true, lockLost };
