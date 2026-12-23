@@ -18,6 +18,7 @@ design and [android/CLAUDE.md](CLAUDE.md) for the assistant rules.
 - `feature:home` — the signed-in shell: reciprocation prompt, husk warning,
   handshake resume.
 - `feature:invites` — links, the approval queue, the on-device vouch.
+- `feature:legal` — the Terms and the Privacy Policy, read as pages.
 - `feature:settings` — sessions, key backup, credentials, sign-out.
 - `app` — application shell, navigation, DI entry point.
 

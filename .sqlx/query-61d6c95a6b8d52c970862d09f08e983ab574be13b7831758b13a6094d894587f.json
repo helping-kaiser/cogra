@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE auth_account_freezes SET ended_at = GREATEST(began_at, $2)\n         WHERE user_id = $1 AND ended_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "61d6c95a6b8d52c970862d09f08e983ab574be13b7831758b13a6094d894587f"
+}

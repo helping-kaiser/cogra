@@ -103,6 +103,7 @@ impl Rig {
             email: email.into(),
             password: "a strong password".into(),
             device_label: None,
+            date_of_birth: Some("1991-07-23".to_string().into()),
         }
     }
 

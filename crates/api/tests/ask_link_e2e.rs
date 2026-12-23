@@ -139,6 +139,7 @@ async fn applicant(rig: &WireRig, issuer: &Member, handle: &str) -> Applicant {
                 "handle": handle,
                 "email": format!("{handle}@example.com"),
                 "password": "an applicant password",
+                "dateOfBirth": rig::ADULT_BIRTH,
             }}),
         )
         .await;

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Terms.md, Privacy.md: the two pages' titles. The texts themselves are the server's. -->
+    <string name="legal_terms_title">CoGra Terms</string>
+    <string name="legal_privacy_title">Privacy Policy</string>
+    <string name="legal_back_to_settings">Back to settings</string>
+
+    <string name="legal_terms_error">Can\'t reach the server — the Terms can\'t load right now.</string>
+    <string name="legal_privacy_error">Can\'t reach the server — the Privacy Policy can\'t load right now.</string>
+    <string name="legal_retry">Retry</string>
+</resources>
