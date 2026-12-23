@@ -61,7 +61,7 @@ export function JoinPrompt({
           href="/login"
           data-testid="join-prompt-signin"
           onClick={onClose}
-          className={buttonClassName()}
+          className={buttonClassName({})}
         >
           Sign in or join
         </Link>
