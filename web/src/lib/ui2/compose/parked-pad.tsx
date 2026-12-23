@@ -26,6 +26,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { useCoversSurface } from "../covering-layer";
+import { useScrimPress } from "../sheet-drag";
 
 /**
  * The standoff from the bottom edge, per board: `ComposePad.jsx` and
@@ -60,6 +61,7 @@ export function ParkedPad({
   // A stance pad, so it announces itself as the pad does — a PAUSE, not a
   // suspension (Feed.md:39/41; `covering-layer.tsx`).
   useCoversSurface(open, "pause");
+  const scrim = useScrimPress(ref, onClose);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -76,9 +78,7 @@ export function ParkedPad({
       onClose={onClose}
       // A press on the wash drops the pad. It is the same gesture as
       // Cancel — nothing the finger did is committed by leaving.
-      onClick={(event) => {
-        if (event.target === ref.current) onClose();
-      }}
+      {...scrim}
       // `mt-auto` parks it at the bottom edge (a dialog is centred by
       // default), the standoff is its board's, and the width is the full
       // page less the board's 30px on each side, capped so the pad stays

@@ -15,6 +15,7 @@ import { attachmentWords } from "@/lib/ui/attachment-readout";
 import { useCoversSurface } from "./covering-layer";
 import { DIALOG_SURFACE_ACTIONS, DIALOG_SURFACE_BODY, DIALOG_SURFACE_BOX } from "./dialog-surface";
 import { PillButton } from "./pill-button";
+import { useScrimPress } from "./sheet-drag";
 
 export type HelpTopic = {
   readonly title: string;
@@ -41,6 +42,7 @@ export function HelpDialog({
   const titleRef = useRef<HTMLHeadingElement | null>(null);
   // A dialog over a surface suspends its stage (Feed.md:31, `covering-layer.tsx`).
   useCoversSurface(open, "suspend");
+  const scrim = useScrimPress(ref, onClose);
 
   // FOCUS IS THE PLATFORM'S MODAL DIALOG (HelpDialog.md:15-19; HTML,
   // "dialog focusing steps" and "close the dialog"): `showModal()` makes the
@@ -67,9 +69,7 @@ export function HelpDialog({
       onClose={onClose}
       // A press outside closes it: it is an explanation, not a decision, so
       // there is nothing to lose by dismissing it.
-      onClick={(event) => {
-        if (event.target === ref.current) onClose();
-      }}
+      {...scrim}
       // THE DIALOG SURFACE'S OWN BOX AND RHYTHM (the History and Saved boards'
       // help=open draw `DialogSurface`): the clamp, the body in the secondary
       // ink, the answer `space-6` under it. Shared rather than copied, so the
