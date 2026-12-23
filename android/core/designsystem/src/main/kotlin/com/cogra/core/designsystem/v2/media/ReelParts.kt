@@ -1,7 +1,10 @@
 package com.cogra.core.designsystem.v2.media
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -311,7 +314,9 @@ fun ReelRail(modifier: Modifier = Modifier, node: DataNode? = null, items: @Comp
 /**
  * The rail's author (`ReelRail.jsx:184-193`): the 44dp avatar, the door to the
  * author's profile, named by their display name. It wears the rail's shadow,
- * which the master lays on the whole column (`:181`, seam 525).
+ * which the master lays on the whole column (`:181`, seam 525). The disc keeps
+ * its drawn 44 and answers through an unseen 48 target centred on it
+ * (`Reel.md:297`, jakob 2026-12-21, point 41).
  */
 @Composable
 fun ReelRailAuthor(
@@ -321,20 +326,28 @@ fun ReelRailAuthor(
     modifier: Modifier = Modifier,
     node: DataNode? = null,
 ) {
+    val presses = remember { MutableInteractionSource() }
     CograAvatar(
         name = name,
         size = RAIL_AVATAR,
         url = avatarUrl,
         modifier = modifier
+            .hitTarget(
+                interactive = Modifier
+                    // Its own ripple is drawn on the disc below, never on the target.
+                    .clickable(presses, indication = null, role = Role.Button, onClick = onOpenProfile)
+                    .semantics(mergeDescendants = true) { contentDescription = name }
+                    .dataNode(node),
+                drawnWidth = RAIL_AVATAR,
+                drawnHeight = RAIL_AVATAR,
+            )
             // Before the clip, which would cut the shadow off. The avatar's own
             // circle is its silhouette, so the shape-shadow reads as the
             // master's `filter: drop-shadow` does
             // (developer.android.com/develop/ui/compose/graphics/draw/shadows).
             .dropShadow(shape = CircleShape, shadow = RAIL_SHADOW)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onOpenProfile)
-            .semantics(mergeDescendants = true) { contentDescription = name }
-            .dataNode(node),
+            .indication(presses, LocalIndication.current),
     )
 }
 
@@ -342,6 +355,9 @@ fun ReelRailAuthor(
  * One glyph control of the rail (`ReelRail.jsx` `ReelRailItem`): the 28dp
  * white glyph under the rail's shadow, its [count] beneath it in label-small,
  * 56 wide, named by [label] — the count is heard in the name, never twice.
+ * Without a count (share, the ⋮) it draws 40 high and answers through an unseen
+ * 48 target centred on it (`Reel.md:297`, jakob 2026-12-21, point 41); the
+ * rail's 16 gap keeps the targets apart. With one it already draws over 48.
  */
 @Composable
 fun ReelRailItem(
@@ -352,14 +368,20 @@ fun ReelRailItem(
     count: String? = null,
     node: DataNode? = null,
 ) {
+    val presses = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
+            .hitTarget(
+                interactive = Modifier
+                    .clickable(presses, indication = null, role = Role.Button, onClick = onClick)
+                    .semantics(mergeDescendants = true) { contentDescription = label }
+                    .dataNode(node),
+                drawnHeight = RAIL_BARE_ITEM.takeIf { count == null },
+            )
             .width(RAIL_WIDTH)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = label }
-            .padding(vertical = RAIL_ITEM_PAD)
-            .dataNode(node),
+            .indication(presses, LocalIndication.current)
+            .padding(vertical = RAIL_ITEM_PAD),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(RAIL_ITEM_GAP),
     ) {
@@ -401,6 +423,9 @@ private val MORE_HEIGHT = 20.dp
 private val RAIL_GLYPH = 28.dp
 private val RAIL_ITEM_PAD = 6.dp
 private val RAIL_ITEM_GAP = 2.dp
+
+/** An item with no count under its glyph: the glyph and its padding, 40. */
+private val RAIL_BARE_ITEM = RAIL_GLYPH + RAIL_ITEM_PAD * 2
 
 /** The rail's column: each item is 56 wide (`ReelRail.jsx:129`). */
 private val RAIL_WIDTH = 56.dp

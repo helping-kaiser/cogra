@@ -228,7 +228,7 @@ export function PairSheet({
       // sheet stays and the keyboard covers its foot (seam 388, point 2).
       keyboard="stays"
     >
-      <div className="flex flex-col gap-4 pb-1">
+      <div className="flex flex-col gap-4">
         <button
           ref={routeRef}
           type="button"
