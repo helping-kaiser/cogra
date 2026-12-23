@@ -3,14 +3,12 @@ package com.cogra.feature.content.reply
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.AttachmentClaim
 import com.cogra.domain.ErrorCode
-import com.cogra.domain.FieldStatus
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.MediaAssetState
 import com.cogra.domain.MediaAssetView
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedContentView
 import com.cogra.domain.UserError
-import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaDestination
 import com.cogra.domain.media.MediaReadiness
 import com.cogra.domain.media.ProcessedPicture
@@ -23,11 +21,12 @@ import com.cogra.domain.signing.ContentShape
 import com.cogra.domain.signing.SentContent
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.commentExpectation
+import com.cogra.domain.signing.known
 import com.cogra.domain.testing.FakeIdentityStore
+import com.cogra.domain.testing.MeasuringProcessor
 import com.cogra.domain.testing.SealingWriteRepository
 import com.cogra.domain.testing.TEST_NODE_ID
 import com.cogra.domain.testing.ThrowingContentRepository
-import com.cogra.domain.testing.ThrowingMediaProcessor
 import com.cogra.domain.testing.ThrowingMediaRepository
 import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingVideoProcessor
@@ -37,7 +36,6 @@ import com.cogra.domain.testing.fakeUpload
 import com.cogra.domain.testing.testGraphId
 import com.cogra.domain.testing.testGraphIds
 import com.cogra.domain.topics.TagClaim
-import com.cogra.domain.signing.known
 import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.CoverChoice
 import com.cogra.feature.content.wizard.UploadFailure
@@ -173,14 +171,6 @@ class ReplyWizardViewModelTest {
         }
     }
 
-    private class ScriptedProcessor : ThrowingMediaProcessor() {
-        var processed: ProcessedPicture? = ProcessedPicture(ByteArray(4), 100, 100)
-        var ratio: Float? = 1f
-
-        override suspend fun process(uri: String, crop: CropSpec): ProcessedPicture? = processed
-        override suspend fun aspectRatio(uri: String): Float? = ratio
-    }
-
     private class ScriptedVideo : ThrowingVideoProcessor() {
         var info: VideoInfo? = null
         var transcoded: ProcessedVideo? = ProcessedVideo("/tmp/clip.mp4", 1080, 1920, 4_000, 1_000)
@@ -219,7 +209,7 @@ class ReplyWizardViewModelTest {
 
     private val content = ScriptedContent(sealer)
     private val media = ScriptedMedia()
-    private val processor = ScriptedProcessor()
+    private val processor = MeasuringProcessor()
     private val video = ScriptedVideo()
     private val references = ThrowingReferenceRepository()
 

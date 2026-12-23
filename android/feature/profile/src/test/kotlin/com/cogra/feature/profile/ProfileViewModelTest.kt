@@ -22,7 +22,7 @@ import com.cogra.domain.profile.SignedProfile
 import com.cogra.domain.profile.SignedProfileFields
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.RecordingViewHistoryRepository
-import com.cogra.domain.testing.ThrowingAccountRepository
+import com.cogra.domain.testing.ScriptedAccount
 import com.cogra.domain.testing.ThrowingProfileRepository
 import com.cogra.domain.testing.testComment
 import com.cogra.domain.testing.testModeratedField
@@ -104,13 +104,6 @@ class ProfileViewModelTest {
             gate?.await()
             return comments
         }
-    }
-
-    private class ScriptedAccount : ThrowingAccountRepository() {
-        var profile: UserProfile? =
-            UserProfile("u1", "jakob", null, AccountState.MEMBER, true, null)
-
-        override suspend fun me(): Outcome<UserProfile?> = Outcome.Success(profile)
     }
 
     private val profiles = ScriptedProfiles()

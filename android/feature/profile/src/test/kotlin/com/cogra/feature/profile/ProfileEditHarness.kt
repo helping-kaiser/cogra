@@ -18,6 +18,8 @@ import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.InMemoryDidntSignStore
+import com.cogra.domain.testing.ScriptedMedia
+import com.cogra.domain.testing.ScriptedProcessor
 import com.cogra.domain.testing.SealingWriteRepository
 import com.cogra.domain.testing.TEST_PROFILE_ID
 import com.cogra.domain.testing.ThrowingWriteRepository

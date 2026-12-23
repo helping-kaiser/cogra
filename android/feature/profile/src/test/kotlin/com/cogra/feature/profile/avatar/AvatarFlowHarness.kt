@@ -17,14 +17,14 @@ import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.InMemoryDidntSignStore
+import com.cogra.domain.testing.ScriptedMedia
+import com.cogra.domain.testing.ScriptedProcessor
 import com.cogra.domain.testing.SealingWriteRepository
 import com.cogra.domain.testing.TEST_PROFILE_ID
 import com.cogra.domain.testing.ThrowingWriteRepository
 import com.cogra.domain.testing.fakeUpload
 import com.cogra.domain.testing.testProfile
 import com.cogra.feature.profile.ProfileChanges
-import com.cogra.feature.profile.ScriptedMedia
-import com.cogra.feature.profile.ScriptedProcessor
 import com.cogra.feature.profile.ScriptedProfiles
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
