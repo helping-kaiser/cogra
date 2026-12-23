@@ -603,6 +603,17 @@ describe("fetchProfileChronicle's removed rows", () => {
     expect(row).toMatchObject({ snippet: "Removed under the platform's rules" });
   });
 
+  // Profile.md:45, ProfileOther.md:41.
+  it("reads what CoGra removed in the platform's line, the act's own and a citation's", async () => {
+    const swept = { ...removed, by: "PLATFORM" };
+    const [own, cited] = await rows([
+      record("r-c", "PUBLISH", { target: post("p-8", null, swept) }),
+      record("r-cc", "REFERENCE", { target: post("p-3", "The citing post"), terminal: post("p-9", null, swept) }),
+    ]);
+    expect(own).toMatchObject({ snippet: "Removed under the platform's rules" });
+    expect(cited).toMatchObject({ label: "Cited a post", snippet: "Removed under the platform's rules" });
+  });
+
   it("reads a citation of a thing a passed proposal removed in the platform's line (seam 546)", async () => {
     const moderated = { ...removed, by: "MODERATION" };
     const [ofPost, ofComment] = await rows([

@@ -64,7 +64,7 @@ export type ReferenceTargetView = {
   /**
    * Who removed it (`RemovalAgent`), where `removed` is set. The reference
    * row reads its own line by it (`refs-sheet.tsx`); the edit's staged row
-   * keeps `label` for every agent (design backlog 352, jakob's).
+   * reads `label`.
    */
   readonly removedBy?: string;
 };

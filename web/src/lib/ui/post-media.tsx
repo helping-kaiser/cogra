@@ -14,11 +14,12 @@
 //
 // A REDACTED gallery renders the placeholder instead. Which of the two wordings
 // it gets is read off the node's own mark (`removal.by`, api-spec.md
-// `Post.removal`): a passed moderation verdict reads as the platform's rules,
-// an author's removal and their account sweep both read as the author's. Where
-// a node carries no mark — a single redacted asset, say — the record's
-// `ILLEGAL` verdict is the only reading left, and getting it wrong in the other
-// direction (an author's choice shown as a platform verdict) is the worse error.
+// `Post.removal`): a passed moderation verdict and CoGra's own removal read as
+// the platform's rules, an author's removal and their account sweep both read
+// as the author's. Where a node carries no mark — a single redacted asset, say —
+// the record's `ILLEGAL` verdict is the only reading left, and getting it wrong
+// in the other direction (an author's choice shown as a platform verdict) is the
+// worse error.
 
 import type React from "react";
 import { useState } from "react";
@@ -143,12 +144,14 @@ export function veilReason(node: Sourced): string | null {
 
 /**
  * Which wording the mark takes. `removal.by` is the data: MODERATION is the
- * platform's verdict, and AUTHOR and ACCOUNT are both the author's
- * (api-spec.md `RemovalAgent` — "AUTHOR and ACCOUNT both read `Removed by its
- * author`; the data keeps them distinct"). No other branch is taken on `by`.
+ * platform's verdict, PLATFORM CoGra's own removal, and AUTHOR and ACCOUNT are
+ * both the author's (api-spec.md `RemovalAgent` — "AUTHOR and ACCOUNT both read
+ * `Removed by its author`; the data keeps them distinct"). No other branch is
+ * taken on `by`.
  */
 export function removalReason(node: Marked): RemovalReason {
   if (node.removal !== null && node.removal !== undefined) {
+    if (node.removal.by === "PLATFORM") return "cogra";
     return node.removal.by === "MODERATION" ? "platform" : "author";
   }
   return node.moderationStatus === "ILLEGAL" ? "platform" : "author";

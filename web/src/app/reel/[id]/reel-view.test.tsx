@@ -2585,6 +2585,13 @@ describe("the stream's menu (ReelMenu.md)", () => {
       expect(screen.getByTestId(byNode("reel.stage.removalMark"))).toHaveTextContent("Removed under the platform's rules");
       expect(screen.queryByTestId("reel-clip")).toBeNull();
     });
+
+    it("a_removal_by_cogra_says_cogra_removed_it_under_the_platforms_rules", () => {
+      mountStream({
+        rows: [reelPost("p1", "9:16", { removal: { __typename: "Removal", at: new Date().toISOString(), by: "PLATFORM" } })],
+      });
+      expect(screen.getByTestId(byNode("reel.stage.removalMark")).textContent).toBe("Removed under the platform's rulesCoGra removed it.now");
+    });
   });
 });
 

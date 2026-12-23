@@ -12,6 +12,7 @@
 // WORDS in the body's place — the removed words never reach a cover.
 
 import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/ui/post-media";
+import type { RemovalReason } from "@/lib/ui2/media/removed-placeholder";
 import type { TraceThingKind } from "./trace-model";
 
 export type TraceCover = {
@@ -47,10 +48,11 @@ export type CoverPost = Parameters<typeof payloadIsRedacted>[0] & {
   readonly createdAt: string;
 };
 
-const REMOVED_WORDS = {
+const REMOVED_WORDS: Record<RemovalReason, string> = {
   author: "Removed by its author",
   platform: "Removed under the platform's rules",
-} as const;
+  cogra: "Removed under the platform's rules",
+};
 
 function words(text: string | null | undefined): string | null {
   const trimmed = text?.trim() ?? "";
@@ -93,11 +95,13 @@ export function commentCover(comment: {
   readonly content: Text;
   readonly author?: Author;
   readonly createdAt?: string | null;
+  readonly removal?: { readonly by: string } | null;
 }): TraceCover {
+  const removed = comment.removal?.by === "PLATFORM" ? REMOVED_WORDS.cogra : REMOVED_WORDS.author;
   return {
     kind: "comment",
     title: comment.author ? `@${comment.author.handle}` : "Deleted account",
-    snippet: comment.content.status === "REDACTED" ? REMOVED_WORDS.author : words(comment.content.value),
+    snippet: comment.content.status === "REDACTED" ? removed : words(comment.content.value),
     disc: discOf(comment.author ?? null),
     markSrc: null,
     createdAt: comment.createdAt ?? null,
