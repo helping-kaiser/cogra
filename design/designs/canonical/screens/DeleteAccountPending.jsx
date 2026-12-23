@@ -27,8 +27,17 @@
    nothing new (jakob 2026-12-21, point 19); this page is where the key is.
 
    REGISTERED under the `deleteAccount` prefix (design ⇄ impl seam 080, the
-   deletion packet), named as the request screen names its column. */
+   deletion packet), named as the request screen names its column.
+
+   THE `gate` CHIP DRAWS THE STEP'S OTHER TWO FORMS, as `AccountFrozen`'s
+   does: `code`, a browser whose seed is sealed behind its backup
+   (`YourKeyGate`'s sentence, field and `Show my key` in the key's place;
+   `DeleteAccountPending.md:25`), and `cancelled`, Android after the phone's
+   own unlock was cancelled (the lead over an outlined `Show my key`;
+   `:31`). `Cancel` under the step waits on neither. */
 export const NODE = "deleteAccount";
+export const PROPS = { gate: { editor: "enum", options: ["open", "code", "cancelled"], default: "open" } };
+export const VALS = `openShown: this.props.gate === "open" ? "block" : "none", codeShown: this.props.gate === "code" ? "block" : "none", cancelledShown: this.props.gate === "cancelled" ? "block" : "none"`;
 export function Screen() {
   return (
     <>
@@ -60,8 +69,14 @@ export function Screen() {
           Your account is deleted in 6 days, on 08.10.2026.
         </p>
 
-        <div style={{ marginTop: 24 }}>
+        <div style={{ marginTop: 24, display: "{{openShown}}" }}>
           <KeyStep />
+        </div>
+        <div style={{ marginTop: 24, display: "{{codeShown}}" }} data-node-chip="gate" data-node-key="code">
+          <KeyStep gate="code" id="pending-gate" />
+        </div>
+        <div style={{ marginTop: 24, display: "{{cancelledShown}}" }} data-node-chip="gate" data-node-key="cancelled">
+          <KeyStep gate="cancelled" id="pending-cancelled" />
         </div>
 
         <div style={{ marginTop: 24 }}>
