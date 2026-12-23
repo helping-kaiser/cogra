@@ -9,6 +9,7 @@ import com.cogra.crypto.decodeProposal
 import com.cogra.crypto.encodeProposal
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.stance.StanceInputMode
+import com.cogra.domain.store.ActorSeedState
 import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.store.SessionRead
 import com.cogra.domain.store.TokenStore
@@ -163,6 +164,19 @@ class IdentityStoreImpl @Inject constructor(
     }
 
     override suspend fun actorSeed(): ByteArray? = key(SEED)?.let { store.get(it) }
+
+    // Not through [key]: that adopts a legacy record, which is a write. A
+    // legacy key that opens counts as the account's, for [actorSeed] would
+    // adopt it; one that does not open is no account's, and counts for none.
+    override suspend fun actorSeedState(): ActorSeedState {
+        val account = account() ?: return ActorSeedState.ABSENT
+        val own = store.read(scoped(account, SEED))
+        return when {
+            own is StoredValue.Present || store.read(SEED) is StoredValue.Present -> ActorSeedState.PRESENT
+            own == StoredValue.Unreadable -> ActorSeedState.UNREADABLE
+            else -> ActorSeedState.ABSENT
+        }
+    }
 
     override suspend fun saveActorSeed(seed: ByteArray) {
         key(SEED)?.let { store.put(it, seed) }

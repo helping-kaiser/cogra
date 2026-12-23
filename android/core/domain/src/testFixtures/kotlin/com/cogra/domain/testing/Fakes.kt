@@ -112,6 +112,7 @@ import com.cogra.domain.stance.StancePair
 import com.cogra.domain.stance.StanceProjection
 import com.cogra.domain.stance.StanceStanding
 import com.cogra.domain.stance.StanceTarget
+import com.cogra.domain.store.ActorSeedState
 import com.cogra.domain.store.DeviceData
 import com.cogra.domain.store.DevicePreferences
 import com.cogra.domain.store.HeldLock
@@ -151,7 +152,16 @@ class FakeIdentityStore : IdentityStore {
     var forgetOnSignOut = false
     val handshakes = mutableMapOf<String, PreSignedProposal>()
 
-    override suspend fun actorSeed(): ByteArray? = seed
+    /** The kept [seed] will not open. */
+    var seedUnreadable = false
+
+    override suspend fun actorSeed(): ByteArray? = seed.takeUnless { seedUnreadable }
+
+    override suspend fun actorSeedState(): ActorSeedState = when {
+        seed == null -> ActorSeedState.ABSENT
+        seedUnreadable -> ActorSeedState.UNREADABLE
+        else -> ActorSeedState.PRESENT
+    }
 
     override suspend fun saveActorSeed(seed: ByteArray) {
         this.seed = seed
