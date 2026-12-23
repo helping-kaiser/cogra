@@ -461,10 +461,13 @@ function Stream({ session, store }: { session: StreamSession; store: IdentitySto
     const sheet = sheetBeneathAsk<ThreadBeneathAsk>();
     return sheet?.post.id === clip?.id ? sheet : null;
   });
-  const [resumedThread] = useState(() =>
-    opening?.comment == null || clip === undefined
-      ? (beneathAsk?.thread ?? null)
-      : recallThread({ reader, postId: clip.id, landOn: opening.comment, from: opening.from }),
+  // The ask's comes first: its address can be the one a return came by.
+  const [resumedThread] = useState(
+    () =>
+      beneathAsk?.thread ??
+      (opening?.comment == null || clip === undefined
+        ? null
+        : recallThread({ reader, postId: clip.id, landOn: opening.comment, from: opening.from })),
   );
   useEffect(() => {
     if (resumedThread !== null) spendThread(resumedThread);
