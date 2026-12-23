@@ -140,7 +140,7 @@ describe("DeleteAccountPending", () => {
   it("states_the_deadline_in_days_and_its_date_with_cancel_as_the_one_commitment", async () => {
     renderScreen();
     expect(await screen.findByTestId("deleteAccount.body")).toHaveTextContent(
-      `Your account is deleted in 6 days, on ${dateline(DEADLINE)}. Until then nothing has changed, and canceling keeps everything as it is.`,
+      `Your account is deleted in 6 days, on ${dateline(DEADLINE)}. Until then nothing changes, and you can cancel from any device.`,
     );
     expect(screen.getByTestId("deleteAccount.title")).toHaveTextContent("Delete account");
     expect(screen.getByTestId("deleteAccount.cancel")).toHaveTextContent("Cancel");
