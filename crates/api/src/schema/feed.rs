@@ -34,7 +34,7 @@ use crate::ranker_pod::{
 use super::refusal::{bad_input, internal};
 use super::types::{
     CommentType, DEFAULT_PAGE_SIZE, HashtagType, MAX_PAGE_SIZE, NodeKind, PostType,
-    RecordConnection, User, connection_cost, keyset_page, slice_record_connection,
+    RecordConnection, User, connection_cost, keyset_page, slice_record_connection, trim_page,
     validate_page_args,
 };
 
@@ -297,19 +297,12 @@ impl FeedSlice {
         )
         .await
         .map_err(storage)?;
-        let has_more = ids.len() as i64 > limit;
-        if has_more {
-            if backward {
-                ids.remove(0);
-            } else {
-                ids.pop();
-            }
-        }
-        let (has_previous, has_next) = if backward {
-            (has_more, before.is_some())
+        let had_cursor = if backward {
+            before.is_some()
         } else {
-            (after.is_some(), has_more)
+            after.is_some()
         };
+        let (has_previous, has_next) = trim_page(&mut ids, limit, backward, had_cursor);
         let nodes = slice_nodes(pool, ids, self.as_of_epoch).await?;
         let mut connection = SliceNodeConnection::with_additional_fields(
             has_previous,

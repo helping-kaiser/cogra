@@ -52,7 +52,7 @@ use postgres_store::{PgPool, auth as store, mirror, slice};
 use uuid::Uuid;
 
 use super::refusal::{bad_input, internal};
-use super::types::{SearchConnection, SearchConnectionFields, SearchEdgeFields};
+use super::types::{SearchConnection, SearchConnectionFields, SearchEdgeFields, trim_page};
 use crate::ranker_pod::{
     PodError, PodSearchRanking, RankSearchVariables, RankerClient,
     SearchFriendAuthorReorder as FriendAuthorReorder, SearchRankParams as RankParams,
@@ -338,19 +338,7 @@ pub async fn page(
         }
     }
 
-    let has_more = rows.len() >= take;
-    if has_more {
-        if backward {
-            rows.remove(0);
-        } else {
-            rows.pop();
-        }
-    }
-    let (has_previous, has_next) = if backward {
-        (has_more, cursor.is_some())
-    } else {
-        (cursor.is_some(), has_more)
-    };
+    let (has_previous, has_next) = trim_page(&mut rows, limit, backward, cursor.is_some());
 
     let mut placed: HashMap<Uuid, (RankedCursor, Option<f64>)> = rows
         .iter()

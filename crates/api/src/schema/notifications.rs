@@ -20,7 +20,7 @@ use uuid::Uuid;
 
 use super::types::{
     Actor, Application, CommentType, DEFAULT_PAGE_SIZE, Node, PostType, Record, User, UserError,
-    resolve_node_id, validate_page_args,
+    resolve_node_id, trim_page, validate_page_args,
 };
 use crate::loaders::ActorByIdLoader;
 use crate::nodes::ContentNode;
@@ -335,19 +335,7 @@ pub(crate) async fn page(
     };
     let limit = i64::from(last.or(first).unwrap_or(DEFAULT_PAGE_SIZE));
     let mut rows = store::list(pool, viewer, cursor, backward, limit + 1).await?;
-    let has_more = rows.len() as i64 > limit;
-    if has_more {
-        if backward {
-            rows.remove(0);
-        } else {
-            rows.pop();
-        }
-    }
-    let (has_previous, has_next) = if backward {
-        (has_more, cursor.is_some())
-    } else {
-        (cursor.is_some(), has_more)
-    };
+    let (has_previous, has_next) = trim_page(&mut rows, limit, backward, cursor.is_some());
     let mut connection = NotificationConnection::with_additional_fields(
         has_previous,
         has_next,

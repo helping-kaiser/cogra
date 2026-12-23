@@ -26,7 +26,7 @@ use super::types::{
     RecordId, ReferenceCandidate, ReferenceTarget, SearchConnection, SearchConnectionFields,
     SearchEdgeFields, SearchResult, StagedWriteType, User, borrowed_vantage, connection_cost,
     keyset_page, list_cost, list_limit, posts_connection, record_connection,
-    resolve_reference_target, validate_page_args, viewer_address,
+    resolve_reference_target, trim_extra, validate_page_args, viewer_address,
 };
 use crate::auth::Viewer;
 use crate::l1::{L1Boundary, StandInBoundary};
@@ -748,14 +748,7 @@ impl Query {
         let mut hits = request
             .find_in(pool, window, cursor, backward, limit + 1)
             .await?;
-        let has_more = hits.len() as i64 > limit;
-        if has_more {
-            if backward {
-                hits.remove(0);
-            } else {
-                hits.pop();
-            }
-        }
+        let has_more = trim_extra(&mut hits, limit, backward);
         let page = hydrate(pool, hits).await?;
         Ok(search_page(
             page,

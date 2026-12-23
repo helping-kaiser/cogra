@@ -1914,19 +1914,7 @@ impl User {
             limit + 1,
         )
         .await?;
-        let has_more = kept.len() as i64 > limit;
-        if has_more {
-            if backward {
-                kept.remove(0);
-            } else {
-                kept.pop();
-            }
-        }
-        let (has_previous, has_next) = if backward {
-            (has_more, cursor.is_some())
-        } else {
-            (cursor.is_some(), has_more)
-        };
+        let (has_previous, has_next) = trim_page(&mut kept, limit, backward, cursor.is_some());
         let mut connection = BookmarkConnection::with_additional_fields(
             has_previous,
             has_next,
@@ -1979,19 +1967,7 @@ impl User {
             limit + 1,
         )
         .await?;
-        let has_more = hidden.len() as i64 > limit;
-        if has_more {
-            if backward {
-                hidden.remove(0);
-            } else {
-                hidden.pop();
-            }
-        }
-        let (has_previous, has_next) = if backward {
-            (has_more, cursor.is_some())
-        } else {
-            (cursor.is_some(), has_more)
-        };
+        let (has_previous, has_next) = trim_page(&mut hidden, limit, backward, cursor.is_some());
         let mut connection = HiddenActorConnection::with_additional_fields(
             has_previous,
             has_next,
@@ -2082,19 +2058,7 @@ impl User {
         let mut held =
             stance_store::held_topics(pool, &author, view, cursor.as_ref(), backward, limit + 1)
                 .await?;
-        let has_more = held.len() as i64 > limit;
-        if has_more {
-            if backward {
-                held.remove(0);
-            } else {
-                held.pop();
-            }
-        }
-        let (has_previous, has_next) = if backward {
-            (has_more, cursor.is_some())
-        } else {
-            (cursor.is_some(), has_more)
-        };
+        let (has_previous, has_next) = trim_page(&mut held, limit, backward, cursor.is_some());
         let mut connection = HeldTopicConnection::with_additional_fields(
             has_previous,
             has_next,
@@ -2206,19 +2170,7 @@ impl User {
             limit + 1,
         )
         .await?;
-        let has_more = entries.len() as i64 > limit;
-        if has_more {
-            if backward {
-                entries.remove(0);
-            } else {
-                entries.pop();
-            }
-        }
-        let (has_previous, has_next) = if backward {
-            (has_more, cursor.is_some())
-        } else {
-            (cursor.is_some(), has_more)
-        };
+        let (has_previous, has_next) = trim_page(&mut entries, limit, backward, cursor.is_some());
         let mut connection = ViewHistoryConnection::with_additional_fields(
             has_previous,
             has_next,
@@ -5309,19 +5261,7 @@ impl User {
             }
             None => Vec::new(),
         };
-        let has_more = hits.len() as i64 > limit;
-        if has_more {
-            if backward {
-                hits.remove(0);
-            } else {
-                hits.pop();
-            }
-        }
-        let (has_previous, has_next) = if backward {
-            (has_more, cursor.is_some())
-        } else {
-            (cursor.is_some(), has_more)
-        };
+        let (has_previous, has_next) = trim_page(&mut hits, limit, backward, cursor.is_some());
         let mut connection = ViewHistoryConnection::with_additional_fields(
             has_previous,
             has_next,
@@ -5614,19 +5554,7 @@ impl User {
             }
             None => Vec::new(),
         };
-        let has_more = hits.len() as i64 > limit;
-        if has_more {
-            if backward {
-                hits.remove(0);
-            } else {
-                hits.pop();
-            }
-        }
-        let (has_previous, has_next) = if backward {
-            (has_more, cursor.is_some())
-        } else {
-            (cursor.is_some(), has_more)
-        };
+        let (has_previous, has_next) = trim_page(&mut hits, limit, backward, cursor.is_some());
         let mut connection = BookmarkConnection::with_additional_fields(
             has_previous,
             has_next,
@@ -5946,19 +5874,8 @@ async fn hydrate_vouched_in(
     mut rows: Vec<store::VouchedIn>,
     page: &KeysetPage,
 ) -> async_graphql::Result<VouchedInConnection> {
-    let has_more = rows.len() as i64 > page.limit;
-    if has_more {
-        if page.backward {
-            rows.remove(0);
-        } else {
-            rows.pop();
-        }
-    }
-    let (has_previous, has_next) = if page.backward {
-        (has_more, page.cursor.is_some())
-    } else {
-        (page.cursor.is_some(), has_more)
-    };
+    let (has_previous, has_next) =
+        trim_page(&mut rows, page.limit, page.backward, page.cursor.is_some());
     let ids: Vec<Uuid> = rows.iter().map(|r| r.account_id).collect();
     let mut actors: std::collections::HashMap<Uuid, store::ActorIdentity> =
         store::actor_identities_by_ids(pool, &ids)
@@ -6685,6 +6602,37 @@ where
     )
 }
 
+/// Drops the extra row of a page fetched with `limit + 1`, at the end the
+/// walk was heading for, and says whether there was one.
+pub(super) fn trim_extra<T>(items: &mut Vec<T>, limit: i64, backward: bool) -> bool {
+    let has_more = items.len() as i64 > limit;
+    if has_more {
+        if backward {
+            items.remove(0);
+        } else {
+            items.pop();
+        }
+    }
+    has_more
+}
+
+/// [`trim_extra`], with the page's two flags as (has previous, has next):
+/// walking forward, a cursor means a previous page and the extra row a
+/// next one; walking backward, the other way round.
+pub(super) fn trim_page<T>(
+    items: &mut Vec<T>,
+    limit: i64,
+    backward: bool,
+    has_cursor: bool,
+) -> (bool, bool) {
+    let has_more = trim_extra(items, limit, backward);
+    if backward {
+        (has_more, has_cursor)
+    } else {
+        (has_cursor, has_more)
+    }
+}
+
 /// [`keyset_connection`], carrying connection-level fields beside the
 /// edges.
 pub fn keyset_connection_with<T, G, F>(
@@ -6698,19 +6646,8 @@ where
     G: async_graphql::OutputType,
     F: async_graphql::ObjectType,
 {
-    let has_more = items.len() as i64 > page.limit;
-    if has_more {
-        if page.backward {
-            items.remove(0);
-        } else {
-            items.pop();
-        }
-    }
-    let (has_previous, has_next) = if page.backward {
-        (has_more, page.cursor.is_some())
-    } else {
-        (page.cursor.is_some(), has_more)
-    };
+    let (has_previous, has_next) =
+        trim_page(&mut items, page.limit, page.backward, page.cursor.is_some());
     let mut connection =
         KeysetConnectionWith::with_additional_fields(has_previous, has_next, additional_fields);
     connection.edges.extend(
