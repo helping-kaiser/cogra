@@ -1745,34 +1745,38 @@ enum ReplyOrder { OLDEST_FIRST NEWEST_FIRST }
  current version went REDUCED, the instant its head tombstone
  carries; never `updatedAt`, which a removal does not move. `by`
  is read off the tombstone's reason: user-content-removal is
- AUTHOR, user-account-deletion ACCOUNT, any other trigger
- MODERATION."
+ AUTHOR, user-account-deletion ACCOUNT, platform-rules and
+ platform-legal PLATFORM, any other trigger MODERATION. Which of
+ the two platform reasons it was is recorded, not served."
 type Removal {
   at: DateTime!
   by: RemovalAgent!
 }
 
 "Who removed the payload. AUTHOR: `removeContent`. ACCOUNT: the
- author's account deletion with the content sweep. MODERATION: a
- passed moderation verdict (the moderation half, post-MVP). AUTHOR
- and ACCOUNT both read `Removed by its author`; the data keeps them
- distinct."
-enum RemovalAgent { AUTHOR ACCOUNT MODERATION }
+ author's account deletion with the content sweep. PLATFORM: CoGra,
+ which deleted the author's account (auth.md \"Deletion by CoGra\").
+ MODERATION: a passed moderation verdict (the moderation half,
+ post-MVP). AUTHOR and ACCOUNT both read `Removed by its author`;
+ the data keeps them distinct."
+enum RemovalAgent { AUTHOR ACCOUNT PLATFORM MODERATION }
 
 "An account's deletion, read off the account itself — `User.removal`,
  the counterpart of a post's or a comment's `Removal`. `at` is the
  deletion's own moment, the instant the profile's tombstone carries;
  never `updatedAt`, which a deletion does not move. `by` is read off
- the tombstone's reason: user-account-deletion is HOLDER. A reason
- that names no account deletion is no mark: the field is null, never
- a guess."
+ the tombstone's reason: user-account-deletion is HOLDER,
+ platform-rules and platform-legal PLATFORM; which of the two it was
+ is recorded, not served. A reason that names no account deletion is
+ no mark: the field is null, never a guess."
 type AccountRemoval {
   at: DateTime!
   by: AccountRemovalAgent!
 }
 
-"Who deleted an account. HOLDER: the person whose account it was."
-enum AccountRemovalAgent { HOLDER }
+"Who deleted an account. HOLDER: the person whose account it was.
+ PLATFORM: CoGra."
+enum AccountRemovalAgent { HOLDER PLATFORM }
 
 "What a Review can respond to — root content, another Comment, a
  conversation, a good, or a person's profile (edges.md §3)."

@@ -2243,10 +2243,16 @@ CREATE UNIQUE INDEX auth_email_changes_one_live_idx
 -- cancelled, superseded, executed, or unopened past its link — and
 -- every end answers the same DELETION_TOKEN_INVALID; the spent-secret
 -- sweep drops the unexecuted ended rows after retention.
+--
+-- cause is set exactly on a deletion CoGra carried out itself (auth.md
+-- "Deletion by CoGra"). Such a row is written claimed, with the content
+-- included, every instant the claim's, and no token, since no link was
+-- mailed; the executor finishes it like any claimed row.
 CREATE TABLE auth_account_deletions (
     id                  UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id             UUID        NOT NULL REFERENCES actors(id) ON DELETE CASCADE,
-    deletion_token_hash BYTEA       NOT NULL UNIQUE,
+    deletion_token_hash BYTEA       UNIQUE,
+    cause               TEXT        CHECK (cause IN ('rules', 'legal')),
     include_content     BOOLEAN     NOT NULL DEFAULT FALSE,
     requested_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     token_expires_at    TIMESTAMPTZ NOT NULL,
@@ -2255,7 +2261,9 @@ CREATE TABLE auth_account_deletions (
     superseded_at       TIMESTAMPTZ,
     cancelled_at        TIMESTAMPTZ,
     executed_at         TIMESTAMPTZ,
-    CHECK ((confirmed_at IS NULL) = (scheduled_for IS NULL))
+    CHECK ((confirmed_at IS NULL) = (scheduled_for IS NULL)),
+    CHECK ((cause IS NULL) = (deletion_token_hash IS NOT NULL)),
+    CHECK (cause IS NULL OR (executed_at IS NOT NULL AND include_content))
 );
 CREATE UNIQUE INDEX auth_account_deletions_one_standing_idx
     ON auth_account_deletions (user_id)

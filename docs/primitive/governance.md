@@ -736,19 +736,28 @@ on moderators who have gone dark.
 ### External demands enter as Proposals
 
 A direct corollary of the mod-gate and the broader governance-only
-authorization model: **there is no admin escape-hatch.** Any
-external pressure on the platform — court orders, regulator
-demands, law-enforcement notices, next-of-kin requests, copyright
-takedown letters — enters through the same Proposal mechanism any
-member would use. Typically a moderator files the Proposal
+authorization model: once moderation exists, **a passed Proposal is
+the normal way anything is removed.** External pressure on the
+platform — court orders, regulator demands, law-enforcement
+notices, next-of-kin requests, copyright takedown letters — enters
+through the same Proposal mechanism any member would use. Typically
+a moderator files the Proposal
 (because they received the demand and understand the
 classification), but the Proposal itself is an ordinary moderation
 Proposal ([moderation.md](../instances/moderation.md)); the
 mod-gate and the community-tally gate both still apply.
 
+**The operator keeps one path: ending an account.** For a legal
+case or a rules case CoGra can delete a whole account itself, with
+everything it wrote
+([auth.md "Deletion by CoGra"](../implementation/auth.md#deletion-by-cogra)).
+The account and every piece it removes carry a public mark saying
+that CoGra did it. The path takes no single piece out of a standing
+account, gives no verdict, and leaves every record on the graph.
+
 The platform commits to this *because* it is the property that
-makes the transparency story load-bearing: every removal is
-auditable from public records, no party can edit silently, and a
+makes the transparency story load-bearing: every removal leaves a
+public mark, no party can edit silently, and a
 pathologically captured moderation corps still requires community
 participation. On the L1 substrate the commitment is structural,
 not just procedural: the anchor, the ballots, and the finalization
