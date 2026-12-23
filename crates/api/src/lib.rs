@@ -4,6 +4,7 @@
 //! These live in the library rather than the binaries so tests and the
 //! tools can drive them without a running server.
 
+pub mod age;
 pub mod attempts;
 pub mod auth;
 pub mod bookmarks;

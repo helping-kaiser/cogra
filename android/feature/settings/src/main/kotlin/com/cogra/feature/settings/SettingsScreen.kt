@@ -824,7 +824,6 @@ private fun SessionsGroup(
     }
     SettingsGroup(
         label = stringResource(R.string.settings_sessions),
-        footnote = stringResource(R.string.settings_sessions_footnote),
         node = group,
         rows = rows + listOf<@Composable () -> Unit>(
             {

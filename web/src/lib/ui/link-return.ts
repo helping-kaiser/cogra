@@ -15,8 +15,8 @@
 import { extractInviteId } from "@/lib/onboarding/invite-input";
 import { useAuthPhase, type AuthPhase } from "@/lib/session/provider";
 
-/** The screen a link opened, by the id its link carries. */
-export type LinkLanding = { readonly kind: "invite" | "ask"; readonly id: string };
+/** The screen a link opened, by the id its link carries, or the invite door, which carries none. */
+export type LinkLanding = { readonly kind: "invite" | "ask"; readonly id: string } | { readonly kind: "door" };
 
 /**
  * Whether an entry is the landing's own and not the place it opened over: the
@@ -26,6 +26,10 @@ export type LinkLanding = { readonly kind: "invite" | "ask"; readonly id: string
  * the reader in a circle.
  */
 function ownedBy(landing: LinkLanding, url: URL): boolean {
+  // Every form the door opened, and each page a form opened, comes back to it.
+  if (landing.kind === "door") {
+    return url.pathname === "/join" || url.pathname.startsWith("/join/") || url.searchParams.get("from") === "join";
+  }
   if (landing.kind === "ask") return url.pathname.toLowerCase() === `/vouch/${landing.id}`.toLowerCase();
   const named = url.pathname.startsWith("/join/")
     ? url.pathname
@@ -59,12 +63,16 @@ export function placeBeneath(landing: LinkLanding, phase: AuthPhase): Navigation
  * The one decision every link's landing takes on Back: returns to the place
  * beneath and answers true, or answers false and leaves the caller to its own
  * target.
+ * `leaving` hears the place just before the reader goes there.
  */
-export function useReturnBeneath(landing: LinkLanding): () => boolean {
+export function useReturnBeneath(
+  landing: LinkLanding,
+): (leaving?: (place: NavigationHistoryEntry) => void) => boolean {
   const phase = useAuthPhase();
-  return () => {
+  return (leaving) => {
     const place = placeBeneath(landing, phase);
     if (place === null) return false;
+    leaving?.(place);
     // Both promises reject when another navigation overtakes this one, which
     // is that navigation's business.
     const { committed, finished } = window.navigation.traverseTo(place.key);
