@@ -476,7 +476,8 @@ signed-out reader's page never asks. `acceptTerms` names the version whose
 text is shown, and the page then returns to where its back arrow leads,
 under `Terms accepted.` on the shell's snackbar. A failed press reads its
 line by cause above `Accept`. A `BAD_INPUT`, a newer version announced
-meanwhile, says nothing: the page reads the text again in place.
+meanwhile, says nothing: the page reads the text again in place, and a
+newer version than the one that stood is shown from its top.
 
 The body is Markdown, drawn by
 [`react-markdown`](https://github.com/remarkjs/react-markdown) as React
