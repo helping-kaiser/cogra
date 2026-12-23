@@ -147,3 +147,44 @@ async fn an_account_removal_keeps_the_platforms_cause(pool: PgPool) {
     }
     assert_eq!(PlatformCause::of_removal_reason(ACCOUNT_REMOVAL), None);
 }
+
+/// The row of a deletion by CoGra is written claimed, with its cause, the
+/// content in it and no link; the holder's own always has a link and
+/// never a cause. The table refuses every mixture, whoever writes it.
+///
+/// The table holds a deletion as the holder's with a link or as CoGra's with a cause, and nothing between.
+/// ´claim:deletion:the-table-tells-the-two-deletions-apart´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_table_tells_the_two_deletions_apart(pool: PgPool) {
+    let user = account(&pool, "sol").await;
+    for (link, cause, content, executed, accepted) in [
+        (Some(&b"link"[..]), None, false, false, true),
+        (None, Some("rules"), true, true, true),
+        (None, Some("legal"), true, true, true),
+        (None, None, true, true, false),
+        (Some(&b"other"[..]), Some("rules"), true, true, false),
+        (None, Some("whim"), true, true, false),
+        (None, Some("rules"), false, true, false),
+        (None, Some("rules"), true, false, false),
+    ] {
+        let written = sqlx::query(
+            "INSERT INTO auth_account_deletions
+                 (user_id, deletion_token_hash, cause, include_content, token_expires_at,
+                  confirmed_at, scheduled_for, executed_at)
+             VALUES ($1, $2, $3, $4, $5, $5, $5, CASE WHEN $6 THEN $5 END)",
+        )
+        .bind(user)
+        .bind(link)
+        .bind(cause)
+        .bind(content)
+        .bind(at(EXECUTED))
+        .bind(executed)
+        .execute(&pool)
+        .await;
+        assert_eq!(
+            written.is_ok(),
+            accepted,
+            "{link:?} {cause:?} {content} {executed}: {written:?}"
+        );
+    }
+}

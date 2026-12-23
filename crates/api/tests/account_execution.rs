@@ -20,7 +20,8 @@ use common::l1::census::Family;
 use common::l1::client::ActorKey;
 use common::l1::identifier::NodeId;
 use postgres_store::staged::{self, PreSignedParts, StagedState};
-use postgres_store::{PgPool, auth as auth_store, deletion as store};
+use postgres_store::removal::PlatformCause;
+use postgres_store::{PgPool, auth as auth_store, deletion as store, freeze};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -715,6 +716,7 @@ async fn re_execution_is_idempotent(pool: PgPool) {
             address: Some(sol.key.address()),
             include_content: execution.1,
             executed_at: execution.2,
+            cause: None,
         },
     )
     .await
@@ -1845,7 +1847,7 @@ async fn an_unfinished_execution_serves_no_removal_mark(pool: PgPool) {
     let mut blanked = 0;
     for act in &acts {
         let mut tx = rig.pool.begin().await.expect("begin");
-        blanked += store::blank_profile_rows(&mut tx, sol.id, &act.rows)
+        blanked += store::blank_profile_rows(&mut tx, sol.id, &act.rows, "user-account-deletion")
             .await
             .expect("blanks");
         tx.commit().await.expect("commit");
@@ -2014,5 +2016,629 @@ async fn a_removal_reason_names_its_agent(pool: PgPool) {
         assert_eq!(comment["removal"]["by"], by, "{reason}: {comment}");
         let read = read_account(&rig, sol.id).await;
         assert_eq!(read["removal"]["by"], account, "{reason}: {read}");
+    }
+}
+
+async fn freeze_with(rig: &WireRig, user: Uuid, act: freeze::Act) {
+    let outcome = freeze::apply(&rig.pool, user, act).await.expect("applies");
+    assert!(
+        matches!(outcome, freeze::Outcome::Changed { .. }),
+        "{outcome:?}"
+    );
+}
+
+/// CoGra's own deletion of an account that may be deleted: its claim.
+async fn claimed_by_cogra(rig: &WireRig, user: Uuid, cause: PlatformCause) -> store::Execution {
+    freeze_with(rig, user, freeze::Act::Freeze).await;
+    store::claim_for_platform(&rig.pool, user, cause)
+        .await
+        .expect("asks")
+        .unwrap_or_else(|refusal| panic!("refused: {refusal:?}"))
+}
+
+/// Everything about the account a refused deletion must leave as it was.
+async fn standing_state(rig: &WireRig, user: Uuid) -> Value {
+    sqlx::query_scalar(
+        "SELECT jsonb_build_object(
+            'handle', (SELECT handle FROM actors WHERE id = $1),
+            'credentials', (SELECT to_jsonb(c) FROM user_credentials c WHERE actor_id = $1),
+            'deletions', (SELECT jsonb_agg(to_jsonb(d) ORDER BY requested_at)
+                          FROM auth_account_deletions d WHERE user_id = $1),
+            'freezes', (SELECT jsonb_agg(to_jsonb(f) ORDER BY began_at)
+                        FROM auth_account_freezes f WHERE user_id = $1),
+            'sessions', (SELECT COUNT(*) FROM auth_refresh_tokens
+                         WHERE user_id = $1 AND revoked_at IS NULL))",
+    )
+    .bind(user)
+    .fetch_one(&rig.pool)
+    .await
+    .expect("state")
+}
+
+/// The reasons an account's deletion wrote, on every row that keeps one:
+/// its profile, its posts and comments, and its archive units.
+async fn reasons_of(rig: &WireRig, user: Uuid) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT DISTINCT reason FROM (
+            SELECT redaction_reason AS reason FROM actor_profile_versions WHERE actor_id = $1
+            UNION ALL
+            SELECT v.redaction_reason FROM post_versions v
+              JOIN posts p ON p.id = v.post_id WHERE p.author_id = $1
+            UNION ALL
+            SELECT v.redaction_reason FROM comment_versions v
+              JOIN comments c ON c.id = v.comment_id WHERE c.author_id = $1
+            UNION ALL
+            SELECT r.redaction_reason FROM retention_archive r WHERE r.original_id IN (
+              SELECT m.record_id FROM mirror_records m
+              JOIN actors a ON a.realization_address = m.author WHERE a.id = $1)
+         ) rows ORDER BY reason",
+    )
+    .bind(user)
+    .fetch_all(&rig.pool)
+    .await
+    .expect("reasons")
+}
+
+/// The whole of a deleted account as any reader gets it, with the values
+/// that are the account's own (its ids and its instants) taken out: what
+/// is left can only differ by what the deletion was.
+async fn public_answers(rig: &WireRig, m: &Member, node: &str, own_comment: &str) -> String {
+    const EVERYTHING: &str = "query($user: UUID!, $post: UUID!, $comment: UUID!) {
+        user(id: $user) { handle createdAt updatedAt removal { at by }
+            displayName { value status } }
+        post(id: $post) { createdAt updatedAt title { value status } content { value status }
+            removal { at by } author { removal { at by } } }
+        comment(id: $comment) { createdAt updatedAt content { value status } removal { at by } }
+    }";
+    let read = rig
+        .gql(
+            None,
+            EVERYTHING,
+            json!({ "user": m.id, "post": node, "comment": own_comment }),
+        )
+        .await;
+    for removal in [
+        &read["user"]["removal"],
+        &read["post"]["removal"],
+        &read["comment"]["removal"],
+    ] {
+        assert_eq!(removal["by"], "PLATFORM", "{read}");
+    }
+    assert_eq!(
+        instant(&read["user"]["removal"]["at"]),
+        tombstone_instant(rig, m.id).await
+    );
+    for edited in ["user", "post", "comment"] {
+        assert!(
+            instant(&read[edited]["updatedAt"]) < instant(&read[edited]["removal"]["at"]),
+            "{read}"
+        );
+    }
+    let mut read = read;
+    without_instants(&mut read);
+    read.to_string().replace(&m.id.to_string(), "<account>")
+}
+
+fn without_instants(value: &mut Value) {
+    match value {
+        Value::Object(fields) => {
+            for (name, field) in fields {
+                if name == "at" || name.ends_with("At") {
+                    *field = json!("<instant>");
+                } else {
+                    without_instants(field);
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(without_instants),
+        _ => {}
+    }
+}
+
+/// A deletion by CoGra takes the name, the words, the posts and the
+/// comments, whichever cause it had. The store keeps the cause on every
+/// row and names CoGra as the one who removed; a reader is told CoGra did
+/// it, and gets the same answer for both causes, field for field.
+///
+/// The cause of a deletion by CoGra is kept in the store and told by no answer of the API.
+/// ´claim:deletion:the-platforms-cause-is-recorded-and-never-served´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_platforms_cause_is_recorded_and_never_served(pool: PgPool) {
+    let rig = rig(pool);
+    let mut answers = Vec::new();
+    for (handle, cause) in [("sol", PlatformCause::Rules), ("kel", PlatformCause::Legal)] {
+        let m = member(&rig, handle).await;
+        let node = post(&rig, &m, "The tide came in.").await;
+        let own_comment = comment(&rig, &m, &node, "And went out.").await;
+        let records = mirrored_by(&rig, &m.key.address()).await;
+        let claim = claimed_by_cogra(&rig, m.id, cause).await;
+        assert_eq!((claim.cause, claim.include_content), (Some(cause), true));
+        let me = rig.gql_raw(Some(&m.token), ME, json!({})).await;
+        assert!(me["data"]["me"].is_null(), "no way back in: {me}");
+
+        assert_eq!(tick(&rig).await.resumed, vec![m.id]);
+
+        assert_eq!(mirrored_by(&rig, &m.key.address()).await, records);
+        assert_eq!(reasons_of(&rig, m.id).await, [cause.removal_reason()]);
+        let by_whom: Vec<String> = sqlx::query_scalar(
+            "SELECT DISTINCT redacted_by FROM retention_archive WHERE redaction_reason = $1",
+        )
+        .bind(cause.removal_reason())
+        .fetch_all(&rig.pool)
+        .await
+        .expect("archive");
+        assert_eq!(by_whom, ["cogra"]);
+        let kept = store::executed(&rig.pool, m.id)
+            .await
+            .expect("reads")
+            .expect("executed");
+        assert_eq!((kept.cause, kept.finished), (Some(cause), true));
+        answers.push(public_answers(&rig, &m, &node, &own_comment).await);
+    }
+    assert_eq!(answers[0], answers[1], "rules and legal read alike");
+}
+
+/// The guard beside the answers: the two marks carry an instant and an
+/// agent and nothing else, and no type of the schema speaks of a cause of
+/// removal, so that serving one is a decision and never a slip.
+///
+/// No field of a removal mark carries the cause.
+/// ´claim:deletion:no-removal-field-carries-the-cause´
+#[sqlx::test(migrations = "../../migrations")]
+async fn no_removal_field_carries_the_cause(pool: PgPool) {
+    let rig = rig(pool);
+    let schema = rig
+        .gql(
+            None,
+            "query { removal: __type(name: \"Removal\") { fields { name } }
+                     account: __type(name: \"AccountRemoval\") { fields { name } }
+                     agent: __type(name: \"RemovalAgent\") { enumValues { name } }
+                     holder: __type(name: \"AccountRemovalAgent\") { enumValues { name } } }",
+            json!({}),
+        )
+        .await;
+    let names = |list: &Value| -> Vec<String> {
+        list.as_array()
+            .expect("a list")
+            .iter()
+            .map(|v| v["name"].as_str().expect("a name").to_string())
+            .collect()
+    };
+    assert_eq!(names(&schema["removal"]["fields"]), ["at", "by"]);
+    assert_eq!(names(&schema["account"]["fields"]), ["at", "by"]);
+    assert_eq!(
+        names(&schema["agent"]["enumValues"]),
+        ["AUTHOR", "ACCOUNT", "PLATFORM", "MODERATION"]
+    );
+    assert_eq!(
+        names(&schema["holder"]["enumValues"]),
+        ["HOLDER", "PLATFORM"]
+    );
+}
+
+/// A post its author removed before the deletion keeps the mark it had:
+/// CoGra did not remove it, and its instant is not the deletion's.
+///
+/// A piece its author removed earlier keeps the author's mark through a deletion by CoGra.
+/// ´claim:deletion:an-earlier-removal-keeps-its-own-mark´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_earlier_removal_keeps_its_own_mark(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = member(&rig, "sol").await;
+    let node = post(&rig, &sol, "The tide came in.").await;
+    let record: String = sqlx::query_scalar(
+        "SELECT record_id FROM mirror_records WHERE author = $1 AND family = 'publish'",
+    )
+    .bind(sol.key.address())
+    .fetch_one(&rig.pool)
+    .await
+    .expect("record");
+    api::removal::remove_content(
+        &StandInBoundary(rig.standin.clone()),
+        &rig.pool,
+        &MediaAreas::in_memory(),
+        sol.id,
+        &record,
+        true,
+    )
+    .await
+    .expect("removes");
+    let before = rig.gql(None, READ_POST, json!({ "id": node })).await["post"].clone();
+    assert_eq!(before["removal"]["by"], "AUTHOR", "{before}");
+
+    claimed_by_cogra(&rig, sol.id, PlatformCause::Rules).await;
+    assert_eq!(tick(&rig).await.resumed, vec![sol.id]);
+
+    let after = rig.gql(None, READ_POST, json!({ "id": node })).await["post"].clone();
+    assert_eq!(after, before);
+    let account = read_account(&rig, sol.id).await;
+    assert_eq!(account["removal"]["by"], "PLATFORM", "{account}");
+}
+
+/// The claim commits before anything is redacted, so the run that finishes
+/// it is always another one, and it may be the second to try: it reads the
+/// cause off the row and writes it on everything that was left.
+///
+/// A deletion by CoGra interrupted part-way is finished under the cause it was claimed with.
+/// ´claim:deletion:an-interrupted-platform-deletion-keeps-its-cause´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_interrupted_platform_deletion_keeps_its_cause(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = member(&rig, "sol").await;
+    post(&rig, &sol, "The tide came in.").await;
+    let claim = claimed_by_cogra(&rig, sol.id, PlatformCause::Legal).await;
+    assert_eq!(
+        store::incomplete(&rig.pool).await.expect("reads"),
+        vec![claim.clone()]
+    );
+    let acts = store::registration_acts(&rig.pool, sol.id, &sol.key.address())
+        .await
+        .expect("acts");
+    api::redaction::redact_act(
+        &rig.pool,
+        &api::redaction::Redaction {
+            actor_id: sol.id,
+            act_id: &acts[0].act_id,
+            reason: claim.reason(),
+            redacted_by: &claim.redacted_by(),
+        },
+    )
+    .await
+    .expect("one act redacted, then the executor stops");
+    assert_eq!(read_account(&rig, sol.id).await["removal"], Value::Null);
+
+    assert_eq!(tick(&rig).await.resumed, vec![sol.id]);
+    assert_eq!(reasons_of(&rig, sol.id).await, ["platform-legal"]);
+    assert_eq!(tick(&rig).await, Tick::default());
+}
+
+/// A held key, as the bootstrap stores the Genesis Moderator's.
+async fn hold_key(rig: &WireRig, user: Uuid) {
+    sqlx::query("INSERT INTO system_actor_keys (actor_id, signing_seed) VALUES ($1, $2)")
+        .bind(user)
+        .bind(vec![7u8; 32])
+        .execute(&rig.pool)
+        .await
+        .expect("key");
+}
+
+/// An applicant whose approval is staged; `sent` marks it as the relay
+/// does before the call to Layer 1.
+async fn approved_applicant(rig: &WireRig, inviter: &Member, handle: &str, sent: bool) -> Uuid {
+    let id = invited_applicant(rig, inviter, handle).await.id;
+    if sent {
+        let key = ActorKey::generate();
+        onboarding::attach_actor_key(&rig.pool, id, key.public_key_bytes(), key.address())
+            .await
+            .expect("attaches");
+        onboarding::approve_applicants(
+            &rig.pool,
+            &StandInBoundary(rig.standin.clone()),
+            &OnboardingConfig::default(),
+            &SigningRateLimit::UNLIMITED,
+            inviter.id,
+            &[Approval {
+                application: application_of(rig, id).await,
+                p_d: 0.4,
+                p_i: 0.2,
+            }],
+        )
+        .await
+        .unwrap_or_else(|e| panic!("approves: {e:?}"));
+        let marked =
+            sqlx::query("UPDATE staged_writes SET approval_sends_open = 1 WHERE actor_id = $1")
+                .bind(id)
+                .execute(&rig.pool)
+                .await
+                .expect("marks")
+                .rows_affected();
+        assert!(marked >= 1, "the Registration is staged");
+    }
+    id
+}
+
+/// Every account CoGra may not delete, each in the state that forbids it.
+/// The refusal names that state, both when the operator asks first and at
+/// the claim itself, and the account is left as it was.
+///
+/// A deletion by CoGra is refused, with nothing written, on every account that is not a frozen member's free to be deleted.
+/// ´claim:deletion:a-platform-deletion-refuses-and-writes-nothing´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_platform_deletion_refuses_and_writes_nothing(pool: PgPool) {
+    use store::PlatformRefusal as Refusal;
+    let rig = rig(pool);
+    let mut cases: Vec<(&str, Uuid, fn(&Refusal) -> bool)> = Vec::new();
+
+    cases.push(("unknown", Uuid::new_v4(), |r| *r == Refusal::NoAccount));
+
+    let system = Uuid::new_v4();
+    let mut conn = rig.pool.acquire().await.expect("conn");
+    postgres_store::genesis::insert_actor(
+        &mut conn,
+        system,
+        "system",
+        "caretaker",
+        &[9u8; 32],
+        "address-caretaker",
+    )
+    .await
+    .expect("actor");
+    drop(conn);
+    cases.push(("a system actor", system, |r| *r == Refusal::NotAMember));
+
+    let (genesis, _) = rig.seed_member("first", "first@example.com").await;
+    hold_key(&rig, genesis).await;
+    freeze_with(&rig, genesis, freeze::Act::Freeze).await;
+    cases.push(("the genesis moderator", genesis, |r| {
+        *r == Refusal::NotAMember
+    }));
+
+    let sol = member(&rig, "sol").await;
+    cases.push(("not frozen", sol.id, |r| *r == Refusal::NotFrozen));
+
+    let held = member(&rig, "held").await;
+    freeze_with(&rig, held.id, freeze::Act::Hold).await;
+    cases.push(("a legal hold", held.id, |r| {
+        matches!(r, Refusal::Held(f) if f.kind == freeze::FreezeKind::Hold)
+    }));
+
+    let leaving = member(&rig, "leaving").await;
+    confirmed(&rig, &leaving.token, &leaving.email, false).await;
+    freeze_with(&rig, leaving.id, freeze::Act::Freeze).await;
+    cases.push(("the holder's own in grace", leaving.id, |r| {
+        matches!(r, Refusal::HolderConfirmed { due } if *due > Utc::now())
+    }));
+
+    let gone = executed_member(&rig, "gone", false).await;
+    tick(&rig).await;
+    cases.push(("deleted by its holder", gone.id, |r| {
+        matches!(r, Refusal::Executed(e) if e.cause.is_none() && e.finished)
+    }));
+
+    let applicant = approved_applicant(&rig, &sol, "fresh", false).await;
+    freeze_with(&rig, applicant, freeze::Act::Freeze).await;
+    cases.push(("an applicant with nothing sent", applicant, |r| {
+        *r == Refusal::NothingPublic
+    }));
+
+    let sent = approved_applicant(&rig, &sol, "sent", true).await;
+    freeze_with(&rig, sent, freeze::Act::Freeze).await;
+    cases.push(("an applicant on the way", sent, |r| {
+        *r == Refusal::InFlight
+    }));
+
+    let running = member(&rig, "running").await;
+    claimed_by_cogra(&rig, running.id, PlatformCause::Rules).await;
+    cases.push(("CoGra's own, running", running.id, |r| {
+        matches!(r, Refusal::Executed(e)
+            if e.cause == Some(PlatformCause::Rules) && !e.finished)
+    }));
+
+    for (state, user, expected) in cases {
+        let before = standing_state(&rig, user).await;
+        let asked = store::platform_refusal(&rig.pool, user)
+            .await
+            .expect("asks");
+        assert!(asked.as_ref().is_some_and(expected), "{state}: {asked:?}");
+        let refused = store::claim_for_platform(&rig.pool, user, PlatformCause::Legal)
+            .await
+            .expect("asks");
+        assert_eq!(refused, Err(asked.expect("a refusal")), "{state}");
+        assert_eq!(standing_state(&rig, user).await, before, "{state}");
+    }
+}
+
+/// A hold and a deletion take the same lock. A hold being written while
+/// the operator's deletion arrives makes the deletion wait, and the
+/// deletion then finds the hold.
+///
+/// A deletion by CoGra that waits behind a legal hold is refused by it.
+/// ´claim:deletion:a-hold-first-refuses-the-platforms-claim´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_hold_first_refuses_the_platforms_claim(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = member(&rig, "sol").await;
+    freeze_with(&rig, sol.id, freeze::Act::Freeze).await;
+
+    let mut holding = rig.pool.begin().await.expect("begin");
+    assert!(
+        auth_store::lock_account(&mut holding, sol.id)
+            .await
+            .expect("locks")
+    );
+    let pool = rig.pool.clone();
+    let user = sol.id;
+    let claim = tokio::spawn(async move {
+        store::claim_for_platform(&pool, user, PlatformCause::Rules).await
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(!claim.is_finished(), "the claim waits for the account lock");
+    sqlx::query("UPDATE auth_account_freezes SET kind = 'hold' WHERE user_id = $1")
+        .bind(sol.id)
+        .execute(&mut *holding)
+        .await
+        .expect("holds");
+    holding.commit().await.expect("commits");
+
+    let refused = claim.await.expect("joins").expect("asks");
+    assert!(
+        matches!(refused, Err(store::PlatformRefusal::Held(_))),
+        "{refused:?}"
+    );
+    assert_eq!(handle_of(&rig, sol.id).await, "sol");
+}
+
+/// A request the holder made and never confirmed stands in nobody's way:
+/// it ends with the claim, and its mailed link is dead like any other.
+///
+/// A deletion by CoGra ends the holder's unconfirmed request and its link.
+/// ´claim:deletion:a-platform-deletion-ends-an-unconfirmed-request´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_platform_deletion_ends_an_unconfirmed_request(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = member(&rig, "sol").await;
+    let requested = rig
+        .gql(
+            Some(&sol.token),
+            REQUEST,
+            json!({ "input": { "includeContent": false } }),
+        )
+        .await;
+    no_errors(&requested["requestAccountDeletion"]);
+    let link = rig.mailer.latest_token_for(&sol.email);
+
+    claimed_by_cogra(&rig, sol.id, PlatformCause::Rules).await;
+    let ended = "SELECT COUNT(*) FROM auth_account_deletions
+                 WHERE user_id = $1 AND superseded_at IS NOT NULL AND executed_at IS NULL";
+    assert_eq!(count(&rig, ended, sol.id).await, 1);
+    for _ in 0..2 {
+        let dead = confirm(&rig, &link).await;
+        assert_eq!(
+            dead["confirmAccountDeletion"]["userErrors"][0]["code"], "DELETION_TOKEN_INVALID",
+            "{dead}"
+        );
+        tick(&rig).await;
+    }
+    assert_eq!(
+        read_account(&rig, sol.id).await["removal"]["by"],
+        "PLATFORM"
+    );
+}
+
+/// Runs the operator's command on the pool's database with `typed` on its
+/// standard input: whether it succeeded, and everything it printed.
+async fn operate(pool: &PgPool, args: &[&str], typed: &str) -> (bool, String) {
+    use sqlx::ConnectOptions;
+    use std::process::Stdio;
+    use tokio::io::AsyncWriteExt;
+    let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_account"))
+        .args(args)
+        .env(
+            "DATABASE_URL",
+            pool.connect_options().to_url_lossy().as_str(),
+        )
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("runs");
+    let mut stdin = child.stdin.take().expect("stdin");
+    // A command that refuses exits without reading, and the pipe is gone.
+    let _ = stdin.write_all(typed.as_bytes()).await;
+    drop(stdin);
+    let ran = child.wait_with_output().await.expect("ends");
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    (ran.status.success(), said)
+}
+
+/// The deletion as the operator runs it. Before it asks, it says what will
+/// happen, that it cannot be undone, and that the address is lost with it.
+/// Only the account's own handle, typed in full, goes on: nothing typed,
+/// a part of it or another's leaves every row as it was. Asked again it
+/// changes nothing, and `show` tells the cause and the moment.
+///
+/// The deletion command deletes only once the full handle is typed, repeats harmlessly, and prints no address.
+/// ´claim:deletion:the-command-asks-for-the-full-handle´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_deletion_command_asks_for_the_full_handle(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = member(&rig, "sol_brine").await;
+    let node = post(&rig, &sol, "The tide came in.").await;
+    comment(&rig, &sol, &node, "And went out.").await;
+    freeze_with(&rig, sol.id, freeze::Act::Freeze).await;
+    let id = sol.id.to_string();
+    let delete = ["delete", "sol_brine", "--cause", "legal"];
+    let before = standing_state(&rig, sol.id).await;
+
+    for typed in ["", "\n", "sol\n", "yes\n", "sol_brin\n", "kel\n", &id] {
+        let (succeeded, said) = operate(&rig.pool, &delete, typed).await;
+        assert!(!succeeded, "{typed:?}: {said}");
+        for says in [
+            "now: ordinary freeze since ",
+            "posts: 1, comments: 1",
+            "cause: legal",
+            "cannot be undone",
+            "loses the holder's mail address",
+            "nothing changed: that is not the account's handle",
+        ] {
+            assert!(said.contains(says), "{typed:?}: {says:?} in {said}");
+        }
+        assert!(!said.contains("example.com"), "{said}");
+        assert_eq!(standing_state(&rig, sol.id).await, before, "{typed:?}");
+    }
+
+    for (args, typed, says) in [
+        (&delete[..], "@Sol_Brine\n", "deleted: the account is closed"),
+        (&["show", &id], "", "by CoGra, cause legal at "),
+        (&delete[..], "", "still running"),
+    ] {
+        let (succeeded, said) = operate(&rig.pool, args, typed).await;
+        assert!(succeeded, "{args:?}: {said}");
+        assert!(said.contains(says), "{args:?}: {said}");
+        assert!(!said.contains("example.com"), "{args:?}: {said}");
+    }
+    assert_eq!(tick(&rig).await.resumed, vec![sol.id]);
+    for args in [&["show", &id][..], &["delete", &id, "--cause", "rules"]] {
+        let (succeeded, said) = operate(&rig.pool, args, "").await;
+        assert!(succeeded, "{args:?}: {said}");
+        assert!(
+            said.contains("by CoGra, cause legal at ") && said.contains(", finished"),
+            "{args:?}: {said}"
+        );
+    }
+    assert_eq!(reasons_of(&rig, sol.id).await, ["platform-legal"]);
+}
+
+/// Each refusal as the operator reads it: an error, before anything is
+/// asked, that says what stands in the way.
+///
+/// The deletion command exits with an error that names what forbids the deletion.
+/// ´claim:deletion:the-command-says-why-it-refuses´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_deletion_command_says_why_it_refuses(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = member(&rig, "sol").await;
+    let held = member(&rig, "held").await;
+    freeze_with(&rig, held.id, freeze::Act::Hold).await;
+    let leaving = member(&rig, "leaving").await;
+    confirmed(&rig, &leaving.token, &leaving.email, false).await;
+    freeze_with(&rig, leaving.id, freeze::Act::Freeze).await;
+    let due: DateTime<Utc> = sqlx::query_scalar(
+        "SELECT scheduled_for FROM auth_account_deletions WHERE user_id = $1",
+    )
+    .bind(leaving.id)
+    .fetch_one(&rig.pool)
+    .await
+    .expect("due");
+    let gone = executed_member(&rig, "gone", false).await;
+    tick(&rig).await;
+    let gone = gone.id.to_string();
+    let applicant = approved_applicant(&rig, &sol, "fresh", false).await;
+    freeze_with(&rig, applicant, freeze::Act::Freeze).await;
+    let sent = approved_applicant(&rig, &sol, "sent", true).await;
+    freeze_with(&rig, sent, freeze::Act::Freeze).await;
+    let (first, _) = rig.seed_member("first", "first@example.com").await;
+    hold_key(&rig, first).await;
+
+    for (account, says) in [
+        ("nobody", "no such account".to_string()),
+        ("sol", "`freeze` it first".to_string()),
+        ("held", "`release-hold`".to_string()),
+        ("leaving", format!("carries it out {}", due.to_rfc3339())),
+        (&gone, "already deleted by its holder at ".to_string()),
+        ("fresh", "an applicant with nothing on Layer 1".to_string()),
+        ("sent", "has not landed. Try again".to_string()),
+        ("first", "whose key CoGra holds".to_string()),
+    ] {
+        let args = ["delete", account, "--cause", "rules"];
+        let (succeeded, said) = operate(&rig.pool, &args, &format!("{account}\n")).await;
+        assert!(!succeeded, "{account}: {said}");
+        assert!(said.contains(&says), "{account}: {said}");
+        assert!(!said.contains("Type the account's"), "{account}: {said}");
+        assert!(!said.contains("example.com"), "{account}: {said}");
     }
 }
