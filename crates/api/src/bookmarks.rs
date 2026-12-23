@@ -10,11 +10,10 @@
 //! (`postgres_store::bookmarks`). What lives here is what the wire adds:
 //! an opaque cursor and the clock-skew allowance.
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD as B64;
 use chrono::{DateTime, Duration, Utc};
 use postgres_store::bookmarks::{BookmarkCursor, SavedMatchCursor};
-use uuid::Uuid;
+
+use crate::cursor::{decode_instant, decode_sectioned, encode_instant, encode_sectioned};
 
 /// How far past the server's now a restored save time may stand: client
 /// clocks drift, and an Undo passes back a time the server itself issued,
@@ -29,26 +28,16 @@ pub fn restore_time_ok(at: DateTime<Utc>, now: DateTime<Utc>) -> bool {
 
 /// A cursor as the wire carries it: opaque per the Relay spec.
 pub fn encode_cursor(cursor: BookmarkCursor) -> String {
-    B64.encode(format!(
-        "saved:{}:{}",
-        cursor.bookmarked_at.timestamp_micros(),
-        cursor.content_id
-    ))
+    encode_instant("saved", cursor.bookmarked_at, cursor.content_id)
 }
 
 /// A wire cursor back to its position; None for anything this list did
 /// not issue.
 pub fn decode_cursor(cursor: &str) -> Option<BookmarkCursor> {
-    let text = String::from_utf8(B64.decode(cursor).ok()?).ok()?;
-    let mut parts = text.split(':');
-    let (Some("saved"), Some(micros), Some(id), None) =
-        (parts.next(), parts.next(), parts.next(), parts.next())
-    else {
-        return None;
-    };
+    let (bookmarked_at, content_id) = decode_instant("saved", cursor)?;
     Some(BookmarkCursor {
-        bookmarked_at: DateTime::from_timestamp_micros(micros.parse().ok()?)?,
-        content_id: Uuid::parse_str(id).ok()?,
+        bookmarked_at,
+        content_id,
     })
 }
 
@@ -56,41 +45,34 @@ pub fn decode_cursor(cursor: &str) -> Option<BookmarkCursor> {
 /// it from ever passing for a plain list's: a page narrowed by a query
 /// and one that is not are two orders.
 pub fn encode_match_cursor(cursor: SavedMatchCursor) -> String {
-    B64.encode(format!(
-        "savedq:{}:{}:{}",
+    encode_sectioned(
+        "savedq",
         cursor.section,
-        cursor.bookmarked_at.timestamp_micros(),
-        cursor.content_id
-    ))
+        cursor.bookmarked_at,
+        cursor.content_id,
+    )
 }
 
 /// A narrowed list's wire cursor back to its position; None for anything
 /// a narrowed Saved read did not issue.
 pub fn decode_match_cursor(cursor: &str) -> Option<SavedMatchCursor> {
-    let text = String::from_utf8(B64.decode(cursor).ok()?).ok()?;
-    let mut parts = text.split(':');
-    let (Some("savedq"), Some(section), Some(micros), Some(id), None) = (
-        parts.next(),
-        parts.next(),
-        parts.next(),
-        parts.next(),
-        parts.next(),
-    ) else {
-        return None;
-    };
-    let section: i32 = section.parse().ok()?;
+    let (section, bookmarked_at, content_id) = decode_sectioned("savedq", cursor)?;
     if !(0..postgres_store::search::SECTIONS).contains(&section) {
         return None;
     }
     Some(SavedMatchCursor {
         section,
-        bookmarked_at: DateTime::from_timestamp_micros(micros.parse().ok()?)?,
-        content_id: Uuid::parse_str(id).ok()?,
+        bookmarked_at,
+        content_id,
     })
 }
 
 #[cfg(test)]
 mod tests {
+    use base64::Engine;
+    use base64::engine::general_purpose::STANDARD as B64;
+    use uuid::Uuid;
+
     use super::*;
 
     /// A narrowed Saved cursor decodes back to its position, and neither list's cursor passes for the other's.

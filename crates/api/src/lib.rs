@@ -12,6 +12,7 @@ pub mod boot;
 pub mod bootstrap;
 pub mod breach;
 pub mod content;
+mod cursor;
 pub mod deletion;
 pub mod dotenv;
 pub mod hidden;

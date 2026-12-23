@@ -13,12 +13,12 @@
 //! a newer version exists, and Update now must lead somewhere that has it
 //! (development.md "The release CLI").
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD as B64;
 use chrono::{DateTime, Utc};
 use postgres_store::PgPool;
 use postgres_store::registry::{self, NewRelease, RegistryError, ReleaseCursor};
 use uuid::Uuid;
+
+use crate::cursor::{decode_instant_text, encode_instant};
 
 /// The public releases page; a release's own page is its tag under it.
 pub const RELEASES_URL: &str = "https://github.com/helping-kaiser/cogra/releases";
@@ -66,26 +66,20 @@ pub fn release_page(version: &str) -> String {
 /// version comes last because it is the one part that may itself hold a
 /// colon.
 pub fn encode_cursor(cursor: &ReleaseCursor) -> String {
-    B64.encode(format!(
-        "release:{}:{}:{}",
-        cursor.released_at.timestamp_micros(),
-        cursor.component,
-        cursor.version
-    ))
+    encode_instant(
+        "release",
+        cursor.released_at,
+        format_args!("{}:{}", cursor.component, cursor.version),
+    )
 }
 
 /// A wire cursor back to its position; None for anything this list did
 /// not issue.
 pub fn decode_cursor(cursor: &str) -> Option<ReleaseCursor> {
-    let text = String::from_utf8(B64.decode(cursor).ok()?).ok()?;
-    let mut parts = text.splitn(4, ':');
-    let (Some("release"), Some(micros), Some(component), Some(version)) =
-        (parts.next(), parts.next(), parts.next(), parts.next())
-    else {
-        return None;
-    };
+    let (released_at, release) = decode_instant_text("release", cursor)?;
+    let (component, version) = release.split_once(':')?;
     Some(ReleaseCursor {
-        released_at: DateTime::from_timestamp_micros(micros.parse().ok()?)?,
+        released_at,
         component: AppComponent::from_store(component)?.as_store().to_string(),
         version: version.to_string(),
     })
