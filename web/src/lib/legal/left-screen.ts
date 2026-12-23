@@ -65,11 +65,6 @@ function recall(screen: string): Left | null {
   return left.screen === screen && left.entry === entryOnScreen() ? left : null;
 }
 
-/** Whether this arrival returns to `screen`, for a page that has to know before it draws it. */
-export function returnsTo(screen: string): boolean {
-  return recall(screen) !== null;
-}
-
 /**
  * What the reader left on this screen, or null on any other arrival, and the
  * hold to call as a door is pressed. `ready` says that what the screen shows
