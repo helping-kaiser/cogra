@@ -31,9 +31,10 @@ class RestoreViewModelTest {
     private val seed = ActorKey.generate().seed()
     private val code = RecoveryCode.generate()
 
+    private var answer: Outcome<ByteArray?> = Outcome.Success(sealKeyBackup(seed, code))
+
     private val account = object : ThrowingAccountRepository() {
-        override suspend fun keyBackup(): Outcome<ByteArray?> =
-            Outcome.Success(sealKeyBackup(seed, code))
+        override suspend fun keyBackup(): Outcome<ByteArray?> = answer
     }
 
     @Before
@@ -83,5 +84,68 @@ class RestoreViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.result).isEqualTo(RestoreResult.WrongCode)
         assertThat(identity.forgetOnSignOut).isFalse()
+    }
+
+    private fun press(vm: RestoreViewModel) {
+        vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
+    }
+
+    // Restore.md:27, 57 — a space wakes the button, and the press answers with the length line.
+    @Test
+    fun aCodeOfSpacesIsPressedAndAnswersWithTheLengthLine() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onCodeChange("  ")
+        press(vm)
+        assertThat(vm.state.value.result).isInstanceOf(RestoreResult.MalformedCode::class.java)
+        assertThat(vm.state.value.code).isEqualTo("  ")
+    }
+
+    @Test
+    fun anEmptyFieldIsNeverPressed() = runTest(dispatcher) {
+        val vm = viewModel()
+        press(vm)
+        assertThat(vm.state.value.result).isNull()
+    }
+
+    // Restore.md:45 — the length line re-checks as the reader types and goes at 26, read folded.
+    @Test
+    fun theLengthLineStandsUntilTheCodeIsTwentySixCharacters() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onCodeChange("7K3M")
+        press(vm)
+        vm.onCodeChange(code.display().dropLast(1))
+        assertThat(vm.state.value.result).isInstanceOf(RestoreResult.MalformedCode::class.java)
+        vm.onCodeChange(code.display().lowercase())
+        assertThat(vm.state.value.result).isNull()
+        // Restore.md:15 — gone, it never comes back before the next press.
+        vm.onCodeChange("7K3M")
+        assertThat(vm.state.value.result).isNull()
+    }
+
+    // Restore.md:45.
+    @Test
+    fun aWrongCodesLineStandsWhileTheReaderTypesAndGoesAtTheNextPress() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onCodeChange(RecoveryCode.generate().display())
+        press(vm)
+        vm.onCodeChange(code.display())
+        assertThat(vm.state.value.result).isEqualTo(RestoreResult.WrongCode)
+        vm.onSubmit()
+        assertThat(vm.state.value.result).isNull()
+        assertThat(vm.state.value.inProgress).isTrue()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.restored).isTrue()
+    }
+
+    // Restore.md:33, 45.
+    @Test
+    fun anUnansweredRestoresLineStandsWhileTheReaderTypes() = runTest(dispatcher) {
+        answer = Outcome.Failed(Exception("offline"))
+        val vm = viewModel()
+        vm.onCodeChange(code.display())
+        press(vm)
+        vm.onCodeChange(code.display().lowercase())
+        assertThat(vm.state.value.result).isInstanceOf(RestoreResult.Failed::class.java)
     }
 }

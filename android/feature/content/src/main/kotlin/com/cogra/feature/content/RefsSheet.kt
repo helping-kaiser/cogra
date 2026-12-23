@@ -342,7 +342,7 @@ private fun LazyListScope.citationRows(
             when {
                 cited.failed -> RowsFault(cited.retry, testTagPrefix, registered?.div("fault"))
                 late -> LoadingState(
-                    testTag = "${testTagPrefix}_refs_loading",
+                    testTag = registered?.div("loading")?.tag ?: "${testTagPrefix}_refs_loading",
                     modifier = Modifier.padding(horizontal = Space.x6, vertical = Space.x3),
                 )
             }

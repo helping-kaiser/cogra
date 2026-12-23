@@ -20,6 +20,7 @@ import { RemovalProvider } from "@/lib/removal/provider";
 import { SavedProvider } from "@/lib/saved/provider";
 import { StanceDataProvider } from "@/lib/stance/provider";
 import { KeptBatchRowSync } from "@/lib/stance/kept-batch-row";
+import { ClientMoves } from "@/lib/ui/client-moves";
 import { KeyboardInsetSync } from "@/lib/ui2/keyboard-inset-sync";
 
 import { AccountFrozenGate } from "./account-frozen-gate";
@@ -82,6 +83,7 @@ export default function RootLayout({
               <InstallOfferKeeper />
               <SeenRecordSync />
               <DeviceLockKeeper />
+              <ClientMoves />
               <AccountDeletionProvider>
                 <RegistrationProvider>
                   {/* The `Didn't sign` feeders and the once-per-load ask (needs the signer). */}

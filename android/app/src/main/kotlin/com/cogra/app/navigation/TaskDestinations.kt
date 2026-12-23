@@ -14,8 +14,10 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.cogra.feature.content.POST_FROM_COMMENTS
 import com.cogra.feature.content.POST_FROM_OWN_PROFILE
 import com.cogra.feature.content.POST_FROM_SEARCH
+import com.cogra.feature.content.POST_FROM_STREAM
 import com.cogra.feature.content.StreamOrigin
 import com.cogra.feature.content.didntsign.DidntSignRoute
 import com.cogra.feature.content.edit.PostEditRoute
@@ -69,7 +71,7 @@ internal fun NavGraphBuilder.taskFlows(shell: ShellScope) {
     composable<Invites> { entry -> shell.InvitesDestination(entry) }
     with(shell) {
         // Every way out returns where the review was opened from, saying its
-        // line there once (KeptPicksReview.md:23, KeptPicksSeal.md:27).
+        // line there once (KeptPicksReview.md:31, :41, KeptPicksSeal.md:33).
         composable<KeptPicks> {
             KeptPicksRoute(
                 onExit = { line ->
@@ -80,8 +82,8 @@ internal fun NavGraphBuilder.taskFlows(shell: ShellScope) {
                 onReportProblem = { navController.navigate(ReportProblem) },
             )
         }
-        // The refused picture's row opens Edit profile (DidntSign.md:53); a taken
-        // row's landing words ride the shell's snackbar (:29).
+        // The refused picture's row opens Edit profile (DidntSign.md:55); a taken
+        // row's landing words ride the shell's snackbar (:37).
         composable<DidntSign> {
             DidntSignRoute(
                 onBack = { navController.navigateUp() },
@@ -115,14 +117,16 @@ private fun ShellScope.InvitesDestination(entry: NavBackStackEntry) {
 
 /**
  * An edit whose node was removed while it stood open closes onto the
- * post's page (EditCompose.md:161, CommentEdit.md:169): back onto that page
+ * post's page (EditCompose.md:165, CommentEdit.md:175): back onto that page
  * where the edit was opened from it, else the page opens in the edit's
- * place. The mark is already in `RemovedMarks`, so the page draws it.
+ * place, its way back naming where the edit began ([postOrigin]). The mark is
+ * already in `RemovedMarks`, so the page draws it.
  */
 internal fun NavController.closeOntoPostPage(postId: String) {
     val fromThePostsPage = openedFromPostPage(postId)
+    val began = previousBackStackEntry?.postOrigin()
     popBackStack()
-    if (!fromThePostsPage) navigate(PostDetail(postId))
+    if (!fromThePostsPage) navigate(PostDetail(postId, from = began))
 }
 
 /**
@@ -136,7 +140,7 @@ internal fun NavController.closeOntoPostPage(postId: String) {
  */
 internal fun NavController.openPostAfterOwnEdit(postId: String) {
     // AN EDIT BEGUN FROM THE STREAM'S MENU RETURNS TO THAT STREAM (ReelMenu.md:41;
-    // Reel.md:23): as it was left, on that clip, its score settling — never a
+    // Reel.md:25): as it was left, on that clip, its score settling — never a
     // second stream over it, never the post's page, and no seeing.
     if (previousBackStackEntry?.destination?.hasRoute<Reel>() == true) {
         report(streamEditedKey, postId)
@@ -144,46 +148,54 @@ internal fun NavController.openPostAfterOwnEdit(postId: String) {
         return
     }
     val fromThePostsPage = openedFromPostPage(postId)
-    val began = editBeganOn()
+    val began = previousBackStackEntry?.postOrigin()
     report(contentSignedKey, true)
     popBackStack()
     if (!fromThePostsPage) navigate(PostDetail(postId, from = began, edited = true))
 }
 
 /**
- * WHERE AN EDIT BEGAN, for the landing's way back (Reel.md:263; PostDetail.md:75,
- * PostDetailVideo.md:67, jakob 2026-12-17): History's or Saved's own-post menu
- * (seam 694 point 4; EditCompose.md:133, EditComposeVideo.md:53) — a tall
- * clip's one-clip stream and any other post's page then read `Back to History`
- * / `Back to Saved` — and by the same origin table Notifications, a profile
- * (the reader's own or another's), a tag's page and a search. The feed and any
- * other opener land with the plain arrow.
+ * THE ORIGIN A POST OPENED OVER THIS SCREEN NAMES, by the post detail's origin
+ * table (design/readme.md, "The post detail's way back names its origin";
+ * PostDetail.md:75, PostDetailVideo.md:85, Reel.md:287; jakob 2026-12-17): the
+ * landing after a post's edit and the page a removed post's edit closes onto.
+ * The feed names none and reads `Back to feed`, as a link does. Another post's
+ * page raises neither an edit nor a thread of this post, so it has no origin
+ * here.
  */
-private fun NavController.editBeganOn(): String? {
-    val entry = previousBackStackEntry ?: return null
-    val opener = entry.destination
-    return when {
-        opener.hasRoute<History>() -> HISTORY_ORIGIN
-        opener.hasRoute<Saved>() -> SAVED_ORIGIN
-        opener.hasRoute<Notifications>() -> NOTIFICATIONS_ORIGIN
-        opener.hasRoute<Profile>() ->
-            entry.toRoute<Profile>().handle?.let(::postFromProfile) ?: POST_FROM_OWN_PROFILE
-        opener.hasRoute<Topic>() -> postFromTag(entry.toRoute<Topic>().name)
-        opener.hasRoute<Explore>() -> POST_FROM_SEARCH
-        else -> null
-    }
+private fun NavBackStackEntry.postOrigin(): String? = when {
+    destination.hasRoute<History>() -> HISTORY_ORIGIN
+    destination.hasRoute<Saved>() -> SAVED_ORIGIN
+    destination.hasRoute<Notifications>() -> NOTIFICATIONS_ORIGIN
+    destination.hasRoute<Profile>() -> toRoute<Profile>().handle?.let(::postFromProfile) ?: POST_FROM_OWN_PROFILE
+    destination.hasRoute<Topic>() -> postFromTag(toRoute<Topic>().name)
+    destination.hasRoute<Explore>() -> POST_FROM_SEARCH
+    destination.hasRoute<Reel>() -> POST_FROM_STREAM
+    else -> null
 }
+
+/**
+ * AN ARROW NAMES WHERE BACK LANDS (seam 834). A door out of the comments sheet
+ * hands the reader's place up to the screen beneath ([ThreadReturn]), and the
+ * sheet rises there again and spends it; so where a place waits, Back lands on
+ * the comments and the page reads `Back to the comments`. With none, a list's
+ * comment card opened the edit and Back lands on the bare screen ([postOrigin]).
+ */
+private fun NavBackStackEntry.threadOrigin(): String? =
+    if (savedStateHandle.get<IntArray>(commentsPlaceKey.name) != null) POST_FROM_COMMENTS else postOrigin()
 
 /**
  * The comment's twin: from its post's page the thread returns as it was left,
  * the comment wearing its mark in place; elsewhere the post's page opens on
- * the comment. A thread post the read could not name leaves the edit back
- * onto the thread it was opened from, the mark standing there too.
+ * the comment, naming where Back lands ([threadOrigin]). A thread post the
+ * read could not name leaves the edit back onto the thread it was opened from,
+ * the mark standing there too.
  */
 internal fun NavController.closeCommentOntoPostPage(commentId: String, postId: String?) {
     val reopen = postId != null && !openedFromPostPage(postId)
+    val began = previousBackStackEntry?.threadOrigin()
     popBackStack()
-    if (reopen) navigate(PostDetail(checkNotNull(postId), commentId = commentId))
+    if (reopen) navigate(PostDetail(checkNotNull(postId), from = began, commentId = commentId))
 }
 
 private fun NavController.openedFromPostPage(postId: String): Boolean {
@@ -216,7 +228,7 @@ internal fun NavController.openReplyWizard(target: ReplyTarget) {
 @Composable
 private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
     val editing = entry.toRoute<ComposePost>().postId != null
-    // THE WIZARD NEVER OPENS FOR AN APPLICANT (ApplicantFeed.md:49): every
+    // THE WIZARD NEVER OPENS FOR AN APPLICANT (ApplicantFeed.md:77): every
     // door answers in place ([ShellScope.openComposer]), and an entry that
     // reached the stack another way — a restored stack — leaves it, saying
     // the line once, as Invites sends a non-member back (ProfileApplicant.md:18).
@@ -289,12 +301,12 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
         onSaved = { navController.openPostAfterOwnEdit(postId) },
         onBack = { navController.navigateUp() },
         // The post was removed while the edit stood open: the edit closes
-        // onto the post's page, its mark standing (EditCompose.md:161).
+        // onto the post's page, its mark standing (EditCompose.md:165).
         onRemoved = { navController.closeOntoPostPage(postId) },
         keyCard = keyBanner(node = null),
         deletionBand = deletionBand(node = null),
         // The bug notice opens the report over the edit; back returns to the
-        // edit with its changes as they were (ReportProblem.md:31).
+        // edit with its changes as they were (ReportProblem.md:39).
         onReportProblem = { navController.navigate(ReportProblem) },
         // A restore begun at the edit's key-absent seal returns to it, the
         // edit intact (Restore.md:39, point e).
@@ -350,7 +362,7 @@ private fun ShellScope.ReplyDestination(entry: NavBackStackEntry) {
         onRestoreKey = { navController.navigate(Restore) },
         keyBanner = keyBanner(node = null),
         // The bug notice opens the report over the seal; back returns to the
-        // seal with the reply as it was (ReportProblem.md:31).
+        // seal with the reply as it was (ReportProblem.md:39).
         onReportProblem = { navController.navigate(ReportProblem) },
         restored = restored,
         keyOnDevice = keyHere::keyOnDevice,
@@ -372,7 +384,8 @@ private const val REPLY_RESTORED_HERE = "reply_restored_here"
  * Restore.md:39; jakob 2026-12-16, point 30): its ways out land on the post's
  * own page with the thread up — on the answered comment for a reply to one —
  * which hands a clip at least as tall as it is wide on to the stream holding
- * it. A thread already raised over that post's page or its one clip stays.
+ * it, its way back naming the comments, which rise again there ([threadOrigin]).
+ * A thread already raised over that post's page or its one clip stays.
  */
 internal fun NavController.leaveReply(route: ReplyWizard, overPost: Boolean) {
     popBackStack()
@@ -381,6 +394,7 @@ internal fun NavController.leaveReply(route: ReplyWizard, overPost: Boolean) {
     navigate(
         PostDetail(
             postId,
+            from = currentBackStackEntry?.threadOrigin(),
             commentId = route.targetId.takeIf { route.isComment },
             threadUp = !route.isComment,
         ),
