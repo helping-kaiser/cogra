@@ -368,6 +368,16 @@ class FakeLockCustodyStore : LockCustodyStore {
         pending.remove(account)
     }
 
+    override suspend fun purgeIfForgets(account: String) {
+        if (account !in forget) return
+        custody.remove(account)
+        locked.remove(account)
+        held.remove(account)
+        lockIds.remove(account)
+        pending.remove(account)
+        forget.remove(account)
+    }
+
     override suspend fun removeLeftoverDraft(account: String) {
         if (account in locked) custodyOf(account).keys.removeAll { it.startsWith(draftPrefix) }
     }

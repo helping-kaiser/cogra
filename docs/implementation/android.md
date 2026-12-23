@@ -95,6 +95,18 @@ or pasted back, and the copy button beside it flags its clip sensitive
 ([auth.md "Key recovery"](auth.md#key-recovery)); both live in
 `core:designsystem`, since the ceremony and settings show the
 same code the same way.
+
+An applicant's immediate account deletion (`DeleteApplicantAccount`)
+follows the "don't remember me" opt-in of the account that pressed it
+([auth.md "Sign-out"](auth.md#sign-out)). Once the server has answered
+that the account is gone, the session ends, and a flagged account's
+things then leave the phone in one edit, locked or in the clear: its
+copy of the key, backed or not, the draft, kept picks, `Didn't sign`
+rows, did-not-land cards and the rest of its slot. A remembered
+account keeps them all. The removal names the account, so no other
+slot is touched, and it does not run when another account is signed in
+by then. A session that ends any other way never removes them.
+
 The app pre-signs each act under two nonces drawn independently —
 a content nonce and a dependency nonce — and keeps both on the
 device until approval; the sealed act the host returns carries

@@ -43,7 +43,7 @@ import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.deletion.AccountDeletionRepository
 import com.cogra.domain.deletion.AccountDeletionState
-import com.cogra.domain.identity.EndLocalSession
+import com.cogra.domain.identity.DeleteApplicantAccount
 import com.cogra.domain.settings.SettingsRepository
 import com.cogra.domain.store.IdentityStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -105,7 +105,7 @@ internal fun AccountDeletionPath.case(): DeleteAccountCase? = when (this) {
 class DeleteAccountViewModel @Inject constructor(
     private val deletions: AccountDeletionRepository,
     private val standing: AccountDeletionState,
-    private val endLocalSession: EndLocalSession,
+    private val deleteApplicantAccount: DeleteApplicantAccount,
     private val identity: IdentityStore,
     private val settings: SettingsRepository,
 ) : ViewModel() {
@@ -183,23 +183,19 @@ class DeleteAccountViewModel @Inject constructor(
 
     /**
      * `Delete my account`: the account and its application go at once. The
-     * server has ended every session with it, so this device ends its own —
-     * the ordinary remote-end path, which leaves the custody set exactly as
-     * a session ended elsewhere would — and the shell lands the reader,
-     * signed out, on the bare view under `Your account is deleted.`
+     * server has ended every session with it, so this device ends its own and
+     * keeps or removes the account's things as its "don't remember" switch says
+     * (`DeleteAccount.md:33`, `:37`; [DeleteApplicantAccount]), and the shell
+     * lands the reader, signed out, on the bare view under `Your account is
+     * deleted.` The commitment stays in flight until that landing.
      */
     fun onDeleteNow() {
         val s = _state.value
         if (s.inFlight || s.case != DeleteAccountCase.APPLICANT) return
         _state.update { it.copy(inFlight = true, fault = null) }
         viewModelScope.launch {
-            val outcome = deletions.deleteApplicantAccount()
-            if (outcome is Outcome.Success) {
-                // Said before the session ends, so the landing knows why it ended.
-                standing.markAccountDeleted()
-                endLocalSession.end()
-                return@launch
-            }
+            val outcome = deleteApplicantAccount.delete()
+            if (outcome is Outcome.Success) return@launch
             _state.update { it.copy(inFlight = false, fault = faultOf(outcome)) }
             if (outcome is Outcome.Refused) readPath()
         }
