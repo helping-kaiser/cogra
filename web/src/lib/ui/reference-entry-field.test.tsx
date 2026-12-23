@@ -2,7 +2,7 @@
 // from the 2.3 tag-entry suite on purpose: the two sections are
 // siblings, and a failure should say which one broke.
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -359,7 +359,7 @@ describe("ReferenceEntryField on an edit, over a standing citation", () => {
     expect(text("landing-spoken")).toBe("Resulting: How much it leans on this +0.40, For or against −0.20");
   });
 
-  it("RefPairEdit.md:25 stages the pick as one record added, and the row reads what it comes to", () => {
+  it("RefPairEdit.md:25 stages the pick as one record added, and the row reads what it comes to", async () => {
     render(<EditHost loaded={[standing("u-ada", "ada")]} />);
     open();
     pick(0.2, 0);
@@ -368,7 +368,7 @@ describe("ReferenceEntryField on an edit, over a standing citation", () => {
     expect(text("landing-exact")).toBe("+0.30 / +0.10");
     expect(changes()).toEqual([]);
     done();
-    expect(sheet().open).toBe(false);
+    await waitFor(() => expect(sheet().open).toBe(false));
     expect(changes()).toEqual([["reference", "u-ada", 0.2, 0]]);
     expect(screen.getByTestId("post-edit-reference-0")).toHaveTextContent("+0.30 / +0.10");
   });
@@ -392,11 +392,11 @@ describe("ReferenceEntryField on an edit, over a standing citation", () => {
     expect(text("landing-exact")).toBe("+0.90 / +0.10");
   });
 
-  it("RefPairEdit.md:27 stages nothing on Done over a pick at the origin", () => {
+  it("RefPairEdit.md:27 stages nothing on Done over a pick at the origin", async () => {
     render(<EditHost loaded={[standing("u-ada", "ada")]} />);
     open();
     done();
-    expect(sheet().open).toBe(false);
+    await waitFor(() => expect(sheet().open).toBe(false));
     expect(changes()).toEqual([]);
     open();
     pick(0.2, 0.2);
@@ -406,12 +406,12 @@ describe("ReferenceEntryField on an edit, over a standing citation", () => {
     expect(screen.getByTestId("post-edit-reference-0")).toHaveTextContent("+0.10 / +0.10");
   });
 
-  it("RefPairEdit.md:29-31 stages nothing on the scrim or a close request", () => {
+  it("RefPairEdit.md:29-31 stages nothing on the scrim or a close request", async () => {
     render(<EditHost loaded={[standing("u-ada", "ada")]} />);
     open();
     pick(0.2, 0.2);
     fireEvent.click(sheet());
-    expect(sheet().open).toBe(false);
+    await waitFor(() => expect(sheet().open).toBe(false));
     open();
     expect(text("exact")).toBe("+0.00 / +0.00");
     pick(0.2, 0.2);
@@ -460,7 +460,7 @@ describe("ReferenceEntryField on an edit, over a standing citation", () => {
     expect(sheet().style.maxHeight).toMatch(/^min\(88dvh,/);
   });
 
-  it("Remove citation stages exactly what the row's × stages, and closes the sheet", () => {
+  it("Remove citation stages exactly what the row's × stages, and closes the sheet", async () => {
     const loaded = [standing("u-ada", "ada", { raw: [1.4, 0.1], cost: 2 }), standing("u-bob", "bob")];
     const { unmount } = render(<EditHost loaded={loaded} />);
     fireEvent.click(screen.getByTestId("post-edit-reference-0-remove"));
@@ -471,7 +471,7 @@ describe("ReferenceEntryField on an edit, over a standing citation", () => {
     open();
     pick(0.2, 0.2);
     fireEvent.click(screen.getByTestId(`${PAIR}-remove`));
-    expect(sheet().open).toBe(false);
+    await waitFor(() => expect(sheet().open).toBe(false));
     // The title holds through the sheet's exit: never the next row's name.
     expect(sheet()).toHaveAttribute("aria-label", "@ada");
     expect(changes()).toEqual(byCross);
