@@ -342,10 +342,9 @@
     <string name="key_gate_title">Confirm it\'s you</string>
     <string name="key_gate_replace">Unlock to create a new recovery code</string>
     <string name="key_gate_export">Unlock to show your key</string>
-    <string name="key_gate_no_lock_title">This phone has no lock</string>
-    <string name="key_gate_no_lock_body">With no screen lock or fingerprint, anyone holding this phone can reveal or replace your key. Set a lock up first — or continue if you\'re sure this phone is safe.</string>
-    <string name="key_gate_no_lock_set">Set a lock</string>
-    <string name="key_gate_no_lock_continue">Continue anyway</string>
+    <string name="key_gate_no_lock_title">This phone has no screen lock</string>
+    <string name="key_gate_no_lock_body">Anyone who picks it up could see your key or replace your recovery code. You can go on, or set a screen lock first.</string>
+    <string name="key_gate_no_lock_continue">Go on anyway</string>
 
     <string name="key_export_title">Your key</string>
     <string name="key_export_body">This key signs everything you publish, and it lives only in this app. Store a copy somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you.</string>
@@ -379,4 +378,7 @@
     <string name="key_absent_title">Your key isn\'t in this app</string>
     <string name="key_absent_body">This key signs everything you publish, and it lives only on the device it was made on. Store a copy somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you.</string>
     <string name="key_absent_restore">Restore the key</string>
+
+    <!-- `This phone has no screen lock` (NoScreenLock.jsx): the filled answer beside `key_gate_no_lock_continue`. -->
+    <string name="key_gate_no_lock_cancel">Cancel</string>
 </resources>
