@@ -871,9 +871,10 @@ freezes go with the account, as they do in every deletion.
 every swept post and comment ([api-spec.md](api-spec.md)). The cause is
 not served, and nothing in an answer tells the two apart.
 
-**Both clients have to know `PLATFORM` before the act is used.** A client
+**Both clients draw `PLATFORM` in the platform's own words.** A build
 that does not know it reads an unknown agent as `Removed by its author`,
-which would be false.
+which would be false, so the act is not used while such a build is
+released.
 
 ### Self-service deletion (handoff out)
 
