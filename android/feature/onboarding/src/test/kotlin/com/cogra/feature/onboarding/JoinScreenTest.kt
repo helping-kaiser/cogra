@@ -199,7 +199,7 @@ class JoinScreenTest {
     }
 
     // Join.md:47 — the arrow, the "?" and Sign in refuse a press, never dimmed,
-    // while Create account waits on its answer.
+    // while Create account waits on its answer (the two legal doors: JoinLegalDoorsTest).
     @Test
     fun theWaysOutRefuseAPressWhileTheRegistrationWaits() {
         val held = HeldOnboarding()
@@ -211,6 +211,8 @@ class JoinScreenTest {
                 inviter = mira,
                 onBack = { left++ },
                 onAbout = { left++ },
+                onTerms = {},
+                onPrivacy = {},
                 onSignIn = { left++ },
                 onSpent = {},
                 onCreated = {},
@@ -248,6 +250,8 @@ class JoinScreenTest {
                 inviter = mira,
                 onBack = {},
                 onAbout = {},
+                onTerms = {},
+                onPrivacy = {},
                 onSignIn = {},
                 onSpent = {},
                 onCreated = { created++ },
@@ -434,6 +438,8 @@ class JoinScreenTest {
                 inviter = mira,
                 onBack = {},
                 onAbout = {},
+                onTerms = {},
+                onPrivacy = {},
                 onSignIn = {},
                 onSpent = {},
                 onCreated = {},

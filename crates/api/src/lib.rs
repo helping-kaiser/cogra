@@ -41,6 +41,7 @@ pub mod search;
 pub mod shutdown;
 pub mod stance;
 pub mod topics;
+pub mod write_gate;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -74,6 +75,7 @@ use crate::media::resumable::{self, SessionError};
 use crate::media::{BlobStore, MediaConfig};
 use crate::ratelimit::RequestIp;
 use crate::schema::ApiSchema;
+use crate::write_gate::{Refusal, standing_refusal};
 
 /// An environment variable, or the fallback the caller names.
 ///
@@ -567,6 +569,11 @@ fn graphql_refusal(code: &str, message: &str) -> axum::response::Response {
     let mut extensions = async_graphql::ErrorExtensionValues::default();
     extensions.set("code", code);
     error.extensions = Some(extensions);
+    refused_with(error)
+}
+
+/// [`graphql_refusal`] of an error already shaped.
+fn refused_with(error: async_graphql::ServerError) -> axum::response::Response {
     let response: GraphQLResponse = async_graphql::Response::from_errors(vec![error]).into();
     let mut response = response.into_response();
     response.extensions_mut().insert(NeverCompress);
@@ -579,7 +586,8 @@ fn graphql_refusal(code: &str, message: &str) -> axum::response::Response {
 /// agree — or none when the body may be read.
 ///
 /// In order: the request's write attempt ([`attempts`]), charged first
-/// and in memory so a caller past it costs no statement; membership, the
+/// and in memory so a caller past it costs no statement; what stands
+/// against the account's writes, a freeze ([`write_gate`]); membership, the
 /// state `uploadMedia` itself demands, refused with the codes its
 /// resolver gives (`EMAIL_NOT_VERIFIED` for an unproven address,
 /// `FORBIDDEN` otherwise); and the account's upload rate limit, counted
@@ -595,6 +603,14 @@ async fn upload_door_refusal(
         .charge(&key, attempts::AttemptClass::Write, 1)
     {
         return Some(graphql_refusal("RATE_LIMITED", attempts::REFUSAL_MESSAGE));
+    }
+    match standing_refusal(&uploads.pool, viewer.user_id).await {
+        Ok(None) => {}
+        Ok(Some(refusal)) => return Some(refused_with(refusal.into_server_error())),
+        Err(e) => {
+            tracing::error!(error = %e, "upload door freeze lookup failed");
+            return Some(graphql_refusal("INTERNAL", "internal error"));
+        }
     }
     match postgres_store::auth::credentials_by_actor(&uploads.pool, viewer.user_id).await {
         Ok(Some(credentials))
@@ -744,8 +760,8 @@ async fn upload_part(
 /// The bearer must verify and its sign-in session be live, the part must
 /// fit the account's attempt rate limit as one write ([`attempts`]) —
 /// charged before the account or the upload session is read, so a part
-/// past the limit costs no further statement — its account
-/// must be a member, and the upload session
+/// past the limit costs no further statement — nothing may stand against
+/// the account's writes ([`write_gate`]), its account must be a member, and the upload session
 /// must be the viewer's, open, and take the part's number. A caller that
 /// fails any of these gets the refusal it always got; its body is absorbed
 /// and dropped up to one part — the largest body a client sends here —
@@ -812,6 +828,19 @@ async fn uploader_refusal(
     session_id: Uuid,
     part_number: u32,
 ) -> Option<axum::response::Response> {
+    match standing_refusal(pool, viewer.user_id).await {
+        Ok(None) => {}
+        Ok(Some(refusal)) => return Some(part_gate_refusal(refusal)),
+        Err(e) => {
+            tracing::error!(error = %e, "upload part freeze lookup failed");
+            return Some(upload_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "INTERNAL",
+                "internal error",
+                &[],
+            ));
+        }
+    }
     match postgres_store::auth::credentials_by_actor(pool, viewer.user_id).await {
         Ok(Some(credentials))
             if credentials.account_state == postgres_store::auth::AccountState::Member => {}
@@ -837,6 +866,22 @@ async fn uploader_refusal(
         .await
         .err()
         .map(part_refusal)
+}
+
+/// The part route's answer to an account the write gate refuses, in the
+/// vocabulary of [`upload_error`] with the refusal's detail beside it.
+fn part_gate_refusal(refusal: Refusal) -> axum::response::Response {
+    let (name, value) = refusal.detail();
+    (
+        StatusCode::FORBIDDEN,
+        Json(json!({
+            "code": refusal.code(),
+            "message": refusal.message(),
+            "field": [],
+            (name): value,
+        })),
+    )
+        .into_response()
 }
 
 /// The part route's answer to a session refusal, in the vocabulary of

@@ -169,6 +169,15 @@ seed is still retained it simply shows them, since the seed
 already sits in this browser's store and a prompt would prove
 nothing.
 
+The same export stands as a step wherever a key could be left
+behind: in the sign-out dialog that asks about an unbacked key, on
+`/settings/delete` above its commitment, and on
+`/settings/delete/pending` above `Cancel`. One component draws all
+of it (`lib/ui2/key-step.tsx`), with the custody gate above. It
+holds the key in its own memory, tells its host nothing, and drops
+it with the surface or on an account change; no answer beside it
+waits on a copy.
+
 ## Session tokens in the browser
 
 The contract keeps tokens client-held (`refreshSession` takes
@@ -630,10 +639,13 @@ rather than the largest.
   device serial — is gone before upload, and the server strips
   again rather than trusting it.
 - **The stream fits a clip by its shape** (`streamFit`). A clip of
-  9:16 or taller, or within one percent of 9:16, stands as tall as
-  the stage, its sides cut evenly where the stage is the taller
-  shape; every wider clip stands whole. The fit is CSS alone, so
-  nothing measures the stage. Every other surface keeps its own fit.
+  9:16 or taller, or within one percent of 9:16, fills a stage that
+  is taller than wide, cut evenly at its sides where the stage is the
+  taller shape and above and below where the clip is; on a stage at
+  least as wide as tall it stands whole, as tall as the stage. Every
+  wider clip stands whole. The fit is CSS alone, a size container
+  query on the stage, so nothing measures it. Every other surface
+  keeps its own fit.
 - **The last-clip notice has one condition** (`saysLastClip`): the
   end of a list, a list of one clip included. A stream opened on one
   post as its own view (origin `door`: a landing, a notification, a
@@ -642,6 +654,15 @@ rather than the largest.
   opinion pad's covering layer (`useCoversSurface`), held until
   `navigator.share` settles, the only word a page gets on that sheet.
   Where the link is copied instead, nothing pauses.
+- **A sensitive veil never unveils at one press.** Every veil hands its
+  tap to one gate in the app shell (`VeilGate`): a signed-in reader is
+  asked `Show sensitive content?` (`Show` unveils the post for the
+  session, `Always show` also turns the account's switch on), a guest is
+  asked to join and never unveils. `Always show` unveils at once and
+  turns the switch on in the tab only when the write has gone through; a
+  write that fails says so on an error snackbar with `Retry`, inside the
+  sheet where the veil stands in one. Settings' switch asks before it
+  turns on, saves optimistically, and turns off at one tap.
 
 ## Installing to the home screen
 

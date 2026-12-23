@@ -273,7 +273,11 @@ fun VideoPlayer(
             // ends it (developer.android.com/media/media3/exoplayer/listening-to-player-events).
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 player?.let { VideoStage.buffering(url, it.waitsForData()) }
-                if (pausedBySystem(playWhenReady, reason)) systemPaused()
+                if (playWhenReady) DeviceStops.played(url)
+                if (pausedBySystem(playWhenReady, reason)) {
+                    DeviceStops.stopped(url)
+                    systemPaused()
+                }
             }
 
             override fun onRenderedFirstFrame() {

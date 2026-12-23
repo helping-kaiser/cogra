@@ -234,11 +234,14 @@ up is an AGP and Kotlin migration, not a dependency bump.
   ([Manage audio focus](https://developer.android.com/media/optimize/audio-focus)),
   switched on with the sound (`takesPartInAudio`), so a muted feed never
   stops the reader's music. A clip the system stopped for good counts as
-  paused, on its screen and after leaving it; a passing interruption is
-  waited out. The system reports the headphones only while something
-  plays, so each surface compares the connected outputs at its leaving
-  and at the return (`Headphones`), and a clip whose headphones came out
-  meanwhile stands paused.
+  paused (`DeviceStops`, kept by the clip until it plays again): on a card
+  and on a comment it stands still with its play disc, where autoplay is
+  allowed too, and it keeps the stage while it qualifies. A passing
+  interruption is waited out and shows nothing. The system reports the
+  headphones only while something plays, so each surface compares the
+  connected outputs when it is left or covered by a sheet or the pad, and
+  at the return (`Headphones`); a clip whose headphones came out meanwhile
+  is one the system stopped.
 - **The stream fits a clip by its own shape.** `streamScale` decides it,
   for the stream alone: a clip of 9:16 or taller, or within one percent
   of 9:16, stands as tall as the stage, its sides cut evenly and nothing
@@ -302,6 +305,7 @@ is active until resolved.
 | `ComposePost(postId?)` (the bar's center action) | signed in | `/compose` (+`?post=<id>`) |
 | `Invites` (entry on the own profile) | signed in | `/invites` |
 | `Settings` (gear on the own profile) | signed in | `/settings` |
+| `Terms(plainBack)`, `PrivacyPolicy(plainBack)` | both (public read) | `/terms`, `/privacy` |
 | `KeyExport` | signed in | `/settings/key` |
 | `KeyCeremony` | signed in | `/key` |
 | `Restore` | signed in | `/restore` |
@@ -352,6 +356,30 @@ orientation sensor (`PhoneTurn.kt`), under the reader's auto-rotate
 setting. On displays of 600dp and more
 [Android 16 ignores the lock](https://developer.android.com/develop/ui/compose/layouts/adaptive/app-orientation-aspect-ratio-resizability),
 and the app leaves that to the platform.
+
+### The legal pages
+
+The Terms and the Privacy Policy are one reading page (`feature:legal`),
+opened from the join form's two legal lines and from the Settings rows.
+**The text is the API's, never the app's**: `Query.legalDocument`
+([api-spec.md "Legal texts"](api-spec.md#legal-texts)) serves it, and a
+read that brings none says so over `Retry`. The reader gets the version in
+force, in the app's language where it is published and in English otherwise
+(`core:domain`, `forReader`).
+
+The body is Markdown, drawn in Compose by
+[multiplatform-markdown-renderer](https://github.com/mikepenz/multiplatform-markdown-renderer)
+over JetBrains' parser. It draws the set the web draws
+([web.md "The legal pages"](web.md#the-legal-pages)), and what it has no
+drawing for keeps its words the same way. The library's defaults drop some
+of them (raw HTML, a picture's description, a long table cell), so
+`feature:legal` fills its inline and component hooks. Links leave the app
+through Compose's `LinkAnnotation.Url`; a target inside the page is plain
+words.
+
+The back arrow is a plain `Back` over the join form and `Back to settings`
+over Settings (`plainBack`). The join form's fields, passwords included,
+stay in its own ViewModel under the page: in memory, never saved.
 
 ## Module layout
 

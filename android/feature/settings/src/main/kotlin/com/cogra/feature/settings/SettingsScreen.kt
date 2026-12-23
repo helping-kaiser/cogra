@@ -89,6 +89,8 @@ data class SettingsDoors(
     val onOpenReport: () -> Unit = {},
     /** The reader's own mail, addressed to the contact address — never the report. */
     val onContact: () -> Unit = {},
+    val onOpenPrivacy: () -> Unit = {},
+    val onOpenTerms: () -> Unit = {},
     /** The Delete account row's two doors: the request screen, or the grace page. */
     val onOpenDeletion: (DeletionDoor) -> Unit = {},
     /** The kept picks' review, reopened from the Key backup group (Settings.md:83). */
@@ -925,10 +927,8 @@ private fun AboutGroup(versionName: String, doors: SettingsDoors) {
                 value = CONTACT_ADDRESS,
                 onClick = doors.onContact,
             ),
-            // DRIFT (the legal documents): Privacy and Terms open written
-            // documents nobody in this repo writes yet.
-            row(R.string.settings_about_privacy, "privacy") {},
-            row(R.string.settings_about_terms, "terms") {},
+            row(R.string.settings_about_privacy, "privacy", onClick = doors.onOpenPrivacy),
+            row(R.string.settings_about_terms, "terms", onClick = doors.onOpenTerms),
         ),
     )
 }
