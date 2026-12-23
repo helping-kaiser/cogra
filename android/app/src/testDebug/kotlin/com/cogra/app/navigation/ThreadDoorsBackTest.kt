@@ -275,7 +275,8 @@ class ThreadDoorsBackTest {
     fun theThreadsPlaceIsSpentAsItRisesAgain() {
         openSavedsThread()
         tagChipComesBackTo { onTop<Saved>() }
-        waitUntil { navController.currentBackStackEntry?.savedStateHandle?.get<IntArray>(commentsPlaceKey.name) == null }
+        val host = checkNotNull(navController.currentBackStackEntry)
+        waitUntil { host.savedStateHandle.get<IntArray>(commentsPlaceKey.name) == null }
     }
 
     private fun openSaved() {
