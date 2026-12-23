@@ -55,7 +55,9 @@ internal fun NavHostController.scriptSignIn(
     // The screen finds the view model its entry already holds: made here, before it first draws.
     addOnDestinationChangedListener { controller, destination, _ ->
         val entry = controller.currentBackStackEntry
-        if (entry != null && destination.hasRoute<Login>()) ViewModelProvider(entry, factory)[LoginViewModel::class.java]
+        if (entry != null && destination.hasRoute<Login>()) {
+            ViewModelProvider(entry, factory)[LoginViewModel::class.java]
+        }
     }
 }
 
