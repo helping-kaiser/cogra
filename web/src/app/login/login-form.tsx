@@ -39,6 +39,7 @@ import { answeredFaultLine, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { logIn, type LoginGrant } from "@/lib/api/auth-api";
 import type { DeviceLockEngine } from "@/lib/identity/device-lock";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { useLeftScreen } from "@/lib/legal/left-screen";
 import { deviceLabel } from "@/lib/session/device-label";
 import { takeSessionEnded } from "@/lib/session/ended-session";
 import { afterSignIn } from "@/lib/session/held-link";
@@ -48,6 +49,7 @@ import { useDeviceLock } from "@/lib/session/runtime";
 import { securityNotices, type SecurityNotices } from "@/lib/session/security-notices";
 import { Checkbox } from "@/lib/ui2/checkbox";
 import { FormPasswordField, FormTextField } from "@/lib/ui2/form-fields";
+import { LegalDoors } from "@/lib/ui2/legal-doors";
 import { LinkRow, LinkStack } from "@/lib/ui2/link-stack";
 import { TaskPage } from "@/lib/ui2/task-page";
 import { useSlowAnswer, WaitingCommit } from "@/lib/ui2/waiting-commit";
@@ -58,6 +60,16 @@ const SIGN_IN: DataNode = { path: "signIn" };
 
 /** SignIn.md:71 — the drawn line when no answer reaches the device. */
 const NO_ANSWER = "That didn't send. Try again.";
+
+/** What the form holds while its reader is on a legal page it opened (SignIn.md:105). */
+type LeftForm = {
+  readonly email: string;
+  readonly password: string;
+  readonly dontRemember: boolean;
+  readonly error: ErrorCode | null;
+  readonly failedLine: string | null;
+  readonly signedOut: boolean;
+};
 
 function loginMessage(code: ErrorCode): string {
   switch (code) {
@@ -96,20 +108,21 @@ export function LoginForm({
   const clientLock = useDeviceLock();
   const lock = deviceLock ?? clientLock;
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [dontRemember, setDontRemember] = useState(false);
+  const { returned, leave } = useLeftScreen<LeftForm>("signIn");
+  const [email, setEmail] = useState(returned?.email ?? "");
+  const [password, setPassword] = useState(returned?.password ?? "");
+  const [dontRemember, setDontRemember] = useState(returned?.dontRemember ?? false);
   const [inProgress, setInProgress] = useState(false);
-  const [error, setError] = useState<ErrorCode | null>(null);
+  const [error, setError] = useState<ErrorCode | null>(returned?.error ?? null);
   /** The line of a press that failed outside a refusal — no answer, or an answer on the transport tier. */
-  const [failedLine, setFailedLine] = useState<string | null>(null);
+  const [failedLine, setFailedLine] = useState<string | null>(returned?.failedLine ?? null);
   /** A session the leg did not finish with — the retry runs the leg again on it. */
   const held = useRef<LoginGrant | null>(null);
   /** PR-62's dead locks seen on an earlier press and not yet said, by account. */
   const lockLost = useRef(new Set<string>());
 
   /** SignInExpired: this sign-in opened because the session ended mid-use. */
-  const [signedOut, setSignedOut] = useState(false);
+  const [signedOut, setSignedOut] = useState(returned?.signedOut ?? false);
   useEffect(() => {
     // THE RULE IS DISABLED DELIBERATELY: the mark lives in this tab's
     // sessionStorage, which the server render cannot read, so it is read
@@ -279,6 +292,11 @@ export function LoginForm({
           {APK_LINE}
         </LinkRow>
       </LinkStack>
+      <LegalDoors
+        node={part(SIGN_IN, "legal")}
+        held={exitsHeld}
+        onLeave={() => leave({ email, password, dontRemember, error, failedLine, signedOut })}
+      />
     </TaskPage>
   );
 }

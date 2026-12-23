@@ -117,7 +117,7 @@ export function TaskPage({
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
       {header}
-      <div className={`flex flex-col px-6 ${headed ? "pb-8 pt-2" : "py-8"}`}>{column}</div>
+      <div className={`flex flex-1 flex-col px-6 ${headed ? "pb-8 pt-2" : "py-8"}`}>{column}</div>
     </main>
   );
 }

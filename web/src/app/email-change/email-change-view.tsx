@@ -49,6 +49,7 @@ import { buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
 import { TransportError } from "@/lib/ui/transport-error";
+import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 
 const NODE: DataNode = { path: "changeEmail" };
 const node = (tail: string) => part(NODE, tail);
@@ -249,7 +250,8 @@ export function EmailChangeView() {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col items-center justify-center px-6 py-8 text-center">
+    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col">
+      <div className="flex flex-1 flex-col items-center justify-center px-6 py-8 text-center">
       {unreachable && <TransportError testId="email-change-unreachable" />}
       {landing !== null && (
         <>
@@ -280,6 +282,9 @@ export function EmailChangeView() {
           </Link>
         </>
       )}
+      </div>
+      {/* Back opens the link's read-only check again, which answers as it did. */}
+      <GuestLegalDoors node={node("legal")} padding="px-6 pb-8" />
     </main>
   );
 }
