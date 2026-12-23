@@ -130,6 +130,8 @@ describe("InviteEntry", () => {
     await waitFor(() => expect(commit()).toHaveTextContent("Continuing…"));
     expect(commit()).toBeEnabled();
     const exits = ["header.back", "signInDoor", "browse"].map((name) => screen.getByTestId(`inviteEntry.${name}`));
+    // The label and the ways out each count their own 200ms, the label first.
+    await waitFor(() => expect(exits[0]).toHaveAttribute("aria-disabled", "true"));
     for (const exit of exits) {
       expect(exit).toHaveAttribute("aria-disabled", "true");
       fireEvent.click(exit);
