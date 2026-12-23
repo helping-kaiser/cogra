@@ -135,3 +135,5 @@ ALWAYS join.legal is one quiet line of three doors reading Imprint, Privacy Poli
 WHEN press join.legal.imprint, join.legal.privacy or join.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns the join form with every field as the reader left it (jakob 2026-12-22)
 
 ALWAYS join.terms and join.privacy keep their own doors above join.legal
+
+WHEN tap Terms or join.legal.terms GIVEN another account is signed in behind the form -> the Terms page reads the version in force AND NEVER Accept stands on it (jakob 2026-12-23, M1)

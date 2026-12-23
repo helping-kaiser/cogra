@@ -2,7 +2,7 @@
 
 ALWAYS TermsAccept is the Terms page, terms.header with its back arrow and the title CoGra Terms, terms.text under it, and terms.text.consent reading Accept at the end of terms.text (jakob 2026-12-04, T2; 2026-12-21, O-T2)
 
-ALWAYS terms.text.consent stands GIVEN the reader is a member or an applicant who has not accepted the Terms version CoGra announced, from whichever door the page was opened, CoGra's Terms row on Notifications, a door the version locked or the Terms row in settings (jakob 2026-12-21, T2, G2)
+ALWAYS terms.text.consent stands GIVEN the reader is a member or an applicant who has not accepted the Terms version CoGra announced, from whichever door but the join form's the page was opened, CoGra's Terms row on Notifications, a door the version locked or the Terms row in settings (jakob 2026-12-21, T2, G2; 2026-12-23, M1)
 
 ALWAYS terms.text.consent stands after the last paragraph of terms.text and scrolls with it, never pinned, so the reader meets it having read down to it (jakob 2026-12-21, O-T2)
 
@@ -43,3 +43,5 @@ ALWAYS terms.loading, terms.fault, terms.text.language, terms.text.contents and 
 ALWAYS terms.text.consent is absent GIVEN the text has not come or its read failed
 
 WHEN press terms.text.consent GIVEN the German text stands -> the same version is accepted as from the English one
+
+WHEN Terms is opened from the join form GIVEN another account, one the announced version waits for, is signed in behind the form -> terms.text reads the version in force AND NEVER terms.text.consent stands (jakob 2026-12-23, M1)

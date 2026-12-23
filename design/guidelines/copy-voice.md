@@ -4052,7 +4052,9 @@ stuff after all"). The doors that lead there keep their words: `Terms` and
 never pinned; the reader goes back to where the page was opened from,
 where the snackbar says `Terms accepted.` `Accept` stands from every door
 while the version waits, the Terms row in settings included, and is gone
-once the version is accepted (jakob 2026-12-21, T2). A changed Privacy
+once the version is accepted (jakob 2026-12-21, T2); the join form's door
+alone opens the version in force and never `Accept`, also when another
+account is signed in behind the form (jakob 2026-12-23, M1). A changed Privacy
 Policy asks nothing: its row opens the page.
 
 **A door that signs, locked, says what unlocks it** (jakob 2026-12-04,

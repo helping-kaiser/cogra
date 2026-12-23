@@ -4,8 +4,9 @@
    on Notifications (drawn here, its arrow `Back to Notifications`) or from
    a door the version locked (`FeedTermsLocked`'s `Read them`, its arrow
    naming that door's surface), or from the Terms row in settings: every
-   door while the version waits, and none once it is accepted (jakob
-   2026-12-21, T2).
+   door while the version waits, save the join form's, which opens the
+   version in force without `Accept` (jakob 2026-12-23, M1), and none once it
+   is accepted (jakob 2026-12-21, T2).
 
    THE SAME READING PAGE, ONE ACTION AT ITS END. `LegalPageBody` with
    `consent`: the title `CoGra Terms`, the placeholder text, and `Accept`

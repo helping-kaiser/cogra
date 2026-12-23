@@ -16,7 +16,7 @@ WHEN press the header back arrow GIVEN Terms was opened from settings -> setting
 
 WHEN press the header back arrow GIVEN Terms was opened from the join form's Terms door -> the join form returns with every field as the reader left it, filled, half-filled or empty
 
-ALWAYS Accept stands at the end of terms.text, as TermsAccept draws it, GIVEN the reader is a member or an applicant who has not accepted the Terms version CoGra announced, whichever door opened the page, and is gone once the version is accepted (jakob 2026-12-21, T2, G2)
+ALWAYS Accept stands at the end of terms.text, as TermsAccept draws it, GIVEN the reader is a member or an applicant who has not accepted the Terms version CoGra announced, whichever door but the join form's opened the page, and is gone once the version is accepted (jakob 2026-12-21, T2, G2; 2026-12-23, M1)
 
 WHEN the text has not answered 200ms after the page opens -> terms.loading reads Loading… where terms.text will stand AND the header and its back arrow stand AND NEVER a spinner or a skeleton appears
 
@@ -69,3 +69,5 @@ WHEN press the header back arrow GIVEN Terms was opened from the foot line of a 
 WHEN press terms.legal.imprint or terms.legal.privacy -> the page it names opens, its back arrow a plain Back AND that arrow returns Terms where the reader left it
 
 WHEN press terms.legal.terms -> the page returns to its top AND NEVER a second copy of it opens
+
+ALWAYS terms.text is the version in force, with no Accept at its end, GIVEN Terms was opened from the join form, also where another account is signed in behind the form (jakob 2026-12-23, M1)
