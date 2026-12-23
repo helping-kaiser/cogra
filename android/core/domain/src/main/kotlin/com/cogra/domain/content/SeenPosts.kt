@@ -3,8 +3,8 @@ package com.cogra.domain.content
 import com.cogra.domain.PostView
 import com.cogra.domain.di.ApplicationScope
 import com.cogra.domain.store.TokenStore
+import com.cogra.domain.store.onAccountLeft
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -44,16 +44,8 @@ class SeenPosts() {
         tokens: TokenStore,
         @ApplicationScope scope: CoroutineScope,
     ) : this() {
-        // Signing IN clears nothing, as in `RegistrationFlow`: a guest's copies
-        // carry no reader's own acts.
-        scope.launch {
-            var current: String? = null
-            tokens.tokens.collect { pair ->
-                val previous = current
-                current = pair?.accountId
-                if (previous != null && current != previous) forget()
-            }
-        }
+        // A guest's copies stay at a sign-in: they carry no reader's own acts.
+        scope.onAccountLeft(tokens) { forget() }
     }
 
     private val held = object : LinkedHashMap<String, PostView>(CAPACITY, LOAD_FACTOR, true) {
