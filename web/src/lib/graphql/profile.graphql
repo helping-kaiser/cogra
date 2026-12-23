@@ -27,6 +27,11 @@ query UserProfile($handle: String!) {
       altText
       status
     }
+    # The deleted account's mark: who deleted it, and when (ProfileDeleted.md:19).
+    removal {
+      at
+      by
+    }
     # The profile menu's Save / Unsave row.
     viewerBookmarkedAt
   }
@@ -56,7 +61,11 @@ query MyProfile {
       altText
       status
     }
-    # One ProfileView shape for both reads; null on the viewer's own.
+    # One ProfileView shape for both reads; both null on the viewer's own.
+    removal {
+      at
+      by
+    }
     viewerBookmarkedAt
   }
 }

@@ -43,7 +43,6 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.CograTextField
-import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
@@ -217,7 +216,6 @@ fun PasswordResetScreen(
                 text = stringResource(R.string.reset_note),
                 modifier = Modifier.dataNode(RESET / "note"),
             )
-            LegalDoorsFoot(RESET / "legal", everyReader = true, held = held)
         }
     }
 }

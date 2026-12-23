@@ -508,14 +508,18 @@ the app through Compose's `LinkAnnotation.Url`. A target the text has no
 section for, and any scheme but `http`, `https` and `mailto`, is plain words.
 
 **The line of three doors** (`Imprint`, `Privacy Policy`, `Terms`;
-`LegalDoors` in `core:designsystem`) stands on the signed-out screens. The
-shell hands it the session and the press through `LocalLegalDoors`; each screen
-says where it stands and when it holds. A page that ends carries it at its foot
-(`LegalDoorsFoot`, `legalDoorsFoot` in a lazy list), a list that never ends as
-the last line of its collapsing top (`LegalDoorsTop`). A legal page opens over
-the screen the line stands on, whose back stack entry keeps its ViewModel and
-its saved state, so Back finds the form and the scroll as they were left. On a
-legal page its own door returns it to its top.
+`LegalDoors` in `core:designsystem`) stands in key places only: at the foot of
+sign in, of About CoGra read signed out and of the three pages themselves
+(`LegalDoorsFoot`), and as the last line of the ask to join or sign in
+(`JoinPrompt`, which stands over any screen). The shell hands it the session
+and the press through `LocalLegalDoors`; each place says where it stands and
+when it holds. A legal page opens over the screen the line stands on, whose
+back stack entry keeps its ViewModel and its saved state, so Back finds the
+form and the scroll as they were left. Opened from the ask, the page closes
+it, and the shell keeps the back stack entry the ask stood over
+(`ShellState.askOver`): the reader's return to that entry, by the arrow or by
+system Back, brings the ask back over it. On a legal page its own door returns
+it to its top.
 
 The route names the door the page was opened from (`LegalDoor`), and the door
 names the back arrow: a plain `Back` over the join form and over the other

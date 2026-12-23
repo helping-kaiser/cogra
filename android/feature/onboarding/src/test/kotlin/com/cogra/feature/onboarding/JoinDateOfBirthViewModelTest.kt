@@ -116,7 +116,7 @@ class JoinDateOfBirthViewModelTest {
 
     @Test
     fun aDateMoreThanAHundredAndTwentyYearsBackStopsThePressLikeNoDate() = runTest(dispatcher) {
-        // Join.md:143.
+        // Join.md:137.
         val vm = joinViewModel().apply { fill(born = BirthDate("7", "11", "1800")) }
         vm.onSubmit(link)
         dispatcher.scheduler.advanceUntilIdle()

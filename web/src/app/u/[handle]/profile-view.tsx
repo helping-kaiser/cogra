@@ -801,6 +801,7 @@ export function ProfileScreen({
               bio={head.bio.value}
               website={head.websiteUrl.value}
               redacted={deleted}
+              removal={head.removal}
               figures={figures}
               // EACH OPINION FIGURE OPENS THE OPINIONS PAGE ON ITS OWN
               // DIRECTION (Profile.md:49-51, ProfileOther.md:57-59), under this

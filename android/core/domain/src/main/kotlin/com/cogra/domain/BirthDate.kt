@@ -21,7 +21,7 @@ data class BirthDate(val day: String = "", val month: String = "", val year: Str
      * into a year long past and pass as an age nobody typed.
      *
      * A date more than 120 years before [today] does not exist either
-     * (Join.md:143); who is old enough stays the server's answer alone.
+     * (Join.md:137); who is old enough stays the server's answer alone.
      * The years are added to the typed date: taken from a 29 February [today]
      * they would clamp to the 28th and let that day of 120 years ago pass.
      */

@@ -7,8 +7,10 @@
 //!
 //! - **No secret reaches the log.** A mail's body carries the flow's token,
 //!   so the log names the recipient's domain and the subject, never the body
-//!   and never the recipient's local part. lettre's own `tracing` feature,
-//!   which logs every byte it writes, is off in the workspace manifest.
+//!   and never the recipient's local part. A failed send is named by its
+//!   kind and the server's status code, never by the server's reply text,
+//!   which can quote the address. lettre's own `tracing` feature, which
+//!   logs every byte it writes, is off in the workspace manifest.
 //! - **The flow never waits for the server.** `send` hands the message to a
 //!   task and returns. The silent verbs (password reset, resend
 //!   verification) answer the same whether or not an account exists
@@ -97,7 +99,10 @@ impl SmtpMailer<SmtpTransport> {
         match tokio::time::timeout(timeout, self.inner.transport.test_connection()).await {
             Ok(Ok(true)) => tracing::info!("SMTP server reachable and accepting"),
             Ok(Ok(false)) => tracing::error!("SMTP server answered the check negatively"),
-            Ok(Err(e)) => tracing::error!(error = %e, "SMTP server check failed"),
+            Ok(Err(e)) => {
+                let (kind, status) = smtp_failure(&e);
+                tracing::error!(kind, status, "SMTP server check failed");
+            }
             Err(_) => tracing::error!(
                 timeout_secs = timeout.as_secs(),
                 "SMTP server check timed out"
@@ -165,7 +170,8 @@ where
     }
 
     /// Delivers and logs the outcome: the recipient's domain and the
-    /// subject, never the body or the local part.
+    /// subject, never the body or the local part. A failure adds its kind
+    /// and status code.
     async fn deliver_logged(&self, mail: Mail) {
         let domain = recipient_domain(&mail.to).to_string();
         let subject = mail.subject.clone();
@@ -175,12 +181,16 @@ where
                 subject = %subject,
                 "mail sent"
             ),
-            Err(e) => tracing::error!(
-                recipient_domain = %domain,
-                subject = %subject,
-                error = %e,
-                "mail delivery failed"
-            ),
+            Err(e) => {
+                let (kind, status) = delivery_failure(&e);
+                tracing::error!(
+                    recipient_domain = %domain,
+                    subject = %subject,
+                    kind,
+                    status,
+                    "mail delivery failed"
+                );
+            }
         }
     }
 }
@@ -196,6 +206,46 @@ where
             tokio::spawn(async move { inner.deliver_logged(mail).await });
         })
     }
+}
+
+/// What the log may say of a failed delivery: its kind, and the status code
+/// if the server gave one. The error itself is never logged, because its
+/// causes can carry the full address. The transport is generic, so its error
+/// is boxed, and only lettre's SMTP error says more than that the transport
+/// failed.
+fn delivery_failure(error: &DeliveryError) -> (&'static str, Option<u16>) {
+    match error {
+        DeliveryError::Recipient(_) => ("recipient", None),
+        DeliveryError::Build(_) => ("build", None),
+        DeliveryError::Transport(cause) => cause
+            .downcast_ref::<lettre::transport::smtp::Error>()
+            .map_or(("transport", None), smtp_failure),
+        DeliveryError::TimedOut(_) => ("timed out", None),
+    }
+}
+
+/// The same for lettre's SMTP error, whose `Display` appends the server's
+/// reply text — and a refusal commonly quotes the address it refuses.
+/// What matches no named kind is lettre's connection or network kind.
+fn smtp_failure(error: &lettre::transport::smtp::Error) -> (&'static str, Option<u16>) {
+    let kind = if error.is_permanent() {
+        "permanent"
+    } else if error.is_transient() {
+        "transient"
+    } else if error.is_timeout() {
+        "timeout"
+    } else if error.is_tls() {
+        "tls"
+    } else if error.is_response() {
+        "response"
+    } else if error.is_client() {
+        "client"
+    } else if error.is_transport_shutdown() {
+        "transport shutdown"
+    } else {
+        "connection"
+    };
+    (kind, error.status().map(u16::from))
 }
 
 /// The part of an address after its last `@` — what the log may name.
@@ -429,8 +479,9 @@ mod tests {
     }
 
     /// A transport that fails makes the send log one error naming the
-    /// recipient's domain, the subject and the cause, and the seam's send
-    /// still returns, so the flow that mailed carries on.
+    /// recipient's domain, the subject and the kind of failure, never the
+    /// error's text, and the seam's send still returns, so the flow that
+    /// mailed carries on.
     ///
     /// A failed send is logged at error and the flow carries on.
     /// ´claim:mail:a-failed-send-logs-an-error-and-the-flow-carries-on´
@@ -451,6 +502,8 @@ mod tests {
         assert!(log.contains("ERROR"), "{log}");
         assert!(log.contains("mail delivery failed"), "{log}");
         assert!(log.contains("example.org"), "{log}");
+        assert!(log.contains(r#"kind="transport""#), "{log}");
+        assert!(!log.contains("stub error"), "{log}");
         assert!(!log.contains(TOKEN), "{log}");
     }
 

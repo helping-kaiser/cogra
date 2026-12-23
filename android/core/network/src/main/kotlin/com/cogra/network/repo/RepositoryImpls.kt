@@ -49,6 +49,7 @@ import com.cogra.domain.signing.wireReason
 import com.cogra.domain.stance.HeldOpinion
 import com.cogra.domain.stance.OpinionDirection
 import com.cogra.domain.topics.TagClaim
+import com.cogra.network.accountRemovalOf
 import com.cogra.network.auth.AuthGuard
 import com.cogra.network.fetch
 import com.cogra.network.graphql.ApplicationStatusQuery
@@ -952,12 +953,18 @@ class ProfileRepositoryImpl @Inject constructor(private val client: ApolloClient
 
     override suspend fun profileByHandle(handle: String): Outcome<ProfileView?> = guard.run {
         client.query(UserByHandleQuery(handle)).fetch().map { data ->
-            data.user?.profileFields?.toDomain()
+            data.user?.let { user ->
+                user.profileFields.toDomain().copy(removal = user.removal?.let { accountRemovalOf(it.at, it.by) })
+            }
         }
     }
 
     override suspend fun myProfile(): Outcome<ProfileView?> = guard.run {
-        client.query(MyProfileQuery()).fetch().map { data -> data.me?.profileFields?.toDomain() }
+        client.query(MyProfileQuery()).fetch().map { data ->
+            data.me?.let { me ->
+                me.profileFields.toDomain().copy(removal = me.removal?.let { accountRemovalOf(it.at, it.by) })
+            }
+        }
     }
 
     override suspend fun myProfileLanded(): Outcome<Boolean?> = guard.run {

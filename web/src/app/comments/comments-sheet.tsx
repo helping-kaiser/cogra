@@ -86,8 +86,15 @@ import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
 import { RefsSheet } from "@/lib/ui2/refs-sheet";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
 import { useSheetBeneathAsk } from "@/lib/legal/left-screen";
-import { commentsOrigin, parseCommentsOrigin } from "@/lib/ui/back-origin";
-import { holdThread, NO_DOOR, type HeldThread, type ThreadBeneathAsk, type ThreadDoor } from "./thread-memory";
+import { commentsOrigin, parseCommentsOrigin, postPageHref, threadReturnOrigin } from "@/lib/ui/back-origin";
+import {
+  holdThread,
+  NO_DOOR,
+  releaseThread,
+  type HeldThread,
+  type ThreadBeneathAsk,
+  type ThreadDoor,
+} from "./thread-memory";
 import { appendPage, placeReached, placeRow, readThrough, weave, type RowPage, type ThreadOrder } from "./thread-rows";
 import { useBorrowedFace } from "./borrowed-face";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
@@ -901,7 +908,8 @@ export function CommentsSheet({
   };
 
   const threadAsLeft = (anchor: string): HeldThread => {
-    measurePlace();
+    // Down, the sheet keeps the place taken as it went (`depart`).
+    if (open) measurePlace();
     return {
       reader: viewerId,
       postId: post.id,
@@ -923,7 +931,9 @@ export function CommentsSheet({
     const query = href.indexOf("?");
     if (query < 0) return;
     const origin = parseCommentsOrigin(new URLSearchParams(href.slice(query + 1)).get("from"));
-    if (origin === null || origin.postId !== post.id) return;
+    if (origin === null || origin.postId !== post.id || origin.via !== from) return;
+    // A thread not read yet is nothing to hold: the way back reads it.
+    if (comments.length === 0 && (loading || transportFault !== null)) return;
     holdThread(threadAsLeft(origin.commentId));
   };
 
@@ -933,10 +943,11 @@ export function CommentsSheet({
   );
 
   /**
-   * A ⋮ ROW THAT LEAVES THE THREAD (Cite in a new post). The menu's rows are
-   * built during render, so a row may not read the thread's refs itself: the
-   * press names its route here, and the effect below holds the thread and
-   * follows the route (react.dev, "Referencing values with refs", `useEffectEvent`).
+   * A ⋮ ROW THAT LEAVES THE THREAD (Cite in a new post), and the page a removed
+   * comment's edit closes onto. The menu's rows are built during render, so a
+   * row may not read the thread's refs itself: the press names its route here,
+   * and the effect below holds the thread, the removal's mark in it by then,
+   * and follows the route (react.dev, "Referencing values with refs", `useEffectEvent`).
    * A fresh object per press, so the same row pressed again is a new press.
    */
   const [rowDoor, setRowDoor] = useState<{ readonly route: string } | null>(null);
@@ -1041,6 +1052,8 @@ export function CommentsSheet({
   const landed = (unfolding: string | null) => {
     backToThread({ place: place.current, unfolding });
     setCommentSigned(true);
+    // A thread held for a way back does not hold what was just written.
+    releaseThread(post.id);
     read(unfolding);
   };
 
@@ -1777,6 +1790,15 @@ export function CommentsSheet({
         <ReplyWizard
           target={replying}
           postId={post.id}
+          // The page a restored key returns to (ReplySealKeyAbsent.md:7) leads
+          // back to this thread as it stands now; where the thread stands on
+          // that very page, it is that page again.
+          restoreFrom={() => {
+            if (window.location.pathname === `/posts/${post.id}`) return from;
+            const origin = threadReturnOrigin(from, post.id, replying.kind === "comment" ? replying.id : post.id);
+            holdForDoor(postPageHref(post.id, origin));
+            return origin;
+          }}
           store={store}
           onLeave={() => backToThread({ place: place.current, unfolding: null })}
           onSigned={() => {
@@ -1802,13 +1824,16 @@ export function CommentsSheet({
           onLeave={() => backToThread({ place: place.current, unfolding: null })}
           // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:171): the edit
           // closes onto the post's page, the comment wearing its mark — here,
-          // when the thread stands on that page; otherwise the page opens.
+          // when the thread stands on that page; otherwise the page opens, its
+          // way back raising the thread as it stood, the mark in it.
           onRemoved={(removal) => {
             markRemoved(editing.comment.id, removal);
             if (window.location.pathname === `/posts/${post.id}`) backToThread({ place: place.current, unfolding: null });
             else {
               setEditing(null);
-              router.push(`/posts/${post.id}`);
+              // Never the thread held before, without the mark.
+              releaseThread(post.id);
+              setRowDoor({ route: postPageHref(post.id, threadReturnOrigin(from, post.id, editing.comment.id)) });
             }
           }}
           // The edit settles IN THE THREAD (`CommentEdit` → the thread), so the

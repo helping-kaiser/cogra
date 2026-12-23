@@ -66,7 +66,6 @@ import com.cogra.core.designsystem.v2.atom.DatePart
 import com.cogra.core.designsystem.v2.atom.EntryHeadQuiet
 import com.cogra.core.designsystem.v2.atom.EntryQuietPick
 import com.cogra.core.designsystem.v2.atom.HelpDot
-import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.core.designsystem.v2.atom.rememberParticiple
@@ -169,7 +168,6 @@ fun JoinScreen(
             Fields(state, edits, onSubmit)
             Spacer(Modifier.height(24.dp))
             Actions(state, onSubmit, unlessHeld(onSignIn), unlessHeld(onTerms), unlessHeld(onPrivacy))
-            LegalDoorsFoot(JOIN / "legal", everyReader = true, held = held)
         }
     }
 }

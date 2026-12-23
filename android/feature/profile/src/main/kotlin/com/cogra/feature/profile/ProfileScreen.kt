@@ -81,8 +81,6 @@ import com.cogra.core.designsystem.v2.atom.CograBandIdentity
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograRowButton
 import com.cogra.core.designsystem.v2.atom.EmptyState
-import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
-import com.cogra.core.designsystem.v2.atom.LegalDoorsTop
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.RefreshFault
 import com.cogra.core.designsystem.v2.atom.TabBar
@@ -438,7 +436,7 @@ fun ProfileScreen(
                 } else {
                     ProfileHeaderBar(state, collapsingTop, onBack, backDescription)
                 }
-                ProfileTopLines(state, collapsingTop, deletionBand, keyBanner)
+                ProfileTopLines(collapsingTop, deletionBand, keyBanner)
             }
         },
     ) { padding ->
@@ -558,18 +556,15 @@ private fun ProfileBand(
     )
 }
 
-/** What stands under the header, collapsing with it (FeedDeleting.md:5; ProfileOther.md:147, ProfileDeleted.md:95). */
+/** What stands under the header, collapsing with it (FeedDeleting.md:5). */
 @Composable
 private fun ProfileTopLines(
-    state: ProfileUiState,
     top: CollapsingTop,
     deletionBand: @Composable () -> Unit,
     keyBanner: @Composable () -> Unit,
 ) {
     CollapsingTopBand(top) { deletionBand() }
     CollapsingTopBanner(top) { keyBanner() }
-    // A page with nothing to read ends, and carries the doors at its foot.
-    if (!state.unread) LegalDoorsTop(top, PROFILE / "legal")
 }
 
 /**
@@ -604,7 +599,6 @@ private fun ProfileUnread(notFound: Boolean, onRetry: () -> Unit, modifier: Modi
                 )
             }
         }
-        LegalDoorsFoot(node = null)
     }
 }
 
@@ -746,6 +740,7 @@ private fun ProfileColumn(
                 profile = profile,
                 showHandle = !drillIn,
                 node = identity,
+                now = now,
                 actions = {
                     if (state.own) {
                         OwnActions(state, profile, savedHost, snackbarHostState, actions, identity)

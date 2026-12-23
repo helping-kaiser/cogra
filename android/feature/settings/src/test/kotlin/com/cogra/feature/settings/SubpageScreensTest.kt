@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -376,6 +377,15 @@ class SubpageScreensTest {
         button("changeEmail.onward").performClick()
         // A live link's Sign in holds it.
         assertThat(signIns).containsExactly(true)
+    }
+
+    @Test
+    fun theSignedOutLandingStandsCentred() {
+        landing(LinkedLanding.SignedOut("sol@ferreira.studio"))
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val title = node("changeEmail.title").fetchSemanticsNode().boundsInRoot
+        val onward = node("changeEmail.onward").fetchSemanticsNode().boundsInRoot
+        assertThat((title.top + onward.bottom) / 2).isWithin(3f).of(screen.center.y)
     }
 
     @Test
