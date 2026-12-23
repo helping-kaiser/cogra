@@ -8,8 +8,11 @@ package com.cogra.app.navigation
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavBackStackEntry
@@ -62,26 +65,61 @@ internal fun NavGraphBuilder.funnel(shell: ShellScope) = with(shell) {
             onBack = { navController.popBackStack() },
         )
     }
-    composable<Login> {
-        LoginRoute(
-            onForgotPassword = { navController.navigate(PasswordReset) },
-            onJoin = { navController.navigate(InviteEntry()) },
-            onBrowse = { navController.navigate(Feed) },
-            // The signed-out root has nothing behind it; a visitor
-            // who arrived from a read surface does.
-            onBack = if (navController.previousBackStackEntry == null) {
-                null
-            } else {
-                { navController.popBackStack() }
-            },
-        )
-    }
+    composable<Login> { entry -> LoginDestination(entry) }
     composable<PasswordReset> {
         // The header's back arrow opens SignIn (Reset.md:3), also when the
         // request was reached from a dead link with nothing beneath it.
         PasswordResetRoute(onBack = { backToSignIn() })
     }
     composable<Restore> { RestoreDestination() }
+}
+
+/**
+ * SIGN IN (SignIn.md). Signed out, its arrow is a link to the bare view, never
+ * history, and system Back opens the same (:91, :95); as the signed-out first
+ * screen it has no arrow, and Back is the platform's (:97). Over a signed-in
+ * state both bring back what it opened over, the join layer (:9, :93).
+ *
+ * A taken sign-in flips the token store. Signed out, the phase holder then
+ * lands the reader. Over a session, where the phase does not change, the
+ * screen lands it itself, as [JoinDestination] lands a made account (:13).
+ */
+@Composable
+private fun ShellScope.LoginDestination(entry: NavBackStackEntry) {
+    val first = standsFirst(entry)
+    // Saved: a restored process composes this screen before the session is read again.
+    val overSession = rememberSaveable { signedIn == true }
+    // Above the route, whose own handler holds Back while a sign-in waits.
+    BackHandler(enabled = !first && signedIn == false) { navController.startOnFeedRoot() }
+    LoginRoute(
+        onForgotPassword = { navController.navigate(PasswordReset) },
+        onJoin = { navController.navigate(InviteEntry()) },
+        onBrowse = { navController.navigate(Feed) },
+        // An account CoGra froze has landed on its own screen by now, and keeps it.
+        onSignedIn = {
+            if (overSession && navController.currentBackStackEntry?.id == entry.id) navController.startOnFeedRoot()
+        },
+        onBack = if (first) {
+            null
+        } else {
+            { if (signedIn == false) navController.startOnFeedRoot() else navController.popBackStack() }
+        },
+    )
+}
+
+/**
+ * Whether nothing stands beneath sign-in. Asked only while [entry] is the
+ * screen in front: a predictive Back draws it under the screen still leaving,
+ * and its own way out draws it over a stack it is no longer on.
+ */
+@Composable
+private fun ShellScope.standsFirst(entry: NavBackStackEntry): Boolean {
+    fun inFront() = navController.currentBackStackEntry?.id == entry.id
+    fun nothingBeneath() = navController.previousBackStackEntry == null
+    val first by produceState(initialValue = !inFront() || nothingBeneath(), entry) {
+        navController.currentBackStackEntryFlow.collect { if (inFront()) value = nothingBeneath() }
+    }
+    return first
 }
 
 /**
