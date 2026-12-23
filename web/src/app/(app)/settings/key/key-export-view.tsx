@@ -57,7 +57,7 @@ export function KeyExportView(props: KeyExportProps = {}) {
 function AccountKeyExport({ store = identityStore, backup }: KeyExportProps) {
   const client = useApolloClient();
   const guard = useAuthGuard();
-  const { custody, secrets, gate } = useKeyReveal({ store, backup });
+  const { custody, secrets, gate, readFault } = useKeyReveal({ store, backup });
   const { copy, answer } = useKeyCopy("key-export-snackbar");
 
   const [backedUp, setBackedUp] = useState<boolean | null>(null);
@@ -120,9 +120,9 @@ function AccountKeyExport({ store = identityStore, backup }: KeyExportProps) {
           </>
         )}
 
-        {secrets === null && custody === "retained" && gate.fault !== null && (
+        {readFault !== null && (
           <p role="alert" data-testid="key_export_error" className="m-0 text-body-medium text-error">
-            {gate.fault}
+            {readFault}
           </p>
         )}
 
