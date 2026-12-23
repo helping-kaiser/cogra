@@ -55,7 +55,7 @@ class FrozenScreenTest {
 
     @Composable
     private fun Step(holder: KeyExportViewModel = device.holder) =
-        KeyStepRoute(DataNode("frozen.export"), holder, keyGate = gate)
+        KeyStepRoute(DataNode("frozen.export"), holder, saysNotGiven = false, keyGate = gate)
 
     private fun ordinary() = compose.setContent {
         FrozenScreen(signingOut = false, onLeave = { left++ }, keyStep = { Step() })

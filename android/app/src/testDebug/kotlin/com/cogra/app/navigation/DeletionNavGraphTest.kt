@@ -152,6 +152,44 @@ class DeletionNavGraphTest {
         compose.onNodeWithTag("$step.hex.value", useUnmergedTree = true).assertExists()
     }
 
+    /** The key goes out of reach between the step's opening and the unlock (M12). */
+    private fun loseTheKeyOn(step: String) {
+        waitForTag("$step.show.action")
+        identity.seed = null
+        compose.onNodeWithTag("$step.show.action", useUnmergedTree = true).performScrollTo().performClick()
+        waitForTag("key_gate_continue")
+        compose.onNodeWithTag("key_gate_continue").performClick()
+        waitForTag("key_step_no_key")
+        compose.onNodeWithTag("$step.lead", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("$step.pem", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** DeleteAccount.md:75, through the real route. */
+    @Test
+    fun `the_request_says_a_kept_key_is_not_given_and_still_sends`() {
+        withoutAScreenLock()
+        signInAs(AccountState.MEMBER)
+        deletions.standing = Outcome.Success(DeletionStanding(AccountDeletionPath.BY_LINK, null))
+        render()
+        waitForRoute<Feed>()
+        open(DeleteAccount)
+        loseTheKeyOn("deleteAccount.export")
+        compose.onNodeWithTag("deleteAccount.commit:member", useUnmergedTree = true).performScrollTo().performClick()
+        waitForRoute<DeleteAccountMail>()
+    }
+
+    /** DeleteAccountPending.md:39, through the real route. */
+    @Test
+    fun `the_grace_page_says_a_kept_key_is_not_given`() {
+        withoutAScreenLock()
+        signInAs(AccountState.MEMBER)
+        deletions.standing = Outcome.Success(DeletionStanding(AccountDeletionPath.BY_LINK, grace))
+        render()
+        waitForRoute<Feed>()
+        open(DeleteAccountPending)
+        loseTheKeyOn("deleteAccount.export")
+    }
+
     @Test
     fun `the_request_shows_the_key_above_its_commitment`() {
         withoutAScreenLock()

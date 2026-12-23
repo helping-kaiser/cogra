@@ -31,6 +31,9 @@ enum class KeyStepStand {
 
     /** The key in its two encodings. */
     SHOWN,
+
+    /** The unlock passed, and the key held here before it was not given: Your key's own line. */
+    NOT_GIVEN,
 }
 
 data class KeyExportUiState(
@@ -38,15 +41,16 @@ data class KeyExportUiState(
     val secrets: List<ExportedSecret> = emptyList(),
     /** Whether the reveal ran, which is what tells empty from not-yet. */
     val revealed: Boolean = false,
-    /** Whether this device holds the key; read for the key step alone, false until it answers. */
+    /** Whether this device holds the key, by the last answer before the unlock; false until there is one. */
     val held: Boolean = false,
-    /** The unlock the key step asked on opening was not passed. */
+    /** The key is here and no unlock has passed for it, or the read behind one broke: `Show my key` asks again. */
     val refused: Boolean = false,
 ) {
     val stand: KeyStepStand
         get() = when {
             secrets.isNotEmpty() -> KeyStepStand.SHOWN
-            !held || revealed -> KeyStepStand.NONE
+            !held -> KeyStepStand.NONE
+            revealed -> KeyStepStand.NOT_GIVEN
             refused -> KeyStepStand.REFUSED
             else -> KeyStepStand.ASKING
         }
@@ -91,6 +95,26 @@ class KeyExportViewModel @Inject constructor(
             val secrets = readOrNull { exportActorKey() }
             _state.update {
                 if (secrets == null) it.copy(refused = true) else it.copy(secrets = secrets, revealed = true)
+            }
+        }
+    }
+
+    /**
+     * Your key opens. [unlocked] is the phone's own unlock, passed on the
+     * surface that led here; without it nothing is read but whether there is
+     * a key to ask for. A page that already has its answer keeps it.
+     */
+    fun onPageOpened(unlocked: Boolean) {
+        if (_state.value != KeyExportUiState() || reading?.isActive == true) return
+        if (unlocked) {
+            _state.update { it.copy(held = true) }
+            onReveal()
+            return
+        }
+        read {
+            val held = readOrNull { identity.actorSeed() != null }
+            _state.update {
+                if (held == false) it.copy(revealed = true) else it.copy(held = true, refused = true)
             }
         }
     }
