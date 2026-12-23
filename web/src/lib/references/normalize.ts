@@ -17,6 +17,7 @@
 // with an empty list rather than an error.
 
 import { REMOVED_BY_AUTHOR } from "@/lib/saved/row-content";
+import { REMOVED_UNDER_RULES } from "@/lib/stance/kept-preview";
 
 import type { ReferenceTargetView } from "./draft";
 
@@ -196,9 +197,12 @@ export function targetView(
  * (RefPairEdit.md:21), and the row opens nothing, because the name was the
  * page's address (RefsSheet.md:11). `removedBy` keeps the agent: the
  * reference row reads a moderation verdict's own line by it (seam 546).
+ * What CoGra removed never reads as its author's act (EditCompose.md:57,
+ * CommentEdit.md:71).
  */
 function removedTargetView(kind: "Post" | "Comment", by: string): ReferenceTargetView {
-  return { kind, label: REMOVED_BY_AUTHOR, href: null, removed: true, removedBy: by };
+  const label = by === "PLATFORM" ? REMOVED_UNDER_RULES : REMOVED_BY_AUTHOR;
+  return { kind, label, href: null, removed: true, removedBy: by };
 }
 
 /**
