@@ -45,7 +45,7 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.R
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
-import com.cogra.core.designsystem.v2.Cogra2PreviewTheme
+import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.cogra.core.designsystem.v2.token.Space
 
 /** The three pages, in the line's own order; [part] is a door's registered name. */
@@ -149,9 +149,9 @@ fun ColumnScope.LegalDoorsFoot(
 }
 
 /** The line as the end of a lazy list, which is arranged by [legalDoorsArrangement] of the same [stand]. */
-fun LazyListScope.legalDoorsFoot(node: DataNode?, stand: Boolean) {
+fun LazyListScope.legalDoorsFoot(node: DataNode?, stand: Boolean, modifier: Modifier = Modifier) {
     if (!stand) return
-    item(key = "legalDoors") { LegalDoors(node, Modifier.fillMaxWidth().padding(top = Space.x6)) }
+    item(key = "legalDoors") { LegalDoors(node, modifier.fillMaxWidth().padding(top = Space.x6)) }
 }
 
 /**
@@ -193,6 +193,7 @@ fun LegalDoorsTop(top: CollapsingTop, node: DataNode) {
 /** A page with nothing on it but the line at its foot, while a mailed link's check is out. */
 @Composable
 fun LegalDoorsAlone(node: DataNode, modifier: Modifier = Modifier, everyReader: Boolean = false) {
+    if (!legalDoorsStand(everyReader)) return
     Column(
         modifier
             .fillMaxSize()

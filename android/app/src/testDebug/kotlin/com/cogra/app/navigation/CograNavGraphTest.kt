@@ -1750,11 +1750,9 @@ class CograNavGraphTest {
     @Test
     fun theFootLinesDoorsOpenOverAFormAndLeaveItAsTyped() {
         render()
-        waitForTag("signIn.email.input")
-        val typed = mapOf("signIn.email" to "noor@fieldmail.org", "signIn.password" to "fielddayfield")
-        typed.forEach { (field, words) ->
-            compose.onNodeWithTag("$field.input").performScrollTo().performTextInput(words)
-        }
+        waitForTag("login_email")
+        val typed = mapOf("login_email" to "noor@fieldmail.org", "signIn.password.input" to "fielddayfield")
+        typed.forEach { (field, words) -> compose.onNodeWithTag(field).performScrollTo().performTextInput(words) }
         compose.onNodeWithTag("signIn.password.reveal").performScrollTo().performClick()
         for (page in listOf("imprint", "privacy", "terms")) {
             compose.onNodeWithTag("signIn.legal.$page").performScrollTo().performClick()
@@ -1763,8 +1761,8 @@ class CograNavGraphTest {
             compose.waitUntil(timeoutMillis = 30_000) {
                 navController.currentBackStackEntry?.destination?.hasRoute<Login>() == true
             }
-            waitForTag("signIn.email.input")
-            typed.forEach { (field, words) -> compose.onNodeWithTag("$field.input").assertTextEquals(words) }
+            waitForTag("login_email")
+            typed.forEach { (field, words) -> compose.onNodeWithTag(field).assertTextEquals(words) }
         }
         assertThat(navController.previousBackStackEntry).isNull()
     }
