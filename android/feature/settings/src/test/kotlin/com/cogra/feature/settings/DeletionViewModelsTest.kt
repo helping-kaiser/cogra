@@ -249,7 +249,8 @@ class DeletionViewModelsTest {
         for (forget in listOf(true, false)) {
             tokens.save(AuthTokens("a", "r", "u1"))
             custody.custodyOf("u1")["key-seed"] = byteArrayOf(1)
-            if (forget) custody.forget += "u1" else custody.forget -= "u1"
+            custody.forget.clear()
+            if (forget) custody.forget.add("u1")
             val vm = request()
             idle()
             vm.onDeleteNow()
