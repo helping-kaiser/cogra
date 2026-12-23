@@ -55,9 +55,10 @@ import { ApolloLink } from "@apollo/client";
 import { SetContextLink } from "@apollo/client/link/context";
 import UploadHttpLink from "apollo-upload-client/UploadHttpLink.mjs";
 import { OperationTypeNode } from "graphql";
-import { map } from "rxjs";
+import { map, tap } from "rxjs";
 
 import { boundedFetch } from "@/lib/api/bounded-fetch";
+import { ACCOUNT_FROZEN, watchFreeze } from "@/lib/session/account-freeze";
 import type { TokenStore } from "@/lib/session/token-store";
 
 /**
@@ -101,8 +102,55 @@ export function authorizedLink(
   return ApolloLink.from([
     authLink,
     answeredAsSender(store),
+    freezeWitness(store),
     new UploadHttpLink({ uri, fetch: boundedFetch() }),
   ]);
+}
+
+/**
+ * The writes a mailed link stands behind: their ACCOUNT_FROZEN is about the
+ * account behind the LINK, "whoever opens them" (auth.md "A frozen account"),
+ * so it says nothing about the account signed in here.
+ */
+const MAILED_LINK_WRITES: ReadonlySet<string> = new Set(["VerifyEmail", "ConfirmAccountDeletion"]);
+
+type FreezeCarrier = { id?: string; accountFreeze?: unknown } | null | undefined;
+
+/**
+ * THE ONE PLACE THAT HEARS A FREEZE OVER GRAPHQL. Every answer passes here, so
+ * no surface asks: a user of the viewer's own carrying `accountFreeze` says
+ * what stands, and an ACCOUNT_FROZEN refuses the account the request went out
+ * as. The answer itself goes on untouched — the write that met the refusal
+ * fails as it would have, keeping what it keeps.
+ */
+function freezeWitness(store: TokenStore): ApolloLink {
+  return new ApolloLink((operation, forward) => {
+    const watch = watchFreeze();
+    const sentAs =
+      typeof operation.getContext()[EXPLICIT_ACCESS_TOKEN] === "string" ||
+      MAILED_LINK_WRITES.has(operation.operationName ?? "")
+        ? null
+        : store.activeAccountId();
+    return forward(operation).pipe(
+      tap((result) => {
+        const data = result.data as
+          | {
+              me?: FreezeCarrier;
+              logIn?: { auth?: { user?: FreezeCarrier } | null } | null;
+              refreshSession?: { auth?: { user?: FreezeCarrier } | null } | null;
+            }
+          | null
+          | undefined;
+        for (const user of [data?.me, data?.logIn?.auth?.user, data?.refreshSession?.auth?.user]) {
+          if (typeof user?.id === "string") watch.told(user.id, user.accountFreeze);
+        }
+        const refusal = result.errors?.find((error) => error.extensions?.code === ACCOUNT_FROZEN);
+        if (refusal !== undefined && sentAs !== null) {
+          watch.refused(sentAs, refusal.extensions?.accountFreeze);
+        }
+      }),
+    );
+  });
 }
 
 /**
