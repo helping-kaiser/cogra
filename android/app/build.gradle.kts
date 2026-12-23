@@ -38,6 +38,24 @@ val webOrigin: String = configured("cogra.webOrigin", "https://cogra.example")
 val webHost: String =
     webOrigin.substringAfter("://").substringBefore("/").substringBefore(":")
 
+// Release signing, as developer.android.com/studio/publish/app-signing
+// documents under "Remove signing information from your build files": the four
+// values sit in a keystore.properties file, whose path `cogra.keystoreProperties`
+// gives. Unset, the release build is unsigned. The messages name what is
+// missing and never a path or a value.
+val keystoreProperties: Properties? =
+    configured("cogra.keystoreProperties", "").takeIf { it.isNotBlank() }?.let { path ->
+        val file = rootProject.file(path)
+        if (!file.isFile) throw GradleException("cogra.keystoreProperties does not point at a file.")
+        val properties = Properties().apply { file.inputStream().use { load(it) } }
+        val missing = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+            .filter { properties.getProperty(it).isNullOrBlank() }
+        if (missing.isNotEmpty()) {
+            throw GradleException("The file cogra.keystoreProperties points at lacks: ${missing.joinToString()}.")
+        }
+        properties
+    }
+
 // The debug build's identity: today's date and the checkout's short commit, so
 // two installs of the app are told apart in App info and the installer. Both
 // come through Gradle's `providers.exec`, so the configuration cache re-reads
@@ -70,8 +88,8 @@ android {
     defaultConfig {
         applicationId = "com.cogra.app"
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = configured("cogra.versionCode", "1").toInt()
+        versionName = configured("cogra.versionName", "0.1.0")
         buildConfigField("String", "GRAPHQL_URL", "\"$graphqlUrl\"")
         buildConfigField("String", "WEB_ORIGIN", "\"$webOrigin\"")
         manifestPlaceholders["cograWebHost"] = webHost
@@ -83,11 +101,23 @@ android {
         }
     }
 
+    signingConfigs {
+        keystoreProperties?.let {
+            create("release") {
+                storeFile = file(it.getProperty("storeFile"))
+                storePassword = it.getProperty("storePassword")
+                keyAlias = it.getProperty("keyAlias")
+                keyPassword = it.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             versionNameSuffix = debugStamp
         }
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

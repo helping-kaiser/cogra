@@ -171,8 +171,9 @@ nothing.
 
 The same export stands as a step wherever a key could be left
 behind: in the sign-out dialog that asks about an unbacked key, on
-`/settings/delete` above its commitment, and on
-`/settings/delete/pending` above `Cancel`. One component draws all
+`/settings/delete` above its commitment, on
+`/settings/delete/pending` above `Cancel`, and on the frozen screen
+above `Sign out`. One component draws all
 of it (`lib/ui2/key-step.tsx`), with the custody gate above. It
 holds the key in its own memory, tells its host nothing, and drops
 it with the surface or on an account change; no answer beside it
@@ -251,6 +252,29 @@ Only a `REFRESH_TOKEN_INVALID` refusal clears the tokens (the
 global sign-out); transport failures and other refusals keep the
 session — offline never signs out.
 
+**A freeze replaces the shell.** While the signed-in account is
+frozen ([auth.md "A frozen account"](auth.md#a-frozen-account)), one
+screen stands in place of the whole app shell on every route
+(`app/account-frozen-gate.tsx`, `app/account-frozen.tsx`); the
+address stays, so the end of the freeze opens the app where it was.
+One link in the request chain hears the freeze
+(`lib/apollo-link.ts`): `accountFreeze` on the sign-in's, the
+refresh's and the deletion standing's answers, and an
+`ACCOUNT_FROZEN` refusal of any write, the video part route's 403
+included. No surface handles that refusal itself: the write fails as
+an unanswered one does and keeps what it keeps for its next try. The
+refusal behind a mailed link is about the link's account and is left
+out. The kind is kept per account in `localStorage` for as long as
+the session lives (`lib/session/account-freeze.ts`), so every tab
+follows it and a reload opens on the right screen; an answer sent
+before the newest one heard is ignored. The end of a freeze is heard
+the same way, by the read made when the page comes back on screen,
+gets focus, or comes back online.
+
+The ordinary screen's `Sign out` is Settings' own
+(`app/(app)/settings/use-sign-out.tsx`), dialogs and clearing
+included. A legal hold's ends the session and clears nothing.
+
 The browser talks GraphQL same-origin: a Next.js rewrite proxies
 `/graphql` to `GRAPHQL_URL`, so no CORS configuration and no
 public endpoint variable exist.
@@ -300,7 +324,7 @@ The route map (Android parity per surface):
 | `/posts/<id>` | public | PostDetail |
 | `/topics/<name>` | public, SSR for unfurl | Topic |
 | `/trace/<id>` (+`?kind=`, `?from=`, `?settling=`) | public | ScoreTrace — the feed score's trace, four levels on one route |
-| `/reel/<id>` | public | Reel — the stream of portrait and square clips, drawing its own bar |
+| `/reel/<id>` | public | Reel — the stream of portrait and square clips and of clips whose post states no shape, drawing its own bar |
 | `/u/<handle>` | public, SSR for unfurl | Profile(handle) |
 | `/u/<handle>/opinions` (+`?tab=by`) | public | ProfileStances — the opinions page someone's figures row opens |
 | `/profile` | gated | Profile (the viewer's own — the shell's profile tab) |
@@ -614,6 +638,11 @@ rather than the largest.
   reached; a sheet or a dialog over the surface and a hidden page
   (`visibilitychange`) pause it too. So every list that draws clips
   wraps them in a `StageHost`: a clip outside one hears no layer.
+- **A clip the browser paused by itself stays stopped until it is
+  pressed** (`device-stops.ts`), as after another app took the sound.
+  A `pause` counts as the browser's when the app's last word on the
+  element was play, so every pause of the app's own goes through
+  `pauseByApp`.
 - **A device-local preview is a plain `<img>`.** The crop step's
   source is an object URL the optimizer cannot fetch, so it is
   not asked to; `next/image` is for what the server serves.
@@ -659,7 +688,8 @@ rather than the largest.
   tap to one gate in the app shell (`VeilGate`): a signed-in reader is
   asked `Show sensitive content?` (`Show` unveils the post for the
   session, `Always show` also turns the account's switch on), a guest is
-  asked to join and never unveils. `Always show` unveils at once and
+  asked to join and never unveils. What a reader unveiled ends when the
+  tab's active account ends or changes. `Always show` unveils at once and
   turns the switch on in the tab only when the write has gone through; a
   write that fails says so on an error snackbar with `Retry`, inside the
   sheet where the veil stands in one. Settings' switch asks before it

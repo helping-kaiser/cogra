@@ -18,6 +18,7 @@ import com.cogra.domain.deletion.AccountDeletionRepository
 import com.cogra.domain.feed.CommittedFilterStore
 import com.cogra.domain.feed.FeedRepository
 import com.cogra.domain.feed.ReaderDefaultStore
+import com.cogra.domain.freeze.AccountFreezeStore
 import com.cogra.domain.history.SeenHistorySource
 import com.cogra.domain.history.SeenRecordStore
 import com.cogra.domain.history.HistoryRepository
@@ -61,9 +62,11 @@ import com.cogra.domain.store.StorageHealth
 import com.cogra.domain.store.TokenStore
 import com.cogra.domain.topics.HeldTopicsRepository
 import com.cogra.network.RequestBound
+import com.cogra.network.auth.AccountFreezeInterceptor
 import com.cogra.network.auth.BearerInterceptor
 import com.cogra.network.requestBound
 import com.cogra.network.auth.ElapsedClock
+import com.cogra.network.auth.FreezeHearing
 import com.cogra.network.auth.SessionGate
 import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.AccountDeletionRepositoryImpl
@@ -98,6 +101,7 @@ import com.cogra.network.repo.HistoryRepositoryImpl
 import com.cogra.network.repo.ViewHistoryRepositoryImpl
 import com.cogra.network.repo.FeedRepositoryImpl
 import com.cogra.network.repo.TraceRepositoryImpl
+import com.cogra.network.store.AccountFreezeStoreImpl
 import com.cogra.network.store.CommittedFilterStoreImpl
 import com.cogra.network.store.KeptPickStoreImpl
 import com.cogra.network.store.DidntSignStoreImpl
@@ -156,11 +160,14 @@ internal object NetworkProvidesModule {
         @GraphqlEndpoint endpoint: String,
         gate: SessionGate,
         bound: RequestBound,
+        tokens: TokenStore,
+        hearing: FreezeHearing,
     ): ApolloClient =
         ApolloClient.Builder()
             .serverUrl(endpoint)
             .requestBound(bound)
             .addHttpInterceptor(BearerInterceptor(gate))
+            .addInterceptor(AccountFreezeInterceptor(tokens, hearing))
             .build()
 
     /**
@@ -177,7 +184,8 @@ internal object NetworkProvidesModule {
         refresher: Provider<SessionRefresher>,
         @GraphqlEndpoint endpoint: String,
         bound: RequestBound,
-    ): PartUploader = PartUploader(tokens, refresher, endpoint, bound)
+        hearing: FreezeHearing,
+    ): PartUploader = PartUploader(tokens, refresher, endpoint, bound, hearing = hearing)
 
     @Provides
     @Singleton
@@ -320,6 +328,9 @@ abstract class NetworkBindsModule {
 
     @Binds
     abstract fun readerDefaultStore(impl: ReaderDefaultStoreImpl): ReaderDefaultStore
+
+    @Binds
+    abstract fun accountFreezeStore(impl: AccountFreezeStoreImpl): AccountFreezeStore
 
     @Binds
     abstract fun committedFilterStore(impl: CommittedFilterStoreImpl): CommittedFilterStore

@@ -95,6 +95,18 @@ or pasted back, and the copy button beside it flags its clip sensitive
 ([auth.md "Key recovery"](auth.md#key-recovery)); both live in
 `core:designsystem`, since the ceremony and settings show the
 same code the same way.
+
+An applicant's immediate account deletion (`DeleteApplicantAccount`)
+follows the "don't remember me" opt-in of the account that pressed it
+([auth.md "Sign-out"](auth.md#sign-out)). Once the server has answered
+that the account is gone, the session ends, and a flagged account's
+things then leave the phone in one edit, locked or in the clear: its
+copy of the key, backed or not, the draft, kept picks, `Didn't sign`
+rows, did-not-land cards and the rest of its slot. A remembered
+account keeps them all. The removal names the account, so no other
+slot is touched, and it does not run when another account is signed in
+by then. A session that ends any other way never removes them.
+
 The app pre-signs each act under two nonces drawn independently —
 a content nonce and a dependency nonce — and keeps both on the
 device until approval; the sealed act the host returns carries
@@ -176,6 +188,9 @@ Three failure classes the app absorbs instead of dying:
   read fault. The fault reflects the last *completed* fetch — it
   clears on success, never eagerly at fetch start, so a failed
   retry never flashes the error surface.
+  The copy of a post a surface opens on (`SeenPosts`) goes when the account's
+  session on the device ends or another account takes its place.
+  The score traces the deeper levels read (`TraceSession`) go with it.
 
 ## Media
 
@@ -264,6 +279,16 @@ up is an AGP and Kotlin migration, not a dependency bump.
   the opinion pad does (`CoversSurface`). The sheet is another
   [activity](https://developer.android.com/guide/components/activities/activity-lifecycle)
   over the app's, so the screen's next `ON_RESUME` says it is down.
+- **A sensitive veil never unveils at one press.** Every veil hands its
+  tap to one gate in the shell (`LocalVeilGate`, `VeilWindow.kt`): a
+  signed-in reader is asked `Show sensitive content?` (`Show` unveils the
+  post for the session, `Always show` also turns the account's switch on),
+  a guest is asked to join and never unveils, and nothing answers while
+  the session resolves. `Always show` unveils at once and records the
+  switch only when the write has gone through; a write that fails says so
+  on the error snackbar with `Retry`, on the topmost surface's own host
+  (`VeilFaultsSpeakOn`). The window goes with its screen and its account.
+  A composition without the shell has no gate, and its veils lift at a tap.
 
 ## Accessibility
 
@@ -283,8 +308,8 @@ opened from, the bar lights that tab, and a tab switch saves the
 tab left and restores the one arrived at — design/readme.md "The
 bottom bar's re-tap ladder" holds the rules. Auth drives navigation:
 a phase flip lands on the new phase's root — `Login` signed
-out, the `Feed` tab signed in — with a cleared stack, so which
-stack reaches a destination is its access gate. The shell frames
+out, the `Feed` tab signed in, `Frozen` for a frozen account — with a
+cleared stack, so which stack reaches a destination is its access gate. The shell frames
 every read surface with the bottom bar
 ([design/readme.md §7](../../design/readme.md#7-components)) — the tabs plus the read
 drill-ins `PostDetail` and `Profile(handle)`; the task flows drop
@@ -322,6 +347,7 @@ is active until resolved.
 | `KeyExport` | signed in | `/settings/key` |
 | `KeyCeremony` | signed in | `/key` |
 | `Restore` | signed in | `/restore` |
+| `Frozen` (a frozen account's one screen; no door and no link opens it) | frozen | the frozen account's screen |
 
 The read surfaces are public on every client — accounts gate
 participation, never viewing
@@ -348,8 +374,8 @@ stands**, signed in or out, and leaving its screen finds the app as it was
 a running app therefore do not ride Navigation's deep-link handling, which
 rebuilds the task's back stack for a link that arrives with
 `FLAG_ACTIVITY_NEW_TASK`: `ReadLink.kt` opens them with an ordinary
-`navigate`. System Back on the verification, reset and dead-deletion
-landings also moves the task back to the mail. A link that opens the app
+`navigate`. System Back on a mailed link's landing leaves the app
+for the mail only when the link opened the app. A link that opens the app
 has the owning tab's root beneath it, and a session never finds sign-in
 there; signed out, an invite's form stands over `Login`. The
 App Links filter claims `http` beside `https`, and a link of the claimed
@@ -369,6 +395,30 @@ orientation sensor (`PhoneTurn.kt`), under the reader's auto-rotate
 setting. On displays of 600dp and more
 [Android 16 ignores the lock](https://developer.android.com/develop/ui/compose/layouts/adaptive/app-orientation-aspect-ratio-resizability),
 and the app leaves that to the platform.
+
+### A frozen account
+
+While CoGra has an account frozen
+([auth.md "A frozen account"](auth.md#a-frozen-account)) `Frozen` stands
+in place of the whole shell: no bar, no tab, nothing beneath it, and a link
+that arrives opens nothing. `FrozenRoute` (`feature:settings`) draws the
+ordinary freeze's screen or the legal hold's, by the kind.
+
+**One place learns it.** `AccountFreezeInterceptor` (`core:network`) reads
+`accountFreeze` from the answers of the sign-in, the refresh and `me`, and
+`ACCOUNT_FROZEN` from every write the session sends; the part route's
+refusal records it too. A mailed link's refusal is left out: it is about the
+link's account. All go through `FreezeHearing`, which drops an answer whose
+request left before that of the newest one heard, into `AccountFreezeStore`,
+bound to the account id. The auth phase follows that store, so no screen
+handles a freeze itself and a cold start stands right before the first
+answer. The app reads `me` on every return to the foreground, which is also
+how it learns that a freeze has ended.
+
+**Nothing on the device is cleared by a freeze.** Drafts, kept picks and
+signing material stay. The ordinary screen signs out as Settings' row does.
+The legal hold's sign-out ends the session and clears nothing, whatever the
+don't-remember choice says (`SignOutKeepingEverything`).
 
 ### The legal pages
 
@@ -392,7 +442,7 @@ words.
 
 The route names the door the page was opened from (`LegalDoor`), and the door
 names the back arrow: a plain `Back` over the join form, `Back to settings`
-over Settings. The join form's fields, passwords included,
+over Settings. The join form's fields, passwords and date of birth included,
 stay in its own ViewModel under the page: in memory, never saved.
 
 **A Terms version that waits for the account** (`User.termsToAccept`) is the
@@ -428,6 +478,32 @@ unit-tests in isolation:
   device rollout stage).
 - `feature:*` — one module per surface (`feature:auth`,
   `feature:content`, …): Compose screens plus their ViewModels.
+
+## The release build
+
+`release` is signed when the Gradle property `cogra.keystoreProperties`
+gives the path of a properties file with `storeFile` (an absolute path),
+`storePassword`, `keyAlias` and `keyPassword`
+([Sign your app](https://developer.android.com/studio/publish/app-signing#secure-shared-keystore)).
+Without the property it is unsigned; with a file that is missing or
+incomplete the build stops. The properties file and the keystore stay
+outside the checkout. From `android/`:
+
+```bash
+./gradlew --no-configuration-cache :app:assembleRelease \
+    -Pcogra.keystoreProperties=<path of the properties file> \
+    -Pcogra.graphqlUrl=<origin>/graphql -Pcogra.webOrigin=<origin> \
+    -Pcogra.versionCode=<number> -Pcogra.versionName=<name>
+```
+
+The flag keeps the passwords out of Gradle's
+[configuration cache](https://docs.gradle.org/current/userguide/configuration_cache_requirements.html).
+The property goes on this command alone, never in a properties file
+Gradle reads by itself: `signingReport` prints the key's alias and
+fingerprints wherever it is set. The version defaults to the one in
+`app/build.gradle.kts`. The signed file is
+`app/build/outputs/apk/release/app-release.apk`; an unsigned one is
+named `app-release-unsigned.apk`.
 
 ## Tests
 

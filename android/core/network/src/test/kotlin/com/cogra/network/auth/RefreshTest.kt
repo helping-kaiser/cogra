@@ -190,6 +190,27 @@ class RefreshTest {
         assertThat(custody.locked.getValue("u1").second).containsKey("key-seed")
     }
 
+    /**
+     * The one other caller of the local end: an invalid refresh token never
+     * removes what an applicant's own deletion does, with a lock or without one.
+     */
+    @Test
+    fun `an_invalid_refresh_removes_nothing_of_a_dont_remember_account`() = runTest {
+        for (account in listOf("locked", "unlocked")) {
+            tokenStore.save(AuthTokens("access", "refresh-1", account))
+            custody.custodyOf(account)["key-seed"] = byteArrayOf(1, 2, 3)
+            custody.forget += account
+            if (account == "locked") custody.holdLock(account, HeldLock("lock-1", ByteArray(32) { 1 }))
+            enqueue(reuseDetected)
+            assertThat(refresher().refresh("access")).isFalse()
+            assertThat(tokenStore.current()).isNull()
+        }
+        assertThat(custody.locked.getValue("locked").second).containsKey("key-seed")
+        assertThat(custody.lockId("locked")).isEqualTo("lock-1")
+        assertThat(custody.custodyOf("unlocked")).containsKey("key-seed")
+        assertThat(custody.forget).containsExactly("locked", "unlocked")
+    }
+
     @Test
     fun concurrentCallersShareOneRefresh() = runTest {
         tokenStore.save(AuthTokens("stale", "refresh-1", "u1"))

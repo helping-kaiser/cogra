@@ -21,10 +21,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -99,6 +102,8 @@ val LocalAlwaysUnveil = compositionLocalOf { false }
  * joining the rotation without displacing a qualifying incumbent
  * ([StageElection]).
  *
+ * @param onReveal lifts the veil. The veil never calls it at a tap of its own
+ *   accord: every tap goes through the app's one gate ([VeilGate]).
  * @param reason the author's optional stated reason, shown on the veil when
  *   they self-marked the post (design/readme.md §13).
  */
@@ -139,12 +144,14 @@ fun SensitiveVeil(
         }
 
         if (covered) {
+            val asker = remember { FocusRequester() }
             VeilFace(
                 canBlur = canBlur,
                 veilText = veilText,
                 reason = reason,
                 revealLabel = revealLabel,
-                onReveal = onReveal,
+                onTap = rememberVeilTap(onReveal, asker),
+                asker = asker,
                 testTag = testTag,
             )
         }
@@ -158,7 +165,8 @@ private fun BoxScope.VeilFace(
     veilText: String,
     reason: String?,
     revealLabel: String,
-    onReveal: () -> Unit,
+    onTap: () -> Unit,
+    asker: FocusRequester,
     testTag: String?,
 ) {
     Box(
@@ -176,13 +184,13 @@ private fun BoxScope.VeilFace(
             // post it sits in"). Without pointer input of its own, the wash
             // is invisible to Compose's hit test and a tap on it falls
             // through to the still-composed body underneath — this is that
-            // pointer input, tapping anywhere on the wash reveals. Raw
+            // pointer input, tapping anywhere on the wash asks ([VeilGate]). Raw
             // pointerInput rather than clickable: it must not add a second
             // accessible control next to the reveal button below, and
             // `awaitFirstDown(requireUnconsumed = true)` — detectTapGestures'
             // default — already skips a down the button itself consumed, so
             // the button's own click still fires once, not twice.
-            .pointerInput(onReveal) { detectTapGestures(onTap = { onReveal() }) },
+            .pointerInput(onTap) { detectTapGestures(onTap = { onTap() }) },
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -209,7 +217,8 @@ private fun BoxScope.VeilFace(
             }
             CograButton(
                 text = revealLabel,
-                onClick = onReveal,
+                onClick = onTap,
+                modifier = Modifier.focusRequester(asker),
                 kind = ButtonKind.Outlined,
                 size = ButtonSize.Compact,
                 testTag = testTag?.let { "${it}_reveal" } ?: "veil_reveal",
@@ -276,15 +285,18 @@ fun SensitiveVeilCompact(
 
     val label = stringResource(R.string.sensitive_veil_label)
     val sourceLine = sensitiveSourceLine(source, reason)
+    val asker = remember { FocusRequester() }
+    val onTap = rememberVeilTap(onReveal, asker)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.scrim.copy(alpha = Veil.ScrimAlpha))
+            .focusRequester(asker)
             .clickable(
                 role = Role.Button,
                 onClickLabel = label,
-                onClick = onReveal,
+                onClick = onTap,
             )
             // One target: the label and the source line are read as one.
             .semantics(mergeDescendants = true) {

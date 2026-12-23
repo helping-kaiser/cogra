@@ -22,6 +22,7 @@ import { seenRecord } from "@/lib/history/seen-record";
 import { forgetSeen } from "@/lib/history/seen-sync";
 import { createDeviceLockEngine, type DeviceLockEngine } from "@/lib/identity/device-lock";
 import { identityStore } from "@/lib/identity/store";
+import { forgetAccountFreeze } from "./account-freeze";
 import { createGuard, type AuthGuard } from "./guard";
 import { markSessionEnded } from "./ended-session";
 import { createRefresher } from "./refresher";
@@ -107,6 +108,8 @@ function clearAtAccountBoundary(store: TokenStore, client: ApolloClient): void {
   store.subscribe(() => {
     const next = store.activeAccountId();
     if (next === account) return;
+    // What the server last said of a freeze ends with the session it was said to.
+    if (account !== null) forgetAccountFreeze(account);
     account = next;
     void client.cache.reset();
   });
