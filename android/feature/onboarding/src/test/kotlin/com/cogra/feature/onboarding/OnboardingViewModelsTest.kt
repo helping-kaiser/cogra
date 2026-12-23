@@ -178,6 +178,20 @@ class OnboardingViewModelsTest {
     }
 
     @Test
+    fun anAnswerThatSaysNothingOfTheLinkNeverReadsItAsUnusable() = runTest(dispatcher) {
+        // InviteEntry.md:23, JoinInvalid.md:31 — INTERNAL keeps the paste on the door as it stands.
+        for (code in listOf(ErrorCode.INTERNAL, ErrorCode.UNKNOWN)) {
+            onboarding.check = Outcome.Refused(listOf(UserError(code, "broke", null)))
+            val vm = InviteEntryViewModel(onboarding)
+            vm.onInputChange(link)
+            vm.onContinue()
+            dispatcher.scheduler.advanceUntilIdle()
+            assertThat(vm.state.value.invalid).isFalse()
+            assertThat(vm.state.value.input).isEqualTo(link)
+        }
+    }
+
+    @Test
     fun noAnswerKeepsThePasteAndContinueIsTheRetry() = runTest(dispatcher) {
         onboarding.check = Outcome.Failed(IOException("offline"))
         val vm = InviteEntryViewModel(onboarding)
