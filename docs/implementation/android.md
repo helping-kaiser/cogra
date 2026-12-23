@@ -399,7 +399,7 @@ words.
 
 The route names the door the page was opened from (`LegalDoor`), and the door
 names the back arrow: a plain `Back` over the join form, `Back to settings`
-over Settings. The join form's fields, passwords included,
+over Settings. The join form's fields, passwords and date of birth included,
 stay in its own ViewModel under the page: in memory, never saved.
 
 **A Terms version that waits for the account** (`User.termsToAccept`) is the

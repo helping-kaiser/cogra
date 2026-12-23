@@ -40,14 +40,14 @@ data class InviteEntry(val inviteId: String? = null, val invalid: Boolean = fals
 
 /**
  * The application form, holding a checked link and its inviter (`Join`):
- * the handle, the name the heading says and the picture, as the check served
+ * the handle, the written name where there is one and the picture, as the check served
  * them (Join.md:9).
  */
 @Serializable
 data class Join(
     val inviteId: String,
     val inviterHandle: String,
-    val inviterName: String = inviterHandle,
+    val inviterName: String? = null,
     val inviterAvatarUrl: String? = null,
 )
 
