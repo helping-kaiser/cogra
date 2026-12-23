@@ -18,9 +18,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.cogra.core.designsystem.DataNode
-import com.cogra.crypto.Family
 import com.cogra.domain.AccountRemoval
 import com.cogra.domain.AccountRemovalAgent
+import com.cogra.domain.ActFamily
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.ProfileFigures
@@ -126,7 +126,7 @@ class ProfileScreensTest {
         ),
     )
 
-    private fun act(family: Family = Family.PUBLISH) = RecordRow("r", family, true, "x", null)
+    private fun act(family: ActFamily = ActFamily.PUBLISH) = RecordRow("r", family, true, "x", null)
 
     private val id = DataNode("profile") / "identity"
     private val row = id / "actionRow"
@@ -477,7 +477,7 @@ class ProfileScreensTest {
                 rows = listOf(
                     RecordRow(
                         id = "act:a:1:publish",
-                        family = Family.PUBLISH,
+                        family = ActFamily.PUBLISH,
                         genesis = true,
                         snippet = "Hello world",
                         link = RecordLink.ToPost("p1"),
@@ -502,7 +502,7 @@ class ProfileScreensTest {
                 rows = listOf(
                     RecordRow(
                         id = "act:o",
-                        family = Family.OPINION,
+                        family = ActFamily.OPINION,
                         genesis = true,
                         snippet = null,
                         link = null,
@@ -572,15 +572,15 @@ class ProfileScreensTest {
     // The verbs, as a matrix (copy-voice.md "Carried over").
     @Test
     fun theVerbsAreTheBlessedOnes() {
-        fun verb(family: Family, genesis: Boolean = true, own: Boolean = false) =
+        fun verb(family: ActFamily, genesis: Boolean = true, own: Boolean = false) =
             verbOf(RecordRow("r", family, genesis, null, null), own)
-        assertThat(verb(Family.PUBLISH)).isEqualTo(R.string.chronicle_published)
-        assertThat(verb(Family.PUBLISH, genesis = false)).isEqualTo(R.string.chronicle_edited_post)
-        assertThat(verb(Family.REVIEW)).isEqualTo(R.string.chronicle_commented)
-        assertThat(verb(Family.REGISTRATION, own = true)).isEqualTo(R.string.chronicle_profile_yours)
-        assertThat(verb(Family.REGISTRATION, own = false)).isEqualTo(R.string.chronicle_profile_theirs)
-        assertThat(verb(Family.OPINION)).isEqualTo(R.string.chronicle_opinion)
-        assertThat(verb(Family.AFFINITY)).isEqualTo(R.string.chronicle_opinion)
+        assertThat(verb(ActFamily.PUBLISH)).isEqualTo(R.string.chronicle_published)
+        assertThat(verb(ActFamily.PUBLISH, genesis = false)).isEqualTo(R.string.chronicle_edited_post)
+        assertThat(verb(ActFamily.REVIEW)).isEqualTo(R.string.chronicle_commented)
+        assertThat(verb(ActFamily.REGISTRATION, own = true)).isEqualTo(R.string.chronicle_profile_yours)
+        assertThat(verb(ActFamily.REGISTRATION, own = false)).isEqualTo(R.string.chronicle_profile_theirs)
+        assertThat(verb(ActFamily.OPINION)).isEqualTo(R.string.chronicle_opinion)
+        assertThat(verb(ActFamily.AFFINITY)).isEqualTo(R.string.chronicle_opinion)
     }
 
     // -- The edit form --

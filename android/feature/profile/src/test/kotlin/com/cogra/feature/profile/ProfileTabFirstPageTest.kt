@@ -23,7 +23,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.cogra.core.designsystem.dataNode
-import com.cogra.crypto.Family
+import com.cogra.domain.ActFamily
 import com.cogra.domain.ProfileComment
 import com.cogra.domain.RecordRow
 import com.cogra.domain.testing.testComment
@@ -91,7 +91,7 @@ class ProfileTabFirstPageTest {
     private fun withCards(s: ProfileUiState): ProfileUiState = when (s.tab) {
         ProfileTab.POSTS -> s.copy(posts = listOf(testPost("p1")))
         ProfileTab.COMMENTS -> s.copy(comments = listOf(ProfileComment(testComment("c1"), null, "p1")))
-        ProfileTab.EVERYTHING -> s.copy(rows = listOf(RecordRow("r", Family.PUBLISH, true, "x", null)))
+        ProfileTab.EVERYTHING -> s.copy(rows = listOf(RecordRow("r", ActFamily.PUBLISH, true, "x", null)))
     }
 
     private fun card(tab: ProfileTab) = when (tab) {

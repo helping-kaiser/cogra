@@ -7,7 +7,7 @@
 package com.cogra.network
 
 import com.apollographql.apollo.ApolloClient
-import com.cogra.crypto.Family
+import com.cogra.domain.ActFamily
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.RecordAbout
@@ -98,7 +98,7 @@ class ChronicleSettlingRepositoryTest {
         assertThat(rows.map { it.id }).containsExactly("rec:p1", "rec:c1", "rec:p0").inOrder()
 
         val post = rows[0]
-        assertThat(post.family).isEqualTo(Family.PUBLISH)
+        assertThat(post.family).isEqualTo(ActFamily.PUBLISH)
         assertThat(post.genesis).isTrue()
         assertThat(post.act).isEqualTo(RecordAct.GENESIS)
         assertThat(post.snippet).isEqualTo("Salt maps")
@@ -108,7 +108,7 @@ class ChronicleSettlingRepositoryTest {
         assertThat(post.landedAt).isNull()
 
         val comment = rows[1]
-        assertThat(comment.family).isEqualTo(Family.REVIEW)
+        assertThat(comment.family).isEqualTo(ActFamily.REVIEW)
         assertThat(comment.genesis).isTrue()
         assertThat(comment.snippet).isEqualTo("A fine reply")
         // Its door is its thread, landed on it (Profile.md:91).
@@ -127,7 +127,7 @@ class ChronicleSettlingRepositoryTest {
         assertThat(row).isEqualTo(
             RecordRow(
                 id = "rec:p0",
-                family = Family.PUBLISH,
+                family = ActFamily.PUBLISH,
                 genesis = true,
                 snippet = "Older",
                 link = RecordLink.ToPost("p0"),

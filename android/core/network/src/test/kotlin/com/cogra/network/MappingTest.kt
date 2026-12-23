@@ -6,9 +6,11 @@ package com.cogra.network
 
 import com.cogra.crypto.Family
 import com.cogra.domain.AccountState
+import com.cogra.domain.ActFamily
 import com.cogra.domain.WriteState
 import com.cogra.network.graphql.type.RecordFamily
 import com.cogra.network.graphql.type.StagedWriteState
+import com.cogra.network.repo.toActFamily
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -26,5 +28,17 @@ class MappingTest {
     fun knownEnumValuesMapByName() {
         assertThat(StagedWriteState.RELAYING.toDomain()).isEqualTo(WriteState.RELAYING)
         assertThat(RecordFamily.REGISTRATION.toDomain()).isEqualTo(Family.REGISTRATION)
+    }
+
+    /** The chronicle's families map by name; every other one, unknown included, is OTHER. */
+    @Test
+    fun aFamilyTheChronicleHasNoWordsForReadsOther() {
+        val named = ActFamily.entries.map { it.name } - ActFamily.OTHER.name
+        val served = RecordFamily.knownValues().toList() + RecordFamily.UNKNOWN__
+        assertThat(served.map { it.rawValue }).containsAtLeastElementsIn(named)
+        served.forEach { family ->
+            val expected = if (family.rawValue in named) family.rawValue else ActFamily.OTHER.name
+            assertThat(family.toActFamily().name).isEqualTo(expected)
+        }
     }
 }
