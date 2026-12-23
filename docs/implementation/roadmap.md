@@ -148,11 +148,11 @@ sheet (kinds, forms of post, the one order with the seen toggle, what
 else is admitted, whose people), which also sets the reader's default
 from Settings; and the comment, profile, and tag cards in the feed.
 The Reel stream opens from the feed, Saved, History, the profile and
-a tag page, its rail carrying the stance, comments and share. The
-score readout over `feedTrace`, the detail's opinions and cited-by
-rows, the opinions pages (ProfileStances), the profile's Posts and
-Comments tabs as card lists, the tag and reference pickers, and the
-kept picks with their review and seal.
+a tag page, its rail carrying the stance, comments and share. Also
+built on both: the score readout over `feedTrace`, the detail's
+opinions and cited-by rows, the opinions pages (ProfileStances), the
+profile's Posts and Comments tabs as card lists, the tag and
+reference pickers, and the kept picks with their review and seal.
 
 **Slice 3.1 is built on both clients:** the bell and the
 notifications list, with no push channel.
