@@ -1,8 +1,8 @@
 "use client";
 
-// THE LEGAL PAIR'S PAGE (design/designs/canonical/screens/Terms.jsx,
-// TermsAccept.jsx, Privacy.jsx, `_shared.jsx` `LegalPageBody`; behavior/Terms.md,
-// TermsAccept.md, Privacy.md). A plain reading page: the back arrow and the
+// THE LEGAL PAGES (design/designs/canonical/screens/Terms.jsx, TermsAccept.jsx,
+// Privacy.jsx, Imprint.jsx, `_shared.jsx` `LegalPageBody`; behavior/Terms.md,
+// TermsAccept.md, Privacy.md, Imprint.md). A plain reading page: the back arrow and the
 // title pinned, the text scrolling under them, no "?" and no bottom bar.
 //
 // THE TEXT IS THE SERVER'S. This client carries none of it, not even as a
@@ -15,8 +15,12 @@
 // in force.
 //
 // The back arrow follows the door, as About's does: `Back to settings` from
-// Settings, a plain `Back` to the join form or the other legal page, and to the
-// root when it was opened cold. An acceptance returns to the same place.
+// Settings, a plain `Back` to the join form, to another legal page or to the
+// signed-out screen whose foot line opened it, and to the root when it was
+// opened cold. An acceptance returns to the same place.
+//
+// SIGNED OUT, THE LINE OF THREE DOORS CLOSES THE PAGE, under the text, the wait
+// or the fault alike; the page's own door takes it to its top.
 //
 // A NEWER VERSION IS READ FROM ITS BEGINNING (jakob 2026-12-22): when another
 // version than the one that stood comes to wait, the page goes to its top,
@@ -34,19 +38,20 @@ import type { LegalDocumentKind } from "@/__generated__/graphql";
 import { fetchLegalText, fetchTermsForAccount, type LegalReading } from "@/lib/api/legal-api";
 import { answerLost } from "@/lib/api/outcome";
 import { CLIENT_LANGUAGE, type LegalLanguage } from "@/lib/legal/language";
-import { openerOf, returnToOpener } from "@/lib/legal/pages";
+import { legalHref, openerOf, returnToOpener, returnToPlace } from "@/lib/legal/pages";
 import { entryOnScreen, keepReadingPlace, readingPlaceAt } from "@/lib/legal/reading-place";
 import { joinLayerOf } from "@/lib/onboarding/join-origin";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
-import { Button } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { PageHeader } from "@/lib/ui/page-header";
-import { scrollHostBy, scrollHostTo, scrollOffsetOf, useScrollHost } from "@/lib/ui/scroll-host";
-import { TransportError } from "@/lib/ui/transport-error";
+import { scrollHostTo, scrollOffsetOf, useScrollHost } from "@/lib/ui/scroll-host";
+import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
+import { ImprintBody } from "./imprint-body";
+import { jumpToSection, LegalFault, LegalLoading } from "./legal-read";
 import { LegalText } from "./legal-text";
 import { TermsConsent } from "./terms-consent";
 
@@ -71,6 +76,12 @@ const PAGES = {
     fault: "Can't reach the server — the Privacy Policy can't load right now.",
     node: { path: "privacy" },
   },
+  imprint: {
+    kind: "IMPRINT",
+    title: "Impressum",
+    fault: "Can't reach the server — the Imprint can't load right now.",
+    node: { path: "imprint" },
+  },
 } as const satisfies Record<string, LegalPage>;
 
 type Read =
@@ -84,11 +95,8 @@ const WORDS = {
   de: { contents: "Inhalt", other: "en", otherName: "English" },
 } as const satisfies Record<LegalLanguage, { contents: string; other: LegalLanguage; otherName: string }>;
 
-/** The text's own room above its first line (`pt-2`), kept above a section jumped to. */
-const TEXT_TOP = 8;
-
 export function LegalView({ page }: { page: keyof typeof PAGES }) {
-  const { title, node } = PAGES[page];
+  const { title, fault, node } = PAGES[page];
   const params = useSearchParams();
   const phase = useAuthPhase();
   const account = useActiveAccountId();
@@ -105,10 +113,15 @@ export function LegalView({ page }: { page: keyof typeof PAGES }) {
   const forAccount = page === "terms" && joinForm === null;
   const band = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const returnBeneath = opener === null ? undefined : () => returnToOpener(opener.page);
+  // Settings and the join form are named by the address and opened by it. A
+  // foot line's screen is not named: the browser says what is beneath.
+  const placed = fromSettings || joinForm !== null;
+  const returnBeneath =
+    opener !== null ? () => returnToOpener(opener.page) : placed ? undefined : () => returnToPlace(page);
+  const search = params.toString();
 
   return (
-    <main className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
       <div ref={band} className="sticky top-0 z-10 bg-surface">
         <PageHeader
           title={title}
@@ -122,15 +135,25 @@ export function LegalView({ page }: { page: keyof typeof PAGES }) {
       </div>
       {/* What waits is one account's, so another reader starts from nothing.
           Any other text reads the same for everyone. */}
-      <LegalBody
-        key={forAccount ? `${phase} ${account}` : page}
-        page={page}
-        forAccount={forAccount}
-        search={params.toString()}
-        returnTo={backHref}
-        returnBeneath={returnBeneath}
-        band={band}
-        title={titleRef}
+      {page === "imprint" ? (
+        <ImprintBody fault={fault} node={node} search={search} band={band} />
+      ) : (
+        <LegalBody
+          key={forAccount ? `${phase} ${account}` : page}
+          page={page}
+          forAccount={forAccount}
+          search={search}
+          returnTo={backHref}
+          returnBeneath={returnBeneath}
+          band={band}
+          title={titleRef}
+        />
+      )}
+      <GuestLegalDoors
+        node={part(node, "legal")}
+        padding="px-6 pb-8"
+        here={page}
+        hrefOf={(door) => legalHref(door, page, search)}
       />
     </main>
   );
@@ -145,7 +168,7 @@ function LegalBody({
   band,
   title,
 }: {
-  page: keyof typeof PAGES;
+  page: "terms" | "privacy";
   /** Whether a version waiting for the signed-in account takes the place of the one in force. */
   forAccount: boolean;
   search: string;
@@ -225,37 +248,19 @@ function LegalBody({
   }, [readerKnown, load, attempt, fault]);
 
   if (read.status === "loading") {
-    return (
-      slow && (
-        <p
-          role="status"
-          className="m-0 px-6 pt-2 text-body-medium text-on-surface-variant"
-          {...testAttributes(part(node, "loading"))}
-        >
-          Loading…
-        </p>
-      )
-    );
+    return slow && <LegalLoading node={node} />;
   }
   if (read.status === "failed") {
     return (
-      <div className="flex flex-col items-start gap-3 px-6 py-4" {...testAttributes(part(node, "fault"))}>
-        <TransportError testId="legal-error" message={read.line} />
-        {/* The fault stays in place while it is read again (Terms.md). */}
-        <Button
-          testId="legal-retry"
-          node={part(node, "fault.retry")}
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            if (read.retrying) return;
-            setRead({ ...read, retrying: true });
-            setAttempt(attempt + 1);
-          }}
-        >
-          Retry
-        </Button>
-      </div>
+      <LegalFault
+        line={read.line}
+        node={node}
+        onRetry={() => {
+          if (read.retrying) return;
+          setRead({ ...read, retrying: true });
+          setAttempt(attempt + 1);
+        }}
+      />
     );
   }
 
@@ -263,15 +268,6 @@ function LegalBody({
   const shown = reading.texts[language] ?? reading.texts.en;
   const words = WORDS[shown === reading.texts.de ? "de" : "en"];
   const text = part(node, "text");
-
-  const jumpTo = (id: string) => {
-    const heading = document.getElementById(id);
-    if (heading === null) return;
-    const under = band.current?.getBoundingClientRect().bottom ?? 0;
-    scrollHostBy(scroller, heading.getBoundingClientRect().top - under - TEXT_TOP);
-    // What a browser's own jump does for a keyboard: the next Tab goes on from there.
-    heading.focus({ preventScroll: true });
-  };
 
   return (
     <div
@@ -297,7 +293,7 @@ function LegalBody({
         node={text}
         contents={{ title: words.contents, open: contentsOpen, onToggle: () => setContentsOpen(!contentsOpen) }}
         search={search}
-        onJump={jumpTo}
+        onJump={(id) => jumpToSection(id, scroller, band)}
       />
       {reading.toAccept !== null && (
         <TermsConsent

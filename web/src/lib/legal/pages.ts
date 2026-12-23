@@ -1,14 +1,16 @@
-// THE LEGAL PAGES AS PLACES: which address is one of them, and how one opened
-// from the other finds its way back (Terms.md, Privacy.md: "its back arrow
-// returns to the text where the reader left it").
+// THE LEGAL PAGES AS PLACES: which address is one of them, and how one finds its
+// way back, to the legal page it was opened from ("its back arrow returns to the
+// text where the reader left it") or to the signed-out screen whose foot line
+// opened it (Terms.md, Privacy.md, Imprint.md).
 //
 // The page beneath is asked of the Navigation API, as every link's return is
 // (`lib/ui/link-return.ts` says why). Over nothing, or in a browser without the
-// API, the arrow opens the page its address names, with that page's own origin.
+// API, the arrow opens the page its address names, with that page's own origin,
+// or the root where it names none.
 
-export type LegalPage = "terms" | "privacy";
+export type LegalPage = "terms" | "privacy" | "imprint";
 
-const PAGES: readonly LegalPage[] = ["terms", "privacy"];
+const PAGES: readonly LegalPage[] = ["terms", "privacy", "imprint"];
 
 const pageNamed = (name: string | null): LegalPage | null => PAGES.find((page) => page === name) ?? null;
 
@@ -49,12 +51,30 @@ export function openerOf(params: { get(name: string): string | null }): { readon
   return { page, href: own === null || own === "" ? `/${page}` : `/${page}?${new URLSearchParams(own)}` };
 }
 
-/** Goes back to `opener` where it is the page directly beneath and answers true; else answers false. */
-export function returnToOpener(opener: LegalPage): boolean {
+/** The address directly beneath this one in the window, where the browser says it. */
+function addressBeneath(): URL | null {
   const navigation = window.navigation as Navigation | undefined;
   const index = navigation?.currentEntry?.index ?? 0;
   const url = index > 0 ? navigation?.entries()[index - 1]?.url : null;
-  if (!url || new URL(url).pathname !== `/${opener}`) return false;
+  return url ? new URL(url) : null;
+}
+
+/** Goes back to `opener` where it is the page directly beneath and answers true; else answers false. */
+export function returnToOpener(opener: LegalPage): boolean {
+  if (addressBeneath()?.pathname !== `/${opener}`) return false;
+  window.history.back();
+  return true;
+}
+
+/**
+ * Goes back to the page directly beneath `page`, whatever it is, and answers
+ * true; else answers false. A legal page opened from `page` is no place to
+ * return to: its own arrow leads here, and the reader would walk in a circle.
+ */
+export function returnToPlace(page: LegalPage): boolean {
+  const beneath = addressBeneath();
+  if (beneath === null) return false;
+  if (pageNamed(beneath.pathname.slice(1)) !== null && beneath.searchParams.get("from") === page) return false;
   window.history.back();
   return true;
 }

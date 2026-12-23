@@ -19,7 +19,10 @@ export type ReadingPlace = {
 
 const places = new Map<string, ReadingPlace>();
 
-/** The history entry on screen. Read once the navigation is done, never while rendering it. */
+/**
+ * The history entry on screen. While a page opened by a press first renders this
+ * is still the entry beneath it; on the way back the browser is there already.
+ */
 export function entryOnScreen(): string | null {
   return (window.navigation as Navigation | undefined)?.currentEntry?.key ?? null;
 }
