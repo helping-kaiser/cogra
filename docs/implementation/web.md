@@ -221,7 +221,10 @@ tab's sign-out or switch, a sign-in or join over a session — the
 cache is reset, and a query answered after the account it was
 sent as has ended is refused before the cache sees it. A read
 parked on the session gate through a refused refresh is sent and
-answered as the guest the tab then is.
+answered as the guest the tab then is. A post page left standing at
+that moment drops the last reader's save mark and reads the post
+again, and a save still waiting behind one in flight is dropped,
+never sent as the next account's.
 
 **Nothing leaves a tab before its session has settled.** The
 access token is per-tab memory, minted by a refresh, so a freshly

@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { acceptTerms, type LegalReading } from "@/lib/api/legal-api";
 import { hasCode, type Outcome } from "@/lib/api/outcome";
+import { useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { buttonClassName } from "@/lib/ui/button";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
@@ -52,6 +53,7 @@ export function TermsConsent({
 }) {
   const client = useApolloClient();
   const guard = useAuthGuard();
+  const tokens = useTokenStore();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const slow = useSlowAnswer(busy);
@@ -67,7 +69,10 @@ export function TermsConsent({
   const onAccept = async () => {
     setBusy(true);
     setFault(null);
+    const pressedBy = tokens.activeAccountId();
     const accepted = await guard.run(() => acceptTerms(client, version));
+    // The answer is the account's that pressed; whoever is here now hears nothing of it.
+    if (tokens.activeAccountId() !== pressedBy) return;
     if (accepted.kind === "success") {
       // Said even to a reader who went back while it was sent: it is accepted.
       carrySnackbar("Terms accepted.");
