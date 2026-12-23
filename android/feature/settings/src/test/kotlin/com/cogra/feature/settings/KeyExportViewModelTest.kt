@@ -197,6 +197,73 @@ class KeyExportViewModelTest {
         assertThat(vm.state.value.stand).isEqualTo(KeyStepStand.REFUSED)
     }
 
+    /** M12: held before the unlock, not given after it. Never held is another case, and draws no step. */
+    @Test
+    fun aKeptKeyThatIsNotGivenIsToldApartFromNoKey() = runTest(dispatcher) {
+        val device = KeyStepDevice()
+        device.holder.onStepOpened()
+        idle()
+
+        device.reading = { null }
+        device.holder.onReveal()
+        idle()
+
+        assertThat(device.holder.state.value.stand).isEqualTo(KeyStepStand.NOT_GIVEN)
+        assertThat(device.holder.state.value.secrets.isEmpty()).isTrue()
+    }
+
+    // -------------------------------------------------------- Your key's page
+
+    @Test
+    fun aPageOpenedBehindAnUnlockShowsTheKey() = runTest(dispatcher) {
+        val vm = KeyStepDevice().holder
+        vm.onPageOpened(unlocked = true)
+        idle()
+        assertThat(vm.state.value.stand).isEqualTo(KeyStepStand.SHOWN)
+    }
+
+    @Test
+    fun aPageOpenedWithoutAnUnlockAsksForOne() = runTest(dispatcher) {
+        val vm = KeyStepDevice().holder
+        vm.onPageOpened(unlocked = false)
+        idle()
+        assertThat(vm.state.value.stand).isEqualTo(KeyStepStand.REFUSED)
+        assertThat(vm.state.value.secrets.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun aPageOpenedWithNoKeyHereSaysSoAndAsksNothing() = runTest(dispatcher) {
+        val vm = KeyStepDevice(holdsKey = false).holder
+        vm.onPageOpened(unlocked = false)
+        idle()
+        assertThat(vm.state.value.revealed).isTrue()
+        assertThat(vm.state.value.stand).isEqualTo(KeyStepStand.NONE)
+    }
+
+    @Test
+    fun aPageWhoseStoreCannotAnswerNeverSaysTheKeyIsGone() = runTest(dispatcher) {
+        listOf(true, false).forEach { unlocked ->
+            val device = KeyStepDevice()
+            device.reading = { throw IOException("disk") }
+            device.holder.onPageOpened(unlocked)
+            idle()
+            assertThat(device.holder.state.value.stand).isEqualTo(KeyStepStand.REFUSED)
+            assertThat(device.holder.state.value.revealed).isFalse()
+        }
+    }
+
+    /** A rotation opens the page again with its unlock spent: what stands stays. */
+    @Test
+    fun aPageOpenedAgainKeepsWhatStands() = runTest(dispatcher) {
+        val vm = KeyStepDevice().holder
+        vm.onPageOpened(unlocked = true)
+        vm.onPageOpened(unlocked = false)
+        idle()
+        vm.onPageOpened(unlocked = false)
+        idle()
+        assertThat(vm.state.value.stand).isEqualTo(KeyStepStand.SHOWN)
+    }
+
     @Test
     fun aPrintedStateNamesNoKey() = runTest(dispatcher) {
         val vm = KeyStepDevice().holder

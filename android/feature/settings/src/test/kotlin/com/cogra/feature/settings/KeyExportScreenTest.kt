@@ -117,6 +117,23 @@ class KeyExportScreenTest {
         compose.onNodeWithTag("yourKey.note").assertDoesNotExist()
     }
 
+    /** Nothing asks and nothing is said while the page's first read is out. */
+    @Test
+    fun beforeTheReadAnswersOnlyTheParagraphStands() {
+        render(KeyExportUiState())
+        compose.onNodeWithTag("yourKey.body").assertExists()
+        compose.onNodeWithTag("key_export_reveal").assertDoesNotExist()
+        compose.onNodeWithTag("key_export_no_actor").assertDoesNotExist()
+    }
+
+    /** The key step's line for the same failure is this page's own (DeleteAccount.md:75). */
+    @Test
+    fun aKeptKeyThatIsNotGivenReadsTheSameLineAsTheStep() {
+        render(KeyExportUiState(held = true, revealed = true))
+        compose.onNodeWithTag("key_export_no_actor")
+            .assertTextEquals("This phone doesn't hold your key. Restore it first from the home screen.")
+    }
+
     // design/readme.md "Browse collapses, task pins" (backlog item 98): a
     // ceremony pins its top, so the way back never leaves mid-task.
     @Test

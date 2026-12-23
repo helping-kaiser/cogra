@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
@@ -59,9 +60,13 @@ private fun NavGraphBuilder.settingsPages(shell: ShellScope) = with(shell) {
     composable<PrivacyPolicy> { entry ->
         LegalDestination(LegalDocumentKind.PRIVACY_POLICY, entry.toRoute<PrivacyPolicy>().door)
     }
-    composable<KeyExport> {
-        // Arriving reveals nothing; the screen's own gate does.
-        KeyExportRoute(onBack = { navController.navigateUp() }, deletionBand = deletionBand(node = null))
+    composable<KeyExport> { entry ->
+        KeyExportRoute(
+            // "Back to settings", from the backup page as well (YourKey.md:31-33).
+            onBack = { if (!navController.popBackStack<Settings>(inclusive = false)) navController.navigateUp() },
+            takeUnlock = { entry.takeResult(keyUnlockedKey) == thisProcess },
+            deletionBand = deletionBand(node = null),
+        )
     }
     composable<WhatsNew> {
         // Back pops to Settings, which keeps its own scroll — the
@@ -83,7 +88,7 @@ private fun NavGraphBuilder.settingsPages(shell: ShellScope) = with(shell) {
     composable<SettingsBackup> {
         BackupRoute(
             onBack = { navController.navigateUp() },
-            onExportKey = { navController.navigate(KeyExport) },
+            onExportKey = { navController.openYourKey(unlocked = true) },
             onDone = { notice ->
                 navController.report(settingsNoticeKey, notice)
                 navController.popBackStack()
@@ -91,6 +96,12 @@ private fun NavGraphBuilder.settingsPages(shell: ShellScope) = with(shell) {
             deletionBand = deletionBand(node = null),
         )
     }
+}
+
+/** Your key, told whether the phone's own unlock passed on the page it opens from. */
+private fun NavController.openYourKey(unlocked: Boolean) {
+    navigate(KeyExport) { launchSingleTop = true }
+    reportToCurrent(keyUnlockedKey, thisProcess.takeIf { unlocked })
 }
 
 /**
@@ -211,7 +222,7 @@ private fun ShellScope.SettingsDestination(entry: NavBackStackEntry) {
             // The own profile — or ProfileApplicant — where the gear was.
             onBack = { navController.navigateUp() },
             onOpenBackup = { navController.navigate(SettingsBackup) },
-            onExportKey = { navController.navigate(KeyExport) },
+            onExportKey = { unlocked -> navController.openYourKey(unlocked) },
             onOpenKeyCeremony = { navController.navigate(KeyCeremony) },
             onChangePassword = { navController.navigate(ChangePassword) },
             onChangeHandle = { navController.navigate(ChangeHandle) },

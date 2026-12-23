@@ -167,6 +167,7 @@ class BackupViewModel @Inject constructor(
 @Composable
 fun BackupRoute(
     onBack: () -> Unit,
+    /** Opens Your key; the phone's own unlock has passed. */
     onExportKey: () -> Unit,
     /** The new backup landed: Settings opens and says [notice] (RecoveryCode.md:35). */
     onDone: (notice: String) -> Unit,
@@ -215,13 +216,16 @@ fun BackupScreen(
     // phone confirms who is holding it first.
     val gate = rememberKeyGateRunner(keyGate)
     val replaceSubtitle = stringResource(R.string.key_gate_replace)
+    val exportSubtitle = stringResource(R.string.key_gate_export)
     KeyGateWarning(gate)
     val onCreate = { gate.run(replaceSubtitle, onCreateBackup) }
+    // Your key opens once the unlock passes, as from Settings (YourKey.md:3).
+    val onShowKey = { gate.run(exportSubtitle, onExportKey) }
     val made = state.backupMadeAt
     if (state.newBackupCode == null && state.replacing && made != null) {
         ReplacePage(made, state.busy, onBack, onCreate, snackbar, deletionBand)
     } else {
-        CodeOrOfferPage(state, snackbar, onBack, onCreate, onBackupCodeSaved, onExportKey, deletionBand)
+        CodeOrOfferPage(state, snackbar, onBack, onCreate, onBackupCodeSaved, onShowKey, deletionBand)
     }
 }
 

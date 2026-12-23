@@ -348,7 +348,8 @@
     <string name="key_gate_no_lock_continue">Continue anyway</string>
 
     <string name="key_export_title">Your key</string>
-    <string name="key_export_body">This key is what signs everything you publish, and it lives only on this phone. Write it down or store it somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you.</string>
+    <string name="key_export_body">This key signs everything you publish, and it lives only in this app. Store a copy somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you.</string>
+    <string name="key_export_note">Nothing here is sent anywhere — the key is read from this app and shown.</string>
     <string name="key_export_reveal">Show my key</string>
     <string name="key_export_no_actor">This phone doesn\'t hold your key. Restore it first from the home screen.</string>
     <string name="key_export_actor_key">Your actor key</string>

@@ -12,6 +12,7 @@ import androidx.navigation.NavController
 import com.cogra.domain.media.CropWindow
 import com.cogra.feature.content.CommentsReturn
 import com.cogra.feature.content.CommentsScroll
+import java.util.UUID
 
 /**
  * A navigation result: the name it rides under, bound to the value that
@@ -46,6 +47,17 @@ internal val settingsNoticeKey = NavResultKey<String?>("settings_notice", null)
 
 /** The manage-space door's ask: settings opens with Clearing data in view (Settings.md). */
 internal val settingsClearingKey = NavResultKey("settings_clearing", false)
+
+/**
+ * The (Settings|SettingsBackup)→KeyExport key: the phone's own unlock
+ * passed there, said as [thisProcess]. The page spends it as it opens, and a
+ * mark saved by an earlier process matches nothing, so a page the system
+ * brings back always asks for its own unlock.
+ */
+internal val keyUnlockedKey = NavResultKey<String?>("key_unlocked", null)
+
+/** This run of the app, for a fact that must not outlive it in saved state. */
+internal val thisProcess: String = UUID.randomUUID().toString()
 
 /** The Compose→(Feed|PostDetail) result key: a write signed, re-read. */
 internal val contentSignedKey = NavResultKey("content_signed", false)
@@ -138,6 +150,13 @@ internal fun <T> NavBackStackEntry.navResult(key: NavResultKey<T>): Pair<T, () -
         .getStateFlow(key.name, key.absent)
         .collectAsStateWithLifecycle()
     return value to { savedStateHandle[key.name] = key.absent }
+}
+
+/** What was reported to this destination, once: the read spends it. */
+internal fun <T> NavBackStackEntry.takeResult(key: NavResultKey<T>): T {
+    val value = savedStateHandle.get<T>(key.name) ?: key.absent
+    savedStateHandle[key.name] = key.absent
+    return value
 }
 
 /** Reports [value] to the destination this one returns to. */
