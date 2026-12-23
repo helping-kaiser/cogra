@@ -70,11 +70,17 @@ import { COULDNT_LOAD_MORE, LAST_CLIP_HERE, NOTHING_HERE_YET, ReelView, SIGNED_S
 
 const push = vi.fn();
 const replace = vi.fn();
+// The address the router renders the page for. The browser stands at it already on
+// a Back or a Forward, and on a door only once the page has rendered.
+let route = "/reel/p1";
+beforeEach(() => {
+  route = "/reel/p1";
+});
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   useRouter: () => ({ push, replace, back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => "/reel/p1",
-  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => route.split("?")[0],
+  useSearchParams: () => new URLSearchParams(route.split("?")[1]),
 }));
 
 const server = startMswServer(
@@ -3064,6 +3070,27 @@ describe("the restore begun at a reply's seal over the stream", () => {
     expect(asked).toBe(0);
   });
 
+  // The disc of a reply's own stream leads to the thread over the same clip: the
+  // router renders it while the entry it was pressed on is still on screen.
+  it("the way back raises the thread the reader had closed on the stream it was pressed on", async () => {
+    onTestFinished(() => window.history.replaceState(null, "", "/"));
+    window.history.replaceState(null, "", "/reel/p1");
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p1")], startId: "p1" });
+    const sheet = () => screen.getByTestId<HTMLDialogElement>("postDetail.threadSheet");
+    const own = renderWithProviders(<ReelView postId="p1" />, { stanceData: createStubStanceData() });
+    fireEvent.click(await screen.findByTestId(byNode("reel.rail.comments")));
+    await waitFor(() => expect(sheet()).toHaveAttribute("open"));
+    act(() => sheet().close());
+    await waitFor(() => expect(sheet()).not.toHaveAttribute("open"));
+    own.unmount();
+    route = `/posts/p1?comment=p1&from=${encodeURIComponent("stream:p1/saved")}`;
+    renderWithProviders(
+      <ReelView postId="p1" door={{ from: "stream:p1/saved", comment: "p1", reply: false, published: false, edited: false }} />,
+      { stanceData: createStubStanceData() },
+    );
+    await waitFor(() => expect(sheet()).toHaveAttribute("open"));
+  });
+
   it("with no thread held it rises at its top, asking for no comment", async () => {
     let asked = 0;
     server.use(
@@ -3111,6 +3138,7 @@ describe("the thread over the stream comes back as it was left", () => {
       window.history.replaceState(null, "", "/");
     });
     window.history.replaceState(null, "", address);
+    route = address;
     server.use(
       gqlLink.query("PostComments", () => HttpResponse.json({ data: { post: null } })),
       gqlLink.query("CommentParent", () => HttpResponse.json({ data: { comment: null } })),
