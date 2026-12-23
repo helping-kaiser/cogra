@@ -8509,11 +8509,18 @@ view"). `RankPath`, `RankHop` and `RankRecords` draw no borrowed state: their `g
 the legal doors, still reads the member's words (`Your opinion of @ada`, `You have given @ada two
 opinions`). Waits for: the borrowed words drawn on the three boards.
 
-### 430 · The legal doors on the endless pages not drawn with them · *design* · **filed 2026-12-23**
+### 430 · The legal doors on the endless pages not drawn with them · *design* · **filed 2026-12-23** · **closed 2026-12-23**
 
 The search results, the profile's other tabs and `ProfileStances`, read signed out, never end, so the line
 of three doors stands last in their collapsing top (jakob 2026-12-23, D; `GuestGate.md:33`). Their boards
 do not draw it: it stands on `FeedBare`, `Main`, `TagPage` and `ProfileOther`. Waits for: the drawing.
+Closed by the drawing (jakob 2026-12-22; 2026-12-23, D): the line stands last in the collapsing top, for a
+guest, on `ExploreSearch`, `ExploreFilter` (beneath the sheet's scrim), `ProfileStances` and
+`ProfileDeleted`, and ends the page on `ExploreUnscoped`, as it does on `ExploreNone`. Two places are left
+out. `ExplorePerson` has no guest's view: its rows carry ranks and its sections seams, which a guest's
+results never do (`ExploreSearch.md:93`). `ProfilePosts` and `ProfileComments`, the tabs' own boards, have
+no guest's view either; `ProfileOther` draws its Posts and Everything tabs with the line. `ProfileDeleted`'s
+wide anchor still reads the member's `Your opinion` for a guest.
 
 ### 431 · A real table on a wide screen, if wide layouts are ever drawn · *design* · **filed 2026-12-23**
 

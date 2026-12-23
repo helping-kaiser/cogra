@@ -15132,6 +15132,25 @@ card's words. Backlog 425 to 428 are closed, 430 to 432 filed.
 - **Registry:** unchanged, nothing lost; 274 boards, 11170 board-paths,
   2753 distinct paths, 706 rule entries.
 
+**The key step's failure line, and the doors on the pages left without them
+(jakob 2026-12-22; 2026-12-23, D, M12 and M14).** The key step gains a fourth
+form, `fault`: the lead and under it `This browser no longer holds your key.`
+in the failure voice, with no key, field or button. `DeleteAccount`,
+`DeleteAccountPending` and `SignOutConfirm` draw it by their `gate` chip,
+`YourKey` reads the same line by its `read` chip's `failed`, and `YourKeyGate`
+reads `There's no backup on the server to open.` above `Show my key` by its
+`fault` chip's `no-backup`, the field keeping what was typed. For a guest the
+legal doors stand last in the collapsing top of `ExploreSearch`,
+`ExploreFilter`, `ProfileStances` and `ProfileDeleted`, and end the page on
+`ExploreUnscoped`. The ways out of Join and of the new password form are held
+from 200ms after the press until its answer comes (`Join.md:55`,
+`ResetNew.md:77`; jakob 2026-11-11). Backlog 430 is closed.
+
+- **Registry:** nothing lost; 274 boards, 11195 board-paths, 2760 distinct
+  paths, 710 rule entries. Added: `deleteAccount.export.fault`,
+  `settings.dialog.export.fault`, `yourKey.fault`, and
+  `profileStances.legal` with `imprint`, `privacy` and `terms`.
+
 ## 14. The canvases
 
 The canonical tree draws one app and is graded as one thing. The editor
