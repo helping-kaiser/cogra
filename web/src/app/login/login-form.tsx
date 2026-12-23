@@ -1,9 +1,9 @@
 "use client";
 
 // SIGN IN (design/designs/canonical/screens/SignIn.jsx; behavior/SignIn.md,
-// SignInError.md, SignInExpired.md, SignInLimited.md) on the task page's anatomy — Back to the
-// bare view, the welcome lead, the fields, the commit that waits, and the link
-// stack flush with the gutter (Android's LoginScreen/LoginViewModel). Success
+// SignInError.md, SignInExpired.md, SignInLimited.md) on the task page's anatomy under the
+// entry head — Back to the landing, the fields, the commit that waits, and the
+// link stack flush with the gutter (Android's LoginScreen/LoginViewModel). Success
 // only writes the token store (phase flips navigate: web.md "Routes") — the
 // signed-in redirect below covers a fresh login and an already-signed-in
 // visit.
@@ -21,6 +21,10 @@
 // stands over a signed-in account, SignIn is a layer too — the signed-in visit
 // does not send it away, its arrow brings the form back, and a sign-in taken
 // here switches this device to that account exactly as Create account does.
+//
+// THE INSTALLED WEB APP HAS NOTHING BEHIND ITS SIGN-IN (SignIn.md:3, :101): its
+// root is this screen, never the landing, so the header stands with no arrow.
+// Until the browser has said which it is, no arrow stands either.
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -36,6 +40,7 @@ import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { deviceLabel } from "@/lib/session/device-label";
 import { takeSessionEnded } from "@/lib/session/ended-session";
 import { afterSignIn } from "@/lib/session/held-link";
+import { useInstalledApp } from "@/lib/session/installed-app";
 import { useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { useDeviceLock } from "@/lib/session/runtime";
 import { securityNotices, type SecurityNotices } from "@/lib/session/security-notices";
@@ -83,6 +88,7 @@ export function LoginForm({
   const store = useTokenStore();
   const phase = useAuthPhase();
   const router = useRouter();
+  const inBrowser = useInstalledApp() === false;
   const clientLock = useDeviceLock();
   const lock = deviceLock ?? clientLock;
 
@@ -187,7 +193,9 @@ export function LoginForm({
   return (
     <TaskPage
       node={SIGN_IN}
-      backHref={joinLayer ?? "/feed"}
+      entrance
+      backHref={joinLayer ?? "/"}
+      bandOnly={joinLayer === null && !inBrowser}
       backLabel="Back"
       backHeld={exitsHeld}
       title="Sign in to CoGra"

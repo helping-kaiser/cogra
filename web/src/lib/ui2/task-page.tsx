@@ -12,18 +12,27 @@
 // VerifyExpired.md: "no header, no back arrow and no mark") — the platform's
 // own Back leaves to wherever the link was opened from — and its column takes
 // the header's 48px back as padding: 32px 24px.
+//
+// THE ENTRANCE WEARS THE WASH (SignIn.jsx, InviteEntry.jsx and their states;
+// `entrance`): the entry head stands behind the header, and the column is laid
+// on the ground as a sheet over the wash's foot.
 
 import type { ReactNode } from "react";
 
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { ENTRY_FULL, EntryHeadFull } from "@/lib/ui/entry-head";
 import { NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { PageHeader } from "@/lib/ui/page-header";
+
+/** The wash that stands under the 48px header; it grows with the header where that carries the deletion band. */
+const WASH_UNDER_HEADER = ENTRY_FULL.height - 48;
 
 export function TaskPage({
   node,
   backHref,
   backLabel = "Back",
   bandOnly = false,
+  entrance = false,
   headerAction,
   backHeld = false,
   returnBeneath,
@@ -45,6 +54,8 @@ export function TaskPage({
    * typed-back confirm is the screen's only exit).
    */
   bandOnly?: boolean;
+  /** The full entry head behind the header, the column a sheet over it (`EntryHeadFull`). */
+  entrance?: boolean;
   backLabel?: string;
   /** The header's trailing control (Join's "?"). */
   headerAction?: ReactNode;
@@ -61,32 +72,52 @@ export function TaskPage({
   deletionBand?: false;
 }) {
   const headed = backHref !== undefined || bandOnly;
+  const header = headed && (
+    <PageHeader
+      backHref={bandOnly ? undefined : backHref}
+      backLabel={backLabel}
+      backHeld={backHeld}
+      returnBeneath={returnBeneath}
+      action={headerAction}
+      node={part(node, "header")}
+      deletionBand={deletionBand}
+    />
+  );
+  const column = (
+    <>
+      {title !== undefined && (
+        <h1 className="m-0 text-headline-small" {...testAttributes(part(node, "title"))}>
+          {title}
+        </h1>
+      )}
+      {lead !== undefined && (
+        <p className="m-0 mt-2 text-body-medium text-on-surface-variant" {...testAttributes(part(node, "body"))}>
+          {lead}
+        </p>
+      )}
+      {children}
+    </>
+  );
+  if (entrance) {
+    return (
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
+        <div className="relative flex-none" style={{ paddingBottom: WASH_UNDER_HEADER }}>
+          <EntryHeadFull />
+          <div className="relative">{header}</div>
+        </div>
+        <div
+          className="relative flex flex-1 flex-col rounded-t-extra-large bg-surface px-6 pb-8 pt-6"
+          style={{ marginTop: ENTRY_FULL.sheetTop - WASH_UNDER_HEADER }}
+        >
+          {column}
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
-      {headed && (
-        <PageHeader
-          backHref={bandOnly ? undefined : backHref}
-          backLabel={backLabel}
-          backHeld={backHeld}
-          returnBeneath={returnBeneath}
-          action={headerAction}
-          node={part(node, "header")}
-          deletionBand={deletionBand}
-        />
-      )}
-      <div className={`flex flex-col px-6 ${headed ? "pb-8 pt-2" : "py-8"}`}>
-        {title !== undefined && (
-          <h1 className="m-0 text-headline-small" {...testAttributes(part(node, "title"))}>
-            {title}
-          </h1>
-        )}
-        {lead !== undefined && (
-          <p className="m-0 mt-2 text-body-medium text-on-surface-variant" {...testAttributes(part(node, "body"))}>
-            {lead}
-          </p>
-        )}
-        {children}
-      </div>
+      {header}
+      <div className={`flex flex-col px-6 ${headed ? "pb-8 pt-2" : "py-8"}`}>{column}</div>
     </main>
   );
 }

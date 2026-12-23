@@ -1,0 +1,22 @@
+/*
+ * The full entry head's ground, and the field's inks one step stronger on it
+ * so its dots are still felt (design/components/brand/EntryHead.jsx). Dark is
+ * said twice, as in walk-drawing.css.
+ */
+.cg-entry-wash {
+  background: var(--surface-hero);
+}
+.cg-entry-wash .cg-walk {
+  --walk-field: var(--surface-container-high);
+  --walk-field-faint: var(--surface-container-high);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cg-entry-wash .cg-walk {
+    --walk-field: var(--surface-variant);
+    --walk-field-faint: var(--surface-variant);
+  }
+}
+[data-theme="dark"] .cg-entry-wash .cg-walk {
+  --walk-field: var(--surface-variant);
+  --walk-field-faint: var(--surface-variant);
+}

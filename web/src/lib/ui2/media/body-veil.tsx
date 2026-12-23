@@ -124,19 +124,20 @@ export function BodyVeil({
   // A screen that remembers the decision across a navigation drives it; a lone
   // body governs itself.
   revealed?: boolean;
-  onReveal?: () => void;
+  /** The tap on the veil, handed the control that was tapped (`veil-gate.tsx`). */
+  onReveal?: (veil: HTMLElement) => void;
   radius?: string;
   testId?: string;
 }) {
   const [local, setLocal] = useState(false);
   const revealed = controlled ?? local;
 
-  const reveal = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+  const reveal = (event: { preventDefault: () => void; stopPropagation: () => void; currentTarget: HTMLElement }) => {
     // The veil is a decision, not a route: tapping it must not also open the
     // post it sits in.
     event.preventDefault();
     event.stopPropagation();
-    if (onReveal) onReveal();
+    if (onReveal) onReveal(event.currentTarget);
     else setLocal(true);
   };
 

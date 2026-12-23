@@ -389,6 +389,8 @@ private fun ShellScope.JoinDestination(entry: NavBackStackEntry) {
             }
         },
         onAbout = { navController.navigate(About(plainBack = true)) },
+        onTerms = { navController.navigate(Terms(plainBack = true)) },
+        onPrivacy = { navController.navigate(PrivacyPolicy(plainBack = true)) },
         onSignIn = { navController.navigate(Login) },
         onSpent = { replaceLanding(entry, InviteEntry(invalid = true)) },
         onCreated = { if (overSignedIn) navController.startOnFeedRoot() },

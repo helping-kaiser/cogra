@@ -11,6 +11,8 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.cogra.app.BuildConfig
+import com.cogra.domain.legal.LegalDocumentKind
+import com.cogra.feature.legal.LegalRoute
 import com.cogra.feature.onboarding.intro.IntroRoute
 import com.cogra.feature.settings.AboutScreen
 import com.cogra.feature.settings.BackupRoute
@@ -41,7 +43,7 @@ internal fun NavGraphBuilder.settingsFlows(shell: ShellScope) {
     accountDeletion(shell)
 }
 
-/** The pages that only read or reveal: About, What's new, the key, the backup. */
+/** The pages that only read or reveal: About, the legal texts, What's new, the key, the backup. */
 private fun NavGraphBuilder.settingsPages(shell: ShellScope) = with(shell) {
     composable<About> { entry ->
         AboutScreen(
@@ -49,6 +51,10 @@ private fun NavGraphBuilder.settingsPages(shell: ShellScope) = with(shell) {
             plainBack = entry.toRoute<About>().plainBack,
             deletionBand = deletionBand(node = null),
         )
+    }
+    composable<Terms> { entry -> LegalDestination(LegalDocumentKind.TERMS, entry.toRoute<Terms>().plainBack) }
+    composable<PrivacyPolicy> { entry ->
+        LegalDestination(LegalDocumentKind.PRIVACY_POLICY, entry.toRoute<PrivacyPolicy>().plainBack)
     }
     composable<KeyExport> {
         // Arriving reveals nothing; the screen's own gate does.
@@ -82,6 +88,17 @@ private fun NavGraphBuilder.settingsPages(shell: ShellScope) = with(shell) {
             deletionBand = deletionBand(node = null),
         )
     }
+}
+
+/** One legal text, over whichever surface opened it; back returns there (Terms.md, Privacy.md). */
+@Composable
+private fun ShellScope.LegalDestination(kind: LegalDocumentKind, plainBack: Boolean) {
+    LegalRoute(
+        kind = kind,
+        onBack = { navController.navigateUp() },
+        plainBack = plainBack,
+        deletionBand = deletionBand(node = null),
+    )
 }
 
 /** The credential changes: password, handle, email. */
@@ -195,6 +212,8 @@ private fun ShellScope.SettingsDestination(entry: NavBackStackEntry) {
             onWatchIntro = { navController.navigate(Intro(fromSettings = true)) },
             onOpenWhatsNew = { navController.navigate(WhatsNew) },
             onOpenReport = { navController.navigate(ReportProblem) },
+            onOpenPrivacy = { navController.navigate(PrivacyPolicy()) },
+            onOpenTerms = { navController.navigate(Terms()) },
             onOpenKeptPicks = { navController.navigate(KeptPicks) },
             onOpenDeletion = { door ->
                 navController.navigate(
