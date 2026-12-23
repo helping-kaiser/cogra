@@ -402,8 +402,10 @@ describe("JoinView", () => {
         }),
       );
       renderWithProviders(<JoinView linkId={ID} />);
-      expect(await screen.findByTestId("join.title")).toHaveTextContent("grace invited you");
+      // Join.md: "else by the handle with its @"; the monogram keeps its letter.
+      expect((await screen.findByTestId("join.title")).textContent).toBe("@grace invited you");
       expect(screen.getByTestId("join.avatar").querySelector("img")).toBeNull();
+      expect(screen.getByTestId("join.avatar")).toHaveTextContent("G");
     });
 
     it("a_redacted_picture_never_shows_and_the_monogram_stands_in", async () => {

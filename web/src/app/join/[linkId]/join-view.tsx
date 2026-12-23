@@ -243,19 +243,24 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
 /**
  * Who the heading and the face name (Join.md: "ALWAYS the face and the name
  * over the form are the link's inviter's"): the written name, else the handle
- * — the name every person row reads (`OpinionHolder.name`). The picture is
- * theirs unless it was redacted or never set, and the monogram stands in.
+ * with its `@`. The face's monogram takes the handle bare, so it draws the
+ * first letter and not the sign. The picture is theirs unless it was redacted
+ * or never set, and the monogram stands in.
  */
-export function inviterOf(check: InviteCheck): { name: string; handle: string; avatarUrl: string | null } {
+export function inviterOf(check: InviteCheck): Inviter {
   const inviter = check.inviter;
   const handle = inviter?.handle ?? check.inviterHandle;
+  const written = inviter?.displayName.value?.trim();
   const avatar = inviter !== null && inviter !== undefined && "avatar" in inviter ? inviter.avatar : null;
   return {
-    name: inviter?.displayName.value?.trim() || handle,
+    name: written || `@${handle}`,
+    monogramName: written || handle,
     handle,
     avatarUrl: avatar === null || avatar === undefined || avatar.status === "REDACTED" ? null : avatar.url,
   };
 }
+
+type Inviter = { name: string; monogramName: string; handle: string; avatarUrl: string | null };
 
 /** The header with its "?", and the inviter's face and name over the form. */
 function JoinPage({
@@ -268,7 +273,7 @@ function JoinPage({
   children,
 }: {
   inviteId: string;
-  inviter: { name: string; handle: string; avatarUrl: string | null };
+  inviter: Inviter;
   origin: JoinOrigin;
   /** The registration is out: the arrow and the "?" refuse a press. */
   held: boolean;
@@ -300,7 +305,7 @@ function JoinPage({
     >
       <div className="relative isolate flex flex-col items-center text-center" style={{ paddingTop: ENTRY_QUIET.pick }}>
         <EntryHeadQuiet />
-        <MonogramAvatar name={inviter.name} src={inviter.avatarUrl} size={64} node={JOIN_AVATAR} />
+        <MonogramAvatar name={inviter.monogramName} src={inviter.avatarUrl} size={64} node={JOIN_AVATAR} />
         <h1 {...testAttributes(JOIN_TITLE)} className="m-0 mt-4 max-w-full text-headline-small">
           <NameInText text={`${inviter.name} invited you`} names={[inviter.name]} />
         </h1>
