@@ -147,6 +147,12 @@ function standsOnList(clip: ClipKey): void {
   lastList.set(clip, address);
 }
 
+/** The reader starts the clip, wherever it stands: its pause is over. */
+function startedAgain(clip: ClipKey): void {
+  const left = departures.get(clip);
+  if (left !== undefined) departures.set(clip, { ...left, still: false });
+}
+
 /** Test seam: only a new document forgets every departure. */
 export function resetClipReturnsForTests(): void {
   departures.clear();
@@ -476,7 +482,7 @@ export class Stage {
     place.qualifiedSinceTap = place.ratio >= GATE;
     this.stilled.delete(key);
     playsAgain(place.clip);
-    departures.delete(place.clip);
+    startedAgain(place.clip);
     this.padPaused = null;
     this.hiddenPlaying = null;
     this.coverStopped = null;

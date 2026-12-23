@@ -222,6 +222,24 @@ describe("the clip was playing: coming back resumes it (:45)", () => {
     expect(clip().paused).toBe(false);
   });
 
+  it("started again by the reader on its card there, and a later pause holds as the first did", () => {
+    const go = visit("/feed", list("feed"));
+    go(POST, <Post />);
+    press();
+    go(PROFILE, list("profile"));
+    cardOnScreen();
+    // The device stops it, which is what gives the card its play disc.
+    act(() => video("card").pause());
+    fireEvent.click(screen.getByTestId("card-play"));
+    go(POST, <Post />);
+    expect(clip().paused).toBe(false);
+
+    press();
+    go(PROFILE, list("profile"));
+    go(POST, <Post />);
+    expect(clip().paused).toBe(true);
+  });
+
   it("stopped only by the comments sheet a door was taken from, once that closes", () => {
     const go = visit(POST, <Post />);
     go(POST, <Post sheet />);
