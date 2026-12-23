@@ -16,10 +16,14 @@
 //! Every act can be repeated: the second time it changes nothing and says
 //! so. `freeze` refuses a held account, so that a hold is never loosened by
 //! an act that does not name it.
+//!
+//! It never migrates, and refuses a database whose migrations are not the
+//! ones it carries.
 
 use anyhow::{Context, bail};
 use postgres_store::auth as store;
 use postgres_store::freeze::{self, Act, Freeze, FreezeKind, Outcome};
+use postgres_store::{MigrationSet, SchemaMatch};
 use uuid::Uuid;
 
 const USAGE: &str =
@@ -74,6 +78,50 @@ fn since(freeze: Option<Freeze>) -> String {
     }
 }
 
+fn side(set: MigrationSet) -> String {
+    match set.newest {
+        None => "no migrations".into(),
+        Some(newest) => format!("{} migrations, newest {newest}", set.count),
+    }
+}
+
+/// The line for a database this command must not touch, or None when both
+/// carry the same migrations. On a server the API's own start is what
+/// migrates: a deploy backs the database up before it, and this command
+/// would move the schema outside that backup.
+fn refusal(schema: SchemaMatch) -> Option<String> {
+    let why = match schema {
+        SchemaMatch::Matching => return None,
+        SchemaMatch::Behind {
+            missing,
+            database,
+            binary,
+        } => format!(
+            "the database is behind this command: migration {missing} is not applied (database: \
+             {}; command: {}). Starting the API of the same version migrates it; on a dev \
+             machine: `make migrate`",
+            side(database),
+            side(binary)
+        ),
+        SchemaMatch::Ahead {
+            unknown,
+            database,
+            binary,
+        } => format!(
+            "the database is ahead of this command: it has migration {unknown}, which this \
+             command does not know (database: {}; command: {}). Use the image that matches the \
+             database",
+            side(database),
+            side(binary)
+        ),
+        SchemaMatch::Changed { version } => format!(
+            "migration {version} in the database differs from the one this command carries \
+             (checksum). Use the image that matches the database"
+        ),
+    };
+    Some(format!("refused, nothing changed: {why}"))
+}
+
 /// `.env` is read first, with the same precedence the server uses
 /// (main.rs); `DATABASE_URL` names the database the freeze lands in.
 /// Every answer ends with the confirmed deletion still running, if there
@@ -91,9 +139,12 @@ async fn main() -> anyhow::Result<()> {
     let pool = postgres_store::connect(&database_url)
         .await
         .context("connecting to PostgreSQL")?;
-    postgres_store::run_migrations(&pool)
+    let schema = postgres_store::compare_migrations(&pool)
         .await
-        .context("running Postgres migrations")?;
+        .context("reading the applied migrations")?;
+    if let Some(line) = refusal(schema) {
+        bail!(line);
+    }
 
     let account = match &named {
         Named::Id(id) => store::actor_identity(&pool, *id).await?,
