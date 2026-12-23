@@ -858,7 +858,7 @@ private fun DetailMenu(
  * body. A removed record has no clip to raise.
  */
 private fun PostView.detailClip(): MediaItem? =
-    if (removed) null else attachments.firstOrNull { it.isVideo }?.toItem()
+    if (payloadRemoved) null else attachments.firstOrNull { it.isVideo }?.toItem()
 
 /**
  * THE CARD'S OWN LINE IN ITS SLOT (RowSigning.md:25): a save or unsave of this
