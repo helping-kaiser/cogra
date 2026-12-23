@@ -65,6 +65,7 @@ import com.cogra.feature.content.SEAL_TAG_GAP
 import com.cogra.feature.content.SealTagsFold
 import com.cogra.feature.content.manageTagsLabel
 import com.cogra.feature.content.referenceLabel
+import com.cogra.feature.content.removedCitationName
 import com.cogra.feature.content.tagsCountWords
 import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.SealBugNotice
@@ -459,6 +460,7 @@ private fun CitationRows(references: List<ReferenceRow>, doors: ReplyActDoors) {
             // Singular: the label names the EDGE staged rather than the block
             // it sits in, and one edge is a reference (`_shared.jsx:1046-1052`).
             name = referenceLabel(references.first().target),
+            removed = removedCitationName(references.first().target) != null,
             // ReplyCited.md: the name opens the citation's pair sheet.
             onRepair = { doors.onTuneReference(references.first().targetId) },
             onRemove = { doors.onRemoveReference(references.first().targetId) },
@@ -482,7 +484,7 @@ private fun CitationRows(references: List<ReferenceRow>, doors: ReplyActDoors) {
  * acts on (`StagedReference`'s rule, jakob 2026-09-10).
  */
 @Composable
-private fun ReplyCitedRow(name: String, onRepair: () -> Unit, onRemove: () -> Unit) {
+private fun ReplyCitedRow(name: String, removed: Boolean, onRepair: () -> Unit, onRemove: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -501,7 +503,8 @@ private fun ReplyCitedRow(name: String, onRepair: () -> Unit, onRemove: () -> Un
             text = name,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
+            // A removed target's mark is never cut in the reply's seal (copy-voice).
+            maxLines = if (removed) Int.MAX_VALUE else 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
